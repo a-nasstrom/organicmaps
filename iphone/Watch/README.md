@@ -1,18 +1,31 @@
 # Watch
 
-Organic Maps for Apple Watch: an independent watchOS app (watchOS 10+) that draws offline maps on
-the watch with the CPU renderer from `libs/cpu_render`.
+Organic Maps for Apple Watch: a watchOS app (watchOS 10+) that draws offline maps on the watch with
+the CPU renderer from `libs/cpu_render`, builds routes on the watch and works with the iPhone app.
+It runs without the phone once maps are on the watch.
 
 - `Watch.xcodeproj`: the `OMapsWatch` scheme in `xcode/omim.xcworkspace`. It references the core
   library projects in `xcode/` and builds them for the watch.
-- `WatchApp/`: SwiftUI app. Map with drag to pan, Digital Crown and double tap to zoom, the user's
-  position and a button to follow it.
+- `WatchApp/`: SwiftUI app.
+  - Map: drag to pan, Digital Crown and double tap to zoom, the user's position and a button to
+    follow it, bookmarks, tracks and the route.
+  - Menu: maps on the watch (swipe to delete) and from the iPhone; bookmarks and tracks from the
+    iPhone, shown or hidden per list; for a bookmark, a route there on foot, by bike or by car; for a
+    track, guidance along it; stop navigation.
+  - Navigation: the route preview with its length and time, then the next turn, its distance and the
+    time left, following the position and rebuilding the route when the user leaves it. When the
+    iPhone navigates, its route and next turn are shown instead.
+  - `PhoneLink.swift`: WatchConnectivity on the watch; `WatchLibrary.swift`: maps and bookmark lists
+    stored on the watch; `Navigator.swift`: routes built on the watch.
+  - `LocalizedStrings/`: generated from `data/strings/strings.txt` (tag `apple-watch`), do not edit.
 - `WatchCoreApi/`: Objective-C++ bridge. `MWMWatchMap` owns `wearable::WearableFramework` and draws
-  frames from cached tile images; `WatchCanvas` is the CoreGraphics + CoreText backend.
+  frames from cached tile images; `MWMWatchRouter` builds routes and guides along them;
+  `WatchCanvas` is the CoreGraphics + CoreText backend.
+- `Shared/`: phone <-> watch message types, compiled into both apps. The phone side is
+  `iphone/Maps/Core/Watch/`.
 - `scripts/`: command-line builds of the core for watchOS, core tests in the watch simulator, copying
   maps to a simulator.
-- Planned: `Shared/` with phone <-> watch message types (field names as in
-  `android/libs/wear-protocol`), `WatchTests/`.
+- Planned: `WatchTests/`.
 
 ## Build and run
 
@@ -21,11 +34,22 @@ xcodebuild -workspace xcode/omim.xcworkspace -scheme OMapsWatch -configuration D
   -destination 'platform=watchOS Simulator,name=Apple Watch Series 12 (46mm)' build
 ```
 
-Or open the workspace in Xcode and run `OMapsWatch`. For a real watch, set your team and bundle id in
-the target's Signing settings.
+Or open the workspace in Xcode and run `OMapsWatch`. The iPhone app (`OMaps`) embeds the watch app and
+builds it too. For a real watch, set your team and bundle ids in the Signing settings of both
+targets; the watch app's bundle id is the iPhone app's id plus `.watchkitapp`.
 
-The app shows maps from its Documents folder; there is no download or phone transfer yet. For the
-simulator, install the app once, then copy maps (World maps for zooms below 10, country maps above):
+The iPhone and the watch app see each other only when the watch app comes from the iPhone app's
+bundle. In a paired simulator, install the iPhone app, then the embedded watch app:
+
+```bash
+APP="<DerivedData>/Build/Products/Debug-iphonesimulator/Organic Maps (Debug).app"
+xcrun simctl install "iPhone 18 Pro Max" "$APP"
+xcrun simctl install "Apple Watch Series 12 (46mm)" "$APP/Watch/OMapsWatch.app"
+```
+
+The app shows maps from its Documents folder. On a watch they come from the iPhone (Maps -> From
+iPhone). The simulators deliver files from the phone to the watch daemon but not to the app, so in
+the simulator copy maps instead (World maps for zooms below 10, country maps above):
 
 ```bash
 iphone/Watch/scripts/copy_maps_to_simulator.sh "Apple Watch Series 12 (46mm)" data/World.mwm data/WorldCoasts.mwm path/to/Country.mwm

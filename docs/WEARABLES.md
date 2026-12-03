@@ -3,8 +3,9 @@
 Architecture and file layout for smartwatch support: Apple Watch first, then Wear OS map support,
 then other watch platforms.
 
-Status: the watchOS app shows offline maps in the simulator (roadmap step 3, first part). Paths
-marked _planned_ do not exist yet.
+Status: the watchOS app works in the simulator. It shows offline maps with bookmarks and tracks from
+the phone, builds routes on the watch and guides along them, and mirrors the route and navigation of
+the iPhone app (roadmap steps 3 and 4). Paths marked _planned_ do not exist yet.
 
 ## Goals and constraints
 
@@ -49,7 +50,7 @@ Every platform implements one small backend that replays a `DisplayList`:
 
 | Backend | Where | Used by |
 |---|---|---|
-| CoreGraphics + CoreText | `iphone/Watch/WatchCoreApi` (planned) | watchOS; iPhone for phone-rendered tiles |
+| CoreGraphics + CoreText | `iphone/Watch/WatchCoreApi` | watchOS; iPhone for phone-rendered tiles (planned) |
 | `android.graphics.Canvas` | Wear OS module (planned) | Wear OS; Android phone for phone-rendered tiles |
 | SVG writer | `libs/cpu_render` (planned) | Golden images in desktop tests and CI |
 
@@ -66,9 +67,20 @@ Areas are stored in `.mwm` as triangles. A backend fills all triangles of one ar
 ### `libs/wearable`
 
 A small application facade for watches, much lighter than `map::Framework`: register local maps,
-convert viewport (center, zoom, screen size) to tiles, render and cache tiles, provide my-position
-and route overlays. Routing and search are added later through the existing `routing` and `search`
-libraries. API sketch: [`libs/wearable/wearable_framework.hpp`](../libs/wearable/wearable_framework.hpp).
+convert viewport (center, zoom, screen size) to tiles, render and cache tiles, and the user layer.
+See [`libs/wearable/wearable_framework.hpp`](../libs/wearable/wearable_framework.hpp).
+
+- **User layer** (`user_layer.*`): the route, tracks and bookmarks projected to a frame and clipped to
+  the screen. The platform draws the lines and marks; bookmark names and the finish flag go to the
+  overlay placer before the map labels, so map labels make room for them.
+- **Routing on the watch** (`route_builder.*`): `routing::IndexRouter` over the maps registered on the
+  watch, the same router as in the main apps, without `RoutingSession`, which is bound to the GUI
+  thread. Country borders come from `packed_polygons.bin` through `storage::CountryInfoReader`, the
+  country tree from `countries.json`; the full `storage::Storage` with its downloader is not linked.
+- **Guidance** (`route_follower.*`): `routing::Route::MoveIterator` with GPS positions gives the
+  nearest turn, its distance, the street and what is left. A track becomes a route without turns
+  (`MakeTrackRoute`), so following a saved track uses the same guidance.
+- Search is added later through the `search` library.
 
 ## Operating modes
 
@@ -78,10 +90,30 @@ libraries. API sketch: [`libs/wearable/wearable_framework.hpp`](../libs/wearable
    backend and sends images to the watch. Used for watches that cannot run C++ (Garmin Connect IQ,
    Zepp OS and similar), and as a fallback when a region is not stored on the watch.
 
-Navigation state (next turn, distance, street, remaining distance and time) always comes from the
-phone in both modes when the phone navigates, using the message fields already defined in
-[`android/libs/wear-protocol`](../android/libs/wear-protocol). Field names are shared across
-platforms; the iOS mirror lives in `iphone/Watch/Shared` (planned).
+Navigation state (next turn, distance, street, remaining distance and time) comes from the phone in
+both modes when the phone navigates, using the message fields already defined in
+[`android/libs/wear-protocol`](../android/libs/wear-protocol). The watch can also navigate on its own
+in mode 1.
+
+### Phone link on iOS
+
+WatchConnectivity between the iPhone app (`iphone/Maps/Core/Watch`) and the watch app
+(`iphone/Watch/WatchApp/PhoneLink.swift`). Message types are in
+[`iphone/Watch/Shared/WatchProtocol.swift`](../iphone/Watch/Shared/WatchProtocol.swift), compiled into
+both apps: a dictionary with a protocol version, a kind and a binary property list payload.
+
+| What | Direction | Transport |
+|---|---|---|
+| Route polyline, route type, navigating or not | phone -> watch | application context: the latest state wins, delivered when the watch app opens |
+| Next turn, distances, street, time while navigating | phone -> watch | message, at most once a second, while the watch app is open |
+| Lists of maps and of bookmark lists on the phone | watch asks | message with a reply |
+| Bookmarks and tracks of a list | watch asks | message reply; a file when bigger than 60 KB |
+| Map files | watch asks | `transferFile` of the phone's `.mwm` |
+
+Routes and tracks are simplified to about a meter and sent as 32-bit floats: a 7 km walking route is
+about 1 KB. Maps are sent once and again only when the user updates them. The watch app is embedded
+in the iPhone app (`Watch/` in its bundle), as App Store distribution requires; WatchConnectivity
+does not pair the apps otherwise, even in the simulator.
 
 ## File layout
 
@@ -97,6 +129,9 @@ libs/cpu_render/                     NEW  C++ CPU renderer, platform independent
 
 libs/wearable/                       NEW  watch application facade
   wearable_framework.{hpp,cpp}            maps, viewport -> tiles, label cache and placement
+  user_layer.{hpp,cpp}                    route, tracks and bookmarks projected to a frame
+  route_builder.{hpp,cpp}                 routing on the watch with IndexRouter
+  route_follower.{hpp,cpp}                guidance along a route or a track
   wearable_tests/                         unit tests
   watch_core_bench/                       feasibility benchmark (step 1)
 
@@ -104,12 +139,13 @@ libs/indexer/feature_stylist.{hpp,cpp}  planned, moved from drape_frontend/styli
 
 iphone/Watch/                        NEW  watchOS app
   Watch.xcodeproj                         OMapsWatch target, in xcode/omim.xcworkspace
-  WatchApp/                               SwiftUI app: map, crown zoom, position
+  WatchApp/                               SwiftUI app: map, lists, navigation, phone link
+  WatchApp/LocalizedStrings/              generated strings tagged apple-watch
   WatchCoreApi/                           ObjC++ bridge to libs/wearable + CoreGraphics backend
   scripts/                                watchOS core build, core tests in the simulator, maps copy
-  Shared/                           planned  phone <-> watch message types, used by both targets
+  Shared/                                 phone <-> watch message types, used by both apps
   WatchTests/                       planned
-iphone/Maps/Core/Watch/             planned  WatchConnectivity on the phone (like Core/CarPlay)
+iphone/Maps/Core/Watch/              NEW  WatchConnectivity on the phone (like Core/CarPlay)
 
 android/wear/                        EXISTS  Wear OS app, text navigation today
 android/sdk/wear/render/            planned  JNI to libs/wearable + Canvas backend for the map
@@ -126,9 +162,12 @@ tile mode and the shared message fields.
   for the watch, for `arm64` and `arm64_32`. `Watch.xcodeproj` references the library projects and
   depends on their targets; `ALLOW_TARGET_PLATFORM_SPECIALIZATION` lets Xcode build them for the
   watch. The app target compiles the `cpu_render` and `wearable` sources itself, so they need no
-  Xcode projects of their own. Only `base`, `coding`, `geometry`, `platform`, `indexer` and their
-  3party dependencies are linked; `drape`, `shaders` and `map` are not.
-  `iphone/Watch/scripts/build_core.sh` builds the libraries from the command line.
+  Xcode projects of their own. It links `base`, `coding`, `geometry`, `platform`, `indexer`,
+  `routing`, `routing_common`, `traffic`, `transit`, `opening_hours`, `storage` (only the country
+  borders and tree are pulled in) and their 3party dependencies; `drape`, `shaders` and `map` are
+  not. `iphone/Watch/scripts/build_core.sh` builds the libraries from the command line.
+- **iOS:** the `OMaps` target depends on `OMapsWatch` and embeds it, so every iOS build also builds
+  the watch app and the core libraries for watchOS.
 - **Desktop CMake:** `cpu_render` and `wearable` are added to `libs/CMakeLists.txt` with their tests,
   so renderer logic is tested on Linux and macOS CI without a watch.
 - **Wear OS:** the map module builds a native library from the same CMake targets, without `drape`.
@@ -151,8 +190,12 @@ commit that could be sent upstream on its own:
    used for tracking). `OMIM_OS_WATCHOS` is not added until C++ code needs it.
 4. Done. `libs/CMakeLists.txt`: `cpu_render` and `wearable` with their tests.
 5. Done. `xcode/omim.xcworkspace`: `iphone/Watch/Watch.xcodeproj`.
-6. `iphone/Maps`: embed the watch app and add `Core/Watch/`. This is the last seam because it touches
-   `Maps.xcodeproj`, the most conflict-prone file.
+6. Done. `iphone/Maps`: `Core/Watch/` with the phone link, started from `MapsAppDelegate`, and the
+   watch app embedded in `Maps.xcodeproj`, the most conflict-prone file.
+7. Done. `tools/unix/generate_localizations.sh`: watch strings tagged `apple-watch` in
+   `data/strings/strings.txt`; existing keys are reused where they fit.
+8. `storage/routing_helpers.cpp` defines `MakeNumMwmTree` next to `CreateNumMwmIds(Storage)`, so using
+   the first links the whole `Storage`. `wearable::RouteBuilder` has its own copy until they are split.
 
 ## Repository workflow (fork)
 
@@ -168,12 +211,17 @@ commit that could be sent upstream on its own:
 
 1. Done, see "Feasibility results".
 2. Done: `cpu_render` and its tests. Left: SVG backend with golden images, seam 1.
-3. watchOS MVP. Done: CoreGraphics backend, tile and label caches, pan, Digital Crown and double tap
+3. watchOS app. Done: CoreGraphics backend, tile and label caches, pan, Digital Crown and double tap
    zoom, GPS position and follow mode, icons, point and area labels, road names on straight parts of
-   roads. Left: real-watch testing, app icon, localized strings, dark style, curved road names, road
-   shields, symbols along lines, keeping labels out of the clock area, rendering in the background
-   while the user drags.
-4. Phone link on iOS: navigation state and map transfer through WatchConnectivity.
+   roads, bookmarks and tracks, maps list with delete, routes on the watch (walking, cycling, driving)
+   with turn guidance and rerouting, following a track, localized strings. Left: real-watch testing,
+   app icon, translations of the new strings, dark style, curved road names, road shields, symbols
+   along lines, keeping labels out of the clock area, rendering in the background while the user
+   drags, a destination picked on the map or by search, trails (route relations) picked on the
+   map, haptics on turns, a workout session to keep guidance running with the screen off.
+4. Phone link on iOS. Done: the phone's route and navigation on the watch, maps, bookmarks and
+   tracks sent on request. Left: map transfer checked on a real watch (it does not complete in the
+   simulator, see below), transfer progress, map updates, downloading maps on the watch directly.
 5. Wear OS map using the same core; then phone-rendered tiles for vendor watches.
 
 ## Feasibility results
@@ -229,3 +277,25 @@ Release build, Apple Watch Series 12 (46mm) simulator, World, WorldCoasts and Mi
 The first tile after start is the slowest (cold memory-mapped data). Rasterization with CoreGraphics
 is cheap compared to reading and styling features. The app's memory footprint is 31 MB, 40 MB at
 peak, with three maps of 170 MB registered.
+
+### Routing on the watch
+
+Release build in the Apple Watch Series 12 simulator, `Belarus_Minsk Region.mwm`, the first build of
+each type (cold data); the core alone takes 17.5 MB before routing:
+
+| Route | Build, ms | Length | Time | Footprint after |
+|---|---|---|---|---|
+| Walking, Upper Town -> Victory Square | 159 | 2.0 km | 26 min | 21.6 MB |
+| Cycling, railway station -> National Library | 417 | 9.4 km | 40 min | 23.0 MB |
+| Driving, railway station -> National Library | 135 | 9.6 km | 13 min | 23.1 MB |
+| Driving, Minsk -> Barysaw | 379 | 74.8 km | 65 min | 24.4 MB |
+
+### The phone link in the simulator
+
+Checked on a paired iPhone 18 Pro Max and Apple Watch Series 12 simulators: the lists of maps and of
+bookmarks from the phone, bookmarks and a track sent to the watch, the phone's route shown on the
+watch and its navigation (turn, distance, time) in the watch's banner. The simulators emulate a
+Bluetooth link of about 130 KB/s and queue everything behind a file transfer: after a 105 MB map
+transfer started, messages waited 16 minutes. The watch's `wcd` then received the file but never
+passed it to the app, so map transfer has to be checked on a real watch. Until then maps are copied
+to the simulator with `iphone/Watch/scripts/copy_maps_to_simulator.sh`.
