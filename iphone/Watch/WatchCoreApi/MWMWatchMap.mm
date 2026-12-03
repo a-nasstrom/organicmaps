@@ -317,8 +317,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 {
   m2::PointF const center = _framework->ToScreen(viewport, _myPosition);
   m2::RectD const accuracyRect = mercator::RectByCenterXYAndSizeInMeters(_myPosition, _myAccuracy);
-  CGFloat const accuracyRadius =
-      _framework->ToScreen(viewport, {accuracyRect.maxX(), _myPosition.y}).x - center.x;
+  CGFloat const accuracyRadius = _framework->ToScreen(viewport, {accuracyRect.maxX(), _myPosition.y}).x - center.x;
   CGFloat const radius = kMyPositionRadius * _scale;
   if (accuracyRadius > radius)
   {

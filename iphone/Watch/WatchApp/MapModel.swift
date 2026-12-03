@@ -88,7 +88,7 @@ final class MapModel: NSObject, ObservableObject {
         self.map = map
         self.hasMaps = hasMaps
         self.onMapsChanged?(WatchMapCore(map: map, countryIds: countryIds))
-        if !self.hasSavedCenter && self.myLocation == nil {
+        if !self.hasSavedCenter, self.myLocation == nil {
           self.center = mapsCenter
         }
         self.requestRender()

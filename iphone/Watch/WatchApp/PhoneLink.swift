@@ -49,7 +49,7 @@ final class PhoneLink: NSObject, ObservableObject {
 
   /// The list, or nil when the phone transfers it as a file because it is big.
   func sendBookmarkCategory(_ id: UInt64) async throws -> WatchBookmarks? {
-    WatchProtocol.payload(WatchBookmarks.self, of: try await send(.sendBookmarkCategory, payload: [id]))
+    try await WatchProtocol.payload(WatchBookmarks.self, of: send(.sendBookmarkCategory, payload: [id]))
   }
 
   private func request<T: Decodable>(_ kind: WatchProtocol.Kind, payload: some Encodable,

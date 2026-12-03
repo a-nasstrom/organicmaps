@@ -278,9 +278,8 @@ private:
           area.m_outline = ToLineStyle(*border, m_params.m_visualScale);
           area.m_outlineSegments = GetBoundarySegments(area.m_triangles);
         }
-        double const areaDepth = s.m_areaRule->priority < drule::kBasePriorityBgTop
-                                   ? drule::CalcAreaBySizeDepth(f)
-                                   : drule::kBaseDepthBgBySize - 1;
+        double const areaDepth = s.m_areaRule->priority < drule::kBasePriorityBgTop ? drule::CalcAreaBySizeDepth(f)
+                                                                                    : drule::kBaseDepthBgBySize - 1;
         m_items.push_back({GetDepth(f, s.m_areaRule->priority, areaDepth), std::move(area)});
       }
     }

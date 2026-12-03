@@ -44,7 +44,7 @@ enum WatchProtocol {
   }
 
   static func message(_ kind: Kind, _ payload: some Encodable) throws -> [String: Any] {
-    [Key.version: version, Key.kind: kind.rawValue, Key.payload: try encode(payload)]
+    try [Key.version: version, Key.kind: kind.rawValue, Key.payload: encode(payload)]
   }
 
   static func encode(_ value: some Encodable) throws -> Data {
@@ -158,12 +158,12 @@ struct WatchBookmarks: Codable {
     var name: String
     var latitude: Double
     var longitude: Double
-    var color: UInt32  // ARGB
+    var color: UInt32 // ARGB
   }
 
   struct Track: Codable {
     var name: String
-    var color: UInt32  // ARGB
+    var color: UInt32 // ARGB
     /// A track may have gaps: each part is drawn as a separate line.
     var parts: [WatchPolyline]
   }

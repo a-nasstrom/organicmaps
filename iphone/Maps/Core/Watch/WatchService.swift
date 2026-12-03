@@ -211,7 +211,7 @@ extension WatchService: WCSessionDelegate {
         return
       }
       do {
-        replyHandler(try self.handle(kind, message))
+        try replyHandler(self.handle(kind, message))
       } catch {
         LOG(.error, "Watch request \(kind.rawValue) failed: \(error)")
         replyHandler([WatchProtocol.Key.error: error.localizedDescription])

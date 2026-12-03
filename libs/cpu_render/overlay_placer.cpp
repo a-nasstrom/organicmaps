@@ -145,8 +145,8 @@ PlacedOverlays OverlayPlacer::Place(std::vector<OverlaySource> const & sources, 
     {
       m2::PointF const size = m_measurer.Measure(overlay->m_text, overlay->m_textStyle.m_fontSize);
       // Text goes under the icon, or is centered on the point without one.
-      float const centerY = atlasRect ? symbolRect.maxY() + overlay->m_textOffsetY + size.y / 2
-                                      : position.y + overlay->m_textOffsetY;
+      float const centerY =
+          atlasRect ? symbolRect.maxY() + overlay->m_textOffsetY + size.y / 2 : position.y + overlay->m_textOffsetY;
       textRect = MakeRect({position.x, centerY}, size);
       if (!overlay->m_auxText.empty())
       {

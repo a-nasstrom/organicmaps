@@ -254,7 +254,7 @@ struct CollectionScreen: View {
 
 /// Ways to travel, the order of buttons.
 private let kRouteTypes: [(WatchRouteType, String)] = [(.pedestrian, "figure.walk"), (.bicycle, "bicycle"),
-                                                        (.car, "car.fill")]
+                                                       (.car, "car.fill")]
 
 private struct RouteTypeButtons: View {
   let action: (WatchRouteType) -> Void

@@ -23,7 +23,8 @@ typedef NS_ENUM(NSInteger, MWMWatchRouteResult) {
 } NS_SWIFT_NAME(WatchRouteResult);
 
 /// Guidance at the last position.
-NS_SWIFT_NAME(WatchNavigationState) NS_SWIFT_SENDABLE
+NS_SWIFT_NAME(WatchNavigationState)
+NS_SWIFT_SENDABLE
 @interface MWMWatchNavigationState : NSObject
 @property(nonatomic, readonly) BOOL onRoute;
 /// Positions in a row that did not match the route; rebuild the route when it grows.
@@ -41,7 +42,8 @@ NS_SWIFT_NAME(WatchNavigationState) NS_SWIFT_SENDABLE
 /// Builds routes on the watch and guides along them, without the phone. Not thread safe: call it from
 /// one serial queue, not the main one, as building takes up to seconds. It reads the maps of `map`,
 /// which may draw on its own queue at the same time. Sendable to be passed to that queue.
-NS_SWIFT_NAME(WatchRouter) NS_SWIFT_SENDABLE
+NS_SWIFT_NAME(WatchRouter)
+NS_SWIFT_SENDABLE
 @interface MWMWatchRouter : NSObject
 
 - (instancetype)initWithMap:(MWMWatchMap *)map NS_DESIGNATED_INITIALIZER;

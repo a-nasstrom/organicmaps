@@ -167,9 +167,8 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
                                  type:(MWMWatchRouteType)type
 {
   std::shared_ptr<routing::Route> route;
-  RouterResultCode const code =
-      _builder->Build(ToVehicle(type), mercator::FromLatLon(start.latitude, start.longitude),
-                      mercator::FromLatLon(finish.latitude, finish.longitude), route);
+  RouterResultCode const code = _builder->Build(ToVehicle(type), mercator::FromLatLon(start.latitude, start.longitude),
+                                                mercator::FromLatLon(finish.latitude, finish.longitude), route);
   MWMWatchRouteResult const result = ToResult(code);
   if (result == MWMWatchRouteResultSuccess && route)
   {
@@ -193,9 +192,9 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
     points.push_back(mercator::FromLatLon(floats[2 * i], floats[2 * i + 1]));
   if (points.size() < 2)
     return;
-  double const speed = type == MWMWatchRouteTypeCar       ? kCarSpeed
-                       : type == MWMWatchRouteTypeBicycle ? kBicycleSpeed
-                                                          : kPedestrianSpeed;
+  double const speed = type == MWMWatchRouteTypeCar     ? kCarSpeed
+                     : type == MWMWatchRouteTypeBicycle ? kBicycleSpeed
+                                                        : kPedestrianSpeed;
   _follower.emplace(wearable::MakeTrackRoute(points, speed));
   // Tracks have no turns but the finish, which uses the pedestrian kind.
   _type = MWMWatchRouteTypePedestrian;

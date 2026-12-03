@@ -175,12 +175,10 @@ CGImageRef CreateTileImage(cpu_render::DisplayList const & list)
   SetFillColor(context, list.m_backgroundColor);
   CGContextFillRect(context, CGRectMake(0, 0, list.m_tileSizePx, list.m_tileSizePx));
   for (auto const & primitive : list.m_geometry)
-  {
     if (auto const * area = std::get_if<cpu_render::AreaPrimitive>(&primitive))
       DrawArea(context, *area);
     else
       DrawLine(context, std::get<cpu_render::LinePrimitive>(primitive));
-  }
   CGImageRef const image = CGBitmapContextCreateImage(context);
   CGContextRelease(context);
   return image;

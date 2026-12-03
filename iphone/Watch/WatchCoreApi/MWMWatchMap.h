@@ -5,7 +5,8 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /// A track to draw: interleaved latitude and longitude 32-bit floats.
-NS_SWIFT_NAME(WatchMapTrack) NS_SWIFT_SENDABLE
+NS_SWIFT_NAME(WatchMapTrack)
+NS_SWIFT_SENDABLE
 @interface MWMWatchMapTrack : NSObject
 @property(nonatomic, readonly) NSData * latLons;
 @property(nonatomic, readonly) uint32_t argb;
@@ -13,7 +14,8 @@ NS_SWIFT_NAME(WatchMapTrack) NS_SWIFT_SENDABLE
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
-NS_SWIFT_NAME(WatchMapBookmark) NS_SWIFT_SENDABLE
+NS_SWIFT_NAME(WatchMapBookmark)
+NS_SWIFT_SENDABLE
 @interface MWMWatchMapBookmark : NSObject
 @property(nonatomic, readonly) CLLocationCoordinate2D coordinate;
 @property(nonatomic, readonly) uint32_t argb;

@@ -91,8 +91,7 @@ std::unique_ptr<IndexRouter> RouteBuilder::MakeRouter(VehicleType type) const
 
   bool const loadAltitudes = type != VehicleType::Car;
   return std::make_unique<IndexRouter>(type, loadAltitudes, parentGetter, countryFileGetter, countryRectGetter,
-                                       numMwmIds, MakeNumMwmTree(*numMwmIds, info), *m_traffic,
-                                       m_dataSource);
+                                       numMwmIds, MakeNumMwmTree(*numMwmIds, info), *m_traffic, m_dataSource);
 }
 
 RouterResultCode RouteBuilder::Build(VehicleType type, m2::PointD const & start, m2::PointD const & finish,
@@ -111,9 +110,9 @@ RouterResultCode RouteBuilder::Build(VehicleType type, m2::PointD const & start,
 
   m_delegate.Reset();
   RoutesResult result("watch", 0 /* routesId */);
-  RouterResultCode const code = m_router->CalculateRoute(Checkpoints(start, finish), m2::PointD::Zero(),
-                                                         false /* adjustToPrevRoute */, false /* needAlternatives */,
-                                                         m_delegate, result);
+  RouterResultCode const code =
+      m_router->CalculateRoute(Checkpoints(start, finish), m2::PointD::Zero(), false /* adjustToPrevRoute */,
+                               false /* needAlternatives */, m_delegate, result);
   if (code != RouterResultCode::NoError || !result.IsValid())
   {
     LOG(LINFO, ("No route", code));

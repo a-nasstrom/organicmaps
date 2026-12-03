@@ -16,9 +16,9 @@ struct RootScreen: View {
           case .maps: MapsScreen()
           case .phoneMaps: PhoneMapsScreen()
           case .bookmarks: BookmarksScreen()
-          case let .collection(id): CollectionScreen(id: id)
-          case let .bookmark(id, index): BookmarkScreen(collectionId: id, index: index)
-          case let .track(id, index): TrackScreen(collectionId: id, index: index)
+          case .collection(let id): CollectionScreen(id: id)
+          case .bookmark(let id, let index): BookmarkScreen(collectionId: id, index: index)
+          case .track(let id, let index): TrackScreen(collectionId: id, index: index)
           case .phoneBookmarks: PhoneBookmarksScreen()
           }
         }
@@ -100,10 +100,17 @@ struct MapScreen: View {
         }
       }
     }
-    .alert(navigator.errorKey.map(L) ?? "", isPresented: Binding(get: { navigator.errorKey != nil },
-                                                                 set: { if !$0 { navigator.errorKey = nil } })) {
+    .alert(navigator.errorKey.map(L) ?? "", isPresented: isShowingError) {
       Button(L("ok")) {}
     }
+  }
+
+  private var isShowingError: Binding<Bool> {
+    Binding(get: { navigator.errorKey != nil }, set: { isShown in
+      if !isShown {
+        navigator.errorKey = nil
+      }
+    })
   }
 }
 
