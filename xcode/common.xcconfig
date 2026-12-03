@@ -15,6 +15,8 @@ WATCHOS_DEPLOYMENT_TARGET = 10.0
 
 // Supported platforms
 SUPPORTED_PLATFORMS = macosx iphonesimulator iphoneos watchos watchsimulator
+// Lets the libraries build for the platform of the target that depends on them, e.g. the watch app.
+ALLOW_TARGET_PLATFORM_SPECIALIZATION = YES
 
 // Linked frameworks
 OTHER_LDFLAGS[sdk=macosx*] = -framework Cocoa -framework IOKit -framework Network -framework OpenGL -framework QtCore -framework QtGui -framework QtNetwork -framework QtOpenGL -framework QtWidgets -framework CFNetwork
