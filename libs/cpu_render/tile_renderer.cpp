@@ -52,6 +52,10 @@ TextStyle ToTextStyle(drule::CaptionDef const & def, double visualScale)
   return style;
 }
 
+// Hiking and cycling route stripes, points per route, and their depth over the road.
+double constexpr kRelationStripeWidth = 3;
+double constexpr kRelationDepthOffset = 10;
+
 LineStyle ToLineStyle(drule::LineDef const & def, double visualScale)
 {
   LineStyle style;
@@ -177,7 +181,19 @@ public:
     if (m_isCoastline(types) && IsCoveredByCountryMap(f))
       return;
 
-    df::Stylist const s(f, static_cast<uint8_t>(m_zoom), m_params.m_lang, m_params.m_style);
+    feature::GeomType const geomType = f.GetGeomType();
+    // As in drape: roads of hiking and cycling routes take the outdoors rules, so that a route stays
+    // continuous where its roads are hidden in the base style.
+    df::RelationsDrawInfo relations(m_params.m_relations);
+    MapStyle style = m_params.m_style;
+    if (geomType == feature::GeomType::Line && !m_params.m_relations.IsEmpty())
+    {
+      relations.Init(f);
+      if (relations.HasColors())
+        style = MapStyleIsDark(style) ? MapStyleOutdoorsDark : MapStyleOutdoorsLight;
+    }
+
+    df::Stylist const s(f, static_cast<uint8_t>(m_zoom), m_params.m_lang, style);
     bool const hasPointStyle = s.m_symbolRule || s.m_captionRule || s.m_houseNumberRule;
     if (!s.m_areaRule && !hasPointStyle && s.m_lineRules.empty())
       return;
@@ -185,11 +201,10 @@ public:
     if (!m_rect.IsIntersect(f.GetLimitRect(m_dataScale)))
       return;
 
-    feature::GeomType const geomType = f.GetGeomType();
     if (geomType == feature::GeomType::Area)
       ProcessArea(f, s, types);
     else if (!s.m_lineRules.empty())
-      ProcessLine(f, s);
+      ProcessLine(f, s, relations);
     else if (geomType == feature::GeomType::Point)
       AddPointOverlay(f, s, f.GetCenter());
   }
@@ -288,7 +303,7 @@ private:
       AddPointOverlay(f, s, feature::GetCenter(f, m_dataScale));
   }
 
-  void ProcessLine(FeatureType & f, df::Stylist const & s)
+  void ProcessLine(FeatureType & f, df::Stylist const & s, df::RelationsDrawInfo const & relations)
   {
     std::vector<std::vector<m2::PointF>> parts;
     std::vector<m2::PointF> part;
@@ -329,6 +344,7 @@ private:
     if (parts.empty())
       return;
 
+    double topDepth = 0;
     for (drule::LineRule const * rule : s.m_lineRules)
     {
       // Symbols along lines are not supported yet.
@@ -336,12 +352,36 @@ private:
         continue;
       LineStyle const style = ToLineStyle(*rule, m_params.m_visualScale);
       double const depth = GetDepth(f, rule->priority, 0);
+      topDepth = std::max(topDepth, depth);
       for (auto const & points : parts)
         m_items.push_back({depth, LinePrimitive{points, style}});
     }
+    if (relations.HasColors())
+      AddRelationStripes(relations, topDepth, parts);
 
     if (s.m_pathtextRule && s.m_pathtextRule->primary && s.m_captionDescriptor.IsNameExists())
       AddPathText(f, *s.m_pathtextRule, s.m_captionDescriptor.GetMainText(), parts);
+  }
+
+  // A stripe per route color over the road, like drape's rainbow lines. The stripes are nested here
+  // instead of side by side: the outer one is the most frequent color.
+  void AddRelationStripes(df::RelationsDrawInfo const & relations, double roadDepth,
+                          std::vector<std::vector<m2::PointF>> const & parts)
+  {
+    auto const colors = relations.GetColors();
+    float const stripeWidth = static_cast<float>(kRelationStripeWidth * m_params.m_visualScale);
+    for (size_t i = 0; i < colors.size(); ++i)
+    {
+      LineStyle style;
+      style.m_color = colors[i].GetARGB();
+      style.m_width = stripeWidth * static_cast<float>(colors.size() - i);
+      style.m_cap = LineCap::Round;
+      style.m_join = LineJoin::Round;
+      // As in drape: just over the road's own lines.
+      double const depth = roadDepth + kRelationDepthOffset + static_cast<double>(i) / colors.size();
+      for (auto const & points : parts)
+        m_items.push_back({depth, LinePrimitive{points, style}});
+    }
   }
 
   void AddPathText(FeatureType & f, drule::PathTextRule const & rule, std::string const & text,

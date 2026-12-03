@@ -11,7 +11,8 @@ OMIM_ROOT=$(cd "$SCRIPTS/../../.." && pwd)
 LIBS="$OMIM_ROOT/libs"
 
 PRODUCTS=$("$SCRIPTS/build_core.sh" watchsimulator arm64 "$CONFIG" | tail -1)
-CORE=("$LIBS/drape_frontend/stylist.cpp" "$LIBS/cpu_render/tile_renderer.cpp" "$LIBS/cpu_render/overlay_placer.cpp")
+CORE=("$LIBS/drape_frontend/stylist.cpp" "$LIBS/drape_frontend/relations_draw_info.cpp" "$LIBS/drape/color.cpp"
+  "$LIBS/cpu_render/tile_renderer.cpp" "$LIBS/cpu_render/overlay_placer.cpp")
 
 echo "Building cpu_render_tests" >&2
 "$SCRIPTS/compile_for_watch.sh" watchsimulator arm64 "$CONFIG" "$PRODUCTS" "$PRODUCTS/cpu_render_tests" \
@@ -20,6 +21,7 @@ echo "Building wearable_tests" >&2
 "$SCRIPTS/compile_for_watch.sh" watchsimulator arm64 "$CONFIG" "$PRODUCTS" "$PRODUCTS/wearable_tests" \
   "$LIBS/testing/testingmain.cpp" "${CORE[@]}" "$LIBS/wearable/wearable_framework.cpp" \
   "$LIBS/wearable/user_layer.cpp" "$LIBS/wearable/route_builder.cpp" "$LIBS/wearable/route_follower.cpp" \
+  "$LIBS/map/relation_track.cpp" \
   "$LIBS"/wearable/wearable_tests/*.cpp
 
 xcrun simctl boot "$SIMULATOR" 2>/dev/null || true

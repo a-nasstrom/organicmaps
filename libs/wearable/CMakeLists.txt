@@ -9,6 +9,9 @@ set(SRC
   user_layer.hpp
   wearable_framework.cpp
   wearable_framework.hpp
+  # TODO: move the geometry part of relation tracks out of map (docs/WEARABLES.md, seam 9).
+  ${OMIM_ROOT}/libs/map/relation_track.cpp
+  ${OMIM_ROOT}/libs/map/relation_track.hpp
 )
 
 omim_add_library(${PROJECT_NAME} ${SRC})

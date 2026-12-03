@@ -1,5 +1,7 @@
 #include "wearable/route_builder.hpp"
 
+#include "map/relation_track.hpp"
+
 #include "routing/checkpoints.hpp"
 #include "routing/index_router.hpp"
 #include "routing/routing_settings.hpp"
@@ -12,6 +14,8 @@
 #include "traffic/traffic_cache.hpp"
 
 #include "indexer/data_source.hpp"
+#include "indexer/feature.hpp"
+#include "indexer/scales.hpp"
 
 #include "platform/country_file.hpp"
 #include "platform/platform.hpp"
@@ -21,6 +25,10 @@
 #include "base/logging.hpp"
 
 #include "defines.hpp"
+
+#include <algorithm>
+#include <limits>
+#include <map>
 
 namespace wearable
 {
@@ -92,6 +100,79 @@ std::unique_ptr<IndexRouter> RouteBuilder::MakeRouter(VehicleType type) const
   bool const loadAltitudes = type != VehicleType::Car;
   return std::make_unique<IndexRouter>(type, loadAltitudes, parentGetter, countryFileGetter, countryRectGetter,
                                        numMwmIds, MakeNumMwmTree(*numMwmIds, info), *m_traffic, m_dataSource);
+}
+
+std::vector<Trail> RouteBuilder::FindTrails(m2::PointD const & center, double radiusMeters, size_t maxCount)
+{
+  using Type = feature::RouteRelationBase::Type;
+  // Trails without their own color, as in drape.
+  uint32_t constexpr kDefaultColor = 0xFF800080;
+
+  std::map<FeatureID, Trail> trails;
+  m2::RectD const rect = mercator::RectByCenterXYAndSizeInMeters(center, 2 * radiusMeters);
+  m_dataSource.ForEachInRect([&](FeatureType & f)
+  {
+    if (f.GetGeomType() != feature::GeomType::Line || f.GetRelations().empty())
+      return;
+    double distance = std::numeric_limits<double>::max();
+    f.ForEachPoint([&](m2::PointD const & p) { distance = std::min(distance, mercator::DistanceOnEarth(center, p)); },
+                   scales::GetUpperScale());
+    if (distance > radiusMeters)
+      return;
+    for (uint32_t const id : f.GetRelations())
+    {
+      FeatureID const key(f.GetID().m_mwmId, id);
+      if (auto const it = trails.find(key); it != trails.end())
+      {
+        it->second.m_distanceMeters = std::min(it->second.m_distanceMeters, distance);
+        continue;
+      }
+      auto reader = f.ReadRelation(id);
+      Type const type = reader.GetType();
+      if (type != Type::Foot && type != Type::Hiking && type != Type::Bicycle && type != Type::MTB)
+        continue;
+      auto const & relation = reader.GetRel();
+      Trail trail;
+      trail.m_relation = key;
+      trail.m_name = relation.GetDefaultName();
+      if (trail.m_name.empty())
+        trail.m_name = relation.GetRef();
+      trail.m_type = type;
+      auto const color = relation.GetColor();
+      trail.m_color = color == feature::RouteRelationBase::kEmptyColor ? kDefaultColor : color.GetARGB();
+      trail.m_distanceMeters = distance;
+      trails.emplace(key, std::move(trail));
+    }
+  }, rect, scales::GetUpperScale());
+
+  std::vector<Trail> result;
+  result.reserve(trails.size());
+  for (auto & [id, trail] : trails)
+    if (!trail.m_name.empty())
+      result.push_back(std::move(trail));
+  std::sort(result.begin(), result.end(),
+            [](Trail const & l, Trail const & r) { return l.m_distanceMeters < r.m_distanceMeters; });
+  if (result.size() > maxCount)
+    result.resize(maxCount);
+  return result;
+}
+
+std::vector<std::vector<m2::PointD>> RouteBuilder::BuildTrail(FeatureID const & relation)
+{
+  LoadCountries();
+  RelationTrackBuilder builder(m_dataSource, FeatureID(), m_countryInfo.get());
+  auto const data = builder.Build(relation);
+  std::vector<std::vector<m2::PointD>> lines;
+  if (!data)
+    return lines;
+  for (auto const & line : data->m_lines)
+  {
+    auto & points = lines.emplace_back();
+    points.reserve(line.Size());
+    for (auto const & point : line.m_points)
+      points.push_back(point.GetPoint());
+  }
+  return lines;
 }
 
 RouterResultCode RouteBuilder::Build(VehicleType type, m2::PointD const & start, m2::PointD const & finish,

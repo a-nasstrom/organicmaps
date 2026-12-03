@@ -133,6 +133,16 @@ DataSource & WearableFramework::GetDataSource()
   return *m_dataSource;
 }
 
+void WearableFramework::SetTrailsVisible(bool hiking, bool cycling)
+{
+  df::RelationsDrawSettings relations;
+  relations.hiking = hiking;
+  relations.cycling = cycling;
+  relations.dark = MapStyleIsDark(m_params.m_style);
+  m_renderer->SetRelations(relations);
+  ClearOverlays();
+}
+
 void WearableFramework::ClearOverlays()
 {
   m_overlays.clear();

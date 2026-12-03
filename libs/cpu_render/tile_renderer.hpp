@@ -2,6 +2,8 @@
 
 #include "cpu_render/display_list.hpp"
 
+#include "drape_frontend/relations_draw_info.hpp"
+
 #include "indexer/map_style.hpp"
 
 #include "geometry/rect2d.hpp"
@@ -44,11 +46,14 @@ public:
     // World coastlines of the countries this returns true for are skipped above the World zooms, as in
     // drape: the country map has its own, more detailed coastline.
     std::function<bool(std::string_view countryName)> m_isCountryLoaded;
+    // Hiking and cycling routes drawn over their roads as in the main apps; public transport is not.
+    df::RelationsDrawSettings m_relations;
   };
 
   TileRenderer(DataSource const & dataSource, Params params);
 
   uint32_t GetTileSizePx() const;
+  void SetRelations(df::RelationsDrawSettings const & relations) { m_params.m_relations = relations; }
   DisplayList Render(TileKey const & key) const;
 
 private:

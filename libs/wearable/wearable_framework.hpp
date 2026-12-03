@@ -93,6 +93,9 @@ public:
                                            cpu_render::TextMeasurer const & measurer,
                                            std::vector<cpu_render::Overlay> const & userLabels = {});
 
+  // Hiking and cycling routes of the map data drawn over their roads. Tiles must be rendered again.
+  void SetTrailsVisible(bool hiking, bool cycling);
+
   UserLayer & GetUserLayer() { return m_userLayer; }
   UserFrame GetUserFrame(Viewport const & viewport) const;
 

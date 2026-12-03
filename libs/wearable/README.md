@@ -9,7 +9,7 @@ and lower layers. Never on `map` or `drape`.
 
 - `wearable_framework.*`: `WearableFramework`.
 - `user_layer.*`: the route, tracks and bookmarks projected to a frame.
-- `route_builder.*`: routes on the watch with `routing::IndexRouter`.
+- `route_builder.*`: routes on the watch with `routing::IndexRouter`, trails of the map data.
 - `route_follower.*`: guidance along a route or a track.
 - `wearable_tests/`: unit tests.
 - `watch_core_bench/`: feasibility benchmark of the core on watchOS.

@@ -10,7 +10,7 @@ It still compiles `drape_frontend/stylist.cpp` until the stylist moves to `index
 - `display_list.hpp`: the output contract for all platforms: areas and lines in draw order, plus label
   and icon candidates (`Overlay`).
 - `tile_renderer.*`: features of an XYZ tile to a `DisplayList`, following drape's rules for colors,
-  widths, depth order and which features to skip.
+  widths, depth order and which features to skip, and hiking and cycling routes over their roads.
 - `overlay_placer.*`: places the label and icon candidates of all visible tiles in screen space, most
   important first, without overlaps. Text sizes come from the platform's `TextMeasurer`; icon sizes
   from `SymbolAtlas` (`symbols.xml`).

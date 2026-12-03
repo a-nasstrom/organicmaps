@@ -5,8 +5,12 @@
 #include "routing/routing_callbacks.hpp"
 #include "routing/vehicle_mask.hpp"
 
+#include "indexer/feature_decl.hpp"
+#include "indexer/route_relation.hpp"
+
 #include "geometry/point2d.hpp"
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -31,6 +35,16 @@ class TrafficCache;
 
 namespace wearable
 {
+// A hiking, walking or cycling route of the map data (an OSM route relation).
+struct Trail
+{
+  FeatureID m_relation;
+  std::string m_name;  // the name, or the ref when there is no name
+  feature::RouteRelationBase::Type m_type = feature::RouteRelationBase::Type::Hiking;
+  uint32_t m_color = 0;         // ARGB
+  double m_distanceMeters = 0;  // to its nearest road
+};
+
 // Builds routes on the watch with the maps registered in the data source, without the phone.
 // Call Build from one thread at a time, off the UI thread: it takes up to seconds. The data source may
 // be read by the renderer at the same time. Countries data (borders and the countries tree) is loaded
@@ -46,6 +60,11 @@ public:
 
   routing::RouterResultCode Build(routing::VehicleType type, m2::PointD const & start, m2::PointD const & finish,
                                   std::shared_ptr<routing::Route> & route);
+  // Trails with a road within the radius, the nearest first.
+  std::vector<Trail> FindTrails(m2::PointD const & center, double radiusMeters, size_t maxCount);
+  // Lines of the trail in mercator, also from the neighbour maps; empty if it cannot be read.
+  std::vector<std::vector<m2::PointD>> BuildTrail(FeatureID const & relation);
+
   // Stops a build running on another thread; it returns Cancelled.
   void Cancel() { m_delegate.Cancel(); }
 
