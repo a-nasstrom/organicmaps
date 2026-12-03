@@ -1,0 +1,162 @@
+#include "wearable/user_layer.hpp"
+
+#include "geometry/clipping.hpp"
+
+#include <algorithm>
+#include <limits>
+
+namespace wearable
+{
+namespace
+{
+// Sizes in points, multiplied by the visual scale.
+float constexpr kTrackWidth = 3;
+float constexpr kRouteWidth = 5;
+float constexpr kRouteOutlineWidth = 1.5;
+float constexpr kMarkRadius = 5;
+float constexpr kMarkOutlineWidth = 1.5;
+float constexpr kMarkFontSize = 11;
+// Points of a projected line closer than this are dropped.
+float constexpr kMinPointDistancePx = 1;
+
+cpu_render::ColorArgb constexpr kRouteColor = 0xFF2F7CF6;
+cpu_render::ColorArgb constexpr kRouteOutlineColor = 0xFFFFFFFF;
+cpu_render::ColorArgb constexpr kRouteStartColor = 0xFF2F7CF6;
+cpu_render::ColorArgb constexpr kMarkTextColor = 0xFF202020;
+cpu_render::ColorArgb constexpr kMarkHaloColor = 0xFFFFFFFF;
+
+std::string_view constexpr kRouteFinishSymbol = "route-point-finish";
+
+// User labels are placed before any map label.
+int32_t constexpr kRouteFinishPriority = std::numeric_limits<int32_t>::max();
+int32_t constexpr kBookmarkPriority = kRouteFinishPriority - 1;
+
+cpu_render::LineStyle MakeLineStyle(cpu_render::ColorArgb color, float width)
+{
+  cpu_render::LineStyle style;
+  style.m_color = color;
+  style.m_width = width;
+  style.m_cap = cpu_render::LineCap::Round;
+  style.m_join = cpu_render::LineJoin::Round;
+  return style;
+}
+}  // namespace
+
+void UserLayer::SetTracksAndBookmarks(std::vector<UserLine> && tracks, std::vector<UserMark> && bookmarks)
+{
+  m_tracks = std::move(tracks);
+  m_bookmarks = std::move(bookmarks);
+}
+
+void UserLayer::SetRoute(std::vector<m2::PointD> && polyline)
+{
+  m_route = std::move(polyline);
+}
+
+m2::RectD UserLayer::GetBounds() const
+{
+  m2::RectD bounds;
+  if (!m_route.empty())
+  {
+    for (auto const & p : m_route)
+      bounds.Add(p);
+    return bounds;
+  }
+  for (auto const & track : m_tracks)
+    for (auto const & p : track.m_points)
+      bounds.Add(p);
+  for (auto const & mark : m_bookmarks)
+    bounds.Add(mark.m_point);
+  return bounds;
+}
+
+void UserLayer::AddLine(std::vector<m2::PointD> const & points, cpu_render::LineStyle const & style,
+                        m2::RectD const & clipRect, ToScreenFn const & toScreen, UserFrame & frame) const
+{
+  if (points.size() < 2)
+    return;
+
+  std::vector<m2::PointD> path;
+  path.reserve(points.size());
+  m2::RectD bounds;
+  for (size_t i = 0; i < points.size(); ++i)
+  {
+    m2::PointD const p(toScreen(points[i]));
+    if (!path.empty() && i + 1 < points.size() && p.EqualDxDy(path.back(), kMinPointDistancePx))
+      continue;
+    path.push_back(p);
+    bounds.Add(p);
+  }
+  if (path.size() < 2 || !clipRect.IsIntersect(bounds))
+    return;
+
+  auto const addPath = [&](std::vector<m2::PointD> const & part)
+  {
+    auto & line = frame.m_lines.emplace_back();
+    line.m_style = style;
+    line.m_points.reserve(part.size());
+    for (auto const & p : part)
+      line.m_points.emplace_back(static_cast<float>(p.x), static_cast<float>(p.y));
+  };
+
+  if (clipRect.IsRectInside(bounds))
+  {
+    addPath(path);
+    return;
+  }
+  std::vector<m2::SharedSpline> parts;
+  m2::ClipPathByRect(clipRect, path, parts);
+  for (auto const & part : parts)
+    addPath(part->GetPath());
+}
+
+UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScreen) const
+{
+  auto const vs = static_cast<float>(m_visualScale);
+  float const routeWidth = kRouteWidth * vs;
+  float const routeOutlineWidth = routeWidth + 2 * kRouteOutlineWidth * vs;
+  float const markRadius = kMarkRadius * vs;
+
+  m2::RectD clipRect(screen.minX(), screen.minY(), screen.maxX(), screen.maxY());
+  clipRect.Inflate(routeOutlineWidth, routeOutlineWidth);
+
+  UserFrame frame;
+  for (auto const & track : m_tracks)
+    AddLine(track.m_points, MakeLineStyle(track.m_color, kTrackWidth * vs), clipRect, toScreen, frame);
+  AddLine(m_route, MakeLineStyle(kRouteOutlineColor, routeOutlineWidth), clipRect, toScreen, frame);
+  AddLine(m_route, MakeLineStyle(kRouteColor, routeWidth), clipRect, toScreen, frame);
+
+  m2::RectD markRect(screen.minX(), screen.minY(), screen.maxX(), screen.maxY());
+  markRect.Inflate(markRadius, markRadius);
+  auto const addMark = [&](m2::PointD const & point, cpu_render::ColorArgb color)
+  {
+    m2::PointF const center = toScreen(point);
+    if (!markRect.IsPointInside(m2::PointD(center)))
+      return false;
+    frame.m_marks.push_back({center, markRadius, kMarkOutlineWidth * vs, color});
+    return true;
+  };
+
+  for (auto const & mark : m_bookmarks)
+  {
+    if (!addMark(mark.m_point, mark.m_color) || mark.m_name.empty())
+      continue;
+    auto & label = frame.m_labels.emplace_back();
+    label.m_position = frame.m_marks.back().m_center;
+    label.m_text = mark.m_name;
+    label.m_textStyle = {kMarkFontSize * vs, kMarkTextColor, kMarkHaloColor};
+    label.m_textOffsetY = markRadius + kMarkFontSize * vs * 0.7f;
+    label.m_priority = kBookmarkPriority;
+  }
+
+  if (!m_route.empty())
+  {
+    addMark(m_route.front(), kRouteStartColor);
+    auto & finish = frame.m_labels.emplace_back();
+    finish.m_position = toScreen(m_route.back());
+    finish.m_symbol = kRouteFinishSymbol;
+    finish.m_priority = kRouteFinishPriority;
+  }
+  return frame;
+}
+}  // namespace wearable

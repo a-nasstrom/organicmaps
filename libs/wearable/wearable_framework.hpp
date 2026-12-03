@@ -4,6 +4,8 @@
 #include "cpu_render/overlay_placer.hpp"
 #include "cpu_render/tile_renderer.hpp"
 
+#include "wearable/user_layer.hpp"
+
 #include "indexer/map_style.hpp"
 
 #include "geometry/point2d.hpp"
@@ -13,10 +15,10 @@
 #include <list>
 #include <map>
 #include <memory>
-#include <set>
 #include <string>
 #include <vector>
 
+class DataSource;
 class FrozenDataSource;
 
 namespace wearable
@@ -61,6 +63,12 @@ public:
   // Registers every .mwm in the directory and returns how many were registered.
   size_t RegisterMaps(std::string const & dir);
   bool RegisterMap(std::string const & path);
+  // Forgets the map of this file so that it can be deleted.
+  bool DeregisterMap(std::string const & path);
+  // Registered country maps (World maps excluded), by file name without extension.
+  std::vector<std::string> GetCountries() const;
+  // For routing on another thread: the data source is safe to read concurrently.
+  DataSource & GetDataSource();
   // Union of the registered country maps (World maps excluded); empty if there are none.
   m2::RectD GetCountryMapsBounds() const { return m_countryBounds; }
 
@@ -73,22 +81,32 @@ public:
   m2::PointF ToScreen(Viewport const & viewport, m2::PointD const & mercator) const;
   m2::PointD FromScreen(Viewport const & viewport, m2::PointF const & px) const;
   std::vector<VisibleTile> GetVisibleTiles(Viewport const & viewport) const;
+  // The largest zoom at which the rect fits into the screen with a margin; for an empty rect the zoom
+  // of a street.
+  double GetZoomToFit(m2::RectD const & rect, uint32_t widthPx, uint32_t heightPx) const;
 
   // Renders a tile and keeps its overlays for PlaceOverlays.
   cpu_render::DisplayList RenderTile(cpu_render::TileKey const & key);
-  // Labels and icons of the visible tiles that were rendered, placed for this frame. Visible tiles become the
-  // most recently used in the overlay cache.
+  // Labels and icons of the visible tiles that were rendered, placed for this frame after `userLabels`
+  // (screen pixels). Visible tiles become the most recently used in the overlay cache.
   cpu_render::PlacedOverlays PlaceOverlays(Viewport const & viewport, std::vector<VisibleTile> const & tiles,
-                                           cpu_render::TextMeasurer const & measurer);
+                                           cpu_render::TextMeasurer const & measurer,
+                                           std::vector<cpu_render::Overlay> const & userLabels = {});
+
+  UserLayer & GetUserLayer() { return m_userLayer; }
+  UserFrame GetUserFrame(Viewport const & viewport) const;
 
 private:
   void CacheOverlays(cpu_render::TileKey const & key, std::vector<cpu_render::Overlay> && overlays);
+  void ClearOverlays();
 
   Params m_params;
   std::unique_ptr<FrozenDataSource> m_dataSource;
   std::unique_ptr<cpu_render::TileRenderer> m_renderer;
-  std::set<std::string, std::less<>> m_countries;
+  // Registered country maps (World maps excluded) and their bounds.
+  std::map<std::string, m2::RectD, std::less<>> m_countries;
   m2::RectD m_countryBounds;
+  UserLayer m_userLayer;
   cpu_render::SymbolAtlas m_symbols;
 
   // LRU: the most recently rendered tile goes to the front.

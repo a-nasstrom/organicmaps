@@ -1,12 +1,16 @@
 # wearable
 
 Application facade for watches: local maps, viewport to tiles, tile rendering, the label cache and
-label placement per frame, later routing. The API that watch bridges (ObjC++ on watchOS, JNI on
-Wear OS) call.
+label placement per frame, the route, tracks and bookmarks, routing and guidance. The API that watch
+bridges (ObjC++ on watchOS, JNI on Wear OS) call.
 
-Depends on `cpu_render`, `indexer`, `platform` and lower layers. Never on `map` or `drape`.
+Depends on `cpu_render`, `routing`, `storage` (country borders and tree only), `indexer`, `platform`
+and lower layers. Never on `map` or `drape`.
 
 - `wearable_framework.*`: `WearableFramework`.
+- `user_layer.*`: the route, tracks and bookmarks projected to a frame.
+- `route_builder.*`: routes on the watch with `routing::IndexRouter`.
+- `route_follower.*`: guidance along a route or a track.
 - `wearable_tests/`: unit tests.
 - `watch_core_bench/`: feasibility benchmark of the core on watchOS.
 

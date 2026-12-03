@@ -1,0 +1,96 @@
+#include "testing/testing.hpp"
+
+#include "wearable/user_layer.hpp"
+
+namespace user_layer_tests
+{
+using namespace wearable;
+
+// One mercator unit is one pixel; the screen is 100x100 pixels.
+m2::RectF const kScreen(0, 0, 100, 100);
+m2::PointF ToScreen(m2::PointD const & p)
+{
+  return {static_cast<float>(p.x), static_cast<float>(p.y)};
+}
+
+UNIT_TEST(UserLayer_Empty)
+{
+  UserLayer const layer(2);
+  TEST(layer.IsEmpty(), ());
+  TEST(layer.GetBounds().IsEmptyInterior(), ());
+  auto const frame = layer.Project(kScreen, ToScreen);
+  TEST(frame.m_lines.empty() && frame.m_marks.empty() && frame.m_labels.empty(), ());
+}
+
+UNIT_TEST(UserLayer_Route)
+{
+  UserLayer layer(2);
+  layer.SetRoute({{10, 10}, {50, 10}, {50, 50}});
+  TEST(!layer.IsEmpty(), ());
+  TEST_EQUAL(layer.GetBounds(), m2::RectD(10, 10, 50, 50), ());
+
+  auto const frame = layer.Project(kScreen, ToScreen);
+  // The outline under the route.
+  TEST_EQUAL(frame.m_lines.size(), 2, ());
+  TEST_GREATER(frame.m_lines[0].m_style.m_width, frame.m_lines[1].m_style.m_width, ());
+  TEST_EQUAL(frame.m_lines[1].m_points.size(), 3, ());
+  // The start mark and the finish flag.
+  TEST_EQUAL(frame.m_marks.size(), 1, ());
+  TEST(frame.m_marks[0].m_center.EqualDxDy({10, 10}, 1e-5f), ());
+  TEST_EQUAL(frame.m_labels.size(), 1, ());
+  TEST_EQUAL(frame.m_labels[0].m_symbol, "route-point-finish", ());
+  TEST(frame.m_labels[0].m_position.EqualDxDy({50, 50}, 1e-5f), ());
+
+  layer.SetRoute({});
+  TEST(layer.IsEmpty(), ());
+}
+
+UNIT_TEST(UserLayer_ClipsLines)
+{
+  UserLayer layer(1);
+  // Crosses the screen from far left to far right, then goes far down outside it.
+  layer.SetTracksAndBookmarks({{{{-1000, 50}, {1000, 50}, {1000, 1000}}, 0xFFFF0000}}, {});
+  auto frame = layer.Project(kScreen, ToScreen);
+  TEST_EQUAL(frame.m_lines.size(), 1, ());
+  m2::RectF bounds;
+  for (auto const & p : frame.m_lines[0].m_points)
+    bounds.Add(p);
+  TEST_LESS(bounds.SizeX(), 200, (bounds));
+  TEST_ALMOST_EQUAL_ABS(bounds.minY(), 50.0f, 1e-3f, ());
+  TEST_ALMOST_EQUAL_ABS(bounds.maxY(), 50.0f, 1e-3f, ());
+  TEST_EQUAL(frame.m_lines[0].m_style.m_color, 0xFFFF0000, ());
+
+  // Entirely outside the screen.
+  layer.SetTracksAndBookmarks({{{{-1000, -1000}, {-500, -1000}}, 0xFFFF0000}}, {});
+  frame = layer.Project(kScreen, ToScreen);
+  TEST(frame.m_lines.empty(), ());
+}
+
+UNIT_TEST(UserLayer_DropsClosePoints)
+{
+  UserLayer layer(1);
+  layer.SetTracksAndBookmarks({{{{10, 10}, {10.2, 10.2}, {10.4, 10.4}, {20, 20}, {20.1, 20.1}}, 0xFFFF0000}}, {});
+  auto const frame = layer.Project(kScreen, ToScreen);
+  TEST_EQUAL(frame.m_lines.size(), 1, ());
+  // The first and the last points are kept.
+  TEST_EQUAL(frame.m_lines[0].m_points.size(), 3, (frame.m_lines[0].m_points));
+  TEST(frame.m_lines[0].m_points.back().EqualDxDy({20.1f, 20.1f}, 1e-5f), ());
+}
+
+UNIT_TEST(UserLayer_Bookmarks)
+{
+  UserLayer layer(2);
+  layer.SetTracksAndBookmarks({}, {{{20, 30}, 0xFF00FF00, "Home"}, {{40, 40}, 0xFF0000FF, ""}, {{500, 500}, 0, "Far"}});
+  TEST_EQUAL(layer.GetBounds(), m2::RectD(20, 30, 500, 500), ());
+
+  auto const frame = layer.Project(kScreen, ToScreen);
+  TEST_EQUAL(frame.m_marks.size(), 2, ());
+  TEST_EQUAL(frame.m_marks[0].m_color, 0xFF00FF00, ());
+  TEST_GREATER(frame.m_marks[0].m_outlineWidth, 0, ());
+  // Only named bookmarks on the screen get labels, below the mark.
+  TEST_EQUAL(frame.m_labels.size(), 1, ());
+  TEST_EQUAL(frame.m_labels[0].m_text, "Home", ());
+  TEST(frame.m_labels[0].m_symbol.empty(), ());
+  TEST_GREATER(frame.m_labels[0].m_textOffsetY, frame.m_marks[0].m_radius, ());
+}
+}  // namespace user_layer_tests

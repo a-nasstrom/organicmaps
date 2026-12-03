@@ -41,6 +41,24 @@ UNIT_TEST(WearableFramework_ViewportMath)
   TEST_EQUAL(WearableFramework::ClampZoom(25), WearableFramework::kMaxZoom, ());
 }
 
+UNIT_TEST(WearableFramework_ZoomToFit)
+{
+  WearableFramework framework({});
+  m2::PointD const center = mercator::FromLatLon(53.9, 27.56);
+  m2::RectD const rect = mercator::RectByCenterXYAndSizeInMeters(center, 1000);
+  double const zoom = framework.GetZoomToFit(rect, 400, 480);
+  // The rect fits at this zoom and does not at the next one.
+  Viewport viewport{center, zoom, 400, 480};
+  m2::RectF const screen(0, 0, 400, 480);
+  TEST(screen.IsPointInside(framework.ToScreen(viewport, {rect.minX(), rect.minY()})), (zoom));
+  TEST(screen.IsPointInside(framework.ToScreen(viewport, {rect.maxX(), rect.maxY()})), (zoom));
+  viewport.m_zoom = zoom + 1;
+  TEST(!screen.IsPointInside(framework.ToScreen(viewport, {rect.maxX(), rect.maxY()})), (zoom));
+
+  TEST_EQUAL(framework.GetZoomToFit(m2::RectD(center, center), 400, 480), 16, ());
+  TEST_EQUAL(framework.GetZoomToFit(mercator::Bounds::FullRect(), 400, 480), WearableFramework::kMinZoom, ());
+}
+
 UNIT_TEST(WearableFramework_VisibleTiles)
 {
   WearableFramework framework({});
@@ -86,5 +104,26 @@ UNIT_TEST(WearableFramework_RenderAndPlace)
     TEST(framework.GetSymbolAtlas().Find(symbol.m_name), (symbol.m_name));
   for (auto const & text : placed.m_texts)
     TEST(m2::RectF(0, 0, 416, 496).IsPointInside(text.m_center), (text.m_text, text.m_center));
+
+  // A bookmark in the center wins over the map labels there.
+  framework.GetUserLayer().SetTracksAndBookmarks({}, {{center, 0xFFFF0000, "Bookmark"}});
+  auto const user = framework.GetUserFrame(viewport);
+  TEST_EQUAL(user.m_marks.size(), 1, ());
+  TEST(user.m_marks[0].m_center.EqualDxDy({208, 248}, 1e-2f), (user.m_marks[0].m_center));
+  auto const withUser = framework.PlaceOverlays(viewport, tiles, measurer, user.m_labels);
+  TEST(!withUser.m_texts.empty(), ());
+  TEST_EQUAL(withUser.m_texts.front().m_text, "Bookmark", ());
+}
+
+UNIT_TEST(WearableFramework_DeregisterMap)
+{
+  WearableFramework framework({});
+  std::string const path = base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm");
+  TEST(framework.RegisterMap(path), ());
+  TEST(!framework.GetCountryMapsBounds().IsEmptyInterior(), ());
+  TEST(framework.DeregisterMap(path), ());
+  TEST(framework.GetCountryMapsBounds().IsEmptyInterior(), ());
+  TEST(!framework.DeregisterMap(path), ());
+  TEST(framework.RegisterMap(path), ());
 }
 }  // namespace wearable_framework_tests

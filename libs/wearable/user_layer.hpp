@@ -1,0 +1,79 @@
+#pragma once
+
+#include "cpu_render/display_list.hpp"
+
+#include "geometry/point2d.hpp"
+#include "geometry/rect2d.hpp"
+
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace wearable
+{
+// A track in mercator.
+struct UserLine
+{
+  std::vector<m2::PointD> m_points;
+  cpu_render::ColorArgb m_color = 0;
+};
+
+// A bookmark in mercator.
+struct UserMark
+{
+  m2::PointD m_point;
+  cpu_render::ColorArgb m_color = 0;
+  std::string m_name;
+};
+
+// Tracks, bookmarks and the route of one frame in screen pixels, in draw order. Drawn over the map
+// tiles; the labels go to the overlay placer before the map labels.
+struct UserFrame
+{
+  struct Line
+  {
+    std::vector<m2::PointF> m_points;
+    cpu_render::LineStyle m_style;
+  };
+
+  struct Mark
+  {
+    m2::PointF m_center;
+    float m_radius = 0;
+    float m_outlineWidth = 0;  // white ring around the mark
+    cpu_render::ColorArgb m_color = 0;
+  };
+
+  std::vector<Line> m_lines;
+  std::vector<Mark> m_marks;
+  std::vector<cpu_render::Overlay> m_labels;
+};
+
+// What the user put on the map: tracks and bookmarks from the phone and the route.
+class UserLayer
+{
+public:
+  using ToScreenFn = std::function<m2::PointF(m2::PointD const &)>;
+
+  explicit UserLayer(double visualScale) : m_visualScale(visualScale) {}
+
+  void SetTracksAndBookmarks(std::vector<UserLine> && tracks, std::vector<UserMark> && bookmarks);
+  // An empty polyline clears the route.
+  void SetRoute(std::vector<m2::PointD> && polyline);
+  std::vector<m2::PointD> const & GetRoute() const { return m_route; }
+  // Bounds of the route, or of tracks and bookmarks when there is no route; empty when both are empty.
+  m2::RectD GetBounds() const;
+  bool IsEmpty() const { return m_route.empty() && m_tracks.empty() && m_bookmarks.empty(); }
+
+  UserFrame Project(m2::RectF const & screen, ToScreenFn const & toScreen) const;
+
+private:
+  void AddLine(std::vector<m2::PointD> const & points, cpu_render::LineStyle const & style, m2::RectD const & clipRect,
+               ToScreenFn const & toScreen, UserFrame & frame) const;
+
+  double m_visualScale;
+  std::vector<UserLine> m_tracks;
+  std::vector<UserMark> m_bookmarks;
+  std::vector<m2::PointD> m_route;
+};
+}  // namespace wearable

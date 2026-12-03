@@ -43,6 +43,7 @@ double GetPxPerUnit(double tileSizePx, double zoom)
 WearableFramework::WearableFramework(Params const & params)
   : m_params(params)
   , m_dataSource(std::make_unique<FrozenDataSource>())
+  , m_userLayer(params.m_visualScale)
 {
   Transliteration::Instance().Init(GetPlatform().ResourcesDir());
   // Loads the current style family and the outdoors one, which hiking and cycling routes use.
@@ -92,13 +93,50 @@ bool WearableFramework::RegisterMap(std::string const & path)
   base::GetNameWithoutExt(name);
   if (name != WORLD_FILE_NAME && name != WORLD_COASTS_FILE_NAME)
   {
-    m_countries.insert(name);
-    m_countryBounds.Add(m_dataSource->GetMwmHandleById(id).GetValue()->GetHeader().GetBounds());
+    m2::RectD const bounds = m_dataSource->GetMwmHandleById(id).GetValue()->GetHeader().GetBounds();
+    m_countries[name] = bounds;
+    m_countryBounds.Add(bounds);
   }
   // Tiles rendered before may lack this map.
+  ClearOverlays();
+  return true;
+}
+
+bool WearableFramework::DeregisterMap(std::string const & path)
+{
+  std::string name = path;
+  base::GetNameFromFullPath(name);
+  base::GetNameWithoutExt(name);
+  if (!m_dataSource->DeregisterMap(platform::CountryFile(name)))
+    return false;
+  if (m_countries.erase(name))
+  {
+    m_countryBounds.MakeEmpty();
+    for (auto const & [country, bounds] : m_countries)
+      m_countryBounds.Add(bounds);
+  }
+  ClearOverlays();
+  return true;
+}
+
+std::vector<std::string> WearableFramework::GetCountries() const
+{
+  std::vector<std::string> countries;
+  countries.reserve(m_countries.size());
+  for (auto const & [name, bounds] : m_countries)
+    countries.push_back(name);
+  return countries;
+}
+
+DataSource & WearableFramework::GetDataSource()
+{
+  return *m_dataSource;
+}
+
+void WearableFramework::ClearOverlays()
+{
   m_overlays.clear();
   m_overlayOrder.clear();
-  return true;
 }
 
 float WearableFramework::GetSymbolScale() const
@@ -123,6 +161,20 @@ m2::PointD WearableFramework::FromScreen(Viewport const & viewport, m2::PointF c
   double const k = GetPxPerUnit(GetTileSizePx(), viewport.m_zoom);
   return {viewport.m_center.x + (px.x - viewport.m_widthPx / 2.0) / k,
           viewport.m_center.y - (px.y - viewport.m_heightPx / 2.0) / k};
+}
+
+double WearableFramework::GetZoomToFit(m2::RectD const & rect, uint32_t widthPx, uint32_t heightPx) const
+{
+  // Share of the screen the rect takes: the round watch screen and the buttons hide the corners.
+  double constexpr kFill = 0.7;
+  double constexpr kStreetZoom = 16;
+  double const tileSizePx = GetTileSizePx();
+  double zoom = kStreetZoom;
+  if (rect.SizeX() > 0)
+    zoom = std::log2(kFill * widthPx * mercator::Bounds::kRangeX / (tileSizePx * rect.SizeX()));
+  if (rect.SizeY() > 0)
+    zoom = std::min(zoom, std::log2(kFill * heightPx * mercator::Bounds::kRangeY / (tileSizePx * rect.SizeY())));
+  return ClampZoom(std::min(zoom, kStreetZoom + 1));
 }
 
 std::vector<VisibleTile> WearableFramework::GetVisibleTiles(Viewport const & viewport) const
@@ -178,9 +230,12 @@ void WearableFramework::CacheOverlays(cpu_render::TileKey const & key, std::vect
 
 cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Viewport const & viewport,
                                                             std::vector<VisibleTile> const & tiles,
-                                                            cpu_render::TextMeasurer const & measurer)
+                                                            cpu_render::TextMeasurer const & measurer,
+                                                            std::vector<cpu_render::Overlay> const & userLabels)
 {
   std::vector<cpu_render::OverlaySource> sources;
+  if (!userLabels.empty())
+    sources.push_back({&userLabels, 1, {0, 0}});
   for (auto const & tile : tiles)
   {
     auto const it = m_overlays.find(tile.m_key);
@@ -193,5 +248,11 @@ cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Viewport const & vie
   }
   m2::RectF const screen(0, 0, static_cast<float>(viewport.m_widthPx), static_cast<float>(viewport.m_heightPx));
   return cpu_render::OverlayPlacer(measurer, m_symbols, GetSymbolScale()).Place(sources, screen);
+}
+
+UserFrame WearableFramework::GetUserFrame(Viewport const & viewport) const
+{
+  m2::RectF const screen(0, 0, static_cast<float>(viewport.m_widthPx), static_cast<float>(viewport.m_heightPx));
+  return m_userLayer.Project(screen, [&](m2::PointD const & p) { return ToScreen(viewport, p); });
 }
 }  // namespace wearable
