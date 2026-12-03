@@ -11,9 +11,10 @@ FRAMEWORK_SEARCH_PATHS[sdk=macosx*] = $(QT_PATH)/lib
 IPHONEOS_DEPLOYMENT_TARGET = 15.0
 // The minimum version that properly supports Qt6's std::filesystem for C++17
 MACOSX_DEPLOYMENT_TARGET = 10.15
+WATCHOS_DEPLOYMENT_TARGET = 10.0
 
 // Supported platforms
-SUPPORTED_PLATFORMS = macosx iphonesimulator iphoneos
+SUPPORTED_PLATFORMS = macosx iphonesimulator iphoneos watchos watchsimulator
 
 // Linked frameworks
 OTHER_LDFLAGS[sdk=macosx*] = -framework Cocoa -framework IOKit -framework Network -framework OpenGL -framework QtCore -framework QtGui -framework QtNetwork -framework QtOpenGL -framework QtWidgets -framework CFNetwork
@@ -102,6 +103,7 @@ TARGETED_DEVICE_FAMILY = 1,2
 VALID_ARCHS = arm64
 VALID_ARCHS[sdk=iphonesimulator*] = x86_64 arm64
 VALID_ARCHS[sdk=macosx*] = x86_64 arm64
+VALID_ARCHS[sdk=watchos*] = arm64 arm64_32
 
 // Static analyzer options.
 CLANG_ANALYZER_GCD_PERFORMANCE = YES

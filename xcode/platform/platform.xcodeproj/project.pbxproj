@@ -814,6 +814,16 @@
 					secure_storage_qt.cpp,
 					platform_qt.cpp,
 				);
+				"EXCLUDED_SOURCE_FILE_NAMES[sdk=watchos*]" = (
+					platform_mac.mm,
+					secure_storage_qt.cpp,
+					platform_qt.cpp,
+				);
+				"EXCLUDED_SOURCE_FILE_NAMES[sdk=watchsimulator*]" = (
+					platform_mac.mm,
+					secure_storage_qt.cpp,
+					platform_qt.cpp,
+				);
 				"EXCLUDED_SOURCE_FILE_NAMES[sdk=macosx*]" = (
 					"ios_*",
 					platform_ios.mm,
@@ -850,6 +860,16 @@
 					platform_qt.cpp,
 				);
 				"EXCLUDED_SOURCE_FILE_NAMES[sdk=iphonesimulator*]" = (
+					platform_mac.mm,
+					secure_storage_qt.cpp,
+					platform_qt.cpp,
+				);
+				"EXCLUDED_SOURCE_FILE_NAMES[sdk=watchos*]" = (
+					platform_mac.mm,
+					secure_storage_qt.cpp,
+					platform_qt.cpp,
+				);
+				"EXCLUDED_SOURCE_FILE_NAMES[sdk=watchsimulator*]" = (
 					platform_mac.mm,
 					secure_storage_qt.cpp,
 					platform_qt.cpp,
