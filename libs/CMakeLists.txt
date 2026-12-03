@@ -1,5 +1,6 @@
 add_subdirectory(base)
 add_subdirectory(coding)
+add_subdirectory(cpu_render)
 add_subdirectory(descriptions)
 add_subdirectory(drape)
 add_subdirectory(drape_frontend)

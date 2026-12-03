@@ -1,53 +1,50 @@
 #pragma once
 
 #include "geometry/point2d.hpp"
+#include "geometry/rect2d.hpp"
 
 #include <cstdint>
 #include <string>
+#include <variant>
 #include <vector>
 
-// Output of the CPU renderer and the contract with every platform backend (see docs/WEARABLES.md).
-// Plain data only: no platform types, no virtual calls, so it can be replayed by a C++ Canvas or
-// flattened into a buffer for JNI.
 namespace cpu_render
 {
-// 0xAARRGGBB, already resolved from the drules palette for the active style variant.
+// 0xAARRGGBB, alpha 255 is opaque.
 using ColorArgb = uint32_t;
 
 enum class LineCap : uint8_t
 {
   Butt,
   Round,
-  Square
+  Square,
 };
 
 enum class LineJoin : uint8_t
 {
   Miter,
   Round,
-  Bevel
+  Bevel,
 };
 
 struct LineStyle
 {
   ColorArgb m_color = 0;
-  float m_width = 1.0f;  // In tile pixels, visual scale applied.
+  float m_width = 1;
+  // On/off lengths in pixels, empty for a solid line.
   std::vector<float> m_dashes;
-  LineCap m_cap = LineCap::Butt;
+  LineCap m_cap = LineCap::Round;
   LineJoin m_join = LineJoin::Round;
 };
 
-// Coordinates of all primitives are in tile pixels, origin at the top-left corner of the tile.
-// Primitives may extend outside the tile; the backend clips.
-
-// Areas are stored in .mwm as triangles. The backend fills all triangles of one area as a single
-// path with nonzero winding, so anti-aliasing does not show seams between triangles.
 struct AreaPrimitive
 {
-  std::vector<m2::PointF> m_triangles;  // Size is a multiple of 3.
+  // Triangle list (size is a multiple of 3). All triangles of one area are filled as one nonzero-winding
+  // path so that anti-aliasing shows no seams between them.
+  std::vector<m2::PointF> m_triangles;
   ColorArgb m_fillColor = 0;
-  std::string m_pattern;  // Empty for solid fill, otherwise a pattern name from drules.
-  bool m_hasOutline = false;
+  // Outline as independent segments (pairs of points); empty when the area has no outline.
+  std::vector<m2::PointF> m_outlineSegments;
   LineStyle m_outline;
 };
 
@@ -57,33 +54,42 @@ struct LinePrimitive
   LineStyle m_style;
 };
 
-// Icons are referenced by name from data/symbols; the platform loads its own copy of the bitmaps.
-struct SymbolPrimitive
-{
-  m2::PointF m_position;
-  std::string m_name;
-};
+using GeometryPrimitive = std::variant<AreaPrimitive, LinePrimitive>;
 
-// Labels arrive already placed: collisions are resolved in C++ with sizes from a TextMeasurer.
-struct LabelPrimitive
+struct TextStyle
 {
-  m2::PointF m_position;  // Center of the text box.
-  std::string m_text;     // UTF-8.
-  float m_fontSize = 12.0f;
-  bool m_isBold = false;
+  float m_fontSize = 0;  // pixels
   ColorArgb m_color = 0;
-  ColorArgb m_haloColor = 0;  // Transparent means no halo.
+  ColorArgb m_haloColor = 0;  // alpha 0 means no halo
 };
 
-// Draw order: all areas, then lines, then symbols, then labels. Within each vector the order is the
-// drules depth order, so a backend just iterates.
+// A label or icon candidate. Overlays are not drawn by tiles: they are placed per frame in screen space
+// (see OverlayPlacer), so labels stay upright, are not cut at tile edges and do not overlap.
+struct Overlay
+{
+  m2::PointF m_position;  // tile pixels
+  std::string m_symbol;   // name in the symbols atlas, may be empty
+  std::string m_text;
+  std::string m_auxText;  // optional second line
+  TextStyle m_textStyle;
+  TextStyle m_auxTextStyle;
+  float m_textOffsetY = 0;  // pixels below the icon center when there is an icon
+  // Text along a line segment: m_position is the segment middle, m_angle is its direction in radians
+  // (already turned to be readable) and m_pathLength limits the text width.
+  bool m_isPathText = false;
+  float m_angle = 0;
+  float m_pathLength = 0;
+  int32_t m_priority = 0;  // higher is placed first
+  uint8_t m_rank = 0;
+};
+
+// Everything one tile needs, in tile pixel coordinates (origin top left, y down).
 struct DisplayList
 {
   uint32_t m_tileSizePx = 0;
   ColorArgb m_backgroundColor = 0;
-  std::vector<AreaPrimitive> m_areas;
-  std::vector<LinePrimitive> m_lines;
-  std::vector<SymbolPrimitive> m_symbols;
-  std::vector<LabelPrimitive> m_labels;
+  // Already in draw order.
+  std::vector<GeometryPrimitive> m_geometry;
+  std::vector<Overlay> m_overlays;
 };
 }  // namespace cpu_render

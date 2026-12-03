@@ -1,0 +1,148 @@
+#include "testing/testing.hpp"
+
+#include "cpu_render/overlay_placer.hpp"
+
+#include <string>
+#include <vector>
+
+namespace overlay_placer_tests
+{
+using namespace cpu_render;
+
+// Every character is half the font size wide, a line is one font size high.
+class FakeMeasurer : public TextMeasurer
+{
+public:
+  m2::PointF Measure(std::string const & text, float fontSize) const override
+  {
+    return {fontSize * 0.5f * text.size(), fontSize};
+  }
+};
+
+std::string_view constexpr kAtlasXml = R"(<!DOCTYPE skin>
+<root>
+ <file height="64" width="64">
+  <symbol maxX="20" maxY="20" minX="0" minY="0" name="cafe"/>
+  <symbol maxX="60" maxY="30" minX="20" minY="0" name="wide"/>
+  <symbol minX="1" name="broken"/>
+ </file>
+</root>)";
+
+Overlay MakeLabel(m2::PointF const & position, std::string const & text, int32_t priority)
+{
+  Overlay overlay;
+  overlay.m_position = position;
+  overlay.m_text = text;
+  overlay.m_textStyle.m_fontSize = 10;
+  overlay.m_priority = priority;
+  return overlay;
+}
+
+PlacedOverlays Place(std::vector<Overlay> const & overlays, float scale = 1, m2::PointF offset = {})
+{
+  static FakeMeasurer const measurer;
+  static SymbolAtlas const atlas = []
+  {
+    SymbolAtlas a;
+    TEST(a.Load(kAtlasXml), ());
+    return a;
+  }();
+  return OverlayPlacer(measurer, atlas, 1).Place({{&overlays, scale, offset}}, m2::RectF(0, 0, 200, 200));
+}
+
+UNIT_TEST(SymbolAtlas_Load)
+{
+  SymbolAtlas atlas;
+  TEST(atlas.Load(kAtlasXml), ());
+  TEST_EQUAL(atlas.GetSymbolsCount(), 2, ());
+  auto const * wide = atlas.Find("wide");
+  TEST(wide, ());
+  TEST_EQUAL(*wide, m2::RectF(20, 0, 60, 30), ());
+  TEST(!atlas.Find("broken"), ());
+  TEST(!atlas.Find("missing"), ());
+  TEST(!SymbolAtlas().Load("<root/>"), ());
+}
+
+UNIT_TEST(OverlayPlacer_HigherPriorityWins)
+{
+  // Both labels are 40x10 and overlap; the more important one is listed last.
+  auto const placed = Place({MakeLabel({100, 100}, "Minor!!!", 1), MakeLabel({105, 102}, "Major!!!", 5)});
+  TEST_EQUAL(placed.m_texts.size(), 1, ());
+  TEST_EQUAL(placed.m_texts[0].m_text, "Major!!!", ());
+  TEST_EQUAL(placed.m_texts[0].m_center, m2::PointF(105, 102), ());
+}
+
+UNIT_TEST(OverlayPlacer_SeparateLabelsAndOffscreen)
+{
+  auto const placed =
+      Place({MakeLabel({50, 50}, "One", 1), MakeLabel({150, 150}, "Two", 1), MakeLabel({250, 50}, "Off", 9)});
+  TEST_EQUAL(placed.m_texts.size(), 2, ());
+}
+
+UNIT_TEST(OverlayPlacer_TileTransform)
+{
+  // A tile drawn at twice its size with its origin at (10, 20).
+  auto const placed = Place({MakeLabel({40, 30}, "Label", 1)}, 2, {10, 20});
+  TEST_EQUAL(placed.m_texts.size(), 1, ());
+  TEST_EQUAL(placed.m_texts[0].m_center, m2::PointF(90, 80), ());
+}
+
+UNIT_TEST(OverlayPlacer_IconWithCaption)
+{
+  Overlay poi = MakeLabel({100, 100}, "Cafe", 3);
+  poi.m_symbol = "cafe";
+  poi.m_textOffsetY = 1;
+  auto placed = Place({poi});
+  TEST_EQUAL(placed.m_symbols.size(), 1, ());
+  TEST_EQUAL(placed.m_symbols[0].m_rect, m2::RectF(90, 90, 110, 110), ());
+  TEST_EQUAL(placed.m_texts.size(), 1, ());
+  // Under the icon: icon bottom 110 + offset 1 + half of the text height 5.
+  TEST_EQUAL(placed.m_texts[0].m_center, m2::PointF(100, 116), ());
+
+  // A more important label covers the caption but not the icon: the icon stays without its caption.
+  placed = Place({poi, MakeLabel({100, 120}, "Street", 10)});
+  TEST_EQUAL(placed.m_symbols.size(), 1, ());
+  TEST_EQUAL(placed.m_texts.size(), 1, ());
+  TEST_EQUAL(placed.m_texts[0].m_text, "Street", ());
+
+  // Unknown icons are dropped, the caption is centered on the point.
+  poi.m_symbol = "missing";
+  placed = Place({poi});
+  TEST(placed.m_symbols.empty(), ());
+  TEST_EQUAL(placed.m_texts.size(), 1, ());
+  TEST_EQUAL(placed.m_texts[0].m_center, m2::PointF(100, 101), ());
+}
+
+UNIT_TEST(OverlayPlacer_AuxTextIsOptional)
+{
+  Overlay town = MakeLabel({100, 100}, "Town", 5);
+  town.m_auxText = "Gorad";
+  town.m_auxTextStyle.m_fontSize = 8;
+  auto placed = Place({town});
+  TEST_EQUAL(placed.m_texts.size(), 2, ());
+  TEST_EQUAL(placed.m_texts[1].m_center, m2::PointF(100, 109), ());
+
+  // A more important label covers the second line only.
+  placed = Place({town, MakeLabel({100, 113}, "X", 9)});
+  TEST_EQUAL(placed.m_texts.size(), 2, ());
+  TEST_EQUAL(placed.m_texts[0].m_text, "X", ());
+  TEST_EQUAL(placed.m_texts[1].m_text, "Town", ());
+}
+
+UNIT_TEST(OverlayPlacer_PathText)
+{
+  Overlay road = MakeLabel({100, 100}, "Road", 1);
+  road.m_isPathText = true;
+  road.m_angle = 0.3f;
+  road.m_pathLength = 30;
+  auto placed = Place({road});
+  TEST_EQUAL(placed.m_texts.size(), 1, ());
+  TEST_EQUAL(placed.m_texts[0].m_angle, 0.3f, ());
+
+  // The text (20 pixels wide) does not fit the part of the road.
+  road.m_pathLength = 15;
+  TEST(Place({road}).m_texts.empty(), ());
+  // It fits when the tile is drawn bigger.
+  TEST_EQUAL(Place({road}, 1.5f).m_texts.size(), 1, ());
+}
+}  // namespace overlay_placer_tests

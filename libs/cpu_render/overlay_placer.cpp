@@ -1,0 +1,194 @@
+#include "cpu_render/overlay_placer.hpp"
+
+#include "base/string_utils.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <tuple>
+
+namespace cpu_render
+{
+namespace
+{
+// Free space around every placed overlay, pixels.
+float constexpr kPaddingPx = 2;
+
+std::string_view GetAttribute(std::string_view tag, std::string_view name)
+{
+  std::string const key = std::string(name) + "=\"";
+  size_t const begin = tag.find(key);
+  if (begin == std::string_view::npos)
+    return {};
+  size_t const valueBegin = begin + key.size();
+  size_t const end = tag.find('"', valueBegin);
+  if (end == std::string_view::npos)
+    return {};
+  return tag.substr(valueBegin, end - valueBegin);
+}
+
+m2::RectF MakeRect(m2::PointF const & center, m2::PointF const & size)
+{
+  return {center.x - size.x / 2, center.y - size.y / 2, center.x + size.x / 2, center.y + size.y / 2};
+}
+
+// Axis-aligned bounds of a rotated rect.
+m2::PointF RotatedSize(m2::PointF const & size, float angle)
+{
+  float const c = std::abs(std::cos(angle));
+  float const s = std::abs(std::sin(angle));
+  return {size.x * c + size.y * s, size.x * s + size.y * c};
+}
+
+class Collisions
+{
+public:
+  bool Intersects(m2::RectF const & rect) const
+  {
+    return std::any_of(m_rects.begin(), m_rects.end(), [&](m2::RectF const & r) { return r.IsIntersect(rect); });
+  }
+
+  void Add(m2::RectF rect)
+  {
+    rect.Inflate(kPaddingPx, kPaddingPx);
+    m_rects.push_back(rect);
+  }
+
+private:
+  std::vector<m2::RectF> m_rects;
+};
+}  // namespace
+
+bool SymbolAtlas::Load(std::string_view xml)
+{
+  m_symbols.clear();
+  size_t pos = 0;
+  while ((pos = xml.find("<symbol ", pos)) != std::string_view::npos)
+  {
+    size_t const end = xml.find('>', pos);
+    if (end == std::string_view::npos)
+      break;
+    std::string_view const tag = xml.substr(pos, end - pos);
+    pos = end;
+
+    float minX, minY, maxX, maxY;
+    std::string_view const name = GetAttribute(tag, "name");
+    if (name.empty() || !strings::to_float(GetAttribute(tag, "minX"), minX) ||
+        !strings::to_float(GetAttribute(tag, "minY"), minY) || !strings::to_float(GetAttribute(tag, "maxX"), maxX) ||
+        !strings::to_float(GetAttribute(tag, "maxY"), maxY))
+    {
+      continue;
+    }
+    m_symbols[std::string(name)] = m2::RectF(minX, minY, maxX, maxY);
+  }
+  return !m_symbols.empty();
+}
+
+m2::RectF const * SymbolAtlas::Find(std::string const & name) const
+{
+  auto const it = m_symbols.find(name);
+  return it == m_symbols.end() ? nullptr : &it->second;
+}
+
+OverlayPlacer::OverlayPlacer(TextMeasurer const & measurer, SymbolAtlas const & atlas, float symbolScale)
+  : m_measurer(measurer)
+  , m_atlas(atlas)
+  , m_symbolScale(symbolScale)
+{}
+
+PlacedOverlays OverlayPlacer::Place(std::vector<OverlaySource> const & sources, m2::RectF const & screenRect) const
+{
+  struct Candidate
+  {
+    Overlay const * m_overlay;
+    OverlaySource const * m_source;
+  };
+  std::vector<Candidate> candidates;
+  for (auto const & source : sources)
+    for (auto const & overlay : *source.m_overlays)
+      candidates.push_back({&overlay, &source});
+  std::stable_sort(candidates.begin(), candidates.end(), [](Candidate const & l, Candidate const & r)
+  {
+    auto const & a = *l.m_overlay;
+    auto const & b = *r.m_overlay;
+    return std::tie(a.m_priority, a.m_rank) > std::tie(b.m_priority, b.m_rank);
+  });
+
+  PlacedOverlays result;
+  Collisions collisions;
+  for (auto const & [overlay, source] : candidates)
+  {
+    m2::PointF const position = overlay->m_position * source->m_scale + source->m_offset;
+    if (!screenRect.IsPointInside(position))
+      continue;
+
+    if (overlay->m_isPathText)
+    {
+      m2::PointF const size = m_measurer.Measure(overlay->m_text, overlay->m_textStyle.m_fontSize);
+      if (size.x > overlay->m_pathLength * source->m_scale)
+        continue;
+      m2::RectF const rect = MakeRect(position, RotatedSize(size, overlay->m_angle));
+      if (collisions.Intersects(rect))
+        continue;
+      collisions.Add(rect);
+      result.m_texts.push_back({overlay->m_text, overlay->m_textStyle, position, overlay->m_angle});
+      continue;
+    }
+
+    m2::RectF symbolRect;
+    m2::RectF const * atlasRect = overlay->m_symbol.empty() ? nullptr : m_atlas.Find(overlay->m_symbol);
+    if (atlasRect)
+      symbolRect = MakeRect(position, m2::PointF(atlasRect->SizeX(), atlasRect->SizeY()) * m_symbolScale);
+
+    m2::RectF textRect;
+    m2::RectF auxRect;
+    if (!overlay->m_text.empty())
+    {
+      m2::PointF const size = m_measurer.Measure(overlay->m_text, overlay->m_textStyle.m_fontSize);
+      // Text goes under the icon, or is centered on the point without one.
+      float const centerY = atlasRect ? symbolRect.maxY() + overlay->m_textOffsetY + size.y / 2
+                                      : position.y + overlay->m_textOffsetY;
+      textRect = MakeRect({position.x, centerY}, size);
+      if (!overlay->m_auxText.empty())
+      {
+        m2::PointF const auxSize = m_measurer.Measure(overlay->m_auxText, overlay->m_auxTextStyle.m_fontSize);
+        auxRect = MakeRect({position.x, textRect.maxY() + auxSize.y / 2}, auxSize);
+      }
+    }
+
+    bool const hasText = !textRect.IsEmptyInterior();
+    if (!atlasRect && !hasText)
+      continue;
+
+    bool placeText = hasText;
+    m2::RectF whole = atlasRect ? symbolRect : textRect;
+    if (hasText)
+      whole.Add(textRect);
+    if (collisions.Intersects(whole))
+    {
+      // An icon may still fit without its label.
+      if (!atlasRect || collisions.Intersects(symbolRect))
+        continue;
+      placeText = false;
+    }
+
+    if (atlasRect)
+    {
+      collisions.Add(symbolRect);
+      result.m_symbols.push_back({overlay->m_symbol, symbolRect});
+    }
+    if (placeText)
+    {
+      // The second line is optional, as in drape. Checked before adding the first line, which touches it.
+      bool const placeAux = !auxRect.IsEmptyInterior() && !collisions.Intersects(auxRect);
+      collisions.Add(textRect);
+      result.m_texts.push_back({overlay->m_text, overlay->m_textStyle, textRect.Center(), 0});
+      if (placeAux)
+      {
+        collisions.Add(auxRect);
+        result.m_texts.push_back({overlay->m_auxText, overlay->m_auxTextStyle, auxRect.Center(), 0});
+      }
+    }
+  }
+  return result;
+}
+}  // namespace cpu_render

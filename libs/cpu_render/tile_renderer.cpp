@@ -1,0 +1,476 @@
+#include "cpu_render/tile_renderer.hpp"
+
+// TODO: include indexer/feature_stylist.hpp after the stylist moves to indexer (docs/WEARABLES.md, seam 1).
+#include "drape_frontend/stylist.hpp"
+
+#include "indexer/data_source.hpp"
+#include "indexer/drawing_rule_def.hpp"
+#include "indexer/drawing_rules.hpp"
+#include "indexer/feature.hpp"
+#include "indexer/feature_algo.hpp"
+#include "indexer/feature_data.hpp"
+#include "indexer/ftypes_matcher.hpp"
+#include "indexer/scales.hpp"
+
+#include "geometry/mercator.hpp"
+
+#include "base/string_utils.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+#include <tuple>
+#include <utility>
+
+namespace cpu_render
+{
+namespace
+{
+double constexpr kMinFontSizePx = 8.0;
+// Lengths in points, multiplied by the visual scale to get pixels.
+// Lines and area outlines that cross the tile border must still be drawn up to the border.
+double constexpr kClipMargin = 8.0;
+// Line points closer than this to the previous point are dropped.
+float constexpr kMinPointStep = 0.25f;
+// Text along a line is placed only on a nearly straight part of it.
+float constexpr kMinPathTextLength = 24.0f;
+float const kMaxPathTextTurnCos = static_cast<float>(std::cos(15.0 * std::numbers::pi / 180.0));
+
+// drules keep alpha inverted: 0 is opaque.
+ColorArgb ToArgb(uint32_t ruleColor)
+{
+  return (ruleColor & 0x00FFFFFF) | ((255 - (ruleColor >> 24)) << 24);
+}
+
+TextStyle ToTextStyle(drule::CaptionDef const & def, double visualScale)
+{
+  TextStyle style;
+  style.m_fontSize = static_cast<float>(std::max(kMinFontSizePx, def.height * visualScale));
+  style.m_color = ToArgb(def.color);
+  if (def.stroke_color != 0)
+    style.m_haloColor = ToArgb(def.stroke_color);
+  return style;
+}
+
+LineStyle ToLineStyle(drule::LineDef const & def, double visualScale)
+{
+  LineStyle style;
+  style.m_color = ToArgb(def.color);
+  style.m_width = static_cast<float>(std::max(def.width * visualScale, 1.0));
+  if (def.dashdot)
+    for (float const d : def.dashdot->dd)
+      style.m_dashes.push_back(static_cast<float>(d * visualScale));
+  switch (def.cap)
+  {
+  case drule::LineCap::Round: style.m_cap = LineCap::Round; break;
+  case drule::LineCap::Butt: style.m_cap = LineCap::Butt; break;
+  case drule::LineCap::Square: style.m_cap = LineCap::Square; break;
+  }
+  switch (def.join)
+  {
+  case drule::LineJoin::Round: style.m_join = LineJoin::Round; break;
+  case drule::LineJoin::Bevel:
+  case drule::LineJoin::No: style.m_join = LineJoin::Bevel; break;
+  }
+  return style;
+}
+
+// Edges that belong to one triangle only: the outline of a triangulated area.
+std::vector<m2::PointF> GetBoundarySegments(std::vector<m2::PointF> const & triangles)
+{
+  auto const less = [](m2::PointF const & a, m2::PointF const & b) { return std::tie(a.x, a.y) < std::tie(b.x, b.y); };
+  using Edge = std::pair<m2::PointF, m2::PointF>;
+  std::vector<Edge> edges;
+  edges.reserve(triangles.size());
+  for (size_t i = 0; i + 2 < triangles.size(); i += 3)
+  {
+    for (size_t j = 0; j < 3; ++j)
+    {
+      m2::PointF a = triangles[i + j];
+      m2::PointF b = triangles[i + (j + 1) % 3];
+      if (less(b, a))
+        std::swap(a, b);
+      edges.emplace_back(a, b);
+    }
+  }
+  auto const edgeLess = [&](Edge const & l, Edge const & r)
+  {
+    if (less(l.first, r.first))
+      return true;
+    if (less(r.first, l.first))
+      return false;
+    return less(l.second, r.second);
+  };
+  std::sort(edges.begin(), edges.end(), edgeLess);
+
+  std::vector<m2::PointF> segments;
+  for (size_t i = 0; i < edges.size();)
+  {
+    size_t j = i + 1;
+    while (j < edges.size() && edges[j] == edges[i])
+      ++j;
+    if (j - i == 1)
+    {
+      segments.push_back(edges[i].first);
+      segments.push_back(edges[i].second);
+    }
+    i = j;
+  }
+  return segments;
+}
+
+// The longest chord over consecutive segments that keep the direction of the first one.
+void FindStraightestPart(std::vector<m2::PointF> const & points, m2::PointF & bestFrom, m2::PointF & bestTo,
+                         float & bestLength)
+{
+  for (size_t i = 0; i + 1 < points.size(); ++i)
+  {
+    m2::PointF const dir = points[i + 1] - points[i];
+    float const dirLength = static_cast<float>(dir.Length());
+    if (dirLength == 0)
+      continue;
+    size_t j = i + 1;
+    while (j + 1 < points.size())
+    {
+      m2::PointF const next = points[j + 1] - points[j];
+      float const nextLength = static_cast<float>(next.Length());
+      if (nextLength > 0 && m2::DotProduct(dir, next) < kMaxPathTextTurnCos * dirLength * nextLength)
+        break;
+      ++j;
+    }
+    float const length = static_cast<float>(points[i].Length(points[j]));
+    if (length > bestLength)
+    {
+      bestLength = length;
+      bestFrom = points[i];
+      bestTo = points[j];
+    }
+  }
+}
+
+class TileBuilder
+{
+public:
+  TileBuilder(TileRenderer::Params const & params, TileKey const & key, uint32_t tileSizePx)
+    : m_params(params)
+    , m_zoom(key.m_zoom)
+    , m_dataScale(std::min(key.m_zoom, scales::GetUpperScale()))
+    , m_rect(GetTileRect(key))
+    , m_pxPerUnit(tileSizePx / m_rect.SizeX())
+  {
+    m_clipRect = m_rect;
+    double const margin = kClipMargin * params.m_visualScale / m_pxPerUnit;
+    m_clipRect.Inflate(margin, margin);
+    m_minPointStepPx = static_cast<float>(kMinPointStep * params.m_visualScale);
+    m_list.m_tileSizePx = tileSizePx;
+    m_list.m_backgroundColor = 0xFF000000 | drule::GetRules(params.m_style).GetBgColor(key.m_zoom);
+  }
+
+  int GetDataScale() const { return m_dataScale; }
+
+  void operator()(FeatureType & f)
+  {
+    feature::TypesHolder const types(f);
+    // Like drape with isolines and 3D buildings off.
+    if (m_isIsoline(types) || (m_isBuildingPart(types) && !m_isBuilding(types)))
+      return;
+    if (m_isCoastline(types) && IsCoveredByCountryMap(f))
+      return;
+
+    df::Stylist const s(f, static_cast<uint8_t>(m_zoom), m_params.m_lang, m_params.m_style);
+    bool const hasPointStyle = s.m_symbolRule || s.m_captionRule || s.m_houseNumberRule;
+    if (!s.m_areaRule && !hasPointStyle && s.m_lineRules.empty())
+      return;
+    // Reads the whole geometry, so goes after the cheap checks.
+    if (!m_rect.IsIntersect(f.GetLimitRect(m_dataScale)))
+      return;
+
+    feature::GeomType const geomType = f.GetGeomType();
+    if (geomType == feature::GeomType::Area)
+      ProcessArea(f, s, types);
+    else if (!s.m_lineRules.empty())
+      ProcessLine(f, s);
+    else if (geomType == feature::GeomType::Point)
+      AddPointOverlay(f, s, f.GetCenter());
+  }
+
+  DisplayList Finish()
+  {
+    std::stable_sort(m_items.begin(), m_items.end(),
+                     [](Item const & l, Item const & r) { return l.m_depth < r.m_depth; });
+    m_list.m_geometry.reserve(m_items.size());
+    for (auto & item : m_items)
+      m_list.m_geometry.push_back(std::move(item.m_primitive));
+    m_items.clear();
+    return std::move(m_list);
+  }
+
+private:
+  struct Item
+  {
+    double m_depth;
+    GeometryPrimitive m_primitive;
+  };
+
+  m2::PointF ToPx(m2::PointD const & p) const
+  {
+    return {static_cast<float>((p.x - m_rect.minX()) * m_pxPerUnit),
+            static_cast<float>((m_rect.maxY() - p.y) * m_pxPerUnit)};
+  }
+
+  bool IsInsideTile(m2::PointF const & px) const
+  {
+    float const size = static_cast<float>(m_list.m_tileSizePx);
+    return px.x >= 0 && px.y >= 0 && px.x < size && px.y < size;
+  }
+
+  // See RuleDrawer::CheckCoastlines.
+  bool IsCoveredByCountryMap(FeatureType & f) const
+  {
+    if (m_zoom <= scales::GetUpperWorldScale() || !m_params.m_isCountryLoaded ||
+        f.GetID().m_mwmId.GetInfo()->GetType() != MwmInfo::COASTS)
+    {
+      return false;
+    }
+    for (auto const & name : strings::Tokenize(f.GetDefaultName(), ";"))
+      if (m_params.m_isCountryLoaded(name))
+        return true;
+    return false;
+  }
+
+  // See BaseApplyFeature::PriorityToDepth.
+  double GetDepth(FeatureType & f, int priority, double areaDepth) const
+  {
+    double depth = priority;
+    if (depth < drule::kBasePriorityBgTop)
+      depth = areaDepth;
+    else if (depth < drule::kBasePriorityFg)
+      depth = drule::kBaseDepthBgTop + (depth - drule::kBasePriorityBgTop) * drule::kBgTopRangeFraction;
+    int8_t const layer = f.GetLayer();
+    if (layer != feature::LAYER_EMPTY)
+      depth += layer * drule::kLayerPriorityRange;
+    return depth;
+  }
+
+  void ProcessArea(FeatureType & f, df::Stylist const & s, feature::TypesHolder const & types)
+  {
+    if (s.m_areaRule)
+    {
+      AreaPrimitive area;
+      area.m_fillColor = ToArgb(s.m_areaRule->color);
+      f.ForEachTriangle([&](m2::PointD const & a, m2::PointD const & b, m2::PointD const & c)
+      {
+        m2::RectD bounds(a, b);
+        bounds.Add(c);
+        if (!m_clipRect.IsIntersect(bounds))
+          return;
+        area.m_triangles.push_back(ToPx(a));
+        area.m_triangles.push_back(ToPx(b));
+        area.m_triangles.push_back(ToPx(c));
+      }, m_dataScale);
+
+      if (!area.m_triangles.empty())
+      {
+        auto const & border = s.m_areaRule->border;
+        // Drape outlines buildings only.
+        if (border && border->width > 0 && border->color != s.m_areaRule->color && m_isBuilding(types))
+        {
+          area.m_outline = ToLineStyle(*border, m_params.m_visualScale);
+          area.m_outlineSegments = GetBoundarySegments(area.m_triangles);
+        }
+        double const areaDepth = s.m_areaRule->priority < drule::kBasePriorityBgTop
+                                   ? drule::CalcAreaBySizeDepth(f)
+                                   : drule::kBaseDepthBgBySize - 1;
+        m_items.push_back({GetDepth(f, s.m_areaRule->priority, areaDepth), std::move(area)});
+      }
+    }
+
+    if (s.m_symbolRule || s.m_captionRule || s.m_houseNumberRule)
+      AddPointOverlay(f, s, feature::GetCenter(f, m_dataScale));
+  }
+
+  void ProcessLine(FeatureType & f, df::Stylist const & s)
+  {
+    std::vector<std::vector<m2::PointF>> parts;
+    std::vector<m2::PointF> part;
+    auto const flush = [&]()
+    {
+      if (part.size() >= 2)
+        parts.push_back(std::move(part));
+      part.clear();
+    };
+    auto const append = [&](m2::PointD const & p)
+    {
+      m2::PointF const px = ToPx(p);
+      if (part.empty() || part.back().SquaredLength(px) >= m_minPointStepPx * m_minPointStepPx)
+        part.push_back(px);
+    };
+
+    m2::PointD prev;
+    bool hasPrev = false;
+    f.ForEachPoint([&](m2::PointD const & p)
+    {
+      if (hasPrev)
+      {
+        if (m_clipRect.IsIntersect(m2::RectD(prev, p)))
+        {
+          if (part.empty())
+            append(prev);
+          append(p);
+        }
+        else
+        {
+          flush();
+        }
+      }
+      prev = p;
+      hasPrev = true;
+    }, m_dataScale);
+    flush();
+    if (parts.empty())
+      return;
+
+    for (drule::LineRule const * rule : s.m_lineRules)
+    {
+      // Symbols along lines are not supported yet.
+      if (rule->pathsym)
+        continue;
+      LineStyle const style = ToLineStyle(*rule, m_params.m_visualScale);
+      double const depth = GetDepth(f, rule->priority, 0);
+      for (auto const & points : parts)
+        m_items.push_back({depth, LinePrimitive{points, style}});
+    }
+
+    if (s.m_pathtextRule && s.m_pathtextRule->primary && s.m_captionDescriptor.IsNameExists())
+      AddPathText(f, *s.m_pathtextRule, s.m_captionDescriptor.GetMainText(), parts);
+  }
+
+  void AddPathText(FeatureType & f, drule::PathTextRule const & rule, std::string const & text,
+                   std::vector<std::vector<m2::PointF>> const & parts)
+  {
+    m2::PointF from, to;
+    float length = 0;
+    for (auto const & points : parts)
+      FindStraightestPart(points, from, to, length);
+    if (length < kMinPathTextLength * m_params.m_visualScale)
+      return;
+
+    Overlay overlay;
+    overlay.m_position = (from + to) * 0.5f;
+    // The same road crosses several tiles: each tile labels only its own part.
+    if (!IsInsideTile(overlay.m_position))
+      return;
+    float angle = std::atan2(to.y - from.y, to.x - from.x);
+    float constexpr kHalfPi = std::numbers::pi_v<float> / 2;
+    if (angle > kHalfPi)
+      angle -= std::numbers::pi_v<float>;
+    else if (angle <= -kHalfPi)
+      angle += std::numbers::pi_v<float>;
+
+    overlay.m_text = text;
+    overlay.m_textStyle = ToTextStyle(*rule.primary, m_params.m_visualScale);
+    overlay.m_isPathText = true;
+    overlay.m_angle = angle;
+    overlay.m_pathLength = length;
+    overlay.m_priority = rule.priority;
+    overlay.m_rank = f.GetRank();
+    m_list.m_overlays.push_back(std::move(overlay));
+  }
+
+  void AddPointOverlay(FeatureType & f, df::Stylist const & s, m2::PointD const & center)
+  {
+    if (!m_rect.IsPointInside(center))
+      return;
+
+    Overlay overlay;
+    overlay.m_position = ToPx(center);
+    overlay.m_rank = f.GetRank();
+    bool hasPriority = false;
+    auto const usePriority = [&](int32_t priority)
+    {
+      overlay.m_priority = hasPriority ? std::max(overlay.m_priority, priority) : priority;
+      hasPriority = true;
+    };
+
+    if (s.m_symbolRule)
+    {
+      overlay.m_symbol = s.m_symbolRule->name;
+      usePriority(s.m_symbolRule->priority);
+    }
+
+    auto const & captions = s.m_captionDescriptor;
+    if (s.m_captionRule && s.m_captionRule->primary && captions.IsNameExists())
+    {
+      auto const & primary = *s.m_captionRule->primary;
+      overlay.m_text = captions.GetMainText();
+      overlay.m_textStyle = ToTextStyle(primary, m_params.m_visualScale);
+      overlay.m_textOffsetY = static_cast<float>(primary.offset_y * m_params.m_visualScale);
+      if (s.m_captionRule->secondary && !captions.GetAuxText().empty())
+      {
+        overlay.m_auxText = captions.GetAuxText();
+        overlay.m_auxTextStyle = ToTextStyle(*s.m_captionRule->secondary, m_params.m_visualScale);
+      }
+      usePriority(s.m_captionRule->priority);
+    }
+    else if (s.m_houseNumberRule && s.m_houseNumberRule->primary && captions.IsHouseNumberExists() &&
+             overlay.m_symbol.empty())
+    {
+      overlay.m_text = captions.GetHouseNumberText();
+      overlay.m_textStyle = ToTextStyle(*s.m_houseNumberRule->primary, m_params.m_visualScale);
+      usePriority(s.m_houseNumberRule->priority);
+    }
+
+    if (overlay.m_symbol.empty() && overlay.m_text.empty())
+      return;
+    m_list.m_overlays.push_back(std::move(overlay));
+  }
+
+  TileRenderer::Params const & m_params;
+  int const m_zoom;
+  int const m_dataScale;
+  m2::RectD const m_rect;
+  double const m_pxPerUnit;
+  m2::RectD m_clipRect;
+  float m_minPointStepPx = 0;
+
+  DisplayList m_list;
+  std::vector<Item> m_items;
+
+  ftypes::IsIsolineChecker const & m_isIsoline = ftypes::IsIsolineChecker::Instance();
+  ftypes::IsBuildingChecker const & m_isBuilding = ftypes::IsBuildingChecker::Instance();
+  ftypes::IsBuildingPartChecker const & m_isBuildingPart = ftypes::IsBuildingPartChecker::Instance();
+  ftypes::IsCoastlineChecker const & m_isCoastline = ftypes::IsCoastlineChecker::Instance();
+};
+}  // namespace
+
+std::string DebugPrint(TileKey const & key)
+{
+  return "TileKey{" + std::to_string(key.m_x) + ", " + std::to_string(key.m_y) + ", z" + std::to_string(key.m_zoom) +
+         "}";
+}
+
+m2::RectD GetTileRect(TileKey const & key)
+{
+  double const size = mercator::Bounds::kRangeX / (1 << key.m_zoom);
+  double const minX = mercator::Bounds::kMinX + key.m_x * size;
+  double const maxY = mercator::Bounds::kMaxY - key.m_y * size;
+  return {minX, maxY - size, minX + size, maxY};
+}
+
+TileRenderer::TileRenderer(DataSource const & dataSource, Params params)
+  : m_dataSource(dataSource)
+  , m_params(std::move(params))
+{}
+
+uint32_t TileRenderer::GetTileSizePx() const
+{
+  return static_cast<uint32_t>(std::lround(256 * m_params.m_visualScale));
+}
+
+DisplayList TileRenderer::Render(TileKey const & key) const
+{
+  TileBuilder builder(m_params, key, GetTileSizePx());
+  m_dataSource.ForEachInRect([&](FeatureType & f) { builder(f); }, GetTileRect(key), builder.GetDataScale());
+  return builder.Finish();
+}
+}  // namespace cpu_render
