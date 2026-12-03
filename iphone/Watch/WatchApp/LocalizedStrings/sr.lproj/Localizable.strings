@@ -1,0 +1,73 @@
+
+
+/********** Strings **********/
+
+
+/* Button text (should be short) */
+"cancel" = "Одустани";
+
+/* Button which deletes downloaded country */
+"delete" = "Обриши";
+
+/* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
+"bookmarks" = "Маркери";
+
+/* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
+"bookmarks_and_tracks" = "Маркери и путање";
+
+
+/********** Other translations **********/
+
+
+/* Title for tracks category in bookmarks manager */
+"tracks_title" = "Путање";
+"search_show_on_map" = "Прикажи на мапи";
+
+/* Item status in downloader. */
+"downloader_retry" = "Покушај поново";
+
+/* Text for routing error dialog */
+"routing_requires_all_map" = "Да би рута могла да се креира, потребно је да преузимање и ажурирање свих мапа између ваше локације и вашег одредишта.";
+
+
+/********** Routing dialogs strings **********/
+
+"dialog_routing_unable_locate_route" = "Не могу да пронађем руту";
+"dialog_routing_start_not_determined" = "Рута није креирана. Не могу да одредим почетну тачку.";
+"dialog_routing_end_not_determined" = "Рута није направљена. Не могу да пронађем одредиште.";
+"dialog_routing_system_error" = "Системска грешка";
+
+
+/********** Strings for downloading map from search **********/
+
+
+/* «Show» context menu */
+"show" = "Прикажи";
+"p2p_start" = "Крени";
+"p2p_to_here" = "Одредиште";
+"downloader_no_downloaded_maps_title" = "Нисте преузели ни једну мапу";
+"current_location_unknown_error_title" = "Тренутна локација није позната.";
+"navigation_stop_button" = "Стоп";
+"ok" = "ОК";
+
+
+/********** gps strings **********/
+
+
+/* Apple Watch app: a menu item and a screen title for the maps stored on the watch. */
+"watch_maps" = "Maps";
+
+/* Apple Watch app: a list item and a screen title for maps and bookmarks that can be copied from the iPhone. */
+"watch_from_iphone" = "From iPhone";
+
+/* Apple Watch app: a section title for maps and bookmarks that are stored on the watch. */
+"watch_on_watch" = "On Watch";
+
+/* Apple Watch app: shown when the iPhone does not answer the watch. */
+"watch_iphone_not_reachable" = "Open Organic Maps on your iPhone and keep it nearby.";
+
+/* Apple Watch app: a menu item that shows the route planned on the iPhone. */
+"watch_route_from_iphone" = "Route from iPhone";
+
+/* Start navigation along the selected track. */
+"navigate_track" = "Навигација";

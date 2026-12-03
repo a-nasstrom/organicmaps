@@ -1,0 +1,73 @@
+
+
+/********** Strings **********/
+
+
+/* Button text (should be short) */
+"cancel" = "取消";
+
+/* Button which deletes downloaded country */
+"delete" = "刪除";
+
+/* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
+"bookmarks" = "書籤";
+
+/* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
+"bookmarks_and_tracks" = "書籤和軌跡";
+
+
+/********** Other translations **********/
+
+
+/* Title for tracks category in bookmarks manager */
+"tracks_title" = "軌跡";
+"search_show_on_map" = "在地圖上查看";
+
+/* Item status in downloader. */
+"downloader_retry" = "重新下載";
+
+/* Text for routing error dialog */
+"routing_requires_all_map" = "規劃路線需要下載並更新好所有從您的位置到目的地的地圖。";
+
+
+/********** Routing dialogs strings **********/
+
+"dialog_routing_unable_locate_route" = "無法定位路線";
+"dialog_routing_start_not_determined" = "路線未規劃。無法定位起點。";
+"dialog_routing_end_not_determined" = "路線未規劃。無法定位目的地。";
+"dialog_routing_system_error" = "系統錯誤";
+
+
+/********** Strings for downloading map from search **********/
+
+
+/* «Show» context menu */
+"show" = "顯示";
+"p2p_start" = "開始";
+"p2p_to_here" = "到這裡去";
+"downloader_no_downloaded_maps_title" = "您尚未下載任何地圖";
+"current_location_unknown_error_title" = "目前位置未知。";
+"navigation_stop_button" = "停止";
+"ok" = "好的";
+
+
+/********** gps strings **********/
+
+
+/* Apple Watch app: a menu item and a screen title for the maps stored on the watch. */
+"watch_maps" = "Maps";
+
+/* Apple Watch app: a list item and a screen title for maps and bookmarks that can be copied from the iPhone. */
+"watch_from_iphone" = "From iPhone";
+
+/* Apple Watch app: a section title for maps and bookmarks that are stored on the watch. */
+"watch_on_watch" = "On Watch";
+
+/* Apple Watch app: shown when the iPhone does not answer the watch. */
+"watch_iphone_not_reachable" = "Open Organic Maps on your iPhone and keep it nearby.";
+
+/* Apple Watch app: a menu item that shows the route planned on the iPhone. */
+"watch_route_from_iphone" = "Route from iPhone";
+
+/* Start navigation along the selected track. */
+"navigate_track" = "導航";

@@ -1,0 +1,73 @@
+
+
+/********** Strings **********/
+
+
+/* Button text (should be short) */
+"cancel" = "Άκυρο";
+
+/* Button which deletes downloaded country */
+"delete" = "Διαγραφή";
+
+/* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
+"bookmarks" = "Αγαπημένα";
+
+/* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
+"bookmarks_and_tracks" = "Αγαπημένα και διαδρομές";
+
+
+/********** Other translations **********/
+
+
+/* Title for tracks category in bookmarks manager */
+"tracks_title" = "Διαδρομές";
+"search_show_on_map" = "Προβολή στο χάρτη";
+
+/* Item status in downloader. */
+"downloader_retry" = "Επανάληψη";
+
+/* Text for routing error dialog */
+"routing_requires_all_map" = "Για να φτιάξετε μια διαδρομή, πρέπει πρώτα να γίνει λήψη και ενημέρωση όλων των χαρτών από τη θέση σας μέχρι τον προορισμό σας.";
+
+
+/********** Routing dialogs strings **********/
+
+"dialog_routing_unable_locate_route" = "Δε μπορεί να εντοπιστεί η διαδρομή";
+"dialog_routing_start_not_determined" = "Η διαδρομή δεν δημιουργήθηκε. Δεν είναι δυνατός ο εντοπισμός του σημείου εκκίνησης.";
+"dialog_routing_end_not_determined" = "Η διαδρομή δεν δημιουργήθηκε. Δεν είναι δυνατός ο εντοπισμός του προορισμού.";
+"dialog_routing_system_error" = "Σφάλμα συστήματος";
+
+
+/********** Strings for downloading map from search **********/
+
+
+/* «Show» context menu */
+"show" = "Εμφάνιση";
+"p2p_start" = "Έναρξη";
+"p2p_to_here" = "Διαδρομή προς";
+"downloader_no_downloaded_maps_title" = "Δεν έχετε κατεβάσει χάρτες";
+"current_location_unknown_error_title" = "Η τρέχουσα τοποθεσία είναι άγνωστη.";
+"navigation_stop_button" = "τέλος";
+"ok" = "Οκ";
+
+
+/********** gps strings **********/
+
+
+/* Apple Watch app: a menu item and a screen title for the maps stored on the watch. */
+"watch_maps" = "Maps";
+
+/* Apple Watch app: a list item and a screen title for maps and bookmarks that can be copied from the iPhone. */
+"watch_from_iphone" = "From iPhone";
+
+/* Apple Watch app: a section title for maps and bookmarks that are stored on the watch. */
+"watch_on_watch" = "On Watch";
+
+/* Apple Watch app: shown when the iPhone does not answer the watch. */
+"watch_iphone_not_reachable" = "Open Organic Maps on your iPhone and keep it nearby.";
+
+/* Apple Watch app: a menu item that shows the route planned on the iPhone. */
+"watch_route_from_iphone" = "Route from iPhone";
+
+/* Start navigation along the selected track. */
+"navigate_track" = "Πλοήγηση";

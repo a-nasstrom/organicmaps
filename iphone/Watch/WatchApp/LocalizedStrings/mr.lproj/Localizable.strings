@@ -1,0 +1,73 @@
+
+
+/********** Strings **********/
+
+
+/* Button text (should be short) */
+"cancel" = "रद्द करा";
+
+/* Button which deletes downloaded country */
+"delete" = "हटवा";
+
+/* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
+"bookmarks" = "खूणपत्रे";
+
+/* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
+"bookmarks_and_tracks" = "खूणपत्रे आणि ट्रॅक";
+
+
+/********** Other translations **********/
+
+
+/* Title for tracks category in bookmarks manager */
+"tracks_title" = "ट्रॅक";
+"search_show_on_map" = "नकाशावर पहा";
+
+/* Item status in downloader. */
+"downloader_retry" = "पुनर्प्रयत्न";
+
+/* Text for routing error dialog */
+"routing_requires_all_map" = "मार्ग तयार करण्यासाठी आम्हाला तुमच्या स्थानापासून तुमच्या गंतव्यस्थानापर्यंताचे सर्व नकाशे डाउनलोड करून अद्ययावत करावे लागतील.";
+
+
+/********** Routing dialogs strings **********/
+
+"dialog_routing_unable_locate_route" = "मार्ग शोधण्यात अक्षम";
+"dialog_routing_start_not_determined" = "मार्ग तयार केला नाही. प्रारंभ बिंदू शोधण्यात अक्षम.";
+"dialog_routing_end_not_determined" = "मार्ग तयार केला नाही. गंतव्यस्थान शोधण्यात अक्षम.";
+"dialog_routing_system_error" = "सिस्टम त्रुटी";
+
+
+/********** Strings for downloading map from search **********/
+
+
+/* «Show» context menu */
+"show" = "दाखवा";
+"p2p_start" = "सुरू करा";
+"p2p_to_here" = "पर्यंतचा मार्ग";
+"downloader_no_downloaded_maps_title" = "तुम्ही कोणतेही नकाशे डाउनलोड केलेले नाहीत";
+"current_location_unknown_error_title" = "वर्तमान स्थान अज्ञात आहे.";
+"navigation_stop_button" = "थांबा";
+"ok" = "ठीक आहे";
+
+
+/********** gps strings **********/
+
+
+/* Apple Watch app: a menu item and a screen title for the maps stored on the watch. */
+"watch_maps" = "Maps";
+
+/* Apple Watch app: a list item and a screen title for maps and bookmarks that can be copied from the iPhone. */
+"watch_from_iphone" = "From iPhone";
+
+/* Apple Watch app: a section title for maps and bookmarks that are stored on the watch. */
+"watch_on_watch" = "On Watch";
+
+/* Apple Watch app: shown when the iPhone does not answer the watch. */
+"watch_iphone_not_reachable" = "Open Organic Maps on your iPhone and keep it nearby.";
+
+/* Apple Watch app: a menu item that shows the route planned on the iPhone. */
+"watch_route_from_iphone" = "Route from iPhone";
+
+/* Start navigation along the selected track. */
+"navigate_track" = "नेव्हिगेट करा";
