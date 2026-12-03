@@ -4,6 +4,7 @@
 - `android/` - Android UI.
 
 - `iphone/` - iOS UI.
+- `iphone/Watch/` - Apple Watch app, see [WEARABLES.md](WEARABLES.md).
 - `xcode/` - XCode workspace.
 
 - `qt/` - desktop application.
@@ -84,6 +85,7 @@ Automatically [generated](TRANSLATIONS.md#technical-details):
 - `base/` - some base things, like macros, logging, caches etc.
 - `cmake/` - CMake helper files.
 - `coding/` - I/O classes and data processing.
+- `cpu_render/` - CPU map renderer for watches, produces platform-independent display lists.
 - `descriptions/` -
 - `dev_sandbox/` - developer tool for debugging rendering.
 - `drape_frontend/` - scene and resource manager for the Drape library.
@@ -111,6 +113,7 @@ Automatically [generated](TRANSLATIONS.md#technical-details):
 - `tracking/` -
 - `traffic/` - real-time traffic information.
 - `transit/` - OSM public transport data structures.
+- `wearable/` - application facade for watches, see [WEARABLES.md](WEARABLES.md).
 
 ## Documentation
 
