@@ -102,6 +102,19 @@ MWMWatchRouteResult ToResult(RouterResultCode code)
   return MWMWatchRouteResultError;
 }
 
+NSData * ToLatLons(std::vector<m2::PointD> const & points)
+{
+  std::vector<float> latLons;
+  latLons.reserve(points.size() * 2);
+  for (auto const & point : points)
+  {
+    ms::LatLon const latLon = mercator::ToLatLon(point);
+    latLons.push_back(static_cast<float>(latLon.m_lat));
+    latLons.push_back(static_cast<float>(latLon.m_lon));
+  }
+  return [NSData dataWithBytes:latLons.data() length:latLons.size() * sizeof(float)];
+}
+
 routing::VehicleType ToVehicle(MWMWatchRouteType type)
 {
   switch (type)
@@ -113,6 +126,43 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
   return routing::VehicleType::Pedestrian;
 }
 }  // namespace
+
+@interface MWMWatchTrail ()
+@property(nonatomic, readonly) FeatureID const & relation;
+@end
+
+@implementation MWMWatchTrail
+{
+  FeatureID _relation;
+}
+
+- (instancetype)initWithTrail:(wearable::Trail const &)trail
+{
+  self = [super init];
+  if (self)
+  {
+    using Type = feature::RouteRelationBase::Type;
+    _relation = trail.m_relation;
+    _name = @(trail.m_name.c_str());
+    switch (trail.m_type)
+    {
+    case Type::Foot: _kind = MWMWatchTrailKindFoot; break;
+    case Type::Bicycle: _kind = MWMWatchTrailKindBicycle; break;
+    case Type::MTB: _kind = MWMWatchTrailKindMountainBike; break;
+    default: _kind = MWMWatchTrailKindHiking; break;
+    }
+    _argb = trail.m_color;
+    _distanceMeters = trail.m_distanceMeters;
+  }
+  return self;
+}
+
+- (FeatureID const &)relation
+{
+  return _relation;
+}
+
+@end
 
 @implementation MWMWatchNavigationState
 
@@ -212,18 +262,27 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
 
 - (NSData *)routeLatLons
 {
-  if (!_follower)
-    return nil;
-  auto const & points = _follower->GetRoute().GetPoly().GetPoints();
-  std::vector<float> latLons;
-  latLons.reserve(points.size() * 2);
-  for (auto const & point : points)
-  {
-    ms::LatLon const latLon = mercator::ToLatLon(point);
-    latLons.push_back(static_cast<float>(latLon.m_lat));
-    latLons.push_back(static_cast<float>(latLon.m_lon));
-  }
-  return [NSData dataWithBytes:latLons.data() length:latLons.size() * sizeof(float)];
+  return _follower ? ToLatLons(_follower->GetRoute().GetPoly().GetPoints()) : nil;
+}
+
+- (NSArray<MWMWatchTrail *> *)trailsNear:(CLLocationCoordinate2D)center radiusMeters:(double)radiusMeters
+{
+  // A list to scroll on a watch.
+  size_t constexpr kMaxTrails = 30;
+  NSMutableArray<MWMWatchTrail *> * trails = [NSMutableArray array];
+  auto const found =
+      _builder->FindTrails(mercator::FromLatLon(center.latitude, center.longitude), radiusMeters, kMaxTrails);
+  for (auto const & trail : found)
+    [trails addObject:[[MWMWatchTrail alloc] initWithTrail:trail]];
+  return trails;
+}
+
+- (NSArray<NSData *> *)linesOfTrail:(MWMWatchTrail *)trail
+{
+  NSMutableArray<NSData *> * lines = [NSMutableArray array];
+  for (auto const & line : _builder->BuildTrail(trail.relation))
+    [lines addObject:ToLatLons(line)];
+  return lines;
 }
 
 - (double)routeDistanceMeters

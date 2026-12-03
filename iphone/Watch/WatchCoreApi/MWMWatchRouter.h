@@ -22,6 +22,25 @@ typedef NS_ENUM(NSInteger, MWMWatchRouteResult) {
   MWMWatchRouteResultError,
 } NS_SWIFT_NAME(WatchRouteResult);
 
+typedef NS_ENUM(NSInteger, MWMWatchTrailKind) {
+  MWMWatchTrailKindFoot,
+  MWMWatchTrailKindHiking,
+  MWMWatchTrailKindBicycle,
+  MWMWatchTrailKindMountainBike,
+} NS_SWIFT_NAME(WatchTrailKind);
+
+/// A hiking, walking or cycling route of the map data.
+NS_SWIFT_NAME(WatchTrail)
+NS_SWIFT_SENDABLE
+@interface MWMWatchTrail : NSObject
+@property(nonatomic, readonly) NSString * name;
+@property(nonatomic, readonly) MWMWatchTrailKind kind;
+@property(nonatomic, readonly) uint32_t argb;
+/// To the trail's nearest road.
+@property(nonatomic, readonly) double distanceMeters;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
 /// Guidance at the last position.
 NS_SWIFT_NAME(WatchNavigationState)
 NS_SWIFT_SENDABLE
@@ -58,6 +77,12 @@ NS_SWIFT_SENDABLE
                                  type:(MWMWatchRouteType)type;
 /// Keeps a route along the track for guidance, timed at the speed of the route type.
 - (void)followTrackLatLons:(NSData *)latLons type:(MWMWatchRouteType)type;
+/// Trails with a road within the radius, the nearest first.
+- (NSArray<MWMWatchTrail *> *)trailsNear:(CLLocationCoordinate2D)center
+                            radiusMeters:(double)radiusMeters NS_SWIFT_NAME(trails(near:radiusMeters:));
+/// Lines of the trail, also from neighbour maps, as interleaved latitude and longitude 32-bit floats.
+- (NSArray<NSData *> *)linesOfTrail:(MWMWatchTrail *)trail NS_SWIFT_NAME(lines(of:));
+
 /// Stops a build running on the router's queue; may be called from any thread.
 - (void)cancel;
 - (void)clearRoute;

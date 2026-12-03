@@ -28,6 +28,8 @@ final class Navigator: ObservableObject {
     /// Positions in a row off the route before it is rebuilt, and the pause between rebuilds.
     static let offRouteLimit = 3
     static let rebuildInterval: TimeInterval = 10
+    /// Trails nearby are searched this far.
+    static let trailsRadius = 5000.0
   }
 
   @Published private(set) var phase = Phase.idle
@@ -92,6 +94,21 @@ final class Navigator: ObservableObject {
       DispatchQueue.main.async {
         self.didBuild(.success, latLons: latLons, distance: distance, time: time)
       }
+    }
+  }
+
+  /// Trails of the map data around the point, the nearest first.
+  func trails(near center: CLLocationCoordinate2D) async -> [WatchTrail] {
+    guard let router else { return [] }
+    return await withCheckedContinuation { continuation in
+      queue.async { continuation.resume(returning: router.trails(near: center, radiusMeters: Constants.trailsRadius)) }
+    }
+  }
+
+  func lines(of trail: WatchTrail) async -> [WatchPolyline] {
+    guard let router else { return [] }
+    return await withCheckedContinuation { continuation in
+      queue.async { continuation.resume(returning: router.lines(of: trail).map { WatchPolyline(coordinates: $0) }) }
     }
   }
 

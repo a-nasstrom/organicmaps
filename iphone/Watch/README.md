@@ -11,7 +11,8 @@ It runs without the phone once maps are on the watch.
     follow it, bookmarks, tracks and the route.
   - Menu: maps on the watch (swipe to delete) and from the iPhone; bookmarks and tracks from the
     iPhone, shown or hidden per list; for a bookmark, a route there on foot, by bike or by car; for a
-    track, guidance along it; stop navigation.
+    track, guidance along it; trails nearby (hiking, walking and cycling routes of the map data) to
+    view or follow, and the hiking and cycling layers; stop navigation.
   - Navigation: the route preview with its length and time, then the next turn, its distance and the
     time left, following the position and rebuilding the route when the user leaves it. When the
     iPhone navigates, its route and next turn are shown instead.
@@ -22,7 +23,8 @@ It runs without the phone once maps are on the watch.
   frames from cached tile images; `MWMWatchRouter` builds routes and guides along them;
   `WatchCanvas` is the CoreGraphics + CoreText backend.
 - `Shared/`: phone <-> watch message types, compiled into both apps. The phone side is
-  `iphone/Maps/Core/Watch/`.
+  `iphone/Maps/Core/Watch/`; a bookmarks list, an imported GPX too, goes to the watch with "Send to
+  Apple Watch" in the list's menu on the phone.
 - `scripts/`: command-line builds of the core for watchOS, core tests in the watch simulator, copying
   maps to a simulator.
 - Planned: `WatchTests/`.

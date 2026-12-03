@@ -20,6 +20,8 @@ struct RootScreen: View {
           case .bookmark(let id, let index): BookmarkScreen(collectionId: id, index: index)
           case .track(let id, let index): TrackScreen(collectionId: id, index: index)
           case .phoneBookmarks: PhoneBookmarksScreen()
+          case .trails: TrailsScreen()
+          case .trail(let index): TrailScreen(index: index)
           }
         }
     }

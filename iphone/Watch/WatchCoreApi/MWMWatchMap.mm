@@ -239,6 +239,12 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   _framework->GetUserLayer().SetTracksAndBookmarks(std::move(lines), std::move(marks));
 }
 
+- (void)setTrailsHiking:(BOOL)hiking cycling:(BOOL)cycling
+{
+  _framework->SetTrailsVisible(hiking, cycling);
+  [self clearTileImages];
+}
+
 - (double)zoomToFitSouthWest:(CLLocationCoordinate2D)southWest
                    northEast:(CLLocationCoordinate2D)northEast
                       sizePx:(CGSize)sizePx

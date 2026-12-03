@@ -24,6 +24,9 @@
 		34A447481A58CC0A6A316A93 /* route_follower.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1D5933CBFB887E465CEF205D /* route_follower.cpp */; };
 		9CCD131A05871D323143F024 /* user_layer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = F028D0E7F5A437FA144C2532 /* user_layer.cpp */; };
 		9F0164E5961C647AF1339577 /* wearable_framework.cpp in Sources */ = {isa = PBXBuildFile; fileRef = EACA221BEFA83688F3B47031 /* wearable_framework.cpp */; };
+		BC6701C66257EF38BE99DCF3 /* relations_draw_info.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 922B72F2A430355D18F3E2FC /* relations_draw_info.cpp */; };
+		4C3F2AD6FBB2467EFE081E63 /* color.cpp in Sources */ = {isa = PBXBuildFile; fileRef = C7B5DA71BB4C2788A1982DDC /* color.cpp */; };
+		6EFE32029658A97724BB7A18 /* relation_track.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 033E2842F212B7A7242DC0ED /* relation_track.cpp */; };
 		C5B22814C6898D6C262AF349 /* stylist.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4B6AD8C4FA3A608F69EAFFDE /* stylist.cpp */; };
 		35042669393FFA41C63475F7 /* classificator.txt in Resources */ = {isa = PBXBuildFile; fileRef = B67F7BB2C0E3E3E8E8D84072 /* classificator.txt */; };
 		EDF8485DB0ECFB8C5DD68D33 /* types.txt in Resources */ = {isa = PBXBuildFile; fileRef = 2DD5C48424A5674826D3B722 /* types.txt */; };
@@ -339,6 +342,11 @@
 		A383963B99BFFBBEE6E0772B /* user_layer.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = user_layer.hpp; path = ../../libs/wearable/user_layer.hpp; sourceTree = "<group>"; };
 		EACA221BEFA83688F3B47031 /* wearable_framework.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = wearable_framework.cpp; path = ../../libs/wearable/wearable_framework.cpp; sourceTree = "<group>"; };
 		40B92093C9D5E3006E2ECDDB /* wearable_framework.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = wearable_framework.hpp; path = ../../libs/wearable/wearable_framework.hpp; sourceTree = "<group>"; };
+		922B72F2A430355D18F3E2FC /* relations_draw_info.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = relations_draw_info.cpp; path = ../../libs/drape_frontend/relations_draw_info.cpp; sourceTree = "<group>"; };
+		23F45EB83E0C7F62764C211D /* relations_draw_info.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = relations_draw_info.hpp; path = ../../libs/drape_frontend/relations_draw_info.hpp; sourceTree = "<group>"; };
+		C7B5DA71BB4C2788A1982DDC /* color.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = color.cpp; path = ../../libs/drape/color.cpp; sourceTree = "<group>"; };
+		033E2842F212B7A7242DC0ED /* relation_track.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = relation_track.cpp; path = ../../libs/map/relation_track.cpp; sourceTree = "<group>"; };
+		CEBC4F73F15ABDCFD067CC7C /* relation_track.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = relation_track.hpp; path = ../../libs/map/relation_track.hpp; sourceTree = "<group>"; };
 		4B6AD8C4FA3A608F69EAFFDE /* stylist.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = stylist.cpp; path = ../../libs/drape_frontend/stylist.cpp; sourceTree = "<group>"; };
 		1D61495A959725AF69C46E92 /* stylist.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = stylist.hpp; path = ../../libs/drape_frontend/stylist.hpp; sourceTree = "<group>"; };
 		B67F7BB2C0E3E3E8E8D84072 /* classificator.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = classificator.txt; path = ../../data/classificator.txt; sourceTree = "<group>"; };
@@ -531,6 +539,11 @@
 				A383963B99BFFBBEE6E0772B /* user_layer.hpp */,
 				EACA221BEFA83688F3B47031 /* wearable_framework.cpp */,
 				40B92093C9D5E3006E2ECDDB /* wearable_framework.hpp */,
+				922B72F2A430355D18F3E2FC /* relations_draw_info.cpp */,
+				23F45EB83E0C7F62764C211D /* relations_draw_info.hpp */,
+				C7B5DA71BB4C2788A1982DDC /* color.cpp */,
+				033E2842F212B7A7242DC0ED /* relation_track.cpp */,
+				CEBC4F73F15ABDCFD067CC7C /* relation_track.hpp */,
 				4B6AD8C4FA3A608F69EAFFDE /* stylist.cpp */,
 				1D61495A959725AF69C46E92 /* stylist.hpp */,
 			);
@@ -1061,6 +1074,9 @@
 				34A447481A58CC0A6A316A93 /* route_follower.cpp in Sources */,
 				9CCD131A05871D323143F024 /* user_layer.cpp in Sources */,
 				9F0164E5961C647AF1339577 /* wearable_framework.cpp in Sources */,
+				BC6701C66257EF38BE99DCF3 /* relations_draw_info.cpp in Sources */,
+				4C3F2AD6FBB2467EFE081E63 /* color.cpp in Sources */,
+				6EFE32029658A97724BB7A18 /* relation_track.cpp in Sources */,
 				C5B22814C6898D6C262AF349 /* stylist.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

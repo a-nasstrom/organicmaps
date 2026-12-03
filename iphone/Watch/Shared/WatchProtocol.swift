@@ -16,6 +16,9 @@ enum WatchProtocol {
   }
 
   enum Kind: String {
+    /// Phone -> watch, sent by the user from a list on the phone: `WatchBookmarks`. A message when the
+    /// watch app is open, user info delivered when it opens otherwise; a file when it is big.
+    case pushBookmarks = "bookmarks.push"
     /// Phone -> watch application context: `WatchRouteState`.
     case routeState = "route.state"
     /// Phone -> watch live message while navigating: `WatchNavigationDetails`.

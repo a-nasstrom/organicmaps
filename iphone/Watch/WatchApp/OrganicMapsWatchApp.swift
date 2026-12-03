@@ -30,6 +30,9 @@ enum Screen: Hashable {
   case bookmark(UInt64, Int)
   case track(UInt64, Int)
   case phoneBookmarks
+  case trails
+  /// A trail by its index in the last search.
+  case trail(Int)
 }
 
 /// Connects the phone link, the stored data and the map.
@@ -43,6 +46,8 @@ final class AppModel: ObservableObject {
   /// Phone maps and bookmark lists requested but not received yet.
   @Published private(set) var pendingMaps = Set<String>()
   @Published private(set) var pendingCollections = Set<UInt64>()
+  /// Trails found around the user, nil while searching.
+  @Published private(set) var trails: [WatchTrail]?
 
   private var subscriptions = Set<AnyCancellable>()
 
@@ -120,6 +125,38 @@ final class AppModel: ObservableObject {
                                                                                  longitude: longitude),
                                               type: type),
                     from: map.myLocation)
+  }
+
+  func findTrails() async {
+    trails = nil
+    let center = map.myLocation?.coordinate ?? map.center
+    trails = await navigator.trails(near: center)
+  }
+
+  /// Shows the whole trail on the map in its color.
+  func show(_ trail: WatchTrail) async {
+    let lines = await navigator.lines(of: trail)
+    guard !lines.isEmpty else { return }
+    map.highlight(trail: lines, argb: trail.argb)
+    showOnMap(lines.flatMap(\.latLons))
+  }
+
+  /// Guidance along the longest part of the trail from its end nearer to the user.
+  func follow(_ trail: WatchTrail, type: WatchRouteType) async {
+    let lines = await navigator.lines(of: trail)
+    guard var line = lines.max(by: { $0.coordinates.count < $1.coordinates.count })?.latLons,
+          let first = line.first, let last = line.last else { return }
+    map.highlight(trail: lines, argb: trail.argb)
+    if let location = map.myLocation {
+      let distance = { (p: (Double, Double)) in
+        location.distance(from: CLLocation(latitude: p.0, longitude: p.1))
+      }
+      if distance(last) < distance(first) {
+        line.reverse()
+      }
+    }
+    path.removeAll()
+    navigator.follow(track: [WatchPolyline(latLons: line)], name: trail.name, type: type)
   }
 
   func follow(_ track: WatchBookmarks.Track, type: WatchRouteType) {

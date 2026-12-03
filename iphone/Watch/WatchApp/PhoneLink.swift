@@ -115,13 +115,30 @@ extension PhoneLink: WCSessionDelegate {
   }
 
   nonisolated func session(_: WCSession, didReceiveMessage message: [String: Any]) {
-    guard WatchProtocol.kind(of: message) == .navigationDetails,
-          let details = WatchProtocol.payload(WatchNavigationDetails.self, of: message) else { return }
-    Task { @MainActor in
-      if self.routeState.isNavigating {
-        self.details = details
+    switch WatchProtocol.kind(of: message) {
+    case .navigationDetails:
+      guard let details = WatchProtocol.payload(WatchNavigationDetails.self, of: message) else { return }
+      Task { @MainActor in
+        if self.routeState.isNavigating {
+          self.details = details
+        }
       }
+    case .pushBookmarks:
+      receiveBookmarks(message)
+    default:
+      break
     }
+  }
+
+  nonisolated func session(_: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+    if WatchProtocol.kind(of: userInfo) == .pushBookmarks {
+      receiveBookmarks(userInfo)
+    }
+  }
+
+  private nonisolated func receiveBookmarks(_ message: [String: Any]) {
+    guard let bookmarks = WatchProtocol.payload(WatchBookmarks.self, of: message) else { return }
+    Task { @MainActor in self.onBookmarksReceived?(bookmarks) }
   }
 
   nonisolated func session(_: WCSession, didReceive file: WCSessionFile) {

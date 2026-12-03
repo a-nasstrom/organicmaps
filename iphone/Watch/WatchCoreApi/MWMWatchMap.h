@@ -60,6 +60,9 @@ NS_SWIFT_SENDABLE
 - (void)setRouteLatLons:(nullable NSData *)latLons;
 - (void)setTracks:(NSArray<MWMWatchMapTrack *> *)tracks bookmarks:(NSArray<MWMWatchMapBookmark *> *)bookmarks;
 
+/// Hiking and cycling routes of the map data drawn over their roads.
+- (void)setTrailsHiking:(BOOL)hiking cycling:(BOOL)cycling NS_SWIFT_NAME(setTrails(hiking:cycling:));
+
 /// The largest zoom showing the area between the corners on a screen of `sizePx`.
 - (double)zoomToFitSouthWest:(CLLocationCoordinate2D)southWest
                    northEast:(CLLocationCoordinate2D)northEast

@@ -41,6 +41,9 @@ struct MenuScreen: View {
       NavigationLink(value: Screen.bookmarks) {
         Label(L("bookmarks_and_tracks"), systemImage: "bookmark")
       }
+      NavigationLink(value: Screen.trails) {
+        Label(L("watch_trails_nearby"), systemImage: "figure.hiking")
+      }
     }
     .navigationTitle("Organic Maps")
   }
@@ -257,11 +260,13 @@ private let kRouteTypes: [(WatchRouteType, String)] = [(.pedestrian, "figure.wal
                                                        (.car, "car.fill")]
 
 private struct RouteTypeButtons: View {
+  /// The usual way for this destination goes first.
+  var first: WatchRouteType = .pedestrian
   let action: (WatchRouteType) -> Void
 
   var body: some View {
     HStack {
-      ForEach(kRouteTypes, id: \.1) { type, image in
+      ForEach(kRouteTypes.sorted { $0.0 == first && $1.0 != first }, id: \.1) { type, image in
         Button {
           action(type)
         } label: {
@@ -372,5 +377,99 @@ extension Color {
   init(argb: UInt32) {
     self.init(.sRGB, red: Double((argb >> 16) & 0xFF) / 255, green: Double((argb >> 8) & 0xFF) / 255,
               blue: Double(argb & 0xFF) / 255, opacity: Double(argb >> 24) / 255)
+  }
+}
+
+extension WatchTrailKind {
+  var systemImage: String {
+    switch self {
+    case .foot: "figure.walk"
+    case .hiking: "figure.hiking"
+    case .bicycle: "bicycle"
+    case .mountainBike: "figure.outdoor.cycle"
+    @unknown default: "figure.hiking"
+    }
+  }
+
+  /// How to follow it.
+  var routeType: WatchRouteType {
+    switch self {
+    case .bicycle, .mountainBike: .bicycle
+    default: .pedestrian
+    }
+  }
+}
+
+struct TrailsScreen: View {
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var model: MapModel
+
+  var body: some View {
+    List {
+      Section {
+        Toggle(L("button_layer_hiking"), isOn: $model.showsHikingTrails)
+        Toggle(L("button_layer_cycling"), isOn: $model.showsCyclingTrails)
+      }
+      Section(L("watch_trails_nearby")) {
+        if let trails = app.trails {
+          if trails.isEmpty {
+            Text(L("search_not_found"))
+              .foregroundStyle(.secondary)
+          }
+          ForEach(Array(trails.enumerated()), id: \.offset) { index, trail in
+            NavigationLink(value: Screen.trail(index)) {
+              TrailRow(trail: trail)
+            }
+          }
+        } else {
+          ProgressView()
+            .frame(maxWidth: .infinity)
+        }
+      }
+    }
+    .navigationTitle(L("watch_trails_nearby"))
+    .task { await app.findTrails() }
+  }
+}
+
+private struct TrailRow: View {
+  let trail: WatchTrail
+
+  var body: some View {
+    HStack {
+      Image(systemName: trail.kind.systemImage)
+        .foregroundStyle(Color(argb: trail.argb))
+        .frame(width: 24)
+      VStack(alignment: .leading) {
+        Text(trail.name)
+          .lineLimit(2)
+        Text(WatchDistance(value: trail.distanceMeters, unit: .meters).formatted)
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+      }
+    }
+  }
+}
+
+struct TrailScreen: View {
+  let index: Int
+  @EnvironmentObject private var app: AppModel
+
+  var body: some View {
+    if let trails = app.trails, trails.indices.contains(index) {
+      let trail = trails[index]
+      List {
+        Button(L("search_show_on_map")) {
+          Task { await app.show(trail) }
+        }
+        Section(L("navigate_track")) {
+          RouteTypeButtons(first: trail.kind.routeType) { type in
+            Task { await app.follow(trail, type: type) }
+          }
+          .listRowBackground(Color.clear)
+        }
+      }
+      .navigationTitle(trail.name)
+    }
   }
 }

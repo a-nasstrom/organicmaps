@@ -20,6 +20,8 @@ final class MapModel: NSObject, ObservableObject {
     static let latitudeKey = "WatchMapLatitude"
     static let longitudeKey = "WatchMapLongitude"
     static let zoomKey = "WatchMapZoom"
+    static let hikingTrailsKey = "WatchTrailsHiking"
+    static let cyclingTrailsKey = "WatchTrailsCycling"
   }
 
   /// The core map, used only on the render queue.
@@ -30,6 +32,15 @@ final class MapModel: NSObject, ObservableObject {
   @Published private(set) var frame: CGImage?
   @Published private(set) var hasMaps = true
   @Published private(set) var isFollowing = false
+  /// Hiking and cycling routes of the map data drawn over their roads.
+  @Published var showsHikingTrails: Bool {
+    didSet { trailsDidChange() }
+  }
+
+  @Published var showsCyclingTrails: Bool {
+    didSet { trailsDidChange() }
+  }
+
   @Published var zoom: Double {
     didSet {
       if zoom != oldValue {
@@ -41,10 +52,13 @@ final class MapModel: NSObject, ObservableObject {
 
   let scale = WKInterfaceDevice.current().screenScale
 
-  private var center: CLLocationCoordinate2D
+  private(set) var center: CLLocationCoordinate2D
   private var hasSavedCenter: Bool
   private var sizePx: CGSize = .zero
   private(set) var myLocation: CLLocation?
+  private var collectionTracks = [WatchMapTrack]()
+  private var collectionBookmarks = [WatchMapBookmark]()
+  private var highlightedTrail = [WatchMapTrack]()
   var onLocation: ((CLLocation) -> Void)?
   var onMapsChanged: ((WatchMapCore) -> Void)?
   private var isNavigating = false
@@ -65,6 +79,8 @@ final class MapModel: NSObject, ObservableObject {
                                     longitude: defaults.double(forKey: Constants.longitudeKey))
     zoom = defaults.object(forKey: Constants.zoomKey) == nil ? Constants.defaultZoom
       : defaults.double(forKey: Constants.zoomKey)
+    showsHikingTrails = defaults.bool(forKey: Constants.hikingTrailsKey)
+    showsCyclingTrails = defaults.bool(forKey: Constants.cyclingTrailsKey)
     super.init()
 
     locationManager.delegate = self
@@ -76,9 +92,11 @@ final class MapModel: NSObject, ObservableObject {
     let language = Locale.current.language.languageCode?.identifier ?? "en"
     let core = core
     let directory = WatchLibrary.mapsDirectory.path
+    let hiking = showsHikingTrails, cycling = showsCyclingTrails
     queue.async { [weak self] in
       let map = MWMWatchMap(scale: scale, language: language)
       map.registerMaps(inDirectory: directory)
+      map.setTrails(hiking: hiking, cycling: cycling)
       core.map = map
       let hasMaps = map.hasCountryMaps
       let mapsCenter = map.countryMapsCenter
@@ -185,8 +203,30 @@ final class MapModel: NSObject, ObservableObject {
                          argb: $0.color, name: $0.name)
       }
     }
+    collectionTracks = tracks
+    collectionBookmarks = bookmarks
+    updateTracks()
+  }
+
+  /// A trail of the map data shown over the tracks, nil hides it.
+  func highlight(trail lines: [WatchPolyline], argb: UInt32) {
+    highlightedTrail = lines.map { WatchMapTrack(latLons: $0.coordinates, argb: argb) }
+    updateTracks()
+  }
+
+  private func updateTracks() {
+    let tracks = collectionTracks + highlightedTrail, bookmarks = collectionBookmarks
     let core = core
     queue.async { core.map?.setTracks(tracks, bookmarks: bookmarks) }
+    requestRender()
+  }
+
+  private func trailsDidChange() {
+    let defaults = UserDefaults.standard
+    defaults.set(showsHikingTrails, forKey: Constants.hikingTrailsKey)
+    defaults.set(showsCyclingTrails, forKey: Constants.cyclingTrailsKey)
+    let hiking = showsHikingTrails, cycling = showsCyclingTrails, core = core
+    queue.async { core.map?.setTrails(hiking: hiking, cycling: cycling) }
     requestRender()
   }
 
