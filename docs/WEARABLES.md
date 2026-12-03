@@ -4,8 +4,9 @@ Architecture and file layout for smartwatch support: Apple Watch first, then Wea
 then other watch platforms.
 
 Status: the watchOS app works in the simulator. It shows offline maps with bookmarks and tracks from
-the phone, builds routes on the watch and guides along them, and mirrors the route and navigation of
-the iPhone app (roadmap steps 3 and 4). Paths marked _planned_ do not exist yet.
+the phone and the hiking and cycling routes of the map data, builds routes on the watch and guides
+along them, routes and trails alike, and mirrors the route and navigation of the iPhone app (roadmap
+steps 3 and 4). Paths marked _planned_ do not exist yet.
 
 ## Goals and constraints
 
@@ -77,6 +78,11 @@ See [`libs/wearable/wearable_framework.hpp`](../libs/wearable/wearable_framework
   watch, the same router as in the main apps, without `RoutingSession`, which is bound to the GUI
   thread. Country borders come from `packed_polygons.bin` through `storage::CountryInfoReader`, the
   country tree from `countries.json`; the full `storage::Storage` with its downloader is not linked.
+- **Trails** (`RouteBuilder::FindTrails`, `BuildTrail`): hiking, walking and cycling routes of the
+  map data (OSM route relations) with a road near the user, and their lines built by
+  `RelationTrackBuilder` from `libs/map`, also across neighbour maps. Following a trail uses the
+  track guidance below. `cpu_render` draws these routes over their roads as drape does: their
+  roads take the outdoors rules and get a stripe per route color.
 - **Guidance** (`route_follower.*`): `routing::Route::MoveIterator` with GPS positions gives the
   nearest turn, its distance, the street and what is left. A track becomes a route without turns
   (`MakeTrackRoute`), so following a saved track uses the same guidance.
@@ -108,6 +114,7 @@ both apps: a dictionary with a protocol version, a kind and a binary property li
 | Next turn, distances, street, time while navigating | phone -> watch | message, at most once a second, while the watch app is open |
 | Lists of maps and of bookmark lists on the phone | watch asks | message with a reply |
 | Bookmarks and tracks of a list | watch asks | message reply; a file when bigger than 60 KB |
+| A list sent from the phone ("Send to Apple Watch" in its menu, also for imported GPX) | phone -> watch | message when the watch app is open, user info delivered when it opens otherwise; a file when bigger than 60 KB |
 | Map files | watch asks | `transferFile` of the phone's `.mwm` |
 
 Routes and tracks are simplified to about a meter and sent as 32-bit floats: a 7 km walking route is
@@ -196,6 +203,10 @@ commit that could be sent upstream on its own:
    `data/strings/strings.txt`; existing keys are reused where they fit.
 8. `storage/routing_helpers.cpp` defines `MakeNumMwmTree` next to `CreateNumMwmIds(Storage)`, so using
    the first links the whole `Storage`. `wearable::RouteBuilder` has its own copy until they are split.
+9. `libs/map/relation_track.*` builds trail lines from route relations with `indexer` and `storage`
+   only, apart from two drape-specific builders. `libs/wearable` compiles it until the geometry part
+   moves out of `map`. Seam 1 also covers `drape_frontend/relations_draw_info.*` and the plain C++
+   `drape/color.cpp`, which `cpu_render` compiles for the route stripes.
 
 ## Repository workflow (fork)
 
@@ -214,13 +225,14 @@ commit that could be sent upstream on its own:
 3. watchOS app. Done: CoreGraphics backend, tile and label caches, pan, Digital Crown and double tap
    zoom, GPS position and follow mode, icons, point and area labels, road names on straight parts of
    roads, bookmarks and tracks, maps list with delete, routes on the watch (walking, cycling, driving)
-   with turn guidance and rerouting, following a track, localized strings. Left: real-watch testing,
+   with turn guidance and rerouting, following a track, trails nearby with following, the hiking and
+   cycling layers, localized strings. Left: real-watch testing,
    app icon, translations of the new strings, dark style, curved road names, road shields, symbols
    along lines, keeping labels out of the clock area, rendering in the background while the user
-   drags, a destination picked on the map or by search, trails (route relations) picked on the
-   map, haptics on turns, a workout session to keep guidance running with the screen off.
+   drags, a destination picked on the map or by search, a trail picked by tapping it on the map,
+   route labels on trails, haptics on turns, a workout session to keep guidance running with the screen off.
 4. Phone link on iOS. Done: the phone's route and navigation on the watch, maps, bookmarks and
-   tracks sent on request. Left: map transfer checked on a real watch (it does not complete in the
+   tracks sent on request, a list or an imported GPX sent from the phone. Left: map transfer checked on a real watch (it does not complete in the
    simulator, see below), transfer progress, map updates, downloading maps on the watch directly.
 5. Wear OS map using the same core; then phone-rendered tiles for vendor watches.
 
