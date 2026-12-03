@@ -95,8 +95,9 @@ libs/wearable/                       NEW  watch application facade
   wearable_framework.hpp                  API used by watch bridges
   tile_cache.{hpp,cpp}              planned
 
+libs/wearable/watch_core_bench/      feasibility benchmark and watchOS build script (step 1)
+
 libs/indexer/feature_stylist.{hpp,cpp}  planned, moved from drape_frontend/stylist.* (seam 1)
-libs/platform/platform_watchos.mm       planned, WKInterfaceDevice instead of UIDevice (seam 3)
 
 iphone/Watch/                        NEW  watchOS app
   Watch.xcodeproj                   planned  separate project, added to xcode/omim.xcworkspace
@@ -118,8 +119,9 @@ tile mode and the shared message fields.
 ## Builds
 
 - **watchOS:** the core libraries are built by the per-library projects in `xcode/`, which share
-  `xcode/common.xcconfig`. Adding `watchos watchsimulator` to `SUPPORTED_PLATFORMS` there (seam 2)
-  lets the same static-library targets build for the watch. Only the libraries `wearable` needs are
+  `xcode/common.xcconfig`. With watchOS added there (seam 2) the same static-library targets build
+  for the watch, for `arm64` and `arm64_32`. `libs/wearable/watch_core_bench/build_and_run.sh`
+  builds them from the command line. Only the libraries `wearable` needs are
   linked: `base`, `coding`, `geometry`, `platform`, `indexer`, `cpu_render`, `wearable` and their
   3party dependencies. `drape`, `drape_frontend`, `shaders` and `map` are not linked.
 - **Desktop CMake:** `cpu_render` and `wearable` are added to `libs/CMakeLists.txt` with their tests,
@@ -135,9 +137,13 @@ commit that could be sent upstream on its own:
    hatching pattern names from `libs/drape/hatching_decl.hpp`. `drape_frontend` and
    `map/transit/transit_reader.cpp` include it from the new place. Needed because `cpu_render` must
    not depend on `drape_frontend`.
-2. `xcode/common.xcconfig`: add watchOS platforms, deployment target and `OTHER_LDFLAGS[sdk=watch*]`.
-3. `libs/std/target_os.hpp`: add `OMIM_OS_WATCHOS` (`TARGET_OS_IPHONE` is also true on watchOS), and
-   `libs/platform`: add `platform_watchos.mm`, excluding `platform_ios.mm` for the watch.
+2. Done. `xcode/common.xcconfig`: watchOS in `SUPPORTED_PLATFORMS`, `WATCHOS_DEPLOYMENT_TARGET`,
+   `arm64_32` in `VALID_ARCHS` for the watch. `xcode/platform/platform.xcodeproj`: Qt sources
+   excluded for watch SDKs, as for iOS.
+3. Done. `libs/platform/platform_ios.mm` uses `WKInterfaceDevice` instead of `UIDevice` under
+   `TARGET_OS_WATCH`; the APIs match, so no separate file was needed. `socket_apple.mm` refuses to
+   open sockets on the watch because CFStream SSL settings are unavailable there (sockets are only
+   used for tracking). `OMIM_OS_WATCHOS` is not added until C++ code needs it.
 4. `libs/CMakeLists.txt`: add `cpu_render` and `wearable`.
 5. `xcode/omim.xcworkspace`: add the new projects.
 6. `iphone/Maps`: embed the watch app and add `Core/Watch/`. This is the last seam because it touches
@@ -146,7 +152,8 @@ commit that could be sent upstream on its own:
 ## Repository workflow (fork)
 
 - `master` mirrors upstream `organicmaps/organicmaps` and gets no own commits.
-- `wearables` is the integration branch. Work happens in `wearables/<topic>` branches merged into it.
+- `wearables` is the integration branch. Work happens in `wearables-<topic>` branches merged into it
+  (git cannot have both `wearables` and `wearables/<topic>`).
 - Upstream `master` is merged into `wearables` regularly. Merges, not rebases, because the branch is
   shared.
 - Commits follow `docs/COMMIT_MESSAGES.md`: `[wearables]`, `[ios]`, `[android]` or the library name as
@@ -154,9 +161,31 @@ commit that could be sent upstream on its own:
 
 ## Roadmap
 
-1. Spike: build `base`, `coding`, `geometry`, `platform`, `indexer` for the watchOS simulator, read
-   `minsk-pass.mwm`, measure memory and time, measure the ICU size.
+1. Done, see "Feasibility results".
 2. `cpu_render` with the SVG backend and desktop tests; seam 1.
 3. watchOS MVP: CoreGraphics backend, tiles, Digital Crown zoom, GPS position, icons, main labels.
 4. Phone link on iOS: navigation state and map transfer through WatchConnectivity.
 5. Wear OS map using the same core; then phone-rendered tiles for vendor watches.
+
+## Feasibility results
+
+Measured with `libs/wearable/watch_core_bench` (Release, run in the Apple Watch Series 12 simulator
+from Xcode 27.2 on an M4 Pro Mac). The bench loads classificator and drules, then for every tile
+reads all features, styles them with `df::Stylist` and decodes their geometry: the CPU work before
+rasterization. The simulator runs on the Mac CPU, so a real watch will be several times slower;
+device numbers are still to be measured. Times vary up to 2x between runs when the Mac is busy.
+
+| Map | Zooms | Non-empty tiles | Avg ms/tile | Max ms/tile | Peak footprint |
+|---|---|---|---|---|---|
+| `minsk-pass.mwm` (test map) | 12-17 | 1,710 | 0.2-1.2 | 6.4 | 16 MB |
+| `World.mwm` | 4-9 | 150,059 | 0.17-0.32 | 3.5 | 21.5 MB |
+
+- `base`, `coding`, `geometry`, `platform`, `indexer` and their 3party libraries build for the
+  watch simulator, `arm64` and `arm64_32` devices; the bench links for all three.
+- Loading classificator and drules takes 13 ms and about 16 MB; this is most of the memory.
+- `df::Stylist` compiles and works without `drape`, which confirms seam 1.
+- ICU data is 1.3 MB (`data/icudt78l.dat`); the whole bench binary with ICU code is 1.6 MB.
+- `arm64_32` adds 13 warnings in Organic Maps code about `uint64_t` narrowed to `size_t`, mostly file
+  sizes and offsets in `coding` and `indexer/v2`. Harmless for maps under 4 GB; review before
+  release.
+- Still to measure: a dense city map (no country `.mwm` is in the repository) and a real watch.
