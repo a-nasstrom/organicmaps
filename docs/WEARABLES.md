@@ -3,7 +3,8 @@
 Architecture and file layout for smartwatch support: Apple Watch first, then Wear OS map support,
 then other watch platforms.
 
-Status: design. Directories below that are marked _planned_ do not exist yet.
+Status: the watchOS app shows offline maps in the simulator (roadmap step 3, first part). Paths
+marked _planned_ do not exist yet.
 
 ## Goals and constraints
 
@@ -36,9 +37,13 @@ depend only on lower layers and never on `drape`, `drape_frontend`, `shaders` or
 
 ### The platform contract: `DisplayList`
 
-`cpu_render` never draws pixels itself. For a tile it produces a `cpu_render::DisplayList`: areas,
-lines, symbols and placed labels, already in tile pixel coordinates, sorted by draw order, with
-resolved ARGB colors. See [`libs/cpu_render/display_list.hpp`](../libs/cpu_render/display_list.hpp).
+`cpu_render` never draws pixels itself. For a tile it produces a `cpu_render::DisplayList`: areas and
+lines in tile pixel coordinates, sorted by draw order, with resolved ARGB colors, plus label and icon
+candidates. See [`libs/cpu_render/display_list.hpp`](../libs/cpu_render/display_list.hpp).
+
+Tiles are rasterized once and cached as images. Labels and icons are not part of the tile image: for
+every frame `cpu_render::OverlayPlacer` places the candidates of all visible tiles in screen space, so
+labels stay upright, are not cut at tile edges and do not overlap.
 
 Every platform implements one small backend that replays a `DisplayList`:
 
@@ -46,14 +51,14 @@ Every platform implements one small backend that replays a `DisplayList`:
 |---|---|---|
 | CoreGraphics + CoreText | `iphone/Watch/WatchCoreApi` (planned) | watchOS; iPhone for phone-rendered tiles |
 | `android.graphics.Canvas` | Wear OS module (planned) | Wear OS; Android phone for phone-rendered tiles |
-| SVG writer | `libs/cpu_render` (planned) | Desktop unit tests and golden images in CI |
+| SVG writer | `libs/cpu_render` (planned) | Golden images in desktop tests and CI |
 
-C++ backends implement `cpu_render::Canvas` ([`canvas.hpp`](../libs/cpu_render/canvas.hpp)). JNI
-consumers get the `DisplayList` as a flat buffer instead of one JNI call per primitive.
+JNI consumers will get the `DisplayList` as a flat buffer instead of one JNI call per primitive.
 
 Text is the one thing that needs the platform during layout: label collision needs text sizes, so
-`cpu_render` asks a `TextMeasurer` supplied by the backend. Shaping and drawing stay on the platform
-(CoreText, Android `Paint`), which avoids bundling FreeType and HarfBuzz on the watch.
+the placer asks a `cpu_render::TextMeasurer` supplied by the backend. Shaping and drawing stay on the
+platform (CoreText, Android `Paint`), which avoids bundling FreeType and HarfBuzz on the watch. Icons
+come from the same `symbols.png` atlas as the main apps; their rects are read from `symbols.xml`.
 
 Areas are stored in `.mwm` as triangles. A backend fills all triangles of one area as a single path
 (nonzero winding) so that anti-aliasing does not show seams between triangles.
@@ -85,31 +90,29 @@ docs/WEARABLES.md                    this document
 
 libs/cpu_render/                     NEW  C++ CPU renderer, platform independent
   display_list.hpp                        output contract for all platforms
-  canvas.hpp                              backend interface for C++/ObjC++ backends
-  tile_renderer.{hpp,cpp}           planned  features of a tile -> DisplayList
-  label_placer.{hpp,cpp}            planned  label priority and collision
-  svg_canvas.{hpp,cpp}              planned  test backend
-  cpu_render_tests/                 planned  golden SVG tests on minsk-pass.mwm
+  tile_renderer.{hpp,cpp}                 features of a tile -> DisplayList
+  overlay_placer.{hpp,cpp}                label and icon placement per frame, symbols.xml
+  svg_canvas.{hpp,cpp}              planned  test backend for golden images
+  cpu_render_tests/                       unit tests on minsk-pass.mwm
 
 libs/wearable/                       NEW  watch application facade
-  wearable_framework.hpp                  API used by watch bridges
-  tile_cache.{hpp,cpp}              planned
-
-libs/wearable/watch_core_bench/      feasibility benchmark and watchOS build script (step 1)
+  wearable_framework.{hpp,cpp}            maps, viewport -> tiles, label cache and placement
+  wearable_tests/                         unit tests
+  watch_core_bench/                       feasibility benchmark (step 1)
 
 libs/indexer/feature_stylist.{hpp,cpp}  planned, moved from drape_frontend/stylist.* (seam 1)
 
 iphone/Watch/                        NEW  watchOS app
-  Watch.xcodeproj                   planned  separate project, added to xcode/omim.xcworkspace
-  WatchApp/                         planned  SwiftUI app: map, navigation, settings
-  WatchCoreApi/                     planned  ObjC++ bridge to libs/wearable + CoreGraphics backend
+  Watch.xcodeproj                         OMapsWatch target, in xcode/omim.xcworkspace
+  WatchApp/                               SwiftUI app: map, crown zoom, position
+  WatchCoreApi/                           ObjC++ bridge to libs/wearable + CoreGraphics backend
+  scripts/                                watchOS core build, core tests in the simulator, maps copy
   Shared/                           planned  phone <-> watch message types, used by both targets
   WatchTests/                       planned
 iphone/Maps/Core/Watch/             planned  WatchConnectivity on the phone (like Core/CarPlay)
 
 android/wear/                        EXISTS  Wear OS app, text navigation today
 android/sdk/wear/render/            planned  JNI to libs/wearable + Canvas backend for the map
-xcode/cpu_render, xcode/wearable    planned  static-lib projects, like the other libs
 ```
 
 Vendor watches without C++ (Garmin and others) get their own top-level directory next to `iphone/`
@@ -120,10 +123,12 @@ tile mode and the shared message fields.
 
 - **watchOS:** the core libraries are built by the per-library projects in `xcode/`, which share
   `xcode/common.xcconfig`. With watchOS added there (seam 2) the same static-library targets build
-  for the watch, for `arm64` and `arm64_32`. `libs/wearable/watch_core_bench/build_and_run.sh`
-  builds them from the command line. Only the libraries `wearable` needs are
-  linked: `base`, `coding`, `geometry`, `platform`, `indexer`, `cpu_render`, `wearable` and their
-  3party dependencies. `drape`, `drape_frontend`, `shaders` and `map` are not linked.
+  for the watch, for `arm64` and `arm64_32`. `Watch.xcodeproj` references the library projects and
+  depends on their targets; `ALLOW_TARGET_PLATFORM_SPECIALIZATION` lets Xcode build them for the
+  watch. The app target compiles the `cpu_render` and `wearable` sources itself, so they need no
+  Xcode projects of their own. Only `base`, `coding`, `geometry`, `platform`, `indexer` and their
+  3party dependencies are linked; `drape`, `shaders` and `map` are not.
+  `iphone/Watch/scripts/build_core.sh` builds the libraries from the command line.
 - **Desktop CMake:** `cpu_render` and `wearable` are added to `libs/CMakeLists.txt` with their tests,
   so renderer logic is tested on Linux and macOS CI without a watch.
 - **Wear OS:** the map module builds a native library from the same CMake targets, without `drape`.
@@ -138,14 +143,14 @@ commit that could be sent upstream on its own:
    `map/transit/transit_reader.cpp` include it from the new place. Needed because `cpu_render` must
    not depend on `drape_frontend`.
 2. Done. `xcode/common.xcconfig`: watchOS in `SUPPORTED_PLATFORMS`, `WATCHOS_DEPLOYMENT_TARGET`,
-   `arm64_32` in `VALID_ARCHS` for the watch. `xcode/platform/platform.xcodeproj`: Qt sources
-   excluded for watch SDKs, as for iOS.
+   `arm64_32` in `VALID_ARCHS` for the watch, `ALLOW_TARGET_PLATFORM_SPECIALIZATION`.
+   `xcode/platform/platform.xcodeproj`: Qt sources excluded for watch SDKs, as for iOS.
 3. Done. `libs/platform/platform_ios.mm` uses `WKInterfaceDevice` instead of `UIDevice` under
    `TARGET_OS_WATCH`; the APIs match, so no separate file was needed. `socket_apple.mm` refuses to
    open sockets on the watch because CFStream SSL settings are unavailable there (sockets are only
    used for tracking). `OMIM_OS_WATCHOS` is not added until C++ code needs it.
-4. `libs/CMakeLists.txt`: add `cpu_render` and `wearable`.
-5. `xcode/omim.xcworkspace`: add the new projects.
+4. Done. `libs/CMakeLists.txt`: `cpu_render` and `wearable` with their tests.
+5. Done. `xcode/omim.xcworkspace`: `iphone/Watch/Watch.xcodeproj`.
 6. `iphone/Maps`: embed the watch app and add `Core/Watch/`. This is the last seam because it touches
    `Maps.xcodeproj`, the most conflict-prone file.
 
@@ -162,8 +167,12 @@ commit that could be sent upstream on its own:
 ## Roadmap
 
 1. Done, see "Feasibility results".
-2. `cpu_render` with the SVG backend and desktop tests; seam 1.
-3. watchOS MVP: CoreGraphics backend, tiles, Digital Crown zoom, GPS position, icons, main labels.
+2. Done: `cpu_render` and its tests. Left: SVG backend with golden images, seam 1.
+3. watchOS MVP. Done: CoreGraphics backend, tile and label caches, pan, Digital Crown and double tap
+   zoom, GPS position and follow mode, icons, point and area labels, road names on straight parts of
+   roads. Left: real-watch testing, app icon, localized strings, dark style, curved road names, road
+   shields, symbols along lines, keeping labels out of the clock area, rendering in the background
+   while the user drags.
 4. Phone link on iOS: navigation state and map transfer through WatchConnectivity.
 5. Wear OS map using the same core; then phone-rendered tiles for vendor watches.
 
@@ -203,4 +212,20 @@ build_and_run.sh watchsimulator arm64 Release "Apple Watch Series 12 (46mm)" \
 - The slowest tiles are at zooms 10-12, where one tile of the Minsk region holds up to 55,000
   features. Low-zoom tiles must be rendered in the background and cached, and the renderer should
   skip small features at those zooms rather than draw everything the main app draws.
-- Still to measure: a real watch, and rasterization time once `cpu_render` exists.
+- Still to measure: a real watch.
+
+### The app in the simulator
+
+Release build, Apple Watch Series 12 (46mm) simulator, World, WorldCoasts and Minsk Region maps, a
+512x512 pixel tile:
+
+| Zoom | Features to `DisplayList`, ms | Rasterization, ms | Primitives |
+|---|---|---|---|
+| 11 | 4-39 | 3-8 | 1,285-5,383 |
+| 12 | 8-16 | 3-9 | 1,965-2,928 |
+| 15 | 2-19 | 4 | 725-869 |
+| 17 | 1.4-8 | 1.4-2.3 | 76-125 |
+
+The first tile after start is the slowest (cold memory-mapped data). Rasterization with CoreGraphics
+is cheap compared to reading and styling features. The app's memory footprint is 31 MB, 40 MB at
+peak, with three maps of 170 MB registered.
