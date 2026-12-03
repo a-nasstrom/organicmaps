@@ -1,0 +1,197 @@
+#include "wearable/wearable_framework.hpp"
+
+#include "indexer/classificator_loader.hpp"
+#include "indexer/data_source.hpp"
+#include "indexer/map_style_reader.hpp"
+
+#include "platform/local_country_file.hpp"
+#include "platform/platform.hpp"
+
+#include "coding/reader.hpp"
+#include "coding/string_utf8_multilang.hpp"
+#include "coding/transliteration.hpp"
+
+#include "geometry/mercator.hpp"
+
+#include "base/file_name_utils.hpp"
+#include "base/logging.hpp"
+
+#include "defines.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace wearable
+{
+namespace
+{
+// Symbols are drawn for this density: 2x screens, the Apple Watch and most Wear OS watches.
+std::string_view constexpr kSymbolsDensity = "xhdpi";
+double constexpr kSymbolsDensityScale = 2.0;
+
+int GetTileZoom(double zoom)
+{
+  return static_cast<int>(std::lround(WearableFramework::ClampZoom(zoom)));
+}
+
+double GetPxPerUnit(double tileSizePx, double zoom)
+{
+  return tileSizePx * std::exp2(zoom) / mercator::Bounds::kRangeX;
+}
+}  // namespace
+
+WearableFramework::WearableFramework(Params const & params)
+  : m_params(params)
+  , m_dataSource(std::make_unique<FrozenDataSource>())
+{
+  Transliteration::Instance().Init(GetPlatform().ResourcesDir());
+  // Loads the current style family and the outdoors one, which hiking and cycling routes use.
+  GetStyleReader().SetCurrentStyle(params.m_style);
+  classificator::Load();
+
+  std::string symbolsXml;
+  ReaderPtr<Reader>(GetStyleReader().GetResourceReader("symbols.xml", kSymbolsDensity)).ReadAsString(symbolsXml);
+  CHECK(m_symbols.Load(symbolsXml), ("No symbols in symbols.xml"));
+
+  cpu_render::TileRenderer::Params rendererParams;
+  rendererParams.m_visualScale = params.m_visualScale;
+  rendererParams.m_style = params.m_style;
+  rendererParams.m_lang = StringUtf8Multilang::GetLangIndex(params.m_lang);
+  if (rendererParams.m_lang == StringUtf8Multilang::kUnsupportedLanguageCode)
+    rendererParams.m_lang = StringUtf8Multilang::GetLangIndex("en");
+  rendererParams.m_isCountryLoaded = [this](std::string_view name) { return m_countries.contains(name); };
+  m_renderer = std::make_unique<cpu_render::TileRenderer>(*m_dataSource, std::move(rendererParams));
+}
+
+WearableFramework::~WearableFramework() = default;
+
+size_t WearableFramework::RegisterMaps(std::string const & dir)
+{
+  Platform::FilesList files;
+  Platform::GetFilesByExt(dir, DATA_FILE_EXTENSION, files);
+  size_t count = 0;
+  for (auto const & file : files)
+    if (RegisterMap(base::JoinPath(dir, file)))
+      ++count;
+  return count;
+}
+
+bool WearableFramework::RegisterMap(std::string const & path)
+{
+  if (!Platform::IsFileExistsByFullPath(path))
+    return false;
+  auto const [id, result] = m_dataSource->RegisterMap(platform::LocalCountryFile::MakeTemporary(path));
+  if (result != MwmSet::RegResult::Success)
+  {
+    LOG(LWARNING, ("Cannot register", path, result));
+    return false;
+  }
+
+  std::string name = path;
+  base::GetNameFromFullPath(name);
+  base::GetNameWithoutExt(name);
+  if (name != WORLD_FILE_NAME && name != WORLD_COASTS_FILE_NAME)
+  {
+    m_countries.insert(name);
+    m_countryBounds.Add(m_dataSource->GetMwmHandleById(id).GetValue()->GetHeader().GetBounds());
+  }
+  // Tiles rendered before may lack this map.
+  m_overlays.clear();
+  m_overlayOrder.clear();
+  return true;
+}
+
+float WearableFramework::GetSymbolScale() const
+{
+  return static_cast<float>(m_params.m_visualScale / kSymbolsDensityScale);
+}
+
+double WearableFramework::ClampZoom(double zoom)
+{
+  return std::clamp(zoom, kMinZoom, kMaxZoom);
+}
+
+m2::PointF WearableFramework::ToScreen(Viewport const & viewport, m2::PointD const & mercator) const
+{
+  double const k = GetPxPerUnit(GetTileSizePx(), viewport.m_zoom);
+  return {static_cast<float>((mercator.x - viewport.m_center.x) * k + viewport.m_widthPx / 2.0),
+          static_cast<float>((viewport.m_center.y - mercator.y) * k + viewport.m_heightPx / 2.0)};
+}
+
+m2::PointD WearableFramework::FromScreen(Viewport const & viewport, m2::PointF const & px) const
+{
+  double const k = GetPxPerUnit(GetTileSizePx(), viewport.m_zoom);
+  return {viewport.m_center.x + (px.x - viewport.m_widthPx / 2.0) / k,
+          viewport.m_center.y - (px.y - viewport.m_heightPx / 2.0) / k};
+}
+
+std::vector<VisibleTile> WearableFramework::GetVisibleTiles(Viewport const & viewport) const
+{
+  int const zoom = GetTileZoom(viewport.m_zoom);
+  int const maxIndex = (1 << zoom) - 1;
+  double const tileSize = mercator::Bounds::kRangeX / (1 << zoom);
+
+  m2::PointD const topLeft = FromScreen(viewport, {0, 0});
+  m2::PointD const bottomRight =
+      FromScreen(viewport, {static_cast<float>(viewport.m_widthPx), static_cast<float>(viewport.m_heightPx)});
+  auto const toIndex = [&](double v) { return std::clamp(static_cast<int>(std::floor(v / tileSize)), 0, maxIndex); };
+  int const x0 = toIndex(topLeft.x - mercator::Bounds::kMinX);
+  int const x1 = toIndex(bottomRight.x - mercator::Bounds::kMinX);
+  int const y0 = toIndex(mercator::Bounds::kMaxY - topLeft.y);
+  int const y1 = toIndex(mercator::Bounds::kMaxY - bottomRight.y);
+
+  std::vector<VisibleTile> tiles;
+  for (int y = y0; y <= y1; ++y)
+  {
+    for (int x = x0; x <= x1; ++x)
+    {
+      cpu_render::TileKey const key{x, y, zoom};
+      m2::RectD const rect = cpu_render::GetTileRect(key);
+      m2::PointF const a = ToScreen(viewport, {rect.minX(), rect.maxY()});
+      m2::PointF const b = ToScreen(viewport, {rect.maxX(), rect.minY()});
+      tiles.push_back({key, m2::RectF(a, b)});
+    }
+  }
+  return tiles;
+}
+
+cpu_render::DisplayList WearableFramework::RenderTile(cpu_render::TileKey const & key)
+{
+  cpu_render::DisplayList list = m_renderer->Render(key);
+  CacheOverlays(key, std::move(list.m_overlays));
+  list.m_overlays.clear();
+  return list;
+}
+
+void WearableFramework::CacheOverlays(cpu_render::TileKey const & key, std::vector<cpu_render::Overlay> && overlays)
+{
+  if (m_overlays.erase(key))
+    m_overlayOrder.remove(key);
+  m_overlays.emplace(key, std::move(overlays));
+  m_overlayOrder.push_front(key);
+  while (m_overlayOrder.size() > m_params.m_overlayCacheTiles)
+  {
+    m_overlays.erase(m_overlayOrder.back());
+    m_overlayOrder.pop_back();
+  }
+}
+
+cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Viewport const & viewport,
+                                                            std::vector<VisibleTile> const & tiles,
+                                                            cpu_render::TextMeasurer const & measurer)
+{
+  std::vector<cpu_render::OverlaySource> sources;
+  for (auto const & tile : tiles)
+  {
+    auto const it = m_overlays.find(tile.m_key);
+    if (it == m_overlays.end())
+      continue;
+    m_overlayOrder.remove(tile.m_key);
+    m_overlayOrder.push_front(tile.m_key);
+    float const scale = tile.m_screenRect.SizeX() / GetTileSizePx();
+    sources.push_back({&it->second, scale, {tile.m_screenRect.minX(), tile.m_screenRect.minY()}});
+  }
+  m2::RectF const screen(0, 0, static_cast<float>(viewport.m_widthPx), static_cast<float>(viewport.m_heightPx));
+  return cpu_render::OverlayPlacer(measurer, m_symbols, GetSymbolScale()).Place(sources, screen);
+}
+}  // namespace wearable

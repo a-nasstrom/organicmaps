@@ -1,72 +1,98 @@
 #pragma once
 
-#include "cpu_render/canvas.hpp"
 #include "cpu_render/display_list.hpp"
+#include "cpu_render/overlay_placer.hpp"
+#include "cpu_render/tile_renderer.hpp"
 
 #include "indexer/map_style.hpp"
 
-#include "geometry/latlon.hpp"
+#include "geometry/point2d.hpp"
+#include "geometry/rect2d.hpp"
 
 #include <cstdint>
+#include <list>
+#include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
-// Application facade for watches: the API that watch bridges (ObjC++ on watchOS, JNI on Wear OS)
-// call. Much lighter than map::Framework and has no drape dependency. See docs/WEARABLES.md.
+class FrozenDataSource;
+
 namespace wearable
 {
-// Web-Mercator XYZ tile.
-struct TileId
-{
-  int m_x = 0;
-  int m_y = 0;
-  uint8_t m_zoom = 0;
-
-  friend bool operator==(TileId const &, TileId const &) = default;
-};
-
 struct Viewport
 {
-  ms::LatLon m_center;
-  double m_zoom = 15.0;  // Fractional zoom; tiles are rendered at the integer part.
+  m2::PointD m_center;  // mercator
+  // Fractional zoom: the size of one 256 * visualScale pixel tile at zoom z is the world size / 2^z.
+  double m_zoom = 15;
   uint32_t m_widthPx = 0;
   uint32_t m_heightPx = 0;
 };
 
+struct VisibleTile
+{
+  cpu_render::TileKey m_key;
+  m2::RectF m_screenRect;  // pixels; tiles of a fractional zoom are scaled
+};
+
+// Watch-side facade over the core: local maps, viewport math, tiles and labels. Much lighter than
+// map::Framework and with no GPU code. Not thread safe: call it from one thread (or serial queue).
 class WearableFramework
 {
 public:
+  static double constexpr kMinZoom = 2;
+  static double constexpr kMaxZoom = 19;
+
   struct Params
   {
-    std::string m_resourcesDir;  // Read-only: classificator, drules, symbols, fonts.
-    std::string m_writableDir;   // .mwm files and caches.
     double m_visualScale = 2.0;
-    uint32_t m_tileSizePx = 256;
     MapStyle m_style = MapStyleDefaultLight;
-    size_t m_tileCacheBytes = 8 * 1024 * 1024;
+    std::string m_lang = "en";
+    // Tiles whose labels are kept for placing them again when the viewport moves.
+    size_t m_overlayCacheTiles = 48;
   };
 
+  // Platform resource and writable dirs must be set before: classificator, drules and symbols are
+  // loaded from resources.
   explicit WearableFramework(Params const & params);
   ~WearableFramework();
 
-  // Registers all .mwm files found in the writable directory.
-  void RegisterLocalMaps();
-  bool HasMapAt(ms::LatLon const & point) const;
+  // Registers every .mwm in the directory and returns how many were registered.
+  size_t RegisterMaps(std::string const & dir);
+  bool RegisterMap(std::string const & path);
+  // Union of the registered country maps (World maps excluded); empty if there are none.
+  m2::RectD GetCountryMapsBounds() const { return m_countryBounds; }
 
-  void SetStyle(MapStyle style);
+  uint32_t GetTileSizePx() const { return m_renderer->GetTileSizePx(); }
+  cpu_render::SymbolAtlas const & GetSymbolAtlas() const { return m_symbols; }
+  // Icons in the atlas are drawn at this scale.
+  float GetSymbolScale() const;
 
-  // Tiles covering the viewport, nearest to the center first.
-  std::vector<TileId> GetVisibleTiles(Viewport const & viewport) const;
+  static double ClampZoom(double zoom);
+  m2::PointF ToScreen(Viewport const & viewport, m2::PointD const & mercator) const;
+  m2::PointD FromScreen(Viewport const & viewport, m2::PointF const & px) const;
+  std::vector<VisibleTile> GetVisibleTiles(Viewport const & viewport) const;
 
-  // Thread-safe; call off the main thread. The measurer must outlive the call.
-  cpu_render::DisplayList RenderTile(TileId const & tile, cpu_render::TextMeasurer const & measurer);
-
-  // Position of a point on the screen, for my-position and route overlays drawn by the platform.
-  m2::PointD ToScreen(Viewport const & viewport, ms::LatLon const & point) const;
+  // Renders a tile and keeps its overlays for PlaceOverlays.
+  cpu_render::DisplayList RenderTile(cpu_render::TileKey const & key);
+  // Labels and icons of the visible tiles that were rendered, placed for this frame. Visible tiles become the
+  // most recently used in the overlay cache.
+  cpu_render::PlacedOverlays PlaceOverlays(Viewport const & viewport, std::vector<VisibleTile> const & tiles,
+                                           cpu_render::TextMeasurer const & measurer);
 
 private:
-  class Impl;
-  std::unique_ptr<Impl> m_impl;
+  void CacheOverlays(cpu_render::TileKey const & key, std::vector<cpu_render::Overlay> && overlays);
+
+  Params m_params;
+  std::unique_ptr<FrozenDataSource> m_dataSource;
+  std::unique_ptr<cpu_render::TileRenderer> m_renderer;
+  std::set<std::string, std::less<>> m_countries;
+  m2::RectD m_countryBounds;
+  cpu_render::SymbolAtlas m_symbols;
+
+  // LRU: the most recently rendered tile goes to the front.
+  std::list<cpu_render::TileKey> m_overlayOrder;
+  std::map<cpu_render::TileKey, std::vector<cpu_render::Overlay>> m_overlays;
 };
 }  // namespace wearable
