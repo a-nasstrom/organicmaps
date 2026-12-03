@@ -221,6 +221,14 @@ final class BookmarksListPresenter {
       moreItems.append(exportMenuItem(for: .gpx))
     }
     moreItems.append(exportMenuItem(for: .geoJson))
+    if WatchService.shared.canSendToWatch {
+      moreItems.append(BookmarksListMenuItem(title: L("watch_send_list"), action: { [weak self] in
+        guard let self else { return }
+        if WatchService.shared.send(category: bookmarkGroup.categoryId) {
+          Toast.show(withText: L("watch_list_sent"))
+        }
+      }))
+    }
     moreItems.append(BookmarksListMenuItem(title: L("delete_list"),
                                            destructive: true,
                                            enabled: interactor.canDeleteGroup(),

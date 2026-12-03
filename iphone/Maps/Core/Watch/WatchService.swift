@@ -27,6 +27,37 @@ final class WatchService: NSObject {
     RoutingManager.routingManager.add(self)
   }
 
+  /// A watch with the app is paired.
+  @objc var canSendToWatch: Bool {
+    canSend
+  }
+
+  /// Sends the bookmarks and tracks of the list to the watch: at once when the watch app is open,
+  /// otherwise when it opens next. Returns false if there is no watch or the list is not found.
+  @discardableResult
+  func send(category id: UInt64) -> Bool {
+    guard canSend, let session,
+          let category = WatchDataSource.bookmarkCategories().first(where: { $0.categoryId == id })
+    else { return false }
+    let bookmarks = Self.bookmarks(category)
+    do {
+      let message = try WatchProtocol.message(.pushBookmarks, bookmarks)
+      guard let data = message[WatchProtocol.Key.payload] as? Data, data.count <= Constants.maxReplyBytes else {
+        try transfer(bookmarks)
+        return true
+      }
+      if session.isReachable {
+        session.sendMessage(message, replyHandler: nil) { _ in session.transferUserInfo(message) }
+      } else {
+        session.transferUserInfo(message)
+      }
+      return true
+    } catch {
+      LOG(.error, "Bookmarks are not sent to the watch: \(error)")
+      return false
+    }
+  }
+
   private var canSend: Bool {
     guard let session, session.activationState == .activated else { return false }
     return session.isPaired && session.isWatchAppInstalled
@@ -128,7 +159,7 @@ final class WatchService: NSObject {
       }
       try transfer(bookmarks)
       return [:]
-    case .routeState, .navigationDetails:
+    case .routeState, .navigationDetails, .pushBookmarks:
       return [:]
     }
   }
