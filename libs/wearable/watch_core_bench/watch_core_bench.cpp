@@ -3,7 +3,8 @@
 // zooms reads all features, styles them with df::Stylist and decodes their geometry: the CPU work a
 // tile renderer does before rasterization. Prints time per tile and the peak memory footprint.
 //
-// Usage: watch_core_bench <resources dir> <path to .mwm> [comma-separated zooms, default 12,14,15,16,17]
+// Usage: watch_core_bench <resources dir> <path to .mwm> [zooms, default 12,14,15,16,17]
+//                         [minLat,minLon,maxLat,maxLon, default: data bounds of the .mwm]
 
 #include "drape_frontend/stylist.hpp"
 
@@ -79,13 +80,14 @@ TileStats ProcessTile(DataSource const & dataSource, m2::RectD const & rect, int
 
 int main(int argc, char ** argv)
 {
-  if (argc != 3 && argc != 4)
+  if (argc < 3 || argc > 5)
   {
-    std::fprintf(stderr, "Usage: %s <resources dir> <path to .mwm> [zooms, e.g. 12,14,17]\n", argv[0]);
+    std::fprintf(stderr, "Usage: %s <resources dir> <.mwm> [zooms, e.g. 12,14,17] [minLat,minLon,maxLat,maxLon]\n",
+                 argv[0]);
     return 2;
   }
   std::vector<int> zooms = {12, 14, 15, 16, 17};
-  if (argc == 4)
+  if (argc >= 4)
   {
     zooms.clear();
     for (auto const & token : strings::Tokenize(argv[3], ","))
@@ -119,7 +121,19 @@ int main(int argc, char ** argv)
     return 1;
   }
   // Borders can be much larger than the data, so iterate tiles over the data bounds.
-  m2::RectD const mapRect = dataSource.GetMwmHandleById(mwmId).GetValue()->GetHeader().GetBounds();
+  m2::RectD mapRect = dataSource.GetMwmHandleById(mwmId).GetValue()->GetHeader().GetBounds();
+  if (argc == 5)
+  {
+    std::vector<double> bbox;
+    for (auto const & token : strings::Tokenize(argv[4], ","))
+    {
+      double value = 0;
+      CHECK(strings::to_double(token, value), (token));
+      bbox.push_back(value);
+    }
+    CHECK_EQUAL(bbox.size(), 4, ("Expected minLat,minLon,maxLat,maxLon"));
+    mapRect = m2::RectD(mercator::FromLatLon(bbox[0], bbox[1]), mercator::FromLatLon(bbox[2], bbox[3]));
+  }
   double const registerMs = timer.ElapsedSeconds() * 1000;
 
   int8_t const lang = StringUtf8Multilang::GetLangIndex("en");

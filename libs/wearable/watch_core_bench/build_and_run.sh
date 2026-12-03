@@ -3,6 +3,7 @@
 # simulator when building for the simulator.
 #
 # Usage: build_and_run.sh [watchsimulator|watchos] [arm64|arm64_32] [Debug|Release] [simulator name] [mwm] [zooms]
+#                     [minLat,minLon,maxLat,maxLon]
 # Defaults: watchsimulator arm64 Release "Apple Watch Series 12 (46mm)".
 # Output goes to $BUILD_DIR (default: build-watchos in the repository root).
 set -euo pipefail
@@ -15,6 +16,7 @@ SIMULATOR=${4:-"Apple Watch Series 12 (46mm)"}
 OMIM_ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 MWM=${5:-$OMIM_ROOT/data/minsk-pass.mwm}
 ZOOMS=${6:-12,14,15,16,17}
+BBOX=${7:-}
 BUILD_DIR=${BUILD_DIR:-$OMIM_ROOT/build-watchos}/$SDK-$ARCH-$CONFIG
 LIBS=(base geometry coding expat icu minizip succinct timezone platform indexer)
 DEPLOYMENT_TARGET=10.0
@@ -56,5 +58,5 @@ ls -l "$PRODUCTS/watch_core_bench"
 
 if [ "$SDK" = watchsimulator ]; then
   xcrun simctl boot "$SIMULATOR" 2>/dev/null || true
-  xcrun simctl spawn "$SIMULATOR" "$PRODUCTS/watch_core_bench" "$OMIM_ROOT/data" "$MWM" "$ZOOMS"
+  xcrun simctl spawn "$SIMULATOR" "$PRODUCTS/watch_core_bench" "$OMIM_ROOT/data" "$MWM" "$ZOOMS" ${BBOX:+"$BBOX"}
 fi

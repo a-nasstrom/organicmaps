@@ -179,6 +179,16 @@ device numbers are still to be measured. Times vary up to 2x between runs when t
 |---|---|---|---|---|---|
 | `minsk-pass.mwm` (test map) | 12-17 | 1,710 | 0.2-1.2 | 6.4 | 16 MB |
 | `World.mwm` | 4-9 | 150,059 | 0.17-0.32 | 3.5 | 21.5 MB |
+| `Belarus_Minsk Region.mwm`, Minsk city | 12-17 | 14,791 | 0.74-5.5 | 16 | 21 MB |
+| `Belarus_Minsk Region.mwm`, whole region | 10-14 | 36,208 | 0.26-1.9 | 29 | 21 MB |
+
+The Minsk map (97 MB, data version 261110) is from the Organic Maps CDN, checked against its BLAKE3
+hash in `countries.json`. City bounds: `53.82,27.40,53.98,27.70`. Example run:
+
+```
+build_and_run.sh watchsimulator arm64 Release "Apple Watch Series 12 (46mm)" \
+  "Belarus_Minsk Region.mwm" 12,13,14,15,16,17 53.82,27.40,53.98,27.70
+```
 
 - `base`, `coding`, `geometry`, `platform`, `indexer` and their 3party libraries build for the
   watch simulator, `arm64` and `arm64_32` devices; the bench links for all three.
@@ -188,4 +198,9 @@ device numbers are still to be measured. Times vary up to 2x between runs when t
 - `arm64_32` adds 13 warnings in Organic Maps code about `uint64_t` narrowed to `size_t`, mostly file
   sizes and offsets in `coding` and `indexer/v2`. Harmless for maps under 4 GB; review before
   release.
-- Still to measure: a dense city map (no country `.mwm` is in the repository) and a real watch.
+- Dense city data does not change memory: the peak stays near 21 MB because `.mwm` files are
+  memory-mapped and features are read per tile.
+- The slowest tiles are at zooms 10-12, where one tile of the Minsk region holds up to 55,000
+  features. Low-zoom tiles must be rendered in the background and cached, and the renderer should
+  skip small features at those zooms rather than draw everything the main app draws.
+- Still to measure: a real watch, and rasterization time once `cpu_render` exists.
