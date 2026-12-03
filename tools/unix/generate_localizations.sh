@@ -106,6 +106,7 @@ GenerateStringResource "strings.txt" android/wear/src/main/res android android-w
 GenerateStringResource "strings.txt" iphone/Maps/LocalizedStrings apple apple-maps ""
 GenerateStringResource "strings.txt" iphone/Maps/LocalizedStrings apple-plural apple-maps ""
 GenerateStringResource "strings.txt" iphone/Maps/LocalizedStrings apple apple-infoplist "InfoPlist.strings"
+GenerateStringResource "strings.txt" iphone/Watch/WatchApp/LocalizedStrings apple apple-watch ""
 
 # Generate Qt UI strings
 GenerateStringResource "strings.txt" qt/translations qt qt "" "-r"

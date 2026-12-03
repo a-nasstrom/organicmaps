@@ -61,7 +61,7 @@ zh-Hant = 返回
 
 [cancel]
 comment = Button text (should be short)
-tags = android-app,android-libs-car,apple-maps,qt
+tags = android-app,android-libs-car,apple-maps,qt,apple-watch
 en = Cancel
 af = Kanselleer
 ar = إلغاء
@@ -120,7 +120,7 @@ zh-Hant = 取消
 
 [delete]
 comment = Button which deletes downloaded country
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Delete
 af = Skrap
 ar = حذف
@@ -2296,7 +2296,7 @@ zh-Hant = 書籤列表名稱
 
 [bookmarks]
 comment = Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied.
-tags = android-app,android-libs-car,apple-maps,qt
+tags = android-app,android-libs-car,apple-maps,qt,apple-watch
 en = Bookmarks
 af = Boekmerke
 ar = الإشارات المرجعية
@@ -2355,7 +2355,7 @@ zh-Hant = 書籤
 
 [bookmarks_and_tracks]
 comment = "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions.
-tags = android-app,apple-infoplist,apple-maps,qt
+tags = android-app,apple-infoplist,apple-maps,qt,apple-watch
 en = Bookmarks and Tracks
 af = Boekmerke en paaie
 ar = الإشارات المرجعية والمسارات
@@ -6096,7 +6096,7 @@ zh-Hant = 您確定要登出您的 OpenStreetMap 帳戶嗎？
 
 [tracks_title]
 comment = Title for tracks category in bookmarks manager
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Tracks
 af = Paaie
 ar = المسارات
@@ -8022,7 +8022,7 @@ zh-Hans = 距离
 zh-Hant = 距離
 
 [search_show_on_map]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = View on map
 af = Bekyk op kaart
 ar = مشاهدة على الخريطة
@@ -9686,7 +9686,7 @@ zh-Hant = 下載地圖
 
 [downloader_retry]
 comment = Item status in downloader.
-tags = android-app,android-libs-car,apple-maps,qt
+tags = android-app,android-libs-car,apple-maps,qt,apple-watch
 en = Retry
 af = Probeer weer
 ar = المحاولة مجدداً
@@ -10034,7 +10034,7 @@ zh-Hant = 下載路線上的所有地圖
 
 [routing_requires_all_map]
 comment = Text for routing error dialog
-tags = android-libs-routing,apple-maps
+tags = android-libs-routing,apple-maps,apple-watch
 en = In order to create a route, we need to download and update all the maps from your location to your destination.
 af = Om ’n roete te skep moet ons al die kaarte van u ligging na u bestemming aflaai en bywerk.
 ar = من أجل تعيين الطريق، نحتاج إلى تنزيل أو تحديث جميع الخرائط التي تغطي المنطقة من موقعك إلى وجهتك.
@@ -12799,7 +12799,7 @@ zh-Hans = 无法定位当前 GPS 坐标。请启用定位服务以规划路线�
 zh-Hant = 無法定位目前 GPS 座標。請啟用定位服務以規劃路線。
 
 [dialog_routing_unable_locate_route]
-tags = android-libs-routing,apple-maps
+tags = android-libs-routing,apple-maps,apple-watch
 en = Unable to locate route
 af = Kan nie roete opspoor nie
 ar = تعذر إيجاد المسار
@@ -13027,7 +13027,7 @@ zh-Hans = 调整出发点
 zh-Hant = 調整出發點
 
 [dialog_routing_start_not_determined]
-tags = android-libs-routing,apple-maps
+tags = android-libs-routing,apple-maps,apple-watch
 en = Route was not created. Unable to locate starting point.
 af = Roete is nie bereken nie. Kan nie beginpunt opspoor nie.
 ar = لم يتم إنشاء المسار. تعذر تحديد موقع نقطة البدء.
@@ -13197,7 +13197,7 @@ zh-Hans = 调整目的地
 zh-Hant = 調整目的地
 
 [dialog_routing_end_not_determined]
-tags = android-libs-routing,apple-maps
+tags = android-libs-routing,apple-maps,apple-watch
 en = Route was not created. Unable to locate the destination.
 af = Roete is nie bereken nie. Kan nie die bestemming ospoor nie.
 ar = لم يتم إنشاء المسار. تعذر تحديد موقع الوجهة.
@@ -13425,7 +13425,7 @@ zh-Hans = 请调整您的途径点。
 zh-Hant = 請調整您的途經點。
 
 [dialog_routing_system_error]
-tags = android-app,android-libs-routing,apple-maps
+tags = android-app,android-libs-routing,apple-maps,apple-watch
 en = System error
 af = Stelselfout
 ar = خطأ في النظام
@@ -13994,7 +13994,7 @@ zh-Hant = 選擇地圖
 
 [show]
 comment = «Show» context menu
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Show
 af = Toon
 ar = عرض
@@ -14857,7 +14857,7 @@ zh-Hans = 您的位置
 zh-Hant = 您的位置
 
 [p2p_start]
-tags = android-app,android-libs-car,apple-maps
+tags = android-app,android-libs-car,apple-maps,apple-watch
 en = Start
 af = Begin
 ar = ابدأ
@@ -14971,7 +14971,7 @@ zh-Hans = 从这出发
 zh-Hant = 從這裡出發
 
 [p2p_to_here]
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Route to
 af = Roete na
 ar = الطريق إلى
@@ -20251,7 +20251,7 @@ zh-Hans = Organic Maps 只允许添加简单的点类别，即无法添加城镇
 zh-Hant = Organic Maps 只允許添加簡單的點類別，即無法添加城鎮、道路、湖泊、建築輪廓等類別。請直接向 <a href="https://www.openstreetmap.org">OpenStreetMap.org</a> 新增此類類別。請查看我們的<a href="https://organicmaps.app/faq/editing/advanced-map-editing">指南</a>，以了解詳細的步驟說明。
 
 [downloader_no_downloaded_maps_title]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = You haven't downloaded any maps
 af = U het geen kaarte afgelaai nie
 ar = لم تقم بتنزيل أية خرائط
@@ -20365,7 +20365,7 @@ zh-Hans = 下载地图来查找位置和离线浏览。
 zh-Hant = 下載地圖來尋找位置和離線瀏覽。
 
 [current_location_unknown_error_title]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Current location is unknown.
 af = Huidige ligging is onbekend.
 ar = الموقع الحالي غير معروف.
@@ -22142,7 +22142,7 @@ zh-Hans = OpenStreetMap 编辑人员将检查更改并在有任何问题时与�
 zh-Hant = OpenStreetMap 編輯人員將檢查更改並在有任何問題時與您聯繫。
 
 [navigation_stop_button]
-tags = android-app,android-libs-routing,apple-maps
+tags = android-app,android-libs-routing,apple-maps,apple-watch
 en = Stop
 af = Stop
 ar = توقف
@@ -29074,7 +29074,7 @@ zh-Hans = 您已到达目的地！
 zh-Hant = 您已到達目的地！
 
 [ok]
-tags = android-app,android-libs-routing,apple-maps,qt
+tags = android-app,android-libs-routing,apple-maps,qt,apple-watch
 en = OK
 af = Goed
 ar = موافق
@@ -45283,6 +45283,31 @@ en = Navigation is running on your phone.
 cy = Mae llywio yn rhedeg ar eich ffôn.
 sv = Navigeringen pågår på telefonen.
 
+[watch_maps]
+comment = Apple Watch app: a menu item and a screen title for the maps stored on the watch.
+tags = apple-watch
+en = Maps
+
+[watch_from_iphone]
+comment = Apple Watch app: a list item and a screen title for maps and bookmarks that can be copied from the iPhone.
+tags = apple-watch
+en = From iPhone
+
+[watch_on_watch]
+comment = Apple Watch app: a section title for maps and bookmarks that are stored on the watch.
+tags = apple-watch
+en = On Watch
+
+[watch_iphone_not_reachable]
+comment = Apple Watch app: shown when the iPhone does not answer the watch.
+tags = apple-watch
+en = Open Organic Maps on your iPhone and keep it nearby.
+
+[watch_route_from_iphone]
+comment = Apple Watch app: a menu item that shows the route planned on the iPhone.
+tags = apple-watch
+en = Route from iPhone
+
 [voice_search]
 comment = Accessibility label for the voice-search mic button in the search bar
 tags = android-app
@@ -46711,7 +46736,7 @@ zh-Hant = 樓層（一樓為0）
 
 [navigate_track]
 comment = Start navigation along the selected track.
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Navigate
 af = Navigeer
 ar = الملاحة
