@@ -1,0 +1,840 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		B15DB198A808ACF234A57D97 /* OrganicMapsWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A514E33CCC15E2715E35A03 /* OrganicMapsWatchApp.swift */; };
+		306078556461AFF8AB54EDB6 /* MapScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A744A0E7B8EAE56DD9AB65 /* MapScreen.swift */; };
+		40D313F18EE71D18D9F4AF79 /* MapModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC0EBBBA701F3006AC46EE77 /* MapModel.swift */; };
+		5A5572D0612EDEB6933161A7 /* MWMWatchMap.mm in Sources */ = {isa = PBXBuildFile; fileRef = 7278A50C590B4FB578DE0B42 /* MWMWatchMap.mm */; };
+		B45AB05CA3223A2AB1A2AE81 /* WatchCanvas.mm in Sources */ = {isa = PBXBuildFile; fileRef = D56DEEFBAFDC9E9BC5D8D28F /* WatchCanvas.mm */; };
+		FE21DFA13957C75CA988BB1C /* overlay_placer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B0934CD0BD45D7E60E1869C3 /* overlay_placer.cpp */; };
+		9C58D6835BFCA13D52131A02 /* tile_renderer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AA9DF9E974505D7913201D41 /* tile_renderer.cpp */; };
+		9F0164E5961C647AF1339577 /* wearable_framework.cpp in Sources */ = {isa = PBXBuildFile; fileRef = EACA221BEFA83688F3B47031 /* wearable_framework.cpp */; };
+		C5B22814C6898D6C262AF349 /* stylist.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4B6AD8C4FA3A608F69EAFFDE /* stylist.cpp */; };
+		35042669393FFA41C63475F7 /* classificator.txt in Resources */ = {isa = PBXBuildFile; fileRef = B67F7BB2C0E3E3E8E8D84072 /* classificator.txt */; };
+		EDF8485DB0ECFB8C5DD68D33 /* types.txt in Resources */ = {isa = PBXBuildFile; fileRef = 2DD5C48424A5674826D3B722 /* types.txt */; };
+		8DD6DEA9E5F75CB23F05705C /* drules_default.bin in Resources */ = {isa = PBXBuildFile; fileRef = AEBF5F5B39314E4725648A85 /* drules_default.bin */; };
+		070645AA46F7F0A2AC7D923A /* drules_outdoors.bin in Resources */ = {isa = PBXBuildFile; fileRef = CBB3E01206EC7DA93FC5EAFA /* drules_outdoors.bin */; };
+		D67C9D95E21624A9AC8F8101 /* icudt78l.dat in Resources */ = {isa = PBXBuildFile; fileRef = 0CB6BA6078E0932EEF76FF49 /* icudt78l.dat */; };
+		D525A8796A6885B4508C9410 /* light in Copy Symbols */ = {isa = PBXBuildFile; fileRef = 1907A850393D8332848FEFC0 /* light */; };
+		7048F822A29B294BF535F478 /* dark in Copy Symbols */ = {isa = PBXBuildFile; fileRef = 118D12AB862093274BA2BF69 /* dark */; };
+		48264062DB10AC38C0FF75D3 /* libindexer.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 49779FD736A0371BAD3B2BC1 /* libindexer.a */; };
+		A5A729A575EA5EDE32E99512 /* libplatform.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 0E7E3644788DA241AFE49F05 /* libplatform.a */; };
+		08A772BFB209454516D7DA36 /* libcoding.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 06769AE285915FCA0561CA63 /* libcoding.a */; };
+		7A4696414F1898C5FC83800B /* libgeometry.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 2BF212BC2C158F2C7DF52C73 /* libgeometry.a */; };
+		FA2BE43CBD1602E779E81941 /* libbase.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 44E73241EBBA67F22BE62148 /* libbase.a */; };
+		40D9F045E812542157ECE9F1 /* libtimezone.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D4F2AF33F56E0D54850FAEC9 /* libtimezone.a */; };
+		A41E8A7B0A307D1A3C60B6DF /* libsuccinct.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 9585F7A85C7BF7D0CE6F2189 /* libsuccinct.a */; };
+		338B5F25A644329F8F44C903 /* libicu.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 2A7D5E844D19FC55E51CF9C5 /* libicu.a */; };
+		48FC3C864015213DD4A6CA72 /* libexpat.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 98AB0798790317D6A50C7E7E /* libexpat.a */; };
+		28A29AFC5E375F54644B12A6 /* minizip.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0931E50FE99CF33F3518C058 /* minizip.framework */; };
+		31ECEC706EBD120303FF0550 /* minizip.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 0931E50FE99CF33F3518C058 /* minizip.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		EFB5070C753AAAD94FD22B00 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3EBE9015484214B062D70D26 /* indexer.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = 675340991A3F53CB00A0A8C3;
+			remoteInfo = indexer;
+		};
+		5988DEF7A03ED94B524AAFE4 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3EBE9015484214B062D70D26 /* indexer.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 6753409A1A3F53CB00A0A8C3;
+			remoteInfo = indexer;
+		};
+		105ADBB7F0EA34B5A4D0CAEE /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 844A100D4D049344509709ED /* platform.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = 675343771A3F5CF500A0A8C3;
+			remoteInfo = platform;
+		};
+		2677EA19C7849138BBA89B4A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 844A100D4D049344509709ED /* platform.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 675343781A3F5CF500A0A8C3;
+			remoteInfo = platform;
+		};
+		4693208DB14E577F287F184C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EB83C2B1C499015CA3890D34 /* coding.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = 6753421A1A3F586300A0A8C3;
+			remoteInfo = coding;
+		};
+		F7DDB7FB9685AD6A98540590 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EB83C2B1C499015CA3890D34 /* coding.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 6753421B1A3F586300A0A8C3;
+			remoteInfo = coding;
+		};
+		CBDDBF39553AA787E1B433F8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1FF2EA63A75A13412832EE78 /* geometry.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = 675344901A3F684600A0A8C3;
+			remoteInfo = geometry;
+		};
+		9C5CB5C47C1AC9BAD6C713B6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1FF2EA63A75A13412832EE78 /* geometry.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 675344911A3F684600A0A8C3;
+			remoteInfo = geometry;
+		};
+		8574AA115A124530A422121A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B060566ACE1BB58CF548361D /* base.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = 675341761A3F57BF00A0A8C3;
+			remoteInfo = base;
+		};
+		C42BBCD08C861DA4B0262C21 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B060566ACE1BB58CF548361D /* base.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 675341771A3F57BF00A0A8C3;
+			remoteInfo = base;
+		};
+		B2E7FEB2E71D5D6D021F9883 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CCF94FB786AAD0DA4DC2ED28 /* timezone.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = 16CDB3DB2F15AFEA0040FC4F;
+			remoteInfo = timezone;
+		};
+		8EC6D47E907C3CB520080923 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CCF94FB786AAD0DA4DC2ED28 /* timezone.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 16CDB3DC2F15AFEA0040FC4F;
+			remoteInfo = timezone;
+		};
+		21D9568EA1BA0E2D3E7E77E8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B5EEC016CA6531448EC228F3 /* succinct.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = 67B52B6A1AD3CA7F00664C17;
+			remoteInfo = succinct;
+		};
+		A55444C49CE4129A66D7D503 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B5EEC016CA6531448EC228F3 /* succinct.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 67B52B6B1AD3CA7F00664C17;
+			remoteInfo = succinct;
+		};
+		37D91E5EE38EDDF49CC248F5 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 55021229744D67C2FDC3EAF8 /* icu.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = BBB165D61E8275120058BF1E;
+			remoteInfo = icu;
+		};
+		ABF1109C54FF1CCE5FFDAF12 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 55021229744D67C2FDC3EAF8 /* icu.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = BBB165D71E8275120058BF1E;
+			remoteInfo = icu;
+		};
+		0623BF040F80C1D04D8E0442 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7A53C73B76026C7C5C56C77B /* expat.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = 670D04F71B0BAEE50013A7AC;
+			remoteInfo = expat;
+		};
+		3340B51A114CD0120B509AA6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7A53C73B76026C7C5C56C77B /* expat.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 670D04F81B0BAEE50013A7AC;
+			remoteInfo = expat;
+		};
+		452C4F666D4B3BFACAAA1EFF /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 2A3CDBE3AD3613CC7F156D2D /* minizip.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = 474017F523F5B2CE00A93C81;
+			remoteInfo = minizip;
+		};
+		B36CBF5A557DC74898EA724E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 2A3CDBE3AD3613CC7F156D2D /* minizip.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 474017F623F5B2CE00A93C81;
+			remoteInfo = minizip;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		2F831BF92D5D1682631C9CB9 /* Copy Symbols */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = symbols/xhdpi;
+			dstSubfolderSpec = 7;
+			files = (
+				D525A8796A6885B4508C9410 /* light in Copy Symbols */,
+				7048F822A29B294BF535F478 /* dark in Copy Symbols */,
+			);
+			name = "Copy Symbols";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CEE661EFA17BB7F054B3B702 /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				31ECEC706EBD120303FF0550 /* minizip.framework in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		157657C72D9D22DDB0355BC1 /* OMapsWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OMapsWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		6A514E33CCC15E2715E35A03 /* OrganicMapsWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrganicMapsWatchApp.swift; sourceTree = "<group>"; };
+		A7A744A0E7B8EAE56DD9AB65 /* MapScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapScreen.swift; sourceTree = "<group>"; };
+		FC0EBBBA701F3006AC46EE77 /* MapModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapModel.swift; sourceTree = "<group>"; };
+		26858F66DF8624867574B286 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		2CCA3F488711DDB09ED5D9FF /* Watch-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Watch-Bridging-Header.h"; sourceTree = "<group>"; };
+		D49FC4D8468B997966C4E0A5 /* MWMWatchMap.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MWMWatchMap.h; sourceTree = "<group>"; };
+		7278A50C590B4FB578DE0B42 /* MWMWatchMap.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MWMWatchMap.mm; sourceTree = "<group>"; };
+		7806F138C2948A0029C2B243 /* WatchCanvas.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = WatchCanvas.hpp; sourceTree = "<group>"; };
+		D56DEEFBAFDC9E9BC5D8D28F /* WatchCanvas.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WatchCanvas.mm; sourceTree = "<group>"; };
+		8BADA8EFA824A690BBF07523 /* display_list.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = display_list.hpp; path = ../../libs/cpu_render/display_list.hpp; sourceTree = "<group>"; };
+		B0934CD0BD45D7E60E1869C3 /* overlay_placer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = overlay_placer.cpp; path = ../../libs/cpu_render/overlay_placer.cpp; sourceTree = "<group>"; };
+		B6D5D1BA6EDB6271D08DAA67 /* overlay_placer.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = overlay_placer.hpp; path = ../../libs/cpu_render/overlay_placer.hpp; sourceTree = "<group>"; };
+		AA9DF9E974505D7913201D41 /* tile_renderer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = tile_renderer.cpp; path = ../../libs/cpu_render/tile_renderer.cpp; sourceTree = "<group>"; };
+		482130383C1BD43C0223B48B /* tile_renderer.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = tile_renderer.hpp; path = ../../libs/cpu_render/tile_renderer.hpp; sourceTree = "<group>"; };
+		EACA221BEFA83688F3B47031 /* wearable_framework.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = wearable_framework.cpp; path = ../../libs/wearable/wearable_framework.cpp; sourceTree = "<group>"; };
+		40B92093C9D5E3006E2ECDDB /* wearable_framework.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = wearable_framework.hpp; path = ../../libs/wearable/wearable_framework.hpp; sourceTree = "<group>"; };
+		4B6AD8C4FA3A608F69EAFFDE /* stylist.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = stylist.cpp; path = ../../libs/drape_frontend/stylist.cpp; sourceTree = "<group>"; };
+		1D61495A959725AF69C46E92 /* stylist.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = stylist.hpp; path = ../../libs/drape_frontend/stylist.hpp; sourceTree = "<group>"; };
+		B67F7BB2C0E3E3E8E8D84072 /* classificator.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = classificator.txt; path = ../../data/classificator.txt; sourceTree = "<group>"; };
+		2DD5C48424A5674826D3B722 /* types.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = types.txt; path = ../../data/types.txt; sourceTree = "<group>"; };
+		AEBF5F5B39314E4725648A85 /* drules_default.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; name = drules_default.bin; path = ../../data/drules_default.bin; sourceTree = "<group>"; };
+		CBB3E01206EC7DA93FC5EAFA /* drules_outdoors.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; name = drules_outdoors.bin; path = ../../data/drules_outdoors.bin; sourceTree = "<group>"; };
+		0CB6BA6078E0932EEF76FF49 /* icudt78l.dat */ = {isa = PBXFileReference; lastKnownFileType = file; name = icudt78l.dat; path = ../../data/icudt78l.dat; sourceTree = "<group>"; };
+		1907A850393D8332848FEFC0 /* light */ = {isa = PBXFileReference; lastKnownFileType = folder; name = light; path = ../../data/symbols/xhdpi/light; sourceTree = "<group>"; };
+		118D12AB862093274BA2BF69 /* dark */ = {isa = PBXFileReference; lastKnownFileType = folder; name = dark; path = ../../data/symbols/xhdpi/dark; sourceTree = "<group>"; };
+		3EBE9015484214B062D70D26 /* indexer.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = indexer.xcodeproj; path = ../../xcode/indexer/indexer.xcodeproj; sourceTree = "<group>"; };
+		844A100D4D049344509709ED /* platform.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = platform.xcodeproj; path = ../../xcode/platform/platform.xcodeproj; sourceTree = "<group>"; };
+		EB83C2B1C499015CA3890D34 /* coding.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = coding.xcodeproj; path = ../../xcode/coding/coding.xcodeproj; sourceTree = "<group>"; };
+		1FF2EA63A75A13412832EE78 /* geometry.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = geometry.xcodeproj; path = ../../xcode/geometry/geometry.xcodeproj; sourceTree = "<group>"; };
+		B060566ACE1BB58CF548361D /* base.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = base.xcodeproj; path = ../../xcode/base/base.xcodeproj; sourceTree = "<group>"; };
+		CCF94FB786AAD0DA4DC2ED28 /* timezone.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = timezone.xcodeproj; path = ../../xcode/timezone/timezone.xcodeproj; sourceTree = "<group>"; };
+		B5EEC016CA6531448EC228F3 /* succinct.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = succinct.xcodeproj; path = ../../xcode/succinct/succinct.xcodeproj; sourceTree = "<group>"; };
+		55021229744D67C2FDC3EAF8 /* icu.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = icu.xcodeproj; path = ../../xcode/icu/icu.xcodeproj; sourceTree = "<group>"; };
+		7A53C73B76026C7C5C56C77B /* expat.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = expat.xcodeproj; path = ../../xcode/expat/expat.xcodeproj; sourceTree = "<group>"; };
+		2A3CDBE3AD3613CC7F156D2D /* minizip.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = minizip.xcodeproj; path = ../../xcode/minizip/minizip.xcodeproj; sourceTree = "<group>"; };
+		B0EB0B520F575F8558177443 /* common-debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = "common-debug.xcconfig"; path = "../../xcode/common-debug.xcconfig"; sourceTree = "<group>"; };
+		187EA2DF52646DEF168E7B73 /* common-release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = "common-release.xcconfig"; path = "../../xcode/common-release.xcconfig"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		C18F88D444D8FE65E18D39E9 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				48264062DB10AC38C0FF75D3 /* libindexer.a in Frameworks */,
+				A5A729A575EA5EDE32E99512 /* libplatform.a in Frameworks */,
+				08A772BFB209454516D7DA36 /* libcoding.a in Frameworks */,
+				7A4696414F1898C5FC83800B /* libgeometry.a in Frameworks */,
+				FA2BE43CBD1602E779E81941 /* libbase.a in Frameworks */,
+				40D9F045E812542157ECE9F1 /* libtimezone.a in Frameworks */,
+				A41E8A7B0A307D1A3C60B6DF /* libsuccinct.a in Frameworks */,
+				338B5F25A644329F8F44C903 /* libicu.a in Frameworks */,
+				48FC3C864015213DD4A6CA72 /* libexpat.a in Frameworks */,
+				28A29AFC5E375F54644B12A6 /* minizip.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		4EAE695AD1F489F78EA3E1C6 = {
+			isa = PBXGroup;
+			children = (
+				68E3AD3FD522A877A164FA5C /* WatchApp */,
+				EBF71088779B965FA5DA2E27 /* WatchCoreApi */,
+				647E7164A06FF71518326D10 /* Core */,
+				78293C213848B86FA7E3E3C8 /* Resources */,
+				BD5D779AF1617600AF39026C /* Libraries */,
+				D1F831BEDADE6D7706CCBA24 /* Config */,
+				1D5F545FBA1B7116946BB4C6 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		1D5F545FBA1B7116946BB4C6 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				157657C72D9D22DDB0355BC1 /* OMapsWatch.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		68E3AD3FD522A877A164FA5C /* WatchApp */ = {
+			isa = PBXGroup;
+			children = (
+				6A514E33CCC15E2715E35A03 /* OrganicMapsWatchApp.swift */,
+				A7A744A0E7B8EAE56DD9AB65 /* MapScreen.swift */,
+				FC0EBBBA701F3006AC46EE77 /* MapModel.swift */,
+				26858F66DF8624867574B286 /* Info.plist */,
+				2CCA3F488711DDB09ED5D9FF /* Watch-Bridging-Header.h */,
+			);
+			path = WatchApp;
+			sourceTree = "<group>";
+		};
+		EBF71088779B965FA5DA2E27 /* WatchCoreApi */ = {
+			isa = PBXGroup;
+			children = (
+				D49FC4D8468B997966C4E0A5 /* MWMWatchMap.h */,
+				7278A50C590B4FB578DE0B42 /* MWMWatchMap.mm */,
+				7806F138C2948A0029C2B243 /* WatchCanvas.hpp */,
+				D56DEEFBAFDC9E9BC5D8D28F /* WatchCanvas.mm */,
+			);
+			path = WatchCoreApi;
+			sourceTree = "<group>";
+		};
+		647E7164A06FF71518326D10 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				8BADA8EFA824A690BBF07523 /* display_list.hpp */,
+				B0934CD0BD45D7E60E1869C3 /* overlay_placer.cpp */,
+				B6D5D1BA6EDB6271D08DAA67 /* overlay_placer.hpp */,
+				AA9DF9E974505D7913201D41 /* tile_renderer.cpp */,
+				482130383C1BD43C0223B48B /* tile_renderer.hpp */,
+				EACA221BEFA83688F3B47031 /* wearable_framework.cpp */,
+				40B92093C9D5E3006E2ECDDB /* wearable_framework.hpp */,
+				4B6AD8C4FA3A608F69EAFFDE /* stylist.cpp */,
+				1D61495A959725AF69C46E92 /* stylist.hpp */,
+			);
+			name = Core;
+			sourceTree = "<group>";
+		};
+		78293C213848B86FA7E3E3C8 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				B67F7BB2C0E3E3E8E8D84072 /* classificator.txt */,
+				2DD5C48424A5674826D3B722 /* types.txt */,
+				AEBF5F5B39314E4725648A85 /* drules_default.bin */,
+				CBB3E01206EC7DA93FC5EAFA /* drules_outdoors.bin */,
+				0CB6BA6078E0932EEF76FF49 /* icudt78l.dat */,
+				1907A850393D8332848FEFC0 /* light */,
+				118D12AB862093274BA2BF69 /* dark */,
+			);
+			name = Resources;
+			sourceTree = "<group>";
+		};
+		BD5D779AF1617600AF39026C /* Libraries */ = {
+			isa = PBXGroup;
+			children = (
+				3EBE9015484214B062D70D26 /* indexer.xcodeproj */,
+				844A100D4D049344509709ED /* platform.xcodeproj */,
+				EB83C2B1C499015CA3890D34 /* coding.xcodeproj */,
+				1FF2EA63A75A13412832EE78 /* geometry.xcodeproj */,
+				B060566ACE1BB58CF548361D /* base.xcodeproj */,
+				CCF94FB786AAD0DA4DC2ED28 /* timezone.xcodeproj */,
+				B5EEC016CA6531448EC228F3 /* succinct.xcodeproj */,
+				55021229744D67C2FDC3EAF8 /* icu.xcodeproj */,
+				7A53C73B76026C7C5C56C77B /* expat.xcodeproj */,
+				2A3CDBE3AD3613CC7F156D2D /* minizip.xcodeproj */,
+			);
+			name = Libraries;
+			sourceTree = "<group>";
+		};
+		D1F831BEDADE6D7706CCBA24 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				B0EB0B520F575F8558177443 /* common-debug.xcconfig */,
+				187EA2DF52646DEF168E7B73 /* common-release.xcconfig */,
+			);
+			name = Config;
+			sourceTree = "<group>";
+		};
+		9E75891F943189B257169BF8 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				49779FD736A0371BAD3B2BC1 /* libindexer.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		242418D9E5514D5EADAEC8B7 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				0E7E3644788DA241AFE49F05 /* libplatform.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		C68BDE257FC8326BAE838010 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				06769AE285915FCA0561CA63 /* libcoding.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		DA36AF1FFE612C67A4163E1A /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				2BF212BC2C158F2C7DF52C73 /* libgeometry.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		617D228954F98E8809FC6BD8 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				44E73241EBBA67F22BE62148 /* libbase.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		C1B3E50BE5638891AC2CBBD5 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D4F2AF33F56E0D54850FAEC9 /* libtimezone.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		962811AF519B052DC868846F /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				9585F7A85C7BF7D0CE6F2189 /* libsuccinct.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		0996FAEF8AFA47C52257674F /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				2A7D5E844D19FC55E51CF9C5 /* libicu.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		D60DE059FFCC9A154FAA1B1D /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				98AB0798790317D6A50C7E7E /* libexpat.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		F2F23674D9211517E4188C33 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				0931E50FE99CF33F3518C058 /* minizip.framework */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		42AEFBAE01D2DFD981F7DA7D /* OMapsWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FF064009BFBAE8E986428C4F /* Build configuration list for PBXNativeTarget "OMapsWatch" */;
+			buildPhases = (
+				C4D5163706E5908DC9E032F3 /* Sources */,
+				C18F88D444D8FE65E18D39E9 /* Frameworks */,
+				4FDAD6DB49035FA75C21467D /* Resources */,
+				2F831BF92D5D1682631C9CB9 /* Copy Symbols */,
+				CEE661EFA17BB7F054B3B702 /* Embed Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				14C4507C856308E8CA9B859F /* PBXTargetDependency */,
+				B85AB7C5DFD14970594B4A5E /* PBXTargetDependency */,
+				C893905EB615023249B418FA /* PBXTargetDependency */,
+				C5ACB72E9E4EA7361970BFEF /* PBXTargetDependency */,
+				E68BE13EDC7FACECDA83B589 /* PBXTargetDependency */,
+				5DDA03C26D14F9FC2615355D /* PBXTargetDependency */,
+				870E208098092F277BB014CD /* PBXTargetDependency */,
+				772EA6E2AE2C2990B559CB64 /* PBXTargetDependency */,
+				6FAC0F0C34F184927305BB4D /* PBXTargetDependency */,
+				44BD0462046391E876865E0F /* PBXTargetDependency */,
+			);
+			name = OMapsWatch;
+			productName = OMapsWatch;
+			productReference = 157657C72D9D22DDB0355BC1 /* OMapsWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		46F86FAA6BBF9AC94A7E4595 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					42AEFBAE01D2DFD981F7DA7D = {
+						CreatedOnToolsVersion = 27.0;
+					};
+				};
+			};
+			buildConfigurationList = A1806D8FE767B99D399E13F3 /* Build configuration list for PBXProject "Watch" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 4EAE695AD1F489F78EA3E1C6;
+			productRefGroup = 1D5F545FBA1B7116946BB4C6 /* Products */;
+			projectDirPath = "";
+			projectReferences = (
+				{
+					ProductGroup = 9E75891F943189B257169BF8 /* Products */;
+					ProjectRef = 3EBE9015484214B062D70D26 /* indexer.xcodeproj */;
+				},
+				{
+					ProductGroup = 242418D9E5514D5EADAEC8B7 /* Products */;
+					ProjectRef = 844A100D4D049344509709ED /* platform.xcodeproj */;
+				},
+				{
+					ProductGroup = C68BDE257FC8326BAE838010 /* Products */;
+					ProjectRef = EB83C2B1C499015CA3890D34 /* coding.xcodeproj */;
+				},
+				{
+					ProductGroup = DA36AF1FFE612C67A4163E1A /* Products */;
+					ProjectRef = 1FF2EA63A75A13412832EE78 /* geometry.xcodeproj */;
+				},
+				{
+					ProductGroup = 617D228954F98E8809FC6BD8 /* Products */;
+					ProjectRef = B060566ACE1BB58CF548361D /* base.xcodeproj */;
+				},
+				{
+					ProductGroup = C1B3E50BE5638891AC2CBBD5 /* Products */;
+					ProjectRef = CCF94FB786AAD0DA4DC2ED28 /* timezone.xcodeproj */;
+				},
+				{
+					ProductGroup = 962811AF519B052DC868846F /* Products */;
+					ProjectRef = B5EEC016CA6531448EC228F3 /* succinct.xcodeproj */;
+				},
+				{
+					ProductGroup = 0996FAEF8AFA47C52257674F /* Products */;
+					ProjectRef = 55021229744D67C2FDC3EAF8 /* icu.xcodeproj */;
+				},
+				{
+					ProductGroup = D60DE059FFCC9A154FAA1B1D /* Products */;
+					ProjectRef = 7A53C73B76026C7C5C56C77B /* expat.xcodeproj */;
+				},
+				{
+					ProductGroup = F2F23674D9211517E4188C33 /* Products */;
+					ProjectRef = 2A3CDBE3AD3613CC7F156D2D /* minizip.xcodeproj */;
+				},
+			);
+			projectRoot = "";
+			targets = (
+				42AEFBAE01D2DFD981F7DA7D /* OMapsWatch */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXReferenceProxy section */
+		49779FD736A0371BAD3B2BC1 /* libindexer.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = libindexer.a;
+			remoteRef = 5988DEF7A03ED94B524AAFE4 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		0E7E3644788DA241AFE49F05 /* libplatform.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = libplatform.a;
+			remoteRef = 2677EA19C7849138BBA89B4A /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		06769AE285915FCA0561CA63 /* libcoding.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = libcoding.a;
+			remoteRef = F7DDB7FB9685AD6A98540590 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		2BF212BC2C158F2C7DF52C73 /* libgeometry.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = libgeometry.a;
+			remoteRef = 9C5CB5C47C1AC9BAD6C713B6 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		44E73241EBBA67F22BE62148 /* libbase.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = libbase.a;
+			remoteRef = C42BBCD08C861DA4B0262C21 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		D4F2AF33F56E0D54850FAEC9 /* libtimezone.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = libtimezone.a;
+			remoteRef = 8EC6D47E907C3CB520080923 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		9585F7A85C7BF7D0CE6F2189 /* libsuccinct.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = libsuccinct.a;
+			remoteRef = A55444C49CE4129A66D7D503 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		2A7D5E844D19FC55E51CF9C5 /* libicu.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = libicu.a;
+			remoteRef = ABF1109C54FF1CCE5FFDAF12 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		98AB0798790317D6A50C7E7E /* libexpat.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = libexpat.a;
+			remoteRef = 3340B51A114CD0120B509AA6 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		0931E50FE99CF33F3518C058 /* minizip.framework */ = {
+			isa = PBXReferenceProxy;
+			fileType = wrapper.framework;
+			path = minizip.framework;
+			remoteRef = B36CBF5A557DC74898EA724E /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+/* End PBXReferenceProxy section */
+
+/* Begin PBXResourcesBuildPhase section */
+		4FDAD6DB49035FA75C21467D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				35042669393FFA41C63475F7 /* classificator.txt in Resources */,
+				EDF8485DB0ECFB8C5DD68D33 /* types.txt in Resources */,
+				8DD6DEA9E5F75CB23F05705C /* drules_default.bin in Resources */,
+				070645AA46F7F0A2AC7D923A /* drules_outdoors.bin in Resources */,
+				D67C9D95E21624A9AC8F8101 /* icudt78l.dat in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		C4D5163706E5908DC9E032F3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B15DB198A808ACF234A57D97 /* OrganicMapsWatchApp.swift in Sources */,
+				306078556461AFF8AB54EDB6 /* MapScreen.swift in Sources */,
+				40D313F18EE71D18D9F4AF79 /* MapModel.swift in Sources */,
+				5A5572D0612EDEB6933161A7 /* MWMWatchMap.mm in Sources */,
+				B45AB05CA3223A2AB1A2AE81 /* WatchCanvas.mm in Sources */,
+				FE21DFA13957C75CA988BB1C /* overlay_placer.cpp in Sources */,
+				9C58D6835BFCA13D52131A02 /* tile_renderer.cpp in Sources */,
+				9F0164E5961C647AF1339577 /* wearable_framework.cpp in Sources */,
+				C5B22814C6898D6C262AF349 /* stylist.cpp in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		14C4507C856308E8CA9B859F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = indexer;
+			targetProxy = EFB5070C753AAAD94FD22B00 /* PBXContainerItemProxy */;
+		};
+		B85AB7C5DFD14970594B4A5E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = platform;
+			targetProxy = 105ADBB7F0EA34B5A4D0CAEE /* PBXContainerItemProxy */;
+		};
+		C893905EB615023249B418FA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = coding;
+			targetProxy = 4693208DB14E577F287F184C /* PBXContainerItemProxy */;
+		};
+		C5ACB72E9E4EA7361970BFEF /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = geometry;
+			targetProxy = CBDDBF39553AA787E1B433F8 /* PBXContainerItemProxy */;
+		};
+		E68BE13EDC7FACECDA83B589 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = base;
+			targetProxy = 8574AA115A124530A422121A /* PBXContainerItemProxy */;
+		};
+		5DDA03C26D14F9FC2615355D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = timezone;
+			targetProxy = B2E7FEB2E71D5D6D021F9883 /* PBXContainerItemProxy */;
+		};
+		870E208098092F277BB014CD /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = succinct;
+			targetProxy = 21D9568EA1BA0E2D3E7E77E8 /* PBXContainerItemProxy */;
+		};
+		772EA6E2AE2C2990B559CB64 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = icu;
+			targetProxy = 37D91E5EE38EDDF49CC248F5 /* PBXContainerItemProxy */;
+		};
+		6FAC0F0C34F184927305BB4D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = expat;
+			targetProxy = 0623BF040F80C1D04D8E0442 /* PBXContainerItemProxy */;
+		};
+		44BD0462046391E876865E0F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = minizip;
+			targetProxy = 452C4F666D4B3BFACAAA1EFF /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		8E71656F391EB8BAB5220543 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B0EB0B520F575F8558177443 /* common-debug.xcconfig */;
+			buildSettings = {
+				SDKROOT = watchos;
+			};
+			name = Debug;
+		};
+		3D6178E09CC7A3555B889812 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 187EA2DF52646DEF168E7B73 /* common-release.xcconfig */;
+			buildSettings = {
+				SDKROOT = watchos;
+			};
+			name = Release;
+		};
+		F8E06E4BFEDB0D8E874FEB40 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B0EB0B520F575F8558177443 /* common-debug.xcconfig */;
+			buildSettings = {
+				ALLOW_TARGET_PLATFORM_SPECIALIZATION = NO;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				"CODE_SIGN_IDENTITY[sdk=watchsimulator*]" = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9Z6432XD7L;
+				GENERATE_INFOPLIST_FILE = NO;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/WatchCoreApi",
+					"$(OMIM_ROOT)/3party/fast_float/include",
+				);
+				INFOPLIST_FILE = WatchApp/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"-lz",
+					"-framework",
+					Network,
+					"-framework",
+					CFNetwork,
+					"-framework",
+					Security,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.organicmaps.debug.watchkitapp;
+				PRODUCT_NAME = OMapsWatch;
+				SDKROOT = watchos;
+				SKIP_INSTALL = NO;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_OBJC_BRIDGING_HEADER = "WatchApp/Watch-Bridging-Header.h";
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Debug;
+		};
+		534740C87FE3267FFA7BA423 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 187EA2DF52646DEF168E7B73 /* common-release.xcconfig */;
+			buildSettings = {
+				ALLOW_TARGET_PLATFORM_SPECIALIZATION = NO;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				"CODE_SIGN_IDENTITY[sdk=watchsimulator*]" = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9Z6432XD7L;
+				GENERATE_INFOPLIST_FILE = NO;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/WatchCoreApi",
+					"$(OMIM_ROOT)/3party/fast_float/include",
+				);
+				INFOPLIST_FILE = WatchApp/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"-lz",
+					"-framework",
+					Network,
+					"-framework",
+					CFNetwork,
+					"-framework",
+					Security,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.organicmaps.watchkitapp;
+				PRODUCT_NAME = OMapsWatch;
+				SDKROOT = watchos;
+				SKIP_INSTALL = NO;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_OBJC_BRIDGING_HEADER = "WatchApp/Watch-Bridging-Header.h";
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A1806D8FE767B99D399E13F3 /* Build configuration list for PBXProject "Watch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8E71656F391EB8BAB5220543 /* Debug */,
+				3D6178E09CC7A3555B889812 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		FF064009BFBAE8E986428C4F /* Build configuration list for PBXNativeTarget "OMapsWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F8E06E4BFEDB0D8E874FEB40 /* Debug */,
+				534740C87FE3267FFA7BA423 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+}

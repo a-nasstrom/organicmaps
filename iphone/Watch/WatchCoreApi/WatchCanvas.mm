@@ -1,0 +1,249 @@
+#import "WatchCanvas.hpp"
+
+#import <CoreText/CoreText.h>
+#import <Foundation/Foundation.h>
+
+#include <variant>
+
+namespace watch
+{
+namespace
+{
+// Halo around labels as a share of the font size; the stroke is centered on the glyph outline.
+CGFloat constexpr kHaloStrokePercent = 24;
+
+// CGFloat is float on arm64_32 watches.
+CGFloat Channel(cpu_render::ColorArgb color, int shift)
+{
+  return static_cast<CGFloat>(((color >> shift) & 0xFF) / 255.0);
+}
+
+CGColorRef CreateColor(cpu_render::ColorArgb color) CF_RETURNS_RETAINED
+{
+  CGFloat const components[] = {Channel(color, 16), Channel(color, 8), Channel(color, 0), Channel(color, 24)};
+  static CGColorSpaceRef const space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+  return CGColorCreate(space, components);
+}
+
+void SetStrokeColor(CGContextRef context, cpu_render::ColorArgb color)
+{
+  CGContextSetRGBStrokeColor(context, Channel(color, 16), Channel(color, 8), Channel(color, 0), Channel(color, 24));
+}
+
+void SetLineStyle(CGContextRef context, cpu_render::LineStyle const & style)
+{
+  SetStrokeColor(context, style.m_color);
+  CGContextSetLineWidth(context, style.m_width);
+  switch (style.m_cap)
+  {
+  case cpu_render::LineCap::Butt: CGContextSetLineCap(context, kCGLineCapButt); break;
+  case cpu_render::LineCap::Round: CGContextSetLineCap(context, kCGLineCapRound); break;
+  case cpu_render::LineCap::Square: CGContextSetLineCap(context, kCGLineCapSquare); break;
+  }
+  switch (style.m_join)
+  {
+  case cpu_render::LineJoin::Miter: CGContextSetLineJoin(context, kCGLineJoinMiter); break;
+  case cpu_render::LineJoin::Round: CGContextSetLineJoin(context, kCGLineJoinRound); break;
+  case cpu_render::LineJoin::Bevel: CGContextSetLineJoin(context, kCGLineJoinBevel); break;
+  }
+  if (style.m_dashes.empty())
+  {
+    CGContextSetLineDash(context, 0, nullptr, 0);
+  }
+  else
+  {
+    std::vector<CGFloat> const dashes(style.m_dashes.begin(), style.m_dashes.end());
+    CGContextSetLineDash(context, 0, dashes.data(), dashes.size());
+  }
+}
+
+void DrawArea(CGContextRef context, cpu_render::AreaPrimitive const & area)
+{
+  auto const & t = area.m_triangles;
+  CGContextBeginPath(context);
+  for (size_t i = 0; i + 2 < t.size(); i += 3)
+  {
+    CGContextMoveToPoint(context, t[i].x, t[i].y);
+    CGContextAddLineToPoint(context, t[i + 1].x, t[i + 1].y);
+    CGContextAddLineToPoint(context, t[i + 2].x, t[i + 2].y);
+    CGContextClosePath(context);
+  }
+  SetFillColor(context, area.m_fillColor);
+  CGContextFillPath(context);
+
+  auto const & s = area.m_outlineSegments;
+  if (s.empty())
+    return;
+  CGContextBeginPath(context);
+  for (size_t i = 0; i + 1 < s.size(); i += 2)
+  {
+    CGContextMoveToPoint(context, s[i].x, s[i].y);
+    CGContextAddLineToPoint(context, s[i + 1].x, s[i + 1].y);
+  }
+  SetLineStyle(context, area.m_outline);
+  CGContextStrokePath(context);
+}
+
+void DrawLine(CGContextRef context, cpu_render::LinePrimitive const & line)
+{
+  auto const & p = line.m_points;
+  CGContextBeginPath(context);
+  CGContextMoveToPoint(context, p[0].x, p[0].y);
+  for (size_t i = 1; i < p.size(); ++i)
+    CGContextAddLineToPoint(context, p[i].x, p[i].y);
+  SetLineStyle(context, line.m_style);
+  CGContextStrokePath(context);
+}
+
+CTFontRef GetFont(float size)
+{
+  static std::map<float, CTFontRef> fonts;
+  auto & font = fonts[size];
+  if (!font)
+    font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, size, nullptr);
+  return font;
+}
+
+CTLineRef CreateLine(std::string const & text, cpu_render::TextStyle const & style, bool halo) CF_RETURNS_RETAINED
+{
+  NSString * string = @(text.c_str());
+  CGColorRef const color = CreateColor(halo ? style.m_haloColor : style.m_color);
+  NSMutableDictionary * attributes = [@{
+    (id)kCTFontAttributeName: (__bridge id)GetFont(style.m_fontSize),
+    (id)kCTForegroundColorAttributeName: (__bridge id)color,
+  } mutableCopy];
+  if (halo)
+  {
+    attributes[(id)kCTStrokeColorAttributeName] = (__bridge id)color;
+    attributes[(id)kCTStrokeWidthAttributeName] = @(kHaloStrokePercent);
+  }
+  CGColorRelease(color);
+  NSAttributedString * attributed = [[NSAttributedString alloc] initWithString:string ?: @"" attributes:attributes];
+  return CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)attributed);
+}
+
+void DrawText(CGContextRef context, cpu_render::PlacedText const & text)
+{
+  CTLineRef const line = CreateLine(text.m_text, text.m_style, false /* halo */);
+  CGFloat ascent = 0, descent = 0;
+  double const width = CTLineGetTypographicBounds(line, &ascent, &descent, nullptr);
+
+  CGContextSaveGState(context);
+  CGContextTranslateCTM(context, text.m_center.x, text.m_center.y);
+  CGContextRotateCTM(context, text.m_angle);
+  // The context is flipped, glyphs are not.
+  CGContextSetTextMatrix(context, CGAffineTransformMakeScale(1, -1));
+  CGPoint const origin = CGPointMake(-width / 2, (ascent - descent) / 2);
+  if (text.m_style.m_haloColor >> 24)
+  {
+    CTLineRef const halo = CreateLine(text.m_text, text.m_style, true /* halo */);
+    CGContextSetLineJoin(context, kCGLineJoinRound);
+    CGContextSetTextPosition(context, origin.x, origin.y);
+    CTLineDraw(halo, context);
+    CFRelease(halo);
+  }
+  CGContextSetTextPosition(context, origin.x, origin.y);
+  CTLineDraw(line, context);
+  CGContextRestoreGState(context);
+  CFRelease(line);
+}
+}  // namespace
+
+CGContextRef CreateFlippedContext(size_t widthPx, size_t heightPx)
+{
+  static CGColorSpaceRef const space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+  CGContextRef const context =
+      CGBitmapContextCreate(nullptr, widthPx, heightPx, 8, 0, space,
+                            kCGImageAlphaNoneSkipFirst | static_cast<uint32_t>(kCGBitmapByteOrder32Little));
+  CGContextTranslateCTM(context, 0, heightPx);
+  CGContextScaleCTM(context, 1, -1);
+  return context;
+}
+
+void SetFillColor(CGContextRef context, cpu_render::ColorArgb color)
+{
+  CGContextSetRGBFillColor(context, Channel(color, 16), Channel(color, 8), Channel(color, 0), Channel(color, 24));
+}
+
+CGImageRef CreateTileImage(cpu_render::DisplayList const & list)
+{
+  CGContextRef const context = CreateFlippedContext(list.m_tileSizePx, list.m_tileSizePx);
+  SetFillColor(context, list.m_backgroundColor);
+  CGContextFillRect(context, CGRectMake(0, 0, list.m_tileSizePx, list.m_tileSizePx));
+  for (auto const & primitive : list.m_geometry)
+  {
+    if (auto const * area = std::get_if<cpu_render::AreaPrimitive>(&primitive))
+      DrawArea(context, *area);
+    else
+      DrawLine(context, std::get<cpu_render::LinePrimitive>(primitive));
+  }
+  CGImageRef const image = CGBitmapContextCreateImage(context);
+  CGContextRelease(context);
+  return image;
+}
+
+m2::PointF CoreTextMeasurer::Measure(std::string const & text, float fontSize) const
+{
+  auto const key = std::make_pair(text, fontSize);
+  if (auto const it = m_cache.find(key); it != m_cache.end())
+    return it->second;
+  if (m_cache.size() > 4096)
+    m_cache.clear();
+
+  cpu_render::TextStyle style;
+  style.m_fontSize = fontSize;
+  CTLineRef const line = CreateLine(text, style, false /* halo */);
+  CGFloat ascent = 0, descent = 0;
+  double const width = CTLineGetTypographicBounds(line, &ascent, &descent, nullptr);
+  CFRelease(line);
+  m2::PointF const size(static_cast<float>(width), static_cast<float>(ascent + descent));
+  m_cache.emplace(key, size);
+  return size;
+}
+
+SymbolImages::SymbolImages(CGImageRef atlas, cpu_render::SymbolAtlas const & rects)
+  : m_atlas(CGImageRetain(atlas))
+  , m_rects(rects)
+{}
+
+SymbolImages::~SymbolImages()
+{
+  for (auto const & [name, image] : m_images)
+    CGImageRelease(image);
+  CGImageRelease(m_atlas);
+}
+
+CGImageRef SymbolImages::Get(std::string const & name)
+{
+  auto & image = m_images[name];
+  if (!image && m_atlas)
+  {
+    if (auto const * rect = m_rects.Find(name))
+    {
+      CGRect const crop = CGRectMake(rect->minX(), rect->minY(), rect->SizeX(), rect->SizeY());
+      image = CGImageCreateWithImageInRect(m_atlas, crop);
+    }
+  }
+  return image;
+}
+
+void DrawOverlays(CGContextRef context, cpu_render::PlacedOverlays const & overlays, SymbolImages & symbols)
+{
+  CGContextSetInterpolationQuality(context, kCGInterpolationHigh);
+  for (auto const & symbol : overlays.m_symbols)
+  {
+    CGImageRef const image = symbols.Get(symbol.m_name);
+    if (!image)
+      continue;
+    auto const & r = symbol.m_rect;
+    // Images are drawn bottom up: flip them back.
+    CGContextSaveGState(context);
+    CGContextTranslateCTM(context, r.minX(), r.maxY());
+    CGContextScaleCTM(context, 1, -1);
+    CGContextDrawImage(context, CGRectMake(0, 0, r.SizeX(), r.SizeY()), image);
+    CGContextRestoreGState(context);
+  }
+  for (auto const & text : overlays.m_texts)
+    DrawText(context, text);
+}
+}  // namespace watch

@@ -153,4 +153,7 @@
    <FileRef
       location = "group:../iphone/Maps/Maps.xcodeproj">
    </FileRef>
+   <FileRef
+      location = "group:../iphone/Watch/Watch.xcodeproj">
+   </FileRef>
 </Workspace>

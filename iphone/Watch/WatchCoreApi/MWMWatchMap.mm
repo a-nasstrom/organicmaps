@@ -1,0 +1,270 @@
+#import "MWMWatchMap.h"
+
+#import "WatchCanvas.hpp"
+
+#include "wearable/wearable_framework.hpp"
+
+#include "indexer/map_style_reader.hpp"
+
+#include "coding/reader.hpp"
+
+#include "geometry/mercator.hpp"
+
+#include "base/logging.hpp"
+#include "base/timer.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <list>
+#include <map>
+#include <memory>
+#include <vector>
+
+namespace
+{
+// Rasterized tiles kept in memory: 24 tiles of 512x512 pixels take 24 MB.
+size_t constexpr kTileImageCacheSize = 24;
+cpu_render::ColorArgb constexpr kDefaultBackground = 0xFFEEEEEE;
+cpu_render::ColorArgb constexpr kMyPositionColor = 0xFF1E96F0;
+cpu_render::ColorArgb constexpr kMyPositionAccuracyColor = 0x261E96F0;
+CGFloat constexpr kMyPositionRadius = 6;  // points
+
+CGImageRef CreateSymbolsAtlasImage() CF_RETURNS_RETAINED
+{
+  std::string png;
+  try
+  {
+    ReaderPtr<Reader>(GetStyleReader().GetResourceReader("symbols.png", "xhdpi")).ReadAsString(png);
+  }
+  catch (RootException const & e)
+  {
+    LOG(LERROR, ("Cannot read symbols.png", e.Msg()));
+    return nullptr;
+  }
+  NSData * data = [NSData dataWithBytes:png.data() length:png.size()];
+  CGDataProviderRef const provider = CGDataProviderCreateWithCFData((__bridge CFDataRef)data);
+  CGImageRef const image = CGImageCreateWithPNGDataProvider(provider, nullptr, false, kCGRenderingIntentDefault);
+  CGDataProviderRelease(provider);
+  return image;
+}
+
+// Draws an image into a rect of the flipped context; images are drawn bottom up otherwise.
+void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
+{
+  CGContextSaveGState(context);
+  CGContextTranslateCTM(context, rect.origin.x, rect.origin.y + rect.size.height);
+  CGContextScaleCTM(context, 1, -1);
+  CGContextDrawImage(context, CGRectMake(0, 0, rect.size.width, rect.size.height), image);
+  CGContextRestoreGState(context);
+}
+}  // namespace
+
+@implementation MWMWatchMap
+{
+  CGFloat _scale;
+  std::unique_ptr<wearable::WearableFramework> _framework;
+  std::unique_ptr<watch::SymbolImages> _symbols;
+  watch::CoreTextMeasurer _measurer;
+
+  // Most recently used first.
+  std::list<cpu_render::TileKey> _tileOrder;
+  std::map<cpu_render::TileKey, CGImageRef> _tileImages;
+  // Missing tiles of the last frame, the closest to the screen center first.
+  std::vector<cpu_render::TileKey> _pendingTiles;
+  cpu_render::ColorArgb _background;
+
+  m2::PointD _myPosition;
+  double _myAccuracy;
+  BOOL _myPositionVisible;
+}
+
++ (double)minZoom
+{
+  return wearable::WearableFramework::kMinZoom;
+}
+
++ (double)maxZoom
+{
+  return wearable::WearableFramework::kMaxZoom;
+}
+
+- (instancetype)initWithScale:(CGFloat)scale language:(NSString *)language
+{
+  self = [super init];
+  if (self)
+  {
+    _scale = scale;
+    _background = kDefaultBackground;
+    wearable::WearableFramework::Params params;
+    params.m_visualScale = scale;
+    params.m_lang = language.UTF8String;
+    _framework = std::make_unique<wearable::WearableFramework>(params);
+
+    CGImageRef const atlas = CreateSymbolsAtlasImage();
+    _symbols = std::make_unique<watch::SymbolImages>(atlas, _framework->GetSymbolAtlas());
+    CGImageRelease(atlas);
+  }
+  return self;
+}
+
+- (void)dealloc
+{
+  [self clearTileImages];
+}
+
+- (void)clearTileImages
+{
+  for (auto const & [key, image] : _tileImages)
+    CGImageRelease(image);
+  _tileImages.clear();
+  _tileOrder.clear();
+}
+
+- (NSInteger)registerMapsInDirectory:(NSString *)directory
+{
+  size_t const count = _framework->RegisterMaps(directory.UTF8String);
+  LOG(LINFO, ("Registered", count, "maps in", directory.UTF8String));
+  [self clearTileImages];
+  return static_cast<NSInteger>(count);
+}
+
+- (BOOL)hasCountryMaps
+{
+  return !_framework->GetCountryMapsBounds().IsEmptyInterior();
+}
+
+- (CLLocationCoordinate2D)countryMapsCenter
+{
+  if (!self.hasCountryMaps)
+    return CLLocationCoordinate2DMake(0, 0);
+  ms::LatLon const center = mercator::ToLatLon(_framework->GetCountryMapsBounds().Center());
+  return CLLocationCoordinate2DMake(center.m_lat, center.m_lon);
+}
+
+- (void)setMyPosition:(CLLocationCoordinate2D)coordinate accuracy:(double)accuracy visible:(BOOL)visible
+{
+  _myPosition = mercator::FromLatLon(coordinate.latitude, coordinate.longitude);
+  _myAccuracy = accuracy;
+  _myPositionVisible = visible;
+}
+
+- (wearable::Viewport)viewportWithCenter:(CLLocationCoordinate2D)center zoom:(double)zoom sizePx:(CGSize)sizePx
+{
+  return {mercator::FromLatLon(center.latitude, center.longitude), wearable::WearableFramework::ClampZoom(zoom),
+          static_cast<uint32_t>(sizePx.width), static_cast<uint32_t>(sizePx.height)};
+}
+
+- (CGImageRef)tileImage:(cpu_render::TileKey const &)key
+{
+  auto const it = _tileImages.find(key);
+  if (it == _tileImages.end())
+    return nullptr;
+  _tileOrder.remove(key);
+  _tileOrder.push_front(key);
+  return it->second;
+}
+
+- (CGImageRef)newFrameWithCenter:(CLLocationCoordinate2D)center
+                            zoom:(double)zoom
+                          sizePx:(CGSize)sizePx
+                    pendingTiles:(NSInteger *)pendingTiles
+{
+  wearable::Viewport const viewport = [self viewportWithCenter:center zoom:zoom sizePx:sizePx];
+  auto const tiles = _framework->GetVisibleTiles(viewport);
+
+  CGContextRef const context = watch::CreateFlippedContext(viewport.m_widthPx, viewport.m_heightPx);
+  watch::SetFillColor(context, _background);
+  CGContextFillRect(context, CGRectMake(0, 0, sizePx.width, sizePx.height));
+  CGContextSetInterpolationQuality(context, kCGInterpolationMedium);
+
+  m2::PointF const screenCenter(sizePx.width / 2, sizePx.height / 2);
+  _pendingTiles.clear();
+  for (auto const & tile : tiles)
+  {
+    CGImageRef const image = [self tileImage:tile.m_key];
+    if (!image)
+    {
+      _pendingTiles.push_back(tile.m_key);
+      continue;
+    }
+    // Whole pixels, so that neighbour tiles share edges without seams.
+    auto const & r = tile.m_screenRect;
+    CGFloat const x0 = std::round(r.minX()), y0 = std::round(r.minY());
+    DrawImage(context, image, CGRectMake(x0, y0, std::round(r.maxX()) - x0, std::round(r.maxY()) - y0));
+  }
+  auto const distance = [&](cpu_render::TileKey const & key)
+  {
+    auto const it = std::find_if(tiles.begin(), tiles.end(), [&](auto const & t) { return t.m_key == key; });
+    return it->m_screenRect.Center().SquaredLength(screenCenter);
+  };
+  std::sort(_pendingTiles.begin(), _pendingTiles.end(),
+            [&](auto const & l, auto const & r) { return distance(l) < distance(r); });
+
+  watch::DrawOverlays(context, _framework->PlaceOverlays(viewport, tiles, _measurer), *_symbols);
+  if (_myPositionVisible)
+    [self drawMyPositionInContext:context viewport:viewport];
+
+  CGImageRef const frame = CGBitmapContextCreateImage(context);
+  CGContextRelease(context);
+  if (pendingTiles)
+    *pendingTiles = static_cast<NSInteger>(_pendingTiles.size());
+  return frame;
+}
+
+- (void)drawMyPositionInContext:(CGContextRef)context viewport:(wearable::Viewport const &)viewport
+{
+  m2::PointF const center = _framework->ToScreen(viewport, _myPosition);
+  m2::RectD const accuracyRect = mercator::RectByCenterXYAndSizeInMeters(_myPosition, _myAccuracy);
+  CGFloat const accuracyRadius =
+      _framework->ToScreen(viewport, {accuracyRect.maxX(), _myPosition.y}).x - center.x;
+  CGFloat const radius = kMyPositionRadius * _scale;
+  if (accuracyRadius > radius)
+  {
+    watch::SetFillColor(context, kMyPositionAccuracyColor);
+    CGContextFillEllipseInRect(context, CGRectMake(center.x - accuracyRadius, center.y - accuracyRadius,
+                                                   2 * accuracyRadius, 2 * accuracyRadius));
+  }
+  CGRect const dot = CGRectMake(center.x - radius, center.y - radius, 2 * radius, 2 * radius);
+  CGContextSetRGBFillColor(context, 1, 1, 1, 1);
+  CGContextFillEllipseInRect(context, CGRectInset(dot, -_scale * 2, -_scale * 2));
+  watch::SetFillColor(context, kMyPositionColor);
+  CGContextFillEllipseInRect(context, dot);
+}
+
+- (BOOL)renderPendingTile
+{
+  if (_pendingTiles.empty())
+    return NO;
+  cpu_render::TileKey const key = _pendingTiles.front();
+  _pendingTiles.erase(_pendingTiles.begin());
+  if (_tileImages.contains(key))
+    return YES;
+
+  base::Timer timer;
+  cpu_render::DisplayList const list = _framework->RenderTile(key);
+  double const renderMs = timer.ElapsedSeconds() * 1000;
+  _background = list.m_backgroundColor;
+  _tileImages.emplace(key, watch::CreateTileImage(list));
+  LOG(LDEBUG, (key, "features to display list", renderMs, "ms, rasterized", timer.ElapsedSeconds() * 1000 - renderMs,
+               "ms,", list.m_geometry.size(), "primitives"));
+  _tileOrder.push_front(key);
+  while (_tileOrder.size() > kTileImageCacheSize)
+  {
+    CGImageRelease(_tileImages[_tileOrder.back()]);
+    _tileImages.erase(_tileOrder.back());
+    _tileOrder.pop_back();
+  }
+  return YES;
+}
+
+- (CLLocationCoordinate2D)centerByDragging:(CLLocationCoordinate2D)center zoom:(double)zoom deltaPx:(CGPoint)deltaPx
+{
+  wearable::Viewport const viewport = [self viewportWithCenter:center zoom:zoom sizePx:CGSizeZero];
+  m2::PointD moved =
+      _framework->FromScreen(viewport, m2::PointF(static_cast<float>(-deltaPx.x), static_cast<float>(-deltaPx.y)));
+  mercator::ClampPoint(moved);
+  ms::LatLon const latLon = mercator::ToLatLon(moved);
+  return CLLocationCoordinate2DMake(latLon.m_lat, latLon.m_lon);
+}
+
+@end
