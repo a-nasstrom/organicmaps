@@ -67,6 +67,7 @@
 #import "MWMTextView.h"
 #import "MWMTrafficButtonViewController.h"
 #import "MWMViewController.h"
+#import "MWMWatchDataSource.h"
 #import "MapViewController.h"
 #import "MapsAppDelegate.h"
 #import "RoutePreviewView.h"

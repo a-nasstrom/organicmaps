@@ -159,6 +159,8 @@ using namespace osm_auth_ios;
 
   if (![MapsAppDelegate isTestsEnvironment])
     [[iCloudSynchronizaionManager shared] start];
+  if (![MapsAppDelegate isTestsEnvironment])
+    [MWMWatchService.shared start];
 
   // Launch URLs, user activities and quick actions arrive with the scene connection options in
   // MainSceneDelegate; launchOptions carries none of them for a scene-based app.

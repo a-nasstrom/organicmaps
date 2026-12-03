@@ -1,0 +1,231 @@
+import WatchConnectivity
+
+/// The phone end of the watch link: shares the route and navigation, and sends maps, bookmarks and
+/// tracks when the watch asks. The protocol is in `iphone/Watch/Shared/WatchProtocol.swift`.
+@objc(MWMWatchService)
+final class WatchService: NSObject {
+  @objc static let shared = WatchService()
+
+  private enum Constants {
+    static let detailsInterval: TimeInterval = 1
+    /// Message replies must stay under 64 KB.
+    static let maxReplyBytes = 60000
+    static let transfersDirectory = "WatchTransfers"
+  }
+
+  private var session: WCSession?
+  private var routeState = WatchRouteState()
+  private var lastDetails: WatchNavigationDetails?
+  private var lastDetailsDate = Date.distantPast
+
+  @objc func start() {
+    guard session == nil, WCSession.isSupported() else { return }
+    let session = WCSession.default
+    session.delegate = self
+    session.activate()
+    self.session = session
+    RoutingManager.routingManager.add(self)
+  }
+
+  private var canSend: Bool {
+    guard let session, session.activationState == .activated else { return false }
+    return session.isPaired && session.isWatchAppInstalled
+  }
+
+  // MARK: - Route
+
+  private func updateRoute(polylineChanged: Bool) {
+    let routing = RoutingManager.routingManager
+    var state = routeState
+    if !routing.isRoutingActive {
+      state = WatchRouteState()
+    } else if polylineChanged {
+      state.polyline = WatchDataSource.routePolyline().map { WatchPolyline(coordinates: $0) }
+      state.routerType = WatchRouterType(rawValue: Int(routing.type.rawValue))
+    }
+    state.isNavigating = state.polyline != nil && routing.isOnRoute
+    let details = state.isNavigating ? routing.routeInfo.map(Self.details) : nil
+    state.details = details
+
+    var routeChanged = state.polyline != routeState.polyline || state.isNavigating != routeState.isNavigating
+    // The context keeps the last details for a watch that opens the app later, but not every second.
+    routeChanged = routeChanged || (state.details == nil) != (routeState.details == nil)
+    routeState = state
+    if routeChanged {
+      sendRouteState()
+    }
+    if let details {
+      sendDetails(details)
+    }
+  }
+
+  private func sendRouteState() {
+    guard canSend, let session else { return }
+    do {
+      try session.updateApplicationContext(WatchProtocol.message(.routeState, routeState))
+    } catch {
+      LOG(.warning, "Watch route state is not sent: \(error)")
+    }
+  }
+
+  private func sendDetails(_ details: WatchNavigationDetails) {
+    guard canSend, let session, session.isReachable else { return }
+    let now = Date()
+    guard details != lastDetails, now.timeIntervalSince(lastDetailsDate) >= Constants.detailsInterval else { return }
+    lastDetails = details
+    lastDetailsDate = now
+    guard let message = try? WatchProtocol.message(.navigationDetails, details) else { return }
+    session.sendMessage(message, replyHandler: nil)
+  }
+
+  private static func details(_ info: RouteInfo) -> WatchNavigationDetails {
+    WatchNavigationDetails(turn: WatchTurn(rawValue: info.turnDirection.rawValue) ?? .none,
+                           roundaboutExit: info.roundExitNumber > 0 ? info.roundExitNumber : nil,
+                           distanceToTurn: distance(info.distanceToTurn, info.turnUnits),
+                           nextStreet: info.streetName.isEmpty ? nil : info.streetName,
+                           remainingDistance: distance(info.targetDistance, info.targetUnits),
+                           remainingTimeSeconds: Int(info.timeToTarget))
+  }
+
+  private static func distance(_ value: Double, _ unit: UnitLength) -> WatchDistance {
+    switch unit {
+    case .kilometers: WatchDistance(value: value, unit: .kilometers)
+    case .feet: WatchDistance(value: value, unit: .feet)
+    case .miles: WatchDistance(value: value, unit: .miles)
+    default: WatchDistance(value: value, unit: .meters)
+    }
+  }
+
+  // MARK: - Requests from the watch
+
+  private func handle(_ kind: WatchProtocol.Kind, _ message: [String: Any]) throws -> [String: Any] {
+    switch kind {
+    case .listMaps:
+      let maps = WatchDataSource.mapFiles().map {
+        WatchPhoneMap(id: $0.mapId, name: $0.name, sizeBytes: $0.sizeBytes, version: $0.version)
+      }
+      return try WatchProtocol.message(.listMaps, maps)
+    case .sendMaps:
+      let ids = Set(WatchProtocol.payload([String].self, of: message) ?? [])
+      for file in WatchDataSource.mapFiles() where ids.contains(file.mapId) {
+        transfer(URL(fileURLWithPath: file.path), kind: .map, name: file.mapId)
+      }
+      return [:]
+    case .listBookmarkCategories:
+      let categories = WatchDataSource.bookmarkCategories().map {
+        WatchBookmarkCategory(id: $0.categoryId, name: $0.name, bookmarksCount: $0.bookmarksCount,
+                              tracksCount: $0.tracksCount)
+      }
+      return try WatchProtocol.message(.listBookmarkCategories, categories)
+    case .sendBookmarkCategory:
+      guard let id = WatchProtocol.payload([UInt64].self, of: message)?.first,
+            let category = WatchDataSource.bookmarkCategories().first(where: { $0.categoryId == id })
+      else { return [:] }
+      let bookmarks = Self.bookmarks(category)
+      let reply = try WatchProtocol.message(.sendBookmarkCategory, bookmarks)
+      if let data = reply[WatchProtocol.Key.payload] as? Data, data.count <= Constants.maxReplyBytes {
+        return reply
+      }
+      try transfer(bookmarks)
+      return [:]
+    case .routeState, .navigationDetails:
+      return [:]
+    }
+  }
+
+  private static func bookmarks(_ category: WatchBookmarkCategoryInfo) -> WatchBookmarks {
+    let bookmarks = WatchDataSource.bookmarks(inCategory: category.categoryId).map {
+      WatchBookmarks.Bookmark(name: $0.name, latitude: $0.latitude, longitude: $0.longitude, color: $0.argb)
+    }
+    let tracks = WatchDataSource.tracks(inCategory: category.categoryId).map {
+      WatchBookmarks.Track(name: $0.name, color: $0.argb, parts: $0.parts.map { WatchPolyline(coordinates: $0) })
+    }
+    return WatchBookmarks(categoryId: category.categoryId, name: category.name, bookmarks: bookmarks, tracks: tracks)
+  }
+
+  /// Lists too big for a message reply go as a file.
+  private func transfer(_ bookmarks: WatchBookmarks) throws {
+    let data = try WatchProtocol.encode(bookmarks)
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(Constants.transfersDirectory)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let url = directory.appendingPathComponent("\(bookmarks.categoryId)-\(UUID().uuidString).plist")
+    try data.write(to: url)
+    transfer(url, kind: .bookmarks, name: String(bookmarks.categoryId))
+  }
+
+  private func transfer(_ url: URL, kind: WatchProtocol.FileKind, name: String) {
+    guard canSend, let session else { return }
+    let metadata = [WatchProtocol.FileKey.kind: kind.rawValue, WatchProtocol.FileKey.name: name]
+    let pending = session.outstandingFileTransfers.contains {
+      $0.file.metadata?[WatchProtocol.FileKey.name] as? String == name &&
+        $0.file.metadata?[WatchProtocol.FileKey.kind] as? String == kind.rawValue
+    }
+    guard !pending else { return }
+    session.transferFile(url, metadata: metadata)
+  }
+}
+
+// MARK: - RoutingManagerListener
+
+extension WatchService: RoutingManagerListener {
+  func processRouteBuilderEvent(with code: RouterResultCode, countries _: [String]) {
+    if code == .noError || code == .hasWarnings {
+      updateRoute(polylineChanged: true)
+    }
+  }
+
+  func didLocationUpdate() {
+    updateRoute(polylineChanged: false)
+  }
+
+  func updateCameraInfo(isCameraOnRoute _: Bool, speedLimitMps _: Double) {}
+}
+
+// MARK: - WCSessionDelegate
+
+extension WatchService: WCSessionDelegate {
+  func session(_: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
+    if let error {
+      LOG(.warning, "Watch session is not activated: \(error)")
+    }
+    guard state == .activated else { return }
+    DispatchQueue.main.async { self.updateRoute(polylineChanged: true) }
+  }
+
+  func sessionDidBecomeInactive(_: WCSession) {}
+
+  func sessionDidDeactivate(_ session: WCSession) {
+    // The user switched to another watch.
+    session.activate()
+  }
+
+  func sessionWatchStateDidChange(_: WCSession) {
+    DispatchQueue.main.async { self.updateRoute(polylineChanged: true) }
+  }
+
+  func session(_: WCSession, didReceiveMessage message: [String: Any],
+               replyHandler: @escaping ([String: Any]) -> Void) {
+    DispatchQueue.main.async {
+      guard let kind = WatchProtocol.kind(of: message) else {
+        replyHandler([WatchProtocol.Key.error: "unsupported"])
+        return
+      }
+      do {
+        replyHandler(try self.handle(kind, message))
+      } catch {
+        LOG(.error, "Watch request \(kind.rawValue) failed: \(error)")
+        replyHandler([WatchProtocol.Key.error: error.localizedDescription])
+      }
+    }
+  }
+
+  func session(_: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: Error?) {
+    if let error {
+      LOG(.warning, "Watch file transfer failed: \(error)")
+    }
+    let url = fileTransfer.file.fileURL
+    if url.path.contains("/\(Constants.transfersDirectory)/") {
+      try? FileManager.default.removeItem(at: url)
+    }
+  }
+}

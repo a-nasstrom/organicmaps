@@ -705,6 +705,10 @@
 		5E4F00000000000000000002 /* libsperr.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5E4F00000000000000000001 /* libsperr.a */; };
 		7E4A00000000000000000002 /* libterrain.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7E4A00000000000000000001 /* libterrain.a */; };
 		E77A4B9FBB5DAFA82825C6A4 = {isa = PBXBuildFile; fileRef = BE8A233017BA499AC6C26F5F; };
+		66C4C9CE275F1A8515B58E68 /* WatchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 849C66B0A2DECE4F72F15995 /* WatchService.swift */; };
+		53E20C57F92DD0050ECD987D /* MWMWatchDataSource.mm in Sources */ = {isa = PBXBuildFile; fileRef = 02DBEF828A3B07D4FD9881BF /* MWMWatchDataSource.mm */; };
+		C9EF57BCB7E5886529B4B6F3 /* WatchProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = E892A825B9673AB41C1641B0 /* WatchProtocol.swift */; };
+		E8781075AEF3B829535DB241 /* OMapsWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 494228B2C5D081E6280BBC5D /* OMapsWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -750,6 +754,20 @@
 			remoteGlobalIDString = 4598437B21394BE000F8CAB2;
 			remoteInfo = shaders_metal;
 		};
+		D0E56E04EC7F16D579016779 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5F4DED5EAE3B61D3993C061D /* Watch.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 157657C72D9D22DDB0355BC1;
+			remoteInfo = OMapsWatch;
+		};
+		85376CC95FDB30E4D3EAF804 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5F4DED5EAE3B61D3993C061D /* Watch.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = 42AEFBAE01D2DFD981F7DA7D;
+			remoteInfo = OMapsWatch;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -784,6 +802,17 @@
 			files = (
 				FA456C4F26BDCCCC00B83C20 /* shaders_metal.metallib in CopyFiles */,
 			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		39182A6535AD057D445609F3 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				E8781075AEF3B829535DB241 /* OMapsWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
@@ -1894,6 +1923,11 @@
 		5E4F00000000000000000001 /* libsperr.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; path = libsperr.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		7E4A00000000000000000001 /* libterrain.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; path = libterrain.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		BE8A233017BA499AC6C26F5F = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackNavigationFlowTests.swift; sourceTree = "<group>"; };
+		849C66B0A2DECE4F72F15995 /* WatchService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchService.swift; sourceTree = "<group>"; };
+		1E96A71479551D10371B8D2A /* MWMWatchDataSource.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MWMWatchDataSource.h; sourceTree = "<group>"; };
+		02DBEF828A3B07D4FD9881BF /* MWMWatchDataSource.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MWMWatchDataSource.mm; sourceTree = "<group>"; };
+		E892A825B9673AB41C1641B0 /* WatchProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WatchProtocol.swift; path = ../../../Watch/Shared/WatchProtocol.swift; sourceTree = "<group>"; };
+		5F4DED5EAE3B61D3993C061D /* Watch.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = Watch.xcodeproj; path = ../Watch/Watch.xcodeproj; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1976,6 +2010,7 @@
 			isa = PBXGroup;
 			children = (
 				FA456C4026BDCC8E00B83C20 /* shaders.xcodeproj */,
+				5F4DED5EAE3B61D3993C061D /* Watch.xcodeproj */,
 				29B97323FDCFA39411CA2CEA /* Frameworks */,
 				19C28FACFE9D520D11CA2CBB /* Products */,
 				ED82C2922F90127F00FA103D /* SupportingFiles */,
@@ -4010,6 +4045,7 @@
 				ED82C6F72F90186300FA103D /* TextToSpeech */,
 				ED82C72D2F90186300FA103D /* Theme */,
 				ED82C7302F90186300FA103D /* TrackRecorder */,
+				37A869F629959C5586C2B046 /* Watch */,
 				ED82C73E2F90186300FA103D /* WebImage */,
 			);
 			path = Core;
@@ -4286,6 +4322,25 @@
 			path = DownloaderTests;
 			sourceTree = "<group>";
 		};
+		37A869F629959C5586C2B046 /* Watch */ = {
+			isa = PBXGroup;
+			children = (
+				849C66B0A2DECE4F72F15995 /* WatchService.swift */,
+				1E96A71479551D10371B8D2A /* MWMWatchDataSource.h */,
+				02DBEF828A3B07D4FD9881BF /* MWMWatchDataSource.mm */,
+				E892A825B9673AB41C1641B0 /* WatchProtocol.swift */,
+			);
+			path = Watch;
+			sourceTree = "<group>";
+		};
+		5DBFBFC0A7DED58EBE664472 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				494228B2C5D081E6280BBC5D /* OMapsWatch.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -4299,12 +4354,14 @@
 				6741AA311BF340DE002C974C /* Frameworks */,
 				4740184523F5BDE900A93C81 /* Embed Frameworks */,
 				ED46DDE22D098A0C007CACD6 /* Embed Foundation Extensions */,
+				39182A6535AD057D445609F3 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				FA456C4D26BDCC9400B83C20 /* PBXTargetDependency */,
 				ED46DDE02D098A0C007CACD6 /* PBXTargetDependency */,
+				72B15FAC400CC708DCFDD6A0 /* PBXTargetDependency */,
 			);
 			name = OMaps;
 			productName = Maps;
@@ -4447,6 +4504,10 @@
 					ProductGroup = FA456C4126BDCC8E00B83C20 /* Products */;
 					ProjectRef = FA456C4026BDCC8E00B83C20 /* shaders.xcodeproj */;
 				},
+				{
+					ProductGroup = 5DBFBFC0A7DED58EBE664472 /* Products */;
+					ProjectRef = 5F4DED5EAE3B61D3993C061D /* Watch.xcodeproj */;
+				},
 			);
 			projectRoot = "";
 			targets = (
@@ -4477,6 +4538,13 @@
 			fileType = "archive.metal-library";
 			path = shaders_metal.metallib;
 			remoteRef = FA456C4A26BDCC8E00B83C20 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		494228B2C5D081E6280BBC5D /* OMapsWatch.app */ = {
+			isa = PBXReferenceProxy;
+			fileType = wrapper.application;
+			path = OMapsWatch.app;
+			remoteRef = D0E56E04EC7F16D579016779 /* PBXContainerItemProxy */;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
 /* End PBXReferenceProxy section */
@@ -4800,6 +4868,9 @@
 				ED82C7532F90186300FA103D /* CPViewPortState.swift in Sources */,
 				ED82C7542F90186300FA103D /* MWMCarPlaySearchResultObject.mm in Sources */,
 				ED82C7552F90186300FA103D /* MWMCarPlaySearchService.mm in Sources */,
+				66C4C9CE275F1A8515B58E68 /* WatchService.swift in Sources */,
+				53E20C57F92DD0050ECD987D /* MWMWatchDataSource.mm in Sources */,
+				C9EF57BCB7E5886529B4B6F3 /* WatchProtocol.swift in Sources */,
 				ED82C7562F90186300FA103D /* DeepLinkRouteStrategyAdapter.mm in Sources */,
 				ED82C7572F90186300FA103D /* DeepLinkHandler.swift in Sources */,
 				ED82C7582F90186300FA103D /* GeoNavigationToOMURLConverter.swift in Sources */,
@@ -5197,6 +5268,11 @@
 			isa = PBXTargetDependency;
 			name = shaders_metal;
 			targetProxy = FA456C4C26BDCC9400B83C20 /* PBXContainerItemProxy */;
+		};
+		72B15FAC400CC708DCFDD6A0 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = OMapsWatch;
+			targetProxy = 85376CC95FDB30E4D3EAF804 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
