@@ -1,0 +1,175 @@
+import Foundation
+
+/// Messages between the iPhone app and the watch app over WatchConnectivity. Compiled into both apps.
+///
+/// Every message is a dictionary with `kind` and a binary property list `payload` of one of the types
+/// below. Navigation field names follow `android/libs/wear-protocol`.
+enum WatchProtocol {
+  /// Bump only for incompatible changes: new optional fields need no bump.
+  static let version = 1
+
+  enum Key {
+    static let version = "version"
+    static let kind = "kind"
+    static let payload = "payload"
+    static let error = "error"
+  }
+
+  enum Kind: String {
+    /// Phone -> watch application context: `WatchRouteState`.
+    case routeState = "route.state"
+    /// Phone -> watch live message while navigating: `WatchNavigationDetails`.
+    case navigationDetails = "navigation.details"
+    /// Watch -> phone request; reply: `[WatchPhoneMap]`.
+    case listMaps = "maps.list"
+    /// Watch -> phone request with `[String]` map ids; the phone transfers the files.
+    case sendMaps = "maps.send"
+    /// Watch -> phone request; reply: `[WatchBookmarkCategory]`.
+    case listBookmarkCategories = "bookmarks.list"
+    /// Watch -> phone request with `[UInt64]`, one category id (property lists have no top-level numbers);
+    /// reply: `WatchBookmarks`, or nothing when the list is
+    /// too big for a reply and the phone transfers it as a file.
+    case sendBookmarkCategory = "bookmarks.send"
+  }
+
+  /// Metadata of transferred files.
+  enum FileKind: String {
+    case map
+    case bookmarks
+  }
+
+  enum FileKey {
+    static let kind = "kind"
+    static let name = "name"
+  }
+
+  static func message(_ kind: Kind, _ payload: some Encodable) throws -> [String: Any] {
+    [Key.version: version, Key.kind: kind.rawValue, Key.payload: try encode(payload)]
+  }
+
+  static func encode(_ value: some Encodable) throws -> Data {
+    let encoder = PropertyListEncoder()
+    encoder.outputFormat = .binary
+    return try encoder.encode(value)
+  }
+
+  static func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
+    try PropertyListDecoder().decode(type, from: data)
+  }
+
+  static func kind(of message: [String: Any]) -> Kind? {
+    guard message[Key.version] as? Int == version, let kind = message[Key.kind] as? String else { return nil }
+    return Kind(rawValue: kind)
+  }
+
+  static func payload<T: Decodable>(_ type: T.Type, of message: [String: Any]) -> T? {
+    guard let data = message[Key.payload] as? Data else { return nil }
+    return try? decode(type, from: data)
+  }
+}
+
+/// Points as interleaved latitude and longitude, 32-bit floats: about 1 m precision, half the size.
+struct WatchPolyline: Codable, Equatable {
+  var coordinates: Data
+
+  init(latLons: [(Double, Double)]) {
+    var floats = [Float32]()
+    floats.reserveCapacity(latLons.count * 2)
+    for (lat, lon) in latLons {
+      floats.append(Float32(lat))
+      floats.append(Float32(lon))
+    }
+    coordinates = floats.withUnsafeBufferPointer { Data(buffer: $0) }
+  }
+
+  init(coordinates: Data) {
+    self.coordinates = coordinates
+  }
+
+  var latLons: [(Double, Double)] {
+    coordinates.withUnsafeBytes { raw in
+      let floats = raw.bindMemory(to: Float32.self)
+      return stride(from: 0, to: floats.count - 1, by: 2).map { (Double(floats[$0]), Double(floats[$0 + 1])) }
+    }
+  }
+}
+
+/// A distance with its unit, as the phone shows it.
+struct WatchDistance: Codable, Equatable {
+  enum Unit: Int, Codable {
+    case meters, kilometers, feet, miles
+  }
+
+  var value: Double
+  var unit: Unit
+}
+
+/// The same values as `RouteTurnDirection` in the iPhone app.
+enum WatchTurn: Int, Codable {
+  case none, straight, right, sharpRight, slightRight, left, sharpLeft, slightLeft, uTurnLeft, uTurnRight,
+       enterRoundabout, leaveRoundabout, stayOnRoundabout, startAtEndOfStreet, destination, exitHighwayLeft,
+       exitHighwayRight
+}
+
+enum WatchRouterType: Int, Codable {
+  case vehicle, pedestrian, publicTransport, bicycle, ruler
+}
+
+/// The phone's route: sent when it is built, changed or closed. The latest state wins.
+struct WatchRouteState: Codable, Equatable {
+  /// nil when there is no route.
+  var polyline: WatchPolyline?
+  var routerType: WatchRouterType?
+  /// The phone follows the route (navigation is started).
+  var isNavigating = false
+  var details: WatchNavigationDetails?
+}
+
+/// Ephemeral navigation details sent while navigating.
+struct WatchNavigationDetails: Codable, Equatable {
+  var turn: WatchTurn = .none
+  var roundaboutExit: Int?
+  var distanceToTurn: WatchDistance?
+  var nextStreet: String?
+  var remainingDistance: WatchDistance?
+  var remainingTimeSeconds: Int?
+}
+
+/// A map downloaded on the phone.
+struct WatchPhoneMap: Codable, Identifiable, Hashable {
+  /// The file name without extension, also the country id.
+  var id: String
+  var name: String
+  var sizeBytes: Int64
+  /// Data version of the file, like 261110.
+  var version: Int64
+}
+
+struct WatchBookmarkCategory: Codable, Identifiable, Hashable {
+  var id: UInt64
+  var name: String
+  var bookmarksCount: Int
+  var tracksCount: Int
+}
+
+/// The bookmarks and tracks of one category, transferred as a file.
+struct WatchBookmarks: Codable {
+  struct Bookmark: Codable {
+    var name: String
+    var latitude: Double
+    var longitude: Double
+    var color: UInt32  // ARGB
+  }
+
+  struct Track: Codable {
+    var name: String
+    var color: UInt32  // ARGB
+    /// A track may have gaps: each part is drawn as a separate line.
+    var parts: [WatchPolyline]
+  }
+
+  var categoryId: UInt64
+  var name: String
+  var bookmarks: [Bookmark]
+  var tracks: [Track]
+}

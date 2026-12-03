@@ -3,15 +3,28 @@ import os
 import SwiftUI
 import WatchKit
 
+/// The loaded map with its country maps, for routing.
+struct WatchMapCore {
+  let map: MWMWatchMap
+  let countryIds: [String]
+}
+
 /// Map state of the watch app. Frames are drawn on a serial queue; at most one job runs at a time and
 /// tiles missing in a frame are rendered one by one, each followed by a new frame.
+@MainActor
 final class MapModel: NSObject, ObservableObject {
   private enum Constants {
     static let defaultZoom = 15.0
     static let myPositionZoom = 16.0
+    static let navigationZoom = 17.0
     static let latitudeKey = "WatchMapLatitude"
     static let longitudeKey = "WatchMapLongitude"
     static let zoomKey = "WatchMapZoom"
+  }
+
+  /// The core map, used only on the render queue.
+  private final class Core: @unchecked Sendable {
+    var map: MWMWatchMap?
   }
 
   @Published private(set) var frame: CGImage?
@@ -31,14 +44,19 @@ final class MapModel: NSObject, ObservableObject {
   private var center: CLLocationCoordinate2D
   private var hasSavedCenter: Bool
   private var sizePx: CGSize = .zero
-  private var myLocation: CLLocation?
+  private(set) var myLocation: CLLocation?
+  var onLocation: ((CLLocation) -> Void)?
+  var onMapsChanged: ((WatchMapCore) -> Void)?
+  private var isNavigating = false
 
   private let queue = DispatchQueue(label: "app.organicmaps.watch.render", qos: .userInitiated)
-  /// Created on the queue; -centerByDragging: is pure and also used on the main thread.
+  private let core = Core()
+  /// Set on the main thread once the core is loaded, for its pure methods.
   private var map: MWMWatchMap?
   private var isRendering = false
   private var needsRender = false
   private let locationManager = CLLocationManager()
+  private let logger = Logger(subsystem: "app.organicmaps.watch", category: "map")
 
   override init() {
     let defaults = UserDefaults.standard
@@ -56,16 +74,20 @@ final class MapModel: NSObject, ObservableObject {
 
     let scale = scale
     let language = Locale.current.language.languageCode?.identifier ?? "en"
+    let core = core
+    let directory = WatchLibrary.mapsDirectory.path
     queue.async { [weak self] in
       let map = MWMWatchMap(scale: scale, language: language)
-      let documents = NSSearchPathForDirectoriesInDomains(.documentDirectory, .userDomainMask, true)[0]
-      map.registerMaps(inDirectory: documents)
+      map.registerMaps(inDirectory: directory)
+      core.map = map
       let hasMaps = map.hasCountryMaps
       let mapsCenter = map.countryMapsCenter
+      let countryIds = map.countryMapIds
       DispatchQueue.main.async {
         guard let self else { return }
         self.map = map
         self.hasMaps = hasMaps
+        self.onMapsChanged?(WatchMapCore(map: map, countryIds: countryIds))
         if !self.hasSavedCenter && self.myLocation == nil {
           self.center = mapsCenter
         }
@@ -97,11 +119,35 @@ final class MapModel: NSObject, ObservableObject {
     isFollowing = true
     if let myLocation {
       center = myLocation.coordinate
-      if zoom < Constants.myPositionZoom {
-        zoom = Constants.myPositionZoom
+      let minZoom = isNavigating ? Constants.navigationZoom : Constants.myPositionZoom
+      if zoom < minZoom {
+        zoom = minZoom
       }
       requestRender()
     }
+  }
+
+  /// Shows the point at a street zoom.
+  func show(_ coordinate: CLLocationCoordinate2D) {
+    isFollowing = false
+    center = coordinate
+    zoom = max(zoom, Constants.myPositionZoom)
+    requestRender()
+    saveState()
+  }
+
+  /// Shows the whole area of the points.
+  func show(_ latLons: [(Double, Double)]) {
+    guard let map, !latLons.isEmpty, sizePx.width > 0 else { return }
+    let lats = latLons.map(\.0), lons = latLons.map(\.1)
+    let southWest = CLLocationCoordinate2D(latitude: lats.min()!, longitude: lons.min()!)
+    let northEast = CLLocationCoordinate2D(latitude: lats.max()!, longitude: lons.max()!)
+    isFollowing = false
+    center = CLLocationCoordinate2D(latitude: (southWest.latitude + northEast.latitude) / 2,
+                                    longitude: (southWest.longitude + northEast.longitude) / 2)
+    zoom = map.zoomToFit(southWest: southWest, northEast: northEast, sizePx: sizePx)
+    requestRender()
+    saveState()
   }
 
   func saveState() {
@@ -111,15 +157,104 @@ final class MapModel: NSObject, ObservableObject {
     defaults.set(zoom, forKey: Constants.zoomKey)
   }
 
+  // MARK: - Route, bookmarks and tracks
+
+  func setRoute(_ state: WatchRouteState, isNew: Bool) {
+    let latLons = state.polyline?.coordinates
+    let core = core
+    queue.async { core.map?.setRouteLatLons(latLons) }
+    let startsNavigation = state.isNavigating && !isNavigating
+    isNavigating = state.isNavigating
+    if startsNavigation {
+      showMyPosition()
+    } else if isNew, !state.isNavigating, let polyline = state.polyline {
+      show(polyline.latLons)
+    }
+    requestRender()
+  }
+
+  func setCollections(_ collections: [WatchLibrary.Collection]) {
+    var tracks = [WatchMapTrack]()
+    var bookmarks = [WatchMapBookmark]()
+    for collection in collections where collection.isVisible {
+      for track in collection.bookmarks.tracks {
+        tracks += track.parts.map { WatchMapTrack(latLons: $0.coordinates, argb: track.color) }
+      }
+      bookmarks += collection.bookmarks.bookmarks.map {
+        WatchMapBookmark(coordinate: CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude),
+                         argb: $0.color, name: $0.name)
+      }
+    }
+    let core = core
+    queue.async { core.map?.setTracks(tracks, bookmarks: bookmarks) }
+    requestRender()
+  }
+
+  // MARK: - Map files
+
+  /// Moves a received map into the maps directory, replacing an older one, and shows it.
+  func installMap(from url: URL, id: String, completion: @escaping @MainActor () -> Void) {
+    let destination = WatchLibrary.mapURL(id: id)
+    let core = core, logger = logger
+    queue.async { [weak self] in
+      let map = core.map
+      map?.deregisterMap(atPath: destination.path)
+      do {
+        try? FileManager.default.removeItem(at: destination)
+        try FileManager.default.moveItem(at: url, to: destination)
+      } catch {
+        logger.error("Cannot install map \(id): \(error.localizedDescription)")
+      }
+      if map?.registerMap(atPath: destination.path) == false {
+        logger.error("Cannot register map \(id)")
+      }
+      let hasMaps = map?.hasCountryMaps ?? false
+      let countryIds = map?.countryMapIds ?? []
+      DispatchQueue.main.async {
+        self?.mapsDidChange(hasMaps: hasMaps, countryIds: countryIds)
+        completion()
+      }
+    }
+  }
+
+  func deleteMap(_ url: URL, completion: @escaping @MainActor () -> Void) {
+    let core = core
+    queue.async { [weak self] in
+      core.map?.deregisterMap(atPath: url.path)
+      try? FileManager.default.removeItem(at: url)
+      let hasMaps = core.map?.hasCountryMaps ?? false
+      let countryIds = core.map?.countryMapIds ?? []
+      DispatchQueue.main.async {
+        self?.mapsDidChange(hasMaps: hasMaps, countryIds: countryIds)
+        completion()
+      }
+    }
+  }
+
+  private func mapsDidChange(hasMaps: Bool, countryIds: [String]) {
+    let hadMaps = self.hasMaps
+    self.hasMaps = hasMaps
+    if let map {
+      onMapsChanged?(WatchMapCore(map: map, countryIds: countryIds))
+    }
+    if !hadMaps, hasMaps, myLocation == nil, let map {
+      center = map.countryMapsCenter
+    }
+    requestRender()
+  }
+
+  // MARK: - Rendering
+
   private func requestRender() {
-    guard let map, sizePx.width > 0 else { return }
+    guard map != nil, sizePx.width > 0 else { return }
     if isRendering {
       needsRender = true
       return
     }
     isRendering = true
-    let center = center, zoom = zoom, sizePx = sizePx, location = myLocation
+    let center = center, zoom = zoom, sizePx = sizePx, location = myLocation, core = core
     queue.async { [weak self] in
+      guard let map = core.map else { return }
       if let location {
         map.setMyPosition(location.coordinate, accuracy: location.horizontalAccuracy, visible: true)
       } else {
@@ -135,16 +270,17 @@ final class MapModel: NSObject, ObservableObject {
           self.needsRender = false
           self.requestRender()
         } else if pendingTiles > 0 {
-          self.renderPendingTile(map)
+          self.renderPendingTile()
         }
       }
     }
   }
 
-  private func renderPendingTile(_ map: MWMWatchMap) {
+  private func renderPendingTile() {
     isRendering = true
+    let core = core
     queue.async { [weak self] in
-      map.renderPendingTile()
+      core.map?.renderPendingTile()
       DispatchQueue.main.async {
         guard let self else { return }
         self.isRendering = false
@@ -153,21 +289,26 @@ final class MapModel: NSObject, ObservableObject {
       }
     }
   }
-}
 
-extension MapModel: CLLocationManagerDelegate {
-  func locationManager(_: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-    guard let location = locations.last, location.horizontalAccuracy >= 0 else { return }
+  private func didUpdate(_ location: CLLocation) {
     let isFirst = myLocation == nil
     myLocation = location
+    onLocation?(location)
     if isFollowing || (isFirst && !hasSavedCenter) {
       isFollowing = true
       center = location.coordinate
     }
     requestRender()
   }
+}
 
-  func locationManager(_: CLLocationManager, didFailWithError error: Error) {
+extension MapModel: CLLocationManagerDelegate {
+  nonisolated func locationManager(_: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+    guard let location = locations.last, location.horizontalAccuracy >= 0 else { return }
+    Task { @MainActor in self.didUpdate(location) }
+  }
+
+  nonisolated func locationManager(_: CLLocationManager, didFailWithError error: Error) {
     Logger(subsystem: "app.organicmaps.watch", category: "location")
       .warning("Location error: \(error.localizedDescription)")
   }

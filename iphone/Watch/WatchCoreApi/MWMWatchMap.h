@@ -4,9 +4,30 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// A track to draw: interleaved latitude and longitude 32-bit floats.
+NS_SWIFT_NAME(WatchMapTrack) NS_SWIFT_SENDABLE
+@interface MWMWatchMapTrack : NSObject
+@property(nonatomic, readonly) NSData * latLons;
+@property(nonatomic, readonly) uint32_t argb;
+- (instancetype)initWithLatLons:(NSData *)latLons argb:(uint32_t)argb NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+NS_SWIFT_NAME(WatchMapBookmark) NS_SWIFT_SENDABLE
+@interface MWMWatchMapBookmark : NSObject
+@property(nonatomic, readonly) CLLocationCoordinate2D coordinate;
+@property(nonatomic, readonly) uint32_t argb;
+@property(nonatomic, readonly) NSString * name;
+- (instancetype)initWithCoordinate:(CLLocationCoordinate2D)coordinate
+                              argb:(uint32_t)argb
+                              name:(NSString *)name NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
 /// The map for the watch: owns the C++ core (wearable::WearableFramework) and draws frames with
 /// CoreGraphics. Not thread safe: create it and call it from one serial queue, except for the pure
-/// -centerByDragging:zoom:deltaPx:, which may be called from any thread.
+/// -centerByDragging:zoom:deltaPx: and -zoomToFitSouthWest:northEast:sizePx:, which may be called from
+/// any thread.
 @interface MWMWatchMap : NSObject
 
 @property(class, nonatomic, readonly) double minZoom;
@@ -19,13 +40,28 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Registers every .mwm file in the directory; returns how many were registered.
 - (NSInteger)registerMapsInDirectory:(NSString *)directory;
+/// Registers one map, replacing a registered map of the same name; returns NO if it cannot be read.
+- (BOOL)registerMapAtPath:(NSString *)path NS_SWIFT_NAME(registerMap(atPath:));
+/// Forgets the map so that its file can be deleted or replaced.
+- (BOOL)deregisterMapAtPath:(NSString *)path NS_SWIFT_NAME(deregisterMap(atPath:));
 /// Whether any map except World and WorldCoasts is registered.
 @property(nonatomic, readonly) BOOL hasCountryMaps;
+/// File names (without extension) of the registered country maps, for routing.
+@property(nonatomic, readonly) NSArray<NSString *> * countryMapIds;
 /// Center of the registered country maps, or of the world when there are none.
 @property(nonatomic, readonly) CLLocationCoordinate2D countryMapsCenter;
 
 /// The user's position to draw, with accuracy in meters; NO hides it.
 - (void)setMyPosition:(CLLocationCoordinate2D)coordinate accuracy:(double)accuracy visible:(BOOL)visible;
+
+/// The route as interleaved latitude and longitude 32-bit floats; nil clears it.
+- (void)setRouteLatLons:(nullable NSData *)latLons;
+- (void)setTracks:(NSArray<MWMWatchMapTrack *> *)tracks bookmarks:(NSArray<MWMWatchMapBookmark *> *)bookmarks;
+
+/// The largest zoom showing the area between the corners on a screen of `sizePx`.
+- (double)zoomToFitSouthWest:(CLLocationCoordinate2D)southWest
+                   northEast:(CLLocationCoordinate2D)northEast
+                      sizePx:(CGSize)sizePx NS_SWIFT_NAME(zoomToFit(southWest:northEast:sizePx:));
 
 /// Draws a frame of `sizePx` pixels from cached tiles. Tiles that are not rendered yet are left empty
 /// and counted in `pendingTiles`; render them with -renderPendingTile and draw the frame again.

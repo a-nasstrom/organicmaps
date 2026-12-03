@@ -24,7 +24,9 @@
 	<string>Organic Maps shows your position on the map.</string>
 	<key>WKApplication</key>
 	<true/>
-	<key>WKWatchOnly</key>
+	<key>WKCompanionAppBundleIdentifier</key>
+	<string>$(IPHONE_APP_BUNDLE_ID)</string>
+	<key>WKRunsIndependentlyOfCompanionApp</key>
 	<true/>
 </dict>
 </plist>

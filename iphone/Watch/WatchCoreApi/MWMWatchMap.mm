@@ -1,4 +1,4 @@
-#import "MWMWatchMap.h"
+#import "MWMWatchMap+Core.h"
 
 #import "WatchCanvas.hpp"
 
@@ -48,6 +48,17 @@ CGImageRef CreateSymbolsAtlasImage() CF_RETURNS_RETAINED
   return image;
 }
 
+std::vector<m2::PointD> ToMercator(NSData * latLons)
+{
+  auto const * floats = static_cast<float const *>(latLons.bytes);
+  size_t const count = latLons.length / sizeof(float) / 2;
+  std::vector<m2::PointD> points;
+  points.reserve(count);
+  for (size_t i = 0; i < count; ++i)
+    points.push_back(mercator::FromLatLon(floats[2 * i], floats[2 * i + 1]));
+  return points;
+}
+
 // Draws an image into a rect of the flipped context; images are drawn bottom up otherwise.
 void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 {
@@ -58,6 +69,37 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   CGContextRestoreGState(context);
 }
 }  // namespace
+
+@implementation MWMWatchMapTrack
+
+- (instancetype)initWithLatLons:(NSData *)latLons argb:(uint32_t)argb
+{
+  self = [super init];
+  if (self)
+  {
+    _latLons = latLons;
+    _argb = argb;
+  }
+  return self;
+}
+
+@end
+
+@implementation MWMWatchMapBookmark
+
+- (instancetype)initWithCoordinate:(CLLocationCoordinate2D)coordinate argb:(uint32_t)argb name:(NSString *)name
+{
+  self = [super init];
+  if (self)
+  {
+    _coordinate = coordinate;
+    _argb = argb;
+    _name = name;
+  }
+  return self;
+}
+
+@end
 
 @implementation MWMWatchMap
 {
@@ -128,6 +170,34 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return static_cast<NSInteger>(count);
 }
 
+- (BOOL)registerMapAtPath:(NSString *)path
+{
+  _framework->DeregisterMap(path.UTF8String);
+  BOOL const registered = _framework->RegisterMap(path.UTF8String);
+  [self clearTileImages];
+  return registered;
+}
+
+- (BOOL)deregisterMapAtPath:(NSString *)path
+{
+  BOOL const deregistered = _framework->DeregisterMap(path.UTF8String);
+  [self clearTileImages];
+  return deregistered;
+}
+
+- (wearable::WearableFramework &)framework
+{
+  return *_framework;
+}
+
+- (NSArray<NSString *> *)countryMapIds
+{
+  NSMutableArray<NSString *> * ids = [NSMutableArray array];
+  for (auto const & country : _framework->GetCountries())
+    [ids addObject:@(country.c_str())];
+  return ids;
+}
+
 - (BOOL)hasCountryMaps
 {
   return !_framework->GetCountryMapsBounds().IsEmptyInterior();
@@ -146,6 +216,36 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   _myPosition = mercator::FromLatLon(coordinate.latitude, coordinate.longitude);
   _myAccuracy = accuracy;
   _myPositionVisible = visible;
+}
+
+- (void)setRouteLatLons:(NSData *)latLons
+{
+  _framework->GetUserLayer().SetRoute(latLons ? ToMercator(latLons) : std::vector<m2::PointD>());
+}
+
+- (void)setTracks:(NSArray<MWMWatchMapTrack *> *)tracks bookmarks:(NSArray<MWMWatchMapBookmark *> *)bookmarks
+{
+  std::vector<wearable::UserLine> lines;
+  lines.reserve(tracks.count);
+  for (MWMWatchMapTrack * track in tracks)
+    lines.push_back({ToMercator(track.latLons), track.argb});
+  std::vector<wearable::UserMark> marks;
+  marks.reserve(bookmarks.count);
+  for (MWMWatchMapBookmark * bookmark in bookmarks)
+  {
+    marks.push_back({mercator::FromLatLon(bookmark.coordinate.latitude, bookmark.coordinate.longitude), bookmark.argb,
+                     bookmark.name.UTF8String});
+  }
+  _framework->GetUserLayer().SetTracksAndBookmarks(std::move(lines), std::move(marks));
+}
+
+- (double)zoomToFitSouthWest:(CLLocationCoordinate2D)southWest
+                   northEast:(CLLocationCoordinate2D)northEast
+                      sizePx:(CGSize)sizePx
+{
+  m2::RectD const rect(mercator::FromLatLon(southWest.latitude, southWest.longitude),
+                       mercator::FromLatLon(northEast.latitude, northEast.longitude));
+  return _framework->GetZoomToFit(rect, static_cast<uint32_t>(sizePx.width), static_cast<uint32_t>(sizePx.height));
 }
 
 - (wearable::Viewport)viewportWithCenter:(CLLocationCoordinate2D)center zoom:(double)zoom sizePx:(CGSize)sizePx
@@ -200,7 +300,9 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   std::sort(_pendingTiles.begin(), _pendingTiles.end(),
             [&](auto const & l, auto const & r) { return distance(l) < distance(r); });
 
-  watch::DrawOverlays(context, _framework->PlaceOverlays(viewport, tiles, _measurer), *_symbols);
+  wearable::UserFrame const user = _framework->GetUserFrame(viewport);
+  watch::DrawUserFrame(context, user);
+  watch::DrawOverlays(context, _framework->PlaceOverlays(viewport, tiles, _measurer, user.m_labels), *_symbols);
   if (_myPositionVisible)
     [self drawMyPositionInContext:context viewport:viewport];
 

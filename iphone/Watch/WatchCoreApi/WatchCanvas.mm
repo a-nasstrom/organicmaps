@@ -84,15 +84,19 @@ void DrawArea(CGContextRef context, cpu_render::AreaPrimitive const & area)
   CGContextStrokePath(context);
 }
 
-void DrawLine(CGContextRef context, cpu_render::LinePrimitive const & line)
+void DrawPolyline(CGContextRef context, std::vector<m2::PointF> const & p, cpu_render::LineStyle const & style)
 {
-  auto const & p = line.m_points;
   CGContextBeginPath(context);
   CGContextMoveToPoint(context, p[0].x, p[0].y);
   for (size_t i = 1; i < p.size(); ++i)
     CGContextAddLineToPoint(context, p[i].x, p[i].y);
-  SetLineStyle(context, line.m_style);
+  SetLineStyle(context, style);
   CGContextStrokePath(context);
+}
+
+void DrawLine(CGContextRef context, cpu_render::LinePrimitive const & line)
+{
+  DrawPolyline(context, line.m_points, line.m_style);
 }
 
 CTFontRef GetFont(float size)
@@ -245,5 +249,19 @@ void DrawOverlays(CGContextRef context, cpu_render::PlacedOverlays const & overl
   }
   for (auto const & text : overlays.m_texts)
     DrawText(context, text);
+}
+
+void DrawUserFrame(CGContextRef context, wearable::UserFrame const & frame)
+{
+  for (auto const & line : frame.m_lines)
+    DrawPolyline(context, line.m_points, line.m_style);
+  for (auto const & mark : frame.m_marks)
+  {
+    auto const circle = [&](CGFloat r) { return CGRectMake(mark.m_center.x - r, mark.m_center.y - r, 2 * r, 2 * r); };
+    CGContextSetRGBFillColor(context, 1, 1, 1, 1);
+    CGContextFillEllipseInRect(context, circle(mark.m_radius + mark.m_outlineWidth));
+    SetFillColor(context, mark.m_color);
+    CGContextFillEllipseInRect(context, circle(mark.m_radius));
+  }
 }
 }  // namespace watch

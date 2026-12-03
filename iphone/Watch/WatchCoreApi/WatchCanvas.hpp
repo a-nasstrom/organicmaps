@@ -3,6 +3,8 @@
 #include "cpu_render/display_list.hpp"
 #include "cpu_render/overlay_placer.hpp"
 
+#include "wearable/user_layer.hpp"
+
 #include <CoreGraphics/CoreGraphics.h>
 
 #include <map>
@@ -48,4 +50,7 @@ private:
 };
 
 void DrawOverlays(CGContextRef context, cpu_render::PlacedOverlays const & overlays, SymbolImages & symbols);
+
+// Tracks, the route and the marks; their labels are drawn with the overlays.
+void DrawUserFrame(CGContextRef context, wearable::UserFrame const & frame);
 }  // namespace watch

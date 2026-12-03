@@ -1,0 +1,173 @@
+import Foundation
+import os
+import WatchConnectivity
+
+/// The watch end of the phone link: receives the route, navigation details and files, and asks the
+/// phone for maps, bookmarks and tracks. The protocol is in `Shared/WatchProtocol.swift`.
+@MainActor
+final class PhoneLink: NSObject, ObservableObject {
+  enum LinkError: Error {
+    case unreachable
+    case badReply
+    case timeout
+  }
+
+  private static let replyTimeout: TimeInterval = 15
+
+  @Published private(set) var routeState = WatchRouteState()
+  @Published private(set) var details: WatchNavigationDetails?
+  @Published private(set) var isReachable = false
+
+  /// A received map file, already moved out of the WatchConnectivity inbox.
+  var onMapReceived: ((URL, String) -> Void)?
+  var onBookmarksReceived: ((WatchBookmarks) -> Void)?
+
+  private let logger = Logger(subsystem: "app.organicmaps.watch", category: "phone")
+  private let session: WCSession? = WCSession.isSupported() ? .default : nil
+
+  /// Received map files wait here until the map registers them.
+  nonisolated static let incomingDirectory = FileManager.default.temporaryDirectory
+    .appendingPathComponent("Incoming", isDirectory: true)
+
+  func start() {
+    guard let session else { return }
+    session.delegate = self
+    session.activate()
+  }
+
+  func listMaps() async throws -> [WatchPhoneMap] {
+    try await request(.listMaps, payload: [String](), reply: [WatchPhoneMap].self)
+  }
+
+  func sendMaps(_ ids: [String]) async throws {
+    _ = try await send(.sendMaps, payload: ids)
+  }
+
+  func listBookmarkCategories() async throws -> [WatchBookmarkCategory] {
+    try await request(.listBookmarkCategories, payload: [String](), reply: [WatchBookmarkCategory].self)
+  }
+
+  /// The list, or nil when the phone transfers it as a file because it is big.
+  func sendBookmarkCategory(_ id: UInt64) async throws -> WatchBookmarks? {
+    WatchProtocol.payload(WatchBookmarks.self, of: try await send(.sendBookmarkCategory, payload: [id]))
+  }
+
+  private func request<T: Decodable>(_ kind: WatchProtocol.Kind, payload: some Encodable,
+                                     reply _: T.Type) async throws -> T {
+    let reply = try await send(kind, payload: payload)
+    guard let value = WatchProtocol.payload(T.self, of: reply) else { throw LinkError.badReply }
+    return value
+  }
+
+  private func send(_ kind: WatchProtocol.Kind, payload: some Encodable) async throws -> [String: Any] {
+    guard let session, session.activationState == .activated, session.isReachable else {
+      logger.warning("Phone is not reachable for \(kind.rawValue)")
+      throw LinkError.unreachable
+    }
+    let message = try WatchProtocol.message(kind, payload)
+    let reply: [String: Any] = try await withCheckedThrowingContinuation { continuation in
+      // The phone may never answer; whichever comes first resumes.
+      let once = ResumeOnce(continuation)
+      session.sendMessage(message, replyHandler: { once.resume(.success($0)) },
+                          errorHandler: { once.resume(.failure($0)) })
+      DispatchQueue.main.asyncAfter(deadline: .now() + Self.replyTimeout) {
+        once.resume(.failure(LinkError.timeout))
+      }
+    }
+    if let error = reply[WatchProtocol.Key.error] as? String {
+      logger.warning("Phone failed \(kind.rawValue): \(error)")
+      throw LinkError.badReply
+    }
+    return reply
+  }
+
+  private func apply(context: [String: Any]) {
+    guard WatchProtocol.kind(of: context) == .routeState,
+          let state = WatchProtocol.payload(WatchRouteState.self, of: context) else { return }
+    routeState = state
+    details = state.isNavigating ? state.details : nil
+  }
+
+  private func updateReachability() {
+    isReachable = session?.isReachable ?? false
+  }
+}
+
+extension PhoneLink: WCSessionDelegate {
+  nonisolated func session(_ session: WCSession, activationDidCompleteWith _: WCSessionActivationState,
+                           error: Error?) {
+    let context = session.receivedApplicationContext
+    Task { @MainActor in
+      if let error {
+        self.logger.warning("Session is not activated: \(error.localizedDescription)")
+      }
+      self.apply(context: context)
+      self.updateReachability()
+    }
+  }
+
+  nonisolated func sessionReachabilityDidChange(_: WCSession) {
+    Task { @MainActor in self.updateReachability() }
+  }
+
+  nonisolated func session(_: WCSession, didReceiveApplicationContext context: [String: Any]) {
+    Task { @MainActor in self.apply(context: context) }
+  }
+
+  nonisolated func session(_: WCSession, didReceiveMessage message: [String: Any]) {
+    guard WatchProtocol.kind(of: message) == .navigationDetails,
+          let details = WatchProtocol.payload(WatchNavigationDetails.self, of: message) else { return }
+    Task { @MainActor in
+      if self.routeState.isNavigating {
+        self.details = details
+      }
+    }
+  }
+
+  nonisolated func session(_: WCSession, didReceive file: WCSessionFile) {
+    let metadata = file.metadata ?? [:]
+    guard let kindValue = metadata[WatchProtocol.FileKey.kind] as? String,
+          let kind = WatchProtocol.FileKind(rawValue: kindValue),
+          let name = metadata[WatchProtocol.FileKey.name] as? String else { return }
+    let logger = Logger(subsystem: "app.organicmaps.watch", category: "phone")
+    switch kind {
+    case .map:
+      // The inbox file is deleted when this method returns.
+      let directory = Self.incomingDirectory
+      let url = directory.appendingPathComponent(name).appendingPathExtension("mwm")
+      do {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? FileManager.default.removeItem(at: url)
+        try FileManager.default.moveItem(at: file.fileURL, to: url)
+      } catch {
+        logger.error("Cannot keep the received map \(name): \(error.localizedDescription)")
+        return
+      }
+      Task { @MainActor in self.onMapReceived?(url, name) }
+    case .bookmarks:
+      guard let data = try? Data(contentsOf: file.fileURL),
+            let bookmarks = try? WatchProtocol.decode(WatchBookmarks.self, from: data) else {
+        logger.error("Cannot read the received bookmarks \(name)")
+        return
+      }
+      Task { @MainActor in self.onBookmarksReceived?(bookmarks) }
+    }
+  }
+}
+
+private final class ResumeOnce: @unchecked Sendable {
+  private var continuation: CheckedContinuation<[String: Any], Error>?
+  private let lock = NSLock()
+
+  init(_ continuation: CheckedContinuation<[String: Any], Error>) {
+    self.continuation = continuation
+  }
+
+  func resume(_ result: Result<[String: Any], Error>) {
+    lock.lock()
+    let continuation = continuation
+    self.continuation = nil
+    lock.unlock()
+    continuation?.resume(with: result)
+  }
+}

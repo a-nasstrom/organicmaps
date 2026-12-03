@@ -1,33 +1,47 @@
 import SwiftUI
 
+func L(_ key: String) -> String {
+  NSLocalizedString(key, comment: "")
+}
+
+struct RootScreen: View {
+  @EnvironmentObject private var app: AppModel
+
+  var body: some View {
+    NavigationStack(path: $app.path) {
+      MapScreen()
+        .navigationDestination(for: Screen.self) { screen in
+          switch screen {
+          case .menu: MenuScreen()
+          case .maps: MapsScreen()
+          case .phoneMaps: PhoneMapsScreen()
+          case .bookmarks: BookmarksScreen()
+          case let .collection(id): CollectionScreen(id: id)
+          case let .bookmark(id, index): BookmarkScreen(collectionId: id, index: index)
+          case let .track(id, index): TrackScreen(collectionId: id, index: index)
+          case .phoneBookmarks: PhoneBookmarksScreen()
+          }
+        }
+    }
+  }
+}
+
 struct MapScreen: View {
-  @StateObject private var model = MapModel()
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var model: MapModel
+  @EnvironmentObject private var phone: PhoneLink
+  @EnvironmentObject private var navigator: Navigator
   @State private var lastDrag: CGSize = .zero
 
   var body: some View {
     GeometryReader { geometry in
-      ZStack(alignment: .bottomTrailing) {
+      ZStack {
         if let frame = model.frame {
           Image(decorative: frame, scale: model.scale)
         } else {
           ProgressView()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        if !model.hasMaps {
-          // TODO: localize together with the rest of the watch UI.
-          Text("No maps on the watch")
-            .font(.footnote)
-            .padding(6)
-            .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        Button(action: model.showMyPosition) {
-          Image(systemName: model.isFollowing ? "location.fill" : "location")
-        }
-        .frame(width: 36, height: 36)
-        .background(.black.opacity(0.5), in: Circle())
-        .buttonStyle(.plain)
-        .padding(8)
       }
       .frame(width: geometry.size.width, height: geometry.size.height)
       .contentShape(Rectangle())
@@ -51,5 +65,162 @@ struct MapScreen: View {
       .onChange(of: geometry.size) { _, size in model.setScreenSize(size) }
     }
     .ignoresSafeArea()
+    .overlay {
+      if !model.hasMaps {
+        NoMapsHint()
+      }
+    }
+    .toolbar {
+      ToolbarItem(placement: .topBarLeading) {
+        Button {
+          app.path.append(.menu)
+        } label: {
+          Image(systemName: "list.bullet")
+        }
+      }
+      ToolbarItemGroup(placement: .bottomBar) {
+        switch navigator.phase {
+        case .building:
+          ProgressView()
+          Spacer()
+          Button(role: .cancel, action: navigator.cancel) {
+            Image(systemName: "xmark")
+          }
+        case .preview:
+          RoutePreview()
+        case .navigating, .idle:
+          if let details = navigator.details ?? phone.details {
+            NavigationBanner(details: details)
+          } else {
+            Spacer()
+          }
+          Button(action: model.showMyPosition) {
+            Image(systemName: model.isFollowing ? "location.fill" : "location")
+          }
+        }
+      }
+    }
+    .alert(navigator.errorKey.map(L) ?? "", isPresented: Binding(get: { navigator.errorKey != nil },
+                                                                 set: { if !$0 { navigator.errorKey = nil } })) {
+      Button(L("ok")) {}
+    }
+  }
+}
+
+/// The built route before the start: its length and time, start and cancel.
+private struct RoutePreview: View {
+  @EnvironmentObject private var navigator: Navigator
+
+  var body: some View {
+    Button(role: .cancel, action: navigator.cancel) {
+      Image(systemName: "xmark")
+    }
+    VStack(spacing: 0) {
+      Text(WatchDistance(value: navigator.distanceMeters, unit: .meters).formatted)
+        .font(.headline)
+      Text(Duration.seconds(navigator.timeSeconds).formatted(.units(allowed: [.hours, .minutes], width: .narrow)))
+        .font(.caption2)
+        .foregroundStyle(.secondary)
+    }
+    .lineLimit(1)
+    .minimumScaleFactor(0.7)
+    .padding(.horizontal, 8)
+    .padding(.vertical, 4)
+    .background(.black.opacity(0.75), in: Capsule())
+    Button(action: navigator.start) {
+      Text(L("p2p_start"))
+    }
+    .tint(.green)
+  }
+}
+
+private struct NoMapsHint: View {
+  @EnvironmentObject private var app: AppModel
+
+  var body: some View {
+    Button {
+      app.path = [.menu, .maps]
+    } label: {
+      Text(L("downloader_no_downloaded_maps_title"))
+        .font(.footnote)
+        .multilineTextAlignment(.center)
+        .foregroundStyle(.white)
+        .padding(10)
+        .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 12))
+    }
+    .buttonStyle(.plain)
+    .padding(.horizontal)
+  }
+}
+
+/// The next turn while the phone navigates.
+struct NavigationBanner: View {
+  let details: WatchNavigationDetails
+
+  var body: some View {
+    HStack(spacing: 6) {
+      Image(systemName: details.turn.systemImage)
+        .font(.title3.weight(.semibold))
+        .foregroundStyle(.green)
+      VStack(alignment: .leading, spacing: 0) {
+        if let distance = details.distanceToTurn {
+          Text(distance.formatted)
+            .font(.headline)
+        }
+        if let remaining = details.remainingTimeSeconds {
+          Text(Duration.seconds(remaining).formatted(.units(allowed: [.hours, .minutes], width: .narrow)))
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        }
+      }
+      .lineLimit(1)
+      .minimumScaleFactor(0.7)
+    }
+    .padding(.horizontal, 8)
+    .padding(.vertical, 4)
+    .background(.black.opacity(0.75), in: Capsule())
+  }
+}
+
+extension WatchDistance {
+  var formatted: String {
+    let unit: UnitLength = switch self.unit {
+    case .meters: .meters
+    case .kilometers: .kilometers
+    case .feet: .feet
+    case .miles: .miles
+    }
+    // The phone sends rounded values in its units; the watch's own routes give exact meters.
+    guard self.unit == .meters else {
+      return Measurement(value: value, unit: unit)
+        .formatted(.measurement(width: .abbreviated, usage: .asProvided,
+                                numberFormatStyle: .number.precision(.fractionLength(0 ... 1))))
+    }
+    let metric = Locale.current.measurementSystem == .metric
+    let measurement = Measurement(value: value, unit: UnitLength.meters)
+      .converted(to: metric ? (value < 1000 ? .meters : .kilometers) : (value < 1609 ? .feet : .miles))
+    let isSmall = measurement.unit == .meters || measurement.unit == .feet
+    let rounded = isSmall ? (measurement.value / 10).rounded() * 10 : (measurement.value * 10).rounded() / 10
+    return Measurement(value: rounded, unit: measurement.unit)
+      .formatted(.measurement(width: .abbreviated, usage: .asProvided,
+                              numberFormatStyle: .number.precision(.fractionLength(isSmall ? 0 ... 0 : 0 ... 1))))
+  }
+}
+
+extension WatchTurn {
+  var systemImage: String {
+    switch self {
+    case .none, .straight, .startAtEndOfStreet: "arrow.up"
+    case .right: "arrow.turn.up.right"
+    case .sharpRight: "arrow.down.right"
+    case .slightRight, .exitHighwayRight: "arrow.up.right"
+    case .left: "arrow.turn.up.left"
+    case .sharpLeft: "arrow.down.left"
+    case .slightLeft, .exitHighwayLeft: "arrow.up.left"
+    case .uTurnLeft: "arrow.uturn.down"
+    case .uTurnRight: "arrow.uturn.down"
+    case .enterRoundabout, .stayOnRoundabout, .leaveRoundabout: "arrow.triangle.2.circlepath"
+    case .destination: "flag.checkered"
+    }
   }
 }

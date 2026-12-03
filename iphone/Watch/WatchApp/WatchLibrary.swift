@@ -1,0 +1,111 @@
+import Foundation
+import os
+
+/// What is stored on the watch: map files and the bookmarks and tracks received from the phone.
+@MainActor
+final class WatchLibrary: ObservableObject {
+  struct LocalMap: Identifiable, Hashable {
+    /// The file name without extension.
+    var id: String
+    var name: String
+    var sizeBytes: Int64
+    var url: URL
+  }
+
+  struct Collection: Identifiable {
+    var id: UInt64 { bookmarks.categoryId }
+    var bookmarks: WatchBookmarks
+    var isVisible: Bool
+  }
+
+  private enum Constants {
+    static let mapNamesKey = "WatchMapNames"
+    static let hiddenCollectionsKey = "WatchHiddenCollections"
+    static let bookmarksDirectory = "Bookmarks"
+  }
+
+  @Published private(set) var maps: [LocalMap] = []
+  @Published private(set) var collections: [Collection] = []
+
+  static let mapsDirectory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+  private let bookmarksDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    .appendingPathComponent(Constants.bookmarksDirectory, isDirectory: true)
+  private let logger = Logger(subsystem: "app.organicmaps.watch", category: "library")
+
+  init() {
+    reloadMaps()
+    loadCollections()
+  }
+
+  // MARK: - Maps
+
+  func reloadMaps() {
+    let names = UserDefaults.standard.dictionary(forKey: Constants.mapNamesKey) as? [String: String] ?? [:]
+    let files = (try? FileManager.default.contentsOfDirectory(at: Self.mapsDirectory,
+                                                              includingPropertiesForKeys: [.fileSizeKey])) ?? []
+    maps = files.filter { $0.pathExtension == "mwm" }.map { url in
+      let id = url.deletingPathExtension().lastPathComponent
+      let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).flatMap { Int64($0) } ?? 0
+      return LocalMap(id: id, name: names[id] ?? id, sizeBytes: size, url: url)
+    }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+  }
+
+  /// Keeps the phone's names of maps to show them for the received files.
+  func rememberNames(of phoneMaps: [WatchPhoneMap]) {
+    var names = UserDefaults.standard.dictionary(forKey: Constants.mapNamesKey) as? [String: String] ?? [:]
+    for map in phoneMaps {
+      names[map.id] = map.name
+    }
+    UserDefaults.standard.set(names, forKey: Constants.mapNamesKey)
+    reloadMaps()
+  }
+
+  static func mapURL(id: String) -> URL {
+    mapsDirectory.appendingPathComponent(id).appendingPathExtension("mwm")
+  }
+
+  // MARK: - Bookmarks and tracks
+
+  func add(_ bookmarks: WatchBookmarks) {
+    do {
+      try FileManager.default.createDirectory(at: bookmarksDirectory, withIntermediateDirectories: true)
+      try WatchProtocol.encode(bookmarks).write(to: url(of: bookmarks.categoryId), options: .atomic)
+    } catch {
+      logger.error("Cannot save bookmarks: \(error.localizedDescription)")
+    }
+    let collection = Collection(bookmarks: bookmarks, isVisible: true)
+    if let index = collections.firstIndex(where: { $0.id == bookmarks.categoryId }) {
+      collections[index] = collection
+    } else {
+      collections.append(collection)
+    }
+    setVisible(true, collection: bookmarks.categoryId)
+  }
+
+  func remove(collection id: UInt64) {
+    try? FileManager.default.removeItem(at: url(of: id))
+    collections.removeAll { $0.id == id }
+  }
+
+  func setVisible(_ visible: Bool, collection id: UInt64) {
+    guard let index = collections.firstIndex(where: { $0.id == id }) else { return }
+    collections[index].isVisible = visible
+    let hidden = collections.filter { !$0.isVisible }.map { String($0.id) }
+    UserDefaults.standard.set(hidden, forKey: Constants.hiddenCollectionsKey)
+  }
+
+  private func url(of id: UInt64) -> URL {
+    bookmarksDirectory.appendingPathComponent("\(id).plist")
+  }
+
+  private func loadCollections() {
+    let hidden = Set(UserDefaults.standard.stringArray(forKey: Constants.hiddenCollectionsKey) ?? [])
+    let files = (try? FileManager.default.contentsOfDirectory(at: bookmarksDirectory,
+                                                              includingPropertiesForKeys: nil)) ?? []
+    collections = files.compactMap { url in
+      guard let data = try? Data(contentsOf: url),
+            let bookmarks = try? WatchProtocol.decode(WatchBookmarks.self, from: data) else { return nil }
+      return Collection(bookmarks: bookmarks, isVisible: !hidden.contains(String(bookmarks.categoryId)))
+    }.sorted { $0.bookmarks.name.localizedStandardCompare($1.bookmarks.name) == .orderedAscending }
+  }
+}
