@@ -14221,7 +14221,7 @@ zh-Hans = 历史
 zh-Hant = 歷史
 
 [search_not_found]
-tags = android-app,android-libs-car,apple-maps
+tags = android-app,android-libs-car,apple-maps,apple-watch
 en = Oops, no results found.
 af = Oeps, geen resultate gevind.
 ar = المعذرة، لم أعثر على أية نتائج.
@@ -25758,7 +25758,7 @@ zh-Hant = 路況
 
 [button_layer_hiking]
 comment = Hiking routes layer name in the Styles and Layers dialog
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Hiking
 af = Staptoere
 ar = تضاريس
@@ -25816,7 +25816,7 @@ zh-Hant = 登山
 
 [button_layer_cycling]
 comment = Cycling routes layer name in the Styles and Layers dialog
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Cycling
 af = Fietsroetes
 ar = ركوب الدراجات
@@ -45307,6 +45307,21 @@ en = Open Organic Maps on your iPhone and keep it nearby.
 comment = Apple Watch app: a menu item that shows the route planned on the iPhone.
 tags = apple-watch
 en = Route from iPhone
+
+[watch_trails_nearby]
+comment = Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user.
+tags = apple-watch
+en = Trails nearby
+
+[watch_send_list]
+comment = A menu item of a bookmarks list in the iPhone app: sends its bookmarks and tracks to the Apple Watch app.
+tags = apple-maps
+en = Send to Apple Watch
+
+[watch_list_sent]
+comment = Shown in the iPhone app after a bookmarks list is sent to the Apple Watch: it appears in the watch app now or when it opens next.
+tags = apple-maps
+en = Sent to Apple Watch
 
 [voice_search]
 comment = Accessibility label for the voice-search mic button in the search bar
