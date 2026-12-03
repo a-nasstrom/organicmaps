@@ -43,11 +43,18 @@
 
 /* «Show» context menu */
 "show" = "Hiện";
+"search_not_found" = "Xin lỗi, tôi không tìm thấy kết quả nào.";
 "p2p_start" = "Bắt đầu";
 "p2p_to_here" = "Tuyến đến";
 "downloader_no_downloaded_maps_title" = "Bạn chưa tải về bất kỳ bản đồ nào";
 "current_location_unknown_error_title" = "Chưa biết địa điểm hiện tại.";
 "navigation_stop_button" = "Dừng";
+
+/* Hiking routes layer name in the Styles and Layers dialog */
+"button_layer_hiking" = "Đi bộ đường dài";
+
+/* Cycling routes layer name in the Styles and Layers dialog */
+"button_layer_cycling" = "Đạp xe";
 "ok" = "Ok";
 
 
@@ -68,6 +75,9 @@
 
 /* Apple Watch app: a menu item that shows the route planned on the iPhone. */
 "watch_route_from_iphone" = "Route from iPhone";
+
+/* Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. */
+"watch_trails_nearby" = "Trails nearby";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "Dẫn đường";

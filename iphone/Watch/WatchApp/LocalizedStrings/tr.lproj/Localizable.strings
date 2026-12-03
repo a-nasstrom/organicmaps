@@ -43,11 +43,18 @@
 
 /* «Show» context menu */
 "show" = "Göster";
+"search_not_found" = "Tüh, sonuç bulunamadı.";
 "p2p_start" = "Başla";
 "p2p_to_here" = "Varış yeri";
 "downloader_no_downloaded_maps_title" = "Hiç harita indirmediniz";
 "current_location_unknown_error_title" = "Geçerli konum bilinmiyor.";
 "navigation_stop_button" = "Dur";
+
+/* Hiking routes layer name in the Styles and Layers dialog */
+"button_layer_hiking" = "Yürüyüş";
+
+/* Cycling routes layer name in the Styles and Layers dialog */
+"button_layer_cycling" = "Bisiklet";
 "ok" = "Tamam";
 
 
@@ -68,6 +75,9 @@
 
 /* Apple Watch app: a menu item that shows the route planned on the iPhone. */
 "watch_route_from_iphone" = "Route from iPhone";
+
+/* Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. */
+"watch_trails_nearby" = "Trails nearby";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "Navigasyon";

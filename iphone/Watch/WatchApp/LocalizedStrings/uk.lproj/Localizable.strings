@@ -43,11 +43,18 @@
 
 /* «Show» context menu */
 "show" = "Показати";
+"search_not_found" = "На жаль, нічого не знайдено.";
 "p2p_start" = "Почати рух";
 "p2p_to_here" = "Сюди";
 "downloader_no_downloaded_maps_title" = "Ви не маєте завантажених мап";
 "current_location_unknown_error_title" = "Місцезнаходження не знайдено.";
 "navigation_stop_button" = "Стоп";
+
+/* Hiking routes layer name in the Styles and Layers dialog */
+"button_layer_hiking" = "Піші прогулянки";
+
+/* Cycling routes layer name in the Styles and Layers dialog */
+"button_layer_cycling" = "Велоспорт";
 "ok" = "Ок";
 
 
@@ -68,6 +75,9 @@
 
 /* Apple Watch app: a menu item that shows the route planned on the iPhone. */
 "watch_route_from_iphone" = "Route from iPhone";
+
+/* Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. */
+"watch_trails_nearby" = "Trails nearby";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "Навігація";

@@ -43,11 +43,18 @@
 
 /* «Show» context menu */
 "show" = "显示";
+"search_not_found" = "很抱歉，没有搜到任何地点。";
 "p2p_start" = "开始";
 "p2p_to_here" = "到这去";
 "downloader_no_downloaded_maps_title" = "您尚未下载任何地图";
 "current_location_unknown_error_title" = "当前位置未知。";
 "navigation_stop_button" = "停止";
+
+/* Hiking routes layer name in the Styles and Layers dialog */
+"button_layer_hiking" = "徒步";
+
+/* Cycling routes layer name in the Styles and Layers dialog */
+"button_layer_cycling" = "骑行";
 "ok" = "好的";
 
 
@@ -68,6 +75,9 @@
 
 /* Apple Watch app: a menu item that shows the route planned on the iPhone. */
 "watch_route_from_iphone" = "Route from iPhone";
+
+/* Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. */
+"watch_trails_nearby" = "Trails nearby";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "导航";

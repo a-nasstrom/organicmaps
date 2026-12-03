@@ -43,11 +43,18 @@
 
 /* «Show» context menu */
 "show" = "Rādīt";
+"search_not_found" = "Nekas nav atrasts.";
 "p2p_start" = "Sākt";
 "p2p_to_here" = "Doties turp";
 "downloader_no_downloaded_maps_title" = "Ierīcē nav lejupielādētu karšu";
 "current_location_unknown_error_title" = "Pašreizējā vieta nav zināma.";
 "navigation_stop_button" = "Apturēt";
+
+/* Hiking routes layer name in the Styles and Layers dialog */
+"button_layer_hiking" = "Pārgājieni";
+
+/* Cycling routes layer name in the Styles and Layers dialog */
+"button_layer_cycling" = "Riteņbraukšana";
 "ok" = "Labi";
 
 
@@ -68,6 +75,9 @@
 
 /* Apple Watch app: a menu item that shows the route planned on the iPhone. */
 "watch_route_from_iphone" = "Route from iPhone";
+
+/* Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. */
+"watch_trails_nearby" = "Trails nearby";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "Navigēt";

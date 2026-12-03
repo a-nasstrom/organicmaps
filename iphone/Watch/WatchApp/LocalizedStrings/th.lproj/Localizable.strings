@@ -43,11 +43,18 @@
 
 /* «Show» context menu */
 "show" = "แสดง";
+"search_not_found" = "ขออภัย ฉันไม่พบสิ่งใด";
 "p2p_start" = "เริ่มต้น";
 "p2p_to_here" = "เส้นทางถึง";
 "downloader_no_downloaded_maps_title" = "คุณยังไม่ได้ดาวน์โหลดแผนที่";
 "current_location_unknown_error_title" = "ไม่ทราบชื่อของที่ตั้งปัจจุบัน";
 "navigation_stop_button" = "หยุด";
+
+/* Hiking routes layer name in the Styles and Layers dialog */
+"button_layer_hiking" = "การเดินป่า";
+
+/* Cycling routes layer name in the Styles and Layers dialog */
+"button_layer_cycling" = "การปั่นจักรยาน";
 "ok" = "โอเค";
 
 
@@ -68,6 +75,9 @@
 
 /* Apple Watch app: a menu item that shows the route planned on the iPhone. */
 "watch_route_from_iphone" = "Route from iPhone";
+
+/* Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. */
+"watch_trails_nearby" = "Trails nearby";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "นำทาง";

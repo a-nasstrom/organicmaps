@@ -43,11 +43,18 @@
 
 /* «Show» context menu */
 "show" = "Ցուցադրել";
+"search_not_found" = "Ոչինչ չգտնվեց:";
 "p2p_start" = "Սկիզբ";
 "p2p_to_here" = "Երթուղի դեպի այստեղ";
 "downloader_no_downloaded_maps_title" = "Դուք դեռ քարտեզներ չեք ներբեռնել";
 "current_location_unknown_error_title" = "Ընթացիկ դիրքն անհայտ է:";
 "navigation_stop_button" = "Դադար";
+
+/* Hiking routes layer name in the Styles and Layers dialog */
+"button_layer_hiking" = "Արշավային";
+
+/* Cycling routes layer name in the Styles and Layers dialog */
+"button_layer_cycling" = "Հեծանվային";
 "ok" = "Լավ";
 
 
@@ -68,6 +75,9 @@
 
 /* Apple Watch app: a menu item that shows the route planned on the iPhone. */
 "watch_route_from_iphone" = "Route from iPhone";
+
+/* Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. */
+"watch_trails_nearby" = "Trails nearby";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "Նավիգացիա";

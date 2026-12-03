@@ -43,11 +43,18 @@
 
 /* «Show» context menu */
 "show" = "表示する";
+"search_not_found" = "該当するものは見つかりませんでした。";
 "p2p_start" = "開始";
 "p2p_to_here" = "目的地";
 "downloader_no_downloaded_maps_title" = "マップをダウンロードしていません";
 "current_location_unknown_error_title" = "現在地は不明です。";
 "navigation_stop_button" = "停止";
+
+/* Hiking routes layer name in the Styles and Layers dialog */
+"button_layer_hiking" = "ハイキング";
+
+/* Cycling routes layer name in the Styles and Layers dialog */
+"button_layer_cycling" = "サイクリング";
 "ok" = "OK";
 
 
@@ -68,6 +75,9 @@
 
 /* Apple Watch app: a menu item that shows the route planned on the iPhone. */
 "watch_route_from_iphone" = "Route from iPhone";
+
+/* Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. */
+"watch_trails_nearby" = "Trails nearby";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "ナビゲーション";

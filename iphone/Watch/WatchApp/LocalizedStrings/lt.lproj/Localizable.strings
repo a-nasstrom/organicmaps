@@ -43,11 +43,18 @@
 
 /* «Show» context menu */
 "show" = "Rodyti";
+"search_not_found" = "Deja, rezultatų nerasta.";
 "p2p_start" = "Pradėti";
 "p2p_to_here" = "Maršrutas į";
 "downloader_no_downloaded_maps_title" = "Nesate atsiuntę jokių žemėlapių";
 "current_location_unknown_error_title" = "Dabartinė vieta nežinoma.";
 "navigation_stop_button" = "Stabdyti";
+
+/* Hiking routes layer name in the Styles and Layers dialog */
+"button_layer_hiking" = "Žygiavimas";
+
+/* Cycling routes layer name in the Styles and Layers dialog */
+"button_layer_cycling" = "Kelionės dviračiu";
 "ok" = "Gerai";
 
 
@@ -68,6 +75,9 @@
 
 /* Apple Watch app: a menu item that shows the route planned on the iPhone. */
 "watch_route_from_iphone" = "Route from iPhone";
+
+/* Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. */
+"watch_trails_nearby" = "Trails nearby";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "Naviguoti";

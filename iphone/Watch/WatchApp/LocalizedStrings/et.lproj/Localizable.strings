@@ -43,11 +43,18 @@
 
 /* «Show» context menu */
 "show" = "Näita";
+"search_not_found" = "Vabandust, tulemusi ei leidu.";
 "p2p_start" = "Alusta";
 "p2p_to_here" = "Teekond sihtkohta";
 "downloader_no_downloaded_maps_title" = "Sa ei ole kaarte alla laadinud";
 "current_location_unknown_error_title" = "Hetkeasukoht on teadmata.";
 "navigation_stop_button" = "Lõpeta";
+
+/* Hiking routes layer name in the Styles and Layers dialog */
+"button_layer_hiking" = "Matkamine";
+
+/* Cycling routes layer name in the Styles and Layers dialog */
+"button_layer_cycling" = "Jalgrattasõit";
 "ok" = "Sobib";
 
 
@@ -68,6 +75,9 @@
 
 /* Apple Watch app: a menu item that shows the route planned on the iPhone. */
 "watch_route_from_iphone" = "Route from iPhone";
+
+/* Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. */
+"watch_trails_nearby" = "Trails nearby";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "Navigeeri";

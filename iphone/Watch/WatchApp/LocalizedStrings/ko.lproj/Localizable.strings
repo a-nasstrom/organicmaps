@@ -43,11 +43,18 @@
 
 /* «Show» context menu */
 "show" = "표시";
+"search_not_found" = "죄송합니다. 아무것도 찾지 못했습니다.";
 "p2p_start" = "시작";
 "p2p_to_here" = "목적지";
 "downloader_no_downloaded_maps_title" = "지도를 다운로드하지 않았습니다";
 "current_location_unknown_error_title" = "현재 위치를 알 수 없습니다.";
 "navigation_stop_button" = "중지";
+
+/* Hiking routes layer name in the Styles and Layers dialog */
+"button_layer_hiking" = "하이킹";
+
+/* Cycling routes layer name in the Styles and Layers dialog */
+"button_layer_cycling" = "사이클링";
 "ok" = "확인";
 
 
@@ -68,6 +75,9 @@
 
 /* Apple Watch app: a menu item that shows the route planned on the iPhone. */
 "watch_route_from_iphone" = "Route from iPhone";
+
+/* Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. */
+"watch_trails_nearby" = "Trails nearby";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "길 안내";

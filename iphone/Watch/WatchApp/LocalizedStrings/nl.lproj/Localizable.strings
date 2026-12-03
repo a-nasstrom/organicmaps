@@ -43,11 +43,18 @@
 
 /* «Show» context menu */
 "show" = "Toon";
+"search_not_found" = "Sorry, geen resultaten gevonden.";
 "p2p_start" = "Start";
 "p2p_to_here" = "Route naar";
 "downloader_no_downloaded_maps_title" = "U hebt geen kaarten gedownload";
 "current_location_unknown_error_title" = "Huidige locatie is onbekend.";
 "navigation_stop_button" = "Stop";
+
+/* Hiking routes layer name in the Styles and Layers dialog */
+"button_layer_hiking" = "Wandel";
+
+/* Cycling routes layer name in the Styles and Layers dialog */
+"button_layer_cycling" = "Fiets";
 "ok" = "Oké";
 
 
@@ -68,6 +75,9 @@
 
 /* Apple Watch app: a menu item that shows the route planned on the iPhone. */
 "watch_route_from_iphone" = "Route from iPhone";
+
+/* Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. */
+"watch_trails_nearby" = "Trails nearby";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "Navigeren";
