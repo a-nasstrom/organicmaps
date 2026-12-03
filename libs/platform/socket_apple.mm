@@ -25,6 +25,10 @@
 {
   [self close];
 
+#if TARGET_OS_WATCH
+  // CFStream SSL settings are unavailable on watchOS, and the watch does not use tracking sockets.
+  return NO;
+#else
   NSDate * openStart = [NSDate date];
 
   CFReadStreamRef readStream;
@@ -59,6 +63,7 @@
   }
 
   return NO;
+#endif
 }
 
 - (void)close

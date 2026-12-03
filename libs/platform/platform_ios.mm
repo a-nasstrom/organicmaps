@@ -23,7 +23,14 @@
 #include <sys/xattr.h>
 
 #import <CoreFoundation/CFURL.h>
+#if TARGET_OS_WATCH
+#import <WatchKit/WatchKit.h>
+// WKInterfaceDevice mirrors the UIDevice properties used below.
+@compatibility_alias PlatformDevice WKInterfaceDevice;
+#else
 #import <UIKit/UIKit.h>
+@compatibility_alias PlatformDevice UIDevice;
+#endif
 
 #include <memory>
 #include <string>
@@ -31,7 +38,9 @@
 
 Platform::Platform()
 {
+#if !TARGET_OS_WATCH
   m_isTablet = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad;
+#endif
 
   NSBundle * bundle = NSBundle.mainBundle;
   NSString * path = [bundle resourcePath];
@@ -55,7 +64,7 @@ Platform::Platform()
 
   m_guiThread = std::make_unique<platform::GuiThread>();
 
-  UIDevice * device = UIDevice.currentDevice;
+  PlatformDevice * device = PlatformDevice.currentDevice;
   device.batteryMonitoringEnabled = YES;
 
   LOG(LINFO, ("Device:", device.model.UTF8String, "SystemName:", device.systemName.UTF8String,
@@ -117,7 +126,7 @@ std::unique_ptr<ModelReader> Platform::GetReader(std::string const & file, std::
 
 std::string Platform::DeviceName() const
 {
-  return UIDevice.currentDevice.name.UTF8String;
+  return PlatformDevice.currentDevice.name.UTF8String;
 }
 
 std::string Platform::DeviceModel() const
@@ -159,6 +168,15 @@ int32_t Platform::IntVersion() const
 
 Platform::ChargingStatus Platform::GetChargingStatus()
 {
+#if TARGET_OS_WATCH
+  switch (WKInterfaceDevice.currentDevice.batteryState)
+  {
+  case WKInterfaceDeviceBatteryStateUnknown: return Platform::ChargingStatus::Unknown;
+  case WKInterfaceDeviceBatteryStateUnplugged: return Platform::ChargingStatus::Unplugged;
+  case WKInterfaceDeviceBatteryStateCharging:
+  case WKInterfaceDeviceBatteryStateFull: return Platform::ChargingStatus::Plugged;
+  }
+#else
   switch (UIDevice.currentDevice.batteryState)
   {
   case UIDeviceBatteryStateUnknown: return Platform::ChargingStatus::Unknown;
@@ -166,11 +184,12 @@ Platform::ChargingStatus Platform::GetChargingStatus()
   case UIDeviceBatteryStateCharging:
   case UIDeviceBatteryStateFull: return Platform::ChargingStatus::Plugged;
   }
+#endif
 }
 
 uint8_t Platform::GetBatteryLevel()
 {
-  auto const level = UIDevice.currentDevice.batteryLevel;
+  auto const level = PlatformDevice.currentDevice.batteryLevel;
 
   ASSERT_GREATER_OR_EQUAL(level, -1.0, ());
   ASSERT_LESS_OR_EQUAL(level, 1.0, ());
