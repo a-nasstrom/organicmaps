@@ -22,6 +22,7 @@
 #include "platform/platform.hpp"
 
 #include "geometry/mercator.hpp"
+#include "geometry/parametrized_segment.hpp"
 
 #include "base/logging.hpp"
 
@@ -30,6 +31,7 @@
 #include <algorithm>
 #include <limits>
 #include <map>
+#include <optional>
 
 namespace wearable
 {
@@ -115,9 +117,15 @@ std::vector<Trail> RouteBuilder::FindTrails(m2::PointD const & center, double ra
   {
     if (f.GetGeomType() != feature::GeomType::Line || f.GetRelations().empty())
       return;
+    // To the line, not only its points: a tap may land between them.
     double distance = std::numeric_limits<double>::max();
-    f.ForEachPoint([&](m2::PointD const & p) { distance = std::min(distance, mercator::DistanceOnEarth(center, p)); },
-                   scales::GetUpperScale());
+    std::optional<m2::PointD> prev;
+    f.ForEachPoint([&](m2::PointD const & p)
+    {
+      m2::PointD const closest = prev ? m2::ParametrizedSegment<m2::PointD>(*prev, p).ClosestPointTo(center) : p;
+      distance = std::min(distance, mercator::DistanceOnEarth(center, closest));
+      prev = p;
+    }, scales::GetUpperScale());
     if (distance > radiusMeters)
       return;
     for (uint32_t const id : f.GetRelations())

@@ -110,4 +110,35 @@ UNIT_TEST(Trails_Drawn)
   framework.SetTrailsVisible(true /* hiking */, true /* cycling */);
   TEST_EQUAL(countStripes(framework.RenderTile(farKey)), farHidden, (farKey));
 }
+UNIT_TEST(Trails_UnderTap)
+{
+  WearableFramework framework({});
+  RegisterTestMap(framework);
+  RouteBuilder builder(framework.GetDataSource());
+  auto const trails = builder.FindTrails(kCenter, 5000, 1);
+  TEST_EQUAL(trails.size(), 1, ());
+  auto const lines = builder.BuildTrail(trails.front().m_relation);
+  auto const & line =
+      *std::max_element(lines.begin(), lines.end(), [](auto const & l, auto const & r) { return l.size() < r.size(); });
+
+  // A tap between two points of the trail finds it, even when both points are far from the tap.
+  size_t longest = 1;
+  for (size_t i = 2; i < line.size(); ++i)
+  {
+    if (mercator::DistanceOnEarth(line[i - 1].GetPoint(), line[i].GetPoint()) >
+        mercator::DistanceOnEarth(line[longest - 1].GetPoint(), line[longest].GetPoint()))
+    {
+      longest = i;
+    }
+  }
+  m2::PointD const a = line[longest - 1].GetPoint(), b = line[longest].GetPoint();
+  m2::PointD const tap = (a + b) / 2;
+  double constexpr kTapMeters = 15;
+  TEST_GREATER(std::min(mercator::DistanceOnEarth(tap, a), mercator::DistanceOnEarth(tap, b)), kTapMeters,
+               ("The test needs a segment longer than two taps"));
+  auto const found = builder.FindTrails(tap, kTapMeters, 5);
+  TEST(std::any_of(found.begin(), found.end(),
+                   [&](Trail const & t) { return t.m_relation == trails.front().m_relation; }),
+       ());
+}
 }  // namespace trails_tests
