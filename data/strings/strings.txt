@@ -180,7 +180,7 @@ zh-Hans = 删除
 zh-Hant = 刪除
 
 [download_maps]
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Download Maps
 af = Laai kaarte af
 ar = تنزيل الخرائط
@@ -360,7 +360,7 @@ zh-Hant = 下載中…
 
 [kilometres]
 comment = Choose measurement on first launch alert - choose metric system button
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Kilometers
 af = Kilometers
 ar = الكيلومترات
@@ -421,7 +421,7 @@ zh-Hant = 公里
 
 [miles]
 comment = Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Miles
 af = Myle
 ar = الأميال
@@ -2589,7 +2589,7 @@ zh-Hant = 清單
 
 [settings]
 comment = Settings button in system menu
-tags = android-app,android-libs-car,apple-maps,qt
+tags = android-app,android-libs-car,apple-maps,qt,apple-watch
 en = Settings
 af = Instellings
 ar = الإعدادات
@@ -3056,7 +3056,7 @@ zh-Hant = 這可能需要幾分鐘的時間\n請稍候…
 
 [measurement_units]
 comment = Measurement units title in settings activity
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Measurement units
 af = Afstandseenhede
 ar = وحدات القياس
@@ -5395,7 +5395,7 @@ zh-Hant = 地圖下載進行中。
 
 [share]
 comment = Share button text which opens menu with more buttons, like Message, EMail, Facebook etc.
-tags = android-app,qt
+tags = android-app,qt,apple-watch
 en = Share
 af = Deel
 ar = مشاركة
@@ -5452,7 +5452,7 @@ zh-Hant = 分享
 
 [share_my_position]
 comment = Text shown before a shared "my position" link, and the email subject when sharing the current location.
-tags = android-sdk,apple-maps,qt
+tags = android-sdk,apple-maps,qt,apple-watch
 en = I am here on Organic Maps
 af = Ek is hier op Organic Maps
 ar = أنا هنا على Organic Maps
@@ -5511,7 +5511,7 @@ zh-Hant = 我在 Organic Maps 上的位置
 
 [share_place_subject]
 comment = Email subject when sharing a place. %1$@ is the place name or address.
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = %1$@ on Organic Maps
 af = %1$@ op Organic Maps
 ar = %1$@ على Organic Maps
@@ -5570,7 +5570,7 @@ zh-Hant = %1$@ - Organic Maps
 
 [share_place_subject_default]
 comment = Email subject when sharing a place that has no name or address.
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = A place on Organic Maps
 af = 'n Plek op Organic Maps
 ar = مكان على Organic Maps
@@ -6211,7 +6211,7 @@ zh-Hans = 长度
 zh-Hant = 長度
 
 [share_my_location]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Share My Location
 af = Deel my ligging
 ar = مشاركة موقعي
@@ -6382,7 +6382,7 @@ zh-Hans = 信息
 zh-Hant = 資訊
 
 [prefs_group_network]
-tags = apple-maps
+tags = apple-maps,apple-watch
 en = Network
 af = Netwerk
 ar = الشبكة
@@ -6438,7 +6438,7 @@ zh-Hans = 网络
 zh-Hant = 網路
 
 [prefs_group_route]
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Navigation
 af = Navigasie
 ar = الملاحة
@@ -6494,7 +6494,7 @@ zh-Hant = 導航
 
 [pref_zoom_title]
 comment = Setting name which enables or disables zoom buttons on the map screen.
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = “+” and “-” buttons on the map
 af = Knoppies + en - op die kaart
 ar = أزرار + و- على الخريطة
@@ -6952,7 +6952,7 @@ zh-Hant = 透視圖
 
 [pref_map_3d_buildings_title]
 comment = Settings «Map» category: «3D buildings» title
-tags = android-app,android-libs-car,apple-maps
+tags = android-app,android-libs-car,apple-maps,apple-watch
 en = 3D buildings
 af = 3D-geboue
 ar = مباني ثلاثية الأبعاد
@@ -7910,7 +7910,7 @@ zh-Hans = 不可用
 zh-Hant = 無法使用
 
 [pref_map_auto_zoom]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Auto zoom
 af = Outomatiese zoem
 ar = تكبير تلقائي
@@ -11234,7 +11234,7 @@ zh-Hant = 藍灰色
 
 [version]
 comment = Prints version number in About dialog
-tags = apple-maps,qt
+tags = apple-maps,qt,apple-watch
 en = Organic Maps version: %@
 af = Organic Maps weergawe: %@
 ar = Organic Maps الإصدار: %@
@@ -14051,7 +14051,7 @@ zh-Hant = 顯示
 
 [hide]
 comment = «Hide» context menu
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Hide
 af = Versteek
 ar = إخفاء
@@ -22604,7 +22604,7 @@ zh-Hans = 今天不使用
 zh-Hant = 今天不使用
 
 [mobile_data]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Mobile Internet
 af = Mobiele internet
 ar = بيانات الجوال
@@ -22890,7 +22890,7 @@ zh-Hans = 若要显示交通数据，必须更新地图。
 zh-Hant = 若要顯示交通資料，必須更新地圖。
 
 [big_font]
-tags = android-app,android-libs-car,apple-maps,qt
+tags = android-app,android-libs-car,apple-maps,qt,apple-watch
 en = Increase size for map labels
 af = Vergroot lettergrootte op kaart
 ar = زيادة حجم الخط على الخريطة
@@ -23290,7 +23290,7 @@ zh-Hans = 如需了解更多信息，请查阅此指南。
 zh-Hant = 如需瞭解更多資訊，請參閱此指南。
 
 [transliteration_title]
-tags = android-app,android-libs-car,apple-maps,qt
+tags = android-app,android-libs-car,apple-maps,qt,apple-watch
 en = Transliterate into Latin alphabet
 af = Transliterasie in Latynse alfabet
 ar = ترجمة حرفية إلى الأبجدية اللاتينية
@@ -24315,7 +24315,7 @@ zh-Hant = 創建新的列表
 
 [bookmarks_import]
 comment = Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Import Bookmarks and Tracks
 af = Voer leidrade en snitte in
 ar = استيراد الإشارات المرجعية والمسارات
@@ -27194,7 +27194,7 @@ zh-Hant = 最大程度省電
 
 [bookmarks_text_placement_title]
 comment = Settings/Bookmark Text Placement
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Bookmark names on the map
 af = Boekmerkname op die kaart
 ar = أسماء الإشارات المرجعية على الخريطة
@@ -27306,7 +27306,7 @@ zh-Hans = 如果书签太多，在地图上显示其名称可能会降低应用�
 zh-Hant = 如果有太多書籤，將這些名稱顯示在地圖上將拖慢 app 的速度。
 
 [show_to_the_right]
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Show to the right
 af = Wys aan die regterkant
 ar = عرض إلى اليمين
@@ -27361,7 +27361,7 @@ zh-Hans = 右侧显示
 zh-Hant = 顯示在右側
 
 [show_at_the_bottom]
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Show at the bottom
 af = Wys onderaan
 ar = اعرض في الأسفل
@@ -27705,7 +27705,7 @@ zh-Hans = 所有出行方式
 zh-Hant = 所有交通方式
 
 [driving_options_title]
-tags = android-app,android-libs-car,apple-maps
+tags = android-app,android-libs-car,apple-maps,apple-watch
 en = Routing options
 af = Ompadopsies
 ar = خيارات رسم المسار
@@ -27885,7 +27885,7 @@ zh-Hant = 自動重新排列中途點，以建立更有效率的路線。
 
 [avoid_tolls]
 comment = Recommended length for CarPlay and Android Auto is around 25-27 characters
-tags = android-app,android-libs-car,apple-maps
+tags = android-app,android-libs-car,apple-maps,apple-watch
 en = Avoid tolls
 af = Vermy tolgelde
 ar = تجنب الطرق ذات الرسوم
@@ -27943,7 +27943,7 @@ zh-Hant = 避開收費公路
 
 [avoid_unpaved]
 comment = Recommended length for CarPlay and Android Auto is around 25-27 characters
-tags = android-app,android-libs-car,apple-maps
+tags = android-app,android-libs-car,apple-maps,apple-watch
 en = Avoid unpaved roads
 af = Vermy grondpaaie
 ar = تجنب الطرق الغير معبدة
@@ -28001,7 +28001,7 @@ zh-Hant = 避開無鋪面道路
 
 [avoid_ferry]
 comment = Recommended length for CarPlay and Android Auto is around 25-27 characters
-tags = android-app,android-libs-car,apple-maps
+tags = android-app,android-libs-car,apple-maps,apple-watch
 en = Avoid ferries
 af = Vermy veerbootkruisings
 ar = تجنب استخدام العبّارات
@@ -28059,7 +28059,7 @@ zh-Hant = 避開渡輪
 
 [avoid_difficult_trails]
 comment = Walking routing option to avoid paths mapped as difficult, expert, or hard to see.
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Avoid difficult trails
 af = Vermy moeilike staproetes
 ar = تجنب مسارات المشي الصعبة
@@ -28117,7 +28117,7 @@ zh-Hant = 避開難走的步道
 
 [avoid_steps]
 comment = Routing option to avoid stairs on walking and cycling routes
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Avoid stairs
 af = Vermy trappe
 ar = تجنب الدرج
@@ -28174,7 +28174,7 @@ zh-Hans = 避开阶梯
 zh-Hant = 避開階梯
 
 [avoid_motorways]
-tags = android-app,android-libs-car,apple-maps
+tags = android-app,android-libs-car,apple-maps,apple-watch
 en = Avoid freeways
 af = Vermy snelweë
 ar = تجنب الطريق السريع
@@ -32477,7 +32477,7 @@ zh-Hans = Organic Maps 在后台使用您的位置记录您最近去过的路线
 zh-Hant = Organic Maps 在後臺使用您的位置記錄您最近去過的路線。
 
 [general_settings]
-tags = apple-maps
+tags = apple-maps,apple-watch
 en = General settings
 af = Algemene instellings
 ar = الإعدادات العامة
@@ -41529,7 +41529,7 @@ zh-Hant = 顯示軌跡
 
 [map]
 comment = Main screen title "Map" displayed in the navigation back button's menu.
-tags = apple-maps
+tags = apple-maps,apple-watch
 en = Map
 af = Kaart
 ar = الخريطة
@@ -42848,7 +42848,7 @@ zh-Hant = GB
 
 [core_my_position]
 comment = A text for current gps location point/arrow selected on the map
-tags = android-sdk,apple-maps,qt
+tags = android-sdk,apple-maps,qt,apple-watch
 en = My Position
 af = My posisie
 ar = موقعي
@@ -45317,6 +45317,16 @@ en = Trails nearby
 comment = Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded.
 tags = apple-watch
 en = Terrain
+
+[watch_turn_haptics]
+comment = Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions.
+tags = apple-watch
+en = Taps before turns
+
+[watch_import_hint]
+comment = Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch.
+tags = apple-watch
+en = Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.
 
 [watch_send_list]
 comment = A menu item of a bookmarks list in the iPhone app: sends its bookmarks and tracks to the Apple Watch app.
