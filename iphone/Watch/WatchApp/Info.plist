@@ -20,10 +20,22 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Organic Maps runs navigation as a workout to keep guiding you with the screen off.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Organic Maps saves your navigation as a workout in Health.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Organic Maps shows your position on the map.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>WKApplication</key>
 	<true/>
+	<key>WKBackgroundModes</key>
+	<array>
+		<string>workout-processing</string>
+	</array>
 	<key>WKCompanionAppBundleIdentifier</key>
 	<string>$(IPHONE_APP_BUNDLE_ID)</string>
 	<key>WKRunsIndependentlyOfCompanionApp</key>

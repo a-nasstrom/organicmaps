@@ -45,6 +45,8 @@ final class Navigator: ObservableObject {
   @Published var errorKey: String?
 
   private let queue = DispatchQueue(label: "app.organicmaps.watch.route", qos: .userInitiated)
+  /// Keeps the guidance running with the screen off.
+  private let workout = WorkoutSession()
   private var router: WatchRouter?
   private var isFollowingTrack = false
   private var lastRebuild = Date.distantPast
@@ -132,11 +134,13 @@ final class Navigator: ObservableObject {
   }
 
   func start() {
-    guard phase == .preview else { return }
+    guard phase == .preview, let destination else { return }
     phase = .navigating
+    workout.start(for: destination.type)
   }
 
   func cancel() {
+    workout.stop()
     router?.cancel()
     let router = router
     queue.async { router?.clearRoute() }
@@ -218,7 +222,14 @@ final class Navigator: ObservableObject {
 
   /// Taps on the wrist before a turn, as the phone speaks: a light one some hundreds of meters before, the
   /// one of the turn's side at the turn.
+  /// The taps before turns, instead of the phone's voice instructions.
+  static let turnHapticsKey = "WatchTurnHaptics"
+  static var turnHaptics: Bool {
+    UserDefaults.standard.object(forKey: turnHapticsKey) as? Bool ?? true
+  }
+
   private func playNotice(_ notice: WatchTurnNotice, turn: WatchTurn) {
+    guard Self.turnHaptics else { return }
     let device = WKInterfaceDevice.current()
     switch notice {
     case .approaching:

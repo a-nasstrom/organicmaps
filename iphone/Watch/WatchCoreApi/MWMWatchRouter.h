@@ -41,6 +41,16 @@ NS_SWIFT_SENDABLE
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
+/// Roads a route avoids, as the phone's routing options.
+typedef NS_OPTIONS(NSUInteger, MWMWatchRoads) {
+  MWMWatchRoadsToll = 1 << 0,
+  MWMWatchRoadsMotorway = 1 << 1,
+  MWMWatchRoadsFerry = 1 << 2,
+  MWMWatchRoadsUnpaved = 1 << 3,
+  MWMWatchRoadsSteps = 1 << 4,
+  MWMWatchRoadsDifficultTrails = 1 << 5,
+} NS_SWIFT_NAME(WatchRoads);
+
 /// When to tell about the next turn by a tap on the wrist.
 typedef NS_ENUM(NSInteger, MWMWatchTurnNotice) {
   MWMWatchTurnNoticeNone,
@@ -94,6 +104,12 @@ NS_SWIFT_SENDABLE
 @interface MWMWatchRouter : NSObject
 
 - (instancetype)initWithMap:(MWMWatchMap *)map NS_DESIGNATED_INITIALIZER;
+
+/// The roads routes of the type may avoid, and those they avoid, kept in the core's settings as on the
+/// phone.
++ (MWMWatchRoads)supportedRoadsFor:(MWMWatchRouteType)type NS_SWIFT_NAME(supportedRoads(for:));
++ (MWMWatchRoads)avoidedRoadsFor:(MWMWatchRouteType)type NS_SWIFT_NAME(avoidedRoads(for:));
++ (void)setAvoidedRoads:(MWMWatchRoads)roads for:(MWMWatchRouteType)type NS_SWIFT_NAME(setAvoidedRoads(_:for:));
 - (instancetype)init NS_UNAVAILABLE;
 
 /// Country maps to route over, from -[MWMWatchMap countryMapIds].

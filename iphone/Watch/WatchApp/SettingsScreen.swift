@@ -1,0 +1,90 @@
+import SwiftUI
+
+/// The phone's settings that apply on the watch.
+struct SettingsScreen: View {
+  @EnvironmentObject private var model: MapModel
+  @AppStorage(Navigator.turnHapticsKey) private var turnHaptics = true
+  @AppStorage(MapDownloader.allowsCellularKey) private var allowsCellular = true
+
+  var body: some View {
+    List {
+      Section(L("general_settings")) {
+        Picker(L("pref_appearance_title"), selection: $model.appearance) {
+          ForEach(MapModel.Appearance.allCases, id: \.self) { appearance in
+            Text(appearance.title).tag(appearance)
+          }
+        }
+        Picker(L("measurement_units"), selection: $model.imperialUnits) {
+          Text(L("kilometres")).tag(false)
+          Text(L("miles")).tag(true)
+        }
+      }
+      Section(L("map")) {
+        Toggle(L("pref_zoom_title"), isOn: $model.showsZoomButtons)
+        Toggle(L("pref_map_3d_buildings_title"), isOn: $model.buildings3d)
+        Picker(L("bookmarks_text_placement_title"), selection: $model.namePlacement) {
+          Text(L("show_to_the_right")).tag(WatchNamePlacement.right)
+          Text(L("show_at_the_bottom")).tag(WatchNamePlacement.bottom)
+          Text(L("hide")).tag(WatchNamePlacement.hidden)
+        }
+        Toggle(L("big_font"), isOn: $model.largeFont)
+        Toggle(L("transliteration_title"), isOn: $model.transliteration)
+      }
+      Section(L("prefs_group_route")) {
+        Toggle(L("pref_map_auto_zoom"), isOn: $model.autoZoom)
+        Toggle(L("watch_turn_haptics"), isOn: $turnHaptics)
+        NavigationLink(value: Screen.routeOptions) {
+          Text(L("driving_options_title"))
+        }
+      }
+      Section(L("prefs_group_network")) {
+        Toggle(L("mobile_data"), isOn: $allowsCellular)
+      }
+      if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+        Text(String(format: L("version"), version))
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+          .listRowBackground(Color.clear)
+      }
+    }
+    .navigationTitle(L("settings"))
+  }
+}
+
+/// The roads to avoid for each type of route, as the phone's routing options.
+struct RouteOptionsScreen: View {
+  private static let roads: [(WatchRoads, String)] = [
+    (.toll, "avoid_tolls"), (.motorway, "avoid_motorways"), (.unpaved, "avoid_unpaved"), (.ferry, "avoid_ferry"),
+    (.steps, "avoid_steps"), (.difficultTrails, "avoid_difficult_trails"),
+  ]
+  private static let types: [(WatchRouteType, String)] = [(.pedestrian, "figure.walk"), (.bicycle, "bicycle"),
+                                                          (.car, "car.fill")]
+  /// Redraws after a change; the options live in the core's settings.
+  @State private var changes = 0
+
+  var body: some View {
+    List {
+      ForEach(Self.types, id: \.1) { type, image in
+        let supported = WatchRouter.supportedRoads(for: type)
+        Section {
+          ForEach(Self.roads.filter { supported.contains($0.0) }, id: \.1) { road, key in
+            Toggle(L(key), isOn: Binding(get: { _ = changes; return WatchRouter.avoidedRoads(for: type).contains(road) },
+                                         set: { avoid in
+                                           var roads = WatchRouter.avoidedRoads(for: type)
+                                           if avoid {
+                                             roads.insert(road)
+                                           } else {
+                                             roads.remove(road)
+                                           }
+                                           WatchRouter.setAvoidedRoads(roads, for: type)
+                                           changes += 1
+                                         }))
+          }
+        } header: {
+          Image(systemName: image)
+        }
+      }
+    }
+    .navigationTitle(L("driving_options_title"))
+  }
+}

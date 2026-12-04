@@ -25,6 +25,9 @@ struct RootScreen: View {
           case .trail(let index): TrailScreen(index: index)
           case .routeOverview: RouteOverviewScreen()
           case .layers: LayersScreen()
+          case .settings: SettingsScreen()
+          case .routeOptions: RouteOptionsScreen()
+          case .importTracks: PhoneBookmarksScreen(isImport: true)
           }
         }
     }
@@ -62,7 +65,23 @@ struct MapScreen: View {
             model.saveState()
           }
       )
-      .onTapGesture(count: 2, perform: model.zoomIn)
+      // As on the phone: a double tap zooms in, a tap selects an object, a long tap any point.
+      .gesture(
+        SpatialTapGesture(count: 2)
+          .onEnded { _ in model.zoomIn() }
+          .exclusively(before: SpatialTapGesture().onEnded { value in
+            Task { await app.select(atScreenPoint: value.location, anyPoint: false) }
+          })
+      )
+      .simultaneousGesture(
+        LongPressGesture(minimumDuration: 0.5)
+          .sequenced(before: DragGesture(minimumDistance: 0))
+          .onEnded { value in
+            if case .second(true, let drag?) = value {
+              Task { await app.select(atScreenPoint: drag.location, anyPoint: true) }
+            }
+          }
+      )
       .focusable()
       .digitalCrownRotation($model.zoom, from: MWMWatchMap.minZoom, through: MWMWatchMap.maxZoom, by: 0.1,
                             sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
@@ -73,6 +92,21 @@ struct MapScreen: View {
     .overlay {
       if !model.hasMaps {
         NoMapsHint()
+      }
+    }
+    .overlay(alignment: .trailing) {
+      if model.showsZoomButtons {
+        VStack(spacing: 6) {
+          Button(action: model.zoomIn) {
+            Image(systemName: "plus")
+          }
+          Button(action: model.zoomOut) {
+            Image(systemName: "minus")
+          }
+        }
+        .buttonStyle(.bordered)
+        .frame(width: 44)
+        .padding(.trailing, 4)
       }
     }
     .overlay(alignment: .top) {
@@ -114,6 +148,9 @@ struct MapScreen: View {
           }
         }
       }
+    }
+    .sheet(item: $app.selection) { place in
+      PlaceScreen(place: place)
     }
     .alert(navigator.errorKey.map(L) ?? "", isPresented: isShowingError) {
       Button(L("ok")) {}
@@ -167,7 +204,7 @@ extension WatchDistance {
         .formatted(.measurement(width: .abbreviated, usage: .asProvided,
                                 numberFormatStyle: .number.precision(.fractionLength(0 ... 1))))
     }
-    let metric = Locale.current.measurementSystem == .metric
+    let metric = !MapModel.isImperial
     let measurement = Measurement(value: value, unit: UnitLength.meters)
       .converted(to: metric ? (value < 1000 ? .meters : .kilometers) : (value < 1609 ? .feet : .miles))
     let isSmall = measurement.unit == .meters || measurement.unit == .feet

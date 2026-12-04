@@ -1,4 +1,5 @@
 import Charts
+import CoreLocation
 import SwiftUI
 
 /// The next turn, as at the top of the phone's navigation screen: its direction, the distance to it, the
@@ -265,10 +266,50 @@ extension Duration {
 extension Measurement where UnitType == UnitLength {
   /// A height in meters, in the user's units.
   static func altitude(_ meters: Int) -> String {
-    let metric = Locale.current.measurementSystem == .metric
+    let metric = !MapModel.isImperial
     return Measurement(value: Double(meters), unit: UnitLength.meters)
       .converted(to: metric ? .meters : .feet)
       .formatted(.measurement(width: .abbreviated, usage: .asProvided,
                               numberFormatStyle: .number.precision(.fractionLength(0))))
+  }
+}
+
+/// A place selected on the map, as the phone's place page: its name or coordinates, the distance to it, a
+/// route there and sharing it.
+struct PlaceScreen: View {
+  let place: SelectedPlace
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var model: MapModel
+
+  var body: some View {
+    let title = place.name ?? String(format: "%.5f, %.5f", place.coordinate.latitude, place.coordinate.longitude)
+    List {
+      Section {
+        VStack(alignment: .leading, spacing: 2) {
+          Text(title)
+            .font(.headline)
+          if let location = model.myLocation {
+            let meters = location.distance(from: CLLocation(latitude: place.coordinate.latitude,
+                                                            longitude: place.coordinate.longitude))
+            Text(WatchDistance(value: meters, unit: .meters).formatted)
+              .font(.footnote)
+              .foregroundStyle(.secondary)
+          }
+        }
+      }
+      Section(L("p2p_to_here")) {
+        RouteTypeButtons { type in
+          app.selection = nil
+          app.route(to: title, latitude: place.coordinate.latitude, longitude: place.coordinate.longitude, type: type)
+        }
+        .listRowBackground(Color.clear)
+      }
+      if let url = URL(string: MWMWatchMap.shareURL(at: place.coordinate, zoom: model.zoom, name: place.name ?? "")) {
+        let subject = place.name.map { String(format: L("share_place_subject"), $0) } ?? L("share_place_subject_default")
+        ShareLink(item: url, subject: Text(subject), message: Text(subject)) {
+          Label(L("share"), systemImage: "square.and.arrow.up")
+        }
+      }
+    }
   }
 }

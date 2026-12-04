@@ -35,17 +35,29 @@ struct MenuScreen: View {
           }
         }
       }
+      // As the phone's menu.
+      NavigationLink(value: Screen.layers) {
+        Label(L("layers_title"), systemImage: "square.3.layers.3d")
+      }
       NavigationLink(value: Screen.maps) {
-        Label(L("watch_maps"), systemImage: "map")
+        Label(L("download_maps"), systemImage: "arrow.down.circle")
       }
       NavigationLink(value: Screen.bookmarks) {
         Label(L("bookmarks_and_tracks"), systemImage: "bookmark")
       }
+      NavigationLink(value: Screen.importTracks) {
+        Label(L("bookmarks_import"), systemImage: "square.and.arrow.down")
+      }
       NavigationLink(value: Screen.trails) {
         Label(L("watch_trails_nearby"), systemImage: "figure.hiking")
       }
-      NavigationLink(value: Screen.layers) {
-        Label(L("layers_title"), systemImage: "square.3.layers.3d")
+      if let url = app.myLocationShareURL {
+        ShareLink(item: url, subject: Text(L("share_my_position")), message: Text(L("share_my_position"))) {
+          Label(L("share_my_location"), systemImage: "location")
+        }
+      }
+      NavigationLink(value: Screen.settings) {
+        Label(L("settings"), systemImage: "gearshape")
       }
     }
     .navigationTitle("Organic Maps")
@@ -70,22 +82,6 @@ struct LayersScreen: View {
         Toggle(L("watch_terrain"), isOn: $model.showsTerrain)
         if model.showsTerrain {
           TerrainDownload(missing: missingTerrain)
-        }
-      }
-      Section(L("pref_appearance_title")) {
-        ForEach(MapModel.Appearance.allCases, id: \.self) { appearance in
-          Button {
-            model.appearance = appearance
-          } label: {
-            HStack {
-              Text(appearance.title)
-              Spacer()
-              if model.appearance == appearance {
-                Image(systemName: "checkmark")
-                  .foregroundStyle(.green)
-              }
-            }
-          }
         }
       }
     }
@@ -351,6 +347,8 @@ private struct CatalogMapRow: View {
 
 /// Lists what the phone has and loads it; shows why it cannot when the phone does not answer.
 private struct PhoneList<Item: Identifiable, Row: View>: View {
+  /// Shown under the list, like how to get more into it.
+  var hint: String?
   let load: () async throws -> [Item]
   @ViewBuilder let row: (Item) -> Row
   @State private var items: [Item]?
@@ -372,6 +370,12 @@ private struct PhoneList<Item: Identifiable, Row: View>: View {
       } else {
         ProgressView()
           .frame(maxWidth: .infinity)
+      }
+      if let hint {
+        Text(hint)
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+          .listRowBackground(Color.clear)
       }
     }
     .task { await reload() }
@@ -522,7 +526,7 @@ struct CollectionScreen: View {
 private let kRouteTypes: [(WatchRouteType, String)] = [(.pedestrian, "figure.walk"), (.bicycle, "bicycle"),
                                                        (.car, "car.fill")]
 
-private struct RouteTypeButtons: View {
+struct RouteTypeButtons: View {
   /// The usual way for this destination goes first.
   var first: WatchRouteType = .pedestrian
   let action: (WatchRouteType) -> Void
@@ -601,12 +605,15 @@ struct TrackScreen: View {
 }
 
 struct PhoneBookmarksScreen: View {
+  /// Opened to import tracks: how files get to the watch.
+  var isImport = false
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var phone: PhoneLink
   @EnvironmentObject private var library: WatchLibrary
 
   var body: some View {
-    PhoneList(load: { try await phone.listBookmarkCategories() }) { category in
+    PhoneList(hint: isImport ? L("watch_import_hint") : nil, load: { try await phone.listBookmarkCategories() }) {
+      category in
       Button {
         Task { await app.perform { try await app.requestCollection(category.id) } }
       } label: {
@@ -625,7 +632,7 @@ struct PhoneBookmarksScreen: View {
         }
       }
     }
-    .navigationTitle(L("watch_from_iphone"))
+    .navigationTitle(L(isImport ? "bookmarks_import" : "watch_from_iphone"))
   }
 
   private func status(of category: WatchBookmarkCategory) -> StatusIcon.Status {

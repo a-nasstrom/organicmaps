@@ -6,6 +6,8 @@
 #include "wearable/route_builder.hpp"
 #include "wearable/route_follower.hpp"
 
+#include "routing/routing_options.hpp"
+
 #include "geometry/mercator.hpp"
 
 #include <algorithm>
@@ -129,6 +131,25 @@ std::vector<m2::PointD> ToPoints(std::vector<geometry::PointWithAltitude> const 
   return points;
 }
 
+using routing::RoutingOptions;
+std::pair<MWMWatchRoads, RoutingOptions::Road> const kRoads[] = {
+    {MWMWatchRoadsToll, RoutingOptions::Road::Toll},
+    {MWMWatchRoadsMotorway, RoutingOptions::Road::Motorway},
+    {MWMWatchRoadsFerry, RoutingOptions::Road::Ferry},
+    {MWMWatchRoadsUnpaved, RoutingOptions::Road::Dirty},
+    {MWMWatchRoadsSteps, RoutingOptions::Road::Steps},
+    {MWMWatchRoadsDifficultTrails, RoutingOptions::Road::DifficultTrail},
+};
+
+MWMWatchRoads ToRoads(RoutingOptions::RoadType mask)
+{
+  MWMWatchRoads roads = 0;
+  for (auto const & [watchRoad, road] : kRoads)
+    if (mask & road)
+      roads |= watchRoad;
+  return roads;
+}
+
 routing::VehicleType ToVehicle(MWMWatchRouteType type)
 {
   switch (type)
@@ -246,6 +267,25 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
   std::unique_ptr<wearable::RouteBuilder> _builder;
   std::optional<wearable::RouteFollower> _follower;
   MWMWatchRouteType _type;
+}
+
++ (MWMWatchRoads)supportedRoadsFor:(MWMWatchRouteType)type
+{
+  return ToRoads(RoutingOptions::GetSupportedOptions(ToVehicle(type)));
+}
+
++ (MWMWatchRoads)avoidedRoadsFor:(MWMWatchRouteType)type
+{
+  return ToRoads(RoutingOptions::LoadFromSettings(ToVehicle(type)).GetOptions());
+}
+
++ (void)setAvoidedRoads:(MWMWatchRoads)roads for:(MWMWatchRouteType)type
+{
+  RoutingOptions::RoadType mask = 0;
+  for (auto const & [watchRoad, road] : kRoads)
+    if (roads & watchRoad)
+      mask |= road;
+  RoutingOptions::SaveToSettings(ToVehicle(type), RoutingOptions(mask));
 }
 
 - (instancetype)initWithMap:(MWMWatchMap *)map

@@ -26,6 +26,16 @@ final class MapModel: NSObject, ObservableObject {
     static let cyclingTrailsKey = "WatchTrailsCycling"
     static let outdoorsKey = "WatchMapOutdoors"
     static let terrainKey = "WatchMapTerrain"
+    static let zoomButtonsKey = "WatchZoomButtons"
+    static let buildings3dKey = "WatchBuildings3d"
+    static let largeFontKey = "WatchLargeFont"
+    static let namePlacementKey = "WatchNamePlacement"
+    static let transliterationKey = "WatchTransliteration"
+    static let autoZoomKey = "WatchAutoZoom"
+    /// Auto zoom: the zoom at walking pace and below, one less per doubling of the speed.
+    static let autoZoomMax = 17.0
+    static let autoZoomMin = 14.0
+    static let autoZoomBaseSpeed = 2.5
     static let appearanceKey = "WatchMapAppearance"
     /// How often the automatic appearance checks the sun.
     static let appearanceCheckInterval: TimeInterval = 60
@@ -64,6 +74,73 @@ final class MapModel: NSObject, ObservableObject {
     didSet { styleDidChange() }
   }
 
+  // MARK: - Settings, as on the phone
+
+  /// The "+" and "-" buttons on the map.
+  @Published var showsZoomButtons: Bool {
+    didSet { UserDefaults.standard.set(showsZoomButtons, forKey: Constants.zoomButtonsKey) }
+  }
+
+  @Published var buildings3d: Bool {
+    didSet {
+      UserDefaults.standard.set(buildings3d, forKey: Constants.buildings3dKey)
+      let enabled = buildings3d, core = core
+      queue.async { core.map?.setBuildings3d(enabled) }
+      requestRender()
+    }
+  }
+
+  @Published var largeFont: Bool {
+    didSet {
+      UserDefaults.standard.set(largeFont, forKey: Constants.largeFontKey)
+      let large = largeFont, core = core
+      queue.async { core.map?.setLargeFont(large) }
+      requestRender()
+    }
+  }
+
+  @Published var namePlacement: WatchNamePlacement {
+    didSet {
+      UserDefaults.standard.set(namePlacement.rawValue, forKey: Constants.namePlacementKey)
+      let placement = namePlacement, core = core
+      queue.async { core.map?.setNamePlacement(placement) }
+      requestRender()
+    }
+  }
+
+  @Published var transliteration: Bool {
+    didSet {
+      UserDefaults.standard.set(transliteration, forKey: Constants.transliterationKey)
+      MWMWatchMap.setTransliteration(transliteration)
+      invalidateTiles()
+    }
+  }
+
+  @Published var imperialUnits: Bool {
+    didSet {
+      UserDefaults.standard.set(imperialUnits, forKey: Self.imperialUnitsKey)
+      MWMWatchMap.setImperialUnits(imperialUnits)
+      invalidateTiles()
+    }
+  }
+
+  /// Zooms out when moving faster while navigating.
+  @Published var autoZoom: Bool {
+    didSet { UserDefaults.standard.set(autoZoom, forKey: Constants.autoZoomKey) }
+  }
+
+  nonisolated static let imperialUnitsKey = "WatchImperialUnits"
+  /// Feet and miles, by default as the watch's region.
+  nonisolated static var isImperial: Bool {
+    UserDefaults.standard.object(forKey: imperialUnitsKey) as? Bool ?? (Locale.current.measurementSystem != .metric)
+  }
+
+  private func invalidateTiles() {
+    let core = core
+    queue.async { core.map?.invalidateTiles() }
+    requestRender()
+  }
+
   /// Grows when terrain files are installed or deleted.
   @Published private(set) var terrainChanges = 0
   /// Contour lines and hill shading from the terrain files, as the phone's terrain layer.
@@ -94,9 +171,12 @@ final class MapModel: NSObject, ObservableObject {
   private var collectionTracks = [WatchMapTrack]()
   private var collectionBookmarks = [WatchMapBookmark]()
   private var highlightedTrail = [WatchMapTrack]()
+  private var selectionMark: WatchMapBookmark?
   var onLocation: ((CLLocation) -> Void)?
   var onMapsChanged: ((WatchMapCore) -> Void)?
   private var isNavigating = false
+  /// The compass direction in degrees clockwise from the north, when the watch has a compass.
+  private var heading: CLLocationDirection?
   /// The style the core map has: outdoors and dark.
   private var appliedStyle: (outdoors: Bool, dark: Bool)?
   private var lastAppearanceCheck = Date.distantPast
@@ -122,18 +202,33 @@ final class MapModel: NSObject, ObservableObject {
     isOutdoors = defaults.bool(forKey: Constants.outdoorsKey)
     appearance = defaults.string(forKey: Constants.appearanceKey).flatMap(Appearance.init) ?? .auto
     showsTerrain = defaults.bool(forKey: Constants.terrainKey)
+    showsZoomButtons = defaults.bool(forKey: Constants.zoomButtonsKey)
+    buildings3d = defaults.bool(forKey: Constants.buildings3dKey)
+    largeFont = defaults.bool(forKey: Constants.largeFontKey)
+    namePlacement = WatchNamePlacement(rawValue: defaults.integer(forKey: Constants.namePlacementKey)) ?? .bottom
+    transliteration = defaults.bool(forKey: Constants.transliterationKey)
+    imperialUnits = Self.isImperial
+    autoZoom = defaults.object(forKey: Constants.autoZoomKey) as? Bool ?? true
     super.init()
+    MWMWatchMap.setTransliteration(transliteration)
+    MWMWatchMap.setImperialUnits(imperialUnits)
 
     locationManager.delegate = self
     locationManager.desiredAccuracy = kCLLocationAccuracyBest
+    // Positions go on with the screen off while navigation runs as a workout.
+    locationManager.allowsBackgroundLocationUpdates = true
     locationManager.requestWhenInUseAuthorization()
     locationManager.startUpdatingLocation()
+    if CLLocationManager.headingAvailable() {
+      locationManager.startUpdatingHeading()
+    }
 
     let scale = scale
     let language = Locale.current.language.languageCode?.identifier ?? "en"
     let core = core
     let directory = WatchLibrary.mapsDirectory.path
     let hiking = showsHikingTrails, cycling = showsCyclingTrails, terrain = showsTerrain
+    let buildings3d = buildings3d, largeFont = largeFont, namePlacement = namePlacement
     let terrainDirectory = WatchLibrary.terrainDirectory.path
     queue.async { [weak self] in
       let map = MWMWatchMap(scale: scale, language: language)
@@ -141,6 +236,9 @@ final class MapModel: NSObject, ObservableObject {
       map.registerTerrain(inDirectory: terrainDirectory)
       map.setTrails(hiking: hiking, cycling: cycling)
       map.setTerrain(visible: terrain)
+      map.setBuildings3d(buildings3d)
+      map.setLargeFont(largeFont)
+      map.setNamePlacement(namePlacement)
       core.map = map
       let hasMaps = map.hasCountryMaps
       let mapsCenter = map.countryMapsCenter
@@ -177,6 +275,10 @@ final class MapModel: NSObject, ObservableObject {
 
   func zoomIn() {
     zoom = min(zoom.rounded() + 1, MWMWatchMap.maxZoom)
+  }
+
+  func zoomOut() {
+    zoom = max(zoom.rounded() - 1, MWMWatchMap.minZoom)
   }
 
   func showMyPosition() {
@@ -260,8 +362,43 @@ final class MapModel: NSObject, ObservableObject {
     updateTracks()
   }
 
+  /// The place selected on the map, marked with a pin; nil hides it.
+  func setSelection(_ coordinate: CLLocationCoordinate2D?) {
+    // The phone's selection pin is red.
+    let selectionColor: UInt32 = 0xFFE5_3935
+    selectionMark = coordinate.map { WatchMapBookmark(coordinate: $0, argb: selectionColor, name: "") }
+    updateTracks()
+  }
+
+  /// The selected place under a point of the screen: the named object within a fingertip, or the point
+  /// itself when `anyPoint`, as a tap and a long tap on the phone's map select them.
+  func place(atScreenPoint point: CGPoint, anyPoint: Bool) async -> (coordinate: CLLocationCoordinate2D, name: String?)? {
+    let center = center, zoom = zoom, sizePx = sizePx, scale = scale, core = core
+    // A fingertip around the point.
+    let radiusPx = 16 * scale
+    return await withCheckedContinuation { continuation in
+      queue.async {
+        guard let map = core.map else {
+          continuation.resume(returning: nil)
+          return
+        }
+        let pointPx = CGPoint(x: point.x * scale, y: point.y * scale)
+        let coordinate = map.coordinate(atPoint: pointPx, center: center, zoom: zoom, sizePx: sizePx)
+        let edge = map.coordinate(atPoint: CGPoint(x: pointPx.x + radiusPx, y: pointPx.y), center: center, zoom: zoom,
+                                  sizePx: sizePx)
+        let radius = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+          .distance(from: CLLocation(latitude: edge.latitude, longitude: edge.longitude))
+        if let place = map.place(at: coordinate, radiusMeters: radius) {
+          continuation.resume(returning: (place.coordinate, place.name))
+        } else {
+          continuation.resume(returning: anyPoint ? (coordinate, nil) : nil)
+        }
+      }
+    }
+  }
+
   private func updateTracks() {
-    let tracks = collectionTracks + highlightedTrail, bookmarks = collectionBookmarks
+    let tracks = collectionTracks + highlightedTrail, bookmarks = collectionBookmarks + [selectionMark].compactMap { $0 }
     let core = core
     queue.async { core.map?.setTracks(tracks, bookmarks: bookmarks) }
     requestRender()
@@ -389,6 +526,17 @@ final class MapModel: NSObject, ObservableObject {
 
   // MARK: - Rendering
 
+  /// Where the arrow of the position points, as on the phone: the course when moving, the compass
+  /// otherwise; negative when neither is known.
+  private var bearing: Double {
+    // Courses are noisy at walking pace when standing still.
+    let minCourseSpeed = 0.7
+    if let location = myLocation, location.course >= 0, location.speed >= minCourseSpeed {
+      return location.course
+    }
+    return heading ?? -1
+  }
+
   private func requestRender() {
     guard map != nil, sizePx.width > 0 else { return }
     if isRendering {
@@ -396,13 +544,13 @@ final class MapModel: NSObject, ObservableObject {
       return
     }
     isRendering = true
-    let center = center, zoom = zoom, sizePx = sizePx, location = myLocation, core = core
+    let center = center, zoom = zoom, sizePx = sizePx, location = myLocation, core = core, bearing = bearing
     queue.async { [weak self] in
       guard let map = core.map else { return }
       if let location {
-        map.setMyPosition(location.coordinate, accuracy: location.horizontalAccuracy, visible: true)
+        map.setMyPosition(location.coordinate, accuracy: location.horizontalAccuracy, bearing: bearing, visible: true)
       } else {
-        map.setMyPosition(CLLocationCoordinate2D(), accuracy: 0, visible: false)
+        map.setMyPosition(CLLocationCoordinate2D(), accuracy: 0, bearing: -1, visible: false)
       }
       var pendingTiles = 0
       let frame = map.newFrame(withCenter: center, zoom: zoom, sizePx: sizePx, pendingTiles: &pendingTiles)
@@ -445,6 +593,15 @@ final class MapModel: NSObject, ObservableObject {
     if isFollowing || (isFirst && !hasSavedCenter) {
       isFollowing = true
       center = location.coordinate
+      if isNavigating, autoZoom, location.speed >= 0 {
+        let target = Constants.autoZoomMax - log2(max(location.speed, Constants.autoZoomBaseSpeed) /
+          Constants.autoZoomBaseSpeed)
+        let clamped = min(max(target, Constants.autoZoomMin), Constants.autoZoomMax)
+        // Steps of a quarter level, not to redraw the tiles at every speed change.
+        if abs(clamped - zoom) >= 0.25 {
+          zoom = (clamped * 4).rounded() / 4
+        }
+      }
     }
     requestRender()
   }
@@ -454,6 +611,20 @@ extension MapModel: CLLocationManagerDelegate {
   nonisolated func locationManager(_: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
     guard let location = locations.last, location.horizontalAccuracy >= 0 else { return }
     Task { @MainActor in self.didUpdate(location) }
+  }
+
+  nonisolated func locationManager(_: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
+    guard newHeading.headingAccuracy >= 0 else { return }
+    let heading = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
+    Task { @MainActor in
+      // Redraws only for a turn of a few degrees.
+      let minChange = 3.0
+      if let old = self.heading, abs(old - heading) < minChange {
+        return
+      }
+      self.heading = heading
+      self.requestRender()
+    }
   }
 
   nonisolated func locationManager(_: CLLocationManager, didFailWithError error: Error) {

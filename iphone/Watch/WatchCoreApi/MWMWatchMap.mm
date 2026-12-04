@@ -4,6 +4,8 @@
 
 #include "wearable/wearable_framework.hpp"
 
+#include "ge0/url_generator.hpp"
+
 #include "indexer/map_style_reader.hpp"
 
 #include "coding/reader.hpp"
@@ -102,6 +104,22 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 
 @end
 
+@implementation MWMWatchPlace
+
+- (instancetype)initWithPlace:(wearable::Place const &)place
+{
+  self = [super init];
+  if (self)
+  {
+    ms::LatLon const latLon = mercator::ToLatLon(place.m_center);
+    _coordinate = CLLocationCoordinate2DMake(latLon.m_lat, latLon.m_lon);
+    _name = @(place.m_name.c_str());
+  }
+  return self;
+}
+
+@end
+
 @implementation MWMWatchMap
 {
   CGFloat _scale;
@@ -118,6 +136,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 
   m2::PointD _myPosition;
   double _myAccuracy;
+  double _myBearing;
   BOOL _myPositionVisible;
 }
 
@@ -220,8 +239,12 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return CLLocationCoordinate2DMake(center.m_lat, center.m_lon);
 }
 
-- (void)setMyPosition:(CLLocationCoordinate2D)coordinate accuracy:(double)accuracy visible:(BOOL)visible
+- (void)setMyPosition:(CLLocationCoordinate2D)coordinate
+             accuracy:(double)accuracy
+              bearing:(double)bearing
+              visible:(BOOL)visible
 {
+  _myBearing = bearing;
   _myPosition = mercator::FromLatLon(coordinate.latitude, coordinate.longitude);
   _myAccuracy = accuracy;
   _myPositionVisible = visible;
@@ -276,6 +299,46 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   [self clearTileImages];
 }
 
+- (void)invalidateTiles
+{
+  // The labels of the tiles go with them.
+  _framework->SetTerrainVisible(_framework->IsTerrainVisible());
+  [self clearTileImages];
+}
+
+- (void)setLargeFont:(BOOL)large
+{
+  _framework->SetLargeFont(large);
+  [self clearTileImages];
+}
+
+- (void)setBuildings3d:(BOOL)enabled
+{
+  _framework->Set3dBuildings(enabled);
+  [self clearTileImages];
+}
+
+- (void)setNamePlacement:(MWMWatchNamePlacement)placement
+{
+  using Placement = wearable::UserLayer::NamePlacement;
+  switch (placement)
+  {
+  case MWMWatchNamePlacementBottom: _framework->GetUserLayer().SetNamePlacement(Placement::Bottom); break;
+  case MWMWatchNamePlacementRight: _framework->GetUserLayer().SetNamePlacement(Placement::Right); break;
+  case MWMWatchNamePlacementHidden: _framework->GetUserLayer().SetNamePlacement(Placement::Hidden); break;
+  }
+}
+
++ (void)setTransliteration:(BOOL)enabled
+{
+  wearable::WearableFramework::SetTransliteration(enabled);
+}
+
++ (void)setImperialUnits:(BOOL)imperial
+{
+  wearable::WearableFramework::SetImperialUnits(imperial);
+}
+
 - (void)setStyleOutdoors:(BOOL)outdoors dark:(BOOL)dark
 {
   MapStyle const style = outdoors ? (dark ? MapStyleOutdoorsDark : MapStyleOutdoorsLight)
@@ -325,6 +388,29 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   _tileOrder.remove(key);
   _tileOrder.push_front(key);
   return it->second;
+}
+
+- (CLLocationCoordinate2D)coordinateAtPoint:(CGPoint)pointPx
+                                     center:(CLLocationCoordinate2D)center
+                                       zoom:(double)zoom
+                                     sizePx:(CGSize)sizePx
+{
+  wearable::Viewport const viewport = [self viewportWithCenter:center zoom:zoom sizePx:sizePx];
+  ms::LatLon const latLon = mercator::ToLatLon(
+      _framework->FromScreen(viewport, {static_cast<float>(pointPx.x), static_cast<float>(pointPx.y)}));
+  return CLLocationCoordinate2DMake(latLon.m_lat, latLon.m_lon);
+}
+
+- (MWMWatchPlace *)placeAt:(CLLocationCoordinate2D)coordinate radiusMeters:(double)radiusMeters
+{
+  auto const place =
+      _framework->GetPlaceAt(mercator::FromLatLon(coordinate.latitude, coordinate.longitude), radiusMeters);
+  return place ? [[MWMWatchPlace alloc] initWithPlace:*place] : nil;
+}
+
++ (NSString *)shareURLAt:(CLLocationCoordinate2D)coordinate zoom:(double)zoom name:(NSString *)name
+{
+  return @(ge0::GenerateHttpShowMapUrl(coordinate.latitude, coordinate.longitude, zoom, name.UTF8String).c_str());
 }
 
 - (CGImageRef)newFrameWithCenter:(CLLocationCoordinate2D)center
@@ -388,11 +474,33 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
     CGContextFillEllipseInRect(context, CGRectMake(center.x - accuracyRadius, center.y - accuracyRadius,
                                                    2 * accuracyRadius, 2 * accuracyRadius));
   }
-  CGRect const dot = CGRectMake(center.x - radius, center.y - radius, 2 * radius, 2 * radius);
-  CGContextSetRGBFillColor(context, 1, 1, 1, 1);
-  CGContextFillEllipseInRect(context, CGRectInset(dot, -_scale * 2, -_scale * 2));
+  if (_myBearing < 0)
+  {
+    CGRect const dot = CGRectMake(center.x - radius, center.y - radius, 2 * radius, 2 * radius);
+    CGContextSetRGBFillColor(context, 1, 1, 1, 1);
+    CGContextFillEllipseInRect(context, CGRectInset(dot, -_scale * 2, -_scale * 2));
+    watch::SetFillColor(context, kMyPositionColor);
+    CGContextFillEllipseInRect(context, dot);
+    return;
+  }
+  // The arrow of the phone's position pointing where the user goes or looks, with a white outline.
+  CGFloat const size = radius * 1.5;
+  CGPoint const shape[] = {{0, -size}, {size * 0.75, size * 0.8}, {0, size * 0.35}, {-size * 0.75, size * 0.8}};
+  CGFloat const angle = _myBearing * M_PI / 180;
+  CGAffineTransform const transform =
+      CGAffineTransformRotate(CGAffineTransformMakeTranslation(center.x, center.y), angle);
+  CGMutablePathRef const path = CGPathCreateMutable();
+  CGPathAddLines(path, &transform, shape, std::size(shape));
+  CGPathCloseSubpath(path);
+  CGContextAddPath(context, path);
+  CGContextSetRGBStrokeColor(context, 1, 1, 1, 1);
+  CGContextSetLineWidth(context, _scale * 2.5);
+  CGContextSetLineJoin(context, kCGLineJoinRound);
+  CGContextStrokePath(context);
+  CGContextAddPath(context, path);
   watch::SetFillColor(context, kMyPositionColor);
-  CGContextFillEllipseInRect(context, dot);
+  CGContextFillPath(context);
+  CGPathRelease(path);
 }
 
 - (BOOL)renderPendingTile

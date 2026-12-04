@@ -14,6 +14,22 @@ NS_SWIFT_SENDABLE
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
+/// A named object of the map.
+NS_SWIFT_NAME(WatchPlace)
+NS_SWIFT_SENDABLE
+@interface MWMWatchPlace : NSObject
+@property(nonatomic, readonly) CLLocationCoordinate2D coordinate;
+@property(nonatomic, readonly) NSString * name;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+/// Where the names of bookmarks go, as the phone's setting.
+typedef NS_ENUM(NSInteger, MWMWatchNamePlacement) {
+  MWMWatchNamePlacementBottom,
+  MWMWatchNamePlacementRight,
+  MWMWatchNamePlacementHidden,
+} NS_SWIFT_NAME(WatchNamePlacement);
+
 NS_SWIFT_NAME(WatchMapBookmark)
 NS_SWIFT_SENDABLE
 @interface MWMWatchMapBookmark : NSObject
@@ -55,8 +71,12 @@ NS_SWIFT_SENDABLE
 /// Center of the registered country maps, or of the world when there are none.
 @property(nonatomic, readonly) CLLocationCoordinate2D countryMapsCenter;
 
-/// The user's position to draw, with accuracy in meters; NO hides it.
-- (void)setMyPosition:(CLLocationCoordinate2D)coordinate accuracy:(double)accuracy visible:(BOOL)visible;
+/// The user's position to draw, with accuracy in meters and the direction in degrees clockwise from the
+/// north (an arrow, as on the phone), negative when unknown (a dot); NO hides it.
+- (void)setMyPosition:(CLLocationCoordinate2D)coordinate
+             accuracy:(double)accuracy
+              bearing:(double)bearing
+              visible:(BOOL)visible;
 
 /// The route as interleaved latitude and longitude 32-bit floats; nil clears it.
 - (void)setRouteLatLons:(nullable NSData *)latLons;
@@ -71,6 +91,17 @@ NS_SWIFT_SENDABLE
 /// Contour lines and hill shading from the terrain files, as the phone's terrain layer.
 - (void)setTerrainVisible:(BOOL)visible NS_SWIFT_NAME(setTerrain(visible:));
 /// The default or the outdoors style, light or dark, as the phone's map styles.
+/// Draws the tiles again, e.g. for other units of the contour lines.
+- (void)invalidateTiles;
+/// As the phone's map settings.
+- (void)setLargeFont:(BOOL)large;
+- (void)setBuildings3d:(BOOL)enabled NS_SWIFT_NAME(setBuildings3d(_:));
+- (void)setNamePlacement:(MWMWatchNamePlacement)placement;
+/// Names in other scripts in Latin letters.
++ (void)setTransliteration:(BOOL)enabled;
+/// Feet and miles for the contour lines and what the core formats.
++ (void)setImperialUnits:(BOOL)imperial;
+
 - (void)setStyleOutdoors:(BOOL)outdoors dark:(BOOL)dark NS_SWIFT_NAME(setStyle(outdoors:dark:));
 /// Whether the sun is down there now, for the automatic dark style.
 + (BOOL)isNightAt:(CLLocationCoordinate2D)coordinate NS_SWIFT_NAME(isNight(at:));
@@ -79,6 +110,19 @@ NS_SWIFT_SENDABLE
 - (double)zoomToFitSouthWest:(CLLocationCoordinate2D)southWest
                    northEast:(CLLocationCoordinate2D)northEast
                       sizePx:(CGSize)sizePx NS_SWIFT_NAME(zoomToFit(southWest:northEast:sizePx:));
+
+/// The point of the map under a point of a frame of `sizePx` pixels.
+- (CLLocationCoordinate2D)coordinateAtPoint:(CGPoint)pointPx
+                                     center:(CLLocationCoordinate2D)center
+                                       zoom:(double)zoom
+                                     sizePx:(CGSize)sizePx NS_SWIFT_NAME(coordinate(atPoint:center:zoom:sizePx:));
+/// The named object nearest to the point within the radius, as a tap on the phone's map selects one.
+- (nullable MWMWatchPlace *)placeAt:(CLLocationCoordinate2D)coordinate
+                       radiusMeters:(double)radiusMeters NS_SWIFT_NAME(place(at:radiusMeters:));
+/// The link the phone shares for a place: https://omaps.app/... that opens Organic Maps or a browser.
++ (NSString *)shareURLAt:(CLLocationCoordinate2D)coordinate
+                    zoom:(double)zoom
+                    name:(NSString *)name NS_SWIFT_NAME(shareURL(at:zoom:name:));
 
 /// Draws a frame of `sizePx` pixels from cached tiles. Tiles that are not rendered yet are left empty
 /// and counted in `pendingTiles`; render them with -renderPendingTile and draw the frame again.

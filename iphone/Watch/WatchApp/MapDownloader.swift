@@ -22,6 +22,12 @@ final class MapDownloader: NSObject, ObservableObject {
     static let metaTimeout: TimeInterval = 10
   }
 
+  /// Downloads over the watch's cellular connection too, as the phone's mobile data setting.
+  nonisolated static let allowsCellularKey = "WatchMobileData"
+  nonisolated static var allowsCellular: Bool {
+    UserDefaults.standard.object(forKey: allowsCellularKey) as? Bool ?? true
+  }
+
   /// Download ids of terrain blocks: the prefix and the block id, like "terrain/N45E012".
   nonisolated static let terrainPrefix = "terrain/"
 
@@ -146,7 +152,9 @@ final class MapDownloader: NSObject, ObservableObject {
       return
     }
     logger.info("Downloading \(id) from \(url.absoluteString)")
-    let task = session.downloadTask(with: url)
+    var request = URLRequest(url: url)
+    request.allowsCellularAccess = Self.allowsCellular
+    let task = session.downloadTask(with: request)
     task.taskDescription = id
     task.resume()
   }

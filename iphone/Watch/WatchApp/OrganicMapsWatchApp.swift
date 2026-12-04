@@ -36,6 +36,13 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
 }
 
 /// Screens pushed over the map.
+/// A point or a named object selected on the map, as the phone's place page shows it.
+struct SelectedPlace: Identifiable {
+  let id = UUID()
+  var name: String?
+  var coordinate: CLLocationCoordinate2D
+}
+
 enum Screen: Hashable {
   case menu
   case maps
@@ -54,6 +61,10 @@ enum Screen: Hashable {
   /// The built route before the start.
   case routeOverview
   case layers
+  case settings
+  case routeOptions
+  /// The phone's lists, to get the tracks of GPX and KML files opened there.
+  case importTracks
 }
 
 /// Connects the phone link, the stored data and the map.
@@ -71,6 +82,11 @@ final class AppModel: ObservableObject {
   /// Phone maps and bookmark lists requested but not received yet.
   @Published private(set) var pendingMaps = Set<String>()
   @Published private(set) var pendingCollections = Set<UInt64>()
+  /// The place selected on the map, shown in its own screen.
+  @Published var selection: SelectedPlace? {
+    didSet { map.setSelection(selection?.coordinate) }
+  }
+
   /// Trails found around the user, nil while searching.
   @Published private(set) var trails: [WatchTrail]?
 
@@ -107,16 +123,21 @@ final class AppModel: ObservableObject {
       catalogVersion = await downloader.dataVersion
     }
     map.onLocation = { [weak self] location in self?.navigator.update(location) }
-    // A route built on the watch is shown instead of the phone's.
+    // A route built on the watch is shown instead of the phone's. The map moves to a route when it is
+    // new, not back to the phone's one when the route of the watch ends.
     var lastPolyline: WatchPolyline?
+    var lastPhonePolyline: WatchPolyline?
     phone.$routeState
       .combineLatest(navigator.$route, navigator.$phase)
       .map { phoneState, route, phase in
-        route.map { WatchRouteState(polyline: $0, isNavigating: phase == .navigating) } ?? phoneState
+        (route.map { WatchRouteState(polyline: $0, isNavigating: phase == .navigating) } ?? phoneState, route == nil)
       }
-      .removeDuplicates()
-      .sink { [weak self] state in
-        let isNew = state.polyline != lastPolyline
+      .removeDuplicates { $0.0 == $1.0 }
+      .sink { [weak self] state, isPhone in
+        let isNew = isPhone ? state.polyline != lastPhonePolyline : state.polyline != lastPolyline
+        if isPhone {
+          lastPhonePolyline = state.polyline
+        }
         lastPolyline = state.polyline
         self?.map.setRoute(state, isNew: isNew)
       }
@@ -201,6 +222,19 @@ final class AppModel: ObservableObject {
       if !blocks.isEmpty {
         self.map.deleteTerrain(blocks)
       }
+    }
+  }
+
+  /// Selects the named object under the point of the screen, or the point itself for a long tap.
+  func select(atScreenPoint point: CGPoint, anyPoint: Bool) async {
+    guard let place = await map.place(atScreenPoint: point, anyPoint: anyPoint) else { return }
+    selection = SelectedPlace(name: place.name, coordinate: place.coordinate)
+  }
+
+  /// The link to share the user's position, as the phone's "Share my location".
+  var myLocationShareURL: URL? {
+    map.myLocation.flatMap {
+      URL(string: MWMWatchMap.shareURL(at: $0.coordinate, zoom: map.zoom, name: L("core_my_position")))
     }
   }
 

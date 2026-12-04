@@ -14,6 +14,8 @@
 		279B7AD5F85D68BDDF6A0F48 /* MapDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 602B96BB7DCA69C0CBE3D37D /* MapDownloader.swift */; };
 		628F0EFD00655D41C788AB02 /* Navigator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F33B137DCE6C892844AEF8 /* Navigator.swift */; };
 		FEA88247147AE62EA48547BA /* NavigationViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C90BC05363F2194CE5A67CDB /* NavigationViews.swift */; };
+		586E8CCA5F6015226CC64A89 /* WorkoutSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C7D8F901CFC5D072820E351 /* WorkoutSession.swift */; };
+		D32AFDDC859238407FD8DFA0 /* SettingsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04677A8608A521DB21470E9E /* SettingsScreen.swift */; };
 		B4AF059169CE2B171C42CB03 /* PhoneLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16752FC18FEFF408983B43D2 /* PhoneLink.swift */; };
 		6DC8E4AFC93C65F3CC6A776D /* WatchLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EE29C08F828EA5BFE20B761 /* WatchLibrary.swift */; };
 		B3C3BC3952E72E580AC03955 /* WatchProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35743AC65BD5BEAB9F513749 /* WatchProtocol.swift */; };
@@ -53,6 +55,7 @@
 		91EC17746295E3E7C1CEE230 /* libstorage.a in Frameworks */ = {isa = PBXBuildFile; fileRef = EE74E5F68C2960A49DDFAAD1 /* libstorage.a */; };
 		051276340D235F1C85CB6D3F /* libterrain.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 4AF72B1AF329DC7039250C54 /* libterrain.a */; };
 		53149D8A7EC40406B27DE7F2 /* libsperr.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 054C368A752F7FC47ED8CBA6 /* libsperr.a */; };
+		00DE22FD6CE6EBA89EFAB9FC /* libge0.a in Frameworks */ = {isa = PBXBuildFile; fileRef = DA13C3312D554E911670D4CD /* libge0.a */; };
 		48264062DB10AC38C0FF75D3 /* libindexer.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 49779FD736A0371BAD3B2BC1 /* libindexer.a */; };
 		A5A729A575EA5EDE32E99512 /* libplatform.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 0E7E3644788DA241AFE49F05 /* libplatform.a */; };
 		08A772BFB209454516D7DA36 /* libcoding.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 06769AE285915FCA0561CA63 /* libcoding.a */; };
@@ -179,6 +182,20 @@
 			proxyType = 2;
 			remoteGlobalIDString = 2858AEBD6D8014A8528922F2;
 			remoteInfo = sperr;
+		};
+		C2358499513CF4DD1784B05A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 745E098AED5A0012F2A79174 /* ge0.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = 675347161A40577A00A0A8C3;
+			remoteInfo = ge0;
+		};
+		650B4EF74BF290144B714623 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 745E098AED5A0012F2A79174 /* ge0.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 675347171A40577A00A0A8C3;
+			remoteInfo = ge0;
 		};
 		EFB5070C753AAAD94FD22B00 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -357,6 +374,8 @@
 		602B96BB7DCA69C0CBE3D37D /* MapDownloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapDownloader.swift; sourceTree = "<group>"; };
 		F1F33B137DCE6C892844AEF8 /* Navigator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigator.swift; sourceTree = "<group>"; };
 		C90BC05363F2194CE5A67CDB /* NavigationViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationViews.swift; sourceTree = "<group>"; };
+		0C7D8F901CFC5D072820E351 /* WorkoutSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSession.swift; sourceTree = "<group>"; };
+		04677A8608A521DB21470E9E /* SettingsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsScreen.swift; sourceTree = "<group>"; };
 		16752FC18FEFF408983B43D2 /* PhoneLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneLink.swift; sourceTree = "<group>"; };
 		5EE29C08F828EA5BFE20B761 /* WatchLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLibrary.swift; sourceTree = "<group>"; };
 		26858F66DF8624867574B286 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -416,6 +435,7 @@
 		CE54E602BC51DC2D929F9D5A /* storage.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = storage.xcodeproj; path = ../../xcode/storage/storage.xcodeproj; sourceTree = "<group>"; };
 		99FF7987F179FA8B2D344940 /* terrain.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = terrain.xcodeproj; path = ../../xcode/terrain/terrain.xcodeproj; sourceTree = "<group>"; };
 		DF4D8F4A595CCDF952BB82DF /* sperr.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = sperr.xcodeproj; path = ../../xcode/sperr/sperr.xcodeproj; sourceTree = "<group>"; };
+		745E098AED5A0012F2A79174 /* ge0.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = ge0.xcodeproj; path = ../../xcode/ge0/ge0.xcodeproj; sourceTree = "<group>"; };
 		3EBE9015484214B062D70D26 /* indexer.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = indexer.xcodeproj; path = ../../xcode/indexer/indexer.xcodeproj; sourceTree = "<group>"; };
 		844A100D4D049344509709ED /* platform.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = platform.xcodeproj; path = ../../xcode/platform/platform.xcodeproj; sourceTree = "<group>"; };
 		EB83C2B1C499015CA3890D34 /* coding.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = coding.xcodeproj; path = ../../xcode/coding/coding.xcodeproj; sourceTree = "<group>"; };
@@ -500,6 +520,7 @@
 				91EC17746295E3E7C1CEE230 /* libstorage.a in Frameworks */,
 				051276340D235F1C85CB6D3F /* libterrain.a in Frameworks */,
 				53149D8A7EC40406B27DE7F2 /* libsperr.a in Frameworks */,
+				00DE22FD6CE6EBA89EFAB9FC /* libge0.a in Frameworks */,
 				48264062DB10AC38C0FF75D3 /* libindexer.a in Frameworks */,
 				A5A729A575EA5EDE32E99512 /* libplatform.a in Frameworks */,
 				08A772BFB209454516D7DA36 /* libcoding.a in Frameworks */,
@@ -548,6 +569,8 @@
 				602B96BB7DCA69C0CBE3D37D /* MapDownloader.swift */,
 				F1F33B137DCE6C892844AEF8 /* Navigator.swift */,
 				C90BC05363F2194CE5A67CDB /* NavigationViews.swift */,
+				0C7D8F901CFC5D072820E351 /* WorkoutSession.swift */,
+				04677A8608A521DB21470E9E /* SettingsScreen.swift */,
 				16752FC18FEFF408983B43D2 /* PhoneLink.swift */,
 				5EE29C08F828EA5BFE20B761 /* WatchLibrary.swift */,
 				26858F66DF8624867574B286 /* Info.plist */,
@@ -643,6 +666,7 @@
 				CE54E602BC51DC2D929F9D5A /* storage.xcodeproj */,
 				99FF7987F179FA8B2D344940 /* terrain.xcodeproj */,
 				DF4D8F4A595CCDF952BB82DF /* sperr.xcodeproj */,
+				745E098AED5A0012F2A79174 /* ge0.xcodeproj */,
 				3EBE9015484214B062D70D26 /* indexer.xcodeproj */,
 				844A100D4D049344509709ED /* platform.xcodeproj */,
 				EB83C2B1C499015CA3890D34 /* coding.xcodeproj */,
@@ -726,6 +750,14 @@
 			isa = PBXGroup;
 			children = (
 				054C368A752F7FC47ED8CBA6 /* libsperr.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		DF584CA06E2C35679B5F9399 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				DA13C3312D554E911670D4CD /* libge0.a */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -834,6 +866,7 @@
 				6EEB3168DD51FB154E64DB27 /* PBXTargetDependency */,
 				90AA9BAD202AB4857FA7AF0C /* PBXTargetDependency */,
 				FA06DF7C98176E5CFCD1B51A /* PBXTargetDependency */,
+				198D6337A417045B3BB7C607 /* PBXTargetDependency */,
 				14C4507C856308E8CA9B859F /* PBXTargetDependency */,
 				B85AB7C5DFD14970594B4A5E /* PBXTargetDependency */,
 				C893905EB615023249B418FA /* PBXTargetDependency */,
@@ -966,6 +999,10 @@
 					ProjectRef = DF4D8F4A595CCDF952BB82DF /* sperr.xcodeproj */;
 				},
 				{
+					ProductGroup = DF584CA06E2C35679B5F9399 /* Products */;
+					ProjectRef = 745E098AED5A0012F2A79174 /* ge0.xcodeproj */;
+				},
+				{
 					ProductGroup = 9E75891F943189B257169BF8 /* Products */;
 					ProjectRef = 3EBE9015484214B062D70D26 /* indexer.xcodeproj */;
 				},
@@ -1068,6 +1105,13 @@
 			fileType = archive.ar;
 			path = libsperr.a;
 			remoteRef = 02CB210E784C1BC37E0C1314 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		DA13C3312D554E911670D4CD /* libge0.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = libge0.a;
+			remoteRef = 650B4EF74BF290144B714623 /* PBXContainerItemProxy */;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
 		49779FD736A0371BAD3B2BC1 /* libindexer.a */ = {
@@ -1174,6 +1218,8 @@
 				279B7AD5F85D68BDDF6A0F48 /* MapDownloader.swift in Sources */,
 				628F0EFD00655D41C788AB02 /* Navigator.swift in Sources */,
 				FEA88247147AE62EA48547BA /* NavigationViews.swift in Sources */,
+				586E8CCA5F6015226CC64A89 /* WorkoutSession.swift in Sources */,
+				D32AFDDC859238407FD8DFA0 /* SettingsScreen.swift in Sources */,
 				B4AF059169CE2B171C42CB03 /* PhoneLink.swift in Sources */,
 				6DC8E4AFC93C65F3CC6A776D /* WatchLibrary.swift in Sources */,
 				B3C3BC3952E72E580AC03955 /* WatchProtocol.swift in Sources */,
@@ -1239,6 +1285,11 @@
 			isa = PBXTargetDependency;
 			name = sperr;
 			targetProxy = E4095F96A603249D42E087ED /* PBXContainerItemProxy */;
+		};
+		198D6337A417045B3BB7C607 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = ge0;
+			targetProxy = C2358499513CF4DD1784B05A /* PBXContainerItemProxy */;
 		};
 		14C4507C856308E8CA9B859F /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -1381,6 +1432,7 @@
 			baseConfigurationReference = B0EB0B520F575F8558177443 /* common-debug.xcconfig */;
 			buildSettings = {
 				ALLOW_TARGET_PLATFORM_SPECIALIZATION = NO;
+				CODE_SIGN_ENTITLEMENTS = WatchApp/OMapsWatch.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=watchsimulator*]" = "-";
 				CODE_SIGN_STYLE = Automatic;
@@ -1423,6 +1475,7 @@
 			baseConfigurationReference = 187EA2DF52646DEF168E7B73 /* common-release.xcconfig */;
 			buildSettings = {
 				ALLOW_TARGET_PLATFORM_SPECIALIZATION = NO;
+				CODE_SIGN_ENTITLEMENTS = WatchApp/OMapsWatch.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=watchsimulator*]" = "-";
 				CODE_SIGN_STYLE = Automatic;
