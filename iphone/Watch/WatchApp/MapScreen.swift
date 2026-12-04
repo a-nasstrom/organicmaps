@@ -24,6 +24,7 @@ struct RootScreen: View {
           case .download(let id): DownloadScreen(parentId: id)
           case .trail(let index): TrailScreen(index: index)
           case .routeOverview: RouteOverviewScreen()
+          case .trailChoices: TrailChoicesScreen()
           case .layers: LayersScreen()
           case .settings: SettingsScreen()
           case .routeOptions: RouteOptionsScreen()

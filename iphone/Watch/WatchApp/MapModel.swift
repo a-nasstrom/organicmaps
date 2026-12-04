@@ -370,11 +370,17 @@ final class MapModel: NSObject, ObservableObject {
     updateTracks()
   }
 
-  /// The selected place under a point of the screen: the named object within a fingertip, or the point
-  /// itself when `anyPoint`, as a tap and a long tap on the phone's map select them.
-  func place(atScreenPoint point: CGPoint, anyPoint: Bool) async -> (coordinate: CLLocationCoordinate2D, name: String?)? {
+  /// What is under a point of the screen, as the phone's map finds it for a tap.
+  struct Tap {
+    var coordinate: CLLocationCoordinate2D
+    /// A fingertip around the point.
+    var radiusMeters: Double
+    /// The named object within the fingertip.
+    var place: (coordinate: CLLocationCoordinate2D, name: String)?
+  }
+
+  func tap(atScreenPoint point: CGPoint) async -> Tap? {
     let center = center, zoom = zoom, sizePx = sizePx, scale = scale, core = core
-    // A fingertip around the point.
     let radiusPx = 16 * scale
     return await withCheckedContinuation { continuation in
       queue.async {
@@ -388,12 +394,22 @@ final class MapModel: NSObject, ObservableObject {
                                   sizePx: sizePx)
         let radius = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
           .distance(from: CLLocation(latitude: edge.latitude, longitude: edge.longitude))
-        if let place = map.place(at: coordinate, radiusMeters: radius) {
-          continuation.resume(returning: (place.coordinate, place.name))
-        } else {
-          continuation.resume(returning: anyPoint ? (coordinate, nil) : nil)
-        }
+        let place = map.place(at: coordinate, radiusMeters: radius)
+        continuation.resume(returning: Tap(coordinate: coordinate, radiusMeters: radius,
+                                           place: place.map { ($0.coordinate, $0.name) }))
       }
+    }
+  }
+
+  /// Whether the trails of the kind are drawn on the map now, so that a tap may select one.
+  func showsTrails(of kind: WatchTrailKind) -> Bool {
+    // As drape, the trails are drawn from this zoom.
+    let trailsMinZoom = 12.0
+    guard zoom >= trailsMinZoom - 0.5 else { return false }
+    switch kind {
+    case .foot, .hiking: return showsHikingTrails
+    case .bicycle, .mountainBike: return showsCyclingTrails
+    @unknown default: return false
     }
   }
 

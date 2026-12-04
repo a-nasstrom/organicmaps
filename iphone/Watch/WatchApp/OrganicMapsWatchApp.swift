@@ -58,6 +58,8 @@ enum Screen: Hashable {
   case download(String?)
   /// A trail by its index in the last search.
   case trail(Int)
+  /// The trails under a tap on the map, to pick one.
+  case trailChoices
   /// The built route before the start.
   case routeOverview
   case layers
@@ -226,9 +228,24 @@ final class AppModel: ObservableObject {
   }
 
   /// Selects the named object under the point of the screen, or the point itself for a long tap.
+  /// As the phone's map selects by a tap: the named object, otherwise a trail drawn there (opening its
+  /// screen to follow it, or a choice of them); a long tap selects the point itself otherwise.
   func select(atScreenPoint point: CGPoint, anyPoint: Bool) async {
-    guard let place = await map.place(atScreenPoint: point, anyPoint: anyPoint) else { return }
-    selection = SelectedPlace(name: place.name, coordinate: place.coordinate)
+    guard let tap = await map.tap(atScreenPoint: point) else { return }
+    if let place = tap.place {
+      selection = SelectedPlace(name: place.name, coordinate: place.coordinate)
+      return
+    }
+    if !anyPoint {
+      let found = await navigator.trails(near: tap.coordinate, radiusMeters: tap.radiusMeters)
+        .filter { map.showsTrails(of: $0.kind) }
+      if !found.isEmpty {
+        trails = found
+        path = found.count == 1 ? [.trail(0)] : [.trailChoices]
+      }
+      return
+    }
+    selection = SelectedPlace(name: nil, coordinate: tap.coordinate)
   }
 
   /// The link to share the user's position, as the phone's "Share my location".
@@ -252,6 +269,11 @@ final class AppModel: ObservableObject {
     trails = nil
     let center = map.myLocation?.coordinate ?? map.center
     trails = await navigator.trails(near: center)
+  }
+
+  /// Draws the trail over the map in its color.
+  func highlight(_ trail: WatchTrail) async {
+    await map.highlight(trail: navigator.lines(of: trail), argb: trail.argb)
   }
 
   /// Shows the whole trail on the map in its color.

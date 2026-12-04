@@ -111,10 +111,10 @@ final class Navigator: ObservableObject {
   }
 
   /// Trails of the map data around the point, the nearest first.
-  func trails(near center: CLLocationCoordinate2D) async -> [WatchTrail] {
+  func trails(near center: CLLocationCoordinate2D, radiusMeters: Double = Constants.trailsRadius) async -> [WatchTrail] {
     guard let router else { return [] }
     return await withCheckedContinuation { continuation in
-      queue.async { continuation.resume(returning: router.trails(near: center, radiusMeters: Constants.trailsRadius)) }
+      queue.async { continuation.resume(returning: router.trails(near: center, radiusMeters: radiusMeters)) }
     }
   }
 
