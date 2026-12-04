@@ -103,6 +103,14 @@ See [`libs/wearable/wearable_framework.hpp`](../libs/wearable/wearable_framework
 - **Elevation** (`elevation_profile.*`): the chart of a route or a trail with its ascent, descent and
   lowest and highest points, counted as the phone's `ElevationInfo` does (changes under 5 m are
   noise). Heights come from the `altitudes` section of the maps.
+- **Terrain** (`WearableFramework::RegisterTerrain`, `SetTerrainVisible`): the phone's terrain layer
+  from the same `.twm` files, kept as on the phone in `terrain/<version>/<id>.twm` and read through
+  `terrain::TerrainProvider`. `cpu_render` traces the contour lines with `terrain::TraceIsolines`
+  and the style's `IsolinesStyle`, with their heights as path labels, and draws the hill shading on
+  the CPU (`hillshade.*`): the lighting of drape's terrain shaders at the mesh vertices, with their
+  smoothed normals, interpolated into an image of half the tile size. Both from zoom 11 and not in
+  the vehicle style, as in drape. The maps catalog gives the blocks of each map from
+  `twm_grid.json`, their hashes and their paths on the servers.
 - **Map styles** (`WearableFramework::SetStyle`): the default or the outdoors style, light or dark,
   switched without reloading the classificator, as `Framework::MarkMapStyle` does; the symbols are
   the light or dark ones of the style.
@@ -257,9 +265,9 @@ commit that could be sent upstream on its own:
    cycling layers, localized strings, the phone's navigation screen (the next turn and the one after
    it, what is left, arrival, progress), taps on the wrist before turns, turn hints along tracks and
    trails, a route overview and the elevation profiles of routes and trails, the outdoors style and
-   light, dark or automatic (by the sun) appearance. Left: real-watch testing, app icon,
-   translations of the new strings, contour lines and hill shading from the terrain files (`.twm`,
-   downloaded per map as on the phone: about 49 MB for Carinthia), curved road names, road shields,
+   light, dark or automatic (by the sun) appearance, contour lines and hill shading from the terrain
+   files downloaded per map. Left: real-watch testing, app icon, translations of the new strings,
+   curved road names, road shields,
    symbols along lines, keeping labels out of the clock area, rendering in the background while the
    user drags, a destination picked on the map or by search, a trail picked by tapping it on the
    map, route labels on trails, the subway layer, a workout session to keep guidance running with
@@ -360,3 +368,11 @@ Lendkanalweg in Klagenfurt as a cycling route on the watch: 4.2 km, 17 min, 442-
 positions, the turn panel counted down to the next turn with the turn after it, and the remaining
 time, distance, arrival and progress followed. The outdoors and dark styles switch at once, with the
 dark symbols. Taps on the wrist cannot be felt in the simulator.
+
+### Terrain in the simulator
+
+The terrain of Carinthia, three blocks of 48.7 MB, was downloaded on the watch from the Organic Maps
+servers, checked and shown with the outdoors style: contour lines with their heights and the hill
+shading of the Karawanks. Release build in the Apple Watch Series 12 simulator (the Mac's CPU), the
+map and the terrain warm: the terrain adds 2-3 ms to a tile at zooms 11-16, which takes 0-2 ms
+without it.
