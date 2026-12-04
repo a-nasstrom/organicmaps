@@ -3,8 +3,9 @@
 Architecture and file layout for smartwatch support: Apple Watch first, then Wear OS map support,
 then other watch platforms.
 
-Status: the watchOS app works in the simulator. It shows offline maps with bookmarks and tracks from
-the phone and the hiking and cycling routes of the map data, builds routes on the watch and guides
+Status: the watchOS app works in the simulator, also without the phone. It downloads maps from the
+Organic Maps servers or gets them from the iPhone, shows them with bookmarks and tracks from the phone
+and the hiking and cycling routes of the map data, builds routes on the watch and guides
 along them, routes and trails alike, and mirrors the route and navigation of the iPhone app (roadmap
 steps 3 and 4). Paths marked _planned_ do not exist yet.
 
@@ -83,6 +84,12 @@ See [`libs/wearable/wearable_framework.hpp`](../libs/wearable/wearable_framework
   `RelationTrackBuilder` from `libs/map`, also across neighbour maps. Following a trail uses the
   track guidance below. `cpu_render` draws these routes over their roads as drape does: their
   roads take the outdoors rules and get a stripe per route color.
+- **Maps catalog** (`maps_catalog.*`): the maps the watch downloads by itself, from the
+  `countries.json` of the app's data version: the tree with localized names
+  (`data/countries-strings`), sizes and BLAKE3 hashes, the map covering a point, a search, the file
+  paths on the servers (`downloader::GetFileDownloadUrl`) and the server list from the meta server
+  with the built-in fallback, as the main apps get them. `storage::Storage` is not used: its queue,
+  terrain and diffs are not needed on the watch.
 - **Guidance** (`route_follower.*`): `routing::Route::MoveIterator` with GPS positions gives the
   nearest turn, its distance, the street and what is left. A track becomes a route without turns
   (`MakeTrackRoute`), so following a saved track uses the same guidance.
@@ -117,6 +124,13 @@ both apps: a dictionary with a protocol version, a kind and a binary property li
 | A list sent from the phone ("Send to Apple Watch" in its menu, also for imported GPX) | phone -> watch | message when the watch app is open, user info delivered when it opens otherwise; a file when bigger than 60 KB |
 | Map files | watch asks | `transferFile` of the phone's `.mwm` |
 
+Maps can also be downloaded by the watch itself (Maps -> Download), so the watch works without the
+phone: a background `URLSession` in `iphone/Watch/WatchApp/MapDownloader.swift` over the watch's
+Wi-Fi or LTE, or through the iPhone when the system routes it there. A download goes on while the app
+is in the background, the file is checked against the catalog's size and hash before it is
+installed, and the next server is tried when one fails. WorldCoasts comes with the first map; maps
+older than the app's data version get an update button.
+
 Routes and tracks are simplified to about a meter and sent as 32-bit floats: a 7 km walking route is
 about 1 KB. Maps are sent once and again only when the user updates them. The watch app is embedded
 in the iPhone app (`Watch/` in its bundle), as App Store distribution requires; WatchConnectivity
@@ -139,6 +153,7 @@ libs/wearable/                       NEW  watch application facade
   user_layer.{hpp,cpp}                    route, tracks and bookmarks projected to a frame
   route_builder.{hpp,cpp}                 routing on the watch with IndexRouter
   route_follower.{hpp,cpp}                guidance along a route or a track
+  maps_catalog.{hpp,cpp}                  maps to download: countries tree, names, hashes, servers
   wearable_tests/                         unit tests
   watch_core_bench/                       feasibility benchmark (step 1)
 
@@ -232,8 +247,10 @@ commit that could be sent upstream on its own:
    drags, a destination picked on the map or by search, a trail picked by tapping it on the map,
    route labels on trails, haptics on turns, a workout session to keep guidance running with the screen off.
 4. Phone link on iOS. Done: the phone's route and navigation on the watch, maps, bookmarks and
-   tracks sent on request, a list or an imported GPX sent from the phone. Left: map transfer checked on a real watch (it does not complete in the
-   simulator, see below), transfer progress, map updates, downloading maps on the watch directly.
+   tracks sent on request, a list or an imported GPX sent from the phone, maps downloaded by the
+   watch itself with updates. Left: map transfer from the phone checked on a real watch (it does not
+   complete in the simulator, see below), its progress, a background download checked on a real
+   watch.
 5. Wear OS map using the same core; then phone-rendered tiles for vendor watches.
 
 ## Feasibility results
@@ -311,3 +328,9 @@ Bluetooth link of about 130 KB/s and queue everything behind a file transfer: af
 transfer started, messages waited 16 minutes. The watch's `wcd` then received the file but never
 passed it to the app, so map transfer has to be checked on a real watch. Until then maps are copied
 to the simulator with `iphone/Watch/scripts/copy_maps_to_simulator.sh`.
+
+### Maps downloaded on the watch
+
+In the simulator (the Mac's network), Austria_Carinthia (57.6 MB) was found by its Russian name,
+downloaded from the Organic Maps servers, checked and shown in seconds, with its trails nearby. The
+catalog's names, `data/countries-strings` for 42 languages, add 5.3 MB to the watch app.
