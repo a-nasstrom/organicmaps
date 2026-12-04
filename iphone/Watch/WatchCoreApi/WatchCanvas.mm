@@ -169,6 +169,29 @@ void SetFillColor(CGContextRef context, cpu_render::ColorArgb color)
   CGContextSetRGBFillColor(context, Channel(color, 16), Channel(color, 8), Channel(color, 0), Channel(color, 24));
 }
 
+// Scaled over the whole tile, smoothly: the shading has a pixel per several tile pixels.
+void DrawShade(CGContextRef context, cpu_render::ShadePrimitive const & shade, uint32_t tileSizePx)
+{
+  CGColorSpaceRef const space = CGColorSpaceCreateDeviceRGB();
+  CFDataRef const data = CFDataCreate(nullptr, shade.m_rgba.data(), static_cast<CFIndex>(shade.m_rgba.size()));
+  CGDataProviderRef const provider = CGDataProviderCreateWithCFData(data);
+  CGImageRef const image =
+      CGImageCreate(shade.m_width, shade.m_height, 8, 32, shade.m_width * 4, space,
+                    kCGImageAlphaPremultipliedLast | static_cast<uint32_t>(kCGBitmapByteOrderDefault), provider,
+                    nullptr, true /* shouldInterpolate */, kCGRenderingIntentDefault);
+  CGContextSaveGState(context);
+  // The tile context is flipped; images are drawn with their first row at the top otherwise.
+  CGContextTranslateCTM(context, 0, tileSizePx);
+  CGContextScaleCTM(context, 1, -1);
+  CGContextSetInterpolationQuality(context, kCGInterpolationHigh);
+  CGContextDrawImage(context, CGRectMake(0, 0, tileSizePx, tileSizePx), image);
+  CGContextRestoreGState(context);
+  CGImageRelease(image);
+  CGDataProviderRelease(provider);
+  CFRelease(data);
+  CGColorSpaceRelease(space);
+}
+
 CGImageRef CreateTileImage(cpu_render::DisplayList const & list)
 {
   CGContextRef const context = CreateFlippedContext(list.m_tileSizePx, list.m_tileSizePx);
@@ -177,8 +200,10 @@ CGImageRef CreateTileImage(cpu_render::DisplayList const & list)
   for (auto const & primitive : list.m_geometry)
     if (auto const * area = std::get_if<cpu_render::AreaPrimitive>(&primitive))
       DrawArea(context, *area);
+    else if (auto const * line = std::get_if<cpu_render::LinePrimitive>(&primitive))
+      DrawLine(context, *line);
     else
-      DrawLine(context, std::get<cpu_render::LinePrimitive>(primitive));
+      DrawShade(context, std::get<cpu_render::ShadePrimitive>(primitive), list.m_tileSizePx);
   CGImageRef const image = CGBitmapContextCreateImage(context);
   CGContextRelease(context);
   return image;

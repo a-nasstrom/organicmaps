@@ -14,7 +14,8 @@ It runs without the phone once maps are on the watch.
     iPhone, shown or hidden per list; for a bookmark, a route there on foot, by bike or by car; for a
     track, guidance along it; trails nearby (hiking, walking and cycling routes of the map data) to
     view, with their elevation profile, or follow; map styles and layers: the outdoors style, the
-    hiking and cycling routes, light, dark or automatic (by the sun) appearance; stop navigation.
+    hiking and cycling routes, the terrain (contour lines and hill shading, its files downloaded per
+    map), light, dark or automatic (by the sun) appearance; stop navigation.
   - Navigation, as on the phone: the route preview with its length and ascent and an overview with
     the time, arrival and elevation profile; then the next turn, its distance and street, the turn
     after it, what is left with the arrival and progress, and taps on the wrist before turns.

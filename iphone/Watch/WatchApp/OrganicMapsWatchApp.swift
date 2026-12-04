@@ -99,6 +99,9 @@ final class AppModel: ObservableObject {
       guard let self else { return }
       map.installMap(from: url, id: id) { [weak self] in self?.library.reloadMaps() }
     }
+    downloader.onTerrainDownloaded = { [weak self] url, block in
+      self?.map.installTerrain(from: url, block: block)
+    }
     Task { [weak self] in
       guard let self else { return }
       catalogVersion = await downloader.dataVersion
@@ -138,6 +141,29 @@ final class AppModel: ObservableObject {
       downloader.download(worldCoasts)
     }
     downloader.download(node.nodeId)
+    // As the phone, the terrain comes with the map; only when it is shown, to save the watch's storage.
+    if map.showsTerrain {
+      Task { await downloader.download(terrain: missingTerrain(of: [node.nodeId])) }
+    }
+  }
+
+  /// The terrain blocks of the maps that are not on the watch.
+  func missingTerrain(of mapIds: [String]) async -> [WatchTerrainBlock] {
+    await downloader.terrainBlocks(of: mapIds).filter {
+      !FileManager.default.fileExists(atPath: WatchLibrary.terrainDirectory.appendingPathComponent($0.localPath).path)
+    }
+  }
+
+  /// The maps on the watch with terrain to download, each with its missing blocks.
+  func mapsMissingTerrain() async -> [(map: WatchLibrary.LocalMap, blocks: [WatchTerrainBlock])] {
+    var result = [(map: WatchLibrary.LocalMap, blocks: [WatchTerrainBlock])]()
+    for map in library.maps {
+      let blocks = await missingTerrain(of: [map.id])
+      if !blocks.isEmpty {
+        result.append((map, blocks))
+      }
+    }
+    return result
   }
 
   /// A map on the watch older than the downloadable one.
@@ -165,8 +191,17 @@ final class AppModel: ObservableObject {
     }
   }
 
+  /// Deletes the map with the terrain no other map on the watch needs.
   func deleteMap(_ map: WatchLibrary.LocalMap) {
     self.map.deleteMap(map.url) { [weak self] in self?.library.reloadMaps() }
+    let others = library.maps.map(\.id).filter { $0 != map.id }
+    Task {
+      let kept = await Set(downloader.terrainBlocks(of: others).map(\.blockId))
+      let blocks = await downloader.terrainBlocks(of: [map.id]).filter { !kept.contains($0.blockId) }
+      if !blocks.isEmpty {
+        self.map.deleteTerrain(blocks)
+      }
+    }
   }
 
   /// Closes the screens and builds a route from the user's position.

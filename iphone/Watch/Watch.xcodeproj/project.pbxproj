@@ -21,6 +21,7 @@
 		E5849D8918BAB4FA8BE870ED /* MWMWatchMapsCatalog.mm in Sources */ = {isa = PBXBuildFile; fileRef = 4CADE5C40703147EC21D7447 /* MWMWatchMapsCatalog.mm */; };
 		58A0D748ED673D40D126E7DA /* MWMWatchRouter.mm in Sources */ = {isa = PBXBuildFile; fileRef = 8FC8B0C1AA82AC9ABF5EF37B /* MWMWatchRouter.mm */; };
 		B45AB05CA3223A2AB1A2AE81 /* WatchCanvas.mm in Sources */ = {isa = PBXBuildFile; fileRef = D56DEEFBAFDC9E9BC5D8D28F /* WatchCanvas.mm */; };
+		6F1997B458CB01DD3BAA0D38 /* hillshade.cpp in Sources */ = {isa = PBXBuildFile; fileRef = F8686ED3F87A59A73FFECBC1 /* hillshade.cpp */; };
 		FE21DFA13957C75CA988BB1C /* overlay_placer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B0934CD0BD45D7E60E1869C3 /* overlay_placer.cpp */; };
 		9C58D6835BFCA13D52131A02 /* tile_renderer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AA9DF9E974505D7913201D41 /* tile_renderer.cpp */; };
 		18A214B6610EF6DC912A6283 /* elevation_profile.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 936AABA565CAEBD72D350246 /* elevation_profile.cpp */; };
@@ -39,6 +40,7 @@
 		070645AA46F7F0A2AC7D923A /* drules_outdoors.bin in Resources */ = {isa = PBXBuildFile; fileRef = CBB3E01206EC7DA93FC5EAFA /* drules_outdoors.bin */; };
 		455866E14F841C0BE0D0AE61 /* countries.json in Resources */ = {isa = PBXBuildFile; fileRef = 7283DDBD0059181DF6D12AEA /* countries.json */; };
 		B3F15A267E2ABD4BEF2341A5 /* packed_polygons.bin in Resources */ = {isa = PBXBuildFile; fileRef = 461C9CDB2BAB9154CA6D7D89 /* packed_polygons.bin */; };
+		50FA061D43AFF8BA37D4548A /* twm_grid.json in Resources */ = {isa = PBXBuildFile; fileRef = 9E70058868EA8F7E55268968 /* twm_grid.json */; };
 		D67C9D95E21624A9AC8F8101 /* icudt78l.dat in Resources */ = {isa = PBXBuildFile; fileRef = 0CB6BA6078E0932EEF76FF49 /* icudt78l.dat */; };
 		CA3B101E464065452120BC87 /* countries-strings in Resources */ = {isa = PBXBuildFile; fileRef = 457324066321B2CF970BA103 /* countries-strings */; };
 		D525A8796A6885B4508C9410 /* light in Copy Symbols */ = {isa = PBXBuildFile; fileRef = 1907A850393D8332848FEFC0 /* light */; };
@@ -49,6 +51,8 @@
 		18E04DFF6D93825BBD82B431 /* libtransit.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 6A2F12BA648A6D2767934FB6 /* libtransit.a */; };
 		AB146202A4EBFFB7FC880468 /* libopening_hours.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 38F39A312AA8F8458F725F17 /* libopening_hours.a */; };
 		91EC17746295E3E7C1CEE230 /* libstorage.a in Frameworks */ = {isa = PBXBuildFile; fileRef = EE74E5F68C2960A49DDFAAD1 /* libstorage.a */; };
+		051276340D235F1C85CB6D3F /* libterrain.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 4AF72B1AF329DC7039250C54 /* libterrain.a */; };
+		53149D8A7EC40406B27DE7F2 /* libsperr.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 054C368A752F7FC47ED8CBA6 /* libsperr.a */; };
 		48264062DB10AC38C0FF75D3 /* libindexer.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 49779FD736A0371BAD3B2BC1 /* libindexer.a */; };
 		A5A729A575EA5EDE32E99512 /* libplatform.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 0E7E3644788DA241AFE49F05 /* libplatform.a */; };
 		08A772BFB209454516D7DA36 /* libcoding.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 06769AE285915FCA0561CA63 /* libcoding.a */; };
@@ -147,6 +151,34 @@
 			proxyType = 2;
 			remoteGlobalIDString = 675342E01A3F59EF00A0A8C3;
 			remoteInfo = storage;
+		};
+		049577C40F1A689602E7B49D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 99FF7987F179FA8B2D344940 /* terrain.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = E92958DD6C300B3F8760BF23;
+			remoteInfo = terrain;
+		};
+		C15090D6DCBA4E89D1337CA5 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 99FF7987F179FA8B2D344940 /* terrain.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 1A8B68C843B6A8BE003B622A;
+			remoteInfo = terrain;
+		};
+		E4095F96A603249D42E087ED /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = DF4D8F4A595CCDF952BB82DF /* sperr.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = 6AE7ED5FA1616B0E02BBE603;
+			remoteInfo = sperr;
+		};
+		02CB210E784C1BC37E0C1314 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = DF4D8F4A595CCDF952BB82DF /* sperr.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 2858AEBD6D8014A8528922F2;
+			remoteInfo = sperr;
 		};
 		EFB5070C753AAAD94FD22B00 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -340,6 +372,8 @@
 		7806F138C2948A0029C2B243 /* WatchCanvas.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = WatchCanvas.hpp; sourceTree = "<group>"; };
 		D56DEEFBAFDC9E9BC5D8D28F /* WatchCanvas.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WatchCanvas.mm; sourceTree = "<group>"; };
 		8BADA8EFA824A690BBF07523 /* display_list.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = display_list.hpp; path = ../../libs/cpu_render/display_list.hpp; sourceTree = "<group>"; };
+		F8686ED3F87A59A73FFECBC1 /* hillshade.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = hillshade.cpp; path = ../../libs/cpu_render/hillshade.cpp; sourceTree = "<group>"; };
+		3720FDE2AC5AD904DE8C3260 /* hillshade.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = hillshade.hpp; path = ../../libs/cpu_render/hillshade.hpp; sourceTree = "<group>"; };
 		B0934CD0BD45D7E60E1869C3 /* overlay_placer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = overlay_placer.cpp; path = ../../libs/cpu_render/overlay_placer.cpp; sourceTree = "<group>"; };
 		B6D5D1BA6EDB6271D08DAA67 /* overlay_placer.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = overlay_placer.hpp; path = ../../libs/cpu_render/overlay_placer.hpp; sourceTree = "<group>"; };
 		AA9DF9E974505D7913201D41 /* tile_renderer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = tile_renderer.cpp; path = ../../libs/cpu_render/tile_renderer.cpp; sourceTree = "<group>"; };
@@ -369,6 +403,7 @@
 		CBB3E01206EC7DA93FC5EAFA /* drules_outdoors.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; name = drules_outdoors.bin; path = ../../data/drules_outdoors.bin; sourceTree = "<group>"; };
 		7283DDBD0059181DF6D12AEA /* countries.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = countries.json; path = ../../data/countries.json; sourceTree = "<group>"; };
 		461C9CDB2BAB9154CA6D7D89 /* packed_polygons.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; name = packed_polygons.bin; path = ../../data/packed_polygons.bin; sourceTree = "<group>"; };
+		9E70058868EA8F7E55268968 /* twm_grid.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = twm_grid.json; path = ../../data/twm_grid.json; sourceTree = "<group>"; };
 		0CB6BA6078E0932EEF76FF49 /* icudt78l.dat */ = {isa = PBXFileReference; lastKnownFileType = file; name = icudt78l.dat; path = ../../data/icudt78l.dat; sourceTree = "<group>"; };
 		457324066321B2CF970BA103 /* countries-strings */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "countries-strings"; path = "../../data/countries-strings"; sourceTree = "<group>"; };
 		1907A850393D8332848FEFC0 /* light */ = {isa = PBXFileReference; lastKnownFileType = folder; name = light; path = ../../data/symbols/xhdpi/light; sourceTree = "<group>"; };
@@ -379,6 +414,8 @@
 		B114574FB74938EE22354F63 /* transit.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = transit.xcodeproj; path = ../../xcode/transit/transit.xcodeproj; sourceTree = "<group>"; };
 		712EB0973EDF41ACC0EDFD7F /* opening_hours.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = opening_hours.xcodeproj; path = ../../xcode/opening_hours/opening_hours.xcodeproj; sourceTree = "<group>"; };
 		CE54E602BC51DC2D929F9D5A /* storage.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = storage.xcodeproj; path = ../../xcode/storage/storage.xcodeproj; sourceTree = "<group>"; };
+		99FF7987F179FA8B2D344940 /* terrain.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = terrain.xcodeproj; path = ../../xcode/terrain/terrain.xcodeproj; sourceTree = "<group>"; };
+		DF4D8F4A595CCDF952BB82DF /* sperr.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = sperr.xcodeproj; path = ../../xcode/sperr/sperr.xcodeproj; sourceTree = "<group>"; };
 		3EBE9015484214B062D70D26 /* indexer.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = indexer.xcodeproj; path = ../../xcode/indexer/indexer.xcodeproj; sourceTree = "<group>"; };
 		844A100D4D049344509709ED /* platform.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = platform.xcodeproj; path = ../../xcode/platform/platform.xcodeproj; sourceTree = "<group>"; };
 		EB83C2B1C499015CA3890D34 /* coding.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = coding.xcodeproj; path = ../../xcode/coding/coding.xcodeproj; sourceTree = "<group>"; };
@@ -461,6 +498,8 @@
 				18E04DFF6D93825BBD82B431 /* libtransit.a in Frameworks */,
 				AB146202A4EBFFB7FC880468 /* libopening_hours.a in Frameworks */,
 				91EC17746295E3E7C1CEE230 /* libstorage.a in Frameworks */,
+				051276340D235F1C85CB6D3F /* libterrain.a in Frameworks */,
+				53149D8A7EC40406B27DE7F2 /* libsperr.a in Frameworks */,
 				48264062DB10AC38C0FF75D3 /* libindexer.a in Frameworks */,
 				A5A729A575EA5EDE32E99512 /* libplatform.a in Frameworks */,
 				08A772BFB209454516D7DA36 /* libcoding.a in Frameworks */,
@@ -546,6 +585,8 @@
 			isa = PBXGroup;
 			children = (
 				8BADA8EFA824A690BBF07523 /* display_list.hpp */,
+				F8686ED3F87A59A73FFECBC1 /* hillshade.cpp */,
+				3720FDE2AC5AD904DE8C3260 /* hillshade.hpp */,
 				B0934CD0BD45D7E60E1869C3 /* overlay_placer.cpp */,
 				B6D5D1BA6EDB6271D08DAA67 /* overlay_placer.hpp */,
 				AA9DF9E974505D7913201D41 /* tile_renderer.cpp */,
@@ -582,6 +623,7 @@
 				CBB3E01206EC7DA93FC5EAFA /* drules_outdoors.bin */,
 				7283DDBD0059181DF6D12AEA /* countries.json */,
 				461C9CDB2BAB9154CA6D7D89 /* packed_polygons.bin */,
+				9E70058868EA8F7E55268968 /* twm_grid.json */,
 				0CB6BA6078E0932EEF76FF49 /* icudt78l.dat */,
 				457324066321B2CF970BA103 /* countries-strings */,
 				1907A850393D8332848FEFC0 /* light */,
@@ -599,6 +641,8 @@
 				B114574FB74938EE22354F63 /* transit.xcodeproj */,
 				712EB0973EDF41ACC0EDFD7F /* opening_hours.xcodeproj */,
 				CE54E602BC51DC2D929F9D5A /* storage.xcodeproj */,
+				99FF7987F179FA8B2D344940 /* terrain.xcodeproj */,
+				DF4D8F4A595CCDF952BB82DF /* sperr.xcodeproj */,
 				3EBE9015484214B062D70D26 /* indexer.xcodeproj */,
 				844A100D4D049344509709ED /* platform.xcodeproj */,
 				EB83C2B1C499015CA3890D34 /* coding.xcodeproj */,
@@ -666,6 +710,22 @@
 			isa = PBXGroup;
 			children = (
 				EE74E5F68C2960A49DDFAAD1 /* libstorage.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		237C403731D7078F0B37E188 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				4AF72B1AF329DC7039250C54 /* libterrain.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		45F26B204B204A3CD9696675 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				054C368A752F7FC47ED8CBA6 /* libsperr.a */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -772,6 +832,8 @@
 				6455AC75E307D952CDB2A349 /* PBXTargetDependency */,
 				9EC390C9D2E7CC1F67A653CC /* PBXTargetDependency */,
 				6EEB3168DD51FB154E64DB27 /* PBXTargetDependency */,
+				90AA9BAD202AB4857FA7AF0C /* PBXTargetDependency */,
+				FA06DF7C98176E5CFCD1B51A /* PBXTargetDependency */,
 				14C4507C856308E8CA9B859F /* PBXTargetDependency */,
 				B85AB7C5DFD14970594B4A5E /* PBXTargetDependency */,
 				C893905EB615023249B418FA /* PBXTargetDependency */,
@@ -896,6 +958,14 @@
 					ProjectRef = CE54E602BC51DC2D929F9D5A /* storage.xcodeproj */;
 				},
 				{
+					ProductGroup = 237C403731D7078F0B37E188 /* Products */;
+					ProjectRef = 99FF7987F179FA8B2D344940 /* terrain.xcodeproj */;
+				},
+				{
+					ProductGroup = 45F26B204B204A3CD9696675 /* Products */;
+					ProjectRef = DF4D8F4A595CCDF952BB82DF /* sperr.xcodeproj */;
+				},
+				{
 					ProductGroup = 9E75891F943189B257169BF8 /* Products */;
 					ProjectRef = 3EBE9015484214B062D70D26 /* indexer.xcodeproj */;
 				},
@@ -986,6 +1056,20 @@
 			remoteRef = F4BC9D45C5A39E30808E5DBD /* PBXContainerItemProxy */;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
+		4AF72B1AF329DC7039250C54 /* libterrain.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = libterrain.a;
+			remoteRef = C15090D6DCBA4E89D1337CA5 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		054C368A752F7FC47ED8CBA6 /* libsperr.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = libsperr.a;
+			remoteRef = 02CB210E784C1BC37E0C1314 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
 		49779FD736A0371BAD3B2BC1 /* libindexer.a */ = {
 			isa = PBXReferenceProxy;
 			fileType = archive.ar;
@@ -1069,6 +1153,7 @@
 				070645AA46F7F0A2AC7D923A /* drules_outdoors.bin in Resources */,
 				455866E14F841C0BE0D0AE61 /* countries.json in Resources */,
 				B3F15A267E2ABD4BEF2341A5 /* packed_polygons.bin in Resources */,
+				50FA061D43AFF8BA37D4548A /* twm_grid.json in Resources */,
 				D67C9D95E21624A9AC8F8101 /* icudt78l.dat in Resources */,
 				CA3B101E464065452120BC87 /* countries-strings in Resources */,
 				0476FDD7488004A576F897D9 /* Localizable.strings in Resources */,
@@ -1096,6 +1181,7 @@
 				E5849D8918BAB4FA8BE870ED /* MWMWatchMapsCatalog.mm in Sources */,
 				58A0D748ED673D40D126E7DA /* MWMWatchRouter.mm in Sources */,
 				B45AB05CA3223A2AB1A2AE81 /* WatchCanvas.mm in Sources */,
+				6F1997B458CB01DD3BAA0D38 /* hillshade.cpp in Sources */,
 				FE21DFA13957C75CA988BB1C /* overlay_placer.cpp in Sources */,
 				9C58D6835BFCA13D52131A02 /* tile_renderer.cpp in Sources */,
 				18A214B6610EF6DC912A6283 /* elevation_profile.cpp in Sources */,
@@ -1143,6 +1229,16 @@
 			isa = PBXTargetDependency;
 			name = storage;
 			targetProxy = 9D8FADBB54C8EFE529B616DE /* PBXContainerItemProxy */;
+		};
+		90AA9BAD202AB4857FA7AF0C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = terrain;
+			targetProxy = 049577C40F1A689602E7B49D /* PBXContainerItemProxy */;
+		};
+		FA06DF7C98176E5CFCD1B51A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = sperr;
+			targetProxy = E4095F96A603249D42E087ED /* PBXContainerItemProxy */;
 		};
 		14C4507C856308E8CA9B859F /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;

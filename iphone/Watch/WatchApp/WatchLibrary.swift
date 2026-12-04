@@ -28,6 +28,8 @@ final class WatchLibrary: ObservableObject {
   @Published private(set) var collections: [Collection] = []
 
   static let mapsDirectory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+  /// Terrain files for contour lines and hill shading, in "<version>/<id>.twm" as on the phone.
+  nonisolated static let terrainDirectory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("terrain", isDirectory: true)
   private let bookmarksDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     .appendingPathComponent(Constants.bookmarksDirectory, isDirectory: true)
   private let logger = Logger(subsystem: "app.organicmaps.watch", category: "library")
@@ -60,8 +62,11 @@ final class WatchLibrary: ObservableObject {
     reloadMaps()
   }
 
-  /// The name of a map on the watch or being downloaded.
+  /// The name of a map on the watch or being downloaded, or of a terrain block being downloaded.
   func name(of id: String) -> String {
+    if id.hasPrefix(MapDownloader.terrainPrefix) {
+      return "\(L("watch_terrain")) \(id.dropFirst(MapDownloader.terrainPrefix.count))"
+    }
     let names = UserDefaults.standard.dictionary(forKey: Constants.mapNamesKey) as? [String: String] ?? [:]
     return names[id] ?? id
   }

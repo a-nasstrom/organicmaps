@@ -64,6 +64,12 @@ NS_SWIFT_SENDABLE
 
 /// Hiking and cycling routes of the map data drawn over their roads.
 - (void)setTrailsHiking:(BOOL)hiking cycling:(BOOL)cycling NS_SWIFT_NAME(setTrails(hiking:cycling:));
+/// Terrain files kept as on the phone, in "<directory>/<version>/<id>.twm"; returns the blocks registered.
+- (NSInteger)registerTerrainInDirectory:(NSString *)directory NS_SWIFT_NAME(registerTerrain(inDirectory:));
+/// Forgets the blocks so that their files can be deleted.
+- (void)deregisterTerrain:(NSArray<NSString *> *)blockIds NS_SWIFT_NAME(deregisterTerrain(_:));
+/// Contour lines and hill shading from the terrain files, as the phone's terrain layer.
+- (void)setTerrainVisible:(BOOL)visible NS_SWIFT_NAME(setTerrain(visible:));
 /// The default or the outdoors style, light or dark, as the phone's map styles.
 - (void)setStyleOutdoors:(BOOL)outdoors dark:(BOOL)dark NS_SWIFT_NAME(setStyle(outdoors:dark:));
 /// Whether the sun is down there now, for the automatic dark style.

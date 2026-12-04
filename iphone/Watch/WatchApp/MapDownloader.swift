@@ -22,10 +22,15 @@ final class MapDownloader: NSObject, ObservableObject {
     static let metaTimeout: TimeInterval = 10
   }
 
-  /// Maps being downloaded or that failed, by id.
+  /// Download ids of terrain blocks: the prefix and the block id, like "terrain/N45E012".
+  nonisolated static let terrainPrefix = "terrain/"
+
+  /// Maps and terrain blocks being downloaded or that failed, by download id.
   @Published private(set) var states: [String: State] = [:]
   /// A downloaded and checked map file, by id, to install.
   var onDownloaded: ((URL, String) -> Void)?
+  /// A downloaded and checked terrain file, to install.
+  var onTerrainDownloaded: ((URL, WatchTerrainBlock) -> Void)?
 
   /// Catalog work and hash checks run here.
   private let queue = DispatchQueue(label: "app.organicmaps.watch.catalog", qos: .userInitiated)
@@ -86,6 +91,18 @@ final class MapDownloader: NSObject, ObservableObject {
     await withCatalog { $0.map(id: id) }
   }
 
+  /// The terrain blocks of the maps, each once.
+  func terrainBlocks(of mapIds: [String]) async -> [WatchTerrainBlock] {
+    await withCatalog { catalog in
+      var seen = Set<String>()
+      return mapIds.flatMap { catalog.terrainBlocks(of: $0) }.filter { seen.insert($0.blockId).inserted }
+    }
+  }
+
+  static func terrainId(_ block: WatchTerrainBlock) -> String {
+    terrainPrefix + block.blockId
+  }
+
   /// The language of the map names, like "ru" or "pt_BR".
   private static var locale: String {
     (Bundle.main.preferredLocalizations.first ?? "en").replacingOccurrences(of: "-", with: "_")
@@ -93,6 +110,12 @@ final class MapDownloader: NSObject, ObservableObject {
 
   // MARK: - Downloads
 
+  /// Terrain blocks for contour lines and hill shading, as the phone downloads them with maps.
+  func download(terrain blocks: [WatchTerrainBlock]) {
+    blocks.forEach { download(Self.terrainId($0)) }
+  }
+
+  /// A map, or a terrain block by its download id.
   func download(_ id: String) {
     guard states[id] == nil || states[id] == .failed else { return }
     states[id] = .downloading(progress: 0)
@@ -114,8 +137,11 @@ final class MapDownloader: NSObject, ObservableObject {
       states[id] = .failed
       return
     }
-    let path = await withCatalog { $0.fileUrl(of: id) }
-    guard let url = URL(string: servers[index] + path) else {
+    let path = await withCatalog { catalog in
+      id.hasPrefix(Self.terrainPrefix) ? catalog.terrainBlock(id: String(id.dropFirst(Self.terrainPrefix.count)))?.fileUrl
+        : catalog.fileUrl(of: id)
+    }
+    guard let path, let url = URL(string: servers[index] + path) else {
       states[id] = .failed
       return
     }
@@ -155,11 +181,23 @@ final class MapDownloader: NSObject, ObservableObject {
     states[id] = .checking
     Task {
       let path = file.path
-      let isValid = await withCatalog { $0.check(file: path, map: id) }
+      let block = id.hasPrefix(Self.terrainPrefix)
+        ? await withCatalog { $0.terrainBlock(id: String(id.dropFirst(Self.terrainPrefix.count))) } : nil
+      let isValid = await withCatalog { catalog in
+        if let block {
+          catalog.check(terrainFile: path, block: block)
+        } else {
+          catalog.check(file: path, map: id)
+        }
+      }
       guard states[id] == .checking else { return }
       if isValid {
         states[id] = nil
-        onDownloaded?(file, id)
+        if let block {
+          onTerrainDownloaded?(file, block)
+        } else {
+          onDownloaded?(file, id)
+        }
       } else {
         try? FileManager.default.removeItem(at: file)
         retry(id)
@@ -211,7 +249,7 @@ extension MapDownloader: URLSessionDownloadDelegate {
     if (downloadTask.response as? HTTPURLResponse)?.statusCode == 200 {
       let directory = FileManager.default.temporaryDirectory
         .appendingPathComponent(Constants.downloadsDirectory, isDirectory: true)
-      let url = directory.appendingPathComponent(id).appendingPathExtension("mwm")
+      let url = directory.appendingPathComponent(id.replacingOccurrences(of: "/", with: "_")).appendingPathExtension("tmp")
       do {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try? FileManager.default.removeItem(at: url)

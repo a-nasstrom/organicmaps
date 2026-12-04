@@ -25,6 +25,37 @@
 
 @end
 
+@interface MWMWatchTerrainBlock ()
+@property(nonatomic, readonly) wearable::MapsCatalog::TerrainBlock const & block;
+@end
+
+@implementation MWMWatchTerrainBlock
+{
+  wearable::MapsCatalog::TerrainBlock _block;
+}
+
+- (instancetype)initWithBlock:(wearable::MapsCatalog::TerrainBlock const &)block
+{
+  self = [super init];
+  if (self)
+  {
+    _block = block;
+    _blockId = @(block.m_id.c_str());
+    _version = block.m_version;
+    _sizeBytes = static_cast<int64_t>(block.m_sizeBytes);
+    _fileUrl = @(wearable::MapsCatalog::GetTerrainFileUrl(block).c_str());
+    _localPath = @(wearable::MapsCatalog::GetTerrainLocalPath(block).c_str());
+  }
+  return self;
+}
+
+- (wearable::MapsCatalog::TerrainBlock const &)block
+{
+  return _block;
+}
+
+@end
+
 namespace
 {
 NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node> const & nodes)
@@ -98,6 +129,25 @@ NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node
 - (BOOL)checkFile:(NSString *)path ofMap:(NSString *)mapId
 {
   return _catalog->CheckFile(mapId.UTF8String, path.UTF8String);
+}
+
+- (NSArray<MWMWatchTerrainBlock *> *)terrainBlocksOf:(NSString *)mapId
+{
+  NSMutableArray<MWMWatchTerrainBlock *> * blocks = [NSMutableArray array];
+  for (auto const & block : _catalog->GetTerrainBlocks(mapId.UTF8String))
+    [blocks addObject:[[MWMWatchTerrainBlock alloc] initWithBlock:block]];
+  return blocks;
+}
+
+- (MWMWatchTerrainBlock *)terrainBlockWithId:(NSString *)blockId
+{
+  auto const block = _catalog->GetTerrainBlock(blockId.UTF8String);
+  return block ? [[MWMWatchTerrainBlock alloc] initWithBlock:*block] : nil;
+}
+
+- (BOOL)checkTerrainFile:(NSString *)path block:(MWMWatchTerrainBlock *)block
+{
+  return _catalog->CheckTerrainFile(block.block, path.UTF8String);
 }
 
 @end

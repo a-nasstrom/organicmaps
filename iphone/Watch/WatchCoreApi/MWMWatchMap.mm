@@ -254,6 +254,28 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   [self clearTileImages];
 }
 
+- (NSInteger)registerTerrainInDirectory:(NSString *)directory
+{
+  size_t const count = _framework->RegisterTerrain(directory.UTF8String);
+  [self clearTileImages];
+  return static_cast<NSInteger>(count);
+}
+
+- (void)deregisterTerrain:(NSArray<NSString *> *)blockIds
+{
+  std::vector<std::string> ids;
+  for (NSString * blockId in blockIds)
+    ids.emplace_back(blockId.UTF8String);
+  _framework->DeregisterTerrain(ids);
+  [self clearTileImages];
+}
+
+- (void)setTerrainVisible:(BOOL)visible
+{
+  _framework->SetTerrainVisible(visible);
+  [self clearTileImages];
+}
+
 - (void)setStyleOutdoors:(BOOL)outdoors dark:(BOOL)dark
 {
   MapStyle const style = outdoors ? (dark ? MapStyleOutdoorsDark : MapStyleOutdoorsLight)

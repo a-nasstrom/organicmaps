@@ -25,6 +25,7 @@ final class MapModel: NSObject, ObservableObject {
     static let hikingTrailsKey = "WatchTrailsHiking"
     static let cyclingTrailsKey = "WatchTrailsCycling"
     static let outdoorsKey = "WatchMapOutdoors"
+    static let terrainKey = "WatchMapTerrain"
     static let appearanceKey = "WatchMapAppearance"
     /// How often the automatic appearance checks the sun.
     static let appearanceCheckInterval: TimeInterval = 60
@@ -61,6 +62,18 @@ final class MapModel: NSObject, ObservableObject {
 
   @Published var appearance: Appearance {
     didSet { styleDidChange() }
+  }
+
+  /// Grows when terrain files are installed or deleted.
+  @Published private(set) var terrainChanges = 0
+  /// Contour lines and hill shading from the terrain files, as the phone's terrain layer.
+  @Published var showsTerrain: Bool {
+    didSet {
+      UserDefaults.standard.set(showsTerrain, forKey: Constants.terrainKey)
+      let visible = showsTerrain, core = core
+      queue.async { core.map?.setTerrain(visible: visible) }
+      requestRender()
+    }
   }
 
   @Published var zoom: Double {
@@ -108,6 +121,7 @@ final class MapModel: NSObject, ObservableObject {
     showsCyclingTrails = defaults.bool(forKey: Constants.cyclingTrailsKey)
     isOutdoors = defaults.bool(forKey: Constants.outdoorsKey)
     appearance = defaults.string(forKey: Constants.appearanceKey).flatMap(Appearance.init) ?? .auto
+    showsTerrain = defaults.bool(forKey: Constants.terrainKey)
     super.init()
 
     locationManager.delegate = self
@@ -119,11 +133,14 @@ final class MapModel: NSObject, ObservableObject {
     let language = Locale.current.language.languageCode?.identifier ?? "en"
     let core = core
     let directory = WatchLibrary.mapsDirectory.path
-    let hiking = showsHikingTrails, cycling = showsCyclingTrails
+    let hiking = showsHikingTrails, cycling = showsCyclingTrails, terrain = showsTerrain
+    let terrainDirectory = WatchLibrary.terrainDirectory.path
     queue.async { [weak self] in
       let map = MWMWatchMap(scale: scale, language: language)
       map.registerMaps(inDirectory: directory)
+      map.registerTerrain(inDirectory: terrainDirectory)
       map.setTrails(hiking: hiking, cycling: cycling)
+      map.setTerrain(visible: terrain)
       core.map = map
       let hasMaps = map.hasCountryMaps
       let mapsCenter = map.countryMapsCenter
@@ -306,6 +323,40 @@ final class MapModel: NSObject, ObservableObject {
         self?.mapsDidChange(hasMaps: hasMaps, countryIds: countryIds, versions: versions)
         completion()
       }
+    }
+  }
+
+  /// Moves a downloaded terrain file to its place, as on the phone, and shows it.
+  func installTerrain(from url: URL, block: WatchTerrainBlock) {
+    let destination = WatchLibrary.terrainDirectory.appendingPathComponent(block.localPath)
+    let core = core, logger = logger
+    queue.async { [weak self] in
+      do {
+        try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(),
+                                                withIntermediateDirectories: true)
+        try? FileManager.default.removeItem(at: destination)
+        try FileManager.default.moveItem(at: url, to: destination)
+      } catch {
+        logger.error("Cannot install terrain \(block.blockId): \(error.localizedDescription)")
+      }
+      core.map?.registerTerrain(inDirectory: WatchLibrary.terrainDirectory.path)
+      DispatchQueue.main.async { self?.terrainDidChange() }
+    }
+  }
+
+  private func terrainDidChange() {
+    terrainChanges += 1
+    requestRender()
+  }
+
+  func deleteTerrain(_ blocks: [WatchTerrainBlock]) {
+    let core = core
+    queue.async { [weak self] in
+      core.map?.deregisterTerrain(blocks.map(\.blockId))
+      for block in blocks {
+        try? FileManager.default.removeItem(at: WatchLibrary.terrainDirectory.appendingPathComponent(block.localPath))
+      }
+      DispatchQueue.main.async { self?.terrainDidChange() }
     }
   }
 
