@@ -22,6 +22,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Tracks";
+
+/* Generic «Auto» string */
+"auto" = "Automatisch";
 "search_show_on_map" = "Bekijk op de kaart";
 "downloader_near_me_subtitle" = "Bij mij in de buurt";
 "downloader_downloading" = "Aan het downloaden:";
@@ -31,6 +34,15 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Voor het creëren van een route is het nodig dat alle kaarten van uw locatie naar uw bestemming gedownload en bijgewerkt zijn.";
+
+/* Settings «Map» category: «Appearance» title */
+"pref_appearance_title" = "Weergave";
+
+/* Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_light" = "Licht";
+
+/* Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_dark" = "Donker";
 
 /* Status of outdated country in the list */
 "downloader_status_outdated" = "Updaten";
@@ -65,7 +77,20 @@
 
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Fiets";
+"layers_title" = "Kaartstijlen en -lagen";
 "ok" = "Oké";
+"then_turn" = "Dan";
+
+
+/********** Bookmark types used for sorting **********/
+
+"elevation_profile_ascent" = "Stijging";
+"elevation_profile_descent" = "Daling";
+"elevation_profile_min_elevation" = "Min. hoogte";
+"elevation_profile_max_elevation" = "Max. hoogte";
+
+/* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
+"button_layer_outdoor" = "Buiten";
 
 
 /********** gps strings **********/

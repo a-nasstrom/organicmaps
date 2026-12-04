@@ -22,6 +22,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "트랙";
+
+/* Generic «Auto» string */
+"auto" = "자동";
 "search_show_on_map" = "지도 보기";
 "downloader_near_me_subtitle" = "내 근처";
 "downloader_downloading" = "다운로드 중:";
@@ -31,6 +34,15 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "경로를 만드는 것은 사용자의 위치에서의 모든 지도를 다운로드되고 업데이트된 대상으로 필요합니다.";
+
+/* Settings «Map» category: «Appearance» title */
+"pref_appearance_title" = "모양";
+
+/* Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_light" = "라이트";
+
+/* Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_dark" = "다크";
 
 /* Status of outdated country in the list */
 "downloader_status_outdated" = "업데이트";
@@ -65,7 +77,20 @@
 
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "사이클링";
+"layers_title" = "맵 스타일 및 레이어";
 "ok" = "확인";
+"then_turn" = "그 다음";
+
+
+/********** Bookmark types used for sorting **********/
+
+"elevation_profile_ascent" = "올라가기";
+"elevation_profile_descent" = "내려가기";
+"elevation_profile_min_elevation" = "최소 높이";
+"elevation_profile_max_elevation" = "최대 높이";
+
+/* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
+"button_layer_outdoor" = "아웃도어";
 
 
 /********** gps strings **********/

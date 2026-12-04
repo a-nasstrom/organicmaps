@@ -22,6 +22,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Reitit";
+
+/* Generic «Auto» string */
+"auto" = "Automaattinen";
 "search_show_on_map" = "Näytä kartalla";
 "downloader_near_me_subtitle" = "Lähelläni";
 "downloader_downloading" = "Ladataan:";
@@ -31,6 +34,15 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Reitin luominen vaatii karttojen lataamisen ja päivityksen oman sijaintisi ja kohteeen väliltä.";
+
+/* Settings «Map» category: «Appearance» title */
+"pref_appearance_title" = "Ulkoasu";
+
+/* Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_light" = "Vaalea";
+
+/* Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_dark" = "Tumma";
 
 /* Status of outdated country in the list */
 "downloader_status_outdated" = "Päivitä";
@@ -65,7 +77,20 @@
 
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Pyöräily";
+"layers_title" = "Karttatyylit ja tasot";
 "ok" = "Ok";
+"then_turn" = "Sitten";
+
+
+/********** Bookmark types used for sorting **********/
+
+"elevation_profile_ascent" = "Nousua";
+"elevation_profile_descent" = "Laskua";
+"elevation_profile_min_elevation" = "Min. korkeus";
+"elevation_profile_max_elevation" = "Max. korkeus";
+
+/* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
+"button_layer_outdoor" = "Vaellus";
 
 
 /********** gps strings **********/

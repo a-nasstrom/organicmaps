@@ -22,6 +22,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Rajad";
+
+/* Generic «Auto» string */
+"auto" = "Automaatne";
 "search_show_on_map" = "Vaata kaardil";
 "downloader_near_me_subtitle" = "Minu lähedal";
 "downloader_downloading" = "Allalaadimisel:";
@@ -31,6 +34,15 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Teekonna koostamiseks on meil vaja alla laadida ja värskendada kõiki sinu lähte- ja sihtkoha vahele jäävaid kaarte.";
+
+/* Settings «Map» category: «Appearance» title */
+"pref_appearance_title" = "Välimus";
+
+/* Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_light" = "Hele kujundus";
+
+/* Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_dark" = "Tume kujundus";
 
 /* Status of outdated country in the list */
 "downloader_status_outdated" = "Värskenda";
@@ -65,7 +77,20 @@
 
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Jalgrattasõit";
+"layers_title" = "Kaardi stiilid ja kihid";
 "ok" = "Sobib";
+"then_turn" = "Seejärel";
+
+
+/********** Bookmark types used for sorting **********/
+
+"elevation_profile_ascent" = "Tõus";
+"elevation_profile_descent" = "Langus";
+"elevation_profile_min_elevation" = "Min. kõrgus";
+"elevation_profile_max_elevation" = "Maks. kõrgus";
+
+/* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
+"button_layer_outdoor" = "Matkamine ja seiklemine";
 
 
 /********** gps strings **********/

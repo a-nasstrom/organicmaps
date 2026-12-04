@@ -22,6 +22,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Stopy";
+
+/* Generic «Auto» string */
+"auto" = "Automaticky";
 "search_show_on_map" = "Zobrazit na mapě";
 "downloader_near_me_subtitle" = "Poblíž mě";
 "downloader_downloading" = "Probíhá stahování:";
@@ -31,6 +34,15 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Naplánování trasy vyžaduje stažení a aktualizaci všech map z vašeho umístění do cílového umístění.";
+
+/* Settings «Map» category: «Appearance» title */
+"pref_appearance_title" = "Vzhled";
+
+/* Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_light" = "Světlý";
+
+/* Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_dark" = "Tmavý";
 
 /* Status of outdated country in the list */
 "downloader_status_outdated" = "Aktualizace";
@@ -65,7 +77,20 @@
 
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Cyklistika";
+"layers_title" = "Styly a vrstvy mapy";
 "ok" = "Ok";
+"then_turn" = "Poté";
+
+
+/********** Bookmark types used for sorting **********/
+
+"elevation_profile_ascent" = "Stoupání";
+"elevation_profile_descent" = "Klesání";
+"elevation_profile_min_elevation" = "Min. výška";
+"elevation_profile_max_elevation" = "Max. výška";
+
+/* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
+"button_layer_outdoor" = "Pěší turistika";
 
 
 /********** gps strings **********/

@@ -22,6 +22,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "المسارات";
+
+/* Generic «Auto» string */
+"auto" = "تلقائي";
 "search_show_on_map" = "مشاهدة على الخريطة";
 "downloader_near_me_subtitle" = "قريب مني";
 "downloader_downloading" = "يتم التنزيل:";
@@ -31,6 +34,15 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "من أجل تعيين الطريق، نحتاج إلى تنزيل أو تحديث جميع الخرائط التي تغطي المنطقة من موقعك إلى وجهتك.";
+
+/* Settings «Map» category: «Appearance» title */
+"pref_appearance_title" = "المظهر";
+
+/* Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_light" = "فاتح";
+
+/* Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_dark" = "داكن";
 
 /* Status of outdated country in the list */
 "downloader_status_outdated" = "تحديث";
@@ -65,7 +77,20 @@
 
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "ركوب الدراجات";
+"layers_title" = "أنماط الخريطة وطبقاتها";
 "ok" = "موافق";
+"then_turn" = "ثم";
+
+
+/********** Bookmark types used for sorting **********/
+
+"elevation_profile_ascent" = "تصاعدي";
+"elevation_profile_descent" = "تنازلي";
+"elevation_profile_min_elevation" = "أقل ارتفاع";
+"elevation_profile_max_elevation" = "أعلى ارتفاع";
+
+/* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
+"button_layer_outdoor" = "الأنشطة الخارجية";
 
 
 /********** gps strings **********/

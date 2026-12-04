@@ -22,6 +22,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Հետագծեր";
+
+/* Generic «Auto» string */
+"auto" = "Ավտոմատ";
 "search_show_on_map" = "Դիտել քարտեզի վրա";
 "downloader_near_me_subtitle" = "Իմ մոտակայքում";
 "downloader_downloading" = "Ներբեռնվում է՝";
@@ -31,6 +34,15 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Երթուղի ստեղծելու համար մենք պետք է ներբեռնենք և թարմացնենք բոլոր քարտեզները՝ ձեր գտնվելու վայրից մինչև նպատակակետ:";
+
+/* Settings «Map» category: «Appearance» title */
+"pref_appearance_title" = "Արտաքին տեսք";
+
+/* Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_light" = "Լուսավոր";
+
+/* Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_dark" = "Մուգ";
 
 /* Status of outdated country in the list */
 "downloader_status_outdated" = "Թարմացնել";
@@ -65,7 +77,20 @@
 
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Հեծանվային";
+"layers_title" = "Քարտեզի ոճեր և շերտեր";
 "ok" = "Լավ";
+"then_turn" = "Այնուհետև";
+
+
+/********** Bookmark types used for sorting **********/
+
+"elevation_profile_ascent" = "Վերելք";
+"elevation_profile_descent" = "Վայրէջք";
+"elevation_profile_min_elevation" = "Նվազգ. բարձրություն";
+"elevation_profile_max_elevation" = "Առավել. բարձրություն";
+
+/* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
+"button_layer_outdoor" = "Ակտիվ հանգիստ";
 
 
 /********** gps strings **********/

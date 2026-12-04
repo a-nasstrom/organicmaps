@@ -22,6 +22,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "การติดตาม";
+
+/* Generic «Auto» string */
+"auto" = "อัตโนมัติ";
 "search_show_on_map" = "ดูบนแผนที่";
 "downloader_near_me_subtitle" = "ใกล้ฉัน";
 "downloader_downloading" = "กำลังดาวน์โหลด:";
@@ -31,6 +34,15 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "การสร้างเส้นทางจำเป็นต้องใช้แผนที่จากสถานที่ตั้งของคุณไปยังปลายทางที่มีการดาวน์โหลดและอัปเดต";
+
+/* Settings «Map» category: «Appearance» title */
+"pref_appearance_title" = "รูปแบบ";
+
+/* Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_light" = "สว่าง";
+
+/* Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_dark" = "มืด";
 
 /* Status of outdated country in the list */
 "downloader_status_outdated" = "ปรับปรุง";
@@ -65,7 +77,20 @@
 
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "การปั่นจักรยาน";
+"layers_title" = "รูปแบบและเลเยอร์ของแผนที่";
 "ok" = "โอเค";
+"then_turn" = "จากนั้น";
+
+
+/********** Bookmark types used for sorting **********/
+
+"elevation_profile_ascent" = "การขึ้น";
+"elevation_profile_descent" = "การลง";
+"elevation_profile_min_elevation" = "ต่ำสุด";
+"elevation_profile_max_elevation" = "สูงสุด";
+
+/* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
+"button_layer_outdoor" = "การเดินป่า";
 
 
 /********** gps strings **********/

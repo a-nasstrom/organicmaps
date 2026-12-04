@@ -22,6 +22,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Putevi";
+
+/* Generic «Auto» string */
+"auto" = "Automatski";
 "search_show_on_map" = "Prikaži na karti";
 "downloader_near_me_subtitle" = "U mojoj blizini";
 "downloader_downloading" = "Preuzimanje:";
@@ -31,6 +34,15 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Da bismo kreirali rutu, moramo preuzeti i ažurirati sve karte od vaše lokacije do odredišta.";
+
+/* Settings «Map» category: «Appearance» title */
+"pref_appearance_title" = "Izgled";
+
+/* Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_light" = "Svijetla";
+
+/* Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_dark" = "Tamna";
 
 /* Status of outdated country in the list */
 "downloader_status_outdated" = "Aktualizirano";
@@ -65,7 +77,20 @@
 
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Biciklizam";
+"layers_title" = "Stilovi karta i slojevi";
 "ok" = "U redu";
+"then_turn" = "Zatim";
+
+
+/********** Bookmark types used for sorting **********/
+
+"elevation_profile_ascent" = "Uzbrdo";
+"elevation_profile_descent" = "Nizbrdo";
+"elevation_profile_min_elevation" = "Min. visina";
+"elevation_profile_max_elevation" = "Maks. visina";
+
+/* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
+"button_layer_outdoor" = "Na otvorenom";
 
 
 /********** gps strings **********/

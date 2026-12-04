@@ -22,6 +22,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "ເສັ້ນທາງ";
+
+/* Generic «Auto» string */
+"auto" = "ອັດຕະໂນມັດ";
 "search_show_on_map" = "ເບິ່ງໃນແຜນທີ່";
 "downloader_near_me_subtitle" = "ໃກ້ຂ້ອຍ";
 "downloader_downloading" = "ກຳລັງດາວໂຫລດ:";
@@ -31,6 +34,15 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "ເພື່ອສ້າງເສັ້ນທາງ, ພວກເຮົາຕ້ອງດາວໂຫລດ ແລະ ອັບເດດແຜນທີ່ທັງໝົດຕັ້ງແຕ່ຕຳແໜ່ງຂອງທ່ານໄປຈົນຮອດປາຍທາງ.";
+
+/* Settings «Map» category: «Appearance» title */
+"pref_appearance_title" = "ຮູບລັກສະນະ";
+
+/* Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_light" = "ແຈ້ງ";
+
+/* Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_dark" = "ມືດ";
 
 /* Status of outdated country in the list */
 "downloader_status_outdated" = "ອັບເດດ";
@@ -65,7 +77,20 @@
 
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "ການຂີ່ລົດຖີບ";
+"layers_title" = "ຮູບແບບແຜນທີ່ ແລະ ເລເຢີ້";
 "ok" = "ຕົກລົງ";
+"then_turn" = "ຈາກນັ້ນ";
+
+
+/********** Bookmark types used for sorting **********/
+
+"elevation_profile_ascent" = "ທາງຂຶ້ນ";
+"elevation_profile_descent" = "ທາງລົງ";
+"elevation_profile_min_elevation" = "ລະດັບຄວາມສູງຕ່ຳສຸດ";
+"elevation_profile_max_elevation" = "ລະດັບຄວາມສູງສູງສຸດ";
+
+/* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
+"button_layer_outdoor" = "ກາງແຈ້ງ";
 
 
 /********** gps strings **********/

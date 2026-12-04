@@ -22,6 +22,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Διαδρομές";
+
+/* Generic «Auto» string */
+"auto" = "Αυτόματα";
 "search_show_on_map" = "Προβολή στο χάρτη";
 "downloader_near_me_subtitle" = "Κοντά μου";
 "downloader_downloading" = "Γίνεται λήψη:";
@@ -31,6 +34,15 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Για να φτιάξετε μια διαδρομή, πρέπει πρώτα να γίνει λήψη και ενημέρωση όλων των χαρτών από τη θέση σας μέχρι τον προορισμό σας.";
+
+/* Settings «Map» category: «Appearance» title */
+"pref_appearance_title" = "Εμφάνιση";
+
+/* Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_light" = "Ανοιχτόχρωμη";
+
+/* Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_dark" = "Σκουρόχρωμη";
 
 /* Status of outdated country in the list */
 "downloader_status_outdated" = "Ενημέρωση";
@@ -65,7 +77,20 @@
 
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Ποδηλασία";
+"layers_title" = "Στυλ χάρτη και επίπεδα";
 "ok" = "Οκ";
+"then_turn" = "Μετά";
+
+
+/********** Bookmark types used for sorting **********/
+
+"elevation_profile_ascent" = "Ανάβαση";
+"elevation_profile_descent" = "Κατάβαση";
+"elevation_profile_min_elevation" = "Ελάχ. υψόμετρο";
+"elevation_profile_max_elevation" = "Μέγ. υψόμετρο";
+
+/* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
+"button_layer_outdoor" = "Πεζοπορία";
 
 
 /********** gps strings **********/

@@ -22,6 +22,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Spor";
+
+/* Generic «Auto» string */
+"auto" = "Auto";
 "search_show_on_map" = "Vis på kort";
 "downloader_near_me_subtitle" = "I nærheden";
 "downloader_downloading" = "Downloader:";
@@ -31,6 +34,15 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "For at kunne oprette en rute skal vi downloade og opdatere alle kort fra din placering til din destination.";
+
+/* Settings «Map» category: «Appearance» title */
+"pref_appearance_title" = "Udseende";
+
+/* Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_light" = "Lys";
+
+/* Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_dark" = "Mørk";
 
 /* Status of outdated country in the list */
 "downloader_status_outdated" = "Opdater";
@@ -65,7 +77,20 @@
 
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Cykling";
+"layers_title" = "Kortstile og -lag";
 "ok" = "Ok";
+"then_turn" = "Derefter";
+
+
+/********** Bookmark types used for sorting **********/
+
+"elevation_profile_ascent" = "Stigning";
+"elevation_profile_descent" = "Nedstigning";
+"elevation_profile_min_elevation" = "Min. højde";
+"elevation_profile_max_elevation" = "Maks. højde";
+
+/* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
+"button_layer_outdoor" = "Friluft";
 
 
 /********** gps strings **********/

@@ -22,6 +22,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Tracks";
+
+/* Generic «Auto» string */
+"auto" = "Auto";
 "search_show_on_map" = "Auf der Karte ansehen";
 "downloader_near_me_subtitle" = "In meiner Nähe";
 "downloader_downloading" = "Wird heruntergeladen:";
@@ -31,6 +34,15 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Zum Erstellen einer Route müssen alle Karten von deinem Standort bis zum Ziel heruntergeladen und aktualisiert worden sein.";
+
+/* Settings «Map» category: «Appearance» title */
+"pref_appearance_title" = "Erscheinungsbild";
+
+/* Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_light" = "Hell";
+
+/* Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_dark" = "Dunkel";
 
 /* Status of outdated country in the list */
 "downloader_status_outdated" = "Aktualisieren";
@@ -65,7 +77,20 @@
 
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Fahrradrouten";
+"layers_title" = "Kartenstile und Ebenen";
 "ok" = "Ok";
+"then_turn" = "Danach";
+
+
+/********** Bookmark types used for sorting **********/
+
+"elevation_profile_ascent" = "Bergauf";
+"elevation_profile_descent" = "Bergab";
+"elevation_profile_min_elevation" = "Min. Höhe";
+"elevation_profile_max_elevation" = "Max. Höhe";
+
+/* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
+"button_layer_outdoor" = "Wandern";
 
 
 /********** gps strings **********/

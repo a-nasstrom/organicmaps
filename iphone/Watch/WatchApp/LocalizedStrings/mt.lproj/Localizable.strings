@@ -22,6 +22,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Korsa";
+
+/* Generic «Auto» string */
+"auto" = "Auto";
 "search_show_on_map" = "Uri fuq il-mappa";
 "downloader_near_me_subtitle" = "Ħdejja";
 "downloader_downloading" = "Tniżżil:";
@@ -31,6 +34,15 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Niżżel il-mapep kollha tul ir-rotta tiegħek.";
+
+/* Settings «Map» category: «Appearance» title */
+"pref_appearance_title" = "Dehra";
+
+/* Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_light" = "Ċar";
+
+/* Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_dark" = "Skur";
 
 /* Status of outdated country in the list */
 "downloader_status_outdated" = "Aġġorna";
@@ -65,7 +77,20 @@
 
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Ċikliżmu";
+"layers_title" = "Stili u Saffi tal-Mapep";
 "ok" = "OK";
+"then_turn" = "Imbagħad";
+
+
+/********** Bookmark types used for sorting **********/
+
+"elevation_profile_ascent" = "Tlugħ";
+"elevation_profile_descent" = "Inżul";
+"elevation_profile_min_elevation" = "Elevazzjoni minima";
+"elevation_profile_max_elevation" = "Elevazzjoni massima";
+
+/* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
+"button_layer_outdoor" = "Fil-beraħ";
 
 
 /********** gps strings **********/

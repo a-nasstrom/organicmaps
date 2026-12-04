@@ -22,6 +22,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Dấu vết";
+
+/* Generic «Auto» string */
+"auto" = "Tự động";
 "search_show_on_map" = "Xem trên bản đồ";
 "downloader_near_me_subtitle" = "Gần tôi";
 "downloader_downloading" = "Đang tải về:";
@@ -31,6 +34,15 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Tạo một tuyến đường đòi hỏi tất cả các bản đồ từ vị trí của bạn đến điểm đến phải được tải xuống và cập nhật.";
+
+/* Settings «Map» category: «Appearance» title */
+"pref_appearance_title" = "Giao diện";
+
+/* Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_light" = "Sáng";
+
+/* Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_dark" = "Tối";
 
 /* Status of outdated country in the list */
 "downloader_status_outdated" = "Cập nhật";
@@ -65,7 +77,20 @@
 
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Đạp xe";
+"layers_title" = "Kiểu và lớp bản đồ";
 "ok" = "Ok";
+"then_turn" = "Sau đó";
+
+
+/********** Bookmark types used for sorting **********/
+
+"elevation_profile_ascent" = "Đi lên";
+"elevation_profile_descent" = "Đi xuống";
+"elevation_profile_min_elevation" = "Min. độ cao";
+"elevation_profile_max_elevation" = "Max. độ cao";
+
+/* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
+"button_layer_outdoor" = "Đi bộ đường dài";
 
 
 /********** gps strings **********/

@@ -22,6 +22,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Njia";
+
+/* Generic «Auto» string */
+"auto" = "Auto";
 "search_show_on_map" = "Tazama kwenye ramani";
 "downloader_near_me_subtitle" = "Karibu nami";
 "downloader_downloading" = "Inapakia:";
@@ -31,6 +34,15 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Ili kuunda njia, tunahitaji kupakua na kusasisha ramani zote kutoka eneo lako hadi eneo lako la mwisho.";
+
+/* Settings «Map» category: «Appearance» title */
+"pref_appearance_title" = "Muonekano";
+
+/* Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_light" = "Mwangaza";
+
+/* Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_dark" = "Giza";
 
 /* Status of outdated country in the list */
 "downloader_status_outdated" = "Sasisha";
@@ -65,7 +77,20 @@
 
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Baiskeli";
+"layers_title" = "Mitindo ya Ramani na Tabaka";
 "ok" = "Sawa";
+"then_turn" = "Kisha";
+
+
+/********** Bookmark types used for sorting **********/
+
+"elevation_profile_ascent" = "Upandaji";
+"elevation_profile_descent" = "Ushukaji";
+"elevation_profile_min_elevation" = "Min. mwinuko";
+"elevation_profile_max_elevation" = "Max. mwinuko";
+
+/* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
+"button_layer_outdoor" = "Nje";
 
 
 /********** gps strings **********/

@@ -22,6 +22,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "ट्रॅक";
+
+/* Generic «Auto» string */
+"auto" = "स्वयं";
 "search_show_on_map" = "नकाशावर पहा";
 "downloader_near_me_subtitle" = "माझ्या जवळ";
 "downloader_downloading" = "डाउनलोड करत आहे:";
@@ -31,6 +34,15 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "मार्ग तयार करण्यासाठी आम्हाला तुमच्या स्थानापासून तुमच्या गंतव्यस्थानापर्यंताचे सर्व नकाशे डाउनलोड करून अद्ययावत करावे लागतील.";
+
+/* Settings «Map» category: «Appearance» title */
+"pref_appearance_title" = "दर्शनी रूप";
+
+/* Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_light" = "प्रकाश";
+
+/* Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_dark" = "अंधार";
 
 /* Status of outdated country in the list */
 "downloader_status_outdated" = "अद्ययावत करा";
@@ -65,7 +77,20 @@
 
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "सायकलिंग";
+"layers_title" = "नकाशा शैली आणि स्तर";
 "ok" = "ठीक आहे";
+"then_turn" = "मग";
+
+
+/********** Bookmark types used for sorting **********/
+
+"elevation_profile_ascent" = "चढण";
+"elevation_profile_descent" = "उतरण";
+"elevation_profile_min_elevation" = "किमान उंची";
+"elevation_profile_max_elevation" = "कमाल उंची";
+
+/* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
+"button_layer_outdoor" = "भटकंती";
 
 
 /********** gps strings **********/

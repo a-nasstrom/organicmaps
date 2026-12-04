@@ -22,6 +22,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Jalur";
+
+/* Generic «Auto» string */
+"auto" = "Otomatis";
 "search_show_on_map" = "Tampilkan pada peta";
 "downloader_near_me_subtitle" = "Dekat saya";
 "downloader_downloading" = "Mengunduh:";
@@ -31,6 +34,15 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Membuat rute memerlukan semua peta dari lokasi Anda ke tujuan yang diunduh dan diperbarui.";
+
+/* Settings «Map» category: «Appearance» title */
+"pref_appearance_title" = "Tampilan";
+
+/* Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_light" = "Terang";
+
+/* Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_dark" = "Gelap";
 
 /* Status of outdated country in the list */
 "downloader_status_outdated" = "Perbarui";
@@ -65,7 +77,20 @@
 
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Bersepeda";
+"layers_title" = "Gaya dan Lapisan Peta";
 "ok" = "Oke";
+"then_turn" = "Lalu";
+
+
+/********** Bookmark types used for sorting **********/
+
+"elevation_profile_ascent" = "Menanjak";
+"elevation_profile_descent" = "Menurun";
+"elevation_profile_min_elevation" = "Min. tinggi";
+"elevation_profile_max_elevation" = "Maks. tinggi";
+
+/* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
+"button_layer_outdoor" = "Pendakian";
 
 
 /********** gps strings **********/

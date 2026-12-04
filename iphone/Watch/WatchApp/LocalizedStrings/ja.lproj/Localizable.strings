@@ -22,6 +22,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "トラック";
+
+/* Generic «Auto» string */
+"auto" = "自動";
 "search_show_on_map" = "地図に表示";
 "downloader_near_me_subtitle" = "現在地付近";
 "downloader_downloading" = "ダウンロード中：";
@@ -31,6 +34,15 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "ルートの作成には現在位置から目的地までのすべての地図をダウンロードし、最新のものにする必要があります。";
+
+/* Settings «Map» category: «Appearance» title */
+"pref_appearance_title" = "外観";
+
+/* Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_light" = "ライト";
+
+/* Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_dark" = "ダーク";
 
 /* Status of outdated country in the list */
 "downloader_status_outdated" = "を更新";
@@ -65,7 +77,20 @@
 
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "サイクリング";
+"layers_title" = "マップのスタイルとレイヤー";
 "ok" = "OK";
+"then_turn" = "その後";
+
+
+/********** Bookmark types used for sorting **********/
+
+"elevation_profile_ascent" = "上昇";
+"elevation_profile_descent" = "下降";
+"elevation_profile_min_elevation" = "最小標高";
+"elevation_profile_max_elevation" = "最大標高";
+
+/* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
+"button_layer_outdoor" = "ハイキング";
 
 
 /********** gps strings **********/

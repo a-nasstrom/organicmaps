@@ -22,6 +22,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Треки";
+
+/* Generic «Auto» string */
+"auto" = "Автоматично";
 "search_show_on_map" = "Подивитись на мапі";
 "downloader_near_me_subtitle" = "Поблизу";
 "downloader_downloading" = "Завантажується:";
@@ -31,6 +34,15 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Для створення маршруту необхідно щоб всі мапи, починаючи від вашого місцезнаходження і до пункту призначення, були завантажені та оновлені.";
+
+/* Settings «Map» category: «Appearance» title */
+"pref_appearance_title" = "Вигляд";
+
+/* Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_light" = "Світлий";
+
+/* Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. */
+"pref_appearance_dark" = "Темний";
 
 /* Status of outdated country in the list */
 "downloader_status_outdated" = "Оновити";
@@ -65,7 +77,20 @@
 
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Велоспорт";
+"layers_title" = "Стилі та шари мапи";
 "ok" = "Ок";
+"then_turn" = "Далі";
+
+
+/********** Bookmark types used for sorting **********/
+
+"elevation_profile_ascent" = "Підйом";
+"elevation_profile_descent" = "Спуск";
+"elevation_profile_min_elevation" = "Мін. висота";
+"elevation_profile_max_elevation" = "Макс. висота";
+
+/* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
+"button_layer_outdoor" = "Активний відпочинок";
 
 
 /********** gps strings **********/
