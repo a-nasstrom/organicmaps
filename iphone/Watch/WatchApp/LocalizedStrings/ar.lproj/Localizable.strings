@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "حذف";
+"download" = "تنزيل";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "الإشارات المرجعية";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "المسارات";
 "search_show_on_map" = "مشاهدة على الخريطة";
+"downloader_near_me_subtitle" = "قريب مني";
+"downloader_downloading" = "يتم التنزيل:";
 
 /* Item status in downloader. */
 "downloader_retry" = "المحاولة مجدداً";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "من أجل تعيين الطريق، نحتاج إلى تنزيل أو تحديث جميع الخرائط التي تغطي المنطقة من موقعك إلى وجهتك.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "تحديث";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "فشل";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "المعذرة، لم أعثر على أية نتائج.";
 "p2p_start" = "ابدأ";
 "p2p_to_here" = "الطريق إلى";
+"downloader_search_field_hint" = "ابحث عن خريطة";
 "downloader_no_downloaded_maps_title" = "لم تقم بتنزيل أية خرائط";
 "current_location_unknown_error_title" = "الموقع الحالي غير معروف.";
 "navigation_stop_button" = "توقف";

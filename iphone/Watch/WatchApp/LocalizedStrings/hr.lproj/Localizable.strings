@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Izbriši";
+"download" = "Preuzmi";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "Zabilješke";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Putevi";
 "search_show_on_map" = "Prikaži na karti";
+"downloader_near_me_subtitle" = "U mojoj blizini";
+"downloader_downloading" = "Preuzimanje:";
 
 /* Item status in downloader. */
 "downloader_retry" = "Pokušaj ponovo";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Da bismo kreirali rutu, moramo preuzeti i ažurirati sve karte od vaše lokacije do odredišta.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "Aktualizirano";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "Neuspjelo";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "Ups, nema rezultata.";
 "p2p_start" = "Početak";
 "p2p_to_here" = "Ruta do";
+"downloader_search_field_hint" = "Pronađi kartu";
 "downloader_no_downloaded_maps_title" = "Niste preuzeli nijednu kartu";
 "current_location_unknown_error_title" = "Trenutna lokacija je nepoznata.";
 "navigation_stop_button" = "Stani";

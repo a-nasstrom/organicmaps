@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Изтриване";
+"download" = "Изтегляне";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "Отметки";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Пътеки";
 "search_show_on_map" = "Преглед на картата";
+"downloader_near_me_subtitle" = "Близо до мен";
+"downloader_downloading" = "Теглене:";
 
 /* Item status in downloader. */
 "downloader_retry" = "Повторно";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "За да създадем маршрут, трябва да изтеглим и актуализираме всички карти от местоположението ви до вашата дестинация.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "Обновление";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "Провал";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "За съжаление не са намерени резултати.";
 "p2p_start" = "Начало";
 "p2p_to_here" = "Маршрут към";
+"downloader_search_field_hint" = "Намиране на карта";
 "downloader_no_downloaded_maps_title" = "Не сте изтеглили никакви карти";
 "current_location_unknown_error_title" = "Настоящото местоположение е неизвестно.";
 "navigation_stop_button" = "Спри";

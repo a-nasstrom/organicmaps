@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Hapus";
+"download" = "Unduh";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "Penanda";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Jalur";
 "search_show_on_map" = "Tampilkan pada peta";
+"downloader_near_me_subtitle" = "Dekat saya";
+"downloader_downloading" = "Mengunduh:";
 
 /* Item status in downloader. */
 "downloader_retry" = "Ulangi";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Membuat rute memerlukan semua peta dari lokasi Anda ke tujuan yang diunduh dan diperbarui.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "Perbarui";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "Gagal";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "Maaf, saya tidak menemukan apa pun.";
 "p2p_start" = "Mulai";
 "p2p_to_here" = "Rute ke";
+"downloader_search_field_hint" = "Temukan peta";
 "downloader_no_downloaded_maps_title" = "Tidak ada peta apa pun yang diunduh";
 "current_location_unknown_error_title" = "Lokasi saat ini tidak diketahui.";
 "navigation_stop_button" = "Berhenti";

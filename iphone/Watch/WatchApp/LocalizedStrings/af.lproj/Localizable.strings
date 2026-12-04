@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Skrap";
+"download" = "Laai af";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "Boekmerke";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Paaie";
 "search_show_on_map" = "Bekyk op kaart";
+"downloader_near_me_subtitle" = "Naby my";
+"downloader_downloading" = "Laai tans af:";
 
 /* Item status in downloader. */
 "downloader_retry" = "Probeer weer";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Om ’n roete te skep moet ons al die kaarte van u ligging na u bestemming aflaai en bywerk.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "Werk by";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "Misluk";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "Oeps, geen resultate gevind.";
 "p2p_start" = "Begin";
 "p2p_to_here" = "Roete na";
+"downloader_search_field_hint" = "Vind kaart";
 "downloader_no_downloaded_maps_title" = "U het geen kaarte afgelaai nie";
 "current_location_unknown_error_title" = "Huidige ligging is onbekend.";
 "navigation_stop_button" = "Stop";

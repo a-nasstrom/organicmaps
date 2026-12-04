@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "删除";
+"download" = "下载";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "书签";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "轨迹";
 "search_show_on_map" = "在地图上查看";
+"downloader_near_me_subtitle" = "在我附近";
+"downloader_downloading" = "正在下载：";
 
 /* Item status in downloader. */
 "downloader_retry" = "重新下载";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "规划路线需要下载并更新好所有从您的位置到目的地的地图。";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "更新";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "失败";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "很抱歉，没有搜到任何地点。";
 "p2p_start" = "开始";
 "p2p_to_here" = "到这去";
+"downloader_search_field_hint" = "搜索地图";
 "downloader_no_downloaded_maps_title" = "您尚未下载任何地图";
 "current_location_unknown_error_title" = "当前位置未知。";
 "navigation_stop_button" = "停止";

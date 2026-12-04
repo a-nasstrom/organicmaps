@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Șterge";
+"download" = "Descarcă";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "Locuri preferate";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Trasee";
 "search_show_on_map" = "Vezi pe hartă";
+"downloader_near_me_subtitle" = "Lângă mine";
+"downloader_downloading" = "Se descarcă:";
 
 /* Item status in downloader. */
 "downloader_retry" = "Mai încearcă";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Pentru a crea un traseu, este necesar ca toate hărțile de la poziția ta până la destinație să fie descărcate și actualizate.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "Actualizează";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "Eșuat";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "Nu s-a găsit nimic.";
 "p2p_start" = "Pornește";
 "p2p_to_here" = "La";
+"downloader_search_field_hint" = "Caută harta";
 "downloader_no_downloaded_maps_title" = "Nu ai descărcat nicio hartă";
 "current_location_unknown_error_title" = "Poziția actuală este necunoscută.";
 "navigation_stop_button" = "Oprește";

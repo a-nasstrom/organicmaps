@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Slett";
+"download" = "Last ned";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "Bokmerker";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Ruter";
 "search_show_on_map" = "Vis på kartet";
+"downloader_near_me_subtitle" = "I nærheten";
+"downloader_downloading" = "Laster ned:";
 
 /* Item status in downloader. */
 "downloader_retry" = "Gjenta";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Når du skal opprette en rute må du ha oppdatert alle kartene fra ditt ståsted til din destinasjon.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "Oppdatering";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "Mislyktes";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "Beklager, jeg fant ingenting.";
 "p2p_start" = "Start";
 "p2p_to_here" = "Rute til";
+"downloader_search_field_hint" = "Finn kartet";
 "downloader_no_downloaded_maps_title" = "Du har ikke lastet ned noen kart";
 "current_location_unknown_error_title" = "Gjeldende plassering er ukjent.";
 "navigation_stop_button" = "Stopp";

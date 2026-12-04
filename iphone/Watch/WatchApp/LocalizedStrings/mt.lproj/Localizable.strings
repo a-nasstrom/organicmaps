@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Ħassar";
+"download" = "Niżżel";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "Werrejja";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Korsa";
 "search_show_on_map" = "Uri fuq il-mappa";
+"downloader_near_me_subtitle" = "Ħdejja";
+"downloader_downloading" = "Tniżżil:";
 
 /* Item status in downloader. */
 "downloader_retry" = "Erġa ’pprova";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Niżżel il-mapep kollha tul ir-rotta tiegħek.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "Aġġorna";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "Falla";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "Oops, ma nstab l-ebda riżultat.";
 "p2p_start" = "Ibda";
 "p2p_to_here" = "Rotta lejn";
+"downloader_search_field_hint" = "Sib mappa";
 "downloader_no_downloaded_maps_title" = "Ma niżżilt l-ebda mapep";
 "current_location_unknown_error_title" = "Il-post attwali mhux magħruf.";
 "navigation_stop_button" = "Waqqaf";

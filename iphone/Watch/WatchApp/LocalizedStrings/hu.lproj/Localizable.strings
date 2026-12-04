@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Törlés";
+"download" = "Letöltés";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "Könyvjelzők";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Nyomvonalak";
 "search_show_on_map" = "Megtekintés a térképen";
+"downloader_near_me_subtitle" = "A közelben";
+"downloader_downloading" = "Letöltés:";
 
 /* Item status in downloader. */
 "downloader_retry" = "Újra";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Az útvonal létrehozásához le kell töltenie és frissítenie kell az összes térképet az Ön tartózkodási helyétől az úti céljáig.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "Frissítés";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "Sikertelen";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "Nincs eredmény.";
 "p2p_start" = "Indítás";
 "p2p_to_here" = "Úti cél";
+"downloader_search_field_hint" = "Térkép keresése";
 "downloader_no_downloaded_maps_title" = "Még nem töltött le térképet";
 "current_location_unknown_error_title" = "A jelenlegi tartózkodási hely ismeretlen.";
 "navigation_stop_button" = "Megállítás";

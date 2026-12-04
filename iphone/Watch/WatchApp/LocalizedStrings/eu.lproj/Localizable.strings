@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Ezabatu";
+"download" = "Deskargatu";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "Markagailuak";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Arrastoak";
 "search_show_on_map" = "Ikusi mapan";
+"downloader_near_me_subtitle" = "Nigandik gertu";
+"downloader_downloading" = "Deskargatzen:";
 
 /* Item status in downloader. */
 "downloader_retry" = "Saiatu berriro";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Arrasto bat sortzeko beharrezkoa da helmugako kokapenaren mapa guztiak deskargatzea eta eguneratzea.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "Eguneratu";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "Huts eginda";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "Barkatu, ez dut ezer aurkitu.";
 "p2p_start" = "Hasi";
 "p2p_to_here" = "Helmuga";
+"downloader_search_field_hint" = "Bilatu mapa";
 "downloader_no_downloaded_maps_title" = "Ez duzu maparik deskargatu";
 "current_location_unknown_error_title" = "Uneko kokapena ezezaguna da.";
 "navigation_stop_button" = "Gelditu";

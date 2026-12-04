@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Sil";
+"download" = "Yüklə";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "Əlfəcinlər";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Marşrutlari";
 "search_show_on_map" = "Xəritədə baxın";
+"downloader_near_me_subtitle" = "Mənə yaxın";
+"downloader_downloading" = "Endirilir:";
 
 /* Item status in downloader. */
 "downloader_retry" = "Yenidən cəhd et";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Marşrut yaratmaq üçün yerinizdən təyinat yerinə qədər bütün xəritələri endirməli və güncəlləşdirməliyik.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "Yeniləyin";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "Uğursuz";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "Üzr istəyirik, heç bir nəticə tapılmadı.";
 "p2p_start" = "Başla";
 "p2p_to_here" = "Son dayanacaq";
+"downloader_search_field_hint" = "Xəritəni tapın";
 "downloader_no_downloaded_maps_title" = "Siz heç bir xəritə endirməmisiniz";
 "current_location_unknown_error_title" = "Cari yer məlum deyil.";
 "navigation_stop_button" = "Dayan";

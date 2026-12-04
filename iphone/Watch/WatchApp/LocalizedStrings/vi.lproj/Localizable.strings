@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Xóa";
+"download" = "Tải xuống";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "Đánh dấu";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Dấu vết";
 "search_show_on_map" = "Xem trên bản đồ";
+"downloader_near_me_subtitle" = "Gần tôi";
+"downloader_downloading" = "Đang tải về:";
 
 /* Item status in downloader. */
 "downloader_retry" = "Lặp lại";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Tạo một tuyến đường đòi hỏi tất cả các bản đồ từ vị trí của bạn đến điểm đến phải được tải xuống và cập nhật.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "Cập nhật";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "Thất bại";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "Xin lỗi, tôi không tìm thấy kết quả nào.";
 "p2p_start" = "Bắt đầu";
 "p2p_to_here" = "Tuyến đến";
+"downloader_search_field_hint" = "Tìm bản đồ";
 "downloader_no_downloaded_maps_title" = "Bạn chưa tải về bất kỳ bản đồ nào";
 "current_location_unknown_error_title" = "Chưa biết địa điểm hiện tại.";
 "navigation_stop_button" = "Dừng";

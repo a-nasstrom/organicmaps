@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Zmazať";
+"download" = "Stiahnuť";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "Záložky";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Stopy";
 "search_show_on_map" = "Zobraziť na mape";
+"downloader_near_me_subtitle" = "Neďaleko mňa";
+"downloader_downloading" = "Sťahovanie:";
 
 /* Item status in downloader. */
 "downloader_retry" = "Zopakovať";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Aby bolo možné naplánovať cestu, je potrebné stiahnuť všetky mapy od vašej pozície po cieľové miesto.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "Aktualizácia";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "Zlyhalo";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "Ľutujeme, ale nič sme nenašli.";
 "p2p_start" = "Štart";
 "p2p_to_here" = "Cesta do";
+"downloader_search_field_hint" = "Nájsť mapu";
 "downloader_no_downloaded_maps_title" = "Neprevzali ste žiadne mapy";
 "current_location_unknown_error_title" = "Súčasná pozícia je neznáma.";
 "navigation_stop_button" = "Zastavte";

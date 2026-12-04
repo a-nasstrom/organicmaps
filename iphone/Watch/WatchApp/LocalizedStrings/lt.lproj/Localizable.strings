@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Šalinti";
+"download" = "Atsiųsti";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "Žymės";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Trasos";
 "search_show_on_map" = "Rodyti žemėlapyje";
+"downloader_near_me_subtitle" = "Netoliese";
+"downloader_downloading" = "Atsiunčiama:";
 
 /* Item status in downloader. */
 "downloader_retry" = "Bandyti dar kartą";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Kad galėtume pasiūlyti maršrutą, turime atsiųsti ir atnaujinti visus žemėlapius nuo jūsų dabartinės vietos iki paskirties taško.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "Naujinti";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "Nepavyko";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "Deja, rezultatų nerasta.";
 "p2p_start" = "Pradėti";
 "p2p_to_here" = "Maršrutas į";
+"downloader_search_field_hint" = "Rasti žemėlapį";
 "downloader_no_downloaded_maps_title" = "Nesate atsiuntę jokių žemėlapių";
 "current_location_unknown_error_title" = "Dabartinė vieta nežinoma.";
 "navigation_stop_button" = "Stabdyti";

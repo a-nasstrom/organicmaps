@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Ջնջել";
+"download" = "Ներբեռնել";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "Էջանիշներ";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Հետագծեր";
 "search_show_on_map" = "Դիտել քարտեզի վրա";
+"downloader_near_me_subtitle" = "Իմ մոտակայքում";
+"downloader_downloading" = "Ներբեռնվում է՝";
 
 /* Item status in downloader. */
 "downloader_retry" = "Կրկնել";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Երթուղի ստեղծելու համար մենք պետք է ներբեռնենք և թարմացնենք բոլոր քարտեզները՝ ձեր գտնվելու վայրից մինչև նպատակակետ:";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "Թարմացնել";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "Ձախողվեց";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "Ոչինչ չգտնվեց:";
 "p2p_start" = "Սկիզբ";
 "p2p_to_here" = "Երթուղի դեպի այստեղ";
+"downloader_search_field_hint" = "Գտնել քարտեզ";
 "downloader_no_downloaded_maps_title" = "Դուք դեռ քարտեզներ չեք ներբեռնել";
 "current_location_unknown_error_title" = "Ընթացիկ դիրքն անհայտ է:";
 "navigation_stop_button" = "Դադար";

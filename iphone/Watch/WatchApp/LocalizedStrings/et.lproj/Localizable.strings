@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Kustuta";
+"download" = "Laadi alla";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "Järjehoidjad";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Rajad";
 "search_show_on_map" = "Vaata kaardil";
+"downloader_near_me_subtitle" = "Minu lähedal";
+"downloader_downloading" = "Allalaadimisel:";
 
 /* Item status in downloader. */
 "downloader_retry" = "Proovi uuesti";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Teekonna koostamiseks on meil vaja alla laadida ja värskendada kõiki sinu lähte- ja sihtkoha vahele jäävaid kaarte.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "Värskenda";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "Ebaõnnestus";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "Vabandust, tulemusi ei leidu.";
 "p2p_start" = "Alusta";
 "p2p_to_here" = "Teekond sihtkohta";
+"downloader_search_field_hint" = "Leia kaart";
 "downloader_no_downloaded_maps_title" = "Sa ei ole kaarte alla laadinud";
 "current_location_unknown_error_title" = "Hetkeasukoht on teadmata.";
 "navigation_stop_button" = "Lõpeta";

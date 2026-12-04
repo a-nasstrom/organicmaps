@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Löschen";
+"download" = "Herunterladen";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "Lesezeichen";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Tracks";
 "search_show_on_map" = "Auf der Karte ansehen";
+"downloader_near_me_subtitle" = "In meiner Nähe";
+"downloader_downloading" = "Wird heruntergeladen:";
 
 /* Item status in downloader. */
 "downloader_retry" = "Wiederholen";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Zum Erstellen einer Route müssen alle Karten von deinem Standort bis zum Ziel heruntergeladen und aktualisiert worden sein.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "Aktualisieren";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "Fehlgeschlagen";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "Leider wurde nichts gefunden.";
 "p2p_start" = "Start";
 "p2p_to_here" = "Nach";
+"downloader_search_field_hint" = "Karte finden";
 "downloader_no_downloaded_maps_title" = "Keine Karten heruntergeladen";
 "current_location_unknown_error_title" = "Aktueller Standort ist unbekannt.";
 "navigation_stop_button" = "Beenden";

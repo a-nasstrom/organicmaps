@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "ລຶບ";
+"download" = "ດາວໂຫລດ";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "ບຸກມາກ";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "ເສັ້ນທາງ";
 "search_show_on_map" = "ເບິ່ງໃນແຜນທີ່";
+"downloader_near_me_subtitle" = "ໃກ້ຂ້ອຍ";
+"downloader_downloading" = "ກຳລັງດາວໂຫລດ:";
 
 /* Item status in downloader. */
 "downloader_retry" = "ລອງໃໝ່";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "ເພື່ອສ້າງເສັ້ນທາງ, ພວກເຮົາຕ້ອງດາວໂຫລດ ແລະ ອັບເດດແຜນທີ່ທັງໝົດຕັ້ງແຕ່ຕຳແໜ່ງຂອງທ່ານໄປຈົນຮອດປາຍທາງ.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "ອັບເດດ";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "ຫຼົ້ມເຫຼວ";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "ຂໍອະໄພ, ບໍ່ພົບຜົນການຄົ້ນຫາ.";
 "p2p_start" = "ເລີ່ມ";
 "p2p_to_here" = "ເສັ້ນທາງໄປຫາ";
+"downloader_search_field_hint" = "ຊອກຫາແຜນທີ່";
 "downloader_no_downloaded_maps_title" = "ທ່ານຍັງບໍ່ໄດ້ດາວໂຫລດແຜນທີ່ໃດໆ";
 "current_location_unknown_error_title" = "ບໍ່ຮູ້ຕຳແໜ່ງປັດຈຸບັນ.";
 "navigation_stop_button" = "ຢຸດ";

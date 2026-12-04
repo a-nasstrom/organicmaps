@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "삭제하기";
+"download" = "다운로드";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "북마크";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "트랙";
 "search_show_on_map" = "지도 보기";
+"downloader_near_me_subtitle" = "내 근처";
+"downloader_downloading" = "다운로드 중:";
 
 /* Item status in downloader. */
 "downloader_retry" = "반복";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "경로를 만드는 것은 사용자의 위치에서의 모든 지도를 다운로드되고 업데이트된 대상으로 필요합니다.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "업데이트";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "실패함";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "죄송합니다. 아무것도 찾지 못했습니다.";
 "p2p_start" = "시작";
 "p2p_to_here" = "목적지";
+"downloader_search_field_hint" = "지도 찾기";
 "downloader_no_downloaded_maps_title" = "지도를 다운로드하지 않았습니다";
 "current_location_unknown_error_title" = "현재 위치를 알 수 없습니다.";
 "navigation_stop_button" = "중지";

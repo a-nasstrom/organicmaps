@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Fshi";
+"download" = "Shkarko";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "Faqeshënuesit";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Gjurmët";
 "search_show_on_map" = "Shiko në hartë";
+"downloader_near_me_subtitle" = "Pranë meje";
+"downloader_downloading" = "Duke shkarkuar:";
 
 /* Item status in downloader. */
 "downloader_retry" = "Riprovo";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Për të krijuar një rrugë, duhet të shkarkojmë dhe përditësojmë të gjitha hartat nga vendndodhja juaj deri në destinacion.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "Përditëso";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "Dështoi";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "Ups, nuk u gjetën rezultate.";
 "p2p_start" = "Fillo";
 "p2p_to_here" = "Rruga për";
+"downloader_search_field_hint" = "Gjej hartën";
 "downloader_no_downloaded_maps_title" = "Nuk keni shkarkuar asnjë hartë";
 "current_location_unknown_error_title" = "Vendndodhja aktuale është e panjohur.";
 "navigation_stop_button" = "Ndal";

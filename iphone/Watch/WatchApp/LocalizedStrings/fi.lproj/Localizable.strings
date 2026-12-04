@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Poista";
+"download" = "Lataa";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "Kirjanmerkit";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Reitit";
 "search_show_on_map" = "Näytä kartalla";
+"downloader_near_me_subtitle" = "Lähelläni";
+"downloader_downloading" = "Ladataan:";
 
 /* Item status in downloader. */
 "downloader_retry" = "Yritä uudelleen";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Reitin luominen vaatii karttojen lataamisen ja päivityksen oman sijaintisi ja kohteeen väliltä.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "Päivitä";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "Epäonnistunut";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "Pahoittelut, hakutuloksia ei ole.";
 "p2p_start" = "Aloita";
 "p2p_to_here" = "Reitin loppupiste";
+"downloader_search_field_hint" = "Etsi kartta";
 "downloader_no_downloaded_maps_title" = "Et ole ladannut yhtään karttaa";
 "current_location_unknown_error_title" = "Nykyinen sijainti on tuntematon.";
 "navigation_stop_button" = "Lopeta";

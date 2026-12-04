@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "削除";
+"download" = "ダウンロード";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "ブックマーク";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "トラック";
 "search_show_on_map" = "地図に表示";
+"downloader_near_me_subtitle" = "現在地付近";
+"downloader_downloading" = "ダウンロード中：";
 
 /* Item status in downloader. */
 "downloader_retry" = "再試行";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "ルートの作成には現在位置から目的地までのすべての地図をダウンロードし、最新のものにする必要があります。";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "を更新";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "失敗";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "該当するものは見つかりませんでした。";
 "p2p_start" = "開始";
 "p2p_to_here" = "目的地";
+"downloader_search_field_hint" = "地図を検索";
 "downloader_no_downloaded_maps_title" = "マップをダウンロードしていません";
 "current_location_unknown_error_title" = "現在地は不明です。";
 "navigation_stop_button" = "停止";

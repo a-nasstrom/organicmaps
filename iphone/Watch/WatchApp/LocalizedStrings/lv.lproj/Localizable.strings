@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Dzēst";
+"download" = "Lejupielādēt";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "Grāmatzīmes";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Pēdojumi";
 "search_show_on_map" = "Rādīt kartē";
+"downloader_near_me_subtitle" = "Man tuvumā";
+"downloader_downloading" = "Lejupielādē:";
 
 /* Item status in downloader. */
 "downloader_retry" = "Mēģināt vēlreiz";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Lai izveidotu maršrutu, lejupielādējiet un atjauniniet visas kartes no jūsu atrašanās vietas līdz galamērķim.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "Atjaunināt";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "Neizdevās";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "Nekas nav atrasts.";
 "p2p_start" = "Sākt";
 "p2p_to_here" = "Doties turp";
+"downloader_search_field_hint" = "Atrast karti";
 "downloader_no_downloaded_maps_title" = "Ierīcē nav lejupielādētu karšu";
 "current_location_unknown_error_title" = "Pašreizējā vieta nav zināma.";
 "navigation_stop_button" = "Apturēt";

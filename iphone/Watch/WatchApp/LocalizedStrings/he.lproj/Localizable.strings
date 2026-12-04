@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "מחק";
+"download" = "הורדה";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "סימניות";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "מסלולים";
 "search_show_on_map" = "הראה במפה";
+"downloader_near_me_subtitle" = "קרוב אלי";
+"downloader_downloading" = "מוריד:";
 
 /* Item status in downloader. */
 "downloader_retry" = "נסה שוב";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "כדי ליצור מסלול, יש להוריד ולעדכן את כל המפות מהמיקום שלך ועד ליעד.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "לעדכן";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "נכשלה";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "אופס, לא נמצאו תוצאות.";
 "p2p_start" = "צא לדרך";
 "p2p_to_here" = "מסלול לכאן";
+"downloader_search_field_hint" = "חפש מפה";
 "downloader_no_downloaded_maps_title" = "לא הורדת אף מפה";
 "current_location_unknown_error_title" = "המיקום הנוכחי לא ידוע.";
 "navigation_stop_button" = "עצור";

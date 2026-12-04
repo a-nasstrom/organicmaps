@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Sil";
+"download" = "İndir";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "Yer İmleri";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "İzler";
 "search_show_on_map" = "Haritada görüntüle";
+"downloader_near_me_subtitle" = "Yakınlarımda";
+"downloader_downloading" = "İndiriliyor:";
 
 /* Item status in downloader. */
 "downloader_retry" = "Yeniden Dene";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Rota oluşturabilmemiz için bulunduğunuz yerden hedefinize dek tüm haritaları indirmemiz ve güncellememiz gerekiyor.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "Güncelle";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "Başarısız";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "Tüh, sonuç bulunamadı.";
 "p2p_start" = "Başla";
 "p2p_to_here" = "Varış yeri";
+"downloader_search_field_hint" = "Harita bul";
 "downloader_no_downloaded_maps_title" = "Hiç harita indirmediniz";
 "current_location_unknown_error_title" = "Geçerli konum bilinmiyor.";
 "navigation_stop_button" = "Dur";

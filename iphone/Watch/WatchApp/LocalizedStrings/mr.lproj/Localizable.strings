@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "हटवा";
+"download" = "डाउनलोड करा";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "खूणपत्रे";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "ट्रॅक";
 "search_show_on_map" = "नकाशावर पहा";
+"downloader_near_me_subtitle" = "माझ्या जवळ";
+"downloader_downloading" = "डाउनलोड करत आहे:";
 
 /* Item status in downloader. */
 "downloader_retry" = "पुनर्प्रयत्न";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "मार्ग तयार करण्यासाठी आम्हाला तुमच्या स्थानापासून तुमच्या गंतव्यस्थानापर्यंताचे सर्व नकाशे डाउनलोड करून अद्ययावत करावे लागतील.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "अद्ययावत करा";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "अयशस्वी";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "अरेच्चा, काहीच सापडले नाही.";
 "p2p_start" = "सुरू करा";
 "p2p_to_here" = "पर्यंतचा मार्ग";
+"downloader_search_field_hint" = "नकाशा शोधा";
 "downloader_no_downloaded_maps_title" = "तुम्ही कोणतेही नकाशे डाउनलोड केलेले नाहीत";
 "current_location_unknown_error_title" = "वर्तमान स्थान अज्ञात आहे.";
 "navigation_stop_button" = "थांबा";

@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "حذف";
+"download" = "دانلود";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "نشانک‌ها";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "مسیرها";
 "search_show_on_map" = "مشاهده بر روی نقشه";
+"downloader_near_me_subtitle" = "نزدیک من";
+"downloader_downloading" = "درحال دانلود:";
 
 /* Item status in downloader. */
 "downloader_retry" = "تلاش مجدد";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "به منظور ایجاد مسیر ما نیاز داریم تا تمامی نقشه‌های شما از مبدا تا مقصد را به‌روزرسانی کنیم.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "به‌روزرسانی";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "ناموفق";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "اوه، نتیجه‌ای یافت نشد.";
 "p2p_start" = "شروع";
 "p2p_to_here" = "مسیر به";
+"downloader_search_field_hint" = "یافتن نقشه";
 "downloader_no_downloaded_maps_title" = "شما هیچ نقشه دانلود شده ای ندارید";
 "current_location_unknown_error_title" = "مکان فعلیتان ناشناس است.";
 "navigation_stop_button" = "توقف";

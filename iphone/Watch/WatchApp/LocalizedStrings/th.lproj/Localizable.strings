@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "ลบ";
+"download" = "ดาวน์โหลด";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "บุ๊กมาร์ก";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "การติดตาม";
 "search_show_on_map" = "ดูบนแผนที่";
+"downloader_near_me_subtitle" = "ใกล้ฉัน";
+"downloader_downloading" = "กำลังดาวน์โหลด:";
 
 /* Item status in downloader. */
 "downloader_retry" = "ทำซ้ำ";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "การสร้างเส้นทางจำเป็นต้องใช้แผนที่จากสถานที่ตั้งของคุณไปยังปลายทางที่มีการดาวน์โหลดและอัปเดต";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "ปรับปรุง";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "ล้มเหลว";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "ขออภัย ฉันไม่พบสิ่งใด";
 "p2p_start" = "เริ่มต้น";
 "p2p_to_here" = "เส้นทางถึง";
+"downloader_search_field_hint" = "ค้นหาแผนที่";
 "downloader_no_downloaded_maps_title" = "คุณยังไม่ได้ดาวน์โหลดแผนที่";
 "current_location_unknown_error_title" = "ไม่ทราบชื่อของที่ตั้งปัจจุบัน";
 "navigation_stop_button" = "หยุด";

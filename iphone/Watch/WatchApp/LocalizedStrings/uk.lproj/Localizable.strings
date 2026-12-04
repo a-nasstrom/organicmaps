@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Видалити";
+"download" = "Завантажити";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "Мітки";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Треки";
 "search_show_on_map" = "Подивитись на мапі";
+"downloader_near_me_subtitle" = "Поблизу";
+"downloader_downloading" = "Завантажується:";
 
 /* Item status in downloader. */
 "downloader_retry" = "Повторити";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Для створення маршруту необхідно щоб всі мапи, починаючи від вашого місцезнаходження і до пункту призначення, були завантажені та оновлені.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "Оновити";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "Помилка";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "На жаль, нічого не знайдено.";
 "p2p_start" = "Почати рух";
 "p2p_to_here" = "Сюди";
+"downloader_search_field_hint" = "Знайти мапу";
 "downloader_no_downloaded_maps_title" = "Ви не маєте завантажених мап";
 "current_location_unknown_error_title" = "Місцезнаходження не знайдено.";
 "navigation_stop_button" = "Стоп";

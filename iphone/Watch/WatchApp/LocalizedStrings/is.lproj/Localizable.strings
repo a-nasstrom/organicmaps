@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Eyða";
+"download" = "Sækja";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "Bókamerki";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Ferlar";
 "search_show_on_map" = "Skoða á korti";
+"downloader_near_me_subtitle" = "Nálægt mér";
+"downloader_downloading" = "Sæki:";
 
 /* Item status in downloader. */
 "downloader_retry" = "Reyna aftur";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Til þess að geta útbúið leiðina, þá þarf að sækja og uppfæra öll landakortin frá staðsetningunni þinni og að ákvörðunarstað.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "Uppfærsla";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "Mistókst";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "Úbbs, engar niðurstöður fundust.";
 "p2p_start" = "Upphaf";
 "p2p_to_here" = "Leið til";
+"downloader_search_field_hint" = "Finna kort";
 "downloader_no_downloaded_maps_title" = "Þú hefur ekki sótt nein kort";
 "current_location_unknown_error_title" = "Fyrirliggjandi staðsetning er óþekkt.";
 "navigation_stop_button" = "Stöðva";

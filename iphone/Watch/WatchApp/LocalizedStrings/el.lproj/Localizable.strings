@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Διαγραφή";
+"download" = "Λήψη";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "Αγαπημένα";
@@ -22,12 +23,20 @@
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Διαδρομές";
 "search_show_on_map" = "Προβολή στο χάρτη";
+"downloader_near_me_subtitle" = "Κοντά μου";
+"downloader_downloading" = "Γίνεται λήψη:";
 
 /* Item status in downloader. */
 "downloader_retry" = "Επανάληψη";
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Για να φτιάξετε μια διαδρομή, πρέπει πρώτα να γίνει λήψη και ενημέρωση όλων των χαρτών από τη θέση σας μέχρι τον προορισμό σας.";
+
+/* Status of outdated country in the list */
+"downloader_status_outdated" = "Ενημέρωση";
+
+/* Status of failed country in the list */
+"downloader_status_failed" = "Απέτυχε";
 
 
 /********** Routing dialogs strings **********/
@@ -46,6 +55,7 @@
 "search_not_found" = "Ωχ, δε βρέθηκαν αποτελέσματα.";
 "p2p_start" = "Έναρξη";
 "p2p_to_here" = "Διαδρομή προς";
+"downloader_search_field_hint" = "Εύρεση χάρτη";
 "downloader_no_downloaded_maps_title" = "Δεν έχετε κατεβάσει χάρτες";
 "current_location_unknown_error_title" = "Η τρέχουσα τοποθεσία είναι άγνωστη.";
 "navigation_stop_button" = "τέλος";
