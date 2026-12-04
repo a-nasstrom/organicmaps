@@ -1536,7 +1536,7 @@ zh-Hans = 该应用程序需要硬件加速的 OpenGL。很遗憾，您的设备
 zh-Hant = 該應用程式需要硬體加速的 OpenGL。很遺憾，您的裝置不受支援。
 
 [download]
-tags = android-app,android-libs-car,apple-maps,qt
+tags = android-app,android-libs-car,apple-maps,qt,apple-watch
 en = Download
 af = Laai af
 ar = تنزيل
@@ -9283,7 +9283,7 @@ zh-Hans = 已加入到下载队列
 zh-Hant = 已加入到下載清單
 
 [downloader_near_me_subtitle]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Near me
 af = Naby my
 ar = قريب مني
@@ -9452,7 +9452,7 @@ zh-Hans = 下载全部
 zh-Hant = 下載全部
 
 [downloader_downloading]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Downloading:
 af = Laai tans af:
 ar = يتم التنزيل:
@@ -11990,7 +11990,7 @@ zh-Hant = 已找到
 
 [downloader_status_outdated]
 comment = Status of outdated country in the list
-tags = apple-maps
+tags = apple-maps,apple-watch
 en = Update
 af = Werk by
 ar = تحديث
@@ -12049,7 +12049,7 @@ zh-Hant = 更新
 
 [downloader_status_failed]
 comment = Status of failed country in the list
-tags = apple-maps
+tags = apple-maps,apple-watch
 en = Failed
 af = Misluk
 ar = فشل
@@ -18314,7 +18314,7 @@ zh-Hans = 为了规划路线，您需要更新全部地图并重新规划路线�
 zh-Hant = 為了規劃路線，您需要更新全部地圖並重新規劃路線。
 
 [downloader_search_field_hint]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Find map
 af = Vind kaart
 ar = ابحث عن خريطة
