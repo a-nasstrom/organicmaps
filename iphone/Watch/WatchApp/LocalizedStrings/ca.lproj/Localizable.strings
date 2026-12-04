@@ -114,5 +114,8 @@
 /* Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. */
 "watch_trails_nearby" = "Trails nearby";
 
+/* Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. */
+"watch_terrain" = "Terrain";
+
 /* Start navigation along the selected track. */
 "navigate_track" = "Navega";
