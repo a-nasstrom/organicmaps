@@ -45313,6 +45313,11 @@ comment = Apple Watch app: a menu item and a list title for hiking, walking and 
 tags = apple-watch
 en = Trails nearby
 
+[watch_terrain]
+comment = Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded.
+tags = apple-watch
+en = Terrain
+
 [watch_send_list]
 comment = A menu item of a bookmarks list in the iPhone app: sends its bookmarks and tracks to the Apple Watch app.
 tags = apple-maps
