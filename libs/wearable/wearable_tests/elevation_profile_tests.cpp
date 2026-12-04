@@ -1,0 +1,71 @@
+#include "testing/testing.hpp"
+
+#include "wearable/elevation_profile.hpp"
+
+#include "geometry/mercator.hpp"
+
+#include <vector>
+
+namespace elevation_profile_tests
+{
+using namespace wearable;
+using geometry::PointWithAltitude;
+
+std::vector<PointWithAltitude> MakeLine(std::vector<geometry::Altitude> const & altitudes)
+{
+  std::vector<PointWithAltitude> line;
+  for (size_t i = 0; i < altitudes.size(); ++i)
+    line.emplace_back(mercator::FromLatLon(46.6, 14.3 + 0.001 * static_cast<double>(i)), altitudes[i]);
+  return line;
+}
+
+UNIT_TEST(ElevationProfile_Totals)
+{
+  // Changes within 5 m are noise: 100 -> 110 -> 120 climbs 20 m, the 2 m dip is ignored.
+  auto const profile = MakeElevationProfile(MakeLine({100, 103, 110, 108, 120, 90}), 100);
+  TEST(!profile.IsEmpty(), ());
+  TEST_EQUAL(profile.m_ascentMeters, 20, ());
+  TEST_EQUAL(profile.m_descentMeters, 30, ());
+  TEST_EQUAL(profile.m_minAltitude, 90, ());
+  TEST_EQUAL(profile.m_maxAltitude, 120, ());
+  TEST_EQUAL(profile.m_altitudes.size(), 6, ());
+  TEST_EQUAL(profile.m_altitudes.front(), 100, ());
+  TEST_EQUAL(profile.m_altitudes.back(), 90, ());
+  TEST_EQUAL(profile.m_distancesMeters.front(), 0, ());
+  TEST_ALMOST_EQUAL_ABS(
+      profile.m_distancesMeters.back(),
+      mercator::DistanceOnEarth(MakeLine({0}).front().GetPoint(), MakeLine({0, 0, 0, 0, 0, 0}).back().GetPoint()), 1.0,
+      ());
+}
+
+UNIT_TEST(ElevationProfile_FlatLineTakesRawTotals)
+{
+  auto const profile = MakeElevationProfile(MakeLine({100, 102, 104, 103}), 100);
+  TEST_EQUAL(profile.m_ascentMeters, 4, ());
+  TEST_EQUAL(profile.m_descentMeters, 1, ());
+}
+
+UNIT_TEST(ElevationProfile_Chart)
+{
+  std::vector<geometry::Altitude> altitudes;
+  for (int i = 0; i <= 100; ++i)
+    altitudes.push_back(static_cast<geometry::Altitude>(200 + i));
+  auto const profile = MakeElevationProfile(MakeLine(altitudes), 11);
+  TEST_EQUAL(profile.m_altitudes.size(), 11, ());
+  TEST_EQUAL(profile.m_distancesMeters.size(), 11, ());
+  // Even steps along a steady climb.
+  for (size_t i = 0; i < profile.m_altitudes.size(); ++i)
+    TEST_EQUAL(profile.m_altitudes[i], 200 + 10 * static_cast<int>(i), (i));
+  // Counted by steps over 5 m: the last 4 m are not.
+  TEST_EQUAL(profile.m_ascentMeters, 96, ());
+}
+
+UNIT_TEST(ElevationProfile_NoHeights)
+{
+  TEST(MakeElevationProfile(MakeLine({}), 10).IsEmpty(), ());
+  TEST(MakeElevationProfile(MakeLine({120}), 10).IsEmpty(), ());
+  // Maps without heights give the default height, and points may have none.
+  TEST(MakeElevationProfile(MakeLine({0, 0, 0}), 10).IsEmpty(), ());
+  TEST(MakeElevationProfile(MakeLine({geometry::kInvalidAltitude, geometry::kInvalidAltitude}), 10).IsEmpty(), ());
+}
+}  // namespace elevation_profile_tests

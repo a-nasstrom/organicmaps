@@ -50,9 +50,7 @@ WearableFramework::WearableFramework(Params const & params)
   GetStyleReader().SetCurrentStyle(params.m_style);
   classificator::Load();
 
-  std::string symbolsXml;
-  ReaderPtr<Reader>(GetStyleReader().GetResourceReader("symbols.xml", kSymbolsDensity)).ReadAsString(symbolsXml);
-  CHECK(m_symbols.Load(symbolsXml), ("No symbols in symbols.xml"));
+  LoadSymbols();
 
   cpu_render::TileRenderer::Params rendererParams;
   rendererParams.m_visualScale = params.m_visualScale;
@@ -143,13 +141,44 @@ DataSource & WearableFramework::GetDataSource()
   return *m_dataSource;
 }
 
-void WearableFramework::SetTrailsVisible(bool hiking, bool cycling)
+void WearableFramework::LoadSymbols()
+{
+  // The light or dark symbols of the current style.
+  std::string symbolsXml;
+  ReaderPtr<Reader>(GetStyleReader().GetResourceReader("symbols.xml", kSymbolsDensity)).ReadAsString(symbolsXml);
+  m_symbols = {};
+  CHECK(m_symbols.Load(symbolsXml), ("No symbols in symbols.xml"));
+}
+
+void WearableFramework::UpdateRelations()
 {
   df::RelationsDrawSettings relations;
-  relations.hiking = hiking;
-  relations.cycling = cycling;
+  relations.hiking = m_hikingTrails;
+  relations.cycling = m_cyclingTrails;
   relations.dark = MapStyleIsDark(m_params.m_style);
   m_renderer->SetRelations(relations);
+}
+
+void WearableFramework::SetTrailsVisible(bool hiking, bool cycling)
+{
+  m_hikingTrails = hiking;
+  m_cyclingTrails = cycling;
+  UpdateRelations();
+  ClearOverlays();
+}
+
+void WearableFramework::SetStyle(MapStyle style)
+{
+  ASSERT(!MapStyleIsVehicle(style) && style != MapStyleMerged, (style));
+  if (style == m_params.m_style)
+    return;
+  // As Framework::MarkMapStyle: the classificator stays, the rules of another family load once.
+  classificator::EnsureStyleLoaded(style);
+  GetStyleReader().SetCurrentStyle(style);
+  m_params.m_style = style;
+  m_renderer->SetStyle(style);
+  UpdateRelations();
+  LoadSymbols();
   ClearOverlays();
 }
 

@@ -5,6 +5,7 @@
 #include "routing/checkpoints.hpp"
 #include "routing/index_router.hpp"
 #include "routing/routing_settings.hpp"
+#include "routing/track_router.hpp"
 
 #include "routing_common/num_mwm_id.hpp"
 
@@ -157,22 +158,59 @@ std::vector<Trail> RouteBuilder::FindTrails(m2::PointD const & center, double ra
   return result;
 }
 
-std::vector<std::vector<m2::PointD>> RouteBuilder::BuildTrail(FeatureID const & relation)
+std::vector<kml::TrackGeometry> RouteBuilder::BuildTrail(FeatureID const & relation)
 {
   LoadCountries();
   RelationTrackBuilder builder(m_dataSource, FeatureID(), m_countryInfo.get());
-  auto const data = builder.Build(relation);
-  std::vector<std::vector<m2::PointD>> lines;
+  auto data = builder.Build(relation);
+  std::vector<kml::TrackGeometry> lines;
   if (!data)
     return lines;
-  for (auto const & line : data->m_lines)
-  {
-    auto & points = lines.emplace_back();
-    points.reserve(line.Size());
-    for (auto const & point : line.m_points)
-      points.push_back(point.GetPoint());
-  }
+  lines.reserve(data->m_lines.size());
+  for (auto & line : data->m_lines)
+    lines.push_back(std::move(line.m_points));
   return lines;
+}
+
+RouterResultCode RouteBuilder::BuildTrack(VehicleType type, m2::PointD const & start, kml::TrackGeometry const & track,
+                                          std::shared_ptr<Route> & route)
+{
+  route.reset();
+  if (track.size() < 2)
+    return RouterResultCode::RouteNotFound;
+  auto data = std::make_shared<TrackFollowingData>();
+  data->m_points = track;
+  TrackRouter router(type, std::move(data));
+
+  m_delegate.Reset();
+  RoutesResult result("watch-track", 0 /* routesId */);
+  RouterResultCode const code =
+      router.CalculateRoute(Checkpoints(start, track.back().GetPoint()), m2::PointD::Zero(),
+                            false /* adjustToPrevRoute */, false /* needAlternatives */, m_delegate, result);
+  if (code != RouterResultCode::NoError || !result.IsValid())
+    return code == RouterResultCode::NoError ? RouterResultCode::RouteNotFound : code;
+  // As RoutingSession::AssignRoute.
+  route = std::make_shared<Route>(result.GetActive());
+  route->SetRoutingSettings(GetRoutingSettings(type));
+  return code;
+}
+
+RouterResultCode RouteBuilder::BuildTrailRoute(VehicleType type, m2::PointD const & start, FeatureID const & relation,
+                                               std::shared_ptr<Route> & route)
+{
+  auto lines = BuildTrail(relation);
+  auto const longest =
+      std::max_element(lines.begin(), lines.end(), [](auto const & l, auto const & r) { return l.size() < r.size(); });
+  if (longest == lines.end() || longest->size() < 2)
+  {
+    route.reset();
+    return RouterResultCode::RouteNotFound;
+  }
+  auto & track = *longest;
+  if (mercator::DistanceOnEarth(start, track.back().GetPoint()) <
+      mercator::DistanceOnEarth(start, track.front().GetPoint()))
+    std::reverse(track.begin(), track.end());
+  return BuildTrack(type, start, track, route);
 }
 
 RouterResultCode RouteBuilder::Build(VehicleType type, m2::PointD const & start, m2::PointD const & finish,

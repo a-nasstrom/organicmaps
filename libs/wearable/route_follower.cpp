@@ -1,63 +1,83 @@
 #include "wearable/route_follower.hpp"
 
-#include "routing/routing_helpers.hpp"
-
-#include "geometry/mercator.hpp"
-
 #include "base/assert.hpp"
+
+#include <algorithm>
+#include <vector>
 
 namespace wearable
 {
 namespace
 {
+using routing::turns::TurnItem;
+
 // The destination counts as reached this close.
 double constexpr kFinishMeters = 20;
+// As the phone's turns::NotificationManager: the turn after the next one is told when it is this close
+// to the next one.
+double constexpr kThenTurnMeters = 400;
+// The first notice is given from 30 s before the turn, within these distances, plus the lead.
+double constexpr kApproachingSeconds = 30;
+double constexpr kApproachingMinMeters = 200;
+double constexpr kApproachingMaxMeters = 2000;
+// No first notice for a turn this close when it becomes the next one: the second one comes soon.
+double constexpr kApproachingSkipMeters = 170;
+// The second notice is given 8 s before the turn, within these distances.
+double constexpr kTurnLeadSeconds = 8;
+double constexpr kTurnLeadPedestrian[] = {15, 25};
+double constexpr kTurnLeadVehicle[] = {35, 150};
+
+bool IsNoticeable(TurnItem const & turn)
+{
+  return !turn.IsTurnNone() && !turn.IsTurnReachedYourDestination();
+}
 }  // namespace
 
-std::shared_ptr<routing::Route> MakeTrackRoute(std::vector<m2::PointD> const & points, double speedMetersPerSecond)
-{
-  using namespace routing;
-  ASSERT_GREATER(points.size(), 1, ());
-  ASSERT_GREATER(speedMetersPerSecond, 0, ());
-
-  // The route drops the information of its first point.
-  std::vector<m2::PointD> geometry;
-  geometry.reserve(points.size() + 1);
-  geometry.push_back(points.front());
-  geometry.insert(geometry.end(), points.begin(), points.end());
-
-  std::vector<RouteSegment> segments;
-  std::vector<double> times;
-  segments.reserve(geometry.size() - 1);
-  times.reserve(geometry.size() - 1);
-  double time = 0;
-  for (size_t i = 1; i < geometry.size(); ++i)
-  {
-    time += mercator::DistanceOnEarth(geometry[i - 1], geometry[i]) / speedMetersPerSecond;
-    times.push_back(time);
-    auto const index = static_cast<uint32_t>(i);
-    turns::TurnItem const turn = i + 1 == geometry.size()
-                                   ? turns::TurnItem(index, turns::PedestrianDirection::ReachedYourDestination)
-                                   : turns::TurnItem(index, turns::PedestrianDirection::None);
-    segments.emplace_back(Segment(kFakeNumMwmId, 0, index - 1, true), turn,
-                          geometry::PointWithAltitude(geometry[i], geometry::kDefaultAltitudeMeters),
-                          RouteSegment::RoadNameInfo());
-  }
-  FillSegmentInfo(times, segments);
-
-  auto route = std::make_shared<Route>();
-  route->SetGeometry(geometry.begin(), geometry.end());
-  route->SetRouteSegments(std::move(segments));
-  return route;
-}
-
-RouteFollower::RouteFollower(std::shared_ptr<routing::Route> route) : m_route(std::move(route))
+RouteFollower::RouteFollower(std::shared_ptr<routing::Route> route, routing::VehicleType type)
+  : m_route(std::move(route))
+  , m_type(type)
+  , m_matchingThresholdMeters(routing::GetRoutingSettings(type).m_matchingThresholdM)
 {
   ASSERT(m_route && m_route->IsValid(), ());
 }
 
+RouteFollower::Notice RouteFollower::GetNotice(TurnItem const & turn, double distanceMeters, double speedMps)
+{
+  if (!IsNoticeable(turn))
+    return Notice::None;
+  if (turn.m_index != m_noticeTurn)
+  {
+    m_noticeTurn = turn.m_index;
+    m_approachingGiven = distanceMeters <= kApproachingSkipMeters;
+    m_turnGiven = false;
+  }
+  auto const & lead = m_type == routing::VehicleType::Pedestrian ? kTurnLeadPedestrian : kTurnLeadVehicle;
+  double const leadMeters = std::clamp(kTurnLeadSeconds * speedMps, lead[0], lead[1]);
+  if (!m_turnGiven && distanceMeters <= leadMeters)
+  {
+    m_approachingGiven = m_turnGiven = true;
+    return Notice::Turn;
+  }
+  double const approachingMeters =
+      std::clamp(kApproachingSeconds * speedMps, kApproachingMinMeters, kApproachingMaxMeters) + leadMeters;
+  if (!m_approachingGiven && distanceMeters <= approachingMeters)
+  {
+    m_approachingGiven = true;
+    return Notice::Approaching;
+  }
+  return Notice::None;
+}
+
 RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
 {
+  // As RoutingSession: an uncertain fix must not move along a track, whose matching relies on order.
+  if (m_route->IsTrack() && info.m_horizontalAccuracy > m_matchingThresholdMeters)
+  {
+    State state = m_last;
+    state.m_notice = Notice::None;
+    return state;
+  }
+
   State state;
   state.m_onRoute = m_route->MoveIterator(info);
   m_offRouteCount = state.m_onRoute ? 0 : m_offRouteCount + 1;
@@ -65,15 +85,41 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
   state.m_distanceToEndMeters = m_route->GetCurrentDistanceToEndMeters();
   state.m_timeToEndSeconds = m_route->GetCurrentTimeToEndSec();
   state.m_finished = state.m_onRoute && state.m_distanceToEndMeters < kFinishMeters;
+  double const total = m_route->GetTotalDistanceMeters();
+  state.m_completion = total > 0 ? std::clamp(1 - state.m_distanceToEndMeters / total, 0.0, 1.0) : 0;
 
-  routing::turns::TurnItem turn;
-  m_route->GetNearestTurn(state.m_distanceToTurnMeters, turn);
+  std::vector<routing::turns::TurnItemDist> turns;
+  m_route->GetNextTurns(turns);
+  ASSERT(!turns.empty(), ());
+  TurnItem const & turn = turns.front().m_turnItem;
+  state.m_distanceToTurnMeters = turns.front().m_distMeters;
   state.m_turn = turn.m_turn;
   state.m_pedestrianTurn = turn.m_pedestrianTurn;
   state.m_exitNum = turn.m_exitNum;
+  if (turns.size() > 1 && turns[1].m_distMeters - state.m_distanceToTurnMeters < kThenTurnMeters)
+  {
+    state.m_thenTurn = turns[1].m_turnItem.m_turn;
+    state.m_thenPedestrianTurn = turns[1].m_turnItem.m_pedestrianTurn;
+  }
   routing::RouteSegment::RoadNameInfo street;
   m_route->GetNextTurnStreetName(street);
   state.m_nextStreet = street.m_name.empty() ? street.m_ref : street.m_name;
+
+  // Off the route the next turn is one the user is not heading to.
+  if (state.m_onRoute)
+    state.m_notice = GetNotice(turn, state.m_distanceToTurnMeters, std::max(info.m_speed, 0.0));
+  m_last = state;
   return state;
+}
+
+std::string DebugPrint(RouteFollower::Notice notice)
+{
+  switch (notice)
+  {
+  case RouteFollower::Notice::None: return "None";
+  case RouteFollower::Notice::Approaching: return "Approaching";
+  case RouteFollower::Notice::Turn: return "Turn";
+  }
+  UNREACHABLE();
 }
 }  // namespace wearable

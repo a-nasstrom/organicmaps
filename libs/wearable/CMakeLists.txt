@@ -1,6 +1,8 @@
 project(wearable)
 
 set(SRC
+  elevation_profile.cpp
+  elevation_profile.hpp
   maps_catalog.cpp
   maps_catalog.hpp
   route_builder.cpp

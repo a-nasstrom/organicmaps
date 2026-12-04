@@ -54,6 +54,7 @@ public:
 
   uint32_t GetTileSizePx() const;
   void SetRelations(df::RelationsDrawSettings const & relations) { m_params.m_relations = relations; }
+  void SetStyle(MapStyle style) { m_params.m_style = style; }
   DisplayList Render(TileKey const & key) const;
 
 private:

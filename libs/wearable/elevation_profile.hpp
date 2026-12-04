@@ -1,0 +1,33 @@
+#pragma once
+
+#include "geometry/point_with_altitude.hpp"
+
+#include <cstdint>
+#include <vector>
+
+namespace routing
+{
+class Route;
+}  // namespace routing
+
+namespace wearable
+{
+// The heights along a route or a track for its chart, with the totals the phone shows.
+struct ElevationProfile
+{
+  // The chart: distances from the start and heights, at most the requested number of points.
+  std::vector<double> m_distancesMeters;
+  std::vector<geometry::Altitude> m_altitudes;
+  // As the phone counts them (ElevationInfo with kDefThresholdMWM): changes under 5 m are noise.
+  uint32_t m_ascentMeters = 0;
+  uint32_t m_descentMeters = 0;
+  geometry::Altitude m_minAltitude = 0;
+  geometry::Altitude m_maxAltitude = 0;
+
+  bool IsEmpty() const { return m_altitudes.empty(); }
+};
+
+// Empty when fewer than two points have heights.
+ElevationProfile MakeElevationProfile(std::vector<geometry::PointWithAltitude> const & line, size_t maxPoints);
+ElevationProfile MakeElevationProfile(routing::Route const & route, size_t maxPoints);
+}  // namespace wearable

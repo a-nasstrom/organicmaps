@@ -129,4 +129,41 @@ UNIT_TEST(WearableFramework_DeregisterMap)
   TEST(!framework.DeregisterMap(path), ());
   TEST(framework.RegisterMap(path), ());
 }
+// The colors of the tile's geometry in order.
+std::vector<cpu_render::ColorArgb> GetColors(cpu_render::DisplayList const & list)
+{
+  std::vector<cpu_render::ColorArgb> colors;
+  for (auto const & primitive : list.m_geometry)
+    if (auto const * area = std::get_if<cpu_render::AreaPrimitive>(&primitive))
+      colors.push_back(area->m_fillColor);
+    else if (auto const * line = std::get_if<cpu_render::LinePrimitive>(&primitive))
+      colors.push_back(line->m_style.m_color);
+  return colors;
+}
+
+UNIT_TEST(WearableFramework_Styles)
+{
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm")), ());
+  Viewport const viewport{mercator::FromLatLon(53.8983673, 27.560646), 16, 416, 496};
+  auto const key = framework.GetVisibleTiles(viewport).front().m_key;
+  auto const light = framework.RenderTile(key);
+  TEST_EQUAL(framework.GetStyle(), MapStyleDefaultLight, ());
+
+  // The dark style has its own background and symbols, as on the phone.
+  framework.SetStyle(MapStyleDefaultDark);
+  TEST_EQUAL(framework.GetStyle(), MapStyleDefaultDark, ());
+  auto const dark = framework.RenderTile(key);
+  TEST_NOT_EQUAL(dark.m_backgroundColor, light.m_backgroundColor, ());
+  TEST_GREATER(framework.GetSymbolAtlas().GetSymbolsCount(), 100, ());
+
+  // The outdoors style draws the same tile differently.
+  framework.SetStyle(MapStyleOutdoorsLight);
+  auto const outdoors = framework.RenderTile(key);
+  TEST(!outdoors.m_geometry.empty(), ());
+  TEST(GetColors(outdoors) != GetColors(light), ());
+
+  framework.SetStyle(MapStyleDefaultLight);
+  TEST_EQUAL(framework.RenderTile(key).m_backgroundColor, light.m_backgroundColor, ());
+}
 }  // namespace wearable_framework_tests

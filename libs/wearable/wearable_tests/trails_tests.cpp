@@ -55,6 +55,27 @@ UNIT_TEST(Trails_FindAndBuild)
   TEST(builder.FindTrails(mercator::FromLatLon(0, 0), 5000, 10).empty(), ());
 }
 
+UNIT_TEST(Trails_Route)
+{
+  WearableFramework framework({});
+  RegisterTestMap(framework);
+  RouteBuilder builder(framework.GetDataSource());
+  auto const trails = builder.FindTrails(kCenter, 5000, 1);
+  TEST_EQUAL(trails.size(), 1, ());
+  auto lines = builder.BuildTrail(trails.front().m_relation);
+  auto const & longest =
+      *std::max_element(lines.begin(), lines.end(), [](auto const & l, auto const & r) { return l.size() < r.size(); });
+
+  // From the nearer end of the trail to the farther one.
+  m2::PointD const start = longest.back().GetPoint() + m2::PointD(0.0001, 0);
+  std::shared_ptr<routing::Route> route;
+  TEST_EQUAL(builder.BuildTrailRoute(routing::VehicleType::Bicycle, start, trails.front().m_relation, route),
+             routing::RouterResultCode::NoError, ());
+  TEST(route && route->IsTrack(), ());
+  TEST(route->GetPoly().Back().EqualDxDy(longest.front().GetPoint(), mercator::kPointEqualityEps), ());
+  TEST_GREATER(route->GetTotalDistanceMeters(), 0, ());
+}
+
 UNIT_TEST(Trails_Drawn)
 {
   WearableFramework framework({});
@@ -66,7 +87,7 @@ UNIT_TEST(Trails_Drawn)
   TEST(!lines.empty() && lines.front().size() > 1, ());
 
   // A tile on the trail has stripes in its color only when trails are shown.
-  m2::PointD const & point = lines.front()[lines.front().size() / 2];
+  m2::PointD const & point = lines.front()[lines.front().size() / 2].GetPoint();
   Viewport const viewport{point, 15, 512, 512};
   auto const key = framework.GetVisibleTiles(viewport).front().m_key;
   auto const countStripes = [&](cpu_render::DisplayList const & list)
@@ -81,5 +102,12 @@ UNIT_TEST(Trails_Drawn)
   framework.SetTrailsVisible(true /* hiking */, true /* cycling */);
   auto const shown = countStripes(framework.RenderTile(key));
   TEST_GREATER(shown, hidden, (key));
+
+  // As in drape, not below zoom 12.
+  auto const farKey = framework.GetVisibleTiles(Viewport{point, 11, 512, 512}).front().m_key;
+  framework.SetTrailsVisible(false /* hiking */, false /* cycling */);
+  auto const farHidden = countStripes(framework.RenderTile(farKey));
+  framework.SetTrailsVisible(true /* hiking */, true /* cycling */);
+  TEST_EQUAL(countStripes(framework.RenderTile(farKey)), farHidden, (farKey));
 }
 }  // namespace trails_tests

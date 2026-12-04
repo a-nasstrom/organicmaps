@@ -1,0 +1,111 @@
+#include "wearable/elevation_profile.hpp"
+
+#include "routing/route.hpp"
+
+#include "geometry/mercator.hpp"
+
+#include "base/assert.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace wearable
+{
+namespace
+{
+// The phone's ElevationInfo::kDefThresholdMWM.
+geometry::Altitude constexpr kAscentThresholdMeters = 5;
+
+struct Sample
+{
+  double m_distance;
+  geometry::Altitude m_altitude;
+};
+
+ElevationProfile MakeProfile(std::vector<Sample> const & samples, size_t maxPoints)
+{
+  ASSERT_GREATER_OR_EQUAL(maxPoints, 2, ());
+  ElevationProfile profile;
+  // Maps without heights give the default height everywhere.
+  bool const hasHeights = std::any_of(samples.begin(), samples.end(), [](Sample const & s)
+  { return s.m_altitude != geometry::kDefaultAltitudeMeters; });
+  if (samples.size() < 2 || !hasHeights)
+    return profile;
+
+  // As ElevationInfo::CalculateAltitudesInfo: the filtered totals, the raw ones for a flat line.
+  uint32_t ascentRaw = 0, descentRaw = 0;
+  geometry::Altitude previous = samples.front().m_altitude;
+  geometry::Altitude reference = previous;
+  profile.m_minAltitude = profile.m_maxAltitude = previous;
+  for (auto const & sample : samples)
+  {
+    geometry::Altitude const altitude = sample.m_altitude;
+    profile.m_minAltitude = std::min(profile.m_minAltitude, altitude);
+    profile.m_maxAltitude = std::max(profile.m_maxAltitude, altitude);
+    int const raw = altitude - previous;
+    (raw > 0 ? ascentRaw : descentRaw) += std::abs(raw);
+    previous = altitude;
+    int const filtered = altitude - reference;
+    if (std::abs(filtered) > kAscentThresholdMeters)
+    {
+      (filtered > 0 ? profile.m_ascentMeters : profile.m_descentMeters) += std::abs(filtered);
+      reference = altitude;
+    }
+  }
+  if (profile.m_ascentMeters == 0 && profile.m_descentMeters == 0)
+  {
+    profile.m_ascentMeters = ascentRaw;
+    profile.m_descentMeters = descentRaw;
+  }
+
+  // The chart at even steps of distance.
+  double const length = samples.back().m_distance - samples.front().m_distance;
+  size_t const count = length > 0 ? std::min(maxPoints, samples.size()) : 1;
+  profile.m_distancesMeters.reserve(count);
+  profile.m_altitudes.reserve(count);
+  size_t i = 1;
+  for (size_t point = 0; point < count; ++point)
+  {
+    double const distance =
+        count == 1 ? samples.front().m_distance
+                   : samples.front().m_distance + length * static_cast<double>(point) / static_cast<double>(count - 1);
+    while (i + 1 < samples.size() && samples[i].m_distance < distance)
+      ++i;
+    Sample const & from = samples[i - 1];
+    Sample const & to = samples[i];
+    double const span = to.m_distance - from.m_distance;
+    double const t = span > 0 ? std::clamp((distance - from.m_distance) / span, 0.0, 1.0) : 1.0;
+    profile.m_distancesMeters.push_back(distance);
+    profile.m_altitudes.push_back(
+        static_cast<geometry::Altitude>(std::lround(std::lerp(from.m_altitude, to.m_altitude, t))));
+  }
+  return profile;
+}
+}  // namespace
+
+ElevationProfile MakeElevationProfile(std::vector<geometry::PointWithAltitude> const & line, size_t maxPoints)
+{
+  std::vector<Sample> samples;
+  samples.reserve(line.size());
+  double distance = 0;
+  for (size_t i = 0; i < line.size(); ++i)
+  {
+    if (i > 0)
+      distance += mercator::DistanceOnEarth(line[i - 1].GetPoint(), line[i].GetPoint());
+    if (line[i].GetAltitude() != geometry::kInvalidAltitude)
+      samples.push_back({distance, line[i].GetAltitude()});
+  }
+  return MakeProfile(samples, maxPoints);
+}
+
+ElevationProfile MakeElevationProfile(routing::Route const & route, size_t maxPoints)
+{
+  auto const & segments = route.GetRouteSegments();
+  std::vector<Sample> samples;
+  samples.reserve(segments.size());
+  for (auto const & segment : segments)
+    if (segment.GetJunction().GetAltitude() != geometry::kInvalidAltitude)
+      samples.push_back({segment.GetDistFromBeginningMeters(), segment.GetJunction().GetAltitude()});
+  return MakeProfile(samples, maxPoints);
+}
+}  // namespace wearable

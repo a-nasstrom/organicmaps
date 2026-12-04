@@ -36,6 +36,9 @@ float constexpr kMinPointStep = 0.25f;
 float constexpr kMinPathTextLength = 24.0f;
 float const kMaxPathTextTurnCos = static_cast<float>(std::cos(15.0 * std::numbers::pi / 180.0));
 
+// Hiking and cycling routes are drawn from this zoom, as in drape.
+int constexpr kRelationsMinZoom = 12;
+
 // drules keep alpha inverted: 0 is opaque.
 ColorArgb ToArgb(uint32_t ruleColor)
 {
@@ -186,7 +189,8 @@ public:
     // continuous where its roads are hidden in the base style.
     df::RelationsDrawInfo relations(m_params.m_relations);
     MapStyle style = m_params.m_style;
-    if (geomType == feature::GeomType::Line && !m_params.m_relations.IsEmpty())
+    // As drape's ApplyFeatureParams::IsRelationRoutes.
+    if (m_zoom >= kRelationsMinZoom && geomType == feature::GeomType::Line && !m_params.m_relations.IsEmpty())
     {
       relations.Init(f);
       if (relations.HasColors())

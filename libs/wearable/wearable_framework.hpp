@@ -98,10 +98,17 @@ public:
   // Hiking and cycling routes of the map data drawn over their roads. Tiles must be rendered again.
   void SetTrailsVisible(bool hiking, bool cycling);
 
+  // The default or the outdoors style, light or dark, as the phone's map styles. Tiles must be rendered
+  // again, and the symbols image taken again for the light or dark symbols.
+  void SetStyle(MapStyle style);
+  MapStyle GetStyle() const { return m_params.m_style; }
+
   UserLayer & GetUserLayer() { return m_userLayer; }
   UserFrame GetUserFrame(Viewport const & viewport) const;
 
 private:
+  void LoadSymbols();
+  void UpdateRelations();
   void CacheOverlays(cpu_render::TileKey const & key, std::vector<cpu_render::Overlay> && overlays);
   void ClearOverlays();
 
@@ -113,6 +120,8 @@ private:
   m2::RectD m_countryBounds;
   UserLayer m_userLayer;
   cpu_render::SymbolAtlas m_symbols;
+  bool m_hikingTrails = false;
+  bool m_cyclingTrails = false;
 
   // LRU: the most recently rendered tile goes to the front.
   std::list<cpu_render::TileKey> m_overlayOrder;

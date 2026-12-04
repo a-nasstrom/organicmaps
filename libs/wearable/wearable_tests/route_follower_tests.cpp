@@ -1,6 +1,9 @@
 #include "testing/testing.hpp"
 
+#include "wearable/elevation_profile.hpp"
+#include "wearable/route_builder.hpp"
 #include "wearable/route_follower.hpp"
+#include "wearable/wearable_framework.hpp"
 
 #include "routing/routing_helpers.hpp"
 
@@ -53,7 +56,7 @@ location::GpsInfo Gps(m2::PointD const & p)
 
 UNIT_TEST(RouteFollower_Guidance)
 {
-  RouteFollower follower(MakeRoute());
+  RouteFollower follower(MakeRoute(), VehicleType::Car);
 
   // Halfway to the first turn.
   auto state = follower.Update(Gps(kStart + m2::PointD(0, kStep / 2)));
@@ -82,26 +85,92 @@ UNIT_TEST(RouteFollower_Guidance)
   TEST(state.m_finished, (state.m_distanceToEndMeters));
 }
 
+std::shared_ptr<Route> BuildTrack(VehicleType type, std::vector<m2::PointD> const & points,
+                                  geometry::Altitude firstAltitude = geometry::kDefaultAltitudeMeters)
+{
+  kml::TrackGeometry track;
+  for (size_t i = 0; i < points.size(); ++i)
+    track.emplace_back(points[i], static_cast<geometry::Altitude>(firstAltitude + 10 * i));
+  WearableFramework framework({});
+  RouteBuilder builder(framework.GetDataSource());
+  std::shared_ptr<Route> route;
+  TEST_EQUAL(builder.BuildTrack(type, points.front(), track, route), RouterResultCode::NoError, ());
+  TEST(route && route->IsValid() && route->IsTrack(), ());
+  return route;
+}
+
 UNIT_TEST(RouteFollower_Track)
 {
+  // North, right to the east, left to the north: about 65 m each.
   std::vector<m2::PointD> const track(kGeometry.begin() + 1, kGeometry.end());
-  double constexpr kSpeed = 1.25;
-  auto const route = MakeTrackRoute(track, kSpeed);
-  TEST(route->IsValid(), ());
+  auto const route = BuildTrack(VehicleType::Pedestrian, track, 300);
   double length = 0;
   for (size_t i = 1; i < track.size(); ++i)
     length += mercator::DistanceOnEarth(track[i - 1], track[i]);
   TEST_ALMOST_EQUAL_ABS(route->GetTotalDistanceMeters(), length, 1.0, ());
-  TEST_ALMOST_EQUAL_ABS(route->GetTotalTimeSec(), length / kSpeed, 1.0, ());
+  TEST_GREATER(route->GetTotalTimeSec(), 0, ());
 
-  RouteFollower follower(route);
+  // The heights of the track points: 300, 310, 320, 330.
+  auto const profile = MakeElevationProfile(*route, 100);
+  TEST(!profile.IsEmpty(), ());
+  TEST_EQUAL(profile.m_ascentMeters, 30, ());
+  TEST_EQUAL(profile.m_minAltitude, 300, ());
+  TEST_EQUAL(profile.m_maxAltitude, 330, ());
+
+  RouteFollower follower(route, VehicleType::Pedestrian);
   auto state = follower.Update(Gps(kStart + m2::PointD(0, kStep / 2)));
   TEST(state.m_onRoute, ());
-  // No turns on a track: the next one is the finish.
-  TEST_EQUAL(state.m_pedestrianTurn, turns::PedestrianDirection::ReachedYourDestination, ());
-  TEST_ALMOST_EQUAL_ABS(state.m_distanceToTurnMeters, state.m_distanceToEndMeters, 1.0, ());
+  // Turn hints where the track bends, as the phone gives them.
+  TEST_EQUAL(state.m_pedestrianTurn, turns::PedestrianDirection::TurnRight, ());
+  TEST_EQUAL(state.m_thenPedestrianTurn, turns::PedestrianDirection::TurnLeft, ());
+  TEST_GREATER(state.m_completion, 0.1, ());
+  TEST_LESS(state.m_completion, 0.3, ());
+
+  state = follower.Update(Gps(kStart + m2::PointD(kStep / 2, kStep)));
+  TEST_EQUAL(state.m_pedestrianTurn, turns::PedestrianDirection::TurnLeft, ());
+
+  // An uncertain fix does not move along a track.
+  auto inaccurate = Gps(track.back());
+  inaccurate.m_horizontalAccuracy = 100;
+  auto const kept = follower.Update(inaccurate);
+  TEST(!kept.m_finished, ());
+  TEST_ALMOST_EQUAL_ABS(kept.m_distanceToEndMeters, state.m_distanceToEndMeters, 0.1, ());
 
   state = follower.Update(Gps(track.back()));
   TEST(state.m_finished, ());
+}
+
+UNIT_TEST(RouteFollower_TurnNotices)
+{
+  // About 390 m north, then right to the east for 260 m.
+  double constexpr kLong = 0.006;
+  auto const route = BuildTrack(VehicleType::Pedestrian,
+                                {kStart, kStart + m2::PointD(0, kLong), kStart + m2::PointD(kLong * 2 / 3, kLong)});
+  RouteFollower follower(route, VehicleType::Pedestrian);
+  m2::PointD const turn = kStart + m2::PointD(0, kLong);
+  auto const at = [&](double metersBeforeTurn)
+  {
+    double const meters = mercator::DistanceOnEarth(kStart, turn);
+    return follower.Update(Gps(turn + (kStart - turn) * (metersBeforeTurn / meters)));
+  };
+
+  auto state = at(350);
+  TEST_EQUAL(state.m_pedestrianTurn, turns::PedestrianDirection::TurnRight, ());
+  TEST_EQUAL(state.m_notice, RouteFollower::Notice::None, ());
+  // The finish follows the turn within 400 m.
+  TEST_EQUAL(state.m_thenPedestrianTurn, turns::PedestrianDirection::ReachedYourDestination, ());
+  // Walking: some 200 m before, then at the turn, each once.
+  TEST_EQUAL(at(200).m_notice, RouteFollower::Notice::Approaching, ());
+  TEST_EQUAL(at(150).m_notice, RouteFollower::Notice::None, ());
+  TEST_EQUAL(at(10).m_notice, RouteFollower::Notice::Turn, ());
+  TEST_EQUAL(at(5).m_notice, RouteFollower::Notice::None, ());
+}
+
+UNIT_TEST(RouteFollower_NoApproachingNoticeForCloseTurn)
+{
+  RouteFollower follower(MakeRoute(), VehicleType::Pedestrian);
+  // The first turn is some 30 m away: only the notice at the turn.
+  TEST_EQUAL(follower.Update(Gps(kStart + m2::PointD(0, kStep / 2))).m_notice, RouteFollower::Notice::None, ());
+  TEST_EQUAL(follower.Update(Gps(kStart + m2::PointD(0, kStep * 0.9))).m_notice, RouteFollower::Notice::Turn, ());
 }
 }  // namespace route_follower_tests

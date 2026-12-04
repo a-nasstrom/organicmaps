@@ -5,6 +5,8 @@
 #include "routing/routing_callbacks.hpp"
 #include "routing/vehicle_mask.hpp"
 
+#include "kml/type_utils.hpp"
+
 #include "indexer/feature_decl.hpp"
 #include "indexer/route_relation.hpp"
 
@@ -62,8 +64,17 @@ public:
                                   std::shared_ptr<routing::Route> & route);
   // Trails with a road within the radius, the nearest first.
   std::vector<Trail> FindTrails(m2::PointD const & center, double radiusMeters, size_t maxCount);
-  // Lines of the trail in mercator, also from the neighbour maps; empty if it cannot be read.
-  std::vector<std::vector<m2::PointD>> BuildTrail(FeatureID const & relation);
+  // Lines of the trail with the heights of the map, also from the neighbour maps; empty if it cannot
+  // be read.
+  std::vector<kml::TrackGeometry> BuildTrail(FeatureID const & relation);
+
+  // A route along the track from its first point, with a straight approach from the start, turn hints
+  // where the track bends and its heights; as the phone follows tracks (routing::TrackRouter).
+  routing::RouterResultCode BuildTrack(routing::VehicleType type, m2::PointD const & start,
+                                       kml::TrackGeometry const & track, std::shared_ptr<routing::Route> & route);
+  // A route along the longest line of the trail, from its end nearer to the start.
+  routing::RouterResultCode BuildTrailRoute(routing::VehicleType type, m2::PointD const & start,
+                                            FeatureID const & relation, std::shared_ptr<routing::Route> & route);
 
   // Stops a build running on another thread; it returns Cancelled.
   void Cancel() { m_delegate.Cancel(); }
