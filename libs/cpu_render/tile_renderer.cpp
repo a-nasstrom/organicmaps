@@ -1,5 +1,7 @@
 #include "cpu_render/tile_renderer.hpp"
 
+#include "cpu_render/hillshade.hpp"
+
 // TODO: include indexer/feature_stylist.hpp after the stylist moves to indexer (docs/WEARABLES.md, seam 1).
 #include "drape_frontend/stylist.hpp"
 
@@ -11,6 +13,12 @@
 #include "indexer/feature_data.hpp"
 #include "indexer/ftypes_matcher.hpp"
 #include "indexer/scales.hpp"
+
+#include "terrain/isolines_tracer.hpp"
+#include "terrain/terrain_data.hpp"
+#include "terrain/terrain_utils.hpp"
+
+#include "platform/measurement_utils.hpp"
 
 #include "geometry/mercator.hpp"
 
@@ -38,6 +46,14 @@ float const kMaxPathTextTurnCos = static_cast<float>(std::cos(15.0 * std::number
 
 // Hiking and cycling routes are drawn from this zoom, as in drape.
 int constexpr kRelationsMinZoom = 12;
+// The terrain is read wider than the tile, as drape's GetTerrainReadRect: contour lines end on the edge
+// of the read mesh, and the shading needs the heights around the tile.
+double constexpr kTerrainReadScale = 1.6;
+// The hill shading is smooth: a pixel per this many tile pixels is enough and four times cheaper.
+uint32_t constexpr kShadeDownscale = 2;
+// As drape: the contour lines just below the shading, which starts the foreground.
+double constexpr kIsolinesDepth = drule::kMinLayeredDepthFg - 1;
+double constexpr kShadeDepth = drule::kMinLayeredDepthFg;
 
 // drules keep alpha inverted: 0 is opaque.
 ColorArgb ToArgb(uint32_t ruleColor)
@@ -178,7 +194,7 @@ public:
   void operator()(FeatureType & f)
   {
     feature::TypesHolder const types(f);
-    // Like drape with isolines and 3D buildings off.
+    // Like drape with 3D buildings off; contour lines come from the terrain files (see AddTerrain).
     if (m_isIsoline(types) || (m_isBuildingPart(types) && !m_isBuilding(types)))
       return;
     if (m_isCoastline(types) && IsCoveredByCountryMap(f))
@@ -211,6 +227,18 @@ public:
       ProcessLine(f, s, relations);
     else if (geomType == feature::GeomType::Point)
       AddPointOverlay(f, s, f.GetCenter());
+  }
+
+  void ReadTerrain()
+  {
+    if (!m_params.m_readTerrain || m_zoom < terrain::kMinIsolinesZoom || MapStyleIsVehicle(m_params.m_style))
+      return;
+    m2::RectD rect = m_rect;
+    rect.Scale(kTerrainReadScale);
+    terrain::TerrainData data;
+    m_params.m_readTerrain(rect, m_zoom, data);
+    if (!data.IsEmpty())
+      AddTerrain(data);
   }
 
   DisplayList Finish()
@@ -309,42 +337,7 @@ private:
 
   void ProcessLine(FeatureType & f, df::Stylist const & s, df::RelationsDrawInfo const & relations)
   {
-    std::vector<std::vector<m2::PointF>> parts;
-    std::vector<m2::PointF> part;
-    auto const flush = [&]()
-    {
-      if (part.size() >= 2)
-        parts.push_back(std::move(part));
-      part.clear();
-    };
-    auto const append = [&](m2::PointD const & p)
-    {
-      m2::PointF const px = ToPx(p);
-      if (part.empty() || part.back().SquaredLength(px) >= m_minPointStepPx * m_minPointStepPx)
-        part.push_back(px);
-    };
-
-    m2::PointD prev;
-    bool hasPrev = false;
-    f.ForEachPoint([&](m2::PointD const & p)
-    {
-      if (hasPrev)
-      {
-        if (m_clipRect.IsIntersect(m2::RectD(prev, p)))
-        {
-          if (part.empty())
-            append(prev);
-          append(p);
-        }
-        else
-        {
-          flush();
-        }
-      }
-      prev = p;
-      hasPrev = true;
-    }, m_dataScale);
-    flush();
+    auto const parts = MakeParts([&](auto const & fn) { f.ForEachPoint(fn, m_dataScale); });
     if (parts.empty())
       return;
 
@@ -364,7 +357,94 @@ private:
       AddRelationStripes(relations, topDepth, parts);
 
     if (s.m_pathtextRule && s.m_pathtextRule->primary && s.m_captionDescriptor.IsNameExists())
-      AddPathText(f, *s.m_pathtextRule, s.m_captionDescriptor.GetMainText(), parts);
+    {
+      AddPathText(*s.m_pathtextRule, s.m_captionDescriptor.GetMainText(), f.GetRank(),
+                  ToTextStyle(*s.m_pathtextRule->primary, m_params.m_visualScale), parts);
+    }
+  }
+
+  // Parts of the line inside the clip rect, in tile pixels. `forEachPoint` calls its argument with the
+  // mercator points of the line.
+  template <typename ForEachPoint>
+  std::vector<std::vector<m2::PointF>> MakeParts(ForEachPoint && forEachPoint) const
+  {
+    std::vector<std::vector<m2::PointF>> parts;
+    std::vector<m2::PointF> part;
+    auto const flush = [&]()
+    {
+      if (part.size() >= 2)
+        parts.push_back(std::move(part));
+      part.clear();
+    };
+    auto const append = [&](m2::PointD const & p)
+    {
+      m2::PointF const px = ToPx(p);
+      if (part.empty() || part.back().SquaredLength(px) >= m_minPointStepPx * m_minPointStepPx)
+        part.push_back(px);
+    };
+
+    m2::PointD prev;
+    bool hasPrev = false;
+    forEachPoint([&](m2::PointD const & p)
+    {
+      if (hasPrev)
+      {
+        if (m_clipRect.IsIntersect(m2::RectD(prev, p)))
+        {
+          if (part.empty())
+            append(prev);
+          append(p);
+        }
+        else
+        {
+          flush();
+        }
+      }
+      prev = p;
+      hasPrev = true;
+    });
+    flush();
+    return parts;
+  }
+
+  // Contour lines and hill shading from the terrain files, as drape's RuleDrawer::DrawTerrain.
+  void AddTerrain(terrain::TerrainData const & data)
+  {
+    auto shade = RenderHillshade(data, m_rect, m_list.m_tileSizePx / kShadeDownscale);
+    if (!shade.m_rgba.empty())
+      m_items.push_back({kShadeDepth, std::move(shade)});
+
+    auto const units = measurement_utils::GetMeasurementUnits();
+    terrain::IsolinesStyle const style(m_params.m_style, m_zoom, units);
+    if (style.GetStep() == 0)
+      return;
+    // As drape: feet are marked with the prime, meters go without a unit.
+    char const * const unitSuffix = units == measurement_utils::Units::Imperial ? "′" : "";
+    terrain::TraceIsolines(data, style.GetStep(), units, [&](terrain::Isoline && isoline)
+    {
+      auto const * lineRule = style.GetLineRule(isoline.m_altitude);
+      if (lineRule == nullptr)
+        return;
+      auto const parts =
+          MakeParts([&](auto const & fn) { std::for_each(isoline.m_points.begin(), isoline.m_points.end(), fn); });
+      if (parts.empty())
+        return;
+      LineStyle line = ToLineStyle(*lineRule, m_params.m_visualScale);
+      // Sea depths take the style's depth colors.
+      bool const isDepth = isoline.m_altitude < 0;
+      if (isDepth)
+        line.m_color = (line.m_color & 0xFF000000) | (ToArgb(style.GetDepthLineColor()) & 0x00FFFFFF);
+      for (auto const & points : parts)
+        m_items.push_back({kIsolinesDepth, LinePrimitive{points, line}});
+
+      auto const * textRule = style.GetPathTextRule(isoline.m_altitude);
+      if (textRule == nullptr)
+        return;
+      TextStyle text = ToTextStyle(*textRule->primary, m_params.m_visualScale);
+      if (isDepth)
+        text.m_color = ToArgb(style.GetDepthTextColor());
+      AddPathText(*textRule, strings::to_string(isoline.m_altitude) + unitSuffix, 0 /* rank */, text, parts);
+    });
   }
 
   // A stripe per route color over the road, like drape's rainbow lines. The stripes are nested here
@@ -388,7 +468,7 @@ private:
     }
   }
 
-  void AddPathText(FeatureType & f, drule::PathTextRule const & rule, std::string const & text,
+  void AddPathText(drule::PathTextRule const & rule, std::string const & text, uint8_t rank, TextStyle const & style,
                    std::vector<std::vector<m2::PointF>> const & parts)
   {
     m2::PointF from, to;
@@ -411,12 +491,12 @@ private:
       angle += std::numbers::pi_v<float>;
 
     overlay.m_text = text;
-    overlay.m_textStyle = ToTextStyle(*rule.primary, m_params.m_visualScale);
+    overlay.m_textStyle = style;
     overlay.m_isPathText = true;
     overlay.m_angle = angle;
     overlay.m_pathLength = length;
     overlay.m_priority = rule.priority;
-    overlay.m_rank = f.GetRank();
+    overlay.m_rank = rank;
     m_list.m_overlays.push_back(std::move(overlay));
   }
 
@@ -514,6 +594,7 @@ DisplayList TileRenderer::Render(TileKey const & key) const
 {
   TileBuilder builder(m_params, key, GetTileSizePx());
   m_dataSource.ForEachInRect([&](FeatureType & f) { builder(f); }, GetTileRect(key), builder.GetDataScale());
+  builder.ReadTerrain();
   return builder.Finish();
 }
 }  // namespace cpu_render

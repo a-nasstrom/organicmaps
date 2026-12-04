@@ -2,6 +2,8 @@ project(cpu_render)
 
 set(SRC
   display_list.hpp
+  hillshade.cpp
+  hillshade.hpp
   overlay_placer.cpp
   overlay_placer.hpp
   tile_renderer.cpp
@@ -24,6 +26,7 @@ target_link_libraries(${PROJECT_NAME}
     geometry
 
   PRIVATE
+    terrain
     base
     coding
     platform

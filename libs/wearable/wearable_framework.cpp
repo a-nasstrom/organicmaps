@@ -4,6 +4,9 @@
 #include "indexer/data_source.hpp"
 #include "indexer/map_style_reader.hpp"
 
+#include "terrain/terrain_provider.hpp"
+#include "terrain/twm_set.hpp"
+
 #include "platform/local_country_file.hpp"
 #include "platform/platform.hpp"
 
@@ -20,6 +23,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <set>
 
 namespace wearable
 {
@@ -43,6 +47,7 @@ double GetPxPerUnit(double tileSizePx, double zoom)
 WearableFramework::WearableFramework(Params const & params)
   : m_params(params)
   , m_dataSource(std::make_unique<FrozenDataSource>())
+  , m_terrain(std::make_unique<terrain::TerrainProvider>())
   , m_userLayer(params.m_visualScale)
 {
   Transliteration::Instance().Init(GetPlatform().ResourcesDir());
@@ -164,6 +169,61 @@ void WearableFramework::SetTrailsVisible(bool hiking, bool cycling)
   m_hikingTrails = hiking;
   m_cyclingTrails = cycling;
   UpdateRelations();
+  ClearOverlays();
+}
+
+size_t WearableFramework::RegisterTerrain(std::string const & terrainDir)
+{
+  // As Storage::ScanTerrainFiles, newest versions first; an older copy of a block is skipped.
+  std::set<terrain::TerrainId> registered;
+  for (auto const & file : m_terrain->GetRegisteredFiles())
+    registered.insert(file.m_id);
+  for (auto const & [dir, version] : terrain::ListVersionDirs(terrainDir))
+  {
+    Platform::FilesList files;
+    Platform::GetFilesByExt(dir, TERRAIN_FILE_EXT, files);
+    for (auto const & name : files)
+    {
+      terrain::TwmFile file;
+      auto const path = base::JoinPath(dir, name);
+      if (terrain::TwmSet::ReadFile(path, version, file) != terrain::TwmSet::RegResult::Success)
+      {
+        LOG(LWARNING, ("Cannot read terrain", path));
+        continue;
+      }
+      if (registered.insert(file.m_id).second)
+        m_terrain->RegisterBlock(file);
+    }
+  }
+  ClearOverlays();
+  return registered.size();
+}
+
+void WearableFramework::DeregisterTerrain(std::vector<std::string> const & ids)
+{
+  m2::RectD invalidRect;
+  m_terrain->DeleteBlocks(ids, invalidRect);
+  ClearOverlays();
+}
+
+bool WearableFramework::HasTerrain(m2::RectD const & rect) const
+{
+  return m_terrain->HasTerrain(rect);
+}
+
+void WearableFramework::SetTerrainVisible(bool visible)
+{
+  m_terrainVisible = visible;
+  cpu_render::TileRenderer::Params::ReadTerrainFn readTerrain;
+  if (visible)
+  {
+    readTerrain = [this](m2::RectD const & rect, int zoom, terrain::TerrainData & data)
+    {
+      if (m_terrain->HasTerrain(rect))
+        m_terrain->ReadTerrain(rect, zoom, data);
+    };
+  }
+  m_renderer->SetTerrainReader(std::move(readTerrain));
   ClearOverlays();
 }
 

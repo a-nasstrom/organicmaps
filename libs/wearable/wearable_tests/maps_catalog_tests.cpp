@@ -4,6 +4,9 @@
 
 #include "platform/platform.hpp"
 
+#include "coding/file_writer.hpp"
+#include "coding/internal/file_data.hpp"
+
 #include "geometry/mercator.hpp"
 
 #include "base/file_name_utils.hpp"
@@ -90,5 +93,34 @@ UNIT_TEST(MapsCatalog_Download)
     TEST(server.starts_with("https://"), (server));
   TEST_EQUAL(MapsCatalog::GetServers(R"({"servers":["https://a.example/"]})"),
              std::vector<std::string>{"https://a.example/"}, ());
+}
+UNIT_TEST(MapsCatalog_Terrain)
+{
+  MapsCatalog const catalog("en");
+  // As the phone downloads them with the map: the blocks of twm_grid.json covering it.
+  auto const blocks = catalog.GetTerrainBlocks("Austria_Carinthia");
+  TEST(!blocks.empty(), ());
+  for (auto const & block : blocks)
+  {
+    TEST_GREATER(block.m_sizeBytes, 0, (block.m_id));
+    TEST(!block.m_hash.empty(), (block.m_id));
+    auto const url = MapsCatalog::GetTerrainFileUrl(block);
+    TEST_EQUAL(url, "terrain/" + std::to_string(block.m_version) + "/" + block.m_id + ".twm", ());
+    TEST_EQUAL(MapsCatalog::GetTerrainLocalPath(block), std::to_string(block.m_version) + "/" + block.m_id + ".twm",
+               ());
+    auto const found = catalog.GetTerrainBlock(block.m_id);
+    TEST(found && found->m_hash == block.m_hash, (block.m_id));
+  }
+  TEST(catalog.GetTerrainBlocks("World").empty(), ());
+  TEST(!catalog.GetTerrainBlock("N91E000"), ());
+
+  // The file must be the block.
+  auto const path = base::JoinPath(GetPlatform().WritableDir(), "terrain-check.twm");
+  {
+    FileWriter writer(path);
+    writer.Write("not a block", 11);
+  }
+  TEST(!catalog.CheckTerrainFile(blocks.front(), path), ());
+  base::DeleteFileX(path);
 }
 }  // namespace maps_catalog_tests

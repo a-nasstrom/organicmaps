@@ -16,6 +16,11 @@
 
 class DataSource;
 
+namespace terrain
+{
+struct TerrainData;
+}  // namespace terrain
+
 namespace cpu_render
 {
 // XYZ tile: x grows to the east, y grows to the south, zoom 0 is one tile for the whole world.
@@ -48,6 +53,10 @@ public:
     std::function<bool(std::string_view countryName)> m_isCountryLoaded;
     // Hiking and cycling routes drawn over their roads as in the main apps; public transport is not.
     df::RelationsDrawSettings m_relations;
+    // Reads the terrain of a mercator rect for a zoom (terrain::TerrainProvider::ReadTerrain); contour
+    // lines and hill shading are drawn from it as in the main apps. Empty when the layer is off.
+    using ReadTerrainFn = std::function<void(m2::RectD const & rect, int zoom, terrain::TerrainData & data)>;
+    ReadTerrainFn m_readTerrain;
   };
 
   TileRenderer(DataSource const & dataSource, Params params);
@@ -55,6 +64,7 @@ public:
   uint32_t GetTileSizePx() const;
   void SetRelations(df::RelationsDrawSettings const & relations) { m_params.m_relations = relations; }
   void SetStyle(MapStyle style) { m_params.m_style = style; }
+  void SetTerrainReader(Params::ReadTerrainFn readTerrain) { m_params.m_readTerrain = std::move(readTerrain); }
   DisplayList Render(TileKey const & key) const;
 
 private:

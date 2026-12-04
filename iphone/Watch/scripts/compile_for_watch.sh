@@ -23,7 +23,7 @@ xcrun -sdk "$SDK" clang++ -target "$TARGET" -std=c++23 "${FLAGS[@]}" \
   -I "$OMIM_ROOT" -I "$OMIM_ROOT/libs" -I "$OMIM_ROOT/3party/boost_headers" -I "$OMIM_ROOT/3party/glaze/include" \
   -I "$OMIM_ROOT/3party/utfcpp/source" -I "$OMIM_ROOT/3party/fast_float/include" \
   "$@" \
-  -L "$PRODUCTS" -lrouting -lstorage -ltransit -ltraffic -lrouting_common -lopening_hours \
+  -L "$PRODUCTS" -lrouting -lstorage -lterrain -lsperr -ltransit -ltraffic -lrouting_common -lopening_hours \
   -lindexer -lplatform -lcoding -lgeometry -lbase -ltimezone -lsuccinct -licu -lexpat -lz \
   -F "$PRODUCTS" -framework minizip -Wl,-rpath,"$PRODUCTS" \
   -framework Foundation -framework WatchKit -framework Network -framework CFNetwork -framework Security \

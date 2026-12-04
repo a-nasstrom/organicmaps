@@ -4,8 +4,8 @@ Application facade for watches: local maps, viewport to tiles, tile rendering, t
 label placement per frame, the route, tracks and bookmarks, routing and guidance. The API that watch
 bridges (ObjC++ on watchOS, JNI on Wear OS) call.
 
-Depends on `cpu_render`, `routing`, `storage` (country borders and tree only), `indexer`, `platform`
-and lower layers. Never on `map` or `drape`.
+Depends on `cpu_render`, `routing`, `storage` (country borders and tree, the terrain grid only),
+`terrain`, `indexer`, `platform` and lower layers. Never on `map` or `drape`.
 
 - `wearable_framework.*`: `WearableFramework`.
 - `user_layer.*`: the route, tracks and bookmarks projected to a frame.
@@ -13,7 +13,8 @@ and lower layers. Never on `map` or `drape`.
   `routing::TrackRouter`, trails of the map data.
 - `route_follower.*`: guidance along a route or a track, with turn notices for haptics.
 - `elevation_profile.*`: the elevation chart of a route or a trail with its ascent and descent.
-- `maps_catalog.*`: maps the watch downloads by itself: countries tree, names, hashes, servers.
+- `maps_catalog.*`: maps the watch downloads by itself: countries tree, names, hashes, servers, and
+  the terrain blocks of each map (`twm_grid.json`).
 - `wearable_tests/`: unit tests.
 - `watch_core_bench/`: feasibility benchmark of the core on watchOS.
 

@@ -12,7 +12,7 @@ LIBS="$OMIM_ROOT/libs"
 
 PRODUCTS=$("$SCRIPTS/build_core.sh" watchsimulator arm64 "$CONFIG" | tail -1)
 CORE=("$LIBS/drape_frontend/stylist.cpp" "$LIBS/drape_frontend/relations_draw_info.cpp" "$LIBS/drape/color.cpp"
-  "$LIBS/cpu_render/tile_renderer.cpp" "$LIBS/cpu_render/overlay_placer.cpp")
+  "$LIBS/cpu_render/tile_renderer.cpp" "$LIBS/cpu_render/overlay_placer.cpp" "$LIBS/cpu_render/hillshade.cpp")
 
 echo "Building cpu_render_tests" >&2
 "$SCRIPTS/compile_for_watch.sh" watchsimulator arm64 "$CONFIG" "$PRODUCTS" "$PRODUCTS/cpu_render_tests" \

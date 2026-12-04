@@ -3,6 +3,7 @@
 #include "storage/country_info_getter.hpp"
 #include "storage/country_name_getter.hpp"
 #include "storage/country_tree.hpp"
+#include "storage/terrain_grid.hpp"
 
 #include "platform/downloader_utils.hpp"
 #include "platform/platform.hpp"
@@ -10,6 +11,7 @@
 
 #include "coding/blake3.hpp"
 
+#include "base/file_name_utils.hpp"
 #include "base/logging.hpp"
 #include "base/string_utils.hpp"
 
@@ -22,10 +24,23 @@ namespace wearable
 MapsCatalog::MapsCatalog(std::string const & locale)
   : m_tree(std::make_unique<storage::CountryTree>())
   , m_names(std::make_unique<storage::CountryNameGetter>())
+  , m_terrain(std::make_unique<storage::TerrainGrid>())
 {
   storage::CountriesInfo info;
   m_dataVersion = storage::LoadCountriesFromFile(COUNTRIES_FILE, *m_tree, info);
   m_names->SetLocale(locale);
+
+  // As Storage: the maps have no terrain without the grid.
+  try
+  {
+    std::string content;
+    GetPlatform().GetReader(TERRAIN_GRID_FILE)->ReadAsString(content);
+    m_terrain->Parse(content);
+  }
+  catch (RootException const & e)
+  {
+    LOG(LWARNING, ("No terrain grid", e.Msg()));
+  }
 }
 
 MapsCatalog::~MapsCatalog() = default;
@@ -107,24 +122,77 @@ std::string MapsCatalog::GetFileUrl(std::string const & mapId) const
   return downloader::GetFileDownloadUrl(mapId + DATA_FILE_EXTENSION, m_dataVersion);
 }
 
+namespace
+{
+// The size and the hash of the file, as Storage checks downloaded maps and terrain blocks.
+bool CheckDownloadedFile(std::string const & id, std::string const & path, uint64_t expectedSize,
+                         std::string const & expectedHash)
+{
+  uint64_t size = 0;
+  if (!Platform::GetFileSizeByFullPath(path, size) || size != expectedSize)
+  {
+    LOG(LWARNING, ("Wrong size of", id, size, "instead of", expectedSize));
+    return false;
+  }
+  if (coding::Blake3::CalculateMwmBase64(path) != expectedHash)
+  {
+    LOG(LWARNING, ("Wrong hash of", id));
+    return false;
+  }
+  return true;
+}
+}  // namespace
+
 bool MapsCatalog::CheckFile(std::string const & mapId, std::string const & path) const
 {
   auto const * node = m_tree->FindFirstLeaf(mapId);
   if (!node)
     return false;
   auto const & file = node->Value().GetFile();
-  uint64_t size = 0;
-  if (!Platform::GetFileSizeByFullPath(path, size) || size != file.GetRemoteSize())
-  {
-    LOG(LWARNING, ("Wrong size of", mapId, size, "instead of", file.GetRemoteSize()));
-    return false;
-  }
-  if (coding::Blake3::CalculateMwmBase64(path) != file.GetHash())
-  {
-    LOG(LWARNING, ("Wrong hash of", mapId));
-    return false;
-  }
-  return true;
+  return CheckDownloadedFile(mapId, path, file.GetRemoteSize(), file.GetHash());
+}
+
+namespace
+{
+MapsCatalog::TerrainBlock MakeTerrainBlock(storage::TerrainGrid::Block const & block)
+{
+  return {block.m_id, block.m_version, block.m_size, block.m_hash};
+}
+}  // namespace
+
+std::vector<MapsCatalog::TerrainBlock> MapsCatalog::GetTerrainBlocks(std::string const & mapId) const
+{
+  std::vector<TerrainBlock> blocks;
+  auto const * coverage = m_terrain->FindCoverage(mapId);
+  if (!coverage)
+    return blocks;
+  blocks.reserve(coverage->size());
+  for (uint32_t const index : *coverage)
+    blocks.push_back(MakeTerrainBlock(m_terrain->GetBlock(index)));
+  return blocks;
+}
+
+std::optional<MapsCatalog::TerrainBlock> MapsCatalog::GetTerrainBlock(std::string const & blockId) const
+{
+  auto const index = m_terrain->FindIndex(blockId);
+  if (!index)
+    return {};
+  return MakeTerrainBlock(m_terrain->GetBlock(*index));
+}
+
+std::string MapsCatalog::GetTerrainFileUrl(TerrainBlock const & block)
+{
+  return downloader::GetTerrainDownloadUrl(block.m_version, block.m_id + TERRAIN_FILE_EXT);
+}
+
+std::string MapsCatalog::GetTerrainLocalPath(TerrainBlock const & block)
+{
+  return base::JoinPath(strings::to_string(block.m_version), block.m_id + TERRAIN_FILE_EXT);
+}
+
+bool MapsCatalog::CheckTerrainFile(TerrainBlock const & block, std::string const & path) const
+{
+  return CheckDownloadedFile(block.m_id, path, block.m_sizeBytes, block.m_hash);
 }
 
 std::vector<std::string> MapsCatalog::GetServers(std::string const & metaServerAnswer)

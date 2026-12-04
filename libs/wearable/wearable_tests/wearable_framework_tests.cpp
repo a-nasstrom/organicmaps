@@ -4,9 +4,15 @@
 
 #include "platform/platform.hpp"
 
+#include "coding/internal/file_data.hpp"
+
 #include "geometry/mercator.hpp"
 
 #include "base/file_name_utils.hpp"
+#include "base/scope_guard.hpp"
+#include "base/string_utils.hpp"
+
+#include <algorithm>
 
 namespace wearable_framework_tests
 {
@@ -165,5 +171,62 @@ UNIT_TEST(WearableFramework_Styles)
 
   framework.SetStyle(MapStyleDefaultLight);
   TEST_EQUAL(framework.RenderTile(key).m_backgroundColor, light.m_backgroundColor, ());
+}
+// The sample terrain block of the repository, kept as on the phone in a version folder.
+std::string CopyTerrain(std::string const & terrainDir)
+{
+  auto const dir = base::JoinPath(terrainDir, "261104");
+  TEST(Platform::MkDirRecursively(dir), (dir));
+  auto const path = base::JoinPath(dir, "N43E007.twm");
+  TEST(base::CopyFileX(base::JoinPath(GetPlatform().ResourcesDir(), "N43E007.twm"), path), ());
+  return path;
+}
+
+size_t CountShades(cpu_render::DisplayList const & list)
+{
+  return std::count_if(list.m_geometry.begin(), list.m_geometry.end(), [](auto const & primitive)
+  { return std::holds_alternative<cpu_render::ShadePrimitive>(primitive); });
+}
+
+UNIT_TEST(WearableFramework_Terrain)
+{
+  auto const terrainDir = base::JoinPath(GetPlatform().WritableDir(), "terrain-test");
+  SCOPE_GUARD(removeDir, [&] { Platform::RmDirRecursively(terrainDir); });
+  CopyTerrain(terrainDir);
+
+  WearableFramework framework({});
+  TEST_EQUAL(framework.RegisterTerrain(terrainDir), 1, ());
+  // The mountains north of Nice.
+  m2::PointD const center = mercator::FromLatLon(43.9, 7.3);
+  TEST(framework.HasTerrain(m2::RectD(center, center)), ());
+  TEST(!framework.HasTerrain(m2::RectD(mercator::FromLatLon(53.9, 27.5), mercator::FromLatLon(53.9, 27.5))), ());
+
+  auto const key = framework.GetVisibleTiles(Viewport{center, 13, 512, 512}).front().m_key;
+  auto const hidden = framework.RenderTile(key);
+  TEST_EQUAL(CountShades(hidden), 0, ());
+  TEST(hidden.m_geometry.empty(), ("No maps, no terrain"));
+
+  // As the phone's terrain layer: the shading and contour lines with their heights.
+  framework.SetTerrainVisible(true);
+  auto const shown = framework.RenderTile(key);
+  TEST_EQUAL(CountShades(shown), 1, ());
+  TEST_GREATER(shown.m_geometry.size(), 10, ("Contour lines"));
+  FakeMeasurer const measurer;
+  Viewport const viewport{center, 13, 512, 512};
+  auto const tiles = framework.GetVisibleTiles(viewport);
+  for (auto const & tile : tiles)
+    framework.RenderTile(tile.m_key);
+  auto const placed = framework.PlaceOverlays(viewport, tiles, measurer);
+  TEST(!placed.m_texts.empty(), ("Heights of the contour lines"));
+  for (auto const & text : placed.m_texts)
+    TEST(strings::IsASCIINumeric(text.m_text), (text.m_text));
+
+  // Not below the phone's first terrain zoom.
+  TEST_EQUAL(CountShades(framework.RenderTile(framework.GetVisibleTiles(Viewport{center, 10, 512, 512}).front().m_key)),
+             0, ());
+
+  framework.DeregisterTerrain({"N43E007"});
+  TEST(!framework.HasTerrain(m2::RectD(center, center)), ());
+  TEST_EQUAL(CountShades(framework.RenderTile(key)), 0, ());
 }
 }  // namespace wearable_framework_tests

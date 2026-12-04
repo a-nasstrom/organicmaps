@@ -54,7 +54,16 @@ struct LinePrimitive
   LineStyle m_style;
 };
 
-using GeometryPrimitive = std::variant<AreaPrimitive, LinePrimitive>;
+// An image over the whole tile, like the hill shading: premultiplied RGBA rows from the top, scaled to the
+// tile size when drawn.
+struct ShadePrimitive
+{
+  uint32_t m_width = 0;
+  uint32_t m_height = 0;
+  std::vector<uint8_t> m_rgba;
+};
+
+using GeometryPrimitive = std::variant<AreaPrimitive, LinePrimitive, ShadePrimitive>;
 
 struct TextStyle
 {

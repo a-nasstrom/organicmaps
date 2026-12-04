@@ -21,6 +21,11 @@
 class DataSource;
 class FrozenDataSource;
 
+namespace terrain
+{
+class TerrainProvider;
+}  // namespace terrain
+
 namespace wearable
 {
 struct Viewport
@@ -98,6 +103,16 @@ public:
   // Hiking and cycling routes of the map data drawn over their roads. Tiles must be rendered again.
   void SetTrailsVisible(bool hiking, bool cycling);
 
+  // Terrain files (.twm) kept as on the phone, in "<terrainDir>/<version>/<id>.twm": registers the newest
+  // version of every block and returns how many blocks are registered.
+  size_t RegisterTerrain(std::string const & terrainDir);
+  // Forgets the blocks so that their files can be deleted.
+  void DeregisterTerrain(std::vector<std::string> const & ids);
+  bool HasTerrain(m2::RectD const & rect) const;
+  // Contour lines and hill shading from the registered terrain, as the phone's terrain layer. Tiles must
+  // be rendered again.
+  void SetTerrainVisible(bool visible);
+
   // The default or the outdoors style, light or dark, as the phone's map styles. Tiles must be rendered
   // again, and the symbols image taken again for the light or dark symbols.
   void SetStyle(MapStyle style);
@@ -120,6 +135,8 @@ private:
   m2::RectD m_countryBounds;
   UserLayer m_userLayer;
   cpu_render::SymbolAtlas m_symbols;
+  std::unique_ptr<terrain::TerrainProvider> m_terrain;
+  bool m_terrainVisible = false;
   bool m_hikingTrails = false;
   bool m_cyclingTrails = false;
 

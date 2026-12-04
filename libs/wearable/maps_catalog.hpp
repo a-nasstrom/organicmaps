@@ -13,6 +13,7 @@ namespace storage
 class CountryInfoGetter;
 class CountryNameGetter;
 class CountryTree;
+class TerrainGrid;
 }  // namespace storage
 
 namespace wearable
@@ -50,6 +51,24 @@ public:
   // Whether a downloaded file is the map of this data version: its size and BLAKE3 hash.
   bool CheckFile(std::string const & mapId, std::string const & path) const;
 
+  // A terrain file (.twm) for contour lines and hill shading, versioned apart from the maps.
+  struct TerrainBlock
+  {
+    std::string m_id;  // like "N45E012"
+    int64_t m_version = 0;
+    uint64_t m_sizeBytes = 0;
+    std::string m_hash;
+  };
+
+  // The terrain blocks of a map, as the phone downloads them with it; empty for maps without terrain.
+  std::vector<TerrainBlock> GetTerrainBlocks(std::string const & mapId) const;
+  std::optional<TerrainBlock> GetTerrainBlock(std::string const & blockId) const;
+  // The file of the block relative to a server, like "terrain/261104/N45E012.twm".
+  static std::string GetTerrainFileUrl(TerrainBlock const & block);
+  // Where the block is kept relative to the terrain directory, "<version>/<id>.twm", as on the phone.
+  static std::string GetTerrainLocalPath(TerrainBlock const & block);
+  bool CheckTerrainFile(TerrainBlock const & block, std::string const & path) const;
+
   // Download servers from the meta server's answer, or the built-in ones when it cannot be parsed.
   static std::vector<std::string> GetServers(std::string const & metaServerAnswer);
   static std::string GetMetaServerUrl();
@@ -60,6 +79,7 @@ private:
   std::unique_ptr<storage::CountryTree> m_tree;
   std::unique_ptr<storage::CountryNameGetter> m_names;
   std::unique_ptr<storage::CountryInfoGetter> m_borders;
+  std::unique_ptr<storage::TerrainGrid> m_terrain;
   int64_t m_dataVersion = 0;
 };
 }  // namespace wearable
