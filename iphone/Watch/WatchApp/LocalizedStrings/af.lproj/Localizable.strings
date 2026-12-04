@@ -8,6 +8,13 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Skrap";
+"download_maps" = "Laai kaarte af";
+
+/* Choose measurement on first launch alert - choose metric system button */
+"kilometres" = "Kilometers";
+
+/* Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km */
+"miles" = "Myle";
 "download" = "Laai af";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
@@ -16,15 +23,43 @@
 /* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
 "bookmarks_and_tracks" = "Boekmerke en paaie";
 
+/* Settings button in system menu */
+"settings" = "Instellings";
+
+/* Measurement units title in settings activity */
+"measurement_units" = "Afstandseenhede";
+
 
 /********** Other translations **********/
 
 
+/* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
+"share" = "Deel";
+
+/* Text shown before a shared "my position" link, and the email subject when sharing the current location. */
+"share_my_position" = "Ek is hier op Organic Maps";
+
+/* Email subject when sharing a place. %1$@ is the place name or address. */
+"share_place_subject" = "%1$@ op Organic Maps";
+
+/* Email subject when sharing a place that has no name or address. */
+"share_place_subject_default" = "'n Plek op Organic Maps";
+
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Paaie";
+"share_my_location" = "Deel my ligging";
+"prefs_group_network" = "Netwerk";
+"prefs_group_route" = "Navigasie";
+
+/* Setting name which enables or disables zoom buttons on the map screen. */
+"pref_zoom_title" = "Knoppies + en - op die kaart";
 
 /* Generic «Auto» string */
 "auto" = "Outomaties";
+
+/* Settings «Map» category: «3D buildings» title */
+"pref_map_3d_buildings_title" = "3D-geboue";
+"pref_map_auto_zoom" = "Outomatiese zoem";
 "search_show_on_map" = "Bekyk op kaart";
 "downloader_near_me_subtitle" = "Naby my";
 "downloader_downloading" = "Laai tans af:";
@@ -34,6 +69,9 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Om ’n roete te skep moet ons al die kaarte van u ligging na u bestemming aflaai en bywerk.";
+
+/* Prints version number in About dialog */
+"version" = "Organic Maps weergawe: %@";
 
 /* Settings «Map» category: «Appearance» title */
 "pref_appearance_title" = "Uitsien";
@@ -64,6 +102,9 @@
 
 /* «Show» context menu */
 "show" = "Toon";
+
+/* «Hide» context menu */
+"hide" = "Versteek";
 "search_not_found" = "Oeps, geen resultate gevind.";
 "p2p_start" = "Begin";
 "p2p_to_here" = "Roete na";
@@ -71,6 +112,12 @@
 "downloader_no_downloaded_maps_title" = "U het geen kaarte afgelaai nie";
 "current_location_unknown_error_title" = "Huidige ligging is onbekend.";
 "navigation_stop_button" = "Stop";
+"mobile_data" = "Mobiele internet";
+"big_font" = "Vergroot lettergrootte op kaart";
+"transliteration_title" = "Transliterasie in Latynse alfabet";
+
+/* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
+"bookmarks_import" = "Voer leidrade en snitte in";
 
 /* Hiking routes layer name in the Styles and Layers dialog */
 "button_layer_hiking" = "Staptoere";
@@ -78,7 +125,30 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Fietsroetes";
 "layers_title" = "Kaartstyle en -lae";
+
+/* Settings/Bookmark Text Placement */
+"bookmarks_text_placement_title" = "Boekmerkname op die kaart";
+"show_to_the_right" = "Wys aan die regterkant";
+"show_at_the_bottom" = "Wys onderaan";
+"driving_options_title" = "Ompadopsies";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_tolls" = "Vermy tolgelde";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_unpaved" = "Vermy grondpaaie";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_ferry" = "Vermy veerbootkruisings";
+
+/* Walking routing option to avoid paths mapped as difficult, expert, or hard to see. */
+"avoid_difficult_trails" = "Vermy moeilike staproetes";
+
+/* Routing option to avoid stairs on walking and cycling routes */
+"avoid_steps" = "Vermy trappe";
+"avoid_motorways" = "Vermy snelweë";
 "ok" = "Goed";
+"general_settings" = "Algemene instellings";
 "then_turn" = "Dan";
 
 
@@ -91,6 +161,16 @@
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Stap";
+
+/* Main screen title "Map" displayed in the navigation back button's menu. */
+"map" = "Kaart";
+
+
+/********** Uncategorized **********/
+
+
+/* A text for current gps location point/arrow selected on the map */
+"core_my_position" = "My posisie";
 
 
 /********** gps strings **********/
@@ -116,6 +196,12 @@
 
 /* Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. */
 "watch_terrain" = "Terrain";
+
+/* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
+"watch_turn_haptics" = "Taps before turns";
+
+/* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
+"watch_import_hint" = "Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "Navigeer";

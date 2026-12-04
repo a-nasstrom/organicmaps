@@ -8,6 +8,13 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Futa";
+"download_maps" = "Pakua Ramani";
+
+/* Choose measurement on first launch alert - choose metric system button */
+"kilometres" = "Kilomita";
+
+/* Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km */
+"miles" = "Maili";
 "download" = "Pakua";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
@@ -16,15 +23,43 @@
 /* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
 "bookmarks_and_tracks" = "Alamisho na Njia";
 
+/* Settings button in system menu */
+"settings" = "Mipangilio";
+
+/* Measurement units title in settings activity */
+"measurement_units" = "Vipimo";
+
 
 /********** Other translations **********/
 
 
+/* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
+"share" = "Shiriki";
+
+/* Text shown before a shared "my position" link, and the email subject when sharing the current location. */
+"share_my_position" = "Niko hapa kwenye Organic Maps";
+
+/* Email subject when sharing a place. %1$@ is the place name or address. */
+"share_place_subject" = "%1$@ kwenye Organic Maps";
+
+/* Email subject when sharing a place that has no name or address. */
+"share_place_subject_default" = "Mahali kwenye Organic Maps";
+
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Njia";
+"share_my_location" = "Shiriki Mahali Pangu";
+"prefs_group_network" = "Mtandao";
+"prefs_group_route" = "Uelekezi";
+
+/* Setting name which enables or disables zoom buttons on the map screen. */
+"pref_zoom_title" = "Vifungo vya \"+\" na \"-\" kwenye ramani";
 
 /* Generic «Auto» string */
 "auto" = "Auto";
+
+/* Settings «Map» category: «3D buildings» title */
+"pref_map_3d_buildings_title" = "Majengo ya 3D";
+"pref_map_auto_zoom" = "Kuzoom kiotomatiki";
 "search_show_on_map" = "Tazama kwenye ramani";
 "downloader_near_me_subtitle" = "Karibu nami";
 "downloader_downloading" = "Inapakia:";
@@ -34,6 +69,9 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Ili kuunda njia, tunahitaji kupakua na kusasisha ramani zote kutoka eneo lako hadi eneo lako la mwisho.";
+
+/* Prints version number in About dialog */
+"version" = "Toleo la Organic Maps: %@";
 
 /* Settings «Map» category: «Appearance» title */
 "pref_appearance_title" = "Muonekano";
@@ -64,6 +102,9 @@
 
 /* «Show» context menu */
 "show" = "Onyesha";
+
+/* «Hide» context menu */
+"hide" = "Ficha";
 "search_not_found" = "Lo, hakuna matokeo yaliyopatikana.";
 "p2p_start" = "Anza";
 "p2p_to_here" = "Njia ya";
@@ -71,6 +112,12 @@
 "downloader_no_downloaded_maps_title" = "Haujapakua ramani yoyote";
 "current_location_unknown_error_title" = "Mahali pa sasa halijulikani.";
 "navigation_stop_button" = "Simama";
+"mobile_data" = "Intaneti ya simu";
+"big_font" = "Ongeza ukubwa wa lebo za ramani";
+"transliteration_title" = "Tafsiri kwa lugha ya Kilatini";
+
+/* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
+"bookmarks_import" = "Ingiza alamisho na nyimbo";
 
 /* Hiking routes layer name in the Styles and Layers dialog */
 "button_layer_hiking" = "Utengenezaji wa njia za kupanda milima";
@@ -78,7 +125,30 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Baiskeli";
 "layers_title" = "Mitindo ya Ramani na Tabaka";
+
+/* Settings/Bookmark Text Placement */
+"bookmarks_text_placement_title" = "Majina ya alamisho kwenye ramani";
+"show_to_the_right" = "Onyesha upande wa kulia";
+"show_at_the_bottom" = "Onyesha chini";
+"driving_options_title" = "Machaguo ya njia";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_tolls" = "Epuka barabara za ushuru";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_unpaved" = "Epuka barabara za vumbi";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_ferry" = "Epuka vivuko vya feri";
+
+/* Walking routing option to avoid paths mapped as difficult, expert, or hard to see. */
+"avoid_difficult_trails" = "Epuka njia ngumu za kutembea";
+
+/* Routing option to avoid stairs on walking and cycling routes */
+"avoid_steps" = "Epuka ngazi";
+"avoid_motorways" = "Epuka barabara";
 "ok" = "Sawa";
+"general_settings" = "Mipangilio ya jumla";
 "then_turn" = "Kisha";
 
 
@@ -91,6 +161,16 @@
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Nje";
+
+/* Main screen title "Map" displayed in the navigation back button's menu. */
+"map" = "Ramani";
+
+
+/********** Uncategorized **********/
+
+
+/* A text for current gps location point/arrow selected on the map */
+"core_my_position" = "Msimamo Wangu";
 
 
 /********** gps strings **********/
@@ -116,6 +196,12 @@
 
 /* Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. */
 "watch_terrain" = "Terrain";
+
+/* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
+"watch_turn_haptics" = "Taps before turns";
+
+/* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
+"watch_import_hint" = "Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "Uelekezi";

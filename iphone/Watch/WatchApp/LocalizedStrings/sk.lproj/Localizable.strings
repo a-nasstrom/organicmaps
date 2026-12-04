@@ -8,6 +8,13 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Zmazať";
+"download_maps" = "Stiahnuť mapy";
+
+/* Choose measurement on first launch alert - choose metric system button */
+"kilometres" = "Kilometre";
+
+/* Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km */
+"miles" = "Míle";
 "download" = "Stiahnuť";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
@@ -16,15 +23,43 @@
 /* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
 "bookmarks_and_tracks" = "Záložky a stopy";
 
+/* Settings button in system menu */
+"settings" = "Nastavenia";
+
+/* Measurement units title in settings activity */
+"measurement_units" = "Meracie jednotky";
+
 
 /********** Other translations **********/
 
 
+/* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
+"share" = "Zdieľať";
+
+/* Text shown before a shared "my position" link, and the email subject when sharing the current location. */
+"share_my_position" = "Som tu na mape Organic Maps";
+
+/* Email subject when sharing a place. %1$@ is the place name or address. */
+"share_place_subject" = "%1$@ v Organic Maps";
+
+/* Email subject when sharing a place that has no name or address. */
+"share_place_subject_default" = "Miesto v Organic Maps";
+
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Stopy";
+"share_my_location" = "Zdieľať moju polohu";
+"prefs_group_network" = "Sieť";
+"prefs_group_route" = "Navigácia";
+
+/* Setting name which enables or disables zoom buttons on the map screen. */
+"pref_zoom_title" = "Tlačidlá „+“ a „-“ na mape";
 
 /* Generic «Auto» string */
 "auto" = "Automaticky";
+
+/* Settings «Map» category: «3D buildings» title */
+"pref_map_3d_buildings_title" = "3D budovy";
+"pref_map_auto_zoom" = "Automatický zoom";
 "search_show_on_map" = "Zobraziť na mape";
 "downloader_near_me_subtitle" = "Neďaleko mňa";
 "downloader_downloading" = "Sťahovanie:";
@@ -34,6 +69,9 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Aby bolo možné naplánovať cestu, je potrebné stiahnuť všetky mapy od vašej pozície po cieľové miesto.";
+
+/* Prints version number in About dialog */
+"version" = "Verzia Organic Maps: %@";
 
 /* Settings «Map» category: «Appearance» title */
 "pref_appearance_title" = "Vzhľad";
@@ -64,6 +102,9 @@
 
 /* «Show» context menu */
 "show" = "Ukázať";
+
+/* «Hide» context menu */
+"hide" = "Skryť";
 "search_not_found" = "Ľutujeme, ale nič sme nenašli.";
 "p2p_start" = "Štart";
 "p2p_to_here" = "Cesta do";
@@ -71,6 +112,12 @@
 "downloader_no_downloaded_maps_title" = "Neprevzali ste žiadne mapy";
 "current_location_unknown_error_title" = "Súčasná pozícia je neznáma.";
 "navigation_stop_button" = "Zastavte";
+"mobile_data" = "Mobilný internet";
+"big_font" = "Zväčšiť veľkosť písma na mape";
+"transliteration_title" = "Prepis do latinky";
+
+/* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
+"bookmarks_import" = "Importovanie záložiek a stôp";
 
 /* Hiking routes layer name in the Styles and Layers dialog */
 "button_layer_hiking" = "Turistika";
@@ -78,7 +125,30 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Cyklistika";
 "layers_title" = "Štýly a vrstvy mapy";
+
+/* Settings/Bookmark Text Placement */
+"bookmarks_text_placement_title" = "Názvy záložiek na mape";
+"show_to_the_right" = "Zobraziť vpravo";
+"show_at_the_bottom" = "Zobraziť v dolnej časti";
+"driving_options_title" = "Možnosti trasy";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_tolls" = "Vyhnúť sa spoplatneným cestám";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_unpaved" = "Vyhnúť sa nespevneným cestám";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_ferry" = "Vyhnúť sa prechodom na trajekte";
+
+/* Walking routing option to avoid paths mapped as difficult, expert, or hard to see. */
+"avoid_difficult_trails" = "Vyhnúť sa náročným chodníkom";
+
+/* Routing option to avoid stairs on walking and cycling routes */
+"avoid_steps" = "Vyhnúť sa schodom";
+"avoid_motorways" = "Vyhnúť sa diaľniciam";
 "ok" = "Ok";
+"general_settings" = "Všeobecné nastavenia";
 "then_turn" = "Potom";
 
 
@@ -91,6 +161,16 @@
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Turistika";
+
+/* Main screen title "Map" displayed in the navigation back button's menu. */
+"map" = "Mapa";
+
+
+/********** Uncategorized **********/
+
+
+/* A text for current gps location point/arrow selected on the map */
+"core_my_position" = "Moja poloha";
 
 
 /********** gps strings **********/
@@ -116,6 +196,12 @@
 
 /* Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. */
 "watch_terrain" = "Terrain";
+
+/* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
+"watch_turn_haptics" = "Taps before turns";
+
+/* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
+"watch_import_hint" = "Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "Navigovať";

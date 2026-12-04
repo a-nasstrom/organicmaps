@@ -8,6 +8,13 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Slett";
+"download_maps" = "Last ned kart";
+
+/* Choose measurement on first launch alert - choose metric system button */
+"kilometres" = "Kilometer";
+
+/* Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km */
+"miles" = "Engelske mil";
 "download" = "Last ned";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
@@ -16,15 +23,43 @@
 /* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
 "bookmarks_and_tracks" = "Bokmerker og ruter";
 
+/* Settings button in system menu */
+"settings" = "Innstillinger";
+
+/* Measurement units title in settings activity */
+"measurement_units" = "Måleenheter";
+
 
 /********** Other translations **********/
 
 
+/* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
+"share" = "Del";
+
+/* Text shown before a shared "my position" link, and the email subject when sharing the current location. */
+"share_my_position" = "Jeg er her på Organic Maps";
+
+/* Email subject when sharing a place. %1$@ is the place name or address. */
+"share_place_subject" = "%1$@ på Organic Maps";
+
+/* Email subject when sharing a place that has no name or address. */
+"share_place_subject_default" = "Et sted på Organic Maps";
+
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Ruter";
+"share_my_location" = "Del posisjonen min";
+"prefs_group_network" = "Nettverk";
+"prefs_group_route" = "Navigasjon";
+
+/* Setting name which enables or disables zoom buttons on the map screen. */
+"pref_zoom_title" = "Knappene + og - på kartet";
 
 /* Generic «Auto» string */
 "auto" = "Auto";
+
+/* Settings «Map» category: «3D buildings» title */
+"pref_map_3d_buildings_title" = "Bygninger i 3D";
+"pref_map_auto_zoom" = "Automatisk zooming";
 "search_show_on_map" = "Vis på kartet";
 "downloader_near_me_subtitle" = "I nærheten";
 "downloader_downloading" = "Laster ned:";
@@ -34,6 +69,9 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Når du skal opprette en rute må du ha oppdatert alle kartene fra ditt ståsted til din destinasjon.";
+
+/* Prints version number in About dialog */
+"version" = "Organic Maps versjon: %@";
 
 /* Settings «Map» category: «Appearance» title */
 "pref_appearance_title" = "Utseende";
@@ -64,6 +102,9 @@
 
 /* «Show» context menu */
 "show" = "Vis";
+
+/* «Hide» context menu */
+"hide" = "Skjul";
 "search_not_found" = "Beklager, jeg fant ingenting.";
 "p2p_start" = "Start";
 "p2p_to_here" = "Rute til";
@@ -71,6 +112,12 @@
 "downloader_no_downloaded_maps_title" = "Du har ikke lastet ned noen kart";
 "current_location_unknown_error_title" = "Gjeldende plassering er ukjent.";
 "navigation_stop_button" = "Stopp";
+"mobile_data" = "Mobilt Internett";
+"big_font" = "Forstørr skriften på kartet";
+"transliteration_title" = "Omskrivning til latin";
+
+/* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
+"bookmarks_import" = "Importer bokmerker og spor";
 
 /* Hiking routes layer name in the Styles and Layers dialog */
 "button_layer_hiking" = "Vandring";
@@ -78,7 +125,30 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Sykling";
 "layers_title" = "Kartstiler og -lag";
+
+/* Settings/Bookmark Text Placement */
+"bookmarks_text_placement_title" = "Bokmerke navn på kartet";
+"show_to_the_right" = "Vis til høyre";
+"show_at_the_bottom" = "Vis nederst";
+"driving_options_title" = "Kjørealternativer";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_tolls" = "Unngå bompenger";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_unpaved" = "Unngå uasfalterte veier";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_ferry" = "Unngå fergeoverganger";
+
+/* Walking routing option to avoid paths mapped as difficult, expert, or hard to see. */
+"avoid_difficult_trails" = "Unngå krevende stier";
+
+/* Routing option to avoid stairs on walking and cycling routes */
+"avoid_steps" = "Unngå trapper";
+"avoid_motorways" = "Unngå motorveien";
 "ok" = "Ok";
+"general_settings" = "Generelle innstillinger";
 "then_turn" = "Deretter";
 
 
@@ -91,6 +161,16 @@
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Fotturer";
+
+/* Main screen title "Map" displayed in the navigation back button's menu. */
+"map" = "Kart";
+
+
+/********** Uncategorized **********/
+
+
+/* A text for current gps location point/arrow selected on the map */
+"core_my_position" = "Min posisjon";
 
 
 /********** gps strings **********/
@@ -116,6 +196,12 @@
 
 /* Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. */
 "watch_terrain" = "Terrain";
+
+/* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
+"watch_turn_haptics" = "Taps before turns";
+
+/* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
+"watch_import_hint" = "Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "Naviger";

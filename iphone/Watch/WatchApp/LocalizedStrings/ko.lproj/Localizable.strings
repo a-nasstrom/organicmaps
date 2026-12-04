@@ -8,6 +8,13 @@
 
 /* Button which deletes downloaded country */
 "delete" = "삭제하기";
+"download_maps" = "지도 다운로드받기";
+
+/* Choose measurement on first launch alert - choose metric system button */
+"kilometres" = "킬로미터";
+
+/* Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km */
+"miles" = "마일";
 "download" = "다운로드";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
@@ -16,15 +23,43 @@
 /* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
 "bookmarks_and_tracks" = "북마크 및 트랙";
 
+/* Settings button in system menu */
+"settings" = "설정";
+
+/* Measurement units title in settings activity */
+"measurement_units" = "측정 단위";
+
 
 /********** Other translations **********/
 
 
+/* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
+"share" = "공유";
+
+/* Text shown before a shared "my position" link, and the email subject when sharing the current location. */
+"share_my_position" = "Organic Maps에서 여기에 있습니다";
+
+/* Email subject when sharing a place. %1$@ is the place name or address. */
+"share_place_subject" = "%1$@ - Organic Maps";
+
+/* Email subject when sharing a place that has no name or address. */
+"share_place_subject_default" = "Organic Maps의 장소";
+
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "트랙";
+"share_my_location" = "내 위치 공유";
+"prefs_group_network" = "네트워크";
+"prefs_group_route" = "내비게이션";
+
+/* Setting name which enables or disables zoom buttons on the map screen. */
+"pref_zoom_title" = "지도에서 + 및 - 버튼";
 
 /* Generic «Auto» string */
 "auto" = "자동";
+
+/* Settings «Map» category: «3D buildings» title */
+"pref_map_3d_buildings_title" = "주변 건물 3D";
+"pref_map_auto_zoom" = "자동 줌";
 "search_show_on_map" = "지도 보기";
 "downloader_near_me_subtitle" = "내 근처";
 "downloader_downloading" = "다운로드 중:";
@@ -34,6 +69,9 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "경로를 만드는 것은 사용자의 위치에서의 모든 지도를 다운로드되고 업데이트된 대상으로 필요합니다.";
+
+/* Prints version number in About dialog */
+"version" = "Organic Maps 버전: %@";
 
 /* Settings «Map» category: «Appearance» title */
 "pref_appearance_title" = "모양";
@@ -64,6 +102,9 @@
 
 /* «Show» context menu */
 "show" = "표시";
+
+/* «Hide» context menu */
+"hide" = "숨기기";
 "search_not_found" = "죄송합니다. 아무것도 찾지 못했습니다.";
 "p2p_start" = "시작";
 "p2p_to_here" = "목적지";
@@ -71,6 +112,12 @@
 "downloader_no_downloaded_maps_title" = "지도를 다운로드하지 않았습니다";
 "current_location_unknown_error_title" = "현재 위치를 알 수 없습니다.";
 "navigation_stop_button" = "중지";
+"mobile_data" = "모바일 인터넷";
+"big_font" = "지도에서 글꼴 크기 늘리기";
+"transliteration_title" = "라틴어로 음역";
+
+/* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
+"bookmarks_import" = "북마크 및 트랙 가져오기";
 
 /* Hiking routes layer name in the Styles and Layers dialog */
 "button_layer_hiking" = "하이킹";
@@ -78,7 +125,30 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "사이클링";
 "layers_title" = "맵 스타일 및 레이어";
+
+/* Settings/Bookmark Text Placement */
+"bookmarks_text_placement_title" = "지도에 북마크 이름 표시";
+"show_to_the_right" = "오른쪽에 표시";
+"show_at_the_bottom" = "하단에 표시";
+"driving_options_title" = "운전 옵션";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_tolls" = "유료 도로 피하기";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_unpaved" = "비포장 도로 피하기";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_ferry" = "여객선 횡단길 피하기";
+
+/* Walking routing option to avoid paths mapped as difficult, expert, or hard to see. */
+"avoid_difficult_trails" = "어려운 등산로 피하기";
+
+/* Routing option to avoid stairs on walking and cycling routes */
+"avoid_steps" = "계단 피하기";
+"avoid_motorways" = "고속도로 피하기";
 "ok" = "확인";
+"general_settings" = "일반 설정";
 "then_turn" = "그 다음";
 
 
@@ -91,6 +161,16 @@
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "아웃도어";
+
+/* Main screen title "Map" displayed in the navigation back button's menu. */
+"map" = "지도";
+
+
+/********** Uncategorized **********/
+
+
+/* A text for current gps location point/arrow selected on the map */
+"core_my_position" = "나의 위치";
 
 
 /********** gps strings **********/
@@ -116,6 +196,12 @@
 
 /* Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. */
 "watch_terrain" = "Terrain";
+
+/* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
+"watch_turn_haptics" = "Taps before turns";
+
+/* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
+"watch_import_hint" = "Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "길 안내";

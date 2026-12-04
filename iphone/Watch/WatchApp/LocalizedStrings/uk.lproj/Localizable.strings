@@ -8,6 +8,13 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Видалити";
+"download_maps" = "Завантажити мапи";
+
+/* Choose measurement on first launch alert - choose metric system button */
+"kilometres" = "Кілометри";
+
+/* Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km */
+"miles" = "Милі";
 "download" = "Завантажити";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
@@ -16,15 +23,43 @@
 /* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
 "bookmarks_and_tracks" = "Мітки та маршрути";
 
+/* Settings button in system menu */
+"settings" = "Налаштування";
+
+/* Measurement units title in settings activity */
+"measurement_units" = "Одиниці виміру";
+
 
 /********** Other translations **********/
 
 
+/* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
+"share" = "Поділитись";
+
+/* Text shown before a shared "my position" link, and the email subject when sharing the current location. */
+"share_my_position" = "Я тут на мапі Organic Maps";
+
+/* Email subject when sharing a place. %1$@ is the place name or address. */
+"share_place_subject" = "%1$@ в Organic Maps";
+
+/* Email subject when sharing a place that has no name or address. */
+"share_place_subject_default" = "Місце в Organic Maps";
+
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Треки";
+"share_my_location" = "Поділитися моїм місцезнаходженням";
+"prefs_group_network" = "Мережа";
+"prefs_group_route" = "Навігація";
+
+/* Setting name which enables or disables zoom buttons on the map screen. */
+"pref_zoom_title" = "Кнопки «+» і «-» на мапі";
 
 /* Generic «Auto» string */
 "auto" = "Автоматично";
+
+/* Settings «Map» category: «3D buildings» title */
+"pref_map_3d_buildings_title" = "Будівлі у 3D";
+"pref_map_auto_zoom" = "Автозум";
 "search_show_on_map" = "Подивитись на мапі";
 "downloader_near_me_subtitle" = "Поблизу";
 "downloader_downloading" = "Завантажується:";
@@ -34,6 +69,9 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Для створення маршруту необхідно щоб всі мапи, починаючи від вашого місцезнаходження і до пункту призначення, були завантажені та оновлені.";
+
+/* Prints version number in About dialog */
+"version" = "Версія Organic Maps: %@";
 
 /* Settings «Map» category: «Appearance» title */
 "pref_appearance_title" = "Вигляд";
@@ -64,6 +102,9 @@
 
 /* «Show» context menu */
 "show" = "Показати";
+
+/* «Hide» context menu */
+"hide" = "Приховати";
 "search_not_found" = "На жаль, нічого не знайдено.";
 "p2p_start" = "Почати рух";
 "p2p_to_here" = "Сюди";
@@ -71,6 +112,12 @@
 "downloader_no_downloaded_maps_title" = "Ви не маєте завантажених мап";
 "current_location_unknown_error_title" = "Місцезнаходження не знайдено.";
 "navigation_stop_button" = "Стоп";
+"mobile_data" = "Мобільні дані";
+"big_font" = "Збільшити розмір шрифту на мапі";
+"transliteration_title" = "Транслітерувати латиницею";
+
+/* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
+"bookmarks_import" = "Імпорт міток та треків";
 
 /* Hiking routes layer name in the Styles and Layers dialog */
 "button_layer_hiking" = "Піші прогулянки";
@@ -78,7 +125,30 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Велоспорт";
 "layers_title" = "Стилі та шари мапи";
+
+/* Settings/Bookmark Text Placement */
+"bookmarks_text_placement_title" = "Назви міток на мапі";
+"show_to_the_right" = "Показати праворуч";
+"show_at_the_bottom" = "Показати внизу";
+"driving_options_title" = "Налаштування об’їзду";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_tolls" = "Уникати платних доріг";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_unpaved" = "Уникати ґрунтових доріг";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_ferry" = "Уникати поромів";
+
+/* Walking routing option to avoid paths mapped as difficult, expert, or hard to see. */
+"avoid_difficult_trails" = "Уникати складних стежок";
+
+/* Routing option to avoid stairs on walking and cycling routes */
+"avoid_steps" = "Уникати сходів";
+"avoid_motorways" = "Уникати автострад";
 "ok" = "Ок";
+"general_settings" = "Загальні налаштування";
 "then_turn" = "Далі";
 
 
@@ -91,6 +161,16 @@
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Активний відпочинок";
+
+/* Main screen title "Map" displayed in the navigation back button's menu. */
+"map" = "Мапа";
+
+
+/********** Uncategorized **********/
+
+
+/* A text for current gps location point/arrow selected on the map */
+"core_my_position" = "Моє місцезнаходження";
 
 
 /********** gps strings **********/
@@ -116,6 +196,12 @@
 
 /* Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. */
 "watch_terrain" = "Terrain";
+
+/* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
+"watch_turn_haptics" = "Taps before turns";
+
+/* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
+"watch_import_hint" = "Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "Навігація";

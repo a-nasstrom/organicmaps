@@ -8,6 +8,13 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Ջնջել";
+"download_maps" = "Ներբեռնել քարտեզներ";
+
+/* Choose measurement on first launch alert - choose metric system button */
+"kilometres" = "Կիլոմետրեր";
+
+/* Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km */
+"miles" = "Մղոններ";
 "download" = "Ներբեռնել";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
@@ -16,15 +23,43 @@
 /* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
 "bookmarks_and_tracks" = "Էջանիշներ և հետագծեր";
 
+/* Settings button in system menu */
+"settings" = "Կարգավորումներ";
+
+/* Measurement units title in settings activity */
+"measurement_units" = "Չափման միավորներ";
+
 
 /********** Other translations **********/
 
 
+/* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
+"share" = "Կիսվել";
+
+/* Text shown before a shared "my position" link, and the email subject when sharing the current location. */
+"share_my_position" = "Ես այստեղ եմ Organic Maps-ում";
+
+/* Email subject when sharing a place. %1$@ is the place name or address. */
+"share_place_subject" = "%1$@ Organic Maps-ում";
+
+/* Email subject when sharing a place that has no name or address. */
+"share_place_subject_default" = "Վայր Organic Maps-ում";
+
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Հետագծեր";
+"share_my_location" = "Կիսվել իմ տեղադիրքով";
+"prefs_group_network" = "Ցանց";
+"prefs_group_route" = "Նավիգացիա";
+
+/* Setting name which enables or disables zoom buttons on the map screen. */
+"pref_zoom_title" = "«+» և «-» կոճակները քարտեզի վրա";
 
 /* Generic «Auto» string */
 "auto" = "Ավտոմատ";
+
+/* Settings «Map» category: «3D buildings» title */
+"pref_map_3d_buildings_title" = "3D շենքեր";
+"pref_map_auto_zoom" = "Ավտոմատ խոշորացում";
 "search_show_on_map" = "Դիտել քարտեզի վրա";
 "downloader_near_me_subtitle" = "Իմ մոտակայքում";
 "downloader_downloading" = "Ներբեռնվում է՝";
@@ -34,6 +69,9 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Երթուղի ստեղծելու համար մենք պետք է ներբեռնենք և թարմացնենք բոլոր քարտեզները՝ ձեր գտնվելու վայրից մինչև նպատակակետ:";
+
+/* Prints version number in About dialog */
+"version" = "Organic Maps-ի տարբերակ՝ %@";
 
 /* Settings «Map» category: «Appearance» title */
 "pref_appearance_title" = "Արտաքին տեսք";
@@ -64,6 +102,9 @@
 
 /* «Show» context menu */
 "show" = "Ցուցադրել";
+
+/* «Hide» context menu */
+"hide" = "Թաքցնել";
 "search_not_found" = "Ոչինչ չգտնվեց:";
 "p2p_start" = "Սկիզբ";
 "p2p_to_here" = "Երթուղի դեպի այստեղ";
@@ -71,6 +112,12 @@
 "downloader_no_downloaded_maps_title" = "Դուք դեռ քարտեզներ չեք ներբեռնել";
 "current_location_unknown_error_title" = "Ընթացիկ դիրքն անհայտ է:";
 "navigation_stop_button" = "Դադար";
+"mobile_data" = "Բջջային ինտերնետ";
+"big_font" = "Մեծացնել քարտեզի գրությունների չափսը";
+"transliteration_title" = "Տառադարձել լատինատառի";
+
+/* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
+"bookmarks_import" = "Ներմուծել էջանիշներ և հետագծեր";
 
 /* Hiking routes layer name in the Styles and Layers dialog */
 "button_layer_hiking" = "Արշավային";
@@ -78,7 +125,30 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Հեծանվային";
 "layers_title" = "Քարտեզի ոճեր և շերտեր";
+
+/* Settings/Bookmark Text Placement */
+"bookmarks_text_placement_title" = "Էջանիշների անունները քարտեզի վրա";
+"show_to_the_right" = "Ցուցադրել աջ կողմում";
+"show_at_the_bottom" = "Ցուցադրել ներքևում";
+"driving_options_title" = "Երթուղու ընտրանքներ";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_tolls" = "Խուսափել վճարովի ճանապարհներից";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_unpaved" = "Խուսափել գրունտային ճանապարհներից";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_ferry" = "Խուսափել լաստանավերից";
+
+/* Walking routing option to avoid paths mapped as difficult, expert, or hard to see. */
+"avoid_difficult_trails" = "Խուսափել դժվարանցանելի արահետներից";
+
+/* Routing option to avoid stairs on walking and cycling routes */
+"avoid_steps" = "Խուսափել աստիճաններից";
+"avoid_motorways" = "Խուսափել մայրուղիներից";
 "ok" = "Լավ";
+"general_settings" = "Ընդհանուր կարգավորումներ";
 "then_turn" = "Այնուհետև";
 
 
@@ -91,6 +161,16 @@
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Ակտիվ հանգիստ";
+
+/* Main screen title "Map" displayed in the navigation back button's menu. */
+"map" = "Քարտեզ";
+
+
+/********** Uncategorized **********/
+
+
+/* A text for current gps location point/arrow selected on the map */
+"core_my_position" = "Իմ դիրքը";
 
 
 /********** gps strings **********/
@@ -116,6 +196,12 @@
 
 /* Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. */
 "watch_terrain" = "Terrain";
+
+/* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
+"watch_turn_haptics" = "Taps before turns";
+
+/* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
+"watch_import_hint" = "Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "Նավիգացիա";

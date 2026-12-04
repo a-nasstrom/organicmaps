@@ -8,6 +8,13 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Fshi";
+"download_maps" = "Shkarko Harta";
+
+/* Choose measurement on first launch alert - choose metric system button */
+"kilometres" = "Kilometra";
+
+/* Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km */
+"miles" = "Milje";
 "download" = "Shkarko";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
@@ -16,15 +23,43 @@
 /* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
 "bookmarks_and_tracks" = "Faqeshënuesit dhe Gjurmët";
 
+/* Settings button in system menu */
+"settings" = "Cilësimet";
+
+/* Measurement units title in settings activity */
+"measurement_units" = "Njësitë matëse";
+
 
 /********** Other translations **********/
 
 
+/* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
+"share" = "Ndaj";
+
+/* Text shown before a shared "my position" link, and the email subject when sharing the current location. */
+"share_my_position" = "Jam këtu në Organic Maps";
+
+/* Email subject when sharing a place. %1$@ is the place name or address. */
+"share_place_subject" = "%1$@ në Organic Maps";
+
+/* Email subject when sharing a place that has no name or address. */
+"share_place_subject_default" = "Një vend në Organic Maps";
+
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Gjurmët";
+"share_my_location" = "Ndaj Vendndodhjen Time";
+"prefs_group_network" = "Rrjeti";
+"prefs_group_route" = "Lundrimi";
+
+/* Setting name which enables or disables zoom buttons on the map screen. */
+"pref_zoom_title" = "Butonat “+” dhe “-” në hartë";
 
 /* Generic «Auto» string */
 "auto" = "Automatike";
+
+/* Settings «Map» category: «3D buildings» title */
+"pref_map_3d_buildings_title" = "Ndërtesat 3D";
+"pref_map_auto_zoom" = "Zmadhim automatik";
 "search_show_on_map" = "Shiko në hartë";
 "downloader_near_me_subtitle" = "Pranë meje";
 "downloader_downloading" = "Duke shkarkuar:";
@@ -34,6 +69,9 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Për të krijuar një rrugë, duhet të shkarkojmë dhe përditësojmë të gjitha hartat nga vendndodhja juaj deri në destinacion.";
+
+/* Prints version number in About dialog */
+"version" = "Versioni Organic Maps: %@";
 
 /* Settings «Map» category: «Appearance» title */
 "pref_appearance_title" = "Pamja";
@@ -64,6 +102,9 @@
 
 /* «Show» context menu */
 "show" = "Shfaq";
+
+/* «Hide» context menu */
+"hide" = "Fshih";
 "search_not_found" = "Ups, nuk u gjetën rezultate.";
 "p2p_start" = "Fillo";
 "p2p_to_here" = "Rruga për";
@@ -71,6 +112,12 @@
 "downloader_no_downloaded_maps_title" = "Nuk keni shkarkuar asnjë hartë";
 "current_location_unknown_error_title" = "Vendndodhja aktuale është e panjohur.";
 "navigation_stop_button" = "Ndal";
+"mobile_data" = "Internet Celular";
+"big_font" = "Rrit madhësinë për etiketat e hartës";
+"transliteration_title" = "Translitero në alfabetin latin";
+
+/* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
+"bookmarks_import" = "Importo Faqeshënues dhe Gjurmë";
 
 /* Hiking routes layer name in the Styles and Layers dialog */
 "button_layer_hiking" = "Eisje në natyrë";
@@ -78,7 +125,30 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Çiklizëm";
 "layers_title" = "Stilet e Hartave dhe Shtresat";
+
+/* Settings/Bookmark Text Placement */
+"bookmarks_text_placement_title" = "Emrat e faqeshënuesve në hartë";
+"show_to_the_right" = "Shfaq në të djathtë";
+"show_at_the_bottom" = "Shfaq në fund";
+"driving_options_title" = "Mundësitë e rrugëtimit";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_tolls" = "Shmang pagesat";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_unpaved" = "Shmang rrugët e paasfaltuara";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_ferry" = "Shmang tragetet";
+
+/* Walking routing option to avoid paths mapped as difficult, expert, or hard to see. */
+"avoid_difficult_trails" = "Shmang shtigjet e vështira";
+
+/* Routing option to avoid stairs on walking and cycling routes */
+"avoid_steps" = "Shmang shkallët";
+"avoid_motorways" = "Shmang autostradat";
 "ok" = "OK";
+"general_settings" = "Cilësimet e përgjithshme";
 "then_turn" = "Pastaj";
 
 
@@ -91,6 +161,16 @@
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Në natyrë";
+
+/* Main screen title "Map" displayed in the navigation back button's menu. */
+"map" = "Harta";
+
+
+/********** Uncategorized **********/
+
+
+/* A text for current gps location point/arrow selected on the map */
+"core_my_position" = "Pozicioni Im";
 
 
 /********** gps strings **********/
@@ -116,6 +196,12 @@
 
 /* Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. */
 "watch_terrain" = "Terrain";
+
+/* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
+"watch_turn_haptics" = "Taps before turns";
+
+/* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
+"watch_import_hint" = "Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "Navigo";

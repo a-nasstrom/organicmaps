@@ -8,6 +8,13 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Poista";
+"download_maps" = "Lataa karttoja";
+
+/* Choose measurement on first launch alert - choose metric system button */
+"kilometres" = "Kilometrit";
+
+/* Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km */
+"miles" = "Mailit";
 "download" = "Lataa";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
@@ -16,15 +23,43 @@
 /* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
 "bookmarks_and_tracks" = "Kirjanmerkit ja reitit";
 
+/* Settings button in system menu */
+"settings" = "Asetukset";
+
+/* Measurement units title in settings activity */
+"measurement_units" = "Mittayksiköt";
+
 
 /********** Other translations **********/
 
 
+/* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
+"share" = "Jaa";
+
+/* Text shown before a shared "my position" link, and the email subject when sharing the current location. */
+"share_my_position" = "Olen täällä Organic Mapsissa";
+
+/* Email subject when sharing a place. %1$@ is the place name or address. */
+"share_place_subject" = "%1$@ Organic Mapsissa";
+
+/* Email subject when sharing a place that has no name or address. */
+"share_place_subject_default" = "Paikka Organic Mapsissa";
+
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Reitit";
+"share_my_location" = "Jaa sijaintini";
+"prefs_group_network" = "Verkko";
+"prefs_group_route" = "Navigointi";
+
+/* Setting name which enables or disables zoom buttons on the map screen. */
+"pref_zoom_title" = "Painikkeet ”+” ja ”-” kartalla";
 
 /* Generic «Auto» string */
 "auto" = "Automaattinen";
+
+/* Settings «Map» category: «3D buildings» title */
+"pref_map_3d_buildings_title" = "3D-rakennukset";
+"pref_map_auto_zoom" = "Automaattinen zoomaus";
 "search_show_on_map" = "Näytä kartalla";
 "downloader_near_me_subtitle" = "Lähelläni";
 "downloader_downloading" = "Ladataan:";
@@ -34,6 +69,9 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Reitin luominen vaatii karttojen lataamisen ja päivityksen oman sijaintisi ja kohteeen väliltä.";
+
+/* Prints version number in About dialog */
+"version" = "Organic Maps versio: %@";
 
 /* Settings «Map» category: «Appearance» title */
 "pref_appearance_title" = "Ulkoasu";
@@ -64,6 +102,9 @@
 
 /* «Show» context menu */
 "show" = "Näytä";
+
+/* «Hide» context menu */
+"hide" = "Piilota";
 "search_not_found" = "Pahoittelut, hakutuloksia ei ole.";
 "p2p_start" = "Aloita";
 "p2p_to_here" = "Reitin loppupiste";
@@ -71,6 +112,12 @@
 "downloader_no_downloaded_maps_title" = "Et ole ladannut yhtään karttaa";
 "current_location_unknown_error_title" = "Nykyinen sijainti on tuntematon.";
 "navigation_stop_button" = "Lopeta";
+"mobile_data" = "Mobiili-internet";
+"big_font" = "Suurenna fonttikokoa kartalla";
+"transliteration_title" = "Translitterointi latinalaisiksi aakkosiksi";
+
+/* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
+"bookmarks_import" = "Kirjanmerkkien ja reittien tuominen";
 
 /* Hiking routes layer name in the Styles and Layers dialog */
 "button_layer_hiking" = "Vaellus";
@@ -78,7 +125,30 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Pyöräily";
 "layers_title" = "Karttatyylit ja tasot";
+
+/* Settings/Bookmark Text Placement */
+"bookmarks_text_placement_title" = "Kirjanmerkin nimet kartalla";
+"show_to_the_right" = "Näytä oikealle";
+"show_at_the_bottom" = "Näytä alareunassa";
+"driving_options_title" = "Reititysvalinnat";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_tolls" = "Vältä maksullisia teitä";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_unpaved" = "Vältä päällystämättömiä teitä";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_ferry" = "Vältä lautan käyttöä";
+
+/* Walking routing option to avoid paths mapped as difficult, expert, or hard to see. */
+"avoid_difficult_trails" = "Vältä vaikeita polkuja";
+
+/* Routing option to avoid stairs on walking and cycling routes */
+"avoid_steps" = "Vältä portaita";
+"avoid_motorways" = "Vältä moottoritietä";
 "ok" = "Ok";
+"general_settings" = "Yleiset asetukset";
 "then_turn" = "Sitten";
 
 
@@ -91,6 +161,16 @@
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Vaellus";
+
+/* Main screen title "Map" displayed in the navigation back button's menu. */
+"map" = "Kartta";
+
+
+/********** Uncategorized **********/
+
+
+/* A text for current gps location point/arrow selected on the map */
+"core_my_position" = "Sijaintini";
 
 
 /********** gps strings **********/
@@ -116,6 +196,12 @@
 
 /* Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. */
 "watch_terrain" = "Terrain";
+
+/* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
+"watch_turn_haptics" = "Taps before turns";
+
+/* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
+"watch_import_hint" = "Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "Navigoi";

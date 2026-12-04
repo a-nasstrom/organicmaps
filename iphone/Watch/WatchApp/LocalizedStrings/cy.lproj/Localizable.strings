@@ -8,6 +8,13 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Dileu";
+"download_maps" = "Lawrlwytho mapiau";
+
+/* Choose measurement on first launch alert - choose metric system button */
+"kilometres" = "Cilomedrau";
+
+/* Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km */
+"miles" = "Milltiroedd";
 "download" = "Lawrlwytho";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
@@ -16,15 +23,43 @@
 /* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
 "bookmarks_and_tracks" = "Nodau tudalen a thraciau";
 
+/* Settings button in system menu */
+"settings" = "Gosodiadau";
+
+/* Measurement units title in settings activity */
+"measurement_units" = "Unedau mesur";
+
 
 /********** Other translations **********/
 
 
+/* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
+"share" = "Rhannu";
+
+/* Text shown before a shared "my position" link, and the email subject when sharing the current location. */
+"share_my_position" = "Rwyf yma ar Organic Maps";
+
+/* Email subject when sharing a place. %1$@ is the place name or address. */
+"share_place_subject" = "%1$@ ar Organic Maps";
+
+/* Email subject when sharing a place that has no name or address. */
+"share_place_subject_default" = "Lle ar Organic Maps";
+
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Traciau";
+"share_my_location" = "Rhannu fy lleoliad";
+"prefs_group_network" = "Rhwydwaith";
+"prefs_group_route" = "Llywio";
+
+/* Setting name which enables or disables zoom buttons on the map screen. */
+"pref_zoom_title" = "Botymau “+” a “-” ar y map";
 
 /* Generic «Auto» string */
 "auto" = "Awtomatig";
+
+/* Settings «Map» category: «3D buildings» title */
+"pref_map_3d_buildings_title" = "Adeiladau 3D";
+"pref_map_auto_zoom" = "Chwyddo awtomatig";
 "search_show_on_map" = "Gweld ar y map";
 "downloader_near_me_subtitle" = "Gerllaw";
 "downloader_downloading" = "Wrthi'n lawrlwytho:";
@@ -34,6 +69,9 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Er mwyn creu llwybr, mae angen i ni lawrlwytho a diweddaru'r holl fapiau o'ch lleoliad i ben eich taith.";
+
+/* Prints version number in About dialog */
+"version" = "Fersiwn Organic Maps: %@";
 
 /* Settings «Map» category: «Appearance» title */
 "pref_appearance_title" = "Ymddangosiad";
@@ -64,6 +102,9 @@
 
 /* «Show» context menu */
 "show" = "Dangos";
+
+/* «Hide» context menu */
+"hide" = "Cuddio";
 "search_not_found" = "Wps, ni chanfuwyd unrhyw ganlyniadau.";
 "p2p_start" = "Dechrau";
 "p2p_to_here" = "Llwybr i";
@@ -71,6 +112,12 @@
 "downloader_no_downloaded_maps_title" = "Nid ydych wedi lawrlwytho unrhyw fapiau";
 "current_location_unknown_error_title" = "Mae'r lleoliad presennol yn anhysbys.";
 "navigation_stop_button" = "Stopio";
+"mobile_data" = "Rhyngrwyd symudol";
+"big_font" = "Cynyddu maint labeli'r map";
+"transliteration_title" = "Trosi i'r wyddor Ladin";
+
+/* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
+"bookmarks_import" = "Mewnforio nodau tudalen a thraciau";
 
 /* Hiking routes layer name in the Styles and Layers dialog */
 "button_layer_hiking" = "Heicio";
@@ -78,7 +125,30 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Beicio";
 "layers_title" = "Arddulliau a haenau map";
+
+/* Settings/Bookmark Text Placement */
+"bookmarks_text_placement_title" = "Enwau nodau tudalen ar y map";
+"show_to_the_right" = "Dangos i'r dde";
+"show_at_the_bottom" = "Dangos ar y gwaelod";
+"driving_options_title" = "Opsiynau llwybro";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_tolls" = "Osgoi tollau";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_unpaved" = "Osgoi ffyrdd heb eu palmantu";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_ferry" = "Osgoi fferïau";
+
+/* Walking routing option to avoid paths mapped as difficult, expert, or hard to see. */
+"avoid_difficult_trails" = "Osgoi llwybrau anodd";
+
+/* Routing option to avoid stairs on walking and cycling routes */
+"avoid_steps" = "Osgoi grisiau";
+"avoid_motorways" = "Osgoi traffyrdd";
 "ok" = "Iawn";
+"general_settings" = "Gosodiadau cyffredinol";
 "then_turn" = "Wedyn";
 
 
@@ -91,6 +161,16 @@
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Yr awyr agored";
+
+/* Main screen title "Map" displayed in the navigation back button's menu. */
+"map" = "Map";
+
+
+/********** Uncategorized **********/
+
+
+/* A text for current gps location point/arrow selected on the map */
+"core_my_position" = "Fy safle";
 
 
 /********** gps strings **********/
@@ -116,6 +196,12 @@
 
 /* Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. */
 "watch_terrain" = "Terrain";
+
+/* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
+"watch_turn_haptics" = "Taps before turns";
+
+/* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
+"watch_import_hint" = "Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "Llywio";

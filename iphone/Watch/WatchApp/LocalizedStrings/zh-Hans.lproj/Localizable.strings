@@ -8,6 +8,13 @@
 
 /* Button which deletes downloaded country */
 "delete" = "删除";
+"download_maps" = "下载地图";
+
+/* Choose measurement on first launch alert - choose metric system button */
+"kilometres" = "公里";
+
+/* Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km */
+"miles" = "英里";
 "download" = "下载";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
@@ -16,15 +23,43 @@
 /* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
 "bookmarks_and_tracks" = "书签和轨迹";
 
+/* Settings button in system menu */
+"settings" = "设置";
+
+/* Measurement units title in settings activity */
+"measurement_units" = "测量单位";
+
 
 /********** Other translations **********/
 
 
+/* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
+"share" = "分享";
+
+/* Text shown before a shared "my position" link, and the email subject when sharing the current location. */
+"share_my_position" = "我在 Organic Maps 上的位置";
+
+/* Email subject when sharing a place. %1$@ is the place name or address. */
+"share_place_subject" = "%1$@ - Organic Maps";
+
+/* Email subject when sharing a place that has no name or address. */
+"share_place_subject_default" = "Organic Maps 上的地点";
+
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "轨迹";
+"share_my_location" = "分享我的位置";
+"prefs_group_network" = "网络";
+"prefs_group_route" = "导航";
+
+/* Setting name which enables or disables zoom buttons on the map screen. */
+"pref_zoom_title" = "地图上的“+”和“-”按钮";
 
 /* Generic «Auto» string */
 "auto" = "自动";
+
+/* Settings «Map» category: «3D buildings» title */
+"pref_map_3d_buildings_title" = "3D 建筑";
+"pref_map_auto_zoom" = "自动缩放";
 "search_show_on_map" = "在地图上查看";
 "downloader_near_me_subtitle" = "在我附近";
 "downloader_downloading" = "正在下载：";
@@ -34,6 +69,9 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "规划路线需要下载并更新好所有从您的位置到目的地的地图。";
+
+/* Prints version number in About dialog */
+"version" = "Organic Maps 版本：%@";
 
 /* Settings «Map» category: «Appearance» title */
 "pref_appearance_title" = "外观";
@@ -64,6 +102,9 @@
 
 /* «Show» context menu */
 "show" = "显示";
+
+/* «Hide» context menu */
+"hide" = "隐藏";
 "search_not_found" = "很抱歉，没有搜到任何地点。";
 "p2p_start" = "开始";
 "p2p_to_here" = "到这去";
@@ -71,6 +112,12 @@
 "downloader_no_downloaded_maps_title" = "您尚未下载任何地图";
 "current_location_unknown_error_title" = "当前位置未知。";
 "navigation_stop_button" = "停止";
+"mobile_data" = "移动网络";
+"big_font" = "增大地图上的字体大小";
+"transliteration_title" = "拉丁字母音译";
+
+/* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
+"bookmarks_import" = "导入书签和轨迹";
 
 /* Hiking routes layer name in the Styles and Layers dialog */
 "button_layer_hiking" = "徒步";
@@ -78,7 +125,30 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "骑行";
 "layers_title" = "地图样式和图层";
+
+/* Settings/Bookmark Text Placement */
+"bookmarks_text_placement_title" = "地图上的书签名称";
+"show_to_the_right" = "右侧显示";
+"show_at_the_bottom" = "底部显示";
+"driving_options_title" = "绕行设置";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_tolls" = "避开收费公路";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_unpaved" = "避开未铺砌道路";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_ferry" = "避开轮渡";
+
+/* Walking routing option to avoid paths mapped as difficult, expert, or hard to see. */
+"avoid_difficult_trails" = "避开难走的步道";
+
+/* Routing option to avoid stairs on walking and cycling routes */
+"avoid_steps" = "避开阶梯";
+"avoid_motorways" = "避开高速公路";
 "ok" = "好的";
+"general_settings" = "常规设置";
 "then_turn" = "然后";
 
 
@@ -91,6 +161,16 @@
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "户外";
+
+/* Main screen title "Map" displayed in the navigation back button's menu. */
+"map" = "地图";
+
+
+/********** Uncategorized **********/
+
+
+/* A text for current gps location point/arrow selected on the map */
+"core_my_position" = "我的位置";
 
 
 /********** gps strings **********/
@@ -116,6 +196,12 @@
 
 /* Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. */
 "watch_terrain" = "Terrain";
+
+/* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
+"watch_turn_haptics" = "Taps before turns";
+
+/* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
+"watch_import_hint" = "Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "导航";

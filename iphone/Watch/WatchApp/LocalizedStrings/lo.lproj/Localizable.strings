@@ -8,6 +8,13 @@
 
 /* Button which deletes downloaded country */
 "delete" = "ລຶບ";
+"download_maps" = "ດາວໂຫລດແຜນທີ່";
+
+/* Choose measurement on first launch alert - choose metric system button */
+"kilometres" = "ກິໂລແມັດ";
+
+/* Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km */
+"miles" = "ໄມລ໌";
 "download" = "ດາວໂຫລດ";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
@@ -16,15 +23,43 @@
 /* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
 "bookmarks_and_tracks" = "ບຸກມາກ ແລະ ເສັ້ນທາງ";
 
+/* Settings button in system menu */
+"settings" = "ການຕັ້ງຄ່າ";
+
+/* Measurement units title in settings activity */
+"measurement_units" = "ຫົວໜ່ວຍວັດແທກ";
+
 
 /********** Other translations **********/
 
 
+/* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
+"share" = "ແບ່ງປັນ";
+
+/* Text shown before a shared "my position" link, and the email subject when sharing the current location. */
+"share_my_position" = "ຂ້ອຍຢູ່ທີ່ນີ້ໃນ Organic Maps";
+
+/* Email subject when sharing a place. %1$@ is the place name or address. */
+"share_place_subject" = "%1$@ ໃນ Organic Maps";
+
+/* Email subject when sharing a place that has no name or address. */
+"share_place_subject_default" = "ສະຖານທີ່ໃນ Organic Maps";
+
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "ເສັ້ນທາງ";
+"share_my_location" = "ແບ່ງປັນຕຳແໜ່ງຂອງຂ້ອຍ";
+"prefs_group_network" = "ເຄືອຂ່າຍ";
+"prefs_group_route" = "ການນຳທາງ";
+
+/* Setting name which enables or disables zoom buttons on the map screen. */
+"pref_zoom_title" = "ປຸ່ມ “+” ແລະ “-” ໃນແຜນທີ່";
 
 /* Generic «Auto» string */
 "auto" = "ອັດຕະໂນມັດ";
+
+/* Settings «Map» category: «3D buildings» title */
+"pref_map_3d_buildings_title" = "ອາຄານ 3D";
+"pref_map_auto_zoom" = "ຊູມອັດຕະໂນມັດ";
 "search_show_on_map" = "ເບິ່ງໃນແຜນທີ່";
 "downloader_near_me_subtitle" = "ໃກ້ຂ້ອຍ";
 "downloader_downloading" = "ກຳລັງດາວໂຫລດ:";
@@ -34,6 +69,9 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "ເພື່ອສ້າງເສັ້ນທາງ, ພວກເຮົາຕ້ອງດາວໂຫລດ ແລະ ອັບເດດແຜນທີ່ທັງໝົດຕັ້ງແຕ່ຕຳແໜ່ງຂອງທ່ານໄປຈົນຮອດປາຍທາງ.";
+
+/* Prints version number in About dialog */
+"version" = "ເວີຊັນ Organic Maps: %@";
 
 /* Settings «Map» category: «Appearance» title */
 "pref_appearance_title" = "ຮູບລັກສະນະ";
@@ -64,6 +102,9 @@
 
 /* «Show» context menu */
 "show" = "ສະແດງ";
+
+/* «Hide» context menu */
+"hide" = "ເຊື່ອງ";
 "search_not_found" = "ຂໍອະໄພ, ບໍ່ພົບຜົນການຄົ້ນຫາ.";
 "p2p_start" = "ເລີ່ມ";
 "p2p_to_here" = "ເສັ້ນທາງໄປຫາ";
@@ -71,6 +112,12 @@
 "downloader_no_downloaded_maps_title" = "ທ່ານຍັງບໍ່ໄດ້ດາວໂຫລດແຜນທີ່ໃດໆ";
 "current_location_unknown_error_title" = "ບໍ່ຮູ້ຕຳແໜ່ງປັດຈຸບັນ.";
 "navigation_stop_button" = "ຢຸດ";
+"mobile_data" = "ອິນເຕີເນັດມືຖື";
+"big_font" = "ເພີ່ມຂະໜາດສຳລັບປ້າຍຊື່ໃນແຜນທີ່";
+"transliteration_title" = "ຖອດອັກສອນເປັນພາສາລາແຕັງ";
+
+/* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
+"bookmarks_import" = "ນຳເຂົ້າບຸກມາກ ແລະ ເສັ້ນທາງ";
 
 /* Hiking routes layer name in the Styles and Layers dialog */
 "button_layer_hiking" = "ການຍ່າງປ່າ";
@@ -78,7 +125,30 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "ການຂີ່ລົດຖີບ";
 "layers_title" = "ຮູບແບບແຜນທີ່ ແລະ ເລເຢີ້";
+
+/* Settings/Bookmark Text Placement */
+"bookmarks_text_placement_title" = "ຊື່ບຸກມາກໃນແຜນທີ່";
+"show_to_the_right" = "ສະແດງທາງເບື້ອງຂວາ";
+"show_at_the_bottom" = "ສະແດງທາງເບື້ອງລຸ່ມ";
+"driving_options_title" = "ຕົວເລືອກການສ້າງເສັ້ນທາງ";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_tolls" = "ເລ່ຽງທາງເສຍຄ່າທຳນຽມ";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_unpaved" = "ເລ່ຽງທາງບໍ່ປູຢາງ";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_ferry" = "ເລ່ຽງເຮືອຂ້າມຟາກ";
+
+/* Walking routing option to avoid paths mapped as difficult, expert, or hard to see. */
+"avoid_difficult_trails" = "ຫຼີກລ່ຽງທາງຍ່າງທີ່ຍາກ";
+
+/* Routing option to avoid stairs on walking and cycling routes */
+"avoid_steps" = "ເລ່ຽງຂັ້ນໄດ";
+"avoid_motorways" = "ເລ່ຽງທາງດ່ວນ";
 "ok" = "ຕົກລົງ";
+"general_settings" = "ການຕັ້ງຄ່າທົ່ວໄປ";
 "then_turn" = "ຈາກນັ້ນ";
 
 
@@ -91,6 +161,16 @@
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "ກາງແຈ້ງ";
+
+/* Main screen title "Map" displayed in the navigation back button's menu. */
+"map" = "ແຜນທີ່";
+
+
+/********** Uncategorized **********/
+
+
+/* A text for current gps location point/arrow selected on the map */
+"core_my_position" = "ຕຳແໜ່ງຂອງຂ້ອຍ";
 
 
 /********** gps strings **********/
@@ -116,6 +196,12 @@
 
 /* Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. */
 "watch_terrain" = "Terrain";
+
+/* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
+"watch_turn_haptics" = "Taps before turns";
+
+/* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
+"watch_import_hint" = "Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "ນຳທາງ";

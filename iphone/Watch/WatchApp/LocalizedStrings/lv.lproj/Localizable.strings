@@ -8,6 +8,13 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Dzēst";
+"download_maps" = "Lejupielādēt kartes";
+
+/* Choose measurement on first launch alert - choose metric system button */
+"kilometres" = "Kilometri";
+
+/* Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km */
+"miles" = "Jūdzes";
 "download" = "Lejupielādēt";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
@@ -16,15 +23,43 @@
 /* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
 "bookmarks_and_tracks" = "Grāmatzīmes un pēdojumi";
 
+/* Settings button in system menu */
+"settings" = "Iestatījumi";
+
+/* Measurement units title in settings activity */
+"measurement_units" = "Mērvienības";
+
 
 /********** Other translations **********/
 
 
+/* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
+"share" = "Kopīgot";
+
+/* Text shown before a shared "my position" link, and the email subject when sharing the current location. */
+"share_my_position" = "Esmu šeit, Organic Maps kartē";
+
+/* Email subject when sharing a place. %1$@ is the place name or address. */
+"share_place_subject" = "%1$@ lietotnē Organic Maps";
+
+/* Email subject when sharing a place that has no name or address. */
+"share_place_subject_default" = "Vieta lietotnē Organic Maps";
+
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Pēdojumi";
+"share_my_location" = "Kopīgot manu atrašanās vietu";
+"prefs_group_network" = "Tīkls";
+"prefs_group_route" = "Navigācija";
+
+/* Setting name which enables or disables zoom buttons on the map screen. */
+"pref_zoom_title" = "Pogas \"+\" un \"-\" kartē";
 
 /* Generic «Auto» string */
 "auto" = "Automātisks";
+
+/* Settings «Map» category: «3D buildings» title */
+"pref_map_3d_buildings_title" = "3D ēkas";
+"pref_map_auto_zoom" = "Automātisks mērogs";
 "search_show_on_map" = "Rādīt kartē";
 "downloader_near_me_subtitle" = "Man tuvumā";
 "downloader_downloading" = "Lejupielādē:";
@@ -34,6 +69,9 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Lai izveidotu maršrutu, lejupielādējiet un atjauniniet visas kartes no jūsu atrašanās vietas līdz galamērķim.";
+
+/* Prints version number in About dialog */
+"version" = "„Organic Maps“ versija: %@";
 
 /* Settings «Map» category: «Appearance» title */
 "pref_appearance_title" = "Izskats";
@@ -64,6 +102,9 @@
 
 /* «Show» context menu */
 "show" = "Rādīt";
+
+/* «Hide» context menu */
+"hide" = "Slēpt";
 "search_not_found" = "Nekas nav atrasts.";
 "p2p_start" = "Sākt";
 "p2p_to_here" = "Doties turp";
@@ -71,6 +112,12 @@
 "downloader_no_downloaded_maps_title" = "Ierīcē nav lejupielādētu karšu";
 "current_location_unknown_error_title" = "Pašreizējā vieta nav zināma.";
 "navigation_stop_button" = "Apturēt";
+"mobile_data" = "Mobilie dati";
+"big_font" = "Palielināt fonta lielumu kartē";
+"transliteration_title" = "Transliterācija uz latīņu alfabētu";
+
+/* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
+"bookmarks_import" = "Importēt grāmatzīmes un pēdojumus";
 
 /* Hiking routes layer name in the Styles and Layers dialog */
 "button_layer_hiking" = "Pārgājieni";
@@ -78,7 +125,30 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Riteņbraukšana";
 "layers_title" = "Kartes stili un slāņi";
+
+/* Settings/Bookmark Text Placement */
+"bookmarks_text_placement_title" = "Grāmatzīmju nosaukumi kartē";
+"show_to_the_right" = "Rādīt pa labi";
+"show_at_the_bottom" = "Rādīt apakšā";
+"driving_options_title" = "Maršruta opcijas";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_tolls" = "Izvairīties no maksas ceļiem";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_unpaved" = "Izvairīties no zemes ceļiem";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_ferry" = "Izvairīties no prāmjiem";
+
+/* Walking routing option to avoid paths mapped as difficult, expert, or hard to see. */
+"avoid_difficult_trails" = "Izvairīties no grūtām takām";
+
+/* Routing option to avoid stairs on walking and cycling routes */
+"avoid_steps" = "Izvairīties no kāpnēm";
+"avoid_motorways" = "Izvairīties no automaģistrālēm";
 "ok" = "Labi";
+"general_settings" = "Pamata iestatījumi";
 "then_turn" = "Pēc tam";
 
 
@@ -91,6 +161,16 @@
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Aktīvā atpūta";
+
+/* Main screen title "Map" displayed in the navigation back button's menu. */
+"map" = "Karte";
+
+
+/********** Uncategorized **********/
+
+
+/* A text for current gps location point/arrow selected on the map */
+"core_my_position" = "Mana atrašanās vieta";
 
 
 /********** gps strings **********/
@@ -116,6 +196,12 @@
 
 /* Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. */
 "watch_terrain" = "Terrain";
+
+/* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
+"watch_turn_haptics" = "Taps before turns";
+
+/* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
+"watch_import_hint" = "Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "Navigēt";

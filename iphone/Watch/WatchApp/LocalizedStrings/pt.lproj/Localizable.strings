@@ -8,6 +8,13 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Eliminar";
+"download_maps" = "Descarregar mapas";
+
+/* Choose measurement on first launch alert - choose metric system button */
+"kilometres" = "Quilómetros";
+
+/* Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km */
+"miles" = "Milhas";
 "download" = "Descarregar";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
@@ -16,15 +23,43 @@
 /* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
 "bookmarks_and_tracks" = "Favoritos e trajetos";
 
+/* Settings button in system menu */
+"settings" = "Configurações";
+
+/* Measurement units title in settings activity */
+"measurement_units" = "Unidades de medida";
+
 
 /********** Other translations **********/
 
 
+/* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
+"share" = "Partilhar";
+
+/* Text shown before a shared "my position" link, and the email subject when sharing the current location. */
+"share_my_position" = "Estou aqui no Organic Maps";
+
+/* Email subject when sharing a place. %1$@ is the place name or address. */
+"share_place_subject" = "%1$@ no Organic Maps";
+
+/* Email subject when sharing a place that has no name or address. */
+"share_place_subject_default" = "Um local no Organic Maps";
+
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Trajetos";
+"share_my_location" = "Partilhar a minha localização";
+"prefs_group_network" = "Rede";
+"prefs_group_route" = "Navegação";
+
+/* Setting name which enables or disables zoom buttons on the map screen. */
+"pref_zoom_title" = "Botões «+» e «-» no mapa";
 
 /* Generic «Auto» string */
 "auto" = "Automático";
+
+/* Settings «Map» category: «3D buildings» title */
+"pref_map_3d_buildings_title" = "Edifícios em 3D";
+"pref_map_auto_zoom" = "Ampliação automática";
 "search_show_on_map" = "Ver no mapa";
 "downloader_near_me_subtitle" = "Perto de mim";
 "downloader_downloading" = "A descarregar:";
@@ -34,6 +69,9 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "É necessário descarregar e atualizar todos os mapas entre a sua localização e o destino para criar um trajeto.";
+
+/* Prints version number in About dialog */
+"version" = "Versão do Organic Maps: %@";
 
 /* Settings «Map» category: «Appearance» title */
 "pref_appearance_title" = "Apresentação";
@@ -64,6 +102,9 @@
 
 /* «Show» context menu */
 "show" = "Mostrar";
+
+/* «Hide» context menu */
+"hide" = "Ocultar";
 "search_not_found" = "Lamento, mas não foram encontrados resultados.";
 "p2p_start" = "Iniciar";
 "p2p_to_here" = "Itinerário para";
@@ -71,6 +112,12 @@
 "downloader_no_downloaded_maps_title" = "Não descarregou quaisquer mapas";
 "current_location_unknown_error_title" = "A localização atual é desconhecida.";
 "navigation_stop_button" = "Parar";
+"mobile_data" = "Dados móveis";
+"big_font" = "Aumentar tamanho da fonte no mapa";
+"transliteration_title" = "Transliteração para o alfabeto latino";
+
+/* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
+"bookmarks_import" = "Importar favoritos e trajetos";
 
 /* Hiking routes layer name in the Styles and Layers dialog */
 "button_layer_hiking" = "Caminhada";
@@ -78,7 +125,30 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Ciclismo";
 "layers_title" = "Estilos e camadas de mapas";
+
+/* Settings/Bookmark Text Placement */
+"bookmarks_text_placement_title" = "Nomes de marcadores no mapa";
+"show_to_the_right" = "Mostrar à direita";
+"show_at_the_bottom" = "Mostrar na parte inferior";
+"driving_options_title" = "Configurações de direção";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_tolls" = "Evitar portagens";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_unpaved" = "Evitar não-pavimentadas";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_ferry" = "Evitar ferribotes";
+
+/* Walking routing option to avoid paths mapped as difficult, expert, or hard to see. */
+"avoid_difficult_trails" = "Evitar trilhos difíceis";
+
+/* Routing option to avoid stairs on walking and cycling routes */
+"avoid_steps" = "Evitar escadas";
+"avoid_motorways" = "Evitar autoestradas";
 "ok" = "Ok";
+"general_settings" = "Configurações gerais";
 "then_turn" = "A seguir";
 
 
@@ -91,6 +161,16 @@
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Caminhadas";
+
+/* Main screen title "Map" displayed in the navigation back button's menu. */
+"map" = "Mapa";
+
+
+/********** Uncategorized **********/
+
+
+/* A text for current gps location point/arrow selected on the map */
+"core_my_position" = "A minha posição";
 
 
 /********** gps strings **********/
@@ -116,6 +196,12 @@
 
 /* Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. */
 "watch_terrain" = "Terrain";
+
+/* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
+"watch_turn_haptics" = "Taps before turns";
+
+/* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
+"watch_import_hint" = "Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "Navegar";

@@ -8,6 +8,13 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Hapus";
+"download_maps" = "Unduh Peta";
+
+/* Choose measurement on first launch alert - choose metric system button */
+"kilometres" = "Kilometer";
+
+/* Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km */
+"miles" = "Mil";
 "download" = "Unduh";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
@@ -16,15 +23,43 @@
 /* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
 "bookmarks_and_tracks" = "Penanda dan jalur";
 
+/* Settings button in system menu */
+"settings" = "Pengaturan";
+
+/* Measurement units title in settings activity */
+"measurement_units" = "Unit Pengukuran";
+
 
 /********** Other translations **********/
 
 
+/* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
+"share" = "Bagikan";
+
+/* Text shown before a shared "my position" link, and the email subject when sharing the current location. */
+"share_my_position" = "Saya di sini di Organic Maps";
+
+/* Email subject when sharing a place. %1$@ is the place name or address. */
+"share_place_subject" = "%1$@ di Organic Maps";
+
+/* Email subject when sharing a place that has no name or address. */
+"share_place_subject_default" = "Tempat di Organic Maps";
+
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Jalur";
+"share_my_location" = "Bagikan Lokasi Saya";
+"prefs_group_network" = "Jaringan";
+"prefs_group_route" = "Navigasi";
+
+/* Setting name which enables or disables zoom buttons on the map screen. */
+"pref_zoom_title" = "Tombol + dan - pada peta";
 
 /* Generic «Auto» string */
 "auto" = "Otomatis";
+
+/* Settings «Map» category: «3D buildings» title */
+"pref_map_3d_buildings_title" = "Bangunan 3D";
+"pref_map_auto_zoom" = "Perbesar otomatis";
 "search_show_on_map" = "Tampilkan pada peta";
 "downloader_near_me_subtitle" = "Dekat saya";
 "downloader_downloading" = "Mengunduh:";
@@ -34,6 +69,9 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Membuat rute memerlukan semua peta dari lokasi Anda ke tujuan yang diunduh dan diperbarui.";
+
+/* Prints version number in About dialog */
+"version" = "Versi Organic Maps: %@";
 
 /* Settings «Map» category: «Appearance» title */
 "pref_appearance_title" = "Tampilan";
@@ -64,6 +102,9 @@
 
 /* «Show» context menu */
 "show" = "Tampilkan";
+
+/* «Hide» context menu */
+"hide" = "Sembunyikan";
 "search_not_found" = "Maaf, saya tidak menemukan apa pun.";
 "p2p_start" = "Mulai";
 "p2p_to_here" = "Rute ke";
@@ -71,6 +112,12 @@
 "downloader_no_downloaded_maps_title" = "Tidak ada peta apa pun yang diunduh";
 "current_location_unknown_error_title" = "Lokasi saat ini tidak diketahui.";
 "navigation_stop_button" = "Berhenti";
+"mobile_data" = "Internet Seluler";
+"big_font" = "Perbesar ukuran huruf pada peta";
+"transliteration_title" = "Transliterasi ke dalam bahasa Latin";
+
+/* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
+"bookmarks_import" = "Impor penanda dan trek";
 
 /* Hiking routes layer name in the Styles and Layers dialog */
 "button_layer_hiking" = "Pendakian";
@@ -78,7 +125,30 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Bersepeda";
 "layers_title" = "Gaya dan Lapisan Peta";
+
+/* Settings/Bookmark Text Placement */
+"bookmarks_text_placement_title" = "Menandai nama di peta";
+"show_to_the_right" = "Tampilkan di sebelah kanan";
+"show_at_the_bottom" = "Tampilkan di bagian bawah";
+"driving_options_title" = "Pilihan berkendara";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_tolls" = "Hindari jalan tol";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_unpaved" = "Hindari jalan tanah";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_ferry" = "Hindari feri";
+
+/* Walking routing option to avoid paths mapped as difficult, expert, or hard to see. */
+"avoid_difficult_trails" = "Hindari jalur pendakian yang sulit";
+
+/* Routing option to avoid stairs on walking and cycling routes */
+"avoid_steps" = "Hindari tangga";
+"avoid_motorways" = "Hindari jalan raya";
 "ok" = "Oke";
+"general_settings" = "Setelan umum";
 "then_turn" = "Lalu";
 
 
@@ -91,6 +161,16 @@
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Pendakian";
+
+/* Main screen title "Map" displayed in the navigation back button's menu. */
+"map" = "Peta";
+
+
+/********** Uncategorized **********/
+
+
+/* A text for current gps location point/arrow selected on the map */
+"core_my_position" = "Posisi Saya";
 
 
 /********** gps strings **********/
@@ -116,6 +196,12 @@
 
 /* Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. */
 "watch_terrain" = "Terrain";
+
+/* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
+"watch_turn_haptics" = "Taps before turns";
+
+/* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
+"watch_import_hint" = "Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "Navigasi";

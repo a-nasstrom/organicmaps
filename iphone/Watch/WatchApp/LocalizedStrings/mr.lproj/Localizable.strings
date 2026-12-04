@@ -8,6 +8,13 @@
 
 /* Button which deletes downloaded country */
 "delete" = "हटवा";
+"download_maps" = "नकाशे डाउनलोड करा";
+
+/* Choose measurement on first launch alert - choose metric system button */
+"kilometres" = "किलोमीटर";
+
+/* Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km */
+"miles" = "मैल";
 "download" = "डाउनलोड करा";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
@@ -16,15 +23,43 @@
 /* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
 "bookmarks_and_tracks" = "खूणपत्रे आणि ट्रॅक";
 
+/* Settings button in system menu */
+"settings" = "सेटिंग";
+
+/* Measurement units title in settings activity */
+"measurement_units" = "मापन एकके";
+
 
 /********** Other translations **********/
 
 
+/* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
+"share" = "सामायिक";
+
+/* Text shown before a shared "my position" link, and the email subject when sharing the current location. */
+"share_my_position" = "मी Organic Maps वर येथे आहे";
+
+/* Email subject when sharing a place. %1$@ is the place name or address. */
+"share_place_subject" = "%1$@ Organic Maps वर";
+
+/* Email subject when sharing a place that has no name or address. */
+"share_place_subject_default" = "Organic Maps वरील ठिकाण";
+
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "ट्रॅक";
+"share_my_location" = "माझे स्थान सामायिक करा";
+"prefs_group_network" = "नेटवर्क";
+"prefs_group_route" = "मार्गनिर्देशन";
+
+/* Setting name which enables or disables zoom buttons on the map screen. */
+"pref_zoom_title" = "नकाशावर + आणि - बटणे";
 
 /* Generic «Auto» string */
 "auto" = "स्वयं";
+
+/* Settings «Map» category: «3D buildings» title */
+"pref_map_3d_buildings_title" = "त्रिमिती (3D) इमारती";
+"pref_map_auto_zoom" = "स्वयं झूम";
 "search_show_on_map" = "नकाशावर पहा";
 "downloader_near_me_subtitle" = "माझ्या जवळ";
 "downloader_downloading" = "डाउनलोड करत आहे:";
@@ -34,6 +69,9 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "मार्ग तयार करण्यासाठी आम्हाला तुमच्या स्थानापासून तुमच्या गंतव्यस्थानापर्यंताचे सर्व नकाशे डाउनलोड करून अद्ययावत करावे लागतील.";
+
+/* Prints version number in About dialog */
+"version" = "Organic Maps आवृत्ती: %@";
 
 /* Settings «Map» category: «Appearance» title */
 "pref_appearance_title" = "दर्शनी रूप";
@@ -64,6 +102,9 @@
 
 /* «Show» context menu */
 "show" = "दाखवा";
+
+/* «Hide» context menu */
+"hide" = "लपवा";
 "search_not_found" = "अरेच्चा, काहीच सापडले नाही.";
 "p2p_start" = "सुरू करा";
 "p2p_to_here" = "पर्यंतचा मार्ग";
@@ -71,6 +112,12 @@
 "downloader_no_downloaded_maps_title" = "तुम्ही कोणतेही नकाशे डाउनलोड केलेले नाहीत";
 "current_location_unknown_error_title" = "वर्तमान स्थान अज्ञात आहे.";
 "navigation_stop_button" = "थांबा";
+"mobile_data" = "मोबाइल इंटरनेट";
+"big_font" = "नकाशावर अक्षरांचा आकार वाढवा";
+"transliteration_title" = "रोमन लिपीत लिप्यंतरण";
+
+/* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
+"bookmarks_import" = "बुकमार्क आणि ट्रॅक आयात करा";
 
 /* Hiking routes layer name in the Styles and Layers dialog */
 "button_layer_hiking" = "हायकिंग";
@@ -78,7 +125,30 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "सायकलिंग";
 "layers_title" = "नकाशा शैली आणि स्तर";
+
+/* Settings/Bookmark Text Placement */
+"bookmarks_text_placement_title" = "नकाशावरील बुकमार्क नावे";
+"show_to_the_right" = "उजवीकडे दाखवा";
+"show_at_the_bottom" = "तळाशी दाखवा";
+"driving_options_title" = "मार्गशोधी पर्याय";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_tolls" = "टोल रस्ते टाळा";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_unpaved" = "कच्चे मार्ग टाळा";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_ferry" = "जल मार्ग टाळा";
+
+/* Walking routing option to avoid paths mapped as difficult, expert, or hard to see. */
+"avoid_difficult_trails" = "अवघड पायवाटा टाळा";
+
+/* Routing option to avoid stairs on walking and cycling routes */
+"avoid_steps" = "पायऱ्या टाळा";
+"avoid_motorways" = "मोटरवे टाळा";
 "ok" = "ठीक आहे";
+"general_settings" = "सामान्य सेटिंग";
 "then_turn" = "मग";
 
 
@@ -91,6 +161,16 @@
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "भटकंती";
+
+/* Main screen title "Map" displayed in the navigation back button's menu. */
+"map" = "नकाशा";
+
+
+/********** Uncategorized **********/
+
+
+/* A text for current gps location point/arrow selected on the map */
+"core_my_position" = "माझे स्थान";
 
 
 /********** gps strings **********/
@@ -116,6 +196,12 @@
 
 /* Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. */
 "watch_terrain" = "Terrain";
+
+/* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
+"watch_turn_haptics" = "Taps before turns";
+
+/* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
+"watch_import_hint" = "Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "नेव्हिगेट करा";

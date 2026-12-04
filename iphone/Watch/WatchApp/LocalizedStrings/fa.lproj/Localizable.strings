@@ -8,6 +8,13 @@
 
 /* Button which deletes downloaded country */
 "delete" = "حذف";
+"download_maps" = "دانلود نقشه‌ها";
+
+/* Choose measurement on first launch alert - choose metric system button */
+"kilometres" = "کیلومتر";
+
+/* Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km */
+"miles" = "مایل";
 "download" = "دانلود";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
@@ -16,15 +23,43 @@
 /* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
 "bookmarks_and_tracks" = "نشانک‌ها و مسیرها";
 
+/* Settings button in system menu */
+"settings" = "تنظیمات";
+
+/* Measurement units title in settings activity */
+"measurement_units" = "واحد اندازه‌گیری";
+
 
 /********** Other translations **********/
 
 
+/* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
+"share" = "هم‌رسانی";
+
+/* Text shown before a shared "my position" link, and the email subject when sharing the current location. */
+"share_my_position" = "من اینجا در Organic Maps هستم";
+
+/* Email subject when sharing a place. %1$@ is the place name or address. */
+"share_place_subject" = "%1$@ در Organic Maps";
+
+/* Email subject when sharing a place that has no name or address. */
+"share_place_subject_default" = "مکانی در Organic Maps";
+
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "مسیرها";
+"share_my_location" = "هم‌رسانی موقعیت مکانی من";
+"prefs_group_network" = "شبکه";
+"prefs_group_route" = "مسیریابی";
+
+/* Setting name which enables or disables zoom buttons on the map screen. */
+"pref_zoom_title" = "دکمه‌های + و - روی نقشه";
 
 /* Generic «Auto» string */
 "auto" = "خودکار";
+
+/* Settings «Map» category: «3D buildings» title */
+"pref_map_3d_buildings_title" = "ساختمان‌های سه بعدی";
+"pref_map_auto_zoom" = "بزرگنمایی خودکار";
 "search_show_on_map" = "مشاهده بر روی نقشه";
 "downloader_near_me_subtitle" = "نزدیک من";
 "downloader_downloading" = "درحال دانلود:";
@@ -34,6 +69,9 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "به منظور ایجاد مسیر ما نیاز داریم تا تمامی نقشه‌های شما از مبدا تا مقصد را به‌روزرسانی کنیم.";
+
+/* Prints version number in About dialog */
+"version" = "نسخه Organic Maps: %@";
 
 /* Settings «Map» category: «Appearance» title */
 "pref_appearance_title" = "ظاهری";
@@ -64,6 +102,9 @@
 
 /* «Show» context menu */
 "show" = "نمایش";
+
+/* «Hide» context menu */
+"hide" = "مخفی کردن";
 "search_not_found" = "اوه، نتیجه‌ای یافت نشد.";
 "p2p_start" = "شروع";
 "p2p_to_here" = "مسیر به";
@@ -71,6 +112,12 @@
 "downloader_no_downloaded_maps_title" = "شما هیچ نقشه دانلود شده ای ندارید";
 "current_location_unknown_error_title" = "مکان فعلیتان ناشناس است.";
 "navigation_stop_button" = "توقف";
+"mobile_data" = "دیتای موبایل";
+"big_font" = "افزایش اندازه متن بر روی نقشه";
+"transliteration_title" = "ترجمه به الفبای لاتین";
+
+/* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
+"bookmarks_import" = "وارد کردن نشانک‌ها و مسیرها";
 
 /* Hiking routes layer name in the Styles and Layers dialog */
 "button_layer_hiking" = "پیاده‌گردی";
@@ -78,7 +125,30 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "دوچرخه‌سواری";
 "layers_title" = "سبک ها و لایه های نقشه";
+
+/* Settings/Bookmark Text Placement */
+"bookmarks_text_placement_title" = "نام‌ها را روی نقشه نشانه‌گذاری کنید";
+"show_to_the_right" = "در سمت راست نمایش دهید";
+"show_at_the_bottom" = "در پایین نمایش دهید";
+"driving_options_title" = "گزینه‌های رانندگی";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_tolls" = "از جاده های عوارضی خودداری کنید";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_unpaved" = "اجتناب از جاده‌های آسفالت نشده";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_ferry" = "اجتناب از گذرگاه‌های کشتی";
+
+/* Walking routing option to avoid paths mapped as difficult, expert, or hard to see. */
+"avoid_difficult_trails" = "پرهیز از پاکوب‌های دشوار";
+
+/* Routing option to avoid stairs on walking and cycling routes */
+"avoid_steps" = "اجتناب از پله‌ها";
+"avoid_motorways" = "از بزرگراه دوری کنید";
 "ok" = "موافقت کردن";
+"general_settings" = "تنظیمات عمومی";
 "then_turn" = "سپس";
 
 
@@ -91,6 +161,16 @@
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "پیاده روی";
+
+/* Main screen title "Map" displayed in the navigation back button's menu. */
+"map" = "نقشه";
+
+
+/********** Uncategorized **********/
+
+
+/* A text for current gps location point/arrow selected on the map */
+"core_my_position" = "مکان من";
 
 
 /********** gps strings **********/
@@ -116,6 +196,12 @@
 
 /* Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. */
 "watch_terrain" = "Terrain";
+
+/* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
+"watch_turn_haptics" = "Taps before turns";
+
+/* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
+"watch_import_hint" = "Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "مسیریابی";

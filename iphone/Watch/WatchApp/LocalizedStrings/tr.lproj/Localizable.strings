@@ -8,6 +8,13 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Sil";
+"download_maps" = "Harita İndir";
+
+/* Choose measurement on first launch alert - choose metric system button */
+"kilometres" = "Kilometre";
+
+/* Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km */
+"miles" = "Mil";
 "download" = "İndir";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
@@ -16,15 +23,43 @@
 /* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
 "bookmarks_and_tracks" = "Yer İmleri ve İzler";
 
+/* Settings button in system menu */
+"settings" = "Ayarlar";
+
+/* Measurement units title in settings activity */
+"measurement_units" = "Ölçü birimleri";
+
 
 /********** Other translations **********/
 
 
+/* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
+"share" = "Paylaş";
+
+/* Text shown before a shared "my position" link, and the email subject when sharing the current location. */
+"share_my_position" = "Organic Maps'te buradayım";
+
+/* Email subject when sharing a place. %1$@ is the place name or address. */
+"share_place_subject" = "%1$@ Organic Maps'te";
+
+/* Email subject when sharing a place that has no name or address. */
+"share_place_subject_default" = "Organic Maps'te bir yer";
+
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "İzler";
+"share_my_location" = "Konumumu Paylaş";
+"prefs_group_network" = "Ağ";
+"prefs_group_route" = "Navigasyon";
+
+/* Setting name which enables or disables zoom buttons on the map screen. */
+"pref_zoom_title" = "Haritadaki + ve - düğmeleri";
 
 /* Generic «Auto» string */
 "auto" = "Kendiliğinden";
+
+/* Settings «Map» category: «3D buildings» title */
+"pref_map_3d_buildings_title" = "3B yapılar";
+"pref_map_auto_zoom" = "Kendiliğinden yaklaştır";
 "search_show_on_map" = "Haritada görüntüle";
 "downloader_near_me_subtitle" = "Yakınlarımda";
 "downloader_downloading" = "İndiriliyor:";
@@ -34,6 +69,9 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Rota oluşturabilmemiz için bulunduğunuz yerden hedefinize dek tüm haritaları indirmemiz ve güncellememiz gerekiyor.";
+
+/* Prints version number in About dialog */
+"version" = "Organic Maps sürümü: %@";
 
 /* Settings «Map» category: «Appearance» title */
 "pref_appearance_title" = "Görünüm";
@@ -64,6 +102,9 @@
 
 /* «Show» context menu */
 "show" = "Göster";
+
+/* «Hide» context menu */
+"hide" = "Gizle";
 "search_not_found" = "Tüh, sonuç bulunamadı.";
 "p2p_start" = "Başla";
 "p2p_to_here" = "Varış yeri";
@@ -71,6 +112,12 @@
 "downloader_no_downloaded_maps_title" = "Hiç harita indirmediniz";
 "current_location_unknown_error_title" = "Geçerli konum bilinmiyor.";
 "navigation_stop_button" = "Dur";
+"mobile_data" = "Mobil İnternet";
+"big_font" = "Haritadaki yazı tipi boyutunu artır";
+"transliteration_title" = "Latin alfabesine çevir";
+
+/* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
+"bookmarks_import" = "Yer İmlerini ve İzleri İçe Aktar";
 
 /* Hiking routes layer name in the Styles and Layers dialog */
 "button_layer_hiking" = "Yürüyüş";
@@ -78,7 +125,30 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Bisiklet";
 "layers_title" = "Harita Stilleri ve Katmanlar";
+
+/* Settings/Bookmark Text Placement */
+"bookmarks_text_placement_title" = "Haritadaki yer imi adları";
+"show_to_the_right" = "Sağda göster";
+"show_at_the_bottom" = "Altta göster";
+"driving_options_title" = "Yönlendirme seçenekleri";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_tolls" = "Ücretli yollardan kaçın";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_unpaved" = "Asfaltsız yollardan kaçın";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_ferry" = "Vapurdan kaçın";
+
+/* Walking routing option to avoid paths mapped as difficult, expert, or hard to see. */
+"avoid_difficult_trails" = "Zorlu patikalardan kaçın";
+
+/* Routing option to avoid stairs on walking and cycling routes */
+"avoid_steps" = "Merdivenlerden kaçın";
+"avoid_motorways" = "Otobandan kaçın";
 "ok" = "Tamam";
+"general_settings" = "Genel ayarlar";
 "then_turn" = "Sonra";
 
 
@@ -91,6 +161,16 @@
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Açık Hava";
+
+/* Main screen title "Map" displayed in the navigation back button's menu. */
+"map" = "Harita";
+
+
+/********** Uncategorized **********/
+
+
+/* A text for current gps location point/arrow selected on the map */
+"core_my_position" = "Konumum";
 
 
 /********** gps strings **********/
@@ -116,6 +196,12 @@
 
 /* Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. */
 "watch_terrain" = "Terrain";
+
+/* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
+"watch_turn_haptics" = "Taps before turns";
+
+/* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
+"watch_import_hint" = "Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "Navigasyon";

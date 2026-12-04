@@ -8,6 +8,13 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Διαγραφή";
+"download_maps" = "Λήψη χαρτών";
+
+/* Choose measurement on first launch alert - choose metric system button */
+"kilometres" = "Χιλιόμετρα";
+
+/* Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km */
+"miles" = "Μίλια";
 "download" = "Λήψη";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
@@ -16,15 +23,43 @@
 /* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
 "bookmarks_and_tracks" = "Αγαπημένα και διαδρομές";
 
+/* Settings button in system menu */
+"settings" = "Ρυθμίσεις";
+
+/* Measurement units title in settings activity */
+"measurement_units" = "Μονάδες μέτρησης";
+
 
 /********** Other translations **********/
 
 
+/* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
+"share" = "Κοινοποίηση";
+
+/* Text shown before a shared "my position" link, and the email subject when sharing the current location. */
+"share_my_position" = "Είμαι εδώ στο Organic Maps";
+
+/* Email subject when sharing a place. %1$@ is the place name or address. */
+"share_place_subject" = "%1$@ στο Organic Maps";
+
+/* Email subject when sharing a place that has no name or address. */
+"share_place_subject_default" = "Ένα μέρος στο Organic Maps";
+
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Διαδρομές";
+"share_my_location" = "Κοινοποίηση της τοποθεσίας μου";
+"prefs_group_network" = "Δίκτυο";
+"prefs_group_route" = "Πλοήγηση";
+
+/* Setting name which enables or disables zoom buttons on the map screen. */
+"pref_zoom_title" = "Πλήκτρα «+» και «-» στον χάρτη";
 
 /* Generic «Auto» string */
 "auto" = "Αυτόματα";
+
+/* Settings «Map» category: «3D buildings» title */
+"pref_map_3d_buildings_title" = "Τρισδιάστατα κτίρια";
+"pref_map_auto_zoom" = "Αυτόματη μεγέθυνση";
 "search_show_on_map" = "Προβολή στο χάρτη";
 "downloader_near_me_subtitle" = "Κοντά μου";
 "downloader_downloading" = "Γίνεται λήψη:";
@@ -34,6 +69,9 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Για να φτιάξετε μια διαδρομή, πρέπει πρώτα να γίνει λήψη και ενημέρωση όλων των χαρτών από τη θέση σας μέχρι τον προορισμό σας.";
+
+/* Prints version number in About dialog */
+"version" = "Έκδοση Organic Maps: %@";
 
 /* Settings «Map» category: «Appearance» title */
 "pref_appearance_title" = "Εμφάνιση";
@@ -64,6 +102,9 @@
 
 /* «Show» context menu */
 "show" = "Εμφάνιση";
+
+/* «Hide» context menu */
+"hide" = "Απόκρυψη";
 "search_not_found" = "Ωχ, δε βρέθηκαν αποτελέσματα.";
 "p2p_start" = "Έναρξη";
 "p2p_to_here" = "Διαδρομή προς";
@@ -71,6 +112,12 @@
 "downloader_no_downloaded_maps_title" = "Δεν έχετε κατεβάσει χάρτες";
 "current_location_unknown_error_title" = "Η τρέχουσα τοποθεσία είναι άγνωστη.";
 "navigation_stop_button" = "τέλος";
+"mobile_data" = "Ίντερνετ μέσω δικτύου κινητής";
+"big_font" = "Αύξηση μεγέθους γραμματοσειράς στο χάρτη";
+"transliteration_title" = "Μεταγραφή στο λατινικό αλφάβητο";
+
+/* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
+"bookmarks_import" = "Εισαγωγή σελιδοδεικτών και διαδρομών";
 
 /* Hiking routes layer name in the Styles and Layers dialog */
 "button_layer_hiking" = "Πεζοπορία";
@@ -78,7 +125,30 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Ποδηλασία";
 "layers_title" = "Στυλ χάρτη και επίπεδα";
+
+/* Settings/Bookmark Text Placement */
+"bookmarks_text_placement_title" = "Ονόματα σελιδοδεικτών στο χάρτη";
+"show_to_the_right" = "Εμφάνισε στα δεξιά";
+"show_at_the_bottom" = "Εμφάνισε στο κάτω μέρος";
+"driving_options_title" = "Ρυθμίσεις δρομολόγησης";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_tolls" = "Αποφυγή διοδίων";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_unpaved" = "Αποφυγή χωματόδρομων";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_ferry" = "Αποφυγή πορθμείων";
+
+/* Walking routing option to avoid paths mapped as difficult, expert, or hard to see. */
+"avoid_difficult_trails" = "Αποφυγή δύσκολων μονοπατιών";
+
+/* Routing option to avoid stairs on walking and cycling routes */
+"avoid_steps" = "Αποφυγή σκαλιών";
+"avoid_motorways" = "Αποφυγή αυτοκινητόδρομων";
 "ok" = "Οκ";
+"general_settings" = "Γενικές ρυθμίσεις";
 "then_turn" = "Μετά";
 
 
@@ -91,6 +161,16 @@
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Πεζοπορία";
+
+/* Main screen title "Map" displayed in the navigation back button's menu. */
+"map" = "Χάρτης";
+
+
+/********** Uncategorized **********/
+
+
+/* A text for current gps location point/arrow selected on the map */
+"core_my_position" = "Η θέση μου";
 
 
 /********** gps strings **********/
@@ -116,6 +196,12 @@
 
 /* Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. */
 "watch_terrain" = "Terrain";
+
+/* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
+"watch_turn_haptics" = "Taps before turns";
+
+/* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
+"watch_import_hint" = "Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "Πλοήγηση";

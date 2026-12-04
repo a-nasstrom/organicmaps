@@ -8,6 +8,13 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Törlés";
+"download_maps" = "Térképek letöltése";
+
+/* Choose measurement on first launch alert - choose metric system button */
+"kilometres" = "Kilométer";
+
+/* Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km */
+"miles" = "Mérföld";
 "download" = "Letöltés";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
@@ -16,15 +23,43 @@
 /* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
 "bookmarks_and_tracks" = "Könyvjelzők és nyomvonalak";
 
+/* Settings button in system menu */
+"settings" = "Beállítások";
+
+/* Measurement units title in settings activity */
+"measurement_units" = "Mértékegységek";
+
 
 /********** Other translations **********/
 
 
+/* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
+"share" = "Megosztás";
+
+/* Text shown before a shared "my position" link, and the email subject when sharing the current location. */
+"share_my_position" = "Itt vagyok az Organic Mapsben";
+
+/* Email subject when sharing a place. %1$@ is the place name or address. */
+"share_place_subject" = "%1$@ az Organic Mapsben";
+
+/* Email subject when sharing a place that has no name or address. */
+"share_place_subject_default" = "Egy hely az Organic Mapsben";
+
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Nyomvonalak";
+"share_my_location" = "Saját tartózkodási hely megosztása";
+"prefs_group_network" = "Hálózat";
+"prefs_group_route" = "Navigáció";
+
+/* Setting name which enables or disables zoom buttons on the map screen. */
+"pref_zoom_title" = "„+” és „-” gombok a térképen";
 
 /* Generic «Auto» string */
 "auto" = "Automatikus";
+
+/* Settings «Map» category: «3D buildings» title */
+"pref_map_3d_buildings_title" = "3D épületek";
+"pref_map_auto_zoom" = "Automatikus nagyítás";
 "search_show_on_map" = "Megtekintés a térképen";
 "downloader_near_me_subtitle" = "A közelben";
 "downloader_downloading" = "Letöltés:";
@@ -34,6 +69,9 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Az útvonal létrehozásához le kell töltenie és frissítenie kell az összes térképet az Ön tartózkodási helyétől az úti céljáig.";
+
+/* Prints version number in About dialog */
+"version" = "Az Organic Maps verziója: %@";
 
 /* Settings «Map» category: «Appearance» title */
 "pref_appearance_title" = "Megjelenés";
@@ -64,6 +102,9 @@
 
 /* «Show» context menu */
 "show" = "Megjelenítés";
+
+/* «Hide» context menu */
+"hide" = "Elrejtés";
 "search_not_found" = "Nincs eredmény.";
 "p2p_start" = "Indítás";
 "p2p_to_here" = "Úti cél";
@@ -71,6 +112,12 @@
 "downloader_no_downloaded_maps_title" = "Még nem töltött le térképet";
 "current_location_unknown_error_title" = "A jelenlegi tartózkodási hely ismeretlen.";
 "navigation_stop_button" = "Megállítás";
+"mobile_data" = "Mobiladat-forgalom";
+"big_font" = "Betűméret növelése a térképen";
+"transliteration_title" = "Átírás latin betűkre";
+
+/* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
+"bookmarks_import" = "Könyvjelzők és nyomvonalak importálása";
 
 /* Hiking routes layer name in the Styles and Layers dialog */
 "button_layer_hiking" = "Túrázás";
@@ -78,7 +125,30 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Kerékpározás";
 "layers_title" = "Térképstílusok és rétegek";
+
+/* Settings/Bookmark Text Placement */
+"bookmarks_text_placement_title" = "Nevek könyvjelzőzése a térképen";
+"show_to_the_right" = "Megjelenítés jobb oldalon";
+"show_at_the_bottom" = "Megjelenítés alul";
+"driving_options_title" = "Útvonaltervezési beállítások";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_tolls" = "Díjköteles utak elkerülése";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_unpaved" = "Burkolatlan utak elkerülése";
+
+/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
+"avoid_ferry" = "Kompátkelők elkerülése";
+
+/* Walking routing option to avoid paths mapped as difficult, expert, or hard to see. */
+"avoid_difficult_trails" = "Nehéz túraösvények elkerülése";
+
+/* Routing option to avoid stairs on walking and cycling routes */
+"avoid_steps" = "Lépcsők elkerülése";
+"avoid_motorways" = "Autópályák elkerülése";
 "ok" = "OK";
+"general_settings" = "Általános beállítások";
 "then_turn" = "Utána";
 
 
@@ -91,6 +161,16 @@
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Kültéri";
+
+/* Main screen title "Map" displayed in the navigation back button's menu. */
+"map" = "Térkép";
+
+
+/********** Uncategorized **********/
+
+
+/* A text for current gps location point/arrow selected on the map */
+"core_my_position" = "Saját pozícióm";
 
 
 /********** gps strings **********/
@@ -116,6 +196,12 @@
 
 /* Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. */
 "watch_terrain" = "Terrain";
+
+/* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
+"watch_turn_haptics" = "Taps before turns";
+
+/* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
+"watch_import_hint" = "Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.";
 
 /* Start navigation along the selected track. */
 "navigate_track" = "Navigáció";
