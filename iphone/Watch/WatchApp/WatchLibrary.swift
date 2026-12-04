@@ -60,6 +60,19 @@ final class WatchLibrary: ObservableObject {
     reloadMaps()
   }
 
+  /// The name of a map on the watch or being downloaded.
+  func name(of id: String) -> String {
+    let names = UserDefaults.standard.dictionary(forKey: Constants.mapNamesKey) as? [String: String] ?? [:]
+    return names[id] ?? id
+  }
+
+  /// Keeps the name of a map downloaded on the watch.
+  func rememberName(_ name: String, of id: String) {
+    var names = UserDefaults.standard.dictionary(forKey: Constants.mapNamesKey) as? [String: String] ?? [:]
+    names[id] = name
+    UserDefaults.standard.set(names, forKey: Constants.mapNamesKey)
+  }
+
   static func mapURL(id: String) -> URL {
     mapsDirectory.appendingPathComponent(id).appendingPathExtension("mwm")
   }

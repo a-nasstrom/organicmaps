@@ -2,9 +2,11 @@ import Combine
 import CoreLocation
 import os
 import SwiftUI
+import WatchKit
 
 @main
 struct OrganicMapsWatchApp: App {
+  @WKApplicationDelegateAdaptor private var delegate: WatchAppDelegate
   @StateObject private var app = AppModel()
 
   var body: some Scene {
@@ -15,6 +17,20 @@ struct OrganicMapsWatchApp: App {
         .environmentObject(app.phone)
         .environmentObject(app.library)
         .environmentObject(app.navigator)
+        .environmentObject(app.downloader)
+    }
+  }
+}
+
+/// Hands background URLSession events to the map downloader.
+final class WatchAppDelegate: NSObject, WKApplicationDelegate {
+  func handle(_ backgroundTasks: Set<WKRefreshBackgroundTask>) {
+    for task in backgroundTasks {
+      if let task = task as? WKURLSessionRefreshBackgroundTask {
+        Task { @MainActor in MapDownloader.shared.handle(task) }
+      } else {
+        task.setTaskCompletedWithSnapshot(false)
+      }
     }
   }
 }
@@ -31,6 +47,8 @@ enum Screen: Hashable {
   case track(UInt64, Int)
   case phoneBookmarks
   case trails
+  /// Maps to download from the servers; a group of them, or the root for nil.
+  case download(String?)
   /// A trail by its index in the last search.
   case trail(Int)
 }
@@ -42,6 +60,10 @@ final class AppModel: ObservableObject {
   let phone = PhoneLink()
   let library = WatchLibrary()
   let navigator = Navigator()
+  let downloader = MapDownloader.shared
+  /// Data versions of the maps on the watch and of the downloadable ones, to offer updates.
+  @Published private(set) var mapVersions: [String: Int64] = [:]
+  @Published private(set) var catalogVersion: Int64 = 0
   @Published var path: [Screen] = []
   /// Phone maps and bookmark lists requested but not received yet.
   @Published private(set) var pendingMaps = Set<String>()
@@ -66,7 +88,18 @@ final class AppModel: ObservableObject {
     library.$collections
       .sink { [weak self] in self?.map.setCollections($0) }
       .store(in: &subscriptions)
-    map.onMapsChanged = { [weak self] core in self?.navigator.mapsDidChange(core) }
+    map.onMapsChanged = { [weak self] core in
+      self?.navigator.mapsDidChange(core)
+      self?.mapVersions = core.versions
+    }
+    downloader.onDownloaded = { [weak self] url, id in
+      guard let self else { return }
+      map.installMap(from: url, id: id) { [weak self] in self?.library.reloadMaps() }
+    }
+    Task { [weak self] in
+      guard let self else { return }
+      catalogVersion = await downloader.dataVersion
+    }
     map.onLocation = { [weak self] location in self?.navigator.update(location) }
     // A route built on the watch is shown instead of the phone's.
     var lastPolyline: WatchPolyline?
@@ -92,6 +125,22 @@ final class AppModel: ObservableObject {
     } catch {
       Logger(subsystem: "app.organicmaps.watch", category: "phone").warning("Request failed: \(error)")
     }
+  }
+
+  /// Downloads the map from the servers; the coastlines of the world map come with the first one.
+  func download(_ node: WatchCatalogNode) {
+    library.rememberName(node.name, of: node.nodeId)
+    let worldCoasts = "WorldCoasts"
+    if node.nodeId != worldCoasts, !library.maps.contains(where: { $0.id == worldCoasts }) {
+      downloader.download(worldCoasts)
+    }
+    downloader.download(node.nodeId)
+  }
+
+  /// A map on the watch older than the downloadable one.
+  func isOutdated(_ id: String) -> Bool {
+    guard catalogVersion > 0, let version = mapVersions[id] else { return false }
+    return version < catalogVersion
   }
 
   func requestMaps(_ maps: [WatchPhoneMap]) async throws {

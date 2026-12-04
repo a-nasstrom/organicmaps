@@ -9,7 +9,8 @@ It runs without the phone once maps are on the watch.
 - `WatchApp/`: SwiftUI app.
   - Map: drag to pan, Digital Crown and double tap to zoom, the user's position and a button to
     follow it, bookmarks, tracks and the route.
-  - Menu: maps on the watch (swipe to delete) and from the iPhone; bookmarks and tracks from the
+  - Menu: maps on the watch (swipe to delete, update when outdated), downloaded from the Organic
+    Maps servers (near me, search, the countries tree) or from the iPhone; bookmarks and tracks from the
     iPhone, shown or hidden per list; for a bookmark, a route there on foot, by bike or by car; for a
     track, guidance along it; trails nearby (hiking, walking and cycling routes of the map data) to
     view or follow, and the hiking and cycling layers; stop navigation.
@@ -49,9 +50,10 @@ xcrun simctl install "iPhone 18 Pro Max" "$APP"
 xcrun simctl install "Apple Watch Series 12 (46mm)" "$APP/Watch/OMapsWatch.app"
 ```
 
-The app shows maps from its Documents folder. On a watch they come from the iPhone (Maps -> From
-iPhone). The simulators deliver files from the phone to the watch daemon but not to the app, so in
-the simulator copy maps instead (World maps for zooms below 10, country maps above):
+The app shows maps from its Documents folder. They are downloaded by the watch (Maps -> Download) or
+come from the iPhone (Maps -> From iPhone). The simulators deliver files from the phone to the watch
+daemon but not to the app, so in the simulator download maps or copy them (World maps for zooms below
+10, country maps above):
 
 ```bash
 iphone/Watch/scripts/copy_maps_to_simulator.sh "Apple Watch Series 12 (46mm)" data/World.mwm data/WorldCoasts.mwm path/to/Country.mwm

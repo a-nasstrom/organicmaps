@@ -50,6 +50,8 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) BOOL hasCountryMaps;
 /// File names (without extension) of the registered country maps, for routing.
 @property(nonatomic, readonly) NSArray<NSString *> * countryMapIds;
+/// Data versions (like 261110) of all registered maps, World maps included, by file name.
+@property(nonatomic, readonly) NSDictionary<NSString *, NSNumber *> * mapVersions;
 /// Center of the registered country maps, or of the world when there are none.
 @property(nonatomic, readonly) CLLocationCoordinate2D countryMapsCenter;
 

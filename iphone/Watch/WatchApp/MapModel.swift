@@ -7,6 +7,8 @@ import WatchKit
 struct WatchMapCore {
   let map: MWMWatchMap
   let countryIds: [String]
+  /// Data versions of the registered maps, by file name.
+  let versions: [String: Int64]
 }
 
 /// Map state of the watch app. Frames are drawn on a serial queue; at most one job runs at a time and
@@ -101,11 +103,12 @@ final class MapModel: NSObject, ObservableObject {
       let hasMaps = map.hasCountryMaps
       let mapsCenter = map.countryMapsCenter
       let countryIds = map.countryMapIds
+      let versions = map.mapVersions.mapValues(\.int64Value)
       DispatchQueue.main.async {
         guard let self else { return }
         self.map = map
         self.hasMaps = hasMaps
-        self.onMapsChanged?(WatchMapCore(map: map, countryIds: countryIds))
+        self.onMapsChanged?(WatchMapCore(map: map, countryIds: countryIds, versions: versions))
         if !self.hasSavedCenter, self.myLocation == nil {
           self.center = mapsCenter
         }
@@ -250,8 +253,9 @@ final class MapModel: NSObject, ObservableObject {
       }
       let hasMaps = map?.hasCountryMaps ?? false
       let countryIds = map?.countryMapIds ?? []
+      let versions = map?.mapVersions.mapValues(\.int64Value) ?? [:]
       DispatchQueue.main.async {
-        self?.mapsDidChange(hasMaps: hasMaps, countryIds: countryIds)
+        self?.mapsDidChange(hasMaps: hasMaps, countryIds: countryIds, versions: versions)
         completion()
       }
     }
@@ -264,18 +268,19 @@ final class MapModel: NSObject, ObservableObject {
       try? FileManager.default.removeItem(at: url)
       let hasMaps = core.map?.hasCountryMaps ?? false
       let countryIds = core.map?.countryMapIds ?? []
+      let versions = core.map?.mapVersions.mapValues(\.int64Value) ?? [:]
       DispatchQueue.main.async {
-        self?.mapsDidChange(hasMaps: hasMaps, countryIds: countryIds)
+        self?.mapsDidChange(hasMaps: hasMaps, countryIds: countryIds, versions: versions)
         completion()
       }
     }
   }
 
-  private func mapsDidChange(hasMaps: Bool, countryIds: [String]) {
+  private func mapsDidChange(hasMaps: Bool, countryIds: [String], versions: [String: Int64]) {
     let hadMaps = self.hasMaps
     self.hasMaps = hasMaps
     if let map {
-      onMapsChanged?(WatchMapCore(map: map, countryIds: countryIds))
+      onMapsChanged?(WatchMapCore(map: map, countryIds: countryIds, versions: versions))
     }
     if !hadMaps, hasMaps, myLocation == nil, let map {
       center = map.countryMapsCenter

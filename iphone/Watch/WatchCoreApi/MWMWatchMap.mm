@@ -198,6 +198,14 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return ids;
 }
 
+- (NSDictionary<NSString *, NSNumber *> *)mapVersions
+{
+  NSMutableDictionary<NSString *, NSNumber *> * versions = [NSMutableDictionary dictionary];
+  for (auto const & [name, version] : _framework->GetMapVersions())
+    versions[@(name.c_str())] = @(version);
+  return versions;
+}
+
 - (BOOL)hasCountryMaps
 {
   return !_framework->GetCountryMapsBounds().IsEmptyInterior();

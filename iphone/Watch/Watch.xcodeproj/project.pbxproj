@@ -11,15 +11,18 @@
 		306078556461AFF8AB54EDB6 /* MapScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A744A0E7B8EAE56DD9AB65 /* MapScreen.swift */; };
 		40D313F18EE71D18D9F4AF79 /* MapModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC0EBBBA701F3006AC46EE77 /* MapModel.swift */; };
 		009E2A80F60A0D9299E42CBD /* ListScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = B12272BB129EF6D571B16E1A /* ListScreens.swift */; };
+		279B7AD5F85D68BDDF6A0F48 /* MapDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 602B96BB7DCA69C0CBE3D37D /* MapDownloader.swift */; };
 		628F0EFD00655D41C788AB02 /* Navigator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F33B137DCE6C892844AEF8 /* Navigator.swift */; };
 		B4AF059169CE2B171C42CB03 /* PhoneLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16752FC18FEFF408983B43D2 /* PhoneLink.swift */; };
 		6DC8E4AFC93C65F3CC6A776D /* WatchLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EE29C08F828EA5BFE20B761 /* WatchLibrary.swift */; };
 		B3C3BC3952E72E580AC03955 /* WatchProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35743AC65BD5BEAB9F513749 /* WatchProtocol.swift */; };
 		5A5572D0612EDEB6933161A7 /* MWMWatchMap.mm in Sources */ = {isa = PBXBuildFile; fileRef = 7278A50C590B4FB578DE0B42 /* MWMWatchMap.mm */; };
+		E5849D8918BAB4FA8BE870ED /* MWMWatchMapsCatalog.mm in Sources */ = {isa = PBXBuildFile; fileRef = 4CADE5C40703147EC21D7447 /* MWMWatchMapsCatalog.mm */; };
 		58A0D748ED673D40D126E7DA /* MWMWatchRouter.mm in Sources */ = {isa = PBXBuildFile; fileRef = 8FC8B0C1AA82AC9ABF5EF37B /* MWMWatchRouter.mm */; };
 		B45AB05CA3223A2AB1A2AE81 /* WatchCanvas.mm in Sources */ = {isa = PBXBuildFile; fileRef = D56DEEFBAFDC9E9BC5D8D28F /* WatchCanvas.mm */; };
 		FE21DFA13957C75CA988BB1C /* overlay_placer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B0934CD0BD45D7E60E1869C3 /* overlay_placer.cpp */; };
 		9C58D6835BFCA13D52131A02 /* tile_renderer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AA9DF9E974505D7913201D41 /* tile_renderer.cpp */; };
+		FC14940F17980BAB7DFAD4BB /* maps_catalog.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 3F1BC4469EAC1AA534927481 /* maps_catalog.cpp */; };
 		947FB082864692BA15D38B3D /* route_builder.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E5EF0FB339E898C9B2972461 /* route_builder.cpp */; };
 		34A447481A58CC0A6A316A93 /* route_follower.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1D5933CBFB887E465CEF205D /* route_follower.cpp */; };
 		9CCD131A05871D323143F024 /* user_layer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = F028D0E7F5A437FA144C2532 /* user_layer.cpp */; };
@@ -35,6 +38,7 @@
 		455866E14F841C0BE0D0AE61 /* countries.json in Resources */ = {isa = PBXBuildFile; fileRef = 7283DDBD0059181DF6D12AEA /* countries.json */; };
 		B3F15A267E2ABD4BEF2341A5 /* packed_polygons.bin in Resources */ = {isa = PBXBuildFile; fileRef = 461C9CDB2BAB9154CA6D7D89 /* packed_polygons.bin */; };
 		D67C9D95E21624A9AC8F8101 /* icudt78l.dat in Resources */ = {isa = PBXBuildFile; fileRef = 0CB6BA6078E0932EEF76FF49 /* icudt78l.dat */; };
+		CA3B101E464065452120BC87 /* countries-strings in Resources */ = {isa = PBXBuildFile; fileRef = 457324066321B2CF970BA103 /* countries-strings */; };
 		D525A8796A6885B4508C9410 /* light in Copy Symbols */ = {isa = PBXBuildFile; fileRef = 1907A850393D8332848FEFC0 /* light */; };
 		7048F822A29B294BF535F478 /* dark in Copy Symbols */ = {isa = PBXBuildFile; fileRef = 118D12AB862093274BA2BF69 /* dark */; };
 		EB97BB8EDFB9AE990FC82587 /* librouting.a in Frameworks */ = {isa = PBXBuildFile; fileRef = CD739BADB4042A4D92660C54 /* librouting.a */; };
@@ -316,6 +320,7 @@
 		A7A744A0E7B8EAE56DD9AB65 /* MapScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapScreen.swift; sourceTree = "<group>"; };
 		FC0EBBBA701F3006AC46EE77 /* MapModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapModel.swift; sourceTree = "<group>"; };
 		B12272BB129EF6D571B16E1A /* ListScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListScreens.swift; sourceTree = "<group>"; };
+		602B96BB7DCA69C0CBE3D37D /* MapDownloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapDownloader.swift; sourceTree = "<group>"; };
 		F1F33B137DCE6C892844AEF8 /* Navigator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigator.swift; sourceTree = "<group>"; };
 		16752FC18FEFF408983B43D2 /* PhoneLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneLink.swift; sourceTree = "<group>"; };
 		5EE29C08F828EA5BFE20B761 /* WatchLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLibrary.swift; sourceTree = "<group>"; };
@@ -325,6 +330,8 @@
 		D49FC4D8468B997966C4E0A5 /* MWMWatchMap.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MWMWatchMap.h; sourceTree = "<group>"; };
 		7278A50C590B4FB578DE0B42 /* MWMWatchMap.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MWMWatchMap.mm; sourceTree = "<group>"; };
 		1D61EEA5CA8AEA0478F35982 /* MWMWatchMap+Core.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "MWMWatchMap+Core.h"; sourceTree = "<group>"; };
+		796E9EE035E6A63EB40F8F06 /* MWMWatchMapsCatalog.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MWMWatchMapsCatalog.h; sourceTree = "<group>"; };
+		4CADE5C40703147EC21D7447 /* MWMWatchMapsCatalog.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MWMWatchMapsCatalog.mm; sourceTree = "<group>"; };
 		F8150827A6CC3C58885F76CB /* MWMWatchRouter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MWMWatchRouter.h; sourceTree = "<group>"; };
 		8FC8B0C1AA82AC9ABF5EF37B /* MWMWatchRouter.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MWMWatchRouter.mm; sourceTree = "<group>"; };
 		7806F138C2948A0029C2B243 /* WatchCanvas.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = WatchCanvas.hpp; sourceTree = "<group>"; };
@@ -334,6 +341,8 @@
 		B6D5D1BA6EDB6271D08DAA67 /* overlay_placer.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = overlay_placer.hpp; path = ../../libs/cpu_render/overlay_placer.hpp; sourceTree = "<group>"; };
 		AA9DF9E974505D7913201D41 /* tile_renderer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = tile_renderer.cpp; path = ../../libs/cpu_render/tile_renderer.cpp; sourceTree = "<group>"; };
 		482130383C1BD43C0223B48B /* tile_renderer.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = tile_renderer.hpp; path = ../../libs/cpu_render/tile_renderer.hpp; sourceTree = "<group>"; };
+		3F1BC4469EAC1AA534927481 /* maps_catalog.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = maps_catalog.cpp; path = ../../libs/wearable/maps_catalog.cpp; sourceTree = "<group>"; };
+		33249548184EBFD6891002FF /* maps_catalog.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = maps_catalog.hpp; path = ../../libs/wearable/maps_catalog.hpp; sourceTree = "<group>"; };
 		E5EF0FB339E898C9B2972461 /* route_builder.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = route_builder.cpp; path = ../../libs/wearable/route_builder.cpp; sourceTree = "<group>"; };
 		1C7B10C8D87267884E37AE60 /* route_builder.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = route_builder.hpp; path = ../../libs/wearable/route_builder.hpp; sourceTree = "<group>"; };
 		1D5933CBFB887E465CEF205D /* route_follower.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = route_follower.cpp; path = ../../libs/wearable/route_follower.cpp; sourceTree = "<group>"; };
@@ -356,6 +365,7 @@
 		7283DDBD0059181DF6D12AEA /* countries.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = countries.json; path = ../../data/countries.json; sourceTree = "<group>"; };
 		461C9CDB2BAB9154CA6D7D89 /* packed_polygons.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; name = packed_polygons.bin; path = ../../data/packed_polygons.bin; sourceTree = "<group>"; };
 		0CB6BA6078E0932EEF76FF49 /* icudt78l.dat */ = {isa = PBXFileReference; lastKnownFileType = file; name = icudt78l.dat; path = ../../data/icudt78l.dat; sourceTree = "<group>"; };
+		457324066321B2CF970BA103 /* countries-strings */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "countries-strings"; path = "../../data/countries-strings"; sourceTree = "<group>"; };
 		1907A850393D8332848FEFC0 /* light */ = {isa = PBXFileReference; lastKnownFileType = folder; name = light; path = ../../data/symbols/xhdpi/light; sourceTree = "<group>"; };
 		118D12AB862093274BA2BF69 /* dark */ = {isa = PBXFileReference; lastKnownFileType = folder; name = dark; path = ../../data/symbols/xhdpi/dark; sourceTree = "<group>"; };
 		87672A9AD6918E2C44C4BCA7 /* routing.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = routing.xcodeproj; path = ../../xcode/routing/routing.xcodeproj; sourceTree = "<group>"; };
@@ -491,6 +501,7 @@
 				A7A744A0E7B8EAE56DD9AB65 /* MapScreen.swift */,
 				FC0EBBBA701F3006AC46EE77 /* MapModel.swift */,
 				B12272BB129EF6D571B16E1A /* ListScreens.swift */,
+				602B96BB7DCA69C0CBE3D37D /* MapDownloader.swift */,
 				F1F33B137DCE6C892844AEF8 /* Navigator.swift */,
 				16752FC18FEFF408983B43D2 /* PhoneLink.swift */,
 				5EE29C08F828EA5BFE20B761 /* WatchLibrary.swift */,
@@ -507,6 +518,8 @@
 				D49FC4D8468B997966C4E0A5 /* MWMWatchMap.h */,
 				7278A50C590B4FB578DE0B42 /* MWMWatchMap.mm */,
 				1D61EEA5CA8AEA0478F35982 /* MWMWatchMap+Core.h */,
+				796E9EE035E6A63EB40F8F06 /* MWMWatchMapsCatalog.h */,
+				4CADE5C40703147EC21D7447 /* MWMWatchMapsCatalog.mm */,
 				F8150827A6CC3C58885F76CB /* MWMWatchRouter.h */,
 				8FC8B0C1AA82AC9ABF5EF37B /* MWMWatchRouter.mm */,
 				7806F138C2948A0029C2B243 /* WatchCanvas.hpp */,
@@ -531,6 +544,8 @@
 				B6D5D1BA6EDB6271D08DAA67 /* overlay_placer.hpp */,
 				AA9DF9E974505D7913201D41 /* tile_renderer.cpp */,
 				482130383C1BD43C0223B48B /* tile_renderer.hpp */,
+				3F1BC4469EAC1AA534927481 /* maps_catalog.cpp */,
+				33249548184EBFD6891002FF /* maps_catalog.hpp */,
 				E5EF0FB339E898C9B2972461 /* route_builder.cpp */,
 				1C7B10C8D87267884E37AE60 /* route_builder.hpp */,
 				1D5933CBFB887E465CEF205D /* route_follower.cpp */,
@@ -560,6 +575,7 @@
 				7283DDBD0059181DF6D12AEA /* countries.json */,
 				461C9CDB2BAB9154CA6D7D89 /* packed_polygons.bin */,
 				0CB6BA6078E0932EEF76FF49 /* icudt78l.dat */,
+				457324066321B2CF970BA103 /* countries-strings */,
 				1907A850393D8332848FEFC0 /* light */,
 				118D12AB862093274BA2BF69 /* dark */,
 			);
@@ -1046,6 +1062,7 @@
 				455866E14F841C0BE0D0AE61 /* countries.json in Resources */,
 				B3F15A267E2ABD4BEF2341A5 /* packed_polygons.bin in Resources */,
 				D67C9D95E21624A9AC8F8101 /* icudt78l.dat in Resources */,
+				CA3B101E464065452120BC87 /* countries-strings in Resources */,
 				0476FDD7488004A576F897D9 /* Localizable.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1061,15 +1078,18 @@
 				306078556461AFF8AB54EDB6 /* MapScreen.swift in Sources */,
 				40D313F18EE71D18D9F4AF79 /* MapModel.swift in Sources */,
 				009E2A80F60A0D9299E42CBD /* ListScreens.swift in Sources */,
+				279B7AD5F85D68BDDF6A0F48 /* MapDownloader.swift in Sources */,
 				628F0EFD00655D41C788AB02 /* Navigator.swift in Sources */,
 				B4AF059169CE2B171C42CB03 /* PhoneLink.swift in Sources */,
 				6DC8E4AFC93C65F3CC6A776D /* WatchLibrary.swift in Sources */,
 				B3C3BC3952E72E580AC03955 /* WatchProtocol.swift in Sources */,
 				5A5572D0612EDEB6933161A7 /* MWMWatchMap.mm in Sources */,
+				E5849D8918BAB4FA8BE870ED /* MWMWatchMapsCatalog.mm in Sources */,
 				58A0D748ED673D40D126E7DA /* MWMWatchRouter.mm in Sources */,
 				B45AB05CA3223A2AB1A2AE81 /* WatchCanvas.mm in Sources */,
 				FE21DFA13957C75CA988BB1C /* overlay_placer.cpp in Sources */,
 				9C58D6835BFCA13D52131A02 /* tile_renderer.cpp in Sources */,
+				FC14940F17980BAB7DFAD4BB /* maps_catalog.cpp in Sources */,
 				947FB082864692BA15D38B3D /* route_builder.cpp in Sources */,
 				34A447481A58CC0A6A316A93 /* route_follower.cpp in Sources */,
 				9CCD131A05871D323143F024 /* user_layer.cpp in Sources */,

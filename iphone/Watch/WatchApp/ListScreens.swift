@@ -52,20 +52,38 @@ struct MenuScreen: View {
 struct MapsScreen: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var library: WatchLibrary
+  @EnvironmentObject private var downloader: MapDownloader
 
   var body: some View {
     List {
+      if !downloader.states.isEmpty {
+        Section(L("downloader_downloading")) {
+          ForEach(downloader.states.keys.sorted(), id: \.self) { id in
+            DownloadingRow(id: id, name: library.name(of: id))
+          }
+        }
+      }
       Section(L("watch_on_watch")) {
         if library.maps.isEmpty {
           Text(L("downloader_no_downloaded_maps_title"))
             .foregroundStyle(.secondary)
         }
         ForEach(library.maps) { map in
-          VStack(alignment: .leading) {
-            Text(map.name)
-            Text(map.sizeBytes.formatted(.byteCount(style: .file)))
-              .font(.footnote)
-              .foregroundStyle(.secondary)
+          HStack {
+            VStack(alignment: .leading) {
+              Text(map.name)
+              Text(map.sizeBytes.formatted(.byteCount(style: .file)))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            }
+            if app.isOutdated(map.id), downloader.states[map.id] == nil {
+              Spacer()
+              Button(L("downloader_status_outdated")) {
+                downloader.download(map.id)
+              }
+              .buttonStyle(.bordered)
+              .fixedSize()
+            }
           }
           .swipeActions {
             Button(role: .destructive) {
@@ -77,12 +95,165 @@ struct MapsScreen: View {
         }
       }
       Section {
+        NavigationLink(value: Screen.download(nil)) {
+          Label(L("download"), systemImage: "arrow.down.circle")
+        }
         NavigationLink(value: Screen.phoneMaps) {
           Label(L("watch_from_iphone"), systemImage: "iphone")
         }
       }
     }
     .navigationTitle(L("watch_maps"))
+  }
+}
+
+/// A map being downloaded: its progress, tap to cancel; or a failed one, tap to retry.
+private struct DownloadingRow: View {
+  let id: String
+  let name: String
+  @EnvironmentObject private var downloader: MapDownloader
+
+  var body: some View {
+    Button {
+      if downloader.states[id] == .failed {
+        downloader.download(id)
+      } else {
+        downloader.cancel(id)
+      }
+    } label: {
+      VStack(alignment: .leading, spacing: 4) {
+        Text(name)
+        switch downloader.states[id] {
+        case .downloading(let progress):
+          ProgressView(value: progress)
+        case .checking:
+          ProgressView(value: 1)
+        case .failed:
+          Label(L("downloader_status_failed"), systemImage: "exclamationmark.triangle")
+            .font(.footnote)
+            .foregroundStyle(.red)
+        case nil:
+          EmptyView()
+        }
+      }
+    }
+  }
+}
+
+/// Maps on the servers: the one here, a search and the countries tree.
+struct DownloadScreen: View {
+  let parentId: String?
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var model: MapModel
+  @EnvironmentObject private var downloader: MapDownloader
+  @State private var children: [WatchCatalogNode]?
+  @State private var nearby: WatchCatalogNode?
+  @State private var query = ""
+  @State private var found: [WatchCatalogNode] = []
+
+  var body: some View {
+    List {
+      if parentId == nil {
+        if let nearby {
+          Section(L("downloader_near_me_subtitle")) {
+            CatalogMapRow(node: nearby)
+          }
+        }
+        Section {
+          TextField(L("downloader_search_field_hint"), text: $query)
+          ForEach(found, id: \.nodeId) { node in
+            CatalogMapRow(node: node)
+          }
+        }
+      }
+      if query.isEmpty {
+        Section {
+          if let children {
+            ForEach(children, id: \.nodeId) { node in
+              if node.isMap {
+                CatalogMapRow(node: node)
+              } else {
+                NavigationLink(value: Screen.download(node.nodeId)) {
+                  VStack(alignment: .leading) {
+                    Text(node.name)
+                    Text(node.sizeBytes.formatted(.byteCount(style: .file)))
+                      .font(.footnote)
+                      .foregroundStyle(.secondary)
+                  }
+                }
+              }
+            }
+          } else {
+            ProgressView()
+              .frame(maxWidth: .infinity)
+          }
+        }
+      }
+    }
+    .navigationTitle(L("download"))
+    .task {
+      children = await downloader.children(of: parentId)
+      if parentId == nil, let location = model.myLocation {
+        nearby = await downloader.map(at: location.coordinate)
+      }
+    }
+    .onChange(of: query) { _, query in
+      Task { found = query.isEmpty ? [] : await downloader.search(query) }
+    }
+  }
+}
+
+/// A map on the servers: its size, and whether it is on the watch or being downloaded. Tap to download.
+private struct CatalogMapRow: View {
+  let node: WatchCatalogNode
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var library: WatchLibrary
+  @EnvironmentObject private var downloader: MapDownloader
+
+  var body: some View {
+    Button {
+      app.download(node)
+    } label: {
+      HStack {
+        VStack(alignment: .leading) {
+          Text(node.name)
+          Text(node.sizeBytes.formatted(.byteCount(style: .file)))
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+        }
+        Spacer()
+        status
+      }
+    }
+    .disabled(isStored || downloader.states[node.nodeId] != nil && downloader.states[node.nodeId] != .failed)
+  }
+
+  private var isStored: Bool {
+    library.maps.contains { $0.id == node.nodeId } && !app.isOutdated(node.nodeId)
+  }
+
+  @ViewBuilder private var status: some View {
+    switch downloader.states[node.nodeId] {
+    case .downloading(let progress):
+      ProgressView(value: progress)
+        .progressViewStyle(.circular)
+        .frame(width: 24, height: 24)
+    case .checking:
+      ProgressView()
+        .frame(width: 24, height: 24)
+    case .failed:
+      Image(systemName: "exclamationmark.triangle")
+        .foregroundStyle(.red)
+    case nil:
+      if isStored {
+        Image(systemName: "checkmark.circle.fill")
+          .foregroundStyle(.green)
+      } else if app.isOutdated(node.nodeId) {
+        Image(systemName: "arrow.triangle.2.circlepath")
+      } else {
+        Image(systemName: "arrow.down.circle")
+      }
+    }
   }
 }
 

@@ -21,6 +21,7 @@ struct RootScreen: View {
           case .track(let id, let index): TrackScreen(collectionId: id, index: index)
           case .phoneBookmarks: PhoneBookmarksScreen()
           case .trails: TrailsScreen()
+          case .download(let id): DownloadScreen(parentId: id)
           case .trail(let index): TrailScreen(index: index)
           }
         }
