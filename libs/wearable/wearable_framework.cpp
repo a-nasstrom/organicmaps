@@ -47,8 +47,8 @@ double GetPxPerUnit(double tileSizePx, double zoom)
 WearableFramework::WearableFramework(Params const & params)
   : m_params(params)
   , m_dataSource(std::make_unique<FrozenDataSource>())
-  , m_terrain(std::make_unique<terrain::TerrainProvider>())
   , m_userLayer(params.m_visualScale)
+  , m_terrain(std::make_unique<terrain::TerrainProvider>())
 {
   Transliteration::Instance().Init(GetPlatform().ResourcesDir());
   // Loads the current style family and the outdoors one, which hiking and cycling routes use.
