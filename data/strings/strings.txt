@@ -6838,7 +6838,7 @@ zh-Hant = 開啟
 
 [auto]
 comment = Generic «Auto» string
-tags = android-app,android-libs-car,apple-maps
+tags = android-app,android-libs-car,apple-maps,apple-watch
 en = Auto
 af = Outomaties
 ar = تلقائي
@@ -11290,7 +11290,7 @@ zh-Hant = Organic Maps 版本：%@
 
 [pref_appearance_title]
 comment = Settings «Map» category: «Appearance» title
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Appearance
 af = Uitsien
 ar = المظهر
@@ -11349,7 +11349,7 @@ zh-Hant = 外觀
 
 [pref_appearance_light]
 comment = Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation.
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Light
 af = Lig
 ar = فاتح
@@ -11408,7 +11408,7 @@ zh-Hant = 淺色
 
 [pref_appearance_dark]
 comment = Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation.
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Dark
 af = Donker
 ar = داكن
@@ -25993,7 +25993,7 @@ zh-Hans = 地铁
 zh-Hant = 捷運
 
 [layers_title]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Map Styles and Layers
 af = Kaartstyle en -lae
 ar = أنماط الخريطة وطبقاتها
@@ -33717,7 +33717,7 @@ zh-Hans = 搜索结果
 zh-Hant = 搜尋結果
 
 [then_turn]
-tags = apple-maps
+tags = apple-maps,apple-watch
 en = Then
 af = Dan
 ar = ثم
@@ -36396,7 +36396,7 @@ zh-Hans = 更新该地区以查看等高线
 zh-Hant = 更新該地區以查看等高線
 
 [elevation_profile_ascent]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Ascent
 af = Styging
 ar = تصاعدي
@@ -36452,7 +36452,7 @@ zh-Hans = 上坡
 zh-Hant = 上坡
 
 [elevation_profile_descent]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Descent
 af = Daling
 ar = تنازلي
@@ -36508,7 +36508,7 @@ zh-Hans = 下坡
 zh-Hant = 下坡
 
 [elevation_profile_min_elevation]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Min. elevation
 af = Min. hoogte
 ar = أقل ارتفاع
@@ -36566,7 +36566,7 @@ zh-Hans = 最低高度
 zh-Hant = 最低高度
 
 [elevation_profile_max_elevation]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Max. elevation
 af = Maks. hoogte
 ar = أعلى ارتفاع
@@ -38803,7 +38803,7 @@ zh-Hant = 授予權限
 
 [button_layer_outdoor]
 comment = Outdoors/hiking map style (activity) name in the Styles and Layers dialog
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Outdoors
 af = Stap
 ar = الأنشطة الخارجية
