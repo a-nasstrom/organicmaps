@@ -90,9 +90,22 @@ See [`libs/wearable/wearable_framework.hpp`](../libs/wearable/wearable_framework
   paths on the servers (`downloader::GetFileDownloadUrl`) and the server list from the meta server
   with the built-in fallback, as the main apps get them. `storage::Storage` is not used: its queue,
   terrain and diffs are not needed on the watch.
-- **Guidance** (`route_follower.*`): `routing::Route::MoveIterator` with GPS positions gives the
-  nearest turn, its distance, the street and what is left. A track becomes a route without turns
-  (`MakeTrackRoute`), so following a saved track uses the same guidance.
+- **Following tracks and trails** (`RouteBuilder::BuildTrack`, `BuildTrailRoute`): as the phone
+  follows a track, through `routing::TrackRouter`: a straight approach to the track, then the track
+  with turn hints where it bends, its heights and `TrackMatcher` for loops and rejoins. A trail is
+  followed along its longest line, from the end nearer to the user.
+- **Guidance** (`route_follower.*`): `routing::Route::MoveIterator` with GPS positions gives what the
+  phone shows while navigating: the next turn, its distance, the street, the turn after it when it
+  follows within 400 m ("Then…"), what is left and the progress. Turn notices for taps on the wrist
+  come at the distances of the phone's voice prompts (`turns::NotificationManager`): some hundreds of
+  meters before the turn and at it. Uncertain positions do not move along a track, as in
+  `RoutingSession`.
+- **Elevation** (`elevation_profile.*`): the chart of a route or a trail with its ascent, descent and
+  lowest and highest points, counted as the phone's `ElevationInfo` does (changes under 5 m are
+  noise). Heights come from the `altitudes` section of the maps.
+- **Map styles** (`WearableFramework::SetStyle`): the default or the outdoors style, light or dark,
+  switched without reloading the classificator, as `Framework::MarkMapStyle` does; the symbols are
+  the light or dark ones of the style.
 - Search is added later through the `search` library.
 
 ## Operating modes
@@ -241,11 +254,16 @@ commit that could be sent upstream on its own:
    zoom, GPS position and follow mode, icons, point and area labels, road names on straight parts of
    roads, bookmarks and tracks, maps list with delete, routes on the watch (walking, cycling, driving)
    with turn guidance and rerouting, following a track, trails nearby with following, the hiking and
-   cycling layers, localized strings. Left: real-watch testing,
-   app icon, translations of the new strings, dark style, curved road names, road shields, symbols
-   along lines, keeping labels out of the clock area, rendering in the background while the user
-   drags, a destination picked on the map or by search, a trail picked by tapping it on the map,
-   route labels on trails, haptics on turns, a workout session to keep guidance running with the screen off.
+   cycling layers, localized strings, the phone's navigation screen (the next turn and the one after
+   it, what is left, arrival, progress), taps on the wrist before turns, turn hints along tracks and
+   trails, a route overview and the elevation profiles of routes and trails, the outdoors style and
+   light, dark or automatic (by the sun) appearance. Left: real-watch testing, app icon,
+   translations of the new strings, contour lines and hill shading from the terrain files (`.twm`,
+   downloaded per map as on the phone: about 49 MB for Carinthia), curved road names, road shields,
+   symbols along lines, keeping labels out of the clock area, rendering in the background while the
+   user drags, a destination picked on the map or by search, a trail picked by tapping it on the
+   map, route labels on trails, the subway layer, a workout session to keep guidance running with
+   the screen off.
 4. Phone link on iOS. Done: the phone's route and navigation on the watch, maps, bookmarks and
    tracks sent on request, a list or an imported GPX sent from the phone, maps downloaded by the
    watch itself with updates. Left: map transfer from the phone checked on a real watch (it does not
@@ -334,3 +352,11 @@ to the simulator with `iphone/Watch/scripts/copy_maps_to_simulator.sh`.
 In the simulator (the Mac's network), Austria_Carinthia (57.6 MB) was found by its Russian name,
 downloaded from the Organic Maps servers, checked and shown in seconds, with its trails nearby. The
 catalog's names, `data/countries-strings` for 42 languages, add 5.3 MB to the watch app.
+
+### Navigation and map styles in the simulator
+
+Lendkanalweg in Klagenfurt as a cycling route on the watch: 4.2 km, 17 min, 442-454 m with 7 m up and
+13 m down, built with its turn hints in a few hundred milliseconds. Riding it with simulated
+positions, the turn panel counted down to the next turn with the turn after it, and the remaining
+time, distance, arrival and progress followed. The outdoors and dark styles switch at once, with the
+dark symbols. Taps on the wrist cannot be felt in the simulator.
