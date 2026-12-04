@@ -1,6 +1,8 @@
 project(wearable)
 
 set(SRC
+  maps_catalog.cpp
+  maps_catalog.hpp
   route_builder.cpp
   route_builder.hpp
   route_follower.cpp

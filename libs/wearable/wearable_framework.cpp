@@ -128,6 +128,16 @@ std::vector<std::string> WearableFramework::GetCountries() const
   return countries;
 }
 
+std::map<std::string, int64_t> WearableFramework::GetMapVersions() const
+{
+  std::vector<std::shared_ptr<MwmInfo>> mwms;
+  m_dataSource->GetMwmsInfo(mwms);
+  std::map<std::string, int64_t> versions;
+  for (auto const & mwm : mwms)
+    versions[mwm->GetCountryName()] = mwm->m_version.GetVersion();
+  return versions;
+}
+
 DataSource & WearableFramework::GetDataSource()
 {
   return *m_dataSource;

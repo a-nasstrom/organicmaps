@@ -67,6 +67,8 @@ public:
   bool DeregisterMap(std::string const & path);
   // Registered country maps (World maps excluded), by file name without extension.
   std::vector<std::string> GetCountries() const;
+  // Data versions of all registered maps, World maps included, by file name without extension.
+  std::map<std::string, int64_t> GetMapVersions() const;
   // For routing on another thread: the data source is safe to read concurrently.
   DataSource & GetDataSource();
   // Union of the registered country maps (World maps excluded); empty if there are none.

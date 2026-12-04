@@ -1,6 +1,7 @@
 project(wearable_tests)
 
 set(SRC
+  maps_catalog_tests.cpp
   route_builder_tests.cpp
   route_follower_tests.cpp
   trails_tests.cpp

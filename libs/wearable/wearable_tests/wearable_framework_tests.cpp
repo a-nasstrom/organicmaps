@@ -121,6 +121,9 @@ UNIT_TEST(WearableFramework_DeregisterMap)
   std::string const path = base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm");
   TEST(framework.RegisterMap(path), ());
   TEST(!framework.GetCountryMapsBounds().IsEmptyInterior(), ());
+  auto const versions = framework.GetMapVersions();
+  TEST_EQUAL(versions.size(), 1, ());
+  TEST_GREATER(versions.at("minsk-pass"), 100000, ("YYMMDD"));
   TEST(framework.DeregisterMap(path), ());
   TEST(framework.GetCountryMapsBounds().IsEmptyInterior(), ());
   TEST(!framework.DeregisterMap(path), ());

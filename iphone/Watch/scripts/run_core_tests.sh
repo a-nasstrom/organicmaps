@@ -21,6 +21,7 @@ echo "Building wearable_tests" >&2
 "$SCRIPTS/compile_for_watch.sh" watchsimulator arm64 "$CONFIG" "$PRODUCTS" "$PRODUCTS/wearable_tests" \
   "$LIBS/testing/testingmain.cpp" "${CORE[@]}" "$LIBS/wearable/wearable_framework.cpp" \
   "$LIBS/wearable/user_layer.cpp" "$LIBS/wearable/route_builder.cpp" "$LIBS/wearable/route_follower.cpp" \
+  "$LIBS/wearable/maps_catalog.cpp" \
   "$LIBS/map/relation_track.cpp" \
   "$LIBS"/wearable/wearable_tests/*.cpp
 
