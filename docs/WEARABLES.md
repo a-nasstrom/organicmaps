@@ -111,6 +111,14 @@ See [`libs/wearable/wearable_framework.hpp`](../libs/wearable/wearable_framework
   smoothed normals, interpolated into an image of half the tile size. Both from zoom 11 and not in
   the vehicle style, as in drape. The maps catalog gives the blocks of each map from
   `twm_grid.json`, their hashes and their paths on the servers.
+- **Map settings** (`WearableFramework`): as the phone's: a large font (labels and bookmark names 1.6
+  times larger), transliteration, units (the core's settings, also for the contour lines), and 3D
+  buildings. A watch tile is seen straight from above, so `cpu_render` raises a building like an
+  oblique view from the south: the walls from the base to the roof, darker, and the roof lifted by
+  the height of the metadata (as drape's RuleDrawer), the buildings to the south drawn over the ones
+  to the north. The tile also reads the buildings just to the south of it, whose roofs reach into it.
+- **Places** (`WearableFramework::GetPlaceAt`): the named object nearest to a tap, as the phone's
+  place page selects one; sharing uses the phone's links (`ge0::GenerateHttpShowMapUrl`).
 - **Map styles** (`WearableFramework::SetStyle`): the default or the outdoors style, light or dark,
   switched without reloading the classificator, as `Framework::MarkMapStyle` does; the symbols are
   the light or dark ones of the style.
@@ -266,12 +274,14 @@ commit that could be sent upstream on its own:
    it, what is left, arrival, progress), taps on the wrist before turns, turn hints along tracks and
    trails, a route overview and the elevation profiles of routes and trails, the outdoors style and
    light, dark or automatic (by the sun) appearance, contour lines and hill shading from the terrain
-   files downloaded per map. Left: real-watch testing, app icon, translations of the new strings,
-   curved road names, road shields,
-   symbols along lines, keeping labels out of the clock area, rendering in the background while the
-   user drags, a destination picked on the map or by search, a trail picked by tapping it on the
-   map, route labels on trails, the subway layer, a workout session to keep guidance running with
-   the screen off.
+   files downloaded per map, the phone's menu and the settings that apply on the watch (3D buildings,
+   a large font, transliteration, units, zoom buttons, bookmark names, auto zoom, roads to avoid,
+   mobile data), a place selected by a tap or a long tap with a route there and sharing, the arrow
+   of the direction, navigation as a workout that goes on with the screen off. Left: real-watch
+   testing, app icon, translations of the new strings, track recording, search, curved road names,
+   road shields, symbols along lines, keeping labels out of the clock area, rendering in the
+   background while the user drags, a trail picked by tapping it on the map, route labels on trails,
+   the subway layer, rotating the map with the direction.
 4. Phone link on iOS. Done: the phone's route and navigation on the watch, maps, bookmarks and
    tracks sent on request, a list or an imported GPX sent from the phone, maps downloaded by the
    watch itself with updates. Left: map transfer from the phone checked on a real watch (it does not
