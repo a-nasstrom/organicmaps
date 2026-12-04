@@ -1,0 +1,274 @@
+import Charts
+import SwiftUI
+
+/// The next turn, as at the top of the phone's navigation screen: its direction, the distance to it, the
+/// street after it and the turn after it when that one follows soon.
+struct TurnPanel: View {
+  let details: WatchNavigationDetails
+
+  var body: some View {
+    HStack(spacing: 8) {
+      Image(systemName: details.turn.systemImage)
+        .font(.system(size: 28, weight: .semibold))
+        .overlay(alignment: .bottomTrailing) {
+          if let exit = details.roundaboutExit {
+            Text("\(exit)")
+              .font(.system(size: 11, weight: .bold))
+              .offset(x: 4, y: 4)
+          }
+        }
+        .frame(minWidth: 32)
+      VStack(alignment: .leading, spacing: 0) {
+        if let distance = details.distanceToTurn {
+          Text(distance.formatted)
+            .font(.title3.weight(.semibold))
+        }
+        if let street = details.nextStreet {
+          Text(street)
+            .font(.footnote)
+        }
+      }
+      .lineLimit(1)
+      .minimumScaleFactor(0.7)
+      Spacer(minLength: 0)
+      if let then = details.thenTurn {
+        VStack(spacing: 0) {
+          Text(L("then_turn"))
+            .font(.system(size: 10))
+          Image(systemName: then.systemImage)
+            .font(.footnote.weight(.semibold))
+        }
+        .opacity(0.85)
+      }
+    }
+    .foregroundStyle(.white)
+    .padding(.horizontal, 10)
+    .padding(.vertical, 6)
+    .background(Color.navigationPanel, in: RoundedRectangle(cornerRadius: 14))
+  }
+}
+
+/// What is left of the route, as at the bottom of the phone's navigation screen.
+struct RemainingView: View {
+  let details: WatchNavigationDetails
+
+  var body: some View {
+    VStack(spacing: 2) {
+      HStack(spacing: 4) {
+        if let seconds = details.remainingTimeSeconds {
+          Text(Duration.seconds(seconds).formattedForRoute)
+            .font(.headline)
+          Text(Date.now.addingTimeInterval(TimeInterval(seconds)), style: .time)
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        }
+      }
+      if let distance = details.remainingDistance {
+        Text(distance.formatted)
+          .font(.caption2)
+      }
+      if let completion = details.completion {
+        // Thinner than the system progress bar.
+        Capsule()
+          .fill(.white.opacity(0.25))
+          .overlay(alignment: .leading) {
+            GeometryReader { geometry in
+              Capsule()
+                .fill(.green)
+                .frame(width: geometry.size.width * completion)
+            }
+          }
+          .frame(height: 3)
+      }
+    }
+    .lineLimit(1)
+    .minimumScaleFactor(0.7)
+    .padding(.horizontal, 10)
+    .padding(.vertical, 4)
+    .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 12))
+  }
+}
+
+/// The built route before the start: its length and time, opening its overview, start and cancel.
+struct RoutePreview: View {
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var navigator: Navigator
+
+  var body: some View {
+    Button(role: .cancel, action: navigator.cancel) {
+      Image(systemName: "xmark")
+    }
+    Button {
+      app.path.append(.routeOverview)
+    } label: {
+      VStack(spacing: 0) {
+        Text(WatchDistance(value: navigator.distanceMeters, unit: .meters).formatted)
+          .font(.headline)
+        if let elevation = navigator.elevation {
+          Text("↗ \(Measurement.altitude(elevation.ascent))")
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        } else {
+          Text(Duration.seconds(navigator.timeSeconds).formattedForRoute)
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        }
+      }
+      .lineLimit(1)
+      .minimumScaleFactor(0.7)
+      .padding(.horizontal, 8)
+      .padding(.vertical, 4)
+      .background(.black.opacity(0.75), in: Capsule())
+    }
+    .buttonStyle(.plain)
+    Button(action: navigator.start) {
+      Text(L("p2p_start"))
+    }
+    .tint(.green)
+  }
+}
+
+/// The route before the start, as the phone's route preview: time, length, arrival and heights.
+struct RouteOverviewScreen: View {
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var navigator: Navigator
+
+  var body: some View {
+    List {
+      Section {
+        VStack(alignment: .leading, spacing: 2) {
+          Text(Duration.seconds(navigator.timeSeconds).formattedForRoute)
+            .font(.title3.weight(.semibold))
+          HStack(spacing: 4) {
+            Text(WatchDistance(value: navigator.distanceMeters, unit: .meters).formatted)
+            Text("•")
+            Text(Date.now.addingTimeInterval(navigator.timeSeconds), style: .time)
+          }
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+        }
+      }
+      if let elevation = navigator.elevation {
+        Section {
+          ElevationView(elevation: elevation)
+        }
+      }
+      Section {
+        Button(L("p2p_start")) {
+          app.path.removeAll()
+          navigator.start()
+        }
+        .foregroundStyle(.green)
+        Button(L("cancel"), role: .cancel) {
+          app.path.removeAll()
+          navigator.cancel()
+        }
+      }
+    }
+    .navigationTitle(navigator.destination?.name ?? "")
+  }
+}
+
+/// The elevation chart with the ascent, descent and the lowest and highest points, as on the phone.
+struct ElevationView: View {
+  let elevation: WatchElevation
+
+  private struct Point: Identifiable {
+    var id: Int
+    var distance: Double
+    var altitude: Double
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      chart
+      Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 2) {
+        GridRow {
+          value(L("elevation_profile_ascent"), "arrow.up.right", elevation.ascent)
+          value(L("elevation_profile_descent"), "arrow.down.right", elevation.descent)
+        }
+        GridRow {
+          value(L("elevation_profile_min_elevation"), "arrow.down.to.line", elevation.minAltitude)
+          value(L("elevation_profile_max_elevation"), "arrow.up.to.line", elevation.maxAltitude)
+        }
+      }
+    }
+  }
+
+  private var chart: some View {
+    let points = zip(elevation.distances, elevation.altitudes).enumerated().map { index, pair in
+      Point(id: index, distance: pair.0.doubleValue, altitude: pair.1.doubleValue)
+    }
+    // Some room above and below, and a flat track does not look steep.
+    let padding = max(Double(elevation.maxAltitude - elevation.minAltitude) * 0.1, 10)
+    let low = Double(elevation.minAltitude) - padding
+    let high = Double(elevation.maxAltitude) + padding
+    return Chart(points) { point in
+      AreaMark(x: .value("distance", point.distance), yStart: .value("low", low),
+               yEnd: .value("altitude", point.altitude))
+        .foregroundStyle(.linearGradient(colors: [.green.opacity(0.6), .green.opacity(0.1)], startPoint: .top,
+                                         endPoint: .bottom))
+      LineMark(x: .value("distance", point.distance), y: .value("altitude", point.altitude))
+        .foregroundStyle(.green)
+        .lineStyle(StrokeStyle(lineWidth: 2))
+    }
+    .chartYScale(domain: low ... high)
+    .chartXScale(domain: 0 ... max(points.last?.distance ?? 1, 1))
+    .chartXAxis {
+      AxisMarks(values: .automatic(desiredCount: 3)) { value in
+        AxisGridLine()
+        AxisValueLabel {
+          if let meters = value.as(Double.self) {
+            Text(WatchDistance(value: meters, unit: .meters).formatted)
+          }
+        }
+      }
+    }
+    .chartYAxis {
+      AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
+        AxisGridLine()
+        AxisValueLabel {
+          if let meters = value.as(Double.self) {
+            Text("\(Int(meters))")
+          }
+        }
+      }
+    }
+    .frame(height: 90)
+  }
+
+  private func value(_ title: String, _ image: String, _ meters: Int) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Text(title)
+        .font(.system(size: 11))
+        .foregroundStyle(.secondary)
+      Label(Measurement.altitude(meters), systemImage: image)
+        .font(.footnote)
+    }
+    .lineLimit(1)
+    .minimumScaleFactor(0.7)
+  }
+}
+
+extension Color {
+  /// The panel of the next turn, as the phone's navigation.
+  static let navigationPanel = Color(red: 0.12, green: 0.45, blue: 0.24)
+}
+
+extension Duration {
+  /// Like "1 h 5 min" or "16 min".
+  var formattedForRoute: String {
+    formatted(.units(allowed: [.hours, .minutes], width: .narrow))
+  }
+}
+
+extension Measurement where UnitType == UnitLength {
+  /// A height in meters, in the user's units.
+  static func altitude(_ meters: Int) -> String {
+    let metric = Locale.current.measurementSystem == .metric
+    return Measurement(value: Double(meters), unit: UnitLength.meters)
+      .converted(to: metric ? .meters : .feet)
+      .formatted(.measurement(width: .abbreviated, usage: .asProvided,
+                              numberFormatStyle: .number.precision(.fractionLength(0))))
+  }
+}

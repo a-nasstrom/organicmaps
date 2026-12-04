@@ -136,6 +136,10 @@ struct WatchNavigationDetails: Codable, Equatable {
   var nextStreet: String?
   var remainingDistance: WatchDistance?
   var remainingTimeSeconds: Int?
+  /// The turn after the next one when it follows soon.
+  var thenTurn: WatchTurn?
+  /// Of the route passed, from 0 to 1.
+  var completion: Double?
 }
 
 /// A map downloaded on the phone.

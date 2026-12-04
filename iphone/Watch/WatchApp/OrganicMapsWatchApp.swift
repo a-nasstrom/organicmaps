@@ -51,6 +51,9 @@ enum Screen: Hashable {
   case download(String?)
   /// A trail by its index in the last search.
   case trail(Int)
+  /// The built route before the start.
+  case routeOverview
+  case layers
 }
 
 /// Connects the phone link, the stored data and the map.
@@ -190,27 +193,17 @@ final class AppModel: ObservableObject {
     showOnMap(lines.flatMap(\.latLons))
   }
 
-  /// Guidance along the longest part of the trail from its end nearer to the user.
+  /// Guidance along the trail from its end nearer to the user.
   func follow(_ trail: WatchTrail, type: WatchRouteType) async {
     let lines = await navigator.lines(of: trail)
-    guard var line = lines.max(by: { $0.coordinates.count < $1.coordinates.count })?.latLons,
-          let first = line.first, let last = line.last else { return }
     map.highlight(trail: lines, argb: trail.argb)
-    if let location = map.myLocation {
-      let distance = { (p: (Double, Double)) in
-        location.distance(from: CLLocation(latitude: p.0, longitude: p.1))
-      }
-      if distance(last) < distance(first) {
-        line.reverse()
-      }
-    }
     path.removeAll()
-    navigator.follow(track: [WatchPolyline(latLons: line)], name: trail.name, type: type)
+    navigator.follow(trail: trail, type: type, from: map.myLocation)
   }
 
   func follow(_ track: WatchBookmarks.Track, type: WatchRouteType) {
     path.removeAll()
-    navigator.follow(track: track.parts, name: track.name, type: type)
+    navigator.follow(track: track.parts, name: track.name, type: type, from: map.myLocation)
   }
 
   /// Closes the screens and shows the points on the map.

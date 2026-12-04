@@ -13,12 +13,16 @@ It runs without the phone once maps are on the watch.
     Maps servers (near me, search, the countries tree) or from the iPhone; bookmarks and tracks from the
     iPhone, shown or hidden per list; for a bookmark, a route there on foot, by bike or by car; for a
     track, guidance along it; trails nearby (hiking, walking and cycling routes of the map data) to
-    view or follow, and the hiking and cycling layers; stop navigation.
-  - Navigation: the route preview with its length and time, then the next turn, its distance and the
-    time left, following the position and rebuilding the route when the user leaves it. When the
-    iPhone navigates, its route and next turn are shown instead.
+    view, with their elevation profile, or follow; map styles and layers: the outdoors style, the
+    hiking and cycling routes, light, dark or automatic (by the sun) appearance; stop navigation.
+  - Navigation, as on the phone: the route preview with its length and ascent and an overview with
+    the time, arrival and elevation profile; then the next turn, its distance and street, the turn
+    after it, what is left with the arrival and progress, and taps on the wrist before turns.
+    The position is followed and the route rebuilt when the user leaves it; tracks and trails get
+    turn hints where they bend. When the iPhone navigates, its route and next turn are shown instead.
   - `PhoneLink.swift`: WatchConnectivity on the watch; `WatchLibrary.swift`: maps and bookmark lists
-    stored on the watch; `Navigator.swift`: routes built on the watch.
+    stored on the watch; `Navigator.swift`: routes built on the watch; `NavigationViews.swift`: the
+    navigation screen, the route overview and the elevation chart.
   - `LocalizedStrings/`: generated from `data/strings/strings.txt` (tag `apple-watch`), do not edit.
 - `WatchCoreApi/`: Objective-C++ bridge. `MWMWatchMap` owns `wearable::WearableFramework` and draws
   frames from cached tile images; `MWMWatchRouter` builds routes and guides along them;

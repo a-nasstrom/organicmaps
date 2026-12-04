@@ -24,6 +24,17 @@ final class MapModel: NSObject, ObservableObject {
     static let zoomKey = "WatchMapZoom"
     static let hikingTrailsKey = "WatchTrailsHiking"
     static let cyclingTrailsKey = "WatchTrailsCycling"
+    static let outdoorsKey = "WatchMapOutdoors"
+    static let appearanceKey = "WatchMapAppearance"
+    /// How often the automatic appearance checks the sun.
+    static let appearanceCheckInterval: TimeInterval = 60
+  }
+
+  /// Light or dark map, as the phone's appearance setting; automatic follows the sun at the user's place.
+  enum Appearance: String, CaseIterable {
+    case auto
+    case light
+    case dark
   }
 
   /// The core map, used only on the render queue.
@@ -41,6 +52,15 @@ final class MapModel: NSObject, ObservableObject {
 
   @Published var showsCyclingTrails: Bool {
     didSet { trailsDidChange() }
+  }
+
+  /// The outdoors style, as on the phone.
+  @Published var isOutdoors: Bool {
+    didSet { styleDidChange() }
+  }
+
+  @Published var appearance: Appearance {
+    didSet { styleDidChange() }
   }
 
   @Published var zoom: Double {
@@ -64,6 +84,9 @@ final class MapModel: NSObject, ObservableObject {
   var onLocation: ((CLLocation) -> Void)?
   var onMapsChanged: ((WatchMapCore) -> Void)?
   private var isNavigating = false
+  /// The style the core map has: outdoors and dark.
+  private var appliedStyle: (outdoors: Bool, dark: Bool)?
+  private var lastAppearanceCheck = Date.distantPast
 
   private let queue = DispatchQueue(label: "app.organicmaps.watch.render", qos: .userInitiated)
   private let core = Core()
@@ -83,6 +106,8 @@ final class MapModel: NSObject, ObservableObject {
       : defaults.double(forKey: Constants.zoomKey)
     showsHikingTrails = defaults.bool(forKey: Constants.hikingTrailsKey)
     showsCyclingTrails = defaults.bool(forKey: Constants.cyclingTrailsKey)
+    isOutdoors = defaults.bool(forKey: Constants.outdoorsKey)
+    appearance = defaults.string(forKey: Constants.appearanceKey).flatMap(Appearance.init) ?? .auto
     super.init()
 
     locationManager.delegate = self
@@ -107,6 +132,7 @@ final class MapModel: NSObject, ObservableObject {
       DispatchQueue.main.async {
         guard let self else { return }
         self.map = map
+        self.applyStyle()
         self.hasMaps = hasMaps
         self.onMapsChanged?(WatchMapCore(map: map, countryIds: countryIds, versions: versions))
         if !self.hasSavedCenter, self.myLocation == nil {
@@ -233,6 +259,28 @@ final class MapModel: NSObject, ObservableObject {
     requestRender()
   }
 
+  private func styleDidChange() {
+    let defaults = UserDefaults.standard
+    defaults.set(isOutdoors, forKey: Constants.outdoorsKey)
+    defaults.set(appearance.rawValue, forKey: Constants.appearanceKey)
+    applyStyle()
+  }
+
+  private func applyStyle() {
+    guard map != nil else { return }
+    let dark = switch appearance {
+    case .light: false
+    case .dark: true
+    case .auto: myLocation.map { MWMWatchMap.isNight(at: $0.coordinate) } ?? false
+    }
+    let outdoors = isOutdoors
+    guard appliedStyle?.outdoors != outdoors || appliedStyle?.dark != dark else { return }
+    appliedStyle = (outdoors, dark)
+    let core = core
+    queue.async { core.map?.setStyle(outdoors: outdoors, dark: dark) }
+    requestRender()
+  }
+
   // MARK: - Map files
 
   /// Moves a received map into the maps directory, replacing an older one, and shows it.
@@ -339,6 +387,10 @@ final class MapModel: NSObject, ObservableObject {
     let isFirst = myLocation == nil
     myLocation = location
     onLocation?(location)
+    if appearance == .auto, Date.now.timeIntervalSince(lastAppearanceCheck) > Constants.appearanceCheckInterval {
+      lastAppearanceCheck = .now
+      applyStyle()
+    }
     if isFollowing || (isFirst && !hasSavedCenter) {
       isFollowing = true
       center = location.coordinate

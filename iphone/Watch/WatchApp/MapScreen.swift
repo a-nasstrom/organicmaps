@@ -23,6 +23,8 @@ struct RootScreen: View {
           case .trails: TrailsScreen()
           case .download(let id): DownloadScreen(parentId: id)
           case .trail(let index): TrailScreen(index: index)
+          case .routeOverview: RouteOverviewScreen()
+          case .layers: LayersScreen()
           }
         }
     }
@@ -73,6 +75,16 @@ struct MapScreen: View {
         NoMapsHint()
       }
     }
+    .overlay(alignment: .top) {
+      // Off the route the next turn is not the one to take.
+      if let details = navigationDetails, details.distanceToTurn != nil {
+        TurnPanel(details: details)
+          // Below the menu button and the clock.
+          .padding(.horizontal, 4)
+          .padding(.top, 54)
+          .ignoresSafeArea()
+      }
+    }
     .toolbar {
       ToolbarItem(placement: .topBarLeading) {
         Button {
@@ -92,8 +104,8 @@ struct MapScreen: View {
         case .preview:
           RoutePreview()
         case .navigating, .idle:
-          if let details = navigator.details ?? phone.details {
-            NavigationBanner(details: details)
+          if let details = navigationDetails {
+            RemainingView(details: details)
           } else {
             Spacer()
           }
@@ -108,39 +120,17 @@ struct MapScreen: View {
     }
   }
 
+  /// Of the route on the watch, or of the phone's navigation.
+  private var navigationDetails: WatchNavigationDetails? {
+    navigator.phase == .idle ? phone.details : navigator.details
+  }
+
   private var isShowingError: Binding<Bool> {
     Binding(get: { navigator.errorKey != nil }, set: { isShown in
       if !isShown {
         navigator.errorKey = nil
       }
     })
-  }
-}
-
-/// The built route before the start: its length and time, start and cancel.
-private struct RoutePreview: View {
-  @EnvironmentObject private var navigator: Navigator
-
-  var body: some View {
-    Button(role: .cancel, action: navigator.cancel) {
-      Image(systemName: "xmark")
-    }
-    VStack(spacing: 0) {
-      Text(WatchDistance(value: navigator.distanceMeters, unit: .meters).formatted)
-        .font(.headline)
-      Text(Duration.seconds(navigator.timeSeconds).formatted(.units(allowed: [.hours, .minutes], width: .narrow)))
-        .font(.caption2)
-        .foregroundStyle(.secondary)
-    }
-    .lineLimit(1)
-    .minimumScaleFactor(0.7)
-    .padding(.horizontal, 8)
-    .padding(.vertical, 4)
-    .background(.black.opacity(0.75), in: Capsule())
-    Button(action: navigator.start) {
-      Text(L("p2p_start"))
-    }
-    .tint(.green)
   }
 }
 
@@ -160,35 +150,6 @@ private struct NoMapsHint: View {
     }
     .buttonStyle(.plain)
     .padding(.horizontal)
-  }
-}
-
-/// The next turn while the phone navigates.
-struct NavigationBanner: View {
-  let details: WatchNavigationDetails
-
-  var body: some View {
-    HStack(spacing: 6) {
-      Image(systemName: details.turn.systemImage)
-        .font(.title3.weight(.semibold))
-        .foregroundStyle(.green)
-      VStack(alignment: .leading, spacing: 0) {
-        if let distance = details.distanceToTurn {
-          Text(distance.formatted)
-            .font(.headline)
-        }
-        if let remaining = details.remainingTimeSeconds {
-          Text(Duration.seconds(remaining).formatted(.units(allowed: [.hours, .minutes], width: .narrow)))
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-        }
-      }
-      .lineLimit(1)
-      .minimumScaleFactor(0.7)
-    }
-    .padding(.horizontal, 8)
-    .padding(.vertical, 4)
-    .background(.black.opacity(0.75), in: Capsule())
   }
 }
 

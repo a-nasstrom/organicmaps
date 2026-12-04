@@ -2,11 +2,13 @@
 
 #import "MWMWatchMap+Core.h"
 
+#include "wearable/elevation_profile.hpp"
 #include "wearable/route_builder.hpp"
 #include "wearable/route_follower.hpp"
 
 #include "geometry/mercator.hpp"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -16,6 +18,9 @@ namespace
 using routing::RouterResultCode;
 using routing::turns::CarDirection;
 using routing::turns::PedestrianDirection;
+
+// Points of an elevation chart: a few per pixel of the watch screen width.
+size_t constexpr kChartPoints = 120;
 
 // Raw values of WatchTurn in the phone protocol, the same as RouteTurnDirection of the iPhone app.
 enum WatchTurn : NSInteger
@@ -115,6 +120,15 @@ NSData * ToLatLons(std::vector<m2::PointD> const & points)
   return [NSData dataWithBytes:latLons.data() length:latLons.size() * sizeof(float)];
 }
 
+std::vector<m2::PointD> ToPoints(std::vector<geometry::PointWithAltitude> const & line)
+{
+  std::vector<m2::PointD> points;
+  points.reserve(line.size());
+  for (auto const & point : line)
+    points.push_back(point.GetPoint());
+  return points;
+}
+
 routing::VehicleType ToVehicle(MWMWatchRouteType type)
 {
   switch (type)
@@ -164,6 +178,37 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
 
 @end
 
+@implementation MWMWatchElevation
+
+- (instancetype)initWithProfile:(wearable::ElevationProfile const &)profile
+{
+  self = [super init];
+  if (self)
+  {
+    NSMutableArray<NSNumber *> * distances = [NSMutableArray arrayWithCapacity:profile.m_distancesMeters.size()];
+    NSMutableArray<NSNumber *> * altitudes = [NSMutableArray arrayWithCapacity:profile.m_altitudes.size()];
+    for (size_t i = 0; i < profile.m_altitudes.size(); ++i)
+    {
+      [distances addObject:@(profile.m_distancesMeters[i])];
+      [altitudes addObject:@(profile.m_altitudes[i])];
+    }
+    _distances = distances;
+    _altitudes = altitudes;
+    _ascent = profile.m_ascentMeters;
+    _descent = profile.m_descentMeters;
+    _minAltitude = profile.m_minAltitude;
+    _maxAltitude = profile.m_maxAltitude;
+  }
+  return self;
+}
+
++ (nullable instancetype)elevationWithProfile:(wearable::ElevationProfile const &)profile
+{
+  return profile.IsEmpty() ? nil : [[MWMWatchElevation alloc] initWithProfile:profile];
+}
+
+@end
+
 @implementation MWMWatchNavigationState
 
 - (instancetype)initWithState:(wearable::RouteFollower::State const &)state
@@ -180,6 +225,14 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
     _roundaboutExit = state.m_exitNum;
     _distanceToTurnMeters = state.m_distanceToTurnMeters;
     _nextStreet = @(state.m_nextStreet.c_str());
+    _thenTurn = pedestrian ? ToWatchTurn(state.m_thenPedestrianTurn) : ToWatchTurn(state.m_thenTurn);
+    _completion = state.m_completion;
+    switch (state.m_notice)
+    {
+    case wearable::RouteFollower::Notice::None: _notice = MWMWatchTurnNoticeNone; break;
+    case wearable::RouteFollower::Notice::Approaching: _notice = MWMWatchTurnNoticeApproaching; break;
+    case wearable::RouteFollower::Notice::Turn: _notice = MWMWatchTurnNoticeTurn; break;
+    }
     _distanceToEndMeters = state.m_distanceToEndMeters;
     _timeToEndSeconds = state.m_timeToEndSeconds;
   }
@@ -220,34 +273,44 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
   RouterResultCode const code = _builder->Build(ToVehicle(type), mercator::FromLatLon(start.latitude, start.longitude),
                                                 mercator::FromLatLon(finish.latitude, finish.longitude), route);
   MWMWatchRouteResult const result = ToResult(code);
-  if (result == MWMWatchRouteResultSuccess && route)
-  {
-    _follower.emplace(std::move(route));
-    _type = type;
-  }
+  [self keepRoute:std::move(route) type:type];
   return result;
 }
 
-- (void)followTrackLatLons:(NSData *)latLons type:(MWMWatchRouteType)type
+- (void)keepRoute:(std::shared_ptr<routing::Route>)route type:(MWMWatchRouteType)type
 {
-  // Average speeds on trails, meters per second.
-  double constexpr kPedestrianSpeed = 1.2;
-  double constexpr kBicycleSpeed = 4.2;
-  double constexpr kCarSpeed = 13.9;
+  if (!route)
+    return;
+  _follower.emplace(std::move(route), ToVehicle(type));
+  _type = type;
+}
+
+- (MWMWatchRouteResult)followTrackLatLons:(NSData *)latLons
+                                     from:(CLLocationCoordinate2D)start
+                                     type:(MWMWatchRouteType)type
+{
   auto const * floats = static_cast<float const *>(latLons.bytes);
   size_t const count = latLons.length / sizeof(float) / 2;
-  std::vector<m2::PointD> points;
-  points.reserve(count);
+  kml::TrackGeometry track;
+  track.reserve(count);
   for (size_t i = 0; i < count; ++i)
-    points.push_back(mercator::FromLatLon(floats[2 * i], floats[2 * i + 1]));
-  if (points.size() < 2)
-    return;
-  double const speed = type == MWMWatchRouteTypeCar     ? kCarSpeed
-                     : type == MWMWatchRouteTypeBicycle ? kBicycleSpeed
-                                                        : kPedestrianSpeed;
-  _follower.emplace(wearable::MakeTrackRoute(points, speed));
-  // Tracks have no turns but the finish, which uses the pedestrian kind.
-  _type = MWMWatchRouteTypePedestrian;
+    track.emplace_back(mercator::FromLatLon(floats[2 * i], floats[2 * i + 1]), geometry::kInvalidAltitude);
+  std::shared_ptr<routing::Route> route;
+  auto const code =
+      _builder->BuildTrack(ToVehicle(type), mercator::FromLatLon(start.latitude, start.longitude), track, route);
+  [self keepRoute:std::move(route) type:type];
+  return ToResult(code);
+}
+
+- (MWMWatchRouteResult)followTrail:(MWMWatchTrail *)trail
+                              from:(CLLocationCoordinate2D)start
+                              type:(MWMWatchRouteType)type
+{
+  std::shared_ptr<routing::Route> route;
+  auto const code = _builder->BuildTrailRoute(ToVehicle(type), mercator::FromLatLon(start.latitude, start.longitude),
+                                              trail.relation, route);
+  [self keepRoute:std::move(route) type:type];
+  return ToResult(code);
 }
 
 - (void)cancel
@@ -281,8 +344,25 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
 {
   NSMutableArray<NSData *> * lines = [NSMutableArray array];
   for (auto const & line : _builder->BuildTrail(trail.relation))
-    [lines addObject:ToLatLons(line)];
+    [lines addObject:ToLatLons(ToPoints(line))];
   return lines;
+}
+
+- (MWMWatchElevation *)elevationOfTrail:(MWMWatchTrail *)trail
+{
+  auto const lines = _builder->BuildTrail(trail.relation);
+  auto const longest =
+      std::max_element(lines.begin(), lines.end(), [](auto const & l, auto const & r) { return l.size() < r.size(); });
+  if (longest == lines.end())
+    return nil;
+  return [MWMWatchElevation elevationWithProfile:wearable::MakeElevationProfile(*longest, kChartPoints)];
+}
+
+- (MWMWatchElevation *)routeElevation
+{
+  if (!_follower)
+    return nil;
+  return [MWMWatchElevation elevationWithProfile:wearable::MakeElevationProfile(_follower->GetRoute(), kChartPoints)];
 }
 
 - (double)routeDistanceMeters

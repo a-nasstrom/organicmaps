@@ -44,8 +44,53 @@ struct MenuScreen: View {
       NavigationLink(value: Screen.trails) {
         Label(L("watch_trails_nearby"), systemImage: "figure.hiking")
       }
+      NavigationLink(value: Screen.layers) {
+        Label(L("layers_title"), systemImage: "square.3.layers.3d")
+      }
     }
     .navigationTitle("Organic Maps")
+  }
+}
+
+/// As the phone's "Map Styles and Layers": the outdoors style, light or dark, and the trails.
+struct LayersScreen: View {
+  @EnvironmentObject private var model: MapModel
+
+  var body: some View {
+    List {
+      Section {
+        Toggle(L("button_layer_outdoor"), isOn: $model.isOutdoors)
+        Toggle(L("button_layer_hiking"), isOn: $model.showsHikingTrails)
+        Toggle(L("button_layer_cycling"), isOn: $model.showsCyclingTrails)
+      }
+      Section(L("pref_appearance_title")) {
+        ForEach(MapModel.Appearance.allCases, id: \.self) { appearance in
+          Button {
+            model.appearance = appearance
+          } label: {
+            HStack {
+              Text(appearance.title)
+              Spacer()
+              if model.appearance == appearance {
+                Image(systemName: "checkmark")
+                  .foregroundStyle(.green)
+              }
+            }
+          }
+        }
+      }
+    }
+    .navigationTitle(L("layers_title"))
+  }
+}
+
+extension MapModel.Appearance {
+  var title: String {
+    switch self {
+    case .auto: L("auto")
+    case .light: L("pref_appearance_light")
+    case .dark: L("pref_appearance_dark")
+    }
   }
 }
 
@@ -625,6 +670,9 @@ private struct TrailRow: View {
 struct TrailScreen: View {
   let index: Int
   @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var navigator: Navigator
+  /// Nil while loading, or when the maps have no heights.
+  @State private var elevation: WatchElevation?
 
   var body: some View {
     if let trails = app.trails, trails.indices.contains(index) {
@@ -639,8 +687,18 @@ struct TrailScreen: View {
           }
           .listRowBackground(Color.clear)
         }
+        if let elevation {
+          Section {
+            if let length = elevation.distances.last?.doubleValue {
+              Text(WatchDistance(value: length, unit: .meters).formatted)
+                .font(.headline)
+            }
+            ElevationView(elevation: elevation)
+          }
+        }
       }
       .navigationTitle(trail.name)
+      .task { elevation = await navigator.elevation(of: trail) }
     }
   }
 }

@@ -41,6 +41,29 @@ NS_SWIFT_SENDABLE
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
+/// When to tell about the next turn by a tap on the wrist.
+typedef NS_ENUM(NSInteger, MWMWatchTurnNotice) {
+  MWMWatchTurnNoticeNone,
+  /// Some hundreds of meters before the turn.
+  MWMWatchTurnNoticeApproaching,
+  /// At the turn.
+  MWMWatchTurnNoticeTurn,
+} NS_SWIFT_NAME(WatchTurnNotice);
+
+/// Heights along a route or a trail: the chart and the totals the phone shows.
+NS_SWIFT_NAME(WatchElevation)
+NS_SWIFT_SENDABLE
+@interface MWMWatchElevation : NSObject
+/// The chart: distances from the start in meters and heights in meters, of the same count.
+@property(nonatomic, readonly) NSArray<NSNumber *> * distances;
+@property(nonatomic, readonly) NSArray<NSNumber *> * altitudes;
+@property(nonatomic, readonly) NSInteger ascent;
+@property(nonatomic, readonly) NSInteger descent;
+@property(nonatomic, readonly) NSInteger minAltitude;
+@property(nonatomic, readonly) NSInteger maxAltitude;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
 /// Guidance at the last position.
 NS_SWIFT_NAME(WatchNavigationState)
 NS_SWIFT_SENDABLE
@@ -54,6 +77,11 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) NSInteger roundaboutExit;
 @property(nonatomic, readonly) double distanceToTurnMeters;
 @property(nonatomic, readonly) NSString * nextStreet;
+/// The turn after the next one when it follows soon, a raw value of WatchTurn; None otherwise.
+@property(nonatomic, readonly) NSInteger thenTurn;
+@property(nonatomic, readonly) MWMWatchTurnNotice notice;
+/// Of the route passed, from 0 to 1.
+@property(nonatomic, readonly) double completion;
 @property(nonatomic, readonly) double distanceToEndMeters;
 @property(nonatomic, readonly) double timeToEndSeconds;
 @end
@@ -75,13 +103,22 @@ NS_SWIFT_SENDABLE
 - (MWMWatchRouteResult)buildRouteFrom:(CLLocationCoordinate2D)start
                                    to:(CLLocationCoordinate2D)finish
                                  type:(MWMWatchRouteType)type;
-/// Keeps a route along the track for guidance, timed at the speed of the route type.
-- (void)followTrackLatLons:(NSData *)latLons type:(MWMWatchRouteType)type;
+/// Keeps a route along the track for guidance, as the phone follows tracks: from its first point with a
+/// straight approach from the start, with turn hints where the track bends.
+- (MWMWatchRouteResult)followTrackLatLons:(NSData *)latLons
+                                     from:(CLLocationCoordinate2D)start
+                                     type:(MWMWatchRouteType)type NS_SWIFT_NAME(followTrack(latLons:from:type:));
+/// Keeps a route along the longest line of the trail, from its end nearer to the start, with its heights.
+- (MWMWatchRouteResult)followTrail:(MWMWatchTrail *)trail
+                              from:(CLLocationCoordinate2D)start
+                              type:(MWMWatchRouteType)type NS_SWIFT_NAME(follow(trail:from:type:));
 /// Trails with a road within the radius, the nearest first.
 - (NSArray<MWMWatchTrail *> *)trailsNear:(CLLocationCoordinate2D)center
                             radiusMeters:(double)radiusMeters NS_SWIFT_NAME(trails(near:radiusMeters:));
 /// Lines of the trail, also from neighbour maps, as interleaved latitude and longitude 32-bit floats.
 - (NSArray<NSData *> *)linesOfTrail:(MWMWatchTrail *)trail NS_SWIFT_NAME(lines(of:));
+/// Heights along the longest line of the trail; nil when the maps have none.
+- (nullable MWMWatchElevation *)elevationOfTrail:(MWMWatchTrail *)trail NS_SWIFT_NAME(elevation(of:));
 
 /// Stops a build running on the router's queue; may be called from any thread.
 - (void)cancel;
@@ -91,6 +128,8 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly, nullable) NSData * routeLatLons;
 @property(nonatomic, readonly) double routeDistanceMeters;
 @property(nonatomic, readonly) double routeTimeSeconds;
+/// Heights along the kept route; nil without a route or when the maps have none.
+@property(nonatomic, readonly, nullable) MWMWatchElevation * routeElevation;
 
 /// Moves along the kept route; nil without a route.
 - (nullable MWMWatchNavigationState *)updateWithLocation:(CLLocation *)location;

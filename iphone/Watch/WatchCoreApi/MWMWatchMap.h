@@ -64,6 +64,10 @@ NS_SWIFT_SENDABLE
 
 /// Hiking and cycling routes of the map data drawn over their roads.
 - (void)setTrailsHiking:(BOOL)hiking cycling:(BOOL)cycling NS_SWIFT_NAME(setTrails(hiking:cycling:));
+/// The default or the outdoors style, light or dark, as the phone's map styles.
+- (void)setStyleOutdoors:(BOOL)outdoors dark:(BOOL)dark NS_SWIFT_NAME(setStyle(outdoors:dark:));
+/// Whether the sun is down there now, for the automatic dark style.
++ (BOOL)isNightAt:(CLLocationCoordinate2D)coordinate NS_SWIFT_NAME(isNight(at:));
 
 /// The largest zoom showing the area between the corners on a screen of `sizePx`.
 - (double)zoomToFitSouthWest:(CLLocationCoordinate2D)southWest

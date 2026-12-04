@@ -1,5 +1,6 @@
 import CoreLocation
 import os
+import WatchKit
 
 /// Routes built on the watch and guidance along them, without the phone. Building and guidance run on
 /// a serial queue; the router reads the maps the map model registers.
@@ -37,6 +38,8 @@ final class Navigator: ObservableObject {
   @Published private(set) var route: WatchPolyline?
   @Published private(set) var distanceMeters = 0.0
   @Published private(set) var timeSeconds = 0.0
+  /// Heights along the route, when the maps have them.
+  @Published private(set) var elevation: WatchElevation?
   @Published private(set) var details: WatchNavigationDetails?
   /// The localization key of the last failure.
   @Published var errorKey: String?
@@ -57,6 +60,33 @@ final class Navigator: ObservableObject {
   }
 
   func build(to destination: Destination, from location: CLLocation?) {
+    build(destination, isTrack: false, from: location) { router, start in
+      router.buildRoute(from: start, to: destination.coordinate, type: destination.type)
+    }
+  }
+
+  /// Guidance along a track as the phone gives it: an approach to its first point, then hints where it bends.
+  func follow(track parts: [WatchPolyline], name: String, type: WatchRouteType, from location: CLLocation?) {
+    let latLons = parts.reduce(into: Data()) { $0.append($1.coordinates) }
+    guard let last = parts.last?.latLons.last else { return }
+    let destination = Destination(name: name, coordinate: CLLocationCoordinate2D(latitude: last.0, longitude: last.1),
+                                  type: type)
+    build(destination, isTrack: true, from: location) { router, start in
+      router.followTrack(latLons: latLons, from: start, type: type)
+    }
+  }
+
+  /// Guidance along the trail from its end nearer to the user, with its heights.
+  func follow(trail: WatchTrail, type: WatchRouteType, from location: CLLocation?) {
+    // The finish is known once the route is built.
+    let destination = Destination(name: trail.name, coordinate: kCLLocationCoordinate2DInvalid, type: type)
+    build(destination, isTrack: true, from: location) { router, start in
+      router.follow(trail: trail, from: start, type: type)
+    }
+  }
+
+  private func build(_ destination: Destination, isTrack: Bool, from location: CLLocation?,
+                     _ body: @escaping @Sendable (WatchRouter, CLLocationCoordinate2D) -> WatchRouteResult) {
     guard let router else { return }
     guard let location else {
       errorKey = "current_location_unknown_error_title"
@@ -64,35 +94,16 @@ final class Navigator: ObservableObject {
     }
     cancel()
     self.destination = destination
-    isFollowingTrack = false
+    isFollowingTrack = isTrack
     phase = .building
     let start = location.coordinate
     queue.async {
-      let result = router.buildRoute(from: start, to: destination.coordinate, type: destination.type)
-      let latLons = router.routeLatLons
-      let distance = router.routeDistanceMeters, time = router.routeTimeSeconds
+      let result = body(router, start)
+      let route = Route(latLons: router.routeLatLons, distance: router.routeDistanceMeters,
+                        time: router.routeTimeSeconds, elevation: router.routeElevation)
       DispatchQueue.main.async {
         guard self.destination == destination, self.phase == .building else { return }
-        self.didBuild(result, latLons: latLons, distance: distance, time: time)
-      }
-    }
-  }
-
-  /// Guidance along a track, like a route.
-  func follow(track parts: [WatchPolyline], name: String, type: WatchRouteType) {
-    guard let router else { return }
-    let latLons = parts.reduce(into: Data()) { $0.append($1.coordinates) }
-    guard let last = parts.last?.latLons.last else { return }
-    cancel()
-    destination = Destination(name: name, coordinate: CLLocationCoordinate2D(latitude: last.0, longitude: last.1),
-                              type: type)
-    isFollowingTrack = true
-    phase = .building
-    queue.async {
-      router.followTrackLatLons(latLons, type: type)
-      let distance = router.routeDistanceMeters, time = router.routeTimeSeconds
-      DispatchQueue.main.async {
-        self.didBuild(.success, latLons: latLons, distance: distance, time: time)
+        self.didBuild(result, route: route)
       }
     }
   }
@@ -112,6 +123,14 @@ final class Navigator: ObservableObject {
     }
   }
 
+  /// Heights along the trail, nil when the maps have none.
+  func elevation(of trail: WatchTrail) async -> WatchElevation? {
+    guard let router else { return nil }
+    return await withCheckedContinuation { continuation in
+      queue.async { continuation.resume(returning: router.elevation(of: trail)) }
+    }
+  }
+
   func start() {
     guard phase == .preview else { return }
     phase = .navigating
@@ -124,6 +143,7 @@ final class Navigator: ObservableObject {
     phase = .idle
     destination = nil
     route = nil
+    elevation = nil
     details = nil
   }
 
@@ -140,8 +160,15 @@ final class Navigator: ObservableObject {
     }
   }
 
-  private func didBuild(_ result: WatchRouteResult, latLons: Data?, distance: Double, time: Double) {
-    guard result == .success, let latLons else {
+  private struct Route: Sendable {
+    var latLons: Data?
+    var distance: Double
+    var time: Double
+    var elevation: WatchElevation?
+  }
+
+  private func didBuild(_ result: WatchRouteResult, route: Route) {
+    guard result == .success, let latLons = route.latLons else {
       if result != .cancelled {
         errorKey = Self.errorKey(result)
         logger.warning("No route: \(result.rawValue)")
@@ -150,25 +177,35 @@ final class Navigator: ObservableObject {
       destination = nil
       return
     }
-    route = WatchPolyline(coordinates: latLons)
-    distanceMeters = distance
-    timeSeconds = time
+    let polyline = WatchPolyline(coordinates: latLons)
+    if let last = polyline.latLons.last {
+      destination?.coordinate = CLLocationCoordinate2D(latitude: last.0, longitude: last.1)
+    }
+    self.route = polyline
+    distanceMeters = route.distance
+    timeSeconds = route.time
+    elevation = route.elevation
     phase = .preview
   }
 
   private func didUpdate(_ state: WatchNavigationState, location: CLLocation) {
     if state.finished {
+      WKInterfaceDevice.current().play(.success)
       cancel()
       return
     }
-    details = WatchNavigationDetails(turn: WatchTurn(rawValue: state.turn) ?? .none,
+    let turn = WatchTurn(rawValue: state.turn) ?? .none
+    playNotice(state.notice, turn: turn)
+    details = WatchNavigationDetails(turn: turn,
                                      roundaboutExit: state.roundaboutExit > 0 ? state.roundaboutExit : nil,
                                      // Off the route the distance is to a turn the user is not heading to.
                                      distanceToTurn: state.onRoute
                                        ? WatchDistance(value: state.distanceToTurnMeters, unit: .meters) : nil,
                                      nextStreet: state.nextStreet.isEmpty ? nil : state.nextStreet,
                                      remainingDistance: WatchDistance(value: state.distanceToEndMeters, unit: .meters),
-                                     remainingTimeSeconds: Int(state.timeToEndSeconds))
+                                     remainingTimeSeconds: Int(state.timeToEndSeconds),
+                                     thenTurn: WatchTurn(rawValue: state.thenTurn).flatMap { $0 == .none ? nil : $0 },
+                                     completion: state.completion)
     distanceMeters = state.distanceToEndMeters
     timeSeconds = state.timeToEndSeconds
     let now = Date()
@@ -176,6 +213,26 @@ final class Navigator: ObservableObject {
        now.timeIntervalSince(lastRebuild) > Constants.rebuildInterval, let destination {
       lastRebuild = now
       rebuild(to: destination, from: location)
+    }
+  }
+
+  /// Taps on the wrist before a turn, as the phone speaks: a light one some hundreds of meters before, the
+  /// one of the turn's side at the turn.
+  private func playNotice(_ notice: WatchTurnNotice, turn: WatchTurn) {
+    let device = WKInterfaceDevice.current()
+    switch notice {
+    case .approaching:
+      device.play(.click)
+    case .turn:
+      switch turn {
+      case .left, .sharpLeft, .slightLeft, .uTurnLeft, .exitHighwayLeft: device.play(.navigationLeftTurn)
+      case .right, .sharpRight, .slightRight, .uTurnRight, .exitHighwayRight: device.play(.navigationRightTurn)
+      default: device.play(.navigationGenericManeuver)
+      }
+    case .none:
+      break
+    @unknown default:
+      break
     }
   }
 

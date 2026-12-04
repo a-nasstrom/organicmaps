@@ -11,6 +11,7 @@
 #include "geometry/mercator.hpp"
 
 #include "base/logging.hpp"
+#include "base/sunrise_sunset.hpp"
 #include "base/timer.hpp"
 
 #include <algorithm>
@@ -251,6 +252,32 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 {
   _framework->SetTrailsVisible(hiking, cycling);
   [self clearTileImages];
+}
+
+- (void)setStyleOutdoors:(BOOL)outdoors dark:(BOOL)dark
+{
+  MapStyle const style = outdoors ? (dark ? MapStyleOutdoorsDark : MapStyleOutdoorsLight)
+                                  : (dark ? MapStyleDefaultDark : MapStyleDefaultLight);
+  if (style == _framework->GetStyle())
+    return;
+  _framework->SetStyle(style);
+  // The light and dark symbols differ.
+  CGImageRef const atlas = CreateSymbolsAtlasImage();
+  _symbols = std::make_unique<watch::SymbolImages>(atlas, _framework->GetSymbolAtlas());
+  CGImageRelease(atlas);
+  [self clearTileImages];
+}
+
++ (BOOL)isNightAt:(CLLocationCoordinate2D)coordinate
+{
+  switch (GetDayTime(time(nullptr), coordinate.latitude, coordinate.longitude))
+  {
+  case DayTimeType::Day:
+  case DayTimeType::PolarDay: return NO;
+  case DayTimeType::Night:
+  case DayTimeType::PolarNight: return YES;
+  }
+  return NO;
 }
 
 - (double)zoomToFitSouthWest:(CLLocationCoordinate2D)southWest
