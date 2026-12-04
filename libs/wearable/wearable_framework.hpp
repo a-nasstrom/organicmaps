@@ -15,6 +15,7 @@
 #include <list>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -41,6 +42,13 @@ struct VisibleTile
 {
   cpu_render::TileKey m_key;
   m2::RectF m_screenRect;  // pixels; tiles of a fractional zoom are scaled
+};
+
+// A named object of the map, as the phone's place page shows it.
+struct Place
+{
+  m2::PointD m_center;  // mercator
+  std::string m_name;
 };
 
 // Watch-side facade over the core: local maps, viewport math, tiles and labels. Much lighter than
@@ -112,11 +120,25 @@ public:
   // Contour lines and hill shading from the registered terrain, as the phone's terrain layer. Tiles must
   // be rendered again.
   void SetTerrainVisible(bool visible);
+  bool IsTerrainVisible() const { return m_terrainVisible; }
+
+  // As the phone's map settings. Tiles must be rendered again.
+  // Map labels and bookmark names 1.6 times larger.
+  void SetLargeFont(bool large);
+  void Set3dBuildings(bool enabled);
+  // Names in other scripts in Latin letters.
+  static void SetTransliteration(bool enabled);
+  // Contour lines in feet and their heights; also what measurement_utils gives the app.
+  static void SetImperialUnits(bool imperial);
 
   // The default or the outdoors style, light or dark, as the phone's map styles. Tiles must be rendered
   // again, and the symbols image taken again for the light or dark symbols.
   void SetStyle(MapStyle style);
   MapStyle GetStyle() const { return m_params.m_style; }
+
+  // The named point or area nearest to the point within the radius, as a tap on the phone's map selects
+  // one; nothing when there is none.
+  std::optional<Place> GetPlaceAt(m2::PointD const & point, double radiusMeters);
 
   UserLayer & GetUserLayer() { return m_userLayer; }
   UserFrame GetUserFrame(Viewport const & viewport) const;

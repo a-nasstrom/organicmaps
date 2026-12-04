@@ -83,6 +83,8 @@ struct Overlay
   TextStyle m_textStyle;
   TextStyle m_auxTextStyle;
   float m_textOffsetY = 0;  // pixels below the icon center when there is an icon
+  // Pixels from the position to the start of the text to the right of it; 0 centers the text.
+  float m_textOffsetX = 0;
   // Text along a line segment: m_position is the segment middle, m_angle is its direction in radians
   // (already turned to be readable) and m_pathLength limits the text width.
   bool m_isPathText = false;

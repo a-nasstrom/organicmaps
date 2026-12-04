@@ -10,7 +10,7 @@ CONFIG=${3:-Release}
 OMIM_ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 BUILD_DIR=${BUILD_DIR:-$OMIM_ROOT/build-watchos}/$SDK-$ARCH-$CONFIG
 LIBS=(base geometry coding expat icu minizip succinct timezone platform indexer
-  opening_hours routing_common traffic transit storage routing sperr terrain)
+  opening_hours routing_common traffic transit storage routing sperr terrain ge0)
 
 mkdir -p "$BUILD_DIR/logs"
 for lib in "${LIBS[@]}"; do

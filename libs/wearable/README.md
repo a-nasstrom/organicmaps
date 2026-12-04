@@ -7,7 +7,7 @@ bridges (ObjC++ on watchOS, JNI on Wear OS) call.
 Depends on `cpu_render`, `routing`, `storage` (country borders and tree, the terrain grid only),
 `terrain`, `indexer`, `platform` and lower layers. Never on `map` or `drape`.
 
-- `wearable_framework.*`: `WearableFramework`.
+- `wearable_framework.*`: `WearableFramework`, with the phone's map settings and the place under a tap.
 - `user_layer.*`: the route, tracks and bookmarks projected to a frame.
 - `route_builder.*`: routes on the watch with `routing::IndexRouter`, along tracks and trails with
   `routing::TrackRouter`, trails of the map data.

@@ -12,7 +12,8 @@ It still compiles `drape_frontend/stylist.cpp` until the stylist moves to `index
   shading) in draw order, plus label and icon candidates (`Overlay`).
 - `tile_renderer.*`: features of an XYZ tile to a `DisplayList`, following drape's rules for colors,
   widths, depth order and which features to skip, hiking and cycling routes over their roads, and
-  contour lines with their heights from the terrain files, traced by `terrain::TraceIsolines`.
+  contour lines with their heights from the terrain files, traced by `terrain::TraceIsolines`, and
+  3D buildings seen from the south at an angle.
 - `hillshade.*`: the hill shading of a tile on the CPU, as drape's terrain shaders light it.
 - `overlay_placer.*`: places the label and icon candidates of all visible tiles in screen space, most
   important first, without overlaps. Text sizes come from the platform's `TextMeasurer`; icon sizes

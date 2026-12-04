@@ -54,6 +54,34 @@ uint32_t constexpr kShadeDownscale = 2;
 // As drape: the contour lines just below the shading, which starts the foreground.
 double constexpr kIsolinesDepth = drule::kMinLayeredDepthFg - 1;
 double constexpr kShadeDepth = drule::kMinLayeredDepthFg;
+// 3D buildings: from the zoom where buildings show, seen from the south: a meter of height raises the
+// roof by this many meters of the map. The query reaches this far south for the roofs of the next tile.
+int constexpr kBuildings3dMinZoom = 16;
+double constexpr kBuildings3dLift = 0.6;
+double constexpr kBuildings3dMaxRoofPx = 96;
+// As drape's RuleDrawer: heights from the metadata, a level is 3 m, and 3 m without either.
+double constexpr kMetersPerLevel = 3.0;
+double constexpr kDefaultBuildingHeight = 3.0;
+// The walls are darker than the roof.
+double constexpr kWallShade = 0.78;
+
+double GetHeightMeters(FeatureType & f, feature::Metadata::EType heightType, feature::Metadata::EType levelsType,
+                       double defaultMeters)
+{
+  double meters = 0;
+  if (auto const height = f.GetMetadata(heightType); !height.empty() && strings::to_double(height, meters))
+    return meters;
+  if (auto const levels = f.GetMetadata(levelsType); !levels.empty() && strings::to_double(levels, meters))
+    return meters * kMetersPerLevel;
+  return defaultMeters;
+}
+
+ColorArgb Darken(ColorArgb color, double factor)
+{
+  auto const channel = [&](int shift)
+  { return static_cast<ColorArgb>(std::lround(((color >> shift) & 0xFF) * factor)) << shift; };
+  return (color & 0xFF000000) | channel(16) | channel(8) | channel(0);
+}
 
 // drules keep alpha inverted: 0 is opaque.
 ColorArgb ToArgb(uint32_t ruleColor)
@@ -184,18 +212,29 @@ public:
     m_clipRect = m_rect;
     double const margin = kClipMargin * params.m_visualScale / m_pxPerUnit;
     m_clipRect.Inflate(margin, margin);
+    m_queryRect = m_rect;
+    m_buildings3d = params.m_buildings3d && key.m_zoom >= kBuildings3dMinZoom;
+    if (m_buildings3d)
+    {
+      m2::PointD const center = m_rect.Center();
+      m_pxPerMeter = m_pxPerUnit / mercator::DistanceOnEarth({center.x - 0.5, center.y}, {center.x + 0.5, center.y});
+      // The roofs of the buildings to the south reach into this tile.
+      m_queryRect.setMinY(m_rect.minY() - kBuildings3dMaxRoofPx * params.m_visualScale / m_pxPerUnit);
+    }
     m_minPointStepPx = static_cast<float>(kMinPointStep * params.m_visualScale);
     m_list.m_tileSizePx = tileSizePx;
     m_list.m_backgroundColor = 0xFF000000 | drule::GetRules(params.m_style).GetBgColor(key.m_zoom);
   }
 
   int GetDataScale() const { return m_dataScale; }
+  m2::RectD const & GetQueryRect() const { return m_queryRect; }
 
   void operator()(FeatureType & f)
   {
     feature::TypesHolder const types(f);
-    // Like drape with 3D buildings off; contour lines come from the terrain files (see AddTerrain).
-    if (m_isIsoline(types) || (m_isBuildingPart(types) && !m_isBuilding(types)))
+    // As drape: building parts only for 3D buildings; contour lines come from the terrain files (see
+    // AddTerrain).
+    if (m_isIsoline(types) || (!m_buildings3d && m_isBuildingPart(types) && !m_isBuilding(types)))
       return;
     if (m_isCoastline(types) && IsCoveredByCountryMap(f))
       return;
@@ -218,8 +257,18 @@ public:
     if (!s.m_areaRule && !hasPointStyle && s.m_lineRules.empty())
       return;
     // Reads the whole geometry, so goes after the cheap checks.
-    if (!m_rect.IsIntersect(f.GetLimitRect(m_dataScale)))
+    m2::RectD const limitRect = f.GetLimitRect(m_dataScale);
+    bool const is3d = geomType == feature::GeomType::Area && Is3dBuilding(f, types);
+    if (!m_rect.IsIntersect(limitRect) && !(is3d && m_queryRect.IsIntersect(limitRect)))
       return;
+    if (is3d)
+    {
+      if (s.m_areaRule)
+        Add3dBuilding(f, *s.m_areaRule);
+      if (hasPointStyle)
+        AddPointOverlay(f, s, feature::GetCenter(f, m_dataScale));
+      return;
+    }
 
     if (geomType == feature::GeomType::Area)
       ProcessArea(f, s, types);
@@ -299,6 +348,79 @@ private:
     return depth;
   }
 
+  // As drape's RuleDrawer: a building or its part, not on a bridge or in a tunnel, and not the outline of a
+  // building drawn by its parts.
+  bool Is3dBuilding(FeatureType & f, feature::TypesHolder const & types) const
+  {
+    if (!m_buildings3d || f.GetLayer() < 0)
+      return false;
+    bool const isPart = m_isBuildingPart(types);
+    if (!(isPart || m_isBuilding(types)) || m_isBridgeOrTunnel(types))
+      return false;
+    return isPart || !m_isBuildingHasParts(types);
+  }
+
+  // The walls and the raised roof, drawn after the buildings to the north of it.
+  void Add3dBuilding(FeatureType & f, drule::AreaRule const & rule)
+  {
+    std::vector<m2::PointF> base;
+    f.ForEachTriangle([&](m2::PointD const & a, m2::PointD const & b, m2::PointD const & c)
+    {
+      base.push_back(ToPx(a));
+      base.push_back(ToPx(b));
+      base.push_back(ToPx(c));
+    }, m_dataScale);
+    if (base.empty())
+      return;
+    double const height = GetHeightMeters(f, feature::Metadata::FMD_HEIGHT, feature::Metadata::FMD_BUILDING_LEVELS,
+                                          kDefaultBuildingHeight);
+    double const minHeight =
+        GetHeightMeters(f, feature::Metadata::FMD_MIN_HEIGHT, feature::Metadata::FMD_BUILDING_MIN_LEVEL, 0);
+    auto const lift = [&](double meters)
+    {
+      return static_cast<float>(
+          std::min(meters * kBuildings3dLift * m_pxPerMeter, kBuildings3dMaxRoofPx * m_params.m_visualScale));
+    };
+    float const top = lift(height), bottom = lift(minHeight);
+    auto const raise = [](m2::PointF p, float dy) { return m2::PointF(p.x, p.y - dy); };
+
+    AreaPrimitive roof;
+    roof.m_fillColor = ToArgb(rule.color);
+    m2::RectF bounds;
+    for (auto const & p : base)
+    {
+      roof.m_triangles.push_back(raise(p, top));
+      bounds.Add(p);
+      bounds.Add(roof.m_triangles.back());
+    }
+    m2::RectF const tile(0, 0, m_list.m_tileSizePx, m_list.m_tileSizePx);
+    if (!bounds.IsIntersect(tile))
+      return;
+    auto const outline = GetBoundarySegments(base);
+    AreaPrimitive walls;
+    walls.m_fillColor = Darken(roof.m_fillColor, kWallShade);
+    for (size_t i = 0; i + 1 < outline.size(); i += 2)
+    {
+      m2::PointF const a0 = raise(outline[i], bottom), b0 = raise(outline[i + 1], bottom);
+      m2::PointF const a1 = raise(outline[i], top), b1 = raise(outline[i + 1], top);
+      walls.m_triangles.insert(walls.m_triangles.end(), {a0, b0, b1, a0, b1, a1});
+    }
+    if (rule.border && rule.border->width > 0)
+    {
+      roof.m_outline = ToLineStyle(*rule.border, m_params.m_visualScale);
+      for (auto const & p : outline)
+        roof.m_outlineSegments.push_back(raise(p, top));
+      walls.m_outline = roof.m_outline;
+      for (size_t i = 0; i + 1 < outline.size(); i += 2)
+        walls.m_outlineSegments.insert(walls.m_outlineSegments.end(),
+                                       {raise(outline[i], bottom), raise(outline[i], top)});
+    }
+    // Painter's order: the buildings to the south cover the ones to the north.
+    double const depth = GetDepth(f, rule.priority, 0) + 0.5 * bounds.maxY() / (2 * m_list.m_tileSizePx);
+    m_items.push_back({depth, std::move(walls)});
+    m_items.push_back({depth + 1e-6, std::move(roof)});
+  }
+
   void ProcessArea(FeatureType & f, df::Stylist const & s, feature::TypesHolder const & types)
   {
     if (s.m_areaRule)
@@ -359,7 +481,7 @@ private:
     if (s.m_pathtextRule && s.m_pathtextRule->primary && s.m_captionDescriptor.IsNameExists())
     {
       AddPathText(*s.m_pathtextRule, s.m_captionDescriptor.GetMainText(), f.GetRank(),
-                  ToTextStyle(*s.m_pathtextRule->primary, m_params.m_visualScale), parts);
+                  ToTextStyle(*s.m_pathtextRule->primary, m_textScale), parts);
     }
   }
 
@@ -440,7 +562,7 @@ private:
       auto const * textRule = style.GetPathTextRule(isoline.m_altitude);
       if (textRule == nullptr)
         return;
-      TextStyle text = ToTextStyle(*textRule->primary, m_params.m_visualScale);
+      TextStyle text = ToTextStyle(*textRule->primary, m_textScale);
       if (isDepth)
         text.m_color = ToArgb(style.GetDepthTextColor());
       AddPathText(*textRule, strings::to_string(isoline.m_altitude) + unitSuffix, 0 /* rank */, text, parts);
@@ -526,12 +648,12 @@ private:
     {
       auto const & primary = *s.m_captionRule->primary;
       overlay.m_text = captions.GetMainText();
-      overlay.m_textStyle = ToTextStyle(primary, m_params.m_visualScale);
+      overlay.m_textStyle = ToTextStyle(primary, m_textScale);
       overlay.m_textOffsetY = static_cast<float>(primary.offset_y * m_params.m_visualScale);
       if (s.m_captionRule->secondary && !captions.GetAuxText().empty())
       {
         overlay.m_auxText = captions.GetAuxText();
-        overlay.m_auxTextStyle = ToTextStyle(*s.m_captionRule->secondary, m_params.m_visualScale);
+        overlay.m_auxTextStyle = ToTextStyle(*s.m_captionRule->secondary, m_textScale);
       }
       usePriority(s.m_captionRule->priority);
     }
@@ -539,7 +661,7 @@ private:
              overlay.m_symbol.empty())
     {
       overlay.m_text = captions.GetHouseNumberText();
-      overlay.m_textStyle = ToTextStyle(*s.m_houseNumberRule->primary, m_params.m_visualScale);
+      overlay.m_textStyle = ToTextStyle(*s.m_houseNumberRule->primary, m_textScale);
       usePriority(s.m_houseNumberRule->priority);
     }
 
@@ -554,6 +676,11 @@ private:
   m2::RectD const m_rect;
   double const m_pxPerUnit;
   m2::RectD m_clipRect;
+  // The tile, and to the south of it for the roofs of 3D buildings.
+  m2::RectD m_queryRect;
+  bool m_buildings3d = false;
+  double m_pxPerMeter = 0;
+  double const m_textScale = m_params.m_visualScale * m_params.m_fontScale;
   float m_minPointStepPx = 0;
 
   DisplayList m_list;
@@ -563,6 +690,8 @@ private:
   ftypes::IsBuildingChecker const & m_isBuilding = ftypes::IsBuildingChecker::Instance();
   ftypes::IsBuildingPartChecker const & m_isBuildingPart = ftypes::IsBuildingPartChecker::Instance();
   ftypes::IsCoastlineChecker const & m_isCoastline = ftypes::IsCoastlineChecker::Instance();
+  ftypes::IsBuildingHasPartsChecker const & m_isBuildingHasParts = ftypes::IsBuildingHasPartsChecker::Instance();
+  ftypes::IsBridgeOrTunnelChecker const m_isBridgeOrTunnel;
 };
 }  // namespace
 
@@ -593,7 +722,7 @@ uint32_t TileRenderer::GetTileSizePx() const
 DisplayList TileRenderer::Render(TileKey const & key) const
 {
   TileBuilder builder(m_params, key, GetTileSizePx());
-  m_dataSource.ForEachInRect([&](FeatureType & f) { builder(f); }, GetTileRect(key), builder.GetDataScale());
+  m_dataSource.ForEachInRect([&](FeatureType & f) { builder(f); }, builder.GetQueryRect(), builder.GetDataScale());
   builder.ReadTerrain();
   return builder.Finish();
 }

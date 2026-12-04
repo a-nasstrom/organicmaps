@@ -139,13 +139,17 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
 
   for (auto const & mark : m_bookmarks)
   {
-    if (!addMark(mark.m_point, mark.m_color) || mark.m_name.empty())
+    if (!addMark(mark.m_point, mark.m_color) || mark.m_name.empty() || m_namePlacement == NamePlacement::Hidden)
       continue;
     auto & label = frame.m_labels.emplace_back();
     label.m_position = frame.m_marks.back().m_center;
     label.m_text = mark.m_name;
-    label.m_textStyle = {kMarkFontSize * vs, kMarkTextColor, kMarkHaloColor};
-    label.m_textOffsetY = markRadius + kMarkFontSize * vs * 0.7f;
+    float const fontSize = static_cast<float>(kMarkFontSize * vs * m_fontScale);
+    label.m_textStyle = {fontSize, kMarkTextColor, kMarkHaloColor};
+    if (m_namePlacement == NamePlacement::Right)
+      label.m_textOffsetX = markRadius + kMarkOutlineWidth * vs;
+    else
+      label.m_textOffsetY = markRadius + fontSize * 0.7f;
     label.m_priority = kBookmarkPriority;
   }
 

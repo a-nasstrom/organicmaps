@@ -57,6 +57,10 @@ public:
     // lines and hill shading are drawn from it as in the main apps. Empty when the layer is off.
     using ReadTerrainFn = std::function<void(m2::RectD const & rect, int zoom, terrain::TerrainData & data)>;
     ReadTerrainFn m_readTerrain;
+    // Map labels larger, as the phone's large font setting.
+    double m_fontScale = 1.0;
+    // Buildings raised to their heights, as the phone's 3D buildings, seen from the south at an angle.
+    bool m_buildings3d = false;
   };
 
   TileRenderer(DataSource const & dataSource, Params params);
@@ -65,6 +69,8 @@ public:
   void SetRelations(df::RelationsDrawSettings const & relations) { m_params.m_relations = relations; }
   void SetStyle(MapStyle style) { m_params.m_style = style; }
   void SetTerrainReader(Params::ReadTerrainFn readTerrain) { m_params.m_readTerrain = std::move(readTerrain); }
+  void SetFontScale(double fontScale) { m_params.m_fontScale = fontScale; }
+  void Set3dBuildings(bool enabled) { m_params.m_buildings3d = enabled; }
   DisplayList Render(TileKey const & key) const;
 
 private:

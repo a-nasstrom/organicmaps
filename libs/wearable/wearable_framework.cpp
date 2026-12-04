@@ -2,13 +2,18 @@
 
 #include "indexer/classificator_loader.hpp"
 #include "indexer/data_source.hpp"
+#include "indexer/feature.hpp"
+#include "indexer/feature_algo.hpp"
 #include "indexer/map_style_reader.hpp"
+#include "indexer/scales.hpp"
 
 #include "terrain/terrain_provider.hpp"
 #include "terrain/twm_set.hpp"
 
 #include "platform/local_country_file.hpp"
+#include "platform/measurement_utils.hpp"
 #include "platform/platform.hpp"
+#include "platform/settings.hpp"
 
 #include "coding/reader.hpp"
 #include "coding/string_utf8_multilang.hpp"
@@ -51,6 +56,8 @@ WearableFramework::WearableFramework(Params const & params)
   , m_terrain(std::make_unique<terrain::TerrainProvider>())
 {
   Transliteration::Instance().Init(GetPlatform().ResourcesDir());
+  // As the phone: names in other scripts stay as they are until the user asks for Latin letters.
+  SetTransliteration(false);
   // Loads the current style family and the outdoors one, which hiking and cycling routes use.
   GetStyleReader().SetCurrentStyle(params.m_style);
   classificator::Load();
@@ -227,6 +234,37 @@ void WearableFramework::SetTerrainVisible(bool visible)
   ClearOverlays();
 }
 
+namespace
+{
+// As Framework::kLargeFontsScaleFactor.
+double constexpr kLargeFontScale = 1.6;
+}  // namespace
+
+void WearableFramework::SetLargeFont(bool large)
+{
+  double const scale = large ? kLargeFontScale : 1.0;
+  m_renderer->SetFontScale(scale);
+  m_userLayer.SetFontScale(scale);
+  ClearOverlays();
+}
+
+void WearableFramework::Set3dBuildings(bool enabled)
+{
+  m_renderer->Set3dBuildings(enabled);
+  ClearOverlays();
+}
+
+void WearableFramework::SetTransliteration(bool enabled)
+{
+  Transliteration::Instance().SetMode(enabled ? Transliteration::Mode::Enabled : Transliteration::Mode::Disabled);
+}
+
+void WearableFramework::SetImperialUnits(bool imperial)
+{
+  settings::Set(settings::kMeasurementUnits,
+                imperial ? measurement_utils::Units::Imperial : measurement_utils::Units::Metric);
+}
+
 void WearableFramework::SetStyle(MapStyle style)
 {
   ASSERT(!MapStyleIsVehicle(style) && style != MapStyleMerged, (style));
@@ -357,6 +395,31 @@ cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Viewport const & vie
   }
   m2::RectF const screen(0, 0, static_cast<float>(viewport.m_widthPx), static_cast<float>(viewport.m_heightPx));
   return cpu_render::OverlayPlacer(measurer, m_symbols, GetSymbolScale()).Place(sources, screen);
+}
+
+std::optional<Place> WearableFramework::GetPlaceAt(m2::PointD const & point, double radiusMeters)
+{
+  std::optional<Place> place;
+  double nearest = radiusMeters;
+  int8_t const lang = StringUtf8Multilang::GetLangIndex(m_params.m_lang);
+  m_dataSource->ForEachInRect([&](FeatureType & f)
+  {
+    if (f.GetGeomType() == feature::GeomType::Line)
+      return;
+    std::string_view name = f.GetName(lang);
+    if (name.empty())
+      name = f.GetDefaultName();
+    if (name.empty())
+      return;
+    m2::PointD const center = feature::GetCenter(f);
+    double const distance = mercator::DistanceOnEarth(point, center);
+    if (distance <= nearest)
+    {
+      nearest = distance;
+      place = Place{center, std::string(name)};
+    }
+  }, mercator::RectByCenterXYAndSizeInMeters(point, 2 * radiusMeters), scales::GetUpperScale());
+  return place;
 }
 
 UserFrame WearableFramework::GetUserFrame(Viewport const & viewport) const

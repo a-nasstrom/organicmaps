@@ -2,9 +2,12 @@
 
 #include "wearable/wearable_framework.hpp"
 
+#include "platform/measurement_utils.hpp"
 #include "platform/platform.hpp"
 
 #include "coding/internal/file_data.hpp"
+#include "coding/string_utf8_multilang.hpp"
+#include "coding/transliteration.hpp"
 
 #include "geometry/mercator.hpp"
 
@@ -228,5 +231,81 @@ UNIT_TEST(WearableFramework_Terrain)
   framework.DeregisterTerrain({"N43E007"});
   TEST(!framework.HasTerrain(m2::RectD(center, center)), ());
   TEST_EQUAL(CountShades(framework.RenderTile(key)), 0, ());
+}
+UNIT_TEST(WearableFramework_PlaceAt)
+{
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm")), ());
+  // Central Minsk has named places everywhere.
+  m2::PointD const center = mercator::FromLatLon(53.8983673, 27.560646);
+  auto const place = framework.GetPlaceAt(center, 100);
+  TEST(place, ());
+  TEST(!place->m_name.empty(), ());
+  TEST_LESS_OR_EQUAL(mercator::DistanceOnEarth(center, place->m_center), 100, ());
+  // The nearest one: nothing closer in a smaller radius but itself.
+  auto const nearer = framework.GetPlaceAt(center, mercator::DistanceOnEarth(center, place->m_center) + 0.1);
+  TEST(nearer && nearer->m_name == place->m_name, ());
+  TEST(!framework.GetPlaceAt(mercator::FromLatLon(0, -30), 100), ("Nothing at sea"));
+}
+UNIT_TEST(WearableFramework_MapSettings)
+{
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm")), ());
+  auto const countAreas = [](cpu_render::DisplayList const & list)
+  {
+    return std::count_if(list.m_geometry.begin(), list.m_geometry.end(), [](auto const & primitive)
+    { return std::holds_alternative<cpu_render::AreaPrimitive>(primitive); });
+  };
+  // The tile of central Minsk with the most areas, buildings among them.
+  cpu_render::TileKey key;
+  cpu_render::DisplayList flat;
+  for (auto const & tile :
+       framework.GetVisibleTiles(Viewport{mercator::FromLatLon(53.8983673, 27.560646), 17, 2048, 2048}))
+  {
+    auto list = framework.RenderTile(tile.m_key);
+    if (countAreas(list) > countAreas(flat))
+    {
+      key = tile.m_key;
+      flat = std::move(list);
+    }
+  }
+  TEST_GREATER(countAreas(flat), 0, ());
+
+  // 3D buildings: walls and a raised roof each, also of the buildings to the south of the tile.
+  framework.Set3dBuildings(true);
+  auto const raised = framework.RenderTile(key);
+  TEST_GREATER(countAreas(raised), countAreas(flat), ());
+  framework.Set3dBuildings(false);
+  TEST_EQUAL(countAreas(framework.RenderTile(key)), countAreas(flat), ());
+
+  // Larger map labels.
+  auto const maxFont = [](cpu_render::DisplayList const & list)
+  {
+    float size = 0;
+    for (auto const & overlay : list.m_overlays)
+      size = std::max(size, overlay.m_textStyle.m_fontSize);
+    return size;
+  };
+  framework.SetLargeFont(true);
+  auto const large = framework.RenderTile(key);
+  TEST_ALMOST_EQUAL_ABS(maxFont(large), maxFont(flat) * 1.6f, 0.01f, ());
+  framework.SetLargeFont(false);
+
+  // As the phone: names in other scripts as they are until the user asks for Latin letters.
+  int8_t const ru = StringUtf8Multilang::GetLangIndex("ru");
+  std::string latin;
+  TEST(!Transliteration::Instance().Transliterate("Минск", ru, latin), ());
+  WearableFramework::SetTransliteration(true);
+  TEST(Transliteration::Instance().Transliterate("Минск", ru, latin), ());
+  TEST_EQUAL(latin, "Minsk", ());
+  WearableFramework::SetTransliteration(false);
+}
+
+UNIT_TEST(WearableFramework_Units)
+{
+  WearableFramework::SetImperialUnits(true);
+  TEST(measurement_utils::GetMeasurementUnits() == measurement_utils::Units::Imperial, ());
+  WearableFramework::SetImperialUnits(false);
+  TEST(measurement_utils::GetMeasurementUnits() == measurement_utils::Units::Metric, ());
 }
 }  // namespace wearable_framework_tests

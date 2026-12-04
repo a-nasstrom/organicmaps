@@ -227,6 +227,7 @@ RouterResultCode RouteBuilder::Build(VehicleType type, m2::PointD const & start,
     m_routerType = type;
   }
 
+  // Without options in the delegate, the router avoids the roads the user chose, as on the phone.
   m_delegate.Reset();
   RoutesResult result("watch", 0 /* routesId */);
   RouterResultCode const code =

@@ -93,4 +93,25 @@ UNIT_TEST(UserLayer_Bookmarks)
   TEST(frame.m_labels[0].m_symbol.empty(), ());
   TEST_GREATER(frame.m_labels[0].m_textOffsetY, frame.m_marks[0].m_radius, ());
 }
+UNIT_TEST(UserLayer_NamePlacementAndFont)
+{
+  UserLayer layer(2);
+  layer.SetTracksAndBookmarks({}, {{{20, 30}, 0xFF00FF00, "Home"}});
+  auto const bottom = layer.Project(kScreen, ToScreen).m_labels.at(0);
+
+  // As the phone's setting: to the right of the mark, or no names.
+  layer.SetNamePlacement(UserLayer::NamePlacement::Right);
+  auto const right = layer.Project(kScreen, ToScreen).m_labels.at(0);
+  TEST_GREATER(right.m_textOffsetX, 0, ());
+  TEST_EQUAL(right.m_textOffsetY, 0, ());
+  layer.SetNamePlacement(UserLayer::NamePlacement::Hidden);
+  auto const hidden = layer.Project(kScreen, ToScreen);
+  TEST(hidden.m_labels.empty(), ());
+  TEST_EQUAL(hidden.m_marks.size(), 1, ());
+
+  layer.SetNamePlacement(UserLayer::NamePlacement::Bottom);
+  layer.SetFontScale(1.6);
+  auto const large = layer.Project(kScreen, ToScreen).m_labels.at(0);
+  TEST_ALMOST_EQUAL_ABS(large.m_textStyle.m_fontSize, bottom.m_textStyle.m_fontSize * 1.6f, 1e-3f, ());
+}
 }  // namespace user_layer_tests

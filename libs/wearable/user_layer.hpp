@@ -53,6 +53,14 @@ struct UserFrame
 class UserLayer
 {
 public:
+  // Where the names of bookmarks go, as the phone's setting.
+  enum class NamePlacement
+  {
+    Bottom,
+    Right,
+    Hidden,
+  };
+
   using ToScreenFn = std::function<m2::PointF(m2::PointD const &)>;
 
   explicit UserLayer(double visualScale) : m_visualScale(visualScale) {}
@@ -65,6 +73,10 @@ public:
   m2::RectD GetBounds() const;
   bool IsEmpty() const { return m_route.empty() && m_tracks.empty() && m_bookmarks.empty(); }
 
+  void SetNamePlacement(NamePlacement placement) { m_namePlacement = placement; }
+  // The names larger, as the phone's large font setting.
+  void SetFontScale(double fontScale) { m_fontScale = fontScale; }
+
   UserFrame Project(m2::RectF const & screen, ToScreenFn const & toScreen) const;
 
 private:
@@ -72,6 +84,8 @@ private:
                ToScreenFn const & toScreen, UserFrame & frame) const;
 
   double m_visualScale;
+  NamePlacement m_namePlacement = NamePlacement::Bottom;
+  double m_fontScale = 1.0;
   std::vector<UserLine> m_tracks;
   std::vector<UserMark> m_bookmarks;
   std::vector<m2::PointD> m_route;
