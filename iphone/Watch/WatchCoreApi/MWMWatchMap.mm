@@ -475,16 +475,18 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   _pendingTiles.clear();
   for (auto const & tile : tiles)
   {
+    // Whole pixels, so that neighbour tiles share edges without seams.
+    auto const & r = tile.m_screenRect;
+    CGFloat const x0 = std::round(r.minX()), y0 = std::round(r.minY());
+    CGRect const rect = CGRectMake(x0, y0, std::round(r.maxX()) - x0, std::round(r.maxY()) - y0);
     CGImageRef const image = [self tileImage:tile.m_key];
     if (!image)
     {
       _pendingTiles.push_back(tile.m_key);
+      [self drawFallbackOf:tile.m_key inRect:rect context:context];
       continue;
     }
-    // Whole pixels, so that neighbour tiles share edges without seams.
-    auto const & r = tile.m_screenRect;
-    CGFloat const x0 = std::round(r.minX()), y0 = std::round(r.minY());
-    DrawImage(context, image, CGRectMake(x0, y0, std::round(r.maxX()) - x0, std::round(r.maxY()) - y0));
+    DrawImage(context, image, rect);
   }
   CGContextRestoreGState(context);
   auto const distance = [&](cpu_render::TileKey const & key)
@@ -510,6 +512,35 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   if (pendingTiles)
     *pendingTiles = static_cast<NSInteger>(_pendingTiles.size());
   return frame;
+}
+
+/// Until a tile is rendered, the cached tiles of the zooms around it, as the phone keeps the previous zoom's
+/// tiles: a coarser one stretched, then finer ones shrunk over it. Zooming then shows no empty squares.
+- (void)drawFallbackOf:(cpu_render::TileKey const &)key inRect:(CGRect)rect context:(CGContextRef)context
+{
+  int constexpr kMaxLevelsUp = 3;
+  CGContextSaveGState(context);
+  CGContextClipToRect(context, rect);
+  for (int up = 1; up <= kMaxLevelsUp && key.m_zoom - up >= 0; ++up)
+  {
+    cpu_render::TileKey const parent{key.m_x >> up, key.m_y >> up, key.m_zoom - up};
+    CGImageRef const image = [self tileImage:parent];
+    if (!image)
+      continue;
+    int const count = 1 << up;
+    CGFloat const w = rect.size.width, h = rect.size.height;
+    DrawImage(context, image, CGRectMake(rect.origin.x - (key.m_x - (parent.m_x << up)) * w,
+                                         rect.origin.y - (key.m_y - (parent.m_y << up)) * h, w * count, h * count));
+    break;
+  }
+  CGFloat const w = rect.size.width / 2, h = rect.size.height / 2;
+  for (int i = 0; i < 4; ++i)
+  {
+    cpu_render::TileKey const child{key.m_x * 2 + i % 2, key.m_y * 2 + i / 2, key.m_zoom + 1};
+    if (CGImageRef const image = [self tileImage:child])
+      DrawImage(context, image, CGRectMake(rect.origin.x + (i % 2) * w, rect.origin.y + (i / 2) * h, w, h));
+  }
+  CGContextRestoreGState(context);
 }
 
 - (void)drawMyPositionInContext:(CGContextRef)context viewport:(wearable::Viewport const &)viewport

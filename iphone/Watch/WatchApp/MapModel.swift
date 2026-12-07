@@ -274,11 +274,36 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   func zoomIn() {
-    zoom = min(zoom.rounded() + 1, MWMWatchMap.maxZoom)
+    animateZoom(to: min((zoomAnimation == nil ? zoom : zoomTarget).rounded() + 1, MWMWatchMap.maxZoom))
   }
 
   func zoomOut() {
-    zoom = max(zoom.rounded() - 1, MWMWatchMap.minZoom)
+    animateZoom(to: max((zoomAnimation == nil ? zoom : zoomTarget).rounded() - 1, MWMWatchMap.minZoom))
+  }
+
+  private var zoomAnimation: Task<Void, Never>?
+  private var zoomTarget = 0.0
+
+  /// Smoothly, as the phone's buttons zoom: frames come as fast as they are drawn, with the tiles of the
+  /// zooms around until the new ones are ready.
+  private func animateZoom(to target: Double) {
+    zoomAnimation?.cancel()
+    zoomTarget = target
+    let from = zoom
+    let duration = 0.3
+    let start = Date.now
+    zoomAnimation = Task { @MainActor [weak self] in
+      while let self, !Task.isCancelled {
+        let progress = min(Date.now.timeIntervalSince(start) / duration, 1)
+        // Ease out, as the system's animations.
+        zoom = from + (target - from) * (1 - pow(1 - progress, 3))
+        if progress >= 1 {
+          zoomAnimation = nil
+          break
+        }
+        try? await Task.sleep(for: .milliseconds(16))
+      }
+    }
   }
 
   func showMyPosition() {
