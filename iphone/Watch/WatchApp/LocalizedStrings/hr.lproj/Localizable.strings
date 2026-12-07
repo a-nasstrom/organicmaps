@@ -116,6 +116,10 @@
 "mobile_data" = "Mobilni internet";
 "big_font" = "Povećajte veličinu oznaka na karti";
 "transliteration_title" = "Transliterirati u latinično pismo";
+"placepage_remove_stop" = "Ukloni Stop";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "Dodaj stajalište";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Uvezi zabilješke i puteve";

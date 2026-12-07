@@ -116,6 +116,10 @@
 "mobile_data" = "Mobiladat-forgalom";
 "big_font" = "Betűméret növelése a térképen";
 "transliteration_title" = "Átírás latin betűkre";
+"placepage_remove_stop" = "Megálló eltávolítása";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "Új megálló";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Könyvjelzők és nyomvonalak importálása";

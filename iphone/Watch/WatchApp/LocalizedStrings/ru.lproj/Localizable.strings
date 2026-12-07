@@ -116,6 +116,10 @@
 "mobile_data" = "Мобильный интернет";
 "big_font" = "Увеличить шрифт на карте";
 "transliteration_title" = "Транслитерировать в Латинский алфавит";
+"placepage_remove_stop" = "Удалить остановку";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "Добавить остановку";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Импортировать метки и треки";

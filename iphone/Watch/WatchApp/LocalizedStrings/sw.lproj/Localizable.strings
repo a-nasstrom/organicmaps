@@ -116,6 +116,10 @@
 "mobile_data" = "Intaneti ya simu";
 "big_font" = "Ongeza ukubwa wa lebo za ramani";
 "transliteration_title" = "Tafsiri kwa lugha ya Kilatini";
+"placepage_remove_stop" = "Ondoa eneo la kusimama";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "Ongeza kituo";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Ingiza alamisho na nyimbo";

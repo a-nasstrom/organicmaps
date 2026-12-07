@@ -116,6 +116,10 @@
 "mobile_data" = "Internet Seluler";
 "big_font" = "Perbesar ukuran huruf pada peta";
 "transliteration_title" = "Transliterasi ke dalam bahasa Latin";
+"placepage_remove_stop" = "Hapus pemberhentian";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "Tambah perhentian";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Impor penanda dan trek";

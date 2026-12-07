@@ -116,6 +116,10 @@
 "mobile_data" = "Բջջային ինտերնետ";
 "big_font" = "Մեծացնել քարտեզի գրությունների չափսը";
 "transliteration_title" = "Տառադարձել լատինատառի";
+"placepage_remove_stop" = "Հեռացնել կանգառը";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "Ավելացնել կանգառ";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Ներմուծել էջանիշներ և հետագծեր";

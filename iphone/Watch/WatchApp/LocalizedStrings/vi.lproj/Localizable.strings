@@ -116,6 +116,10 @@
 "mobile_data" = "Internet Di động";
 "big_font" = "Tăng kích cỡ phông chữ trên bản đồ";
 "transliteration_title" = "Chuyển ngữ sang chữ Latinh";
+"placepage_remove_stop" = "Xóa điểm dừng";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "Thêm điểm dừng";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Nhập dấu trang và bản nhạc";

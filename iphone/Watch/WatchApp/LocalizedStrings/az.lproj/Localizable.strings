@@ -116,6 +116,10 @@
 "mobile_data" = "Mobil Internet";
 "big_font" = "Xəritədə şrift ölçüsünü artırın";
 "transliteration_title" = "Latın transliterasiyası";
+"placepage_remove_stop" = "Kəsmə nöqtəsini silin";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "Dayanacaq əlavə et";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Əlfəcinləri və fraqmentləri idxal edin";

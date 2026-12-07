@@ -116,6 +116,10 @@
 "mobile_data" = "मोबाइल इंटरनेट";
 "big_font" = "मानचित्र लेबल के लिए आकार बढ़ाएँ";
 "transliteration_title" = "लैटिन में लिप्यंतरण";
+"placepage_remove_stop" = "रोक हटाएँ";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "स्टॉप जोड़ें";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "बुकमार्क और सेटिंग्स आयात करें";

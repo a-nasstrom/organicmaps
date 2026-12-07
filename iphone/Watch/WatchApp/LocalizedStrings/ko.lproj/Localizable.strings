@@ -116,6 +116,10 @@
 "mobile_data" = "모바일 인터넷";
 "big_font" = "지도에서 글꼴 크기 늘리기";
 "transliteration_title" = "라틴어로 음역";
+"placepage_remove_stop" = "정류장 제거";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "경유지 추가";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "북마크 및 트랙 가져오기";

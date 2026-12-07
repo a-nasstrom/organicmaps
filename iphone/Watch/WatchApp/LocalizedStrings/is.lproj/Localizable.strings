@@ -116,6 +116,10 @@
 "mobile_data" = "Farsímagögn";
 "big_font" = "Auka stærð á skýringum";
 "transliteration_title" = "Umrita yfir í latneskt stafróf";
+"placepage_remove_stop" = "Fjarlægja stopp";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "Bæta við stoppi";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Flytja inn bókamerki og ferla";

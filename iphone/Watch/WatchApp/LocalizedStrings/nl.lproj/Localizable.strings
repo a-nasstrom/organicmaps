@@ -116,6 +116,10 @@
 "mobile_data" = "Mobiel internet";
 "big_font" = "Vergroot lettergrootte op de kaart";
 "transliteration_title" = "Transliteratie in het Latijnse alfabet";
+"placepage_remove_stop" = "Verwijder tussenstop";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "Stop toevoegen";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Importeer bladwijzers en tracks";

@@ -116,6 +116,10 @@
 "mobile_data" = "Mobiili-internet";
 "big_font" = "Suurenna fonttikokoa kartalla";
 "transliteration_title" = "Translitterointi latinalaisiksi aakkosiksi";
+"placepage_remove_stop" = "Poista pysähdys";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "Lisää pysähdys";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Kirjanmerkkien ja reittien tuominen";

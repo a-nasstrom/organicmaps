@@ -116,6 +116,10 @@
 "mobile_data" = "Internet mobile";
 "big_font" = "Aumenta dimensione etichette sulla mappa";
 "transliteration_title" = "Traslittera in caratteri latini";
+"placepage_remove_stop" = "Rimuovi sosta";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "Aggiungi sosta";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Importa preferiti e tracce";

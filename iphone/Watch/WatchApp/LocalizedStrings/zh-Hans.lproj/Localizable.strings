@@ -116,6 +116,10 @@
 "mobile_data" = "移动网络";
 "big_font" = "增大地图上的字体大小";
 "transliteration_title" = "拉丁字母音译";
+"placepage_remove_stop" = "删除站点";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "添加途经点";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "导入书签和轨迹";

@@ -116,6 +116,10 @@
 "mobile_data" = "อินเทอร์เน็ตมือถือ";
 "big_font" = "เพิ่มขนาดฟอนต์บนแผนที่";
 "transliteration_title" = "การทับศัพท์เป็นภาษาละติน";
+"placepage_remove_stop" = "ลบจุดแวะพัก";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "เพิ่มจุดหยุด";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "นำเข้าบุ๊กมาร์กและแทร็ก";

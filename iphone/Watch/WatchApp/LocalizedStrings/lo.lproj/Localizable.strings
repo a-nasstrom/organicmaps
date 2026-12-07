@@ -116,6 +116,10 @@
 "mobile_data" = "ອິນເຕີເນັດມືຖື";
 "big_font" = "ເພີ່ມຂະໜາດສຳລັບປ້າຍຊື່ໃນແຜນທີ່";
 "transliteration_title" = "ຖອດອັກສອນເປັນພາສາລາແຕັງ";
+"placepage_remove_stop" = "ເອົາຈຸດແວ່ພັກອອກ";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "ເພີ່ມຈຸດຈອດ";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "ນຳເຂົ້າບຸກມາກ ແລະ ເສັ້ນທາງ";

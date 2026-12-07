@@ -116,6 +116,10 @@
 "mobile_data" = "मोबाइल इंटरनेट";
 "big_font" = "नकाशावर अक्षरांचा आकार वाढवा";
 "transliteration_title" = "रोमन लिपीत लिप्यंतरण";
+"placepage_remove_stop" = "थांबा काढा";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "थांबा जोडा";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "बुकमार्क आणि ट्रॅक आयात करा";

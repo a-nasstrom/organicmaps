@@ -116,6 +116,10 @@
 "mobile_data" = "Mobil İnternet";
 "big_font" = "Haritadaki yazı tipi boyutunu artır";
 "transliteration_title" = "Latin alfabesine çevir";
+"placepage_remove_stop" = "Durağı Kaldır";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "Ara nokta ekle";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Yer İmlerini ve İzleri İçe Aktar";

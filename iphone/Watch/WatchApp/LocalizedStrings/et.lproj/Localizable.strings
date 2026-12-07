@@ -116,6 +116,10 @@
 "mobile_data" = "Mobiilne internetiühendus";
 "big_font" = "Suurenda teksti suurust kaardil";
 "transliteration_title" = "Transliteratsioon ladina tähestikku";
+"placepage_remove_stop" = "Eemalda peatus";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "Lisa peatus";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Impordi järjehoidjaid ja radasid";

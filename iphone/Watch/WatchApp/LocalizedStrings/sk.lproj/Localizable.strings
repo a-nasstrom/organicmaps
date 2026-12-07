@@ -116,6 +116,10 @@
 "mobile_data" = "Mobilný internet";
 "big_font" = "Zväčšiť veľkosť písma na mape";
 "transliteration_title" = "Prepis do latinky";
+"placepage_remove_stop" = "Odstrániť zastávku";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "Pridať zastávku";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Importovanie záložiek a stôp";

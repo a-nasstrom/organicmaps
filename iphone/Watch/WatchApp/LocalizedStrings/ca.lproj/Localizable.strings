@@ -116,6 +116,10 @@
 "mobile_data" = "Internet mòbil";
 "big_font" = "Augmenta la mida de lletra del mapa";
 "transliteration_title" = "Transliteració a l’alfabet llatí";
+"placepage_remove_stop" = "Elimina parada";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "Afegeix parada";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Importa marcadors i recorreguts";

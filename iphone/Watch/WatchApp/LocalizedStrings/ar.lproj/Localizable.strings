@@ -116,6 +116,10 @@
 "mobile_data" = "بيانات الجوال";
 "big_font" = "زيادة حجم الخط على الخريطة";
 "transliteration_title" = "ترجمة حرفية إلى الأبجدية اللاتينية";
+"placepage_remove_stop" = "إزالة نقطة توقف";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "إضافة نقطة توقف";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "استيراد الإشارات المرجعية والمسارات";

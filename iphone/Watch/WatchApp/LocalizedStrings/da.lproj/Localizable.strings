@@ -116,6 +116,10 @@
 "mobile_data" = "Mobilt internet";
 "big_font" = "Forøg størrelsen på kortetiketter";
 "transliteration_title" = "Translitterer til det latinske alfabet";
+"placepage_remove_stop" = "Fjern stop";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "Tilføj stop";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Importer bogmærker og spor";

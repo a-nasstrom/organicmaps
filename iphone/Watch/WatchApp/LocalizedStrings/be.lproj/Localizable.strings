@@ -116,6 +116,10 @@
 "mobile_data" = "Мабільны інтэрнэт";
 "big_font" = "Павялічыць шрыфт мапы";
 "transliteration_title" = "Транслітарацыя лацінкай";
+"placepage_remove_stop" = "Выдаліць прыпынак";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "Дадаць прыпынак";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Імпартаваць закладкі і маршруты";

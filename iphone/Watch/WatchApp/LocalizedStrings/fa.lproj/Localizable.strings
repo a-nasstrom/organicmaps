@@ -116,6 +116,10 @@
 "mobile_data" = "دیتای موبایل";
 "big_font" = "افزایش اندازه متن بر روی نقشه";
 "transliteration_title" = "ترجمه به الفبای لاتین";
+"placepage_remove_stop" = "توقف را حذف کنید";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "افزودن توقف";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "وارد کردن نشانک‌ها و مسیرها";

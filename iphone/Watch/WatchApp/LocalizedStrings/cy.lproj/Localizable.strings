@@ -116,6 +116,10 @@
 "mobile_data" = "Rhyngrwyd symudol";
 "big_font" = "Cynyddu maint labeli'r map";
 "transliteration_title" = "Trosi i'r wyddor Ladin";
+"placepage_remove_stop" = "Dileu pwynt aros";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "Ychwanegu pwynt aros";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Mewnforio nodau tudalen a thraciau";

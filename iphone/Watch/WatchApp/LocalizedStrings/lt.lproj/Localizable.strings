@@ -116,6 +116,10 @@
 "mobile_data" = "Mobilusis internetas";
 "big_font" = "Padidinti žemėlapio užrašų šrifto dydį";
 "transliteration_title" = "Transliteruoti užrašus lotyniškais rašmenimis";
+"placepage_remove_stop" = "Šalinti stotelę";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "Pridėti stotelę";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Importuoti žymes ir trasas";

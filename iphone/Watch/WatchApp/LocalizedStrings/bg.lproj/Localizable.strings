@@ -116,6 +116,10 @@
 "mobile_data" = "Мобилни данни";
 "big_font" = "Увеличаване на размера на шрифта в картата";
 "transliteration_title" = "Изпиши на латиница";
+"placepage_remove_stop" = "Премахване на спирка";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "Добави спирка";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Импортиране на отметки и маршрути";

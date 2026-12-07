@@ -116,6 +116,10 @@
 "mobile_data" = "Mobilie dati";
 "big_font" = "Palielināt fonta lielumu kartē";
 "transliteration_title" = "Transliterācija uz latīņu alfabētu";
+"placepage_remove_stop" = "Noņemt starppunktu";
+
+/* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
+"placepage_add_stop" = "Pievienot starppunktu";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Importēt grāmatzīmes un pēdojumus";
