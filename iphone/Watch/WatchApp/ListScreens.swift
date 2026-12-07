@@ -721,27 +721,6 @@ private struct TrailRow: View {
   }
 }
 
-/// The trails under a tap on the map, as the phone's choice of the routes there.
-struct TrailChoicesScreen: View {
-  @EnvironmentObject private var app: AppModel
-
-  var body: some View {
-    List {
-      ForEach(Array((app.trails ?? []).enumerated()), id: \.offset) { index, trail in
-        NavigationLink(value: Screen.trail(index)) {
-          HStack {
-            Image(systemName: trail.kind.systemImage)
-              .foregroundStyle(Color(argb: trail.argb))
-              .frame(width: 24)
-            Text(trail.name)
-              .lineLimit(2)
-          }
-        }
-      }
-    }
-  }
-}
-
 struct TrailScreen: View {
   let index: Int
   @EnvironmentObject private var app: AppModel

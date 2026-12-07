@@ -79,6 +79,7 @@ final class Navigator: ObservableObject {
   }
 
   func build(to destination: Destination, from location: CLLocation?) {
+    lastTrail = nil
     build(destination, isTrack: false, from: location) { router, start in
       router.buildRoute(from: start, to: destination.coordinate, type: destination.type)
     }
@@ -86,6 +87,7 @@ final class Navigator: ObservableObject {
 
   /// Guidance along a track as the phone gives it: an approach to its first point, then hints where it bends.
   func follow(track parts: [WatchPolyline], name: String, type: WatchRouteType, from location: CLLocation?) {
+    lastTrail = nil
     let latLons = parts.reduce(into: Data()) { $0.append($1.coordinates) }
     guard let last = parts.last?.latLons.last else { return }
     let destination = Destination(name: name, coordinate: CLLocationCoordinate2D(latitude: last.0, longitude: last.1),
@@ -95,13 +97,32 @@ final class Navigator: ObservableObject {
     }
   }
 
-  /// Guidance along the trail from its end nearer to the user, with its heights.
-  func follow(trail: WatchTrail, type: WatchRouteType, from location: CLLocation?) {
+  /// Guidance along the trail with its heights, as the phone follows a selected one: from the point the
+  /// user tapped on it (`entry`), in its direction or reversed; without an entry, from its end nearer to the
+  /// user.
+  func follow(trail: WatchTrail, type: WatchRouteType, from location: CLLocation?,
+              entry: CLLocationCoordinate2D? = nil, reverse: Bool = false) {
     // The finish is known once the route is built.
     let destination = Destination(name: trail.name, coordinate: kCLLocationCoordinate2DInvalid, type: type)
+    lastTrail = (trail, entry, reverse)
     build(destination, isTrack: true, from: location) { router, start in
-      router.follow(trail: trail, from: start, type: type)
+      router.follow(trail: trail, from: start, entry: entry ?? kCLLocationCoordinate2DInvalid, reverse: reverse,
+                    type: type)
     }
+  }
+
+  /// The trail being followed, to build it the other way.
+  private var lastTrail: (trail: WatchTrail, entry: CLLocationCoordinate2D?, reverse: Bool)?
+
+  /// Whether the route is along a trail and can go the other way, as the phone's reverse button.
+  var canReverse: Bool {
+    lastTrail != nil && phase == .preview
+  }
+
+  func reverse() {
+    guard let lastTrail, let destination, phase == .preview else { return }
+    follow(trail: lastTrail.trail, type: destination.type, from: lastLocation, entry: lastTrail.entry,
+           reverse: !lastTrail.reverse)
   }
 
   private func build(_ destination: Destination, isTrack: Bool, from location: CLLocation?,

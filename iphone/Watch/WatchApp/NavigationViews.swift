@@ -210,7 +210,10 @@ struct RoutePreview: View {
     .buttonStyle(.plain)
     Button(action: navigator.start) {
       Text(L("p2p_start"))
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
     }
+    .fixedSize()
     .tint(.green)
   }
 }
@@ -246,6 +249,14 @@ struct RouteOverviewScreen: View {
           navigator.start()
         }
         .foregroundStyle(.green)
+        // As the phone's reverse button for a trail.
+        if navigator.canReverse {
+          Button {
+            navigator.reverse()
+          } label: {
+            Label(L("reverse_route"), systemImage: "arrow.up.arrow.down")
+          }
+        }
         Button(L("cancel"), role: .cancel) {
           app.path.removeAll()
           navigator.cancel()
@@ -396,6 +407,85 @@ struct PlaceScreen: View {
           Label(L("share"), systemImage: "square.and.arrow.up")
         }
       }
+    }
+  }
+}
+
+/// A trail tapped on the map, shown there as the phone's place page of a route, small to keep the map in
+/// sight: its name, length and climbing (a tap opens its details); the other trails under the finger are
+/// flipped through.
+struct TrailPreviewCard: View {
+  @EnvironmentObject private var app: AppModel
+
+  var body: some View {
+    if let preview = app.trailPreview {
+      let trail = preview.trail
+      HStack(spacing: 2) {
+        if preview.trails.count > 1 {
+          flipButton("chevron.left", by: -1)
+        }
+        Button {
+          app.path = [.trail(preview.index)]
+        } label: {
+          HStack(spacing: 6) {
+            Image(systemName: trail.kind.systemImage)
+              .foregroundStyle(Color(argb: trail.argb))
+            VStack(alignment: .leading, spacing: 0) {
+              Text(trail.name)
+                .font(.footnote.weight(.semibold))
+              if let elevation = app.previewElevation, let length = elevation.distances.last?.doubleValue {
+                Text("\(WatchDistance(value: length, unit: .meters).formatted) · ↗ \(Measurement.altitude(elevation.ascent))")
+                  .font(.caption2)
+                  .foregroundStyle(.secondary)
+              }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
+          }
+        }
+        .buttonStyle(.plain)
+        if preview.trails.count > 1 {
+          flipButton("chevron.right", by: 1)
+        }
+      }
+      .padding(.horizontal, 8)
+      .padding(.vertical, 4)
+      .background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 12))
+    }
+  }
+
+  private func flipButton(_ image: String, by step: Int) -> some View {
+    Button {
+      guard var preview = app.trailPreview else { return }
+      preview.index = (preview.index + step + preview.trails.count) % preview.trails.count
+      app.trailPreview = preview
+    } label: {
+      Image(systemName: image)
+        .frame(width: 22, height: 30)
+    }
+    .buttonStyle(.plain)
+  }
+}
+
+/// The bottom bar under a trail tapped on the map: close it, or navigate along it from the tapped point.
+struct TrailPreviewButtons: View {
+  @EnvironmentObject private var app: AppModel
+
+  var body: some View {
+    Button(role: .cancel) {
+      app.trailPreview = nil
+    } label: {
+      Image(systemName: "xmark")
+    }
+    Spacer()
+    if let trail = app.trailPreview?.trail {
+      Button {
+        Task { await app.follow(trail, type: trail.kind.routeType) }
+      } label: {
+        Image(systemName: trail.kind.routeType == .bicycle ? "bicycle" : "figure.walk")
+      }
+      .tint(.green)
     }
   }
 }

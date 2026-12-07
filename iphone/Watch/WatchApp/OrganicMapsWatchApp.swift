@@ -36,6 +36,15 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
 }
 
 /// Screens pushed over the map.
+/// Trails under a tap on the map, the one shown, and where the user tapped: the route starts there.
+struct TrailPreview {
+  var trails: [WatchTrail]
+  var index: Int
+  var entry: CLLocationCoordinate2D
+
+  var trail: WatchTrail { trails[index] }
+}
+
 /// A point or a named object selected on the map, as the phone's place page shows it.
 struct SelectedPlace: Identifiable {
   let id = UUID()
@@ -58,8 +67,6 @@ enum Screen: Hashable {
   case download(String?)
   /// A trail by its index in the last search.
   case trail(Int)
-  /// The trails under a tap on the map, to pick one.
-  case trailChoices
   /// The built route before the start.
   case routeOverview
   case layers
@@ -228,25 +235,52 @@ final class AppModel: ObservableObject {
   }
 
   /// Selects the named object under the point of the screen, or the point itself for a long tap.
-  /// As the phone's map selects by a tap: the named object, otherwise a trail drawn there (opening its
-  /// screen to follow it, or a choice of them); a long tap selects the point itself otherwise.
+  /// As the phone's map selects by a tap: the named object; otherwise a trail drawn there, shown on the
+  /// map with a card to follow it (several under the finger are flipped through); a long tap selects the
+  /// point itself otherwise. A tap on nothing clears the selection.
   func select(atScreenPoint point: CGPoint, anyPoint: Bool) async {
     guard let tap = await map.tap(atScreenPoint: point) else { return }
     if let place = tap.place {
+      trailPreview = nil
       selection = SelectedPlace(name: place.name, coordinate: place.coordinate)
       return
     }
     if !anyPoint {
       let found = await navigator.trails(near: tap.coordinate, radiusMeters: tap.radiusMeters)
         .filter { map.showsTrails(of: $0.kind) }
-      if !found.isEmpty {
+      if found.isEmpty {
+        trailPreview = nil
+      } else {
         trails = found
-        path = found.count == 1 ? [.trail(0)] : [.trailChoices]
+        trailPreview = TrailPreview(trails: found, index: 0, entry: tap.coordinate)
       }
       return
     }
+    trailPreview = nil
     selection = SelectedPlace(name: nil, coordinate: tap.coordinate)
   }
+
+  /// The trail shown on the map after a tap on it, as the phone's place page of a route.
+  @Published var trailPreview: TrailPreview? {
+    didSet {
+      previewElevation = nil
+      guard let trail = trailPreview?.trail else {
+        if oldValue != nil {
+          map.highlight(trail: [], argb: 0)
+        }
+        return
+      }
+      Task {
+        await highlight(trail)
+        let elevation = await navigator.elevation(of: trail)
+        if trailPreview?.trail === trail {
+          previewElevation = elevation
+        }
+      }
+    }
+  }
+
+  @Published private(set) var previewElevation: WatchElevation?
 
   /// The link to share the user's position, as the phone's "Share my location".
   var myLocationShareURL: URL? {
@@ -285,10 +319,16 @@ final class AppModel: ObservableObject {
   }
 
   /// Guidance along the trail from its end nearer to the user.
+  /// From the tapped point of the trail when it was picked on the map, as on the phone.
   func follow(_ trail: WatchTrail, type: WatchRouteType) async {
     // The map and the progress of planning at once; the trail is drawn when its lines are read.
+    let entry = trailPreview?.trail === trail ? trailPreview?.entry : nil
     path.removeAll()
-    navigator.follow(trail: trail, type: type, from: map.myLocation)
+    // Without a position the planning fails at once: the trail stays shown.
+    if map.myLocation != nil {
+      trailPreview = nil
+    }
+    navigator.follow(trail: trail, type: type, from: map.myLocation, entry: entry)
     await highlight(trail)
   }
 

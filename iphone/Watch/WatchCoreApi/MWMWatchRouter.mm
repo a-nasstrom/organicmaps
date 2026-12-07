@@ -345,11 +345,16 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
 
 - (MWMWatchRouteResult)followTrail:(MWMWatchTrail *)trail
                               from:(CLLocationCoordinate2D)start
+                             entry:(CLLocationCoordinate2D)entry
+                           reverse:(BOOL)reverse
                               type:(MWMWatchRouteType)type
 {
+  std::optional<m2::PointD> entryPoint;
+  if (CLLocationCoordinate2DIsValid(entry))
+    entryPoint = mercator::FromLatLon(entry.latitude, entry.longitude);
   std::shared_ptr<routing::Route> route;
   auto const code = _builder->BuildTrailRoute(ToVehicle(type), mercator::FromLatLon(start.latitude, start.longitude),
-                                              trail.relation, route);
+                                              trail.relation, entryPoint, reverse, route);
   [self keepRoute:std::move(route) type:type];
   return ToResult(code);
 }

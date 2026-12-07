@@ -126,10 +126,14 @@ NS_SWIFT_SENDABLE
 - (MWMWatchRouteResult)followTrackLatLons:(NSData *)latLons
                                      from:(CLLocationCoordinate2D)start
                                      type:(MWMWatchRouteType)type NS_SWIFT_NAME(followTrack(latLons:from:type:));
-/// Keeps a route along the longest line of the trail, from its end nearer to the start, with its heights.
+/// Keeps a route along the trail with its heights, as the phone follows a selected one: from the entry (a
+/// tap on the trail, kCLLocationCoordinate2DInvalid for none) in the trail's direction or `reverse`;
+/// without an entry, along its longest line from the end nearer to the start.
 - (MWMWatchRouteResult)followTrail:(MWMWatchTrail *)trail
                               from:(CLLocationCoordinate2D)start
-                              type:(MWMWatchRouteType)type NS_SWIFT_NAME(follow(trail:from:type:));
+                             entry:(CLLocationCoordinate2D)entry
+                           reverse:(BOOL)reverse
+                              type:(MWMWatchRouteType)type NS_SWIFT_NAME(follow(trail:from:entry:reverse:type:));
 /// Trails with a road within the radius, the nearest first.
 - (NSArray<MWMWatchTrail *> *)trailsNear:(CLLocationCoordinate2D)center
                             radiusMeters:(double)radiusMeters NS_SWIFT_NAME(trails(near:radiusMeters:));

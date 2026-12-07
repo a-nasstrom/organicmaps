@@ -24,7 +24,6 @@ struct RootScreen: View {
           case .download(let id): DownloadScreen(parentId: id)
           case .trail(let index): TrailScreen(index: index)
           case .routeOverview: RouteOverviewScreen()
-          case .trailChoices: TrailChoicesScreen()
           case .layers: LayersScreen()
           case .settings: SettingsScreen()
           case .routeOptions: RouteOptionsScreen()
@@ -132,6 +131,12 @@ struct MapScreen: View {
         PlanningPanel()
       }
     }
+    .overlay(alignment: .bottom) {
+      if app.trailPreview != nil, navigator.phase == .idle {
+        TrailPreviewCard()
+          .padding(.horizontal, 6)
+      }
+    }
     .sheet(item: $navigator.arrival) { arrival in
       ArrivalScreen(arrival: arrival)
     }
@@ -153,6 +158,8 @@ struct MapScreen: View {
           }
         case .preview:
           RoutePreview()
+        case .idle where app.trailPreview != nil:
+          TrailPreviewButtons()
         case .navigating, .idle:
           if let details = navigationDetails {
             RemainingView(details: details)
