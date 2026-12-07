@@ -25,6 +25,9 @@ It runs without the phone once maps are on the watch.
   - Navigation, as on the phone: the route preview with its length and ascent and an overview with
     the time, arrival and elevation profile; then the next turn, its distance and street, the turn
     after it, what is left with the arrival and progress, and taps on the wrist before turns.
+    Stops are added from a place or a bookmark ("Add stop", before the finish, numbered on the map)
+    and removed in the route overview; a new finish keeps them, as on the phone. A tap on the map
+    picks what is nearer to the finger: a trail under it rather than a label beside it.
     The map turns with the user, the position low on the screen; the route being planned and
     recalculated is shown, the first instruction comes right at the start, off the route the
     distance back to it, the climbing left, and a summary on arrival.

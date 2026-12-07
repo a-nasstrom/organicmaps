@@ -172,6 +172,7 @@ final class MapModel: NSObject, ObservableObject {
   private var collectionBookmarks = [WatchMapBookmark]()
   private var highlightedTrail = [WatchMapTrack]()
   private var selectionMark: WatchMapBookmark?
+  private var stopMarks = [WatchMapBookmark]()
   var onLocation: ((CLLocation) -> Void)?
   var onMapsChanged: ((WatchMapCore) -> Void)?
   private var isNavigating = false
@@ -387,6 +388,14 @@ final class MapModel: NSObject, ObservableObject {
     updateTracks()
   }
 
+  /// The stops of the route, numbered in their order as on the phone.
+  func setStops(_ coordinates: [CLLocationCoordinate2D]) {
+    // The phone's color of intermediate route points.
+    let stopColor: UInt32 = 0xFFFF_9800
+    stopMarks = coordinates.enumerated().map { WatchMapBookmark(coordinate: $1, argb: stopColor, name: "\($0 + 1)") }
+    updateTracks()
+  }
+
   /// The place selected on the map, marked with a pin; nil hides it.
   func setSelection(_ coordinate: CLLocationCoordinate2D?) {
     // The phone's selection pin is red.
@@ -402,6 +411,8 @@ final class MapModel: NSObject, ObservableObject {
     var radiusMeters: Double
     /// The named object within the fingertip.
     var place: (coordinate: CLLocationCoordinate2D, name: String)?
+    /// From the point to the object's icon or label, 0 on it.
+    var placeDistanceMeters = 0.0
   }
 
   func tap(atScreenPoint point: CGPoint) async -> Tap? {
@@ -422,7 +433,8 @@ final class MapModel: NSObject, ObservableObject {
           .distance(from: CLLocation(latitude: edge.latitude, longitude: edge.longitude))
         let place = map.place(atPoint: pointPx, radiusPx: radiusPx)
         continuation.resume(returning: Tap(coordinate: coordinate, radiusMeters: radius,
-                                           place: place.map { ($0.coordinate, $0.name) }))
+                                           place: place.map { ($0.coordinate, $0.name) },
+                                           placeDistanceMeters: radius * Double(place?.distancePx ?? 0) / radiusPx))
       }
     }
   }
@@ -440,7 +452,8 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   private func updateTracks() {
-    let tracks = collectionTracks + highlightedTrail, bookmarks = collectionBookmarks + [selectionMark].compactMap { $0 }
+    let tracks = collectionTracks + highlightedTrail
+    let bookmarks = collectionBookmarks + stopMarks + [selectionMark].compactMap { $0 }
     let core = core
     queue.async { core.map?.setTracks(tracks, bookmarks: bookmarks) }
     requestRender()

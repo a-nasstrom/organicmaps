@@ -560,6 +560,7 @@ struct BookmarkScreen: View {
   let index: Int
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var library: WatchLibrary
+  @EnvironmentObject private var navigator: Navigator
 
   var body: some View {
     if let collection = library.collections.first(where: { $0.id == collectionId }),
@@ -569,6 +570,14 @@ struct BookmarkScreen: View {
         Button(L("search_show_on_map")) {
           library.setVisible(true, collection: collectionId)
           app.showOnMap([(bookmark.latitude, bookmark.longitude)])
+        }
+        if navigator.canAddStop {
+          Button {
+            library.setVisible(true, collection: collectionId)
+            app.addStop(name: bookmark.name, latitude: bookmark.latitude, longitude: bookmark.longitude)
+          } label: {
+            Label(L("placepage_add_stop"), systemImage: "plus.circle")
+          }
         }
         Section(L("p2p_to_here")) {
           RouteTypeButtons { type in

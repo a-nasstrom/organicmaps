@@ -23,6 +23,8 @@ NS_SWIFT_SENDABLE
 @interface MWMWatchPlace : NSObject
 @property(nonatomic, readonly) CLLocationCoordinate2D coordinate;
 @property(nonatomic, readonly) NSString * name;
+/// From the tap to its icon or label, 0 on it.
+@property(nonatomic, readonly) CGFloat distancePx;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 

@@ -113,7 +113,9 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 
 @implementation MWMWatchPlace
 
-- (instancetype)initWithName:(std::string const &)name mercator:(m2::PointD const &)mercator
+- (instancetype)initWithName:(std::string const &)name
+                    mercator:(m2::PointD const &)mercator
+                  distancePx:(CGFloat)distancePx
 {
   self = [super init];
   if (self)
@@ -121,6 +123,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
     ms::LatLon const latLon = mercator::ToLatLon(mercator);
     _coordinate = CLLocationCoordinate2DMake(latLon.m_lat, latLon.m_lon);
     _name = @(name.c_str());
+    _distancePx = distancePx;
   }
   return self;
 }
@@ -426,6 +429,10 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 {
   m2::PointF const point(static_cast<float>(pointPx.x), static_cast<float>(pointPx.y));
   cpu_render::PlacedTarget const * nearest = nullptr;
+  // Within the fingertip of its icon and label; the nearest by its icon (the anchor), so that a line
+  // crossing a long caption is nearer than the object.
+  float constexpr kIconRadius = 8;
+  float const iconRadiusPx = kIconRadius * static_cast<float>(_scale);
   float nearestDistance = std::numeric_limits<float>::max();
   for (auto const & target : _lastTargets)
   {
@@ -435,7 +442,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
     rect.Inflate(static_cast<float>(radiusPx), static_cast<float>(radiusPx));
     if (!rect.IsPointInside(point))
       continue;
-    float const distance = target.m_rect.Center().SquaredLength(point);
+    float const distance = std::max(static_cast<float>(target.m_anchor.Length(point)) - iconRadiusPx, 0.0f);
     if (distance < nearestDistance)
     {
       nearest = &target;
@@ -445,7 +452,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   if (!nearest)
     return nil;
   m2::PointD const mercator = _framework->FromScreen(_lastViewport, nearest->m_anchor);
-  return [[MWMWatchPlace alloc] initWithName:nearest->m_name mercator:mercator];
+  return [[MWMWatchPlace alloc] initWithName:nearest->m_name mercator:mercator distancePx:nearestDistance];
 }
 + (NSString *)shareURLAt:(CLLocationCoordinate2D)coordinate zoom:(double)zoom name:(NSString *)name
 {

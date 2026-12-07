@@ -104,7 +104,8 @@ See [`libs/wearable/wearable_framework.hpp`](../libs/wearable/wearable_framework
   follows within 400 m ("Then…"), what is left and the progress. Turn notices for taps on the wrist
   come at the distances of the phone's voice prompts (`turns::NotificationManager`): some hundreds of
   meters before the turn and at it. Uncertain positions do not move along a track, as in
-  `RoutingSession`.
+  `RoutingSession`. A route through stops (`RouteBuilder::Build` with checkpoints) is followed part by
+  part, as `RoutingSession::PassCheckpoints` does.
 - **Elevation** (`elevation_profile.*`): the chart of a route or a trail with its ascent, descent and
   lowest and highest points, counted as the phone's `ElevationInfo` does (changes under 5 m are
   noise). Heights come from the `altitudes` section of the maps. `GetDistanceAlong` places a point
@@ -296,7 +297,8 @@ commit that could be sent upstream on its own:
    way or by the shortest route, shapes of trails and tracks in their lists, smooth zoom by the
    buttons with the tiles of the zooms around shown until the new ones are drawn, thinner route and
    track lines than the phone's, the position or the tapped point on
-   the elevation charts and any point of them by a tap, the map turned with
+   the elevation charts and any point of them by a tap, routes through stops, a tap picking a trail
+   under the finger over a label beside it, the map turned with
    the user while navigating, the route being planned and recalculated shown, the first instruction
    right at the start, off the route with the distance back, the climbing left, a summary on
    arrival. Left: real-watch testing, app icon, translations of the new strings, curved road names, road shields, symbols along lines, keeping labels out of the clock

@@ -252,6 +252,7 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
     _nextStreet = @(state.m_nextStreet.c_str());
     _thenTurn = pedestrian ? ToWatchTurn(state.m_thenPedestrianTurn) : ToWatchTurn(state.m_thenTurn);
     _completion = state.m_completion;
+    _stopReached = state.m_stopReached;
     _distanceToRouteMeters = state.m_distanceToRouteMeters;
     switch (state.m_notice)
     {
@@ -318,6 +319,21 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
   RouterResultCode const code = _builder->Build(ToVehicle(type), mercator::FromLatLon(start.latitude, start.longitude),
                                                 mercator::FromLatLon(finish.latitude, finish.longitude), route);
   MWMWatchRouteResult const result = ToResult(code);
+  [self keepRoute:std::move(route) type:type];
+  return result;
+}
+
+- (MWMWatchRouteResult)buildRouteFrom:(CLLocationCoordinate2D)start
+                                  via:(NSArray<CLLocation *> *)stops
+                                   to:(CLLocationCoordinate2D)finish
+                                 type:(MWMWatchRouteType)type
+{
+  std::vector<m2::PointD> checkpoints = {mercator::FromLatLon(start.latitude, start.longitude)};
+  for (CLLocation * stop in stops)
+    checkpoints.push_back(mercator::FromLatLon(stop.coordinate.latitude, stop.coordinate.longitude));
+  checkpoints.push_back(mercator::FromLatLon(finish.latitude, finish.longitude));
+  std::shared_ptr<routing::Route> route;
+  MWMWatchRouteResult const result = ToResult(_builder->Build(ToVehicle(type), std::move(checkpoints), route));
   [self keepRoute:std::move(route) type:type];
   return result;
 }

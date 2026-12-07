@@ -271,6 +271,31 @@ struct RouteOverviewScreen: View {
           .foregroundStyle(.secondary)
         }
       }
+      // As the phone's route points: the stops in their order, each removed by a swipe.
+      if !navigator.stops.isEmpty {
+        Section {
+          ForEach(Array(navigator.stops.enumerated()), id: \.element.id) { index, stop in
+            Label {
+              Text(stop.name)
+                .lineLimit(2)
+            } icon: {
+              Text("\(index + 1)")
+                .font(.footnote.weight(.bold))
+                .frame(width: 22, height: 22)
+                .background(.orange, in: Circle())
+            }
+            .swipeActions {
+              Button(role: .destructive) {
+                navigator.removeStop(stop)
+              } label: {
+                Label(L("placepage_remove_stop"), systemImage: "minus.circle")
+              }
+            }
+          }
+          Label(navigator.destination?.name ?? "", systemImage: "flag.checkered")
+            .lineLimit(2)
+        }
+      }
       if let elevation = navigator.elevation {
         Section {
           ElevationView(elevation: elevation)
@@ -686,6 +711,7 @@ struct PlaceScreen: View {
   let place: SelectedPlace
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var model: MapModel
+  @EnvironmentObject private var navigator: Navigator
 
   var body: some View {
     let title = place.name ?? String(format: "%.5f, %.5f", place.coordinate.latitude, place.coordinate.longitude)
@@ -701,6 +727,14 @@ struct PlaceScreen: View {
               .font(.footnote)
               .foregroundStyle(.secondary)
           }
+        }
+      }
+      if navigator.canAddStop {
+        Button {
+          app.selection = nil
+          app.addStop(name: title, latitude: place.coordinate.latitude, longitude: place.coordinate.longitude)
+        } label: {
+          Label(L("placepage_add_stop"), systemImage: "plus.circle")
         }
       }
       Section(L("p2p_to_here")) {

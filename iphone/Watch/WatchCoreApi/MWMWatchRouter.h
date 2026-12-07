@@ -94,6 +94,8 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) MWMWatchTurnNotice notice;
 /// Of the route passed, from 0 to 1.
 @property(nonatomic, readonly) double completion;
+/// A stop of the route was just passed.
+@property(nonatomic, readonly) BOOL stopReached;
 /// Off the route: how far it is.
 @property(nonatomic, readonly) double distanceToRouteMeters;
 @property(nonatomic, readonly) double distanceToEndMeters;
@@ -123,6 +125,11 @@ NS_SWIFT_SENDABLE
 - (MWMWatchRouteResult)buildRouteFrom:(CLLocationCoordinate2D)start
                                    to:(CLLocationCoordinate2D)finish
                                  type:(MWMWatchRouteType)type;
+/// Through the stops in their order, as the phone's route with intermediate points.
+- (MWMWatchRouteResult)buildRouteFrom:(CLLocationCoordinate2D)start
+                                  via:(NSArray<CLLocation *> *)stops
+                                   to:(CLLocationCoordinate2D)finish
+                                 type:(MWMWatchRouteType)type NS_SWIFT_NAME(buildRoute(from:via:to:type:));
 /// Keeps a route along the track for guidance, as the phone follows tracks: from its first point with a
 /// straight approach from the start, with turn hints where the track bends.
 - (MWMWatchRouteResult)followTrackLatLons:(NSData *)latLons

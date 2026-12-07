@@ -137,6 +137,9 @@ final class AppModel: ObservableObject {
       catalogVersion = await downloader.dataVersion
     }
     map.onLocation = { [weak self] location in self?.navigator.update(location) }
+    navigator.$stops
+      .sink { [weak self] stops in self?.map.setStops(stops.map(\.coordinate)) }
+      .store(in: &subscriptions)
     // A route built on the watch is shown instead of the phone's. The map moves to a route when it is
     // new, not back to the phone's one when the route of the watch ends.
     var lastPolyline: WatchPolyline?
@@ -245,14 +248,15 @@ final class AppModel: ObservableObject {
   /// point itself otherwise. A tap on nothing clears the selection.
   func select(atScreenPoint point: CGPoint, anyPoint: Bool) async {
     guard let tap = await map.tap(atScreenPoint: point) else { return }
-    if let place = tap.place {
+    // What is nearer to the finger: a trail drawn under it rather than a label beside it.
+    let found = anyPoint ? []
+      : await navigator.trails(near: tap.coordinate, radiusMeters: tap.radiusMeters).filter { map.showsTrails(of: $0.kind) }
+    if let place = tap.place, found.first.map({ tap.placeDistanceMeters <= $0.distanceMeters }) ?? true {
       trailPreview = nil
       selection = SelectedPlace(name: place.name, coordinate: place.coordinate)
       return
     }
     if !anyPoint {
-      let found = await navigator.trails(near: tap.coordinate, radiusMeters: tap.radiusMeters)
-        .filter { map.showsTrails(of: $0.kind) }
       if found.isEmpty {
         trailPreview = nil
       } else {
@@ -301,11 +305,16 @@ final class AppModel: ObservableObject {
   /// Closes the screens and builds a route from the user's position.
   func route(to name: String, latitude: Double, longitude: Double, type: WatchRouteType) {
     path.removeAll()
-    navigator.build(to: Navigator.Destination(name: name,
-                                              coordinate: CLLocationCoordinate2D(latitude: latitude,
-                                                                                 longitude: longitude),
-                                              type: type),
-                    from: map.myLocation)
+    navigator.changeDestination(to: Navigator.Destination(name: name,
+                                                          coordinate: CLLocationCoordinate2D(latitude: latitude,
+                                                                                             longitude: longitude),
+                                                          type: type))
+  }
+
+  /// Adds the point to the route before its finish, as the phone's "Add stop".
+  func addStop(name: String, latitude: Double, longitude: Double) {
+    path.removeAll()
+    navigator.addStop(name: name, coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
   }
 
   func findTrails() async {

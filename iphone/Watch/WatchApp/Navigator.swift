@@ -22,6 +22,15 @@ final class Navigator: ObservableObject {
     var startCoordinate: CLLocationCoordinate2D?
   }
 
+  /// A point the route goes through before its finish, as the phone's intermediate points.
+  struct Stop: Identifiable, Equatable {
+    let id = UUID()
+    var name: String
+    var coordinate: CLLocationCoordinate2D
+
+    static func == (lhs: Stop, rhs: Stop) -> Bool { lhs.id == rhs.id }
+  }
+
   struct Destination: Equatable {
     var name: String
     var coordinate: CLLocationCoordinate2D
@@ -45,6 +54,8 @@ final class Navigator: ObservableObject {
   /// The workout of a navigation or of a free walk or ride; nil when none runs.
   @Published private(set) var activity: Activity?
   @Published private(set) var destination: Destination?
+  /// The stops not passed yet, in their order.
+  @Published private(set) var stops: [Stop] = []
   @Published private(set) var route: WatchPolyline?
   @Published private(set) var distanceMeters = 0.0
   @Published private(set) var timeSeconds = 0.0
@@ -99,11 +110,39 @@ final class Navigator: ObservableObject {
     queue.async { router.setCountries(countries) }
   }
 
-  func build(to destination: Destination, from location: CLLocation?) {
+  /// A route to the destination through the stops. While navigating, the new route is followed at once.
+  func build(to destination: Destination, from location: CLLocation?, stops: [Stop] = []) {
     lastTrail = nil
+    let wasNavigating = phase == .navigating
+    let points = stops.map { CLLocation(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) }
     build(destination, isTrack: false, from: location) { router, start in
-      router.buildRoute(from: start, to: destination.coordinate, type: destination.type)
+      router.buildRoute(from: start, via: points, to: destination.coordinate, type: destination.type)
     }
+    if phase == .building {
+      self.stops = stops
+      startsWhenBuilt = wasNavigating
+    }
+  }
+
+  /// A route of points, not along a track or a trail, takes stops, as on the phone.
+  var canAddStop: Bool {
+    (phase == .preview || phase == .navigating) && !isFollowingTrack && destination != nil
+  }
+
+  /// The stop goes after the others, before the finish, as the phone's "Add stop".
+  func addStop(name: String, coordinate: CLLocationCoordinate2D) {
+    guard canAddStop, let destination else { return }
+    build(to: destination, from: lastLocation, stops: stops + [Stop(name: name, coordinate: coordinate)])
+  }
+
+  func removeStop(_ stop: Stop) {
+    guard canAddStop, let destination else { return }
+    build(to: destination, from: lastLocation, stops: stops.filter { $0 != stop })
+  }
+
+  /// The finish moves there and the stops stay, as the phone's "Route to" with a route.
+  func changeDestination(to destination: Destination) {
+    build(to: destination, from: lastLocation, stops: canAddStop ? stops : [])
   }
 
   /// Guidance along a track as the phone gives it: an approach to its first point, then hints where it bends.
@@ -351,6 +390,7 @@ final class Navigator: ObservableObject {
     elevation = nil
     details = nil
     isRerouting = false
+    stops = []
   }
 
   func update(_ location: CLLocation) {
@@ -423,6 +463,10 @@ final class Navigator: ObservableObject {
       endActivity()
       cancel()
       return
+    }
+    if state.stopReached, !stops.isEmpty {
+      stops.removeFirst()
+      WKInterfaceDevice.current().play(.success)
     }
     let turn = WatchTurn(rawValue: state.turn) ?? .none
     playNotice(state.notice, turn: turn)
@@ -501,9 +545,10 @@ final class Navigator: ObservableObject {
   private func rebuild(to destination: Destination, from location: CLLocation) {
     guard let router else { return }
     let start = location.coordinate
+    let points = stops.map { CLLocation(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) }
     isRerouting = true
     queue.async {
-      let result = router.buildRoute(from: start, to: destination.coordinate, type: destination.type)
+      let result = router.buildRoute(from: start, via: points, to: destination.coordinate, type: destination.type)
       let route = Route(latLons: router.routeLatLons, distance: router.routeDistanceMeters,
                         time: router.routeTimeSeconds, elevation: router.routeElevation)
       DispatchQueue.main.async {
