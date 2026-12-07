@@ -177,7 +177,7 @@ PlacedOverlays OverlayPlacer::Place(std::vector<OverlaySource> const & sources, 
       collisions.Add(symbolRect);
       result.m_symbols.push_back({overlay->m_symbol, symbolRect});
     }
-    result.m_targets.push_back({placeText ? whole : symbolRect, position, overlay->m_text});
+    result.m_targets.push_back({placeText ? whole : symbolRect, position, overlay->m_text, overlay->m_featureId});
     if (placeText)
     {
       // The second line is optional, as in drape. Checked before adding the first line, which touches it.

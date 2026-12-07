@@ -679,6 +679,7 @@ private:
     Overlay overlay;
     overlay.m_position = ToPx(center);
     overlay.m_rank = f.GetRank();
+    overlay.m_featureId = f.GetID();
     bool hasPriority = false;
     auto const usePriority = [&](int32_t priority)
     {

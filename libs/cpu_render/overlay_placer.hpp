@@ -55,6 +55,7 @@ struct PlacedTarget
   m2::RectF m_rect;     // screen pixels: the icon and the label that were placed
   m2::PointF m_anchor;  // screen pixels: the object's point
   std::string m_name;   // its label, may be empty
+  FeatureID m_featureId;
 };
 
 struct PlacedOverlays

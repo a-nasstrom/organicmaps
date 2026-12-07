@@ -5,7 +5,8 @@ label placement per frame, the route, tracks and bookmarks, routing and guidance
 bridges (ObjC++ on watchOS, JNI on Wear OS) call.
 
 Depends on `cpu_render`, `routing`, `storage` (country borders and tree, the terrain grid only),
-`terrain`, `indexer`, `platform` and lower layers. Never on `map` or `drape`.
+`terrain`, `indexer`, `platform` and lower layers, and the opening hours part of `editor` (`ui2oh`) and
+the Wikipedia texts of `descriptions`. Never on `map` or `drape`.
 
 - `wearable_framework.*`: `WearableFramework`, with the phone's map settings and the place under a tap.
 - `user_layer.*`: the route, tracks and bookmarks projected to a frame.
@@ -13,6 +14,8 @@ Depends on `cpu_render`, `routing`, `storage` (country borders and tree, the ter
   `routing::TrackRouter`, trails of the map data.
 - `route_follower.*`: guidance along a route or a track, through its stops, with turn notices for
   haptics.
+- `place_info.*`: what the phone's place page tells about a map object (no editing, no address),
+  whether it is open now and its week, and its coordinates in the phone's formats.
 - `elevation_profile.*`: the elevation chart of a route or a trail with its ascent and descent.
 - `maps_catalog.*`: maps the watch downloads by itself: countries tree, names, hashes, servers, and
   the terrain blocks of each map (`twm_grid.json`).

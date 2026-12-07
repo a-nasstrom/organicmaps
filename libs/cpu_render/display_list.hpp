@@ -1,5 +1,7 @@
 #pragma once
 
+#include "indexer/feature_decl.hpp"
+
 #include "geometry/point2d.hpp"
 #include "geometry/rect2d.hpp"
 
@@ -92,6 +94,8 @@ struct Overlay
   float m_pathLength = 0;
   int32_t m_priority = 0;  // higher is placed first
   uint8_t m_rank = 0;
+  // The feature of a point overlay, to tell about it on a tap; invalid for the user's marks.
+  FeatureID m_featureId;
 };
 
 // Everything one tile needs, in tile pixel coordinates (origin top left, y down).

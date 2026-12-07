@@ -92,6 +92,7 @@ UNIT_TEST(OverlayPlacer_IconWithCaption)
   Overlay poi = MakeLabel({100, 100}, "Cafe", 3);
   poi.m_symbol = "cafe";
   poi.m_textOffsetY = 1;
+  poi.m_featureId = FeatureID(MwmSet::MwmId(), 7);
   auto placed = Place({poi});
   TEST_EQUAL(placed.m_symbols.size(), 1, ());
   TEST_EQUAL(placed.m_symbols[0].m_rect, m2::RectF(90, 90, 110, 110), ());
@@ -103,6 +104,7 @@ UNIT_TEST(OverlayPlacer_IconWithCaption)
   TEST_EQUAL(placed.m_targets.size(), 1, ());
   TEST_EQUAL(placed.m_targets[0].m_name, "Cafe", ());
   TEST_EQUAL(placed.m_targets[0].m_anchor, m2::PointF(100, 100), ());
+  TEST_EQUAL(placed.m_targets[0].m_featureId, poi.m_featureId, ());
   TEST(placed.m_targets[0].m_rect.IsRectInside(placed.m_symbols[0].m_rect), ());
   TEST_GREATER(placed.m_targets[0].m_rect.maxY(), 116, ());
 

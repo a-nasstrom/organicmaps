@@ -5,6 +5,8 @@ set(SRC
   elevation_profile.hpp
   maps_catalog.cpp
   maps_catalog.hpp
+  place_info.cpp
+  place_info.hpp
   route_builder.cpp
   route_builder.hpp
   route_follower.cpp
@@ -25,6 +27,9 @@ target_link_libraries(${PROJECT_NAME}
     routing
 
   PRIVATE
+    descriptions
+    # Only ui2oh, for the week of the opening hours.
+    editor
     storage
     terrain
     traffic
