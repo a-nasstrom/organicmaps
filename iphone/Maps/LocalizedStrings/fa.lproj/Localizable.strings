@@ -1210,10 +1210,10 @@
 "toast_tracks_color_changed" = "رنگ مسیرها تغییر کرد";
 
 /* A menu item of a bookmarks list in the iPhone app: sends its bookmarks and tracks to the Apple Watch app. */
-"watch_send_list" = "Send to Apple Watch";
+"watch_send_list" = "ارسال به Apple Watch";
 
 /* Shown in the iPhone app after a bookmarks list is sent to the Apple Watch: it appears in the watch app now or when it opens next. */
-"watch_list_sent" = "Sent to Apple Watch";
+"watch_list_sent" = "به Apple Watch ارسال شد";
 
 /* Accessibility label of the icon-only button beside the search field, shown while choosing or replacing a route point; it opens a full-screen map picker with a crosshair */
 "choose_on_map" = "انتخاب از نقشه";

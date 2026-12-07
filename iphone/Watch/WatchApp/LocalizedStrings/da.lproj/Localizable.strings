@@ -183,109 +183,109 @@
 
 
 /* Apple Watch app: a menu item and a screen title for the maps stored on the watch. */
-"watch_maps" = "Maps";
+"watch_maps" = "Kort";
 
 /* Apple Watch app: a list item and a screen title for maps and bookmarks that can be copied from the iPhone. */
-"watch_from_iphone" = "From iPhone";
+"watch_from_iphone" = "Fra iPhone";
 
 /* Apple Watch app: a section title for maps and bookmarks that are stored on the watch. */
-"watch_on_watch" = "On Watch";
+"watch_on_watch" = "På uret";
 
 /* Apple Watch app: shown when the iPhone does not answer the watch. */
-"watch_iphone_not_reachable" = "Open Organic Maps on your iPhone and keep it nearby.";
+"watch_iphone_not_reachable" = "Åbn Organic Maps på din iPhone, og hold den i nærheden.";
 
 /* Apple Watch app: a menu item that shows the route planned on the iPhone. */
-"watch_route_from_iphone" = "Route from iPhone";
+"watch_route_from_iphone" = "Rute fra iPhone";
 
 /* Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. */
-"watch_trails_nearby" = "Trails nearby";
+"watch_trails_nearby" = "Ruter i nærheden";
 
 /* Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. */
-"watch_terrain" = "Terrain";
+"watch_terrain" = "Terræn";
 
 /* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
-"watch_turn_haptics" = "Taps before turns";
+"watch_turn_haptics" = "Vibration før sving";
 
 /* Apple Watch app: shown while a route is being planned on the watch. */
-"watch_route_calculating" = "Planning the route…";
+"watch_route_calculating" = "Planlægger ruten…";
 
 /* Apple Watch app: shown while navigating, when a new route is being planned after the user left the route. */
-"watch_rerouting" = "Recalculating the route…";
+"watch_rerouting" = "Genberegner ruten…";
 
 /* Apple Watch app: shown while navigating instead of the next turn when the user is off the route, followed by the distance to it. */
-"watch_off_route" = "Off the route";
+"watch_off_route" = "Uden for ruten";
 
 /* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
-"watch_import_hint" = "Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.";
+"watch_import_hint" = "Åbn en GPX- eller KML-fil i Organic Maps på iPhone, og vælg derefter dens liste her.";
 
 /* Apple Watch app: the time since the start of a navigation, as a workout shows it. */
-"watch_elapsed_time" = "Time";
+"watch_elapsed_time" = "Tid";
 
 /* Apple Watch app: the current heart rate during a navigation, measured by the watch's workout. */
-"watch_heart_rate" = "Heart rate";
+"watch_heart_rate" = "Puls";
 
 /* Apple Watch app: the steps taken since the start of a navigation. */
-"watch_steps" = "Steps";
+"watch_steps" = "Skridt";
 
 /* Apple Watch app: the active calories burned since the start of a navigation, as the watch's workouts call them. */
-"watch_active_energy" = "Active energy";
+"watch_active_energy" = "Aktiv energi";
 
 /* Apple Watch app: the average speed since the start of a navigation. */
-"watch_average_speed" = "Average speed";
+"watch_average_speed" = "Gennemsnitsfart";
 
 /* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them. */
-"watch_health_hint" = "Allow Organic Maps in the Health settings to see the heart rate, steps and energy.";
+"watch_health_hint" = "Giv Organic Maps adgang i indstillingerne for Sundhed for at se puls, skridt og energi.";
 
 /* Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. */
-"watch_stop_navigation_question" = "Stop navigation?";
+"watch_stop_navigation_question" = "Stop navigationen?";
 
 /* Apple Watch app: the title of the summary of a navigation stopped before the destination. */
-"watch_navigation_stopped" = "Navigation stopped";
+"watch_navigation_stopped" = "Navigation stoppet";
 
 /* Apple Watch app: a navigation control, as the Workout app's Water Lock: the screen ignores touches until the Digital Crown is turned. */
-"watch_water_lock" = "Lock";
+"watch_water_lock" = "Lås";
 
 /* Apple Watch app settings: ask before a navigation stops, as the Workout app's End Workout Confirmation. */
-"watch_stop_confirmation" = "Confirm stopping";
+"watch_stop_confirmation" = "Bekræft stop";
 
 /* Apple Watch app menu: the navigations done on the watch, each with its summary and charts, as the Fitness app lists workouts. */
-"watch_workouts" = "Workouts";
+"watch_workouts" = "Træninger";
 
 /* Apple Watch app: the name of a navigation without a destination name in the list of workouts. */
-"watch_workout" = "Workout";
+"watch_workout" = "Træning";
 
 /* Apple Watch app: the average time per kilometer or mile of a walk, in a navigation's summary. */
-"watch_average_pace" = "Average pace";
+"watch_average_pace" = "Gennemsnitstempo";
 
 /* Apple Watch app: the title of the speed chart in a navigation's summary. */
-"watch_speed" = "Speed";
+"watch_speed" = "Hastighed";
 
 /* Apple Watch app: the title of the elevation chart of the way done in a navigation's summary. */
-"watch_elevation" = "Elevation";
+"watch_elevation" = "Højde";
 
 /* Apple Watch app: the time of each kilometer or mile in a navigation's summary, as the Fitness app calls them. */
-"watch_splits" = "Splits";
+"watch_splits" = "Mellemtider";
 
 /* Apple Watch app: short, before the average heart rate over the heart rate chart, as "Avg. 120". */
-"watch_average" = "Avg.";
+"watch_average" = "Gns.";
 
 /* Apple Watch app: short, before the highest heart rate over the heart rate chart, as "Max. 160". */
-"watch_maximum" = "Max.";
+"watch_maximum" = "Maks.";
 
 /* Apple Watch app menu: starts a workout without a route, as the Workout app; the start is kept to go back there. */
-"watch_start_workout" = "Start workout";
+"watch_start_workout" = "Start træning";
 
 /* Apple Watch app: under the buttons that start a workout without a route. */
-"watch_start_workout_hint" = "The way is recorded, and the watch can lead you back to the start.";
+"watch_start_workout_hint" = "Din tur optages, og uret kan føre dig tilbage til start.";
 
 /* Apple Watch app: a workout control that leads back to where the workout started, as the Compass app's Backtrack. */
-"watch_back_to_start" = "Back to start";
+"watch_back_to_start" = "Tilbage til start";
 
 /* Apple Watch app: go back to the start along the way recorded since the start. */
-"watch_back_same_way" = "The way I came";
+"watch_back_same_way" = "Samme vej tilbage";
 
 /* Apple Watch app: go back to the start by the shortest route on the roads and paths. */
-"watch_back_by_route" = "Shortest route";
+"watch_back_by_route" = "Korteste rute";
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "Start";
