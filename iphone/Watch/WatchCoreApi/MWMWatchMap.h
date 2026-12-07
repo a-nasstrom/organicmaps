@@ -111,6 +111,11 @@ NS_SWIFT_SENDABLE
                    northEast:(CLLocationCoordinate2D)northEast
                       sizePx:(CGSize)sizePx NS_SWIFT_NAME(zoomToFit(southWest:northEast:sizePx:));
 
+/// How the next frames show the map: the direction at the top of the screen in degrees clockwise from
+/// the north (0 is north up), and the pixels below the middle of the screen where the center goes, to
+/// show more of the way ahead while navigating.
+- (void)setHeading:(double)heading centerOffsetPx:(CGFloat)centerOffsetPx;
+
 /// The point of the map under a point of a frame of `sizePx` pixels.
 - (CLLocationCoordinate2D)coordinateAtPoint:(CGPoint)pointPx
                                      center:(CLLocationCoordinate2D)center
@@ -134,7 +139,10 @@ NS_SWIFT_SENDABLE
 - (BOOL)renderPendingTile;
 
 /// Moves `center` by `deltaPx` screen pixels at `zoom`: dragging the map right moves the center left.
-- (CLLocationCoordinate2D)centerByDragging:(CLLocationCoordinate2D)center zoom:(double)zoom deltaPx:(CGPoint)deltaPx;
+- (CLLocationCoordinate2D)centerByDragging:(CLLocationCoordinate2D)center
+                                      zoom:(double)zoom
+                                   heading:(double)heading
+                                   deltaPx:(CGPoint)deltaPx;
 
 @end
 

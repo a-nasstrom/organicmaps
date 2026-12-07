@@ -268,7 +268,7 @@ final class MapModel: NSObject, ObservableObject {
   func drag(by translation: CGSize) {
     guard let map else { return }
     isFollowing = false
-    center = map.center(byDragging: center, zoom: zoom,
+    center = map.center(byDragging: center, zoom: zoom, heading: navigationView.heading,
                         deltaPx: CGPoint(x: translation.width * scale, y: translation.height * scale))
     requestRender()
   }
@@ -542,6 +542,29 @@ final class MapModel: NSObject, ObservableObject {
 
   // MARK: - Rendering
 
+  /// While navigating and following the position, the map turns with the user, as the phone's and
+  /// outdoor apps' navigation do, and the position sits low to show more of the way ahead; north up
+  /// otherwise.
+  private var navigationView: (heading: Double, centerOffsetPx: CGFloat) {
+    guard isNavigating, isFollowing else { return (0, 0) }
+    // Below the middle, above the panel of what is left.
+    let offsetShare = 0.15
+    return (mapHeading, sizePx.height * offsetShare)
+  }
+
+  /// The heading of the map while navigating; changes of a few degrees are not drawn.
+  private var mapHeading = 0.0
+
+  private func updateMapHeading() {
+    let minChange = 5.0
+    let target = bearing
+    guard target >= 0 else { return }
+    let diff = abs((target - mapHeading + 540).truncatingRemainder(dividingBy: 360) - 180)
+    if diff >= minChange {
+      mapHeading = target
+    }
+  }
+
   /// Where the arrow of the position points, as on the phone: the course when moving, the compass
   /// otherwise; negative when neither is known.
   private var bearing: Double {
@@ -561,8 +584,10 @@ final class MapModel: NSObject, ObservableObject {
     }
     isRendering = true
     let center = center, zoom = zoom, sizePx = sizePx, location = myLocation, core = core, bearing = bearing
+    let view = navigationView
     queue.async { [weak self] in
       guard let map = core.map else { return }
+      map.setHeading(view.heading, centerOffsetPx: view.centerOffsetPx)
       if let location {
         map.setMyPosition(location.coordinate, accuracy: location.horizontalAccuracy, bearing: bearing, visible: true)
       } else {
@@ -601,6 +626,7 @@ final class MapModel: NSObject, ObservableObject {
   private func didUpdate(_ location: CLLocation) {
     let isFirst = myLocation == nil
     myLocation = location
+    updateMapHeading()
     onLocation?(location)
     if appearance == .auto, Date.now.timeIntervalSince(lastAppearanceCheck) > Constants.appearanceCheckInterval {
       lastAppearanceCheck = .now
@@ -639,6 +665,7 @@ extension MapModel: CLLocationManagerDelegate {
         return
       }
       self.heading = heading
+      self.updateMapHeading()
       self.requestRender()
     }
   }

@@ -92,6 +92,8 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) MWMWatchTurnNotice notice;
 /// Of the route passed, from 0 to 1.
 @property(nonatomic, readonly) double completion;
+/// Off the route: how far it is.
+@property(nonatomic, readonly) double distanceToRouteMeters;
 @property(nonatomic, readonly) double distanceToEndMeters;
 @property(nonatomic, readonly) double timeToEndSeconds;
 @end

@@ -14,6 +14,15 @@ final class Navigator: ObservableObject {
     case navigating
   }
 
+  /// What the user did, as outdoor apps sum a tour up at its end.
+  struct Arrival: Identifiable {
+    let id = UUID()
+    var name: String
+    var distanceMeters: Double
+    var duration: TimeInterval
+    var ascentMeters: Int?
+  }
+
   struct Destination: Equatable {
     var name: String
     var coordinate: CLLocationCoordinate2D
@@ -41,6 +50,10 @@ final class Navigator: ObservableObject {
   /// Heights along the route, when the maps have them.
   @Published private(set) var elevation: WatchElevation?
   @Published private(set) var details: WatchNavigationDetails?
+  /// A new route is being built from the user's position after leaving the route.
+  @Published private(set) var isRerouting = false
+  /// The summary of a route just finished, shown until dismissed.
+  @Published var arrival: Arrival?
   /// The localization key of the last failure.
   @Published var errorKey: String?
 
@@ -51,6 +64,10 @@ final class Navigator: ObservableObject {
   private var isFollowingTrack = false
   private var lastRebuild = Date.distantPast
   private var isUpdating = false
+  private var lastLocation: CLLocation?
+  private var startDate = Date()
+  /// The length of the route at the start, for the summary.
+  private var startDistance = 0.0
   private let logger = Logger(subsystem: "app.organicmaps.watch", category: "route")
 
   /// Called when the map loads and when its maps change.
@@ -136,7 +153,13 @@ final class Navigator: ObservableObject {
   func start() {
     guard phase == .preview, let destination else { return }
     phase = .navigating
+    startDate = .now
+    startDistance = distanceMeters
     workout.start(for: destination.type)
+    // The first instruction right away, not at the next position.
+    if let lastLocation {
+      update(lastLocation)
+    }
   }
 
   func cancel() {
@@ -149,9 +172,11 @@ final class Navigator: ObservableObject {
     route = nil
     elevation = nil
     details = nil
+    isRerouting = false
   }
 
   func update(_ location: CLLocation) {
+    lastLocation = location
     guard phase == .navigating, let router, !isUpdating else { return }
     isUpdating = true
     queue.async {
@@ -195,6 +220,8 @@ final class Navigator: ObservableObject {
   private func didUpdate(_ state: WatchNavigationState, location: CLLocation) {
     if state.finished {
       WKInterfaceDevice.current().play(.success)
+      arrival = Arrival(name: destination?.name ?? "", distanceMeters: startDistance,
+                        duration: Date.now.timeIntervalSince(startDate), ascentMeters: elevation?.ascent)
       cancel()
       return
     }
@@ -209,7 +236,10 @@ final class Navigator: ObservableObject {
                                      remainingDistance: WatchDistance(value: state.distanceToEndMeters, unit: .meters),
                                      remainingTimeSeconds: Int(state.timeToEndSeconds),
                                      thenTurn: WatchTurn(rawValue: state.thenTurn).flatMap { $0 == .none ? nil : $0 },
-                                     completion: state.completion)
+                                     completion: state.completion,
+                                     distanceToRoute: state.onRoute
+                                       ? nil : WatchDistance(value: state.distanceToRouteMeters, unit: .meters),
+                                     remainingAscent: remainingAscent(distanceToEnd: state.distanceToEndMeters))
     distanceMeters = state.distanceToEndMeters
     timeSeconds = state.timeToEndSeconds
     let now = Date()
@@ -220,14 +250,36 @@ final class Navigator: ObservableObject {
     }
   }
 
-  /// Taps on the wrist before a turn, as the phone speaks: a light one some hundreds of meters before, the
-  /// one of the turn's side at the turn.
+  /// The climbing left on the route, by its elevation chart, counted as its total: changes under 5 m are
+  /// noise.
+  private func remainingAscent(distanceToEnd: Double) -> Int? {
+    guard let elevation, let total = elevation.distances.last?.doubleValue else { return nil }
+    let threshold = 5.0
+    let passed = total - distanceToEnd
+    var ascent = 0.0
+    var reference: Double?
+    for (distance, altitude) in zip(elevation.distances, elevation.altitudes) where distance.doubleValue >= passed {
+      let height = altitude.doubleValue
+      guard let ref = reference else {
+        reference = height
+        continue
+      }
+      if abs(height - ref) > threshold {
+        ascent += max(height - ref, 0)
+        reference = height
+      }
+    }
+    return Int(ascent.rounded())
+  }
+
   /// The taps before turns, instead of the phone's voice instructions.
   static let turnHapticsKey = "WatchTurnHaptics"
   static var turnHaptics: Bool {
     UserDefaults.standard.object(forKey: turnHapticsKey) as? Bool ?? true
   }
 
+  /// Taps on the wrist before a turn, as the phone speaks: a light one some hundreds of meters before, the
+  /// one of the turn's side at the turn.
   private func playNotice(_ notice: WatchTurnNotice, turn: WatchTurn) {
     guard Self.turnHaptics else { return }
     let device = WKInterfaceDevice.current()
@@ -250,12 +302,18 @@ final class Navigator: ObservableObject {
   private func rebuild(to destination: Destination, from location: CLLocation) {
     guard let router else { return }
     let start = location.coordinate
+    isRerouting = true
     queue.async {
       let result = router.buildRoute(from: start, to: destination.coordinate, type: destination.type)
-      let latLons = router.routeLatLons
+      let route = Route(latLons: router.routeLatLons, distance: router.routeDistanceMeters,
+                        time: router.routeTimeSeconds, elevation: router.routeElevation)
       DispatchQueue.main.async {
-        guard self.phase == .navigating, result == .success, let latLons else { return }
+        guard self.phase == .navigating else { return }
+        self.isRerouting = false
+        guard result == .success, let latLons = route.latLons else { return }
         self.route = WatchPolyline(coordinates: latLons)
+        self.elevation = route.elevation
+        self.update(location)
       }
     }
   }

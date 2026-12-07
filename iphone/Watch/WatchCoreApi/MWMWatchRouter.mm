@@ -248,6 +248,7 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
     _nextStreet = @(state.m_nextStreet.c_str());
     _thenTurn = pedestrian ? ToWatchTurn(state.m_thenPedestrianTurn) : ToWatchTurn(state.m_thenTurn);
     _completion = state.m_completion;
+    _distanceToRouteMeters = state.m_distanceToRouteMeters;
     switch (state.m_notice)
     {
     case wearable::RouteFollower::Notice::None: _notice = MWMWatchTurnNoticeNone; break;

@@ -137,6 +137,8 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   m2::PointD _myPosition;
   double _myAccuracy;
   double _myBearing;
+  double _headingDegrees;
+  CGFloat _centerOffsetPx;
   BOOL _myPositionVisible;
 }
 
@@ -376,8 +378,18 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 
 - (wearable::Viewport)viewportWithCenter:(CLLocationCoordinate2D)center zoom:(double)zoom sizePx:(CGSize)sizePx
 {
-  return {mercator::FromLatLon(center.latitude, center.longitude), wearable::WearableFramework::ClampZoom(zoom),
-          static_cast<uint32_t>(sizePx.width), static_cast<uint32_t>(sizePx.height)};
+  wearable::Viewport viewport{mercator::FromLatLon(center.latitude, center.longitude),
+                              wearable::WearableFramework::ClampZoom(zoom), static_cast<uint32_t>(sizePx.width),
+                              static_cast<uint32_t>(sizePx.height)};
+  viewport.m_heading = _headingDegrees * M_PI / 180;
+  viewport.m_centerOffsetPx = static_cast<float>(_centerOffsetPx);
+  return viewport;
+}
+
+- (void)setHeading:(double)heading centerOffsetPx:(CGFloat)centerOffsetPx
+{
+  _headingDegrees = heading;
+  _centerOffsetPx = centerOffsetPx;
 }
 
 - (CGImageRef)tileImage:(cpu_render::TileKey const &)key
@@ -426,7 +438,13 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   CGContextFillRect(context, CGRectMake(0, 0, sizePx.width, sizePx.height));
   CGContextSetInterpolationQuality(context, kCGInterpolationMedium);
 
-  m2::PointF const screenCenter(sizePx.width / 2, sizePx.height / 2);
+  // Tiles go to their north-up square, turned by the heading around the center's point on the screen.
+  wearable::TileSpace const space = wearable::WearableFramework::GetTileSpace(viewport);
+  m2::PointF const screenCenter(space.m_viewport.m_widthPx / 2.0f, space.m_viewport.m_heightPx / 2.0f);
+  CGContextSaveGState(context);
+  CGContextTranslateCTM(context, space.m_anchor.x, space.m_anchor.y);
+  CGContextRotateCTM(context, -space.m_heading);
+  CGContextTranslateCTM(context, -screenCenter.x, -screenCenter.y);
   _pendingTiles.clear();
   for (auto const & tile : tiles)
   {
@@ -441,6 +459,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
     CGFloat const x0 = std::round(r.minX()), y0 = std::round(r.minY());
     DrawImage(context, image, CGRectMake(x0, y0, std::round(r.maxX()) - x0, std::round(r.maxY()) - y0));
   }
+  CGContextRestoreGState(context);
   auto const distance = [&](cpu_render::TileKey const & key)
   {
     auto const it = std::find_if(tiles.begin(), tiles.end(), [&](auto const & t) { return t.m_key == key; });
@@ -486,7 +505,8 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   // The arrow of the phone's position pointing where the user goes or looks, with a white outline.
   CGFloat const size = radius * 1.5;
   CGPoint const shape[] = {{0, -size}, {size * 0.75, size * 0.8}, {0, size * 0.35}, {-size * 0.75, size * 0.8}};
-  CGFloat const angle = _myBearing * M_PI / 180;
+  // The arrow turns with the map.
+  CGFloat const angle = _myBearing * M_PI / 180 - viewport.m_heading;
   CGAffineTransform const transform =
       CGAffineTransformRotate(CGAffineTransformMakeTranslation(center.x, center.y), angle);
   CGMutablePathRef const path = CGPathCreateMutable();
@@ -529,9 +549,14 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return YES;
 }
 
-- (CLLocationCoordinate2D)centerByDragging:(CLLocationCoordinate2D)center zoom:(double)zoom deltaPx:(CGPoint)deltaPx
+- (CLLocationCoordinate2D)centerByDragging:(CLLocationCoordinate2D)center
+                                      zoom:(double)zoom
+                                   heading:(double)heading
+                                   deltaPx:(CGPoint)deltaPx
 {
-  wearable::Viewport const viewport = [self viewportWithCenter:center zoom:zoom sizePx:CGSizeZero];
+  wearable::Viewport viewport{mercator::FromLatLon(center.latitude, center.longitude),
+                              wearable::WearableFramework::ClampZoom(zoom), 0, 0};
+  viewport.m_heading = heading * M_PI / 180;
   m2::PointD moved =
       _framework->FromScreen(viewport, m2::PointF(static_cast<float>(-deltaPx.x), static_cast<float>(-deltaPx.y)));
   mercator::ClampPoint(moved);

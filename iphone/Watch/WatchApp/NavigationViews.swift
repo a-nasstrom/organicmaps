@@ -49,6 +49,86 @@ struct TurnPanel: View {
   }
 }
 
+/// A state of the navigation instead of the next turn: off the route, recalculating.
+struct StatusPanel: View {
+  let text: String
+  let systemImage: String?
+  let color: Color
+
+  var body: some View {
+    HStack(spacing: 8) {
+      if let systemImage {
+        Image(systemName: systemImage)
+      } else {
+        ProgressView()
+          .frame(width: 20, height: 20)
+      }
+      Text(text)
+        .font(.headline)
+        .lineLimit(2)
+        .minimumScaleFactor(0.7)
+      Spacer(minLength: 0)
+    }
+    .foregroundStyle(.white)
+    .padding(.horizontal, 10)
+    .padding(.vertical, 8)
+    .background(color, in: RoundedRectangle(cornerRadius: 14))
+  }
+}
+
+/// The route being planned, in the middle of the map, so that the wait is visible; cancel stops it.
+struct PlanningPanel: View {
+  @EnvironmentObject private var navigator: Navigator
+
+  var body: some View {
+    VStack(spacing: 8) {
+      ProgressView()
+      Text(L("watch_route_calculating"))
+        .font(.headline)
+        .multilineTextAlignment(.center)
+      if let name = navigator.destination?.name, !name.isEmpty {
+        Text(name)
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+          .lineLimit(2)
+          .multilineTextAlignment(.center)
+      }
+      Button(L("cancel"), role: .cancel, action: navigator.cancel)
+    }
+    .padding(12)
+    .background(.black.opacity(0.85), in: RoundedRectangle(cornerRadius: 16))
+    .padding(.horizontal, 10)
+  }
+}
+
+/// The end of a route, as outdoor apps sum a tour up: what was done.
+struct ArrivalScreen: View {
+  let arrival: Navigator.Arrival
+
+  var body: some View {
+    List {
+      Section {
+        VStack(alignment: .leading, spacing: 4) {
+          Label(L("trip_finished"), systemImage: "flag.checkered")
+            .font(.headline)
+            .foregroundStyle(.green)
+          if !arrival.name.isEmpty {
+            Text(arrival.name)
+              .font(.footnote)
+          }
+        }
+      }
+      Section {
+        Label(WatchDistance(value: arrival.distanceMeters, unit: .meters).formatted, systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+        Label(Duration.seconds(arrival.duration).formattedForRoute, systemImage: "clock")
+        if let ascent = arrival.ascentMeters {
+          Label(Measurement.altitude(ascent), systemImage: "arrow.up.right")
+        }
+      }
+    }
+  }
+}
+
 /// What is left of the route, as at the bottom of the phone's navigation screen.
 struct RemainingView: View {
   let details: WatchNavigationDetails
@@ -64,10 +144,16 @@ struct RemainingView: View {
             .foregroundStyle(.secondary)
         }
       }
-      if let distance = details.remainingDistance {
-        Text(distance.formatted)
-          .font(.caption2)
+      HStack(spacing: 6) {
+        if let distance = details.remainingDistance {
+          Text(distance.formatted)
+        }
+        // The climbing left, as outdoor apps show it.
+        if let ascent = details.remainingAscent, ascent > 0 {
+          Text("↗ \(Measurement.altitude(ascent))")
+        }
       }
+      .font(.caption2)
       if let completion = details.completion {
         // Thinner than the system progress bar.
         Capsule()

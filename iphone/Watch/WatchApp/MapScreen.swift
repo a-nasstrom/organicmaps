@@ -111,14 +111,29 @@ struct MapScreen: View {
       }
     }
     .overlay(alignment: .top) {
-      // Off the route the next turn is not the one to take.
-      if let details = navigationDetails, details.distanceToTurn != nil {
-        TurnPanel(details: details)
-          // Below the menu button and the clock.
-          .padding(.horizontal, 4)
-          .padding(.top, 54)
-          .ignoresSafeArea()
+      Group {
+        if navigator.isRerouting {
+          StatusPanel(text: L("watch_rerouting"), systemImage: nil, color: .orange)
+        } else if let details = navigationDetails, let distance = details.distanceToRoute {
+          // Off the route the next turn is not the one to take: the way back instead.
+          StatusPanel(text: "\(L("watch_off_route")) · \(distance.formatted)",
+                      systemImage: "exclamationmark.triangle.fill", color: .red)
+        } else if let details = navigationDetails, details.distanceToTurn != nil {
+          TurnPanel(details: details)
+        }
       }
+      // Below the menu button and the clock.
+      .padding(.horizontal, 4)
+      .padding(.top, 54)
+      .ignoresSafeArea()
+    }
+    .overlay {
+      if navigator.phase == .building {
+        PlanningPanel()
+      }
+    }
+    .sheet(item: $navigator.arrival) { arrival in
+      ArrivalScreen(arrival: arrival)
     }
     .toolbar {
       ToolbarItem(placement: .topBarLeading) {

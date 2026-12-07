@@ -286,10 +286,10 @@ final class AppModel: ObservableObject {
 
   /// Guidance along the trail from its end nearer to the user.
   func follow(_ trail: WatchTrail, type: WatchRouteType) async {
-    let lines = await navigator.lines(of: trail)
-    map.highlight(trail: lines, argb: trail.argb)
+    // The map and the progress of planning at once; the trail is drawn when its lines are read.
     path.removeAll()
     navigator.follow(trail: trail, type: type, from: map.myLocation)
+    await highlight(trail)
   }
 
   func follow(_ track: WatchBookmarks.Track, type: WatchRouteType) {

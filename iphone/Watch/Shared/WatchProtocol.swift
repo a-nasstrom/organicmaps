@@ -140,6 +140,10 @@ struct WatchNavigationDetails: Codable, Equatable {
   var thenTurn: WatchTurn?
   /// Of the route passed, from 0 to 1.
   var completion: Double?
+  /// Off the route: how far it is.
+  var distanceToRoute: WatchDistance?
+  /// The climbing left, in meters.
+  var remainingAscent: Int?
 }
 
 /// A map downloaded on the phone.
