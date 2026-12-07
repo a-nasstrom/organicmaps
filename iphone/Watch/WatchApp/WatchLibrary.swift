@@ -112,6 +112,47 @@ final class WatchLibrary: ObservableObject {
     UserDefaults.standard.set(hidden, forKey: Constants.hiddenCollectionsKey)
   }
 
+  /// Bookmarks and tracks saved on the watch, as the phone's default list.
+  static let myPlacesId: UInt64 = 0x4F4D_5741_5443_4800
+
+  /// The phone's color of new bookmarks and of recorded tracks.
+  private static let bookmarkColor: UInt32 = 0xFFE5_1B23
+  private static let trackColor: UInt32 = 0xFFFF_9800
+
+  private var myPlaces: WatchBookmarks {
+    collections.first { $0.id == Self.myPlacesId }?.bookmarks
+      ?? WatchBookmarks(categoryId: Self.myPlacesId, name: L("core_my_places"), bookmarks: [], tracks: [])
+  }
+
+  /// Saved on the watch, as the phone's "Save" of a place.
+  func isSaved(_ latitude: Double, _ longitude: Double) -> Bool {
+    myPlaces.bookmarks.contains { Self.isSame($0, latitude, longitude) }
+  }
+
+  func save(name: String, latitude: Double, longitude: Double) {
+    var places = myPlaces
+    places.bookmarks.append(.init(name: name, latitude: latitude, longitude: longitude, color: Self.bookmarkColor))
+    add(places)
+  }
+
+  func unsave(_ latitude: Double, _ longitude: Double) {
+    var places = myPlaces
+    places.bookmarks.removeAll { Self.isSame($0, latitude, longitude) }
+    add(places)
+  }
+
+  /// A recorded way, as the phone saves a track recording.
+  func save(track: WatchPolyline, name: String) {
+    var places = myPlaces
+    places.tracks.append(.init(name: name, color: Self.trackColor, parts: [track]))
+    add(places)
+  }
+
+  private static func isSame(_ bookmark: WatchBookmarks.Bookmark, _ latitude: Double, _ longitude: Double) -> Bool {
+    let epsilon = 1e-6
+    return abs(bookmark.latitude - latitude) < epsilon && abs(bookmark.longitude - longitude) < epsilon
+  }
+
   private func url(of id: UInt64) -> URL {
     bookmarksDirectory.appendingPathComponent("\(id).plist")
   }

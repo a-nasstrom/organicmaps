@@ -131,7 +131,8 @@ struct WorkoutPanel: View {
   }
 }
 
-/// Starts a workout without a route, as the Workout app: walk, ride or drive; its start is kept to go back.
+/// Records the way without a route, as the phone's track recording, measured as a workout: walk, ride or
+/// drive; its start is kept to go back, and at the end the way may be saved as a track.
 struct StartWorkoutScreen: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
@@ -149,7 +150,7 @@ struct StartWorkoutScreen: View {
         .foregroundStyle(.secondary)
         .listRowBackground(Color.clear)
     }
-    .navigationTitle(L("watch_start_workout"))
+    .navigationTitle(L("start_track_recording"))
   }
 }
 
@@ -251,66 +252,35 @@ struct RoutePreview: View {
   }
 }
 
-/// The route before the start, as the phone's route preview: time, length, arrival and heights.
+/// The route before the start, as the phone's route planning: the way of travel, time, length and heights,
+/// the points from the start through the stops to the finish, and the start of the guidance.
 struct RouteOverviewScreen: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
+  @State private var isAskingStart = false
 
   var body: some View {
     List {
       Section {
-        VStack(alignment: .leading, spacing: 2) {
-          Text(Duration.seconds(navigator.timeSeconds).formattedForRoute)
-            .font(.title3.weight(.semibold))
-          HStack(spacing: 4) {
-            Text(WatchDistance(value: navigator.distanceMeters, unit: .meters).formatted)
-            Text("•")
-            Text(Date.now.addingTimeInterval(navigator.timeSeconds), style: .time)
-          }
-          .font(.footnote)
-          .foregroundStyle(.secondary)
-        }
+        TypePicker(selected: navigator.destination?.type ?? navigator.preferredType) { navigator.setType($0) }
       }
-      // As the phone's route points: the stops in their order, each removed by a swipe.
-      if !navigator.stops.isEmpty {
-        Section {
-          ForEach(Array(navigator.stops.enumerated()), id: \.element.id) { index, stop in
-            Label {
-              Text(stop.name)
-                .lineLimit(2)
-            } icon: {
-              Text("\(index + 1)")
-                .font(.footnote.weight(.bold))
-                .frame(width: 22, height: 22)
-                .background(.orange, in: Circle())
-            }
-            .swipeActions {
-              Button(role: .destructive) {
-                navigator.removeStop(stop)
-              } label: {
-                Label(L("placepage_remove_stop"), systemImage: "minus.circle")
-              }
-            }
-          }
-          Label(navigator.destination?.name ?? "", systemImage: "flag.checkered")
-            .lineLimit(2)
-        }
+      .listRowBackground(Color.clear)
+      Section {
+        summary
       }
-      if let elevation = navigator.elevation {
+      Section {
+        points
+      }
+      if navigator.phase == .preview, let elevation = navigator.elevation {
         Section {
           ElevationView(elevation: elevation)
         }
       }
       Section {
-        Button(L("p2p_start")) {
-          app.path.removeAll()
-          navigator.start()
-        }
-        .foregroundStyle(.green)
-        // As the phone's reverse button for a trail.
-        if navigator.canReverse {
+        // As the phone's reverse button.
+        if navigator.canReverse || navigator.canSwap {
           Button {
-            navigator.reverse()
+            navigator.canSwap ? navigator.swapStartAndFinish() : navigator.reverse()
           } label: {
             Label(L("reverse_route"), systemImage: "arrow.up.arrow.down")
           }
@@ -321,7 +291,150 @@ struct RouteOverviewScreen: View {
         }
       }
     }
-    .navigationTitle(navigator.destination?.name ?? "")
+    .navigationTitle(navigator.destination?.name ?? L("p2p_from_here"))
+    // Always in sight, as the phone's button under its route planning.
+    .toolbar {
+      ToolbarItem(placement: .bottomBar) {
+        if navigator.phase == .preview {
+          Button(L("p2p_start")) {
+            if navigator.startPoint == nil {
+              app.path.removeAll()
+              navigator.start()
+            } else {
+              isAskingStart = true
+            }
+          }
+          .tint(.green)
+        }
+      }
+    }
+    // As the phone, guidance goes from the user's position only.
+    .confirmationDialog(L("p2p_only_from_current"), isPresented: $isAskingStart, titleVisibility: .visible) {
+      Button(L("p2p_start")) {
+        app.path.removeAll()
+        navigator.startFromMyPosition()
+      }
+      Button(L("cancel"), role: .cancel) {}
+    } message: {
+      Text(L("p2p_reroute_from_current"))
+    }
+    .onChange(of: navigator.phase) { _, phase in
+      // Closed when the route is dropped, as after a failure without a start chosen.
+      if phase == .idle, navigator.startPoint == nil, app.path.last == .routeOverview {
+        app.path.removeAll()
+      }
+    }
+  }
+
+  @ViewBuilder
+  private var summary: some View {
+    switch navigator.phase {
+    case .building:
+      HStack {
+        ProgressView()
+          .frame(width: 24)
+        Text(L("watch_route_calculating"))
+          .foregroundStyle(.secondary)
+      }
+    case .preview, .navigating:
+      VStack(alignment: .leading, spacing: 2) {
+        HStack(spacing: 4) {
+          Text(Duration.seconds(navigator.timeSeconds).formattedForRoute)
+            .font(.title3.weight(.semibold))
+          Text("• " + WatchDistance(value: navigator.distanceMeters, unit: .meters).formatted)
+            .foregroundStyle(.secondary)
+        }
+        Text(Date.now.addingTimeInterval(navigator.timeSeconds), style: .time)
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+      }
+    case .idle:
+      // A start chosen, the finish not yet: it is chosen on the map, as on the phone.
+      Label(L("choose_destination"), systemImage: "map")
+        .foregroundStyle(.secondary)
+    }
+  }
+
+  /// As the phone's route points: the start, the stops in their order, the finish; each but the user's
+  /// position removed with its button.
+  @ViewBuilder
+  private var points: some View {
+    HStack {
+      Label(navigator.startPoint?.name ?? L("p2p_your_location"),
+            systemImage: navigator.startPoint == nil ? "location.fill" : "a.circle.fill")
+        .lineLimit(2)
+      if navigator.startPoint != nil {
+        Spacer(minLength: 0)
+        removeButton { navigator.setStart(nil) }
+      }
+    }
+    ForEach(Array(navigator.stops.enumerated()), id: \.element.id) { index, stop in
+      HStack {
+        Label {
+          Text(stop.name)
+            .lineLimit(2)
+        } icon: {
+          Text("\(index + 1)")
+            .font(.footnote.weight(.bold))
+            .frame(width: 22, height: 22)
+            .background(.orange, in: Circle())
+        }
+        Spacer(minLength: 0)
+        removeButton { navigator.removeStop(stop) }
+      }
+    }
+    if let destination = navigator.destination {
+      HStack {
+        Label(destination.name, systemImage: "flag.checkered")
+          .lineLimit(2)
+        Spacer(minLength: 0)
+        removeButton {
+          app.path.removeAll()
+          navigator.cancel()
+        }
+      }
+    } else {
+      Button {
+        // The finish is chosen on the map.
+        app.path.removeAll()
+      } label: {
+        Label(L("choose_destination"), systemImage: "flag.checkered")
+          .foregroundStyle(.secondary)
+      }
+    }
+  }
+
+  private func removeButton(_ action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Image(systemName: "xmark")
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+    }
+    .buttonStyle(.plain)
+  }
+}
+
+/// The ways of travel the watch routes, as the phone's tabs over its route planning.
+struct TypePicker: View {
+  let selected: WatchRouteType
+  let action: (WatchRouteType) -> Void
+
+  var body: some View {
+    HStack(spacing: 4) {
+      ForEach([WatchRouteType.pedestrian, .bicycle, .car], id: \.self) { type in
+        Button {
+          action(type)
+        } label: {
+          Image(systemName: type.systemImage)
+            .frame(maxWidth: .infinity, minHeight: 32)
+            .foregroundStyle(type == selected ? Color.blue : .secondary)
+            .background(type == selected ? Color.white.opacity(0.2) : Color.clear, in: Capsule())
+        }
+        .buttonStyle(.plain)
+      }
+    }
+    .padding(3)
+    .background(Color.white.opacity(0.08), in: Capsule())
   }
 }
 
@@ -653,10 +766,16 @@ struct StopNavigationButton<Label: View>: View {
         stop()
       }
     }
-    .confirmationDialog(L("watch_stop_navigation_question"), isPresented: $isAsking, titleVisibility: .visible) {
+    .confirmationDialog(L(isRecording ? "stop_track_recording" : "watch_stop_navigation_question"),
+                        isPresented: $isAsking, titleVisibility: .visible) {
       Button(L("navigation_stop_button"), role: .destructive, action: stop)
       Button(L("cancel"), role: .cancel) {}
     }
+  }
+
+  /// A track recording without a route to follow.
+  private var isRecording: Bool {
+    navigator.phase == .idle && navigator.activity?.isRecording == true
   }
 
   private func stop() {

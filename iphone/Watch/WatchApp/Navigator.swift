@@ -20,6 +20,8 @@ final class Navigator: ObservableObject {
     var type: WatchRouteType
     /// Where it started, to go back there; set at the first position when unknown at the start.
     var startCoordinate: CLLocationCoordinate2D?
+    /// Started without a route, as the phone's track recording: its way may be saved as a track.
+    var isRecording = false
   }
 
   /// A point the route goes through before its finish, as the phone's intermediate points.
@@ -48,6 +50,18 @@ final class Navigator: ObservableObject {
     static let rebuildInterval: TimeInterval = 10
     /// Trails nearby are searched this far.
     static let trailsRadius = 5000.0
+    static let routeTypeKey = "WatchRouteType"
+  }
+
+  /// The way of travel of the last route, for the next one.
+  var preferredType: WatchRouteType {
+    WatchRouteType(rawValue: UserDefaults.standard.integer(forKey: Constants.routeTypeKey)) ?? .pedestrian
+  }
+
+  /// Where the planned route starts from: the chosen point, or the user's position.
+  private var planningStart: CLLocation? {
+    guard phase != .navigating, let startPoint else { return lastLocation }
+    return CLLocation(latitude: startPoint.coordinate.latitude, longitude: startPoint.coordinate.longitude)
   }
 
   @Published private(set) var phase = Phase.idle
@@ -56,6 +70,8 @@ final class Navigator: ObservableObject {
   @Published private(set) var destination: Destination?
   /// The stops not passed yet, in their order.
   @Published private(set) var stops: [Stop] = []
+  /// Where the planned route starts when not at the user's position, as the phone's "Route from".
+  @Published private(set) var startPoint: Stop?
   @Published private(set) var route: WatchPolyline?
   @Published private(set) var distanceMeters = 0.0
   @Published private(set) var timeSeconds = 0.0
@@ -66,6 +82,8 @@ final class Navigator: ObservableObject {
   @Published private(set) var isRerouting = false
   /// The summary of a navigation just ended, shown until dismissed.
   @Published var arrival: WorkoutSummary?
+  /// The summary of a track recording just ended, to save its way as a track.
+  @Published var recording: WorkoutSummary?
   /// The navigations done, newest first; nil while they are read.
   @Published private(set) var history: [WorkoutSummary]?
   /// The localization key of the last failure.
@@ -115,6 +133,7 @@ final class Navigator: ObservableObject {
     lastTrail = nil
     lastTrack = nil
     let wasNavigating = phase == .navigating
+    UserDefaults.standard.set(destination.type.rawValue, forKey: Constants.routeTypeKey)
     let points = stops.map { CLLocation(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) }
     build(destination, isTrack: false, from: location) { router, start in
       router.buildRoute(from: start, via: points, to: destination.coordinate, type: destination.type)
@@ -133,17 +152,62 @@ final class Navigator: ObservableObject {
   /// The stop goes after the others, before the finish, as the phone's "Add stop".
   func addStop(name: String, coordinate: CLLocationCoordinate2D) {
     guard canAddStop, let destination else { return }
-    build(to: destination, from: lastLocation, stops: stops + [Stop(name: name, coordinate: coordinate)])
+    build(to: destination, from: planningStart, stops: stops + [Stop(name: name, coordinate: coordinate)])
   }
 
   func removeStop(_ stop: Stop) {
     guard canAddStop, let destination else { return }
-    build(to: destination, from: lastLocation, stops: stops.filter { $0 != stop })
+    build(to: destination, from: planningStart, stops: stops.filter { $0 != stop })
   }
 
   /// The finish moves there and the stops stay, as the phone's "Route to" with a route.
   func changeDestination(to destination: Destination) {
-    build(to: destination, from: lastLocation, stops: canAddStop ? stops : [])
+    build(to: destination, from: planningStart, stops: canAddStop ? stops : [])
+  }
+
+  /// The route is planned from the point, as the phone's "Route from"; nil plans it from the user again.
+  /// Without a finish yet, the point waits for one.
+  func setStart(_ point: Stop?) {
+    guard phase != .navigating else { return }
+    startPoint = point
+    if let destination, phase == .preview || phase == .building, !isFollowingTrack {
+      build(to: destination, from: planningStart, stops: stops)
+    }
+  }
+
+  /// The planned route for another way of travel, as the phone's tabs of route types.
+  func setType(_ type: WatchRouteType) {
+    guard var destination, destination.type != type, phase == .preview || phase == .building else { return }
+    UserDefaults.standard.set(type.rawValue, forKey: Constants.routeTypeKey)
+    if let lastTrack {
+      follow(track: lastTrack.parts, name: lastTrack.name, type: type, from: planningStart)
+    } else if let lastTrail {
+      follow(trail: lastTrail.trail, type: type, from: planningStart, entry: lastTrail.entry,
+             reverse: lastTrail.reverse)
+    } else {
+      destination.type = type
+      build(to: destination, from: planningStart, stops: stops)
+    }
+  }
+
+  /// A route of points from a chosen start goes the other way, as the phone's swap button.
+  var canSwap: Bool {
+    startPoint != nil && !isFollowingTrack && destination != nil && phase == .preview
+  }
+
+  func swapStartAndFinish() {
+    guard canSwap, let startPoint, let destination else { return }
+    self.startPoint = Stop(name: destination.name, coordinate: destination.coordinate)
+    build(to: Destination(name: startPoint.name, coordinate: startPoint.coordinate, type: destination.type),
+          from: planningStart, stops: stops.reversed())
+  }
+
+  /// Guidance goes from the user's position only: the planned route is built again from there and starts.
+  func startFromMyPosition() {
+    guard let destination else { return }
+    startPoint = nil
+    build(to: destination, from: lastLocation, stops: stops)
+    startsWhenBuilt = phase == .building
   }
 
   /// Guidance along a track as the phone gives it: an approach to its first point, then hints where it bends.
@@ -189,11 +253,11 @@ final class Navigator: ObservableObject {
     guard let destination, phase == .preview else { return }
     if let lastTrack {
       follow(track: lastTrack.parts.reversed().map { WatchPolyline(latLons: $0.latLons.reversed()) },
-             name: lastTrack.name, type: destination.type, from: lastLocation)
+             name: lastTrack.name, type: destination.type, from: planningStart)
       return
     }
     guard let lastTrail else { return }
-    follow(trail: lastTrail.trail, type: destination.type, from: lastLocation, entry: lastTrail.entry,
+    follow(trail: lastTrail.trail, type: destination.type, from: planningStart, entry: lastTrail.entry,
            reverse: !lastTrail.reverse)
   }
 
@@ -204,7 +268,7 @@ final class Navigator: ObservableObject {
       errorKey = "current_location_unknown_error_title"
       return
     }
-    cancel()
+    dropRoute()
     self.destination = destination
     isFollowingTrack = isTrack
     phase = .building
@@ -259,7 +323,7 @@ final class Navigator: ObservableObject {
   }
 
   func start() {
-    guard phase == .preview, let destination else { return }
+    guard phase == .preview, startPoint == nil, let destination else { return }
     phase = .navigating
     // A route taken during a workout goes on with it.
     if activity == nil {
@@ -276,6 +340,7 @@ final class Navigator: ObservableObject {
     guard activity == nil else { return }
     cancel()
     beginActivity(type: type, routeDistance: 0)
+    activity?.isRecording = true
   }
 
   private func beginActivity(type: WatchRouteType, routeDistance: Double) {
@@ -361,6 +426,7 @@ final class Navigator: ObservableObject {
                                  samples: samples, track: WatchPolyline(latLons: recorder.latLons))
     summary.save()
     history?.insert(summary, at: 0)
+    recording = activity?.isRecording == true && summary.track.latLons.count > 1 ? summary : nil
     return summary
   }
 
@@ -390,8 +456,13 @@ final class Navigator: ObservableObject {
     return altitudes[next - 1] + (altitudes[next] - altitudes[next - 1]) * t
   }
 
-  /// Drops the route; a workout goes on until it stops.
+  /// Drops the route and its start; a workout goes on until it stops.
   func cancel() {
+    dropRoute()
+    startPoint = nil
+  }
+
+  private func dropRoute() {
     startsWhenBuilt = false
     router?.cancel()
     let router = router

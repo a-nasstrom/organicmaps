@@ -405,11 +405,13 @@ final class MapModel: NSObject, ObservableObject {
     updateTracks()
   }
 
-  /// The stops of the route, numbered in their order as on the phone.
-  func setStops(_ coordinates: [CLLocationCoordinate2D]) {
-    // The phone's color of intermediate route points.
+  /// The stops of the route, numbered in their order as on the phone, and its start when it is not the user.
+  func setStops(_ coordinates: [CLLocationCoordinate2D], start: CLLocationCoordinate2D?) {
+    // The phone's colors of intermediate and start route points.
     let stopColor: UInt32 = 0xFFFF_9800
+    let startColor: UInt32 = 0xFF1E_96F0
     stopMarks = coordinates.enumerated().map { WatchMapBookmark(coordinate: $1, argb: stopColor, name: "\($0 + 1)") }
+      + [start.map { WatchMapBookmark(coordinate: $0, argb: startColor, name: "A") }].compactMap { $0 }
     updateTracks()
   }
 

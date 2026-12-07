@@ -9,6 +9,15 @@ struct SettingsScreen: View {
 
   var body: some View {
     List {
+      // What is set up once, kept out of the menu used on the way.
+      Section {
+        NavigationLink(value: Screen.maps) {
+          Label(L("download_maps"), systemImage: "arrow.down.circle")
+        }
+        NavigationLink(value: Screen.importTracks) {
+          Label(L("bookmarks_import"), systemImage: "square.and.arrow.down")
+        }
+      }
       Section(L("general_settings")) {
         Picker(L("pref_appearance_title"), selection: $model.appearance) {
           ForEach(MapModel.Appearance.allCases, id: \.self) { appearance in

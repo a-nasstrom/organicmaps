@@ -2,6 +2,7 @@ import Charts
 import CoreLocation
 import os
 import SwiftUI
+import WatchKit
 
 /// A point of a navigation's workout, recorded every few seconds for its charts.
 struct WorkoutSample: Codable {
@@ -334,15 +335,25 @@ struct WorkoutSummaryScreen: View {
   let summary: WorkoutSummary
   /// Closes the screen before the map shows the way.
   var onShowMap: (() -> Void)?
+  /// A track recording just ended: its way is saved as a track, or deleted, as the phone asks.
+  var offersSaving = false
   @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var library: WatchLibrary
+  @EnvironmentObject private var navigator: Navigator
+  @State private var isSaved = false
+  @State private var isDeleting = false
 
   var body: some View {
     let isPedestrian = summary.type == .pedestrian
     List {
+      if offersSaving, !isSaved {
+        saving
+      }
       Section {
         VStack(alignment: .leading, spacing: 4) {
-          Label(L(summary.reached ? "trip_finished" : "watch_navigation_stopped"),
-                systemImage: summary.reached ? "flag.checkered" : "stop.circle")
+          Label(L(summary.reached ? "trip_finished"
+                  : offersSaving ? "track_recording_title" : "watch_navigation_stopped"),
+          systemImage: summary.reached ? "flag.checkered" : offersSaving ? "record.circle" : "stop.circle")
             .font(.headline)
             .foregroundStyle(summary.reached ? .green : .orange)
             .fixedSize(horizontal: false, vertical: true)
@@ -364,7 +375,7 @@ struct WorkoutSummaryScreen: View {
           GridRow {
             if isPedestrian {
               value(L("watch_average_pace"), .cyan, Self.pace(distance: summary.distanceMeters,
-                                                             duration: summary.duration) ?? "–")
+                                                              duration: summary.duration) ?? "–")
             } else {
               value(L("watch_average_speed"), .cyan, summary.duration > 0
                 ? Measurement.speed(summary.distanceMeters / summary.duration) : "–")
@@ -525,6 +536,35 @@ struct WorkoutSummaryScreen: View {
       AxisValueLabel {
         if let minutes = value.as(Double.self) {
           Text(Duration.seconds(minutes * 60).formattedForRoute)
+        }
+      }
+    }
+  }
+
+  /// Save or delete the recorded way, as the phone does when its track recording stops.
+  private var saving: some View {
+    Section {
+      Group {
+        Button {
+          // The phone's name of a recorded track: when it was recorded.
+          let name = summary.start.formatted(date: .long, time: .shortened)
+          library.save(track: summary.track, name: name)
+          WKInterfaceDevice.current().play(.success)
+          isSaved = true
+        } label: {
+          Label(L("save"), systemImage: "square.and.arrow.down")
+        }
+        .tint(.green)
+        Button(role: .destructive) {
+          isDeleting = true
+        } label: {
+          Label(L("delete"), systemImage: "trash")
+        }
+        .confirmationDialog(L("placepage_delete_track_confirmation_alert_message"), isPresented: $isDeleting) {
+          Button(L("delete"), role: .destructive) {
+            navigator.delete(summary)
+            navigator.arrival = nil
+          }
         }
       }
     }

@@ -1,17 +1,20 @@
 import CoreLocation
 import SwiftUI
 
-/// A place selected on the map, as the phone's place page without editing: its name, kind, distance and
-/// height; whether it is open now and its week; a route there; its phone and other details; its
-/// descriptions; its coordinates and sharing it.
+/// A place selected on the map, as the phone's place page without editing. At once: its name, kind,
+/// distance, height and whether it is open now, and the phone's buttons "Route from", "Save" (or "Add
+/// stop" while there is a route) and "Route to". "Details" shows the rest: the week, its phone and other
+/// details, its descriptions, its coordinates and sharing it.
 struct PlaceScreen: View {
   let place: SelectedPlace
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var model: MapModel
   @EnvironmentObject private var navigator: Navigator
+  @EnvironmentObject private var library: WatchLibrary
   /// Nil while loading, and for a point without an object of the map.
   @State private var info: WatchPlaceInfo?
   @State private var coordinateFormat = 0
+  @State private var showsDetails = false
 
   private var title: String {
     if let info, !info.title.isEmpty {
@@ -25,34 +28,38 @@ struct PlaceScreen: View {
       Section {
         header
       }
-      if let info, !info.openingHours.isEmpty {
-        OpeningHoursSection(openingHours: info.openingHours)
-      }
-      if navigator.canAddStop {
-        Button {
-          app.selection = nil
-          app.addStop(name: title, latitude: place.coordinate.latitude, longitude: place.coordinate.longitude)
-        } label: {
-          Label(L("placepage_add_stop"), systemImage: "plus.circle")
-        }
-      }
-      Section(L("p2p_to_here")) {
-        RouteTypeButtons { type in
-          app.selection = nil
-          app.route(to: title, latitude: place.coordinate.latitude, longitude: place.coordinate.longitude, type: type)
-        }
-        .listRowBackground(Color.clear)
-      }
-      if let info {
-        details(of: info)
-        descriptions(of: info)
-      }
       Section {
-        coordinates
-        if let url = URL(string: MWMWatchMap.shareURL(at: place.coordinate, zoom: model.zoom, name: place.name ?? "")) {
-          let subject = place.name.map { String(format: L("share_place_subject"), $0) } ?? L("share_place_subject_default")
-          ShareLink(item: url, subject: Text(subject), message: Text(subject)) {
-            Label(L("share"), systemImage: "square.and.arrow.up")
+        actions
+      }
+      .listRowBackground(Color.clear)
+      Section {
+        Button {
+          withAnimation { showsDetails.toggle() }
+        } label: {
+          HStack {
+            Text(L("details"))
+            Spacer()
+            Image(systemName: showsDetails ? "chevron.up" : "chevron.down")
+              .font(.footnote)
+              .foregroundStyle(.secondary)
+          }
+        }
+      }
+      if showsDetails {
+        if let info, !info.openingHours.isEmpty {
+          OpeningHoursSection(openingHours: info.openingHours)
+        }
+        if let info {
+          details(of: info)
+          descriptions(of: info)
+        }
+        Section {
+          coordinates
+          if let url = URL(string: MWMWatchMap.shareURL(at: place.coordinate, zoom: model.zoom, name: place.name ?? "")) {
+            let subject = place.name.map { String(format: L("share_place_subject"), $0) } ?? L("share_place_subject_default")
+            ShareLink(item: url, subject: Text(subject), message: Text(subject)) {
+              Label(L("share"), systemImage: "square.and.arrow.up")
+            }
           }
         }
       }
@@ -72,18 +79,68 @@ struct PlaceScreen: View {
         Text(info.secondaryTitle)
           .font(.footnote)
       }
-      if let info, !info.types.isEmpty {
-        Text(info.types)
-          .font(.footnote)
-          .foregroundStyle(.secondary)
-      }
-      let facts = [distance, info?.elevation.map { "▲ " + Measurement.altitude($0.intValue) }].compactMap { $0 }
+      // In one line as the phone's subtitle, to keep the buttons in sight.
+      let facts = [info.flatMap { $0.types.isEmpty ? nil : $0.types }, distance,
+                   info?.elevation.map { "▲ " + Measurement.altitude($0.intValue) }].compactMap { $0 }
       if !facts.isEmpty {
         Text(facts.joined(separator: " • "))
           .font(.footnote)
           .foregroundStyle(.secondary)
+          .lineLimit(2)
+      }
+      if let info, !info.openingHours.isEmpty {
+        OpeningHoursStatusLine(openingHours: info.openingHours)
       }
     }
+  }
+
+  /// The phone's buttons under its place page.
+  private var actions: some View {
+    let latitude = place.coordinate.latitude, longitude = place.coordinate.longitude
+    let isSaved = library.isSaved(latitude, longitude)
+    return HStack(spacing: 4) {
+      actionButton(L("p2p_from_here"), "arrow.up.circle") {
+        app.selection = nil
+        app.route(from: title, latitude: latitude, longitude: longitude)
+      }
+      if navigator.canAddStop {
+        actionButton(L("placepage_add_stop"), "plus.circle") {
+          app.selection = nil
+          app.addStop(name: title, latitude: latitude, longitude: longitude)
+        }
+      } else {
+        actionButton(L(isSaved ? "delete" : "save"), isSaved ? "star.fill" : "star") {
+          if isSaved {
+            library.unsave(latitude, longitude)
+          } else {
+            library.save(name: title, latitude: latitude, longitude: longitude)
+          }
+        }
+      }
+      actionButton(L("p2p_to_here"), "arrow.down.circle.fill", tint: .blue) {
+        app.selection = nil
+        app.route(to: title, latitude: latitude, longitude: longitude)
+      }
+    }
+  }
+
+  private func actionButton(_ title: String, _ image: String, tint: Color = .primary,
+                            action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      VStack(spacing: 2) {
+        Image(systemName: image)
+          .font(.title3)
+        Text(title)
+          .font(.caption2)
+          .lineLimit(1)
+          .minimumScaleFactor(0.6)
+      }
+      .foregroundStyle(tint)
+      .padding(.horizontal, 2)
+      .frame(maxWidth: .infinity, minHeight: 46)
+      .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+    }
+    .buttonStyle(.plain)
   }
 
   private var distance: String? {
@@ -174,10 +231,27 @@ struct PlaceScreen: View {
   }
 }
 
+/// Whether it is open now and when that changes, in one line under the place's name.
+private struct OpeningHoursStatusLine: View {
+  let openingHours: String
+
+  var body: some View {
+    let now = Date()
+    var nextChange: NSDate?
+    let state = WatchPlaceInfo.openingState(of: openingHours, at: now, nextChange: &nextChange)
+    if let status = OpeningHoursSection.status(state, next: nextChange as Date?, now: now) {
+      (Text(status.state).foregroundStyle(status.color)
+        + Text(status.details.map { " • " + $0 } ?? "").foregroundStyle(.secondary))
+        .font(.footnote)
+        .lineLimit(2)
+    }
+  }
+}
+
 /// Whether it is open now and when that changes, in the phone's words; a tap shows the week.
 private struct OpeningHoursSection: View {
   let openingHours: String
-  @State private var showsWeek = false
+  @State private var showsWeek = true
 
   var body: some View {
     let now = Date()
@@ -265,8 +339,8 @@ private struct OpeningHoursSection: View {
   }
 
   /// As the phone's place page: open or closed now, and when that changes when it is soon.
-  private static func status(_ state: WatchOpeningState, next: Date?,
-                             now: Date) -> (state: String, color: Color, details: String?)? {
+  static func status(_ state: WatchOpeningState, next: Date?,
+                     now: Date) -> (state: String, color: Color, details: String?)? {
     switch state {
     case .allDay:
       return (L("twentyfour_seven"), .green, nil)

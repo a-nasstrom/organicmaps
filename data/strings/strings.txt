@@ -10208,7 +10208,7 @@ zh-Hans = 请启用位置服务
 zh-Hant = 請啟用定位服務
 
 [save]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Save
 af = Bewaar
 ar = حفظ
@@ -14800,7 +14800,7 @@ zh-Hans = 维基共享资源
 zh-Hant = 維基共享資源
 
 [p2p_your_location]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Your Location
 af = U ligging
 ar = موقعك
@@ -14915,7 +14915,7 @@ zh-Hans = 开始
 zh-Hant = 開始
 
 [p2p_from_here]
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Route from
 af = Roete vanaf
 ar = الطريق من هنا
@@ -15027,7 +15027,7 @@ zh-Hans = 到这去
 zh-Hant = 到這裡去
 
 [p2p_only_from_current]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Navigation is only available from your current location.
 af = Navigering is slegs beskikbaar vanaf u huidige ligging.
 ar = تتوفر الملاحة من خلال موقعك الحالي فقط.
@@ -15084,7 +15084,7 @@ zh-Hans = 导航只能从您目前的位置开始。
 zh-Hant = 導航只能從您目前的位置開始。
 
 [p2p_reroute_from_current]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Do you want to plan a route from your current location?
 af = Wil u ’n roete vanaf u huidige ligging beplan?
 ar = هل ترغب في أن نرسم مسار لك من موقعك الحالي؟
@@ -17461,7 +17461,7 @@ zh-Hans = 门牌号码
 zh-Hant = 門牌號碼
 
 [details]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Details
 af = Details
 ar = التفاصيل
@@ -39858,7 +39858,7 @@ zh-Hant = 為避免螢幕關閉時軌跡記錄中斷，請將 Organic Maps 排�
 
 [start_track_recording]
 comment = Prompt to start recording a track.
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Record Track
 af = Registreer roete
 ar = تسجيل المسار
@@ -39916,7 +39916,7 @@ zh-Hant = 錄製軌跡
 
 [stop_track_recording]
 comment = Prompt for stopping a track recording.
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Stop Track Recording
 af = Stop roete-opname
 ar = إيقاف تسجيل المسار
@@ -39975,7 +39975,7 @@ zh-Hant = 停止軌跡記錄
 
 [track_recording_title]
 comment = Subtitle of the place page of the track being recorded, and the name and title of the home screen widget.
-tags = android-app
+tags = android-app,apple-watch
 en = Track Recording
 af = Spooropname
 ar = تسجيل المسار
@@ -41146,7 +41146,7 @@ zh-Hant = 刪除軌跡
 
 [placepage_delete_track_confirmation_alert_message]
 comment = The track deletion confirmaion alert message.
-tags = apple-maps
+tags = apple-maps,apple-watch
 en = Are you sure you want to delete this track?
 af = Is jy seker jy wil hierdie snit uitvee?
 ar = هل أنت متأكد من رغبتك في حذف هذا المسار؟
@@ -42909,7 +42909,7 @@ zh-Hant = 我的位置
 
 [core_my_places]
 comment = Default bookmark list name
-tags = android-sdk,apple-maps,qt
+tags = android-sdk,apple-maps,qt,apple-watch
 en = My Places
 af = My plekke
 ar = أماكني
@@ -47901,7 +47901,7 @@ zh-Hant = 起點
 
 [choose_destination]
 comment = Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Destination
 af = Bestemming
 ar = الوجهة

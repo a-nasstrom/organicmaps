@@ -9,21 +9,30 @@ It runs without the phone once maps are on the watch.
 - `WatchApp/`: SwiftUI app.
   - Map: drag to pan, Digital Crown, double tap and optional "+" and "-" buttons to zoom, the user's
     position with the arrow of the direction (the course when moving, the compass otherwise) and a
-    button to follow it, bookmarks, tracks and the route. A tap selects a named object, a long tap any
-    point, as on the phone: its name or coordinates, the distance, a route there and sharing it.
-  - Menu, as the phone's: map styles and layers (the outdoors style, the hiking and cycling routes,
-    the terrain: contour lines and hill shading, its files downloaded per map); download maps (near
-    me, search, the countries tree, or from the iPhone; swipe to delete, update when outdated);
-    bookmarks and tracks from the iPhone, shown or hidden per list, a route to a bookmark, guidance
-    along a track; import of bookmarks and tracks (the lists of the iPhone, where GPX and KML files are
-    opened); trails nearby with their elevation profile, to view or follow; share my location;
-    settings; stop navigation.
+    button to follow it, bookmarks, tracks and the route. A tap selects an object, a long tap any
+    point, as on the phone. Its card shows at once the name, kind, distance, height and whether it is
+    open now, and the phone's buttons "Route from", "Save" (to My Places on the watch; "Add stop"
+    while there is a route) and "Route to"; "Details" shows the week of its hours, its phone to call,
+    cuisine, wheelchair, Wi-Fi, ATM, level, operator, its OpenStreetMap and Wikipedia descriptions,
+    its coordinates (a tap changes their format) and sharing it (`PlaceScreen.swift`).
+  - Menu: map styles and layers (the outdoors style, the hiking and cycling routes, the terrain:
+    contour lines and hill shading, its files downloaded per map); bookmarks and tracks from the
+    iPhone and My Places of the watch, shown or hidden per list, a route to a bookmark, guidance along
+    a track; trails nearby with their elevation profile, to view or follow; record a track; workouts;
+    share my location; settings; stop navigation or the recording. Set up once, in the settings:
+    download maps (near me, search, the countries tree, or from the iPhone; swipe to delete, update
+    when outdated) and import of bookmarks and tracks (the lists of the iPhone, where GPX and KML
+    files are opened).
   - Settings, those of the phone that apply on the watch: appearance (light, dark, automatic by the
     sun), units, zoom buttons, 3D buildings, where bookmark names go, a large font, transliteration,
     auto zoom, taps before turns (instead of voice instructions), confirming a stop, the roads to avoid per type of
     route, mobile data.
-  - Navigation, as on the phone: the route preview with its length and ascent and an overview with
-    the time, arrival and elevation profile; then the next turn, its distance and street, the turn
+  - Navigation, as on the phone: "Route to" and "Route from" open the route planning, with the way
+    of travel (walk, bike, car; the last one is kept), the time, length and arrival, the points from
+    the start (the user, or a place chosen with "Route from", then the finish is picked on the map)
+    through the stops to the finish, each removed with its cross, the elevation profile, the swap of a
+    chosen start and the finish, and Start always in sight (from a chosen start it asks to plan from
+    the user's position, as the phone); then the next turn, its distance and street, the turn
     after it, what is left with the arrival and progress, and taps on the wrist before turns.
     Stops are added from a place or a bookmark ("Add stop", before the finish, numbered on the map)
     and removed in the route overview; a new finish keeps them, as on the phone. A tap on the map
@@ -48,10 +57,11 @@ It runs without the phone once maps are on the watch.
     summary as the Fitness app shows a workout: the totals, the heart rate, speed and elevation
     charts, the splits per kilometer or mile and the way on the map (`WorkoutSummary.swift`). The
     last 30 are kept under Workouts in the menu, listed with the shape of the way, as the workout
-    apps do; trails nearby and tracks are listed with their shapes too. A workout also starts
-    without a route (Start workout in the menu): the way is recorded, and Back to start, as the
-    Compass app's Backtrack, leads to where it began the way the user came or by the shortest route,
-    during a navigation too. The heart rate, steps and energy are measured and the workout saved to
+    apps do; trails nearby and tracks are listed with their shapes too. Record Track in the menu, as
+    the phone's track recording, runs as a workout without a route: the way is recorded with its
+    heights and heart rate, Back to start, as the Compass app's Backtrack, leads to where it began the
+    way the user came or by the shortest route (during a navigation too), and at its end the way is
+    saved as a track to My Places or deleted. The heart rate, steps and energy are measured and the workout saved to
     Health only when the user allows it; the distance then comes from the GPS positions. When the
     iPhone navigates, its route and next turn are shown instead.
   - The elevation charts mark the position on the route or the tapped point of a trail; a tap on a

@@ -166,8 +166,9 @@ struct MapScreen: View {
           .padding(.horizontal, 6)
       }
     }
-    .sheet(item: $navigator.arrival) { summary in
-      WorkoutSummaryScreen(summary: summary) { navigator.arrival = nil }
+    .sheet(item: $navigator.arrival, onDismiss: { navigator.recording = nil }) { summary in
+      WorkoutSummaryScreen(summary: summary, onShowMap: { navigator.arrival = nil },
+                           offersSaving: navigator.recording?.id == summary.id)
     }
     .toolbar {
       // The menu and the position together at the top, as the bottom holds what is left of the route.

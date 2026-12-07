@@ -147,7 +147,8 @@ final class AppModel: ObservableObject {
       }
       .store(in: &subscriptions)
     navigator.$stops
-      .sink { [weak self] stops in self?.map.setStops(stops.map(\.coordinate)) }
+      .combineLatest(navigator.$startPoint)
+      .sink { [weak self] stops, start in self?.map.setStops(stops.map(\.coordinate), start: start?.coordinate) }
       .store(in: &subscriptions)
     // A route built on the watch is shown instead of the phone's. The map moves to a route when it is
     // new, not back to the phone's one when the route of the watch ends.
@@ -317,13 +318,22 @@ final class AppModel: ObservableObject {
     }
   }
 
-  /// Closes the screens and builds a route from the user's position.
-  func route(to name: String, latitude: Double, longitude: Double, type: WatchRouteType) {
-    path.removeAll()
+  /// Plans a route there, as the phone's "Route to": from the chosen start or the user's position, by the
+  /// way of travel of the last route unless given, in the route planning.
+  func route(to name: String, latitude: Double, longitude: Double, type: WatchRouteType? = nil) {
     navigator.changeDestination(to: Navigator.Destination(name: name,
                                                           coordinate: CLLocationCoordinate2D(latitude: latitude,
                                                                                              longitude: longitude),
-                                                          type: type))
+                                                          type: type ?? navigator.destination?.type
+                                                            ?? navigator.preferredType))
+    path = [.routeOverview]
+  }
+
+  /// Plans a route from there, as the phone's "Route from": to the finish chosen next on the map.
+  func route(from name: String, latitude: Double, longitude: Double) {
+    navigator.setStart(Navigator.Stop(name: name, coordinate: CLLocationCoordinate2D(latitude: latitude,
+                                                                                     longitude: longitude)))
+    path = [.routeOverview]
   }
 
   /// Adds the point to the route before its finish, as the phone's "Add stop".

@@ -12,7 +12,8 @@ struct MenuScreen: View {
         StopNavigationButton { ask in
           Button(role: .destructive, action: ask) {
             VStack(alignment: .leading) {
-              Label(L("navigation_stop_button"), systemImage: "xmark.circle")
+              Label(L(navigator.phase == .idle && navigator.activity?.isRecording == true
+                  ? "stop_track_recording" : "navigation_stop_button"), systemImage: "xmark.circle")
               if let name = navigator.destination?.name, !name.isEmpty {
                 Text(name)
                   .font(.footnote)
@@ -35,7 +36,10 @@ struct MenuScreen: View {
           }
         }
       }
-      // The phone's items, the ones used on the way first.
+      // The map first, then where to go, then what was done; maps and imports are in the settings.
+      NavigationLink(value: Screen.layers) {
+        Label(L("layers_title"), systemImage: "square.3.layers.3d")
+      }
       NavigationLink(value: Screen.bookmarks) {
         Label(L("bookmarks_and_tracks"), systemImage: "bookmark")
       }
@@ -44,25 +48,16 @@ struct MenuScreen: View {
       }
       if navigator.activity == nil {
         NavigationLink(value: Screen.startWorkout) {
-          Label(L("watch_start_workout"), systemImage: "figure.walk.circle")
+          Label(L("start_track_recording"), systemImage: "record.circle")
         }
       }
       NavigationLink(value: Screen.navigations) {
         Label(L("watch_workouts"), systemImage: "figure.walk.motion")
       }
-      NavigationLink(value: Screen.layers) {
-        Label(L("layers_title"), systemImage: "square.3.layers.3d")
-      }
       if let url = app.myLocationShareURL {
         ShareLink(item: url, subject: Text(L("share_my_position")), message: Text(L("share_my_position"))) {
           Label(L("share_my_location"), systemImage: "location")
         }
-      }
-      NavigationLink(value: Screen.maps) {
-        Label(L("download_maps"), systemImage: "arrow.down.circle")
-      }
-      NavigationLink(value: Screen.importTracks) {
-        Label(L("bookmarks_import"), systemImage: "square.and.arrow.down")
       }
       NavigationLink(value: Screen.settings) {
         Label(L("settings"), systemImage: "gearshape")
