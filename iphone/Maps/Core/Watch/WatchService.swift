@@ -65,7 +65,13 @@ final class WatchService: NSObject {
 
   // MARK: - Route
 
-  private func updateRoute(polylineChanged: Bool) {
+  /// The route was closed: the routing manager's listeners are not told about it.
+  @objc func routeDidClose() {
+    updateRoute(polylineChanged: true)
+  }
+
+  /// Forced, it is sent even when unchanged: the watch may keep a route of an earlier run of the app.
+  private func updateRoute(polylineChanged: Bool, force: Bool = false) {
     let routing = RoutingManager.routingManager
     var state = routeState
     if !routing.isRoutingActive {
@@ -82,7 +88,7 @@ final class WatchService: NSObject {
     // The context keeps the last details for a watch that opens the app later, but not every second.
     routeChanged = routeChanged || (state.details == nil) != (routeState.details == nil)
     routeState = state
-    if routeChanged {
+    if routeChanged || force {
       sendRouteState()
     }
     if let details {
@@ -220,7 +226,7 @@ extension WatchService: WCSessionDelegate {
       LOG(.warning, "Watch session is not activated: \(error)")
     }
     guard state == .activated else { return }
-    DispatchQueue.main.async { self.updateRoute(polylineChanged: true) }
+    DispatchQueue.main.async { self.updateRoute(polylineChanged: true, force: true) }
   }
 
   func sessionDidBecomeInactive(_: WCSession) {}
@@ -231,7 +237,7 @@ extension WatchService: WCSessionDelegate {
   }
 
   func sessionWatchStateDidChange(_: WCSession) {
-    DispatchQueue.main.async { self.updateRoute(polylineChanged: true) }
+    DispatchQueue.main.async { self.updateRoute(polylineChanged: true, force: true) }
   }
 
   func session(_: WCSession, didReceiveMessage message: [String: Any],

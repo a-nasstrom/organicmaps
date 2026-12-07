@@ -200,6 +200,7 @@ bool IsLeftHandTraffic(storage::CountryId const & countryId)
 {
   BOOL const wasFollowingTrack = self.rm.IsFollowingTrack();
   self.rm.CloseRouting(flag);
+  [[MWMWatchService shared] routeDidClose];
   if (wasFollowingTrack)
     [[MWMCarPlayService shared] phoneTrackSessionDidEnd];
   [MWMThemeManager invalidate];
