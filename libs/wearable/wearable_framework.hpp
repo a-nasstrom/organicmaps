@@ -36,12 +36,26 @@ struct Viewport
   double m_zoom = 15;
   uint32_t m_widthPx = 0;
   uint32_t m_heightPx = 0;
+  // The direction at the top of the screen, radians clockwise from the north: the map turns with the
+  // user while navigating, as on the phone. Labels stay upright.
+  double m_heading = 0;
+  // Pixels below the middle of the screen where the center is drawn, to show more of the way ahead.
+  float m_centerOffsetPx = 0;
+};
+
+// Where tiles are drawn: a north-up square around the center that covers the screen at any heading,
+// turned by the heading around the center's point on the screen (see WearableFramework::GetTileSpace).
+struct TileSpace
+{
+  Viewport m_viewport;   // north-up, the square
+  m2::PointF m_anchor;   // where the square's center is on the screen
+  double m_heading = 0;  // the square is turned by minus this angle
 };
 
 struct VisibleTile
 {
   cpu_render::TileKey m_key;
-  m2::RectF m_screenRect;  // pixels; tiles of a fractional zoom are scaled
+  m2::RectF m_screenRect;  // pixels of the tile space; tiles of a fractional zoom are scaled
 };
 
 // A named object of the map, as the phone's place page shows it.
@@ -93,8 +107,10 @@ public:
   float GetSymbolScale() const;
 
   static double ClampZoom(double zoom);
+  static TileSpace GetTileSpace(Viewport const & viewport);
   m2::PointF ToScreen(Viewport const & viewport, m2::PointD const & mercator) const;
   m2::PointD FromScreen(Viewport const & viewport, m2::PointF const & px) const;
+  // Tiles of the tile space of the viewport.
   std::vector<VisibleTile> GetVisibleTiles(Viewport const & viewport) const;
   // The largest zoom at which the rect fits into the screen with a margin; for an empty rect the zoom
   // of a street.

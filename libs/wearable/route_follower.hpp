@@ -44,6 +44,8 @@ public:
     double m_timeToEndSeconds = 0;
     // Of the route passed, from 0 to 1.
     double m_completion = 0;
+    // Off the route: how far it is, to get back to it.
+    double m_distanceToRouteMeters = 0;
     Notice m_notice = Notice::None;
   };
 
@@ -56,6 +58,7 @@ public:
 
 private:
   Notice GetNotice(routing::turns::TurnItem const & turn, double distanceMeters, double speedMps);
+  double GetDistanceToRoute(m2::PointD const & point) const;
 
   std::shared_ptr<routing::Route> m_route;
   routing::VehicleType m_type;

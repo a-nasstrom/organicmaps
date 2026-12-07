@@ -1,8 +1,12 @@
 #include "wearable/route_follower.hpp"
 
+#include "geometry/mercator.hpp"
+#include "geometry/parametrized_segment.hpp"
+
 #include "base/assert.hpp"
 
 #include <algorithm>
+#include <limits>
 #include <vector>
 
 namespace wearable
@@ -68,6 +72,18 @@ RouteFollower::Notice RouteFollower::GetNotice(TurnItem const & turn, double dis
   return Notice::None;
 }
 
+double RouteFollower::GetDistanceToRoute(m2::PointD const & point) const
+{
+  auto const & points = m_route->GetPoly().GetPoints();
+  double nearest = std::numeric_limits<double>::max();
+  for (size_t i = 1; i < points.size(); ++i)
+  {
+    m2::PointD const closest = m2::ParametrizedSegment<m2::PointD>(points[i - 1], points[i]).ClosestPointTo(point);
+    nearest = std::min(nearest, mercator::DistanceOnEarth(point, closest));
+  }
+  return nearest;
+}
+
 RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
 {
   // As RoutingSession: an uncertain fix must not move along a track, whose matching relies on order.
@@ -104,6 +120,9 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
   routing::RouteSegment::RoadNameInfo street;
   m_route->GetNextTurnStreetName(street);
   state.m_nextStreet = street.m_name.empty() ? street.m_ref : street.m_name;
+
+  if (!state.m_onRoute)
+    state.m_distanceToRouteMeters = GetDistanceToRoute(mercator::FromLatLon(info.m_latitude, info.m_longitude));
 
   // Off the route the next turn is one the user is not heading to.
   if (state.m_onRoute)

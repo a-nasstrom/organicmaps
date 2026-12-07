@@ -73,9 +73,11 @@ UNIT_TEST(RouteFollower_Guidance)
   TEST(state.m_onRoute, ());
   TEST_EQUAL(state.m_turn, turns::CarDirection::TurnLeft, ());
 
-  // Far from the route.
-  state = follower.Update(Gps(kStart + m2::PointD(-0.05, 0)));
+  // Far from the route, with the distance back to it.
+  m2::PointD const away = kStart + m2::PointD(-0.05, 0);
+  state = follower.Update(Gps(away));
   TEST(!state.m_onRoute, ());
+  TEST_ALMOST_EQUAL_ABS(state.m_distanceToRouteMeters, mercator::DistanceOnEarth(away, kStart), 1.0, ());
   TEST_EQUAL(follower.GetOffRouteCount(), 1, ());
 
   // At the end.

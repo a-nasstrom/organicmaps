@@ -28,6 +28,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <set>
 
 namespace wearable
@@ -296,18 +297,57 @@ double WearableFramework::ClampZoom(double zoom)
   return std::clamp(zoom, kMinZoom, kMaxZoom);
 }
 
+namespace
+{
+m2::PointF GetAnchor(Viewport const & viewport)
+{
+  return {viewport.m_widthPx / 2.0f, viewport.m_heightPx / 2.0f + viewport.m_centerOffsetPx};
+}
+
+// North-up pixels relative to the anchor turned to the screen: the heading goes up.
+m2::PointD ToHeadingUp(m2::PointD const & d, double heading)
+{
+  double const c = std::cos(heading), s = std::sin(heading);
+  return {d.x * c + d.y * s, -d.x * s + d.y * c};
+}
+
+m2::PointD FromHeadingUp(m2::PointD const & d, double heading)
+{
+  double const c = std::cos(heading), s = std::sin(heading);
+  return {d.x * c - d.y * s, d.x * s + d.y * c};
+}
+}  // namespace
+
 m2::PointF WearableFramework::ToScreen(Viewport const & viewport, m2::PointD const & mercator) const
 {
   double const k = GetPxPerUnit(GetTileSizePx(), viewport.m_zoom);
-  return {static_cast<float>((mercator.x - viewport.m_center.x) * k + viewport.m_widthPx / 2.0),
-          static_cast<float>((viewport.m_center.y - mercator.y) * k + viewport.m_heightPx / 2.0)};
+  m2::PointD const d =
+      ToHeadingUp({(mercator.x - viewport.m_center.x) * k, (viewport.m_center.y - mercator.y) * k}, viewport.m_heading);
+  m2::PointF const anchor = GetAnchor(viewport);
+  return {static_cast<float>(anchor.x + d.x), static_cast<float>(anchor.y + d.y)};
 }
 
 m2::PointD WearableFramework::FromScreen(Viewport const & viewport, m2::PointF const & px) const
 {
   double const k = GetPxPerUnit(GetTileSizePx(), viewport.m_zoom);
-  return {viewport.m_center.x + (px.x - viewport.m_widthPx / 2.0) / k,
-          viewport.m_center.y - (px.y - viewport.m_heightPx / 2.0) / k};
+  m2::PointF const anchor = GetAnchor(viewport);
+  m2::PointD const d = FromHeadingUp({px.x - anchor.x, px.y - anchor.y}, viewport.m_heading);
+  return {viewport.m_center.x + d.x / k, viewport.m_center.y - d.y / k};
+}
+
+TileSpace WearableFramework::GetTileSpace(Viewport const & viewport)
+{
+  TileSpace space{viewport, GetAnchor(viewport), viewport.m_heading};
+  if (viewport.m_heading == 0 && viewport.m_centerOffsetPx == 0)
+    return space;
+  // The farthest screen corner from the anchor bounds the square at any heading.
+  float const dx = std::max(space.m_anchor.x, viewport.m_widthPx - space.m_anchor.x);
+  float const dy = std::max(space.m_anchor.y, viewport.m_heightPx - space.m_anchor.y);
+  auto const side = static_cast<uint32_t>(std::ceil(2 * std::hypot(dx, dy)));
+  space.m_viewport.m_widthPx = space.m_viewport.m_heightPx = side;
+  space.m_viewport.m_heading = 0;
+  space.m_viewport.m_centerOffsetPx = 0;
+  return space;
 }
 
 double WearableFramework::GetZoomToFit(m2::RectD const & rect, uint32_t widthPx, uint32_t heightPx) const
@@ -324,8 +364,9 @@ double WearableFramework::GetZoomToFit(m2::RectD const & rect, uint32_t widthPx,
   return ClampZoom(std::min(zoom, kStreetZoom + 1));
 }
 
-std::vector<VisibleTile> WearableFramework::GetVisibleTiles(Viewport const & viewport) const
+std::vector<VisibleTile> WearableFramework::GetVisibleTiles(Viewport const & screenViewport) const
 {
+  Viewport const viewport = GetTileSpace(screenViewport).m_viewport;
   int const zoom = GetTileZoom(viewport.m_zoom);
   int const maxIndex = (1 << zoom) - 1;
   double const tileSize = mercator::Bounds::kRangeX / (1 << zoom);
@@ -380,6 +421,12 @@ cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Viewport const & vie
                                                             cpu_render::TextMeasurer const & measurer,
                                                             std::vector<cpu_render::Overlay> const & userLabels)
 {
+  TileSpace const space = GetTileSpace(viewport);
+  bool const turned =
+      space.m_viewport.m_widthPx != viewport.m_widthPx || space.m_viewport.m_heightPx != viewport.m_heightPx;
+  m2::PointD const spaceCenter(space.m_viewport.m_widthPx / 2.0, space.m_viewport.m_heightPx / 2.0);
+  // Holds the turned copies while placing; a list keeps them in place.
+  std::list<std::vector<cpu_render::Overlay>> turnedOverlays;
   std::vector<cpu_render::OverlaySource> sources;
   if (!userLabels.empty())
     sources.push_back({&userLabels, 1, {0, 0}});
@@ -391,7 +438,33 @@ cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Viewport const & vie
     m_overlayOrder.remove(tile.m_key);
     m_overlayOrder.push_front(tile.m_key);
     float const scale = tile.m_screenRect.SizeX() / GetTileSizePx();
-    sources.push_back({&it->second, scale, {tile.m_screenRect.minX(), tile.m_screenRect.minY()}});
+    if (!turned)
+    {
+      sources.push_back({&it->second, scale, {tile.m_screenRect.minX(), tile.m_screenRect.minY()}});
+      continue;
+    }
+    // Labels are placed on the screen upright: only their places turn, and the labels along roads
+    // with the roads, then made readable again.
+    auto & overlays = turnedOverlays.emplace_back(it->second);
+    for (auto & overlay : overlays)
+    {
+      m2::PointD const tilePx(tile.m_screenRect.minX() + overlay.m_position.x * scale,
+                              tile.m_screenRect.minY() + overlay.m_position.y * scale);
+      m2::PointD const d = ToHeadingUp(tilePx - spaceCenter, space.m_heading);
+      overlay.m_position = {static_cast<float>(space.m_anchor.x + d.x), static_cast<float>(space.m_anchor.y + d.y)};
+      overlay.m_pathLength *= scale;
+      if (overlay.m_isPathText)
+      {
+        float angle = overlay.m_angle - static_cast<float>(space.m_heading);
+        float constexpr kPi = std::numbers::pi_v<float>;
+        while (angle > kPi / 2)
+          angle -= kPi;
+        while (angle <= -kPi / 2)
+          angle += kPi;
+        overlay.m_angle = angle;
+      }
+    }
+    sources.push_back({&overlays, 1, {0, 0}});
   }
   m2::RectF const screen(0, 0, static_cast<float>(viewport.m_widthPx), static_cast<float>(viewport.m_heightPx));
   return cpu_render::OverlayPlacer(measurer, m_symbols, GetSymbolScale()).Place(sources, screen);

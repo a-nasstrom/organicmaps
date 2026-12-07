@@ -16,6 +16,7 @@
 #include "base/string_utils.hpp"
 
 #include <algorithm>
+#include <numbers>
 
 namespace wearable_framework_tests
 {
@@ -307,5 +308,66 @@ UNIT_TEST(WearableFramework_Units)
   TEST(measurement_utils::GetMeasurementUnits() == measurement_utils::Units::Imperial, ());
   WearableFramework::SetImperialUnits(false);
   TEST(measurement_utils::GetMeasurementUnits() == measurement_utils::Units::Metric, ());
+}
+UNIT_TEST(WearableFramework_HeadingUp)
+{
+  WearableFramework framework({});
+  m2::PointD const center = mercator::FromLatLon(53.8983673, 27.560646);
+  Viewport viewport{center, 16, 416, 496};
+  viewport.m_heading = std::numbers::pi / 2;  // going east
+  viewport.m_centerOffsetPx = 100;
+
+  // The center is drawn below the middle, east is up and north is to the left.
+  m2::PointF const anchor = framework.ToScreen(viewport, center);
+  TEST_ALMOST_EQUAL_ABS(anchor.x, 208.0f, 1e-3f, ());
+  TEST_ALMOST_EQUAL_ABS(anchor.y, 348.0f, 1e-3f, ());
+  m2::PointF const east = framework.ToScreen(viewport, center + m2::PointD(0.0001, 0));
+  TEST_ALMOST_EQUAL_ABS(east.x, anchor.x, 1e-2f, ());
+  TEST_LESS(east.y, anchor.y, ());
+  m2::PointF const north = framework.ToScreen(viewport, center + m2::PointD(0, 0.0001));
+  TEST_LESS(north.x, anchor.x, ());
+
+  for (m2::PointF const px : {m2::PointF(0, 0), m2::PointF(416, 0), m2::PointF(100, 400)})
+  {
+    m2::PointF const back = framework.ToScreen(viewport, framework.FromScreen(viewport, px));
+    TEST_ALMOST_EQUAL_ABS(back.x, px.x, 1e-2f, ());
+    TEST_ALMOST_EQUAL_ABS(back.y, px.y, 1e-2f, ());
+  }
+
+  // The tiles cover every screen corner at any heading.
+  for (double heading : {0.3, 1.0, 2.5, 4.0})
+  {
+    viewport.m_heading = heading;
+    auto const tiles = framework.GetVisibleTiles(viewport);
+    for (m2::PointF const corner : {m2::PointF(0, 0), m2::PointF(416, 0), m2::PointF(0, 496), m2::PointF(416, 496)})
+    {
+      m2::PointD const p = framework.FromScreen(viewport, corner);
+      TEST(std::any_of(tiles.begin(), tiles.end(),
+                       [&](VisibleTile const & t) { return cpu_render::GetTileRect(t.m_key).IsPointInside(p); }),
+           (heading, corner));
+    }
+  }
+}
+
+UNIT_TEST(WearableFramework_HeadingUpLabels)
+{
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm")), ());
+  Viewport viewport{mercator::FromLatLon(53.8983673, 27.560646), 16, 416, 496};
+  viewport.m_heading = 2.5;
+  viewport.m_centerOffsetPx = 80;
+  auto const tiles = framework.GetVisibleTiles(viewport);
+  for (auto const & tile : tiles)
+    framework.RenderTile(tile.m_key);
+  FakeMeasurer const measurer;
+  auto const placed = framework.PlaceOverlays(viewport, tiles, measurer);
+  TEST(!placed.m_texts.empty(), ());
+  float constexpr kHalfPi = std::numbers::pi_v<float> / 2;
+  for (auto const & text : placed.m_texts)
+  {
+    TEST(m2::RectF(0, 0, 416, 496).IsPointInside(text.m_center), (text.m_text, text.m_center));
+    // Readable: never upside down.
+    TEST(text.m_angle > -kHalfPi - 1e-4f && text.m_angle <= kHalfPi + 1e-4f, (text.m_text, text.m_angle));
+  }
 }
 }  // namespace wearable_framework_tests
