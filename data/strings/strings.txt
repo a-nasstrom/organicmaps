@@ -29016,7 +29016,7 @@ zh-Hans = 网络：%@
 zh-Hant = 網路： %@
 
 [trip_finished]
-tags = android-app,android-libs-car,apple-maps
+tags = android-app,android-libs-car,apple-maps,apple-watch
 en = You have arrived!
 af = U het aangekom!
 ar = لقد وصلت!
@@ -45322,6 +45322,21 @@ en = Terrain
 comment = Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions.
 tags = apple-watch
 en = Taps before turns
+
+[watch_route_calculating]
+comment = Apple Watch app: shown while a route is being planned on the watch.
+tags = apple-watch
+en = Planning the route…
+
+[watch_rerouting]
+comment = Apple Watch app: shown while navigating, when a new route is being planned after the user left the route.
+tags = apple-watch
+en = Recalculating the route…
+
+[watch_off_route]
+comment = Apple Watch app: shown while navigating instead of the next turn when the user is off the route, followed by the distance to it.
+tags = apple-watch
+en = Off the route
 
 [watch_import_hint]
 comment = Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch.
