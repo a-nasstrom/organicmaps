@@ -3,11 +3,13 @@
 #include "routing/route.hpp"
 
 #include "geometry/mercator.hpp"
+#include "geometry/parametrized_segment.hpp"
 
 #include "base/assert.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace wearable
 {
@@ -107,5 +109,26 @@ ElevationProfile MakeElevationProfile(routing::Route const & route, size_t maxPo
     if (segment.GetJunction().GetAltitude() != geometry::kInvalidAltitude)
       samples.push_back({segment.GetDistFromBeginningMeters(), segment.GetJunction().GetAltitude()});
   return MakeProfile(samples, maxPoints);
+}
+
+double GetDistanceAlong(std::vector<geometry::PointWithAltitude> const & line, m2::PointD const & point)
+{
+  double nearest = std::numeric_limits<double>::max();
+  double result = 0;
+  double distance = 0;
+  for (size_t i = 1; i < line.size(); ++i)
+  {
+    m2::PointD const & from = line[i - 1].GetPoint();
+    m2::ParametrizedSegment<m2::PointD> const segment(from, line[i].GetPoint());
+    m2::PointD const projection = segment.ClosestPointTo(point);
+    double const squared = projection.SquaredLength(point);
+    if (squared < nearest)
+    {
+      nearest = squared;
+      result = distance + mercator::DistanceOnEarth(from, projection);
+    }
+    distance += mercator::DistanceOnEarth(from, line[i].GetPoint());
+  }
+  return result;
 }
 }  // namespace wearable

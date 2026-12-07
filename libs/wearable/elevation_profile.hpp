@@ -1,5 +1,6 @@
 #pragma once
 
+#include "geometry/point2d.hpp"
 #include "geometry/point_with_altitude.hpp"
 
 #include <cstdint>
@@ -30,4 +31,7 @@ struct ElevationProfile
 // Empty when fewer than two points have heights.
 ElevationProfile MakeElevationProfile(std::vector<geometry::PointWithAltitude> const & line, size_t maxPoints);
 ElevationProfile MakeElevationProfile(routing::Route const & route, size_t maxPoints);
+
+// From the start of the line to its place nearest to the point, to mark the point on the line's chart.
+double GetDistanceAlong(std::vector<geometry::PointWithAltitude> const & line, m2::PointD const & point);
 }  // namespace wearable

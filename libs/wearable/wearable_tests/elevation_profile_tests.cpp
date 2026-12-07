@@ -68,4 +68,16 @@ UNIT_TEST(ElevationProfile_NoHeights)
   TEST(MakeElevationProfile(MakeLine({0, 0, 0}), 10).IsEmpty(), ());
   TEST(MakeElevationProfile(MakeLine({geometry::kInvalidAltitude, geometry::kInvalidAltitude}), 10).IsEmpty(), ());
 }
+
+UNIT_TEST(ElevationProfile_DistanceAlong)
+{
+  auto const line = MakeLine({100, 110, 120});
+  double const step = mercator::DistanceOnEarth(line[0].GetPoint(), line[1].GetPoint());
+  TEST_ALMOST_EQUAL_ABS(GetDistanceAlong(line, line[0].GetPoint()), 0.0, 1e-6, ());
+  // A point beside the middle of the second segment.
+  m2::PointD const beside = (line[1].GetPoint() + line[2].GetPoint()) / 2 + m2::PointD(0, 0.0001);
+  TEST_ALMOST_EQUAL_ABS(GetDistanceAlong(line, beside), step * 1.5, 1.0, ());
+  // Beyond the end.
+  TEST_ALMOST_EQUAL_ABS(GetDistanceAlong(line, line[2].GetPoint() + m2::PointD(0.01, 0)), step * 2, 1.0, ());
+}
 }  // namespace elevation_profile_tests
