@@ -71,6 +71,8 @@ enum Screen: Hashable {
   /// The built route before the start.
   case routeOverview
   case navigationStats
+  case navigations
+  case navigation(UUID)
   case layers
   case settings
   case routeOptions
@@ -267,7 +269,9 @@ final class AppModel: ObservableObject {
     didSet {
       previewElevation = nil
       guard let trail = trailPreview?.trail else {
-        if oldValue != nil {
+        // Also a navigation's way shown from its summary.
+        if oldValue != nil || isShowingTrack {
+          isShowingTrack = false
           map.highlight(trail: [], argb: 0)
         }
         return
@@ -283,6 +287,8 @@ final class AppModel: ObservableObject {
   }
 
   @Published private(set) var previewElevation: WatchElevation?
+  /// A navigation's way is highlighted on the map until a tap there.
+  private var isShowingTrack = false
 
   /// The link to share the user's position, as the phone's "Share my location".
   var myLocationShareURL: URL? {
@@ -340,6 +346,14 @@ final class AppModel: ObservableObject {
   }
 
   /// Closes the screens and shows the points on the map.
+  /// The way of a navigation, highlighted as a selected track.
+  func show(_ track: WatchPolyline) {
+    // The phone's color of recorded tracks.
+    map.highlight(trail: [track], argb: 0xFFFF_9800)
+    isShowingTrack = true
+    showOnMap(track.latLons)
+  }
+
   func showOnMap(_ latLons: [(Double, Double)]) {
     path.removeAll()
     if latLons.count == 1 {

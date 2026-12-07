@@ -6,6 +6,8 @@ struct WorkoutMetrics: Equatable {
   var start: Date?
   /// Beats per minute, the latest.
   var heartRate: Double?
+  var averageHeartRate: Double?
+  var maxHeartRate: Double?
   var distanceMeters: Double?
   var steps: Int?
   var energyKcal: Double?
@@ -98,7 +100,10 @@ final class WorkoutSession: NSObject, ObservableObject {
       guard let statistics = builder.statistics(for: type) else { continue }
       switch type {
       case HKQuantityType(.heartRate):
-        metrics.heartRate = statistics.mostRecentQuantity()?.doubleValue(for: .count().unitDivided(by: .minute()))
+        let bpm = HKUnit.count().unitDivided(by: .minute())
+        metrics.heartRate = statistics.mostRecentQuantity()?.doubleValue(for: bpm)
+        metrics.averageHeartRate = statistics.averageQuantity()?.doubleValue(for: bpm)
+        metrics.maxHeartRate = statistics.maximumQuantity()?.doubleValue(for: bpm)
       case HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling):
         metrics.distanceMeters = statistics.sumQuantity()?.doubleValue(for: .meter())
       case HKQuantityType(.stepCount):

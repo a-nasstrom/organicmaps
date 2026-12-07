@@ -25,6 +25,8 @@ struct RootScreen: View {
           case .trail(let index): TrailScreen(index: index)
           case .routeOverview: RouteOverviewScreen()
           case .navigationStats: NavigationStatsScreen()
+          case .navigations: NavigationsScreen()
+          case .navigation(let id): NavigationSummaryScreen(id: id)
           case .layers: LayersScreen()
           case .settings: SettingsScreen()
           case .routeOptions: RouteOptionsScreen()
@@ -151,8 +153,8 @@ struct MapScreen: View {
           .padding(.horizontal, 6)
       }
     }
-    .sheet(item: $navigator.arrival) { arrival in
-      ArrivalScreen(arrival: arrival)
+    .sheet(item: $navigator.arrival) { summary in
+      WorkoutSummaryScreen(summary: summary) { navigator.arrival = nil }
     }
     .toolbar {
       ToolbarItem(placement: .topBarLeading) {

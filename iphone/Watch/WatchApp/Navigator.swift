@@ -14,20 +14,6 @@ final class Navigator: ObservableObject {
     case navigating
   }
 
-  /// What the user did, as outdoor apps sum a tour up at its end.
-  struct Arrival: Identifiable {
-    let id = UUID()
-    /// The destination was reached, not the navigation stopped on the way.
-    var reached: Bool
-    var name: String
-    var distanceMeters: Double
-    var duration: TimeInterval
-    var ascentMeters: Int?
-    var heartRate: Double?
-    var steps: Int?
-    var energyKcal: Double?
-  }
-
   struct Destination: Equatable {
     var name: String
     var coordinate: CLLocationCoordinate2D
@@ -57,8 +43,10 @@ final class Navigator: ObservableObject {
   @Published private(set) var details: WatchNavigationDetails?
   /// A new route is being built from the user's position after leaving the route.
   @Published private(set) var isRerouting = false
-  /// The summary of a route just finished, shown until dismissed.
-  @Published var arrival: Arrival?
+  /// The summary of a navigation just ended, shown until dismissed.
+  @Published var arrival: WorkoutSummary?
+  /// The navigations done, newest first; nil while they are read.
+  @Published private(set) var history: [WorkoutSummary]?
   /// The localization key of the last failure.
   @Published var errorKey: String?
 
@@ -75,7 +63,21 @@ final class Navigator: ObservableObject {
   private var startDate = Date()
   /// The length of the route at the start, for the summary.
   private var startDistance = 0.0
+  /// For the summary's charts.
+  private var recorder = WorkoutRecorder()
   private let logger = Logger(subsystem: "app.organicmaps.watch", category: "route")
+
+  init() {
+    Task {
+      let history = await Task.detached(priority: .utility) { WorkoutSummary.loadAll() }.value
+      self.history = history + (self.history ?? []).filter { new in !history.contains { $0.id == new.id } }
+    }
+  }
+
+  func delete(_ summary: WorkoutSummary) {
+    summary.delete()
+    history?.removeAll { $0.id == summary.id }
+  }
 
   /// Called when the map loads and when its maps change.
   func mapsDidChange(_ map: WatchMapCore) {
@@ -199,6 +201,8 @@ final class Navigator: ObservableObject {
     startDate = .now
     startDistance = distanceMeters
     traveledMeters = 0
+    recorder = WorkoutRecorder()
+    record(lastLocation, force: true)
     workout.start(for: destination.type)
     // The first instruction right away, not at the next position.
     if let lastLocation {
@@ -218,15 +222,55 @@ final class Navigator: ObservableObject {
   /// Asked before the navigation stops, as the Workout app's "End Workout Confirmation".
   static let stopConfirmationKey = "WatchStopConfirmation"
 
-  private func summary(reached: Bool) -> Arrival {
-    // On the way the climbing done is the route's without what is left of it.
-    let ascent = elevation.map { reached ? $0.ascent : max($0.ascent - (details?.remainingAscent ?? 0), 0) }
-    return Arrival(reached: reached, name: destination?.name ?? "",
-                   distanceMeters: workout.metrics.distanceMeters
-                     ?? (reached ? max(traveledMeters, startDistance) : traveledMeters),
-                   duration: Date.now.timeIntervalSince(startDate), ascentMeters: ascent,
-                   heartRate: workout.metrics.heartRate, steps: workout.metrics.steps,
-                   energyKcal: workout.metrics.energyKcal)
+  private func summary(reached: Bool) -> WorkoutSummary {
+    record(lastLocation, force: true)
+    let metrics = workout.metrics
+    let samples = recorder.samples
+    let heartRates = samples.compactMap(\.heartRate)
+    // The heights recorded on the way; without them the route's, without what is left of it on the way.
+    let climbs = WorkoutSummary.climbs(of: samples)
+    let ascent = climbs?.ascent ?? elevation.map {
+      reached ? $0.ascent : max($0.ascent - (details?.remainingAscent ?? 0), 0)
+    }
+    let summary = WorkoutSummary(reached: reached, name: destination?.name ?? "",
+                                 routeType: (destination?.type ?? .pedestrian).rawValue, start: startDate, end: .now,
+                                 distanceMeters: metrics.distanceMeters
+                                   ?? (reached ? max(traveledMeters, startDistance) : traveledMeters),
+                                 ascentMeters: ascent, descentMeters: climbs?.descent, steps: metrics.steps,
+                                 energyKcal: metrics.energyKcal,
+                                 averageHeartRate: metrics.averageHeartRate
+                                   ?? (heartRates.isEmpty ? nil : heartRates.reduce(0, +) / Double(heartRates.count)),
+                                 maxHeartRate: metrics.maxHeartRate ?? heartRates.max(),
+                                 samples: samples, track: WatchPolyline(latLons: recorder.latLons))
+    summary.save()
+    history?.insert(summary, at: 0)
+    return summary
+  }
+
+  /// A point for the summary's charts: the heights of the GPS when it measures them well, otherwise of the
+  /// route's elevation chart at the position.
+  private func record(_ location: CLLocation?, force: Bool = false) {
+    let maxVerticalAccuracy = 20.0
+    let altitude: Double? = if let location, location.verticalAccuracy > 0,
+                               location.verticalAccuracy <= maxVerticalAccuracy {
+      location.altitude
+    } else {
+      passedMeters.flatMap { routeAltitude(at: $0) }
+    }
+    recorder.add(WorkoutSample(time: Date.now.timeIntervalSince(startDate), distance: traveledDistance,
+                               altitude: altitude, heartRate: workout.metrics.heartRate),
+                 at: location?.coordinate, force: force)
+  }
+
+  private func routeAltitude(at distance: Double) -> Double? {
+    guard let elevation else { return nil }
+    let distances = elevation.distances.map(\.doubleValue)
+    let altitudes = elevation.altitudes.map(\.doubleValue)
+    guard let next = distances.firstIndex(where: { $0 >= distance }) else { return altitudes.last }
+    guard next > 0 else { return altitudes.first }
+    let span = distances[next] - distances[next - 1]
+    let t = span > 0 ? (distance - distances[next - 1]) / span : 1
+    return altitudes[next - 1] + (altitudes[next] - altitudes[next - 1]) * t
   }
 
   func cancel() {
@@ -254,6 +298,9 @@ final class Navigator: ObservableObject {
       }
     }
     lastLocation = location
+    if phase == .navigating {
+      record(location)
+    }
     guard phase == .navigating, let router, !isUpdating else { return }
     isUpdating = true
     queue.async {

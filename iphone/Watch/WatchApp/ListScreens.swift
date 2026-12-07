@@ -55,6 +55,9 @@ struct MenuScreen: View {
           Label(L("share_my_location"), systemImage: "location")
         }
       }
+      NavigationLink(value: Screen.navigations) {
+        Label(L("watch_workouts"), systemImage: "figure.walk.motion")
+      }
       NavigationLink(value: Screen.settings) {
         Label(L("settings"), systemImage: "gearshape")
       }
@@ -502,10 +505,10 @@ struct CollectionScreen: View {
           Section(L("tracks_title")) {
             ForEach(Array(bookmarks.tracks.enumerated()), id: \.offset) { index, track in
               NavigationLink(value: Screen.track(id, index)) {
-                Label {
+                HStack(spacing: 8) {
+                  RouteThumbnail(lines: track.parts.map(\.latLons), color: Color(argb: track.color))
                   Text(track.name)
-                } icon: {
-                  Capsule().fill(Color(argb: track.color)).frame(width: 14, height: 5)
+                    .lineLimit(2)
                 }
               }
             }
@@ -703,19 +706,34 @@ struct TrailsScreen: View {
 
 private struct TrailRow: View {
   let trail: WatchTrail
+  @EnvironmentObject private var navigator: Navigator
+  /// Read when the row shows.
+  @State private var lines: [[(Double, Double)]] = []
 
   var body: some View {
-    HStack {
-      Image(systemName: trail.kind.systemImage)
-        .foregroundStyle(Color(argb: trail.argb))
-        .frame(width: 24)
-      VStack(alignment: .leading) {
-        Text(trail.name)
-          .lineLimit(2)
+    HStack(spacing: 8) {
+      RouteThumbnail(lines: lines, color: Color(argb: trail.argb))
+        .overlay {
+          if lines.isEmpty {
+            Image(systemName: trail.kind.systemImage)
+              .foregroundStyle(Color(argb: trail.argb))
+          }
+        }
+      VStack(alignment: .leading, spacing: 1) {
+        HStack(spacing: 3) {
+          Image(systemName: trail.kind.systemImage)
+            .foregroundStyle(Color(argb: trail.argb))
+          Text(trail.name)
+        }
+        .font(.footnote.weight(.semibold))
+        .lineLimit(2)
         Text(WatchDistance(value: trail.distanceMeters, unit: .meters).formatted)
-          .font(.footnote)
+          .font(.caption2)
           .foregroundStyle(.secondary)
       }
+    }
+    .task(id: ObjectIdentifier(trail)) {
+      lines = await navigator.lines(of: trail).map(\.latLons)
     }
   }
 }

@@ -15,6 +15,7 @@
 		628F0EFD00655D41C788AB02 /* Navigator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F33B137DCE6C892844AEF8 /* Navigator.swift */; };
 		FEA88247147AE62EA48547BA /* NavigationViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C90BC05363F2194CE5A67CDB /* NavigationViews.swift */; };
 		586E8CCA5F6015226CC64A89 /* WorkoutSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C7D8F901CFC5D072820E351 /* WorkoutSession.swift */; };
+		32BAC66753382C15ACE5801D /* WorkoutSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA2FC714016D7F6163F14CCD /* WorkoutSummary.swift */; };
 		D32AFDDC859238407FD8DFA0 /* SettingsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04677A8608A521DB21470E9E /* SettingsScreen.swift */; };
 		B4AF059169CE2B171C42CB03 /* PhoneLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16752FC18FEFF408983B43D2 /* PhoneLink.swift */; };
 		6DC8E4AFC93C65F3CC6A776D /* WatchLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EE29C08F828EA5BFE20B761 /* WatchLibrary.swift */; };
@@ -375,6 +376,7 @@
 		F1F33B137DCE6C892844AEF8 /* Navigator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigator.swift; sourceTree = "<group>"; };
 		C90BC05363F2194CE5A67CDB /* NavigationViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationViews.swift; sourceTree = "<group>"; };
 		0C7D8F901CFC5D072820E351 /* WorkoutSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSession.swift; sourceTree = "<group>"; };
+		BA2FC714016D7F6163F14CCD /* WorkoutSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSummary.swift; sourceTree = "<group>"; };
 		04677A8608A521DB21470E9E /* SettingsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsScreen.swift; sourceTree = "<group>"; };
 		16752FC18FEFF408983B43D2 /* PhoneLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneLink.swift; sourceTree = "<group>"; };
 		5EE29C08F828EA5BFE20B761 /* WatchLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLibrary.swift; sourceTree = "<group>"; };
@@ -570,6 +572,7 @@
 				F1F33B137DCE6C892844AEF8 /* Navigator.swift */,
 				C90BC05363F2194CE5A67CDB /* NavigationViews.swift */,
 				0C7D8F901CFC5D072820E351 /* WorkoutSession.swift */,
+				BA2FC714016D7F6163F14CCD /* WorkoutSummary.swift */,
 				04677A8608A521DB21470E9E /* SettingsScreen.swift */,
 				16752FC18FEFF408983B43D2 /* PhoneLink.swift */,
 				5EE29C08F828EA5BFE20B761 /* WatchLibrary.swift */,
@@ -1219,6 +1222,7 @@
 				628F0EFD00655D41C788AB02 /* Navigator.swift in Sources */,
 				FEA88247147AE62EA48547BA /* NavigationViews.swift in Sources */,
 				586E8CCA5F6015226CC64A89 /* WorkoutSession.swift in Sources */,
+				32BAC66753382C15ACE5801D /* WorkoutSummary.swift in Sources */,
 				D32AFDDC859238407FD8DFA0 /* SettingsScreen.swift in Sources */,
 				B4AF059169CE2B171C42CB03 /* PhoneLink.swift in Sources */,
 				6DC8E4AFC93C65F3CC6A776D /* WatchLibrary.swift in Sources */,

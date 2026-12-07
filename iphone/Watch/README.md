@@ -36,7 +36,10 @@ It runs without the phone once maps are on the watch.
     on the elevation chart, and at its end the controls of the Workout app: lock the screen against
     touches (water lock) and stop. Navigation stops, there or from the menu, after "Stop navigation?"
     (turned off in the settings, as the Workout app's End Workout Confirmation) and shows its
-    summary. The heart rate, steps and energy are measured and the workout saved to
+    summary as the Fitness app shows a workout: the totals, the heart rate, speed and elevation
+    charts, the splits per kilometer or mile and the way on the map (`WorkoutSummary.swift`). The
+    last 30 are kept under Workouts in the menu, listed with the shape of the way, as the workout
+    apps do; trails nearby and tracks are listed with their shapes too. The heart rate, steps and energy are measured and the workout saved to
     Health only when the user allows it; the distance then comes from the GPS positions. When the
     iPhone navigates, its route and next turn are shown instead.
   - The elevation charts mark the position on the route or the tapped point of a trail; a tap on a

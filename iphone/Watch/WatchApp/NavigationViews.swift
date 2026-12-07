@@ -102,41 +102,6 @@ struct PlanningPanel: View {
   }
 }
 
-/// The end of a route, as outdoor apps sum a tour up: what was done.
-struct ArrivalScreen: View {
-  let arrival: Navigator.Arrival
-
-  var body: some View {
-    List {
-      Section {
-        VStack(alignment: .leading, spacing: 4) {
-          Label(L(arrival.reached ? "trip_finished" : "watch_navigation_stopped"),
-                systemImage: arrival.reached ? "flag.checkered" : "stop.circle")
-            .font(.headline)
-            .foregroundStyle(arrival.reached ? .green : .orange)
-          if !arrival.name.isEmpty {
-            Text(arrival.name)
-              .font(.footnote)
-          }
-        }
-      }
-      Section {
-        Label(WatchDistance(value: arrival.distanceMeters, unit: .meters).formatted, systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-        Label(Duration.seconds(arrival.duration).formattedForRoute, systemImage: "clock")
-        if let ascent = arrival.ascentMeters {
-          Label(Measurement.altitude(ascent), systemImage: "arrow.up.right")
-        }
-        if let steps = arrival.steps {
-          Label(steps.formatted(), systemImage: "shoeprints.fill")
-        }
-        if let energy = arrival.energyKcal {
-          Label(Measurement.energy(energy), systemImage: "flame.fill")
-        }
-      }
-    }
-  }
-}
-
 /// What is left of the route, as at the bottom of the phone's navigation screen.
 struct RemainingView: View {
   let details: WatchNavigationDetails

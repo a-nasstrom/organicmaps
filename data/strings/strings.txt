@@ -45403,6 +45403,46 @@ comment = Apple Watch app settings: ask before a navigation stops, as the Workou
 tags = apple-watch
 en = Confirm stopping
 
+[watch_workouts]
+comment = Apple Watch app menu: the navigations done on the watch, each with its summary and charts, as the Fitness app lists workouts.
+tags = apple-watch
+en = Workouts
+
+[watch_workout]
+comment = Apple Watch app: the name of a navigation without a destination name in the list of workouts.
+tags = apple-watch
+en = Workout
+
+[watch_average_pace]
+comment = Apple Watch app: the average time per kilometer or mile of a walk, in a navigation's summary.
+tags = apple-watch
+en = Average pace
+
+[watch_speed]
+comment = Apple Watch app: the title of the speed chart in a navigation's summary.
+tags = apple-watch
+en = Speed
+
+[watch_elevation]
+comment = Apple Watch app: the title of the elevation chart of the way done in a navigation's summary.
+tags = apple-watch
+en = Elevation
+
+[watch_splits]
+comment = Apple Watch app: the time of each kilometer or mile in a navigation's summary, as the Fitness app calls them.
+tags = apple-watch
+en = Splits
+
+[watch_average]
+comment = Apple Watch app: short, before the average heart rate over the heart rate chart, as "Avg. 120".
+tags = apple-watch
+en = Avg.
+
+[watch_maximum]
+comment = Apple Watch app: short, before the highest heart rate over the heart rate chart, as "Max. 160".
+tags = apple-watch
+en = Max.
+
 [voice_search]
 comment = Accessibility label for the voice-search mic button in the search bar
 tags = android-app

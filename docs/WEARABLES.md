@@ -290,7 +290,8 @@ commit that could be sent upstream on its own:
    mobile data), a place selected by a tap or a long tap with a route there and sharing, the arrow
    of the direction, navigation as a workout that goes on with the wrist down (Always On) with its
    metrics (time, heart rate, distance, speed, steps, energy) and controls (water lock, stop after a
-   confirmation, a summary), the position or the tapped point on
+   confirmation, a summary with heart rate, speed and elevation charts and splits, the last 30 kept
+   in a list with the shapes of the ways), shapes of trails and tracks in their lists, the position or the tapped point on
    the elevation charts and any point of them by a tap, the map turned with
    the user while navigating, the route being planned and recalculated shown, the first instruction
    right at the start, off the route with the distance back, the climbing left, a summary on
