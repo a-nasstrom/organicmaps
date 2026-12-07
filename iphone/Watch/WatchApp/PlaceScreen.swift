@@ -1,0 +1,323 @@
+import CoreLocation
+import SwiftUI
+
+/// A place selected on the map, as the phone's place page without editing: its name, kind, distance and
+/// height; whether it is open now and its week; a route there; its phone and other details; its
+/// descriptions; its coordinates and sharing it.
+struct PlaceScreen: View {
+  let place: SelectedPlace
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var model: MapModel
+  @EnvironmentObject private var navigator: Navigator
+  /// Nil while loading, and for a point without an object of the map.
+  @State private var info: WatchPlaceInfo?
+  @State private var coordinateFormat = 0
+
+  private var title: String {
+    if let info, !info.title.isEmpty {
+      return info.title
+    }
+    return place.name ?? String(format: "%.5f, %.5f", place.coordinate.latitude, place.coordinate.longitude)
+  }
+
+  var body: some View {
+    List {
+      Section {
+        header
+      }
+      if let info, !info.openingHours.isEmpty {
+        OpeningHoursSection(openingHours: info.openingHours)
+      }
+      if navigator.canAddStop {
+        Button {
+          app.selection = nil
+          app.addStop(name: title, latitude: place.coordinate.latitude, longitude: place.coordinate.longitude)
+        } label: {
+          Label(L("placepage_add_stop"), systemImage: "plus.circle")
+        }
+      }
+      Section(L("p2p_to_here")) {
+        RouteTypeButtons { type in
+          app.selection = nil
+          app.route(to: title, latitude: place.coordinate.latitude, longitude: place.coordinate.longitude, type: type)
+        }
+        .listRowBackground(Color.clear)
+      }
+      if let info {
+        details(of: info)
+        descriptions(of: info)
+      }
+      Section {
+        coordinates
+        if let url = URL(string: MWMWatchMap.shareURL(at: place.coordinate, zoom: model.zoom, name: place.name ?? "")) {
+          let subject = place.name.map { String(format: L("share_place_subject"), $0) } ?? L("share_place_subject_default")
+          ShareLink(item: url, subject: Text(subject), message: Text(subject)) {
+            Label(L("share"), systemImage: "square.and.arrow.up")
+          }
+        }
+      }
+    }
+    .task(id: place.id) {
+      if let object = place.place {
+        info = await model.info(of: object)
+      }
+    }
+  }
+
+  private var header: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text(title)
+        .font(.headline)
+      if let info, !info.secondaryTitle.isEmpty {
+        Text(info.secondaryTitle)
+          .font(.footnote)
+      }
+      if let info, !info.types.isEmpty {
+        Text(info.types)
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+      }
+      let facts = [distance, info?.elevation.map { "▲ " + Measurement.altitude($0.intValue) }].compactMap { $0 }
+      if !facts.isEmpty {
+        Text(facts.joined(separator: " • "))
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+      }
+    }
+  }
+
+  private var distance: String? {
+    guard let location = model.myLocation else { return nil }
+    let meters = location.distance(from: CLLocation(latitude: place.coordinate.latitude,
+                                                    longitude: place.coordinate.longitude))
+    return WatchDistance(value: meters, unit: .meters).formatted
+  }
+
+  /// The rows of the phone's place page that a watch can use: no links to open in a browser.
+  @ViewBuilder
+  private func details(of info: WatchPlaceInfo) -> some View {
+    let hasDetails = !info.phones.isEmpty || !info.cuisines.isEmpty || !info.wheelchair.isEmpty
+      || info.hasInternet != nil || info.hasAtm || !info.level.isEmpty || !info.operatorName.isEmpty
+    if hasDetails {
+      Section {
+        ForEach(info.phones, id: \.self) { phone in
+          // The watch calls through the phone, as from Contacts.
+          let digits = phone.filter { $0.isNumber || $0 == "+" }
+          if let url = URL(string: "tel:\(digits)") {
+            Link(destination: url) {
+              Label(phone, systemImage: "phone")
+            }
+          }
+        }
+        if !info.cuisines.isEmpty {
+          Label(info.cuisines, systemImage: "fork.knife")
+        }
+        if !info.wheelchair.isEmpty {
+          Label(info.wheelchair, systemImage: "figure.roll")
+        }
+        if let internet = info.hasInternet {
+          Label(L(internet.boolValue ? "yes_available" : "no_available"), systemImage: "wifi")
+        }
+        if info.hasAtm {
+          Label(NSLocalizedString("type.amenity.atm", tableName: "LocalizableTypes", comment: ""),
+                systemImage: "banknote")
+        }
+        if !info.level.isEmpty {
+          Label(info.level, systemImage: "stairs")
+        }
+        if !info.operatorName.isEmpty {
+          Label(String(format: L("operator"), info.operatorName), systemImage: "building.2")
+        }
+      }
+      .font(.footnote)
+    }
+  }
+
+  @ViewBuilder
+  private func descriptions(of info: WatchPlaceInfo) -> some View {
+    if !info.placeDescription.isEmpty {
+      Section {
+        ExpandableText(text: info.placeDescription)
+      }
+    }
+    let wiki = Self.plainText(fromHTML: info.wikiDescription)
+    if !wiki.isEmpty {
+      Section("Wikipedia") {
+        ExpandableText(text: wiki)
+      }
+    }
+  }
+
+  /// A tap shows the next format, as on the phone.
+  private var coordinates: some View {
+    let formats = WatchPlaceInfo.coordinateFormats(of: place.coordinate)
+    return Button {
+      coordinateFormat = (coordinateFormat + 1) % max(formats.count, 1)
+    } label: {
+      Label(formats.isEmpty ? "" : formats[coordinateFormat % formats.count], systemImage: "location")
+        .font(.footnote)
+    }
+  }
+
+  /// The watch has no HTML view: paragraphs and line breaks stay, the markup goes.
+  static func plainText(fromHTML html: String) -> String {
+    guard !html.isEmpty else { return "" }
+    var text = html.replacingOccurrences(of: "<br\\s*/?>|</p>|</li>|</h\\d>", with: "\n",
+                                         options: [.regularExpression, .caseInsensitive])
+    text = text.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+    let entities = ["&nbsp;": " ", "&amp;": "&", "&quot;": "\"", "&#39;": "'", "&apos;": "'", "&lt;": "<", "&gt;": ">"]
+    for (entity, character) in entities {
+      text = text.replacingOccurrences(of: entity, with: character)
+    }
+    text = text.replacingOccurrences(of: "\n\\s*\n+", with: "\n", options: .regularExpression)
+    return text.trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+}
+
+/// Whether it is open now and when that changes, in the phone's words; a tap shows the week.
+private struct OpeningHoursSection: View {
+  let openingHours: String
+  @State private var showsWeek = false
+
+  var body: some View {
+    let now = Date()
+    var nextChange: NSDate?
+    let state = WatchPlaceInfo.openingState(of: openingHours, at: now, nextChange: &nextChange)
+    Section {
+      Button {
+        showsWeek.toggle()
+      } label: {
+        HStack {
+          Image(systemName: "clock")
+          VStack(alignment: .leading, spacing: 1) {
+            if let status = Self.status(state, next: nextChange as Date?, now: now) {
+              Text(status.state)
+                .foregroundStyle(status.color)
+              if let details = status.details {
+                Text(details)
+                  .font(.footnote)
+                  .foregroundStyle(.secondary)
+              }
+            } else {
+              // Hours that cannot be read now are shown as written, as on the phone.
+              Text(openingHours)
+                .font(.footnote)
+            }
+          }
+          Spacer(minLength: 0)
+          Image(systemName: showsWeek ? "chevron.up" : "chevron.down")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+        }
+      }
+      if showsWeek {
+        week
+      }
+    }
+  }
+
+  @ViewBuilder
+  private var week: some View {
+    let today = Calendar.current.component(.weekday, from: Date())
+    if let rows = WatchPlaceInfo.weekSchedule(of: openingHours, today: today) {
+      ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+        HStack(alignment: .top) {
+          Text(Self.days(row))
+            .fontWeight(index == 0 ? .semibold : .regular)
+          Spacer()
+          Text(Self.hours(row))
+            .multilineTextAlignment(.trailing)
+            .foregroundStyle(row.allDay || !row.shiftMinutes.isEmpty ? .primary : .secondary)
+        }
+        .font(.footnote)
+      }
+    } else {
+      Text(openingHours)
+        .font(.footnote)
+    }
+  }
+
+  /// "Mon" or "Mon-Thu".
+  private static func days(_ row: WatchScheduleRow) -> String {
+    let names = Calendar.current.shortStandaloneWeekdaySymbols
+    let first = names[row.firstWeekday - 1]
+    return row.firstWeekday == row.lastWeekday ? first : "\(first)-\(names[row.lastWeekday - 1])"
+  }
+
+  /// The shifts one per line, "All day", or "Closed".
+  private static func hours(_ row: WatchScheduleRow) -> String {
+    if row.allDay {
+      return L("editor_time_allday")
+    }
+    let minutes = row.shiftMinutes.map(\.intValue)
+    guard !minutes.isEmpty else { return L("closed") }
+    return stride(from: 0, to: minutes.count - 1, by: 2)
+      .map { "\(time(minutes[$0]))—\(time(minutes[$0 + 1]))" }
+      .joined(separator: "\n")
+  }
+
+  private static func time(_ minutes: Int) -> String {
+    var components = DateComponents()
+    components.hour = minutes / 60 % 24
+    components.minute = minutes % 60
+    let date = Calendar.current.date(from: components) ?? Date()
+    return date.formatted(date: .omitted, time: .shortened)
+  }
+
+  /// As the phone's place page: open or closed now, and when that changes when it is soon.
+  private static func status(_ state: WatchOpeningState, next: Date?,
+                             now: Date) -> (state: String, color: Color, details: String?)? {
+    switch state {
+    case .allDay:
+      return (L("twentyfour_seven"), .green, nil)
+    case .open:
+      guard let next else { return (L("editor_time_open"), .green, nil) }
+      let minutes = Int(next.timeIntervalSince(now) / 60)
+      let time = next.formatted(date: .omitted, time: .shortened)
+      let details: String? = if minutes < 3 * 60 {
+        String(format: L("closes_in"), interval(minutes)) + " • " + time
+      } else if minutes < 24 * 60 {
+        String(format: L("closes_at"), time)
+      } else {
+        nil
+      }
+      return (L("editor_time_open"), .green, details)
+    case .closed:
+      guard let next else { return (L("closed_now"), .red, nil) }
+      let minutes = Int(next.timeIntervalSince(now) / 60)
+      let time = next.formatted(date: .omitted, time: .shortened)
+      let details: String? = if minutes < 3 * 60 {
+        String(format: L("opens_in"), interval(minutes)) + " • " + time
+      } else if Calendar.current.isDateInToday(next) {
+        String(format: L("opens_at"), time)
+      } else if minutes < 24 * 60 {
+        String(format: L("opens_tomorrow_at"), time)
+      } else if minutes < 7 * 24 * 60 {
+        String(format: L("opens_dayoftheweek_at"), next.formatted(.dateTime.weekday(.wide)), time)
+      } else {
+        nil
+      }
+      return (L("closed_now"), .red, details)
+    default:
+      return nil
+    }
+  }
+
+  private static func interval(_ minutes: Int) -> String {
+    let hours = minutes >= 60 ? "\(minutes / 60) \(L("hour")) " : ""
+    return hours + "\(minutes % 60) \(L("minute"))"
+  }
+}
+
+/// A few lines of a long text; a tap shows all of it.
+private struct ExpandableText: View {
+  let text: String
+  @State private var isExpanded = false
+
+  var body: some View {
+    Text(text)
+      .font(.footnote)
+      .lineLimit(isExpanded ? nil : 5)
+      .onTapGesture { isExpanded.toggle() }
+  }
+}

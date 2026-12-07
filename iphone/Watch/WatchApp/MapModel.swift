@@ -426,8 +426,8 @@ final class MapModel: NSObject, ObservableObject {
     var coordinate: CLLocationCoordinate2D
     /// A fingertip around the point.
     var radiusMeters: Double
-    /// The named object within the fingertip.
-    var place: (coordinate: CLLocationCoordinate2D, name: String)?
+    /// The object of the map within the fingertip.
+    var place: WatchPlace?
     /// From the point to the object's icon or label, 0 on it.
     var placeDistanceMeters = 0.0
   }
@@ -450,9 +450,17 @@ final class MapModel: NSObject, ObservableObject {
           .distance(from: CLLocation(latitude: edge.latitude, longitude: edge.longitude))
         let place = map.place(atPoint: pointPx, radiusPx: radiusPx)
         continuation.resume(returning: Tap(coordinate: coordinate, radiusMeters: radius,
-                                           place: place.map { ($0.coordinate, $0.name) },
+                                           place: place,
                                            placeDistanceMeters: radius * Double(place?.distancePx ?? 0) / radiusPx))
       }
+    }
+  }
+
+  /// What the place page tells about the object, nil for a mark of the user.
+  func info(of place: WatchPlace) async -> WatchPlaceInfo? {
+    let core = core
+    return await withCheckedContinuation { continuation in
+      queue.async { continuation.resume(returning: core.map?.info(of: place)) }
     }
   }
 

@@ -705,55 +705,6 @@ extension Measurement where UnitType == UnitLength {
   }
 }
 
-/// A place selected on the map, as the phone's place page: its name or coordinates, the distance to it, a
-/// route there and sharing it.
-struct PlaceScreen: View {
-  let place: SelectedPlace
-  @EnvironmentObject private var app: AppModel
-  @EnvironmentObject private var model: MapModel
-  @EnvironmentObject private var navigator: Navigator
-
-  var body: some View {
-    let title = place.name ?? String(format: "%.5f, %.5f", place.coordinate.latitude, place.coordinate.longitude)
-    List {
-      Section {
-        VStack(alignment: .leading, spacing: 2) {
-          Text(title)
-            .font(.headline)
-          if let location = model.myLocation {
-            let meters = location.distance(from: CLLocation(latitude: place.coordinate.latitude,
-                                                            longitude: place.coordinate.longitude))
-            Text(WatchDistance(value: meters, unit: .meters).formatted)
-              .font(.footnote)
-              .foregroundStyle(.secondary)
-          }
-        }
-      }
-      if navigator.canAddStop {
-        Button {
-          app.selection = nil
-          app.addStop(name: title, latitude: place.coordinate.latitude, longitude: place.coordinate.longitude)
-        } label: {
-          Label(L("placepage_add_stop"), systemImage: "plus.circle")
-        }
-      }
-      Section(L("p2p_to_here")) {
-        RouteTypeButtons { type in
-          app.selection = nil
-          app.route(to: title, latitude: place.coordinate.latitude, longitude: place.coordinate.longitude, type: type)
-        }
-        .listRowBackground(Color.clear)
-      }
-      if let url = URL(string: MWMWatchMap.shareURL(at: place.coordinate, zoom: model.zoom, name: place.name ?? "")) {
-        let subject = place.name.map { String(format: L("share_place_subject"), $0) } ?? L("share_place_subject_default")
-        ShareLink(item: url, subject: Text(subject), message: Text(subject)) {
-          Label(L("share"), systemImage: "square.and.arrow.up")
-        }
-      }
-    }
-  }
-}
-
 /// A trail tapped on the map, shown there as the phone's place page of a route, small to keep the map in
 /// sight: its name, length and climbing (a tap opens its details); the other trails under the finger are
 /// flipped through.

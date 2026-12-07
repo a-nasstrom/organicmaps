@@ -116,6 +116,7 @@ GenerateStringResource "types_strings.txt" android/sdk/src/main/res android "" t
 
 # Generate iPhone types strings
 GenerateStringResource "types_strings.txt" iphone/Maps/LocalizedStrings apple "" LocalizableTypes.strings
+GenerateStringResource "types_strings.txt" iphone/Watch/WatchApp/LocalizedStrings apple "" LocalizableTypes.strings
 
 # Generate sound strings
 GenerateStringResource "sound.txt" data/sound-strings jquery ""

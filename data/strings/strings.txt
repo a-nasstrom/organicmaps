@@ -15426,7 +15426,7 @@ zh-Hant = 刪除排程
 
 [editor_time_allday]
 comment = Text for allday switch.
-tags = android-app,android-libs-car,apple-maps
+tags = android-app,android-libs-car,apple-maps,apple-watch
 en = All Day (24 hours)
 af = Heeldag (24 uur)
 ar = طوال اليوم (٢٤ ساعة)
@@ -15483,7 +15483,7 @@ zh-Hans = 全天（24 小时）
 zh-Hant = 全天 (24 小時)
 
 [editor_time_open]
-tags = android-app,android-libs-car,apple-maps
+tags = android-app,android-libs-car,apple-maps,apple-watch
 en = Open
 af = Oop
 ar = مفتوح
@@ -16220,7 +16220,7 @@ zh-Hans = 每天
 zh-Hant = 每天
 
 [twentyfour_seven]
-tags = android-app,android-libs-car,apple-maps
+tags = android-app,android-libs-car,apple-maps,apple-watch
 en = 24/7
 af = 24/7
 ar = ٢٤/٧(ليلاً ونهاراً)
@@ -16555,7 +16555,7 @@ zh-Hans = 今天
 zh-Hant = 今天
 
 [opens_in]
-tags = android-app,android-libs-car,apple-maps
+tags = android-app,android-libs-car,apple-maps,apple-watch
 en = Opens in %@
 af = Open oor %@
 ar = يفتح بعد %@
@@ -16610,7 +16610,7 @@ zh-Hans = 将于 %@ 后营业
 zh-Hant = 將於 %@ 後開業
 
 [closes_in]
-tags = android-app,android-libs-car,apple-maps
+tags = android-app,android-libs-car,apple-maps,apple-watch
 en = Closes in %@
 af = Sluit oor %@
 ar = يغلق في غضون %@
@@ -16665,7 +16665,7 @@ zh-Hans = 将于 %@ 后不营业
 zh-Hant = 將於 %@ 後歇業
 
 [closed]
-tags = android-app,android-libs-car,apple-maps
+tags = android-app,android-libs-car,apple-maps,apple-watch
 en = Closed
 af = Gesluit
 ar = مغلق
@@ -20081,7 +20081,7 @@ zh-Hant = 運營方
 
 [operator]
 comment = To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations…
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Operator: %@
 af = Operateur: %@
 ar = المشغل: %@
@@ -20537,7 +20537,7 @@ zh-Hant = 英哩每小時
 
 [hour]
 comment = Short label for hours (time unit), placed after a number
-tags = android-app,android-wear,apple-maps,qt
+tags = android-app,android-wear,apple-maps,qt,apple-watch
 en = h
 af = h
 ar = س
@@ -20594,7 +20594,7 @@ zh-Hant = 小時
 
 [minute]
 comment = Short label for minutes (time unit), placed after a number
-tags = android-app,android-libs-car,android-wear,apple-maps,qt
+tags = android-app,android-libs-car,android-wear,apple-maps,qt,apple-watch
 en = min
 af = min
 ar = د
@@ -28789,7 +28789,7 @@ zh-Hant = 否
 
 [yes_available]
 comment = E.g. "WiFi:Yes"
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Yes
 af = Ja
 ar = نعم
@@ -28846,7 +28846,7 @@ zh-Hant = 是
 
 [no_available]
 comment = E.g. "WiFi:No"
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = No
 af = Nee
 ar = لا
@@ -30096,7 +30096,7 @@ zh-Hant = 與朋友分享
 
 [closed_now]
 comment = Place Page opening hours text
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Closed now
 af = Nou gesluit
 ar = مغلق الآن
@@ -30152,7 +30152,7 @@ zh-Hans = 现已关门
 zh-Hant = 現已關門
 
 [opens_tomorrow_at]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Opens tomorrow at %@
 af = Open môre om %@
 ar = يُفتتح غداً في %@
@@ -30209,7 +30209,7 @@ zh-Hans = 明天 %@ 营业
 zh-Hant = 明天 %@ 營業
 
 [opens_dayoftheweek_at]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Opens %1$@ at %2$@
 af = Open %1$@ om %2$@
 ar = يفتح %1$@ في %2$@
@@ -30266,7 +30266,7 @@ zh-Hans = %1$@ %2$@ 营业
 zh-Hant = %1$@ %2$@ 營業
 
 [opens_at]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Opens at %@
 af = Open om %@
 ar = يفتح في %@
@@ -30323,7 +30323,7 @@ zh-Hans = %@ 营业
 zh-Hant = %@ 營業
 
 [closes_at]
-tags = apple-maps,android-app
+tags = apple-maps,android-app,apple-watch
 en = Closes at %@
 af = Sluit om %@
 ar = يغلق في %@
@@ -38807,6 +38807,7 @@ tags = android-app,apple-maps,qt,apple-watch
 en = Outdoors
 af = Stap
 ar = الأنشطة الخارجية
+ast = Al aire llibre
 az = Yürüyüş
 be = Актыўны адпачынак
 bg = Активен отдих

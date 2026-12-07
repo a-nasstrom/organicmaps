@@ -1,4 +1,5 @@
 #import "MWMWatchMap+Core.h"
+#import "MWMWatchPlaceInfo+Core.h"
 
 #import "WatchCanvas.hpp"
 
@@ -112,14 +113,20 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 @end
 
 @implementation MWMWatchPlace
+{
+@package
+  FeatureID _featureId;
+}
 
 - (instancetype)initWithName:(std::string const &)name
                     mercator:(m2::PointD const &)mercator
                   distancePx:(CGFloat)distancePx
+                   featureId:(FeatureID const &)featureId
 {
   self = [super init];
   if (self)
   {
+    _featureId = featureId;
     ms::LatLon const latLon = mercator::ToLatLon(mercator);
     _coordinate = CLLocationCoordinate2DMake(latLon.m_lat, latLon.m_lon);
     _name = @(name.c_str());
@@ -134,6 +141,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 {
   CGFloat _scale;
   std::unique_ptr<wearable::WearableFramework> _framework;
+  std::string _language;
   std::unique_ptr<watch::SymbolImages> _symbols;
   watch::CoreTextMeasurer _measurer;
 
@@ -174,6 +182,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
     wearable::WearableFramework::Params params;
     params.m_visualScale = scale;
     params.m_lang = language.UTF8String;
+    _language = params.m_lang;
     _framework = std::make_unique<wearable::WearableFramework>(params);
 
     CGImageRef const atlas = CreateSymbolsAtlasImage();
@@ -436,7 +445,8 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   float nearestDistance = std::numeric_limits<float>::max();
   for (auto const & target : _lastTargets)
   {
-    if (target.m_name.empty())
+    // A nameless icon tells about its object, as on the phone.
+    if (target.m_name.empty() && !target.m_featureId.IsValid())
       continue;
     m2::RectF rect = target.m_rect;
     rect.Inflate(static_cast<float>(radiusPx), static_cast<float>(radiusPx));
@@ -452,7 +462,16 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   if (!nearest)
     return nil;
   m2::PointD const mercator = _framework->FromScreen(_lastViewport, nearest->m_anchor);
-  return [[MWMWatchPlace alloc] initWithName:nearest->m_name mercator:mercator distancePx:nearestDistance];
+  return [[MWMWatchPlace alloc] initWithName:nearest->m_name
+                                    mercator:mercator
+                                  distancePx:nearestDistance
+                                   featureId:nearest->m_featureId];
+}
+
+- (nullable MWMWatchPlaceInfo *)infoOfPlace:(MWMWatchPlace *)place
+{
+  auto const info = wearable::GetPlaceInfo(_framework->GetDataSource(), place->_featureId, _language);
+  return info ? [[MWMWatchPlaceInfo alloc] initWithInfo:*info] : nil;
 }
 + (NSString *)shareURLAt:(CLLocationCoordinate2D)coordinate zoom:(double)zoom name:(NSString *)name
 {
@@ -536,8 +555,9 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
       continue;
     int const count = 1 << up;
     CGFloat const w = rect.size.width, h = rect.size.height;
-    DrawImage(context, image, CGRectMake(rect.origin.x - (key.m_x - (parent.m_x << up)) * w,
-                                         rect.origin.y - (key.m_y - (parent.m_y << up)) * h, w * count, h * count));
+    DrawImage(context, image,
+              CGRectMake(rect.origin.x - (key.m_x - (parent.m_x << up)) * w,
+                         rect.origin.y - (key.m_y - (parent.m_y << up)) * h, w * count, h * count));
     break;
   }
   CGFloat const w = rect.size.width / 2, h = rect.size.height / 2;

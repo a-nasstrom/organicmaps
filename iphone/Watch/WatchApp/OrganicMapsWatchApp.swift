@@ -51,6 +51,8 @@ struct SelectedPlace: Identifiable {
   let id = UUID()
   var name: String?
   var coordinate: CLLocationCoordinate2D
+  /// The object of the map, to tell about it.
+  var place: WatchPlace?
 }
 
 enum Screen: Hashable {
@@ -261,7 +263,7 @@ final class AppModel: ObservableObject {
       : await navigator.trails(near: tap.coordinate, radiusMeters: tap.radiusMeters).filter { map.showsTrails(of: $0.kind) }
     if let place = tap.place, found.first.map({ tap.placeDistanceMeters <= $0.distanceMeters }) ?? true {
       trailPreview = nil
-      selection = SelectedPlace(name: place.name, coordinate: place.coordinate)
+      selection = SelectedPlace(name: place.name.isEmpty ? nil : place.name, coordinate: place.coordinate, place: place)
       return
     }
     if !anyPoint {

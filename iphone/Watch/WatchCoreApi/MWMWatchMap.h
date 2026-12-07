@@ -2,6 +2,8 @@
 #import <CoreLocation/CoreLocation.h>
 #import <Foundation/Foundation.h>
 
+#import "MWMWatchPlaceInfo.h"
+
 NS_ASSUME_NONNULL_BEGIN
 
 /// A track to draw: interleaved latitude and longitude 32-bit floats.
@@ -130,6 +132,8 @@ NS_SWIFT_SENDABLE
 /// on the phone's map selects what is drawn.
 - (nullable MWMWatchPlace *)placeAtPoint:(CGPoint)pointPx
                                 radiusPx:(CGFloat)radiusPx NS_SWIFT_NAME(place(atPoint:radiusPx:));
+/// What the place page tells about the object of the place, nil for a mark of the user.
+- (nullable MWMWatchPlaceInfo *)infoOfPlace:(MWMWatchPlace *)place NS_SWIFT_NAME(info(of:));
 /// The link the phone shares for a place: https://omaps.app/... that opens Organic Maps or a browser.
 + (NSString *)shareURLAt:(CLLocationCoordinate2D)coordinate
                     zoom:(double)zoom
