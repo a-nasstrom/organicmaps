@@ -31,7 +31,9 @@ It runs without the phone once maps are on the watch.
     A track opens with its shape, length and distance, and is followed from its nearer end (the other
     way by the overview's reverse button). While navigating, the map comes back to the position 10 s
     after it is moved, and at once with the wrist down. The menu lists the items used on the way
-    first; deleting a list is asked first.
+    first; deleting a list is asked first. The menu and the position buttons sit in the top bar over
+    a shade that keeps the clock readable; the shade and the zoom buttons follow the map's light or
+    dark style (the Appearance setting: by the sun, light or dark; the watch has no system one).
     The map turns with the user, the position low on the screen; the route being planned and
     recalculated is shown, the first instruction comes right at the start, off the route the
     distance back to it, the climbing left, and a summary on arrival.

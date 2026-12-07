@@ -98,6 +98,15 @@ struct MapScreen: View {
       .onChange(of: geometry.size) { _, size in model.setScreenSize(size) }
     }
     .ignoresSafeArea()
+    // A shade under the clock and the top buttons, as the watch's own map apps have: the time reads over
+    // the light map too.
+    .overlay(alignment: .top) {
+      LinearGradient(colors: [.black.opacity(model.isDarkMap ? 0.35 : 0.55), .clear], startPoint: .top,
+                     endPoint: .bottom)
+        .frame(height: 64)
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
     // With the wrist down the map shows where the user is, as the phone comes back to the position.
     .onChange(of: isLuminanceReduced) { _, reduced in
       if reduced, navigator.phase == .navigating || navigator.activity != nil {
@@ -228,8 +237,9 @@ struct MapScreen: View {
         .font(.system(size: 17, weight: .semibold))
         .foregroundStyle(.white)
         .frame(width: 32, height: 32)
-        .background(.black.opacity(0.6), in: Circle())
-        .overlay(Circle().stroke(.white.opacity(0.25), lineWidth: 1))
+        // Darker on the light map, outlined brighter on the dark one.
+        .background(.black.opacity(model.isDarkMap ? 0.5 : 0.65), in: Circle())
+        .overlay(Circle().stroke(.white.opacity(model.isDarkMap ? 0.35 : 0.2), lineWidth: 1))
     }
     .buttonStyle(.plain)
   }

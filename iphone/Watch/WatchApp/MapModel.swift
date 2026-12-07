@@ -180,6 +180,8 @@ final class MapModel: NSObject, ObservableObject {
   private var heading: CLLocationDirection?
   /// The style the core map has: outdoors and dark.
   private var appliedStyle: (outdoors: Bool, dark: Bool)?
+  /// The map is drawn in its dark style now: the controls over it follow.
+  @Published private(set) var isDarkMap = false
   private var lastAppearanceCheck = Date.distantPast
 
   private let queue = DispatchQueue(label: "app.organicmaps.watch.render", qos: .userInitiated)
@@ -500,6 +502,7 @@ final class MapModel: NSObject, ObservableObject {
     let outdoors = isOutdoors
     guard appliedStyle?.outdoors != outdoors || appliedStyle?.dark != dark else { return }
     appliedStyle = (outdoors, dark)
+    isDarkMap = dark
     let core = core
     queue.async { core.map?.setStyle(outdoors: outdoors, dark: dark) }
     requestRender()
