@@ -47,6 +47,8 @@ public:
     // Off the route: how far it is, to get back to it.
     double m_distanceToRouteMeters = 0;
     Notice m_notice = Notice::None;
+    // A stop of the route was just passed: the guidance goes on to the next one.
+    bool m_stopReached = false;
   };
 
   RouteFollower(std::shared_ptr<routing::Route> route, routing::VehicleType type);

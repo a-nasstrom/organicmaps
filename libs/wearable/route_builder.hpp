@@ -63,6 +63,10 @@ public:
 
   routing::RouterResultCode Build(routing::VehicleType type, m2::PointD const & start, m2::PointD const & finish,
                                   std::shared_ptr<routing::Route> & route);
+  // Through the stops in their order, as the phone's route with intermediate points: the start, the stops,
+  // the finish.
+  routing::RouterResultCode Build(routing::VehicleType type, std::vector<m2::PointD> checkpoints,
+                                  std::shared_ptr<routing::Route> & route);
   // Trails with a road within the radius, the nearest first; also those under a tap, as the phone selects
   // a route of the map by a tap on it.
   std::vector<Trail> FindTrails(m2::PointD const & center, double radiusMeters, size_t maxCount);

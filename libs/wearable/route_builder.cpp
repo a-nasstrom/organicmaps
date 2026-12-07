@@ -268,6 +268,13 @@ RouterResultCode RouteBuilder::BuildTrailRoute(VehicleType type, m2::PointD cons
 RouterResultCode RouteBuilder::Build(VehicleType type, m2::PointD const & start, m2::PointD const & finish,
                                      std::shared_ptr<Route> & route)
 {
+  return Build(type, {start, finish}, route);
+}
+
+RouterResultCode RouteBuilder::Build(VehicleType type, std::vector<m2::PointD> checkpoints,
+                                     std::shared_ptr<Route> & route)
+{
+  ASSERT_GREATER_OR_EQUAL(checkpoints.size(), 2, ());
   route.reset();
   if (m_countries.empty())
     return RouterResultCode::NeedMoreMaps;
@@ -283,7 +290,7 @@ RouterResultCode RouteBuilder::Build(VehicleType type, m2::PointD const & start,
   m_delegate.Reset();
   RoutesResult result("watch", 0 /* routesId */);
   RouterResultCode const code =
-      m_router->CalculateRoute(Checkpoints(start, finish), m2::PointD::Zero(), false /* adjustToPrevRoute */,
+      m_router->CalculateRoute(Checkpoints(std::move(checkpoints)), m2::PointD::Zero(), false /* adjustToPrevRoute */,
                                false /* needAlternatives */, m_delegate, result);
   if (code != RouterResultCode::NoError || !result.IsValid())
   {

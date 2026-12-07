@@ -142,6 +142,32 @@ UNIT_TEST(RouteFollower_Track)
   TEST(state.m_finished, ());
 }
 
+UNIT_TEST(RouteFollower_Stops)
+{
+  // A stop at the second point: the route has two parts.
+  auto route = MakeRoute();
+  auto const at = [](size_t i) { return geometry::PointWithAltitude(kGeometry[i], geometry::kDefaultAltitudeMeters); };
+  route->SetSubroutes(std::vector<Route::SubrouteAttrs>{{at(1), at(2), 0, 2}, {at(2), at(4), 2, 4}});
+  RouteFollower follower(route, VehicleType::Pedestrian);
+
+  auto state = follower.Update(Gps(kStart + m2::PointD(0, kStep / 2)));
+  TEST(state.m_onRoute, ());
+  TEST(!state.m_stopReached, ());
+
+  state = follower.Update(Gps(kGeometry[2]));
+  TEST(state.m_stopReached, ());
+  TEST(!state.m_finished, ());
+
+  // The next part is followed.
+  state = follower.Update(Gps(kGeometry[2] + m2::PointD(kStep / 2, 0)));
+  TEST(state.m_onRoute, ());
+  TEST(!state.m_stopReached, ());
+  TEST_LESS(state.m_distanceToEndMeters, 120, ());
+
+  state = follower.Update(Gps(kGeometry[4]));
+  TEST(state.m_finished, ());
+}
+
 UNIT_TEST(RouteFollower_TurnNotices)
 {
   // About 390 m north, then right to the east for 260 m.

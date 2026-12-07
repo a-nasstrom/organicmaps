@@ -97,6 +97,13 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
   State state;
   state.m_onRoute = m_route->MoveIterator(info);
   m_offRouteCount = state.m_onRoute ? 0 : m_offRouteCount + 1;
+  // As RoutingSession::PassCheckpoints: the position is matched within the part up to the next stop.
+  while (state.m_onRoute && m_route->GetCurrentSubrouteIdx() + 1 < m_route->GetSubrouteCount() &&
+         m_route->IsSubroutePassed(m_route->GetCurrentSubrouteIdx()))
+  {
+    m_route->PassNextSubroute();
+    state.m_stopReached = true;
+  }
 
   state.m_distanceToEndMeters = m_route->GetCurrentDistanceToEndMeters();
   state.m_timeToEndSeconds = m_route->GetCurrentTimeToEndSec();
