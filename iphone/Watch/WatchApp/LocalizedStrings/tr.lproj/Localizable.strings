@@ -147,6 +147,7 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Merdivenlerden kaçın";
 "avoid_motorways" = "Otobandan kaçın";
+"trip_finished" = "Vardınız!";
 "ok" = "Tamam";
 "general_settings" = "Genel ayarlar";
 "then_turn" = "Sonra";
@@ -199,6 +200,15 @@
 
 /* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
 "watch_turn_haptics" = "Taps before turns";
+
+/* Apple Watch app: shown while a route is being planned on the watch. */
+"watch_route_calculating" = "Planning the route…";
+
+/* Apple Watch app: shown while navigating, when a new route is being planned after the user left the route. */
+"watch_rerouting" = "Recalculating the route…";
+
+/* Apple Watch app: shown while navigating instead of the next turn when the user is off the route, followed by the distance to it. */
+"watch_off_route" = "Off the route";
 
 /* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
 "watch_import_hint" = "Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.";
