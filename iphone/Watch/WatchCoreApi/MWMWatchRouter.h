@@ -71,6 +71,8 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) NSInteger descent;
 @property(nonatomic, readonly) NSInteger minAltitude;
 @property(nonatomic, readonly) NSInteger maxAltitude;
+/// Of a trail's chart: where on it the trail was tapped, in meters from the start; nil without a tap.
+@property(nonatomic, readonly, nullable) NSNumber * entryDistance;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
@@ -140,7 +142,10 @@ NS_SWIFT_SENDABLE
 /// Lines of the trail, also from neighbour maps, as interleaved latitude and longitude 32-bit floats.
 - (NSArray<NSData *> *)linesOfTrail:(MWMWatchTrail *)trail NS_SWIFT_NAME(lines(of:));
 /// Heights along the longest line of the trail; nil when the maps have none.
-- (nullable MWMWatchElevation *)elevationOfTrail:(MWMWatchTrail *)trail NS_SWIFT_NAME(elevation(of:));
+/// Of the trail's longest line, with the entry (a tap on the trail, kCLLocationCoordinate2DInvalid for none)
+/// marked on it.
+- (nullable MWMWatchElevation *)elevationOfTrail:(MWMWatchTrail *)trail
+                                           entry:(CLLocationCoordinate2D)entry NS_SWIFT_NAME(elevation(of:entry:));
 
 /// Stops a build running on the router's queue; may be called from any thread.
 - (void)cancel;

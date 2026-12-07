@@ -199,6 +199,10 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
 
 @end
 
+@interface MWMWatchElevation ()
+@property(nonatomic, nullable) NSNumber * entryDistance;
+@end
+
 @implementation MWMWatchElevation
 
 - (instancetype)initWithProfile:(wearable::ElevationProfile const &)profile
@@ -394,14 +398,21 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
   return lines;
 }
 
-- (MWMWatchElevation *)elevationOfTrail:(MWMWatchTrail *)trail
+- (MWMWatchElevation *)elevationOfTrail:(MWMWatchTrail *)trail entry:(CLLocationCoordinate2D)entry
 {
   auto const lines = _builder->BuildTrail(trail.relation);
   auto const longest =
       std::max_element(lines.begin(), lines.end(), [](auto const & l, auto const & r) { return l.size() < r.size(); });
   if (longest == lines.end())
     return nil;
-  return [MWMWatchElevation elevationWithProfile:wearable::MakeElevationProfile(*longest, kChartPoints)];
+  MWMWatchElevation * elevation =
+      [MWMWatchElevation elevationWithProfile:wearable::MakeElevationProfile(*longest, kChartPoints)];
+  if (elevation && CLLocationCoordinate2DIsValid(entry))
+  {
+    elevation.entryDistance =
+        @(wearable::GetDistanceAlong(*longest, mercator::FromLatLon(entry.latitude, entry.longitude)));
+  }
+  return elevation;
 }
 
 - (MWMWatchElevation *)routeElevation

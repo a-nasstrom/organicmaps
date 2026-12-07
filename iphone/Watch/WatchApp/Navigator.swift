@@ -21,6 +21,9 @@ final class Navigator: ObservableObject {
     var distanceMeters: Double
     var duration: TimeInterval
     var ascentMeters: Int?
+    var heartRate: Double?
+    var steps: Int?
+    var energyKcal: Double?
   }
 
   struct Destination: Equatable {
@@ -59,7 +62,9 @@ final class Navigator: ObservableObject {
 
   private let queue = DispatchQueue(label: "app.organicmaps.watch.route", qos: .userInitiated)
   /// Keeps the guidance running with the screen off.
-  private let workout = WorkoutSession()
+  let workout = WorkoutSession()
+  /// Along the GPS positions since the start, for when Health does not measure the workout.
+  @Published private(set) var traveledMeters = 0.0
   private var router: WatchRouter?
   private var isFollowingTrack = false
   private var lastRebuild = Date.distantPast
@@ -163,12 +168,27 @@ final class Navigator: ObservableObject {
     }
   }
 
-  /// Heights along the trail, nil when the maps have none.
-  func elevation(of trail: WatchTrail) async -> WatchElevation? {
+  /// Heights along the trail, nil when the maps have none; with the tapped point marked on them.
+  func elevation(of trail: WatchTrail, entry: CLLocationCoordinate2D? = nil) async -> WatchElevation? {
     guard let router else { return nil }
+    let entry = entry ?? kCLLocationCoordinate2DInvalid
     return await withCheckedContinuation { continuation in
-      queue.async { continuation.resume(returning: router.elevation(of: trail)) }
+      queue.async { continuation.resume(returning: router.elevation(of: trail, entry: entry)) }
     }
+  }
+
+  /// The way done on the route's elevation chart, to mark the position on it.
+  var passedMeters: Double? {
+    guard phase == .navigating, let total = elevation?.distances.last?.doubleValue else { return nil }
+    return min(max(total - distanceMeters, 0), total)
+  }
+
+  /// When the navigation started, for its workout metrics.
+  var startTime: Date? { phase == .navigating ? startDate : nil }
+
+  /// Measured by the workout, or along the GPS positions when Health does not allow it.
+  var traveledDistance: Double {
+    workout.metrics.distanceMeters ?? traveledMeters
   }
 
   func start() {
@@ -176,6 +196,7 @@ final class Navigator: ObservableObject {
     phase = .navigating
     startDate = .now
     startDistance = distanceMeters
+    traveledMeters = 0
     workout.start(for: destination.type)
     // The first instruction right away, not at the next position.
     if let lastLocation {
@@ -197,6 +218,16 @@ final class Navigator: ObservableObject {
   }
 
   func update(_ location: CLLocation) {
+    // Uncertain positions would add their jitter to the distance, and a jump faster than any travel is a
+    // position fixed anew, not a way done.
+    let maxAccuracy = 30.0
+    let maxSpeed = 50.0
+    if phase == .navigating, let lastLocation, location.horizontalAccuracy <= maxAccuracy {
+      let meters = location.distance(from: lastLocation)
+      if meters <= maxSpeed * max(location.timestamp.timeIntervalSince(lastLocation.timestamp), 1) {
+        traveledMeters += meters
+      }
+    }
     lastLocation = location
     guard phase == .navigating, let router, !isUpdating else { return }
     isUpdating = true
@@ -241,8 +272,11 @@ final class Navigator: ObservableObject {
   private func didUpdate(_ state: WatchNavigationState, location: CLLocation) {
     if state.finished {
       WKInterfaceDevice.current().play(.success)
-      arrival = Arrival(name: destination?.name ?? "", distanceMeters: startDistance,
-                        duration: Date.now.timeIntervalSince(startDate), ascentMeters: elevation?.ascent)
+      arrival = Arrival(name: destination?.name ?? "",
+                        distanceMeters: workout.metrics.distanceMeters ?? max(traveledMeters, startDistance),
+                        duration: Date.now.timeIntervalSince(startDate), ascentMeters: elevation?.ascent,
+                        heartRate: workout.metrics.heartRate, steps: workout.metrics.steps,
+                        energyKcal: workout.metrics.energyKcal)
       cancel()
       return
     }

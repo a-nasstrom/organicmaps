@@ -124,6 +124,12 @@ struct ArrivalScreen: View {
         if let ascent = arrival.ascentMeters {
           Label(Measurement.altitude(ascent), systemImage: "arrow.up.right")
         }
+        if let steps = arrival.steps {
+          Label(steps.formatted(), systemImage: "shoeprints.fill")
+        }
+        if let energy = arrival.energyKcal {
+          Label(Measurement.energy(energy), systemImage: "flame.fill")
+        }
       }
     }
   }
@@ -132,6 +138,8 @@ struct ArrivalScreen: View {
 /// What is left of the route, as at the bottom of the phone's navigation screen.
 struct RemainingView: View {
   let details: WatchNavigationDetails
+  /// Of the workout of the navigation on the watch.
+  var heartRate: Double?
 
   var body: some View {
     VStack(spacing: 2) {
@@ -151,6 +159,13 @@ struct RemainingView: View {
         // The climbing left, as outdoor apps show it.
         if let ascent = details.remainingAscent, ascent > 0 {
           Text("↗ \(Measurement.altitude(ascent))")
+        }
+        if let heartRate {
+          HStack(spacing: 1) {
+            Image(systemName: "heart.fill")
+              .foregroundStyle(.red)
+            Text("\(Int(heartRate.rounded()))")
+          }
         }
       }
       .font(.caption2)
@@ -267,9 +282,15 @@ struct RouteOverviewScreen: View {
   }
 }
 
-/// The elevation chart with the ascent, descent and the lowest and highest points, as on the phone.
+/// The elevation chart with the ascent, descent and the lowest and highest points, as on the phone. A mark
+/// shows the position on a route or the tapped point of a trail; a tap on the chart shows any point until
+/// the next tap, as the finger would hide the chart while held on it.
 struct ElevationView: View {
   let elevation: WatchElevation
+  /// Meters from the start; the trail's tapped point by default.
+  var mark: Double?
+
+  @State private var selection: Double?
 
   private struct Point: Identifiable {
     var id: Int
@@ -278,8 +299,31 @@ struct ElevationView: View {
   }
 
   var body: some View {
+    let points = zip(elevation.distances, elevation.altitudes).enumerated().map { index, pair in
+      Point(id: index, distance: pair.0.doubleValue, altitude: pair.1.doubleValue)
+    }
     VStack(alignment: .leading, spacing: 6) {
-      chart
+      if let shown = selection ?? markDistance, let altitude = Self.altitude(at: shown, of: points) {
+        HStack(spacing: 4) {
+          Image(systemName: selection == nil ? "mappin" : "hand.point.up.left.fill")
+          Text("\(WatchDistance(value: shown, unit: .meters).formatted) · \(Measurement.altitude(Int(altitude.rounded())))")
+        }
+        .font(.caption2)
+        .foregroundStyle(selection == nil ? .orange : .primary)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        // From the mark to the chosen point: how far and how high, as to a summit ahead.
+        if let selection, let mark = markDistance, let from = Self.altitude(at: mark, of: points),
+           let to = Self.altitude(at: selection, of: points) {
+          let climb = Int((to - from).rounded())
+          Text("↔ \(WatchDistance(value: abs(selection - mark), unit: .meters).formatted) · \(climb >= 0 ? "↗" : "↘") \(Measurement.altitude(abs(climb)))")
+            .font(.caption2)
+            .foregroundStyle(.orange)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+        }
+      }
+      chart(points)
       Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 2) {
         GridRow {
           value(L("elevation_profile_ascent"), "arrow.up.right", elevation.ascent)
@@ -293,22 +337,64 @@ struct ElevationView: View {
     }
   }
 
-  private var chart: some View {
-    let points = zip(elevation.distances, elevation.altitudes).enumerated().map { index, pair in
-      Point(id: index, distance: pair.0.doubleValue, altitude: pair.1.doubleValue)
-    }
+  private var markDistance: Double? {
+    mark ?? elevation.entryDistance?.doubleValue
+  }
+
+  private func chart(_ points: [Point]) -> some View {
     // Some room above and below, and a flat track does not look steep.
     let padding = max(Double(elevation.maxAltitude - elevation.minAltitude) * 0.1, 10)
     let low = Double(elevation.minAltitude) - padding
     let high = Double(elevation.maxAltitude) + padding
-    return Chart(points) { point in
-      AreaMark(x: .value("distance", point.distance), yStart: .value("low", low),
-               yEnd: .value("altitude", point.altitude))
-        .foregroundStyle(.linearGradient(colors: [.green.opacity(0.6), .green.opacity(0.1)], startPoint: .top,
-                                         endPoint: .bottom))
-      LineMark(x: .value("distance", point.distance), y: .value("altitude", point.altitude))
-        .foregroundStyle(.green)
-        .lineStyle(StrokeStyle(lineWidth: 2))
+    let markPoint = markDistance.flatMap { distance in
+      Self.altitude(at: distance, of: points).map { Point(id: -1, distance: distance, altitude: $0) }
+    }
+    let selectedPoint = selection.flatMap { distance in
+      Self.altitude(at: distance, of: points).map { Point(id: -2, distance: distance, altitude: $0) }
+    }
+    return Chart {
+      ForEach(points) { point in
+        AreaMark(x: .value("distance", point.distance), yStart: .value("low", low),
+                 yEnd: .value("altitude", point.altitude))
+          .foregroundStyle(.linearGradient(colors: [.green.opacity(0.6), .green.opacity(0.1)], startPoint: .top,
+                                           endPoint: .bottom))
+        LineMark(x: .value("distance", point.distance), y: .value("altitude", point.altitude))
+          .foregroundStyle(.green)
+          .lineStyle(StrokeStyle(lineWidth: 2))
+      }
+      if let markPoint {
+        RuleMark(x: .value("distance", markPoint.distance))
+          .foregroundStyle(.orange.opacity(0.6))
+          .lineStyle(StrokeStyle(lineWidth: 1))
+        PointMark(x: .value("distance", markPoint.distance), y: .value("altitude", markPoint.altitude))
+          .foregroundStyle(.orange)
+          .symbolSize(40)
+      }
+      if let selectedPoint {
+        RuleMark(x: .value("distance", selectedPoint.distance))
+          .foregroundStyle(.white.opacity(0.7))
+          .lineStyle(StrokeStyle(lineWidth: 1))
+        PointMark(x: .value("distance", selectedPoint.distance), y: .value("altitude", selectedPoint.altitude))
+          .foregroundStyle(.white)
+          .symbolSize(30)
+      }
+    }
+    .chartOverlay { proxy in
+      GeometryReader { geometry in
+        Rectangle()
+          .fill(.clear)
+          .contentShape(Rectangle())
+          .onTapGesture { location in
+            guard let plot = proxy.plotFrame else { return }
+            let x = location.x - geometry[plot].origin.x
+            // A tap at the shown point hides it.
+            if let selection, let shownX = proxy.position(forX: selection), abs(shownX - x) < 12 {
+              self.selection = nil
+            } else {
+              selection = proxy.value(atX: x, as: Double.self).map { max($0, 0) }
+            }
+          }
+      }
     }
     .chartYScale(domain: low ... high)
     .chartXScale(domain: 0 ... max(points.last?.distance ?? 1, 1))
@@ -335,6 +421,17 @@ struct ElevationView: View {
     .frame(height: 90)
   }
 
+  /// Interpolated between the chart's points.
+  private static func altitude(at distance: Double, of points: [Point]) -> Double? {
+    guard let first = points.first, let last = points.last else { return nil }
+    guard distance > first.distance else { return first.altitude }
+    guard distance < last.distance else { return last.altitude }
+    guard let next = points.firstIndex(where: { $0.distance >= distance }), next > 0 else { return nil }
+    let from = points[next - 1], to = points[next]
+    let span = to.distance - from.distance
+    return span > 0 ? from.altitude + (to.altitude - from.altitude) * (distance - from.distance) / span : to.altitude
+  }
+
   private func value(_ title: String, _ image: String, _ meters: Int) -> some View {
     VStack(alignment: .leading, spacing: 0) {
       Text(title)
@@ -348,6 +445,99 @@ struct ElevationView: View {
   }
 }
 
+/// The navigation as a workout, as the watch's workouts show one: time, heart rate, distance, speed, steps
+/// and energy, with what is left of the route and the position on its elevation chart.
+struct NavigationStatsScreen: View {
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var navigator: Navigator
+  @EnvironmentObject private var workout: WorkoutSession
+  @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+
+  var body: some View {
+    List {
+      if let start = navigator.startTime {
+        Section {
+          // Each second while the wrist is up, each minute with it down.
+          TimelineView(.periodic(from: start, by: isLuminanceReduced ? 60 : 1)) { context in
+            metrics(elapsed: context.date.timeIntervalSince(start))
+          }
+        }
+      }
+      if let details = navigator.details {
+        Section {
+          RemainingView(details: details)
+            .listRowBackground(Color.clear)
+        }
+      }
+      if let elevation = navigator.elevation {
+        Section {
+          ElevationView(elevation: elevation, mark: navigator.passedMeters)
+        }
+      }
+      if !isLuminanceReduced {
+        Section {
+          Button(L("navigation_stop_button"), role: .destructive) {
+            app.path.removeAll()
+            navigator.cancel()
+          }
+        }
+      }
+    }
+    .navigationTitle(navigator.destination?.name ?? "")
+    .onChange(of: navigator.phase) { _, phase in
+      if phase != .navigating {
+        app.path.removeAll { $0 == .navigationStats }
+      }
+    }
+  }
+
+  private func metrics(elapsed: TimeInterval) -> some View {
+    let distance = navigator.traveledDistance
+    let metrics = workout.metrics
+    return VStack(alignment: .leading, spacing: 6) {
+      Text(isLuminanceReduced ? Duration.seconds(elapsed).formattedForRoute
+        : Duration.seconds(elapsed).formatted(.time(pattern: elapsed >= 3600 ? .hourMinuteSecond : .minuteSecond)))
+        .font(.system(.title2, design: .rounded).monospacedDigit().weight(.semibold))
+        .foregroundStyle(.yellow)
+        .accessibilityLabel(L("watch_elapsed_time"))
+      Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
+        GridRow {
+          value(L("watch_heart_rate"), "heart.fill", .red,
+                metrics.heartRate.map { "\(Int($0.rounded()))" } ?? "–")
+          value(L("placepage_distance"), "point.topleft.down.to.point.bottomright.curvepath", .green,
+                WatchDistance(value: distance, unit: .meters).formatted)
+        }
+        GridRow {
+          value(L("watch_average_speed"), "speedometer", .cyan,
+                elapsed > 0 ? Measurement.speed(distance / elapsed) : "–")
+          value(L("watch_steps"), "shoeprints.fill", .orange, metrics.steps.map { $0.formatted() } ?? "–")
+        }
+        GridRow {
+          value(L("watch_active_energy"), "flame.fill", .pink, metrics.energyKcal.map(Measurement.energy) ?? "–")
+          Color.clear.frame(height: 0)
+        }
+      }
+      if !workout.isMeasuring {
+        Text(L("watch_health_hint"))
+          .font(.system(size: 11))
+          .foregroundStyle(.secondary)
+      }
+    }
+  }
+
+  private func value(_ title: String, _ image: String, _ color: Color, _ text: String) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Label(title, systemImage: image)
+        .font(.system(size: 11))
+        .foregroundStyle(color)
+      Text(text)
+        .font(.system(.body, design: .rounded).monospacedDigit())
+    }
+    .lineLimit(1)
+    .minimumScaleFactor(0.6)
+  }
+}
+
 extension Color {
   /// The panel of the next turn, as the phone's navigation.
   static let navigationPanel = Color(red: 0.12, green: 0.45, blue: 0.24)
@@ -357,6 +547,23 @@ extension Duration {
   /// Like "1 h 5 min" or "16 min".
   var formattedForRoute: String {
     formatted(.units(allowed: [.hours, .minutes], width: .narrow))
+  }
+}
+
+extension Measurement where UnitType == UnitEnergy {
+  static func energy(_ kilocalories: Double) -> String {
+    Measurement<UnitEnergy>(value: kilocalories, unit: .kilocalories)
+      .formatted(.measurement(width: .abbreviated, usage: .workout, numberFormatStyle: .number.precision(.fractionLength(0))))
+  }
+}
+
+extension Measurement where UnitType == UnitSpeed {
+  /// In km/h or mph, as the user's units.
+  static func speed(_ metersPerSecond: Double) -> String {
+    Measurement<UnitSpeed>(value: metersPerSecond, unit: .metersPerSecond)
+      .converted(to: MapModel.isImperial ? .milesPerHour : .kilometersPerHour)
+      .formatted(.measurement(width: .abbreviated, usage: .asProvided,
+                              numberFormatStyle: .number.precision(.fractionLength(1))))
   }
 }
 

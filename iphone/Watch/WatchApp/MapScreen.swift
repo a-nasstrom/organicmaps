@@ -24,6 +24,7 @@ struct RootScreen: View {
           case .download(let id): DownloadScreen(parentId: id)
           case .trail(let index): TrailScreen(index: index)
           case .routeOverview: RouteOverviewScreen()
+          case .navigationStats: NavigationStatsScreen()
           case .layers: LayersScreen()
           case .settings: SettingsScreen()
           case .routeOptions: RouteOptionsScreen()
@@ -39,6 +40,9 @@ struct MapScreen: View {
   @EnvironmentObject private var model: MapModel
   @EnvironmentObject private var phone: PhoneLink
   @EnvironmentObject private var navigator: Navigator
+  @EnvironmentObject private var workout: WorkoutSession
+  /// The wrist is down: the screen stays on dimmed while the navigation's workout runs (Always On).
+  @Environment(\.isLuminanceReduced) private var isLuminanceReduced
   @State private var lastDrag: CGSize = .zero
 
   var body: some View {
@@ -53,6 +57,8 @@ struct MapScreen: View {
       }
       .frame(width: geometry.size.width, height: geometry.size.height)
       .contentShape(Rectangle())
+      // A tap with the wrist down wakes the screen, it does not select or move.
+      .allowsHitTesting(!isLuminanceReduced)
       .gesture(
         DragGesture(minimumDistance: 2)
           .onChanged { value in
@@ -94,8 +100,16 @@ struct MapScreen: View {
         NoMapsHint()
       }
     }
+    // Dimmer with the wrist down, as the watch's apps: the turn and what is left stay readable.
+    .overlay {
+      if isLuminanceReduced {
+        Color.black.opacity(0.35)
+          .ignoresSafeArea()
+          .allowsHitTesting(false)
+      }
+    }
     .overlay(alignment: .trailing) {
-      if model.showsZoomButtons {
+      if model.showsZoomButtons, !isLuminanceReduced {
         VStack(spacing: 6) {
           Button(action: model.zoomIn) {
             Image(systemName: "plus")
@@ -142,10 +156,12 @@ struct MapScreen: View {
     }
     .toolbar {
       ToolbarItem(placement: .topBarLeading) {
-        Button {
-          app.path.append(.menu)
-        } label: {
-          Image(systemName: "list.bullet")
+        if !isLuminanceReduced {
+          Button {
+            app.path.append(.menu)
+          } label: {
+            Image(systemName: "list.bullet")
+          }
         }
       }
       ToolbarItemGroup(placement: .bottomBar) {
@@ -160,15 +176,28 @@ struct MapScreen: View {
           RoutePreview()
         case .idle where app.trailPreview != nil:
           TrailPreviewButtons()
-        case .navigating, .idle:
-          if let details = navigationDetails {
+        case .navigating:
+          if let details = navigator.details {
+            // Opens the navigation's workout metrics.
+            Button {
+              app.path.append(.navigationStats)
+            } label: {
+              RemainingView(details: details, heartRate: workout.metrics.heartRate)
+            }
+            .buttonStyle(.plain)
+          } else {
+            Spacer()
+          }
+          if !isLuminanceReduced {
+            locationButton
+          }
+        case .idle:
+          if let details = phone.details {
             RemainingView(details: details)
           } else {
             Spacer()
           }
-          Button(action: model.showMyPosition) {
-            Image(systemName: model.isFollowing ? "location.fill" : "location")
-          }
+          locationButton
         }
       }
     }
@@ -177,6 +206,12 @@ struct MapScreen: View {
     }
     .alert(navigator.errorKey.map(L) ?? "", isPresented: isShowingError) {
       Button(L("ok")) {}
+    }
+  }
+
+  private var locationButton: some View {
+    Button(action: model.showMyPosition) {
+      Image(systemName: model.isFollowing ? "location.fill" : "location")
     }
   }
 

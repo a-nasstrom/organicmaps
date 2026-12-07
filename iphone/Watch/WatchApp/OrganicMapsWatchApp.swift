@@ -17,6 +17,7 @@ struct OrganicMapsWatchApp: App {
         .environmentObject(app.phone)
         .environmentObject(app.library)
         .environmentObject(app.navigator)
+        .environmentObject(app.navigator.workout)
         .environmentObject(app.downloader)
     }
   }
@@ -69,6 +70,7 @@ enum Screen: Hashable {
   case trail(Int)
   /// The built route before the start.
   case routeOverview
+  case navigationStats
   case layers
   case settings
   case routeOptions
@@ -272,7 +274,7 @@ final class AppModel: ObservableObject {
       }
       Task {
         await highlight(trail)
-        let elevation = await navigator.elevation(of: trail)
+        let elevation = await navigator.elevation(of: trail, entry: trailPreview?.entry)
         if trailPreview?.trail === trail {
           previewElevation = elevation
         }

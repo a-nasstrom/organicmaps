@@ -107,7 +107,8 @@ See [`libs/wearable/wearable_framework.hpp`](../libs/wearable/wearable_framework
   `RoutingSession`.
 - **Elevation** (`elevation_profile.*`): the chart of a route or a trail with its ascent, descent and
   lowest and highest points, counted as the phone's `ElevationInfo` does (changes under 5 m are
-  noise). Heights come from the `altitudes` section of the maps.
+  noise). Heights come from the `altitudes` section of the maps. `GetDistanceAlong` places a point
+  (a tap on a trail) on its chart.
 - **Terrain** (`WearableFramework::RegisterTerrain`, `SetTerrainVisible`): the phone's terrain layer
   from the same `.twm` files, kept as on the phone in `terrain/<version>/<id>.twm` and read through
   `terrain::TerrainProvider`. `cpu_render` traces the contour lines with `terrain::TraceIsolines`
@@ -287,7 +288,9 @@ commit that could be sent upstream on its own:
    files downloaded per map, the phone's menu and the settings that apply on the watch (3D buildings,
    a large font, transliteration, units, zoom buttons, bookmark names, auto zoom, roads to avoid,
    mobile data), a place selected by a tap or a long tap with a route there and sharing, the arrow
-   of the direction, navigation as a workout that goes on with the screen off, the map turned with
+   of the direction, navigation as a workout that goes on with the wrist down (Always On) with its
+   metrics (time, heart rate, distance, speed, steps, energy), the position or the tapped point on
+   the elevation charts and any point of them by a tap, the map turned with
    the user while navigating, the route being planned and recalculated shown, the first instruction
    right at the start, off the route with the distance back, the climbing left, a summary on
    arrival. Left: real-watch testing, app icon, translations of the new strings, track recording,

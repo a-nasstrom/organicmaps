@@ -30,8 +30,14 @@ It runs without the phone once maps are on the watch.
     distance back to it, the climbing left, and a summary on arrival.
     The position is followed, zoomed by the speed, and the route rebuilt when the user leaves it;
     tracks and trails get turn hints where they bend. Navigation runs as a workout
-    (`WorkoutSession.swift`), so it goes on with the screen off; the workout is saved to Health only
-    when the user allows it. When the iPhone navigates, its route and next turn are shown instead.
+    (`WorkoutSession.swift`), so it goes on with the wrist down: the screen stays on dimmed (Always
+    On) without the buttons, and the map ignores taps. A tap on what is left opens the workout's
+    metrics: time, heart rate, distance, average speed, steps and active energy, with the position
+    on the elevation chart. The heart rate, steps and energy are measured and the workout saved to
+    Health only when the user allows it; the distance then comes from the GPS positions. When the
+    iPhone navigates, its route and next turn are shown instead.
+  - The elevation charts mark the position on the route or the tapped point of a trail; a tap on a
+    chart shows the distance and height there, and from the mark how far and how high it is.
   - `PhoneLink.swift`: WatchConnectivity on the watch; `WatchLibrary.swift`: maps and bookmark lists
     stored on the watch; `Navigator.swift`: routes built on the watch; `NavigationViews.swift`: the
     navigation screen, the route overview, the elevation chart and a selected place;

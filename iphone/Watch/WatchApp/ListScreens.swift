@@ -755,7 +755,9 @@ struct TrailScreen: View {
       .task {
         // Shown on the map as the selected one, as on the phone.
         await app.highlight(trail)
-        elevation = await navigator.elevation(of: trail)
+        // The tapped point when opened from the trail's preview on the map.
+        let entry = app.trailPreview.flatMap { $0.trail === trail ? $0.entry : nil }
+        elevation = await navigator.elevation(of: trail, entry: entry)
       }
     }
   }

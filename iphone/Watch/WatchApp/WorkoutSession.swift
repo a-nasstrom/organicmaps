@@ -1,15 +1,35 @@
 import HealthKit
 import os
 
+/// What the workout of a navigation measured so far, as the watch's workouts show it.
+struct WorkoutMetrics: Equatable {
+  var start: Date?
+  /// Beats per minute, the latest.
+  var heartRate: Double?
+  var distanceMeters: Double?
+  var steps: Int?
+  var energyKcal: Double?
+}
+
 /// Navigation on the watch runs as a workout, as the watch's own navigation apps do: watchOS keeps the
-/// app running with the screen off, so positions keep coming and the taps before turns reach the
-/// wrist. The workout is saved to Health when the user allows it there; the session runs without that.
+/// app running with the wrist down and the screen off, so positions keep coming and the taps before
+/// turns reach the wrist. When Health allows it, the workout measures the heart rate, distance, steps
+/// and energy and is saved there; the session runs without that.
 @MainActor
-final class WorkoutSession: NSObject {
+final class WorkoutSession: NSObject, ObservableObject {
+  @Published private(set) var metrics = WorkoutMetrics()
+  /// Health allowed the workout to measure the heart rate, steps and energy.
+  @Published private(set) var isMeasuring = false
+
   private let store = HKHealthStore()
   private var session: HKWorkoutSession?
   private var builder: HKLiveWorkoutBuilder?
   private let logger = Logger(subsystem: "app.organicmaps.watch", category: "workout")
+
+  private static let readTypes: Set<HKObjectType> = [
+    HKQuantityType(.heartRate), HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling),
+    HKQuantityType(.stepCount), HKQuantityType(.activeEnergyBurned),
+  ]
 
   var isRunning: Bool { session != nil }
 
@@ -27,9 +47,10 @@ final class WorkoutSession: NSObject {
       session.delegate = self
       self.session = session
       let start = Date()
+      metrics = WorkoutMetrics(start: start)
       session.startActivity(with: start)
-      // The session alone keeps the app running; the workout is recorded only when Health allows it.
-      store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: []) { _, _ in
+      // The session alone keeps the app running; the workout is measured only when Health allows it.
+      store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: Self.readTypes) { _, _ in
         Task { @MainActor in self.beginCollection(session: session, start: start) }
       }
     } catch {
@@ -41,8 +62,13 @@ final class WorkoutSession: NSObject {
     guard self.session === session,
           store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized else { return }
     let builder = session.associatedWorkoutBuilder()
-    builder.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: session.workoutConfiguration)
+    let dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: session.workoutConfiguration)
+    // Steps are not collected for hiking by default.
+    dataSource.enableCollection(for: HKQuantityType(.stepCount), predicate: nil)
+    builder.dataSource = dataSource
+    builder.delegate = self
     self.builder = builder
+    isMeasuring = true
     builder.beginCollection(withStart: start) { [logger] _, error in
       if let error {
         logger.warning("Workout collection did not start: \(error.localizedDescription)")
@@ -55,12 +81,32 @@ final class WorkoutSession: NSObject {
     let builder = builder
     self.session = nil
     self.builder = nil
+    isMeasuring = false
     session.end()
     builder?.endCollection(withEnd: Date()) { [logger] _, _ in
       builder?.finishWorkout { _, error in
         if let error {
           logger.warning("Workout not saved: \(error.localizedDescription)")
         }
+      }
+    }
+  }
+
+  private func update(from builder: HKLiveWorkoutBuilder, types: Set<HKSampleType>) {
+    guard builder === self.builder else { return }
+    for case let type as HKQuantityType in types {
+      guard let statistics = builder.statistics(for: type) else { continue }
+      switch type {
+      case HKQuantityType(.heartRate):
+        metrics.heartRate = statistics.mostRecentQuantity()?.doubleValue(for: .count().unitDivided(by: .minute()))
+      case HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling):
+        metrics.distanceMeters = statistics.sumQuantity()?.doubleValue(for: .meter())
+      case HKQuantityType(.stepCount):
+        metrics.steps = statistics.sumQuantity().map { Int($0.doubleValue(for: .count())) }
+      case HKQuantityType(.activeEnergyBurned):
+        metrics.energyKcal = statistics.sumQuantity()?.doubleValue(for: .kilocalorie())
+      default:
+        break
       }
     }
   }
@@ -74,4 +120,12 @@ extension WorkoutSession: HKWorkoutSessionDelegate {
     Logger(subsystem: "app.organicmaps.watch", category: "workout")
       .error("Workout failed: \(error.localizedDescription)")
   }
+}
+
+extension WorkoutSession: HKLiveWorkoutBuilderDelegate {
+  nonisolated func workoutBuilder(_ builder: HKLiveWorkoutBuilder, didCollectDataOf types: Set<HKSampleType>) {
+    Task { @MainActor in self.update(from: builder, types: types) }
+  }
+
+  nonisolated func workoutBuilderDidCollectEvent(_: HKLiveWorkoutBuilder) {}
 }
