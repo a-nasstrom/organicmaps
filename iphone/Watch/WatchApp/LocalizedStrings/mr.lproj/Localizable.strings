@@ -268,6 +268,24 @@
 /* Apple Watch app: short, before the highest heart rate over the heart rate chart, as "Max. 160". */
 "watch_maximum" = "Max.";
 
+/* Apple Watch app menu: starts a workout without a route, as the Workout app; the start is kept to go back there. */
+"watch_start_workout" = "Start workout";
+
+/* Apple Watch app: under the buttons that start a workout without a route. */
+"watch_start_workout_hint" = "The way is recorded, and the watch can lead you back to the start.";
+
+/* Apple Watch app: a workout control that leads back to where the workout started, as the Compass app's Backtrack. */
+"watch_back_to_start" = "Back to start";
+
+/* Apple Watch app: go back to the start along the way recorded since the start. */
+"watch_back_same_way" = "The way I came";
+
+/* Apple Watch app: go back to the start by the shortest route on the roads and paths. */
+"watch_back_by_route" = "Shortest route";
+
+/* Apple Watch app: the name of the start of a workout as a destination. */
+"watch_start_point" = "Start";
+
 /* Accessibility label for the button that reverses the complete planned route, including intermediate stops. */
 "reverse_route" = "मार्ग उलटा करा";
 
