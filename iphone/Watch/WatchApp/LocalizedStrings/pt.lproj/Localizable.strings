@@ -60,6 +60,7 @@
 /* Settings «Map» category: «3D buildings» title */
 "pref_map_3d_buildings_title" = "Edifícios em 3D";
 "pref_map_auto_zoom" = "Ampliação automática";
+"placepage_distance" = "Distância";
 "search_show_on_map" = "Ver no mapa";
 "downloader_near_me_subtitle" = "Perto de mim";
 "downloader_downloading" = "A descarregar:";
@@ -212,6 +213,24 @@
 
 /* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
 "watch_import_hint" = "Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.";
+
+/* Apple Watch app: the time since the start of a navigation, as a workout shows it. */
+"watch_elapsed_time" = "Time";
+
+/* Apple Watch app: the current heart rate during a navigation, measured by the watch's workout. */
+"watch_heart_rate" = "Heart rate";
+
+/* Apple Watch app: the steps taken since the start of a navigation. */
+"watch_steps" = "Steps";
+
+/* Apple Watch app: the active calories burned since the start of a navigation, as the watch's workouts call them. */
+"watch_active_energy" = "Active energy";
+
+/* Apple Watch app: the average speed since the start of a navigation. */
+"watch_average_speed" = "Average speed";
+
+/* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them. */
+"watch_health_hint" = "Allow Organic Maps in the Health settings to see the heart rate, steps and energy.";
 
 /* Accessibility label for the button that reverses the complete planned route, including intermediate stops. */
 "reverse_route" = "Inverter percurso";
