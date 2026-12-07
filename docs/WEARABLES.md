@@ -111,6 +111,11 @@ See [`libs/wearable/wearable_framework.hpp`](../libs/wearable/wearable_framework
   smoothed normals, interpolated into an image of half the tile size. Both from zoom 11 and not in
   the vehicle style, as in drape. The maps catalog gives the blocks of each map from
   `twm_grid.json`, their hashes and their paths on the servers.
+- **Heading up** (`Viewport::m_heading`, `m_centerOffsetPx`): while navigating the map turns with the
+  user and the position sits low on the screen, as in outdoor navigation apps. Tiles are drawn in a
+  north-up square that covers the screen at any heading (`GetTileSpace`) and turned around the
+  position; labels and icons are placed on the screen afterwards, so they stay upright, and the
+  labels along roads turn with the roads and stay readable.
 - **Map settings** (`WearableFramework`): as the phone's: a large font (labels and bookmark names 1.6
   times larger), transliteration, units (the core's settings, also for the contour lines), and 3D
   buildings. A watch tile is seen straight from above, so `cpu_render` raises a building like an
@@ -277,11 +282,12 @@ commit that could be sent upstream on its own:
    files downloaded per map, the phone's menu and the settings that apply on the watch (3D buildings,
    a large font, transliteration, units, zoom buttons, bookmark names, auto zoom, roads to avoid,
    mobile data), a place selected by a tap or a long tap with a route there and sharing, the arrow
-   of the direction, navigation as a workout that goes on with the screen off. Left: real-watch
-   testing, app icon, translations of the new strings, track recording, search, curved road names,
-   road shields, symbols along lines, keeping labels out of the clock area, rendering in the
-   background while the user drags, a trail picked by tapping it on the map, route labels on trails,
-   the subway layer, rotating the map with the direction.
+   of the direction, navigation as a workout that goes on with the screen off, the map turned with
+   the user while navigating, the route being planned and recalculated shown, the first instruction
+   right at the start, off the route with the distance back, the climbing left, a summary on
+   arrival. Left: real-watch testing, app icon, translations of the new strings, track recording,
+   search, curved road names, road shields, symbols along lines, keeping labels out of the clock
+   area, rendering in the background while the user drags, route labels on trails, the subway layer.
 4. Phone link on iOS. Done: the phone's route and navigation on the watch, maps, bookmarks and
    tracks sent on request, a list or an imported GPX sent from the phone, maps downloaded by the
    watch itself with updates. Left: map transfer from the phone checked on a real watch (it does not
@@ -386,3 +392,14 @@ servers, checked and shown with the outdoors style: contour lines with their hei
 shading of the Karawanks. Release build in the Apple Watch Series 12 simulator (the Mac's CPU), the
 map and the terrain warm: the terrain adds 2-3 ms to a tile at zooms 11-16, which takes 0-2 ms
 without it.
+
+### Other watch map engines (December 2026)
+
+No engine runs maps on the Apple Watch for other apps: watchOS has no Metal or OpenGL for them,
+MapLibre closed watchOS support as out of scope, Mapbox offers static images only, and MapKit shows
+only Apple's online maps (no `MKTileOverlay` on watchOS, no offline maps for apps). The offline watch
+apps draw their own maps on the CPU: WorkOutDoors ("created from scratch", vector OSM maps on the
+watch) and Pedometer++ (its own SwiftUI tile engine), as `cpu_render` does; the Komoot watch app keeps
+a 3 km corridor of the route offline and recalculates routes online only. On Wear OS, Mapsforge or
+MapLibre with BRouter do run on watches (GlanceMap), but none of them reads `.mwm`: they would need
+their own data and downloads. OM's own drape on OpenGL ES is the first thing to try there.
