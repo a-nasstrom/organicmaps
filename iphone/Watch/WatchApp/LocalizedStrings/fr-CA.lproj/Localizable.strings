@@ -70,6 +70,7 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "La création d'un itinéraire nécessite que toutes les cartes de votre localisation vers votre destination soient téléchargées et actualisées.";
+"save" = "Sauvegarder";
 
 /* Prints version number in About dialog */
 "version" = "Version d'Organic Maps : %@";
@@ -107,8 +108,12 @@
 /* «Hide» context menu */
 "hide" = "Masquer";
 "search_not_found" = "Oups, aucun résultat trouvé.";
+"p2p_your_location" = "Votre emplacement";
 "p2p_start" = "Démarrer";
+"p2p_from_here" = "Depuis";
 "p2p_to_here" = "Itinéraire vers";
+"p2p_only_from_current" = "La navigation est uniquement disponible à partir de votre emplacement actuel.";
+"p2p_reroute_from_current" = "Souhaitez-vous que nous planifiions un itinéraire à partir de votre emplacement actuel ?";
 
 /* Text for allday switch. */
 "editor_time_allday" = "Toute la journée (24 heures)";
@@ -117,6 +122,7 @@
 "opens_in" = "Ouvert dans %@";
 "closes_in" = "Fermé dans %@";
 "closed" = "Fermé";
+"details" = "Détails";
 "downloader_search_field_hint" = "Trouver la carte";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
@@ -198,6 +204,18 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Plein air";
 
+/* Prompt to start recording a track. */
+"start_track_recording" = "Enregistrer le trajet";
+
+/* Prompt for stopping a track recording. */
+"stop_track_recording" = "Arrêter l'enregistrement de la trace";
+
+/* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
+"track_recording_title" = "Enregistrement de la trace";
+
+/* The track deletion confirmaion alert message. */
+"placepage_delete_track_confirmation_alert_message" = "Êtes-vous sûr de vouloir supprimer ce tracé ?";
+
 /* Main screen title "Map" displayed in the navigation back button's menu. */
 "map" = "Carte";
 
@@ -207,6 +225,9 @@
 
 /* A text for current gps location point/arrow selected on the map */
 "core_my_position" = "Ma position";
+
+/* Default bookmark list name */
+"core_my_places" = "Mes lieux";
 
 
 /********** gps strings **********/
@@ -319,6 +340,9 @@
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "Départ";
+
+/* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
+"choose_destination" = "Destination";
 
 /* Accessibility label for the button that reverses the complete planned route, including intermediate stops. */
 "reverse_route" = "Inverser l'itinéraire";

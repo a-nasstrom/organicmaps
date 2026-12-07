@@ -70,6 +70,7 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Til þess að geta útbúið leiðina, þá þarf að sækja og uppfæra öll landakortin frá staðsetningunni þinni og að ákvörðunarstað.";
+"save" = "Vista";
 
 /* Prints version number in About dialog */
 "version" = "Organic Maps útgáfa: %@";
@@ -107,8 +108,12 @@
 /* «Hide» context menu */
 "hide" = "Fela";
 "search_not_found" = "Úbbs, engar niðurstöður fundust.";
+"p2p_your_location" = "Staðsetning þín";
 "p2p_start" = "Upphaf";
+"p2p_from_here" = "Leið frá";
 "p2p_to_here" = "Leið til";
+"p2p_only_from_current" = "Leiðsögn er aðeins möguleg frá fyrirliggjandi staðsetningu þinni.";
+"p2p_reroute_from_current" = "Viltu skipuleggja leið frá fyrirliggjandi staðsetningu þinni?";
 
 /* Text for allday switch. */
 "editor_time_allday" = "Allan sólarhringinn (24 klst)";
@@ -117,6 +122,7 @@
 "opens_in" = "Opnar eftir %@";
 "closes_in" = "Lokar eftir %@";
 "closed" = "Lokað";
+"details" = "Nánar";
 "downloader_search_field_hint" = "Finna kort";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
@@ -198,6 +204,18 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Utandyra";
 
+/* Prompt to start recording a track. */
+"start_track_recording" = "Skrá feril";
+
+/* Prompt for stopping a track recording. */
+"stop_track_recording" = "Stöðva skráningu ferils";
+
+/* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
+"track_recording_title" = "Upptaka ferils";
+
+/* The track deletion confirmaion alert message. */
+"placepage_delete_track_confirmation_alert_message" = "Ertu viss um að þú viljir eyða þessum ferli?";
+
 /* Main screen title "Map" displayed in the navigation back button's menu. */
 "map" = "Landakort";
 
@@ -207,6 +225,9 @@
 
 /* A text for current gps location point/arrow selected on the map */
 "core_my_position" = "Staðsetning mín";
+
+/* Default bookmark list name */
+"core_my_places" = "Staðirnir mínir";
 
 
 /********** gps strings **********/
@@ -319,6 +340,9 @@
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "Upphafsstaður";
+
+/* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
+"choose_destination" = "Áfangastaður";
 
 /* Accessibility label for the button that reverses the complete planned route, including intermediate stops. */
 "reverse_route" = "Snúa leið við";

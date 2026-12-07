@@ -70,6 +70,7 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Teekonna koostamiseks on meil vaja alla laadida ja värskendada kõiki sinu lähte- ja sihtkoha vahele jäävaid kaarte.";
+"save" = "Salvesta";
 
 /* Prints version number in About dialog */
 "version" = "Organic Mapsi versioon: %@";
@@ -107,8 +108,12 @@
 /* «Hide» context menu */
 "hide" = "Peida";
 "search_not_found" = "Vabandust, tulemusi ei leidu.";
+"p2p_your_location" = "Sinu asukoht";
 "p2p_start" = "Alusta";
+"p2p_from_here" = "Teekond lähtekohast";
 "p2p_to_here" = "Teekond sihtkohta";
+"p2p_only_from_current" = "Tee juhatamine on saadaval ainult sinu praegusest asukohast.";
+"p2p_reroute_from_current" = "Kas soovid, et planeeriksime teekonna sinu praegusest asukohast?";
 
 /* Text for allday switch. */
 "editor_time_allday" = "Kogu päev (24 tundi)";
@@ -117,6 +122,7 @@
 "opens_in" = "Avatakse %@ jooksul";
 "closes_in" = "Suletakse %@ jooksul";
 "closed" = "Suletud";
+"details" = "Üksikasjad";
 "downloader_search_field_hint" = "Leia kaart";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
@@ -198,6 +204,18 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Matkamine ja seiklemine";
 
+/* Prompt to start recording a track. */
+"start_track_recording" = "Salvesta rada";
+
+/* Prompt for stopping a track recording. */
+"stop_track_recording" = "Peata raja salvestamine";
+
+/* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
+"track_recording_title" = "Rada salvestamine";
+
+/* The track deletion confirmaion alert message. */
+"placepage_delete_track_confirmation_alert_message" = "Kas oled kindel, et soovite selle raja kustutada?";
+
 /* Main screen title "Map" displayed in the navigation back button's menu. */
 "map" = "Kaart";
 
@@ -207,6 +225,9 @@
 
 /* A text for current gps location point/arrow selected on the map */
 "core_my_position" = "Minu asukoht";
+
+/* Default bookmark list name */
+"core_my_places" = "Minu kohad";
 
 
 /********** gps strings **********/
@@ -319,6 +340,9 @@
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "Algus";
+
+/* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
+"choose_destination" = "Sihtkoht";
 
 /* Accessibility label for the button that reverses the complete planned route, including intermediate stops. */
 "reverse_route" = "Pööra marsruut ümber";

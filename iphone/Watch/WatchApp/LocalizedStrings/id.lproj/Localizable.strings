@@ -70,6 +70,7 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Membuat rute memerlukan semua peta dari lokasi Anda ke tujuan yang diunduh dan diperbarui.";
+"save" = "Simpan";
 
 /* Prints version number in About dialog */
 "version" = "Versi Organic Maps: %@";
@@ -107,8 +108,12 @@
 /* «Hide» context menu */
 "hide" = "Sembunyikan";
 "search_not_found" = "Maaf, saya tidak menemukan apa pun.";
+"p2p_your_location" = "Lokasi Anda";
 "p2p_start" = "Mulai";
+"p2p_from_here" = "Dari";
 "p2p_to_here" = "Rute ke";
+"p2p_only_from_current" = "Navigasi tersedia hanya dari lokasi Anda saat ini.";
+"p2p_reroute_from_current" = "Apakah Anda ingin kami merencanakan sebuah rute dari lokasi Anda saat ini?";
 
 /* Text for allday switch. */
 "editor_time_allday" = "Setiap Hari (24 jam)";
@@ -117,6 +122,7 @@
 "opens_in" = "Dibuka dalam %@";
 "closes_in" = "Ditutup dalam %@";
 "closed" = "Tutup";
+"details" = "Detail";
 "downloader_search_field_hint" = "Temukan peta";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
@@ -198,6 +204,18 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Pendakian";
 
+/* Prompt to start recording a track. */
+"start_track_recording" = "Merekam jalur";
+
+/* Prompt for stopping a track recording. */
+"stop_track_recording" = "Hentikan perekaman jalur";
+
+/* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
+"track_recording_title" = "Perekaman Jalur";
+
+/* The track deletion confirmaion alert message. */
+"placepage_delete_track_confirmation_alert_message" = "Apakah Anda yakin ingin menghapus trek ini?";
+
 /* Main screen title "Map" displayed in the navigation back button's menu. */
 "map" = "Peta";
 
@@ -207,6 +225,9 @@
 
 /* A text for current gps location point/arrow selected on the map */
 "core_my_position" = "Posisi Saya";
+
+/* Default bookmark list name */
+"core_my_places" = "Tempat-tempat Saya";
 
 
 /********** gps strings **********/
@@ -319,6 +340,9 @@
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "Titik awal";
+
+/* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
+"choose_destination" = "Tujuan";
 
 /* Accessibility label for the button that reverses the complete planned route, including intermediate stops. */
 "reverse_route" = "Balikkan rute";

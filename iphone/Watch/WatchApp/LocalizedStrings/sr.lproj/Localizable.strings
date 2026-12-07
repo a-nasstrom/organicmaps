@@ -70,6 +70,7 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Да би рута могла да се креира, потребно је да преузимање и ажурирање свих мапа између ваше локације и вашег одредишта.";
+"save" = "Сачувај";
 
 /* Prints version number in About dialog */
 "version" = "Organic Maps верзија: %@";
@@ -107,8 +108,12 @@
 /* «Hide» context menu */
 "hide" = "Сакриј";
 "search_not_found" = "Упс, нема резултата.";
+"p2p_your_location" = "Ваша локација";
 "p2p_start" = "Крени";
+"p2p_from_here" = "Старт";
 "p2p_to_here" = "Одредиште";
+"p2p_only_from_current" = "Навигација је могућа само од ваше тренутне локације.";
+"p2p_reroute_from_current" = "Да ли желите да направите руту од ваше тренутне локације?";
 
 /* Text for allday switch. */
 "editor_time_allday" = "Нон-стоп (24 сата)";
@@ -117,6 +122,7 @@
 "opens_in" = "Отвара се за %@";
 "closes_in" = "Затвара се за %@";
 "closed" = "Затворено";
+"details" = "Детаљи";
 "downloader_search_field_hint" = "Пронађи мапу";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
@@ -198,6 +204,18 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "На отвореном";
 
+/* Prompt to start recording a track. */
+"start_track_recording" = "Сними путању";
+
+/* Prompt for stopping a track recording. */
+"stop_track_recording" = "Заустави снимање путање";
+
+/* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
+"track_recording_title" = "Снимање путање";
+
+/* The track deletion confirmaion alert message. */
+"placepage_delete_track_confirmation_alert_message" = "Да ли сте сигурни да желите да обришете ову путању?";
+
 /* Main screen title "Map" displayed in the navigation back button's menu. */
 "map" = "Мапа";
 
@@ -207,6 +225,9 @@
 
 /* A text for current gps location point/arrow selected on the map */
 "core_my_position" = "Моја позиција";
+
+/* Default bookmark list name */
+"core_my_places" = "Моја места";
 
 
 /********** gps strings **********/
@@ -319,6 +340,9 @@
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "Старт";
+
+/* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
+"choose_destination" = "Одредиште";
 
 /* Accessibility label for the button that reverses the complete planned route, including intermediate stops. */
 "reverse_route" = "Обрни руту";

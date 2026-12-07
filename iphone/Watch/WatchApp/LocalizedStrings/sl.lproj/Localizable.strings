@@ -70,6 +70,7 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Za ustvarjanje poti je treba prenesti in posodobiti vse zemljevide od vaše lokacije do cilja.";
+"save" = "Shrani";
 
 /* Prints version number in About dialog */
 "version" = "Različica Organic Maps: %@";
@@ -107,8 +108,12 @@
 /* «Hide» context menu */
 "hide" = "Skrij";
 "search_not_found" = "Ups, ni bilo najdenih rezultatov.";
+"p2p_your_location" = "Vaša lokacija";
 "p2p_start" = "Začetek";
+"p2p_from_here" = "Pot od";
 "p2p_to_here" = "Pot do";
+"p2p_only_from_current" = "Navigacija je na voljo samo z vaše trenutne lokacije.";
+"p2p_reroute_from_current" = "Ali želite načrtovati pot z vaše trenutne lokacije?";
 
 /* Text for allday switch. */
 "editor_time_allday" = "Ves dan (24 ur)";
@@ -117,6 +122,7 @@
 "opens_in" = "Odpira se čez %@";
 "closes_in" = "Zapira se čez %@";
 "closed" = "Zaprto";
+"details" = "Podrobnosti";
 "downloader_search_field_hint" = "Najdi zemljevid";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
@@ -198,6 +204,18 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Na prostem";
 
+/* Prompt to start recording a track. */
+"start_track_recording" = "Snemaj sled";
+
+/* Prompt for stopping a track recording. */
+"stop_track_recording" = "Ustavi snemanje sledi";
+
+/* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
+"track_recording_title" = "Snemanje sledi";
+
+/* The track deletion confirmaion alert message. */
+"placepage_delete_track_confirmation_alert_message" = "Ste prepričani, da želite izbrisati to sled?";
+
 /* Main screen title "Map" displayed in the navigation back button's menu. */
 "map" = "Zemljevid";
 
@@ -207,6 +225,9 @@
 
 /* A text for current gps location point/arrow selected on the map */
 "core_my_position" = "Moj položaj";
+
+/* Default bookmark list name */
+"core_my_places" = "Moja mesta";
 
 
 /********** gps strings **********/
@@ -319,6 +340,9 @@
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "Začetek";
+
+/* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
+"choose_destination" = "Cilj";
 
 /* Accessibility label for the button that reverses the complete planned route, including intermediate stops. */
 "reverse_route" = "Obrni pot";

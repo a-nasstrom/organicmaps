@@ -70,6 +70,7 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "경로를 만드는 것은 사용자의 위치에서의 모든 지도를 다운로드되고 업데이트된 대상으로 필요합니다.";
+"save" = "저장";
 
 /* Prints version number in About dialog */
 "version" = "Organic Maps 버전: %@";
@@ -107,8 +108,12 @@
 /* «Hide» context menu */
 "hide" = "숨기기";
 "search_not_found" = "죄송합니다. 아무것도 찾지 못했습니다.";
+"p2p_your_location" = "위치";
 "p2p_start" = "시작";
+"p2p_from_here" = "출발지";
 "p2p_to_here" = "목적지";
+"p2p_only_from_current" = "현재 위치에서만 네비게이션을 사용할 수 있습니다.";
+"p2p_reroute_from_current" = "현재 위치에서 경로를 계획하시겠습니까?";
 
 /* Text for allday switch. */
 "editor_time_allday" = "종일 영업(24시간)";
@@ -117,6 +122,7 @@
 "opens_in" = "%@에서 열립니다";
 "closes_in" = "%@로 마감";
 "closed" = "닫음";
+"details" = "세부 정보";
 "downloader_search_field_hint" = "지도 찾기";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
@@ -198,6 +204,18 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "아웃도어";
 
+/* Prompt to start recording a track. */
+"start_track_recording" = "트랙 기록";
+
+/* Prompt for stopping a track recording. */
+"stop_track_recording" = "트랙 기록 중지";
+
+/* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
+"track_recording_title" = "트랙 기록";
+
+/* The track deletion confirmaion alert message. */
+"placepage_delete_track_confirmation_alert_message" = "이 트랙을 삭제하시겠습니까?";
+
 /* Main screen title "Map" displayed in the navigation back button's menu. */
 "map" = "지도";
 
@@ -207,6 +225,9 @@
 
 /* A text for current gps location point/arrow selected on the map */
 "core_my_position" = "나의 위치";
+
+/* Default bookmark list name */
+"core_my_places" = "내 장소";
 
 
 /********** gps strings **********/
@@ -319,6 +340,9 @@
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "출발지";
+
+/* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
+"choose_destination" = "목적지";
 
 /* Accessibility label for the button that reverses the complete planned route, including intermediate stops. */
 "reverse_route" = "경로를 반대로 설정";

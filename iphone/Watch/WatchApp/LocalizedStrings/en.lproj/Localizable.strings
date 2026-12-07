@@ -70,6 +70,7 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "In order to create a route, we need to download and update all the maps from your location to your destination.";
+"save" = "Save";
 
 /* Prints version number in About dialog */
 "version" = "Organic Maps version: %@";
@@ -107,8 +108,12 @@
 /* «Hide» context menu */
 "hide" = "Hide";
 "search_not_found" = "Oops, no results found.";
+"p2p_your_location" = "Your Location";
 "p2p_start" = "Start";
+"p2p_from_here" = "Route from";
 "p2p_to_here" = "Route to";
+"p2p_only_from_current" = "Navigation is only available from your current location.";
+"p2p_reroute_from_current" = "Do you want to plan a route from your current location?";
 
 /* Text for allday switch. */
 "editor_time_allday" = "All Day (24 hours)";
@@ -117,6 +122,7 @@
 "opens_in" = "Opens in %@";
 "closes_in" = "Closes in %@";
 "closed" = "Closed";
+"details" = "Details";
 "downloader_search_field_hint" = "Find map";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
@@ -198,6 +204,18 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Outdoors";
 
+/* Prompt to start recording a track. */
+"start_track_recording" = "Record Track";
+
+/* Prompt for stopping a track recording. */
+"stop_track_recording" = "Stop Track Recording";
+
+/* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
+"track_recording_title" = "Track Recording";
+
+/* The track deletion confirmaion alert message. */
+"placepage_delete_track_confirmation_alert_message" = "Are you sure you want to delete this track?";
+
 /* Main screen title "Map" displayed in the navigation back button's menu. */
 "map" = "Map";
 
@@ -207,6 +225,9 @@
 
 /* A text for current gps location point/arrow selected on the map */
 "core_my_position" = "My Position";
+
+/* Default bookmark list name */
+"core_my_places" = "My Places";
 
 
 /********** gps strings **********/
@@ -319,6 +340,9 @@
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "Start";
+
+/* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
+"choose_destination" = "Destination";
 
 /* Accessibility label for the button that reverses the complete planned route, including intermediate stops. */
 "reverse_route" = "Reverse route";

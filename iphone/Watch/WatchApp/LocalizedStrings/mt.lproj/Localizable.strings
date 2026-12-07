@@ -70,6 +70,7 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Niżżel il-mapep kollha tul ir-rotta tiegħek.";
+"save" = "Issejvja";
 
 /* Prints version number in About dialog */
 "version" = "Verżjoni ta' Organic Maps: %@";
@@ -107,8 +108,12 @@
 /* «Hide» context menu */
 "hide" = "Aħbi";
 "search_not_found" = "Oops, ma nstab l-ebda riżultat.";
+"p2p_your_location" = "Il-Lokazzjoni Tiegħek";
 "p2p_start" = "Ibda";
+"p2p_from_here" = "Rotta minn";
 "p2p_to_here" = "Rotta lejn";
+"p2p_only_from_current" = "In-navigazzjoni hija disponibbli biss mill-post attwali tiegħek.";
+"p2p_reroute_from_current" = "Tixtieq tippjana rotta mill-post attwali tiegħek?";
 
 /* Text for allday switch. */
 "editor_time_allday" = "Il-Ġurnata Kollha (24 siegħa)";
@@ -117,6 +122,7 @@
 "opens_in" = "Jiftaħ f’ %@";
 "closes_in" = "Jagħlaq f’ %@";
 "closed" = "Magħluq";
+"details" = "Dettalji";
 "downloader_search_field_hint" = "Sib mappa";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
@@ -198,6 +204,18 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Fil-beraħ";
 
+/* Prompt to start recording a track. */
+"start_track_recording" = "Rekord Track";
+
+/* Prompt for stopping a track recording. */
+"stop_track_recording" = "Waqqaf ir-reġistrazzjoni tal-korsa";
+
+/* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
+"track_recording_title" = "Irrekordjar tat-Traċċa";
+
+/* The track deletion confirmaion alert message. */
+"placepage_delete_track_confirmation_alert_message" = "Inti ċert li trid tħassar din il-mogħdija?";
+
 /* Main screen title "Map" displayed in the navigation back button's menu. */
 "map" = "Mappa";
 
@@ -207,6 +225,9 @@
 
 /* A text for current gps location point/arrow selected on the map */
 "core_my_position" = "Il-Pożizzjoni Kurrenti";
+
+/* Default bookmark list name */
+"core_my_places" = "Il-Postijiet Tiegħi";
 
 
 /********** gps strings **********/
@@ -319,6 +340,9 @@
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "Punt tal-bidu";
+
+/* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
+"choose_destination" = "Destinazzjoni";
 
 /* Accessibility label for the button that reverses the complete planned route, including intermediate stops. */
 "reverse_route" = "Aqleb ir-rotta";

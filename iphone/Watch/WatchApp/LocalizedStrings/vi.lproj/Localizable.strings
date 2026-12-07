@@ -70,6 +70,7 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Tạo một tuyến đường đòi hỏi tất cả các bản đồ từ vị trí của bạn đến điểm đến phải được tải xuống và cập nhật.";
+"save" = "Lưu";
 
 /* Prints version number in About dialog */
 "version" = "Phiên bản Organic Maps: %@";
@@ -107,8 +108,12 @@
 /* «Hide» context menu */
 "hide" = "Ẩn";
 "search_not_found" = "Xin lỗi, tôi không tìm thấy kết quả nào.";
+"p2p_your_location" = "Vị trí của bạn";
 "p2p_start" = "Bắt đầu";
+"p2p_from_here" = "Từ";
 "p2p_to_here" = "Tuyến đến";
+"p2p_only_from_current" = "Chức năng tìm đường chỉ có sẵn từ vị trí hiện tại của bạn.";
+"p2p_reroute_from_current" = "Bạn có muốn chúng tôi vạch đường từ vị trí hiện tại của bạn không?";
 
 /* Text for allday switch. */
 "editor_time_allday" = "Cả ngày (24 giờ)";
@@ -117,6 +122,7 @@
 "opens_in" = "Mở trong %@";
 "closes_in" = "Đóng trong %@";
 "closed" = "Đã đóng";
+"details" = "Chi tiết";
 "downloader_search_field_hint" = "Tìm bản đồ";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
@@ -198,6 +204,18 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Đi bộ đường dài";
 
+/* Prompt to start recording a track. */
+"start_track_recording" = "Ghi âm đường đi";
+
+/* Prompt for stopping a track recording. */
+"stop_track_recording" = "Dừng ghi âm đường đi";
+
+/* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
+"track_recording_title" = "Ghi lại hành trình";
+
+/* The track deletion confirmaion alert message. */
+"placepage_delete_track_confirmation_alert_message" = "Bạn có chắc chắn muốn xóa bản nhạc này không?";
+
 /* Main screen title "Map" displayed in the navigation back button's menu. */
 "map" = "Bản đồ";
 
@@ -207,6 +225,9 @@
 
 /* A text for current gps location point/arrow selected on the map */
 "core_my_position" = "Vị trí của Tôi";
+
+/* Default bookmark list name */
+"core_my_places" = "Các Địa chỉ của Tôi";
 
 
 /********** gps strings **********/
@@ -319,6 +340,9 @@
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "Điểm xuất phát";
+
+/* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
+"choose_destination" = "Điểm đến";
 
 /* Accessibility label for the button that reverses the complete planned route, including intermediate stops. */
 "reverse_route" = "Đảo ngược tuyến đường";

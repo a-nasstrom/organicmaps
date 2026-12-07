@@ -70,6 +70,7 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Marşrut yaratmaq üçün yerinizdən təyinat yerinə qədər bütün xəritələri endirməli və güncəlləşdirməliyik.";
+"save" = "Yadda saxla";
 
 /* Prints version number in About dialog */
 "version" = "Organic Maps versiyası: %@";
@@ -107,8 +108,12 @@
 /* «Hide» context menu */
 "hide" = "Gizlət";
 "search_not_found" = "Üzr istəyirik, heç bir nəticə tapılmadı.";
+"p2p_your_location" = "Məkanınız";
 "p2p_start" = "Başla";
+"p2p_from_here" = "Başlanğıc";
 "p2p_to_here" = "Son dayanacaq";
+"p2p_only_from_current" = "Naviqasiya yalnız cari yerinizdən mümkündür.";
+"p2p_reroute_from_current" = "Hazırkı yerinizdən marşrut planlaşdırmağımızı istərdinizmi?";
 
 /* Text for allday switch. */
 "editor_time_allday" = "Bütün gün (24 saat)";
@@ -117,6 +122,7 @@
 "opens_in" = "%@ sonra açılır";
 "closes_in" = "%@ sonra bağlanır";
 "closed" = "Bağlı";
+"details" = "Təfərrüatlar";
 "downloader_search_field_hint" = "Xəritəni tapın";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
@@ -198,6 +204,18 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Yürüyüş";
 
+/* Prompt to start recording a track. */
+"start_track_recording" = "Marşrut qeydi";
+
+/* Prompt for stopping a track recording. */
+"stop_track_recording" = "Marşrut qeydini dayandır";
+
+/* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
+"track_recording_title" = "Marşrut yazısı";
+
+/* The track deletion confirmaion alert message. */
+"placepage_delete_track_confirmation_alert_message" = "Bu treki silmək istədiyinizə əminsiniz?";
+
 /* Main screen title "Map" displayed in the navigation back button's menu. */
 "map" = "Xəritə";
 
@@ -207,6 +225,9 @@
 
 /* A text for current gps location point/arrow selected on the map */
 "core_my_position" = "Ünvanım";
+
+/* Default bookmark list name */
+"core_my_places" = "Yerlərim";
 
 
 /********** gps strings **********/
@@ -319,6 +340,9 @@
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "Başlanğıc";
+
+/* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
+"choose_destination" = "Təyinat";
 
 /* Accessibility label for the button that reverses the complete planned route, including intermediate stops. */
 "reverse_route" = "Marşrutu tərsinə çevir";

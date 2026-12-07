@@ -70,6 +70,7 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "规划路线需要下载并更新好所有从您的位置到目的地的地图。";
+"save" = "保存";
 
 /* Prints version number in About dialog */
 "version" = "Organic Maps 版本：%@";
@@ -107,8 +108,12 @@
 /* «Hide» context menu */
 "hide" = "隐藏";
 "search_not_found" = "很抱歉，没有搜到任何地点。";
+"p2p_your_location" = "您的位置";
 "p2p_start" = "开始";
+"p2p_from_here" = "从这出发";
 "p2p_to_here" = "到这去";
+"p2p_only_from_current" = "导航只能从您目前的位置开始。";
+"p2p_reroute_from_current" = "您是否想要规划当前位置的路线？";
 
 /* Text for allday switch. */
 "editor_time_allday" = "全天（24 小时）";
@@ -117,6 +122,7 @@
 "opens_in" = "将于 %@ 后营业";
 "closes_in" = "将于 %@ 后不营业";
 "closed" = "已停止营业";
+"details" = "详细信息";
 "downloader_search_field_hint" = "搜索地图";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
@@ -198,6 +204,18 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "户外";
 
+/* Prompt to start recording a track. */
+"start_track_recording" = "录制轨迹";
+
+/* Prompt for stopping a track recording. */
+"stop_track_recording" = "停止轨迹记录";
+
+/* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
+"track_recording_title" = "轨迹记录";
+
+/* The track deletion confirmaion alert message. */
+"placepage_delete_track_confirmation_alert_message" = "您确定要删除这条轨迹吗？";
+
 /* Main screen title "Map" displayed in the navigation back button's menu. */
 "map" = "地图";
 
@@ -207,6 +225,9 @@
 
 /* A text for current gps location point/arrow selected on the map */
 "core_my_position" = "我的位置";
+
+/* Default bookmark list name */
+"core_my_places" = "我的地点";
 
 
 /********** gps strings **********/
@@ -319,6 +340,9 @@
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "起点";
+
+/* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
+"choose_destination" = "目的地";
 
 /* Accessibility label for the button that reverses the complete planned route, including intermediate stops. */
 "reverse_route" = "反转路线";

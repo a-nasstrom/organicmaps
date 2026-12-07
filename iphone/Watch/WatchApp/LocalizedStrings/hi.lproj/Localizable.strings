@@ -70,6 +70,7 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "मार्ग बनाने के लिए, हमें आपके स्थान से आपके गंतव्य तक के सभी मानचित्रों को डाउनलोड और अपडेट करना होगा।";
+"save" = "सहेजें";
 
 /* Prints version number in About dialog */
 "version" = "Organic Maps संस्करण: %@";
@@ -107,8 +108,12 @@
 /* «Hide» context menu */
 "hide" = "छिपाना";
 "search_not_found" = "उफ़, कोई परिणाम नहीं मिला.";
+"p2p_your_location" = "आपकी लोकेशन";
 "p2p_start" = "जाएँ";
+"p2p_from_here" = "यहाँ से";
 "p2p_to_here" = "यहाँ तक";
+"p2p_only_from_current" = "नेविगेशन केवल आपके वर्तमान स्थान से उपलब्ध है।";
+"p2p_reroute_from_current" = "क्या आप अपने वर्तमान स्थान से मार्ग की योजना बनाना चाहते हैं?";
 
 /* Text for allday switch. */
 "editor_time_allday" = "पूरा दिन (24 घंटे)";
@@ -117,6 +122,7 @@
 "opens_in" = "%@ में खुल जाएगा";
 "closes_in" = "%@ में बंद हो जाता है";
 "closed" = "बंद";
+"details" = "विवरण";
 "downloader_search_field_hint" = "मानचित्र ढूंढें";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
@@ -198,6 +204,18 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "लंबी पैदल यात्रा";
 
+/* Prompt to start recording a track. */
+"start_track_recording" = "ट्रैक रिकॉर्ड करें";
+
+/* Prompt for stopping a track recording. */
+"stop_track_recording" = "ट्रैक रिकॉर्डिंग रोकें";
+
+/* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
+"track_recording_title" = "ट्रैक रिकॉर्डिंग";
+
+/* The track deletion confirmaion alert message. */
+"placepage_delete_track_confirmation_alert_message" = "क्या आप वाकई इस ट्रैक को हटाना चाहते हैं?";
+
 /* Main screen title "Map" displayed in the navigation back button's menu. */
 "map" = "नक्शा";
 
@@ -207,6 +225,9 @@
 
 /* A text for current gps location point/arrow selected on the map */
 "core_my_position" = "मेरा स्थान";
+
+/* Default bookmark list name */
+"core_my_places" = "मेरे स्थान";
 
 
 /********** gps strings **********/
@@ -319,6 +340,9 @@
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "शुरुआती बिंदु";
+
+/* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
+"choose_destination" = "गंतव्य";
 
 /* Accessibility label for the button that reverses the complete planned route, including intermediate stops. */
 "reverse_route" = "मार्ग उलटें";

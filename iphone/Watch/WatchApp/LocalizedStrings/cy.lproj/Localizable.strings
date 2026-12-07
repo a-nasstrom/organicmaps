@@ -70,6 +70,7 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Er mwyn creu llwybr, mae angen i ni lawrlwytho a diweddaru'r holl fapiau o'ch lleoliad i ben eich taith.";
+"save" = "Cadw";
 
 /* Prints version number in About dialog */
 "version" = "Fersiwn Organic Maps: %@";
@@ -107,8 +108,12 @@
 /* «Hide» context menu */
 "hide" = "Cuddio";
 "search_not_found" = "Wps, ni chanfuwyd unrhyw ganlyniadau.";
+"p2p_your_location" = "Eich lleoliad";
 "p2p_start" = "Dechrau";
+"p2p_from_here" = "Llwybr o";
 "p2p_to_here" = "Llwybr i";
+"p2p_only_from_current" = "Dim ond o'ch lleoliad presennol y mae llywio ar gael.";
+"p2p_reroute_from_current" = "Ydych chi eisiau cynllunio llwybr o'ch lleoliad presennol?";
 
 /* Text for allday switch. */
 "editor_time_allday" = "Drwy'r dydd (24 awr)";
@@ -117,6 +122,7 @@
 "opens_in" = "Yn agor mewn %@";
 "closes_in" = "Yn cau mewn %@";
 "closed" = "Ar gau";
+"details" = "Manylion";
 "downloader_search_field_hint" = "Chwilio am fap";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
@@ -198,6 +204,18 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Yr awyr agored";
 
+/* Prompt to start recording a track. */
+"start_track_recording" = "Recordio trac";
+
+/* Prompt for stopping a track recording. */
+"stop_track_recording" = "Stopio recordio trac";
+
+/* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
+"track_recording_title" = "Recordio trac";
+
+/* The track deletion confirmaion alert message. */
+"placepage_delete_track_confirmation_alert_message" = "Ydych chi'n siŵr eich bod chi eisiau dileu'r trac hwn?";
+
 /* Main screen title "Map" displayed in the navigation back button's menu. */
 "map" = "Map";
 
@@ -207,6 +225,9 @@
 
 /* A text for current gps location point/arrow selected on the map */
 "core_my_position" = "Fy safle";
+
+/* Default bookmark list name */
+"core_my_places" = "Fy lleoedd";
 
 
 /********** gps strings **********/
@@ -319,6 +340,9 @@
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "Man cychwyn";
+
+/* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
+"choose_destination" = "Cyrchfan";
 
 /* Accessibility label for the button that reverses the complete planned route, including intermediate stops. */
 "reverse_route" = "Gwrthdroi'r llwybr";

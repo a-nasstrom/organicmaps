@@ -70,6 +70,7 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "من أجل تعيين الطريق، نحتاج إلى تنزيل أو تحديث جميع الخرائط التي تغطي المنطقة من موقعك إلى وجهتك.";
+"save" = "حفظ";
 
 /* Prints version number in About dialog */
 "version" = "Organic Maps الإصدار: %@";
@@ -107,8 +108,12 @@
 /* «Hide» context menu */
 "hide" = "إخفاء";
 "search_not_found" = "المعذرة، لم أعثر على أية نتائج.";
+"p2p_your_location" = "موقعك";
 "p2p_start" = "ابدأ";
+"p2p_from_here" = "الطريق من هنا";
 "p2p_to_here" = "الطريق إلى";
+"p2p_only_from_current" = "تتوفر الملاحة من خلال موقعك الحالي فقط.";
+"p2p_reroute_from_current" = "هل ترغب في أن نرسم مسار لك من موقعك الحالي؟";
 
 /* Text for allday switch. */
 "editor_time_allday" = "طوال اليوم (٢٤ ساعة)";
@@ -117,6 +122,7 @@
 "opens_in" = "يفتح بعد %@";
 "closes_in" = "يغلق في غضون %@";
 "closed" = "مغلق";
+"details" = "التفاصيل";
 "downloader_search_field_hint" = "ابحث عن خريطة";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
@@ -198,6 +204,18 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "الأنشطة الخارجية";
 
+/* Prompt to start recording a track. */
+"start_track_recording" = "تسجيل المسار";
+
+/* Prompt for stopping a track recording. */
+"stop_track_recording" = "إيقاف تسجيل المسار";
+
+/* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
+"track_recording_title" = "تسجيل المسار";
+
+/* The track deletion confirmaion alert message. */
+"placepage_delete_track_confirmation_alert_message" = "هل أنت متأكد من رغبتك في حذف هذا المسار؟";
+
 /* Main screen title "Map" displayed in the navigation back button's menu. */
 "map" = "الخريطة";
 
@@ -207,6 +225,9 @@
 
 /* A text for current gps location point/arrow selected on the map */
 "core_my_position" = "موقعي";
+
+/* Default bookmark list name */
+"core_my_places" = "أماكني";
 
 
 /********** gps strings **********/
@@ -319,6 +340,9 @@
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "البداية";
+
+/* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
+"choose_destination" = "الوجهة";
 
 /* Accessibility label for the button that reverses the complete planned route, including intermediate stops. */
 "reverse_route" = "عكس اتجاه المسار";

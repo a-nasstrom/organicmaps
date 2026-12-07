@@ -70,6 +70,7 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Për të krijuar një rrugë, duhet të shkarkojmë dhe përditësojmë të gjitha hartat nga vendndodhja juaj deri në destinacion.";
+"save" = "Ruaj";
 
 /* Prints version number in About dialog */
 "version" = "Versioni Organic Maps: %@";
@@ -107,8 +108,12 @@
 /* «Hide» context menu */
 "hide" = "Fshih";
 "search_not_found" = "Ups, nuk u gjetën rezultate.";
+"p2p_your_location" = "Vendndodhja Juaj";
 "p2p_start" = "Fillo";
+"p2p_from_here" = "Rruga nga";
 "p2p_to_here" = "Rruga për";
+"p2p_only_from_current" = "Lundrimi është i disponueshëm vetëm nga vendndodhja juaj aktuale.";
+"p2p_reroute_from_current" = "A dëshironi të planifikoni një rrugë nga vendndodhja juaj aktuale?";
 
 /* Text for allday switch. */
 "editor_time_allday" = "Gjithë Ditën (24 orë)";
@@ -117,6 +122,7 @@
 "opens_in" = "Hapet në %@";
 "closes_in" = "Mbyllet në %@";
 "closed" = "Mbyllur";
+"details" = "Detajet";
 "downloader_search_field_hint" = "Gjej hartën";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
@@ -198,6 +204,18 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Në natyrë";
 
+/* Prompt to start recording a track. */
+"start_track_recording" = "Regjistro Gjurmën";
+
+/* Prompt for stopping a track recording. */
+"stop_track_recording" = "Ndalo Regjistrimin e Gjurmës";
+
+/* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
+"track_recording_title" = "Regjistrimi i Gjurmës";
+
+/* The track deletion confirmaion alert message. */
+"placepage_delete_track_confirmation_alert_message" = "Jeni i sigurt që dëshironi të fshini këtë gjurmë?";
+
 /* Main screen title "Map" displayed in the navigation back button's menu. */
 "map" = "Harta";
 
@@ -207,6 +225,9 @@
 
 /* A text for current gps location point/arrow selected on the map */
 "core_my_position" = "Pozicioni Im";
+
+/* Default bookmark list name */
+"core_my_places" = "Vendet e Mia";
 
 
 /********** gps strings **********/
@@ -319,6 +340,9 @@
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "Nisja";
+
+/* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
+"choose_destination" = "Destinacioni";
 
 /* Accessibility label for the button that reverses the complete planned route, including intermediate stops. */
 "reverse_route" = "Përmbys rrugën";

@@ -70,6 +70,7 @@
 
 /* Text for routing error dialog */
 "routing_requires_all_map" = "Երթուղի ստեղծելու համար մենք պետք է ներբեռնենք և թարմացնենք բոլոր քարտեզները՝ ձեր գտնվելու վայրից մինչև նպատակակետ:";
+"save" = "Պահպանել";
 
 /* Prints version number in About dialog */
 "version" = "Organic Maps-ի տարբերակ՝ %@";
@@ -107,8 +108,12 @@
 /* «Hide» context menu */
 "hide" = "Թաքցնել";
 "search_not_found" = "Ոչինչ չգտնվեց:";
+"p2p_your_location" = "Ձեր գտնվելու վայրը";
 "p2p_start" = "Սկիզբ";
+"p2p_from_here" = "Երթուղի այստեղից";
 "p2p_to_here" = "Երթուղի դեպի այստեղ";
+"p2p_only_from_current" = "Նավիգացիան հասանելի է միայն ձեր ընթացիկ վայրից:";
+"p2p_reroute_from_current" = "Ցանկանո՞ւմ եք կառուցել երթուղի ձեր ընթացիկ վայրից:";
 
 /* Text for allday switch. */
 "editor_time_allday" = "Շուրջօրյա (24 ժամ)";
@@ -117,6 +122,7 @@
 "opens_in" = "Բացվում է %@";
 "closes_in" = "Փակվում է %@";
 "closed" = "Փակ է";
+"details" = "Մանրամասներ";
 "downloader_search_field_hint" = "Գտնել քարտեզ";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
@@ -198,6 +204,18 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Ակտիվ հանգիստ";
 
+/* Prompt to start recording a track. */
+"start_track_recording" = "Գրանցել հետագիծը";
+
+/* Prompt for stopping a track recording. */
+"stop_track_recording" = "Կանգնեցնել հետագծի գրանցումը";
+
+/* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
+"track_recording_title" = "Հետագծի գրանցում";
+
+/* The track deletion confirmaion alert message. */
+"placepage_delete_track_confirmation_alert_message" = "Վստա՞հ եք, որ ցանկանում եք ջնջել այս հետագիծը։";
+
 /* Main screen title "Map" displayed in the navigation back button's menu. */
 "map" = "Քարտեզ";
 
@@ -207,6 +225,9 @@
 
 /* A text for current gps location point/arrow selected on the map */
 "core_my_position" = "Իմ դիրքը";
+
+/* Default bookmark list name */
+"core_my_places" = "Իմ վայրերը";
 
 
 /********** gps strings **********/
@@ -319,6 +340,9 @@
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "Մեկնարկային կետ";
+
+/* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
+"choose_destination" = "Նպատակակետ";
 
 /* Accessibility label for the button that reverses the complete planned route, including intermediate stops. */
 "reverse_route" = "Շրջել երթուղին";
