@@ -7,7 +7,7 @@ struct MenuScreen: View {
 
   var body: some View {
     List {
-      if navigator.phase != .idle {
+      if navigator.phase != .idle || navigator.activity != nil {
         StopNavigationButton { ask in
           Button(role: .destructive, action: ask) {
             VStack(alignment: .leading) {
@@ -53,6 +53,11 @@ struct MenuScreen: View {
       if let url = app.myLocationShareURL {
         ShareLink(item: url, subject: Text(L("share_my_position")), message: Text(L("share_my_position"))) {
           Label(L("share_my_location"), systemImage: "location")
+        }
+      }
+      if navigator.activity == nil {
+        NavigationLink(value: Screen.startWorkout) {
+          Label(L("watch_start_workout"), systemImage: "figure.walk.circle")
         }
       }
       NavigationLink(value: Screen.navigations) {

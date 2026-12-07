@@ -133,7 +133,8 @@ See [`libs/wearable/wearable_framework.hpp`](../libs/wearable/wearable_framework
 - **Map styles** (`WearableFramework::SetStyle`): the default or the outdoors style, light or dark,
   switched without reloading the classificator, as `Framework::MarkMapStyle` does; the symbols are
   the light or dark ones of the style.
-- Search is added later through the `search` library.
+- No search: the watch works with loaded tracks, trails, bookmarks and points picked on the map; typing
+  on a watch is awkward. It can come later through the `search` library if needed.
 
 ## Operating modes
 
@@ -291,12 +292,14 @@ commit that could be sent upstream on its own:
    of the direction, navigation as a workout that goes on with the wrist down (Always On) with its
    metrics (time, heart rate, distance, speed, steps, energy) and controls (water lock, stop after a
    confirmation, a summary with heart rate, speed and elevation charts and splits, the last 30 kept
-   in a list with the shapes of the ways), shapes of trails and tracks in their lists, the position or the tapped point on
+   in a list with the shapes of the ways), a workout without a route and back to its start the same
+   way or by the shortest route, shapes of trails and tracks in their lists, smooth zoom by the
+   buttons with the tiles of the zooms around shown until the new ones are drawn, thinner route and
+   track lines than the phone's, the position or the tapped point on
    the elevation charts and any point of them by a tap, the map turned with
    the user while navigating, the route being planned and recalculated shown, the first instruction
    right at the start, off the route with the distance back, the climbing left, a summary on
-   arrival. Left: real-watch testing, app icon, translations of the new strings, track recording,
-   search, curved road names, road shields, symbols along lines, keeping labels out of the clock
+   arrival. Left: real-watch testing, app icon, translations of the new strings, curved road names, road shields, symbols along lines, keeping labels out of the clock
    area, rendering in the background while the user drags, route labels on trails, the subway layer.
 4. Phone link on iOS. Done: the phone's route and navigation on the watch, maps, bookmarks and
    tracks sent on request, a list or an imported GPX sent from the phone, maps downloaded by the

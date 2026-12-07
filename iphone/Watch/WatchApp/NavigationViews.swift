@@ -102,6 +102,57 @@ struct PlanningPanel: View {
   }
 }
 
+/// A workout without a route at the bottom of the map: its time, distance and heart rate.
+struct WorkoutPanel: View {
+  @EnvironmentObject private var navigator: Navigator
+  @EnvironmentObject private var workout: WorkoutSession
+
+  var body: some View {
+    VStack(spacing: 2) {
+      if let start = navigator.startTime {
+        Text(timerInterval: start ... .distantFuture, countsDown: false)
+          .font(.system(.headline, design: .rounded).monospacedDigit())
+          .foregroundStyle(.yellow)
+      }
+      HStack(spacing: 6) {
+        Text(WatchDistance(value: navigator.traveledDistance, unit: .meters).formatted)
+        if let heartRate = workout.metrics.heartRate {
+          Text("\(Image(systemName: "heart.fill"))\(Int(heartRate.rounded()))")
+            .foregroundStyle(.red)
+        }
+      }
+      .font(.caption2)
+    }
+    .lineLimit(1)
+    .minimumScaleFactor(0.7)
+    .padding(.horizontal, 10)
+    .padding(.vertical, 4)
+    .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 12))
+  }
+}
+
+/// Starts a workout without a route, as the Workout app: walk, ride or drive; its start is kept to go back.
+struct StartWorkoutScreen: View {
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var navigator: Navigator
+
+  var body: some View {
+    List {
+      RouteTypeButtons { type in
+        app.path.removeAll()
+        navigator.startWorkout(type: type)
+        app.map.showMyPosition()
+      }
+      .listRowBackground(Color.clear)
+      Text(L("watch_start_workout_hint"))
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+        .listRowBackground(Color.clear)
+    }
+    .navigationTitle(L("watch_start_workout"))
+  }
+}
+
 /// What is left of the route, as at the bottom of the phone's navigation screen.
 struct RemainingView: View {
   let details: WatchNavigationDetails
@@ -430,13 +481,13 @@ struct NavigationStatsScreen: View {
           }
         }
       }
-      if let details = navigator.details {
+      if navigator.phase == .navigating, let details = navigator.details {
         Section {
           RemainingView(details: details)
             .listRowBackground(Color.clear)
         }
       }
-      if let elevation = navigator.elevation {
+      if navigator.phase == .navigating, let elevation = navigator.elevation {
         Section {
           ElevationView(elevation: elevation, mark: navigator.passedMeters)
         }
@@ -449,9 +500,9 @@ struct NavigationStatsScreen: View {
         }
       }
     }
-    .navigationTitle(navigator.destination?.name ?? "")
-    .onChange(of: navigator.phase) { _, phase in
-      if phase != .navigating {
+    .navigationTitle(navigator.destination?.name ?? L("watch_workout"))
+    .onChange(of: navigator.activity == nil) { _, ended in
+      if ended {
         app.path.removeAll { $0 == .navigationStats }
       }
     }
@@ -507,16 +558,38 @@ struct NavigationStatsScreen: View {
 /// The controls of the navigation, as the Workout app's: lock the screen against touches (water lock, until
 /// the Digital Crown turns), stop.
 struct NavigationControls: View {
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var navigator: Navigator
+  @State private var isAskingWayBack = false
+
   var body: some View {
-    HStack(alignment: .top, spacing: 12) {
-      control(L("watch_water_lock"), "drop.fill", .cyan) {
-        WKInterfaceDevice.current().enableWaterLock()
+    VStack(spacing: 10) {
+      HStack(alignment: .top, spacing: 12) {
+        control(L("watch_water_lock"), "drop.fill", .cyan) {
+          WKInterfaceDevice.current().enableWaterLock()
+        }
+        StopNavigationButton { ask in
+          control(L("navigation_stop_button"), "xmark", .red, action: ask)
+        }
       }
-      StopNavigationButton { ask in
-        control(L("navigation_stop_button"), "xmark", .red, action: ask)
+      // As the Compass app's Backtrack.
+      if navigator.canGoBackToStart {
+        control(L("watch_back_to_start"), "arrow.uturn.backward", .green) {
+          isAskingWayBack = true
+        }
       }
     }
     .frame(maxWidth: .infinity)
+    .confirmationDialog(L("watch_back_to_start"), isPresented: $isAskingWayBack, titleVisibility: .visible) {
+      Button(L("watch_back_same_way")) { goBack(sameWay: true) }
+      Button(L("watch_back_by_route")) { goBack(sameWay: false) }
+      Button(L("cancel"), role: .cancel) {}
+    }
+  }
+
+  private func goBack(sameWay: Bool) {
+    app.path.removeAll()
+    navigator.backToStart(sameWay: sameWay)
   }
 
   private func control(_ title: String, _ image: String, _ color: Color,
@@ -549,7 +622,7 @@ struct StopNavigationButton<Label: View>: View {
 
   var body: some View {
     label {
-      if confirms, navigator.phase == .navigating {
+      if confirms, navigator.activity != nil {
         isAsking = true
       } else {
         stop()

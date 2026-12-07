@@ -26,6 +26,7 @@ struct RootScreen: View {
           case .routeOverview: RouteOverviewScreen()
           case .navigationStats: NavigationStatsScreen()
           case .navigations: NavigationsScreen()
+          case .startWorkout: StartWorkoutScreen()
           case .navigation(let id): NavigationSummaryScreen(id: id)
           case .layers: LayersScreen()
           case .settings: SettingsScreen()
@@ -190,6 +191,16 @@ struct MapScreen: View {
           } else {
             Spacer()
           }
+          if !isLuminanceReduced {
+            locationButton
+          }
+        case .idle where navigator.activity != nil:
+          Button {
+            app.path.append(.navigationStats)
+          } label: {
+            WorkoutPanel()
+          }
+          .buttonStyle(.plain)
           if !isLuminanceReduced {
             locationButton
           }

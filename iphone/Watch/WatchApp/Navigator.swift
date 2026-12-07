@@ -14,6 +14,14 @@ final class Navigator: ObservableObject {
     case navigating
   }
 
+  /// A workout running: along a route, or without one, with the start to come back to.
+  struct Activity {
+    var start: Date
+    var type: WatchRouteType
+    /// Where it started, to go back there; set at the first position when unknown at the start.
+    var startCoordinate: CLLocationCoordinate2D?
+  }
+
   struct Destination: Equatable {
     var name: String
     var coordinate: CLLocationCoordinate2D
@@ -34,6 +42,8 @@ final class Navigator: ObservableObject {
   }
 
   @Published private(set) var phase = Phase.idle
+  /// The workout of a navigation or of a free walk or ride; nil when none runs.
+  @Published private(set) var activity: Activity?
   @Published private(set) var destination: Destination?
   @Published private(set) var route: WatchPolyline?
   @Published private(set) var distanceMeters = 0.0
@@ -65,6 +75,8 @@ final class Navigator: ObservableObject {
   private var startDistance = 0.0
   /// For the summary's charts.
   private var recorder = WorkoutRecorder()
+  /// A route back to the start goes at once, without its preview.
+  private var startsWhenBuilt = false
   private let logger = Logger(subsystem: "app.organicmaps.watch", category: "route")
 
   init() {
@@ -188,7 +200,7 @@ final class Navigator: ObservableObject {
   }
 
   /// When the navigation started, for its workout metrics.
-  var startTime: Date? { phase == .navigating ? startDate : nil }
+  var startTime: Date? { activity?.start }
 
   /// Measured by the workout, or along the GPS positions when Health does not allow it.
   var traveledDistance: Double {
@@ -198,23 +210,76 @@ final class Navigator: ObservableObject {
   func start() {
     guard phase == .preview, let destination else { return }
     phase = .navigating
-    startDate = .now
-    startDistance = distanceMeters
-    traveledMeters = 0
-    recorder = WorkoutRecorder()
-    record(lastLocation, force: true)
-    workout.start(for: destination.type)
+    // A route taken during a workout goes on with it.
+    if activity == nil {
+      beginActivity(type: destination.type, routeDistance: distanceMeters)
+    }
     // The first instruction right away, not at the next position.
     if let lastLocation {
       update(lastLocation)
     }
   }
 
+  /// A workout without a route, as the Workout app's: its start is kept to go back there.
+  func startWorkout(type: WatchRouteType) {
+    guard activity == nil else { return }
+    cancel()
+    beginActivity(type: type, routeDistance: 0)
+  }
+
+  private func beginActivity(type: WatchRouteType, routeDistance: Double) {
+    startDate = .now
+    activity = Activity(start: startDate, type: type, startCoordinate: lastLocation?.coordinate)
+    startDistance = routeDistance
+    traveledMeters = 0
+    recorder = WorkoutRecorder()
+    record(lastLocation, force: true)
+    workout.start(for: type)
+  }
+
+  private func endActivity() {
+    workout.stop()
+    activity = nil
+  }
+
+  /// Far enough from the start to go back there.
+  var canGoBackToStart: Bool {
+    guard let start = activity?.startCoordinate, let lastLocation else { return false }
+    let minDistance = 50.0
+    return lastLocation.distance(from: CLLocation(latitude: start.latitude, longitude: start.longitude)) > minDistance
+  }
+
+  /// Guidance back to where the workout started, as the Compass app's Backtrack: the same way along the
+  /// recorded positions, or the shortest route. The workout goes on and ends there.
+  func backToStart(sameWay: Bool) {
+    guard let activity, let start = activity.startCoordinate else { return }
+    let name = L("watch_start_point")
+    if sameWay, recorder.latLons.count > 1 {
+      var way = Array(recorder.latLons.reversed())
+      // From the recorded point nearest to the user among the last ones, not back to the last one.
+      if let lastLocation {
+        let recent = way.prefix(50).enumerated().min { lhs, rhs in
+          lastLocation.distance(from: CLLocation(latitude: lhs.element.0, longitude: lhs.element.1))
+            < lastLocation.distance(from: CLLocation(latitude: rhs.element.0, longitude: rhs.element.1))
+        }
+        if let recent, recent.offset > 0, way.count - recent.offset > 1 {
+          way.removeFirst(recent.offset)
+        }
+      }
+      follow(track: [WatchPolyline(latLons: way)], name: name, type: activity.type, from: lastLocation)
+    } else {
+      build(to: Destination(name: name, coordinate: start, type: activity.type), from: lastLocation)
+    }
+    // Set after the build began: it drops the previous route with its flags.
+    startsWhenBuilt = phase == .building
+  }
+
   /// Ends the navigation on the way with its summary, as the watch's Workout app ends a workout.
   func stop() {
-    if phase == .navigating {
+    if activity != nil {
       WKInterfaceDevice.current().play(.stop)
       arrival = summary(reached: false)
+      endActivity()
     }
     cancel()
   }
@@ -233,7 +298,8 @@ final class Navigator: ObservableObject {
       reached ? $0.ascent : max($0.ascent - (details?.remainingAscent ?? 0), 0)
     }
     let summary = WorkoutSummary(reached: reached, name: destination?.name ?? "",
-                                 routeType: (destination?.type ?? .pedestrian).rawValue, start: startDate, end: .now,
+                                 routeType: (activity?.type ?? destination?.type ?? .pedestrian).rawValue,
+                                 start: startDate, end: .now,
                                  distanceMeters: metrics.distanceMeters
                                    ?? (reached ? max(traveledMeters, startDistance) : traveledMeters),
                                  ascentMeters: ascent, descentMeters: climbs?.descent, steps: metrics.steps,
@@ -273,8 +339,9 @@ final class Navigator: ObservableObject {
     return altitudes[next - 1] + (altitudes[next] - altitudes[next - 1]) * t
   }
 
+  /// Drops the route; a workout goes on until it stops.
   func cancel() {
-    workout.stop()
+    startsWhenBuilt = false
     router?.cancel()
     let router = router
     queue.async { router?.clearRoute() }
@@ -291,14 +358,17 @@ final class Navigator: ObservableObject {
     // position fixed anew, not a way done.
     let maxAccuracy = 30.0
     let maxSpeed = 50.0
-    if phase == .navigating, let lastLocation, location.horizontalAccuracy <= maxAccuracy {
+    if activity != nil, let lastLocation, location.horizontalAccuracy <= maxAccuracy {
       let meters = location.distance(from: lastLocation)
       if meters <= maxSpeed * max(location.timestamp.timeIntervalSince(lastLocation.timestamp), 1) {
         traveledMeters += meters
       }
     }
     lastLocation = location
-    if phase == .navigating {
+    if activity != nil {
+      if activity?.startCoordinate == nil, location.horizontalAccuracy <= maxAccuracy {
+        activity?.startCoordinate = location.coordinate
+      }
       record(location)
     }
     guard phase == .navigating, let router, !isUpdating else { return }
@@ -328,6 +398,7 @@ final class Navigator: ObservableObject {
       }
       phase = .idle
       destination = nil
+      startsWhenBuilt = false
       return
     }
     let polyline = WatchPolyline(coordinates: latLons)
@@ -339,12 +410,17 @@ final class Navigator: ObservableObject {
     timeSeconds = route.time
     elevation = route.elevation
     phase = .preview
+    if startsWhenBuilt {
+      startsWhenBuilt = false
+      start()
+    }
   }
 
   private func didUpdate(_ state: WatchNavigationState, location: CLLocation) {
     if state.finished {
       WKInterfaceDevice.current().play(.success)
       arrival = summary(reached: true)
+      endActivity()
       cancel()
       return
     }

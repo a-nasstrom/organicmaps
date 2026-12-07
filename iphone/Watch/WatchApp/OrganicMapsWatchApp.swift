@@ -72,6 +72,7 @@ enum Screen: Hashable {
   case routeOverview
   case navigationStats
   case navigations
+  case startWorkout
   case navigation(UUID)
   case layers
   case settings

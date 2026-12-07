@@ -45443,6 +45443,36 @@ comment = Apple Watch app: short, before the highest heart rate over the heart r
 tags = apple-watch
 en = Max.
 
+[watch_start_workout]
+comment = Apple Watch app menu: starts a workout without a route, as the Workout app; the start is kept to go back there.
+tags = apple-watch
+en = Start workout
+
+[watch_start_workout_hint]
+comment = Apple Watch app: under the buttons that start a workout without a route.
+tags = apple-watch
+en = The way is recorded, and the watch can lead you back to the start.
+
+[watch_back_to_start]
+comment = Apple Watch app: a workout control that leads back to where the workout started, as the Compass app's Backtrack.
+tags = apple-watch
+en = Back to start
+
+[watch_back_same_way]
+comment = Apple Watch app: go back to the start along the way recorded since the start.
+tags = apple-watch
+en = The way I came
+
+[watch_back_by_route]
+comment = Apple Watch app: go back to the start by the shortest route on the roads and paths.
+tags = apple-watch
+en = Shortest route
+
+[watch_start_point]
+comment = Apple Watch app: the name of the start of a workout as a destination.
+tags = apple-watch
+en = Start
+
 [voice_search]
 comment = Accessibility label for the voice-search mic button in the search bar
 tags = android-app
