@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <tuple>
 #include <utility>
@@ -465,7 +466,8 @@ private:
     if (parts.empty())
       return;
 
-    double topDepth = 0;
+    double topDepth = std::numeric_limits<double>::lowest();
+    LineStyle topStyle;
     for (drule::LineRule const * rule : s.m_lineRules)
     {
       // Symbols along lines are not supported yet.
@@ -473,12 +475,16 @@ private:
         continue;
       LineStyle const style = ToLineStyle(*rule, m_params.m_visualScale);
       double const depth = GetDepth(f, rule->priority, 0);
-      topDepth = std::max(topDepth, depth);
+      if (depth > topDepth)
+      {
+        topDepth = depth;
+        topStyle = style;
+      }
       for (auto const & points : parts)
         m_items.push_back({depth, LinePrimitive{points, style}});
     }
-    if (relations.HasColors())
-      AddRelationStripes(relations, topDepth, parts, first, last);
+    if (relations.HasColors() && topDepth > std::numeric_limits<double>::lowest())
+      AddRelationStripes(relations, topDepth, topStyle, parts, first, last);
 
     if (s.m_pathtextRule && s.m_pathtextRule->primary && s.m_captionDescriptor.IsNameExists())
     {
@@ -601,7 +607,7 @@ private:
 
   // A stripe per route color over the road, side by side as drape's rainbow lines: one line as wide as
   // all the stripes, colored across.
-  void AddRelationStripes(df::RelationsDrawInfo const & relations, double roadDepth,
+  void AddRelationStripes(df::RelationsDrawInfo const & relations, double roadDepth, LineStyle const & road,
                           std::vector<std::vector<m2::PointF>> const & parts, m2::PointD const & first,
                           m2::PointD const & last)
   {
@@ -619,12 +625,11 @@ private:
     {
       for (size_t i = 0; i < count; ++i)
       {
-        LineStyle style;
+        // As drape: the road's pattern, ends and joins, so the stripes are dashed over paths as the
+        // paths are, and meet the stripes of the next road without a gap.
+        LineStyle style = road;
         style.m_color = colors[i].GetARGB();
         style.m_width = stripeWidth;
-        // Butt ends: round ones of neighbour stripes blot each other; the stripes run on past the tile.
-        style.m_cap = count > 1 ? LineCap::Butt : LineCap::Round;
-        style.m_join = LineJoin::Round;
         float const offset = side * (static_cast<float>(i) - static_cast<float>(count - 1) / 2) * stripeWidth;
         // As in drape: just over the road's own lines.
         double const depth = roadDepth + kRelationDepthOffset + static_cast<double>(i) / count;
