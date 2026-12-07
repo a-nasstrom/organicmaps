@@ -232,6 +232,18 @@
 /* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them. */
 "watch_health_hint" = "Allow Organic Maps in the Health settings to see the heart rate, steps and energy.";
 
+/* Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. */
+"watch_stop_navigation_question" = "Stop navigation?";
+
+/* Apple Watch app: the title of the summary of a navigation stopped before the destination. */
+"watch_navigation_stopped" = "Navigation stopped";
+
+/* Apple Watch app: a navigation control, as the Workout app's Water Lock: the screen ignores touches until the Digital Crown is turned. */
+"watch_water_lock" = "Lock";
+
+/* Apple Watch app settings: ask before a navigation stops, as the Workout app's End Workout Confirmation. */
+"watch_stop_confirmation" = "Confirm stopping";
+
 /* Accessibility label for the button that reverses the complete planned route, including intermediate stops. */
 "reverse_route" = "Snúa leið við";
 
