@@ -101,8 +101,9 @@ TextStyle ToTextStyle(drule::CaptionDef const & def, double visualScale)
   return style;
 }
 
-// Hiking and cycling route stripes, points per route, and their depth over the road.
-double constexpr kRelationStripeWidth = 3;
+// Hiking and cycling route stripes, points per route, and their depth over the road. Thinner than the
+// phone's 3: a watch shows the map smaller, where its stripes look heavy.
+double constexpr kRelationStripeWidth = 2;
 double constexpr kRelationDepthOffset = 10;
 
 LineStyle ToLineStyle(drule::LineDef const & def, double visualScale)

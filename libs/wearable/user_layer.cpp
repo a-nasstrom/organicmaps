@@ -9,13 +9,14 @@ namespace wearable
 {
 namespace
 {
-// Sizes in points, multiplied by the visual scale.
-float constexpr kTrackWidth = 3;
-float constexpr kSelectedTrackWidth = 5;
-float constexpr kSelectedTrackCasing = 2;
+// Sizes in points, multiplied by the visual scale; thinner than the phone's, as the watch shows the map
+// smaller.
+float constexpr kTrackWidth = 2.5;
+float constexpr kSelectedTrackWidth = 3.5;
+float constexpr kSelectedTrackCasing = 1.5;
 cpu_render::ColorArgb constexpr kSelectedTrackCasingColor = 0xFFFFFFFF;
-float constexpr kRouteWidth = 5;
-float constexpr kRouteOutlineWidth = 1.5;
+float constexpr kRouteWidth = 4;
+float constexpr kRouteOutlineWidth = 1;
 float constexpr kMarkRadius = 5;
 float constexpr kMarkOutlineWidth = 1.5;
 float constexpr kMarkFontSize = 11;
