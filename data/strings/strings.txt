@@ -46091,7 +46091,7 @@ zh-Hant = 結束
 
 [reverse_route]
 comment = Accessibility label for the button that reverses the complete planned route, including intermediate stops.
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Reverse route
 af = Keer roete om
 ar = عكس اتجاه المسار
