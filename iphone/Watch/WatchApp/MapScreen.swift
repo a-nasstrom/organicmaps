@@ -120,13 +120,13 @@ struct MapScreen: View {
     .overlay(alignment: .trailing) {
       if model.showsZoomButtons, !isLuminanceReduced {
         // Dark circles, seen on the light map as on the dark one.
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
           zoomButton("plus", action: model.zoomIn)
           zoomButton("minus", action: model.zoomOut)
         }
         .padding(.trailing, 4)
-        // Below the panel of the next turn.
-        .padding(.top, navigationDetails?.distanceToTurn != nil || navigator.isRerouting ? 70 : 0)
+        // Between the panel of the next turn and what is left at the bottom.
+        .padding(.top, navigationDetails?.distanceToTurn != nil || navigator.isRerouting ? 46 : 0)
       }
     }
     .overlay(alignment: .top) {
@@ -161,6 +161,7 @@ struct MapScreen: View {
       WorkoutSummaryScreen(summary: summary) { navigator.arrival = nil }
     }
     .toolbar {
+      // The menu and the position together at the top, as the bottom holds what is left of the route.
       ToolbarItem(placement: .topBarLeading) {
         if !isLuminanceReduced {
           Button {
@@ -168,6 +169,11 @@ struct MapScreen: View {
           } label: {
             Image(systemName: "list.bullet")
           }
+        }
+      }
+      ToolbarItem(placement: .topBarTrailing) {
+        if !isLuminanceReduced {
+          locationButton
         }
       }
       ToolbarItemGroup(placement: .bottomBar) {
@@ -194,9 +200,6 @@ struct MapScreen: View {
           } else {
             Spacer()
           }
-          if !isLuminanceReduced {
-            locationButton
-          }
         case .idle where navigator.activity != nil:
           Button {
             app.path.append(.navigationStats)
@@ -204,16 +207,10 @@ struct MapScreen: View {
             WorkoutPanel()
           }
           .buttonStyle(.plain)
-          if !isLuminanceReduced {
-            locationButton
-          }
         case .idle:
           if let details = phone.details {
             RemainingView(details: details)
-          } else {
-            Spacer()
           }
-          locationButton
         }
       }
     }
@@ -230,7 +227,7 @@ struct MapScreen: View {
       Image(systemName: image)
         .font(.system(size: 17, weight: .semibold))
         .foregroundStyle(.white)
-        .frame(width: 34, height: 34)
+        .frame(width: 32, height: 32)
         .background(.black.opacity(0.6), in: Circle())
         .overlay(Circle().stroke(.white.opacity(0.25), lineWidth: 1))
     }
