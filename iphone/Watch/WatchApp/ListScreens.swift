@@ -747,12 +747,12 @@ struct TrailsScreen: View {
         Toggle(L("button_layer_cycling"), isOn: $model.showsCyclingTrails)
       }
       Section(L("watch_trails_nearby")) {
-        if let trails = app.trails {
+        if let trails = shownTrails {
           if trails.isEmpty {
             Text(L("search_not_found"))
               .foregroundStyle(.secondary)
           }
-          ForEach(Array(trails.enumerated()), id: \.offset) { index, trail in
+          ForEach(trails, id: \.offset) { index, trail in
             NavigationLink(value: Screen.trail(index)) {
               TrailRow(trail: trail)
             }
@@ -765,6 +765,14 @@ struct TrailsScreen: View {
     }
     .navigationTitle(L("watch_trails_nearby"))
     .task { await app.findTrails() }
+  }
+
+  /// The trails of the layers turned on, all of them when none is; with their indices among the found.
+  private var shownTrails: [(offset: Int, element: WatchTrail)]? {
+    guard let trails = app.trails else { return nil }
+    let all = Array(trails.enumerated())
+    guard model.showsHikingTrails || model.showsCyclingTrails else { return all }
+    return all.filter { model.isTrailLayerOn(for: $0.element.kind) }
   }
 }
 

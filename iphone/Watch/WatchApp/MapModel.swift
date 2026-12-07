@@ -460,11 +460,15 @@ final class MapModel: NSObject, ObservableObject {
   func showsTrails(of kind: WatchTrailKind) -> Bool {
     // As drape, the trails are drawn from this zoom.
     let trailsMinZoom = 12.0
-    guard zoom >= trailsMinZoom - 0.5 else { return false }
+    return zoom >= trailsMinZoom - 0.5 && isTrailLayerOn(for: kind)
+  }
+
+  /// The layer of the trails of the kind is turned on.
+  func isTrailLayerOn(for kind: WatchTrailKind) -> Bool {
     switch kind {
-    case .foot, .hiking: return showsHikingTrails
-    case .bicycle, .mountainBike: return showsCyclingTrails
-    @unknown default: return false
+    case .foot, .hiking: showsHikingTrails
+    case .bicycle, .mountainBike: showsCyclingTrails
+    @unknown default: false
     }
   }
 
