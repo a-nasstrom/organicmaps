@@ -83,7 +83,12 @@ See [`libs/wearable/wearable_framework.hpp`](../libs/wearable/wearable_framework
   map data (OSM route relations) with a road near the user, and their lines built by
   `RelationTrackBuilder` from `libs/map`, also across neighbour maps. Following a trail uses the
   track guidance below. `cpu_render` draws these routes over their roads as drape does: their
-  roads take the outdoors rules and get a stripe per route color.
+  roads take the outdoors rules and get a stripe per route color, side by side as drape's rainbow
+  lines (each stripe a line offset from the road, as MapLibre's line-offset: miters clamped at 2,
+  bevels outside sharp turns, one clamped point inside). The stripes keep one order on every road
+  (by color) and one side per road for all its tiles, and points are thinned along the whole road,
+  so stripes meet across tiles. A tap selects what is drawn, as on the phone: the placed icons and
+  labels of the last frame, then the routes there, and the selected one is drawn bold over a casing.
 - **Maps catalog** (`maps_catalog.*`): the maps the watch downloads by itself, from the
   `countries.json` of the app's data version: the tree with localized names
   (`data/countries-strings`), sizes and BLAKE3 hashes, the map covering a point, a search, the file

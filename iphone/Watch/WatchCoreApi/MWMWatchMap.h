@@ -10,7 +10,10 @@ NS_SWIFT_SENDABLE
 @interface MWMWatchMapTrack : NSObject
 @property(nonatomic, readonly) NSData * latLons;
 @property(nonatomic, readonly) uint32_t argb;
-- (instancetype)initWithLatLons:(NSData *)latLons argb:(uint32_t)argb NS_DESIGNATED_INITIALIZER;
+/// Drawn bold over a white casing, as a selected track on the phone.
+@property(nonatomic, readonly) BOOL selected;
+- (instancetype)initWithLatLons:(NSData *)latLons argb:(uint32_t)argb selected:(BOOL)selected NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithLatLons:(NSData *)latLons argb:(uint32_t)argb;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
@@ -121,9 +124,10 @@ NS_SWIFT_SENDABLE
                                      center:(CLLocationCoordinate2D)center
                                        zoom:(double)zoom
                                      sizePx:(CGSize)sizePx NS_SWIFT_NAME(coordinate(atPoint:center:zoom:sizePx:));
-/// The named object nearest to the point within the radius, as a tap on the phone's map selects one.
-- (nullable MWMWatchPlace *)placeAt:(CLLocationCoordinate2D)coordinate
-                       radiusMeters:(double)radiusMeters NS_SWIFT_NAME(place(at:radiusMeters:));
+/// The named icon or label of the last frame under a point of it, within the radius in pixels, as a tap
+/// on the phone's map selects what is drawn.
+- (nullable MWMWatchPlace *)placeAtPoint:(CGPoint)pointPx
+                                radiusPx:(CGFloat)radiusPx NS_SWIFT_NAME(place(atPoint:radiusPx:));
 /// The link the phone shares for a place: https://omaps.app/... that opens Organic Maps or a browser.
 + (NSString *)shareURLAt:(CLLocationCoordinate2D)coordinate
                     zoom:(double)zoom

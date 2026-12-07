@@ -358,7 +358,7 @@ final class MapModel: NSObject, ObservableObject {
 
   /// A trail of the map data shown over the tracks, nil hides it.
   func highlight(trail lines: [WatchPolyline], argb: UInt32) {
-    highlightedTrail = lines.map { WatchMapTrack(latLons: $0.coordinates, argb: argb) }
+    highlightedTrail = lines.map { WatchMapTrack(latLons: $0.coordinates, argb: argb, selected: true) }
     updateTracks()
   }
 
@@ -381,7 +381,8 @@ final class MapModel: NSObject, ObservableObject {
 
   func tap(atScreenPoint point: CGPoint) async -> Tap? {
     let center = center, zoom = zoom, sizePx = sizePx, scale = scale, core = core
-    let radiusPx = 16 * scale
+    // A fingertip around the point: lines are thin on a watch.
+    let radiusPx = 22 * scale
     return await withCheckedContinuation { continuation in
       queue.async {
         guard let map = core.map else {
@@ -394,7 +395,7 @@ final class MapModel: NSObject, ObservableObject {
                                   sizePx: sizePx)
         let radius = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
           .distance(from: CLLocation(latitude: edge.latitude, longitude: edge.longitude))
-        let place = map.place(at: coordinate, radiusMeters: radius)
+        let place = map.place(atPoint: pointPx, radiusPx: radiusPx)
         continuation.resume(returning: Tap(coordinate: coordinate, radiusMeters: radius,
                                            place: place.map { ($0.coordinate, $0.name) }))
       }

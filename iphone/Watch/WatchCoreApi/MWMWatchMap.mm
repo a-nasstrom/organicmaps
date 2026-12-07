@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <list>
 #include <map>
 #include <memory>
@@ -75,15 +76,21 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 
 @implementation MWMWatchMapTrack
 
-- (instancetype)initWithLatLons:(NSData *)latLons argb:(uint32_t)argb
+- (instancetype)initWithLatLons:(NSData *)latLons argb:(uint32_t)argb selected:(BOOL)selected
 {
   self = [super init];
   if (self)
   {
     _latLons = latLons;
     _argb = argb;
+    _selected = selected;
   }
   return self;
+}
+
+- (instancetype)initWithLatLons:(NSData *)latLons argb:(uint32_t)argb
+{
+  return [self initWithLatLons:latLons argb:argb selected:NO];
 }
 
 @end
@@ -106,14 +113,14 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 
 @implementation MWMWatchPlace
 
-- (instancetype)initWithPlace:(wearable::Place const &)place
+- (instancetype)initWithName:(std::string const &)name mercator:(m2::PointD const &)mercator
 {
   self = [super init];
   if (self)
   {
-    ms::LatLon const latLon = mercator::ToLatLon(place.m_center);
+    ms::LatLon const latLon = mercator::ToLatLon(mercator);
     _coordinate = CLLocationCoordinate2DMake(latLon.m_lat, latLon.m_lon);
-    _name = @(place.m_name.c_str());
+    _name = @(name.c_str());
   }
   return self;
 }
@@ -138,6 +145,8 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   double _myAccuracy;
   double _myBearing;
   double _headingDegrees;
+  std::vector<cpu_render::PlacedTarget> _lastTargets;
+  wearable::Viewport _lastViewport;
   CGFloat _centerOffsetPx;
   BOOL _myPositionVisible;
 }
@@ -262,7 +271,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   std::vector<wearable::UserLine> lines;
   lines.reserve(tracks.count);
   for (MWMWatchMapTrack * track in tracks)
-    lines.push_back({ToMercator(track.latLons), track.argb});
+    lines.push_back({ToMercator(track.latLons), track.argb, static_cast<bool>(track.selected)});
   std::vector<wearable::UserMark> marks;
   marks.reserve(bookmarks.count);
   for (MWMWatchMapBookmark * bookmark in bookmarks)
@@ -413,13 +422,31 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return CLLocationCoordinate2DMake(latLon.m_lat, latLon.m_lon);
 }
 
-- (MWMWatchPlace *)placeAt:(CLLocationCoordinate2D)coordinate radiusMeters:(double)radiusMeters
+- (MWMWatchPlace *)placeAtPoint:(CGPoint)pointPx radiusPx:(CGFloat)radiusPx
 {
-  auto const place =
-      _framework->GetPlaceAt(mercator::FromLatLon(coordinate.latitude, coordinate.longitude), radiusMeters);
-  return place ? [[MWMWatchPlace alloc] initWithPlace:*place] : nil;
+  m2::PointF const point(static_cast<float>(pointPx.x), static_cast<float>(pointPx.y));
+  cpu_render::PlacedTarget const * nearest = nullptr;
+  float nearestDistance = std::numeric_limits<float>::max();
+  for (auto const & target : _lastTargets)
+  {
+    if (target.m_name.empty())
+      continue;
+    m2::RectF rect = target.m_rect;
+    rect.Inflate(static_cast<float>(radiusPx), static_cast<float>(radiusPx));
+    if (!rect.IsPointInside(point))
+      continue;
+    float const distance = target.m_rect.Center().SquaredLength(point);
+    if (distance < nearestDistance)
+    {
+      nearest = &target;
+      nearestDistance = distance;
+    }
+  }
+  if (!nearest)
+    return nil;
+  m2::PointD const mercator = _framework->FromScreen(_lastViewport, nearest->m_anchor);
+  return [[MWMWatchPlace alloc] initWithName:nearest->m_name mercator:mercator];
 }
-
 + (NSString *)shareURLAt:(CLLocationCoordinate2D)coordinate zoom:(double)zoom name:(NSString *)name
 {
   return @(ge0::GenerateHttpShowMapUrl(coordinate.latitude, coordinate.longitude, zoom, name.UTF8String).c_str());
@@ -470,7 +497,11 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 
   wearable::UserFrame const user = _framework->GetUserFrame(viewport);
   watch::DrawUserFrame(context, user);
-  watch::DrawOverlays(context, _framework->PlaceOverlays(viewport, tiles, _measurer, user.m_labels), *_symbols);
+  auto placed = _framework->PlaceOverlays(viewport, tiles, _measurer, user.m_labels);
+  watch::DrawOverlays(context, placed, *_symbols);
+  // What a tap may select: what this frame shows.
+  _lastTargets = std::move(placed.m_targets);
+  _lastViewport = viewport;
   if (_myPositionVisible)
     [self drawMyPositionInContext:context viewport:viewport];
 
