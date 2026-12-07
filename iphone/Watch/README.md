@@ -28,6 +28,10 @@ It runs without the phone once maps are on the watch.
     Stops are added from a place or a bookmark ("Add stop", before the finish, numbered on the map)
     and removed in the route overview; a new finish keeps them, as on the phone. A tap on the map
     picks what is nearer to the finger: a trail under it rather than a label beside it.
+    A track opens with its shape, length and distance, and is followed from its nearer end (the other
+    way by the overview's reverse button). While navigating, the map comes back to the position 10 s
+    after it is moved, and at once with the wrist down. The menu lists the items used on the way
+    first; deleting a list is asked first.
     The map turns with the user, the position low on the screen; the route being planned and
     recalculated is shown, the first instruction comes right at the start, off the route the
     distance back to it, the climbing left, and a summary on arrival.

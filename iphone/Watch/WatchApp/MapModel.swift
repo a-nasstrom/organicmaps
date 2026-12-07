@@ -269,9 +269,24 @@ final class MapModel: NSObject, ObservableObject {
   func drag(by translation: CGSize) {
     guard let map else { return }
     isFollowing = false
+    returnToPositionLater()
     center = map.center(byDragging: center, zoom: zoom, heading: navigationView.heading,
                         deltaPx: CGPoint(x: translation.width * scale, y: translation.height * scale))
     requestRender()
+  }
+
+  private var returnToPosition: Task<Void, Never>?
+
+  /// While navigating the map comes back to the position a while after the user moved it, as the phone's
+  /// does after 20 s; sooner on a watch, glanced at.
+  private func returnToPositionLater() {
+    guard isNavigating else { return }
+    returnToPosition?.cancel()
+    returnToPosition = Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .seconds(10))
+      guard let self, !Task.isCancelled, isNavigating, !isFollowing else { return }
+      showMyPosition()
+    }
   }
 
   func zoomIn() {

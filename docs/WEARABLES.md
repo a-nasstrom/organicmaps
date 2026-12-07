@@ -298,7 +298,8 @@ commit that could be sent upstream on its own:
    buttons with the tiles of the zooms around shown until the new ones are drawn, thinner route and
    track lines than the phone's, the position or the tapped point on
    the elevation charts and any point of them by a tap, routes through stops, a tap picking a trail
-   under the finger over a label beside it, the map turned with
+   under the finger over a label beside it, tracks with their shape, length and distance followed from
+   the nearer end or reversed, the map back to the position while navigating, the map turned with
    the user while navigating, the route being planned and recalculated shown, the first instruction
    right at the start, off the route with the distance back, the climbing left, a summary on
    arrival. Left: real-watch testing, app icon, translations of the new strings, curved road names, road shields, symbols along lines, keeping labels out of the clock

@@ -98,6 +98,12 @@ struct MapScreen: View {
       .onChange(of: geometry.size) { _, size in model.setScreenSize(size) }
     }
     .ignoresSafeArea()
+    // With the wrist down the map shows where the user is, as the phone comes back to the position.
+    .onChange(of: isLuminanceReduced) { _, reduced in
+      if reduced, navigator.phase == .navigating || navigator.activity != nil {
+        model.showMyPosition()
+      }
+    }
     .overlay {
       if !model.hasMaps {
         NoMapsHint()
@@ -113,17 +119,14 @@ struct MapScreen: View {
     }
     .overlay(alignment: .trailing) {
       if model.showsZoomButtons, !isLuminanceReduced {
-        VStack(spacing: 6) {
-          Button(action: model.zoomIn) {
-            Image(systemName: "plus")
-          }
-          Button(action: model.zoomOut) {
-            Image(systemName: "minus")
-          }
+        // Dark circles, seen on the light map as on the dark one.
+        VStack(spacing: 8) {
+          zoomButton("plus", action: model.zoomIn)
+          zoomButton("minus", action: model.zoomOut)
         }
-        .buttonStyle(.bordered)
-        .frame(width: 44)
         .padding(.trailing, 4)
+        // Below the panel of the next turn.
+        .padding(.top, navigationDetails?.distanceToTurn != nil || navigator.isRerouting ? 70 : 0)
       }
     }
     .overlay(alignment: .top) {
@@ -220,6 +223,18 @@ struct MapScreen: View {
     .alert(navigator.errorKey.map(L) ?? "", isPresented: isShowingError) {
       Button(L("ok")) {}
     }
+  }
+
+  private func zoomButton(_ image: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Image(systemName: image)
+        .font(.system(size: 17, weight: .semibold))
+        .foregroundStyle(.white)
+        .frame(width: 34, height: 34)
+        .background(.black.opacity(0.6), in: Circle())
+        .overlay(Circle().stroke(.white.opacity(0.25), lineWidth: 1))
+    }
+    .buttonStyle(.plain)
   }
 
   private var locationButton: some View {

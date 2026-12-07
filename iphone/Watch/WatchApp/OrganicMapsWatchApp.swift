@@ -350,9 +350,18 @@ final class AppModel: ObservableObject {
     await highlight(trail)
   }
 
+  /// From its end nearer to the user, as a trail; the other way by the overview's reverse button.
   func follow(_ track: WatchBookmarks.Track, type: WatchRouteType) {
     path.removeAll()
-    navigator.follow(track: track.parts, name: track.name, type: type, from: map.myLocation)
+    var parts = track.parts
+    if let location = map.myLocation, let first = parts.first?.latLons.first, let last = parts.last?.latLons.last {
+      let toFirst = location.distance(from: CLLocation(latitude: first.0, longitude: first.1))
+      let toLast = location.distance(from: CLLocation(latitude: last.0, longitude: last.1))
+      if toLast < toFirst {
+        parts = track.reversedParts
+      }
+    }
+    navigator.follow(track: parts, name: track.name, type: type, from: map.myLocation)
   }
 
   /// Closes the screens and shows the points on the map.

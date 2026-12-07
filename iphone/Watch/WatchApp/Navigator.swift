@@ -113,6 +113,7 @@ final class Navigator: ObservableObject {
   /// A route to the destination through the stops. While navigating, the new route is followed at once.
   func build(to destination: Destination, from location: CLLocation?, stops: [Stop] = []) {
     lastTrail = nil
+    lastTrack = nil
     let wasNavigating = phase == .navigating
     let points = stops.map { CLLocation(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) }
     build(destination, isTrack: false, from: location) { router, start in
@@ -148,6 +149,7 @@ final class Navigator: ObservableObject {
   /// Guidance along a track as the phone gives it: an approach to its first point, then hints where it bends.
   func follow(track parts: [WatchPolyline], name: String, type: WatchRouteType, from location: CLLocation?) {
     lastTrail = nil
+    lastTrack = (parts, name)
     let latLons = parts.reduce(into: Data()) { $0.append($1.coordinates) }
     guard let last = parts.last?.latLons.last else { return }
     let destination = Destination(name: name, coordinate: CLLocationCoordinate2D(latitude: last.0, longitude: last.1),
@@ -165,6 +167,7 @@ final class Navigator: ObservableObject {
     // The finish is known once the route is built.
     let destination = Destination(name: trail.name, coordinate: kCLLocationCoordinate2DInvalid, type: type)
     lastTrail = (trail, entry, reverse)
+    lastTrack = nil
     build(destination, isTrack: true, from: location) { router, start in
       router.follow(trail: trail, from: start, entry: entry ?? kCLLocationCoordinate2DInvalid, reverse: reverse,
                     type: type)
@@ -176,11 +179,20 @@ final class Navigator: ObservableObject {
 
   /// Whether the route is along a trail and can go the other way, as the phone's reverse button.
   var canReverse: Bool {
-    lastTrail != nil && phase == .preview
+    (lastTrail != nil || lastTrack != nil) && phase == .preview
   }
 
+  /// The track being followed, to follow it the other way.
+  private var lastTrack: (parts: [WatchPolyline], name: String)?
+
   func reverse() {
-    guard let lastTrail, let destination, phase == .preview else { return }
+    guard let destination, phase == .preview else { return }
+    if let lastTrack {
+      follow(track: lastTrack.parts.reversed().map { WatchPolyline(latLons: $0.latLons.reversed()) },
+             name: lastTrack.name, type: destination.type, from: lastLocation)
+      return
+    }
+    guard let lastTrail else { return }
     follow(trail: lastTrail.trail, type: destination.type, from: lastLocation, entry: lastTrail.entry,
            reverse: !lastTrail.reverse)
   }

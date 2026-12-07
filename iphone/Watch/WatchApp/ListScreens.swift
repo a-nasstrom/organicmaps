@@ -1,3 +1,4 @@
+import CoreLocation
 import SwiftUI
 
 struct MenuScreen: View {
@@ -34,26 +35,12 @@ struct MenuScreen: View {
           }
         }
       }
-      // As the phone's menu.
-      NavigationLink(value: Screen.layers) {
-        Label(L("layers_title"), systemImage: "square.3.layers.3d")
-      }
-      NavigationLink(value: Screen.maps) {
-        Label(L("download_maps"), systemImage: "arrow.down.circle")
-      }
+      // The phone's items, the ones used on the way first.
       NavigationLink(value: Screen.bookmarks) {
         Label(L("bookmarks_and_tracks"), systemImage: "bookmark")
       }
-      NavigationLink(value: Screen.importTracks) {
-        Label(L("bookmarks_import"), systemImage: "square.and.arrow.down")
-      }
       NavigationLink(value: Screen.trails) {
         Label(L("watch_trails_nearby"), systemImage: "figure.hiking")
-      }
-      if let url = app.myLocationShareURL {
-        ShareLink(item: url, subject: Text(L("share_my_position")), message: Text(L("share_my_position"))) {
-          Label(L("share_my_location"), systemImage: "location")
-        }
       }
       if navigator.activity == nil {
         NavigationLink(value: Screen.startWorkout) {
@@ -62,6 +49,20 @@ struct MenuScreen: View {
       }
       NavigationLink(value: Screen.navigations) {
         Label(L("watch_workouts"), systemImage: "figure.walk.motion")
+      }
+      NavigationLink(value: Screen.layers) {
+        Label(L("layers_title"), systemImage: "square.3.layers.3d")
+      }
+      if let url = app.myLocationShareURL {
+        ShareLink(item: url, subject: Text(L("share_my_position")), message: Text(L("share_my_position"))) {
+          Label(L("share_my_location"), systemImage: "location")
+        }
+      }
+      NavigationLink(value: Screen.maps) {
+        Label(L("download_maps"), systemImage: "arrow.down.circle")
+      }
+      NavigationLink(value: Screen.importTracks) {
+        Label(L("bookmarks_import"), systemImage: "square.and.arrow.down")
       }
       NavigationLink(value: Screen.settings) {
         Label(L("settings"), systemImage: "gearshape")
@@ -481,6 +482,7 @@ struct CollectionScreen: View {
   let id: UInt64
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var library: WatchLibrary
+  @State private var isAskingDelete = false
 
   var body: some View {
     if let collection = library.collections.first(where: { $0.id == id }) {
@@ -520,11 +522,18 @@ struct CollectionScreen: View {
           }
         }
         Button(L("delete"), role: .destructive) {
-          app.path.removeLast()
-          library.remove(collection: id)
+          isAskingDelete = true
         }
       }
       .navigationTitle(bookmarks.name)
+      // A whole list goes: asked first, as the phone asks.
+      .confirmationDialog(bookmarks.name, isPresented: $isAskingDelete, titleVisibility: .visible) {
+        Button(L("delete"), role: .destructive) {
+          app.path.removeLast()
+          library.remove(collection: id)
+        }
+        Button(L("cancel"), role: .cancel) {}
+      }
     }
   }
 }
@@ -592,20 +601,35 @@ struct BookmarkScreen: View {
   }
 }
 
+/// A track to follow, its main use on the watch: its shape, length and how far it is, then the way to follow
+/// it, as the phone's place page of a track.
 struct TrackScreen: View {
   let collectionId: UInt64
   let index: Int
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var library: WatchLibrary
+  @EnvironmentObject private var model: MapModel
 
   var body: some View {
     if let collection = library.collections.first(where: { $0.id == collectionId }),
        collection.bookmarks.tracks.indices.contains(index) {
       let track = collection.bookmarks.tracks[index]
       List {
-        Button(L("search_show_on_map")) {
-          library.setVisible(true, collection: collectionId)
-          app.showOnMap(track.parts.flatMap(\.latLons))
+        Section {
+          HStack(spacing: 10) {
+            RouteThumbnail(lines: track.parts.map(\.latLons), color: Color(argb: track.color), size: 48)
+            VStack(alignment: .leading, spacing: 2) {
+              Text(WatchDistance(value: track.length, unit: .meters).formatted)
+                .font(.headline)
+              if let location = model.myLocation, let distance = track.distance(from: location) {
+                Label(WatchDistance(value: distance, unit: .meters).formatted, systemImage: "location")
+                  .font(.footnote)
+                  .foregroundStyle(.secondary)
+              }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+          }
         }
         Section(L("navigate_track")) {
           RouteTypeButtons { type in
@@ -614,9 +638,35 @@ struct TrackScreen: View {
           }
           .listRowBackground(Color.clear)
         }
+        Button(L("search_show_on_map")) {
+          library.setVisible(true, collection: collectionId)
+          app.showOnMap(track.parts.flatMap(\.latLons))
+        }
       }
       .navigationTitle(track.name)
     }
+  }
+}
+
+extension WatchBookmarks.Track {
+  /// Meters along all its parts.
+  var length: Double {
+    parts.reduce(0) { total, part in
+      let points = part.latLons.map { CLLocation(latitude: $0.0, longitude: $0.1) }
+      return total + zip(points, points.dropFirst()).reduce(0) { $0 + $1.0.distance(from: $1.1) }
+    }
+  }
+
+  /// To its nearer end, where following it starts.
+  func distance(from location: CLLocation) -> Double? {
+    guard let first = parts.first?.latLons.first, let last = parts.last?.latLons.last else { return nil }
+    return min(location.distance(from: CLLocation(latitude: first.0, longitude: first.1)),
+               location.distance(from: CLLocation(latitude: last.0, longitude: last.1)))
+  }
+
+  /// The other way: the parts and their points in reverse.
+  var reversedParts: [WatchPolyline] {
+    parts.reversed().map { WatchPolyline(latLons: $0.latLons.reversed()) }
   }
 }
 
