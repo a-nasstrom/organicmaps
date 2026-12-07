@@ -233,21 +233,6 @@ UNIT_TEST(WearableFramework_Terrain)
   TEST(!framework.HasTerrain(m2::RectD(center, center)), ());
   TEST_EQUAL(CountShades(framework.RenderTile(key)), 0, ());
 }
-UNIT_TEST(WearableFramework_PlaceAt)
-{
-  WearableFramework framework({});
-  TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm")), ());
-  // Central Minsk has named places everywhere.
-  m2::PointD const center = mercator::FromLatLon(53.8983673, 27.560646);
-  auto const place = framework.GetPlaceAt(center, 100);
-  TEST(place, ());
-  TEST(!place->m_name.empty(), ());
-  TEST_LESS_OR_EQUAL(mercator::DistanceOnEarth(center, place->m_center), 100, ());
-  // The nearest one: nothing closer in a smaller radius but itself.
-  auto const nearer = framework.GetPlaceAt(center, mercator::DistanceOnEarth(center, place->m_center) + 0.1);
-  TEST(nearer && nearer->m_name == place->m_name, ());
-  TEST(!framework.GetPlaceAt(mercator::FromLatLon(0, -30), 100), ("Nothing at sea"));
-}
 UNIT_TEST(WearableFramework_MapSettings)
 {
   WearableFramework framework({});

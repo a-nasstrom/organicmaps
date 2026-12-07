@@ -114,4 +114,18 @@ UNIT_TEST(UserLayer_NamePlacementAndFont)
   auto const large = layer.Project(kScreen, ToScreen).m_labels.at(0);
   TEST_ALMOST_EQUAL_ABS(large.m_textStyle.m_fontSize, bottom.m_textStyle.m_fontSize * 1.6f, 1e-3f, ());
 }
+UNIT_TEST(UserLayer_SelectedTrack)
+{
+  UserLayer layer(2);
+  layer.SetTracksAndBookmarks(
+      {{{{10, 10}, {90, 90}}, 0xFF00FF00, true /* selected */}, {{{10, 90}, {90, 10}}, 0xFFFF0000}}, {});
+  auto const frame = layer.Project(kScreen, ToScreen);
+  // The other track, then the selected one over a wider white casing.
+  TEST_EQUAL(frame.m_lines.size(), 3, ());
+  TEST_EQUAL(frame.m_lines[0].m_style.m_color, 0xFFFF0000, ());
+  TEST_EQUAL(frame.m_lines[1].m_style.m_color, 0xFFFFFFFF, ());
+  TEST_EQUAL(frame.m_lines[2].m_style.m_color, 0xFF00FF00, ());
+  TEST_GREATER(frame.m_lines[1].m_style.m_width, frame.m_lines[2].m_style.m_width, ());
+  TEST_GREATER(frame.m_lines[2].m_style.m_width, frame.m_lines[0].m_style.m_width, ());
+}
 }  // namespace user_layer_tests

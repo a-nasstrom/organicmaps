@@ -15,7 +15,6 @@
 #include <list>
 #include <map>
 #include <memory>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -56,13 +55,6 @@ struct VisibleTile
 {
   cpu_render::TileKey m_key;
   m2::RectF m_screenRect;  // pixels of the tile space; tiles of a fractional zoom are scaled
-};
-
-// A named object of the map, as the phone's place page shows it.
-struct Place
-{
-  m2::PointD m_center;  // mercator
-  std::string m_name;
 };
 
 // Watch-side facade over the core: local maps, viewport math, tiles and labels. Much lighter than
@@ -151,10 +143,6 @@ public:
   // again, and the symbols image taken again for the light or dark symbols.
   void SetStyle(MapStyle style);
   MapStyle GetStyle() const { return m_params.m_style; }
-
-  // The named point or area nearest to the point within the radius, as a tap on the phone's map selects
-  // one; nothing when there is none.
-  std::optional<Place> GetPlaceAt(m2::PointD const & point, double radiusMeters);
 
   UserLayer & GetUserLayer() { return m_userLayer; }
   UserFrame GetUserFrame(Viewport const & viewport) const;

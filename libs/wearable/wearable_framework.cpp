@@ -2,10 +2,7 @@
 
 #include "indexer/classificator_loader.hpp"
 #include "indexer/data_source.hpp"
-#include "indexer/feature.hpp"
-#include "indexer/feature_algo.hpp"
 #include "indexer/map_style_reader.hpp"
-#include "indexer/scales.hpp"
 
 #include "terrain/terrain_provider.hpp"
 #include "terrain/twm_set.hpp"
@@ -468,31 +465,6 @@ cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Viewport const & vie
   }
   m2::RectF const screen(0, 0, static_cast<float>(viewport.m_widthPx), static_cast<float>(viewport.m_heightPx));
   return cpu_render::OverlayPlacer(measurer, m_symbols, GetSymbolScale()).Place(sources, screen);
-}
-
-std::optional<Place> WearableFramework::GetPlaceAt(m2::PointD const & point, double radiusMeters)
-{
-  std::optional<Place> place;
-  double nearest = radiusMeters;
-  int8_t const lang = StringUtf8Multilang::GetLangIndex(m_params.m_lang);
-  m_dataSource->ForEachInRect([&](FeatureType & f)
-  {
-    if (f.GetGeomType() == feature::GeomType::Line)
-      return;
-    std::string_view name = f.GetName(lang);
-    if (name.empty())
-      name = f.GetDefaultName();
-    if (name.empty())
-      return;
-    m2::PointD const center = feature::GetCenter(f);
-    double const distance = mercator::DistanceOnEarth(point, center);
-    if (distance <= nearest)
-    {
-      nearest = distance;
-      place = Place{center, std::string(name)};
-    }
-  }, mercator::RectByCenterXYAndSizeInMeters(point, 2 * radiusMeters), scales::GetUpperScale());
-  return place;
 }
 
 UserFrame WearableFramework::GetUserFrame(Viewport const & viewport) const

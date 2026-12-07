@@ -11,6 +11,9 @@ namespace
 {
 // Sizes in points, multiplied by the visual scale.
 float constexpr kTrackWidth = 3;
+float constexpr kSelectedTrackWidth = 5;
+float constexpr kSelectedTrackCasing = 2;
+cpu_render::ColorArgb constexpr kSelectedTrackCasingColor = 0xFFFFFFFF;
 float constexpr kRouteWidth = 5;
 float constexpr kRouteOutlineWidth = 1.5;
 float constexpr kMarkRadius = 5;
@@ -121,8 +124,26 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
   clipRect.Inflate(routeOutlineWidth, routeOutlineWidth);
 
   UserFrame frame;
-  for (auto const & track : m_tracks)
-    AddLine(track.m_points, MakeLineStyle(track.m_color, kTrackWidth * vs), clipRect, toScreen, frame);
+  // The selected tracks over the others.
+  for (bool const selected : {false, true})
+  {
+    for (auto const & track : m_tracks)
+    {
+      if (track.m_selected != selected)
+        continue;
+      if (selected)
+      {
+        float const width = kSelectedTrackWidth * vs;
+        AddLine(track.m_points, MakeLineStyle(kSelectedTrackCasingColor, width + 2 * kSelectedTrackCasing * vs),
+                clipRect, toScreen, frame);
+        AddLine(track.m_points, MakeLineStyle(track.m_color, width), clipRect, toScreen, frame);
+      }
+      else
+      {
+        AddLine(track.m_points, MakeLineStyle(track.m_color, kTrackWidth * vs), clipRect, toScreen, frame);
+      }
+    }
+  }
   AddLine(m_route, MakeLineStyle(kRouteOutlineColor, routeOutlineWidth), clipRect, toScreen, frame);
   AddLine(m_route, MakeLineStyle(kRouteColor, routeWidth), clipRect, toScreen, frame);
 

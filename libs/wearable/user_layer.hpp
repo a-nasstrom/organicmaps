@@ -16,6 +16,8 @@ struct UserLine
 {
   std::vector<m2::PointD> m_points;
   cpu_render::ColorArgb m_color = 0;
+  // Selected: bold over a white casing, as a selected track on the phone.
+  bool m_selected = false;
 };
 
 // A bookmark in mercator.
