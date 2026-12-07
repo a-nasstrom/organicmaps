@@ -203,21 +203,65 @@ RouterResultCode RouteBuilder::BuildTrack(VehicleType type, m2::PointD const & s
   return code;
 }
 
+namespace
+{
+// The nearest segment of the line to the point: the index of its end and the nearest point on it.
+std::pair<size_t, m2::PointD> FindNearestSegment(kml::TrackGeometry const & line, m2::PointD const & point)
+{
+  std::pair<size_t, m2::PointD> nearest{1, line.front().GetPoint()};
+  double nearestDistance = std::numeric_limits<double>::max();
+  for (size_t i = 1; i < line.size(); ++i)
+  {
+    m2::PointD const p =
+        m2::ParametrizedSegment<m2::PointD>(line[i - 1].GetPoint(), line[i].GetPoint()).ClosestPointTo(point);
+    double const distance = mercator::DistanceOnEarth(p, point);
+    if (distance < nearestDistance)
+    {
+      nearestDistance = distance;
+      nearest = {i, p};
+    }
+  }
+  return nearest;
+}
+}  // namespace
+
 RouterResultCode RouteBuilder::BuildTrailRoute(VehicleType type, m2::PointD const & start, FeatureID const & relation,
+                                               std::optional<m2::PointD> const & entry, bool reverse,
                                                std::shared_ptr<Route> & route)
 {
+  route.reset();
   auto lines = BuildTrail(relation);
-  auto const longest =
-      std::max_element(lines.begin(), lines.end(), [](auto const & l, auto const & r) { return l.size() < r.size(); });
-  if (longest == lines.end() || longest->size() < 2)
-  {
-    route.reset();
+  std::erase_if(lines, [](auto const & line) { return line.size() < 2; });
+  if (lines.empty())
     return RouterResultCode::RouteNotFound;
+
+  if (!entry)
+  {
+    auto & track = *std::max_element(lines.begin(), lines.end(),
+                                     [](auto const & l, auto const & r) { return l.size() < r.size(); });
+    if (mercator::DistanceOnEarth(start, track.back().GetPoint()) <
+        mercator::DistanceOnEarth(start, track.front().GetPoint()))
+    {
+      std::reverse(track.begin(), track.end());
+    }
+    return BuildTrack(type, start, track, route);
   }
-  auto & track = *longest;
-  if (mercator::DistanceOnEarth(start, track.back().GetPoint()) <
-      mercator::DistanceOnEarth(start, track.front().GetPoint()))
-    std::reverse(track.begin(), track.end());
+
+  // The line under the tap, and what is left of it from there.
+  auto & line = *std::min_element(lines.begin(), lines.end(), [&](auto const & l, auto const & r)
+  {
+    return mercator::DistanceOnEarth(*entry, FindNearestSegment(l, *entry).second) <
+           mercator::DistanceOnEarth(*entry, FindNearestSegment(r, *entry).second);
+  });
+  if (reverse)
+    std::reverse(line.begin(), line.end());
+  auto const [next, point] = FindNearestSegment(line, *entry);
+  kml::TrackGeometry track;
+  track.reserve(line.size() - next + 1);
+  track.emplace_back(point, line[next - 1].GetAltitude());
+  track.insert(track.end(), line.begin() + static_cast<std::ptrdiff_t>(next), line.end());
+  if (track.size() < 2)
+    return RouterResultCode::RouteNotFound;
   return BuildTrack(type, start, track, route);
 }
 

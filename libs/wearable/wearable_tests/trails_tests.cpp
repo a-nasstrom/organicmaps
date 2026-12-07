@@ -69,7 +69,8 @@ UNIT_TEST(Trails_Route)
   // From the nearer end of the trail to the farther one.
   m2::PointD const start = longest.back().GetPoint() + m2::PointD(0.0001, 0);
   std::shared_ptr<routing::Route> route;
-  TEST_EQUAL(builder.BuildTrailRoute(routing::VehicleType::Bicycle, start, trails.front().m_relation, route),
+  TEST_EQUAL(builder.BuildTrailRoute(routing::VehicleType::Bicycle, start, trails.front().m_relation, {},
+                                     false /* reverse */, route),
              routing::RouterResultCode::NoError, ());
   TEST(route && route->IsTrack(), ());
   TEST(route->GetPoly().Back().EqualDxDy(longest.front().GetPoint(), mercator::kPointEqualityEps), ());
@@ -140,5 +141,33 @@ UNIT_TEST(Trails_UnderTap)
   TEST(std::any_of(found.begin(), found.end(),
                    [&](Trail const & t) { return t.m_relation == trails.front().m_relation; }),
        ());
+}
+UNIT_TEST(Trails_RouteFromTap)
+{
+  WearableFramework framework({});
+  RegisterTestMap(framework);
+  RouteBuilder builder(framework.GetDataSource());
+  auto const trails = builder.FindTrails(kCenter, 5000, 1);
+  TEST_EQUAL(trails.size(), 1, ());
+  auto lines = builder.BuildTrail(trails.front().m_relation);
+  auto const & line =
+      *std::max_element(lines.begin(), lines.end(), [](auto const & l, auto const & r) { return l.size() < r.size(); });
+  // A tap in the middle of the trail: the route goes from there to its end, or to its start reversed.
+  m2::PointD const tap = line[line.size() / 2].GetPoint();
+  m2::PointD const start = tap + m2::PointD(0.001, 0);
+  std::shared_ptr<routing::Route> forward, backward;
+  TEST_EQUAL(builder.BuildTrailRoute(routing::VehicleType::Pedestrian, start, trails.front().m_relation, tap,
+                                     false /* reverse */, forward),
+             routing::RouterResultCode::NoError, ());
+  TEST(forward->GetPoly().Back().EqualDxDy(line.back().GetPoint(), mercator::kPointEqualityEps), ());
+  TEST_EQUAL(builder.BuildTrailRoute(routing::VehicleType::Pedestrian, start, trails.front().m_relation, tap,
+                                     true /* reverse */, backward),
+             routing::RouterResultCode::NoError, ());
+  TEST(backward->GetPoly().Back().EqualDxDy(line.front().GetPoint(), mercator::kPointEqualityEps), ());
+  // Only the part after the tap: shorter than the whole trail.
+  double length = 0;
+  for (size_t i = 1; i < line.size(); ++i)
+    length += mercator::DistanceOnEarth(line[i - 1].GetPoint(), line[i].GetPoint());
+  TEST_LESS(forward->GetTotalDistanceMeters() + backward->GetTotalDistanceMeters(), length + 1000, ());
 }
 }  // namespace trails_tests

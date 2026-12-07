@@ -14,6 +14,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -73,9 +74,12 @@ public:
   // where the track bends and its heights; as the phone follows tracks (routing::TrackRouter).
   routing::RouterResultCode BuildTrack(routing::VehicleType type, m2::PointD const & start,
                                        kml::TrackGeometry const & track, std::shared_ptr<routing::Route> & route);
-  // A route along the longest line of the trail, from its end nearer to the start.
+  // A route along the trail, as the phone follows a selected one: from the entry (a tap on the trail) on
+  // the line nearest to it, in the trail's direction or `reverse`; without an entry, along the longest
+  // line from its end nearer to the start.
   routing::RouterResultCode BuildTrailRoute(routing::VehicleType type, m2::PointD const & start,
-                                            FeatureID const & relation, std::shared_ptr<routing::Route> & route);
+                                            FeatureID const & relation, std::optional<m2::PointD> const & entry,
+                                            bool reverse, std::shared_ptr<routing::Route> & route);
 
   // Stops a build running on another thread; it returns Cancelled.
   void Cancel() { m_delegate.Cancel(); }
