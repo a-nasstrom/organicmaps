@@ -17,6 +17,8 @@ final class Navigator: ObservableObject {
   /// What the user did, as outdoor apps sum a tour up at its end.
   struct Arrival: Identifiable {
     let id = UUID()
+    /// The destination was reached, not the navigation stopped on the way.
+    var reached: Bool
     var name: String
     var distanceMeters: Double
     var duration: TimeInterval
@@ -204,6 +206,29 @@ final class Navigator: ObservableObject {
     }
   }
 
+  /// Ends the navigation on the way with its summary, as the watch's Workout app ends a workout.
+  func stop() {
+    if phase == .navigating {
+      WKInterfaceDevice.current().play(.stop)
+      arrival = summary(reached: false)
+    }
+    cancel()
+  }
+
+  /// Asked before the navigation stops, as the Workout app's "End Workout Confirmation".
+  static let stopConfirmationKey = "WatchStopConfirmation"
+
+  private func summary(reached: Bool) -> Arrival {
+    // On the way the climbing done is the route's without what is left of it.
+    let ascent = elevation.map { reached ? $0.ascent : max($0.ascent - (details?.remainingAscent ?? 0), 0) }
+    return Arrival(reached: reached, name: destination?.name ?? "",
+                   distanceMeters: workout.metrics.distanceMeters
+                     ?? (reached ? max(traveledMeters, startDistance) : traveledMeters),
+                   duration: Date.now.timeIntervalSince(startDate), ascentMeters: ascent,
+                   heartRate: workout.metrics.heartRate, steps: workout.metrics.steps,
+                   energyKcal: workout.metrics.energyKcal)
+  }
+
   func cancel() {
     workout.stop()
     router?.cancel()
@@ -272,11 +297,7 @@ final class Navigator: ObservableObject {
   private func didUpdate(_ state: WatchNavigationState, location: CLLocation) {
     if state.finished {
       WKInterfaceDevice.current().play(.success)
-      arrival = Arrival(name: destination?.name ?? "",
-                        distanceMeters: workout.metrics.distanceMeters ?? max(traveledMeters, startDistance),
-                        duration: Date.now.timeIntervalSince(startDate), ascentMeters: elevation?.ascent,
-                        heartRate: workout.metrics.heartRate, steps: workout.metrics.steps,
-                        energyKcal: workout.metrics.energyKcal)
+      arrival = summary(reached: true)
       cancel()
       return
     }

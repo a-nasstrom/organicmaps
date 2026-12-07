@@ -1,6 +1,7 @@
 import Charts
 import CoreLocation
 import SwiftUI
+import WatchKit
 
 /// The next turn, as at the top of the phone's navigation screen: its direction, the distance to it, the
 /// street after it and the turn after it when that one follows soon.
@@ -109,9 +110,10 @@ struct ArrivalScreen: View {
     List {
       Section {
         VStack(alignment: .leading, spacing: 4) {
-          Label(L("trip_finished"), systemImage: "flag.checkered")
+          Label(L(arrival.reached ? "trip_finished" : "watch_navigation_stopped"),
+                systemImage: arrival.reached ? "flag.checkered" : "stop.circle")
             .font(.headline)
-            .foregroundStyle(.green)
+            .foregroundStyle(arrival.reached ? .green : .orange)
           if !arrival.name.isEmpty {
             Text(arrival.name)
               .font(.footnote)
@@ -474,12 +476,11 @@ struct NavigationStatsScreen: View {
           ElevationView(elevation: elevation, mark: navigator.passedMeters)
         }
       }
+      // At the end of the screen, as the Workout app keeps its controls off the metrics.
       if !isLuminanceReduced {
         Section {
-          Button(L("navigation_stop_button"), role: .destructive) {
-            app.path.removeAll()
-            navigator.cancel()
-          }
+          NavigationControls()
+            .listRowBackground(Color.clear)
         }
       }
     }
@@ -535,6 +536,69 @@ struct NavigationStatsScreen: View {
     }
     .lineLimit(1)
     .minimumScaleFactor(0.6)
+  }
+}
+
+/// The controls of the navigation, as the Workout app's: lock the screen against touches (water lock, until
+/// the Digital Crown turns), stop.
+struct NavigationControls: View {
+  var body: some View {
+    HStack(alignment: .top, spacing: 12) {
+      control(L("watch_water_lock"), "drop.fill", .cyan) {
+        WKInterfaceDevice.current().enableWaterLock()
+      }
+      StopNavigationButton { ask in
+        control(L("navigation_stop_button"), "xmark", .red, action: ask)
+      }
+    }
+    .frame(maxWidth: .infinity)
+  }
+
+  private func control(_ title: String, _ image: String, _ color: Color,
+                       action: @escaping () -> Void) -> some View {
+    VStack(spacing: 4) {
+      Button(action: action) {
+        Image(systemName: image)
+          .font(.title3.weight(.semibold))
+          .foregroundStyle(color)
+          .frame(width: 64, height: 44)
+          .background(color.opacity(0.25), in: Capsule())
+      }
+      .buttonStyle(.plain)
+      Text(title)
+        .font(.footnote)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+    }
+  }
+}
+
+/// Stops the navigation after "Stop navigation?", unless that is turned off in the settings, as the Workout
+/// app ends a workout; then its summary is shown on the map.
+struct StopNavigationButton<Label: View>: View {
+  @ViewBuilder let label: (_ ask: @escaping () -> Void) -> Label
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var navigator: Navigator
+  @AppStorage(Navigator.stopConfirmationKey) private var confirms = true
+  @State private var isAsking = false
+
+  var body: some View {
+    label {
+      if confirms, navigator.phase == .navigating {
+        isAsking = true
+      } else {
+        stop()
+      }
+    }
+    .confirmationDialog(L("watch_stop_navigation_question"), isPresented: $isAsking, titleVisibility: .visible) {
+      Button(L("navigation_stop_button"), role: .destructive, action: stop)
+      Button(L("cancel"), role: .cancel) {}
+    }
+  }
+
+  private func stop() {
+    app.path.removeAll()
+    navigator.stop()
   }
 }
 

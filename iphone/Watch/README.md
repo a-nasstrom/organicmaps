@@ -20,7 +20,7 @@ It runs without the phone once maps are on the watch.
     settings; stop navigation.
   - Settings, those of the phone that apply on the watch: appearance (light, dark, automatic by the
     sun), units, zoom buttons, 3D buildings, where bookmark names go, a large font, transliteration,
-    auto zoom, taps before turns (instead of voice instructions), the roads to avoid per type of
+    auto zoom, taps before turns (instead of voice instructions), confirming a stop, the roads to avoid per type of
     route, mobile data.
   - Navigation, as on the phone: the route preview with its length and ascent and an overview with
     the time, arrival and elevation profile; then the next turn, its distance and street, the turn
@@ -33,7 +33,10 @@ It runs without the phone once maps are on the watch.
     (`WorkoutSession.swift`), so it goes on with the wrist down: the screen stays on dimmed (Always
     On) without the buttons, and the map ignores taps. A tap on what is left opens the workout's
     metrics: time, heart rate, distance, average speed, steps and active energy, with the position
-    on the elevation chart. The heart rate, steps and energy are measured and the workout saved to
+    on the elevation chart, and at its end the controls of the Workout app: lock the screen against
+    touches (water lock) and stop. Navigation stops, there or from the menu, after "Stop navigation?"
+    (turned off in the settings, as the Workout app's End Workout Confirmation) and shows its
+    summary. The heart rate, steps and energy are measured and the workout saved to
     Health only when the user allows it; the distance then comes from the GPS positions. When the
     iPhone navigates, its route and next turn are shown instead.
   - The elevation charts mark the position on the route or the tapped point of a trail; a tap on a

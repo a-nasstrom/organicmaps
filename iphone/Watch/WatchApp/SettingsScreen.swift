@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsScreen: View {
   @EnvironmentObject private var model: MapModel
   @AppStorage(Navigator.turnHapticsKey) private var turnHaptics = true
+  @AppStorage(Navigator.stopConfirmationKey) private var stopConfirmation = true
   @AppStorage(MapDownloader.allowsCellularKey) private var allowsCellular = true
 
   var body: some View {
@@ -33,6 +34,7 @@ struct SettingsScreen: View {
       Section(L("prefs_group_route")) {
         Toggle(L("pref_map_auto_zoom"), isOn: $model.autoZoom)
         Toggle(L("watch_turn_haptics"), isOn: $turnHaptics)
+        Toggle(L("watch_stop_confirmation"), isOn: $stopConfirmation)
         NavigationLink(value: Screen.routeOptions) {
           Text(L("driving_options_title"))
         }

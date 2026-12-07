@@ -8,16 +8,15 @@ struct MenuScreen: View {
   var body: some View {
     List {
       if navigator.phase != .idle {
-        Button(role: .destructive) {
-          navigator.cancel()
-          app.path.removeAll()
-        } label: {
-          VStack(alignment: .leading) {
-            Label(L("navigation_stop_button"), systemImage: "xmark.circle")
-            if let name = navigator.destination?.name, !name.isEmpty {
-              Text(name)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+        StopNavigationButton { ask in
+          Button(role: .destructive, action: ask) {
+            VStack(alignment: .leading) {
+              Label(L("navigation_stop_button"), systemImage: "xmark.circle")
+              if let name = navigator.destination?.name, !name.isEmpty {
+                Text(name)
+                  .font(.footnote)
+                  .foregroundStyle(.secondary)
+              }
             }
           }
         }

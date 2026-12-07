@@ -45383,6 +45383,26 @@ comment = Apple Watch app: under the navigation metrics when Health does not all
 tags = apple-watch
 en = Allow Organic Maps in the Health settings to see the heart rate, steps and energy.
 
+[watch_stop_navigation_question]
+comment = Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends.
+tags = apple-watch
+en = Stop navigation?
+
+[watch_navigation_stopped]
+comment = Apple Watch app: the title of the summary of a navigation stopped before the destination.
+tags = apple-watch
+en = Navigation stopped
+
+[watch_water_lock]
+comment = Apple Watch app: a navigation control, as the Workout app's Water Lock: the screen ignores touches until the Digital Crown is turned.
+tags = apple-watch
+en = Lock
+
+[watch_stop_confirmation]
+comment = Apple Watch app settings: ask before a navigation stops, as the Workout app's End Workout Confirmation.
+tags = apple-watch
+en = Confirm stopping
+
 [voice_search]
 comment = Accessibility label for the voice-search mic button in the search bar
 tags = android-app
