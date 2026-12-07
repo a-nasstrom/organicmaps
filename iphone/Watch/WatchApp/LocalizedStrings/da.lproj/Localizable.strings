@@ -109,9 +109,26 @@
 "search_not_found" = "Ups, ingen resultater fundet.";
 "p2p_start" = "Start";
 "p2p_to_here" = "Rute til";
+
+/* Text for allday switch. */
+"editor_time_allday" = "Alle dage (24 timer)";
+"editor_time_open" = "Åbent";
+"twentyfour_seven" = "Døgnet rundt";
+"opens_in" = "Åbner om %@";
+"closes_in" = "Lukker om %@";
+"closed" = "Lukket";
 "downloader_search_field_hint" = "Find kort";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "Operatør: %@";
 "downloader_no_downloaded_maps_title" = "Du har ikke downloadet nogen kort";
 "current_location_unknown_error_title" = "Aktuel placering er ukendt.";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "t";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "min";
 "navigation_stop_button" = "Stop";
 "mobile_data" = "Mobilt internet";
 "big_font" = "Forøg størrelsen på kortetiketter";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Undgå trapper";
 "avoid_motorways" = "Undgå motorveje";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "Ja";
+
+/* E.g. "WiFi:No" */
+"no_available" = "Nej";
 "trip_finished" = "Du er ankommet!";
 "ok" = "Ok";
+
+/* Place Page opening hours text */
+"closed_now" = "Lukket nu";
+"opens_tomorrow_at" = "Åbner i morgen kl. %@";
+"opens_dayoftheweek_at" = "Åbner %1$@ kl. %2$@";
+"opens_at" = "Åbner kl. %@";
+"closes_at" = "Lukker kl. %@";
 "general_settings" = "Generelle indstillinger";
 "then_turn" = "Derefter";
 

@@ -109,9 +109,26 @@
 "search_not_found" = "Oups, aucun résultat trouvé.";
 "p2p_start" = "Démarrer";
 "p2p_to_here" = "Itinéraire vers";
+
+/* Text for allday switch. */
+"editor_time_allday" = "Toute la journée (24 heures)";
+"editor_time_open" = "Ouvert";
+"twentyfour_seven" = "24/24 et 7/7";
+"opens_in" = "Ouvert dans %@";
+"closes_in" = "Fermé dans %@";
+"closed" = "Fermé";
 "downloader_search_field_hint" = "Trouver la carte";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "Opérateur : %@";
 "downloader_no_downloaded_maps_title" = "Vous n'avez téléchargé aucune carte";
 "current_location_unknown_error_title" = "L'emplacement actuel est inconnu.";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "h";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "min";
 "navigation_stop_button" = "Arrêter";
 "mobile_data" = "Internet mobile";
 "big_font" = "Augmenter la taille de police sur la carte";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Éviter les escaliers";
 "avoid_motorways" = "Éviter les autoroutes";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "Oui";
+
+/* E.g. "WiFi:No" */
+"no_available" = "Non";
 "trip_finished" = "Vous êtes arrivé !";
 "ok" = "Ok";
+
+/* Place Page opening hours text */
+"closed_now" = "Fermé actuellement";
+"opens_tomorrow_at" = "Ouvre demain à %@";
+"opens_dayoftheweek_at" = "Ouvre le %1$@ à %2$@";
+"opens_at" = "Ouvre à %@";
+"closes_at" = "Ferme à %@";
 "general_settings" = "Paramètres généraux";
 "then_turn" = "Ensuite";
 

@@ -109,9 +109,26 @@
 "search_not_found" = "Ledsen, jag hittade ingenting.";
 "p2p_start" = "Start";
 "p2p_to_here" = "Rutt till";
+
+/* Text for allday switch. */
+"editor_time_allday" = "Hela dagen (24 timmar)";
+"editor_time_open" = "Öppet";
+"twentyfour_seven" = "Dygnet runt";
+"opens_in" = "Öppnar om %@";
+"closes_in" = "Stänger om %@";
+"closed" = "Stängt";
 "downloader_search_field_hint" = "Hitta kartan";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "Operatör: %@";
 "downloader_no_downloaded_maps_title" = "Du har inte laddat ner några kartor";
 "current_location_unknown_error_title" = "Den nuvarande platsen är okänd.";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "tim";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "min";
 "navigation_stop_button" = "Stopp";
 "mobile_data" = "Mobilt internet";
 "big_font" = "Öka teckenstorlek på kartan";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Undvik trappor";
 "avoid_motorways" = "Undvik motorvägen";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "Ja";
+
+/* E.g. "WiFi:No" */
+"no_available" = "Nej";
 "trip_finished" = "Du är framme!";
 "ok" = "Ok";
+
+/* Place Page opening hours text */
+"closed_now" = "Stängt just nu";
+"opens_tomorrow_at" = "Öppnar i morgon på %@";
+"opens_dayoftheweek_at" = "Öppnar %1$@ vid %2$@";
+"opens_at" = "Öppnas vid %@";
+"closes_at" = "Stänger vid %@";
 "general_settings" = "Allmänna inställningar";
 "then_turn" = "Sedan";
 

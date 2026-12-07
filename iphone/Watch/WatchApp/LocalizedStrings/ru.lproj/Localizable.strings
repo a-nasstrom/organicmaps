@@ -109,9 +109,26 @@
 "search_not_found" = "К сожалению, мы ничего не нашли.";
 "p2p_start" = "Начать";
 "p2p_to_here" = "Сюда";
+
+/* Text for allday switch. */
+"editor_time_allday" = "Весь день (24 часа)";
+"editor_time_open" = "Открыто";
+"twentyfour_seven" = "Круглосуточно";
+"opens_in" = "Открывается через %@";
+"closes_in" = "Закроется через %@";
+"closed" = "Закрыто";
 "downloader_search_field_hint" = "Найти карту";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "Оператор: %@";
 "downloader_no_downloaded_maps_title" = "У вас нет загруженных карт";
 "current_location_unknown_error_title" = "Местоположение не найдено.";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "ч";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "мин";
 "navigation_stop_button" = "Стоп";
 "mobile_data" = "Мобильный интернет";
 "big_font" = "Увеличить шрифт на карте";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Избегать лестниц";
 "avoid_motorways" = "Избегать автомагистрали";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "Есть";
+
+/* E.g. "WiFi:No" */
+"no_available" = "Нет";
 "trip_finished" = "Вы прибыли!";
 "ok" = "Ок";
+
+/* Place Page opening hours text */
+"closed_now" = "Сейчас закрыто";
+"opens_tomorrow_at" = "Откроется завтра в %@";
+"opens_dayoftheweek_at" = "Открывается в %1$@ в %2$@";
+"opens_at" = "Открывается в %@";
+"closes_at" = "Закрывается в %@";
 "general_settings" = "Общие настройки";
 "then_turn" = "Затем";
 

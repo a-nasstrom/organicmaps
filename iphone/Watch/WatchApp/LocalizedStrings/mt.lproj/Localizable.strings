@@ -109,9 +109,26 @@
 "search_not_found" = "Oops, ma nstab l-ebda riżultat.";
 "p2p_start" = "Ibda";
 "p2p_to_here" = "Rotta lejn";
+
+/* Text for allday switch. */
+"editor_time_allday" = "Il-Ġurnata Kollha (24 siegħa)";
+"editor_time_open" = "Miftuħ";
+"twentyfour_seven" = "24/7";
+"opens_in" = "Jiftaħ f’ %@";
+"closes_in" = "Jagħlaq f’ %@";
+"closed" = "Magħluq";
 "downloader_search_field_hint" = "Sib mappa";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "Operatur: %@";
 "downloader_no_downloaded_maps_title" = "Ma niżżilt l-ebda mapep";
 "current_location_unknown_error_title" = "Il-post attwali mhux magħruf.";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "h";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "min";
 "navigation_stop_button" = "Waqqaf";
 "mobile_data" = "Internet Mobbli";
 "big_font" = "Żid id-daqs għat-tikketti tal-mapep";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Evita t-taraġ";
 "avoid_motorways" = "Evita l-passaġġi ħielsa";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "Iva";
+
+/* E.g. "WiFi:No" */
+"no_available" = "Le";
 "trip_finished" = "Wasalt!";
 "ok" = "OK";
+
+/* Place Page opening hours text */
+"closed_now" = "Magħluq issa";
+"opens_tomorrow_at" = "Jiftaħ għada fil-%@";
+"opens_dayoftheweek_at" = "Jiftaħ %1$@ fl-%2$@";
+"opens_at" = "Jiftaħ f ' %@";
+"closes_at" = "Jagħlaq f ’ %@";
 "general_settings" = "Is-settings ġenerali";
 "then_turn" = "Imbagħad";
 

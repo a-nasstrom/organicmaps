@@ -109,9 +109,26 @@
 "search_not_found" = "Ups, nema rezultata.";
 "p2p_start" = "Početak";
 "p2p_to_here" = "Ruta do";
+
+/* Text for allday switch. */
+"editor_time_allday" = "Cijeli dan (24 sata)";
+"editor_time_open" = "Otvoreno";
+"twentyfour_seven" = "24/7";
+"opens_in" = "Otvara za %@";
+"closes_in" = "Zatvara za %@";
+"closed" = "Zatvoreno";
 "downloader_search_field_hint" = "Pronađi kartu";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "Operater: %@";
 "downloader_no_downloaded_maps_title" = "Niste preuzeli nijednu kartu";
 "current_location_unknown_error_title" = "Trenutna lokacija je nepoznata.";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "h";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "min";
 "navigation_stop_button" = "Stani";
 "mobile_data" = "Mobilni internet";
 "big_font" = "Povećajte veličinu oznaka na karti";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Izbjegni stepenice";
 "avoid_motorways" = "Izbjegni autoputeve";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "Da";
+
+/* E.g. "WiFi:No" */
+"no_available" = "Ne";
 "trip_finished" = "Stigli ste!";
 "ok" = "U redu";
+
+/* Place Page opening hours text */
+"closed_now" = "Zatvoreno sada";
+"opens_tomorrow_at" = "Otvara se sutra u %@";
+"opens_dayoftheweek_at" = "Otvara %1$@ u %2$@";
+"opens_at" = "Otvara se u %@";
+"closes_at" = "Zatvara se u %@";
 "general_settings" = "Opće postavke";
 "then_turn" = "Zatim";
 

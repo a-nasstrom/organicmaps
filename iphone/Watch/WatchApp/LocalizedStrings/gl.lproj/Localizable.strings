@@ -109,9 +109,26 @@
 "search_not_found" = "Non se atopou ningún resultado.";
 "p2p_start" = "Empezar";
 "p2p_to_here" = "Ruta á";
+
+/* Text for allday switch. */
+"editor_time_allday" = "Todo o día (24 horas)";
+"editor_time_open" = "Aberto";
+"twentyfour_seven" = "24/7";
+"opens_in" = "Abre en %@";
+"closes_in" = "Pecha en %@";
+"closed" = "Pechado";
 "downloader_search_field_hint" = "Buscar o mapa";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "Operador: %@";
 "downloader_no_downloaded_maps_title" = "Non descargou ningún mapa";
 "current_location_unknown_error_title" = "Descoñécese a localización actual.";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "h";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "min";
 "navigation_stop_button" = "Deter";
 "mobile_data" = "Internet móbil";
 "big_font" = "Aumentar tamaño do texto no mapa";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Evitar escaleiras";
 "avoid_motorways" = "Evitar autoestradas";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "Si";
+
+/* E.g. "WiFi:No" */
+"no_available" = "Non";
 "trip_finished" = "Chegou!";
 "ok" = "Aceptar";
+
+/* Place Page opening hours text */
+"closed_now" = "Pechado agora";
+"opens_tomorrow_at" = "Abre mañá a Ábreas %@";
+"opens_dayoftheweek_at" = "o %1$@ ás %2$@";
+"opens_at" = "Abre a Ábreas %@";
+"closes_at" = "Pecha ás %@";
 "general_settings" = "Configuración xeral";
 "then_turn" = "Despois";
 

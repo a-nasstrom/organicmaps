@@ -109,9 +109,26 @@
 "search_not_found" = "Нічога не знойдзена.";
 "p2p_start" = "Пачаць";
 "p2p_to_here" = "Дасюль";
+
+/* Text for allday switch. */
+"editor_time_allday" = "Цэлы дзень (24 гадзіны)";
+"editor_time_open" = "Адкрыта";
+"twentyfour_seven" = "24/7";
+"opens_in" = "Адчыняецца праз %@";
+"closes_in" = "Зачыняецца праз %@";
+"closed" = "Закрыта";
 "downloader_search_field_hint" = "Пошук мапы";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "Аператар: %@";
 "downloader_no_downloaded_maps_title" = "Вы не спампавалі ніводнай мапы";
 "current_location_unknown_error_title" = "Месцазнаходжанне невядома.";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "г";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "хв";
 "navigation_stop_button" = "Спыніць";
 "mobile_data" = "Мабільны інтэрнэт";
 "big_font" = "Павялічыць шрыфт мапы";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Пазбягаць лесвіц";
 "avoid_motorways" = "Пазбягаць аўтамагістраляў";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "Ёсць";
+
+/* E.g. "WiFi:No" */
+"no_available" = "Няма";
 "trip_finished" = "Вы прыбылі!";
 "ok" = "Ок";
+
+/* Place Page opening hours text */
+"closed_now" = "Зараз закрыта";
+"opens_tomorrow_at" = "Адкрыецца заўтра ў %@";
+"opens_dayoftheweek_at" = "Адкрываецца ў %1$@ у %2$@";
+"opens_at" = "Адкрываецца ў %@";
+"closes_at" = "Закрываецца ў %@";
 "general_settings" = "Агульныя налады";
 "then_turn" = "Потым";
 

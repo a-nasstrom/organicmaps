@@ -109,9 +109,26 @@
 "search_not_found" = "אופס, לא נמצאו תוצאות.";
 "p2p_start" = "צא לדרך";
 "p2p_to_here" = "מסלול לכאן";
+
+/* Text for allday switch. */
+"editor_time_allday" = "כל היום (24 שעות)";
+"editor_time_open" = "פתוח";
+"twentyfour_seven" = "24/7";
+"opens_in" = "נפתח עוד %@";
+"closes_in" = "נסגר עוד %@";
+"closed" = "סגור";
 "downloader_search_field_hint" = "חפש מפה";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "מַפעִיל: %@";
 "downloader_no_downloaded_maps_title" = "לא הורדת אף מפה";
 "current_location_unknown_error_title" = "המיקום הנוכחי לא ידוע.";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "שע׳";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "דק׳";
 "navigation_stop_button" = "עצור";
 "mobile_data" = "אינטרנט סלולרי";
 "big_font" = "הגדל תגיות במפה";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "הימנע ממדרגות";
 "avoid_motorways" = "הימנע מכבישים מהירים";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "כן";
+
+/* E.g. "WiFi:No" */
+"no_available" = "לא";
 "trip_finished" = "הגעת!";
 "ok" = "אוקיי";
+
+/* Place Page opening hours text */
+"closed_now" = "סגור כעת";
+"opens_tomorrow_at" = "נפתח מחר ב-%@";
+"opens_dayoftheweek_at" = "נפתח ביום %1$@ ב-%2$@";
+"opens_at" = "נפתח מחר ב-%@";
+"closes_at" = "נסגר ב-%@";
 "general_settings" = "הגדרות כלליות";
 "then_turn" = "אז";
 

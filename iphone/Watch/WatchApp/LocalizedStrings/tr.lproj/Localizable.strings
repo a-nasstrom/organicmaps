@@ -109,9 +109,26 @@
 "search_not_found" = "Tüh, sonuç bulunamadı.";
 "p2p_start" = "Başla";
 "p2p_to_here" = "Varış yeri";
+
+/* Text for allday switch. */
+"editor_time_allday" = "Tüm Gün (24 saat)";
+"editor_time_open" = "Açık";
+"twentyfour_seven" = "7/24";
+"opens_in" = "%@ sonra açılıyor";
+"closes_in" = "%@ sonra kapanıyor";
+"closed" = "Kapalı";
 "downloader_search_field_hint" = "Harita bul";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "İşletici: %@";
 "downloader_no_downloaded_maps_title" = "Hiç harita indirmediniz";
 "current_location_unknown_error_title" = "Geçerli konum bilinmiyor.";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "sa";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "dk";
 "navigation_stop_button" = "Dur";
 "mobile_data" = "Mobil İnternet";
 "big_font" = "Haritadaki yazı tipi boyutunu artır";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Merdivenlerden kaçın";
 "avoid_motorways" = "Otobandan kaçın";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "Var";
+
+/* E.g. "WiFi:No" */
+"no_available" = "Yok";
 "trip_finished" = "Vardınız!";
 "ok" = "Tamam";
+
+/* Place Page opening hours text */
+"closed_now" = "Şu anda kapalı";
+"opens_tomorrow_at" = "Açılış yarın %@";
+"opens_dayoftheweek_at" = "Açılış %1$@ %2$@";
+"opens_at" = "Açılış %@";
+"closes_at" = "Kapanış %@";
 "general_settings" = "Genel ayarlar";
 "then_turn" = "Sonra";
 

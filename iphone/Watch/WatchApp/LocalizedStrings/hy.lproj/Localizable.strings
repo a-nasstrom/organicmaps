@@ -109,9 +109,26 @@
 "search_not_found" = "Ոչինչ չգտնվեց:";
 "p2p_start" = "Սկիզբ";
 "p2p_to_here" = "Երթուղի դեպի այստեղ";
+
+/* Text for allday switch. */
+"editor_time_allday" = "Շուրջօրյա (24 ժամ)";
+"editor_time_open" = "Բաց է";
+"twentyfour_seven" = "24/7";
+"opens_in" = "Բացվում է %@";
+"closes_in" = "Փակվում է %@";
+"closed" = "Փակ է";
 "downloader_search_field_hint" = "Գտնել քարտեզ";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "Օպերատոր՝ %@";
 "downloader_no_downloaded_maps_title" = "Դուք դեռ քարտեզներ չեք ներբեռնել";
 "current_location_unknown_error_title" = "Ընթացիկ դիրքն անհայտ է:";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "ժ";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "ր";
 "navigation_stop_button" = "Դադար";
 "mobile_data" = "Բջջային ինտերնետ";
 "big_font" = "Մեծացնել քարտեզի գրությունների չափսը";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Խուսափել աստիճաններից";
 "avoid_motorways" = "Խուսափել մայրուղիներից";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "Այո";
+
+/* E.g. "WiFi:No" */
+"no_available" = "Ոչ";
 "trip_finished" = "Դուք ժամանել եք";
 "ok" = "Լավ";
+
+/* Place Page opening hours text */
+"closed_now" = "Փակ է";
+"opens_tomorrow_at" = "Բացվում է վաղը %@";
+"opens_dayoftheweek_at" = "Բացվում է %1$@՝ %2$@";
+"opens_at" = "Բացվում է %@";
+"closes_at" = "Փակվում է %@";
 "general_settings" = "Ընդհանուր կարգավորումներ";
 "then_turn" = "Այնուհետև";
 

@@ -109,9 +109,26 @@
 "search_not_found" = "該当するものは見つかりませんでした。";
 "p2p_start" = "開始";
 "p2p_to_here" = "目的地";
+
+/* Text for allday switch. */
+"editor_time_allday" = "終日 (24時間)";
+"editor_time_open" = "営業中";
+"twentyfour_seven" = "昼と夜";
+"opens_in" = "あと %@ に営業";
+"closes_in" = "あと %@ に閉店";
+"closed" = "閉店";
 "downloader_search_field_hint" = "地図を検索";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "運営者: %@";
 "downloader_no_downloaded_maps_title" = "マップをダウンロードしていません";
 "current_location_unknown_error_title" = "現在地は不明です。";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "時間";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "分";
 "navigation_stop_button" = "停止";
 "mobile_data" = "モバイル通信";
 "big_font" = "地図上のフォントサイズを大きくする";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "階段を利用しない";
 "avoid_motorways" = "高速道路を避ける";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "はい";
+
+/* E.g. "WiFi:No" */
+"no_available" = "いいえ";
 "trip_finished" = "到着しました!";
 "ok" = "OK";
+
+/* Place Page opening hours text */
+"closed_now" = "営業時間外";
+"opens_tomorrow_at" = "明日の %@ から営業";
+"opens_dayoftheweek_at" = "%1$@ の %2$@ から営業";
+"opens_at" = "%@ から営業";
+"closes_at" = "%@ に閉店";
 "general_settings" = "一般設定";
 "then_turn" = "その後";
 

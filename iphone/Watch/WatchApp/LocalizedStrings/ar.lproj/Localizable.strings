@@ -109,9 +109,26 @@
 "search_not_found" = "المعذرة، لم أعثر على أية نتائج.";
 "p2p_start" = "ابدأ";
 "p2p_to_here" = "الطريق إلى";
+
+/* Text for allday switch. */
+"editor_time_allday" = "طوال اليوم (٢٤ ساعة)";
+"editor_time_open" = "مفتوح";
+"twentyfour_seven" = "٢٤/٧(ليلاً ونهاراً)";
+"opens_in" = "يفتح بعد %@";
+"closes_in" = "يغلق في غضون %@";
+"closed" = "مغلق";
 "downloader_search_field_hint" = "ابحث عن خريطة";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "المشغل: %@";
 "downloader_no_downloaded_maps_title" = "لم تقم بتنزيل أية خرائط";
 "current_location_unknown_error_title" = "الموقع الحالي غير معروف.";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "س";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "د";
 "navigation_stop_button" = "توقف";
 "mobile_data" = "بيانات الجوال";
 "big_font" = "زيادة حجم الخط على الخريطة";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "تجنب الدرج";
 "avoid_motorways" = "تجنب الطريق السريع";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "نعم";
+
+/* E.g. "WiFi:No" */
+"no_available" = "لا";
 "trip_finished" = "لقد وصلت!";
 "ok" = "موافق";
+
+/* Place Page opening hours text */
+"closed_now" = "مغلق الآن";
+"opens_tomorrow_at" = "يُفتتح غداً في %@";
+"opens_dayoftheweek_at" = "يفتح %1$@ في %2$@";
+"opens_at" = "يفتح في %@";
+"closes_at" = "يغلق في %@";
 "general_settings" = "الإعدادات العامة";
 "then_turn" = "ثم";
 

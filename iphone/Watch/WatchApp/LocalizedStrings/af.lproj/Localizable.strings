@@ -109,9 +109,26 @@
 "search_not_found" = "Oeps, geen resultate gevind.";
 "p2p_start" = "Begin";
 "p2p_to_here" = "Roete na";
+
+/* Text for allday switch. */
+"editor_time_allday" = "Heeldag (24 uur)";
+"editor_time_open" = "Oop";
+"twentyfour_seven" = "24/7";
+"opens_in" = "Open oor %@";
+"closes_in" = "Sluit oor %@";
+"closed" = "Gesluit";
 "downloader_search_field_hint" = "Vind kaart";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "Operateur: %@";
 "downloader_no_downloaded_maps_title" = "U het geen kaarte afgelaai nie";
 "current_location_unknown_error_title" = "Huidige ligging is onbekend.";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "h";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "min";
 "navigation_stop_button" = "Stop";
 "mobile_data" = "Mobiele internet";
 "big_font" = "Vergroot lettergrootte op kaart";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Vermy trappe";
 "avoid_motorways" = "Vermy snelweë";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "Ja";
+
+/* E.g. "WiFi:No" */
+"no_available" = "Nee";
 "trip_finished" = "U het aangekom!";
 "ok" = "Goed";
+
+/* Place Page opening hours text */
+"closed_now" = "Nou gesluit";
+"opens_tomorrow_at" = "Open môre om %@";
+"opens_dayoftheweek_at" = "Open %1$@ om %2$@";
+"opens_at" = "Open om %@";
+"closes_at" = "Sluit om %@";
 "general_settings" = "Algemene instellings";
 "then_turn" = "Dan";
 

@@ -109,9 +109,26 @@
 "search_not_found" = "很抱歉，没有搜到任何地点。";
 "p2p_start" = "开始";
 "p2p_to_here" = "到这去";
+
+/* Text for allday switch. */
+"editor_time_allday" = "全天（24 小时）";
+"editor_time_open" = "正在营业";
+"twentyfour_seven" = "24/7 全天候营业";
+"opens_in" = "将于 %@ 后营业";
+"closes_in" = "将于 %@ 后不营业";
+"closed" = "已停止营业";
 "downloader_search_field_hint" = "搜索地图";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "运营方: %@";
 "downloader_no_downloaded_maps_title" = "您尚未下载任何地图";
 "current_location_unknown_error_title" = "当前位置未知。";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "小时";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "分钟";
 "navigation_stop_button" = "停止";
 "mobile_data" = "移动网络";
 "big_font" = "增大地图上的字体大小";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "避开阶梯";
 "avoid_motorways" = "避开高速公路";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "是";
+
+/* E.g. "WiFi:No" */
+"no_available" = "否";
 "trip_finished" = "您已到达目的地！";
 "ok" = "好的";
+
+/* Place Page opening hours text */
+"closed_now" = "现已关门";
+"opens_tomorrow_at" = "明天 %@ 营业";
+"opens_dayoftheweek_at" = "%1$@ %2$@ 营业";
+"opens_at" = "%@ 营业";
+"closes_at" = "%@ 不营业";
 "general_settings" = "常规设置";
 "then_turn" = "然后";
 

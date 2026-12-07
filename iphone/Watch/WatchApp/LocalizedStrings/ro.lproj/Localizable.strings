@@ -109,9 +109,26 @@
 "search_not_found" = "Nu s-a găsit nimic.";
 "p2p_start" = "Pornește";
 "p2p_to_here" = "La";
+
+/* Text for allday switch. */
+"editor_time_allday" = "Toată ziua (24 ore)";
+"editor_time_open" = "Deschis";
+"twentyfour_seven" = "24/7";
+"opens_in" = "Deschide în %@";
+"closes_in" = "Închide în %@";
+"closed" = "Închis";
 "downloader_search_field_hint" = "Caută harta";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "Operator: %@";
 "downloader_no_downloaded_maps_title" = "Nu ai descărcat nicio hartă";
 "current_location_unknown_error_title" = "Poziția actuală este necunoscută.";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "h";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "min";
 "navigation_stop_button" = "Oprește";
 "mobile_data" = "Internet mobil";
 "big_font" = "Mărește dimensiunea literelor pe hartă";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Evită scările";
 "avoid_motorways" = "Evitați autostrăzile";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "Da";
+
+/* E.g. "WiFi:No" */
+"no_available" = "Nu";
 "trip_finished" = "Ai ajuns!";
 "ok" = "Bine";
+
+/* Place Page opening hours text */
+"closed_now" = "Închis acum";
+"opens_tomorrow_at" = "Deschide mâine la %@";
+"opens_dayoftheweek_at" = "Deschide %1$@ la %2$@";
+"opens_at" = "Deschide la %@";
+"closes_at" = "Închide la %@";
 "general_settings" = "Opțiuni generale";
 "then_turn" = "Apoi";
 

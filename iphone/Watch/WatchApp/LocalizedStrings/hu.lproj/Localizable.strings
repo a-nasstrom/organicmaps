@@ -109,9 +109,26 @@
 "search_not_found" = "Nincs eredmény.";
 "p2p_start" = "Indítás";
 "p2p_to_here" = "Úti cél";
+
+/* Text for allday switch. */
+"editor_time_allday" = "Egész nap (24 óra)";
+"editor_time_open" = "Nyitva";
+"twentyfour_seven" = "24/7";
+"opens_in" = "Kinyit %@ múlva";
+"closes_in" = "Bezár %@ múlva";
+"closed" = "Zárva";
 "downloader_search_field_hint" = "Térkép keresése";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "Üzemeltető: %@";
 "downloader_no_downloaded_maps_title" = "Még nem töltött le térképet";
 "current_location_unknown_error_title" = "A jelenlegi tartózkodási hely ismeretlen.";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "ó";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "p";
 "navigation_stop_button" = "Megállítás";
 "mobile_data" = "Mobiladat-forgalom";
 "big_font" = "Betűméret növelése a térképen";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Lépcsők elkerülése";
 "avoid_motorways" = "Autópályák elkerülése";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "Igen";
+
+/* E.g. "WiFi:No" */
+"no_available" = "Nem";
 "trip_finished" = "Megérkezett!";
 "ok" = "OK";
+
+/* Place Page opening hours text */
+"closed_now" = "Most zárva";
+"opens_tomorrow_at" = "Holnap ekkor nyit: %@";
+"opens_dayoftheweek_at" = "Nyitva ekkortól: %1$@ eddig: %2$@";
+"opens_at" = "Kinyit ekkor: %@";
+"closes_at" = "Bezár ekkor: %@";
 "general_settings" = "Általános beállítások";
 "then_turn" = "Utána";
 

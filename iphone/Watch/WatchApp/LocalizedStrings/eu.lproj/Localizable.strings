@@ -109,9 +109,26 @@
 "search_not_found" = "Barkatu, ez dut ezer aurkitu.";
 "p2p_start" = "Hasi";
 "p2p_to_here" = "Helmuga";
+
+/* Text for allday switch. */
+"editor_time_allday" = "Egun osoa (24 ordu)";
+"editor_time_open" = "Ireki";
+"twentyfour_seven" = "24/7";
+"opens_in" = "%@ barru irekiko da";
+"closes_in" = "%@ barru itxiko da";
+"closed" = "Itxita";
 "downloader_search_field_hint" = "Bilatu mapa";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "Operadorea: %@";
 "downloader_no_downloaded_maps_title" = "Ez duzu maparik deskargatu";
 "current_location_unknown_error_title" = "Uneko kokapena ezezaguna da.";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "h";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "min";
 "navigation_stop_button" = "Gelditu";
 "mobile_data" = "Internet mugikorra";
 "big_font" = "Handitu letra tamaina mapan";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Eskailerak saihestea";
 "avoid_motorways" = "Autobideak saihestea";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "Bai";
+
+/* E.g. "WiFi:No" */
+"no_available" = "Ez";
 "trip_finished" = "Iritsi zara!";
 "ok" = "Ados";
+
+/* Place Page opening hours text */
+"closed_now" = "Orain itxita";
+"opens_tomorrow_at" = "Bihar %@ean irekiko da";
+"opens_dayoftheweek_at" = "%1$@ean %2$@etan irekiko da";
+"opens_at" = "%@etan irekiko da";
+"closes_at" = "%@etan itxiko da";
 "general_settings" = "Ezarpen orokorrak";
 "then_turn" = "Gero";
 

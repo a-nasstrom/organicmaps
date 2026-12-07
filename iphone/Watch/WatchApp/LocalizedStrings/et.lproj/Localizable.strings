@@ -109,9 +109,26 @@
 "search_not_found" = "Vabandust, tulemusi ei leidu.";
 "p2p_start" = "Alusta";
 "p2p_to_here" = "Teekond sihtkohta";
+
+/* Text for allday switch. */
+"editor_time_allday" = "Kogu päev (24 tundi)";
+"editor_time_open" = "Avatud";
+"twentyfour_seven" = "24/7";
+"opens_in" = "Avatakse %@ jooksul";
+"closes_in" = "Suletakse %@ jooksul";
+"closed" = "Suletud";
 "downloader_search_field_hint" = "Leia kaart";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "Käitaja: %@";
 "downloader_no_downloaded_maps_title" = "Sa ei ole kaarte alla laadinud";
 "current_location_unknown_error_title" = "Hetkeasukoht on teadmata.";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "h";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "min";
 "navigation_stop_button" = "Lõpeta";
 "mobile_data" = "Mobiilne internetiühendus";
 "big_font" = "Suurenda teksti suurust kaardil";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Väldi treppe";
 "avoid_motorways" = "Väldi kiirteed";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "olemas";
+
+/* E.g. "WiFi:No" */
+"no_available" = "puudub";
 "trip_finished" = "Oled kohal!";
 "ok" = "Sobib";
+
+/* Place Page opening hours text */
+"closed_now" = "Praegu suletud";
+"opens_tomorrow_at" = "Avatakse homme kell %@";
+"opens_dayoftheweek_at" = "Avatakse %1$@ kell %2$@";
+"opens_at" = "Avatakse kell %@";
+"closes_at" = "Suletakse kell %@";
 "general_settings" = "Üldseadistused";
 "then_turn" = "Seejärel";
 

@@ -109,9 +109,26 @@
 "search_not_found" = "很抱歉，沒有搜尋到任何地點。";
 "p2p_start" = "開始";
 "p2p_to_here" = "到這裡去";
+
+/* Text for allday switch. */
+"editor_time_allday" = "全天 (24 小時)";
+"editor_time_open" = "營業中";
+"twentyfour_seven" = "24/7 全天候營業";
+"opens_in" = "將於 %@ 後開業";
+"closes_in" = "將於 %@ 後歇業";
+"closed" = "已停止營業";
 "downloader_search_field_hint" = "搜尋地圖";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "運營方: %@";
 "downloader_no_downloaded_maps_title" = "您尚未下載任何地圖";
 "current_location_unknown_error_title" = "目前位置未知。";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "小時";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "分鐘";
 "navigation_stop_button" = "停止";
 "mobile_data" = "手機網路";
 "big_font" = "增加地圖上的字體大小";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "避開階梯";
 "avoid_motorways" = "避開高速公路";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "是";
+
+/* E.g. "WiFi:No" */
+"no_available" = "否";
 "trip_finished" = "您已到達目的地！";
 "ok" = "好的";
+
+/* Place Page opening hours text */
+"closed_now" = "現已關門";
+"opens_tomorrow_at" = "明天 %@ 營業";
+"opens_dayoftheweek_at" = "%1$@ %2$@ 營業";
+"opens_at" = "%@ 營業";
+"closes_at" = "%@ 關門";
 "general_settings" = "一般設定";
 "then_turn" = "然後";
 

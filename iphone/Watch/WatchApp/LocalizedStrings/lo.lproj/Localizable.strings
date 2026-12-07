@@ -109,9 +109,26 @@
 "search_not_found" = "ຂໍອະໄພ, ບໍ່ພົບຜົນການຄົ້ນຫາ.";
 "p2p_start" = "ເລີ່ມ";
 "p2p_to_here" = "ເສັ້ນທາງໄປຫາ";
+
+/* Text for allday switch. */
+"editor_time_allday" = "ທັງໝົດມື້ (24 ຊົ່ວໂມງ)";
+"editor_time_open" = "ເປີດ";
+"twentyfour_seven" = "24/7";
+"opens_in" = "ຈະເປີດໃນອີກ %@";
+"closes_in" = "ຈະປິດໃນອີກ %@";
+"closed" = "ປິດ";
 "downloader_search_field_hint" = "ຊອກຫາແຜນທີ່";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "ຜູ້ດຳເນີນການ: %@";
 "downloader_no_downloaded_maps_title" = "ທ່ານຍັງບໍ່ໄດ້ດາວໂຫລດແຜນທີ່ໃດໆ";
 "current_location_unknown_error_title" = "ບໍ່ຮູ້ຕຳແໜ່ງປັດຈຸບັນ.";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "ຊມ";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "ນາທີ";
 "navigation_stop_button" = "ຢຸດ";
 "mobile_data" = "ອິນເຕີເນັດມືຖື";
 "big_font" = "ເພີ່ມຂະໜາດສຳລັບປ້າຍຊື່ໃນແຜນທີ່";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "ເລ່ຽງຂັ້ນໄດ";
 "avoid_motorways" = "ເລ່ຽງທາງດ່ວນ";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "ມີ";
+
+/* E.g. "WiFi:No" */
+"no_available" = "ບໍ່ມີ";
 "trip_finished" = "ທ່ານມາຮອດແລ້ວ!";
 "ok" = "ຕົກລົງ";
+
+/* Place Page opening hours text */
+"closed_now" = "ປິດຢູ່ໃນຂະນະນີ້";
+"opens_tomorrow_at" = "ຈະເປີດມື້ອື່ນເວລາ %@";
+"opens_dayoftheweek_at" = "ຈະເປີດວັນ%1$@ ເວລາ %2$@";
+"opens_at" = "ຈະເປີດເວລາ %@";
+"closes_at" = "ຈະປິດເວລາ %@";
 "general_settings" = "ການຕັ້ງຄ່າທົ່ວໄປ";
 "then_turn" = "ຈາກນັ້ນ";
 

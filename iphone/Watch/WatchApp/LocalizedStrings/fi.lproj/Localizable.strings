@@ -109,9 +109,26 @@
 "search_not_found" = "Pahoittelut, hakutuloksia ei ole.";
 "p2p_start" = "Aloita";
 "p2p_to_here" = "Reitin loppupiste";
+
+/* Text for allday switch. */
+"editor_time_allday" = "Koko päivän (24 tuntia)";
+"editor_time_open" = "Avoinna";
+"twentyfour_seven" = "Päivin ja öin";
+"opens_in" = "Avautuu %@ kuluttua";
+"closes_in" = "Sulkeutuu %@ kuluttua";
+"closed" = "Suljettu";
 "downloader_search_field_hint" = "Etsi kartta";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "Operaattori: %@";
 "downloader_no_downloaded_maps_title" = "Et ole ladannut yhtään karttaa";
 "current_location_unknown_error_title" = "Nykyinen sijainti on tuntematon.";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "t";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "min";
 "navigation_stop_button" = "Lopeta";
 "mobile_data" = "Mobiili-internet";
 "big_font" = "Suurenna fonttikokoa kartalla";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Vältä portaita";
 "avoid_motorways" = "Vältä moottoritietä";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "Kyllä";
+
+/* E.g. "WiFi:No" */
+"no_available" = "Ei";
 "trip_finished" = "Olet perillä!";
 "ok" = "Ok";
+
+/* Place Page opening hours text */
+"closed_now" = "Suljettu nyt";
+"opens_tomorrow_at" = "Aukeaa huomenna kello %@";
+"opens_dayoftheweek_at" = "Aukeaa %1$@ kello %2$@";
+"opens_at" = "Aukeaa kello %@";
+"closes_at" = "Sulkeutuu kello %@";
 "general_settings" = "Yleiset asetukset";
 "then_turn" = "Sitten";
 

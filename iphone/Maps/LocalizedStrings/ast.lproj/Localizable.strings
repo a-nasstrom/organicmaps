@@ -1026,7 +1026,7 @@
 "car_continue_in_the_car" = "To the car screen";
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
-"button_layer_outdoor" = "Outdoors";
+"button_layer_outdoor" = "Al aire llibre";
 
 /* Bookmark categories screen, button that opens share dialog to export all bookmarks and tracks */
 "bookmarks_export" = "Esportar tolos marcadores y trayeutos";

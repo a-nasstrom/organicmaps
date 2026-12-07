@@ -109,9 +109,26 @@
 "search_not_found" = "За съжаление не са намерени резултати.";
 "p2p_start" = "Начало";
 "p2p_to_here" = "Маршрут към";
+
+/* Text for allday switch. */
+"editor_time_allday" = "Цял ден (24 часа)";
+"editor_time_open" = "Отворено";
+"twentyfour_seven" = "24 часа";
+"opens_in" = "Отваря се в %@";
+"closes_in" = "Приключва в %@";
+"closed" = "Затворено";
 "downloader_search_field_hint" = "Намиране на карта";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "Оператор: %@";
 "downloader_no_downloaded_maps_title" = "Не сте изтеглили никакви карти";
 "current_location_unknown_error_title" = "Настоящото местоположение е неизвестно.";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "ч";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "мин";
 "navigation_stop_button" = "Спри";
 "mobile_data" = "Мобилни данни";
 "big_font" = "Увеличаване на размера на шрифта в картата";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Избягване на стълби";
 "avoid_motorways" = "Избягвайте магистралата";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "Да";
+
+/* E.g. "WiFi:No" */
+"no_available" = "Не";
 "trip_finished" = "Пристигнахте!";
 "ok" = "Ок";
+
+/* Place Page opening hours text */
+"closed_now" = "Затворено сега";
+"opens_tomorrow_at" = "Открива се утре в %@";
+"opens_dayoftheweek_at" = "Отваря %1$@ в %2$@";
+"opens_at" = "Отваря се в %@";
+"closes_at" = "Затваря се в %@";
 "general_settings" = "Общи настройки";
 "then_turn" = "След това";
 

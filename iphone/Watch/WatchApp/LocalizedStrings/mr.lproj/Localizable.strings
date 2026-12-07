@@ -109,9 +109,26 @@
 "search_not_found" = "अरेच्चा, काहीच सापडले नाही.";
 "p2p_start" = "सुरू करा";
 "p2p_to_here" = "पर्यंतचा मार्ग";
+
+/* Text for allday switch. */
+"editor_time_allday" = "दिवसभर (२४ तास)";
+"editor_time_open" = "उघडे";
+"twentyfour_seven" = "२४/७";
+"opens_in" = "आणखी %@ मध्ये उघडेल";
+"closes_in" = "आणखी %@ मध्ये बंद होईल";
+"closed" = "बंद";
 "downloader_search_field_hint" = "नकाशा शोधा";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "ऑपरेटर: %@";
 "downloader_no_downloaded_maps_title" = "तुम्ही कोणतेही नकाशे डाउनलोड केलेले नाहीत";
 "current_location_unknown_error_title" = "वर्तमान स्थान अज्ञात आहे.";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "तास";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "मिनिट";
 "navigation_stop_button" = "थांबा";
 "mobile_data" = "मोबाइल इंटरनेट";
 "big_font" = "नकाशावर अक्षरांचा आकार वाढवा";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "पायऱ्या टाळा";
 "avoid_motorways" = "मोटरवे टाळा";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "होय";
+
+/* E.g. "WiFi:No" */
+"no_available" = "नाही";
 "trip_finished" = "तुम्ही पोचलात!";
 "ok" = "ठीक आहे";
+
+/* Place Page opening hours text */
+"closed_now" = "आता बंद";
+"opens_tomorrow_at" = "उद्या %@ ला उघडेल";
+"opens_dayoftheweek_at" = "%1$@ ला %2$@ वाजता उघडेल";
+"opens_at" = "%@ ला उघडेल";
+"closes_at" = "%@ ला बंद होईल";
 "general_settings" = "सामान्य सेटिंग";
 "then_turn" = "मग";
 

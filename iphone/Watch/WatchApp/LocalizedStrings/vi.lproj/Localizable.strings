@@ -109,9 +109,26 @@
 "search_not_found" = "Xin lỗi, tôi không tìm thấy kết quả nào.";
 "p2p_start" = "Bắt đầu";
 "p2p_to_here" = "Tuyến đến";
+
+/* Text for allday switch. */
+"editor_time_allday" = "Cả ngày (24 giờ)";
+"editor_time_open" = "Mở cửa";
+"twentyfour_seven" = "ngày và đêm";
+"opens_in" = "Mở trong %@";
+"closes_in" = "Đóng trong %@";
+"closed" = "Đã đóng";
 "downloader_search_field_hint" = "Tìm bản đồ";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "Toán tử: %@";
 "downloader_no_downloaded_maps_title" = "Bạn chưa tải về bất kỳ bản đồ nào";
 "current_location_unknown_error_title" = "Chưa biết địa điểm hiện tại.";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "giờ";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "phút";
 "navigation_stop_button" = "Dừng";
 "mobile_data" = "Internet Di động";
 "big_font" = "Tăng kích cỡ phông chữ trên bản đồ";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Tránh bậc thang";
 "avoid_motorways" = "Tránh xa lộ";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "Có";
+
+/* E.g. "WiFi:No" */
+"no_available" = "Không";
 "trip_finished" = "Bạn đã tới nơi!";
 "ok" = "Ok";
+
+/* Place Page opening hours text */
+"closed_now" = "Hiện đã đóng";
+"opens_tomorrow_at" = "Mở cửa vào ngày mai tại %@";
+"opens_dayoftheweek_at" = "Mở %1$@ tại %2$@";
+"opens_at" = "Mở tại %@";
+"closes_at" = "Đóng cửa lúc %@";
 "general_settings" = "Thiết lập chung";
 "then_turn" = "Sau đó";
 

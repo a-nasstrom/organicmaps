@@ -109,9 +109,26 @@
 "search_not_found" = "Maaf, saya tidak menemukan apa pun.";
 "p2p_start" = "Mulai";
 "p2p_to_here" = "Rute ke";
+
+/* Text for allday switch. */
+"editor_time_allday" = "Setiap Hari (24 jam)";
+"editor_time_open" = "Buka";
+"twentyfour_seven" = "siang dan malam";
+"opens_in" = "Dibuka dalam %@";
+"closes_in" = "Ditutup dalam %@";
+"closed" = "Tutup";
 "downloader_search_field_hint" = "Temukan peta";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "Operator: %@";
 "downloader_no_downloaded_maps_title" = "Tidak ada peta apa pun yang diunduh";
 "current_location_unknown_error_title" = "Lokasi saat ini tidak diketahui.";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "j";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "mnt";
 "navigation_stop_button" = "Berhenti";
 "mobile_data" = "Internet Seluler";
 "big_font" = "Perbesar ukuran huruf pada peta";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Hindari tangga";
 "avoid_motorways" = "Hindari jalan raya";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "Ya";
+
+/* E.g. "WiFi:No" */
+"no_available" = "Tidak";
 "trip_finished" = "Anda telah tiba!";
 "ok" = "Oke";
+
+/* Place Page opening hours text */
+"closed_now" = "Sekarang Tutup";
+"opens_tomorrow_at" = "Dibuka besok pada pukul %@";
+"opens_dayoftheweek_at" = "Membuka %1$@ di %2$@";
+"opens_at" = "Dibuka di %@";
+"closes_at" = "Ditutup pada %@";
 "general_settings" = "Setelan umum";
 "then_turn" = "Lalu";
 

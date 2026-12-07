@@ -109,9 +109,26 @@
 "search_not_found" = "Oops, no results found.";
 "p2p_start" = "Start";
 "p2p_to_here" = "Route to";
+
+/* Text for allday switch. */
+"editor_time_allday" = "All Day (24 hours)";
+"editor_time_open" = "Open";
+"twentyfour_seven" = "24/7";
+"opens_in" = "Opens in %@";
+"closes_in" = "Closes in %@";
+"closed" = "Closed";
 "downloader_search_field_hint" = "Find map";
+
+/* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
+"operator" = "Operator: %@";
 "downloader_no_downloaded_maps_title" = "You haven't downloaded any maps";
 "current_location_unknown_error_title" = "Current location is unknown.";
+
+/* Short label for hours (time unit), placed after a number */
+"hour" = "h";
+
+/* Short label for minutes (time unit), placed after a number */
+"minute" = "min";
 "navigation_stop_button" = "Stop";
 "mobile_data" = "Mobile Internet";
 "big_font" = "Increase size for map labels";
@@ -152,8 +169,21 @@
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Avoid stairs";
 "avoid_motorways" = "Avoid freeways";
+
+/* E.g. "WiFi:Yes" */
+"yes_available" = "Yes";
+
+/* E.g. "WiFi:No" */
+"no_available" = "No";
 "trip_finished" = "You have arrived!";
 "ok" = "OK";
+
+/* Place Page opening hours text */
+"closed_now" = "Closed now";
+"opens_tomorrow_at" = "Opens tomorrow at %@";
+"opens_dayoftheweek_at" = "Opens %1$@ at %2$@";
+"opens_at" = "Opens at %@";
+"closes_at" = "Closes at %@";
 "general_settings" = "General settings";
 "then_turn" = "Then";
 
