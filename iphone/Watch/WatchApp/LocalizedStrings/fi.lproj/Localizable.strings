@@ -213,5 +213,8 @@
 /* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
 "watch_import_hint" = "Open a GPX or KML file in Organic Maps on the iPhone, then pick its list here.";
 
+/* Accessibility label for the button that reverses the complete planned route, including intermediate stops. */
+"reverse_route" = "Käännä reitti";
+
 /* Start navigation along the selected track. */
 "navigate_track" = "Navigoi";
