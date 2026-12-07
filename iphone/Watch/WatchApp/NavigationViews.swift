@@ -824,7 +824,7 @@ struct TrailPreviewButtons: View {
     Spacer()
     if let trail = app.trailPreview?.trail {
       Button {
-        Task { await app.follow(trail, type: trail.kind.routeType) }
+        app.follow(trail, type: trail.kind.routeType)
       } label: {
         Image(systemName: trail.kind.routeType == .bicycle ? "bicycle" : "figure.walk")
       }

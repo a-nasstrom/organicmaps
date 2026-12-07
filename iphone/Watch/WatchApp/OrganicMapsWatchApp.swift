@@ -137,6 +137,13 @@ final class AppModel: ObservableObject {
       catalogVersion = await downloader.dataVersion
     }
     map.onLocation = { [weak self] location in self?.navigator.update(location) }
+    navigator.$phase
+      .sink { [weak self] phase in
+        if phase != .building {
+          self?.plannedTrail = nil
+        }
+      }
+      .store(in: &subscriptions)
     navigator.$stops
       .sink { [weak self] stops in self?.map.setStops(stops.map(\.coordinate)) }
       .store(in: &subscriptions)
@@ -248,6 +255,7 @@ final class AppModel: ObservableObject {
   /// point itself otherwise. A tap on nothing clears the selection.
   func select(atScreenPoint point: CGPoint, anyPoint: Bool) async {
     guard let tap = await map.tap(atScreenPoint: point) else { return }
+    shownLines = nil
     // What is nearer to the finger: a trail drawn under it rather than a label beside it.
     let found = anyPoint ? []
       : await navigator.trails(near: tap.coordinate, radiusMeters: tap.radiusMeters).filter { map.showsTrails(of: $0.kind) }
@@ -273,16 +281,9 @@ final class AppModel: ObservableObject {
   @Published var trailPreview: TrailPreview? {
     didSet {
       previewElevation = nil
-      guard let trail = trailPreview?.trail else {
-        // Also a navigation's way shown from its summary.
-        if oldValue != nil || isShowingTrack {
-          isShowingTrack = false
-          map.highlight(trail: [], argb: 0)
-        }
-        return
-      }
+      updateHighlight()
+      guard let trail = trailPreview?.trail else { return }
       Task {
-        await highlight(trail)
         let elevation = await navigator.elevation(of: trail, entry: trailPreview?.entry)
         if trailPreview?.trail === trail {
           previewElevation = elevation
@@ -292,8 +293,20 @@ final class AppModel: ObservableObject {
   }
 
   @Published private(set) var previewElevation: WatchElevation?
-  /// A navigation's way is highlighted on the map until a tap there.
-  private var isShowingTrack = false
+  /// The trail whose screen is open, highlighted as the phone does while its place page is open.
+  private var openedTrail: WatchTrail? {
+    didSet { updateHighlight() }
+  }
+
+  /// The trail whose route is being planned, shown until the route is drawn.
+  private var plannedTrail: WatchTrail? {
+    didSet { updateHighlight() }
+  }
+
+  /// A trail or a navigation's way shown on the map, highlighted until a tap there.
+  private var shownLines: (lines: [WatchPolyline], argb: UInt32)? {
+    didSet { updateHighlight() }
+  }
 
   /// The link to share the user's position, as the phone's "Share my location".
   var myLocationShareURL: URL? {
@@ -323,23 +336,44 @@ final class AppModel: ObservableObject {
     trails = await navigator.trails(near: center)
   }
 
-  /// Draws the trail over the map in its color.
-  func highlight(_ trail: WatchTrail) async {
-    await map.highlight(trail: navigator.lines(of: trail), argb: trail.argb)
+  /// The trail's screen opened: the trail is highlighted while it is open.
+  func open(_ trail: WatchTrail) {
+    openedTrail = trail
+  }
+
+  func close(_ trail: WatchTrail) {
+    if openedTrail === trail {
+      openedTrail = nil
+    }
+  }
+
+  /// Highlights in its color the trail tapped, open or being planned, otherwise the way shown, if any.
+  private func updateHighlight() {
+    let trail = trailPreview?.trail ?? openedTrail ?? plannedTrail
+    guard let trail else {
+      map.highlight(trail: shownLines?.lines ?? [], argb: shownLines?.argb ?? 0)
+      return
+    }
+    Task {
+      let lines = await navigator.lines(of: trail)
+      // Another one may be highlighted by now.
+      guard (trailPreview?.trail ?? openedTrail ?? plannedTrail) === trail else { return }
+      map.highlight(trail: lines, argb: trail.argb)
+    }
   }
 
   /// Shows the whole trail on the map in its color.
   func show(_ trail: WatchTrail) async {
     let lines = await navigator.lines(of: trail)
     guard !lines.isEmpty else { return }
-    map.highlight(trail: lines, argb: trail.argb)
+    shownLines = (lines, trail.argb)
     showOnMap(lines.flatMap(\.latLons))
   }
 
   /// Guidance along the trail from its end nearer to the user.
   /// From the tapped point of the trail when it was picked on the map, as on the phone.
-  func follow(_ trail: WatchTrail, type: WatchRouteType) async {
-    // The map and the progress of planning at once; the trail is drawn when its lines are read.
+  func follow(_ trail: WatchTrail, type: WatchRouteType) {
+    // The map and the progress of planning at once.
     let entry = trailPreview?.trail === trail ? trailPreview?.entry : nil
     path.removeAll()
     // Without a position the planning fails at once: the trail stays shown.
@@ -347,7 +381,9 @@ final class AppModel: ObservableObject {
       trailPreview = nil
     }
     navigator.follow(trail: trail, type: type, from: map.myLocation, entry: entry)
-    await highlight(trail)
+    if navigator.phase == .building {
+      plannedTrail = trail
+    }
   }
 
   /// From its end nearer to the user, as a trail; the other way by the overview's reverse button.
@@ -368,8 +404,7 @@ final class AppModel: ObservableObject {
   /// The way of a navigation, highlighted as a selected track.
   func show(_ track: WatchPolyline) {
     // The phone's color of recorded tracks.
-    map.highlight(trail: [track], argb: 0xFFFF_9800)
-    isShowingTrack = true
+    shownLines = ([track], 0xFFFF_9800)
     showOnMap(track.latLons)
   }
 

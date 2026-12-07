@@ -826,7 +826,7 @@ struct TrailScreen: View {
         }
         Section(L("navigate_track")) {
           RouteTypeButtons(first: trail.kind.routeType) { type in
-            Task { await app.follow(trail, type: type) }
+            app.follow(trail, type: type)
           }
           .listRowBackground(Color.clear)
         }
@@ -841,9 +841,10 @@ struct TrailScreen: View {
         }
       }
       .navigationTitle(trail.name)
+      // Shown on the map as the selected one while open, as on the phone.
+      .onAppear { app.open(trail) }
+      .onDisappear { app.close(trail) }
       .task {
-        // Shown on the map as the selected one, as on the phone.
-        await app.highlight(trail)
         // The tapped point when opened from the trail's preview on the map.
         let entry = app.trailPreview.flatMap { $0.trail === trail ? $0.entry : nil }
         elevation = await navigator.elevation(of: trail, entry: entry)
