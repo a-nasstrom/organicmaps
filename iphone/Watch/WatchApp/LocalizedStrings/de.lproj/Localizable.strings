@@ -244,6 +244,30 @@
 /* Apple Watch app settings: ask before a navigation stops, as the Workout app's End Workout Confirmation. */
 "watch_stop_confirmation" = "Confirm stopping";
 
+/* Apple Watch app menu: the navigations done on the watch, each with its summary and charts, as the Fitness app lists workouts. */
+"watch_workouts" = "Workouts";
+
+/* Apple Watch app: the name of a navigation without a destination name in the list of workouts. */
+"watch_workout" = "Workout";
+
+/* Apple Watch app: the average time per kilometer or mile of a walk, in a navigation's summary. */
+"watch_average_pace" = "Average pace";
+
+/* Apple Watch app: the title of the speed chart in a navigation's summary. */
+"watch_speed" = "Speed";
+
+/* Apple Watch app: the title of the elevation chart of the way done in a navigation's summary. */
+"watch_elevation" = "Elevation";
+
+/* Apple Watch app: the time of each kilometer or mile in a navigation's summary, as the Fitness app calls them. */
+"watch_splits" = "Splits";
+
+/* Apple Watch app: short, before the average heart rate over the heart rate chart, as "Avg. 120". */
+"watch_average" = "Avg.";
+
+/* Apple Watch app: short, before the highest heart rate over the heart rate chart, as "Max. 160". */
+"watch_maximum" = "Max.";
+
 /* Accessibility label for the button that reverses the complete planned route, including intermediate stops. */
 "reverse_route" = "Route umkehren";
 
