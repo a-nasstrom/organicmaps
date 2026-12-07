@@ -49,10 +49,20 @@ struct PlacedText
   float m_angle = 0;    // radians, clockwise on screen
 };
 
+// A placed icon or point label, as a tap may select it: what is drawn of it and its point.
+struct PlacedTarget
+{
+  m2::RectF m_rect;     // screen pixels: the icon and the label that were placed
+  m2::PointF m_anchor;  // screen pixels: the object's point
+  std::string m_name;   // its label, may be empty
+};
+
 struct PlacedOverlays
 {
   std::vector<PlacedSymbol> m_symbols;
   std::vector<PlacedText> m_texts;
+  // Of point overlays only, not the labels along lines.
+  std::vector<PlacedTarget> m_targets;
 };
 
 // Overlays of one tile and the transform of its pixels to the screen: screen = tile * m_scale + m_offset.

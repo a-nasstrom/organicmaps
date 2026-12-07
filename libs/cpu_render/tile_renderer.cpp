@@ -37,7 +37,8 @@ namespace
 double constexpr kMinFontSizePx = 8.0;
 // Lengths in points, multiplied by the visual scale to get pixels.
 // Lines and area outlines that cross the tile border must still be drawn up to the border.
-double constexpr kClipMargin = 8.0;
+// Also the half of the widest band of route stripes, so that their offset lines reach past the border.
+double constexpr kClipMargin = 16.0;
 // Line points closer than this to the previous point are dropped.
 float constexpr kMinPointStep = 0.25f;
 // Text along a line is placed only on a nearly straight part of it.
@@ -459,7 +460,8 @@ private:
 
   void ProcessLine(FeatureType & f, df::Stylist const & s, df::RelationsDrawInfo const & relations)
   {
-    auto const parts = MakeParts([&](auto const & fn) { f.ForEachPoint(fn, m_dataScale); });
+    m2::PointD first, last;
+    auto const parts = MakeParts([&](auto const & fn) { f.ForEachPoint(fn, m_dataScale); }, &first, &last);
     if (parts.empty())
       return;
 
@@ -476,7 +478,7 @@ private:
         m_items.push_back({depth, LinePrimitive{points, style}});
     }
     if (relations.HasColors())
-      AddRelationStripes(relations, topDepth, parts);
+      AddRelationStripes(relations, topDepth, parts, first, last);
 
     if (s.m_pathtextRule && s.m_pathtextRule->primary && s.m_captionDescriptor.IsNameExists())
     {
@@ -488,7 +490,8 @@ private:
   // Parts of the line inside the clip rect, in tile pixels. `forEachPoint` calls its argument with the
   // mercator points of the line.
   template <typename ForEachPoint>
-  std::vector<std::vector<m2::PointF>> MakeParts(ForEachPoint && forEachPoint) const
+  std::vector<std::vector<m2::PointF>> MakeParts(ForEachPoint && forEachPoint, m2::PointD * first = nullptr,
+                                                 m2::PointD * last = nullptr) const
   {
     std::vector<std::vector<m2::PointF>> parts;
     std::vector<m2::PointF> part;
@@ -498,33 +501,60 @@ private:
         parts.push_back(std::move(part));
       part.clear();
     };
-    auto const append = [&](m2::PointD const & p)
-    {
-      m2::PointF const px = ToPx(p);
-      if (part.empty() || part.back().SquaredLength(px) >= m_minPointStepPx * m_minPointStepPx)
-        part.push_back(px);
-    };
 
+    // Points too close to the last kept one are dropped along the whole line, not per part: neighbour
+    // tiles then keep the same points and lines, the offset ones too, meet without a step.
+    float const minStep2 = m_minPointStepPx * m_minPointStepPx;
     m2::PointD prev;
+    m2::PointF prevPx;
     bool hasPrev = false;
+    m2::PointD pending;
+    bool hasPending = false;
+    auto const addSegment =
+        [&](m2::PointD const & a, m2::PointF const & aPx, m2::PointD const & b, m2::PointF const & bPx)
+    {
+      if (m_clipRect.IsIntersect(m2::RectD(a, b)))
+      {
+        if (part.empty())
+          part.push_back(aPx);
+        part.push_back(bPx);
+      }
+      else
+      {
+        flush();
+      }
+    };
     forEachPoint([&](m2::PointD const & p)
     {
-      if (hasPrev)
+      if (!hasPrev)
       {
-        if (m_clipRect.IsIntersect(m2::RectD(prev, p)))
-        {
-          if (part.empty())
-            append(prev);
-          append(p);
-        }
-        else
-        {
-          flush();
-        }
+        prev = p;
+        prevPx = ToPx(p);
+        hasPrev = true;
+        if (first)
+          *first = p;
+        return;
       }
+      m2::PointF const px = ToPx(p);
+      if (prevPx.SquaredLength(px) < minStep2)
+      {
+        // Kept only if it is the last point of the line.
+        pending = p;
+        hasPending = true;
+        return;
+      }
+      hasPending = false;
+      addSegment(prev, prevPx, p, px);
       prev = p;
-      hasPrev = true;
+      prevPx = px;
     });
+    if (hasPending)
+    {
+      addSegment(prev, prevPx, pending, ToPx(pending));
+      prev = pending;
+    }
+    if (last && hasPrev)
+      *last = prev;
     flush();
     return parts;
   }
@@ -569,24 +599,37 @@ private:
     });
   }
 
-  // A stripe per route color over the road, like drape's rainbow lines. The stripes are nested here
-  // instead of side by side: the outer one is the most frequent color.
+  // A stripe per route color over the road, side by side as drape's rainbow lines: one line as wide as
+  // all the stripes, colored across.
   void AddRelationStripes(df::RelationsDrawInfo const & relations, double roadDepth,
-                          std::vector<std::vector<m2::PointF>> const & parts)
+                          std::vector<std::vector<m2::PointF>> const & parts, m2::PointD const & first,
+                          m2::PointD const & last)
   {
-    auto const colors = relations.GetColors();
+    // The same order on every road of the routes, unlike drape's most frequent color first, so that the
+    // stripes do not swap places where the set of routes stays the same.
+    auto colors = relations.GetColors();
+    std::sort(colors.begin(), colors.end(), [](auto const & l, auto const & r) { return l.GetARGB() < r.GetARGB(); });
     float const stripeWidth = static_cast<float>(kRelationStripeWidth * m_params.m_visualScale);
-    for (size_t i = 0; i < colors.size(); ++i)
+    size_t const count = colors.size();
+    // The stripes keep their sides whichever way a road is drawn: the first one goes to the left looking
+    // east, or north for a road running north-south. Of the whole road, so that every tile agrees.
+    m2::PointD const d = last - first;
+    float const side = (d.x < 0 || (d.x == 0 && d.y < 0)) ? -1.0f : 1.0f;
+    for (auto const & points : parts)
     {
-      LineStyle style;
-      style.m_color = colors[i].GetARGB();
-      style.m_width = stripeWidth * static_cast<float>(colors.size() - i);
-      style.m_cap = LineCap::Round;
-      style.m_join = LineJoin::Round;
-      // As in drape: just over the road's own lines.
-      double const depth = roadDepth + kRelationDepthOffset + static_cast<double>(i) / colors.size();
-      for (auto const & points : parts)
-        m_items.push_back({depth, LinePrimitive{points, style}});
+      for (size_t i = 0; i < count; ++i)
+      {
+        LineStyle style;
+        style.m_color = colors[i].GetARGB();
+        style.m_width = stripeWidth;
+        // Butt ends: round ones of neighbour stripes blot each other; the stripes run on past the tile.
+        style.m_cap = count > 1 ? LineCap::Butt : LineCap::Round;
+        style.m_join = LineJoin::Round;
+        float const offset = side * (static_cast<float>(i) - static_cast<float>(count - 1) / 2) * stripeWidth;
+        // As in drape: just over the road's own lines.
+        double const depth = roadDepth + kRelationDepthOffset + static_cast<double>(i) / count;
+        m_items.push_back({depth, LinePrimitive{offset == 0 ? points : OffsetPolyline(points, offset), style}});
+      }
     }
   }
 
@@ -694,6 +737,47 @@ private:
   ftypes::IsBridgeOrTunnelChecker const m_isBridgeOrTunnel;
 };
 }  // namespace
+
+std::vector<m2::PointF> OffsetPolyline(std::vector<m2::PointF> const & points, float offset)
+{
+  float constexpr kMaxMiter = 2.0f;
+  auto const normal = [](m2::PointF const & a, m2::PointF const & b)
+  {
+    m2::PointF const d = b - a;
+    float const length = d.Length();
+    // Screen y goes down: (-dy, dx) is to the right of the direction.
+    return length > 0 ? m2::PointF(-d.y / length, d.x / length) : m2::PointF(0, 0);
+  };
+  std::vector<m2::PointF> result;
+  result.reserve(points.size() + 4);
+  size_t const n = points.size();
+  for (size_t i = 0; i < n; ++i)
+  {
+    m2::PointF const prev = i > 0 ? normal(points[i - 1], points[i]) : normal(points[i], points[i + 1]);
+    m2::PointF const next = i + 1 < n ? normal(points[i], points[i + 1]) : prev;
+    m2::PointF bisector = prev + next;
+    float const length = bisector.Length();
+    float const cosHalf = length / 2;  // of the angle between the normals
+    if (length < 1e-6f || 1 / cosHalf > kMaxMiter)
+    {
+      // A sharp corner or a U-turn. Inside the turn, two points would cross and leave a notch: one point
+      // at the clamped miter instead, as MapLibre does. Outside, a bevel.
+      m2::PointF const turn = i + 1 < n ? points[i + 1] - points[i] : m2::PointF(0, 0);
+      bool const inner = m2::DotProduct(turn, prev) * offset > 0;
+      if (inner && length >= 1e-6f)
+      {
+        result.push_back(points[i] + bisector / length * (offset * kMaxMiter));
+        continue;
+      }
+      result.push_back(points[i] + prev * offset);
+      result.push_back(points[i] + next * offset);
+      continue;
+    }
+    bisector = bisector / length;
+    result.push_back(points[i] + bisector * (offset / cosHalf));
+  }
+  return result;
+}
 
 std::string DebugPrint(TileKey const & key)
 {

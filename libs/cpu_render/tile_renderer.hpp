@@ -6,6 +6,7 @@
 
 #include "indexer/map_style.hpp"
 
+#include "geometry/point2d.hpp"
 #include "geometry/rect2d.hpp"
 
 #include <compare>
@@ -13,6 +14,7 @@
 #include <functional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 class DataSource;
 
@@ -34,6 +36,12 @@ struct TileKey
 };
 
 std::string DebugPrint(TileKey const & key);
+
+// The polyline moved sideways by `offset` pixels (to the right of its direction for a positive one,
+// screen y down), as MapLibre's line-offset: each point moves along the bisector of its segments'
+// normals by the miter length, and a corner sharper than a miter of 2 is cut by two points instead
+// of a long spike.
+std::vector<m2::PointF> OffsetPolyline(std::vector<m2::PointF> const & points, float offset);
 
 // Mercator rect of a tile.
 m2::RectD GetTileRect(TileKey const & key);

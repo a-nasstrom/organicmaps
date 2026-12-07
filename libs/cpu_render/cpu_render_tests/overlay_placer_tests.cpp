@@ -99,6 +99,13 @@ UNIT_TEST(OverlayPlacer_IconWithCaption)
   // Under the icon: icon bottom 110 + offset 1 + half of the text height 5.
   TEST_EQUAL(placed.m_texts[0].m_center, m2::PointF(100, 116), ());
 
+  // A tap may select it: the icon with its caption, at the object's point.
+  TEST_EQUAL(placed.m_targets.size(), 1, ());
+  TEST_EQUAL(placed.m_targets[0].m_name, "Cafe", ());
+  TEST_EQUAL(placed.m_targets[0].m_anchor, m2::PointF(100, 100), ());
+  TEST(placed.m_targets[0].m_rect.IsRectInside(placed.m_symbols[0].m_rect), ());
+  TEST_GREATER(placed.m_targets[0].m_rect.maxY(), 116, ());
+
   // A more important label covers the caption but not the icon: the icon stays without its caption.
   placed = Place({poi, MakeLabel({100, 120}, "Street", 10)});
   TEST_EQUAL(placed.m_symbols.size(), 1, ());
@@ -138,6 +145,8 @@ UNIT_TEST(OverlayPlacer_PathText)
   auto placed = Place({road});
   TEST_EQUAL(placed.m_texts.size(), 1, ());
   TEST_EQUAL(placed.m_texts[0].m_angle, 0.3f, ());
+  // Labels along lines are not places to select.
+  TEST(placed.m_targets.empty(), ());
 
   // The text (20 pixels wide) does not fit the part of the road.
   road.m_pathLength = 15;

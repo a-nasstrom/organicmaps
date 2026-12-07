@@ -136,4 +136,30 @@ UNIT_CLASS_TEST(TileRendererTest, TileRenderer_VisualScale)
     TEST_ALMOST_EQUAL_ABS(bigLine.m_points.front().y, smallLine->m_points.front().y * 2, 1e-2f, ());
   }
 }
+UNIT_TEST(TileRenderer_OffsetPolyline)
+{
+  // A straight line going east moves down: to the right of its direction on the screen.
+  auto const straight = OffsetPolyline({{0, 0}, {10, 0}, {20, 0}}, 3);
+  TEST_EQUAL(straight.size(), 3, ());
+  for (auto const & p : straight)
+    TEST_ALMOST_EQUAL_ABS(p.y, 3.0f, 1e-4f, ());
+
+  // A right angle keeps its corner on the miter, at the same distance from both legs.
+  auto const corner = OffsetPolyline({{0, 0}, {10, 0}, {10, 10}}, -2);
+  TEST_EQUAL(corner.size(), 3, ());
+  TEST_ALMOST_EQUAL_ABS(corner[1].x, 12.0f, 1e-4f, ());
+  TEST_ALMOST_EQUAL_ABS(corner[1].y, -2.0f, 1e-4f, ());
+
+  // A sharp corner: outside the turn it is cut instead of a long spike; inside, one point at the clamped
+  // miter instead of two that cross. The line turns back down, to its right.
+  auto const outer = OffsetPolyline({{0, 0}, {10, 0}, {0, 1}}, -2);
+  TEST_EQUAL(outer.size(), 4, ());
+  for (auto const & p : outer)
+    TEST_LESS(p.x, 13.0f, ());
+  auto const inner = OffsetPolyline({{0, 0}, {10, 0}, {0, 1}}, 2);
+  TEST_EQUAL(inner.size(), 3, ());
+  TEST_LESS(inner[1].x, 10.0f, ());
+  // A U-turn has no bisector: a bevel.
+  TEST_EQUAL(OffsetPolyline({{0, 0}, {10, 0}, {0, 0}}, 2).size(), 4, ());
+}
 }  // namespace tile_renderer_tests
