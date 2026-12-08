@@ -328,6 +328,10 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
 
 @end
 
+@interface MWMWatchRouteComposition ()
+- (instancetype)initWithComposition:(wearable::RouteComposition const &)composition;
+@end
+
 @implementation MWMWatchRouter
 {
   std::unique_ptr<wearable::RouteBuilder> _builder;
@@ -527,6 +531,19 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   return [MWMWatchElevation elevationWithProfile:wearable::MakeElevationProfile(_follower->GetRoute(), kChartPoints)];
 }
 
+- (MWMWatchRouteComposition *)routeComposition
+{
+  if (!_follower)
+    return nil;
+  auto const composition = _builder->GetComposition(_follower->GetRoute());
+  double const total = composition.GetTotalMeters();
+  double const other = composition.m_wayMeters[static_cast<size_t>(wearable::RouteComposition::Way::Other)];
+  // A track's or the ruler's lines go along no roads the maps know.
+  if (total <= 0 || other > total * 0.9)
+    return nil;
+  return [[MWMWatchRouteComposition alloc] initWithComposition:composition];
+}
+
 - (double)routeDistanceMeters
 {
   return _follower ? _follower->GetRoute().GetTotalDistanceMeters() : 0;
@@ -674,6 +691,27 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   for (size_t i = 0; i < splits.size(); ++i)
     [result addObject:[[MWMWatchSplit alloc] initWithSplit:splits[i] isFastest:fastest == i]];
   _splits = result;
+  return self;
+}
+
+@end
+
+@implementation MWMWatchRouteComposition
+
+- (instancetype)initWithComposition:(wearable::RouteComposition const &)composition
+{
+  self = [super init];
+  if (self)
+  {
+    NSMutableArray<NSNumber *> * surfaces = [NSMutableArray array];
+    for (double const meters : composition.m_surfaceMeters)
+      [surfaces addObject:@(meters)];
+    _surfaceMeters = surfaces;
+    NSMutableArray<NSNumber *> * ways = [NSMutableArray array];
+    for (double const meters : composition.m_wayMeters)
+      [ways addObject:@(meters)];
+    _wayMeters = ways;
+  }
   return self;
 }
 

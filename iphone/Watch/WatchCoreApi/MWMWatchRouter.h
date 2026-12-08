@@ -2,6 +2,7 @@
 #import <Foundation/Foundation.h>
 
 @class MWMWatchMap;
+@class MWMWatchRouteComposition;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -202,6 +203,8 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) double routeTimeSeconds;
 /// Heights along the kept route; nil without a route or when the maps have none.
 @property(nonatomic, readonly, nullable) MWMWatchElevation * routeElevation;
+/// What the kept route goes along; nil without a route, or for a track or the ruler, which go along no roads.
+@property(nonatomic, readonly, nullable) MWMWatchRouteComposition * routeComposition;
 
 /// Moves along the kept route; nil without a route.
 - (nullable MWMWatchNavigationState *)updateWithLocation:(CLLocation *)location;
@@ -234,6 +237,16 @@ NS_SWIFT_NAME(WatchEnergy)
 @end
 
 /// A kilometer or a mile of a workout, or the rest of it.
+/// The surfaces and kinds of ways of a route in meters (wearable::RouteComposition), in the order of its
+/// enums: paved good and bad, unpaved good and bad; roads, streets, footways, cycleways, tracks, paths, other.
+NS_SWIFT_NAME(WatchRouteComposition)
+NS_SWIFT_SENDABLE
+@interface MWMWatchRouteComposition : NSObject
+@property(nonatomic, readonly) NSArray<NSNumber *> * surfaceMeters;
+@property(nonatomic, readonly) NSArray<NSNumber *> * wayMeters;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
 NS_SWIFT_NAME(WatchSplit)
 @interface MWMWatchSplit : NSObject
 @property(nonatomic, readonly) double meters;

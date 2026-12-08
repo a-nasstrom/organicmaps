@@ -277,6 +277,15 @@ struct RouteOverviewScreen: View {
           ElevationView(elevation: elevation, type: navigator.destination?.type ?? navigator.preferredType)
         }
       }
+      // As route planners show them: what the way goes along before the start.
+      if navigator.phase == .preview, let composition = navigator.composition {
+        Section(NSLocalizedString("type.psurface", tableName: "LocalizableTypes", comment: "")) {
+          CompositionView(parts: RouteParts.surfaces(composition))
+        }
+        Section(L("watch_road_types")) {
+          CompositionView(parts: RouteParts.ways(composition))
+        }
+      }
       Section {
         // As the phone's reverse button.
         if navigator.canReverse || navigator.canSwap {
@@ -1138,6 +1147,102 @@ extension WatchRouteState {
     case .bicycle: .bicycle
     case .publicTransport: .transit
     default: .pedestrian
+    }
+  }
+}
+
+/// A share of a route: what it is, in its color, and its meters.
+struct RoutePart: Identifiable {
+  let id: Int
+  let name: String
+  let color: Color
+  let meters: Double
+}
+
+enum RouteParts {
+  /// The map's surface classes, from the smooth to the rough.
+  static func surfaces(_ composition: WatchRouteComposition) -> [RoutePart] {
+    let names = ["watch_surface_paved_good", "watch_surface_paved_bad", "watch_surface_unpaved_good",
+                 "watch_surface_unpaved_bad"]
+    let colors: [Color] = [.gray, .yellow, .orange, .brown]
+    return parts(composition.surfaceMeters, names: names.map(L), colors: colors)
+  }
+
+  /// The kinds of ways, by the map's names of their types.
+  static func ways(_ composition: WatchRouteComposition) -> [RoutePart] {
+    let types = ["tertiary", "residential", "footway", "cycleway", "track", "path"]
+    let names = types.map { NSLocalizedString("type.highway.\($0)", tableName: "LocalizableTypes", comment: "") }
+      + [L("watch_way_other")]
+    let colors: [Color] = [.red, .white, .pink, .purple, .brown, .green, .gray]
+    return parts(composition.wayMeters, names: names, colors: colors)
+  }
+
+  /// The largest first; shares under a percent are left out.
+  private static func parts(_ meters: [NSNumber], names: [String], colors: [Color]) -> [RoutePart] {
+    let total = meters.reduce(0) { $0 + $1.doubleValue }
+    guard total > 0 else { return [] }
+    return meters.enumerated()
+      .filter { $0.element.doubleValue / total >= 0.01 && $0.offset < names.count }
+      .map { RoutePart(id: $0.offset, name: names[$0.offset], color: colors[$0.offset], meters: $0.element.doubleValue) }
+      .sorted { $0.meters > $1.meters }
+  }
+}
+
+/// The shares of a route in one bar, and under it each with its percent and length, as route planners
+/// show the surfaces and the kinds of ways.
+struct CompositionView: View {
+  let parts: [RoutePart]
+
+  var body: some View {
+    let total = max(parts.reduce(0) { $0 + $1.meters }, 1)
+    VStack(alignment: .leading, spacing: 6) {
+      GeometryReader { geometry in
+        HStack(spacing: 1.5) {
+          ForEach(parts) { part in
+            part.color
+              .frame(width: max((geometry.size.width - 1.5 * Double(parts.count - 1)) * part.meters / total, 2))
+          }
+        }
+        .clipShape(Capsule())
+      }
+      .frame(height: 8)
+      ForEach(parts) { part in
+        let share = Text((part.meters / total).formatted(.percent.precision(.fractionLength(0))))
+          .monospacedDigit()
+        let length = Text(WatchDistance(value: part.meters, unit: .meters).formatted)
+          .foregroundStyle(.secondary)
+          .monospacedDigit()
+        // A long name takes its line and the numbers go under it, rather than cut or shrunk.
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: 6) {
+            legendName(part, isWhole: true)
+            Spacer(minLength: 4)
+            share
+            length.frame(minWidth: 44, alignment: .trailing)
+          }
+          VStack(alignment: .leading, spacing: 0) {
+            legendName(part, isWhole: false)
+            HStack(spacing: 6) {
+              Spacer(minLength: 0)
+              share
+              length.frame(minWidth: 44, alignment: .trailing)
+            }
+          }
+        }
+        .font(.caption2)
+      }
+    }
+  }
+
+  /// Whole on one line, or else wrapped when it is longer than the screen.
+  private func legendName(_ part: RoutePart, isWhole: Bool) -> some View {
+    HStack(spacing: 6) {
+      Circle()
+        .fill(part.color)
+        .frame(width: 8, height: 8)
+      Text(part.name)
+        .lineLimit(isWhole ? 1 : 2)
+        .fixedSize(horizontal: isWhole, vertical: false)
     }
   }
 }

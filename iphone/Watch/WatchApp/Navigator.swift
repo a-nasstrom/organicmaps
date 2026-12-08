@@ -86,6 +86,8 @@ final class Navigator: ObservableObject {
   @Published private(set) var timeSeconds = 0.0
   /// Heights along the route, when the maps have them.
   @Published private(set) var elevation: WatchElevation?
+  /// The surfaces and kinds of ways of the route, as route planners show them before the start.
+  @Published private(set) var composition: WatchRouteComposition?
   @Published private(set) var details: WatchNavigationDetails?
   /// A new route is being built from the user's position after leaving the route.
   @Published private(set) var isRerouting = false
@@ -381,7 +383,8 @@ final class Navigator: ObservableObject {
     queue.async {
       let result = body(router, start)
       let route = Route(latLons: router.routeLatLons, distance: router.routeDistanceMeters,
-                        time: router.routeTimeSeconds, elevation: router.routeElevation)
+                        time: router.routeTimeSeconds, elevation: router.routeElevation,
+                        composition: router.routeComposition)
       DispatchQueue.main.async {
         guard self.destination == destination, self.phase == .building else { return }
         self.didBuild(result, route: route)
@@ -605,6 +608,7 @@ final class Navigator: ObservableObject {
     destination = nil
     route = nil
     elevation = nil
+    composition = nil
     details = nil
     isRerouting = false
     stops = []
@@ -645,6 +649,7 @@ final class Navigator: ObservableObject {
     var distance: Double
     var time: Double
     var elevation: WatchElevation?
+    var composition: WatchRouteComposition?
   }
 
   private func didBuild(_ result: WatchRouteResult, route: Route) {
@@ -666,6 +671,7 @@ final class Navigator: ObservableObject {
     distanceMeters = route.distance
     timeSeconds = route.time
     elevation = route.elevation
+    composition = route.composition
     phase = .preview
     if startsWhenBuilt {
       startsWhenBuilt = false
@@ -767,13 +773,15 @@ final class Navigator: ObservableObject {
     queue.async {
       let result = router.buildRoute(from: start, via: points, to: destination.coordinate, type: destination.type)
       let route = Route(latLons: router.routeLatLons, distance: router.routeDistanceMeters,
-                        time: router.routeTimeSeconds, elevation: router.routeElevation)
+                        time: router.routeTimeSeconds, elevation: router.routeElevation,
+                        composition: router.routeComposition)
       DispatchQueue.main.async {
         guard self.phase == .navigating else { return }
         self.isRerouting = false
         guard result == .success, let latLons = route.latLons else { return }
         self.route = WatchPolyline(coordinates: latLons)
         self.elevation = route.elevation
+        self.composition = route.composition
         self.update(location)
       }
     }
