@@ -64,4 +64,32 @@ UNIT_TEST(RouteBuilder_TransitRealMap)
               route ? route->GetTotalTimeSec() : 0.0, "s"));
   TEST_EQUAL(code, routing::RouterResultCode::NoError, ());
 }
+
+// Not a test: what a walk over the Kreuzbergl in Klagenfurt goes along, on the map given by OMIM_ROUTE_MAP.
+UNIT_TEST(RouteBuilder_CompositionRealMap)
+{
+  char const * path = std::getenv("OMIM_ROUTE_MAP");
+  if (!path)
+    return;
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(path), ());
+  RouteBuilder builder(framework.GetDataSource());
+  std::string name = path;
+  base::GetNameFromFullPath(name);
+  base::GetNameWithoutExt(name);
+  builder.SetCountries({name});
+  std::shared_ptr<routing::Route> route;
+  TEST_EQUAL(builder.Build(routing::VehicleType::Pedestrian, mercator::FromLatLon(46.6215, 14.2878),
+                           mercator::FromLatLon(46.6307, 14.2586), route),
+             routing::RouterResultCode::NoError, ());
+  auto const composition = builder.GetComposition(*route);
+  LOG(LINFO, ("Length", route->GetTotalDistanceMeters(), "surfaces", composition.m_surfaceMeters, "ways",
+              composition.m_wayMeters));
+  // Every meter is of some surface and some way.
+  TEST_ALMOST_EQUAL_ABS(composition.GetTotalMeters(), route->GetTotalDistanceMeters(), 1.0, ());
+  double surfaces = 0;
+  for (double const meters : composition.m_surfaceMeters)
+    surfaces += meters;
+  TEST_ALMOST_EQUAL_ABS(surfaces, composition.GetTotalMeters(), 1e-6, ());
+}
 }  // namespace route_builder_tests

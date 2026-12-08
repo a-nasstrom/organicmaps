@@ -1,5 +1,7 @@
 #pragma once
 
+#include "wearable/route_composition.hpp"
+
 #include "routing/route.hpp"
 #include "routing/router_delegate.hpp"
 #include "routing/routing_callbacks.hpp"
@@ -87,12 +89,16 @@ public:
                                             FeatureID const & relation, std::optional<m2::PointD> const & entry,
                                             bool reverse, std::shared_ptr<routing::Route> & route);
 
+  // The surfaces and kinds of ways of a route this builder built by the roads, as the route planners tell
+  // them; empty for tracks and the ruler.
+  RouteComposition GetComposition(routing::Route const & route) const;
+
   // Stops a build running on another thread; it returns Cancelled.
   void Cancel() { m_delegate.Cancel(); }
 
 private:
   void LoadCountries();
-  std::unique_ptr<routing::IndexRouter> MakeRouter(routing::VehicleType type) const;
+  std::unique_ptr<routing::IndexRouter> MakeRouter(routing::VehicleType type);
 
   DataSource & m_dataSource;
   std::vector<std::string> m_countries;
@@ -100,6 +106,8 @@ private:
   std::unique_ptr<storage::CountryTree> m_countryTree;
   std::unique_ptr<traffic::TrafficCache> m_traffic;
   std::unique_ptr<routing::IndexRouter> m_router;
+  // The maps of m_router, by its numbers of them in the route's segments.
+  std::shared_ptr<routing::NumMwmIds> m_numMwmIds;
   routing::VehicleType m_routerType = routing::VehicleType::Count;
   routing::RouterDelegate m_delegate;
 };

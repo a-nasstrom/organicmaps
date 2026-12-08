@@ -93,9 +93,10 @@ void RouteBuilder::LoadCountries()
   storage::LoadCountriesFromFile(COUNTRIES_FILE, *m_countryTree, countriesInfo);
 }
 
-std::unique_ptr<IndexRouter> RouteBuilder::MakeRouter(VehicleType type) const
+std::unique_ptr<IndexRouter> RouteBuilder::MakeRouter(VehicleType type)
 {
   auto numMwmIds = std::make_shared<NumMwmIds>();
+  m_numMwmIds = numMwmIds;
   for (auto const & country : m_countries)
   {
     platform::CountryFile const file(country);
@@ -280,6 +281,13 @@ RouterResultCode RouteBuilder::BuildTrailRoute(VehicleType type, m2::PointD cons
   if (track.size() < 2)
     return RouterResultCode::RouteNotFound;
   return BuildTrack(type, start, track, route);
+}
+
+RouteComposition RouteBuilder::GetComposition(Route const & route) const
+{
+  if (!m_numMwmIds)
+    return {};
+  return GetRouteComposition(route, m_dataSource, *m_numMwmIds);
 }
 
 RouterResultCode RouteBuilder::BuildRuler(std::vector<m2::PointD> checkpoints, std::shared_ptr<Route> & route)
