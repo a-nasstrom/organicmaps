@@ -112,6 +112,23 @@ final class AppModel: ObservableObject {
     didSet { map.setSelection(selection?.coordinate) }
   }
 
+  /// The map of the region in the middle of the screen when it is not on the watch, as the phone offers to
+  /// download the country seen; only zoomed in to where the country maps are drawn, not on the way.
+  @Published private(set) var missingMap: WatchCatalogNode?
+
+  private func updateMissingMap() async {
+    let countryMapsZoom = 10.0
+    guard map.zoom >= countryMapsZoom, navigator.phase == .idle, navigator.activity == nil,
+          let node = await downloader.map(at: map.center),
+          !library.maps.contains(where: { $0.id == node.nodeId }) else {
+      missingMap = nil
+      return
+    }
+    if missingMap?.nodeId != node.nodeId {
+      missingMap = node
+    }
+  }
+
   /// Trails found around the user, nil while searching.
   @Published private(set) var trails: [WatchTrail]?
 
@@ -138,6 +155,22 @@ final class AppModel: ObservableObject {
     }
     library.$collections
       .sink { [weak self] in self?.map.setCollections($0) }
+      .store(in: &subscriptions)
+    // Where the maps on the watch are, seen zoomed out; and a map to download where there is none.
+    library.$maps
+      .sink { [weak self] maps in
+        guard let self else { return }
+        let ids = maps.map(\.id).filter { !Self.worldMaps.contains($0) }
+        Task {
+          await self.map.setRegions(self.downloader.borders(of: ids))
+          await self.updateMissingMap()
+        }
+      }
+      .store(in: &subscriptions)
+    map.cameraMoves
+      .merge(with: navigator.$phase.map { _ in () }.eraseToAnyPublisher())
+      .debounce(for: .milliseconds(400), scheduler: RunLoop.main)
+      .sink { [weak self] in Task { await self?.updateMissingMap() } }
       .store(in: &subscriptions)
     map.onMapsChanged = { [weak self] core in
       self?.navigator.mapsDidChange(core)

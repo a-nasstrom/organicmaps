@@ -7,6 +7,8 @@ It runs without the phone once maps are on the watch.
 - `Watch.xcodeproj`: the `OMapsWatch` scheme in `xcode/omim.xcworkspace`. It references the core
   library projects in `xcode/` and builds them for the watch.
 - `WatchApp/`: SwiftUI app.
+  - Zoomed out, the regions of the maps on the watch are shown filled; zoomed in where the watch has
+    no map, as the phone offers the country seen, a card gives the region, its size and Download.
   - Map: drag to pan, Digital Crown, double tap and optional "+" and "-" buttons to zoom, the user's
     position with the arrow of the direction (the course when moving, the compass otherwise) and a
     button to follow it, bookmarks, tracks and the route. A tap selects an object, a long tap any

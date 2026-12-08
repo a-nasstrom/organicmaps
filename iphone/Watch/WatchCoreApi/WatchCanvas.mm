@@ -276,6 +276,24 @@ void DrawOverlays(CGContextRef context, cpu_render::PlacedOverlays const & overl
 
 void DrawUserFrame(CGContextRef context, wearable::UserFrame const & frame)
 {
+  for (auto const & area : frame.m_areas)
+  {
+    CGContextBeginPath(context);
+    for (auto const & ring : area.m_rings)
+    {
+      CGContextMoveToPoint(context, ring.front().x, ring.front().y);
+      for (size_t i = 1; i < ring.size(); ++i)
+        CGContextAddLineToPoint(context, ring[i].x, ring[i].y);
+      CGContextClosePath(context);
+    }
+    CGPathRef const path = CGContextCopyPath(context);
+    SetFillColor(context, area.m_fillColor);
+    CGContextEOFillPath(context);
+    CGContextAddPath(context, path);
+    CGPathRelease(path);
+    SetLineStyle(context, area.m_outline);
+    CGContextStrokePath(context);
+  }
   for (auto const & line : frame.m_lines)
     DrawPolyline(context, line.m_points, line.m_style);
   for (auto const & mark : frame.m_marks)

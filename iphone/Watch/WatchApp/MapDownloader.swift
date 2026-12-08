@@ -97,6 +97,11 @@ final class MapDownloader: NSObject, ObservableObject {
     await withCatalog { $0.map(id: id) }
   }
 
+  /// The borders of the maps' regions, as rings of latitude and longitude floats.
+  func borders(of mapIds: [String]) async -> [Data] {
+    await withCatalog { catalog in mapIds.flatMap { catalog.borders(of: $0) } }
+  }
+
   /// The terrain blocks of the maps, each once.
   func terrainBlocks(of mapIds: [String]) async -> [WatchTerrainBlock] {
     await withCatalog { catalog in

@@ -114,7 +114,8 @@ struct MapScreen: View {
       }
     }
     .overlay {
-      if !model.hasMaps {
+      // The card offers the map here; without it, where to get maps.
+      if !model.hasMaps, app.missingMap == nil {
         NoMapsHint()
       }
     }
@@ -166,6 +167,9 @@ struct MapScreen: View {
           .padding(.horizontal, 6)
       } else if app.wayPreview != nil, navigator.phase == .idle, navigator.activity == nil {
         WayPreviewCard()
+          .padding(.horizontal, 6)
+      } else if let node = app.missingMap, app.selection == nil {
+        MissingMapCard(node: node)
           .padding(.horizontal, 6)
       }
     }
@@ -267,6 +271,52 @@ struct MapScreen: View {
         navigator.errorKey = nil
       }
     })
+  }
+}
+
+/// A region without a map on the watch in the middle of the screen, as the phone offers the country seen: its
+/// name and size, and to download it; its progress while it downloads.
+private struct MissingMapCard: View {
+  let node: WatchCatalogNode
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var downloader: MapDownloader
+
+  var body: some View {
+    HStack(spacing: 6) {
+      VStack(alignment: .leading, spacing: 1) {
+        Text(node.name)
+          .font(.footnote.weight(.semibold))
+          .lineLimit(2)
+          .minimumScaleFactor(0.8)
+        switch downloader.states[node.nodeId] {
+        case .downloading(let progress):
+          ProgressView(value: progress)
+            .tint(.green)
+        case .checking:
+          ProgressView(value: 1)
+            .tint(.green)
+        default:
+          Text(node.sizeBytes.formatted(.byteCount(style: .file)))
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        }
+      }
+      Spacer(minLength: 0)
+      if downloader.states[node.nodeId] == nil || downloader.states[node.nodeId] == .failed {
+        Button {
+          app.download(node)
+        } label: {
+          Image(systemName: "arrow.down.circle.fill")
+            .font(.title2)
+            .foregroundStyle(.green)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L("downloader_download_map"))
+      }
+    }
+    .padding(.horizontal, 10)
+    .padding(.vertical, 6)
+    .background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 12))
   }
 }
 

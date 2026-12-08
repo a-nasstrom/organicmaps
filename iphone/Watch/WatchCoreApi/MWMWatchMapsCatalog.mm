@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 @implementation MWMWatchCatalogNode
 
@@ -129,6 +130,24 @@ NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node
 - (BOOL)checkFile:(NSString *)path ofMap:(NSString *)mapId
 {
   return _catalog->CheckFile(mapId.UTF8String, path.UTF8String);
+}
+
+- (NSArray<NSData *> *)bordersOf:(NSString *)mapId
+{
+  NSMutableArray<NSData *> * rings = [NSMutableArray array];
+  for (auto const & ring : _catalog->GetBorders(mapId.UTF8String))
+  {
+    std::vector<float> latLons;
+    latLons.reserve(ring.size() * 2);
+    for (auto const & point : ring)
+    {
+      auto const latLon = mercator::ToLatLon(point);
+      latLons.push_back(static_cast<float>(latLon.m_lat));
+      latLons.push_back(static_cast<float>(latLon.m_lon));
+    }
+    [rings addObject:[NSData dataWithBytes:latLons.data() length:latLons.size() * sizeof(float)]];
+  }
+  return rings;
 }
 
 - (NSArray<MWMWatchTerrainBlock *> *)terrainBlocksOf:(NSString *)mapId

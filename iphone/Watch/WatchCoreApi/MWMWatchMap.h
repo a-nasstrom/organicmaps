@@ -92,6 +92,8 @@ NS_SWIFT_SENDABLE
 /// The route as interleaved latitude and longitude 32-bit floats; nil clears it.
 - (void)setRouteLatLons:(nullable NSData *)latLons;
 - (void)setTracks:(NSArray<MWMWatchMapTrack *> *)tracks bookmarks:(NSArray<MWMWatchMapBookmark *> *)bookmarks;
+/// The regions of the maps on the watch, shown zoomed out: rings of interleaved latitude and longitude floats.
+- (void)setRegions:(NSArray<NSData *> *)rings;
 
 /// Hiking and cycling routes of the map data drawn over their roads.
 - (void)setTrailsHiking:(BOOL)hiking cycling:(BOOL)cycling NS_SWIFT_NAME(setTrails(hiking:cycling:));

@@ -1,3 +1,4 @@
+import Combine
 import CoreLocation
 import os
 import SwiftUI
@@ -156,6 +157,7 @@ final class MapModel: NSObject, ObservableObject {
   @Published var zoom: Double {
     didSet {
       if zoom != oldValue {
+        cameraMoves.send()
         requestRender()
         saveState()
       }
@@ -164,7 +166,12 @@ final class MapModel: NSObject, ObservableObject {
 
   let scale = WKInterfaceDevice.current().screenScale
 
-  private(set) var center: CLLocationCoordinate2D
+  private(set) var center: CLLocationCoordinate2D {
+    didSet { cameraMoves.send() }
+  }
+
+  /// The center or the zoom changed.
+  let cameraMoves = PassthroughSubject<Void, Never>()
   private var hasSavedCenter: Bool
   private var sizePx: CGSize = .zero
   private(set) var myLocation: CLLocation?
@@ -406,6 +413,13 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   /// The stops of the route, numbered in their order as on the phone, and its start when it is not the user.
+  /// The regions of the maps on the watch, shown zoomed out.
+  func setRegions(_ rings: [Data]) {
+    let core = core
+    queue.async { core.map?.setRegions(rings) }
+    requestRender()
+  }
+
   func setStops(_ coordinates: [CLLocationCoordinate2D], start: CLLocationCoordinate2D?) {
     // The phone's colors of intermediate and start route points.
     let stopColor: UInt32 = 0xFFFF_9800

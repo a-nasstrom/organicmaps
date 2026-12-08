@@ -287,6 +287,15 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   _framework->GetUserLayer().SetRoute(latLons ? ToMercator(latLons) : std::vector<m2::PointD>());
 }
 
+- (void)setRegions:(NSArray<NSData *> *)rings
+{
+  std::vector<std::vector<m2::PointD>> regions;
+  regions.reserve(rings.count);
+  for (NSData * ring in rings)
+    regions.push_back(ToMercator(ring));
+  _framework->GetUserLayer().SetRegions(std::move(regions));
+}
+
 - (void)setTracks:(NSArray<MWMWatchMapTrack *> *)tracks bookmarks:(NSArray<MWMWatchMapBookmark *> *)bookmarks
 {
   std::vector<wearable::UserLine> lines;
