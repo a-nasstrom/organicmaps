@@ -464,6 +464,15 @@
 /* Apple Watch app: the hardest of five difficulty grades of a route. */
 "watch_loop_grade_5" = "Muito difícil";
 
+/* Apple Watch app: a main menu item that opens the hiking, walking and cycling routes of the map nearby and the round trip finder. */
+"watch_routes" = "Rotas";
+
+/* Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. */
+"watch_stop_earlier" = "Antes";
+
+/* Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place later in the order of the points. */
+"watch_stop_later" = "Depois";
+
 /* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
 "choose_destination" = "Destino";
 
