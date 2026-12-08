@@ -2,7 +2,12 @@ import SwiftUI
 
 /// The phone's settings that apply on the watch.
 struct SettingsScreen: View {
+  @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var model: MapModel
+  @EnvironmentObject private var library: WatchLibrary
+  @EnvironmentObject private var downloader: MapDownloader
+  /// As the phone's badge of the downloader: maps or terrain to update.
+  @State private var hasUpdates = false
   @AppStorage(Navigator.turnHapticsKey) private var turnHaptics = true
   @AppStorage(Navigator.stopConfirmationKey) private var stopConfirmation = true
   @AppStorage(MapDownloader.allowsCellularKey) private var allowsCellular = true
@@ -12,7 +17,15 @@ struct SettingsScreen: View {
       // What is set up once, kept out of the menu used on the way.
       Section {
         NavigationLink(value: Screen.maps) {
-          Label(L("download_maps"), systemImage: "arrow.down.circle")
+          HStack {
+            Label(L("download_maps"), systemImage: "arrow.down.circle")
+            if hasUpdates {
+              Spacer()
+              Circle()
+                .fill(.red)
+                .frame(width: 8, height: 8)
+            }
+          }
         }
         NavigationLink(value: Screen.importTracks) {
           Label(L("bookmarks_import"), systemImage: "square.and.arrow.down")
@@ -59,6 +72,9 @@ struct SettingsScreen: View {
       }
     }
     .navigationTitle(L("settings"))
+    .task(id: [downloader.states.count, library.maps.count, model.terrainChanges]) {
+      hasUpdates = await !app.mapUpdates().isEmpty
+    }
   }
 }
 

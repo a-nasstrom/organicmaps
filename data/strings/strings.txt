@@ -9056,7 +9056,7 @@ zh-Hant = 再次長按地圖即可查看介面
 
 [downloader_update_all_button]
 comment = Update all button text
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Update All
 af = Werk alles by
 ar = تحديث الكل
@@ -18202,7 +18202,7 @@ zh-Hans = 所有对地图的修改都将与地图一起被删除。
 zh-Hant = 所有對地圖的修改都將與地圖一起被刪除。
 
 [downloader_update_maps]
-tags = android-app,android-libs-routing,apple-maps
+tags = android-app,android-libs-routing,apple-maps,apple-watch
 en = Update Maps
 af = Werk kaarte by
 ar = تحديث الخرائط

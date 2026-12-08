@@ -16,12 +16,13 @@ It runs without the phone once maps are on the watch.
     cuisine, wheelchair, Wi-Fi, ATM, level, operator, its OpenStreetMap and Wikipedia descriptions,
     its coordinates (a tap changes their format) and sharing it (`PlaceScreen.swift`).
   - Menu: map styles and layers (the outdoors style, the hiking and cycling routes, the terrain:
-    contour lines and hill shading, its files downloaded per map); bookmarks and tracks from the
+    contour lines and hill shading, its files downloaded with the maps); bookmarks and tracks from the
     iPhone and My Places of the watch, shown or hidden per list, a route to a bookmark, guidance along
     a track; trails nearby with their elevation profile, to view or follow; record a track; workouts;
     share my location; settings; stop navigation or the recording. Set up once, in the settings:
-    download maps (near me, search, the countries tree, or from the iPhone; swipe to delete, update
-    when outdated) and import of bookmarks and tracks (the lists of the iPhone, where GPX and KML
+    download maps (near me, search, the countries tree, or from the iPhone; swipe to delete; as the
+    phone, each with its terrain, and "Update All" with its size for the outdated maps and the missing
+    or older terrain, marked by a dot in the settings) and import of bookmarks and tracks (the lists of the iPhone, where GPX and KML
     files are opened).
   - Settings, those of the phone that apply on the watch: appearance (light, dark, automatic by the
     sun), units, zoom buttons, 3D buildings, where bookmark names go, a large font, transliteration,

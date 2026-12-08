@@ -124,6 +124,11 @@ final class AppModel: ObservableObject {
         self?.pendingMaps.remove(id)
         self?.library.reloadMaps()
       }
+      // The phone sends the map; its terrain comes from the servers, as with a map downloaded here.
+      Task { [weak self] in
+        guard let self else { return }
+        await downloader.download(terrain: missingTerrain(of: [id]))
+      }
     }
     phone.onBookmarksReceived = { [weak self] bookmarks in
       self?.pendingCollections.remove(bookmarks.categoryId)
@@ -198,10 +203,36 @@ final class AppModel: ObservableObject {
       downloader.download(worldCoasts)
     }
     downloader.download(node.nodeId)
-    // As the phone, the terrain comes with the map; only when it is shown, to save the watch's storage.
-    if map.showsTerrain {
-      Task { await downloader.download(terrain: missingTerrain(of: [node.nodeId])) }
+    // As the phone, the terrain comes with the map.
+    Task { await downloader.download(terrain: missingTerrain(of: [node.nodeId])) }
+  }
+
+  /// What the phone's "Update All" downloads: the maps older than the downloadable ones and the terrain of
+  /// the maps that is missing or older, not being downloaded already.
+  struct MapUpdates {
+    var maps: [String] = []
+    var terrain: [WatchTerrainBlock] = []
+    var sizeBytes: Int64 = 0
+
+    var isEmpty: Bool { maps.isEmpty && terrain.isEmpty }
+  }
+
+  func mapUpdates() async -> MapUpdates {
+    var updates = MapUpdates()
+    for map in library.maps where isOutdated(map.id) && downloader.states[map.id] == nil {
+      updates.maps.append(map.id)
+      updates.sizeBytes += await downloader.map(id: map.id)?.sizeBytes ?? 0
     }
+    updates.terrain = await missingTerrain(of: library.maps.map(\.id)).filter {
+      downloader.states[MapDownloader.terrainId($0)] == nil
+    }
+    updates.sizeBytes += updates.terrain.reduce(0) { $0 + $1.sizeBytes }
+    return updates
+  }
+
+  func update(_ updates: MapUpdates) {
+    updates.maps.forEach { downloader.download($0) }
+    downloader.download(terrain: updates.terrain)
   }
 
   /// The terrain blocks of the maps that are not on the watch.
@@ -209,18 +240,6 @@ final class AppModel: ObservableObject {
     await downloader.terrainBlocks(of: mapIds).filter {
       !FileManager.default.fileExists(atPath: WatchLibrary.terrainDirectory.appendingPathComponent($0.localPath).path)
     }
-  }
-
-  /// The maps on the watch with terrain to download, each with its missing blocks.
-  func mapsMissingTerrain() async -> [(map: WatchLibrary.LocalMap, blocks: [WatchTerrainBlock])] {
-    var result = [(map: WatchLibrary.LocalMap, blocks: [WatchTerrainBlock])]()
-    for map in library.maps {
-      let blocks = await missingTerrain(of: [map.id])
-      if !blocks.isEmpty {
-        result.append((map, blocks))
-      }
-    }
-    return result
   }
 
   /// A map on the watch older than the downloadable one.

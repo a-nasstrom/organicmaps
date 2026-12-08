@@ -73,8 +73,8 @@ struct LayersScreen: View {
   @EnvironmentObject private var model: MapModel
   @EnvironmentObject private var library: WatchLibrary
   @EnvironmentObject private var downloader: MapDownloader
-  /// Maps on the watch with terrain to download.
-  @State private var missingTerrain = [(map: WatchLibrary.LocalMap, blocks: [WatchTerrainBlock])]()
+  /// Terrain the maps on the watch lack, downloaded with their update.
+  @State private var updates = AppModel.MapUpdates()
 
   var body: some View {
     List {
@@ -84,47 +84,31 @@ struct LayersScreen: View {
         Toggle(L("button_layer_cycling"), isOn: $model.showsCyclingTrails)
         Toggle(L("watch_terrain"), isOn: $model.showsTerrain)
         if model.showsTerrain {
-          TerrainDownload(missing: missingTerrain)
+          TerrainProgress(missing: !updates.terrain.isEmpty)
         }
       }
     }
     .navigationTitle(L("layers_title"))
     .task(id: [model.showsTerrain ? 1 : 0, downloader.states.count, library.maps.count, model.terrainChanges]) {
-      missingTerrain = model.showsTerrain ? await app.mapsMissingTerrain() : []
+      updates = model.showsTerrain ? await app.mapUpdates() : AppModel.MapUpdates()
     }
   }
 }
 
-/// The terrain of the maps on the watch: being downloaded, or a button per map to download it, as the
-/// watch's storage may not take it for every map.
-private struct TerrainDownload: View {
-  let missing: [(map: WatchLibrary.LocalMap, blocks: [WatchTerrainBlock])]
+/// The terrain being downloaded with the maps, as on the phone; when some is missing, the maps to update.
+private struct TerrainProgress: View {
+  let missing: Bool
   @EnvironmentObject private var library: WatchLibrary
   @EnvironmentObject private var downloader: MapDownloader
 
   var body: some View {
     let downloading = downloader.states.keys.filter { $0.hasPrefix(MapDownloader.terrainPrefix) }.sorted()
-    Group {
-      ForEach(downloading, id: \.self) { id in
-        DownloadingRow(id: id, name: library.name(of: id))
-      }
-      if downloading.isEmpty {
-        ForEach(missing, id: \.map.id) { map, blocks in
-          Button {
-            downloader.download(terrain: blocks)
-          } label: {
-            HStack {
-              VStack(alignment: .leading) {
-                Text(map.name)
-                Text(blocks.reduce(0) { $0 + $1.sizeBytes }.formatted(.byteCount(style: .file)))
-                  .font(.footnote)
-                  .foregroundStyle(.secondary)
-              }
-              Spacer()
-              Image(systemName: "arrow.down.circle")
-            }
-          }
-        }
+    ForEach(downloading, id: \.self) { id in
+      DownloadingRow(id: id, name: library.name(of: id))
+    }
+    if downloading.isEmpty, missing {
+      NavigationLink(value: Screen.maps) {
+        Label(L("downloader_update_maps"), systemImage: "arrow.triangle.2.circlepath")
       }
     }
   }
@@ -144,9 +128,31 @@ struct MapsScreen: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var library: WatchLibrary
   @EnvironmentObject private var downloader: MapDownloader
+  @EnvironmentObject private var model: MapModel
+  @State private var updates = AppModel.MapUpdates()
 
   var body: some View {
     List {
+      // As the phone's downloader: the outdated maps and the missing terrain at once, with their size.
+      if !updates.isEmpty {
+        Section {
+          Button {
+            app.update(updates)
+          } label: {
+            HStack {
+              VStack(alignment: .leading) {
+                Text(L("downloader_update_all_button"))
+                Text(updates.sizeBytes.formatted(.byteCount(style: .file)))
+                  .font(.footnote)
+                  .foregroundStyle(.secondary)
+              }
+              Spacer()
+              Image(systemName: "arrow.triangle.2.circlepath")
+            }
+          }
+          .tint(.green)
+        }
+      }
       if !downloader.states.isEmpty {
         Section(L("downloader_downloading")) {
           ForEach(downloader.states.keys.sorted(), id: \.self) { id in
@@ -195,6 +201,9 @@ struct MapsScreen: View {
       }
     }
     .navigationTitle(L("watch_maps"))
+    .task(id: [downloader.states.count, library.maps.count, model.terrainChanges, app.mapVersions.count]) {
+      updates = await app.mapUpdates()
+    }
   }
 }
 
