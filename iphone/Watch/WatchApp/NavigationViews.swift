@@ -464,26 +464,14 @@ struct ElevationView: View {
       Point(id: index, distance: pair.0.doubleValue, altitude: pair.1.doubleValue)
     }
     VStack(alignment: .leading, spacing: 6) {
-      if let shown = selection ?? markDistance, let altitude = Self.altitude(at: shown, of: points) {
-        HStack(spacing: 4) {
-          Image(systemName: selection == nil ? "mappin" : "hand.point.up.left.fill")
-          Text("\(WatchDistance(value: shown, unit: .meters).formatted) · \(Measurement.altitude(Int(altitude.rounded())))")
-        }
-        .font(.caption2)
-        .foregroundStyle(selection == nil ? .orange : .primary)
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
-        // From the mark to the chosen point: how far and how high, as to a summit ahead.
-        if let selection, let mark = markDistance, let from = Self.altitude(at: mark, of: points),
-           let to = Self.altitude(at: selection, of: points) {
-          let climb = Int((to - from).rounded())
-          Text("↔ \(WatchDistance(value: abs(selection - mark), unit: .meters).formatted) · \(climb >= 0 ? "↗" : "↘") \(Measurement.altitude(abs(climb)))")
-            .font(.caption2)
-            .foregroundStyle(.orange)
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-        }
+      // Two lines always kept, so that the chart does not move on a tap. Their dots are the chart's: the
+      // orange one the user's place on it (or the trail's tapped point), the white one the tapped point of
+      // the chart with how far and how high it is from the orange one.
+      VStack(alignment: .leading, spacing: 2) {
+        infoLine(first(points), dot: true)
+        infoLine(second(points), dot: false)
       }
+      .font(.caption2)
       chart(points)
       Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 2) {
         GridRow {
@@ -496,6 +484,36 @@ struct ElevationView: View {
         }
       }
     }
+  }
+
+  private func first(_ points: [Point]) -> (Color, String)? {
+    if let selection, let altitude = Self.altitude(at: selection, of: points) {
+      return (.white, "\(WatchDistance(value: selection, unit: .meters).formatted) · \(Measurement.altitude(Int(altitude.rounded())))")
+    }
+    if let mark = markDistance, let altitude = Self.altitude(at: mark, of: points) {
+      return (.orange, "\(WatchDistance(value: mark, unit: .meters).formatted) · \(Measurement.altitude(Int(altitude.rounded())))")
+    }
+    return nil
+  }
+
+  /// From the orange point to the white one: how far and how high, as to a summit ahead.
+  private func second(_ points: [Point]) -> (Color, String)? {
+    guard let selection, let mark = markDistance, let from = Self.altitude(at: mark, of: points),
+          let to = Self.altitude(at: selection, of: points) else { return nil }
+    let climb = Int((to - from).rounded())
+    return (.orange, "↔ \(WatchDistance(value: abs(selection - mark), unit: .meters).formatted) · \(climb >= 0 ? "↗" : "↘") \(Measurement.altitude(abs(climb)))")
+  }
+
+  private func infoLine(_ line: (Color, String)?, dot: Bool) -> some View {
+    HStack(spacing: 4) {
+      Circle()
+        .fill(dot ? line?.0 ?? .clear : .clear)
+        .frame(width: 7, height: 7)
+      Text(line?.1 ?? " ")
+        .foregroundStyle(line?.0 == .orange ? .orange : .primary)
+    }
+    .lineLimit(1)
+    .minimumScaleFactor(0.7)
   }
 
   private var markDistance: Double? {
