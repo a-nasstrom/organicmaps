@@ -3,3 +3,4 @@
 #import "MWMWatchRouter.h"
 #import "MWMWatchPlaceInfo.h"
 #import "MWMWatchSearch.h"
+#import "MWMWatchPower.h"

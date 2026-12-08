@@ -6,6 +6,8 @@ func L(_ key: String) -> String {
 
 struct RootScreen: View {
   @EnvironmentObject private var app: AppModel
+  @Environment(\.scenePhase) private var scenePhase
+  @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
   var body: some View {
     NavigationStack(path: $app.path) {
@@ -37,6 +39,17 @@ struct RootScreen: View {
           }
         }
     }
+    // The sensors and the frames follow what the user sees.
+    .onChange(of: scenePhase, initial: true) { updateScreen() }
+    .onChange(of: isLuminanceReduced) { updateScreen() }
+    .onChange(of: app.path.isEmpty && app.selection == nil, initial: true) { _, isShown in
+      app.map.setMapShown(isShown)
+    }
+  }
+
+  private func updateScreen() {
+    let isShown = scenePhase != .background
+    app.map.setScreen(isVisible: isShown && !isLuminanceReduced, isAlwaysOn: isShown && isLuminanceReduced)
   }
 }
 
@@ -119,14 +132,6 @@ struct MapScreen: View {
       // The card offers the map here; without it, where to get maps.
       if !model.hasMaps, app.missingMap == nil {
         NoMapsHint()
-      }
-    }
-    // Dimmer with the wrist down, as the watch's apps: the turn and what is left stay readable.
-    .overlay {
-      if isLuminanceReduced {
-        Color.black.opacity(0.35)
-          .ignoresSafeArea()
-          .allowsHitTesting(false)
       }
     }
     .overlay(alignment: .trailing) {

@@ -24,6 +24,8 @@
 	<string>Organic Maps runs navigation as a workout to keep guiding you with the screen off.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Organic Maps saves your navigation as a workout in Health.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Organic Maps pauses precise GPS while you rest on the way, to save the battery.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Organic Maps shows your position on the map.</string>
 	<key>UIBackgroundModes</key>

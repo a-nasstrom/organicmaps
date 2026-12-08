@@ -216,6 +216,11 @@ final class AppModel: ObservableObject {
       catalogVersion = await downloader.dataVersion
     }
     map.onLocation = { [weak self] location in self?.navigator.update(location) }
+    navigator.$activity
+      .map { $0 != nil }
+      .removeDuplicates()
+      .sink { [weak self] isActive in self?.map.setActive(isActive) }
+      .store(in: &subscriptions)
     navigator.$phase
       .sink { [weak self] phase in
         if phase != .building {

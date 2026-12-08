@@ -116,6 +116,9 @@ NS_SWIFT_SENDABLE
 + (void)setImperialUnits:(BOOL)imperial;
 
 - (void)setStyleOutdoors:(BOOL)outdoors dark:(BOOL)dark NS_SWIFT_NAME(setStyle(outdoors:dark:));
+/// Frames for Always On: the map dimmed on black under the way and the position, without its labels, and
+/// no tiles rendered for them.
+- (void)setDimmed:(BOOL)dimmed;
 /// Whether the sun is down there now, for the automatic dark style.
 + (BOOL)isNightAt:(CLLocationCoordinate2D)coordinate NS_SWIFT_NAME(isNight(at:));
 

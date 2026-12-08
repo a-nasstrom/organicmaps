@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		FEAE813CEE30ED758C39897F /* MWMWatchPower.mm in Sources */ = {isa = PBXBuildFile; fileRef = F105A83D0F1BFD4D84310FB5 /* MWMWatchPower.mm */; };
+		7415B0C3928507E4CDD96532 /* power_policy.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0FAB48A74195C9CE88C7ADDD /* power_policy.cpp */; };
 		99979895B8CB48856A2E8C4C /* route_generator.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5E3BC3D97DBBB1066C5E7B8A /* route_generator.cpp */; };
 		3277A6E330185BE1474C66DA /* LoopScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C864B67ECC16931A6941EB37 /* LoopScreen.swift */; };
 		C661E255A3C706525DFDEEC9 /* categories_cuisines.txt in Resources */ = {isa = PBXBuildFile; fileRef = EC9D34F0C70204B7DFCE96C7 /* categories_cuisines.txt */; };
@@ -443,6 +445,10 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		0AB59282F233D9A5E5A36441 /* MWMWatchPower.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MWMWatchPower.h; sourceTree = "<group>"; };
+		F105A83D0F1BFD4D84310FB5 /* MWMWatchPower.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MWMWatchPower.mm; sourceTree = "<group>"; };
+		24395A69237DB0CA74B78FCC /* power_policy.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = power_policy.hpp; path = ../../libs/wearable/power_policy.hpp; sourceTree = "<group>"; };
+		0FAB48A74195C9CE88C7ADDD /* power_policy.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = power_policy.cpp; path = ../../libs/wearable/power_policy.cpp; sourceTree = "<group>"; };
 		BF76EBDABB83CDA69BAD781F /* route_generator.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = route_generator.hpp; path = ../../libs/wearable/route_generator.hpp; sourceTree = "<group>"; };
 		5E3BC3D97DBBB1066C5E7B8A /* route_generator.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = route_generator.cpp; path = ../../libs/wearable/route_generator.cpp; sourceTree = "<group>"; };
 		C864B67ECC16931A6941EB37 /* LoopScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopScreen.swift; sourceTree = "<group>"; };
@@ -794,9 +800,11 @@
 				8FC8B0C1AA82AC9ABF5EF37B /* MWMWatchRouter.mm */,
 				E24A027CD4DA1A9255340835 /* MWMWatchPlaceInfo.h */,
 				39A0C1016BC37438F1D2FE09 /* MWMWatchSearch.h */,
+				0AB59282F233D9A5E5A36441 /* MWMWatchPower.h */,
 				0DCC0192CB72120E70C72E2A /* MWMWatchPlaceInfo+Core.h */,
 				43B5BE7CCD480D93FB6E80D2 /* MWMWatchPlaceInfo.mm */,
 				2F77D749C539CDD777AE5E34 /* MWMWatchSearch.mm */,
+				F105A83D0F1BFD4D84310FB5 /* MWMWatchPower.mm */,
 				7806F138C2948A0029C2B243 /* WatchCanvas.hpp */,
 				D56DEEFBAFDC9E9BC5D8D28F /* WatchCanvas.mm */,
 			);
@@ -826,9 +834,11 @@
 				4DF8998B3EFE4DFEF329B792 /* place_info.hpp */,
 				BF76EBDABB83CDA69BAD781F /* route_generator.hpp */,
 				9437C903250B8D046ABFFE83 /* place_search.hpp */,
+				24395A69237DB0CA74B78FCC /* power_policy.hpp */,
 				018D31D59CA7800614A59DA5 /* place_info.cpp */,
 				5E3BC3D97DBBB1066C5E7B8A /* route_generator.cpp */,
 				94186E51DFB26BFA9E3F5175 /* place_search.cpp */,
+				0FAB48A74195C9CE88C7ADDD /* power_policy.cpp */,
 				292754263EABDA1F8BED1DBE /* workout_energy.cpp */,
 				FA3F6E69BE125C092FC3A1E3 /* workout_energy.hpp */,
 				B10864BBBAB26EEA667632BE /* ui2oh.cpp */,
@@ -1514,9 +1524,11 @@
 				18A214B6610EF6DC912A6283 /* elevation_profile.cpp in Sources */,
 				F41A5EBE1BB1EFC736B55ED0 /* MWMWatchPlaceInfo.mm in Sources */,
 				790F319F21FA92EE726F288C /* MWMWatchSearch.mm in Sources */,
+				FEAE813CEE30ED758C39897F /* MWMWatchPower.mm in Sources */,
 				6159A645C94657FA70912072 /* place_info.cpp in Sources */,
 				99979895B8CB48856A2E8C4C /* route_generator.cpp in Sources */,
 				B5E3ACE2E249774694E25259 /* place_search.cpp in Sources */,
+				7415B0C3928507E4CDD96532 /* power_policy.cpp in Sources */,
 				50ECE37C7D19B8A1979BA2CD /* workout_energy.cpp in Sources */,
 				38498069F294DA52F2581563 /* ui2oh.cpp in Sources */,
 				5928095C277EA170EBFBFD33 /* opening_hours_ui.cpp in Sources */,

@@ -33,6 +33,10 @@ cpu_render::ColorArgb constexpr kDefaultBackground = 0xFFEEEEEE;
 cpu_render::ColorArgb constexpr kMyPositionColor = 0xFF1E96F0;
 cpu_render::ColorArgb constexpr kMyPositionAccuracyColor = 0x261E96F0;
 CGFloat constexpr kMyPositionRadius = 6;  // points
+// The map under the way and the position with the wrist down. Apple asks for few lit pixels in Always On:
+// the light map is dimmed more than the dark one.
+CGFloat constexpr kDimmedLightAlpha = 0.25;
+CGFloat constexpr kDimmedDarkAlpha = 0.5;
 
 CGImageRef CreateSymbolsAtlasImage() CF_RETURNS_RETAINED
 {
@@ -169,6 +173,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   wearable::Viewport _lastViewport;
   CGFloat _centerOffsetPx;
   BOOL _myPositionVisible;
+  BOOL _dimmed;
 }
 
 + (double)minZoom
@@ -380,6 +385,11 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   wearable::WearableFramework::SetImperialUnits(imperial);
 }
 
+- (void)setDimmed:(BOOL)dimmed
+{
+  _dimmed = dimmed;
+}
+
 - (void)setStyleOutdoors:(BOOL)outdoors dark:(BOOL)dark
 {
   MapStyle const style = outdoors ? (dark ? MapStyleOutdoorsDark : MapStyleOutdoorsLight)
@@ -505,7 +515,10 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   auto const tiles = _framework->GetVisibleTiles(viewport);
 
   CGContextRef const context = watch::CreateFlippedContext(viewport.m_widthPx, viewport.m_heightPx);
-  watch::SetFillColor(context, _background);
+  if (_dimmed)
+    CGContextSetRGBFillColor(context, 0, 0, 0, 1);
+  else
+    watch::SetFillColor(context, _background);
   CGContextFillRect(context, CGRectMake(0, 0, sizePx.width, sizePx.height));
   CGContextSetInterpolationQuality(context, kCGInterpolationMedium);
 
@@ -516,6 +529,11 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   CGContextTranslateCTM(context, space.m_anchor.x, space.m_anchor.y);
   CGContextRotateCTM(context, -space.m_heading);
   CGContextTranslateCTM(context, -screenCenter.x, -screenCenter.y);
+  if (_dimmed)
+  {
+    bool const isDark = MapStyleIsDark(_framework->GetStyle());
+    CGContextSetAlpha(context, isDark ? kDimmedDarkAlpha : kDimmedLightAlpha);
+  }
   _pendingTiles.clear();
   for (auto const & tile : tiles)
   {
@@ -526,7 +544,9 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
     CGImageRef const image = [self tileImage:tile.m_key];
     if (!image)
     {
-      _pendingTiles.push_back(tile.m_key);
+      // Not rendered with the wrist down: the tiles around stand in until the screen is bright again.
+      if (!_dimmed)
+        _pendingTiles.push_back(tile.m_key);
       [self drawFallbackOf:tile.m_key inRect:rect context:context];
       continue;
     }
@@ -543,7 +563,9 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 
   wearable::UserFrame const user = _framework->GetUserFrame(viewport);
   watch::DrawUserFrame(context, user);
-  auto placed = _framework->PlaceOverlays(viewport, tiles, _measurer, user.m_labels);
+  // Dimmed, only the user's marks keep their icons: the map's labels are what lights most pixels.
+  auto placed = _framework->PlaceOverlays(viewport, _dimmed ? std::vector<wearable::VisibleTile>{} : tiles, _measurer,
+                                          user.m_labels);
   watch::DrawOverlays(context, placed, *_symbols);
   // What a tap may select: what this frame shows.
   _lastTargets = std::move(placed.m_targets);

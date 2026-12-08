@@ -1,5 +1,6 @@
 import Combine
 import CoreLocation
+import CoreMotion
 import os
 import SwiftUI
 import WatchKit
@@ -198,6 +199,18 @@ final class MapModel: NSObject, ObservableObject {
   private var isRendering = false
   private var needsRender = false
   private let locationManager = CLLocationManager()
+  fileprivate let power = WatchPower()
+  fileprivate let motion = CMMotionActivityManager()
+  fileprivate var powerState = WatchPowerState(isVisible: true, isAlwaysOn: false, isMapShown: true, isActive: false,
+                                               isStationary: false, isLowPower: false, thermal: .nominal)
+  fileprivate var powerPlan = WatchPowerPlan()
+  fileprivate var isLocationRunning = false
+  fileprivate var isHeadingRunning = false
+  fileprivate var isMotionRunning = false
+  fileprivate var restCheck: Task<Void, Never>?
+  private var lastFrameTime: TimeInterval = 0
+  private var delayedRender: Task<Void, Never>?
+  private var subscriptions = Set<AnyCancellable>()
   private let logger = Logger(subsystem: "app.organicmaps.watch", category: "map")
 
   override init() {
@@ -224,14 +237,16 @@ final class MapModel: NSObject, ObservableObject {
     MWMWatchMap.setImperialUnits(imperialUnits)
 
     locationManager.delegate = self
-    locationManager.desiredAccuracy = kCLLocationAccuracyBest
-    // Positions go on with the screen off while navigation runs as a workout.
-    locationManager.allowsBackgroundLocationUpdates = true
+    // On foot or on a bike, also when only looking at the map.
+    locationManager.activityType = .fitness
     locationManager.requestWhenInUseAuthorization()
-    locationManager.startUpdatingLocation()
-    if CLLocationManager.headingAvailable() {
-      locationManager.startUpdatingHeading()
+    for name in [Notification.Name.NSProcessInfoPowerStateDidChange, ProcessInfo.thermalStateDidChangeNotification] {
+      NotificationCenter.default.publisher(for: name)
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] _ in self?.updatePower() }
+        .store(in: &subscriptions)
     }
+    updatePower()
 
     let scale = scale
     let language = Locale.current.language.languageCode?.identifier ?? "en"
@@ -663,11 +678,25 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   private func requestRender() {
-    guard map != nil, sizePx.width > 0 else { return }
+    guard map != nil, sizePx.width > 0, powerPlan.drawsMap else { return }
     if isRendering {
       needsRender = true
       return
     }
+    let now = ProcessInfo.processInfo.systemUptime
+    let wait = lastFrameTime + powerPlan.minFrameIntervalSeconds - now
+    if wait > 0 {
+      // The changes until then go into one frame.
+      if delayedRender == nil {
+        delayedRender = Task { @MainActor [weak self] in
+          try? await Task.sleep(for: .seconds(wait))
+          self?.delayedRender = nil
+          self?.requestRender()
+        }
+      }
+      return
+    }
+    lastFrameTime = now
     isRendering = true
     let center = center, zoom = zoom, sizePx = sizePx, location = myLocation, core = core, bearing = bearing
     let view = navigationView
@@ -710,6 +739,16 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   private func didUpdate(_ location: CLLocation) {
+    if isMotionRunning {
+      power.position(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude,
+                     accuracy: location.horizontalAccuracy, time: ProcessInfo.processInfo.systemUptime)
+      if powerState.isStationary {
+        // Coarse positions on a rest only tell when the user leaves: they would move the arrow and the
+        // guidance off the way.
+        checkRest()
+        return
+      }
+    }
     let isFirst = myLocation == nil
     myLocation = location
     updateMapHeading()
@@ -735,6 +774,123 @@ final class MapModel: NSObject, ObservableObject {
   }
 }
 
+// MARK: - Power
+
+/// The sensors and the frames follow what the user sees and does (WatchPower): no positions with the wrist
+/// down unless guiding or recording, no compass off the map, a dimmed frame once a second in Always On, the
+/// precise positions paused on a rest.
+extension MapModel {
+  /// The screen is bright, dimmed with the wrist down (Always On), or the app is in the background.
+  func setScreen(isVisible: Bool, isAlwaysOn: Bool) {
+    guard powerState.isVisible != isVisible || powerState.isAlwaysOn != isAlwaysOn else { return }
+    powerState.isVisible = isVisible
+    powerState.isAlwaysOn = isAlwaysOn
+    updatePower()
+  }
+
+  /// The map is on screen, not a list or a card over it.
+  func setMapShown(_ isShown: Bool) {
+    guard powerState.isMapShown != isShown else { return }
+    powerState.isMapShown = isShown
+    updatePower()
+  }
+
+  /// A navigation or a track recording runs: it needs every position, also with the screen off.
+  func setActive(_ isActive: Bool) {
+    guard powerState.isActive != isActive else { return }
+    powerState.isActive = isActive
+    updatePower()
+  }
+
+  private func updatePower() {
+    powerState.isLowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+    powerState.thermal = WatchThermal(rawValue: ProcessInfo.processInfo.thermalState.rawValue) ?? .nominal
+    updateMotion()
+    powerState.isStationary = isMotionRunning && power.isStationary
+    let old = powerPlan
+    let plan = WatchPower.plan(for: powerState)
+    powerPlan = plan
+
+    locationManager.allowsBackgroundLocationUpdates = plan.backgroundLocation
+    if plan.location == .off {
+      if isLocationRunning {
+        locationManager.stopUpdatingLocation()
+        isLocationRunning = false
+      }
+    } else {
+      locationManager.desiredAccuracy = switch plan.location {
+      case .coarse: kCLLocationAccuracyHundredMeters
+      case .browse: kCLLocationAccuracyNearestTenMeters
+      default: kCLLocationAccuracyBest
+      }
+      locationManager.distanceFilter = plan.distanceFilterMeters > 0 ? plan.distanceFilterMeters : kCLDistanceFilterNone
+      if !isLocationRunning {
+        locationManager.startUpdatingLocation()
+        isLocationRunning = true
+      }
+    }
+
+    if plan.compass, CLLocationManager.headingAvailable() {
+      locationManager.headingFilter = plan.headingFilterDegrees
+      if !isHeadingRunning {
+        locationManager.startUpdatingHeading()
+        isHeadingRunning = true
+      }
+    } else if isHeadingRunning {
+      locationManager.stopUpdatingHeading()
+      isHeadingRunning = false
+      // An old direction would point wrong: the arrow follows the course, or becomes a dot.
+      heading = nil
+    }
+
+    let dimmed = !plan.drawsLabels
+    if dimmed != (!old.drawsLabels) || plan.drawsMap != old.drawsMap {
+      let core = core
+      queue.async { core.map?.setDimmed(dimmed) }
+    }
+    if plan.drawsMap, !old.drawsMap || plan.drawsLabels != old.drawsLabels || plan.compass != old.compass {
+      requestRender()
+    }
+  }
+
+  /// The motion coprocessor tells a rest cheaply; only while guiding or recording.
+  private func updateMotion() {
+    let wants = powerState.isActive && CMMotionActivityManager.isActivityAvailable()
+      && ![.denied, .restricted].contains(CMMotionActivityManager.authorizationStatus())
+    if wants, !isMotionRunning {
+      isMotionRunning = true
+      motion.startActivityUpdates(to: .main) { [weak self] activity in
+        guard let self, let activity, activity.confidence != .low else { return }
+        let isMoving = activity.walking || activity.running || activity.cycling || activity.automotive
+        power.motion(isStill: activity.stationary && !isMoving, time: ProcessInfo.processInfo.systemUptime)
+        checkRest()
+      }
+      // Positions stop coming to a user standing still: the time goes on without them.
+      restCheck = Task { @MainActor [weak self] in
+        while !Task.isCancelled {
+          try? await Task.sleep(for: .seconds(15))
+          guard let self else { return }
+          power.tick(ProcessInfo.processInfo.systemUptime)
+          checkRest()
+        }
+      }
+    } else if !wants, isMotionRunning {
+      isMotionRunning = false
+      motion.stopActivityUpdates()
+      restCheck?.cancel()
+      restCheck = nil
+      power.reset()
+    }
+  }
+
+  private func checkRest() {
+    if power.isStationary != powerState.isStationary {
+      logger.info("Rest: \(self.power.isStationary)")
+      updatePower()
+    }
+  }
+}
+
 extension MapModel: CLLocationManagerDelegate {
   nonisolated func locationManager(_: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
     guard let location = locations.last, location.horizontalAccuracy >= 0 else { return }
@@ -745,11 +901,7 @@ extension MapModel: CLLocationManagerDelegate {
     guard newHeading.headingAccuracy >= 0 else { return }
     let heading = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
     Task { @MainActor in
-      // Redraws only for a turn of a few degrees.
-      let minChange = 3.0
-      if let old = self.heading, abs(old - heading) < minChange {
-        return
-      }
+      guard self.isHeadingRunning else { return }
       self.heading = heading
       self.updateMapHeading()
       self.requestRender()
