@@ -22,13 +22,12 @@ It runs without the phone once maps are on the watch.
     the map or by the search: "Route to" then adds each after the finish. The route's points are
     lettered: A the start, B, C and on the stops; a tap on one, the finish too, offers to remove it. The
     start button shows the way of travel (a walker, a bike, a car) in green. Found places closed now
-    are marked so. A tap on
-    the card opens the place: whether it is open now, "Details" with the week of its hours, its phone to call,
+    are marked so. A tap on the card opens the place: whether it is open now, "Details" with the week of its hours, its phone to call,
     cuisine, wheelchair, Wi-Fi, ATM, level, operator, its OpenStreetMap and Wikipedia descriptions,
     its coordinates (a tap changes their format) and sharing it (`PlaceScreen.swift`).
   - Menu: map styles and layers, the phone's five (the outdoors style, the terrain, the hiking and
-    cycling routes, the subway; the terrain:
-    contour lines and hill shading, its files downloaded with the maps); search over the maps on the
+    cycling routes, the subway; the terrain: contour lines and hill shading, its files downloaded with
+    the maps); search over the maps on the
     watch, as the phone's: a query typed or dictated, the last ones, and the phone's categories; a found
     place opens its card on the map, to plan the route from or to it (`SearchScreen.swift`); bookmarks
     and tracks from the
