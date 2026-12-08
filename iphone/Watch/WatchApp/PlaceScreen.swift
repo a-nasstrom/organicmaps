@@ -103,15 +103,10 @@ struct PlaceScreen: View {
         app.selection = nil
         app.route(from: title, latitude: latitude, longitude: longitude)
       }
-      if navigator.phase == .navigating, navigator.canAddStop {
+      if navigator.canAddStop {
         actionButton(L("placepage_add_stop"), .addPoint) {
           app.selection = nil
           app.addStop(name: title, latitude: latitude, longitude: longitude)
-        }
-      } else if navigator.canAppendDestination {
-        actionButton(L("route_add_destination"), .addPoint) {
-          app.selection = nil
-          app.appendDestination(name: title, latitude: latitude, longitude: longitude)
         }
       } else {
         actionButton(L(isSaved ? "delete" : "save"), isSaved ? .saved : .save) {
@@ -122,29 +117,29 @@ struct PlaceScreen: View {
           }
         }
       }
-      actionButton(L("p2p_to_here"), .finish, tint: .blue) {
+      actionButton(L(navigator.isAppending ? "route_add_destination" : "p2p_to_here"), .finish, tint: .blue) {
         app.selection = nil
-        app.route(to: title, latitude: latitude, longitude: longitude)
+        if navigator.isAppending, navigator.canAppendDestination {
+          app.appendDestination(name: title, latitude: latitude, longitude: longitude)
+        } else {
+          app.route(to: title, latitude: latitude, longitude: longitude)
+        }
       }
     }
   }
 
   private func actionButton(_ title: String, _ icon: RouteIcon, tint: Color = .primary,
                             action: @escaping () -> Void) -> some View {
+    // Icons only, as large as they fit: the captions made them small.
     Button(action: action) {
-      VStack(spacing: 2) {
-        icon.image(size: 22)
-        Text(title)
-          .font(.caption2)
-          .lineLimit(1)
-          .minimumScaleFactor(0.6)
-      }
-      .foregroundStyle(tint)
-      .padding(.horizontal, 2)
-      .frame(maxWidth: .infinity, minHeight: 46)
-      .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+      icon.image(size: 28)
+        .foregroundStyle(tint)
+        .padding(.horizontal, 2)
+        .frame(maxWidth: .infinity, minHeight: 46)
+        .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
     }
     .buttonStyle(.plain)
+    .accessibilityLabel(title)
   }
 
   /// The object's own height, the terrain's as on its card otherwise.
@@ -406,7 +401,8 @@ private struct ExpandableText: View {
 }
 
 /// The place selected on the map in a card over it, as the phone's place page preview: what it is, its
-/// height and how far it is; a tap opens its details. The buttons under it plan the route (PlaceButtons).
+/// height and how far it is; a tap opens its details, the cross closes it. The buttons under it plan the
+/// route (PlaceButtons).
 struct PlaceCard: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var model: MapModel
@@ -414,38 +410,61 @@ struct PlaceCard: View {
 
   var body: some View {
     if let place = app.selection {
-      Button {
-        app.placeDetails = place
-      } label: {
-        HStack(spacing: 6) {
-          if let point = place.routePoint {
-            // Its letter, as on the map.
-            Text(place.isStart ? "A" : navigator.stops.firstIndex(of: point).map(Navigator.letter(ofStop:)) ?? "")
-              .font(.footnote.weight(.bold))
-              .frame(width: 22, height: 22)
-              .background(place.isStart ? Color.blue : Color.orange, in: Circle())
-          }
-          VStack(alignment: .leading, spacing: 0) {
-            Text(app.selectionTitle)
-              .font(.footnote.weight(.semibold))
-            if let facts {
-              Text(facts)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+      HStack(spacing: 4) {
+        Button {
+          app.placeDetails = place
+        } label: {
+          HStack(spacing: 6) {
+            if place.routePoint != nil {
+              mark(of: place)
             }
+            VStack(alignment: .leading, spacing: 0) {
+              Text(app.selectionTitle)
+                .font(.footnote.weight(.semibold))
+              if let facts {
+                Text(facts)
+                  .font(.caption2)
+                  .foregroundStyle(.secondary)
+              }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
           }
-          .lineLimit(1)
-          .minimumScaleFactor(0.7)
-          Spacer(minLength: 0)
-          Image(systemName: "chevron.right")
-            .font(.caption2)
-            .foregroundStyle(.secondary)
+          .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        Button {
+          app.selection = nil
+        } label: {
+          Image(systemName: "xmark")
+            .font(.footnote.weight(.semibold))
+            .frame(width: 28, height: 28)
+            .background(.white.opacity(0.15), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L("close"))
       }
-      .buttonStyle(.plain)
-      .padding(.horizontal, 8)
+      .padding(.leading, 8)
+      .padding(.trailing, 4)
       .padding(.vertical, 4)
       .background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 12))
+    }
+  }
+
+  /// The point's mark, as on the map: the start's A, a stop's letter, the finish's flag.
+  @ViewBuilder
+  private func mark(of place: SelectedPlace) -> some View {
+    switch place.pointKind {
+    case .finish:
+      RouteIcon.finish.image(size: 20)
+    case .start, .stop:
+      let letter = place.pointKind == .start ? "A"
+        : place.routePoint.flatMap { navigator.stops.firstIndex(of: $0) }.map(Navigator.letter(ofStop:)) ?? ""
+      Text(letter)
+        .font(.footnote.weight(.bold))
+        .frame(width: 22, height: 22)
+        .background(place.pointKind == .start ? Color.blue : Color.orange, in: Circle())
     }
   }
 
@@ -465,8 +484,9 @@ struct PlaceCard: View {
   }
 }
 
-/// The phone's place page buttons under the card, in its order: "Route from", "Save" (or "Add destination"
-/// while planning, "Add stop" while navigating), "Route to"; "Remove stop" for a point of the route.
+/// The phone's place page buttons under the card, in its order: "Route from", "Save" ("Add stop" when there
+/// is a route), "Route to"; when the next points are added from the route's overview, "Route to" adds the
+/// next point after the finish. "Remove stop" for a point of the route.
 struct PlaceButtons: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
@@ -477,11 +497,6 @@ struct PlaceButtons: View {
       let title = app.selectionTitle
       let latitude = place.coordinate.latitude, longitude = place.coordinate.longitude
       if place.routePoint != nil {
-        Button(role: .cancel) {
-          app.selection = nil
-        } label: {
-          Image(systemName: "xmark")
-        }
         Spacer()
         Button(role: .destructive, action: app.removeSelectedRoutePoint) {
           RouteIcon.remove.image(size: 22)
@@ -491,24 +506,16 @@ struct PlaceButtons: View {
         Button {
           app.route(from: title, latitude: latitude, longitude: longitude)
         } label: {
-          RouteIcon.start.image(size: 22)
+          RouteIcon.start.image(size: 24)
         }
         .accessibilityLabel(L("p2p_from_here"))
-        // Navigating, a stop on the way to the finish; planning, the next point after it.
-        if navigator.phase == .navigating, navigator.canAddStop {
+        if navigator.canAddStop {
           Button {
             app.addStop(name: title, latitude: latitude, longitude: longitude)
           } label: {
             RouteIcon.addPoint.image(size: 22)
           }
           .accessibilityLabel(L("placepage_add_stop"))
-        } else if navigator.canAppendDestination {
-          Button {
-            app.appendDestination(name: title, latitude: latitude, longitude: longitude)
-          } label: {
-            RouteIcon.addPoint.image(size: 22)
-          }
-          .accessibilityLabel(L("route_add_destination"))
         } else {
           let isSaved = library.isSaved(latitude, longitude)
           Button {
@@ -523,20 +530,26 @@ struct PlaceButtons: View {
           .accessibilityLabel(L(isSaved ? "delete" : "save"))
         }
         Button {
-          app.route(to: title, latitude: latitude, longitude: longitude)
+          if navigator.isAppending, navigator.canAppendDestination {
+            app.appendDestination(name: title, latitude: latitude, longitude: longitude)
+          } else {
+            app.route(to: title, latitude: latitude, longitude: longitude)
+          }
         } label: {
           RouteIcon.finish.image(size: 24)
         }
         .tint(.blue)
-        .accessibilityLabel(L("p2p_to_here"))
+        .accessibilityLabel(L(navigator.isAppending ? "route_add_destination" : "p2p_to_here"))
       }
     }
   }
 }
 
 /// While one end of the route is chosen, the other is asked for, as the phone's planning shows its empty
-/// point: "From" or "To"; a tap on the map and "Route from" or "Route to" there.
+/// point: "From" or "To"; and the next point while they are added from the route's overview. The point is
+/// chosen on the map or found by the search; the cross ends it.
 struct RoutePointHint: View {
+  @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
 
   var body: some View {
@@ -548,12 +561,16 @@ struct RoutePointHint: View {
           .lineLimit(1)
           .minimumScaleFactor(0.7)
         Spacer(minLength: 0)
-        Button(action: navigator.cancel) {
-          Image(systemName: "xmark")
-            .font(.footnote.weight(.semibold))
-            .frame(width: 24, height: 24)
+        hintButton("magnifyingglass") { app.path = [.search] }
+          .accessibilityLabel(L("search"))
+        hintButton("xmark") {
+          if navigator.isAppending {
+            navigator.isAppending = false
+          } else {
+            navigator.cancel()
+          }
         }
-        .buttonStyle(.plain)
+        .accessibilityLabel(L("close"))
       }
       .padding(.horizontal, 10)
       .padding(.vertical, 6)
@@ -561,19 +578,30 @@ struct RoutePointHint: View {
     }
   }
 
+  private func hintButton(_ image: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Image(systemName: image)
+        .font(.footnote.weight(.semibold))
+        .frame(width: 26, height: 26)
+        .background(.white.opacity(0.15), in: Circle())
+    }
+    .buttonStyle(.plain)
+  }
+
   private var key: String? {
     if navigator.waitingDestination != nil {
       return "choose_start_location"
     }
-    if navigator.startPoint != nil, navigator.destination == nil, navigator.phase == .idle {
+    if navigator.isAppending || navigator.startPoint != nil && navigator.destination == nil && navigator.phase == .idle {
       return "choose_destination"
     }
     return nil
   }
 }
 
-/// The icons of the place buttons and the route's points: the start's green flag and the finish's checkered
-/// flag, as the phone marks the finish, the phone's point on the way and bin, the heart of a favorite place.
+/// The icons of the place buttons and the route's points: the phone's arrow from the point for the start,
+/// the checkered flag the phone marks the finish with, the phone's point on the way and bin, the heart of a
+/// favorite place.
 enum RouteIcon {
   case start
   case finish
@@ -585,17 +613,13 @@ enum RouteIcon {
   @ViewBuilder
   func image(size: CGFloat) -> some View {
     switch self {
-    case .start: Self.symbol("flag.fill", size: size * 0.85).foregroundStyle(.green)
+    case .start: Self.asset("ic_route_from", size: size)
     case .finish: Self.symbol("flag.checkered", size: size * 0.85)
     case .addPoint: Self.asset("ic_add_route_point", size: size)
     case .remove: Self.asset("ic_remove_route_point", size: size)
     case .save: Self.symbol("heart", size: size * 0.85)
     case .saved: Self.symbol("heart.fill", size: size * 0.85).foregroundStyle(.red)
     }
-  }
-
-  static func finish(size: CGFloat) -> some View {
-    RouteIcon.finish.image(size: size)
   }
 
   private static func symbol(_ name: String, size: CGFloat) -> some View {

@@ -1421,7 +1421,7 @@ zh-Hans = 位置设置
 zh-Hant = 位置設定
 
 [close]
-tags = android-app,android-libs-car,apple-maps,qt
+tags = android-app,android-libs-car,apple-maps,qt,apple-watch
 en = Close
 af = Sluit
 ar = إغلاق

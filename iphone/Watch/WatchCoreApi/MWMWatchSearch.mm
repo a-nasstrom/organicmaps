@@ -24,6 +24,7 @@ double constexpr kViewportMeters = 5000;
     _name = @(found.m_name.c_str());
     _type = @(found.m_type.c_str());
     _address = @(found.m_address.c_str());
+    _isClosed = found.m_isClosed;
     ms::LatLon const latLon = mercator::ToLatLon(found.m_point);
     _coordinate = CLLocationCoordinate2DMake(latLon.m_lat, latLon.m_lon);
     if (found.m_featureId.IsValid())

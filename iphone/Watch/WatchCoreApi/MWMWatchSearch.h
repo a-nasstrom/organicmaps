@@ -14,6 +14,8 @@ NS_SWIFT_SENDABLE
 /// Localized, as "Cafe"; empty for typed coordinates.
 @property(nonatomic, readonly) NSString * type;
 @property(nonatomic, readonly) NSString * address;
+/// Closed now by its opening hours; NO when open or unknown.
+@property(nonatomic, readonly) BOOL isClosed;
 @property(nonatomic, readonly) CLLocationCoordinate2D coordinate;
 /// The object of the map, for its place page; nil for typed coordinates.
 @property(nonatomic, readonly, nullable) MWMWatchPlace * place;

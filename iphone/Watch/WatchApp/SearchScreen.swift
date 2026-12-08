@@ -127,13 +127,21 @@ struct SearchResultsScreen: View {
           .foregroundStyle(.secondary)
           .lineLimit(2)
       }
-      if let location = model.myLocation {
-        let meters = location.distance(from: CLLocation(latitude: found.coordinate.latitude,
-                                                        longitude: found.coordinate.longitude))
-        Label(WatchDistance(value: meters, unit: .meters).formatted, systemImage: "location")
-          .font(.footnote)
-          .foregroundStyle(.secondary)
+      // As the phone's results: closed in red; open or unknown hours tell nothing.
+      HStack(spacing: 6) {
+        if let location = model.myLocation {
+          let meters = location.distance(from: CLLocation(latitude: found.coordinate.latitude,
+                                                          longitude: found.coordinate.longitude))
+          Label(WatchDistance(value: meters, unit: .meters).formatted, systemImage: "location")
+            .foregroundStyle(.secondary)
+        }
+        if found.isClosed {
+          Text(L("closed"))
+            .foregroundStyle(.red)
+            .lineLimit(1)
+        }
       }
+      .font(.footnote)
     }
   }
 }

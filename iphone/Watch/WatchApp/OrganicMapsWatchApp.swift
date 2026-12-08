@@ -62,9 +62,9 @@ struct SelectedPlace: Identifiable {
   var coordinate: CLLocationCoordinate2D
   /// The object of the map, to tell about it.
   var place: WatchPlace?
-  /// A point of the planned route: a stop, or the start chosen on the map.
+  /// A point of the planned route: the start chosen on the map, a stop or the finish.
   var routePoint: Navigator.Stop?
-  var isStart = false
+  var pointKind = Navigator.PointKind.stop
 }
 
 enum Screen: Hashable {
@@ -156,10 +156,10 @@ final class AppModel: ObservableObject {
   func removeSelectedRoutePoint() {
     guard let selection, let point = selection.routePoint else { return }
     self.selection = nil
-    if selection.isStart {
-      navigator.setStart(nil)
-    } else {
-      navigator.removeStop(point)
+    switch selection.pointKind {
+    case .start: navigator.setStart(nil)
+    case .stop: navigator.removeStop(point)
+    case .finish: navigator.removeFinish()
     }
   }
 
@@ -428,7 +428,7 @@ final class AppModel: ObservableObject {
     if let point = navigator.routePoint(near: tap.coordinate, radiusMeters: tap.radiusMeters) {
       trailPreview = nil
       selection = SelectedPlace(name: point.stop.name, coordinate: point.stop.coordinate, routePoint: point.stop,
-                                isStart: point.isStart)
+                                pointKind: point.kind)
       return
     }
     // Zoomed out, where the maps of countries are seen as regions, a tap opens the maps of the country.

@@ -64,7 +64,14 @@ final class Navigator: ObservableObject {
     return CLLocation(latitude: startPoint.coordinate.latitude, longitude: startPoint.coordinate.longitude)
   }
 
-  @Published private(set) var phase = Phase.idle
+  @Published private(set) var phase = Phase.idle {
+    didSet {
+      if phase == .navigating || phase == .idle {
+        isAppending = false
+      }
+    }
+  }
+
   /// The workout of a navigation or of a free walk or ride; nil when none runs.
   @Published private(set) var activity: Activity?
   @Published private(set) var destination: Destination?
@@ -157,6 +164,10 @@ final class Navigator: ObservableObject {
     phase == .preview && !isFollowingTrack && destination != nil
   }
 
+  /// Chosen from the route's overview: the next points chosen on the map or found go after the finish, until
+  /// the user is done.
+  @Published var isAppending = false
+
   func appendDestination(name: String, coordinate: CLLocationCoordinate2D) {
     guard canAppendDestination, let destination else { return }
     build(to: Destination(name: name, coordinate: coordinate, type: destination.type), from: planningStart,
@@ -210,16 +221,41 @@ final class Navigator: ObservableObject {
   }
 
   /// A point of the planned route within the radius: a stop, or the start when chosen on the map.
-  func routePoint(near coordinate: CLLocationCoordinate2D, radiusMeters: Double) -> (stop: Stop, isStart: Bool)? {
-    guard phase != .navigating else { return nil }
+  enum PointKind {
+    case start
+    case stop
+    case finish
+  }
+
+  /// A point of the planned route within the radius: the start chosen on the map, a stop or the finish.
+  func routePoint(near coordinate: CLLocationCoordinate2D, radiusMeters: Double) -> (stop: Stop, kind: PointKind)? {
+    guard phase != .navigating, !isFollowingTrack else { return nil }
     let tap = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
-    let points = stops.map { ($0, false) } + [startPoint.map { ($0, true) }].compactMap { $0 }
+    var points = stops.map { ($0, PointKind.stop) }
+    if let startPoint {
+      points.append((startPoint, .start))
+    }
+    if phase == .preview, let destination {
+      points.append((Stop(name: destination.name, coordinate: destination.coordinate), .finish))
+    }
     return points
       .map { point in (point, tap.distance(from: CLLocation(latitude: point.0.coordinate.latitude,
                                                             longitude: point.0.coordinate.longitude))) }
       .filter { $0.1 <= radiusMeters }
       .min { $0.1 < $1.1 }
-      .map { (stop: $0.0.0, isStart: $0.0.1) }
+      .map { (stop: $0.0.0, kind: $0.0.1) }
+  }
+
+  /// Without its finish the route ends at its last stop, as when the phone's finish is removed; without
+  /// stops the finish is chosen again.
+  func removeFinish() {
+    guard phase == .preview, !isFollowingTrack, let destination else { return }
+    guard let last = stops.last else {
+      dropRoute()
+      return
+    }
+    build(to: Destination(name: last.name, coordinate: last.coordinate, type: destination.type), from: planningStart,
+          stops: Array(stops.dropLast()))
   }
 
   /// The route is planned from the point, as the phone's "Route from"; nil plans it from the user again.
@@ -560,6 +596,7 @@ final class Navigator: ObservableObject {
   }
 
   private func dropRoute() {
+    isAppending = false
     startsWhenBuilt = false
     router?.cancel()
     let router = router

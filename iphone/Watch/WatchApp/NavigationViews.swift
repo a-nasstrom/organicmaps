@@ -242,13 +242,12 @@ struct RoutePreview: View {
       .background(.black.opacity(0.75), in: Capsule())
     }
     .buttonStyle(.plain)
+    // The way of travel the route is built for, in green: it starts the guidance.
     Button(action: navigator.start) {
-      Text(L("p2p_start"))
-        .lineLimit(1)
-        .minimumScaleFactor(0.6)
+      Image(systemName: (navigator.destination?.type ?? navigator.preferredType).systemImage)
     }
-    .fixedSize()
     .tint(.green)
+    .accessibilityLabel(L("p2p_start"))
   }
 }
 
@@ -295,17 +294,22 @@ struct RouteOverviewScreen: View {
     .navigationTitle(navigator.destination?.name ?? L("p2p_from_here"))
     // Always in sight, as the phone's button under its route planning.
     .toolbar {
-      ToolbarItem(placement: .bottomBar) {
+      // The way of travel in green, as on the map: a round button in the corner that hides less of the list.
+      ToolbarItemGroup(placement: .bottomBar) {
         if navigator.phase == .preview {
-          Button(L("p2p_start")) {
+          Spacer()
+          Button {
             if navigator.startPoint == nil {
               app.path.removeAll()
               navigator.start()
             } else {
               isAskingStart = true
             }
+          } label: {
+            Image(systemName: (navigator.destination?.type ?? navigator.preferredType).systemImage)
           }
           .tint(.green)
+          .accessibilityLabel(L("p2p_start"))
         }
       }
     }
@@ -414,7 +418,7 @@ struct RouteOverviewScreen: View {
           Text(destination.name)
             .lineLimit(2)
         } icon: {
-          RouteIcon.finish(size: 20)
+          RouteIcon.finish.image(size: 20)
         }
         Spacer(minLength: 0)
         removeButton {
@@ -429,6 +433,17 @@ struct RouteOverviewScreen: View {
       } label: {
         Label(L("choose_destination"), systemImage: "flag.checkered")
           .foregroundStyle(.secondary)
+      }
+    }
+    // As the phone's "Add destination" under its points: the next points are chosen on the map or found,
+    // each after the finish.
+    if navigator.canAppendDestination {
+      Button {
+        navigator.isAppending = true
+        app.path.removeAll()
+      } label: {
+        Label(L("route_add_destination"), systemImage: "plus")
+          .foregroundStyle(.blue)
       }
     }
   }

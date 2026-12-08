@@ -16,11 +16,13 @@ It runs without the phone once maps are on the watch.
     button to follow it, bookmarks, tracks and the route. A tap selects an object, a long tap any
     point, as on the phone. A card over the map, as the phone's place page preview, shows its name,
     its height above the sea (its own, or the terrain's) and its distance, with the phone's buttons
-    under it: "Route from" (a green flag), "Save" (a heart, to My Places on the watch) and "Route to"
-    (the finish's flag). While planning, "Add destination" takes the place of "Save": the point becomes
-    the finish and the old finish its last stop, so the route grows point by point; while navigating,
-    "Add stop" adds it before the finish. The route's points are lettered: A the start, B, C and on the
-    stops. A point of the route shows "Remove stop"; a tap beside the card closes it. A tap on
+    under it, icons only: "Route from" (the phone's arrow from the point), "Save" (a heart, to My Places
+    on the watch; "Add stop" before the finish when there is a route) and "Route to" (the checkered
+    flag); its cross closes it. "Add destination" under the route's points asks for the next points on
+    the map or by the search: "Route to" then adds each after the finish. The route's points are
+    lettered: A the start, B, C and on the stops; a tap on one, the finish too, offers to remove it. The
+    start button shows the way of travel (a walker, a bike, a car) in green. Found places closed now
+    are marked so. A tap on
     the card opens the place: whether it is open now, "Details" with the week of its hours, its phone to call,
     cuisine, wheelchair, Wi-Fi, ATM, level, operator, its OpenStreetMap and Wikipedia descriptions,
     its coordinates (a tap changes their format) and sharing it (`PlaceScreen.swift`).
