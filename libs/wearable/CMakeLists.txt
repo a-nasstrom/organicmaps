@@ -17,6 +17,8 @@ set(SRC
   route_follower.hpp
   route_generator.cpp
   route_generator.hpp
+  subway_layer.cpp
+  subway_layer.hpp
   user_layer.cpp
   user_layer.hpp
   wearable_framework.cpp
@@ -42,6 +44,7 @@ target_link_libraries(${PROJECT_NAME}
     storage
     terrain
     traffic
+    transit
     indexer
     platform
     coding

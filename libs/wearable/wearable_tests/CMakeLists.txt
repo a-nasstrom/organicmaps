@@ -9,6 +9,7 @@ set(SRC
   route_builder_tests.cpp
   route_follower_tests.cpp
   route_generator_tests.cpp
+  subway_layer_tests.cpp
   trails_tests.cpp
   user_layer_tests.cpp
   wearable_framework_tests.cpp
