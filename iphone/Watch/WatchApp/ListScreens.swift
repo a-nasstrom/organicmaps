@@ -829,6 +829,22 @@ private struct TrailRow: View {
   @EnvironmentObject private var navigator: Navigator
   /// Read when the row shows.
   @State private var lines: [[(Double, Double)]] = []
+  /// Nil while it is read, or when the maps have no heights.
+  @State private var elevation: WatchElevation?
+
+  /// Of the trail itself, along its lines; of its chart when there are heights.
+  private var length: Double? {
+    if let length = elevation?.distances.last?.doubleValue {
+      return length
+    }
+    let meters = lines.reduce(0.0) { total, line in
+      zip(line, line.dropFirst()).reduce(total) { sum, pair in
+        sum + CLLocation(latitude: pair.0.0, longitude: pair.0.1)
+          .distance(from: CLLocation(latitude: pair.1.0, longitude: pair.1.1))
+      }
+    }
+    return meters > 0 ? meters : nil
+  }
 
   var body: some View {
     HStack(spacing: 8) {
@@ -847,13 +863,24 @@ private struct TrailRow: View {
         }
         .font(.footnote.weight(.semibold))
         .lineLimit(2)
-        Text(WatchDistance(value: trail.distanceMeters, unit: .meters).formatted)
+        // The trail's length and heights, as its chart tells them.
+        if let length {
+          let parts = [WatchDistance(value: length, unit: .meters).formatted]
+            + (elevation.map { ["↗ \(Measurement.altitude($0.ascent))", "↘ \(Measurement.altitude($0.descent))"] } ?? [])
+          Text(parts.joined(separator: " "))
+            .font(.caption2)
+            .lineLimit(2)
+            .minimumScaleFactor(0.8)
+        }
+        // How far it is from the user.
+        Label(WatchDistance(value: trail.distanceMeters, unit: .meters).formatted, systemImage: "location")
           .font(.caption2)
           .foregroundStyle(.secondary)
       }
     }
     .task(id: ObjectIdentifier(trail)) {
       lines = await navigator.lines(of: trail).map(\.latLons)
+      elevation = await navigator.elevation(of: trail)
     }
   }
 }
