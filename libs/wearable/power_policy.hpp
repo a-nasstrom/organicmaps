@@ -1,0 +1,109 @@
+#pragma once
+
+#include "geometry/point2d.hpp"
+
+#include <optional>
+#include <string>
+
+namespace wearable
+{
+// How warm the watch is, as the system tells it (ProcessInfo.ThermalState on watchOS).
+enum class Thermal
+{
+  Nominal,
+  Fair,
+  Serious,
+  Critical,
+};
+
+// What the app is doing now, which decides what the sensors and the drawing may cost.
+struct PowerState
+{
+  // The app is frontmost with the screen bright.
+  bool m_isVisible = true;
+  // The wrist is down and the screen dimmed with the app still shown (Always On).
+  bool m_isAlwaysOn = false;
+  // The map is on screen, not a list over it.
+  bool m_isMapShown = true;
+  // Navigation or a track recording runs: it needs every position, also with the screen off.
+  bool m_isActive = false;
+  // The user has not moved for a while (StationaryDetector).
+  bool m_isStationary = false;
+  // The system's Low Power Mode.
+  bool m_isLowPower = false;
+  Thermal m_thermal = Thermal::Nominal;
+};
+
+// What the positions are for, from the cheapest.
+enum class LocationAccuracy
+{
+  Off,
+  // Hundreds of meters: enough to see that the user moves again, may go without the GPS.
+  Coarse,
+  // Some ten meters: the position on a map looked at.
+  Browse,
+  // The best the watch has: guidance and a recorded way.
+  Precise,
+};
+
+// The sensors and the drawing for a PowerState. Apple's energy guide asks to stop the location when it is
+// not needed and to ask for no more accuracy and no more updates than used; the compass is needed only on
+// the map in front of the user; with the wrist down the screen is updated about once a second at most.
+struct PowerPlan
+{
+  LocationAccuracy m_location = LocationAccuracy::Off;
+  // Meters between positions; 0 for each one.
+  double m_distanceFilterMeters = 0;
+  // Positions keep coming with the app in the background.
+  bool m_backgroundLocation = false;
+  bool m_compass = false;
+  // Degrees of a turn before the compass reports it.
+  double m_headingFilterDegrees = 0;
+  // The map is drawn at all: not while nobody can see it.
+  bool m_drawsMap = false;
+  // Seconds between frames at least; 0 for as fast as they are drawn.
+  double m_minFrameIntervalSeconds = 0;
+  // Labels and icons of the map are placed; the dimmed screen shows only the way and the position.
+  bool m_drawsLabels = false;
+
+  bool operator==(PowerPlan const &) const = default;
+};
+
+PowerPlan GetPowerPlan(PowerState const & state);
+
+// Tells whether the user stays at one place, as on a rest during a hike, so that the precise positions
+// may pause. The motion coprocessor tells it first and cheaply; the positions confirm it and tell when the
+// user leaves. Without the motion data the user is never stationary: coarse positions alone would stop
+// the guidance for the first tens of meters after each stop.
+class StationaryDetector
+{
+public:
+  // The motion coprocessor's activity: still, or walking, running, cycling, driving.
+  void OnMotion(bool isStill, double timeSeconds);
+  // A position in mercator with its accuracy in meters.
+  void OnPosition(m2::PointD const & point, double accuracyMeters, double timeSeconds);
+  // Positions stop coming to a user standing still: the time goes on without them.
+  void Tick(double timeSeconds);
+  bool IsStationary() const { return m_isStationary; }
+  void Reset();
+
+  // Still for this long before the positions pause.
+  static double constexpr kStillSeconds = 60;
+  // The positions stay this close to where the user stopped, or their accuracy if worse.
+  static double constexpr kStillRadiusMeters = 20;
+  // Farther than this from where the user stopped is moving again, whatever the motion says.
+  static double constexpr kLeaveRadiusMeters = 50;
+
+private:
+  void Update(double timeSeconds);
+
+  std::optional<bool> m_isStill;
+  double m_stillSince = 0;
+  std::optional<m2::PointD> m_anchor;
+  double m_anchorSince = 0;
+  bool m_isStationary = false;
+};
+
+std::string DebugPrint(LocationAccuracy accuracy);
+std::string DebugPrint(PowerPlan const & plan);
+}  // namespace wearable

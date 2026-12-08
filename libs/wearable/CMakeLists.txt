@@ -9,6 +9,8 @@ set(SRC
   place_info.hpp
   place_search.cpp
   place_search.hpp
+  power_policy.cpp
+  power_policy.hpp
   route_builder.cpp
   route_builder.hpp
   route_follower.cpp

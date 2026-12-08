@@ -1,0 +1,170 @@
+#include "testing/testing.hpp"
+
+#include "wearable/power_policy.hpp"
+
+#include "geometry/mercator.hpp"
+
+namespace power_policy_tests
+{
+using namespace wearable;
+
+UNIT_TEST(PowerPlan_Browsing)
+{
+  PowerState state;
+  auto plan = GetPowerPlan(state);
+  TEST_EQUAL(plan.m_location, LocationAccuracy::Browse, ());
+  TEST_GREATER(plan.m_distanceFilterMeters, 0, ());
+  TEST(!plan.m_backgroundLocation, ());
+  TEST(plan.m_compass, ());
+  TEST_GREATER(plan.m_headingFilterDegrees, 1, ("Not the default degree"));
+  TEST(plan.m_drawsMap && plan.m_drawsLabels, ());
+  TEST_EQUAL(plan.m_minFrameIntervalSeconds, 0, ());
+
+  // A list over the map: positions for distances, no compass, no map.
+  state.m_isMapShown = false;
+  plan = GetPowerPlan(state);
+  TEST_EQUAL(plan.m_location, LocationAccuracy::Browse, ());
+  TEST(!plan.m_compass, ());
+  TEST(!plan.m_drawsMap, ());
+
+  // The wrist down or the app in the background: nothing runs.
+  for (bool const alwaysOn : {true, false})
+  {
+    PowerState away;
+    away.m_isVisible = false;
+    away.m_isAlwaysOn = alwaysOn;
+    plan = GetPowerPlan(away);
+    TEST_EQUAL(plan.m_location, LocationAccuracy::Off, ());
+    TEST(!plan.m_compass, ());
+    TEST_EQUAL(plan.m_drawsMap, alwaysOn, ());
+    TEST(!plan.m_drawsLabels, ());
+  }
+}
+
+UNIT_TEST(PowerPlan_Navigating)
+{
+  PowerState state;
+  state.m_isActive = true;
+  auto plan = GetPowerPlan(state);
+  TEST_EQUAL(plan.m_location, LocationAccuracy::Precise, ());
+  TEST(plan.m_backgroundLocation, ());
+  TEST(plan.m_compass, ());
+
+  // With the wrist down the guidance goes on, the map is drawn once a second without labels.
+  state.m_isVisible = false;
+  state.m_isAlwaysOn = true;
+  plan = GetPowerPlan(state);
+  TEST_EQUAL(plan.m_location, LocationAccuracy::Precise, ());
+  TEST(plan.m_backgroundLocation, ());
+  TEST(!plan.m_compass, ());
+  TEST(plan.m_drawsMap, ());
+  TEST(!plan.m_drawsLabels, ());
+  TEST_EQUAL(plan.m_minFrameIntervalSeconds, 1, ());
+
+  // The screen off: positions only.
+  state.m_isAlwaysOn = false;
+  plan = GetPowerPlan(state);
+  TEST_EQUAL(plan.m_location, LocationAccuracy::Precise, ());
+  TEST(!plan.m_drawsMap, ());
+
+  // On a rest the precise positions pause.
+  state.m_isStationary = true;
+  plan = GetPowerPlan(state);
+  TEST_EQUAL(plan.m_location, LocationAccuracy::Coarse, ());
+  TEST(plan.m_backgroundLocation, ());
+}
+
+UNIT_TEST(PowerPlan_Saving)
+{
+  PowerState state;
+  state.m_isActive = true;
+  auto const normal = GetPowerPlan(state);
+  for (auto const saving : {0, 1, 2})
+  {
+    PowerState s = state;
+    if (saving == 0)
+      s.m_isLowPower = true;
+    else
+      s.m_thermal = saving == 1 ? Thermal::Serious : Thermal::Critical;
+    auto const plan = GetPowerPlan(s);
+    // Guidance keeps its accuracy, with fewer positions, frames and no compass.
+    TEST_EQUAL(plan.m_location, LocationAccuracy::Precise, ());
+    TEST_GREATER(plan.m_distanceFilterMeters, normal.m_distanceFilterMeters, ());
+    TEST(!plan.m_compass, ());
+    TEST_GREATER(plan.m_minFrameIntervalSeconds, 0, ());
+  }
+  state.m_thermal = Thermal::Fair;
+  TEST_EQUAL(GetPowerPlan(state), normal, ());
+  state.m_thermal = Thermal::Critical;
+  state.m_isVisible = false;
+  state.m_isAlwaysOn = true;
+  TEST_EQUAL(GetPowerPlan(state).m_minFrameIntervalSeconds, 2, ());
+}
+
+UNIT_TEST(StationaryDetector_Rest)
+{
+  auto const start = mercator::FromLatLon(46.61, 13.85);
+  auto const near = mercator::FromLatLon(46.61005, 13.85);  // 5.6 m
+  auto const far = mercator::FromLatLon(46.6107, 13.85);    // 78 m
+
+  StationaryDetector detector;
+  detector.OnPosition(start, 5, 0);
+  detector.OnMotion(true, 0);
+  detector.OnPosition(near, 5, 30);
+  TEST(!detector.IsStationary(), ());
+  // No positions come standing still: the time alone makes the rest.
+  detector.Tick(StationaryDetector::kStillSeconds - 1);
+  TEST(!detector.IsStationary(), ());
+  detector.Tick(StationaryDetector::kStillSeconds);
+  TEST(detector.IsStationary(), ());
+
+  // Coarse positions around keep it, as the motion does.
+  detector.OnPosition(near, 40, 100);
+  TEST(detector.IsStationary(), ());
+  // Walking again ends it at once.
+  detector.OnMotion(false, 120);
+  TEST(!detector.IsStationary(), ());
+
+  // So do positions far away, whatever the motion tells.
+  detector.OnMotion(true, 130);
+  detector.Tick(130 + StationaryDetector::kStillSeconds);
+  TEST(detector.IsStationary(), ());
+  detector.OnPosition(far, 20, 200);
+  TEST(!detector.IsStationary(), ());
+  // Where it left from is the new place to stay at.
+  detector.Tick(200 + StationaryDetector::kStillSeconds);
+  TEST(detector.IsStationary(), ());
+}
+
+UNIT_TEST(StationaryDetector_NeedsMotionAndPositions)
+{
+  auto const start = mercator::FromLatLon(46.61, 13.85);
+  auto const walked = mercator::FromLatLon(46.6103, 13.85);  // 33 m
+
+  // Without the motion coprocessor the user never stops: coarse positions would lose the way after a rest.
+  StationaryDetector noMotion;
+  noMotion.OnPosition(start, 5, 0);
+  noMotion.Tick(1000);
+  TEST(!noMotion.IsStationary(), ());
+
+  // Without a position neither.
+  StationaryDetector noPosition;
+  noPosition.OnMotion(true, 0);
+  noPosition.Tick(1000);
+  TEST(!noPosition.IsStationary(), ());
+
+  // Positions moving while the motion says still, as on a slow ride: not a rest.
+  StationaryDetector moving;
+  moving.OnMotion(true, 0);
+  moving.OnPosition(start, 5, 0);
+  moving.OnPosition(walked, 5, 50);
+  moving.Tick(StationaryDetector::kStillSeconds + 10);
+  TEST(!moving.IsStationary(), ());
+  moving.Tick(50 + StationaryDetector::kStillSeconds);
+  TEST(moving.IsStationary(), ());
+
+  moving.Reset();
+  moving.Tick(10000);
+  TEST(!moving.IsStationary(), ());
+}
+}  // namespace power_policy_tests
