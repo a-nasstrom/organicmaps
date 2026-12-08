@@ -63,6 +63,16 @@ final class MapModel: NSObject, ObservableObject {
   @Published private(set) var frame: CGImage?
   /// Points the frame is drawn moved by: the drag since it was requested.
   @Published private(set) var frameOffset = CGSize.zero
+  /// The zoom the frame was drawn at: the crown's turns scale it until a new frame comes.
+  @Published private(set) var frameZoom = 0.0
+  /// Where the map's center is in the frame, as a share of its size: the scaling's anchor.
+  @Published private(set) var frameAnchor = UnitPoint.center
+
+  /// How much the frame is scaled to the zoom now.
+  var frameScale: CGFloat {
+    frame == nil ? 1 : CGFloat(pow(2, zoom - frameZoom))
+  }
+
   @Published private(set) var hasMaps = true
   @Published private(set) var isFollowing = false
   /// Hiking and cycling routes of the map data drawn over their roads.
@@ -165,6 +175,7 @@ final class MapModel: NSObject, ObservableObject {
   @Published var zoom: Double {
     didSet {
       if zoom != oldValue {
+        lastZoomChange = ProcessInfo.processInfo.systemUptime
         cameraMoves.send()
         requestRender()
         saveState()
@@ -219,6 +230,7 @@ final class MapModel: NSObject, ObservableObject {
   private var lastFrameTime: TimeInterval = 0
   private var labelsRender: Task<Void, Never>?
   private var isDragging = false
+  private var lastZoomChange: TimeInterval = 0
   private var delayedRender: Task<Void, Never>?
   private var subscriptions = Set<AnyCancellable>()
   private let logger = Logger(subsystem: "app.organicmaps.watch", category: "map")
@@ -708,8 +720,10 @@ final class MapModel: NSObject, ObservableObject {
       return
     }
     let now = ProcessInfo.processInfo.systemUptime
-    // While dragging the last frame follows the finger (frameOffset): fewer frames are composed.
-    let interval = max(powerPlan.minFrameIntervalSeconds, isDragging ? Constants.dragFrameInterval : 0)
+    // While dragging or zooming the last frame follows the finger (frameOffset) or the crown (frameScale):
+    // fewer frames are composed.
+    let isMoving = isDragging || now - lastZoomChange < Constants.dragFrameInterval * 2
+    let interval = max(powerPlan.minFrameIntervalSeconds, isMoving ? Constants.dragFrameInterval : 0)
     let wait = lastFrameTime + interval - now
     if wait > 0 {
       // The changes until then go into one frame.
@@ -745,6 +759,8 @@ final class MapModel: NSObject, ObservableObject {
           // The frame is drawn where the finger was at the request; it follows the rest of the drag.
           self.frameOffset = CGSize(width: self.frameOffset.width - offset.width,
                                     height: self.frameOffset.height - offset.height)
+          self.frameZoom = zoom
+          self.frameAnchor = UnitPoint(x: 0.5, y: 0.5 + view.centerOffsetPx / max(sizePx.height, 1))
         }
         self.isRendering = false
         if self.needsRender {

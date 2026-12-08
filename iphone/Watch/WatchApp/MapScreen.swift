@@ -69,6 +69,7 @@ struct MapScreen: View {
         if let frame = model.frame {
           Image(decorative: frame, scale: model.scale)
             .offset(model.frameOffset)
+            .scaleEffect(model.frameScale, anchor: model.frameAnchor)
         } else {
           ProgressView()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
