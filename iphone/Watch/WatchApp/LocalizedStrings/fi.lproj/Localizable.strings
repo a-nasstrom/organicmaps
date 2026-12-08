@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Päivitä kaikki";
 "downloader_near_me_subtitle" = "Lähelläni";
+"downloader_download_all_button" = "Lataa kaikki";
 "downloader_downloading" = "Ladataan:";
 
 /* Context menu item for downloader. */

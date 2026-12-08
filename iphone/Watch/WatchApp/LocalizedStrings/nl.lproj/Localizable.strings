@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Update alles";
 "downloader_near_me_subtitle" = "Bij mij in de buurt";
+"downloader_download_all_button" = "Download alles";
 "downloader_downloading" = "Aan het downloaden:";
 
 /* Context menu item for downloader. */

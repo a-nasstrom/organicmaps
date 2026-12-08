@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Update All";
 "downloader_near_me_subtitle" = "Near me";
+"downloader_download_all_button" = "Download All";
 "downloader_downloading" = "Baxando:";
 
 /* Context menu item for downloader. */

@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Összes frissítése";
 "downloader_near_me_subtitle" = "A közelben";
+"downloader_download_all_button" = "Összes letöltése";
 "downloader_downloading" = "Letöltés:";
 
 /* Context menu item for downloader. */

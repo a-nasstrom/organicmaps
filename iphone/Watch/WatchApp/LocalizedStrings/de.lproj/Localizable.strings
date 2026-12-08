@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Alle aktualisieren";
 "downloader_near_me_subtitle" = "In meiner Nähe";
+"downloader_download_all_button" = "Alle herunterladen";
 "downloader_downloading" = "Wird heruntergeladen:";
 
 /* Context menu item for downloader. */

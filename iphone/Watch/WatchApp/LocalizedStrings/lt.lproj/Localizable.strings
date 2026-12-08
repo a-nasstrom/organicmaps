@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Naujinti viską";
 "downloader_near_me_subtitle" = "Netoliese";
+"downloader_download_all_button" = "Atsiųsti viską";
 "downloader_downloading" = "Atsiunčiama:";
 
 /* Context menu item for downloader. */

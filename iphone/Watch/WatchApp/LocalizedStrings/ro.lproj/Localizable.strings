@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Actualizează tot";
 "downloader_near_me_subtitle" = "Lângă mine";
+"downloader_download_all_button" = "Descarcă tot";
 "downloader_downloading" = "Se descarcă:";
 
 /* Context menu item for downloader. */

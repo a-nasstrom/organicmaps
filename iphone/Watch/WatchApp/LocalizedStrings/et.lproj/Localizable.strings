@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Uuenda kõik";
 "downloader_near_me_subtitle" = "Minu lähedal";
+"downloader_download_all_button" = "Laadi kõik alla";
 "downloader_downloading" = "Allalaadimisel:";
 
 /* Context menu item for downloader. */

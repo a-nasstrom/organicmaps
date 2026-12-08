@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Sasisha Zote";
 "downloader_near_me_subtitle" = "Karibu nami";
+"downloader_download_all_button" = "Pakua Zote";
 "downloader_downloading" = "Inapakia:";
 
 /* Context menu item for downloader. */

@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Eguneratu guztiak";
 "downloader_near_me_subtitle" = "Nigandik gertu";
+"downloader_download_all_button" = "Deskargatu guztiak";
 "downloader_downloading" = "Deskargatzen:";
 
 /* Context menu item for downloader. */

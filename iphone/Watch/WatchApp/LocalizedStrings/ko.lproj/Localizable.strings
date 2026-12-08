@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "모두 업데이트";
 "downloader_near_me_subtitle" = "내 근처";
+"downloader_download_all_button" = "모두 다운로드";
 "downloader_downloading" = "다운로드 중:";
 
 /* Context menu item for downloader. */

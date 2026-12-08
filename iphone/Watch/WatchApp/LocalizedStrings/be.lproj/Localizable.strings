@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Абнавіць усе";
 "downloader_near_me_subtitle" = "Каля мяне";
+"downloader_download_all_button" = "Спампаваць усе";
 "downloader_downloading" = "Спампоўванне:";
 
 /* Context menu item for downloader. */

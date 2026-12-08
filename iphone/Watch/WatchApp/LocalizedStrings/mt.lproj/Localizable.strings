@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Aġġorna kollox";
 "downloader_near_me_subtitle" = "Ħdejja";
+"downloader_download_all_button" = "Niżżel kollox";
 "downloader_downloading" = "Tniżżil:";
 
 /* Context menu item for downloader. */

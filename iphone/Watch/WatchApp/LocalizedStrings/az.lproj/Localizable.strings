@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Hamısını yeniləyin";
 "downloader_near_me_subtitle" = "Mənə yaxın";
+"downloader_download_all_button" = "Hamısını Yükləyin";
 "downloader_downloading" = "Endirilir:";
 
 /* Context menu item for downloader. */

@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Оновити всі";
 "downloader_near_me_subtitle" = "Поблизу";
+"downloader_download_all_button" = "Завантажити всі";
 "downloader_downloading" = "Завантажується:";
 
 /* Context menu item for downloader. */

@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Atjaunināt visus";
 "downloader_near_me_subtitle" = "Man tuvumā";
+"downloader_download_all_button" = "Lejupielādēt visus";
 "downloader_downloading" = "Lejupielādē:";
 
 /* Context menu item for downloader. */

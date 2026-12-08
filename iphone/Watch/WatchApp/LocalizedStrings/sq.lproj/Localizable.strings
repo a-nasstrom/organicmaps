@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Përditëso të Gjitha";
 "downloader_near_me_subtitle" = "Pranë meje";
+"downloader_download_all_button" = "Shkarko të Gjitha";
 "downloader_downloading" = "Duke shkarkuar:";
 
 /* Context menu item for downloader. */

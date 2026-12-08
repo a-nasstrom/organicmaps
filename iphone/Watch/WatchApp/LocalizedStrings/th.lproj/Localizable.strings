@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "อัปเดตทั้งหมด";
 "downloader_near_me_subtitle" = "ใกล้ฉัน";
+"downloader_download_all_button" = "ดาวน์โหลดทั้งหมด";
 "downloader_downloading" = "กำลังดาวน์โหลด:";
 
 /* Context menu item for downloader. */

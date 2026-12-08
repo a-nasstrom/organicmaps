@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "सर्व अद्ययावत";
 "downloader_near_me_subtitle" = "माझ्या जवळ";
+"downloader_download_all_button" = "सर्व डाउनलोड";
 "downloader_downloading" = "डाउनलोड करत आहे:";
 
 /* Context menu item for downloader. */

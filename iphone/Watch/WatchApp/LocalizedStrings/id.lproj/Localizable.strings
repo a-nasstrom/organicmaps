@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Perbarui semua";
 "downloader_near_me_subtitle" = "Dekat saya";
+"downloader_download_all_button" = "Unduh semua";
 "downloader_downloading" = "Mengunduh:";
 
 /* Context menu item for downloader. */

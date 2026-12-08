@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "עדכן הכל";
 "downloader_near_me_subtitle" = "קרוב אלי";
+"downloader_download_all_button" = "הורד הכל";
 "downloader_downloading" = "מוריד:";
 
 /* Context menu item for downloader. */

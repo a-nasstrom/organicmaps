@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Обновяване на всичко";
 "downloader_near_me_subtitle" = "Близо до мен";
+"downloader_download_all_button" = "Изтегляне на всичко";
 "downloader_downloading" = "Теглене:";
 
 /* Context menu item for downloader. */

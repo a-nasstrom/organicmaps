@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Cập nhật tất cả";
 "downloader_near_me_subtitle" = "Gần tôi";
+"downloader_download_all_button" = "Tải xuống tất cả";
 "downloader_downloading" = "Đang tải về:";
 
 /* Context menu item for downloader. */

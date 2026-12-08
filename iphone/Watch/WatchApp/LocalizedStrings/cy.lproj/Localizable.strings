@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Diweddaru Popeth";
 "downloader_near_me_subtitle" = "Gerllaw";
+"downloader_download_all_button" = "Lawrlwytho Popeth";
 "downloader_downloading" = "Wrthi'n lawrlwytho:";
 
 /* Context menu item for downloader. */

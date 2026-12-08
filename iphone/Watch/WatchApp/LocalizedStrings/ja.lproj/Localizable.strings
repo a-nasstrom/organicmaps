@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "全てをアップデート";
 "downloader_near_me_subtitle" = "現在地付近";
+"downloader_download_all_button" = "全てをダウンロード";
 "downloader_downloading" = "ダウンロード中：";
 
 /* Context menu item for downloader. */

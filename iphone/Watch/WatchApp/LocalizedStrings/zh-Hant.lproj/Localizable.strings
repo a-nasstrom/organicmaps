@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "更新全部";
 "downloader_near_me_subtitle" = "在我附近";
+"downloader_download_all_button" = "下載全部";
 "downloader_downloading" = "正在下載：";
 
 /* Context menu item for downloader. */

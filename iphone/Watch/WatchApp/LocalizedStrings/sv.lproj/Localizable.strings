@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Uppdatera alla";
 "downloader_near_me_subtitle" = "Nära mig";
+"downloader_download_all_button" = "Ladda ned alla";
 "downloader_downloading" = "Ladda ner:";
 
 /* Context menu item for downloader. */

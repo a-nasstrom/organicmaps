@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Aktualizovat vše";
 "downloader_near_me_subtitle" = "Poblíž mě";
+"downloader_download_all_button" = "Stáhnout vše";
 "downloader_downloading" = "Probíhá stahování:";
 
 /* Context menu item for downloader. */

@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "به‌روزرسانی همه";
 "downloader_near_me_subtitle" = "نزدیک من";
+"downloader_download_all_button" = "دانلود همه";
 "downloader_downloading" = "درحال دانلود:";
 
 /* Context menu item for downloader. */

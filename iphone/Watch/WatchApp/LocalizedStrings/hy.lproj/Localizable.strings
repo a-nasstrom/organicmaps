@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Թարմացնել բոլորը";
 "downloader_near_me_subtitle" = "Իմ մոտակայքում";
+"downloader_download_all_button" = "Ներբեռնել բոլորը";
 "downloader_downloading" = "Ներբեռնվում է՝";
 
 /* Context menu item for downloader. */

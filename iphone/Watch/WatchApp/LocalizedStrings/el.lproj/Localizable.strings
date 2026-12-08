@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Ενημέρωση όλων";
 "downloader_near_me_subtitle" = "Κοντά μου";
+"downloader_download_all_button" = "Λήψη όλων";
 "downloader_downloading" = "Γίνεται λήψη:";
 
 /* Context menu item for downloader. */

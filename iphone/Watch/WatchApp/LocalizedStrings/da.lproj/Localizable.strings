@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Opdatér alle";
 "downloader_near_me_subtitle" = "I nærheden";
+"downloader_download_all_button" = "Download alle";
 "downloader_downloading" = "Downloader:";
 
 /* Context menu item for downloader. */

@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Aktualiziraj sve";
 "downloader_near_me_subtitle" = "U mojoj blizini";
+"downloader_download_all_button" = "Preuzmi sve";
 "downloader_downloading" = "Preuzimanje:";
 
 /* Context menu item for downloader. */

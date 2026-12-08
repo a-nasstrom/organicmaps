@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "ອັບເດດທັງໝົດ";
 "downloader_near_me_subtitle" = "ໃກ້ຂ້ອຍ";
+"downloader_download_all_button" = "ດາວໂຫລດທັງໝົດ";
 "downloader_downloading" = "ກຳລັງດາວໂຫລດ:";
 
 /* Context menu item for downloader. */

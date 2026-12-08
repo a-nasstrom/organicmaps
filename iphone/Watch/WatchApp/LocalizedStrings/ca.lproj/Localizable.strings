@@ -66,6 +66,7 @@
 /* Update all button text */
 "downloader_update_all_button" = "Actualitza-ho tot";
 "downloader_near_me_subtitle" = "A prop meu";
+"downloader_download_all_button" = "Baixa-ho tot";
 "downloader_downloading" = "Baixant:";
 
 /* Context menu item for downloader. */
