@@ -18,7 +18,8 @@ It runs without the phone once maps are on the watch.
     its height above the sea (its own, or the terrain's) and its distance, with the phone's buttons
     under it, icons only: "Route from" (the phone's arrow from the point), "Save" (a heart, to My Places
     on the watch; "Add stop" before the finish when there is a route) and "Route to" (the checkered
-    flag); its cross closes it. "Add destination" under the route's points asks for the next points on
+    flag); its cross closes it. While a route is planned, a plus adds the place after its finish, as
+    the phone's "Add destination". "Add destination" under the route's points asks for the next points on
     the map or by the search: "Route to" then adds each after the finish. The route's points are
     lettered: A the start, B, C and on the stops; a tap on one, the finish too, offers to remove it. The
     start button shows the way of travel (a walker, a bike, a car) in green. Found places closed now

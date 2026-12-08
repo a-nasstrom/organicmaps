@@ -128,6 +128,13 @@ struct PlaceScreen: View {
       } else {
         save
       }
+      // A planned route grows by the next point after its finish, as the phone's "Add destination".
+      if navigator.canAppendDestination {
+        actionButton(L("route_add_destination"), .addNext) {
+          app.selection = nil
+          app.appendDestination(name: title, latitude: latitude, longitude: longitude)
+        }
+      }
       actionButton(L("p2p_to_here"), .finish, tint: .blue) {
         app.selection = nil
         app.route(to: title, latitude: latitude, longitude: longitude)
@@ -496,7 +503,7 @@ struct PlaceCard: View {
 }
 
 /// The phone's place page buttons under the card, in its order: "Route from", "Save" ("Add stop" when there
-/// is a route), "Route to"; only "Add destination" while the next points are added from the route's
+/// is a route, and "Add destination" while it is planned), "Route to"; only "Add destination" while the next points are added from the route's
 /// overview; "Remove stop" for a point of the route.
 struct PlaceButtons: View {
   @EnvironmentObject private var app: AppModel
@@ -540,6 +547,15 @@ struct PlaceButtons: View {
           .accessibilityLabel(L("placepage_add_stop"))
         } else {
           saveButton(title: title, latitude: latitude, longitude: longitude)
+        }
+        // A planned route grows by the next point after its finish, as the phone's "Add destination".
+        if navigator.canAppendDestination {
+          Button {
+            app.appendDestination(name: title, latitude: latitude, longitude: longitude)
+          } label: {
+            RouteIcon.addNext.image(size: 24)
+          }
+          .accessibilityLabel(L("route_add_destination"))
         }
         Button {
           app.route(to: title, latitude: latitude, longitude: longitude)
