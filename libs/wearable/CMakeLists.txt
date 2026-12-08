@@ -13,6 +13,8 @@ set(SRC
   route_builder.hpp
   route_follower.cpp
   route_follower.hpp
+  route_generator.cpp
+  route_generator.hpp
   user_layer.cpp
   user_layer.hpp
   wearable_framework.cpp

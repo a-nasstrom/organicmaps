@@ -134,6 +134,10 @@ See [`libs/wearable/wearable_framework.hpp`](../libs/wearable/wearable_framework
 - **Map styles** (`WearableFramework::SetStyle`): the default or the outdoors style, light or dark,
   switched without reloading the classificator, as `Framework::MarkMapStyle` does; the symbols are
   the light or dark ones of the style.
+- **Round trips** (`wearable::LoopGenerator`): where no trail fits, loops from the start of a length and
+  a grade asked: the router builds a loop through three corners of a square in a circle passing the
+  start, in six directions, its radius corrected by the length found; the loops are ranked by the
+  length, the grade (`GetHikingGrade` or `GetCyclingGrade`) and the share of the way gone twice.
 - **Search** (`wearable::PlaceSearch`): the phone's search everywhere with `search::Engine` on one
   thread, by a name, an address, coordinates or one of the phone's categories (its translated name and
   a space, as a category request). It needs `categories.txt`, `categories_cuisines.txt` and, for the

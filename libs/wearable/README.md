@@ -14,6 +14,7 @@ the Wikipedia texts of `descriptions`. Never on `map` or `drape`.
   `routing::TrackRouter`, trails of the map data.
 - `route_follower.*`: guidance along a route or a track, through its stops, with turn notices for
   haptics.
+- `route_generator.*`: round trips of a length and a difficulty from a start, where no trail fits.
 - `place_search.*`: the phone's search everywhere over the maps on the watch, by a name, an address,
   coordinates or a category.
 - `place_info.*`: what the phone's place page tells about a map object (no editing, no address),
