@@ -25,6 +25,8 @@ set(SRC
   wearable_framework.hpp
   workout_energy.cpp
   workout_energy.hpp
+  workout_analysis.cpp
+  workout_analysis.hpp
   # TODO: move the geometry part of relation tracks out of map (docs/WEARABLES.md, seam 9).
   ${OMIM_ROOT}/libs/map/relation_track.cpp
   ${OMIM_ROOT}/libs/map/relation_track.hpp
