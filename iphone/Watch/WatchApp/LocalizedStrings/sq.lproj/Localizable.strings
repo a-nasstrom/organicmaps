@@ -473,6 +473,9 @@
 /* Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place later in the order of the points. */
 "watch_stop_later" = "Më vonë";
 
+/* Search field hint and full-screen map point picker title shown while choosing the starting point of a route. Kept short because shortcut and voice-search buttons narrow the field */
+"choose_start_location" = "Nisja";
+
 /* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
 "choose_destination" = "Destinacioni";
 
