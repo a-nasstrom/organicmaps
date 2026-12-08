@@ -86,6 +86,19 @@ NS_SWIFT_SENDABLE
 @end
 
 /// Guidance at the last position.
+/// A round trip from a start back to it, found by its length and difficulty.
+NS_SWIFT_NAME(WatchLoop)
+NS_SWIFT_SENDABLE
+@interface MWMWatchLoop : NSObject
+/// Between the start and the finish, which is the start, in order: the stops of its route.
+@property(nonatomic, readonly) NSArray<CLLocation *> * waypoints;
+@property(nonatomic, readonly) double lengthMeters;
+@property(nonatomic, readonly) NSInteger ascentMeters;
+/// 1 (easy) … 5, as the trails' difficulty for its way of travel.
+@property(nonatomic, readonly) NSInteger grade;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
 NS_SWIFT_NAME(WatchNavigationState)
 NS_SWIFT_SENDABLE
 @interface MWMWatchNavigationState : NSObject
@@ -162,6 +175,16 @@ NS_SWIFT_SENDABLE
 /// marked on it.
 - (nullable MWMWatchElevation *)elevationOfTrail:(MWMWatchTrail *)trail
                                            entry:(CLLocationCoordinate2D)entry NS_SWIFT_NAME(elevation(of:entry:));
+
+/// Round trips from the start about this long and of this grade (0 for any), the best first; for walking
+/// and cycling. Takes seconds: `progress` gets the share done after each route tried; -cancel stops it.
+- (NSArray<MWMWatchLoop *> *)loopsFrom:(CLLocationCoordinate2D)start
+                                  type:(MWMWatchRouteType)type
+                          lengthMeters:(double)lengthMeters
+                                 grade:(NSInteger)grade
+                              maxCount:(NSInteger)maxCount
+                              progress:(void (^)(double share))progress
+    NS_SWIFT_NAME(loops(from:type:lengthMeters:grade:maxCount:progress:));
 
 /// Stops a build running on the router's queue; may be called from any thread.
 - (void)cancel;

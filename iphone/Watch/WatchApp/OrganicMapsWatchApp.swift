@@ -90,6 +90,8 @@ enum Screen: Hashable {
   /// The phone's lists, to get the tracks of GPX and KML files opened there.
   case importTracks
   case search
+  /// A round trip by its length and difficulty.
+  case loop
   /// Places found by a query: a name typed or dictated, or a category's.
   case searchResults(String, isCategory: Bool)
 }
@@ -469,6 +471,21 @@ final class AppModel: ObservableObject {
                                                                                              longitude: longitude),
                                                           type: type ?? navigator.destination?.type
                                                             ?? navigator.preferredType))
+    path = [.routeOverview]
+  }
+
+  /// A round trip found by its length and grade, planned as a route through its points back to its start:
+  /// from the user, or from the point it was found from.
+  func follow(_ loop: WatchLoop, from start: CLLocationCoordinate2D, type: WatchRouteType) {
+    let name = L("watch_loop_title")
+    let isUser = map.myLocation.map { $0.distance(from: CLLocation(latitude: start.latitude, longitude: start.longitude)) < 1 }
+      ?? false
+    navigator.setStart(isUser ? nil : Navigator.Stop(name: name, coordinate: start))
+    // Points on the way, not places: their numbers are shown.
+    let stops = loop.waypoints.map { Navigator.Stop(name: "", coordinate: $0.coordinate) }
+    navigator.build(to: Navigator.Destination(name: name, coordinate: start, type: type),
+                    from: isUser ? map.myLocation : CLLocation(latitude: start.latitude, longitude: start.longitude),
+                    stops: stops)
     path = [.routeOverview]
   }
 

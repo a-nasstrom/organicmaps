@@ -5,6 +5,7 @@
 #include "wearable/elevation_profile.hpp"
 #include "wearable/route_builder.hpp"
 #include "wearable/route_follower.hpp"
+#include "wearable/route_generator.hpp"
 #include "wearable/workout_energy.hpp"
 
 #include "routing/routing_options.hpp"
@@ -283,6 +284,29 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
 
 @end
 
+@implementation MWMWatchLoop
+
+- (instancetype)initWithLoop:(wearable::LoopRoute const &)loop
+{
+  self = [super init];
+  if (self)
+  {
+    NSMutableArray<CLLocation *> * waypoints = [NSMutableArray arrayWithCapacity:loop.m_waypoints.size()];
+    for (auto const & point : loop.m_waypoints)
+    {
+      ms::LatLon const latLon = mercator::ToLatLon(point);
+      [waypoints addObject:[[CLLocation alloc] initWithLatitude:latLon.m_lat longitude:latLon.m_lon]];
+    }
+    _waypoints = waypoints;
+    _lengthMeters = loop.m_lengthMeters;
+    _ascentMeters = static_cast<NSInteger>(loop.m_ascentMeters);
+    _grade = loop.m_grade;
+  }
+  return self;
+}
+
+@end
+
 @implementation MWMWatchRouter
 {
   std::unique_ptr<wearable::RouteBuilder> _builder;
@@ -397,6 +421,26 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
 - (void)cancel
 {
   _builder->Cancel();
+}
+
+- (NSArray<MWMWatchLoop *> *)loopsFrom:(CLLocationCoordinate2D)start
+                                  type:(MWMWatchRouteType)type
+                          lengthMeters:(double)lengthMeters
+                                 grade:(NSInteger)grade
+                              maxCount:(NSInteger)maxCount
+                              progress:(void (^)(double))progress
+{
+  wearable::LoopRequest request;
+  request.m_type = ToVehicle(type);
+  request.m_start = mercator::FromLatLon(start.latitude, start.longitude);
+  request.m_lengthMeters = lengthMeters;
+  request.m_grade = static_cast<int>(grade);
+  auto const loops = wearable::LoopGenerator(*_builder).Generate(request, static_cast<size_t>(maxCount),
+                                                                 [progress](double share) { progress(share); });
+  NSMutableArray<MWMWatchLoop *> * result = [NSMutableArray arrayWithCapacity:loops.size()];
+  for (auto const & loop : loops)
+    [result addObject:[[MWMWatchLoop alloc] initWithLoop:loop]];
+  return result;
 }
 
 - (void)clearRoute

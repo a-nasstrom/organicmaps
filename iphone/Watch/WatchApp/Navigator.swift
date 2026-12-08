@@ -294,6 +294,23 @@ final class Navigator: ObservableObject {
     }
   }
 
+  /// Round trips from the start about this long and hard, the best first; `progress` on the router's queue.
+  func loops(from start: CLLocationCoordinate2D, type: WatchRouteType, lengthMeters: Double, grade: Int,
+             progress: @escaping (Double) -> Void) async -> [WatchLoop] {
+    guard let router else { return [] }
+    let maxCount = 3
+    return await withCheckedContinuation { continuation in
+      queue.async {
+        continuation.resume(returning: router.loops(from: start, type: type, lengthMeters: lengthMeters, grade: grade,
+                                                    maxCount: maxCount, progress: progress))
+      }
+    }
+  }
+
+  func cancelLoops() {
+    router?.cancel()
+  }
+
   func lines(of trail: WatchTrail) async -> [WatchPolyline] {
     guard let router else { return [] }
     return await withCheckedContinuation { continuation in

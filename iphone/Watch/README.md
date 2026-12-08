@@ -25,7 +25,8 @@ It runs without the phone once maps are on the watch.
     place opens its card on the map, to plan the route from or to it (`SearchScreen.swift`); bookmarks
     and tracks from the
     iPhone and My Places of the watch, shown or hidden per list, a route to a bookmark, guidance along
-    a track; trails nearby with their elevation profile, to view or follow; record a track; workouts;
+    a track; trails nearby with their elevation profile, to view or follow, and a round trip of a length and
+    difficulty asked where no trail fits (`LoopScreen.swift`); record a track; workouts;
     share my location; settings; stop navigation or the recording. Set up once, in the settings:
     download maps (near me, search, the countries tree, or from the iPhone; swipe to delete; as the
     phone, each with its terrain; the world map and coastlines for the zoomed-out map are always

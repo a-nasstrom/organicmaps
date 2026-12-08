@@ -32,6 +32,7 @@ struct RootScreen: View {
           case .routeOptions: RouteOptionsScreen()
           case .importTracks: PhoneBookmarksScreen()
           case .search: SearchScreen()
+          case .loop: LoopScreen()
           case .searchResults(let query, let isCategory): SearchResultsScreen(query: query, isCategory: isCategory)
           }
         }

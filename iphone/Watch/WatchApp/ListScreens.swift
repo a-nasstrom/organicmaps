@@ -851,6 +851,10 @@ struct TrailsScreen: View {
         Toggle(L("button_layer_hiking"), isOn: $model.showsHikingTrails)
         Toggle(L("button_layer_cycling"), isOn: $model.showsCyclingTrails)
       }
+      // Where no trail fits: one of the length and difficulty asked.
+      NavigationLink(value: Screen.loop) {
+        Label(L("watch_loop_title"), systemImage: "arrow.triangle.capsulepath")
+      }
       Section(L("watch_trails_nearby")) {
         if let trails = shownTrails {
           if trails.isEmpty {
