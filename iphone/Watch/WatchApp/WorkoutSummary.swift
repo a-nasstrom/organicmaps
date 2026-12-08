@@ -359,12 +359,6 @@ struct WorkoutSummaryScreen: View {
   var body: some View {
     let isPedestrian = summary.type == .pedestrian
     List {
-      // The water lock stays after the workout until the Digital Crown is turned, as watchOS keeps it.
-      if WKInterfaceDevice.current().isWaterLockEnabled {
-        Label(L("watch_water_lock_hint"), systemImage: "drop.fill")
-          .font(.footnote)
-          .foregroundStyle(.cyan)
-      }
       if offersSaving, !isSaved {
         saving
       }

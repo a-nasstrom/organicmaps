@@ -706,14 +706,9 @@ struct NavigationControls: View {
   @State private var isAskingWayBack = false
 
   var body: some View {
-    VStack(spacing: 10) {
-      HStack(alignment: .top, spacing: 12) {
-        control(L("watch_water_lock"), "drop.fill", .cyan) {
-          WKInterfaceDevice.current().enableWaterLock()
-        }
-        StopNavigationButton { ask in
-          control(L("navigation_stop_button"), "xmark", .red, action: ask)
-        }
+    HStack(alignment: .top, spacing: 12) {
+      StopNavigationButton { ask in
+        control(L("navigation_stop_button"), "xmark", .red, action: ask)
       }
       // As the Compass app's Backtrack.
       if navigator.canGoBackToStart {

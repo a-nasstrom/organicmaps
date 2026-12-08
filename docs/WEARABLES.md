@@ -291,7 +291,7 @@ commit that could be sent upstream on its own:
    a large font, transliteration, units, zoom buttons, bookmark names, auto zoom, roads to avoid,
    mobile data), a place selected by a tap or a long tap with a route there and sharing, the arrow
    of the direction, navigation as a workout that goes on with the wrist down (Always On) with its
-   metrics (time, heart rate, distance, speed, steps, energy) and controls (water lock, stop after a
+   metrics (time, heart rate, distance, speed, steps, energy) and controls (stop after a
    confirmation, a summary with heart rate, speed and elevation charts and splits, the last 30 kept
    in a list with the shapes of the ways), a workout without a route and back to its start the same
    way or by the shortest route, shapes of trails and tracks in their lists, smooth zoom by the

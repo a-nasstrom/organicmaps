@@ -53,8 +53,7 @@ It runs without the phone once maps are on the watch.
     (`WorkoutSession.swift`), so it goes on with the wrist down: the screen stays on dimmed (Always
     On) without the buttons, and the map ignores taps. A tap on what is left opens the workout's
     metrics: time, heart rate, distance, average speed, steps and active energy, with the position
-    on the elevation chart, and at its end the controls of the Workout app: lock the screen against
-    touches (Water Lock; the summary reminds to turn the Digital Crown to end it) and stop. Navigation stops, there or from the menu, after "Stop navigation?"
+    on the elevation chart, and at its end the controls: stop and back to the start. Navigation stops, there or from the menu, after "Stop navigation?"
     (turned off in the settings, as the Workout app's End Workout Confirmation) and shows its
     summary as the Fitness app shows a workout: the totals, the heart rate, speed and elevation
     charts, the splits per kilometer or mile and the way on the map (`WorkoutSummary.swift`). The
