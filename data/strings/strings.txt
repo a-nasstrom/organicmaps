@@ -9395,7 +9395,7 @@ zh-Hans = 地图
 zh-Hant = 地圖
 
 [downloader_download_all_button]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Download All
 af = Laai alles af
 ar = تنزيل الكل

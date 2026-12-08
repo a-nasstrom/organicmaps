@@ -132,6 +132,26 @@ NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node
   return _catalog->CheckFile(mapId.UTF8String, path.UTF8String);
 }
 
+- (nullable MWMWatchCatalogNode *)nodeWithId:(NSString *)nodeId
+{
+  auto const node = _catalog->GetNode(nodeId.UTF8String);
+  return node ? [[MWMWatchCatalogNode alloc] initWithNode:*node] : nil;
+}
+
+- (nullable MWMWatchCatalogNode *)countryOf:(NSString *)mapId
+{
+  auto const node = _catalog->GetCountry(mapId.UTF8String);
+  return node ? [[MWMWatchCatalogNode alloc] initWithNode:*node] : nil;
+}
+
+- (NSArray<MWMWatchCatalogNode *> *)mapsIn:(NSString *)nodeId
+{
+  NSMutableArray<MWMWatchCatalogNode *> * maps = [NSMutableArray array];
+  for (auto const & node : _catalog->GetMaps(nodeId.UTF8String))
+    [maps addObject:[[MWMWatchCatalogNode alloc] initWithNode:node]];
+  return maps;
+}
+
 - (NSArray<NSData *> *)bordersOf:(NSString *)mapId
 {
   NSMutableArray<NSData *> * rings = [NSMutableArray array];

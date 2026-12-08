@@ -342,6 +342,15 @@ final class AppModel: ObservableObject {
   func select(atScreenPoint point: CGPoint, anyPoint: Bool) async {
     guard let tap = await map.tap(atScreenPoint: point) else { return }
     shownLines = nil
+    // Zoomed out, where the maps of countries are seen as regions, a tap opens the maps of the country.
+    let countryMapsZoom = 10.0
+    if !anyPoint, map.zoom < countryMapsZoom {
+      if let map = await downloader.map(at: tap.coordinate), let country = await downloader.country(of: map.nodeId) {
+        trailPreview = nil
+        path = [.download(country.nodeId)]
+      }
+      return
+    }
     // What is nearer to the finger: a trail drawn under it rather than a label beside it.
     let found = anyPoint ? []
       : await navigator.trails(near: tap.coordinate, radiusMeters: tap.radiusMeters).filter { map.showsTrails(of: $0.kind) }

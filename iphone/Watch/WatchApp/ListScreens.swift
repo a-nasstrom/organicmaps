@@ -251,9 +251,33 @@ struct DownloadScreen: View {
   @State private var nearby: WatchCatalogNode?
   @State private var query = ""
   @State private var found: [WatchCatalogNode] = []
+  /// Of a group: its name, and its maps not on the watch.
+  @State private var group: WatchCatalogNode?
+  @State private var missing: [WatchCatalogNode] = []
+  @EnvironmentObject private var library: WatchLibrary
 
   var body: some View {
     List {
+      // As the phone's downloader of a country: all its maps at once.
+      if parentId != nil, missing.count > 1 {
+        Section {
+          Button {
+            missing.forEach { app.download($0) }
+          } label: {
+            HStack {
+              VStack(alignment: .leading) {
+                Text(L("downloader_download_all_button"))
+                Text(missing.reduce(0) { $0 + $1.sizeBytes }.formatted(.byteCount(style: .file)))
+                  .font(.footnote)
+                  .foregroundStyle(.secondary)
+              }
+              Spacer()
+              Image(systemName: "arrow.down.circle")
+            }
+          }
+          .tint(.green)
+        }
+      }
       if parentId == nil {
         if let nearby {
           Section(L("downloader_near_me_subtitle")) {
@@ -291,9 +315,22 @@ struct DownloadScreen: View {
         }
       }
     }
-    .navigationTitle(L("download"))
+    .navigationTitle(group?.name ?? L("download"))
+    .task(id: [library.maps.count, downloader.states.count]) {
+      if let parentId {
+        group = await downloader.node(id: parentId)
+        missing = await downloader.maps(in: parentId).filter { node in
+          !library.maps.contains { $0.id == node.nodeId } && downloader.states[node.nodeId] == nil
+        }
+      }
+    }
     .task {
-      children = await downloader.children(of: parentId)
+      var children = await downloader.children(of: parentId)
+      // A whole country in one map: the map itself.
+      if children.isEmpty, let parentId {
+        children = await downloader.maps(in: parentId)
+      }
+      self.children = children
       if parentId == nil, let location = model.myLocation {
         nearby = await downloader.map(at: location.coordinate)
       }

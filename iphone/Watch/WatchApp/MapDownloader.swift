@@ -97,6 +97,20 @@ final class MapDownloader: NSObject, ObservableObject {
     await withCatalog { $0.map(id: id) }
   }
 
+  func node(id: String) async -> WatchCatalogNode? {
+    await withCatalog { $0.node(id: id) }
+  }
+
+  /// The country of the map: its group, or the map itself when it is a whole country.
+  func country(of mapId: String) async -> WatchCatalogNode? {
+    await withCatalog { $0.country(of: mapId) }
+  }
+
+  /// The maps of a group, or the map itself.
+  func maps(in id: String) async -> [WatchCatalogNode] {
+    await withCatalog { $0.maps(in: id) }
+  }
+
   /// The borders of the maps' regions, as rings of latitude and longitude floats.
   func borders(of mapIds: [String]) async -> [Data] {
     await withCatalog { catalog in mapIds.flatMap { catalog.borders(of: $0) } }

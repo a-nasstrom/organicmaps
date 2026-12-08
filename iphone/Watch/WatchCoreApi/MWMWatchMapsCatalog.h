@@ -51,6 +51,12 @@ NS_SWIFT_SENDABLE
 - (NSArray<MWMWatchCatalogNode *> *)childrenOf:(nullable NSString *)nodeId NS_SWIFT_NAME(children(of:));
 - (NSArray<MWMWatchCatalogNode *> *)search:(NSString *)query maxCount:(NSInteger)maxCount;
 - (nullable MWMWatchCatalogNode *)mapAt:(CLLocationCoordinate2D)coordinate NS_SWIFT_NAME(map(at:));
+/// A map or a group of maps.
+- (nullable MWMWatchCatalogNode *)nodeWithId:(NSString *)nodeId NS_SWIFT_NAME(node(id:));
+/// The country of the map: its group under the root, or the map itself when it is a whole country.
+- (nullable MWMWatchCatalogNode *)countryOf:(NSString *)mapId NS_SWIFT_NAME(country(of:));
+/// The maps of a group, or the map itself.
+- (NSArray<MWMWatchCatalogNode *> *)mapsIn:(NSString *)nodeId NS_SWIFT_NAME(maps(in:));
 /// The borders of the map's region: rings of interleaved latitude and longitude 32-bit floats.
 - (NSArray<NSData *> *)bordersOf:(NSString *)mapId NS_SWIFT_NAME(borders(of:));
 - (nullable MWMWatchCatalogNode *)mapWithId:(NSString *)mapId NS_SWIFT_NAME(map(id:));
