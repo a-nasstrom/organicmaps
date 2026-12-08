@@ -232,6 +232,16 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
   return self;
 }
 
++ (NSInteger)hikingSlopeGrade:(double)grade
+{
+  return wearable::GetHikingSlopeGrade(grade);
+}
+
++ (NSInteger)cyclingSlopeGrade:(double)grade
+{
+  return wearable::GetCyclingSlopeGrade(grade);
+}
+
 + (nullable instancetype)elevationWithProfile:(wearable::ElevationProfile const &)profile
 {
   return profile.IsEmpty() ? nil : [[MWMWatchElevation alloc] initWithProfile:profile];

@@ -273,7 +273,7 @@ struct RouteOverviewScreen: View {
       }
       if navigator.phase == .preview, let elevation = navigator.elevation {
         Section {
-          ElevationView(elevation: elevation)
+          ElevationView(elevation: elevation, type: navigator.destination?.type ?? navigator.preferredType)
         }
       }
       Section {
@@ -443,15 +443,19 @@ struct TypePicker: View {
   }
 }
 
-/// The elevation chart with the ascent, descent and the lowest and highest points, as on the phone. A mark
-/// shows the position on a route or the tapped point of a trail; a tap on the chart shows any point until
-/// the next tap, as the finger would hide the chart while held on it.
+/// The elevation chart with the ascent, descent and the lowest and highest points, as on the phone. The line is
+/// colored by how steep it is for the way of travel; a blue mark shows the position on a route or the tapped
+/// point of a trail. Two taps on the chart put the points A (orange) and B (white) to measure how far and how
+/// much up and down it is between them; a third tap starts again, a tap at a point removes both.
 struct ElevationView: View {
   let elevation: WatchElevation
   /// Meters from the start; the trail's tapped point by default.
   var mark: Double?
+  /// For the steepness of the line.
+  var type = WatchRouteType.pedestrian
 
-  @State private var selection: Double?
+  @State private var pointA: Double?
+  @State private var pointB: Double?
 
   private struct Point: Identifiable {
     var id: Int
@@ -459,20 +463,22 @@ struct ElevationView: View {
     var altitude: Double
   }
 
+  /// From easy to hard, as the trails' difficulty dots.
+  static let slopeColors: [Color] = [.green, Color(red: 0.6, green: 0.85, blue: 0.2), .yellow, .orange, .red]
+
   var body: some View {
     let points = zip(elevation.distances, elevation.altitudes).enumerated().map { index, pair in
       Point(id: index, distance: pair.0.doubleValue, altitude: pair.1.doubleValue)
     }
     VStack(alignment: .leading, spacing: 6) {
-      // Two lines always kept, so that the chart does not move on a tap. Their dots are the chart's: the
-      // orange one the user's place on it (or the trail's tapped point), the white one the tapped point of
-      // the chart with how far and how high it is from the orange one.
+      chart(points)
+      // Under the chart, seen with it; two lines of one height always, so nothing moves on a tap.
       VStack(alignment: .leading, spacing: 2) {
-        infoLine(first(points), dot: true)
-        infoLine(second(points), dot: false)
+        let lines = info(points)
+        infoLine(lines.0)
+        infoLine(lines.1)
       }
       .font(.caption2)
-      chart(points)
       Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 2) {
         GridRow {
           value(L("elevation_profile_ascent"), "arrow.up.right", elevation.ascent)
@@ -486,38 +492,90 @@ struct ElevationView: View {
     }
   }
 
-  private func first(_ points: [Point]) -> (Color, String)? {
-    if let selection, let altitude = Self.altitude(at: selection, of: points) {
-      return (.white, "\(WatchDistance(value: selection, unit: .meters).formatted) · \(Measurement.altitude(Int(altitude.rounded())))")
-    }
-    if let mark = markDistance, let altitude = Self.altitude(at: mark, of: points) {
-      return (.orange, "\(WatchDistance(value: mark, unit: .meters).formatted) · \(Measurement.altitude(Int(altitude.rounded())))")
-    }
-    return nil
-  }
-
-  /// From the orange point to the white one: how far and how high, as to a summit ahead.
-  private func second(_ points: [Point]) -> (Color, String)? {
-    guard let selection, let mark = markDistance, let from = Self.altitude(at: mark, of: points),
-          let to = Self.altitude(at: selection, of: points) else { return nil }
-    let climb = Int((to - from).rounded())
-    return (.orange, "↔ \(WatchDistance(value: abs(selection - mark), unit: .meters).formatted) · \(climb >= 0 ? "↗" : "↘") \(Measurement.altitude(abs(climb)))")
-  }
-
-  private func infoLine(_ line: (Color, String)?, dot: Bool) -> some View {
-    HStack(spacing: 4) {
-      Circle()
-        .fill(dot ? line?.0 ?? .clear : .clear)
-        .frame(width: 7, height: 7)
-      Text(line?.1 ?? " ")
-        .foregroundStyle(line?.0 == .orange ? .orange : .primary)
-    }
-    .lineLimit(1)
-    .minimumScaleFactor(0.7)
-  }
-
   private var markDistance: Double? {
     mark ?? elevation.entryDistance?.doubleValue
+  }
+
+  private typealias Line = (dot: Color?, text: String, color: Color)
+
+  /// Between A and B: how far, how much up and down along the way, and their heights; with A alone, A and
+  /// how to go on; otherwise the user's place and how to measure.
+  private func info(_ points: [Point]) -> (Line?, Line?) {
+    let hint: Line = (nil, L("watch_chart_measure_hint"), .secondary)
+    func place(_ distance: Double, _ dot: Color) -> Line? {
+      Self.altitude(at: distance, of: points).map {
+        (dot, "\(WatchDistance(value: distance, unit: .meters).formatted) · \(Measurement.altitude(Int($0.rounded())))", .primary)
+      }
+    }
+    guard let pointA else {
+      guard let mark = markDistance.flatMap({ place($0, .blue) }) else { return (hint, nil) }
+      return (mark, hint)
+    }
+    guard let pointB, let fromAltitude = Self.altitude(at: pointA, of: points),
+          let toAltitude = Self.altitude(at: pointB, of: points) else {
+      return (place(pointA, .orange), hint)
+    }
+    let (up, down) = Self.climbs(from: pointA, to: pointB, of: points)
+    let between: Line = (nil,
+                         "↔ \(WatchDistance(value: abs(pointB - pointA), unit: .meters).formatted) · ↗ \(Measurement.altitude(up)) ↘ \(Measurement.altitude(down))",
+                         .primary)
+    let heights: Line = (.orange,
+                         "\(Measurement.altitude(Int(fromAltitude.rounded()))) → \(Measurement.altitude(Int(toAltitude.rounded())))",
+                         .secondary)
+    return (between, heights)
+  }
+
+  private func infoLine(_ line: Line?) -> some View {
+    HStack(spacing: 4) {
+      Circle()
+        .fill(line?.dot ?? .clear)
+        .frame(width: 7, height: 7)
+      // The tallest of the lines sets the height of all of them.
+      ZStack(alignment: .leading) {
+        Text("↔↗↘→ 0").hidden()
+        Text(line?.text ?? " ")
+          .foregroundStyle(line?.color ?? .primary)
+      }
+    }
+    .lineLimit(1)
+    .minimumScaleFactor(0.6)
+  }
+
+  /// Up and down along the chart from one point to the other, whichever comes first.
+  private static func climbs(from a: Double, to b: Double, of points: [Point]) -> (Int, Int) {
+    let low = min(a, b), high = max(a, b)
+    var heights = [altitude(at: low, of: points)].compactMap { $0 }
+    heights += points.filter { $0.distance > low && $0.distance < high }.map(\.altitude)
+    heights += [altitude(at: high, of: points)].compactMap { $0 }
+    var up = 0.0, down = 0.0
+    for (from, to) in zip(heights, heights.dropFirst()) {
+      if to > from {
+        up += to - from
+      } else {
+        down += from - to
+      }
+    }
+    // Walked from A to B.
+    return a <= b ? (Int(up.rounded()), Int(down.rounded())) : (Int(down.rounded()), Int(up.rounded()))
+  }
+
+  /// The line's colors along the way by how steep it is, the grade taken over a stretch around each point so
+  /// that noise in the heights does not flicker.
+  private func slopeGradient(_ points: [Point]) -> LinearGradient {
+    let total = points.last?.distance ?? 0
+    guard total > 0, type != .car else {
+      return LinearGradient(colors: [Self.slopeColors[0]], startPoint: .leading, endPoint: .trailing)
+    }
+    let half = max(total / 80, 50)
+    let stops = points.map { point in
+      let from = max(point.distance - half, 0), to = min(point.distance + half, total)
+      let rise = (Self.altitude(at: to, of: points) ?? point.altitude) - (Self.altitude(at: from, of: points) ?? point.altitude)
+      let grade = to > from ? rise / (to - from) : 0
+      let slope = type == .bicycle ? WatchElevation.cyclingSlopeGrade(grade) : WatchElevation.hikingSlopeGrade(grade)
+      return Gradient.Stop(color: Self.slopeColors[min(max(slope, 1), Self.slopeColors.count) - 1],
+                           location: point.distance / total)
+    }
+    return LinearGradient(stops: stops, startPoint: .leading, endPoint: .trailing)
   }
 
   private func chart(_ points: [Point]) -> some View {
@@ -525,36 +583,41 @@ struct ElevationView: View {
     let padding = max(Double(elevation.maxAltitude - elevation.minAltitude) * 0.1, 10)
     let low = Double(elevation.minAltitude) - padding
     let high = Double(elevation.maxAltitude) + padding
-    let markPoint = markDistance.flatMap { distance in
-      Self.altitude(at: distance, of: points).map { Point(id: -1, distance: distance, altitude: $0) }
+    func point(_ distance: Double?, id: Int) -> Point? {
+      distance.flatMap { distance in Self.altitude(at: distance, of: points).map { Point(id: id, distance: distance, altitude: $0) } }
     }
-    let selectedPoint = selection.flatMap { distance in
-      Self.altitude(at: distance, of: points).map { Point(id: -2, distance: distance, altitude: $0) }
-    }
+    let markPoint = point(markDistance, id: -1)
+    let points2 = [(point(pointA, id: -2), Color.orange), (point(pointB, id: -3), Color.white)]
+    let gradient = slopeGradient(points)
     return Chart {
+      // One line, colored along the way by steepness, and a fill under it.
       ForEach(points) { point in
         AreaMark(x: .value("distance", point.distance), yStart: .value("low", low),
                  yEnd: .value("altitude", point.altitude))
-          .foregroundStyle(.linearGradient(colors: [.green.opacity(0.6), .green.opacity(0.1)], startPoint: .top,
+          .foregroundStyle(.linearGradient(colors: [.white.opacity(0.25), .white.opacity(0.03)], startPoint: .top,
                                            endPoint: .bottom))
+          .interpolationMethod(.monotone)
+      }
+      ForEach(points) { point in
         LineMark(x: .value("distance", point.distance), y: .value("altitude", point.altitude))
-          .foregroundStyle(.green)
-          .lineStyle(StrokeStyle(lineWidth: 2))
+          .foregroundStyle(gradient)
+          .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+          .interpolationMethod(.monotone)
       }
       if let markPoint {
         RuleMark(x: .value("distance", markPoint.distance))
-          .foregroundStyle(.orange.opacity(0.6))
+          .foregroundStyle(.blue.opacity(0.6))
           .lineStyle(StrokeStyle(lineWidth: 1))
         PointMark(x: .value("distance", markPoint.distance), y: .value("altitude", markPoint.altitude))
-          .foregroundStyle(.orange)
+          .foregroundStyle(.blue)
           .symbolSize(40)
       }
-      if let selectedPoint {
-        RuleMark(x: .value("distance", selectedPoint.distance))
-          .foregroundStyle(.white.opacity(0.7))
+      ForEach(points2.compactMap { pair in pair.0.map { ($0, pair.1) } }, id: \.0.id) { point, color in
+        RuleMark(x: .value("distance", point.distance))
+          .foregroundStyle(color.opacity(0.7))
           .lineStyle(StrokeStyle(lineWidth: 1))
-        PointMark(x: .value("distance", selectedPoint.distance), y: .value("altitude", selectedPoint.altitude))
-          .foregroundStyle(.white)
+        PointMark(x: .value("distance", point.distance), y: .value("altitude", point.altitude))
+          .foregroundStyle(color)
           .symbolSize(30)
       }
     }
@@ -566,11 +629,21 @@ struct ElevationView: View {
           .onTapGesture { location in
             guard let plot = proxy.plotFrame else { return }
             let x = location.x - geometry[plot].origin.x
-            // A tap at the shown point hides it.
-            if let selection, let shownX = proxy.position(forX: selection), abs(shownX - x) < 12 {
-              self.selection = nil
+            let near = [pointA, pointB].compactMap { $0 }.contains { shown in
+              proxy.position(forX: shown).map { abs($0 - x) < 12 } ?? false
+            }
+            // A tap at a point removes both; otherwise A, then B, then A again.
+            if near {
+              pointA = nil
+              pointB = nil
+              return
+            }
+            let distance = proxy.value(atX: x, as: Double.self).map { max($0, 0) }
+            if pointA == nil || pointB != nil {
+              pointA = distance
+              pointB = nil
             } else {
-              selection = proxy.value(atX: x, as: Double.self).map { max($0, 0) }
+              pointB = distance
             }
           }
       }
@@ -650,7 +723,8 @@ struct NavigationStatsScreen: View {
       }
       if navigator.phase == .navigating, let elevation = navigator.elevation {
         Section {
-          ElevationView(elevation: elevation, mark: navigator.passedMeters)
+          ElevationView(elevation: elevation, mark: navigator.passedMeters,
+                        type: navigator.destination?.type ?? .pedestrian)
         }
       }
       // At the end of the screen, as the Workout app keeps its controls off the metrics.

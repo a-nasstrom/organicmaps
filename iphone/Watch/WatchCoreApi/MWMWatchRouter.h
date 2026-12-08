@@ -76,6 +76,10 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) NSInteger hikingGrade;
 /// How hard it is to ride, from 1 to 5, by British Cycling Grading.
 @property(nonatomic, readonly) NSInteger cyclingGrade;
+/// How steep a stretch is, from 1 (easy) to 5, by its grade (rise over run): on foot by Tobler's hiking
+/// function, by bicycle by the gradient bands of climb profiles.
++ (NSInteger)hikingSlopeGrade:(double)grade NS_SWIFT_NAME(hikingSlopeGrade(_:));
++ (NSInteger)cyclingSlopeGrade:(double)grade NS_SWIFT_NAME(cyclingSlopeGrade(_:));
 /// Of a trail's chart: where on it the trail was tapped, in meters from the start; nil without a tap.
 @property(nonatomic, readonly, nullable) NSNumber * entryDistance;
 - (instancetype)init NS_UNAVAILABLE;

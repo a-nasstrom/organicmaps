@@ -974,7 +974,7 @@ struct TrailScreen: View {
               Text(WatchDistance(value: length, unit: .meters).formatted)
                 .font(.headline)
             }
-            ElevationView(elevation: elevation)
+            ElevationView(elevation: elevation, type: trail.kind.routeType)
           }
         }
       }
