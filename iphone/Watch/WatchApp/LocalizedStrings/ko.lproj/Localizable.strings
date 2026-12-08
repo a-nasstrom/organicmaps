@@ -307,6 +307,9 @@
 /* Apple Watch app: a button when starting a route planned from another point than the user's: leave out that point (%@ is its name) and go from the user's position. */
 "watch_start_without" = "%@ 제외";
 
+/* Apple Watch app: above an elevation chart: tapping the chart sets point A, then point B, and shows the distance and the ascent and descent between them. */
+"watch_chart_measure_hint" = "탭하여 측정";
+
 /* Apple Watch app settings: ask before a navigation stops, as the Workout app's End Workout Confirmation. */
 "watch_stop_confirmation" = "중지 확인";
 
