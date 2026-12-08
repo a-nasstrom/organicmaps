@@ -3,6 +3,9 @@
 #import <CoreText/CoreText.h>
 #import <Foundation/Foundation.h>
 
+#include <map>
+#include <string>
+#include <tuple>
 #include <variant>
 
 namespace watch
@@ -126,9 +129,28 @@ CTLineRef CreateLine(std::string const & text, cpu_render::TextStyle const & sty
   return CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)attributed);
 }
 
+// The labels of a frame are mostly those of the last one: their lines are laid out once, as libosmscout
+// and Ezu cache their text layouts. Used from the render queue only.
+CTLineRef GetLine(std::string const & text, cpu_render::TextStyle const & style, bool halo)
+{
+  using Key = std::tuple<std::string, float, cpu_render::ColorArgb, bool>;
+  static std::map<Key, CTLineRef> lines;
+  size_t constexpr kMaxLines = 1024;
+  Key key{text, style.m_fontSize, halo ? style.m_haloColor : style.m_color, halo};
+  if (auto const it = lines.find(key); it != lines.end())
+    return it->second;
+  if (lines.size() >= kMaxLines)
+  {
+    for (auto const & [k, line] : lines)
+      CFRelease(line);
+    lines.clear();
+  }
+  return lines.emplace(std::move(key), CreateLine(text, style, halo)).first->second;
+}
+
 void DrawText(CGContextRef context, cpu_render::PlacedText const & text)
 {
-  CTLineRef const line = CreateLine(text.m_text, text.m_style, false /* halo */);
+  CTLineRef const line = GetLine(text.m_text, text.m_style, false /* halo */);
   CGFloat ascent = 0, descent = 0;
   double const width = CTLineGetTypographicBounds(line, &ascent, &descent, nullptr);
 
@@ -140,16 +162,14 @@ void DrawText(CGContextRef context, cpu_render::PlacedText const & text)
   CGPoint const origin = CGPointMake(-width / 2, (ascent - descent) / 2);
   if (text.m_style.m_haloColor >> 24)
   {
-    CTLineRef const halo = CreateLine(text.m_text, text.m_style, true /* halo */);
+    CTLineRef const halo = GetLine(text.m_text, text.m_style, true /* halo */);
     CGContextSetLineJoin(context, kCGLineJoinRound);
     CGContextSetTextPosition(context, origin.x, origin.y);
     CTLineDraw(halo, context);
-    CFRelease(halo);
   }
   CGContextSetTextPosition(context, origin.x, origin.y);
   CTLineDraw(line, context);
   CGContextRestoreGState(context);
-  CFRelease(line);
 }
 }  // namespace
 
