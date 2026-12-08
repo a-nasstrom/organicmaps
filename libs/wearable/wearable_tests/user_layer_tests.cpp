@@ -34,9 +34,11 @@ UNIT_TEST(UserLayer_Route)
   TEST_EQUAL(frame.m_lines.size(), 2, ());
   TEST_GREATER(frame.m_lines[0].m_style.m_width, frame.m_lines[1].m_style.m_width, ());
   TEST_EQUAL(frame.m_lines[1].m_points.size(), 3, ());
-  // The start mark and the finish flag.
+  // The start ring, white inside not to be taken for the user's position, and the finish flag.
   TEST_EQUAL(frame.m_marks.size(), 1, ());
   TEST(frame.m_marks[0].m_center.EqualDxDy({10, 10}, 1e-5f), ());
+  TEST_EQUAL(frame.m_marks[0].m_color, 0xFFFFFFFF, ());
+  TEST_NOT_EQUAL(frame.m_marks[0].m_outlineColor, 0xFFFFFFFF, ());
   TEST_EQUAL(frame.m_labels.size(), 1, ());
   TEST_EQUAL(frame.m_labels[0].m_symbol, "route-point-finish", ());
   TEST(frame.m_labels[0].m_position.EqualDxDy({50, 50}, 1e-5f), ());
@@ -93,6 +95,28 @@ UNIT_TEST(UserLayer_Bookmarks)
   TEST(frame.m_labels[0].m_symbol.empty(), ());
   TEST_GREATER(frame.m_labels[0].m_textOffsetY, frame.m_marks[0].m_radius, ());
 }
+UNIT_TEST(UserLayer_RoutePoints)
+{
+  UserLayer layer(2);
+  layer.SetRoute({{10, 10}, {50, 50}});
+  layer.SetNamePlacement(UserLayer::NamePlacement::Hidden);
+  layer.SetTracksAndBookmarks({}, {{{30, 30}, 0xFFFF9800, "1", true /* routePoint */}, {{20, 20}, 0xFF00FF00, "Home"}});
+
+  auto const frame = layer.Project(kScreen, ToScreen);
+  // The bookmark, the start ring, then the stop over them.
+  TEST_EQUAL(frame.m_marks.size(), 3, ());
+  auto const & stop = frame.m_marks[2];
+  TEST(stop.m_center.EqualDxDy({30, 30}, 1e-5f), ());
+  TEST_GREATER(stop.m_radius, frame.m_marks[0].m_radius, ());
+  // Its number inside, even with the names hidden; the finish flag after it.
+  TEST_EQUAL(frame.m_labels.size(), 2, ());
+  TEST_EQUAL(frame.m_labels[0].m_text, "1", ());
+  TEST(frame.m_labels[0].m_position.EqualDxDy({30, 30}, 1e-5f), ());
+  TEST_EQUAL(frame.m_labels[0].m_textOffsetX, 0, ());
+  TEST_EQUAL(frame.m_labels[0].m_textOffsetY, 0, ());
+  TEST_EQUAL(frame.m_labels[1].m_symbol, "route-point-finish", ());
+}
+
 UNIT_TEST(UserLayer_NamePlacementAndFont)
 {
   UserLayer layer(2);

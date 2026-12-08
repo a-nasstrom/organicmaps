@@ -26,6 +26,9 @@ struct UserMark
   m2::PointD m_point;
   cpu_render::ColorArgb m_color = 0;
   std::string m_name;
+  // A point of the route, as the phone draws them: larger, over the route, its short name (a number or a
+  // letter) inside.
+  bool m_routePoint = false;
 };
 
 // Tracks, bookmarks and the route of one frame in screen pixels, in draw order. Drawn over the map
@@ -42,8 +45,9 @@ struct UserFrame
   {
     m2::PointF m_center;
     float m_radius = 0;
-    float m_outlineWidth = 0;  // white ring around the mark
+    float m_outlineWidth = 0;  // ring around the mark
     cpu_render::ColorArgb m_color = 0;
+    cpu_render::ColorArgb m_outlineColor = 0xFFFFFFFF;
   };
 
   std::vector<Line> m_lines;

@@ -20,6 +20,12 @@ float constexpr kRouteOutlineWidth = 1;
 float constexpr kMarkRadius = 5;
 float constexpr kMarkOutlineWidth = 1.5;
 float constexpr kMarkFontSize = 11;
+// Of a route point with its number or letter inside, as the phone's.
+float constexpr kRoutePointRadius = 8;
+float constexpr kRoutePointFontSize = 11;
+// The start of a route from the user's position: a ring, not to be taken for the position itself.
+float constexpr kRouteStartRadius = 3.5;
+float constexpr kRouteStartRingWidth = 2;
 // Points of a projected line closer than this are dropped.
 float constexpr kMinPointDistancePx = 1;
 
@@ -28,12 +34,15 @@ cpu_render::ColorArgb constexpr kRouteOutlineColor = 0xFFFFFFFF;
 cpu_render::ColorArgb constexpr kRouteStartColor = 0xFF2F7CF6;
 cpu_render::ColorArgb constexpr kMarkTextColor = 0xFF202020;
 cpu_render::ColorArgb constexpr kMarkHaloColor = 0xFFFFFFFF;
+cpu_render::ColorArgb constexpr kRoutePointTextColor = 0xFFFFFFFF;
+cpu_render::ColorArgb constexpr kRouteStartFillColor = 0xFFFFFFFF;
 
 std::string_view constexpr kRouteFinishSymbol = "route-point-finish";
 
 // User labels are placed before any map label.
 int32_t constexpr kRouteFinishPriority = std::numeric_limits<int32_t>::max();
-int32_t constexpr kBookmarkPriority = kRouteFinishPriority - 1;
+int32_t constexpr kRoutePointPriority = kRouteFinishPriority - 1;
+int32_t constexpr kBookmarkPriority = kRoutePointPriority - 1;
 
 cpu_render::LineStyle MakeLineStyle(cpu_render::ColorArgb color, float width)
 {
@@ -161,7 +170,8 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
 
   for (auto const & mark : m_bookmarks)
   {
-    if (!addMark(mark.m_point, mark.m_color) || mark.m_name.empty() || m_namePlacement == NamePlacement::Hidden)
+    if (mark.m_routePoint || !addMark(mark.m_point, mark.m_color) || mark.m_name.empty() ||
+        m_namePlacement == NamePlacement::Hidden)
       continue;
     auto & label = frame.m_labels.emplace_back();
     label.m_position = frame.m_marks.back().m_center;
@@ -177,7 +187,30 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
 
   if (!m_route.empty())
   {
-    addMark(m_route.front(), kRouteStartColor);
+    m2::PointF const start = toScreen(m_route.front());
+    if (markRect.IsPointInside(m2::PointD(start)))
+      frame.m_marks.push_back(
+          {start, kRouteStartRadius * vs, kRouteStartRingWidth * vs, kRouteStartFillColor, kRouteStartColor});
+  }
+
+  // Over the route and the other marks, their names inside whatever the names setting.
+  for (auto const & mark : m_bookmarks)
+  {
+    if (!mark.m_routePoint)
+      continue;
+    m2::PointF const center = toScreen(mark.m_point);
+    if (!markRect.IsPointInside(m2::PointD(center)))
+      continue;
+    frame.m_marks.push_back({center, kRoutePointRadius * vs, kMarkOutlineWidth * vs, mark.m_color});
+    auto & label = frame.m_labels.emplace_back();
+    label.m_position = center;
+    label.m_text = mark.m_name;
+    label.m_textStyle = {kRoutePointFontSize * vs, kRoutePointTextColor, mark.m_color};
+    label.m_priority = kRoutePointPriority;
+  }
+
+  if (!m_route.empty())
+  {
     auto & finish = frame.m_labels.emplace_back();
     finish.m_position = toScreen(m_route.back());
     finish.m_symbol = kRouteFinishSymbol;
