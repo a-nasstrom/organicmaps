@@ -120,6 +120,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "מסלולים";
+
+/* Length of track in cell that describes route */
+"length" = "אורך";
 "share_my_location" = "שיתוף מיקום שלי";
 "prefs_group_network" = "רשת";
 "prefs_group_route" = "ניווט";
@@ -289,6 +292,7 @@
 "elevation_profile_descent" = "ירידה";
 "elevation_profile_min_elevation" = "מינ' גובה";
 "elevation_profile_max_elevation" = "מקס' גובה";
+"elevation_profile_difficulty" = "קושי";
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "טיול רגלי";
@@ -435,6 +439,30 @@
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "נקודת התחלה";
+
+/* Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and difficulty. */
+"watch_loop_title" = "מסלול מעגלי";
+
+/* Apple Watch app: a button that looks for round trips of the chosen length and difficulty. */
+"watch_loop_find" = "חיפוש מסלולים";
+
+/* Apple Watch app: shown when no round trip of the chosen length could be built around the start. */
+"watch_loop_not_found" = "אין כאן מסלול מעגלי באורך הזה. אפשר לנסות אורך אחר או נקודת התחלה אחרת.";
+
+/* Apple Watch app: the easiest of five difficulty grades of a route (for walking: the U.S. National Park Service rating; for cycling: British Cycling grading). */
+"watch_loop_grade_1" = "קל";
+
+/* Apple Watch app: the second of five difficulty grades of a route, from the easiest. */
+"watch_loop_grade_2" = "קל יחסית";
+
+/* Apple Watch app: the middle of five difficulty grades of a route. */
+"watch_loop_grade_3" = "בינוני";
+
+/* Apple Watch app: the fourth of five difficulty grades of a route, from the easiest. */
+"watch_loop_grade_4" = "קשה";
+
+/* Apple Watch app: the hardest of five difficulty grades of a route. */
+"watch_loop_grade_5" = "קשה מאוד";
 
 /* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
 "choose_destination" = "יעד";

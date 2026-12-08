@@ -120,6 +120,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Recorreguts";
+
+/* Length of track in cell that describes route */
+"length" = "Longitud";
 "share_my_location" = "Comparteix la meva ubicació";
 "prefs_group_network" = "Xarxa";
 "prefs_group_route" = "Navegació";
@@ -289,6 +292,7 @@
 "elevation_profile_descent" = "Descens";
 "elevation_profile_min_elevation" = "Elevació mín.";
 "elevation_profile_max_elevation" = "Elevació màx.";
+"elevation_profile_difficulty" = "Dificultat";
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Senderisme";
@@ -435,6 +439,30 @@
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "Inici";
+
+/* Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and difficulty. */
+"watch_loop_title" = "Ruta circular";
+
+/* Apple Watch app: a button that looks for round trips of the chosen length and difficulty. */
+"watch_loop_find" = "Cerca rutes";
+
+/* Apple Watch app: shown when no round trip of the chosen length could be built around the start. */
+"watch_loop_not_found" = "Aquí no hi ha cap ruta circular d'aquesta longitud. Proveu una altra longitud o un altre inici.";
+
+/* Apple Watch app: the easiest of five difficulty grades of a route (for walking: the U.S. National Park Service rating; for cycling: British Cycling grading). */
+"watch_loop_grade_1" = "Fàcil";
+
+/* Apple Watch app: the second of five difficulty grades of a route, from the easiest. */
+"watch_loop_grade_2" = "Força fàcil";
+
+/* Apple Watch app: the middle of five difficulty grades of a route. */
+"watch_loop_grade_3" = "Moderada";
+
+/* Apple Watch app: the fourth of five difficulty grades of a route, from the easiest. */
+"watch_loop_grade_4" = "Difícil";
+
+/* Apple Watch app: the hardest of five difficulty grades of a route. */
+"watch_loop_grade_5" = "Molt difícil";
 
 /* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
 "choose_destination" = "Destinació";

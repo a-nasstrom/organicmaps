@@ -120,6 +120,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "트랙";
+
+/* Length of track in cell that describes route */
+"length" = "길이";
 "share_my_location" = "내 위치 공유";
 "prefs_group_network" = "네트워크";
 "prefs_group_route" = "내비게이션";
@@ -289,6 +292,7 @@
 "elevation_profile_descent" = "내려가기";
 "elevation_profile_min_elevation" = "최소 높이";
 "elevation_profile_max_elevation" = "최대 높이";
+"elevation_profile_difficulty" = "난이도";
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "아웃도어";
@@ -435,6 +439,30 @@
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "출발지";
+
+/* Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and difficulty. */
+"watch_loop_title" = "순환 경로";
+
+/* Apple Watch app: a button that looks for round trips of the chosen length and difficulty. */
+"watch_loop_find" = "경로 찾기";
+
+/* Apple Watch app: shown when no round trip of the chosen length could be built around the start. */
+"watch_loop_not_found" = "이 길이의 순환 경로가 여기에는 없습니다. 다른 길이나 출발지를 선택해 보세요.";
+
+/* Apple Watch app: the easiest of five difficulty grades of a route (for walking: the U.S. National Park Service rating; for cycling: British Cycling grading). */
+"watch_loop_grade_1" = "쉬움";
+
+/* Apple Watch app: the second of five difficulty grades of a route, from the easiest. */
+"watch_loop_grade_2" = "약간 쉬움";
+
+/* Apple Watch app: the middle of five difficulty grades of a route. */
+"watch_loop_grade_3" = "보통";
+
+/* Apple Watch app: the fourth of five difficulty grades of a route, from the easiest. */
+"watch_loop_grade_4" = "어려움";
+
+/* Apple Watch app: the hardest of five difficulty grades of a route. */
+"watch_loop_grade_5" = "매우 어려움";
 
 /* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
 "choose_destination" = "목적지";

@@ -120,6 +120,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "轨迹";
+
+/* Length of track in cell that describes route */
+"length" = "长度";
 "share_my_location" = "分享我的位置";
 "prefs_group_network" = "网络";
 "prefs_group_route" = "导航";
@@ -289,6 +292,7 @@
 "elevation_profile_descent" = "下坡";
 "elevation_profile_min_elevation" = "最低高度";
 "elevation_profile_max_elevation" = "最高高度";
+"elevation_profile_difficulty" = "难度";
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "户外";
@@ -435,6 +439,30 @@
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "起点";
+
+/* Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and difficulty. */
+"watch_loop_title" = "环形路线";
+
+/* Apple Watch app: a button that looks for round trips of the chosen length and difficulty. */
+"watch_loop_find" = "查找路线";
+
+/* Apple Watch app: shown when no round trip of the chosen length could be built around the start. */
+"watch_loop_not_found" = "这里没有这个长度的环形路线。请尝试其他长度或起点。";
+
+/* Apple Watch app: the easiest of five difficulty grades of a route (for walking: the U.S. National Park Service rating; for cycling: British Cycling grading). */
+"watch_loop_grade_1" = "简单";
+
+/* Apple Watch app: the second of five difficulty grades of a route, from the easiest. */
+"watch_loop_grade_2" = "较简单";
+
+/* Apple Watch app: the middle of five difficulty grades of a route. */
+"watch_loop_grade_3" = "中等";
+
+/* Apple Watch app: the fourth of five difficulty grades of a route, from the easiest. */
+"watch_loop_grade_4" = "困难";
+
+/* Apple Watch app: the hardest of five difficulty grades of a route. */
+"watch_loop_grade_5" = "非常困难";
 
 /* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
 "choose_destination" = "目的地";

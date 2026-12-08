@@ -120,6 +120,9 @@
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Διαδρομές";
+
+/* Length of track in cell that describes route */
+"length" = "Μήκος";
 "share_my_location" = "Κοινοποίηση της τοποθεσίας μου";
 "prefs_group_network" = "Δίκτυο";
 "prefs_group_route" = "Πλοήγηση";
@@ -289,6 +292,7 @@
 "elevation_profile_descent" = "Κατάβαση";
 "elevation_profile_min_elevation" = "Ελάχ. υψόμετρο";
 "elevation_profile_max_elevation" = "Μέγ. υψόμετρο";
+"elevation_profile_difficulty" = "Δυσκολία";
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Πεζοπορία";
@@ -435,6 +439,30 @@
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "Αφετηρία";
+
+/* Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and difficulty. */
+"watch_loop_title" = "Κυκλική διαδρομή";
+
+/* Apple Watch app: a button that looks for round trips of the chosen length and difficulty. */
+"watch_loop_find" = "Εύρεση διαδρομών";
+
+/* Apple Watch app: shown when no round trip of the chosen length could be built around the start. */
+"watch_loop_not_found" = "Δεν υπάρχει κυκλική διαδρομή αυτού του μήκους εδώ. Δοκιμάστε άλλο μήκος ή αφετηρία.";
+
+/* Apple Watch app: the easiest of five difficulty grades of a route (for walking: the U.S. National Park Service rating; for cycling: British Cycling grading). */
+"watch_loop_grade_1" = "Εύκολη";
+
+/* Apple Watch app: the second of five difficulty grades of a route, from the easiest. */
+"watch_loop_grade_2" = "Σχετικά εύκολη";
+
+/* Apple Watch app: the middle of five difficulty grades of a route. */
+"watch_loop_grade_3" = "Μέτρια";
+
+/* Apple Watch app: the fourth of five difficulty grades of a route, from the easiest. */
+"watch_loop_grade_4" = "Δύσκολη";
+
+/* Apple Watch app: the hardest of five difficulty grades of a route. */
+"watch_loop_grade_5" = "Πολύ δύσκολη";
 
 /* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
 "choose_destination" = "Προορισμός";
