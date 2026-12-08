@@ -5,12 +5,14 @@
 #include "wearable/elevation_profile.hpp"
 #include "wearable/route_builder.hpp"
 #include "wearable/route_follower.hpp"
+#include "wearable/workout_energy.hpp"
 
 #include "routing/routing_options.hpp"
 
 #include "geometry/mercator.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -466,6 +468,42 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
   return [[MWMWatchNavigationState alloc] initWithState:state
                                           offRouteCount:_follower->GetOffRouteCount()
                                              pedestrian:_type == MWMWatchRouteTypePedestrian];
+}
+
+@end
+
+@implementation MWMWatchEnergy
+
++ (nullable NSNumber *)activeKcalForType:(MWMWatchRouteType)type
+                                weightKg:(double)weightKg
+                                ageYears:(double)ageYears
+                                     sex:(MWMWatchSex)sex
+                                   times:(NSArray<NSNumber *> *)times
+                               distances:(NSArray<NSNumber *> *)distances
+                               altitudes:(NSArray<NSNumber *> *)altitudes
+                              heartRates:(NSArray<NSNumber *> *)heartRates
+{
+  using wearable::WorkoutEnergy;
+  WorkoutEnergy::Activity activity = WorkoutEnergy::Activity::OnFoot;
+  if (type == MWMWatchRouteTypeBicycle)
+    activity = WorkoutEnergy::Activity::Cycling;
+  else if (type == MWMWatchRouteTypeCar)
+    activity = WorkoutEnergy::Activity::Driving;
+  WorkoutEnergy::Sex const coreSex = sex == MWMWatchSexMale   ? WorkoutEnergy::Sex::Male
+                                   : sex == MWMWatchSexFemale ? WorkoutEnergy::Sex::Female
+                                                              : WorkoutEnergy::Sex::Unknown;
+
+  NSUInteger const count = std::min({times.count, distances.count, altitudes.count, heartRates.count});
+  std::vector<WorkoutEnergy::Segment> segments;
+  for (NSUInteger i = 1; i < count; ++i)
+  {
+    double const from = altitudes[i - 1].doubleValue, to = altitudes[i].doubleValue;
+    segments.push_back({times[i].doubleValue - times[i - 1].doubleValue,
+                        distances[i].doubleValue - distances[i - 1].doubleValue,
+                        std::isnan(from) || std::isnan(to) ? 0 : to - from, heartRates[i].doubleValue});
+  }
+  auto const kcal = WorkoutEnergy::GetActiveKcal(activity, {weightKg, ageYears, coreSex}, segments);
+  return kcal ? @(*kcal) : nil;
 }
 
 @end

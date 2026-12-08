@@ -447,6 +447,8 @@ struct PhoneMapsScreen: View {
 
 struct BookmarksScreen: View {
   @EnvironmentObject private var library: WatchLibrary
+  /// A list to delete by a swipe, asked first as the phone asks.
+  @State private var deleting: WatchLibrary.Collection?
 
   var body: some View {
     List {
@@ -460,6 +462,13 @@ struct BookmarksScreen: View {
                 Text(collection.bookmarks.name)
               }
             }
+            .swipeActions {
+              Button(role: .destructive) {
+                deleting = collection
+              } label: {
+                Label(L("delete"), systemImage: "trash")
+              }
+            }
           }
         }
       }
@@ -470,6 +479,20 @@ struct BookmarksScreen: View {
       }
     }
     .navigationTitle(L("bookmarks_and_tracks"))
+    .confirmationDialog(deleting?.bookmarks.name ?? "", isPresented: Binding(get: { deleting != nil },
+                                                                             set: {
+                                                                               if !$0 {
+                                                                                 deleting = nil
+                                                                               }
+                                                                             }),
+                        titleVisibility: .visible) {
+      Button(L("delete"), role: .destructive) {
+        if let deleting {
+          library.remove(collection: deleting.id)
+        }
+      }
+      Button(L("cancel"), role: .cancel) {}
+    }
   }
 }
 
@@ -478,6 +501,8 @@ struct CollectionScreen: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var library: WatchLibrary
   @State private var isAskingDelete = false
+  /// A track to delete by a swipe, asked first as the phone asks.
+  @State private var deletingTrack: Int?
 
   var body: some View {
     if let collection = library.collections.first(where: { $0.id == id }) {
@@ -500,6 +525,13 @@ struct CollectionScreen: View {
                   Circle().fill(Color(argb: bookmark.color)).frame(width: 12, height: 12)
                 }
               }
+              .swipeActions {
+                Button(role: .destructive) {
+                  library.removeBookmark(at: index, collection: id)
+                } label: {
+                  Label(L("delete"), systemImage: "trash")
+                }
+              }
             }
           }
         }
@@ -511,6 +543,13 @@ struct CollectionScreen: View {
                   RouteThumbnail(lines: track.parts.map(\.latLons), color: Color(argb: track.color))
                   Text(track.name)
                     .lineLimit(2)
+                }
+              }
+              .swipeActions {
+                Button(role: .destructive) {
+                  deletingTrack = index
+                } label: {
+                  Label(L("delete"), systemImage: "trash")
                 }
               }
             }
@@ -526,6 +565,20 @@ struct CollectionScreen: View {
         Button(L("delete"), role: .destructive) {
           app.path.removeLast()
           library.remove(collection: id)
+        }
+        Button(L("cancel"), role: .cancel) {}
+      }
+      .confirmationDialog(L("placepage_delete_track_confirmation_alert_message"),
+                          isPresented: Binding(get: { deletingTrack != nil }, set: {
+                            if !$0 {
+                              deletingTrack = nil
+                            }
+                          }),
+                          titleVisibility: .visible) {
+        Button(L("delete"), role: .destructive) {
+          if let deletingTrack {
+            library.removeTrack(at: deletingTrack, collection: id)
+          }
         }
         Button(L("cancel"), role: .cancel) {}
       }

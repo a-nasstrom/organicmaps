@@ -13,6 +13,13 @@ struct WorkoutMetrics: Equatable {
   var energyKcal: Double?
 }
 
+/// The user's body as Health keeps it, for the energy the watch does not measure; nothing when unknown.
+struct BodyProfile: Equatable {
+  var weightKg: Double?
+  var ageYears: Double?
+  var sex = WatchSex.unknown
+}
+
 /// Navigation on the watch runs as a workout, as the watch's own navigation apps do: watchOS keeps the
 /// app running with the wrist down and the screen off, so positions keep coming and the taps before
 /// turns reach the wrist. When Health allows it, the workout measures the heart rate, distance, steps
@@ -22,6 +29,7 @@ final class WorkoutSession: NSObject, ObservableObject {
   @Published private(set) var metrics = WorkoutMetrics()
   /// Health allowed the workout to measure the heart rate, steps and energy.
   @Published private(set) var isMeasuring = false
+  @Published private(set) var profile = BodyProfile()
 
   private let store = HKHealthStore()
   private var session: HKWorkoutSession?
@@ -31,6 +39,8 @@ final class WorkoutSession: NSObject, ObservableObject {
   private static let readTypes: Set<HKObjectType> = [
     HKQuantityType(.heartRate), HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling),
     HKQuantityType(.stepCount), HKQuantityType(.activeEnergyBurned),
+    // The body, for the energy estimated when it is not measured.
+    HKQuantityType(.bodyMass), HKCharacteristicType(.dateOfBirth), HKCharacteristicType(.biologicalSex),
   ]
 
   var isRunning: Bool { session != nil }
@@ -53,7 +63,10 @@ final class WorkoutSession: NSObject, ObservableObject {
       session.startActivity(with: start)
       // The session alone keeps the app running; the workout is measured only when Health allows it.
       store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: Self.readTypes) { _, _ in
-        Task { @MainActor in self.beginCollection(session: session, start: start) }
+        Task { @MainActor in
+          self.beginCollection(session: session, start: start)
+          self.loadProfile()
+        }
       }
     } catch {
       logger.error("Cannot start a workout: \(error.localizedDescription)")
@@ -92,6 +105,27 @@ final class WorkoutSession: NSObject, ObservableObject {
         }
       }
     }
+  }
+
+  /// What Health allows to read of the user's body.
+  private func loadProfile() {
+    var profile = BodyProfile()
+    if let birth = try? store.dateOfBirthComponents(), let date = Calendar.current.date(from: birth) {
+      profile.ageYears = Date.now.timeIntervalSince(date) / (365.25 * 24 * 3600)
+    }
+    switch (try? store.biologicalSex())?.biologicalSex {
+    case .female: profile.sex = .female
+    case .male: profile.sex = .male
+    default: break
+    }
+    self.profile = profile
+    let query = HKSampleQuery(sampleType: HKQuantityType(.bodyMass), predicate: nil, limit: 1,
+                              sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierEndDate,
+                                                                 ascending: false)]) { _, samples, _ in
+      let kilograms = (samples?.first as? HKQuantitySample)?.quantity.doubleValue(for: .gramUnit(with: .kilo))
+      Task { @MainActor in self.profile.weightKg = kilograms }
+    }
+    store.execute(query)
   }
 
   private func update(from builder: HKLiveWorkoutBuilder, types: Set<HKSampleType>) {

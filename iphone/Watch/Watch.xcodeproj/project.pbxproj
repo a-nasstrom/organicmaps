@@ -76,6 +76,7 @@
 		F41A5EBE1BB1EFC736B55ED0 /* MWMWatchPlaceInfo.mm in Sources */ = {isa = PBXBuildFile; fileRef = 43B5BE7CCD480D93FB6E80D2 /* MWMWatchPlaceInfo.mm */; };
 		7B01D23C74FAF6B8904EF5F6 /* PlaceScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB19ECFE721A89E4133AE4CF /* PlaceScreen.swift */; };
 		4E76BD513720EACAE8F2464B /* LocalizableTypes.strings in Resources */ = {isa = PBXBuildFile; fileRef = B2AE625911FC3A3DF3B85463 /* LocalizableTypes.strings */; };
+		50ECE37C7D19B8A1979BA2CD /* workout_energy.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 292754263EABDA1F8BED1DBE /* workout_energy.cpp */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -580,6 +581,8 @@
 		8230CD6DDE83D2B331AF294D /* vi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = vi; path = "LocalizedStrings/vi.lproj/LocalizableTypes.strings"; sourceTree = "<group>"; };
 		87897C13590D350B491035EB /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "LocalizedStrings/zh-Hans.lproj/LocalizableTypes.strings"; sourceTree = "<group>"; };
 		AA6ED39CECAF8E9C25E0737E /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "LocalizedStrings/zh-Hant.lproj/LocalizableTypes.strings"; sourceTree = "<group>"; };
+		FA3F6E69BE125C092FC3A1E3 /* workout_energy.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = workout_energy.hpp; path = ../../libs/wearable/workout_energy.hpp; sourceTree = "<group>"; };
+		292754263EABDA1F8BED1DBE /* workout_energy.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = workout_energy.cpp; path = ../../libs/wearable/workout_energy.cpp; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -699,6 +702,8 @@
 				942FE0B2F63D8D656433A504 /* elevation_profile.hpp */,
 				4DF8998B3EFE4DFEF329B792 /* place_info.hpp */,
 				018D31D59CA7800614A59DA5 /* place_info.cpp */,
+				292754263EABDA1F8BED1DBE /* workout_energy.cpp */,
+				FA3F6E69BE125C092FC3A1E3 /* workout_energy.hpp */,
 				B10864BBBAB26EEA667632BE /* ui2oh.cpp */,
 				907E54A5745803F25CB2712A /* opening_hours_ui.cpp */,
 				BEA959013B4383995597D176 /* loader.cpp */,
@@ -1322,6 +1327,7 @@
 				18A214B6610EF6DC912A6283 /* elevation_profile.cpp in Sources */,
 				F41A5EBE1BB1EFC736B55ED0 /* MWMWatchPlaceInfo.mm in Sources */,
 				6159A645C94657FA70912072 /* place_info.cpp in Sources */,
+				50ECE37C7D19B8A1979BA2CD /* workout_energy.cpp in Sources */,
 				38498069F294DA52F2581563 /* ui2oh.cpp in Sources */,
 				5928095C277EA170EBFBFD33 /* opening_hours_ui.cpp in Sources */,
 				F00E58DB67CCC03812A86E98 /* loader.cpp in Sources */,

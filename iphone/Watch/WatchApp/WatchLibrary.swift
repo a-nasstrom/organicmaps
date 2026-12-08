@@ -141,6 +141,20 @@ final class WatchLibrary: ObservableObject {
     add(places)
   }
 
+  func removeBookmark(at index: Int, collection id: UInt64) {
+    guard var bookmarks = collections.first(where: { $0.id == id })?.bookmarks,
+          bookmarks.bookmarks.indices.contains(index) else { return }
+    bookmarks.bookmarks.remove(at: index)
+    add(bookmarks)
+  }
+
+  func removeTrack(at index: Int, collection id: UInt64) {
+    guard var bookmarks = collections.first(where: { $0.id == id })?.bookmarks,
+          bookmarks.tracks.indices.contains(index) else { return }
+    bookmarks.tracks.remove(at: index)
+    add(bookmarks)
+  }
+
   /// A recorded way, as the phone saves a track recording.
   func save(track: WatchPolyline, name: String) {
     var places = myPlaces

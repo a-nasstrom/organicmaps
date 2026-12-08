@@ -31,8 +31,10 @@ It runs without the phone once maps are on the watch.
     of travel (walk, bike, car; the last one is kept), the time, length and arrival, the points from
     the start (the user, or a place chosen with "Route from", then the finish is picked on the map)
     through the stops to the finish, each removed with its cross, the elevation profile, the swap of a
-    chosen start and the finish, and Start always in sight (from a chosen start it asks to plan from
-    the user's position, as the phone); then the next turn, its distance and street, the turn
+    chosen start and the finish, and Start always in sight (from a chosen start, as guidance goes from
+    the user's position, it asks whether to go via that start first or without it); the start, the
+    stops and the finish are drawn as the phone's route points (a letter or number inside), apart
+    from the user's position; then the next turn, its distance and street, the turn
     after it, what is left with the arrival and progress, and taps on the wrist before turns.
     Stops are added from a place or a bookmark ("Add stop", before the finish, numbered on the map)
     and removed in the route overview; a new finish keeps them, as on the phone. A tap on the map
@@ -52,7 +54,7 @@ It runs without the phone once maps are on the watch.
     On) without the buttons, and the map ignores taps. A tap on what is left opens the workout's
     metrics: time, heart rate, distance, average speed, steps and active energy, with the position
     on the elevation chart, and at its end the controls of the Workout app: lock the screen against
-    touches (water lock) and stop. Navigation stops, there or from the menu, after "Stop navigation?"
+    touches (Water Lock; the summary reminds to turn the Digital Crown to end it) and stop. Navigation stops, there or from the menu, after "Stop navigation?"
     (turned off in the settings, as the Workout app's End Workout Confirmation) and shows its
     summary as the Fitness app shows a workout: the totals, the heart rate, speed and elevation
     charts, the splits per kilometer or mile and the way on the map (`WorkoutSummary.swift`). The
@@ -62,7 +64,12 @@ It runs without the phone once maps are on the watch.
     heights and heart rate, Back to start, as the Compass app's Backtrack, leads to where it began the
     way the user came or by the shortest route (during a navigation too), and at its end the way is
     saved as a track to My Places or deleted. The heart rate, steps and energy are measured and the workout saved to
-    Health only when the user allows it; the distance then comes from the GPS positions. When the
+    Health only when the user allows it; the distance then comes from the GPS positions. Without the
+    measured energy it is estimated from the user's weight, age and sex in Health by published
+    equations (`libs/wearable/workout_energy.*`: the heart rate by Keytel et al. 2005, walking and
+    running by the ACSM metabolic equations, cycling by the Compendium of Physical Activities), and
+    shown as not known without the weight. A way shown on the map from a summary is hidden with Hide,
+    and the lists, bookmarks and tracks on the watch are deleted by a swipe. When the
     iPhone navigates, its route and next turn are shown instead.
   - The elevation charts mark the position on the route or the tapped point of a trail; a tap on a
     chart shows the distance and height there, and from the mark how far and how high it is.

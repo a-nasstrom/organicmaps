@@ -98,7 +98,10 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 
 @implementation MWMWatchMapBookmark
 
-- (instancetype)initWithCoordinate:(CLLocationCoordinate2D)coordinate argb:(uint32_t)argb name:(NSString *)name
+- (instancetype)initWithCoordinate:(CLLocationCoordinate2D)coordinate
+                              argb:(uint32_t)argb
+                              name:(NSString *)name
+                        routePoint:(BOOL)routePoint
 {
   self = [super init];
   if (self)
@@ -106,8 +109,14 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
     _coordinate = coordinate;
     _argb = argb;
     _name = name;
+    _routePoint = routePoint;
   }
   return self;
+}
+
+- (instancetype)initWithCoordinate:(CLLocationCoordinate2D)coordinate argb:(uint32_t)argb name:(NSString *)name
+{
+  return [self initWithCoordinate:coordinate argb:argb name:name routePoint:NO];
 }
 
 @end
@@ -289,7 +298,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   for (MWMWatchMapBookmark * bookmark in bookmarks)
   {
     marks.push_back({mercator::FromLatLon(bookmark.coordinate.latitude, bookmark.coordinate.longitude), bookmark.argb,
-                     bookmark.name.UTF8String});
+                     bookmark.name.UTF8String, static_cast<bool>(bookmark.routePoint)});
   }
   _framework->GetUserLayer().SetTracksAndBookmarks(std::move(lines), std::move(marks));
 }

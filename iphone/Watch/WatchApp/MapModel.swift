@@ -410,8 +410,9 @@ final class MapModel: NSObject, ObservableObject {
     // The phone's colors of intermediate and start route points.
     let stopColor: UInt32 = 0xFFFF_9800
     let startColor: UInt32 = 0xFF1E_96F0
-    stopMarks = coordinates.enumerated().map { WatchMapBookmark(coordinate: $1, argb: stopColor, name: "\($0 + 1)") }
-      + [start.map { WatchMapBookmark(coordinate: $0, argb: startColor, name: "A") }].compactMap { $0 }
+    stopMarks = coordinates.enumerated().map {
+      WatchMapBookmark(coordinate: $1, argb: stopColor, name: "\($0 + 1)", routePoint: true)
+    } + [start.map { WatchMapBookmark(coordinate: $0, argb: startColor, name: "A", routePoint: true) }].compactMap { $0 }
     updateTracks()
   }
 

@@ -198,6 +198,10 @@ struct MapScreen: View {
           RoutePreview()
         case .idle where app.trailPreview != nil:
           TrailPreviewButtons()
+        case .idle where app.isShowingWay && navigator.activity == nil:
+          Button(action: app.hideShownWay) {
+            Label(L("hide"), systemImage: "eye.slash")
+          }
         case .navigating:
           if let details = navigator.details {
             // Opens the navigation's workout metrics.

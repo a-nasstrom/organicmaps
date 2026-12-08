@@ -306,9 +306,18 @@ final class AppModel: ObservableObject {
     didSet { updateHighlight() }
   }
 
-  /// A trail or a navigation's way shown on the map, highlighted until a tap there.
+  /// A trail or a navigation's way shown on the map, highlighted until a tap there or "Hide".
   private var shownLines: (lines: [WatchPolyline], argb: UInt32)? {
-    didSet { updateHighlight() }
+    didSet {
+      isShowingWay = shownLines != nil
+      updateHighlight()
+    }
+  }
+
+  @Published private(set) var isShowingWay = false
+
+  func hideShownWay() {
+    shownLines = nil
   }
 
   /// The link to share the user's position, as the phone's "Share my location".

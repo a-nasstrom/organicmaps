@@ -281,7 +281,7 @@ void DrawUserFrame(CGContextRef context, wearable::UserFrame const & frame)
   for (auto const & mark : frame.m_marks)
   {
     auto const circle = [&](CGFloat r) { return CGRectMake(mark.m_center.x - r, mark.m_center.y - r, 2 * r, 2 * r); };
-    CGContextSetRGBFillColor(context, 1, 1, 1, 1);
+    SetFillColor(context, mark.m_outlineColor);
     CGContextFillEllipseInRect(context, circle(mark.m_radius + mark.m_outlineWidth));
     SetFillColor(context, mark.m_color);
     CGContextFillEllipseInRect(context, circle(mark.m_radius));

@@ -202,11 +202,13 @@ final class Navigator: ObservableObject {
           from: planningStart, stops: stops.reversed())
   }
 
-  /// Guidance goes from the user's position only: the planned route is built again from there and starts.
-  func startFromMyPosition() {
+  /// Guidance goes from the user's position only: the planned route is built again from there, without
+  /// the chosen start or through it first, and starts.
+  func startFromMyPosition(viaStart: Bool) {
     guard let destination else { return }
+    let first = viaStart ? startPoint.map { [$0] } ?? [] : []
     startPoint = nil
-    build(to: destination, from: lastLocation, stops: stops)
+    build(to: destination, from: lastLocation, stops: first + stops)
     startsWhenBuilt = phase == .building
   }
 
@@ -314,6 +316,13 @@ final class Navigator: ObservableObject {
     return min(max(total - distanceMeters, 0), total)
   }
 
+  /// The active energy so far: measured by the watch, otherwise estimated from the way done.
+  var energyKcal: Double? {
+    workout.metrics.energyKcal ?? recorder.samples.estimatedEnergyKcal(
+      type: activity?.type ?? destination?.type ?? .pedestrian, profile: workout.profile
+    )
+  }
+
   /// When the navigation started, for its workout metrics.
   var startTime: Date? { activity?.start }
 
@@ -419,7 +428,10 @@ final class Navigator: ObservableObject {
                                  distanceMeters: metrics.distanceMeters
                                    ?? (reached ? max(traveledMeters, startDistance) : traveledMeters),
                                  ascentMeters: ascent, descentMeters: climbs?.descent, steps: metrics.steps,
-                                 energyKcal: metrics.energyKcal,
+                                 energyKcal: metrics.energyKcal ?? samples.estimatedEnergyKcal(
+                                   type: activity?.type ?? destination?.type ?? .pedestrian,
+                                   profile: workout.profile
+                                 ),
                                  averageHeartRate: metrics.averageHeartRate
                                    ?? (heartRates.isEmpty ? nil : heartRates.reduce(0, +) / Double(heartRates.count)),
                                  maxHeartRate: metrics.maxHeartRate ?? heartRates.max(),

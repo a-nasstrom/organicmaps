@@ -14,6 +14,19 @@ struct WorkoutSample: Codable {
   var heartRate: Double?
 }
 
+extension [WorkoutSample] {
+  /// The active energy from published equations by the body and the way done, when the watch does not
+  /// measure it; nil without the user's weight.
+  func estimatedEnergyKcal(type: WatchRouteType, profile: BodyProfile) -> Double? {
+    guard let weight = profile.weightKg, count > 1 else { return nil }
+    return WatchEnergy.activeKcal(type: type, weightKg: weight, ageYears: profile.ageYears ?? 0, sex: profile.sex,
+                                  times: map { NSNumber(value: $0.time) },
+                                  distances: map { NSNumber(value: $0.distance) },
+                                  altitudes: map { NSNumber(value: $0.altitude ?? .nan) },
+                                  heartRates: map { NSNumber(value: $0.heartRate ?? 0) })?.doubleValue
+  }
+}
+
 /// What a navigation did, as the watch's Fitness app sums a workout up: its totals, charts and splits. The
 /// last one is kept to look at later.
 struct WorkoutSummary: Codable, Identifiable {
@@ -346,6 +359,12 @@ struct WorkoutSummaryScreen: View {
   var body: some View {
     let isPedestrian = summary.type == .pedestrian
     List {
+      // The water lock stays after the workout until the Digital Crown is turned, as watchOS keeps it.
+      if WKInterfaceDevice.current().isWaterLockEnabled {
+        Label(L("watch_water_lock_hint"), systemImage: "drop.fill")
+          .font(.footnote)
+          .foregroundStyle(.cyan)
+      }
       if offersSaving, !isSaved {
         saving
       }
@@ -589,7 +608,10 @@ struct WorkoutSummaryScreen: View {
     guard distance > 10, duration > 0 else { return nil }
     let seconds = Int((duration / distance * unit).rounded())
     guard seconds < 100 * 60 else { return nil }
-    let symbol = (imperial ? UnitLength.miles : UnitLength.kilometers).symbol
+    // The unit in the user's language, as "км".
+    let formatter = MeasurementFormatter()
+    formatter.unitStyle = .short
+    let symbol = formatter.string(from: imperial ? UnitLength.miles : UnitLength.kilometers)
     return String(format: "%d:%02d /%@", seconds / 60, seconds % 60, symbol)
   }
 }

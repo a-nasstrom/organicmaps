@@ -43,9 +43,13 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) CLLocationCoordinate2D coordinate;
 @property(nonatomic, readonly) uint32_t argb;
 @property(nonatomic, readonly) NSString * name;
+/// A point of the route, as the phone draws them: larger, its number or letter inside.
+@property(nonatomic, readonly) BOOL routePoint;
 - (instancetype)initWithCoordinate:(CLLocationCoordinate2D)coordinate
                               argb:(uint32_t)argb
-                              name:(NSString *)name NS_DESIGNATED_INITIALIZER;
+                              name:(NSString *)name
+                        routePoint:(BOOL)routePoint NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithCoordinate:(CLLocationCoordinate2D)coordinate argb:(uint32_t)argb name:(NSString *)name;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 

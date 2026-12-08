@@ -308,15 +308,20 @@ struct RouteOverviewScreen: View {
         }
       }
     }
-    // As the phone, guidance goes from the user's position only.
+    // As the phone, guidance goes from the user's position only: to the chosen start first and then along
+    // the planned way, or straight to the finish without it.
     .confirmationDialog(L("p2p_only_from_current"), isPresented: $isAskingStart, titleVisibility: .visible) {
-      Button(L("p2p_start")) {
-        app.path.removeAll()
-        navigator.startFromMyPosition()
+      if let start = navigator.startPoint {
+        Button(String(format: L("watch_start_via"), start.name)) {
+          app.path.removeAll()
+          navigator.startFromMyPosition(viaStart: true)
+        }
+        Button(String(format: L("watch_start_without"), start.name)) {
+          app.path.removeAll()
+          navigator.startFromMyPosition(viaStart: false)
+        }
       }
       Button(L("cancel"), role: .cancel) {}
-    } message: {
-      Text(L("p2p_reroute_from_current"))
     }
     .onChange(of: navigator.phase) { _, phase in
       // Closed when the route is dropped, as after a failure without a start chosen.
@@ -668,7 +673,7 @@ struct NavigationStatsScreen: View {
           value(L("watch_steps"), "shoeprints.fill", .orange, metrics.steps.map { $0.formatted() } ?? "–")
         }
         GridRow {
-          value(L("watch_active_energy"), "flame.fill", .pink, metrics.energyKcal.map(Measurement.energy) ?? "–")
+          value(L("watch_active_energy"), "flame.fill", .pink, navigator.energyKcal.map(Measurement.energy) ?? "–")
           Color.clear.frame(height: 0)
         }
       }
