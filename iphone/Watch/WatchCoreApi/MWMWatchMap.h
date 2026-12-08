@@ -105,6 +105,8 @@ NS_SWIFT_SENDABLE
 - (void)deregisterTerrain:(NSArray<NSString *> *)blockIds NS_SWIFT_NAME(deregisterTerrain(_:));
 /// Contour lines and hill shading from the terrain files, as the phone's terrain layer.
 - (void)setTerrainVisible:(BOOL)visible NS_SWIFT_NAME(setTerrain(visible:));
+/// The rail lines of the maps' transit data and their stations, as the phone's subway layer.
+- (void)setSubwayVisible:(BOOL)visible NS_SWIFT_NAME(setSubway(visible:));
 /// The default or the outdoors style, light or dark, as the phone's map styles.
 /// Draws the tiles again, e.g. for other units of the contour lines.
 - (void)invalidateTiles;

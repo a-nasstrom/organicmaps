@@ -28,6 +28,7 @@ final class MapModel: NSObject, ObservableObject {
     static let cyclingTrailsKey = "WatchTrailsCycling"
     static let outdoorsKey = "WatchMapOutdoors"
     static let terrainKey = "WatchMapTerrain"
+    static let subwayKey = "WatchMapSubway"
     static let zoomButtonsKey = "WatchZoomButtons"
     static let buildings3dKey = "WatchBuildings3d"
     static let largeFontKey = "WatchLargeFont"
@@ -160,6 +161,16 @@ final class MapModel: NSObject, ObservableObject {
     requestRender()
   }
 
+  /// The phone's subway layer: rail lines and their stations.
+  @Published var showsSubway: Bool {
+    didSet {
+      UserDefaults.standard.set(showsSubway, forKey: Constants.subwayKey)
+      let visible = showsSubway, core = core
+      queue.async { core.map?.setSubway(visible: visible) }
+      requestRender()
+    }
+  }
+
   /// Grows when terrain files are installed or deleted.
   @Published private(set) var terrainChanges = 0
   /// Contour lines and hill shading from the terrain files, as the phone's terrain layer.
@@ -247,6 +258,7 @@ final class MapModel: NSObject, ObservableObject {
     isOutdoors = defaults.bool(forKey: Constants.outdoorsKey)
     appearance = defaults.string(forKey: Constants.appearanceKey).flatMap(Appearance.init) ?? .auto
     showsTerrain = defaults.bool(forKey: Constants.terrainKey)
+    showsSubway = defaults.bool(forKey: Constants.subwayKey)
     showsZoomButtons = defaults.bool(forKey: Constants.zoomButtonsKey)
     buildings3d = defaults.bool(forKey: Constants.buildings3dKey)
     largeFont = defaults.bool(forKey: Constants.largeFontKey)
@@ -279,7 +291,7 @@ final class MapModel: NSObject, ObservableObject {
     let language = Locale.current.language.languageCode?.identifier ?? "en"
     let core = core
     let directory = WatchLibrary.mapsDirectory.path
-    let hiking = showsHikingTrails, cycling = showsCyclingTrails, terrain = showsTerrain
+    let hiking = showsHikingTrails, cycling = showsCyclingTrails, terrain = showsTerrain, subway = showsSubway
     let buildings3d = buildings3d, largeFont = largeFont, namePlacement = namePlacement
     let terrainDirectory = WatchLibrary.terrainDirectory.path
     queue.async { [weak self] in
@@ -288,6 +300,7 @@ final class MapModel: NSObject, ObservableObject {
       map.registerTerrain(inDirectory: terrainDirectory)
       map.setTrails(hiking: hiking, cycling: cycling)
       map.setTerrain(visible: terrain)
+      map.setSubway(visible: subway)
       map.setBuildings3d(buildings3d)
       map.setLargeFont(largeFont)
       map.setNamePlacement(namePlacement)

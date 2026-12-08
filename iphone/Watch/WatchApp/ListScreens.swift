@@ -82,13 +82,15 @@ struct LayersScreen: View {
   var body: some View {
     List {
       Section {
+        // The phone's five, in its order.
         Toggle(L("button_layer_outdoor"), isOn: $model.isOutdoors)
-        Toggle(L("button_layer_hiking"), isOn: $model.showsHikingTrails)
-        Toggle(L("button_layer_cycling"), isOn: $model.showsCyclingTrails)
         Toggle(L("watch_terrain"), isOn: $model.showsTerrain)
         if model.showsTerrain {
           TerrainProgress(missing: !updates.terrain.isEmpty)
         }
+        Toggle(L("button_layer_hiking"), isOn: $model.showsHikingTrails)
+        Toggle(L("button_layer_cycling"), isOn: $model.showsCyclingTrails)
+        Toggle(L("button_layer_subway"), isOn: $model.showsSubway)
       }
     }
     .navigationTitle(L("layers_title"))

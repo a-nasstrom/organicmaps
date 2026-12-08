@@ -25935,7 +25935,7 @@ zh-Hant = 衛星
 
 [button_layer_subway]
 comment = Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges.
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Subway
 af = Moltrein
 ar = مترو الانفاق

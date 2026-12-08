@@ -26,7 +26,8 @@ It runs without the phone once maps are on the watch.
     the card opens the place: whether it is open now, "Details" with the week of its hours, its phone to call,
     cuisine, wheelchair, Wi-Fi, ATM, level, operator, its OpenStreetMap and Wikipedia descriptions,
     its coordinates (a tap changes their format) and sharing it (`PlaceScreen.swift`).
-  - Menu: map styles and layers (the outdoors style, the hiking and cycling routes, the terrain:
+  - Menu: map styles and layers, the phone's five (the outdoors style, the terrain, the hiking and
+    cycling routes, the subway; the terrain:
     contour lines and hill shading, its files downloaded with the maps); search over the maps on the
     watch, as the phone's: a query typed or dictated, the last ones, and the phone's categories; a found
     place opens its card on the map, to plan the route from or to it (`SearchScreen.swift`); bookmarks
