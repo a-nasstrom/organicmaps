@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		5596C32902900584DF3ACFB2 /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0495E920755F063067816470 /* Images.xcassets */; };
 		FEAE813CEE30ED758C39897F /* MWMWatchPower.mm in Sources */ = {isa = PBXBuildFile; fileRef = F105A83D0F1BFD4D84310FB5 /* MWMWatchPower.mm */; };
 		7415B0C3928507E4CDD96532 /* power_policy.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0FAB48A74195C9CE88C7ADDD /* power_policy.cpp */; };
 		99979895B8CB48856A2E8C4C /* route_generator.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5E3BC3D97DBBB1066C5E7B8A /* route_generator.cpp */; };
@@ -445,6 +446,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		0495E920755F063067816470 /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Images.xcassets; sourceTree = "<group>"; };
 		0AB59282F233D9A5E5A36441 /* MWMWatchPower.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MWMWatchPower.h; sourceTree = "<group>"; };
 		F105A83D0F1BFD4D84310FB5 /* MWMWatchPower.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MWMWatchPower.mm; sourceTree = "<group>"; };
 		24395A69237DB0CA74B78FCC /* power_policy.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = power_policy.hpp; path = ../../libs/wearable/power_policy.hpp; sourceTree = "<group>"; };
@@ -775,6 +777,7 @@
 				CB19ECFE721A89E4133AE4CF /* PlaceScreen.swift */,
 				C864B67ECC16931A6941EB37 /* LoopScreen.swift */,
 				FB6412D6000DA942267C23B3 /* SearchScreen.swift */,
+				0495E920755F063067816470 /* Images.xcassets */,
 				0C7D8F901CFC5D072820E351 /* WorkoutSession.swift */,
 				BA2FC714016D7F6163F14CCD /* WorkoutSummary.swift */,
 				04677A8608A521DB21470E9E /* SettingsScreen.swift */,
@@ -1483,6 +1486,7 @@
 				C661E255A3C706525DFDEEC9 /* categories_cuisines.txt in Resources */,
 				35FA8D4E27BAC2FDFFFFE7CF /* editor.config in Resources */,
 				F9EACA34B4BC395422A4BB8F /* categories.txt in Resources */,
+				5596C32902900584DF3ACFB2 /* Images.xcassets in Resources */,
 				50FA061D43AFF8BA37D4548A /* twm_grid.json in Resources */,
 				D67C9D95E21624A9AC8F8101 /* icudt78l.dat in Resources */,
 				CA3B101E464065452120BC87 /* countries-strings in Resources */,

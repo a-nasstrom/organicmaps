@@ -99,17 +99,17 @@ struct PlaceScreen: View {
     let latitude = place.coordinate.latitude, longitude = place.coordinate.longitude
     let isSaved = library.isSaved(latitude, longitude)
     return HStack(spacing: 4) {
-      actionButton(L("p2p_from_here"), "smallcircle.filled.circle") {
+      actionButton(L("p2p_from_here"), PhoneIcon.routeFrom) {
         app.selection = nil
         app.route(from: title, latitude: latitude, longitude: longitude)
       }
       if navigator.canAddStop {
-        actionButton(L("placepage_add_stop"), "plus.circle") {
+        actionButton(L("placepage_add_stop"), PhoneIcon.addStop) {
           app.selection = nil
           app.addStop(name: title, latitude: latitude, longitude: longitude)
         }
       } else {
-        actionButton(L(isSaved ? "delete" : "save"), isSaved ? "star.fill" : "star") {
+        actionButton(L(isSaved ? "delete" : "save"), isSaved ? PhoneIcon.saved : PhoneIcon.save) {
           if isSaved {
             library.unsave(latitude, longitude)
           } else {
@@ -117,19 +117,18 @@ struct PlaceScreen: View {
           }
         }
       }
-      actionButton(L("p2p_to_here"), "flag.checkered", tint: .blue) {
+      actionButton(L("p2p_to_here"), PhoneIcon.routeTo, tint: .blue) {
         app.selection = nil
         app.route(to: title, latitude: latitude, longitude: longitude)
       }
     }
   }
 
-  private func actionButton(_ title: String, _ image: String, tint: Color = .primary,
+  private func actionButton(_ title: String, _ icon: String, tint: Color = .primary,
                             action: @escaping () -> Void) -> some View {
     Button(action: action) {
       VStack(spacing: 2) {
-        Image(systemName: image)
-          .font(.title3)
+        PhoneIcon.image(icon, size: 22)
         Text(title)
           .font(.caption2)
           .lineLimit(1)
@@ -414,7 +413,7 @@ struct PlaceCard: View {
       } label: {
         HStack(spacing: 6) {
           if place.routePoint != nil {
-            Image(systemName: place.isStart ? "smallcircle.filled.circle" : "mappin.circle")
+            PhoneIcon.image(place.isStart ? PhoneIcon.routeFrom : PhoneIcon.addStop, size: 18)
               .foregroundStyle(place.isStart ? .blue : .orange)
           }
           VStack(alignment: .leading, spacing: 0) {
@@ -457,9 +456,8 @@ struct PlaceCard: View {
   }
 }
 
-/// The phone's place page buttons under the card, in its order: "Route from", "Save" or "Add stop" while
-/// there is a route, "Route to"; "Remove stop" for a point of the route. The icons are the phone's route
-/// marks: the start's ring and the finish's flag.
+/// The phone's place page buttons under the card, in its order and with its icons: "Route from", "Save" or
+/// "Add stop" while there is a route, "Route to"; "Remove stop" for a point of the route.
 struct PlaceButtons: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
@@ -477,21 +475,21 @@ struct PlaceButtons: View {
         }
         Spacer()
         Button(role: .destructive, action: app.removeSelectedRoutePoint) {
-          Image(systemName: "trash")
+          PhoneIcon.image(PhoneIcon.removeStop, size: 22)
         }
         .accessibilityLabel(L("placepage_remove_stop"))
       } else {
         Button {
           app.route(from: title, latitude: latitude, longitude: longitude)
         } label: {
-          Image(systemName: "smallcircle.filled.circle")
+          PhoneIcon.image(PhoneIcon.routeFrom, size: 24)
         }
         .accessibilityLabel(L("p2p_from_here"))
         if navigator.canAddStop {
           Button {
             app.addStop(name: title, latitude: latitude, longitude: longitude)
           } label: {
-            Image(systemName: "plus")
+            PhoneIcon.image(PhoneIcon.addStop, size: 22)
           }
           .accessibilityLabel(L("placepage_add_stop"))
         } else {
@@ -503,14 +501,14 @@ struct PlaceButtons: View {
               library.save(name: title, latitude: latitude, longitude: longitude)
             }
           } label: {
-            Image(systemName: isSaved ? "star.fill" : "star")
+            PhoneIcon.image(isSaved ? PhoneIcon.saved : PhoneIcon.save, size: 24)
           }
           .accessibilityLabel(L(isSaved ? "delete" : "save"))
         }
         Button {
           app.route(to: title, latitude: latitude, longitude: longitude)
         } label: {
-          Image(systemName: "flag.checkered")
+          PhoneIcon.image(PhoneIcon.routeTo, size: 24)
         }
         .tint(.blue)
         .accessibilityLabel(L("p2p_to_here"))
@@ -527,7 +525,7 @@ struct RoutePointHint: View {
   var body: some View {
     if let key {
       HStack(spacing: 6) {
-        Image(systemName: key == "choose_start_location" ? "smallcircle.filled.circle" : "flag.checkered")
+        PhoneIcon.image(key == "choose_start_location" ? PhoneIcon.routeFrom : PhoneIcon.routeTo, size: 20)
         Text(L(key))
           .font(.headline)
           .lineLimit(1)
@@ -554,5 +552,25 @@ struct RoutePointHint: View {
       return "choose_destination"
     }
     return nil
+  }
+}
+
+/// The phone's place page icons (Images.xcassets): the arrow from the point, the arrow to it, the point on
+/// the way, the bin, the star with a plus and with a minus.
+enum PhoneIcon {
+  static let routeFrom = "ic_route_from"
+  static let routeTo = "ic_route_to"
+  static let addStop = "ic_add_route_point"
+  static let removeStop = "ic_remove_route_point"
+  static let save = "ic_bookmarks_off"
+  static let saved = "ic_bookmarks_on"
+
+  static func image(_ name: String, size: CGFloat) -> some View {
+    // The saved star keeps the phone's yellow; the others take the button's color.
+    Image(name)
+      .renderingMode(name == saved ? .original : .template)
+      .resizable()
+      .scaledToFit()
+      .frame(width: size, height: size)
   }
 }
