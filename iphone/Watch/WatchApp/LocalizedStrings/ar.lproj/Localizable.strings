@@ -15,6 +15,9 @@
 
 /* Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km */
 "miles" = "الأميال";
+
+/* View and button titles for accessibility. Also used in iPhone home screen quick actions. */
+"search" = "البحث";
 "download" = "تنزيل";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
@@ -28,6 +31,76 @@
 
 /* Measurement units title in settings activity */
 "measurement_units" = "وحدات القياس";
+
+
+/********** Search categories **********/
+
+
+/* Search category for cafes, bars, restaurants; any changes should be duplicated in categories.txt @category_eat! */
+"category_eat" = "أمكان لتناول الطعام";
+
+/* Search category for grocery stores; any changes should be duplicated in categories.txt @category_food! */
+"category_food" = "بقالية";
+
+/* Search category for public transport; any changes should be duplicated in categories.txt @category_transport! */
+"category_transport" = "مواصلات";
+
+/* Search category for fuel stations; any changes should be duplicated in categories.txt @category_fuel! */
+"category_fuel" = "وقود";
+
+/* Search category for parking lots; any changes should be duplicated in categories.txt @category_parking! */
+"category_parking" = "مرافق ركن السيارات";
+
+/* Search category for malls/clothes/shoes/gifts/jewellery/sport shops; any changes should be duplicated in categories.txt @category_shopping! */
+"category_shopping" = "تسوق";
+
+/* Search category for second_hand/charity/antique/auction shops; any changes should be duplicated in categories.txt @category_secondhand! */
+"category_secondhand" = "اليد الثانية";
+
+/* Search category for places to stay; any changes should be duplicated in categories.txt @category_hotel! */
+"category_hotel" = "فندق";
+
+/* Search category sight seeings and touristic attractions; any changes should be duplicated in categories.txt @category_tourism! */
+"category_tourism" = "سياحة";
+
+/* Search category for entertainment; any changes should be duplicated in categories.txt @category_entertainment! Also a bookmarks list group header when sorting by type. */
+"category_entertainment" = "تسلية";
+
+/* Search category for ATMs; any changes should be duplicated in categories.txt @category_atm! */
+"category_atm" = "صراف آلي";
+
+/* Search category for nightclubs/bars; any changes should be duplicated in categories.txt @category_nightlife! */
+"category_nightlife" = "أنشطة ترفيه ليلية";
+
+/* Search category for water park/disneyland/playground/toys store; any changes should be duplicated in categories.txt @category_children! */
+"category_children" = "عطلة عائلية";
+
+/* Search category for banks; any changes should be duplicated in categories.txt @category_bank! */
+"category_bank" = "بنك";
+
+/* Search category for pharmacies; any changes should be duplicated in categories.txt @category_pharmacy! */
+"category_pharmacy" = "صيدلية";
+
+/* Search category for hospitals; any changes should be duplicated in categories.txt @category_hospital! */
+"category_hospital" = "مستشفى";
+
+/* Search category for toilets; any changes should be duplicated in categories.txt @category_toilet! */
+"category_toilet" = "مرحاض";
+
+/* Search category for post offices; any changes should be duplicated in categories.txt @category_post! */
+"category_post" = "بريد";
+
+/* Search category for police; any changes should be duplicated in categories.txt @category_police! */
+"category_police" = "شرطة";
+
+/* Search category for recycling; any changes should be duplicated in categories.txt @category_recycling! */
+"category_recycling" = "إعادة تدوير";
+
+/* Search category for water; any changes should be duplicated in categories.txt @category_water! Also a bookmarks list group header when sorting by type. */
+"category_water" = "ماء";
+
+/* Search category for RV facilities; any changes should be duplicated in categories.txt @category_rv! */
+"category_rv" = "منشآت للمنازل المتنقلة";
 
 
 /********** Other translations **********/
@@ -114,6 +187,8 @@
 
 /* «Hide» context menu */
 "hide" = "إخفاء";
+"categories" = "التصنيفات";
+"history" = "سجل البحث";
 "search_not_found" = "المعذرة، لم أعثر على أية نتائج.";
 "p2p_your_location" = "موقعك";
 "p2p_start" = "ابدأ";
@@ -242,6 +317,9 @@
 
 /* Default bookmark list name */
 "core_my_places" = "أماكني";
+
+/* Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! */
+"category_wifi" = "إنترنت لا سلكي";
 
 
 /********** gps strings **********/
