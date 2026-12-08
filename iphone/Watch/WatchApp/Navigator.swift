@@ -72,6 +72,8 @@ final class Navigator: ObservableObject {
   @Published private(set) var stops: [Stop] = []
   /// Where the planned route starts when not at the user's position, as the phone's "Route from".
   @Published private(set) var startPoint: Stop?
+  /// The finish chosen while no start is known: the route is built once the start is chosen.
+  @Published private(set) var waitingDestination: Destination?
   @Published private(set) var route: WatchPolyline?
   @Published private(set) var distanceMeters = 0.0
   @Published private(set) var timeSeconds = 0.0
@@ -180,7 +182,26 @@ final class Navigator: ObservableObject {
 
   /// The finish moves there and the stops stay, as the phone's "Route to" with a route.
   func changeDestination(to destination: Destination) {
+    // Without the user's position the finish waits for a start chosen on the map, as the phone asks.
+    guard planningStart != nil else {
+      waitingDestination = destination
+      return
+    }
+    waitingDestination = nil
     build(to: destination, from: planningStart, stops: canAddStop ? stops : [])
+  }
+
+  /// A point of the planned route within the radius: a stop, or the start when chosen on the map.
+  func routePoint(near coordinate: CLLocationCoordinate2D, radiusMeters: Double) -> (stop: Stop, isStart: Bool)? {
+    guard phase != .navigating else { return nil }
+    let tap = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+    let points = stops.map { ($0, false) } + [startPoint.map { ($0, true) }].compactMap { $0 }
+    return points
+      .map { point in (point, tap.distance(from: CLLocation(latitude: point.0.coordinate.latitude,
+                                                            longitude: point.0.coordinate.longitude))) }
+      .filter { $0.1 <= radiusMeters }
+      .min { $0.1 < $1.1 }
+      .map { (stop: $0.0.0, isStart: $0.0.1) }
   }
 
   /// The route is planned from the point, as the phone's "Route from"; nil plans it from the user again.
@@ -188,6 +209,11 @@ final class Navigator: ObservableObject {
   func setStart(_ point: Stop?) {
     guard phase != .navigating else { return }
     startPoint = point
+    if destination == nil, let waitingDestination {
+      self.waitingDestination = nil
+      build(to: waitingDestination, from: planningStart)
+      return
+    }
     if let destination, phase == .preview || phase == .building, !isFollowingTrack {
       build(to: destination, from: planningStart, stops: stops)
     }
@@ -512,6 +538,7 @@ final class Navigator: ObservableObject {
   func cancel() {
     dropRoute()
     startPoint = nil
+    waitingDestination = nil
   }
 
   private func dropRoute() {

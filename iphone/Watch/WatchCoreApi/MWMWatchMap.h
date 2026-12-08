@@ -99,6 +99,8 @@ NS_SWIFT_SENDABLE
 - (void)setTrailsHiking:(BOOL)hiking cycling:(BOOL)cycling NS_SWIFT_NAME(setTrails(hiking:cycling:));
 /// Terrain files kept as on the phone, in "<directory>/<version>/<id>.twm"; returns the blocks registered.
 - (NSInteger)registerTerrainInDirectory:(NSString *)directory NS_SWIFT_NAME(registerTerrain(inDirectory:));
+/// Meters above the sea at the point from the terrain files, nil where there are none.
+- (nullable NSNumber *)elevationAt:(CLLocationCoordinate2D)coordinate NS_SWIFT_NAME(elevation(at:));
 /// Forgets the blocks so that their files can be deleted.
 - (void)deregisterTerrain:(NSArray<NSString *> *)blockIds NS_SWIFT_NAME(deregisterTerrain(_:));
 /// Contour lines and hill shading from the terrain files, as the phone's terrain layer.

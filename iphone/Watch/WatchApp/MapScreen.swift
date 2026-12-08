@@ -42,7 +42,7 @@ struct RootScreen: View {
     // The sensors and the frames follow what the user sees.
     .onChange(of: scenePhase, initial: true) { updateScreen() }
     .onChange(of: isLuminanceReduced) { updateScreen() }
-    .onChange(of: app.path.isEmpty && app.selection == nil, initial: true) { _, isShown in
+    .onChange(of: app.path.isEmpty && app.placeDetails == nil, initial: true) { _, isShown in
       app.map.setMapShown(isShown)
     }
   }
@@ -158,6 +158,8 @@ struct MapScreen: View {
                       systemImage: "exclamationmark.triangle.fill", color: .red)
         } else if let details = navigationDetails, details.distanceToTurn != nil {
           TurnPanel(details: details)
+        } else {
+          RoutePointHint()
         }
       }
       // Below the menu button and the clock.
@@ -171,7 +173,10 @@ struct MapScreen: View {
       }
     }
     .overlay(alignment: .bottom) {
-      if app.trailPreview != nil, navigator.phase == .idle {
+      if app.selection != nil, navigator.phase != .building {
+        PlaceCard()
+          .padding(.horizontal, 6)
+      } else if app.trailPreview != nil, navigator.phase == .idle {
         TrailPreviewCard()
           .padding(.horizontal, 6)
       } else if app.wayPreview != nil, navigator.phase == .idle, navigator.activity == nil {
@@ -204,6 +209,8 @@ struct MapScreen: View {
       }
       ToolbarItemGroup(placement: .bottomBar) {
         switch navigator.phase {
+        case _ where app.selection != nil && navigator.phase != .building:
+          PlaceButtons()
         case .building:
           ProgressView()
           Spacer()
@@ -242,7 +249,7 @@ struct MapScreen: View {
         }
       }
     }
-    .sheet(item: $app.selection) { place in
+    .sheet(item: $app.placeDetails) { place in
       PlaceScreen(place: place)
     }
     .alert(navigator.errorKey.map(L) ?? "", isPresented: isShowingError) {

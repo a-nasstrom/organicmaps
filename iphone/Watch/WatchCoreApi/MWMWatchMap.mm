@@ -402,6 +402,12 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return static_cast<NSInteger>(count);
 }
 
+- (nullable NSNumber *)elevationAt:(CLLocationCoordinate2D)coordinate
+{
+  auto const elevation = _framework->GetElevation(mercator::FromLatLon(coordinate.latitude, coordinate.longitude));
+  return elevation ? @(*elevation) : nil;
+}
+
 - (void)deregisterTerrain:(NSArray<NSString *> *)blockIds
 {
   [self setNeedsPlacement];

@@ -62,6 +62,9 @@ struct SelectedPlace: Identifiable {
   var coordinate: CLLocationCoordinate2D
   /// The object of the map, to tell about it.
   var place: WatchPlace?
+  /// A point of the planned route: a stop, or the start chosen on the map.
+  var routePoint: Navigator.Stop?
+  var isStart = false
 }
 
 enum Screen: Hashable {
@@ -111,9 +114,53 @@ final class AppModel: ObservableObject {
   /// Phone maps and bookmark lists requested but not received yet.
   @Published private(set) var pendingMaps = Set<String>()
   @Published private(set) var pendingCollections = Set<UInt64>()
-  /// The place selected on the map, shown in its own screen.
+  /// The place selected on the map, shown by a card over it, as the phone's place page preview: the route
+  /// from or to it right there, its details by a tap on the card.
   @Published var selection: SelectedPlace? {
-    didSet { map.setSelection(selection?.coordinate) }
+    didSet {
+      map.setSelection(selection?.routePoint == nil ? selection?.coordinate : nil)
+      selectionInfo = nil
+      selectionElevation = nil
+      guard let selection else { return }
+      Task {
+        let info = if let object = selection.place {
+          await map.info(of: object)
+        } else {
+          WatchPlaceInfo?.none
+        }
+        let elevation = await map.elevation(at: selection.coordinate)
+        guard self.selection?.id == selection.id else { return }
+        selectionInfo = info
+        // The object's own height when it has one, as a summit's, the terrain's otherwise.
+        selectionElevation = info?.elevation?.doubleValue ?? elevation
+      }
+    }
+  }
+
+  @Published private(set) var selectionInfo: WatchPlaceInfo?
+  @Published private(set) var selectionElevation: Double?
+  /// The selected place with its details, over the map.
+  @Published var placeDetails: SelectedPlace?
+
+  /// What the selected place is called: its name, its kind, the route point's name, or its coordinates.
+  var selectionTitle: String {
+    guard let selection else { return "" }
+    if let info = selectionInfo, !info.title.isEmpty {
+      return info.title
+    }
+    return selection.name ?? selection.routePoint?.name
+      ?? String(format: "%.5f, %.5f", selection.coordinate.latitude, selection.coordinate.longitude)
+  }
+
+  /// Takes the selected route point out of the route, as the phone's "Remove stop".
+  func removeSelectedRoutePoint() {
+    guard let selection, let point = selection.routePoint else { return }
+    self.selection = nil
+    if selection.isStart {
+      navigator.setStart(nil)
+    } else {
+      navigator.removeStop(point)
+    }
   }
 
   /// The map of the region in the middle of the screen when it is not on the watch, as the phone offers to
@@ -229,8 +276,10 @@ final class AppModel: ObservableObject {
       }
       .store(in: &subscriptions)
     navigator.$stops
-      .combineLatest(navigator.$startPoint)
-      .sink { [weak self] stops, start in self?.map.setStops(stops.map(\.coordinate), start: start?.coordinate) }
+      .combineLatest(navigator.$startPoint, navigator.$waitingDestination)
+      .sink { [weak self] stops, start, finish in
+        self?.map.setStops(stops.map(\.coordinate), start: start?.coordinate, finish: finish?.coordinate)
+      }
       .store(in: &subscriptions)
     // A route built on the watch is shown instead of the phone's. The map moves to a route when it is
     // new, not back to the phone's one when the route of the watch ends.
@@ -375,6 +424,13 @@ final class AppModel: ObservableObject {
   func select(atScreenPoint point: CGPoint, anyPoint: Bool) async {
     guard let tap = await map.tap(atScreenPoint: point) else { return }
     shownLines = nil
+    // A point of the route being planned, as the phone selects its route marks: to remove it.
+    if let point = navigator.routePoint(near: tap.coordinate, radiusMeters: tap.radiusMeters) {
+      trailPreview = nil
+      selection = SelectedPlace(name: point.stop.name, coordinate: point.stop.coordinate, routePoint: point.stop,
+                                isStart: point.isStart)
+      return
+    }
     // Zoomed out, where the maps of countries are seen as regions, a tap opens the maps of the country.
     let countryMapsZoom = 10.0
     if !anyPoint, map.zoom < countryMapsZoom {
@@ -393,6 +449,8 @@ final class AppModel: ObservableObject {
       return
     }
     if !anyPoint {
+      // A tap beside the card closes it, as on the phone.
+      selection = nil
       if found.isEmpty {
         trailPreview = nil
       } else {
@@ -476,7 +534,15 @@ final class AppModel: ObservableObject {
                                                                                              longitude: longitude),
                                                           type: type ?? navigator.destination?.type
                                                             ?? navigator.preferredType))
-    path = [.routeOverview]
+    closePlace()
+  }
+
+  /// The route is planned on the map, as the phone keeps its map with the planning under it; the route's
+  /// card opens its overview.
+  private func closePlace() {
+    selection = nil
+    placeDetails = nil
+    path.removeAll()
   }
 
   /// A round trip found by its length and grade, planned as a route through its points back to its start:
@@ -500,12 +566,12 @@ final class AppModel: ObservableObject {
   func route(from name: String, latitude: Double, longitude: Double) {
     navigator.setStart(Navigator.Stop(name: name, coordinate: CLLocationCoordinate2D(latitude: latitude,
                                                                                      longitude: longitude)))
-    path = [.routeOverview]
+    closePlace()
   }
 
   /// Adds the point to the route before its finish, as the phone's "Add stop".
   func addStop(name: String, latitude: Double, longitude: Double) {
-    path.removeAll()
+    closePlace()
     navigator.addStop(name: name, coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
   }
 

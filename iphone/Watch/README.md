@@ -14,9 +14,11 @@ It runs without the phone once maps are on the watch.
   - Map: drag to pan, Digital Crown, double tap and optional "+" and "-" buttons to zoom, the user's
     position with the arrow of the direction (the course when moving, the compass otherwise) and a
     button to follow it, bookmarks, tracks and the route. A tap selects an object, a long tap any
-    point, as on the phone. Its card shows at once the name, kind, distance, height and whether it is
-    open now, and the phone's buttons "Route from", "Save" (to My Places on the watch; "Add stop"
-    while there is a route) and "Route to"; "Details" shows the week of its hours, its phone to call,
+    point, as on the phone. A card over the map, as the phone's place page preview, shows its name,
+    its height above the sea (its own, or the terrain's) and its distance, with the phone's buttons
+    under it: "Route from", "Save" (to My Places on the watch; "Add stop" while there is a route) and
+    "Route to"; a point of the route shows "Remove stop"; a tap beside the card closes it. A tap on
+    the card opens the place: whether it is open now, "Details" with the week of its hours, its phone to call,
     cuisine, wheelchair, Wi-Fi, ATM, level, operator, its OpenStreetMap and Wikipedia descriptions,
     its coordinates (a tap changes their format) and sharing it (`PlaceScreen.swift`).
   - Menu: map styles and layers (the outdoors style, the hiking and cycling routes, the terrain:
@@ -38,7 +40,9 @@ It runs without the phone once maps are on the watch.
     sun), units, zoom buttons, 3D buildings, where bookmark names go, a large font, transliteration,
     auto zoom, taps before turns (instead of voice instructions), confirming a stop, the roads to avoid per type of
     route, mobile data.
-  - Navigation, as on the phone: "Route to" and "Route from" open the route planning, with the way
+  - Navigation, as on the phone: "Route to" and "Route from" plan the route on the map, under the
+    card of its length and Start; with only one end chosen the map asks for the other ("From" or
+    "To"); the card of the route opens its overview, with the way
     of travel (walk, bike, car; the last one is kept), the time, length and arrival, the points from
     the start (the user, or a place chosen with "Route from", then the finish is picked on the map)
     through the stops to the finish, each removed with its cross, the elevation profile, the swap of a

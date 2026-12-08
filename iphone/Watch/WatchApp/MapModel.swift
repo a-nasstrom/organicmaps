@@ -471,13 +471,16 @@ final class MapModel: NSObject, ObservableObject {
     requestRender()
   }
 
-  func setStops(_ coordinates: [CLLocationCoordinate2D], start: CLLocationCoordinate2D?) {
+  func setStops(_ coordinates: [CLLocationCoordinate2D], start: CLLocationCoordinate2D?,
+                finish: CLLocationCoordinate2D? = nil) {
     // The phone's colors of intermediate and start route points.
     let stopColor: UInt32 = 0xFFFF_9800
     let startColor: UInt32 = 0xFF1E_96F0
+    let finishColor: UInt32 = 0xFF4C_AF50
     stopMarks = coordinates.enumerated().map {
       WatchMapBookmark(coordinate: $1, argb: stopColor, name: "\($0 + 1)", routePoint: true)
-    } + [start.map { WatchMapBookmark(coordinate: $0, argb: startColor, name: "A", routePoint: true) }].compactMap { $0 }
+    } + [start.map { WatchMapBookmark(coordinate: $0, argb: startColor, name: "A", routePoint: true) },
+         finish.map { WatchMapBookmark(coordinate: $0, argb: finishColor, name: "B", routePoint: true) }].compactMap { $0 }
     updateTracks()
   }
 
@@ -525,6 +528,14 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   /// What the place page tells about the object, nil for a mark of the user.
+  /// Meters above the sea there, from the terrain files.
+  func elevation(at coordinate: CLLocationCoordinate2D) async -> Double? {
+    let core = core
+    return await withCheckedContinuation { continuation in
+      queue.async { continuation.resume(returning: core.map?.elevation(at: coordinate)?.doubleValue) }
+    }
+  }
+
   func info(of place: WatchPlace) async -> WatchPlaceInfo? {
     let core = core
     return await withCheckedContinuation { continuation in

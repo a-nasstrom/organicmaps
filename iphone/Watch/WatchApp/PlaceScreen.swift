@@ -81,7 +81,7 @@ struct PlaceScreen: View {
       }
       // In one line as the phone's subtitle, to keep the buttons in sight.
       let facts = [info.flatMap { $0.types.isEmpty ? nil : $0.types }, distance,
-                   info?.elevation.map { "▲ " + Measurement.altitude($0.intValue) }].compactMap { $0 }
+                   elevation.map { "▲ " + Measurement.altitude(Int($0.rounded())) }].compactMap { $0 }
       if !facts.isEmpty {
         Text(facts.joined(separator: " • "))
           .font(.footnote)
@@ -99,7 +99,7 @@ struct PlaceScreen: View {
     let latitude = place.coordinate.latitude, longitude = place.coordinate.longitude
     let isSaved = library.isSaved(latitude, longitude)
     return HStack(spacing: 4) {
-      actionButton(L("p2p_from_here"), "arrow.up.circle") {
+      actionButton(L("p2p_from_here"), "smallcircle.filled.circle") {
         app.selection = nil
         app.route(from: title, latitude: latitude, longitude: longitude)
       }
@@ -117,7 +117,7 @@ struct PlaceScreen: View {
           }
         }
       }
-      actionButton(L("p2p_to_here"), "arrow.down.circle.fill", tint: .blue) {
+      actionButton(L("p2p_to_here"), "flag.checkered", tint: .blue) {
         app.selection = nil
         app.route(to: title, latitude: latitude, longitude: longitude)
       }
@@ -141,6 +141,11 @@ struct PlaceScreen: View {
       .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
     }
     .buttonStyle(.plain)
+  }
+
+  /// The object's own height, the terrain's as on its card otherwise.
+  private var elevation: Double? {
+    info?.elevation?.doubleValue ?? (app.selection?.id == place.id ? app.selectionElevation : nil)
   }
 
   private var distance: String? {
@@ -393,5 +398,161 @@ private struct ExpandableText: View {
       .font(.footnote)
       .lineLimit(isExpanded ? nil : 5)
       .onTapGesture { isExpanded.toggle() }
+  }
+}
+
+/// The place selected on the map in a card over it, as the phone's place page preview: what it is, its
+/// height and how far it is; a tap opens its details. The buttons under it plan the route (PlaceButtons).
+struct PlaceCard: View {
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var model: MapModel
+
+  var body: some View {
+    if let place = app.selection {
+      Button {
+        app.placeDetails = place
+      } label: {
+        HStack(spacing: 6) {
+          if place.routePoint != nil {
+            Image(systemName: place.isStart ? "smallcircle.filled.circle" : "mappin.circle")
+              .foregroundStyle(place.isStart ? .blue : .orange)
+          }
+          VStack(alignment: .leading, spacing: 0) {
+            Text(app.selectionTitle)
+              .font(.footnote.weight(.semibold))
+            if let facts {
+              Text(facts)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            }
+          }
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
+          Spacer(minLength: 0)
+          Image(systemName: "chevron.right")
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        }
+      }
+      .buttonStyle(.plain)
+      .padding(.horizontal, 8)
+      .padding(.vertical, 4)
+      .background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 12))
+    }
+  }
+
+  /// As the phone's preview: the height above the sea and the distance from the user.
+  private var facts: String? {
+    guard let place = app.selection else { return nil }
+    var facts = [String]()
+    if let elevation = app.selectionElevation {
+      facts.append("▲ " + Measurement.altitude(Int(elevation.rounded())))
+    }
+    if let location = model.myLocation {
+      let meters = location.distance(from: CLLocation(latitude: place.coordinate.latitude,
+                                                      longitude: place.coordinate.longitude))
+      facts.append(WatchDistance(value: meters, unit: .meters).formatted)
+    }
+    return facts.isEmpty ? nil : facts.joined(separator: " · ")
+  }
+}
+
+/// The phone's place page buttons under the card, in its order: "Route from", "Save" or "Add stop" while
+/// there is a route, "Route to"; "Remove stop" for a point of the route. The icons are the phone's route
+/// marks: the start's ring and the finish's flag.
+struct PlaceButtons: View {
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var navigator: Navigator
+  @EnvironmentObject private var library: WatchLibrary
+
+  var body: some View {
+    if let place = app.selection {
+      let title = app.selectionTitle
+      let latitude = place.coordinate.latitude, longitude = place.coordinate.longitude
+      if place.routePoint != nil {
+        Button(role: .cancel) {
+          app.selection = nil
+        } label: {
+          Image(systemName: "xmark")
+        }
+        Spacer()
+        Button(role: .destructive, action: app.removeSelectedRoutePoint) {
+          Image(systemName: "trash")
+        }
+        .accessibilityLabel(L("placepage_remove_stop"))
+      } else {
+        Button {
+          app.route(from: title, latitude: latitude, longitude: longitude)
+        } label: {
+          Image(systemName: "smallcircle.filled.circle")
+        }
+        .accessibilityLabel(L("p2p_from_here"))
+        if navigator.canAddStop {
+          Button {
+            app.addStop(name: title, latitude: latitude, longitude: longitude)
+          } label: {
+            Image(systemName: "plus")
+          }
+          .accessibilityLabel(L("placepage_add_stop"))
+        } else {
+          let isSaved = library.isSaved(latitude, longitude)
+          Button {
+            if isSaved {
+              library.unsave(latitude, longitude)
+            } else {
+              library.save(name: title, latitude: latitude, longitude: longitude)
+            }
+          } label: {
+            Image(systemName: isSaved ? "star.fill" : "star")
+          }
+          .accessibilityLabel(L(isSaved ? "delete" : "save"))
+        }
+        Button {
+          app.route(to: title, latitude: latitude, longitude: longitude)
+        } label: {
+          Image(systemName: "flag.checkered")
+        }
+        .tint(.blue)
+        .accessibilityLabel(L("p2p_to_here"))
+      }
+    }
+  }
+}
+
+/// While one end of the route is chosen, the other is asked for, as the phone's planning shows its empty
+/// point: "From" or "To"; a tap on the map and "Route from" or "Route to" there.
+struct RoutePointHint: View {
+  @EnvironmentObject private var navigator: Navigator
+
+  var body: some View {
+    if let key {
+      HStack(spacing: 6) {
+        Image(systemName: key == "choose_start_location" ? "smallcircle.filled.circle" : "flag.checkered")
+        Text(L(key))
+          .font(.headline)
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
+        Spacer(minLength: 0)
+        Button(action: navigator.cancel) {
+          Image(systemName: "xmark")
+            .font(.footnote.weight(.semibold))
+            .frame(width: 24, height: 24)
+        }
+        .buttonStyle(.plain)
+      }
+      .padding(.horizontal, 10)
+      .padding(.vertical, 6)
+      .background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 14))
+    }
+  }
+
+  private var key: String? {
+    if navigator.waitingDestination != nil {
+      return "choose_start_location"
+    }
+    if navigator.startPoint != nil, navigator.destination == nil, navigator.phase == .idle {
+      return "choose_destination"
+    }
+    return nil
   }
 }

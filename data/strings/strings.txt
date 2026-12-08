@@ -48610,7 +48610,7 @@ zh-Hant = 在地圖上選擇
 
 [choose_start_location]
 comment = Search field hint and full-screen map point picker title shown while choosing the starting point of a route. Kept short because shortcut and voice-search buttons narrow the field
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Start point
 af = Beginpunt
 ar = نقطة البداية
