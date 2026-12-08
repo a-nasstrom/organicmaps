@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Ống dòm tự động";
 "placepage_distance" = "Khoảng cách";
 "search_show_on_map" = "Xem trên bản đồ";
+
+/* Update all button text */
+"downloader_update_all_button" = "Cập nhật tất cả";
 "downloader_near_me_subtitle" = "Gần tôi";
 "downloader_downloading" = "Đang tải về:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "Đóng trong %@";
 "closed" = "Đã đóng";
 "details" = "Chi tiết";
+"downloader_update_maps" = "Cập nhật các bản đồ";
 "downloader_search_field_hint" = "Tìm bản đồ";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

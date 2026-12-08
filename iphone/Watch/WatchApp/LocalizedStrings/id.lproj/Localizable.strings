@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Perbesar otomatis";
 "placepage_distance" = "Jarak";
 "search_show_on_map" = "Tampilkan pada peta";
+
+/* Update all button text */
+"downloader_update_all_button" = "Perbarui semua";
 "downloader_near_me_subtitle" = "Dekat saya";
 "downloader_downloading" = "Mengunduh:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "Ditutup dalam %@";
 "closed" = "Tutup";
 "details" = "Detail";
+"downloader_update_maps" = "Perbarui peta";
 "downloader_search_field_hint" = "Temukan peta";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Iżżumja awtomatikament";
 "placepage_distance" = "Distanza";
 "search_show_on_map" = "Uri fuq il-mappa";
+
+/* Update all button text */
+"downloader_update_all_button" = "Aġġorna kollox";
 "downloader_near_me_subtitle" = "Ħdejja";
 "downloader_downloading" = "Tniżżil:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "Jagħlaq f’ %@";
 "closed" = "Magħluq";
 "details" = "Dettalji";
+"downloader_update_maps" = "Aġġorna l-Mapep";
 "downloader_search_field_hint" = "Sib mappa";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

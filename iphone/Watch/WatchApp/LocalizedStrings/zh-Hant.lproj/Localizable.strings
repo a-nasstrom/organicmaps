@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "自動縮放";
 "placepage_distance" = "距離";
 "search_show_on_map" = "在地圖上查看";
+
+/* Update all button text */
+"downloader_update_all_button" = "更新全部";
 "downloader_near_me_subtitle" = "在我附近";
 "downloader_downloading" = "正在下載：";
 
@@ -123,6 +126,7 @@
 "closes_in" = "將於 %@ 後歇業";
 "closed" = "已停止營業";
 "details" = "詳細資訊";
+"downloader_update_maps" = "更新地圖";
 "downloader_search_field_hint" = "搜尋地圖";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

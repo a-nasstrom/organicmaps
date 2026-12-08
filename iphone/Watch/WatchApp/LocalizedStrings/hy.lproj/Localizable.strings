@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Ավտոմատ խոշորացում";
 "placepage_distance" = "Հեռավորություն";
 "search_show_on_map" = "Դիտել քարտեզի վրա";
+
+/* Update all button text */
+"downloader_update_all_button" = "Թարմացնել բոլորը";
 "downloader_near_me_subtitle" = "Իմ մոտակայքում";
 "downloader_downloading" = "Ներբեռնվում է՝";
 
@@ -123,6 +126,7 @@
 "closes_in" = "Փակվում է %@";
 "closed" = "Փակ է";
 "details" = "Մանրամասներ";
+"downloader_update_maps" = "Թարմացնել քարտեզները";
 "downloader_search_field_hint" = "Գտնել քարտեզ";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

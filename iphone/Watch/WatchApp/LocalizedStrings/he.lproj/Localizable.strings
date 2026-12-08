@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "זום אוטומטי";
 "placepage_distance" = "מרחק";
 "search_show_on_map" = "הראה במפה";
+
+/* Update all button text */
+"downloader_update_all_button" = "עדכן הכל";
 "downloader_near_me_subtitle" = "קרוב אלי";
 "downloader_downloading" = "מוריד:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "נסגר עוד %@";
 "closed" = "סגור";
 "details" = "פרטים";
+"downloader_update_maps" = "עדכן מפות";
 "downloader_search_field_hint" = "חפש מפה";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

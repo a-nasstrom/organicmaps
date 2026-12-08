@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Zoom automatikoa";
 "placepage_distance" = "Distantzia";
 "search_show_on_map" = "Ikusi mapan";
+
+/* Update all button text */
+"downloader_update_all_button" = "Eguneratu guztiak";
 "downloader_near_me_subtitle" = "Nigandik gertu";
 "downloader_downloading" = "Deskargatzen:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "%@ barru itxiko da";
 "closed" = "Itxita";
 "details" = "Xehetasunak";
+"downloader_update_maps" = "Eguneratu mapak";
 "downloader_search_field_hint" = "Bilatu mapa";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

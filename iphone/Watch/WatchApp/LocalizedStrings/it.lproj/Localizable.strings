@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Zoom automatico";
 "placepage_distance" = "Distanza";
 "search_show_on_map" = "Visualizza sulla mappa";
+
+/* Update all button text */
+"downloader_update_all_button" = "Aggiorna tutte";
 "downloader_near_me_subtitle" = "Vicino a me";
 "downloader_downloading" = "Sto scaricando:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "Chiude tra %@";
 "closed" = "Chiuso";
 "details" = "Dettagli";
+"downloader_update_maps" = "Aggiorna mappe";
 "downloader_search_field_hint" = "Trova mappa";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

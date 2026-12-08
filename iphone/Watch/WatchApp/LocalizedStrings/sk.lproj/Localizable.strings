@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Automatický zoom";
 "placepage_distance" = "Vzdialenosť";
 "search_show_on_map" = "Zobraziť na mape";
+
+/* Update all button text */
+"downloader_update_all_button" = "Aktualizovať všetko";
 "downloader_near_me_subtitle" = "Neďaleko mňa";
 "downloader_downloading" = "Sťahovanie:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "Zatvoria o %@";
 "closed" = "Zatvorené";
 "details" = "Podrobnosti";
+"downloader_update_maps" = "Aktualizovať mapy";
 "downloader_search_field_hint" = "Nájsť mapu";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "ซูมอัตโนมัติ";
 "placepage_distance" = "ระยะห่าง";
 "search_show_on_map" = "ดูบนแผนที่";
+
+/* Update all button text */
+"downloader_update_all_button" = "อัปเดตทั้งหมด";
 "downloader_near_me_subtitle" = "ใกล้ฉัน";
 "downloader_downloading" = "กำลังดาวน์โหลด:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "ปิดใน %@";
 "closed" = "ปิด";
 "details" = "รายละเอียด";
+"downloader_update_maps" = "อัปเดตแผนที่";
 "downloader_search_field_hint" = "ค้นหาแผนที่";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

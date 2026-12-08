@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Automatinis mastelis";
 "placepage_distance" = "Atstumas";
 "search_show_on_map" = "Rodyti žemėlapyje";
+
+/* Update all button text */
+"downloader_update_all_button" = "Naujinti viską";
 "downloader_near_me_subtitle" = "Netoliese";
 "downloader_downloading" = "Atsiunčiama:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "Užsidaro už %@";
 "closed" = "Uždaryta";
 "details" = "Išsamesnė informacija";
+"downloader_update_maps" = "Naujinti žemėlapius";
 "downloader_search_field_hint" = "Rasti žemėlapį";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

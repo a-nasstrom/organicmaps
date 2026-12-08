@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "स्वयं झूम";
 "placepage_distance" = "अंतर";
 "search_show_on_map" = "नकाशावर पहा";
+
+/* Update all button text */
+"downloader_update_all_button" = "सर्व अद्ययावत";
 "downloader_near_me_subtitle" = "माझ्या जवळ";
 "downloader_downloading" = "डाउनलोड करत आहे:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "आणखी %@ मध्ये बंद होईल";
 "closed" = "बंद";
 "details" = "तपशील";
+"downloader_update_maps" = "नकाशे अद्ययावत करा";
 "downloader_search_field_hint" = "नकाशा शोधा";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

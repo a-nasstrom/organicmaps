@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Kendiliğinden yaklaştır";
 "placepage_distance" = "Mesafe";
 "search_show_on_map" = "Haritada görüntüle";
+
+/* Update all button text */
+"downloader_update_all_button" = "Tümünü Güncelle";
 "downloader_near_me_subtitle" = "Yakınlarımda";
 "downloader_downloading" = "İndiriliyor:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "%@ sonra kapanıyor";
 "closed" = "Kapalı";
 "details" = "Ayrıntılar";
+"downloader_update_maps" = "Haritaları güncelle";
 "downloader_search_field_hint" = "Harita bul";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Automatisk zooming";
 "placepage_distance" = "Avstand";
 "search_show_on_map" = "Vis på kartet";
+
+/* Update all button text */
+"downloader_update_all_button" = "Oppdater alle";
 "downloader_near_me_subtitle" = "I nærheten";
 "downloader_downloading" = "Laster ned:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "Stenger om %@";
 "closed" = "Stengt";
 "details" = "Detaljer";
+"downloader_update_maps" = "Oppdater kart";
 "downloader_search_field_hint" = "Finn kartet";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

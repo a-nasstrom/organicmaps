@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Zoom automat";
 "placepage_distance" = "Distanță";
 "search_show_on_map" = "Vezi pe hartă";
+
+/* Update all button text */
+"downloader_update_all_button" = "Actualizează tot";
 "downloader_near_me_subtitle" = "Lângă mine";
 "downloader_downloading" = "Se descarcă:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "Închide în %@";
 "closed" = "Închis";
 "details" = "Detalii";
+"downloader_update_maps" = "Actualizează hărțile";
 "downloader_search_field_hint" = "Caută harta";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

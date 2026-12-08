@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Automatikus nagyítás";
 "placepage_distance" = "Távolság";
 "search_show_on_map" = "Megtekintés a térképen";
+
+/* Update all button text */
+"downloader_update_all_button" = "Összes frissítése";
 "downloader_near_me_subtitle" = "A közelben";
 "downloader_downloading" = "Letöltés:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "Bezár %@ múlva";
 "closed" = "Zárva";
 "details" = "Részletek";
+"downloader_update_maps" = "Térképek frissítése";
 "downloader_search_field_hint" = "Térkép keresése";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

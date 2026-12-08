@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Automatsko zumiranje";
 "placepage_distance" = "Udaljenost";
 "search_show_on_map" = "Prikaži na karti";
+
+/* Update all button text */
+"downloader_update_all_button" = "Aktualiziraj sve";
 "downloader_near_me_subtitle" = "U mojoj blizini";
 "downloader_downloading" = "Preuzimanje:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "Zatvara za %@";
 "closed" = "Zatvoreno";
 "details" = "Detalji";
+"downloader_update_maps" = "Ažuriraj karte";
 "downloader_search_field_hint" = "Pronađi kartu";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

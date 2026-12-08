@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Zoom automàtic";
 "placepage_distance" = "Distància";
 "search_show_on_map" = "Visualitza al mapa";
+
+/* Update all button text */
+"downloader_update_all_button" = "Actualitza-ho tot";
 "downloader_near_me_subtitle" = "A prop meu";
 "downloader_downloading" = "Baixant:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "Tanca en %@";
 "closed" = "Tancat";
 "details" = "Detalls";
+"downloader_update_maps" = "Actualitza els mapes";
 "downloader_search_field_hint" = "Troba el mapa";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

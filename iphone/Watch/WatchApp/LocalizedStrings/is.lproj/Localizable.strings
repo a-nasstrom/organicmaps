@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Sjálfvirkur aðdráttur";
 "placepage_distance" = "Vegalengd";
 "search_show_on_map" = "Skoða á korti";
+
+/* Update all button text */
+"downloader_update_all_button" = "Uppfæra allt";
 "downloader_near_me_subtitle" = "Nálægt mér";
 "downloader_downloading" = "Sæki:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "Lokar eftir %@";
 "closed" = "Lokað";
 "details" = "Nánar";
+"downloader_update_maps" = "Uppfæra kort";
 "downloader_search_field_hint" = "Finna kort";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

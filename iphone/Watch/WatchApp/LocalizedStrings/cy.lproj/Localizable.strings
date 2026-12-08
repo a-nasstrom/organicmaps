@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Chwyddo awtomatig";
 "placepage_distance" = "Pellter";
 "search_show_on_map" = "Gweld ar y map";
+
+/* Update all button text */
+"downloader_update_all_button" = "Diweddaru Popeth";
 "downloader_near_me_subtitle" = "Gerllaw";
 "downloader_downloading" = "Wrthi'n lawrlwytho:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "Yn cau mewn %@";
 "closed" = "Ar gau";
 "details" = "Manylion";
+"downloader_update_maps" = "Diweddaru mapiau";
 "downloader_search_field_hint" = "Chwilio am fap";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

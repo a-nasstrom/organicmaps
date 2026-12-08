@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "自動ズーム";
 "placepage_distance" = "距離";
 "search_show_on_map" = "地図に表示";
+
+/* Update all button text */
+"downloader_update_all_button" = "全てをアップデート";
 "downloader_near_me_subtitle" = "現在地付近";
 "downloader_downloading" = "ダウンロード中：";
 
@@ -123,6 +126,7 @@
 "closes_in" = "あと %@ に閉店";
 "closed" = "閉店";
 "details" = "詳細";
+"downloader_update_maps" = "地図を更新";
 "downloader_search_field_hint" = "地図を検索";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

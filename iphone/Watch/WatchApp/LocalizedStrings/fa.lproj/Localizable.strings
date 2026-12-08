@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "بزرگنمایی خودکار";
 "placepage_distance" = "مسافت";
 "search_show_on_map" = "مشاهده بر روی نقشه";
+
+/* Update all button text */
+"downloader_update_all_button" = "به‌روزرسانی همه";
 "downloader_near_me_subtitle" = "نزدیک من";
 "downloader_downloading" = "درحال دانلود:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "در %@ بسته می‌شود";
 "closed" = "تعطیل";
 "details" = "جزئیات";
+"downloader_update_maps" = "به‌روزرسانی نقشه‌ها";
 "downloader_search_field_hint" = "یافتن نقشه";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

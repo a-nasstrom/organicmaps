@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Automaatne suum";
 "placepage_distance" = "Kaugus";
 "search_show_on_map" = "Vaata kaardil";
+
+/* Update all button text */
+"downloader_update_all_button" = "Uuenda kõik";
 "downloader_near_me_subtitle" = "Minu lähedal";
 "downloader_downloading" = "Allalaadimisel:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "Suletakse %@ jooksul";
 "closed" = "Suletud";
 "details" = "Üksikasjad";
+"downloader_update_maps" = "Uuenda kaarte";
 "downloader_search_field_hint" = "Leia kaart";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Zmadhim automatik";
 "placepage_distance" = "Distanca";
 "search_show_on_map" = "Shiko në hartë";
+
+/* Update all button text */
+"downloader_update_all_button" = "Përditëso të Gjitha";
 "downloader_near_me_subtitle" = "Pranë meje";
 "downloader_downloading" = "Duke shkarkuar:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "Mbyllet në %@";
 "closed" = "Mbyllur";
 "details" = "Detajet";
+"downloader_update_maps" = "Përditëso Hartat";
 "downloader_search_field_hint" = "Gjej hartën";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

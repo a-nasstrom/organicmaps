@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Аўтаматычны маштаб";
 "placepage_distance" = "Адлегласць";
 "search_show_on_map" = "Паглядзець на карце";
+
+/* Update all button text */
+"downloader_update_all_button" = "Абнавіць усе";
 "downloader_near_me_subtitle" = "Каля мяне";
 "downloader_downloading" = "Спампоўванне:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "Зачыняецца праз %@";
 "closed" = "Закрыта";
 "details" = "Падрабязнасці";
+"downloader_update_maps" = "Абнавіць мапы";
 "downloader_search_field_hint" = "Пошук мапы";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

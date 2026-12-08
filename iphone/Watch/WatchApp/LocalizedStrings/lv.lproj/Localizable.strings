@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Automātisks mērogs";
 "placepage_distance" = "Attālums";
 "search_show_on_map" = "Rādīt kartē";
+
+/* Update all button text */
+"downloader_update_all_button" = "Atjaunināt visus";
 "downloader_near_me_subtitle" = "Man tuvumā";
 "downloader_downloading" = "Lejupielādē:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "Slēgts pēc %@";
 "closed" = "Slēgts";
 "details" = "Vairāk";
+"downloader_update_maps" = "Atjaunināt kartes";
 "downloader_search_field_hint" = "Atrast karti";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

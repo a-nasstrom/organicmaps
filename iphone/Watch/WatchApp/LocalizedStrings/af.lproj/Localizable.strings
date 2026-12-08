@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Outomatiese zoem";
 "placepage_distance" = "Afstand";
 "search_show_on_map" = "Bekyk op kaart";
+
+/* Update all button text */
+"downloader_update_all_button" = "Werk alles by";
 "downloader_near_me_subtitle" = "Naby my";
 "downloader_downloading" = "Laai tans af:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "Sluit oor %@";
 "closed" = "Gesluit";
 "details" = "Details";
+"downloader_update_maps" = "Werk kaarte by";
 "downloader_search_field_hint" = "Vind kaart";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Автозум";
 "placepage_distance" = "Відстань";
 "search_show_on_map" = "Подивитись на мапі";
+
+/* Update all button text */
+"downloader_update_all_button" = "Оновити всі";
 "downloader_near_me_subtitle" = "Поблизу";
 "downloader_downloading" = "Завантажується:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "Зачиняється через %@";
 "closed" = "Зачинено";
 "details" = "Детальніше";
+"downloader_update_maps" = "Оновити мапи";
 "downloader_search_field_hint" = "Знайти мапу";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

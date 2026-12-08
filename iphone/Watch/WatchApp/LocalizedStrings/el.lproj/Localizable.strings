@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Αυτόματη μεγέθυνση";
 "placepage_distance" = "Απόσταση";
 "search_show_on_map" = "Προβολή στο χάρτη";
+
+/* Update all button text */
+"downloader_update_all_button" = "Ενημέρωση όλων";
 "downloader_near_me_subtitle" = "Κοντά μου";
 "downloader_downloading" = "Γίνεται λήψη:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "Κλείνει σε %@";
 "closed" = "Κλειστό";
 "details" = "Λεπτομέρειες";
+"downloader_update_maps" = "Ενημέρωση χαρτών";
 "downloader_search_field_hint" = "Εύρεση χάρτη";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

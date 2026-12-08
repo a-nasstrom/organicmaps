@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Automaattinen zoomaus";
 "placepage_distance" = "Etäisyys";
 "search_show_on_map" = "Näytä kartalla";
+
+/* Update all button text */
+"downloader_update_all_button" = "Päivitä kaikki";
 "downloader_near_me_subtitle" = "Lähelläni";
 "downloader_downloading" = "Ladataan:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "Sulkeutuu %@ kuluttua";
 "closed" = "Suljettu";
 "details" = "Lisätiedot";
+"downloader_update_maps" = "Päivitä kartat";
 "downloader_search_field_hint" = "Etsi kartta";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

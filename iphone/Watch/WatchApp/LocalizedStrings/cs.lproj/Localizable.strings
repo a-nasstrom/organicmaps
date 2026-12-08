@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "Automatické zvětšení";
 "placepage_distance" = "Vzdálenost";
 "search_show_on_map" = "Zobrazit na mapě";
+
+/* Update all button text */
+"downloader_update_all_button" = "Aktualizovat vše";
 "downloader_near_me_subtitle" = "Poblíž mě";
 "downloader_downloading" = "Probíhá stahování:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "Zavírá za %@";
 "closed" = "Zavřeno";
 "details" = "Podrobnosti";
+"downloader_update_maps" = "Aktualizujte mapy";
 "downloader_search_field_hint" = "Najít mapu";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "ຊູມອັດຕະໂນມັດ";
 "placepage_distance" = "ໄລຍະທາງ";
 "search_show_on_map" = "ເບິ່ງໃນແຜນທີ່";
+
+/* Update all button text */
+"downloader_update_all_button" = "ອັບເດດທັງໝົດ";
 "downloader_near_me_subtitle" = "ໃກ້ຂ້ອຍ";
 "downloader_downloading" = "ກຳລັງດາວໂຫລດ:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "ຈະປິດໃນອີກ %@";
 "closed" = "ປິດ";
 "details" = "ລາຍລະອຽດ";
+"downloader_update_maps" = "ອັບເດດແຜນທີ່";
 "downloader_search_field_hint" = "ຊອກຫາແຜນທີ່";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */

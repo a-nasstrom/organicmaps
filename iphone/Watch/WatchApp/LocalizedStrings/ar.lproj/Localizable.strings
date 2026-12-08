@@ -62,6 +62,9 @@
 "pref_map_auto_zoom" = "تكبير تلقائي";
 "placepage_distance" = "المسافة";
 "search_show_on_map" = "مشاهدة على الخريطة";
+
+/* Update all button text */
+"downloader_update_all_button" = "تحديث الكل";
 "downloader_near_me_subtitle" = "قريب مني";
 "downloader_downloading" = "يتم التنزيل:";
 
@@ -123,6 +126,7 @@
 "closes_in" = "يغلق في غضون %@";
 "closed" = "مغلق";
 "details" = "التفاصيل";
+"downloader_update_maps" = "تحديث الخرائط";
 "downloader_search_field_hint" = "ابحث عن خريطة";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
