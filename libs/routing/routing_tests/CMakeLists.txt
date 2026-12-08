@@ -15,6 +15,7 @@ set(SRC
   cross_mwm_connector_test.cpp
   cumulative_restriction_test.cpp
   edge_estimator_tests.cpp
+  fake_ending_test.cpp
   fake_graph_test.cpp
   followed_polyline_test.cpp
   guides_tests.cpp

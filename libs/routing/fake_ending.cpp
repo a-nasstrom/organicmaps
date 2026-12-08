@@ -22,10 +22,18 @@ LatLonWithAltitude CalcProjectionToSegment(LatLonWithAltitude const & begin, Lat
                                               mercator::FromLatLon(end.GetLatLon()));
 
   auto const projectedPoint = segment.ClosestPointTo(point);
-  auto const distBeginToEnd = ms::DistanceOnEarth(begin.GetLatLon(), end.GetLatLon());
-
-  auto const projectedLatLon = mercator::ToLatLon(projectedPoint);
   bool const hasAltitude = begin.HasAltitude() && end.HasAltitude();
+
+  // Keep the exact end junction when the projection is clamped to it. The lossy mercator -> lat/lon
+  // round trip would leave a zero-length fake edge slightly off the junction, so it isn't detected as
+  // degenerate and turn angles calculated from it are noise.
+  if (projectedPoint == segment.GetP0())
+    return LatLonWithAltitude(begin.GetLatLon(), begin.GetAltitude(), hasAltitude);
+  if (projectedPoint == segment.GetP1())
+    return LatLonWithAltitude(end.GetLatLon(), end.GetAltitude(), hasAltitude);
+
+  auto const distBeginToEnd = ms::DistanceOnEarth(begin.GetLatLon(), end.GetLatLon());
+  auto const projectedLatLon = mercator::ToLatLon(projectedPoint);
 
   double constexpr kEpsMeters = 2.0;
   if (AlmostEqualAbs(distBeginToEnd, 0.0, kEpsMeters))
