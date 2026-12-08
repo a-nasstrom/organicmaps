@@ -872,7 +872,8 @@ struct TrailsScreen: View {
         }
       }
     }
-    .navigationTitle(L("watch_trails_nearby"))
+    // As the menu item; the trails nearby are a section of it.
+    .navigationTitle(L("watch_routes"))
     .task { await app.findTrails() }
   }
 
