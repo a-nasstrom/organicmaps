@@ -247,6 +247,9 @@
 
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "사이클링";
+
+/* Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. */
+"button_layer_subway" = "지하철";
 "layers_title" = "맵 스타일 및 레이어";
 "delete_list" = "리스트 삭제";
 
