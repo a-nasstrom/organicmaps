@@ -18,6 +18,7 @@
 
 /* View and button titles for accessibility. Also used in iPhone home screen quick actions. */
 "search" = "Hledat";
+"close" = "Zavřít";
 "download" = "Stáhnout";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
