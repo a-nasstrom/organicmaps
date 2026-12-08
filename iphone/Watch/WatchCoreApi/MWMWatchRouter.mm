@@ -3,12 +3,15 @@
 #import "MWMWatchMap+Core.h"
 
 #include "wearable/elevation_profile.hpp"
+#include "wearable/place_search.hpp"
 #include "wearable/route_builder.hpp"
 #include "wearable/route_follower.hpp"
 #include "wearable/route_generator.hpp"
 #include "wearable/workout_energy.hpp"
 
 #include "routing/routing_options.hpp"
+
+#include "indexer/data_source.hpp"
 
 #include "geometry/mercator.hpp"
 
@@ -286,18 +289,26 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
 
 @implementation MWMWatchLoop
 
-- (instancetype)initWithLoop:(wearable::LoopRoute const &)loop
+- (instancetype)initWithLoop:(wearable::LoopRoute const &)loop dataSource:(DataSource &)dataSource
 {
   self = [super init];
   if (self)
   {
     NSMutableArray<CLLocation *> * waypoints = [NSMutableArray arrayWithCapacity:loop.m_waypoints.size()];
-    for (auto const & point : loop.m_waypoints)
+    NSMutableArray<NSString *> * names = [NSMutableArray arrayWithCapacity:loop.m_waypoints.size()];
+    for (size_t i = 0; i < loop.m_waypoints.size(); ++i)
     {
+      auto const & point = loop.m_waypoints[i];
       ms::LatLon const latLon = mercator::ToLatLon(point);
       [waypoints addObject:[[CLLocation alloc] initWithLatitude:latLon.m_lat longitude:latLon.m_lon]];
+      // The road taken there, or what is around the point.
+      auto name = loop.m_waypointNames[i];
+      if (name.empty())
+        name = wearable::GetNameNear(dataSource, point);
+      [names addObject:@(name.c_str())];
     }
     _waypoints = waypoints;
+    _waypointNames = names;
     _lengthMeters = loop.m_lengthMeters;
     _ascentMeters = static_cast<NSInteger>(loop.m_ascentMeters);
     _grade = loop.m_grade;
@@ -310,6 +321,8 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
 @implementation MWMWatchRouter
 {
   std::unique_ptr<wearable::RouteBuilder> _builder;
+  /// The maps' data, read on the router's queue too.
+  DataSource * _dataSource;
   std::optional<wearable::RouteFollower> _follower;
   MWMWatchRouteType _type;
 }
@@ -337,7 +350,8 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
 {
   self = [super init];
   if (self)
-    _builder = std::make_unique<wearable::RouteBuilder>(map.framework.GetDataSource());
+    _dataSource = &map.framework.GetDataSource();
+  _builder = std::make_unique<wearable::RouteBuilder>(*_dataSource);
   return self;
 }
 
@@ -439,7 +453,7 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
                                                                  [progress](double share) { progress(share); });
   NSMutableArray<MWMWatchLoop *> * result = [NSMutableArray arrayWithCapacity:loops.size()];
   for (auto const & loop : loops)
-    [result addObject:[[MWMWatchLoop alloc] initWithLoop:loop]];
+    [result addObject:[[MWMWatchLoop alloc] initWithLoop:loop dataSource:*_dataSource]];
   return result;
 }
 

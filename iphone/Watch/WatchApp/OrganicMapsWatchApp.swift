@@ -481,8 +481,10 @@ final class AppModel: ObservableObject {
     let isUser = map.myLocation.map { $0.distance(from: CLLocation(latitude: start.latitude, longitude: start.longitude)) < 1 }
       ?? false
     navigator.setStart(isUser ? nil : Navigator.Stop(name: name, coordinate: start))
-    // Points on the way, not places: their numbers are shown.
-    let stops = loop.waypoints.map { Navigator.Stop(name: "", coordinate: $0.coordinate) }
+    // Called by the street or the town there, as a stop chosen on the map is called by its place.
+    let stops = zip(loop.waypoints, loop.waypointNames).map { point, name in
+      Navigator.Stop(name: name, coordinate: point.coordinate)
+    }
     navigator.build(to: Navigator.Destination(name: name, coordinate: start, type: type),
                     from: isUser ? map.myLocation : CLLocation(latitude: start.latitude, longitude: start.longitude),
                     stops: stops)

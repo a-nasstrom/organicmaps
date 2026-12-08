@@ -92,6 +92,8 @@ NS_SWIFT_SENDABLE
 @interface MWMWatchLoop : NSObject
 /// Between the start and the finish, which is the start, in order: the stops of its route.
 @property(nonatomic, readonly) NSArray<CLLocation *> * waypoints;
+/// What each waypoint is called: the nearest street, or the town around it; empty where neither.
+@property(nonatomic, readonly) NSArray<NSString *> * waypointNames;
 @property(nonatomic, readonly) double lengthMeters;
 @property(nonatomic, readonly) NSInteger ascentMeters;
 /// 1 (easy) … 5, as the trails' difficulty for its way of travel.

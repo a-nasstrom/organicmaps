@@ -280,7 +280,8 @@ struct RouteOverviewScreen: View {
         // As the phone's reverse button.
         if navigator.canReverse || navigator.canSwap {
           Button {
-            navigator.canSwap ? navigator.swapStartAndFinish() : navigator.reverse()
+            // A loop starts and ends at one point: it goes round the other way rather than swap them.
+            navigator.canReverse ? navigator.reverse() : navigator.swapStartAndFinish()
           } label: {
             Label(L("reverse_route"), systemImage: "arrow.up.arrow.down")
           }
@@ -386,6 +387,25 @@ struct RouteOverviewScreen: View {
         }
         Spacer(minLength: 0)
         removeButton { navigator.removeStop(stop) }
+      }
+      // Earlier or later on the way, as the phone's route points are dragged.
+      .swipeActions(edge: .leading) {
+        if index > 0 {
+          Button {
+            navigator.moveStop(stop, by: -1)
+          } label: {
+            Label(L("watch_stop_earlier"), systemImage: "arrow.up")
+          }
+          .tint(.orange)
+        }
+        if index < navigator.stops.count - 1 {
+          Button {
+            navigator.moveStop(stop, by: 1)
+          } label: {
+            Label(L("watch_stop_later"), systemImage: "arrow.down")
+          }
+          .tint(.orange)
+        }
       }
     }
     if let destination = navigator.destination {

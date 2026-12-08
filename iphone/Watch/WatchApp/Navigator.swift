@@ -160,6 +160,24 @@ final class Navigator: ObservableObject {
     build(to: destination, from: planningStart, stops: stops.filter { $0 != stop })
   }
 
+  /// The stop goes earlier (a negative offset) or later on the way, as the phone's route points are dragged.
+  func moveStop(_ stop: Stop, by offset: Int) {
+    guard canAddStop, let destination, let index = stops.firstIndex(of: stop) else { return }
+    let target = index + offset
+    guard stops.indices.contains(target) else { return }
+    var moved = stops
+    moved.swapAt(index, target)
+    build(to: destination, from: planningStart, stops: moved)
+  }
+
+  /// A round trip: the finish where it starts, through stops.
+  private var isLoop: Bool {
+    guard let destination, let start = planningStart, stops.count > 1 else { return false }
+    let sameStartMeters = 30.0
+    return start.distance(from: CLLocation(latitude: destination.coordinate.latitude,
+                                           longitude: destination.coordinate.longitude)) < sameStartMeters
+  }
+
   /// The finish moves there and the stops stay, as the phone's "Route to" with a route.
   func changeDestination(to destination: Destination) {
     build(to: destination, from: planningStart, stops: canAddStop ? stops : [])
@@ -245,7 +263,7 @@ final class Navigator: ObservableObject {
 
   /// Whether the route is along a trail and can go the other way, as the phone's reverse button.
   var canReverse: Bool {
-    (lastTrail != nil || lastTrack != nil) && phase == .preview
+    (lastTrail != nil || lastTrack != nil || isLoop) && phase == .preview
   }
 
   /// The track being followed, to follow it the other way.
@@ -253,6 +271,11 @@ final class Navigator: ObservableObject {
 
   func reverse() {
     guard let destination, phase == .preview else { return }
+    // A loop goes round the other way: through its stops in reverse.
+    if isLoop, lastTrack == nil, lastTrail == nil {
+      build(to: destination, from: planningStart, stops: stops.reversed())
+      return
+    }
     if let lastTrack {
       follow(track: lastTrack.parts.reversed().map { WatchPolyline(latLons: $0.latLons.reversed()) },
              name: lastTrack.name, type: destination.type, from: planningStart)
