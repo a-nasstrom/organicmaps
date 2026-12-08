@@ -151,6 +151,11 @@
 
 /* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
 "placepage_add_stop" = "Lägg till stopp";
+"bookmark_lists" = "Listor";
+
+/* Do not display all bookmark lists on the map */
+"bookmark_lists_hide_all" = "Dölj alla";
+"bookmark_lists_show_all" = "Visa alla";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Importera bokmärken och spår";
@@ -161,6 +166,7 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Cykling";
 "layers_title" = "Kartstilar och lager";
+"delete_list" = "Radera listan";
 
 /* Settings/Bookmark Text Placement */
 "bookmarks_text_placement_title" = "Bokmärk namn på kartan";

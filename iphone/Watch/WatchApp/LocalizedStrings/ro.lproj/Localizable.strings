@@ -151,6 +151,11 @@
 
 /* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
 "placepage_add_stop" = "Adaugă oprire";
+"bookmark_lists" = "Liste";
+
+/* Do not display all bookmark lists on the map */
+"bookmark_lists_hide_all" = "Ascunde tot";
+"bookmark_lists_show_all" = "Arată tot";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Importați marcaje și piese";
@@ -161,6 +166,7 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Ciclism";
 "layers_title" = "Stiluri și straturi de hartă";
+"delete_list" = "Șterge lista";
 
 /* Settings/Bookmark Text Placement */
 "bookmarks_text_placement_title" = "Nume de marcaje pe hartă";

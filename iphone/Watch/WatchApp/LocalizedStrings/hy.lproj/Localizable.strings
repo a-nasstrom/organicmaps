@@ -151,6 +151,11 @@
 
 /* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
 "placepage_add_stop" = "Ավելացնել կանգառ";
+"bookmark_lists" = "Ցուցակներ";
+
+/* Do not display all bookmark lists on the map */
+"bookmark_lists_hide_all" = "Թաքցնել բոլորը";
+"bookmark_lists_show_all" = "Ցուցադրել բոլորը";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Ներմուծել էջանիշներ և հետագծեր";
@@ -161,6 +166,7 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Հեծանվային";
 "layers_title" = "Քարտեզի ոճեր և շերտեր";
+"delete_list" = "Ջնջել ցուցակը";
 
 /* Settings/Bookmark Text Placement */
 "bookmarks_text_placement_title" = "Էջանիշների անունները քարտեզի վրա";

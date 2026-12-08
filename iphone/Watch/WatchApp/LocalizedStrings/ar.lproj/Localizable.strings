@@ -151,6 +151,11 @@
 
 /* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
 "placepage_add_stop" = "إضافة نقطة توقف";
+"bookmark_lists" = "قوائم";
+
+/* Do not display all bookmark lists on the map */
+"bookmark_lists_hide_all" = "إخفاء الكل";
+"bookmark_lists_show_all" = "إظهار الكل";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "استيراد الإشارات المرجعية والمسارات";
@@ -161,6 +166,7 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "ركوب الدراجات";
 "layers_title" = "أنماط الخريطة وطبقاتها";
+"delete_list" = "حذف القائمة";
 
 /* Settings/Bookmark Text Placement */
 "bookmarks_text_placement_title" = "أسماء الإشارات المرجعية على الخريطة";

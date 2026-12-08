@@ -151,6 +151,11 @@
 
 /* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
 "placepage_add_stop" = "Shto ndalesë";
+"bookmark_lists" = "Listat";
+
+/* Do not display all bookmark lists on the map */
+"bookmark_lists_hide_all" = "Fshih të gjitha";
+"bookmark_lists_show_all" = "Shfaq të gjitha";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Importo Faqeshënues dhe Gjurmë";
@@ -161,6 +166,7 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Çiklizëm";
 "layers_title" = "Stilet e Hartave dhe Shtresat";
+"delete_list" = "Fshi listen";
 
 /* Settings/Bookmark Text Placement */
 "bookmarks_text_placement_title" = "Emrat e faqeshënuesve në hartë";

@@ -151,6 +151,11 @@
 
 /* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
 "placepage_add_stop" = "Tambah perhentian";
+"bookmark_lists" = "Daftar";
+
+/* Do not display all bookmark lists on the map */
+"bookmark_lists_hide_all" = "Sembunyikan semua";
+"bookmark_lists_show_all" = "Perlihatkan semua";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Impor penanda dan trek";
@@ -161,6 +166,7 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Bersepeda";
 "layers_title" = "Gaya dan Lapisan Peta";
+"delete_list" = "Hapus Daftar";
 
 /* Settings/Bookmark Text Placement */
 "bookmarks_text_placement_title" = "Menandai nama di peta";

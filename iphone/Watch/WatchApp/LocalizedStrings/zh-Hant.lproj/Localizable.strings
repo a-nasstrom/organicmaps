@@ -151,6 +151,11 @@
 
 /* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
 "placepage_add_stop" = "新增途經點";
+"bookmark_lists" = "列表";
+
+/* Do not display all bookmark lists on the map */
+"bookmark_lists_hide_all" = "全部隱藏";
+"bookmark_lists_show_all" = "全部顯示";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "導入書籤和軌跡";
@@ -161,6 +166,7 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "單車";
 "layers_title" = "地圖樣式和圖層";
+"delete_list" = "刪除列表";
 
 /* Settings/Bookmark Text Placement */
 "bookmarks_text_placement_title" = "將地圖上的名稱加入書籤";

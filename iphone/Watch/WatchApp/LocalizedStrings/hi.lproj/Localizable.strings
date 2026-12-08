@@ -151,6 +151,11 @@
 
 /* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
 "placepage_add_stop" = "स्टॉप जोड़ें";
+"bookmark_lists" = "सूचियों";
+
+/* Do not display all bookmark lists on the map */
+"bookmark_lists_hide_all" = "सभी को छिपाएं";
+"bookmark_lists_show_all" = "सब दिखाएं";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "बुकमार्क और सेटिंग्स आयात करें";
@@ -161,6 +166,7 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "साइकिलिंग";
 "layers_title" = "मानचित्र शैलियाँ और परतें";
+"delete_list" = "सूची हटाएँ";
 
 /* Settings/Bookmark Text Placement */
 "bookmarks_text_placement_title" = "नक्शे पर बुकमार्क के नाम";

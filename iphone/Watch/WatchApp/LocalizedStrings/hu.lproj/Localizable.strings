@@ -151,6 +151,11 @@
 
 /* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
 "placepage_add_stop" = "Új megálló";
+"bookmark_lists" = "Listák";
+
+/* Do not display all bookmark lists on the map */
+"bookmark_lists_hide_all" = "Összes elrejtése";
+"bookmark_lists_show_all" = "Összes megjelenítése";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Könyvjelzők és nyomvonalak importálása";
@@ -161,6 +166,7 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Kerékpározás";
 "layers_title" = "Térképstílusok és rétegek";
+"delete_list" = "Lista törlése";
 
 /* Settings/Bookmark Text Placement */
 "bookmarks_text_placement_title" = "Nevek könyvjelzőzése a térképen";

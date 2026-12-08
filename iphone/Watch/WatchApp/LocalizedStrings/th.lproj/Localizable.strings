@@ -151,6 +151,11 @@
 
 /* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
 "placepage_add_stop" = "เพิ่มจุดหยุด";
+"bookmark_lists" = "รายการ";
+
+/* Do not display all bookmark lists on the map */
+"bookmark_lists_hide_all" = "ซ่อนทั้งหมด";
+"bookmark_lists_show_all" = "แสดงทั้งหมด";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "นำเข้าบุ๊กมาร์กและแทร็ก";
@@ -161,6 +166,7 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "การปั่นจักรยาน";
 "layers_title" = "รูปแบบและเลเยอร์ของแผนที่";
+"delete_list" = "ลบรายการ";
 
 /* Settings/Bookmark Text Placement */
 "bookmarks_text_placement_title" = "บันทึกชื่อบนแผนที่";

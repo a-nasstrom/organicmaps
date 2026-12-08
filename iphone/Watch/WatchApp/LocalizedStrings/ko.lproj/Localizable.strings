@@ -151,6 +151,11 @@
 
 /* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
 "placepage_add_stop" = "경유지 추가";
+"bookmark_lists" = "목록";
+
+/* Do not display all bookmark lists on the map */
+"bookmark_lists_hide_all" = "모두 숨기기";
+"bookmark_lists_show_all" = "모두 표시";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "북마크 및 트랙 가져오기";
@@ -161,6 +166,7 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "사이클링";
 "layers_title" = "맵 스타일 및 레이어";
+"delete_list" = "리스트 삭제";
 
 /* Settings/Bookmark Text Placement */
 "bookmarks_text_placement_title" = "지도에 북마크 이름 표시";

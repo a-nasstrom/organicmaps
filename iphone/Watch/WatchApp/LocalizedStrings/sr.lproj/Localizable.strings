@@ -151,6 +151,11 @@
 
 /* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
 "placepage_add_stop" = "Додај међуодредиште";
+"bookmark_lists" = "Листе";
+
+/* Do not display all bookmark lists on the map */
+"bookmark_lists_hide_all" = "Сакриј све";
+"bookmark_lists_show_all" = "Прикажи све";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Увези маркере и путање";
@@ -161,6 +166,7 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Бициклизам";
 "layers_title" = "Стилови мапе и слојеви";
+"delete_list" = "Обриши листу";
 
 /* Settings/Bookmark Text Placement */
 "bookmarks_text_placement_title" = "Имена обележивача на мапи";

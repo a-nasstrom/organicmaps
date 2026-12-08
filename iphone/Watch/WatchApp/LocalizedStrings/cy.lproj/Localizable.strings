@@ -151,6 +151,11 @@
 
 /* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
 "placepage_add_stop" = "Ychwanegu pwynt aros";
+"bookmark_lists" = "Rhestrau";
+
+/* Do not display all bookmark lists on the map */
+"bookmark_lists_hide_all" = "Cuddio popeth";
+"bookmark_lists_show_all" = "Dangos popeth";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
 "bookmarks_import" = "Mewnforio nodau tudalen a thraciau";
@@ -161,6 +166,7 @@
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Beicio";
 "layers_title" = "Arddulliau a haenau map";
+"delete_list" = "Dileu rhestr";
 
 /* Settings/Bookmark Text Placement */
 "bookmarks_text_placement_title" = "Enwau nodau tudalen ar y map";
