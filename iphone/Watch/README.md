@@ -59,8 +59,8 @@ It runs without the phone once maps are on the watch.
     charts, the splits per kilometer or mile and the way on the map (`WorkoutSummary.swift`). The
     last 30 are kept under Workouts in the menu, listed with the shape of the way, as the workout
     apps do; trails nearby and tracks are listed with their shapes too; a trail with its length, how far it is,
-    and for walking trails a green, yellow or red dot of how hard a hike it is (the U.S. National Park
-    Service's rating by length and ascent). Record Track in the menu, as
+    and a dot from green to red of how hard it is in five grades: on foot by the U.S. National Park
+    Service's hiking rating, by bicycle by British Cycling Grading, both by length and ascent. Record Track in the menu, as
     the phone's track recording, runs as a workout without a route: the way is recorded with its
     heights and heart rate, Back to start, as the Compass app's Backtrack, leads to where it began the
     way the user came or by the shortest route (during a navigation too), and at its end the way is

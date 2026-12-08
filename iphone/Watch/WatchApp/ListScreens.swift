@@ -832,13 +832,12 @@ private struct TrailRow: View {
   /// Nil while it is read, or when the maps have no heights.
   @State private var elevation: WatchElevation?
 
+  /// How hard it is to walk or ride, from green, the easiest, through yellow to red.
   private var difficulty: Color? {
-    switch elevation?.hikingDifficulty {
-    case .easy: .green
-    case .moderate: .yellow
-    case .hard: .red
-    default: nil
-    }
+    guard let elevation else { return nil }
+    let grade = trail.kind.routeType == .bicycle ? elevation.cyclingGrade : elevation.hikingGrade
+    let colors: [Color] = [.green, Color(red: 0.6, green: 0.85, blue: 0.2), .yellow, .orange, .red]
+    return colors[min(max(grade, 1), colors.count) - 1]
   }
 
   /// Of the trail itself, along its lines; of its chart when there are heights.
@@ -872,10 +871,10 @@ private struct TrailRow: View {
         }
         .font(.footnote.weight(.semibold))
         .lineLimit(2)
-        // In one line: the trail's length, a dot as a traffic light of how hard a hike it is (by its
-        // heights, for walking trails), and how far it is from the user.
+        // In one line: the trail's length, a dot of how hard it is to walk or ride (by its heights), and how
+        // far it is from the user.
         HStack(spacing: 4) {
-          if let difficulty, trail.kind.routeType == .pedestrian {
+          if let difficulty {
             Circle()
               .fill(difficulty)
               .frame(width: 7, height: 7)
