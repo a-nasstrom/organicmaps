@@ -134,8 +134,10 @@ See [`libs/wearable/wearable_framework.hpp`](../libs/wearable/wearable_framework
 - **Map styles** (`WearableFramework::SetStyle`): the default or the outdoors style, light or dark,
   switched without reloading the classificator, as `Framework::MarkMapStyle` does; the symbols are
   the light or dark ones of the style.
-- No search: the watch works with loaded tracks, trails, bookmarks and points picked on the map; typing
-  on a watch is awkward. It can come later through the `search` library if needed.
+- **Search** (`wearable::PlaceSearch`): the phone's search everywhere with `search::Engine` on one
+  thread, by a name, an address, coordinates or one of the phone's categories (its translated name and
+  a space, as a category request). It needs `categories.txt`, `categories_cuisines.txt` and, for the
+  addresses through `osm::Editor`, `editor.config`.
 
 ## Operating modes
 

@@ -7,6 +7,8 @@ set(SRC
   maps_catalog.hpp
   place_info.cpp
   place_info.hpp
+  place_search.cpp
+  place_search.hpp
   route_builder.cpp
   route_builder.hpp
   route_follower.cpp
@@ -30,6 +32,7 @@ target_link_libraries(${PROJECT_NAME}
 
   PRIVATE
     descriptions
+    search
     # Only ui2oh, for the week of the opening hours.
     editor
     storage

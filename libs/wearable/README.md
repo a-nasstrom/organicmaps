@@ -14,6 +14,8 @@ the Wikipedia texts of `descriptions`. Never on `map` or `drape`.
   `routing::TrackRouter`, trails of the map data.
 - `route_follower.*`: guidance along a route or a track, through its stops, with turn notices for
   haptics.
+- `place_search.*`: the phone's search everywhere over the maps on the watch, by a name, an address,
+  coordinates or a category.
 - `place_info.*`: what the phone's place page tells about a map object (no editing, no address),
   whether it is open now and its week, and its coordinates in the phone's formats.
 - `workout_energy.*`: the active energy of a workout the watch does not measure, by published

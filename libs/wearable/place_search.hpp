@@ -1,0 +1,70 @@
+#pragma once
+
+#include "indexer/feature_decl.hpp"
+
+#include "geometry/point2d.hpp"
+#include "geometry/rect2d.hpp"
+
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+class DataSource;
+
+namespace search
+{
+class Engine;
+class ProcessorHandle;
+}  // namespace search
+
+namespace storage
+{
+class CountryInfoGetter;
+}  // namespace storage
+
+namespace wearable
+{
+// A found object, as a row of the phone's search results.
+struct FoundPlace
+{
+  std::string m_name;
+  // Localized, as "Cafe".
+  std::string m_type;
+  std::string m_address;
+  m2::PointD m_point;  // mercator
+  // Invalid for coordinates typed as the query.
+  FeatureID m_featureId;
+};
+
+// Search over the maps registered in the data source, as the phone's search everywhere: by a name, an
+// address, coordinates or a category. Results come on the search thread.
+class PlaceSearch
+{
+public:
+  // Called with all the results found so far, the last time with `finished`.
+  using OnResults = std::function<void(std::vector<FoundPlace> results, bool finished)>;
+
+  PlaceSearch(DataSource & dataSource, std::string const & locale);
+  ~PlaceSearch();
+
+  // Keys of the phone's categories, in its order: translated as strings, their names are the queries.
+  static std::vector<std::string> const & GetCategoryKeys();
+
+  // Call when maps are registered, as the phone does after loading them.
+  void OnMapsChanged();
+
+  // Cancels the previous search. A category is searched as the phone does: its translated name followed by
+  // a space, with `isCategory`, for objects of the category only.
+  void Search(std::string query, bool isCategory, std::optional<m2::PointD> const & position,
+              m2::RectD const & viewport, OnResults onResults);
+  void Cancel();
+
+private:
+  std::unique_ptr<storage::CountryInfoGetter> m_countryInfo;
+  std::unique_ptr<search::Engine> m_engine;
+  std::weak_ptr<search::ProcessorHandle> m_handle;
+  std::string m_locale;
+};
+}  // namespace wearable
