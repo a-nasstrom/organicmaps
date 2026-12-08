@@ -161,11 +161,12 @@ struct MapsScreen: View {
         }
       }
       Section(L("watch_on_watch")) {
-        if library.maps.isEmpty {
+        if library.countryMaps.isEmpty {
           Text(L("downloader_no_downloaded_maps_title"))
             .foregroundStyle(.secondary)
         }
-        ForEach(library.maps) { map in
+        // As the phone's downloader, without the world maps.
+        ForEach(library.countryMaps) { map in
           HStack {
             VStack(alignment: .leading) {
               Text(map.name)

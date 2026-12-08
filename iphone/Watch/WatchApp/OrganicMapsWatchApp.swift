@@ -124,9 +124,9 @@ final class AppModel: ObservableObject {
         self?.pendingMaps.remove(id)
         self?.library.reloadMaps()
       }
-      // The phone sends the map; its terrain and the world's coastlines come from the servers, as with a
-      // map downloaded here.
-      downloadWorldCoastsIfMissing()
+      // The phone sends the map; its terrain and the world maps come from the servers, as with a map
+      // downloaded here.
+      downloadWorldMapsIfMissing()
       Task { [weak self] in
         guard let self else { return }
         await downloader.download(terrain: missingTerrain(of: [id]))
@@ -197,25 +197,23 @@ final class AppModel: ObservableObject {
     }
   }
 
-  /// Downloads the map from the servers; the coastlines of the world map come with the first one.
-  /// The land and sea of the whole world, drawn where there are no maps and when zoomed out; without it the
-  /// map is only the background there. The phone has it in the app, the watch downloads it with its first map.
-  static let worldCoasts = "WorldCoasts"
+  /// The world maps, drawn where there are no maps and when zoomed out: the coastlines (land and sea) and
+  /// the world map (borders, cities, big rivers and lakes); without them the map there is only its
+  /// background. The phone has them in the app, the watch downloads them with its first map.
+  static let worldMaps = ["WorldCoasts", "World"]
 
-  private var isMissingWorldCoasts: Bool {
-    !library.maps.contains { $0.id == Self.worldCoasts } && downloader.states[Self.worldCoasts] == nil
+  private var missingWorldMaps: [String] {
+    Self.worldMaps.filter { id in !library.maps.contains { $0.id == id } && downloader.states[id] == nil }
   }
 
-  private func downloadWorldCoastsIfMissing() {
-    if isMissingWorldCoasts {
-      downloader.download(Self.worldCoasts)
-    }
+  private func downloadWorldMapsIfMissing() {
+    missingWorldMaps.forEach { downloader.download($0) }
   }
 
   func download(_ node: WatchCatalogNode) {
     library.rememberName(node.name, of: node.nodeId)
-    if node.nodeId != Self.worldCoasts {
-      downloadWorldCoastsIfMissing()
+    if !Self.worldMaps.contains(node.nodeId) {
+      downloadWorldMapsIfMissing()
     }
     downloader.download(node.nodeId)
     // As the phone, the terrain comes with the map.
@@ -235,8 +233,8 @@ final class AppModel: ObservableObject {
   func mapUpdates() async -> MapUpdates {
     var updates = MapUpdates()
     var ids = library.maps.filter { isOutdated($0.id) && downloader.states[$0.id] == nil }.map(\.id)
-    if !library.maps.isEmpty, isMissingWorldCoasts {
-      ids.append(Self.worldCoasts)
+    if !library.countryMaps.isEmpty {
+      ids += missingWorldMaps
     }
     for id in ids {
       updates.maps.append(id)

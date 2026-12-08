@@ -25,6 +25,12 @@ final class WatchLibrary: ObservableObject {
   }
 
   @Published private(set) var maps: [LocalMap] = []
+
+  /// The maps of countries and regions, without the world maps that come with them.
+  var countryMaps: [LocalMap] {
+    maps.filter { !AppModel.worldMaps.contains($0.id) }
+  }
+
   @Published private(set) var collections: [Collection] = []
 
   static let mapsDirectory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
