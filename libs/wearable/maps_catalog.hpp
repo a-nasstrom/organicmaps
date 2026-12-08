@@ -10,7 +10,7 @@
 
 namespace storage
 {
-class CountryInfoGetter;
+class CountryInfoReader;
 class CountryNameGetter;
 class CountryTree;
 class TerrainGrid;
@@ -45,6 +45,8 @@ public:
   // The map that covers the point, if any. Loads the borders on the first call.
   std::optional<Node> GetMapAt(m2::PointD const & point);
   std::optional<Node> GetMap(std::string const & id) const;
+  // The borders of the map's region, as closed rings in mercator; empty for an unknown map.
+  std::vector<std::vector<m2::PointD>> GetBorders(std::string const & mapId);
 
   // The file of the map relative to a server, like "maps/261110/Austria_Carinthia.mwm".
   std::string GetFileUrl(std::string const & mapId) const;
@@ -78,7 +80,9 @@ private:
 
   std::unique_ptr<storage::CountryTree> m_tree;
   std::unique_ptr<storage::CountryNameGetter> m_names;
-  std::unique_ptr<storage::CountryInfoGetter> m_borders;
+  storage::CountryInfoReader & GetBordersReader();
+
+  std::unique_ptr<storage::CountryInfoReader> m_borders;
   std::unique_ptr<storage::TerrainGrid> m_terrain;
   int64_t m_dataVersion = 0;
 };

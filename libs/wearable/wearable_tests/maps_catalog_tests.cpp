@@ -8,6 +8,7 @@
 #include "coding/internal/file_data.hpp"
 
 #include "geometry/mercator.hpp"
+#include "geometry/region2d.hpp"
 
 #include "base/file_name_utils.hpp"
 
@@ -74,6 +75,23 @@ UNIT_TEST(MapsCatalog_MapAt)
   // Far from any country map. The open oceans have no maps, unlike some coastal waters.
   auto const ocean = catalog.GetMapAt(mercator::FromLatLon(-50, -120));
   TEST(!ocean, (ocean ? ocean->m_id : ""));
+}
+
+UNIT_TEST(MapsCatalog_Borders)
+{
+  MapsCatalog catalog("en");
+  auto const rings = catalog.GetBorders("Belarus_Minsk Region");
+  TEST(!rings.empty(), ());
+  // Minsk is inside the region, Vilnius is not.
+  auto const inside = [&](ms::LatLon const & latLon)
+  {
+    m2::PointD const point = mercator::FromLatLon(latLon);
+    return std::any_of(rings.begin(), rings.end(),
+                       [&](auto const & ring) { return m2::RegionD(ring).Contains(point); });
+  };
+  TEST(inside({53.9, 27.56}), ());
+  TEST(!inside({54.69, 25.28}), ());
+  TEST(catalog.GetBorders("No such map").empty(), ());
 }
 
 UNIT_TEST(MapsCatalog_Download)

@@ -50,6 +50,15 @@ struct UserFrame
     cpu_render::ColorArgb m_outlineColor = 0xFFFFFFFF;
   };
 
+  // A region filled with its outline, under the lines.
+  struct Area
+  {
+    std::vector<std::vector<m2::PointF>> m_rings;
+    cpu_render::ColorArgb m_fillColor = 0;
+    cpu_render::LineStyle m_outline;
+  };
+
+  std::vector<Area> m_areas;
   std::vector<Line> m_lines;
   std::vector<Mark> m_marks;
   std::vector<cpu_render::Overlay> m_labels;
@@ -74,6 +83,9 @@ public:
   void SetTracksAndBookmarks(std::vector<UserLine> && tracks, std::vector<UserMark> && bookmarks);
   // An empty polyline clears the route.
   void SetRoute(std::vector<m2::PointD> && polyline);
+  // The regions of the maps on the watch, as rings: shown zoomed out, below the zoom of the country maps,
+  // to see where the maps are.
+  void SetRegions(std::vector<std::vector<m2::PointD>> && rings) { m_regions = std::move(rings); }
   std::vector<m2::PointD> const & GetRoute() const { return m_route; }
   // Bounds of the route, or of tracks and bookmarks when there is no route; empty when both are empty.
   m2::RectD GetBounds() const;
@@ -83,7 +95,8 @@ public:
   // The names larger, as the phone's large font setting.
   void SetFontScale(double fontScale) { m_fontScale = fontScale; }
 
-  UserFrame Project(m2::RectF const & screen, ToScreenFn const & toScreen) const;
+  // `zoom` of the frame, for the regions only drawn zoomed out.
+  UserFrame Project(m2::RectF const & screen, ToScreenFn const & toScreen, double zoom = 17) const;
 
 private:
   void AddLine(std::vector<m2::PointD> const & points, cpu_render::LineStyle const & style, m2::RectD const & clipRect,
@@ -95,5 +108,6 @@ private:
   std::vector<UserLine> m_tracks;
   std::vector<UserMark> m_bookmarks;
   std::vector<m2::PointD> m_route;
+  std::vector<std::vector<m2::PointD>> m_regions;
 };
 }  // namespace wearable

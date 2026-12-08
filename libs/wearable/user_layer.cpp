@@ -26,6 +26,11 @@ float constexpr kRoutePointFontSize = 11;
 // The start of a route from the user's position: a ring, not to be taken for the position itself.
 float constexpr kRouteStartRadius = 3.5;
 float constexpr kRouteStartRingWidth = 2;
+// The regions of the maps are shown below the zoom where the country maps are drawn, as the world map's.
+double constexpr kRegionsMaxZoom = 10;
+cpu_render::ColorArgb constexpr kRegionFillColor = 0x332F7CF6;
+cpu_render::ColorArgb constexpr kRegionOutlineColor = 0xCC2F7CF6;
+float constexpr kRegionOutlineWidth = 1.5;
 // Points of a projected line closer than this are dropped.
 float constexpr kMinPointDistancePx = 1;
 
@@ -123,7 +128,7 @@ void UserLayer::AddLine(std::vector<m2::PointD> const & points, cpu_render::Line
     addPath(part->GetPath());
 }
 
-UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScreen) const
+UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScreen, double zoom) const
 {
   auto const vs = static_cast<float>(m_visualScale);
   float const routeWidth = kRouteWidth * vs;
@@ -134,6 +139,30 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
   clipRect.Inflate(routeOutlineWidth, routeOutlineWidth);
 
   UserFrame frame;
+  if (zoom < kRegionsMaxZoom && !m_regions.empty())
+  {
+    m2::RectD const screenRect(screen.minX(), screen.minY(), screen.maxX(), screen.maxY());
+    auto & area = frame.m_areas.emplace_back();
+    area.m_fillColor = kRegionFillColor;
+    area.m_outline = MakeLineStyle(kRegionOutlineColor, kRegionOutlineWidth * vs);
+    for (auto const & region : m_regions)
+    {
+      std::vector<m2::PointF> ring;
+      m2::RectD bounds;
+      for (auto const & point : region)
+      {
+        m2::PointF const p = toScreen(point);
+        if (!ring.empty() && p.EqualDxDy(ring.back(), kMinPointDistancePx))
+          continue;
+        ring.push_back(p);
+        bounds.Add(m2::PointD(p));
+      }
+      if (ring.size() > 2 && screenRect.IsIntersect(bounds))
+        area.m_rings.push_back(std::move(ring));
+    }
+    if (area.m_rings.empty())
+      frame.m_areas.clear();
+  }
   // The selected tracks over the others.
   for (bool const selected : {false, true})
   {

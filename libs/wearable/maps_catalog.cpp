@@ -98,15 +98,32 @@ std::vector<MapsCatalog::Node> MapsCatalog::Search(std::string const & query, si
   return found;
 }
 
-std::optional<MapsCatalog::Node> MapsCatalog::GetMapAt(m2::PointD const & point)
+storage::CountryInfoReader & MapsCatalog::GetBordersReader()
 {
   if (!m_borders)
-    m_borders = storage::CountryInfoReader::CreateCountryInfoGetter(GetPlatform());
+    m_borders = storage::CountryInfoReader::CreateCountryInfoReader(GetPlatform());
+  return *m_borders;
+}
+
+std::optional<MapsCatalog::Node> MapsCatalog::GetMapAt(m2::PointD const & point)
+{
+  auto & borders = GetBordersReader();
   // The nearest region otherwise, also for a point at sea.
-  auto const id = m_borders->GetRegionCountryId(point);
-  if (id.empty() || !m_borders->BelongsToAnyRegion(point, {m_borders->GetRegionId(id)}))
+  auto const id = borders.GetRegionCountryId(point);
+  if (id.empty() || !borders.BelongsToAnyRegion(point, {borders.GetRegionId(id)}))
     return std::nullopt;
   return GetMap(id);
+}
+
+std::vector<std::vector<m2::PointD>> MapsCatalog::GetBorders(std::string const & mapId)
+{
+  if (!GetMap(mapId))
+    return {};
+  auto & borders = GetBordersReader();
+  std::vector<std::vector<m2::PointD>> rings;
+  for (auto const & region : borders.LoadRegionsFromDisk(borders.GetRegionId(mapId)))
+    rings.push_back(region.Data());
+  return rings;
 }
 
 std::optional<MapsCatalog::Node> MapsCatalog::GetMap(std::string const & id) const

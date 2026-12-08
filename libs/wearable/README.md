@@ -22,7 +22,7 @@ the Wikipedia texts of `descriptions`. Never on `map` or `drape`.
 - `elevation_profile.*`: the elevation chart of a route or a trail with its ascent and descent, and how hard
   it is in five grades: a hike by the U.S. National Park Service's hiking difficulty rating, a ride by
   British Cycling Grading.
-- `maps_catalog.*`: maps the watch downloads by itself: countries tree, names, hashes, servers, and
+- `maps_catalog.*`: maps the watch downloads by itself: countries tree, names, borders, hashes, servers, and
   the terrain blocks of each map (`twm_grid.json`).
 - `wearable_tests/`: unit tests.
 - `watch_core_bench/`: feasibility benchmark of the core on watchOS.

@@ -117,6 +117,26 @@ UNIT_TEST(UserLayer_RoutePoints)
   TEST_EQUAL(frame.m_labels[1].m_symbol, "route-point-finish", ());
 }
 
+UNIT_TEST(UserLayer_Regions)
+{
+  UserLayer layer(2);
+  layer.SetRegions({{{10, 10}, {100, 10}, {100, 100}, {10, 100}}, {{1000, 1000}, {1100, 1000}, {1100, 1100}}});
+  // Not part of what the user put on the map.
+  TEST(layer.IsEmpty(), ());
+
+  // Zoomed out the regions on the screen are filled with their outline, under the lines.
+  auto const zoomedOut = layer.Project(kScreen, ToScreen, 7);
+  TEST_EQUAL(zoomedOut.m_areas.size(), 1, ());
+  TEST_EQUAL(zoomedOut.m_areas[0].m_rings.size(), 1, ());
+  TEST_EQUAL(zoomedOut.m_areas[0].m_rings[0].size(), 4, ());
+  TEST_GREATER(zoomedOut.m_areas[0].m_outline.m_width, 0, ());
+  // Translucent, the map shows through.
+  TEST_LESS(zoomedOut.m_areas[0].m_fillColor >> 24, 0x80, ());
+
+  // From the zoom of the country maps, the maps themselves show where they are.
+  TEST(layer.Project(kScreen, ToScreen, 12).m_areas.empty(), ());
+}
+
 UNIT_TEST(UserLayer_NamePlacementAndFont)
 {
   UserLayer layer(2);

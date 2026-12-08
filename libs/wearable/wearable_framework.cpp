@@ -470,6 +470,6 @@ cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Viewport const & vie
 UserFrame WearableFramework::GetUserFrame(Viewport const & viewport) const
 {
   m2::RectF const screen(0, 0, static_cast<float>(viewport.m_widthPx), static_cast<float>(viewport.m_heightPx));
-  return m_userLayer.Project(screen, [&](m2::PointD const & p) { return ToScreen(viewport, p); });
+  return m_userLayer.Project(screen, [&](m2::PointD const & p) { return ToScreen(viewport, p); }, viewport.m_zoom);
 }
 }  // namespace wearable
