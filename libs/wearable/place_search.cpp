@@ -114,6 +114,7 @@ void PlaceSearch::Search(std::string query, bool isCategory, std::optional<m2::P
       place.m_type = result.GetLocalizedFeatureType();
       place.m_address = result.GetAddress();
       place.m_point = result.GetFeatureCenter();
+      place.m_isClosed = result.IsOpenNow() == osm::No;
       if (result.GetResultType() == search::Result::Type::Feature)
         place.m_featureId = result.GetFeatureID();
       places.push_back(std::move(place));

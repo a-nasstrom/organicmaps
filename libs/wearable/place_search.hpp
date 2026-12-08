@@ -36,6 +36,8 @@ struct FoundPlace
   m2::PointD m_point;  // mercator
   // Invalid for coordinates typed as the query.
   FeatureID m_featureId;
+  // By its opening hours now, as the phone marks results; unknown hours are not closed.
+  bool m_isClosed = false;
 };
 
 // Whether a name tells where a place is: not only a number, as a forest road's.
