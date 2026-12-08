@@ -569,6 +569,12 @@ final class AppModel: ObservableObject {
     closePlace()
   }
 
+  /// The point is the route's new finish, the old one its last stop, as the phone's "Add destination".
+  func appendDestination(name: String, latitude: Double, longitude: Double) {
+    closePlace()
+    navigator.appendDestination(name: name, coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
+  }
+
   /// Adds the point to the route before its finish, as the phone's "Add stop".
   func addStop(name: String, latitude: Double, longitude: Double) {
     closePlace()

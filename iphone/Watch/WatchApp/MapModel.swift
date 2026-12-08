@@ -478,7 +478,7 @@ final class MapModel: NSObject, ObservableObject {
     let startColor: UInt32 = 0xFF1E_96F0
     let finishColor: UInt32 = 0xFF4C_AF50
     stopMarks = coordinates.enumerated().map {
-      WatchMapBookmark(coordinate: $1, argb: stopColor, name: "\($0 + 1)", routePoint: true)
+      WatchMapBookmark(coordinate: $1, argb: stopColor, name: Navigator.letter(ofStop: $0), routePoint: true)
     } + [start.map { WatchMapBookmark(coordinate: $0, argb: startColor, name: "A", routePoint: true) },
          finish.map { WatchMapBookmark(coordinate: $0, argb: finishColor, name: "B", routePoint: true) }].compactMap { $0 }
     updateTracks()

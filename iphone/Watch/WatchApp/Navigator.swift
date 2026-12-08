@@ -151,6 +151,24 @@ final class Navigator: ObservableObject {
     (phase == .preview || phase == .navigating) && !isFollowingTrack && destination != nil
   }
 
+  /// While planning, the route grows point by point, as the phone's "Add destination": the point is the new
+  /// finish, the old one its last stop.
+  var canAppendDestination: Bool {
+    phase == .preview && !isFollowingTrack && destination != nil
+  }
+
+  func appendDestination(name: String, coordinate: CLLocationCoordinate2D) {
+    guard canAppendDestination, let destination else { return }
+    build(to: Destination(name: name, coordinate: coordinate, type: destination.type), from: planningStart,
+          stops: stops + [Stop(name: destination.name, coordinate: destination.coordinate)])
+  }
+
+  /// The letter of a stop on the map and in the route's points: A is the start, the stops B, C and on.
+  static func letter(ofStop index: Int) -> String {
+    let letters = Array("BCDEFGHIJKLMNOPQRSTUVWXYZ")
+    return index < letters.count ? String(letters[index]) : "\(index + 2)"
+  }
+
   /// The stop goes after the others, before the finish, as the phone's "Add stop".
   func addStop(name: String, coordinate: CLLocationCoordinate2D) {
     guard canAddStop, let destination else { return }

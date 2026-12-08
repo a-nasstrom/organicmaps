@@ -380,7 +380,7 @@ struct RouteOverviewScreen: View {
           Text(stop.name)
             .lineLimit(2)
         } icon: {
-          Text("\(index + 1)")
+          Text(Navigator.letter(ofStop: index))
             .font(.footnote.weight(.bold))
             .frame(width: 22, height: 22)
             .background(.orange, in: Circle())
@@ -410,8 +410,12 @@ struct RouteOverviewScreen: View {
     }
     if let destination = navigator.destination {
       HStack {
-        Label(destination.name, systemImage: "flag.checkered")
-          .lineLimit(2)
+        Label {
+          Text(destination.name)
+            .lineLimit(2)
+        } icon: {
+          RouteIcon.finish(size: 20)
+        }
         Spacer(minLength: 0)
         removeButton {
           app.path.removeAll()
