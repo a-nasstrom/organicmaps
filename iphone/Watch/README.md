@@ -20,7 +20,10 @@ It runs without the phone once maps are on the watch.
     cuisine, wheelchair, Wi-Fi, ATM, level, operator, its OpenStreetMap and Wikipedia descriptions,
     its coordinates (a tap changes their format) and sharing it (`PlaceScreen.swift`).
   - Menu: map styles and layers (the outdoors style, the hiking and cycling routes, the terrain:
-    contour lines and hill shading, its files downloaded with the maps); bookmarks and tracks from the
+    contour lines and hill shading, its files downloaded with the maps); search over the maps on the
+    watch, as the phone's: a query typed or dictated, the last ones, and the phone's categories; a found
+    place opens its card on the map, to plan the route from or to it (`SearchScreen.swift`); bookmarks
+    and tracks from the
     iPhone and My Places of the watch, shown or hidden per list, a route to a bookmark, guidance along
     a track; trails nearby with their elevation profile, to view or follow; record a track; workouts;
     share my location; settings; stop navigation or the recording. Set up once, in the settings:

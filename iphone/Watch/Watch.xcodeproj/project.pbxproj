@@ -7,6 +7,16 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		C661E255A3C706525DFDEEC9 /* categories_cuisines.txt in Resources */ = {isa = PBXBuildFile; fileRef = EC9D34F0C70204B7DFCE96C7 /* categories_cuisines.txt */; };
+		35FA8D4E27BAC2FDFFFFE7CF /* editor.config in Resources */ = {isa = PBXBuildFile; fileRef = 9C3095298B7C7667DDC51785 /* editor.config */; };
+		FC00E7D354D939F4B1760C9C /* libpugixml.a in Frameworks */ = {isa = PBXBuildFile; fileRef = AA98448B679FA12BDE3C632A /* libpugixml.a */; };
+		81A161DF52CBDDB2A861BCB2 /* libopen_location_code.a in Frameworks */ = {isa = PBXBuildFile; fileRef = E7DBFF984C3565D12E804B00 /* libopen_location_code.a */; };
+		E7411E0C04A63C9785F22913 /* libeditor.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 172414D54578AE6A8C1E14C4 /* libeditor.a */; };
+		AD6C02972958B9EAB15281BC /* libsearch.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 35A85B23C5A3820D668449F8 /* libsearch.a */; };
+		F9EACA34B4BC395422A4BB8F /* categories.txt in Resources */ = {isa = PBXBuildFile; fileRef = 0FF7CCB919849D699CAE2575 /* categories.txt */; };
+		203A4FE2D62B58B5419679C3 /* SearchScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB6412D6000DA942267C23B3 /* SearchScreen.swift */; };
+		790F319F21FA92EE726F288C /* MWMWatchSearch.mm in Sources */ = {isa = PBXBuildFile; fileRef = 2F77D749C539CDD777AE5E34 /* MWMWatchSearch.mm */; };
+		B5E3ACE2E249774694E25259 /* place_search.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 94186E51DFB26BFA9E3F5175 /* place_search.cpp */; };
 		B15DB198A808ACF234A57D97 /* OrganicMapsWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A514E33CCC15E2715E35A03 /* OrganicMapsWatchApp.swift */; };
 		306078556461AFF8AB54EDB6 /* MapScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A744A0E7B8EAE56DD9AB65 /* MapScreen.swift */; };
 		40D313F18EE71D18D9F4AF79 /* MapModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC0EBBBA701F3006AC46EE77 /* MapModel.swift */; };
@@ -80,6 +90,62 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		97A8FED30B4E622E0BBEBFDB /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 02F830C67B5B56F4C4EE01D0 /* pugixml.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = 340DF9DB1C1FF16000B5C7EC;
+			remoteInfo = pugixml;
+		};
+		C4B283E99BB822B9570CE875 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 02F830C67B5B56F4C4EE01D0 /* pugixml.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 340DF9DC1C1FF16000B5C7EC;
+			remoteInfo = pugixml;
+		};
+		2F2638FA1E6E9C389A524069 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1E964EE258B2AFEC8DDD67A0 /* open_location_code.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = 1D5F8AAB207616D300CAADFC;
+			remoteInfo = open_location_code;
+		};
+		BAFEDF2A105584B06A2D73FA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1E964EE258B2AFEC8DDD67A0 /* open_location_code.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 1D5F8AAC207616D300CAADFC;
+			remoteInfo = open_location_code;
+		};
+		83A6662D83010C07113C2E68 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7586BE550872534515EDD419 /* editor.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = 3411386A1C15AD97002E3B3E;
+			remoteInfo = editor;
+		};
+		2959697B1B1874F39AF354EA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7586BE550872534515EDD419 /* editor.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 3411386B1C15AD97002E3B3E;
+			remoteInfo = editor;
+		};
+		BAFAC1DB91DD5D7D6F30CF13 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E740E116107337BFB950AE76 /* search.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = 675346AF1A4055CF00A0A8C3;
+			remoteInfo = search;
+		};
+		934AF440813EA6A67979423B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E740E116107337BFB950AE76 /* search.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 675346B01A4055CF00A0A8C3;
+			remoteInfo = search;
+		};
 		914730DAB38FC765FF40A262 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 87672A9AD6918E2C44C4BCA7 /* routing.xcodeproj */;
@@ -375,6 +441,18 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		EC9D34F0C70204B7DFCE96C7 /* categories_cuisines.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = categories_cuisines.txt; path = ../../data/categories_cuisines.txt; sourceTree = "<group>"; };
+		9C3095298B7C7667DDC51785 /* editor.config */ = {isa = PBXFileReference; lastKnownFileType = text.xml; name = editor.config; path = ../../data/editor.config; sourceTree = "<group>"; };
+		02F830C67B5B56F4C4EE01D0 /* pugixml.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = pugixml.xcodeproj; path = ../../xcode/pugixml/pugixml.xcodeproj; sourceTree = "<group>"; };
+		1E964EE258B2AFEC8DDD67A0 /* open_location_code.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = open_location_code.xcodeproj; path = ../../xcode/open_location_code/open_location_code.xcodeproj; sourceTree = "<group>"; };
+		7586BE550872534515EDD419 /* editor.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = editor.xcodeproj; path = ../../xcode/editor/editor.xcodeproj; sourceTree = "<group>"; };
+		E740E116107337BFB950AE76 /* search.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = search.xcodeproj; path = ../../xcode/search/search.xcodeproj; sourceTree = "<group>"; };
+		0FF7CCB919849D699CAE2575 /* categories.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = categories.txt; path = ../../data/categories.txt; sourceTree = "<group>"; };
+		FB6412D6000DA942267C23B3 /* SearchScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchScreen.swift; sourceTree = "<group>"; };
+		39A0C1016BC37438F1D2FE09 /* MWMWatchSearch.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MWMWatchSearch.h; sourceTree = "<group>"; };
+		2F77D749C539CDD777AE5E34 /* MWMWatchSearch.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MWMWatchSearch.mm; sourceTree = "<group>"; };
+		9437C903250B8D046ABFFE83 /* place_search.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = place_search.hpp; path = ../../libs/wearable/place_search.hpp; sourceTree = "<group>"; };
+		94186E51DFB26BFA9E3F5175 /* place_search.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = place_search.cpp; path = ../../libs/wearable/place_search.cpp; sourceTree = "<group>"; };
 		157657C72D9D22DDB0355BC1 /* OMapsWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OMapsWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		6A514E33CCC15E2715E35A03 /* OrganicMapsWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrganicMapsWatchApp.swift; sourceTree = "<group>"; };
 		A7A744A0E7B8EAE56DD9AB65 /* MapScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapScreen.swift; sourceTree = "<group>"; };
@@ -596,6 +674,10 @@
 				18E04DFF6D93825BBD82B431 /* libtransit.a in Frameworks */,
 				AB146202A4EBFFB7FC880468 /* libopening_hours.a in Frameworks */,
 				91EC17746295E3E7C1CEE230 /* libstorage.a in Frameworks */,
+				FC00E7D354D939F4B1760C9C /* libpugixml.a in Frameworks */,
+				81A161DF52CBDDB2A861BCB2 /* libopen_location_code.a in Frameworks */,
+				E7411E0C04A63C9785F22913 /* libeditor.a in Frameworks */,
+				AD6C02972958B9EAB15281BC /* libsearch.a in Frameworks */,
 				051276340D235F1C85CB6D3F /* libterrain.a in Frameworks */,
 				53149D8A7EC40406B27DE7F2 /* libsperr.a in Frameworks */,
 				00DE22FD6CE6EBA89EFAB9FC /* libge0.a in Frameworks */,
@@ -615,6 +697,38 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		3AA4114278F0160C4DAD0366 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				AA98448B679FA12BDE3C632A /* libpugixml.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		1279A495385B803BFE44A581 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				E7DBFF984C3565D12E804B00 /* libopen_location_code.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		40A7DD5CD38C78A4F8C92601 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				172414D54578AE6A8C1E14C4 /* libeditor.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		D7B191D5D9F3BD9543E46043 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				35A85B23C5A3820D668449F8 /* libsearch.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
 		4EAE695AD1F489F78EA3E1C6 = {
 			isa = PBXGroup;
 			children = (
@@ -648,6 +762,7 @@
 				F1F33B137DCE6C892844AEF8 /* Navigator.swift */,
 				C90BC05363F2194CE5A67CDB /* NavigationViews.swift */,
 				CB19ECFE721A89E4133AE4CF /* PlaceScreen.swift */,
+				FB6412D6000DA942267C23B3 /* SearchScreen.swift */,
 				0C7D8F901CFC5D072820E351 /* WorkoutSession.swift */,
 				BA2FC714016D7F6163F14CCD /* WorkoutSummary.swift */,
 				04677A8608A521DB21470E9E /* SettingsScreen.swift */,
@@ -672,8 +787,10 @@
 				F8150827A6CC3C58885F76CB /* MWMWatchRouter.h */,
 				8FC8B0C1AA82AC9ABF5EF37B /* MWMWatchRouter.mm */,
 				E24A027CD4DA1A9255340835 /* MWMWatchPlaceInfo.h */,
+				39A0C1016BC37438F1D2FE09 /* MWMWatchSearch.h */,
 				0DCC0192CB72120E70C72E2A /* MWMWatchPlaceInfo+Core.h */,
 				43B5BE7CCD480D93FB6E80D2 /* MWMWatchPlaceInfo.mm */,
+				2F77D749C539CDD777AE5E34 /* MWMWatchSearch.mm */,
 				7806F138C2948A0029C2B243 /* WatchCanvas.hpp */,
 				D56DEEFBAFDC9E9BC5D8D28F /* WatchCanvas.mm */,
 			);
@@ -701,7 +818,9 @@
 				936AABA565CAEBD72D350246 /* elevation_profile.cpp */,
 				942FE0B2F63D8D656433A504 /* elevation_profile.hpp */,
 				4DF8998B3EFE4DFEF329B792 /* place_info.hpp */,
+				9437C903250B8D046ABFFE83 /* place_search.hpp */,
 				018D31D59CA7800614A59DA5 /* place_info.cpp */,
+				94186E51DFB26BFA9E3F5175 /* place_search.cpp */,
 				292754263EABDA1F8BED1DBE /* workout_energy.cpp */,
 				FA3F6E69BE125C092FC3A1E3 /* workout_energy.hpp */,
 				B10864BBBAB26EEA667632BE /* ui2oh.cpp */,
@@ -737,6 +856,9 @@
 				CBB3E01206EC7DA93FC5EAFA /* drules_outdoors.bin */,
 				7283DDBD0059181DF6D12AEA /* countries.json */,
 				461C9CDB2BAB9154CA6D7D89 /* packed_polygons.bin */,
+				EC9D34F0C70204B7DFCE96C7 /* categories_cuisines.txt */,
+				9C3095298B7C7667DDC51785 /* editor.config */,
+				0FF7CCB919849D699CAE2575 /* categories.txt */,
 				9E70058868EA8F7E55268968 /* twm_grid.json */,
 				0CB6BA6078E0932EEF76FF49 /* icudt78l.dat */,
 				457324066321B2CF970BA103 /* countries-strings */,
@@ -755,6 +877,10 @@
 				B114574FB74938EE22354F63 /* transit.xcodeproj */,
 				712EB0973EDF41ACC0EDFD7F /* opening_hours.xcodeproj */,
 				CE54E602BC51DC2D929F9D5A /* storage.xcodeproj */,
+				02F830C67B5B56F4C4EE01D0 /* pugixml.xcodeproj */,
+				1E964EE258B2AFEC8DDD67A0 /* open_location_code.xcodeproj */,
+				7586BE550872534515EDD419 /* editor.xcodeproj */,
+				E740E116107337BFB950AE76 /* search.xcodeproj */,
 				99FF7987F179FA8B2D344940 /* terrain.xcodeproj */,
 				DF4D8F4A595CCDF952BB82DF /* sperr.xcodeproj */,
 				745E098AED5A0012F2A79174 /* ge0.xcodeproj */,
@@ -955,6 +1081,10 @@
 				6455AC75E307D952CDB2A349 /* PBXTargetDependency */,
 				9EC390C9D2E7CC1F67A653CC /* PBXTargetDependency */,
 				6EEB3168DD51FB154E64DB27 /* PBXTargetDependency */,
+				FC0EFE98A1AD98FAD605367D /* PBXTargetDependency */,
+				A83518362AF5CA419DC1E462 /* PBXTargetDependency */,
+				2E0DF51BDB3ED5299DD84840 /* PBXTargetDependency */,
+				B391395E69FF1B3B28DB9390 /* PBXTargetDependency */,
 				90AA9BAD202AB4857FA7AF0C /* PBXTargetDependency */,
 				FA06DF7C98176E5CFCD1B51A /* PBXTargetDependency */,
 				198D6337A417045B3BB7C607 /* PBXTargetDependency */,
@@ -1058,6 +1188,22 @@
 			projectDirPath = "";
 			projectReferences = (
 				{
+					ProductGroup = 3AA4114278F0160C4DAD0366 /* Products */;
+					ProjectRef = 02F830C67B5B56F4C4EE01D0 /* pugixml.xcodeproj */;
+				},
+				{
+					ProductGroup = 1279A495385B803BFE44A581 /* Products */;
+					ProjectRef = 1E964EE258B2AFEC8DDD67A0 /* open_location_code.xcodeproj */;
+				},
+				{
+					ProductGroup = 40A7DD5CD38C78A4F8C92601 /* Products */;
+					ProjectRef = 7586BE550872534515EDD419 /* editor.xcodeproj */;
+				},
+				{
+					ProductGroup = D7B191D5D9F3BD9543E46043 /* Products */;
+					ProjectRef = E740E116107337BFB950AE76 /* search.xcodeproj */;
+				},
+				{
 					ProductGroup = CDE9AF8BE492DD920C047244 /* Products */;
 					ProjectRef = 87672A9AD6918E2C44C4BCA7 /* routing.xcodeproj */;
 				},
@@ -1142,6 +1288,34 @@
 /* End PBXProject section */
 
 /* Begin PBXReferenceProxy section */
+		AA98448B679FA12BDE3C632A /* libpugixml.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = libpugixml.a;
+			remoteRef = C4B283E99BB822B9570CE875 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		E7DBFF984C3565D12E804B00 /* libopen_location_code.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = libopen_location_code.a;
+			remoteRef = BAFEDF2A105584B06A2D73FA /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		172414D54578AE6A8C1E14C4 /* libeditor.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = libeditor.a;
+			remoteRef = 2959697B1B1874F39AF354EA /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		35A85B23C5A3820D668449F8 /* libsearch.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = libsearch.a;
+			remoteRef = 934AF440813EA6A67979423B /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
 		CD739BADB4042A4D92660C54 /* librouting.a */ = {
 			isa = PBXReferenceProxy;
 			fileType = archive.ar;
@@ -1288,6 +1462,9 @@
 				070645AA46F7F0A2AC7D923A /* drules_outdoors.bin in Resources */,
 				455866E14F841C0BE0D0AE61 /* countries.json in Resources */,
 				B3F15A267E2ABD4BEF2341A5 /* packed_polygons.bin in Resources */,
+				C661E255A3C706525DFDEEC9 /* categories_cuisines.txt in Resources */,
+				35FA8D4E27BAC2FDFFFFE7CF /* editor.config in Resources */,
+				F9EACA34B4BC395422A4BB8F /* categories.txt in Resources */,
 				50FA061D43AFF8BA37D4548A /* twm_grid.json in Resources */,
 				D67C9D95E21624A9AC8F8101 /* icudt78l.dat in Resources */,
 				CA3B101E464065452120BC87 /* countries-strings in Resources */,
@@ -1311,6 +1488,7 @@
 				628F0EFD00655D41C788AB02 /* Navigator.swift in Sources */,
 				FEA88247147AE62EA48547BA /* NavigationViews.swift in Sources */,
 				7B01D23C74FAF6B8904EF5F6 /* PlaceScreen.swift in Sources */,
+				203A4FE2D62B58B5419679C3 /* SearchScreen.swift in Sources */,
 				586E8CCA5F6015226CC64A89 /* WorkoutSession.swift in Sources */,
 				32BAC66753382C15ACE5801D /* WorkoutSummary.swift in Sources */,
 				D32AFDDC859238407FD8DFA0 /* SettingsScreen.swift in Sources */,
@@ -1326,7 +1504,9 @@
 				9C58D6835BFCA13D52131A02 /* tile_renderer.cpp in Sources */,
 				18A214B6610EF6DC912A6283 /* elevation_profile.cpp in Sources */,
 				F41A5EBE1BB1EFC736B55ED0 /* MWMWatchPlaceInfo.mm in Sources */,
+				790F319F21FA92EE726F288C /* MWMWatchSearch.mm in Sources */,
 				6159A645C94657FA70912072 /* place_info.cpp in Sources */,
+				B5E3ACE2E249774694E25259 /* place_search.cpp in Sources */,
 				50ECE37C7D19B8A1979BA2CD /* workout_energy.cpp in Sources */,
 				38498069F294DA52F2581563 /* ui2oh.cpp in Sources */,
 				5928095C277EA170EBFBFD33 /* opening_hours_ui.cpp in Sources */,
@@ -1346,6 +1526,26 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		FC0EFE98A1AD98FAD605367D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = pugixml;
+			targetProxy = 97A8FED30B4E622E0BBEBFDB /* PBXContainerItemProxy */;
+		};
+		A83518362AF5CA419DC1E462 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = open_location_code;
+			targetProxy = 2F2638FA1E6E9C389A524069 /* PBXContainerItemProxy */;
+		};
+		2E0DF51BDB3ED5299DD84840 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = editor;
+			targetProxy = 83A6662D83010C07113C2E68 /* PBXContainerItemProxy */;
+		};
+		B391395E69FF1B3B28DB9390 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = search;
+			targetProxy = BAFAC1DB91DD5D7D6F30CF13 /* PBXContainerItemProxy */;
+		};
 		0E208FDC7225790C8CA305AE /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = routing;

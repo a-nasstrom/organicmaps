@@ -31,6 +31,8 @@ struct RootScreen: View {
           case .settings: SettingsScreen()
           case .routeOptions: RouteOptionsScreen()
           case .importTracks: PhoneBookmarksScreen()
+          case .search: SearchScreen()
+          case .searchResults(let query, let isCategory): SearchResultsScreen(query: query, isCategory: isCategory)
           }
         }
     }

@@ -89,6 +89,9 @@ enum Screen: Hashable {
   case routeOptions
   /// The phone's lists, to get the tracks of GPX and KML files opened there.
   case importTracks
+  case search
+  /// Places found by a query: a name typed or dictated, or a category's.
+  case searchResults(String, isCategory: Bool)
 }
 
 /// Connects the phone link, the stored data and the map.
@@ -131,6 +134,25 @@ final class AppModel: ObservableObject {
   /// Trails found around the user, nil while searching.
   @Published private(set) var trails: [WatchTrail]?
 
+  /// Search over the maps on the watch, once they are loaded.
+  @Published private(set) var search: WatchSearch?
+  /// The last queries typed, the newest first, as the phone's search history.
+  @Published private(set) var searchHistory: [String] = UserDefaults.standard.stringArray(forKey: AppModel.searchHistoryKey) ?? []
+  private static let searchHistoryKey = "WatchSearchHistory"
+
+  func rememberSearch(_ query: String) {
+    let maxCount = 10
+    searchHistory = Array(([query] + searchHistory.filter { $0 != query }).prefix(maxCount))
+    UserDefaults.standard.set(searchHistory, forKey: Self.searchHistoryKey)
+  }
+
+  /// A found place on the map with its card, from where the route from or to it is planned.
+  func show(_ found: WatchFoundPlace) {
+    showOnMap([(found.coordinate.latitude, found.coordinate.longitude)])
+    selection = SelectedPlace(name: found.name.isEmpty ? nil : found.name, coordinate: found.coordinate,
+                              place: found.place)
+  }
+
   private var subscriptions = Set<AnyCancellable>()
 
   init() {
@@ -172,8 +194,13 @@ final class AppModel: ObservableObject {
       .sink { [weak self] in Task { await self?.updateMissingMap() } }
       .store(in: &subscriptions)
     map.onMapsChanged = { [weak self] core in
-      self?.navigator.mapsDidChange(core)
-      self?.mapVersions = core.versions
+      guard let self else { return }
+      if search == nil {
+        search = WatchSearch(map: core.map, language: Locale.current.language.languageCode?.identifier ?? "en")
+      }
+      search?.mapsChanged()
+      self.navigator.mapsDidChange(core)
+      mapVersions = core.versions
     }
     downloader.onDownloaded = { [weak self] url, id in
       guard let self else { return }

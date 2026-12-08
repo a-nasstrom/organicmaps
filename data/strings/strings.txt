@@ -541,7 +541,7 @@ zh-Hant = 以後再說
 
 [search]
 comment = View and button titles for accessibility. Also used in iPhone home screen quick actions.
-tags = android-app,android-libs-car,apple-infoplist,apple-maps,qt
+tags = android-app,android-libs-car,apple-infoplist,apple-maps,qt,apple-watch
 en = Search
 af = Soek
 ar = البحث
@@ -3465,7 +3465,7 @@ zh-Hant = 書籤列表
 
 [category_eat]
 comment = Search category for cafes, bars, restaurants; any changes should be duplicated in categories.txt @category_eat!
-tags = android-app,android-libs-car,apple-maps,qt
+tags = android-app,android-libs-car,apple-maps,qt,apple-watch
 en = Where to eat
 af = Waar om te eet
 ar = أمكان لتناول الطعام
@@ -3520,7 +3520,7 @@ zh-Hant = 在哪裡吃
 
 [category_food]
 comment = Search category for grocery stores; any changes should be duplicated in categories.txt @category_food!
-tags = android-app,android-libs-car,apple-maps,qt
+tags = android-app,android-libs-car,apple-maps,qt,apple-watch
 en = Groceries
 af = Kruideniersware
 ar = بقالية
@@ -3577,7 +3577,7 @@ zh-Hant = 食品
 
 [category_transport]
 comment = Search category for public transport; any changes should be duplicated in categories.txt @category_transport!
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Transport
 af = Vervoer
 ar = مواصلات
@@ -3633,7 +3633,7 @@ zh-Hant = 交通
 
 [category_fuel]
 comment = Search category for fuel stations; any changes should be duplicated in categories.txt @category_fuel!
-tags = android-app,android-libs-car,apple-maps,qt
+tags = android-app,android-libs-car,apple-maps,qt,apple-watch
 en = Gas
 af = Brandstof
 ar = وقود
@@ -3690,7 +3690,7 @@ zh-Hant = 加油站
 
 [category_parking]
 comment = Search category for parking lots; any changes should be duplicated in categories.txt @category_parking!
-tags = android-app,android-libs-car,apple-maps,qt
+tags = android-app,android-libs-car,apple-maps,qt,apple-watch
 en = Parking
 af = Parkering
 ar = مرافق ركن السيارات
@@ -3746,7 +3746,7 @@ zh-Hant = 停車場
 
 [category_shopping]
 comment = Search category for malls/clothes/shoes/gifts/jewellery/sport shops; any changes should be duplicated in categories.txt @category_shopping!
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Shopping
 af = Inkopies
 ar = تسوق
@@ -3801,7 +3801,7 @@ zh-Hant = 購物
 
 [category_secondhand]
 comment = Search category for second_hand/charity/antique/auction shops; any changes should be duplicated in categories.txt @category_secondhand!
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Second Hand
 af = Tweedehandse
 ar = اليد الثانية
@@ -3857,7 +3857,7 @@ zh-Hant = 二手商店
 
 [category_hotel]
 comment = Search category for places to stay; any changes should be duplicated in categories.txt @category_hotel!
-tags = android-app,android-libs-car,apple-maps,qt
+tags = android-app,android-libs-car,apple-maps,qt,apple-watch
 en = Hotel
 af = Hotel
 ar = فندق
@@ -3913,7 +3913,7 @@ zh-Hant = 旅館
 
 [category_tourism]
 comment = Search category sight seeings and touristic attractions; any changes should be duplicated in categories.txt @category_tourism!
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Sights
 af = Besienswaardighede
 ar = سياحة
@@ -3970,7 +3970,7 @@ zh-Hant = 旅遊景點
 
 [category_entertainment]
 comment = Search category for entertainment; any changes should be duplicated in categories.txt @category_entertainment! Also a bookmarks list group header when sorting by type.
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Entertainment
 af = Vermaak
 ar = تسلية
@@ -4026,7 +4026,7 @@ zh-Hant = 娛樂
 
 [category_atm]
 comment = Search category for ATMs; any changes should be duplicated in categories.txt @category_atm!
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = ATM
 af = OTM
 ar = صراف آلي
@@ -4083,7 +4083,7 @@ zh-Hant = 自動提款機
 
 [category_nightlife]
 comment = Search category for nightclubs/bars; any changes should be duplicated in categories.txt @category_nightlife!
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Nightlife
 af = Naglewe
 ar = أنشطة ترفيه ليلية
@@ -4138,7 +4138,7 @@ zh-Hant = 夜生活
 
 [category_children]
 comment = Search category for water park/disneyland/playground/toys store; any changes should be duplicated in categories.txt @category_children!
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Family holiday
 af = Gesinsvakansie
 ar = عطلة عائلية
@@ -4195,7 +4195,7 @@ zh-Hant = 親子休閒
 
 [category_bank]
 comment = Search category for banks; any changes should be duplicated in categories.txt @category_bank!
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Bank
 af = Bank
 ar = بنك
@@ -4251,7 +4251,7 @@ zh-Hant = 銀行
 
 [category_pharmacy]
 comment = Search category for pharmacies; any changes should be duplicated in categories.txt @category_pharmacy!
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Pharmacy
 af = Apteek
 ar = صيدلية
@@ -4307,7 +4307,7 @@ zh-Hant = 藥局
 
 [category_hospital]
 comment = Search category for hospitals; any changes should be duplicated in categories.txt @category_hospital!
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Hospital
 af = Hospitaal
 ar = مستشفى
@@ -4363,7 +4363,7 @@ zh-Hant = 醫院
 
 [category_toilet]
 comment = Search category for toilets; any changes should be duplicated in categories.txt @category_toilet!
-tags = android-app,android-libs-car,apple-maps,qt
+tags = android-app,android-libs-car,apple-maps,qt,apple-watch
 en = Toilet
 af = Toilet
 ar = مرحاض
@@ -4420,7 +4420,7 @@ zh-Hant = 廁所
 
 [category_post]
 comment = Search category for post offices; any changes should be duplicated in categories.txt @category_post!
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Post
 af = Pos
 ar = بريد
@@ -4475,7 +4475,7 @@ zh-Hant = 郵局
 
 [category_police]
 comment = Search category for police; any changes should be duplicated in categories.txt @category_police!
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Police
 af = Polisie
 ar = شرطة
@@ -4531,7 +4531,7 @@ zh-Hant = 警察局
 
 [category_recycling]
 comment = Search category for recycling; any changes should be duplicated in categories.txt @category_recycling!
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Recycling
 af = Herwinning
 ar = إعادة تدوير
@@ -4588,7 +4588,7 @@ zh-Hant = 回收
 
 [category_water]
 comment = Search category for water; any changes should be duplicated in categories.txt @category_water! Also a bookmarks list group header when sorting by type.
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,qt,apple-watch
 en = Water
 af = Water
 ar = ماء
@@ -4643,7 +4643,7 @@ zh-Hant = 水
 
 [category_rv]
 comment = Search category for RV facilities; any changes should be duplicated in categories.txt @category_rv!
-tags = android-app,android-libs-car,apple-maps,qt
+tags = android-app,android-libs-car,apple-maps,qt,apple-watch
 en = RV Facilities
 af = Karavaanfasiliteite
 ar = منشآت للمنازل المتنقلة
@@ -14108,7 +14108,7 @@ zh-Hans = 隐藏
 zh-Hant = 隱藏
 
 [categories]
-tags = android-app,android-libs-car,apple-maps,qt
+tags = android-app,android-libs-car,apple-maps,qt,apple-watch
 en = Categories
 af = Kategorieë
 ar = التصنيفات
@@ -14164,7 +14164,7 @@ zh-Hans = 类别
 zh-Hant = 類別
 
 [history]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = History
 af = Geskiedenis
 ar = سجل البحث
@@ -43197,7 +43197,7 @@ zh-Hant = 外部共享儲存
 
 [category_wifi]
 comment = Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi!
-tags = android-sdk,apple-maps,qt
+tags = android-sdk,apple-maps,qt,apple-watch
 en = WiFi
 af = Wi-Fi
 ar = إنترنت لا سلكي

@@ -36,9 +36,12 @@ struct MenuScreen: View {
           }
         }
       }
-      // The map first, then where to go, then what was done; maps and imports are in the settings.
+      // The map first, then where to go, then what was done; maps are in the settings.
       NavigationLink(value: Screen.layers) {
         Label(L("layers_title"), systemImage: "square.3.layers.3d")
+      }
+      NavigationLink(value: Screen.search) {
+        Label(L("search"), systemImage: "magnifyingglass")
       }
       NavigationLink(value: Screen.bookmarks) {
         Label(L("bookmarks_and_tracks"), systemImage: "bookmark")
