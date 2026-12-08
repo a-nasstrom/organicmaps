@@ -414,6 +414,24 @@
 /* Apple Watch app: the average time per kilometer or mile of a walk, in a navigation's summary. */
 "watch_average_pace" = "Ritmo médio";
 
+/* Apple Watch app: the title of the shares of the kinds of ways (roads, streets, tracks, paths) of a planned route. */
+"watch_road_types" = "Tipos de via";
+
+/* Apple Watch app: a surface of a planned route: smooth paved (asphalt, concrete, paving stones). */
+"watch_surface_paved_good" = "Asfalto";
+
+/* Apple Watch app: a surface of a planned route: paved but bumpy or broken (cobblestones, worn asphalt). */
+"watch_surface_paved_bad" = "Asfalto irregular";
+
+/* Apple Watch app: a surface of a planned route: unpaved but good (gravel, compacted ground). */
+"watch_surface_unpaved_good" = "Cascalho e terra";
+
+/* Apple Watch app: a surface of a planned route: rough unpaved (mud, roots, rocks, grass). */
+"watch_surface_unpaved_bad" = "Terreno acidentado";
+
+/* Apple Watch app: in the kinds of ways of a planned route, the rest: ferries and the connections to the roads. */
+"watch_way_other" = "Outros";
+
 /* Apple Watch app: the title of the time spent in the five heart rate zones in a workout's summary. */
 "watch_heart_rate_zones" = "Zonas de frequência cardíaca";
 
