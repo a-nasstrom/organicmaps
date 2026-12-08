@@ -39,6 +39,20 @@ using namespace routing;
 
 namespace
 {
+// A route the watch cannot find in this time is not worth the battery: the router gives up (Cancelled),
+// as BRouter bounds its search; the phone's routes take seconds.
+uint32_t constexpr kBuildTimeoutSeconds = 30;
+
+// Out of time is not found, not cancelled by the user: the app tells it.
+RouterResultCode CheckTimeout(RouterResultCode code, RouterDelegate const & delegate)
+{
+  if (code != RouterResultCode::Cancelled ||
+      delegate.GetCancellable().CancellationStatus() != base::Cancellable::Status::DeadlineExceeded)
+    return code;
+  LOG(LINFO, ("No route in", kBuildTimeoutSeconds, "seconds"));
+  return RouterResultCode::RouteNotFound;
+}
+
 // As storage::MakeNumMwmTree, which would link the whole Storage with its downloader.
 std::unique_ptr<m4::Tree<NumMwmId>> MakeNumMwmTree(NumMwmIds const & numMwmIds,
                                                    storage::CountryInfoGetter const & countryInfo)
@@ -191,10 +205,12 @@ RouterResultCode RouteBuilder::BuildTrack(VehicleType type, m2::PointD const & s
   TrackRouter router(type, std::move(data));
 
   m_delegate.Reset();
+  m_delegate.SetTimeout(kBuildTimeoutSeconds);
   RoutesResult result("watch-track", 0 /* routesId */);
-  RouterResultCode const code =
+  RouterResultCode const code = CheckTimeout(
       router.CalculateRoute(Checkpoints(start, track.back().GetPoint()), m2::PointD::Zero(),
-                            false /* adjustToPrevRoute */, false /* needAlternatives */, m_delegate, result);
+                            false /* adjustToPrevRoute */, false /* needAlternatives */, m_delegate, result),
+      m_delegate);
   if (code != RouterResultCode::NoError || !result.IsValid())
     return code == RouterResultCode::NoError ? RouterResultCode::RouteNotFound : code;
   // As RoutingSession::AssignRoute.
@@ -288,10 +304,12 @@ RouterResultCode RouteBuilder::Build(VehicleType type, std::vector<m2::PointD> c
 
   // Without options in the delegate, the router avoids the roads the user chose, as on the phone.
   m_delegate.Reset();
+  m_delegate.SetTimeout(kBuildTimeoutSeconds);
   RoutesResult result("watch", 0 /* routesId */);
-  RouterResultCode const code =
+  RouterResultCode const code = CheckTimeout(
       m_router->CalculateRoute(Checkpoints(std::move(checkpoints)), m2::PointD::Zero(), false /* adjustToPrevRoute */,
-                               false /* needAlternatives */, m_delegate, result);
+                               false /* needAlternatives */, m_delegate, result),
+      m_delegate);
   if (code != RouterResultCode::NoError || !result.IsValid())
   {
     LOG(LINFO, ("No route", code));
