@@ -60,6 +60,13 @@ typedef NS_ENUM(NSInteger, MWMWatchTurnNotice) {
   MWMWatchTurnNoticeTurn,
 } NS_SWIFT_NAME(WatchTurnNotice);
 
+/// How hard a hike is, by the U.S. National Park Service's hiking difficulty rating, as a traffic light.
+typedef NS_ENUM(NSInteger, MWMWatchHikingDifficulty) {
+  MWMWatchHikingDifficultyEasy,
+  MWMWatchHikingDifficultyModerate,
+  MWMWatchHikingDifficultyHard,
+} NS_SWIFT_NAME(WatchHikingDifficulty);
+
 /// Heights along a route or a trail: the chart and the totals the phone shows.
 NS_SWIFT_NAME(WatchElevation)
 NS_SWIFT_SENDABLE
@@ -71,6 +78,8 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) NSInteger descent;
 @property(nonatomic, readonly) NSInteger minAltitude;
 @property(nonatomic, readonly) NSInteger maxAltitude;
+/// Of walking its whole length with its ascent.
+@property(nonatomic, readonly) MWMWatchHikingDifficulty hikingDifficulty;
 /// Of a trail's chart: where on it the trail was tapped, in meters from the start; nil without a tap.
 @property(nonatomic, readonly, nullable) NSNumber * entryDistance;
 - (instancetype)init NS_UNAVAILABLE;

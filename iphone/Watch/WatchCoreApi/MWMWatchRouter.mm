@@ -225,6 +225,13 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
     _descent = profile.m_descentMeters;
     _minAltitude = profile.m_minAltitude;
     _maxAltitude = profile.m_maxAltitude;
+    double const length = profile.m_distancesMeters.empty() ? 0 : profile.m_distancesMeters.back();
+    switch (wearable::GetHikingDifficulty(length, profile.m_ascentMeters))
+    {
+    case wearable::HikingDifficulty::Easy: _hikingDifficulty = MWMWatchHikingDifficultyEasy; break;
+    case wearable::HikingDifficulty::Moderate: _hikingDifficulty = MWMWatchHikingDifficultyModerate; break;
+    case wearable::HikingDifficulty::Hard: _hikingDifficulty = MWMWatchHikingDifficultyHard; break;
+    }
   }
   return self;
 }

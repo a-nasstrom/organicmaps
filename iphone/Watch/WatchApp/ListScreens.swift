@@ -832,6 +832,15 @@ private struct TrailRow: View {
   /// Nil while it is read, or when the maps have no heights.
   @State private var elevation: WatchElevation?
 
+  private var difficulty: Color? {
+    switch elevation?.hikingDifficulty {
+    case .easy: .green
+    case .moderate: .yellow
+    case .hard: .red
+    default: nil
+    }
+  }
+
   /// Of the trail itself, along its lines; of its chart when there are heights.
   private var length: Double? {
     if let length = elevation?.distances.last?.doubleValue {
@@ -863,19 +872,27 @@ private struct TrailRow: View {
         }
         .font(.footnote.weight(.semibold))
         .lineLimit(2)
-        // The trail's length and heights, as its chart tells them.
-        if let length {
-          let parts = [WatchDistance(value: length, unit: .meters).formatted]
-            + (elevation.map { ["↗ \(Measurement.altitude($0.ascent))", "↘ \(Measurement.altitude($0.descent))"] } ?? [])
-          Text(parts.joined(separator: " "))
-            .font(.caption2)
-            .lineLimit(2)
-            .minimumScaleFactor(0.8)
+        // In one line: the trail's length, a dot as a traffic light of how hard a hike it is (by its
+        // heights, for walking trails), and how far it is from the user.
+        HStack(spacing: 4) {
+          if let difficulty, trail.kind.routeType == .pedestrian {
+            Circle()
+              .fill(difficulty)
+              .frame(width: 7, height: 7)
+          }
+          if let length {
+            Text(WatchDistance(value: length, unit: .meters).formatted)
+            Text("·")
+              .foregroundStyle(.secondary)
+          }
+          Image(systemName: "location")
+            .foregroundStyle(.secondary)
+          Text(WatchDistance(value: trail.distanceMeters, unit: .meters).formatted)
+            .foregroundStyle(.secondary)
         }
-        // How far it is from the user.
-        Label(WatchDistance(value: trail.distanceMeters, unit: .meters).formatted, systemImage: "location")
-          .font(.caption2)
-          .foregroundStyle(.secondary)
+        .font(.caption2)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
       }
     }
     .task(id: ObjectIdentifier(trail)) {
