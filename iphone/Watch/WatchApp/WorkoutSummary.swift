@@ -499,7 +499,9 @@ struct WorkoutSummaryScreen: View {
   }
 
   private var heartRateChart: some View {
-    let points = summary.samples.compactMap { sample in sample.heartRate.map { (sample.time / 60, $0) } }
+    // A minute's average: single readings jump by several beats, the chart shows the trend.
+    let points = Self.smoothed(summary.samples.compactMap { sample in sample.heartRate.map { (sample.time / 60, $0) } },
+                               window: 1)
     let low = (points.map(\.1).min() ?? 60) - 10
     let high = (points.map(\.1).max() ?? 180) + 10
     return VStack(alignment: .leading, spacing: 2) {
@@ -525,13 +527,42 @@ struct WorkoutSummaryScreen: View {
       .chartXAxis { timeAxis }
       .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) }
       .frame(height: 80)
+      .padding(.top, Self.chartTopPadding)
     }
+  }
+
+  /// The top axis label stands half above the plot: room for it inside the card.
+  private static let chartTopPadding: CGFloat = 6
+
+  /// A centered moving average over `window` (of x) and at most `maxPoints` points: smooth lines, cheap to
+  /// draw.
+  static func smoothed(_ points: [(Double, Double)], window: Double, maxPoints: Int = 120) -> [(Double, Double)] {
+    guard points.count > 2 else { return points }
+    var result: [(Double, Double)] = []
+    let step = max(points.count / maxPoints, 1)
+    var from = 0, to = 0, sum = 0.0
+    for index in stride(from: 0, to: points.count, by: step) {
+      let x = points[index].0
+      while to < points.count, points[to].0 <= x + window / 2 {
+        sum += points[to].1
+        to += 1
+      }
+      while from < to, points[from].0 < x - window / 2 {
+        sum -= points[from].1
+        from += 1
+      }
+      result.append((x, sum / Double(max(to - from, 1))))
+    }
+    if let last = points.last, result.last?.0 != last.0 {
+      result.append((last.0, result.last?.1 ?? last.1))
+    }
+    return result
   }
 
   private var speedChart: some View {
     let imperial = MapModel.isImperial
     let factor = imperial ? 2.236936 : 3.6
-    let points = summary.speeds.map { ($0.time / 60, $0.speed * factor) }
+    let points = Self.smoothed(summary.speeds.map { ($0.time / 60, $0.speed * factor) }, window: 0.5)
     return Chart {
       ForEach(points.indices, id: \.self) { index in
         AreaMark(x: .value("min", points[index].0), y: .value("speed", points[index].1))
@@ -547,6 +578,7 @@ struct WorkoutSummaryScreen: View {
     .chartXAxis { timeAxis }
     .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) }
     .frame(height: 80)
+    .padding(.top, Self.chartTopPadding)
   }
 
   /// The charts' time axis: the whole workout.
@@ -555,7 +587,9 @@ struct WorkoutSummaryScreen: View {
   }
 
   private var elevationChart: some View {
-    let points = summary.samples.compactMap { sample in sample.altitude.map { (sample.distance, $0) } }
+    // Over 50 m: the heights of GPS and the barometer wander by a few meters.
+    let points = Self.smoothed(summary.samples.compactMap { sample in sample.altitude.map { (sample.distance, $0) } },
+                               window: 50)
     let low = points.map(\.1).min() ?? 0
     let high = points.map(\.1).max() ?? 0
     let padding = max((high - low) * 0.1, 10)
@@ -565,8 +599,10 @@ struct WorkoutSummaryScreen: View {
                  yEnd: .value("altitude", points[index].1))
           .foregroundStyle(.linearGradient(colors: [.green.opacity(0.6), .green.opacity(0.1)], startPoint: .top,
                                            endPoint: .bottom))
+          .interpolationMethod(.catmullRom)
         LineMark(x: .value("distance", points[index].0), y: .value("altitude", points[index].1))
           .foregroundStyle(.green)
+          .interpolationMethod(.catmullRom)
       }
     }
     .chartYScale(domain: (low - padding) ... (high + padding))
@@ -583,6 +619,7 @@ struct WorkoutSummaryScreen: View {
     }
     .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) }
     .frame(height: 80)
+    .padding(.top, Self.chartTopPadding)
   }
 
   /// Minutes since the start.
