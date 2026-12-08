@@ -285,10 +285,21 @@ final class AppModel: ObservableObject {
     // new, not back to the phone's one when the route of the watch ends.
     var lastPolyline: WatchPolyline?
     var lastPhonePolyline: WatchPolyline?
+    // The phone's route is shown only when taken from the menu, and goes away when the phone drops it.
     phone.$routeState
-      .combineLatest(navigator.$route, navigator.$phase)
-      .map { phoneState, route, phase in
-        (route.map { WatchRouteState(polyline: $0, isNavigating: phase == .navigating) } ?? phoneState, route == nil)
+      .map { $0.polyline == nil }
+      .removeDuplicates()
+      .sink { [weak self] isGone in
+        if isGone {
+          self?.isShowingPhoneRoute = false
+        }
+      }
+      .store(in: &subscriptions)
+    phone.$routeState
+      .combineLatest(navigator.$route, navigator.$phase, $isShowingPhoneRoute)
+      .map { phoneState, route, phase, isShowingPhoneRoute in
+        (route.map { WatchRouteState(polyline: $0, isNavigating: phase == .navigating) }
+          ?? (isShowingPhoneRoute ? phoneState : WatchRouteState()), route == nil)
       }
       .removeDuplicates { $0.0 == $1.0 }
       .sink { [weak self] state, isPhone in
@@ -301,6 +312,29 @@ final class AppModel: ObservableObject {
       }
       .store(in: &subscriptions)
     phone.start()
+  }
+
+  /// The phone's route on the watch's map, as the user took it from the menu: the watch and the phone plan
+  /// their routes apart, the phone's shown only when asked for.
+  @Published private(set) var isShowingPhoneRoute = false
+
+  func showPhoneRoute() {
+    guard let polyline = phone.routeState.polyline else { return }
+    isShowingPhoneRoute = true
+    showOnMap(polyline.latLons)
+  }
+
+  /// Hidden on the watch only: the phone keeps it.
+  func hidePhoneRoute() {
+    isShowingPhoneRoute = false
+  }
+
+  /// The phone's route as the watch's own, guided by the watch, as a track is followed.
+  func followPhoneRoute() {
+    guard let polyline = phone.routeState.polyline else { return }
+    isShowingPhoneRoute = false
+    navigator.follow(track: [polyline], name: L("watch_route_from_iphone"), type: phone.routeState.routeType,
+                     from: map.myLocation)
   }
 
   /// Runs a request to the phone; failures are logged, the lists show what was received.

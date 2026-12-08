@@ -242,10 +242,10 @@ struct MapScreen: View {
             WorkoutPanel()
           }
           .buttonStyle(.plain)
+        case .idle where app.isShowingPhoneRoute:
+          PhoneRouteButtons()
         case .idle:
-          if let details = phone.details {
-            RemainingView(details: details)
-          }
+          Spacer()
         }
       }
     }
@@ -278,7 +278,7 @@ struct MapScreen: View {
 
   /// Of the route on the watch, or of the phone's navigation.
   private var navigationDetails: WatchNavigationDetails? {
-    navigator.phase == .idle ? phone.details : navigator.details
+    navigator.phase == .idle ? (app.isShowingPhoneRoute ? phone.details : nil) : navigator.details
   }
 
   private var isShowingError: Binding<Bool> {

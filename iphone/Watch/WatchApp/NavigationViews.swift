@@ -1106,3 +1106,38 @@ struct TrailPreviewButtons: View {
     }
   }
 }
+
+/// The bottom bar under the phone's route taken to the watch: hide it on the watch only, what is left when the
+/// phone navigates, and its guidance on the watch, the way of travel in green.
+struct PhoneRouteButtons: View {
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var phone: PhoneLink
+
+  var body: some View {
+    Button(role: .cancel, action: app.hidePhoneRoute) {
+      Image(systemName: "xmark")
+    }
+    if let details = phone.details {
+      RemainingView(details: details)
+    } else {
+      Spacer()
+    }
+    Button(action: app.followPhoneRoute) {
+      Image(systemName: phone.routeState.routeType.systemImage)
+    }
+    .tint(.green)
+    .accessibilityLabel(L("p2p_start"))
+  }
+}
+
+extension WatchRouteState {
+  /// The phone's way of travel as the watch's; the phone's ruler is followed on foot.
+  var routeType: WatchRouteType {
+    switch routerType {
+    case .vehicle: .car
+    case .bicycle: .bicycle
+    case .publicTransport: .transit
+    default: .pedestrian
+    }
+  }
+}

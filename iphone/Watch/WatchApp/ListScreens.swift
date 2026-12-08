@@ -22,10 +22,8 @@ struct MenuScreen: View {
             }
           }
         }
-      } else if let polyline = phone.routeState.polyline {
-        Button {
-          app.showOnMap(polyline.latLons)
-        } label: {
+      } else if phone.routeState.polyline != nil {
+        Button(action: app.showPhoneRoute) {
           VStack(alignment: .leading) {
             Label(L("watch_route_from_iphone"), systemImage: "point.topleft.down.to.point.bottomright.curvepath")
             if let remaining = phone.details?.remainingDistance {
