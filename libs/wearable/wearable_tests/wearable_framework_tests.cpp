@@ -206,6 +206,12 @@ UNIT_TEST(WearableFramework_Terrain)
   m2::PointD const center = mercator::FromLatLon(43.9, 7.3);
   TEST(framework.HasTerrain(m2::RectD(center, center)), ());
   TEST(!framework.HasTerrain(m2::RectD(mercator::FromLatLon(53.9, 27.5), mercator::FromLatLon(53.9, 27.5))), ());
+  // The heights of the place page: the Alps' foothills there, nothing without terrain.
+  auto const elevation = framework.GetElevation(center);
+  TEST(elevation, ());
+  TEST_GREATER(*elevation, 100, ());
+  TEST_LESS(*elevation, 3000, ());
+  TEST(!framework.GetElevation(mercator::FromLatLon(53.9, 27.5)), ());
 
   auto const key = framework.GetVisibleTiles(Viewport{center, 13, 512, 512}).front().m_key;
   auto const hidden = framework.RenderTile(key);
@@ -251,6 +257,7 @@ UNIT_TEST(WearableFramework_Terrain)
 
   framework.DeregisterTerrain({"N43E007"});
   TEST(!framework.HasTerrain(m2::RectD(center, center)), ());
+  TEST(!framework.GetElevation(center), ());
   TEST_EQUAL(CountShades(framework.RenderTile(key)), 0, ());
 }
 UNIT_TEST(WearableFramework_MapSettings)

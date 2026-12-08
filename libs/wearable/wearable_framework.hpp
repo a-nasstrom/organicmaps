@@ -15,6 +15,7 @@
 #include <list>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -125,6 +126,8 @@ public:
   // Forgets the blocks so that their files can be deleted.
   void DeregisterTerrain(std::vector<std::string> const & ids);
   bool HasTerrain(m2::RectD const & rect) const;
+  // Meters above the sea from the registered terrain, as the phone's place page shows for any point.
+  std::optional<double> GetElevation(m2::PointD const & point) const;
   // Contour lines and hill shading from the registered terrain, as the phone's terrain layer. Tiles must
   // be rendered again.
   void SetTerrainVisible(bool visible);

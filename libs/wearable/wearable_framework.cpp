@@ -216,6 +216,11 @@ bool WearableFramework::HasTerrain(m2::RectD const & rect) const
   return m_terrain->HasTerrain(rect);
 }
 
+std::optional<double> WearableFramework::GetElevation(m2::PointD const & point) const
+{
+  return m_terrain->GetElevation(point);
+}
+
 void WearableFramework::SetTerrainVisible(bool visible)
 {
   m_terrainVisible = visible;
