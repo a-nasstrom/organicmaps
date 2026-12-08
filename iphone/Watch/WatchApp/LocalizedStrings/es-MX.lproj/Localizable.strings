@@ -414,6 +414,27 @@
 /* Apple Watch app: the average time per kilometer or mile of a walk, in a navigation's summary. */
 "watch_average_pace" = "Ritmo promedio";
 
+/* Apple Watch app: the title of the time spent in the five heart rate zones in a workout's summary. */
+"watch_heart_rate_zones" = "Zonas de frecuencia cardíaca";
+
+/* Apple Watch app: in a workout's summary, the distance of the way that went uphill. */
+"watch_uphill" = "Cuesta arriba";
+
+/* Apple Watch app: in a workout's summary, the distance of the way that went downhill. */
+"watch_downhill" = "Cuesta abajo";
+
+/* Apple Watch app: in a workout's summary, the average number of steps a minute. */
+"watch_cadence" = "Pasos por minuto";
+
+/* Apple Watch app: in a workout's summary, the fastest speed over half a minute. */
+"watch_max_speed" = "Velocidad máx.";
+
+/* Apple Watch app: in a walk's summary, the fastest pace (time per kilometer or mile) over half a minute. */
+"watch_best_pace" = "Mejor ritmo";
+
+/* Apple Watch app: in a workout's summary, the latest cardio fitness (VO2 max, ml/kg·min) the watch estimated; keep VO₂ max as it is. */
+"watch_vo2max" = "VO₂ max";
+
 /* Apple Watch app: the title of the speed chart in a navigation's summary. */
 "watch_speed" = "Velocidad";
 
