@@ -16,6 +16,9 @@ the Wikipedia texts of `descriptions`. Never on `map` or `drape`.
   haptics.
 - `place_info.*`: what the phone's place page tells about a map object (no editing, no address),
   whether it is open now and its week, and its coordinates in the phone's formats.
+- `workout_energy.*`: the active energy of a workout the watch does not measure, by published
+  equations (Keytel et al. 2005 by the heart rate, ACSM for walking and running, the Compendium of
+  Physical Activities for cycling).
 - `elevation_profile.*`: the elevation chart of a route or a trail with its ascent and descent.
 - `maps_catalog.*`: maps the watch downloads by itself: countries tree, names, hashes, servers, and
   the terrain blocks of each map (`twm_grid.json`).
