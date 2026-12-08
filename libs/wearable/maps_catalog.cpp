@@ -76,6 +76,40 @@ std::vector<MapsCatalog::Node> MapsCatalog::GetChildren(std::string const & pare
   return children;
 }
 
+std::optional<MapsCatalog::Node> MapsCatalog::GetNode(std::string const & id) const
+{
+  if (!m_tree->FindFirst(id))
+    return std::nullopt;
+  return MakeNode(id);
+}
+
+std::optional<MapsCatalog::Node> MapsCatalog::GetCountry(std::string const & mapId) const
+{
+  auto const * node = m_tree->FindFirstLeaf(mapId);
+  if (!node)
+    return std::nullopt;
+  while (node->HasParent() && !node->Parent().IsRoot())
+    node = &node->Parent();
+  return MakeNode(node->Value().Name());
+}
+
+std::vector<MapsCatalog::Node> MapsCatalog::GetMaps(std::string const & id) const
+{
+  std::vector<Node> maps;
+  auto const * node = m_tree->FindFirst(id);
+  if (!node)
+    return maps;
+  node->ForEachInSubtree([&](auto const & descendant)
+  {
+    if (!descendant.IsLeaf())
+      return;
+    auto const & mapId = descendant.Value().Name();
+    if (std::none_of(maps.begin(), maps.end(), [&](Node const & n) { return n.m_id == mapId; }))
+      maps.push_back(MakeNode(mapId));
+  });
+  return maps;
+}
+
 std::vector<MapsCatalog::Node> MapsCatalog::Search(std::string const & query, size_t maxCount) const
 {
   std::vector<Node> found;

@@ -77,6 +77,30 @@ UNIT_TEST(MapsCatalog_MapAt)
   TEST(!ocean, (ocean ? ocean->m_id : ""));
 }
 
+UNIT_TEST(MapsCatalog_Country)
+{
+  MapsCatalog catalog("en");
+  // A map of a region gives its country, with all its maps.
+  auto const austria = catalog.GetCountry("Austria_Carinthia");
+  TEST(austria, ());
+  TEST_EQUAL(austria->m_id, "Austria", ());
+  TEST(!austria->m_isMap, ());
+  auto const maps = catalog.GetMaps(austria->m_id);
+  TEST_EQUAL(maps.size(), austria->m_mapsCount, ());
+  TEST(std::any_of(maps.begin(), maps.end(), [](auto const & map) { return map.m_id == "Austria_Carinthia"; }), ());
+  for (auto const & map : maps)
+    TEST(map.m_isMap, (map.m_id));
+
+  // A whole country in one map is its own country.
+  auto const andorra = catalog.GetCountry("Andorra");
+  TEST(andorra, ());
+  TEST_EQUAL(andorra->m_id, "Andorra", ());
+  TEST_EQUAL(catalog.GetMaps("Andorra").size(), 1, ());
+  TEST(!catalog.GetCountry("No such map"), ());
+  auto const group = catalog.GetNode("Austria");
+  TEST(group && !group->m_isMap && !group->m_name.empty(), ());
+}
+
 UNIT_TEST(MapsCatalog_Borders)
 {
   MapsCatalog catalog("en");

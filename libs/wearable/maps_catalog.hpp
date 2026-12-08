@@ -45,6 +45,13 @@ public:
   // The map that covers the point, if any. Loads the borders on the first call.
   std::optional<Node> GetMapAt(m2::PointD const & point);
   std::optional<Node> GetMap(std::string const & id) const;
+  // A map or a group.
+  std::optional<Node> GetNode(std::string const & id) const;
+  // The country of the map: its group under the root of the tree, or the map itself when it is a whole
+  // country; nothing for an unknown map.
+  std::optional<Node> GetCountry(std::string const & mapId) const;
+  // The maps (not groups) of a group or the map itself, each once.
+  std::vector<Node> GetMaps(std::string const & id) const;
   // The borders of the map's region, as closed rings in mercator; empty for an unknown map.
   std::vector<std::vector<m2::PointD>> GetBorders(std::string const & mapId);
 
