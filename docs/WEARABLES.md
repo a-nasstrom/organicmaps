@@ -184,6 +184,27 @@ about 1 KB. Maps are sent once and again only when the user updates them. The wa
 in the iPhone app (`Watch/` in its bundle), as App Store distribution requires; WatchConnectivity
 does not pair the apps otherwise, even in the simulator.
 
+## Power
+
+On a watch the sensors that run without a pause cost more than drawing the map. `wearable::GetPowerPlan`
+(`libs/wearable/power_policy.hpp`) turns what the user does into the location accuracy and filter, the
+compass and the frame rate; the apps apply it:
+
+| The user | GPS | Compass | Frames |
+|---|---|---|---|
+| looks at the map | ten meters, every 10 m | on the map only | when something changes |
+| has the wrist down (Always On) | off | off | dimmed map without labels, at most 1 a second |
+| navigates or records | best, every 5 m, also in the background | on the map only | as above |
+| rests while navigating (motion and positions) | coarse, until 50 m away | | |
+| in Low Power Mode or hot | filter 10 m | off | at most 2 a second |
+
+The watch's renderer draws a frame only when something drawn changed, moves the placed labels with the
+map for 150 ms before placing them again, renders missing tiles in batches between frames and shifts
+the last frame with the finger while dragging. Frames, labels and tiles are marked as `os_signpost`
+intervals (subsystem `app.organicmaps.watch`, Points of Interest) for Instruments. Measure the
+battery with the same 60-minute walk before and after a change: the system's Workout app, our
+navigation with the map on screen, with the wrist down, and on the metrics screen.
+
 ## File layout
 
 ```

@@ -15,6 +15,8 @@ the Wikipedia texts of `descriptions`. Never on `map` or `drape`.
 - `route_follower.*`: guidance along a route or a track, through its stops, with turn notices for
   haptics.
 - `route_generator.*`: round trips of a length and a difficulty from a start, where no trail fits.
+- `power_policy.*`: what the GPS, the compass and the frames may cost for what the user does (the map
+  looked at, the wrist down, navigation, a rest, Low Power Mode, heat), and the rest detector.
 - `place_search.*`: the phone's search everywhere over the maps on the watch, by a name, an address,
   coordinates or a category.
 - `place_info.*`: what the phone's place page tells about a map object (no editing, no address),
