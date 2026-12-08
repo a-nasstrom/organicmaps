@@ -215,6 +215,7 @@ final class MapModel: NSObject, ObservableObject {
   fileprivate var isHeadingRunning = false
   fileprivate var isMotionRunning = false
   fileprivate var restCheck: Task<Void, Never>?
+  private let memoryPressure = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
   private var lastFrameTime: TimeInterval = 0
   private var labelsRender: Task<Void, Never>?
   private var isDragging = false
@@ -256,6 +257,11 @@ final class MapModel: NSObject, ObservableObject {
         .store(in: &subscriptions)
     }
     updatePower()
+    // watchOS ends apps over their memory limit without a warning: the tiles go first.
+    memoryPressure.setEventHandler { [weak self] in
+      Task { @MainActor in self?.trimCaches() }
+    }
+    memoryPressure.activate()
 
     let scale = scale
     let language = Locale.current.language.languageCode?.identifier ?? "en"
@@ -826,6 +832,15 @@ extension MapModel {
     powerState.isVisible = isVisible
     powerState.isAlwaysOn = isAlwaysOn
     updatePower()
+    if !isVisible, !isAlwaysOn {
+      // A suspended app holding less memory is ended later: the glance back starts warm.
+      trimCaches()
+    }
+  }
+
+  private func trimCaches() {
+    let core = core
+    queue.async { core.map?.trimCaches() }
   }
 
   /// The map is on screen, not a list or a card over it.

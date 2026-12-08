@@ -17,6 +17,7 @@
 #include "base/sunrise_sunset.hpp"
 #include "base/timer.hpp"
 
+#include <os/proc.h>
 #include <os/signpost.h>
 
 #include <algorithm>
@@ -29,8 +30,21 @@
 
 namespace
 {
-// Rasterized tiles kept in memory: 24 tiles of 512x512 pixels take 24 MB.
-size_t constexpr kTileImageCacheSize = 24;
+// Rasterized tiles kept in memory: 24 tiles of 512x512 pixels take 24 MB. Fewer when the app has little
+// memory left, as watchOS ends apps over their limit without a warning; never fewer than a turned frame
+// shows with the coarser tiles over it.
+size_t constexpr kMaxTileImages = 24;
+size_t constexpr kMinTileImages = 12;
+// Of the memory left to the app, the most the tiles may take.
+size_t constexpr kTileMemoryShare = 4;
+
+size_t GetTileImagesLimit(size_t tileBytes)
+{
+  size_t const available = os_proc_available_memory();
+  if (available == 0 || tileBytes == 0)
+    return kMaxTileImages;
+  return std::clamp(available / kTileMemoryShare / tileBytes, kMinTileImages, kMaxTileImages);
+}
 cpu_render::ColorArgb constexpr kDefaultBackground = 0xFFEEEEEE;
 cpu_render::ColorArgb constexpr kMyPositionColor = 0xFF1E96F0;
 cpu_render::ColorArgb constexpr kMyPositionAccuracyColor = 0x261E96F0;
@@ -758,6 +772,24 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   CGPathRelease(path);
 }
 
+- (void)evictTilesOver:(size_t)limit
+{
+  while (_tileOrder.size() > limit)
+  {
+    CGImageRelease(_tileImages[_tileOrder.back()]);
+    _tileImages.erase(_tileOrder.back());
+    _tileOrder.pop_back();
+  }
+}
+
+- (void)trimCaches
+{
+  // The tiles of the last frame are drawn first again when the app comes back: they are the most recent.
+  size_t const visible = _framework->GetVisibleTiles(_lastViewport).size();
+  [self evictTilesOver:std::min(visible, _tileOrder.size())];
+  LOG(LINFO, ("Kept", _tileOrder.size(), "tile images"));
+}
+
 - (BOOL)hasMovedLabels
 {
   return _hasMovedLabels;
@@ -795,12 +827,8 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   LOG(LDEBUG, (key, "features to display list", renderMs, "ms, rasterized", timer.ElapsedSeconds() * 1000 - renderMs,
                "ms,", list.m_geometry.size(), "primitives"));
   _tileOrder.push_front(key);
-  while (_tileOrder.size() > kTileImageCacheSize)
-  {
-    CGImageRelease(_tileImages[_tileOrder.back()]);
-    _tileImages.erase(_tileOrder.back());
-    _tileOrder.pop_back();
-  }
+  CGImageRef const image = _tileImages[key];
+  [self evictTilesOver:GetTileImagesLimit(CGImageGetBytesPerRow(image) * CGImageGetHeight(image))];
   return YES;
 }
 

@@ -162,6 +162,10 @@ NS_SWIFT_SENDABLE
 /// up to `seconds`. Returns how many were rendered.
 - (NSInteger)renderPendingTilesFor:(NSTimeInterval)seconds NS_SWIFT_NAME(renderPendingTiles(for:));
 
+/// Frees the rendered tiles but the last frame's, when the app goes to the background or runs low on
+/// memory.
+- (void)trimCaches;
+
 /// Moves `center` by `deltaPx` screen pixels at `zoom`: dragging the map right moves the center left.
 - (CLLocationCoordinate2D)centerByDragging:(CLLocationCoordinate2D)center
                                       zoom:(double)zoom
