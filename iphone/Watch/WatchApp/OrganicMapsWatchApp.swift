@@ -47,6 +47,15 @@ struct TrailPreview {
 }
 
 /// A point or a named object selected on the map, as the phone's place page shows it.
+/// The way of a workout shown on the map from its summary, as a tapped trail: its card and a start along it.
+struct WayPreview {
+  var summary: WorkoutSummary
+
+  var name: String {
+    summary.name.isEmpty ? summary.start.formatted(date: .abbreviated, time: .shortened) : summary.name
+  }
+}
+
 struct SelectedPlace: Identifiable {
   let id = UUID()
   var name: String?
@@ -309,15 +318,31 @@ final class AppModel: ObservableObject {
   /// A trail or a navigation's way shown on the map, highlighted until a tap there or "Hide".
   private var shownLines: (lines: [WatchPolyline], argb: UInt32)? {
     didSet {
-      isShowingWay = shownLines != nil
+      if shownLines == nil {
+        wayPreview = nil
+      }
       updateHighlight()
     }
   }
 
-  @Published private(set) var isShowingWay = false
+  @Published private(set) var wayPreview: WayPreview?
 
   func hideShownWay() {
     shownLines = nil
+  }
+
+  /// The way of the workout on the map with its card, as a tapped trail.
+  func show(_ summary: WorkoutSummary) {
+    show(summary.track)
+    wayPreview = WayPreview(summary: summary)
+  }
+
+  /// Guidance along the way shown, by the workout's way of travel, from its end nearer to the user.
+  func followShownWay() {
+    guard let preview = wayPreview else { return }
+    let track = WatchBookmarks.Track(name: preview.name, color: 0xFFFF_9800, parts: [preview.summary.track])
+    hideShownWay()
+    follow(track, type: preview.summary.type)
   }
 
   /// The link to share the user's position, as the phone's "Share my location".

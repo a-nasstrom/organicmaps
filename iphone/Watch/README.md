@@ -67,8 +67,10 @@ It runs without the phone once maps are on the watch.
     measured energy it is estimated from the user's weight, age and sex in Health by published
     equations (`libs/wearable/workout_energy.*`: the heart rate by Keytel et al. 2005, walking and
     running by the ACSM metabolic equations, cycling by the Compendium of Physical Activities), and
-    shown as not known without the weight. A way shown on the map from a summary is hidden with Hide,
-    and the lists, bookmarks and tracks on the watch are deleted by a swipe. When the
+    shown as not known without the weight. A way shown on the map from a summary gets the card of a
+    tapped trail: its way of travel, name, length and climbing (a tap opens the summary), a cross to
+    hide it and a start along it the same way of travel; the summary offers to save a recording after
+    the rest. The lists, bookmarks and tracks on the watch are deleted by a swipe. When the
     iPhone navigates, its route and next turn are shown instead.
   - The elevation charts mark the position on the route or the tapped point of a trail; a tap on a
     chart shows the distance and height there, and from the mark how far and how high it is.

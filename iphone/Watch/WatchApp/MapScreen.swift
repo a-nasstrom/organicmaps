@@ -164,6 +164,9 @@ struct MapScreen: View {
       if app.trailPreview != nil, navigator.phase == .idle {
         TrailPreviewCard()
           .padding(.horizontal, 6)
+      } else if app.wayPreview != nil, navigator.phase == .idle, navigator.activity == nil {
+        WayPreviewCard()
+          .padding(.horizontal, 6)
       }
     }
     .sheet(item: $navigator.arrival, onDismiss: { navigator.recording = nil }) { summary in
@@ -198,10 +201,8 @@ struct MapScreen: View {
           RoutePreview()
         case .idle where app.trailPreview != nil:
           TrailPreviewButtons()
-        case .idle where app.isShowingWay && navigator.activity == nil:
-          Button(action: app.hideShownWay) {
-            Label(L("hide"), systemImage: "eye.slash")
-          }
+        case .idle where app.wayPreview != nil && navigator.activity == nil:
+          WayPreviewButtons()
         case .navigating:
           if let details = navigator.details {
             // Opens the navigation's workout metrics.

@@ -881,6 +881,59 @@ struct TrailPreviewCard: View {
   }
 }
 
+/// The way of a workout shown from its summary, as a tapped trail: its way of travel, name, length and
+/// climbing; a tap opens the summary again.
+struct WayPreviewCard: View {
+  @EnvironmentObject private var app: AppModel
+
+  var body: some View {
+    if let preview = app.wayPreview {
+      let summary = preview.summary
+      Button {
+        app.path = [.navigation(summary.id)]
+      } label: {
+        HStack(spacing: 6) {
+          Image(systemName: summary.type.systemImage)
+            .foregroundStyle(summary.type.color)
+          VStack(alignment: .leading, spacing: 0) {
+            Text(preview.name)
+              .font(.footnote.weight(.semibold))
+            let length = WatchDistance(value: summary.distanceMeters, unit: .meters).formatted
+            Text(summary.ascentMeters.map { "\(length) · ↗ \(Measurement.altitude($0))" } ?? length)
+              .font(.caption2)
+              .foregroundStyle(.secondary)
+          }
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
+          Spacer(minLength: 0)
+        }
+      }
+      .buttonStyle(.plain)
+      .padding(.horizontal, 8)
+      .padding(.vertical, 4)
+      .background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 12))
+    }
+  }
+}
+
+/// The bottom bar under the way of a workout: hide it, or go along it the same way of travel.
+struct WayPreviewButtons: View {
+  @EnvironmentObject private var app: AppModel
+
+  var body: some View {
+    Button(role: .cancel, action: app.hideShownWay) {
+      Image(systemName: "xmark")
+    }
+    Spacer()
+    if let type = app.wayPreview?.summary.type {
+      Button(action: app.followShownWay) {
+        Image(systemName: type.systemImage)
+      }
+      .tint(.green)
+    }
+  }
+}
+
 /// The bottom bar under a trail tapped on the map: close it, or navigate along it from the tapped point.
 struct TrailPreviewButtons: View {
   @EnvironmentObject private var app: AppModel

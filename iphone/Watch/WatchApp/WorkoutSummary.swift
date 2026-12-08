@@ -359,9 +359,6 @@ struct WorkoutSummaryScreen: View {
   var body: some View {
     let isPedestrian = summary.type == .pedestrian
     List {
-      if offersSaving, !isSaved {
-        saving
-      }
       Section {
         VStack(alignment: .leading, spacing: 4) {
           Label(L(summary.reached ? "trip_finished"
@@ -448,9 +445,13 @@ struct WorkoutSummaryScreen: View {
         Section {
           Button(L("search_show_on_map")) {
             onShowMap?()
-            app.show(summary.track)
+            app.show(summary)
           }
         }
+      }
+      // After the summary, as the phone asks when its recording stops.
+      if offersSaving, !isSaved {
+        saving
       }
     }
   }
