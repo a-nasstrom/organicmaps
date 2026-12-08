@@ -150,6 +150,21 @@ int GetGrade(double value, std::initializer_list<double> bounds)
 }
 }  // namespace
 
+int GetHikingSlopeGrade(double grade)
+{
+  // Tobler's walking speed against its top, at grade -0.05.
+  double const share = std::exp(-3.5 * (std::abs(grade + 0.05)));
+  int slope = 1;
+  for (double const bound : {0.7, 0.5, 0.35, 0.2})
+    slope += share < bound ? 1 : 0;
+  return slope;
+}
+
+int GetCyclingSlopeGrade(double grade)
+{
+  return GetGrade(grade * 100, {3, 6, 9, 12});
+}
+
 int GetHikingGrade(double lengthMeters, double ascentMeters)
 {
   return GetGrade(GetHikingDifficultyRating(lengthMeters, ascentMeters), {50, 100, 150, 200});

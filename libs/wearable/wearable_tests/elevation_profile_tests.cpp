@@ -93,6 +93,28 @@ UNIT_TEST(ElevationProfile_HikingGrade)
   TEST_EQUAL(GetHikingGrade(12300, 300), 3, ());
 }
 
+UNIT_TEST(ElevationProfile_SlopeGrade)
+{
+  // Tobler: level and gentle slopes are easy; steep climbs and steep descents are hard on foot.
+  TEST_EQUAL(GetHikingSlopeGrade(0), 1, ());
+  TEST_EQUAL(GetHikingSlopeGrade(-0.1), 1, ());
+  TEST_EQUAL(GetHikingSlopeGrade(0.1), 2, ());
+  TEST_EQUAL(GetHikingSlopeGrade(0.2), 3, ());
+  TEST_EQUAL(GetHikingSlopeGrade(0.3), 4, ());
+  TEST_EQUAL(GetHikingSlopeGrade(0.45), 5, ());
+  TEST_EQUAL(GetHikingSlopeGrade(-0.3), 3, ());
+  TEST_EQUAL(GetHikingSlopeGrade(-0.45), 4, ());
+  TEST_EQUAL(GetHikingSlopeGrade(-0.6), 5, ());
+
+  // Cycling climb bands: 3, 6, 9 and 12%; down is easy.
+  TEST_EQUAL(GetCyclingSlopeGrade(0.02), 1, ());
+  TEST_EQUAL(GetCyclingSlopeGrade(0.05), 2, ());
+  TEST_EQUAL(GetCyclingSlopeGrade(0.07), 3, ());
+  TEST_EQUAL(GetCyclingSlopeGrade(0.1), 4, ());
+  TEST_EQUAL(GetCyclingSlopeGrade(0.15), 5, ());
+  TEST_EQUAL(GetCyclingSlopeGrade(-0.15), 1, ());
+}
+
 UNIT_TEST(ElevationProfile_CyclingGrade)
 {
   // British Cycling Grading: km * climb km, as its chart has 160 km with 1 km of climb at 160.

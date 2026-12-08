@@ -46,6 +46,15 @@ int GetHikingGrade(double lengthMeters, double ascentMeters);
 double GetCyclingDifficultyScore(double lengthMeters, double ascentMeters);
 int GetCyclingGrade(double lengthMeters, double ascentMeters);
 
+// How steep a stretch is, from 1 (easy) to 5, to color the elevation chart; `grade` is rise over run, up
+// positive.
+// On foot by Tobler's hiking function (W. Tobler, 1993): walking speed 6 * exp(-3.5 * |grade + 0.05|) km/h,
+// graded by its share of the fastest speed (gently downhill) at 0.7, 0.5, 0.35 and 0.2: about 5, 15, 25
+// and 41% uphill, and 15, 25, 35 and 51% downhill.
+int GetHikingSlopeGrade(double grade);
+// By bicycle by the gradient bands of cycling climb profiles at 3, 6, 9 and 12% uphill; downhill is easy.
+int GetCyclingSlopeGrade(double grade);
+
 // From the start of the line to its place nearest to the point, to mark the point on the line's chart.
 double GetDistanceAlong(std::vector<geometry::PointWithAltitude> const & line, m2::PointD const & point);
 }  // namespace wearable
