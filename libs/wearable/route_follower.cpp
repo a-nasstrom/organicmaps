@@ -55,7 +55,9 @@ RouteFollower::Notice RouteFollower::GetNotice(TurnItem const & turn, double dis
     m_approachingGiven = distanceMeters <= kApproachingSkipMeters;
     m_turnGiven = false;
   }
-  auto const & lead = m_type == routing::VehicleType::Pedestrian ? kTurnLeadPedestrian : kTurnLeadVehicle;
+  // Public transport is guided on foot between its stops.
+  bool const onFoot = m_type == routing::VehicleType::Pedestrian || m_type == routing::VehicleType::Transit;
+  auto const & lead = onFoot ? kTurnLeadPedestrian : kTurnLeadVehicle;
   double const leadMeters = std::clamp(kTurnLeadSeconds * speedMps, lead[0], lead[1]);
   if (!m_turnGiven && distanceMeters <= leadMeters)
   {

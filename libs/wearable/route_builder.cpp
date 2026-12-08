@@ -5,6 +5,7 @@
 #include "routing/checkpoints.hpp"
 #include "routing/index_router.hpp"
 #include "routing/routing_settings.hpp"
+#include "routing/ruler_router.hpp"
 #include "routing/track_router.hpp"
 
 #include "routing_common/num_mwm_id.hpp"
@@ -279,6 +280,25 @@ RouterResultCode RouteBuilder::BuildTrailRoute(VehicleType type, m2::PointD cons
   if (track.size() < 2)
     return RouterResultCode::RouteNotFound;
   return BuildTrack(type, start, track, route);
+}
+
+RouterResultCode RouteBuilder::BuildRuler(std::vector<m2::PointD> checkpoints, std::shared_ptr<Route> & route)
+{
+  ASSERT_GREATER_OR_EQUAL(checkpoints.size(), 2, ());
+  route.reset();
+  m_delegate.Reset();
+  RoutesResult result("watch-ruler", 0 /* routesId */);
+  // Its methods are reached through IRouter, as RoutingManager uses it.
+  std::unique_ptr<IRouter> const ruler = std::make_unique<RulerRouter>();
+  RouterResultCode const code =
+      ruler->CalculateRoute(Checkpoints(std::move(checkpoints)), m2::PointD::Zero(), false /* adjustToPrevRoute */,
+                            false /* needAlternatives */, m_delegate, result);
+  if (code != RouterResultCode::NoError || !result.IsValid())
+    return code == RouterResultCode::NoError ? RouterResultCode::RouteNotFound : code;
+  route = std::make_shared<Route>(result.GetActive());
+  // As the phone's ruler, timed as a walk.
+  route->SetRoutingSettings(GetRoutingSettings(VehicleType::Pedestrian));
+  return code;
 }
 
 RouterResultCode RouteBuilder::Build(VehicleType type, m2::PointD const & start, m2::PointD const & finish,
