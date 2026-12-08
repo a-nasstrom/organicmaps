@@ -124,7 +124,9 @@ final class AppModel: ObservableObject {
         self?.pendingMaps.remove(id)
         self?.library.reloadMaps()
       }
-      // The phone sends the map; its terrain comes from the servers, as with a map downloaded here.
+      // The phone sends the map; its terrain and the world's coastlines come from the servers, as with a
+      // map downloaded here.
+      downloadWorldCoastsIfMissing()
       Task { [weak self] in
         guard let self else { return }
         await downloader.download(terrain: missingTerrain(of: [id]))
@@ -196,11 +198,24 @@ final class AppModel: ObservableObject {
   }
 
   /// Downloads the map from the servers; the coastlines of the world map come with the first one.
+  /// The land and sea of the whole world, drawn where there are no maps and when zoomed out; without it the
+  /// map is only the background there. The phone has it in the app, the watch downloads it with its first map.
+  static let worldCoasts = "WorldCoasts"
+
+  private var isMissingWorldCoasts: Bool {
+    !library.maps.contains { $0.id == Self.worldCoasts } && downloader.states[Self.worldCoasts] == nil
+  }
+
+  private func downloadWorldCoastsIfMissing() {
+    if isMissingWorldCoasts {
+      downloader.download(Self.worldCoasts)
+    }
+  }
+
   func download(_ node: WatchCatalogNode) {
     library.rememberName(node.name, of: node.nodeId)
-    let worldCoasts = "WorldCoasts"
-    if node.nodeId != worldCoasts, !library.maps.contains(where: { $0.id == worldCoasts }) {
-      downloader.download(worldCoasts)
+    if node.nodeId != Self.worldCoasts {
+      downloadWorldCoastsIfMissing()
     }
     downloader.download(node.nodeId)
     // As the phone, the terrain comes with the map.
@@ -219,9 +234,13 @@ final class AppModel: ObservableObject {
 
   func mapUpdates() async -> MapUpdates {
     var updates = MapUpdates()
-    for map in library.maps where isOutdated(map.id) && downloader.states[map.id] == nil {
-      updates.maps.append(map.id)
-      updates.sizeBytes += await downloader.map(id: map.id)?.sizeBytes ?? 0
+    var ids = library.maps.filter { isOutdated($0.id) && downloader.states[$0.id] == nil }.map(\.id)
+    if !library.maps.isEmpty, isMissingWorldCoasts {
+      ids.append(Self.worldCoasts)
+    }
+    for id in ids {
+      updates.maps.append(id)
+      updates.sizeBytes += await downloader.map(id: id)?.sizeBytes ?? 0
     }
     updates.terrain = await missingTerrain(of: library.maps.map(\.id)).filter {
       downloader.states[MapDownloader.terrainId($0)] == nil
