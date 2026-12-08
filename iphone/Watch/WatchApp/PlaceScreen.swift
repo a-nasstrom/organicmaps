@@ -109,7 +109,7 @@ struct PlaceScreen: View {
     if isAppending {
       return AnyView(HStack(spacing: 4) {
         save
-        actionButton(L("route_add_destination"), .addPoint, tint: .blue) {
+        actionButton(L("route_add_destination"), .addNext, tint: .blue) {
           app.selection = nil
           app.appendDestination(name: title, latitude: latitude, longitude: longitude)
         }
@@ -508,16 +508,16 @@ struct PlaceButtons: View {
       let title = app.selectionTitle
       let latitude = place.coordinate.latitude, longitude = place.coordinate.longitude
       if navigator.isAppending, navigator.canAppendDestination, place.routePoint == nil {
-        // Adding the next points of the route: only that, in the middle; the card's cross closes it.
+        // Adding the next points of the route: a favorite, or the next point; the card's cross closes it.
+        saveButton(title: title, latitude: latitude, longitude: longitude)
         Spacer()
         Button {
           app.appendDestination(name: title, latitude: latitude, longitude: longitude)
         } label: {
-          RouteIcon.addPoint.image(size: 24)
+          RouteIcon.addNext.image(size: 24)
         }
         .tint(.blue)
         .accessibilityLabel(L("route_add_destination"))
-        Spacer()
       } else if place.routePoint != nil {
         Spacer()
         Button(role: .destructive, action: app.removeSelectedRoutePoint) {
@@ -539,17 +539,7 @@ struct PlaceButtons: View {
           }
           .accessibilityLabel(L("placepage_add_stop"))
         } else {
-          let isSaved = library.isSaved(latitude, longitude)
-          Button {
-            if isSaved {
-              library.unsave(latitude, longitude)
-            } else {
-              library.save(name: title, latitude: latitude, longitude: longitude)
-            }
-          } label: {
-            (isSaved ? RouteIcon.saved : RouteIcon.save).image(size: 22)
-          }
-          .accessibilityLabel(L(isSaved ? "delete" : "save"))
+          saveButton(title: title, latitude: latitude, longitude: longitude)
         }
         Button {
           app.route(to: title, latitude: latitude, longitude: longitude)
@@ -560,6 +550,20 @@ struct PlaceButtons: View {
         .accessibilityLabel(L("p2p_to_here"))
       }
     }
+  }
+
+  private func saveButton(title: String, latitude: Double, longitude: Double) -> some View {
+    let isSaved = library.isSaved(latitude, longitude)
+    return Button {
+      if isSaved {
+        library.unsave(latitude, longitude)
+      } else {
+        library.save(name: title, latitude: latitude, longitude: longitude)
+      }
+    } label: {
+      (isSaved ? RouteIcon.saved : RouteIcon.save).image(size: 22)
+    }
+    .accessibilityLabel(L(isSaved ? "delete" : "save"))
   }
 }
 
@@ -628,6 +632,8 @@ enum RouteIcon {
   case start
   case finish
   case addPoint
+  /// The next point of the route, after its finish.
+  case addNext
   case remove
   case save
   case saved
@@ -638,6 +644,7 @@ enum RouteIcon {
     case .start: Self.asset("ic_route_from", size: size)
     case .finish: Self.symbol("flag.checkered", size: size * 0.85)
     case .addPoint: Self.asset("ic_add_route_point", size: size)
+    case .addNext: Self.symbol("plus", size: size * 0.85)
     case .remove: Self.asset("ic_remove_route_point", size: size)
     case .save: Self.symbol("heart", size: size * 0.85)
     case .saved: Self.symbol("heart.fill", size: size * 0.85).foregroundStyle(.red)
