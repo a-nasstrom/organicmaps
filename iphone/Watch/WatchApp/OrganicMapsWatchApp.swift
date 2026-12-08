@@ -199,7 +199,8 @@ final class AppModel: ObservableObject {
 
   /// The world maps, drawn where there are no maps and when zoomed out: the coastlines (land and sea) and
   /// the world map (borders, cities, big rivers and lakes); without them the map there is only its
-  /// background. The phone has them in the app, the watch downloads them with its first map.
+  /// background. The phone has them in the app; the watch always needs them: they come with any map
+  /// downloaded, updated or sent by the iPhone, and "Update All" offers them whenever they are missing.
   static let worldMaps = ["WorldCoasts", "World"]
 
   private var missingWorldMaps: [String] {
@@ -233,9 +234,7 @@ final class AppModel: ObservableObject {
   func mapUpdates() async -> MapUpdates {
     var updates = MapUpdates()
     var ids = library.maps.filter { isOutdated($0.id) && downloader.states[$0.id] == nil }.map(\.id)
-    if !library.countryMaps.isEmpty {
-      ids += missingWorldMaps
-    }
+    ids += missingWorldMaps
     for id in ids {
       updates.maps.append(id)
       updates.sizeBytes += await downloader.map(id: id)?.sizeBytes ?? 0
@@ -245,6 +244,12 @@ final class AppModel: ObservableObject {
     }
     updates.sizeBytes += updates.terrain.reduce(0) { $0 + $1.sizeBytes }
     return updates
+  }
+
+  /// A newer version of the map, with the world maps when they are missing.
+  func update(map id: String) {
+    downloadWorldMapsIfMissing()
+    downloader.download(id)
   }
 
   func update(_ updates: MapUpdates) {

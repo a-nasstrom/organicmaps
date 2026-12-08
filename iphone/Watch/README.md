@@ -21,8 +21,9 @@ It runs without the phone once maps are on the watch.
     a track; trails nearby with their elevation profile, to view or follow; record a track; workouts;
     share my location; settings; stop navigation or the recording. Set up once, in the settings:
     download maps (near me, search, the countries tree, or from the iPhone; swipe to delete; as the
-    phone, each with its terrain and, with the first one, the world map and coastlines for the
-    zoomed-out map, which the list leaves out; and "Update All" with its size for the outdated maps and the missing
+    phone, each with its terrain; the world map and coastlines for the zoomed-out map are always
+    needed: they come with any map downloaded, updated or sent by the iPhone, "Update All" offers
+    them whenever they are missing, and the list leaves them out; and "Update All" with its size for the outdated maps and the missing
     or older terrain, marked by a dot in the settings) and import of bookmarks and tracks (the lists of the iPhone, where GPX and KML
     files are opened).
   - Settings, those of the phone that apply on the watch: appearance (light, dark, automatic by the

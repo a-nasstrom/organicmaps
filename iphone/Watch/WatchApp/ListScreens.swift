@@ -177,7 +177,7 @@ struct MapsScreen: View {
             if app.isOutdated(map.id), downloader.states[map.id] == nil {
               Spacer()
               Button(L("downloader_status_outdated")) {
-                downloader.download(map.id)
+                app.update(map: map.id)
               }
               .buttonStyle(.bordered)
               .fixedSize()
