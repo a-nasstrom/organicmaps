@@ -148,14 +148,19 @@ NS_SWIFT_SENDABLE
                     zoom:(double)zoom
                     name:(NSString *)name NS_SWIFT_NAME(shareURL(at:zoom:name:));
 
-/// Draws a frame of `sizePx` pixels from cached tiles. Tiles that are not rendered yet are left empty
-/// and counted in `pendingTiles`; render them with -renderPendingTile and draw the frame again.
-- (CGImageRef)newFrameWithCenter:(CLLocationCoordinate2D)center
-                            zoom:(double)zoom
-                          sizePx:(CGSize)sizePx
-                    pendingTiles:(NSInteger *)pendingTiles CF_RETURNS_RETAINED;
-/// Renders one tile missing in the last frame. Returns NO when there is none.
-- (BOOL)renderPendingTile;
+/// Draws a frame of `sizePx` pixels from cached tiles; NULL when it would be the last one again. Tiles that
+/// are not rendered yet are left empty and counted in `pendingTiles`; render them with
+/// -renderPendingTilesFor: and draw the frame again.
+- (nullable CGImageRef)newFrameWithCenter:(CLLocationCoordinate2D)center
+                                     zoom:(double)zoom
+                                   sizePx:(CGSize)sizePx
+                             pendingTiles:(NSInteger *)pendingTiles CF_RETURNS_RETAINED;
+/// The last frame moved the labels of an earlier one with the map instead of placing them: draw a frame
+/// again when the map stops, to place them for it.
+@property(nonatomic, readonly) BOOL hasMovedLabels;
+/// Renders the tiles missing in the last frame, the nearest to the center first, at least one and more for
+/// up to `seconds`. Returns how many were rendered.
+- (NSInteger)renderPendingTilesFor:(NSTimeInterval)seconds NS_SWIFT_NAME(renderPendingTiles(for:));
 
 /// Moves `center` by `deltaPx` screen pixels at `zoom`: dragging the map right moves the center left.
 - (CLLocationCoordinate2D)centerByDragging:(CLLocationCoordinate2D)center

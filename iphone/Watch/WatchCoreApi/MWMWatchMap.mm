@@ -17,6 +17,8 @@
 #include "base/sunrise_sunset.hpp"
 #include "base/timer.hpp"
 
+#include <os/signpost.h>
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -37,6 +39,40 @@ CGFloat constexpr kMyPositionRadius = 6;  // points
 // the light map is dimmed more than the dark one.
 CGFloat constexpr kDimmedLightAlpha = 0.25;
 CGFloat constexpr kDimmedDarkAlpha = 0.5;
+// Labels are placed again at most this often while the map moves; between, the placed ones move with it,
+// as drape updates its overlay tree every few frames and MapLibre places symbols every 300 ms.
+double constexpr kLabelsIntervalSeconds = 0.15;
+
+// Intervals for Instruments' Points of Interest: what a frame costs on the watch.
+os_log_t SignpostLog()
+{
+  static os_log_t const log = os_log_create("app.organicmaps.watch", OS_LOG_CATEGORY_POINTS_OF_INTEREST);
+  return log;
+}
+
+bool SameScale(wearable::Viewport const & a, wearable::Viewport const & b)
+{
+  return a.m_zoom == b.m_zoom && a.m_widthPx == b.m_widthPx && a.m_heightPx == b.m_heightPx &&
+         a.m_heading == b.m_heading && a.m_centerOffsetPx == b.m_centerOffsetPx;
+}
+
+bool SameView(wearable::Viewport const & a, wearable::Viewport const & b)
+{
+  return SameScale(a, b) && a.m_center == b.m_center;
+}
+
+void Shift(cpu_render::PlacedOverlays & placed, m2::PointF const & d)
+{
+  for (auto & symbol : placed.m_symbols)
+    symbol.m_rect.Offset(d);
+  for (auto & text : placed.m_texts)
+    text.m_center += d;
+  for (auto & target : placed.m_targets)
+  {
+    target.m_rect.Offset(d);
+    target.m_anchor += d;
+  }
+}
 
 CGImageRef CreateSymbolsAtlasImage() CF_RETURNS_RETAINED
 {
@@ -169,8 +205,15 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   double _myAccuracy;
   double _myBearing;
   double _headingDegrees;
-  std::vector<cpu_render::PlacedTarget> _lastTargets;
   wearable::Viewport _lastViewport;
+  // The labels and icons of the last frame, placed for _placedViewport at _placedTime.
+  cpu_render::PlacedOverlays _placed;
+  wearable::Viewport _placedViewport;
+  double _placedTime;
+  // Something drawn changed since the last frame; something that changes the labels did.
+  BOOL _needsFrame;
+  BOOL _needsPlacement;
+  BOOL _hasMovedLabels;
   CGFloat _centerOffsetPx;
   BOOL _myPositionVisible;
   BOOL _dimmed;
@@ -213,6 +256,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 
 - (void)clearTileImages
 {
+  [self setNeedsPlacement];
   for (auto const & [key, image] : _tileImages)
     CGImageRelease(image);
   _tileImages.clear();
@@ -276,24 +320,35 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return CLLocationCoordinate2DMake(center.m_lat, center.m_lon);
 }
 
+- (void)setNeedsPlacement
+{
+  _needsFrame = YES;
+  _needsPlacement = YES;
+}
+
 - (void)setMyPosition:(CLLocationCoordinate2D)coordinate
              accuracy:(double)accuracy
               bearing:(double)bearing
               visible:(BOOL)visible
 {
+  m2::PointD const position = mercator::FromLatLon(coordinate.latitude, coordinate.longitude);
+  if (bearing != _myBearing || position != _myPosition || accuracy != _myAccuracy || visible != _myPositionVisible)
+    _needsFrame = YES;
   _myBearing = bearing;
-  _myPosition = mercator::FromLatLon(coordinate.latitude, coordinate.longitude);
+  _myPosition = position;
   _myAccuracy = accuracy;
   _myPositionVisible = visible;
 }
 
 - (void)setRouteLatLons:(NSData *)latLons
 {
+  [self setNeedsPlacement];
   _framework->GetUserLayer().SetRoute(latLons ? ToMercator(latLons) : std::vector<m2::PointD>());
 }
 
 - (void)setRegions:(NSArray<NSData *> *)rings
 {
+  [self setNeedsPlacement];
   std::vector<std::vector<m2::PointD>> regions;
   regions.reserve(rings.count);
   for (NSData * ring in rings)
@@ -303,6 +358,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 
 - (void)setTracks:(NSArray<MWMWatchMapTrack *> *)tracks bookmarks:(NSArray<MWMWatchMapBookmark *> *)bookmarks
 {
+  [self setNeedsPlacement];
   std::vector<wearable::UserLine> lines;
   lines.reserve(tracks.count);
   for (MWMWatchMapTrack * track in tracks)
@@ -319,12 +375,14 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 
 - (void)setTrailsHiking:(BOOL)hiking cycling:(BOOL)cycling
 {
+  [self setNeedsPlacement];
   _framework->SetTrailsVisible(hiking, cycling);
   [self clearTileImages];
 }
 
 - (NSInteger)registerTerrainInDirectory:(NSString *)directory
 {
+  [self setNeedsPlacement];
   size_t const count = _framework->RegisterTerrain(directory.UTF8String);
   [self clearTileImages];
   return static_cast<NSInteger>(count);
@@ -332,6 +390,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 
 - (void)deregisterTerrain:(NSArray<NSString *> *)blockIds
 {
+  [self setNeedsPlacement];
   std::vector<std::string> ids;
   for (NSString * blockId in blockIds)
     ids.emplace_back(blockId.UTF8String);
@@ -341,12 +400,14 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 
 - (void)setTerrainVisible:(BOOL)visible
 {
+  [self setNeedsPlacement];
   _framework->SetTerrainVisible(visible);
   [self clearTileImages];
 }
 
 - (void)invalidateTiles
 {
+  [self setNeedsPlacement];
   // The labels of the tiles go with them.
   _framework->SetTerrainVisible(_framework->IsTerrainVisible());
   [self clearTileImages];
@@ -354,18 +415,21 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 
 - (void)setLargeFont:(BOOL)large
 {
+  [self setNeedsPlacement];
   _framework->SetLargeFont(large);
   [self clearTileImages];
 }
 
 - (void)setBuildings3d:(BOOL)enabled
 {
+  [self setNeedsPlacement];
   _framework->Set3dBuildings(enabled);
   [self clearTileImages];
 }
 
 - (void)setNamePlacement:(MWMWatchNamePlacement)placement
 {
+  [self setNeedsPlacement];
   using Placement = wearable::UserLayer::NamePlacement;
   switch (placement)
   {
@@ -387,6 +451,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 
 - (void)setDimmed:(BOOL)dimmed
 {
+  [self setNeedsPlacement];
   _dimmed = dimmed;
 }
 
@@ -396,6 +461,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
                                   : (dark ? MapStyleDefaultDark : MapStyleDefaultLight);
   if (style == _framework->GetStyle())
     return;
+  [self setNeedsPlacement];
   _framework->SetStyle(style);
   // The light and dark symbols differ.
   CGImageRef const atlas = CreateSymbolsAtlasImage();
@@ -471,7 +537,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   float constexpr kIconRadius = 8;
   float const iconRadiusPx = kIconRadius * static_cast<float>(_scale);
   float nearestDistance = std::numeric_limits<float>::max();
-  for (auto const & target : _lastTargets)
+  for (auto const & target : _placed.m_targets)
   {
     // A nameless icon tells about its object, as on the phone.
     if (target.m_name.empty() && !target.m_featureId.IsValid())
@@ -512,6 +578,16 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
                     pendingTiles:(NSInteger *)pendingTiles
 {
   wearable::Viewport const viewport = [self viewportWithCenter:center zoom:zoom sizePx:sizePx];
+  // Nothing new to show: the frame on the screen stays, as drape stops drawing when idle.
+  if (!_needsFrame && !_hasMovedLabels && SameView(viewport, _lastViewport))
+  {
+    if (pendingTiles)
+      *pendingTiles = static_cast<NSInteger>(_pendingTiles.size());
+    return nullptr;
+  }
+  _needsFrame = NO;
+  os_signpost_id_t const signpost = os_signpost_id_generate(SignpostLog());
+  os_signpost_interval_begin(SignpostLog(), signpost, "Frame");
   auto const tiles = _framework->GetVisibleTiles(viewport);
 
   CGContextRef const context = watch::CreateFlippedContext(viewport.m_widthPx, viewport.m_heightPx);
@@ -563,12 +639,8 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 
   wearable::UserFrame const user = _framework->GetUserFrame(viewport);
   watch::DrawUserFrame(context, user);
-  // Dimmed, only the user's marks keep their icons: the map's labels are what lights most pixels.
-  auto placed = _framework->PlaceOverlays(viewport, _dimmed ? std::vector<wearable::VisibleTile>{} : tiles, _measurer,
-                                          user.m_labels);
-  watch::DrawOverlays(context, placed, *_symbols);
-  // What a tap may select: what this frame shows.
-  _lastTargets = std::move(placed.m_targets);
+  [self placeOverlaysFor:viewport tiles:tiles userLabels:user.m_labels];
+  watch::DrawOverlays(context, _placed, *_symbols);
   _lastViewport = viewport;
   if (_myPositionVisible)
     [self drawMyPositionInContext:context viewport:viewport];
@@ -577,7 +649,41 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   CGContextRelease(context);
   if (pendingTiles)
     *pendingTiles = static_cast<NSInteger>(_pendingTiles.size());
+  os_signpost_interval_end(SignpostLog(), signpost, "Frame");
   return frame;
+}
+
+/// The labels and icons of the frame, also what a tap may select. While the map only moves, the last ones
+/// move with it until kLabelsIntervalSeconds passes; then they are placed again, also for new tiles.
+- (void)placeOverlaysFor:(wearable::Viewport const &)viewport
+                   tiles:(std::vector<wearable::VisibleTile> const &)tiles
+              userLabels:(std::vector<cpu_render::Overlay> const &)userLabels
+{
+  double const now = base::Timer::LocalTime();
+  if (!_needsPlacement && SameScale(viewport, _placedViewport))
+  {
+    if (viewport.m_center == _placedViewport.m_center && !_hasMovedLabels)
+      return;
+    if (now - _placedTime < kLabelsIntervalSeconds)
+    {
+      m2::PointF const from = _framework->ToScreen(_placedViewport, _placedViewport.m_center);
+      m2::PointF const to = _framework->ToScreen(viewport, _placedViewport.m_center);
+      Shift(_placed, to - from);
+      _placedViewport = viewport;
+      _hasMovedLabels = YES;
+      return;
+    }
+  }
+  os_signpost_id_t const signpost = os_signpost_id_generate(SignpostLog());
+  os_signpost_interval_begin(SignpostLog(), signpost, "Labels");
+  // Dimmed, only the user's marks keep their icons: the map's labels are what lights most pixels.
+  _placed = _framework->PlaceOverlays(viewport, _dimmed ? std::vector<wearable::VisibleTile>{} : tiles, _measurer,
+                                      userLabels);
+  os_signpost_interval_end(SignpostLog(), signpost, "Labels");
+  _placedViewport = viewport;
+  _placedTime = now;
+  _needsPlacement = NO;
+  _hasMovedLabels = NO;
 }
 
 /// Until a tile is rendered, the cached tiles of the zooms around it, as the phone keeps the previous zoom's
@@ -652,6 +758,22 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   CGPathRelease(path);
 }
 
+- (BOOL)hasMovedLabels
+{
+  return _hasMovedLabels;
+}
+
+- (NSInteger)renderPendingTilesFor:(NSTimeInterval)seconds
+{
+  base::Timer timer;
+  NSInteger rendered = 0;
+  // At least one, then as many as fit: each frame composed costs as much as a simple tile.
+  while (!_pendingTiles.empty() && (rendered == 0 || timer.ElapsedSeconds() < seconds))
+    if ([self renderPendingTile])
+      ++rendered;
+  return rendered;
+}
+
 - (BOOL)renderPendingTile
 {
   if (_pendingTiles.empty())
@@ -659,13 +781,17 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   cpu_render::TileKey const key = _pendingTiles.front();
   _pendingTiles.erase(_pendingTiles.begin());
   if (_tileImages.contains(key))
-    return YES;
+    return NO;
+  [self setNeedsPlacement];
+  os_signpost_id_t const signpost = os_signpost_id_generate(SignpostLog());
+  os_signpost_interval_begin(SignpostLog(), signpost, "Tile");
 
   base::Timer timer;
   cpu_render::DisplayList const list = _framework->RenderTile(key);
   double const renderMs = timer.ElapsedSeconds() * 1000;
   _background = list.m_backgroundColor;
   _tileImages.emplace(key, watch::CreateTileImage(list));
+  os_signpost_interval_end(SignpostLog(), signpost, "Tile");
   LOG(LDEBUG, (key, "features to display list", renderMs, "ms, rasterized", timer.ElapsedSeconds() * 1000 - renderMs,
                "ms,", list.m_geometry.size(), "primitives"));
   _tileOrder.push_front(key);

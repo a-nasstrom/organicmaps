@@ -41,6 +41,11 @@ final class MapModel: NSObject, ObservableObject {
     static let appearanceKey = "WatchMapAppearance"
     /// How often the automatic appearance checks the sun.
     static let appearanceCheckInterval: TimeInterval = 60
+    /// Frames composed while dragging, as the shifted last frame follows the finger in between.
+    static let dragFrameInterval: TimeInterval = 1.0 / 15
+    /// After the labels last moved with the map, as MWMWatchMap places them again.
+    static let labelsDelay: TimeInterval = 0.2
+    static let tilesBatchSeconds: TimeInterval = 0.1
   }
 
   /// Light or dark map, as the phone's appearance setting; automatic follows the sun at the user's place.
@@ -56,6 +61,8 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   @Published private(set) var frame: CGImage?
+  /// Points the frame is drawn moved by: the drag since it was requested.
+  @Published private(set) var frameOffset = CGSize.zero
   @Published private(set) var hasMaps = true
   @Published private(set) var isFollowing = false
   /// Hiking and cycling routes of the map data drawn over their roads.
@@ -209,6 +216,8 @@ final class MapModel: NSObject, ObservableObject {
   fileprivate var isMotionRunning = false
   fileprivate var restCheck: Task<Void, Never>?
   private var lastFrameTime: TimeInterval = 0
+  private var labelsRender: Task<Void, Never>?
+  private var isDragging = false
   private var delayedRender: Task<Void, Never>?
   private var subscriptions = Set<AnyCancellable>()
   private let logger = Logger(subsystem: "app.organicmaps.watch", category: "map")
@@ -292,6 +301,8 @@ final class MapModel: NSObject, ObservableObject {
 
   func drag(by translation: CGSize) {
     guard let map else { return }
+    isDragging = true
+    frameOffset = CGSize(width: frameOffset.width + translation.width, height: frameOffset.height + translation.height)
     isFollowing = false
     returnToPositionLater()
     center = map.center(byDragging: center, zoom: zoom, heading: navigationView.heading,
@@ -377,6 +388,13 @@ final class MapModel: NSObject, ObservableObject {
     center = CLLocationCoordinate2D(latitude: (southWest.latitude + northEast.latitude) / 2,
                                     longitude: (southWest.longitude + northEast.longitude) / 2)
     zoom = map.zoomToFit(southWest: southWest, northEast: northEast, sizePx: sizePx)
+    requestRender()
+    saveState()
+  }
+
+  /// The finger is lifted: the frame is drawn for where the map stopped.
+  func endDrag() {
+    isDragging = false
     requestRender()
     saveState()
   }
@@ -684,7 +702,9 @@ final class MapModel: NSObject, ObservableObject {
       return
     }
     let now = ProcessInfo.processInfo.systemUptime
-    let wait = lastFrameTime + powerPlan.minFrameIntervalSeconds - now
+    // While dragging the last frame follows the finger (frameOffset): fewer frames are composed.
+    let interval = max(powerPlan.minFrameIntervalSeconds, isDragging ? Constants.dragFrameInterval : 0)
+    let wait = lastFrameTime + interval - now
     if wait > 0 {
       // The changes until then go into one frame.
       if delayedRender == nil {
@@ -700,6 +720,7 @@ final class MapModel: NSObject, ObservableObject {
     isRendering = true
     let center = center, zoom = zoom, sizePx = sizePx, location = myLocation, core = core, bearing = bearing
     let view = navigationView
+    let offset = frameOffset
     queue.async { [weak self] in
       guard let map = core.map else { return }
       map.setHeading(view.heading, centerOffsetPx: view.centerOffsetPx)
@@ -710,25 +731,44 @@ final class MapModel: NSObject, ObservableObject {
       }
       var pendingTiles = 0
       let frame = map.newFrame(withCenter: center, zoom: zoom, sizePx: sizePx, pendingTiles: &pendingTiles)
+      let hasMovedLabels = map.hasMovedLabels
       DispatchQueue.main.async {
         guard let self else { return }
-        self.frame = frame
+        if let frame {
+          self.frame = frame
+          // The frame is drawn where the finger was at the request; it follows the rest of the drag.
+          self.frameOffset = CGSize(width: self.frameOffset.width - offset.width,
+                                    height: self.frameOffset.height - offset.height)
+        }
         self.isRendering = false
         if self.needsRender {
           self.needsRender = false
           self.requestRender()
         } else if pendingTiles > 0 {
-          self.renderPendingTile()
+          self.renderPendingTiles()
+        } else if hasMovedLabels {
+          self.placeLabelsLater()
         }
       }
     }
   }
 
-  private func renderPendingTile() {
+  /// When the map stops, its labels are placed for it.
+  private func placeLabelsLater() {
+    labelsRender?.cancel()
+    labelsRender = Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .seconds(Constants.labelsDelay))
+      guard let self, !Task.isCancelled else { return }
+      requestRender()
+    }
+  }
+
+  private func renderPendingTiles() {
     isRendering = true
     let core = core
     queue.async { [weak self] in
-      core.map?.renderPendingTile()
+      // A frame after each batch of tiles, not after each tile: a frame costs as much as a simple tile.
+      _ = core.map?.renderPendingTiles(for: Constants.tilesBatchSeconds)
       DispatchQueue.main.async {
         guard let self else { return }
         self.isRendering = false

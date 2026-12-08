@@ -68,6 +68,7 @@ struct MapScreen: View {
       ZStack {
         if let frame = model.frame {
           Image(decorative: frame, scale: model.scale)
+            .offset(model.frameOffset)
         } else {
           ProgressView()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -86,7 +87,7 @@ struct MapScreen: View {
           }
           .onEnded { _ in
             lastDrag = .zero
-            model.saveState()
+            model.endDrag()
           }
       )
       // As on the phone: a double tap zooms in, a tap selects an object, a long tap any point.
