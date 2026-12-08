@@ -53,6 +53,18 @@ int constexpr kRelationsMinZoom = 12;
 double constexpr kTerrainReadScale = 1.6;
 // The hill shading is smooth: a pixel per this many tile pixels is enough and four times cheaper.
 uint32_t constexpr kShadeDownscale = 2;
+// Mixes the color with white by the fraction, keeping its alpha.
+ColorArgb Lighten(ColorArgb color, float fraction)
+{
+  auto const mix = [fraction](uint32_t channel)
+  { return static_cast<uint32_t>(channel + (255 - channel) * fraction + 0.5f) & 0xFF; };
+  return (color & 0xFF000000) | (mix((color >> 16) & 0xFF) << 16) | (mix((color >> 8) & 0xFF) << 8) | mix(color & 0xFF);
+}
+
+// The phone's contour lines are hardly seen on a watch screen, above all the dark style's on dark forest:
+// wider here, and in the dark styles mixed with white.
+float constexpr kIsolineWidthScale = 1.5f;
+float constexpr kDarkIsolineLighten = 0.35f;
 // As drape: the contour lines just below the shading, which starts the foreground.
 double constexpr kIsolinesDepth = drule::kMinLayeredDepthFg - 1;
 double constexpr kShadeDepth = drule::kMinLayeredDepthFg;
@@ -593,6 +605,9 @@ private:
       bool const isDepth = isoline.m_altitude < 0;
       if (isDepth)
         line.m_color = (line.m_color & 0xFF000000) | (ToArgb(style.GetDepthLineColor()) & 0x00FFFFFF);
+      line.m_width *= kIsolineWidthScale;
+      if (MapStyleIsDark(m_params.m_style))
+        line.m_color = Lighten(line.m_color, kDarkIsolineLighten);
       for (auto const & points : parts)
         m_items.push_back({kIsolinesDepth, LinePrimitive{points, line}});
 

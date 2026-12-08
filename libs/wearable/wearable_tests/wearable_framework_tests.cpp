@@ -2,6 +2,8 @@
 
 #include "wearable/wearable_framework.hpp"
 
+#include "indexer/map_style.hpp"
+
 #include "platform/measurement_utils.hpp"
 #include "platform/platform.hpp"
 
@@ -224,6 +226,24 @@ UNIT_TEST(WearableFramework_Terrain)
   TEST(!placed.m_texts.empty(), ("Heights of the contour lines"));
   for (auto const & text : placed.m_texts)
     TEST(strings::IsASCIINumeric(text.m_text), (text.m_text));
+
+  // On a watch the contour lines are wider than the phone's, and in the dark style lighter than its
+  // #496149, hardly seen on dark forest.
+  WearableFramework::Params darkParams;
+  darkParams.m_style = MapStyleDefaultDark;
+  WearableFramework dark(darkParams);
+  TEST_EQUAL(dark.RegisterTerrain(terrainDir), 1, ());
+  dark.SetTerrainVisible(true);
+  size_t lines = 0;
+  for (auto const & primitive : dark.RenderTile(key).m_geometry)
+  {
+    auto const * line = std::get_if<cpu_render::LinePrimitive>(&primitive);
+    if (line == nullptr)
+      continue;
+    ++lines;
+    TEST_GREATER((line->m_style.m_color >> 8) & 0xFF, 0x61, (line->m_style.m_color));
+  }
+  TEST_GREATER(lines, 10, ());
 
   // Not below the phone's first terrain zoom.
   TEST_EQUAL(CountShades(framework.RenderTile(framework.GetVisibleTiles(Viewport{center, 10, 512, 512}).front().m_key)),
