@@ -807,7 +807,7 @@ struct PhoneBookmarksScreen: View {
     if app.pendingCollections.contains(category.id) {
       return .pending
     }
-    return library.collections.contains { $0.id == category.id } ? .stored : .available
+    return library.collection(named: category.name) != nil ? .stored : .available
   }
 }
 

@@ -90,7 +90,25 @@ final class WatchLibrary: ObservableObject {
 
   // MARK: - Bookmarks and tracks
 
-  func add(_ bookmarks: WatchBookmarks) {
+  /// The phone numbers its lists anew on each launch, as they are stored as KML text; a list is known by its
+  /// name, which the phone keeps unique. The watch's own list is not one of them.
+  func collection(named name: String) -> Collection? {
+    collections.first { $0.id != Self.myPlacesId && $0.bookmarks.name == name }
+  }
+
+  func add(_ received: WatchBookmarks) {
+    // A list already here keeps its number; a new one gets a number no other list here has, the phone's
+    // being of another launch.
+    var bookmarks = received
+    if let same = collection(named: received.name) {
+      bookmarks.categoryId = same.id
+    } else if received.categoryId == Self.myPlacesId || collections.contains(where: { $0.id == received.categoryId }) {
+      repeat {
+        bookmarks.categoryId = UInt64.random(in: 1 << 32 ..< 1 << 62)
+      } while collections.contains {
+        $0.id == bookmarks.categoryId
+      }
+    }
     do {
       try FileManager.default.createDirectory(at: bookmarksDirectory, withIntermediateDirectories: true)
       try WatchProtocol.encode(bookmarks).write(to: url(of: bookmarks.categoryId), options: .atomic)
