@@ -174,6 +174,8 @@ extension WatchRouteType {
     switch self {
     case .bicycle: "bicycle"
     case .car: "car.fill"
+    case .transit: "tram.fill"
+    case .ruler: "ruler"
     default: "figure.walk"
     }
   }
@@ -183,8 +185,14 @@ extension WatchRouteType {
     switch self {
     case .bicycle: .purple
     case .car: .blue
+    case .transit: .orange
     default: .green
     }
+  }
+
+  /// Followed with guidance; the ruler only measures, as on the phone.
+  var isNavigable: Bool {
+    self != .ruler
   }
 }
 

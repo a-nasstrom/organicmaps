@@ -452,7 +452,7 @@ final class Navigator: ObservableObject {
   }
 
   func start() {
-    guard phase == .preview, startPoint == nil, let destination else { return }
+    guard phase == .preview, startPoint == nil, let destination, destination.type.isNavigable else { return }
     phase = .navigating
     // A route taken during a workout goes on with it.
     if activity == nil {

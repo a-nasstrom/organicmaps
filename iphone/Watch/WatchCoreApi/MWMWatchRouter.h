@@ -9,6 +9,10 @@ typedef NS_ENUM(NSInteger, MWMWatchRouteType) {
   MWMWatchRouteTypePedestrian,
   MWMWatchRouteTypeBicycle,
   MWMWatchRouteTypeCar,
+  /// Public transport with the walks to and from it, where the maps have its data.
+  MWMWatchRouteTypeTransit,
+  /// Straight lines through the points, as the phone's ruler: to measure, not to follow.
+  MWMWatchRouteTypeRuler,
 } NS_SWIFT_NAME(WatchRouteType);
 
 typedef NS_ENUM(NSInteger, MWMWatchRouteResult) {

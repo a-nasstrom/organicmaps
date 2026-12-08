@@ -229,7 +229,7 @@ struct RoutePreview: View {
           Text("↗ \(Measurement.altitude(elevation.ascent))")
             .font(.caption2)
             .foregroundStyle(.secondary)
-        } else {
+        } else if navigator.destination?.type != .ruler {
           Text(Duration.seconds(navigator.timeSeconds).formattedForRoute)
             .font(.caption2)
             .foregroundStyle(.secondary)
@@ -242,11 +242,13 @@ struct RoutePreview: View {
       .background(.black.opacity(0.75), in: Capsule())
     }
     .buttonStyle(.plain)
-    // The way of travel the route is built for, in green: it starts the guidance.
+    // The way of travel the route is built for, in green: it starts the guidance. The ruler only measures.
+    let type = navigator.destination?.type ?? navigator.preferredType
     Button(action: navigator.start) {
-      Image(systemName: (navigator.destination?.type ?? navigator.preferredType).systemImage)
+      Image(systemName: type.systemImage)
     }
-    .tint(.green)
+    .tint(type.isNavigable ? .green : .gray)
+    .disabled(!type.isNavigable)
     .accessibilityLabel(L("p2p_start"))
   }
 }
@@ -296,7 +298,7 @@ struct RouteOverviewScreen: View {
     .toolbar {
       // The way of travel in green, as on the map: a round button in the corner that hides less of the list.
       ToolbarItemGroup(placement: .bottomBar) {
-        if navigator.phase == .preview {
+        if navigator.phase == .preview, navigator.destination?.type.isNavigable ?? true {
           Spacer()
           Button {
             if navigator.startPoint == nil {
@@ -346,6 +348,10 @@ struct RouteOverviewScreen: View {
         Text(L("watch_route_calculating"))
           .foregroundStyle(.secondary)
       }
+    case .preview where navigator.destination?.type == .ruler:
+      // As the phone's ruler: only how far, no time.
+      Text(WatchDistance(value: navigator.distanceMeters, unit: .meters).formatted)
+        .font(.title3.weight(.semibold))
     case .preview, .navigating:
       VStack(alignment: .leading, spacing: 2) {
         HStack(spacing: 4) {
@@ -465,7 +471,8 @@ struct TypePicker: View {
 
   var body: some View {
     HStack(spacing: 4) {
-      ForEach([WatchRouteType.pedestrian, .bicycle, .car], id: \.self) { type in
+      // The phone's five, in its order.
+      ForEach([WatchRouteType.car, .pedestrian, .transit, .bicycle, .ruler], id: \.self) { type in
         Button {
           action(type)
         } label: {
@@ -533,7 +540,7 @@ struct ElevationView: View {
   static func difficultyColor(_ elevation: WatchElevation, type: WatchRouteType) -> Color? {
     let grade = switch type {
     case .bicycle: elevation.cyclingGrade
-    case .car: 0
+    case .car, .transit: 0
     default: elevation.hikingGrade
     }
     return grade > 0 ? slopeColors[min(grade, slopeColors.count) - 1] : nil

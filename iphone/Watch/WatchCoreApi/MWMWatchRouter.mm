@@ -163,8 +163,17 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
   case MWMWatchRouteTypePedestrian: return routing::VehicleType::Pedestrian;
   case MWMWatchRouteTypeBicycle: return routing::VehicleType::Bicycle;
   case MWMWatchRouteTypeCar: return routing::VehicleType::Car;
+  case MWMWatchRouteTypeTransit: return routing::VehicleType::Transit;
+  // Its distance and time are a walk's, as on the phone.
+  case MWMWatchRouteTypeRuler: return routing::VehicleType::Pedestrian;
   }
   return routing::VehicleType::Pedestrian;
+}
+
+/// Tracks and trails are followed on foot by public transport or with the ruler.
+routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
+{
+  return type == MWMWatchRouteTypeTransit ? routing::VehicleType::Pedestrian : ToVehicle(type);
 }
 }  // namespace
 
@@ -368,9 +377,12 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
                                    to:(CLLocationCoordinate2D)finish
                                  type:(MWMWatchRouteType)type
 {
+  std::vector<m2::PointD> checkpoints = {mercator::FromLatLon(start.latitude, start.longitude),
+                                         mercator::FromLatLon(finish.latitude, finish.longitude)};
   std::shared_ptr<routing::Route> route;
-  RouterResultCode const code = _builder->Build(ToVehicle(type), mercator::FromLatLon(start.latitude, start.longitude),
-                                                mercator::FromLatLon(finish.latitude, finish.longitude), route);
+  RouterResultCode const code = type == MWMWatchRouteTypeRuler
+                                  ? _builder->BuildRuler(std::move(checkpoints), route)
+                                  : _builder->Build(ToVehicle(type), std::move(checkpoints), route);
   MWMWatchRouteResult const result = ToResult(code);
   [self keepRoute:std::move(route) type:type];
   return result;
@@ -386,7 +398,9 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
     checkpoints.push_back(mercator::FromLatLon(stop.coordinate.latitude, stop.coordinate.longitude));
   checkpoints.push_back(mercator::FromLatLon(finish.latitude, finish.longitude));
   std::shared_ptr<routing::Route> route;
-  MWMWatchRouteResult const result = ToResult(_builder->Build(ToVehicle(type), std::move(checkpoints), route));
+  MWMWatchRouteResult const result =
+      ToResult(type == MWMWatchRouteTypeRuler ? _builder->BuildRuler(std::move(checkpoints), route)
+                                              : _builder->Build(ToVehicle(type), std::move(checkpoints), route));
   [self keepRoute:std::move(route) type:type];
   return result;
 }
@@ -411,7 +425,7 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
     track.emplace_back(mercator::FromLatLon(floats[2 * i], floats[2 * i + 1]), geometry::kInvalidAltitude);
   std::shared_ptr<routing::Route> route;
   auto const code =
-      _builder->BuildTrack(ToVehicle(type), mercator::FromLatLon(start.latitude, start.longitude), track, route);
+      _builder->BuildTrack(ToTrackVehicle(type), mercator::FromLatLon(start.latitude, start.longitude), track, route);
   [self keepRoute:std::move(route) type:type];
   return ToResult(code);
 }
@@ -426,8 +440,9 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
   if (CLLocationCoordinate2DIsValid(entry))
     entryPoint = mercator::FromLatLon(entry.latitude, entry.longitude);
   std::shared_ptr<routing::Route> route;
-  auto const code = _builder->BuildTrailRoute(ToVehicle(type), mercator::FromLatLon(start.latitude, start.longitude),
-                                              trail.relation, entryPoint, reverse, route);
+  auto const code =
+      _builder->BuildTrailRoute(ToTrackVehicle(type), mercator::FromLatLon(start.latitude, start.longitude),
+                                trail.relation, entryPoint, reverse, route);
   [self keepRoute:std::move(route) type:type];
   return ToResult(code);
 }
@@ -536,9 +551,10 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
   if (location.course >= 0)
     info.m_bearing = location.course;
   auto const state = _follower->Update(info);
-  return [[MWMWatchNavigationState alloc] initWithState:state
-                                          offRouteCount:_follower->GetOffRouteCount()
-                                             pedestrian:_type == MWMWatchRouteTypePedestrian];
+  return [[MWMWatchNavigationState alloc]
+      initWithState:state
+      offRouteCount:_follower->GetOffRouteCount()
+         pedestrian:_type != MWMWatchRouteTypeBicycle && _type != MWMWatchRouteTypeCar];
 }
 
 @end
@@ -558,7 +574,8 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
   WorkoutEnergy::Activity activity = WorkoutEnergy::Activity::OnFoot;
   if (type == MWMWatchRouteTypeBicycle)
     activity = WorkoutEnergy::Activity::Cycling;
-  else if (type == MWMWatchRouteTypeCar)
+  // Riding a bus or a tram burns as little as driving; its walks are short.
+  else if (type == MWMWatchRouteTypeCar || type == MWMWatchRouteTypeTransit)
     activity = WorkoutEnergy::Activity::Driving;
   WorkoutEnergy::Sex const coreSex = sex == MWMWatchSexMale   ? WorkoutEnergy::Sex::Male
                                    : sex == MWMWatchSexFemale ? WorkoutEnergy::Sex::Female
