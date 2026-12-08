@@ -293,12 +293,6 @@
 /* Apple Watch app: the title of the summary of a navigation stopped before the destination. */
 "watch_navigation_stopped" = "Llywio wedi’i stopio";
 
-/* Apple Watch app: a navigation control, as the Workout app's Water Lock: the screen ignores touches, as when swimming, until the Digital Crown is turned. Use Apple's name of Water Lock in the language. */
-"watch_water_lock" = "Clo Dŵr";
-
-/* Apple Watch app: in the summary of a workout ended with the Water Lock on; watchOS keeps it until the Digital Crown is turned. */
-"watch_water_lock_hint" = "Trowch y Digital Crown i ddatgloi'r sgrin.";
-
 /* Apple Watch app: a button when starting a route planned from another point than the user's: lead the user to that point first (%@ is its name), then along the planned route. */
 "watch_start_via" = "Trwy %@";
 
