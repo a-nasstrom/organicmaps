@@ -40,11 +40,15 @@ ElevationProfile MakeElevationProfile(routing::Route const & route, size_t maxPo
 // moderately strenuous (100-150), strenuous (150-200) and very strenuous (200 and more).
 double GetHikingDifficultyRating(double lengthMeters, double ascentMeters);
 int GetHikingGrade(double lengthMeters, double ascentMeters);
+// How far the hike is from the grade's class, in widths of the first class (50); 0 in it.
+double GetHikingGradeDistance(double lengthMeters, double ascentMeters, int grade);
 
 // A ride, by British Cycling Grading of sportives (2013): length in km * total climb in km, its grades 1 to 5
 // at about 100, 200, 300 and 450 (the bands of its chart).
 double GetCyclingDifficultyScore(double lengthMeters, double ascentMeters);
 int GetCyclingGrade(double lengthMeters, double ascentMeters);
+// How far the ride is from the grade's band, in widths of the first band (100); 0 in it.
+double GetCyclingGradeDistance(double lengthMeters, double ascentMeters, int grade);
 
 // How steep a stretch is, from 1 (easy) to 5, to color the elevation chart; `grade` is rise over run, up
 // positive.

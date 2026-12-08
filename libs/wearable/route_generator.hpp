@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <string>
 #include <vector>
 
 namespace wearable
@@ -27,6 +28,8 @@ struct LoopRoute
 {
   // Between the start and the finish, which is the start: the route goes through them in this order.
   std::vector<m2::PointD> m_waypoints;
+  // The road the route takes at each waypoint, as its turn notices name it; empty where it has no name.
+  std::vector<std::string> m_waypointNames;
   double m_lengthMeters = 0;
   uint32_t m_ascentMeters = 0;
   int m_grade = 0;

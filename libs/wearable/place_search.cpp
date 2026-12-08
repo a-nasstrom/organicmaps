@@ -2,16 +2,22 @@
 
 #include "search/displayed_categories.hpp"
 #include "search/engine.hpp"
+#include "search/mwm_context.hpp"
 #include "search/result.hpp"
+#include "search/reverse_geocoder.hpp"
 #include "search/search_params.hpp"
 
 #include "storage/country_info_getter.hpp"
 
 #include "indexer/categories_holder.hpp"
+#include "indexer/data_source.hpp"
 
 #include "platform/platform.hpp"
 
 #include "base/assert.hpp"
+
+#include <algorithm>
+#include <cctype>
 
 namespace wearable
 {
@@ -20,6 +26,37 @@ namespace
 // The watch searches one query at a time.
 size_t constexpr kSearchThreads = 1;
 }  // namespace
+
+bool IsTellingName(std::string const & name)
+{
+  return std::any_of(name.begin(), name.end(),
+                     [](char c) { return !std::isdigit(static_cast<unsigned char>(c)) && c != ' '; });
+}
+
+std::string GetNameNear(DataSource & dataSource, m2::PointD const & point)
+{
+  // A town is named from farther than a street: the points of a loop may be out of it.
+  double constexpr kPlaceRadiusMeters = 3000;
+  std::vector<std::shared_ptr<MwmInfo>> infos;
+  dataSource.GetMwmsInfo(infos);
+  search::ReverseGeocoderBase const geocoder;
+  for (auto const & info : infos)
+  {
+    if (info->GetType() != MwmInfo::COUNTRY || !info->m_bordersRect.IsPointInside(point))
+      continue;
+    auto handle = dataSource.GetMwmHandleByCountryFile(info->GetLocalFile().GetCountryFile());
+    if (!handle.IsAlive())
+      continue;
+    search::MwmContext context(std::move(handle));
+    for (auto const & street : geocoder.GetNearbyStreets(context, point))
+      if (IsTellingName(street.m_name))
+        return street.m_name;
+    for (auto const & place : geocoder.GetNearbyPlaces(context, point, kPlaceRadiusMeters))
+      if (IsTellingName(place.m_name))
+        return place.m_name;
+  }
+  return {};
+}
 
 PlaceSearch::PlaceSearch(DataSource & dataSource, std::string const & locale)
   : m_countryInfo(storage::CountryInfoReader::CreateCountryInfoGetter(GetPlatform()))

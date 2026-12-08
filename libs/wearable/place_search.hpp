@@ -38,6 +38,13 @@ struct FoundPlace
   FeatureID m_featureId;
 };
 
+// Whether a name tells where a place is: not only a number, as a forest road's.
+bool IsTellingName(std::string const & name);
+
+// What a point of the way is called: the nearest street, or the town or its quarter around it, in the
+// language of the app; empty where there is neither.
+std::string GetNameNear(DataSource & dataSource, m2::PointD const & point);
+
 // Search over the maps registered in the data source, as the phone's search everywhere: by a name, an
 // address, coordinates or a category. Results come on the search thread.
 class PlaceSearch

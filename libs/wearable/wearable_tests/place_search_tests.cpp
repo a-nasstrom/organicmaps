@@ -10,6 +10,8 @@
 
 #include "platform/platform.hpp"
 
+#include "geometry/mercator.hpp"
+
 #include "base/file_name_utils.hpp"
 
 #include <condition_variable>
@@ -82,5 +84,42 @@ UNIT_TEST(PlaceSearch_ByNameAndCategory)
   TEST(!found.empty(), ());
   for (auto const & place : found)
     TEST(!place.m_type.empty(), (place.m_name));
+}
+UNIT_TEST(PlaceSearch_TellingName)
+{
+  TEST(IsTellingName("Gailweg"), ());
+  TEST(IsTellingName("A2"), ());
+  TEST(!IsTellingName(""), ());
+  TEST(!IsTellingName("8"), ());
+  TEST(!IsTellingName("12 3"), ());
+}
+
+UNIT_TEST(PlaceSearch_NameNear)
+{
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm")), ());
+  auto & dataSource = framework.GetDataSource();
+  auto const bounds = framework.GetCountryMapsBounds();
+
+  // A point of a named street of the map is called by it, or by a street nearer to it.
+  m2::PointD point;
+  std::string street;
+  dataSource.ForEachInRect([&](FeatureType & f)
+  {
+    if (!street.empty() || f.GetGeomType() != feature::GeomType::Line ||
+        !ftypes::IsStreetOrSquareChecker::Instance()(f))
+      return;
+    auto const name = f.GetName(StringUtf8Multilang::kDefaultCode);
+    if (name.empty())
+      return;
+    f.ParseGeometry(scales::GetUpperScale());
+    point = f.GetPoint(f.GetPointsCount() / 2);
+    street = name;
+  }, bounds, scales::GetUpperScale());
+  TEST(!street.empty(), ());
+  TEST(!GetNameNear(dataSource, point).empty(), (street));
+
+  // Far out of the maps there is nothing.
+  TEST(GetNameNear(dataSource, mercator::FromLatLon(-45, -120)).empty(), ());
 }
 }  // namespace place_search_tests

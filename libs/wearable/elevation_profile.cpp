@@ -141,12 +141,29 @@ double GetHikingDifficultyRating(double lengthMeters, double ascentMeters)
 
 namespace
 {
+// The NPS classes and British Cycling's bands, from grade 2 up.
+std::initializer_list<double> constexpr kHikingBounds = {50, 100, 150, 200};
+std::initializer_list<double> constexpr kCyclingBounds = {100, 200, 300, 450};
+
 int GetGrade(double value, std::initializer_list<double> bounds)
 {
   int grade = 1;
   for (double const bound : bounds)
     grade += value >= bound ? 1 : 0;
   return grade;
+}
+
+// From the value to the band of the grade, in widths of the first band.
+double GetGradeDistance(double value, int grade, std::initializer_list<double> bounds)
+{
+  ASSERT(grade >= 1 && grade <= static_cast<int>(bounds.size()) + 1, (grade));
+  auto const * bound = bounds.begin();
+  double const lower = grade > 1 ? bound[grade - 2] : 0;
+  double const upper = grade <= static_cast<int>(bounds.size()) ? bound[grade - 1] : std::numeric_limits<double>::max();
+  double const unit = bound[0];
+  if (value < lower)
+    return (lower - value) / unit;
+  return value > upper ? (value - upper) / unit : 0;
 }
 }  // namespace
 
@@ -167,7 +184,12 @@ int GetCyclingSlopeGrade(double grade)
 
 int GetHikingGrade(double lengthMeters, double ascentMeters)
 {
-  return GetGrade(GetHikingDifficultyRating(lengthMeters, ascentMeters), {50, 100, 150, 200});
+  return GetGrade(GetHikingDifficultyRating(lengthMeters, ascentMeters), kHikingBounds);
+}
+
+double GetHikingGradeDistance(double lengthMeters, double ascentMeters, int grade)
+{
+  return GetGradeDistance(GetHikingDifficultyRating(lengthMeters, ascentMeters), grade, kHikingBounds);
 }
 
 double GetCyclingDifficultyScore(double lengthMeters, double ascentMeters)
@@ -177,7 +199,12 @@ double GetCyclingDifficultyScore(double lengthMeters, double ascentMeters)
 
 int GetCyclingGrade(double lengthMeters, double ascentMeters)
 {
-  return GetGrade(GetCyclingDifficultyScore(lengthMeters, ascentMeters), {100, 200, 300, 450});
+  return GetGrade(GetCyclingDifficultyScore(lengthMeters, ascentMeters), kCyclingBounds);
+}
+
+double GetCyclingGradeDistance(double lengthMeters, double ascentMeters, int grade)
+{
+  return GetGradeDistance(GetCyclingDifficultyScore(lengthMeters, ascentMeters), grade, kCyclingBounds);
 }
 
 }  // namespace wearable

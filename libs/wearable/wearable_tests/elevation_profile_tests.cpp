@@ -127,4 +127,20 @@ UNIT_TEST(ElevationProfile_CyclingGrade)
   TEST_EQUAL(GetCyclingGrade(200000, 2500), 5, ());
 }
 
+UNIT_TEST(ElevationProfile_GradeDistance)
+{
+  // 10 km with 240 m: an NPS rating just under 100, at the top of the class of grade 2.
+  double const rating = GetHikingDifficultyRating(10000, 240);
+  TEST(rating > 95 && rating < 100, (rating));
+  TEST_EQUAL(GetHikingGradeDistance(10000, 240, 2), 0.0, ());
+  TEST_ALMOST_EQUAL_ABS(GetHikingGradeDistance(10000, 240, 3), (100 - rating) / 50, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(GetHikingGradeDistance(10000, 240, 1), (rating - 50) / 50, 1e-9, ());
+  // The hardest class has no upper bound.
+  TEST_EQUAL(GetHikingGradeDistance(30000, 3000, 5), 0.0, ());
+
+  // 30 km: more climb is nearer to a harder band even in the same grade.
+  TEST_EQUAL(GetCyclingGrade(30000, 154), GetCyclingGrade(30000, 528), ());
+  TEST_LESS(GetCyclingGradeDistance(30000, 528, 3), GetCyclingGradeDistance(30000, 154, 3), ());
+  TEST_EQUAL(GetCyclingGradeDistance(100000, 1500, 2), 0.0, ());
+}
 }  // namespace elevation_profile_tests

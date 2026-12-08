@@ -1,6 +1,7 @@
 #include "wearable/route_generator.hpp"
 
 #include "wearable/elevation_profile.hpp"
+#include "wearable/place_search.hpp"
 #include "wearable/route_builder.hpp"
 
 #include "routing/route.hpp"
@@ -36,17 +37,45 @@ double const kSquarePerimeter = 4 * std::sqrt(2.0);
 // For the heights of the loop; as the charts.
 size_t constexpr kProfilePoints = 500;
 
+// The name of the road at the end of the subroute: of its last segments or the next ones, as the point may
+// be reached by an unnamed approach.
+std::string GetRoadNameAt(routing::Route const & route, size_t subroute)
+{
+  size_t constexpr kLookAround = 5;
+  auto const & segments = route.GetRouteSegments();
+  size_t const end = route.GetSubrouteAttrs(subroute).GetEndSegmentIdx();
+  for (size_t step = 0; step < kLookAround; ++step)
+  {
+    for (size_t const index : {end - 1 - step, end + step})
+    {
+      if (index >= segments.size())
+        continue;
+      auto const & name = segments[index].GetRoadNameInfo().m_name;
+      if (IsTellingName(name))
+        return name;
+    }
+  }
+  return {};
+}
+
 int GetGrade(routing::VehicleType type, double lengthMeters, double ascentMeters)
 {
   return type == routing::VehicleType::Bicycle ? GetCyclingGrade(lengthMeters, ascentMeters)
                                                : GetHikingGrade(lengthMeters, ascentMeters);
 }
 
-// Lower is better: how far from the length and the grade asked, and how much of the way is repeated.
+// Lower is better: how far from the length and the grade asked, and how much of the way is repeated. The
+// grade by the score itself, not its class: a harder loop of the same class is nearer to a harder grade.
 double GetPenalty(LoopRequest const & request, LoopRoute const & loop)
 {
   double const lengthError = std::abs(loop.m_lengthMeters - request.m_lengthMeters) / request.m_lengthMeters;
-  double const gradeError = request.m_grade > 0 ? std::abs(loop.m_grade - request.m_grade) : 0;
+  double gradeError = 0;
+  if (request.m_grade > 0)
+  {
+    gradeError = request.m_type == routing::VehicleType::Bicycle
+                   ? GetCyclingGradeDistance(loop.m_lengthMeters, loop.m_ascentMeters, request.m_grade)
+                   : GetHikingGradeDistance(loop.m_lengthMeters, loop.m_ascentMeters, request.m_grade);
+  }
   return 2 * lengthError + 0.5 * gradeError + 1.5 * loop.m_repeatedShare;
 }
 }  // namespace
@@ -127,6 +156,10 @@ std::vector<LoopRoute> LoopGenerator::Generate(LoopRequest const & request, size
 
       LoopRoute loop;
       loop.m_waypoints = std::move(waypoints);
+      // The route has a part to each waypoint, then to the finish.
+      for (size_t subroute = 0; subroute < loop.m_waypoints.size() && subroute < route->GetSubrouteCount(); ++subroute)
+        loop.m_waypointNames.push_back(GetRoadNameAt(*route, subroute));
+      loop.m_waypointNames.resize(loop.m_waypoints.size());
       loop.m_lengthMeters = route->GetTotalDistanceMeters();
       loop.m_ascentMeters = MakeElevationProfile(*route, kProfilePoints).m_ascentMeters;
       loop.m_grade = GetGrade(request.m_type, loop.m_lengthMeters, loop.m_ascentMeters);

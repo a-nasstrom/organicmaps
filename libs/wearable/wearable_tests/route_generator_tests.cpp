@@ -1,5 +1,6 @@
 #include "testing/testing.hpp"
 
+#include "wearable/place_search.hpp"
 #include "wearable/route_builder.hpp"
 #include "wearable/route_generator.hpp"
 #include "wearable/wearable_framework.hpp"
@@ -81,8 +82,15 @@ UNIT_TEST(LoopGenerator_RealMap)
       auto const loops = generator.Generate(request, 3);
       LOG(LINFO, ("type", type, "grade", grade, "seconds", timer.ElapsedSeconds(), "loops", loops.size()));
       for (auto const & loop : loops)
+      {
+        std::vector<std::string> names;
+        for (size_t i = 0; i < loop.m_waypoints.size(); ++i)
+          names.push_back(loop.m_waypointNames[i].empty()
+                              ? "~" + GetNameNear(framework.GetDataSource(), loop.m_waypoints[i])
+                              : loop.m_waypointNames[i]);
         LOG(LINFO, ("  length", loop.m_lengthMeters, "ascent", loop.m_ascentMeters, "grade", loop.m_grade, "repeated",
-                    loop.m_repeatedShare));
+                    loop.m_repeatedShare, "points", names));
+      }
       TEST(!loops.empty(), ());
     }
   }
