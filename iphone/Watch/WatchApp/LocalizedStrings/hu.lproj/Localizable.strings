@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "A közelben";
 "downloader_downloading" = "Letöltés:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Térkép letöltése";
+
 /* Item status in downloader. */
 "downloader_retry" = "Újra";
 

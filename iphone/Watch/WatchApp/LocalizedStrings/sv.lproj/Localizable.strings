@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "Nära mig";
 "downloader_downloading" = "Ladda ner:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Ladda ner kartan";
+
 /* Item status in downloader. */
 "downloader_retry" = "Försök igen";
 

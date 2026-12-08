@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "U mojoj blizini";
 "downloader_downloading" = "Preuzimanje:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Preuzmi kartu";
+
 /* Item status in downloader. */
 "downloader_retry" = "Pokušaj ponovo";
 

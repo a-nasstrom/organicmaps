@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "मेरे पास";
 "downloader_downloading" = "डाउनलोड हो रहा है:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "नक्शा डाउनलोड करें";
+
 /* Item status in downloader. */
 "downloader_retry" = "दोबारा प्रयास करें";
 

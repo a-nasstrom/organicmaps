@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "Lângă mine";
 "downloader_downloading" = "Se descarcă:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Descarcă harta";
+
 /* Item status in downloader. */
 "downloader_retry" = "Mai încearcă";
 

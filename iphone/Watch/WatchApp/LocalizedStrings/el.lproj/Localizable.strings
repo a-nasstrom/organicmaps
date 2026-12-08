@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "Κοντά μου";
 "downloader_downloading" = "Γίνεται λήψη:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Λήψη χάρτη";
+
 /* Item status in downloader. */
 "downloader_retry" = "Επανάληψη";
 

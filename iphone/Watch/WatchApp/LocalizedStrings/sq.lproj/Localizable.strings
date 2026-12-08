@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "Pranë meje";
 "downloader_downloading" = "Duke shkarkuar:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Shkarko hartën";
+
 /* Item status in downloader. */
 "downloader_retry" = "Riprovo";
 

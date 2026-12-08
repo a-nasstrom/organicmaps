@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "Gần tôi";
 "downloader_downloading" = "Đang tải về:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Tải về bản đồ";
+
 /* Item status in downloader. */
 "downloader_retry" = "Lặp lại";
 

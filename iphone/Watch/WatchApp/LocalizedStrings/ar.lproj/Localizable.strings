@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "قريب مني";
 "downloader_downloading" = "يتم التنزيل:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "تنزيل الخريطة";
+
 /* Item status in downloader. */
 "downloader_retry" = "المحاولة مجدداً";
 

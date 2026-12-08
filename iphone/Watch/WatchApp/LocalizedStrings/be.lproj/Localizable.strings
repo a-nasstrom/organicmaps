@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "Каля мяне";
 "downloader_downloading" = "Спампоўванне:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Спампаваць мапу";
+
 /* Item status in downloader. */
 "downloader_retry" = "Паспрабаваць зноў";
 

@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "Ħdejja";
 "downloader_downloading" = "Tniżżil:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Niżżel il-mappa";
+
 /* Item status in downloader. */
 "downloader_retry" = "Erġa ’pprova";
 

@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "Возле меня";
 "downloader_downloading" = "Загружается:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Загрузить карту";
+
 /* Item status in downloader. */
 "downloader_retry" = "Повторить";
 

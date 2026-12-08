@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "ใกล้ฉัน";
 "downloader_downloading" = "กำลังดาวน์โหลด:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "ดาวน์โหลดแผนที่";
+
 /* Item status in downloader. */
 "downloader_retry" = "ทำซ้ำ";
 

@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "קרוב אלי";
 "downloader_downloading" = "מוריד:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "הורידו את המפה";
+
 /* Item status in downloader. */
 "downloader_retry" = "נסה שוב";
 

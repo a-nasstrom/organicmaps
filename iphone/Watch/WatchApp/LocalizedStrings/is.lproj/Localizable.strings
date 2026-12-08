@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "Nálægt mér";
 "downloader_downloading" = "Sæki:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Sækja kort";
+
 /* Item status in downloader. */
 "downloader_retry" = "Reyna aftur";
 

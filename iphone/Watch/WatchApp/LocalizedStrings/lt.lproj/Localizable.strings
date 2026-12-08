@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "Netoliese";
 "downloader_downloading" = "Atsiunčiama:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Atsiųsti žemėlapį";
+
 /* Item status in downloader. */
 "downloader_retry" = "Bandyti dar kartą";
 

@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "Naby my";
 "downloader_downloading" = "Laai tans af:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Laai kaart af";
+
 /* Item status in downloader. */
 "downloader_retry" = "Probeer weer";
 

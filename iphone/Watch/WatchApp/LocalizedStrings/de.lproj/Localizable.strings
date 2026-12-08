@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "In meiner Nähe";
 "downloader_downloading" = "Wird heruntergeladen:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Karte herunterladen";
+
 /* Item status in downloader. */
 "downloader_retry" = "Wiederholen";
 

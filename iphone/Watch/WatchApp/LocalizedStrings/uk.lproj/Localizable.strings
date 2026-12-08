@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "Поблизу";
 "downloader_downloading" = "Завантажується:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Завантажити мапу";
+
 /* Item status in downloader. */
 "downloader_retry" = "Повторити";
 

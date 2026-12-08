@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "내 근처";
 "downloader_downloading" = "다운로드 중:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "지도 다운로드";
+
 /* Item status in downloader. */
 "downloader_retry" = "반복";
 

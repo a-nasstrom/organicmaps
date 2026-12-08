@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "Neďaleko mňa";
 "downloader_downloading" = "Sťahovanie:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Stiahnuť mapu";
+
 /* Item status in downloader. */
 "downloader_retry" = "Zopakovať";
 

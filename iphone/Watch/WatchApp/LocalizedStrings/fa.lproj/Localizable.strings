@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "نزدیک من";
 "downloader_downloading" = "درحال دانلود:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "دانلود نقشه";
+
 /* Item status in downloader. */
 "downloader_retry" = "تلاش مجدد";
 

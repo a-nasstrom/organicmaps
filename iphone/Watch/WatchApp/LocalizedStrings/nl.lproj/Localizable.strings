@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "Bij mij in de buurt";
 "downloader_downloading" = "Aan het downloaden:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Download de kaart";
+
 /* Item status in downloader. */
 "downloader_retry" = "Probeer opnieuw";
 

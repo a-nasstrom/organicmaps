@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "Perto de mim";
 "downloader_downloading" = "A descarregar:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Descarregar mapa";
+
 /* Item status in downloader. */
 "downloader_retry" = "Repetir";
 

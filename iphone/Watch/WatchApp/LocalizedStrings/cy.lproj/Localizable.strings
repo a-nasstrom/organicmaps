@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "Gerllaw";
 "downloader_downloading" = "Wrthi'n lawrlwytho:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Lawrlwytho map";
+
 /* Item status in downloader. */
 "downloader_retry" = "Ceisio eto";
 

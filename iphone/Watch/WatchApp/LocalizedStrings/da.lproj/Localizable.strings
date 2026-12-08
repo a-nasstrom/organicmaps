@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "I nærheden";
 "downloader_downloading" = "Downloader:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Download kortet";
+
 /* Item status in downloader. */
 "downloader_retry" = "Prøv igen";
 

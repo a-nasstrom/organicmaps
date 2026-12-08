@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "Lähelläni";
 "downloader_downloading" = "Ladataan:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Lataa kartta";
+
 /* Item status in downloader. */
 "downloader_retry" = "Yritä uudelleen";
 

@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "Blisko mnie";
 "downloader_downloading" = "Pobieranie:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Pobierz mapę";
+
 /* Item status in downloader. */
 "downloader_retry" = "Powtórz";
 

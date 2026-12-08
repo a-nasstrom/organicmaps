@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "Mənə yaxın";
 "downloader_downloading" = "Endirilir:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Xəritəni yükləyin";
+
 /* Item status in downloader. */
 "downloader_retry" = "Yenidən cəhd et";
 

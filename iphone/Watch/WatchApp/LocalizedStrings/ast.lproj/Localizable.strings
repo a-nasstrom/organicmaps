@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "Near me";
 "downloader_downloading" = "Baxando:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Baxar mapa";
+
 /* Item status in downloader. */
 "downloader_retry" = "Retry";
 

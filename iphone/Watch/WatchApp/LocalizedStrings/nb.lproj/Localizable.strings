@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "I nærheten";
 "downloader_downloading" = "Laster ned:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Last ned kartet";
+
 /* Item status in downloader. */
 "downloader_retry" = "Gjenta";
 

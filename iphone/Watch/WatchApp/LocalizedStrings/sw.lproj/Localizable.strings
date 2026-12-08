@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "Karibu nami";
 "downloader_downloading" = "Inapakia:";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "Pakua ramani";
+
 /* Item status in downloader. */
 "downloader_retry" = "Jaribu tena";
 

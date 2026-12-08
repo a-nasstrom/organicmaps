@@ -68,6 +68,9 @@
 "downloader_near_me_subtitle" = "現在地付近";
 "downloader_downloading" = "ダウンロード中：";
 
+/* Context menu item for downloader. */
+"downloader_download_map" = "地図をダウンロード";
+
 /* Item status in downloader. */
 "downloader_retry" = "再試行";
 
