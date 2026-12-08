@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		8C724DEF7AC06F2572649879 /* workout_analysis.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 50E01111E1A673F9EF144003 /* workout_analysis.cpp */; };
 		961740AC814E730477484EFF /* transit_colors.txt in Resources */ = {isa = PBXBuildFile; fileRef = 37BE4E2B2EBD6954175B5F1C /* transit_colors.txt */; };
 		20749A1E61E0F0B03368A450 /* subway_layer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 001DA7EE4B69ECEAC143D2DC /* subway_layer.cpp */; };
 		5596C32902900584DF3ACFB2 /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0495E920755F063067816470 /* Images.xcassets */; };
@@ -448,6 +449,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		4AE5B69B152B91DA0BC72B24 /* workout_analysis.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = workout_analysis.hpp; path = ../../libs/wearable/workout_analysis.hpp; sourceTree = "<group>"; };
+		50E01111E1A673F9EF144003 /* workout_analysis.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = workout_analysis.cpp; path = ../../libs/wearable/workout_analysis.cpp; sourceTree = "<group>"; };
 		37BE4E2B2EBD6954175B5F1C /* transit_colors.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = transit_colors.txt; path = ../../data/transit_colors.txt; sourceTree = "<group>"; };
 		FD63D7AC42DA4E1CA0ED5C65 /* subway_layer.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = subway_layer.hpp; path = ../../libs/wearable/subway_layer.hpp; sourceTree = "<group>"; };
 		001DA7EE4B69ECEAC143D2DC /* subway_layer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = subway_layer.cpp; path = ../../libs/wearable/subway_layer.cpp; sourceTree = "<group>"; };
@@ -850,7 +853,9 @@
 				94186E51DFB26BFA9E3F5175 /* place_search.cpp */,
 				0FAB48A74195C9CE88C7ADDD /* power_policy.cpp */,
 				292754263EABDA1F8BED1DBE /* workout_energy.cpp */,
+				50E01111E1A673F9EF144003 /* workout_analysis.cpp */,
 				FA3F6E69BE125C092FC3A1E3 /* workout_energy.hpp */,
+				4AE5B69B152B91DA0BC72B24 /* workout_analysis.hpp */,
 				B10864BBBAB26EEA667632BE /* ui2oh.cpp */,
 				907E54A5745803F25CB2712A /* opening_hours_ui.cpp */,
 				BEA959013B4383995597D176 /* loader.cpp */,
@@ -1544,6 +1549,7 @@
 				B5E3ACE2E249774694E25259 /* place_search.cpp in Sources */,
 				7415B0C3928507E4CDD96532 /* power_policy.cpp in Sources */,
 				50ECE37C7D19B8A1979BA2CD /* workout_energy.cpp in Sources */,
+				8C724DEF7AC06F2572649879 /* workout_analysis.cpp in Sources */,
 				38498069F294DA52F2581563 /* ui2oh.cpp in Sources */,
 				5928095C277EA170EBFBFD33 /* opening_hours_ui.cpp in Sources */,
 				F00E58DB67CCC03812A86E98 /* loader.cpp in Sources */,

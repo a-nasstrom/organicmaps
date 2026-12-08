@@ -69,28 +69,14 @@ struct WorkoutSummary: Codable, Identifiable {
     return (Int(ascent.rounded()), Int(descent.rounded()))
   }
 
-  /// The time of each whole kilometer or mile and of the rest, as the Fitness app's splits.
-  func splits(unitMeters: Double) -> [(distance: Double, duration: TimeInterval)] {
-    guard unitMeters > 0, let last = samples.last, last.distance > 0 else { return [] }
-    var result: [(Double, TimeInterval)] = []
-    var previousTime = 0.0
-    var previousDistance = 0.0
-    var mark = unitMeters
-    for (from, to) in zip(samples, samples.dropFirst()) {
-      while to.distance >= mark, to.distance > from.distance {
-        let t = from.time + (to.time - from.time) * (mark - from.distance) / (to.distance - from.distance)
-        result.append((unitMeters, t - previousTime))
-        previousTime = t
-        previousDistance = mark
-        mark += unitMeters
-      }
-    }
-    // The rest, when it is not a few steps.
-    let rest = last.distance - previousDistance
-    if rest > unitMeters * 0.05 {
-      result.append((rest, last.time - previousTime))
-    }
-    return result
+  /// The zones, the way up and down, the lowest and highest points, the splits of the unit and the fastest
+  /// speed (WatchWorkoutAnalysis).
+  func analysis(unitMeters: Double, maxHeartRate: Double) -> WatchWorkoutAnalysis {
+    WatchWorkoutAnalysis(times: samples.map { NSNumber(value: $0.time) },
+                         distances: samples.map { NSNumber(value: $0.distance) },
+                         altitudes: samples.map { NSNumber(value: $0.altitude ?? .nan) },
+                         heartRates: samples.map { NSNumber(value: $0.heartRate ?? 0) },
+                         unitMeters: unitMeters, maxHeartRate: maxHeartRate)
   }
 
   /// Meters per second over the last half minute at each sample: GPS speeds are noisy.
@@ -361,11 +347,16 @@ struct WorkoutSummaryScreen: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var library: WatchLibrary
   @EnvironmentObject private var navigator: Navigator
+  @EnvironmentObject private var workout: WorkoutSession
   @State private var isSaved = false
   @State private var isDeleting = false
 
   var body: some View {
     let isPedestrian = summary.type == .pedestrian
+    let unitMeters = MapModel.isImperial ? 1609.344 : 1000
+    // The zones need the age, as the watch's own workouts do.
+    let maxHeartRate = workout.profile.ageYears.map { WatchWorkoutAnalysis.maxHeartRate(age: $0) } ?? 0
+    let analysis = summary.analysis(unitMeters: unitMeters, maxHeartRate: maxHeartRate)
     List {
       Section {
         VStack(alignment: .leading, spacing: 4) {
@@ -404,15 +395,48 @@ struct WorkoutSummaryScreen: View {
             value(L("elevation_profile_ascent"), .green, summary.ascentMeters.map(Measurement.altitude) ?? "–")
             value(L("elevation_profile_descent"), .green, summary.descentMeters.map(Measurement.altitude) ?? "–")
           }
+          if let low = analysis.minAltitude, let high = analysis.maxAltitude {
+            GridRow {
+              value(L("elevation_profile_min_elevation"), .green, Measurement.altitude(low.intValue))
+              value(L("elevation_profile_max_elevation"), .green, Measurement.altitude(high.intValue))
+            }
+          }
+          // How much of the way went up and down, the rest flat, as Samsung Health's slopes.
+          if analysis.uphillMeters + analysis.downhillMeters > 0 {
+            GridRow {
+              value(L("watch_uphill"), .mint, WatchDistance(value: analysis.uphillMeters, unit: .meters).formatted)
+              value(L("watch_downhill"), .mint, WatchDistance(value: analysis.downhillMeters, unit: .meters).formatted)
+            }
+          }
           GridRow {
             value(L("watch_steps"), .orange, summary.steps.map { $0.formatted() } ?? "–")
             value(L("watch_active_energy"), .pink, summary.energyKcal.map(Measurement.energy) ?? "–")
+          }
+          GridRow {
+            if isPedestrian {
+              value(L("watch_cadence"), .orange, cadence.map { "\($0)" } ?? "–")
+              value(L("watch_best_pace"), .cyan, analysis.maxSpeed > 0
+                ? Self.pace(distance: analysis.maxSpeed * 60, duration: 60) ?? "–" : "–")
+            } else {
+              value(L("watch_max_speed"), .cyan, analysis.maxSpeed > 0 ? Measurement.speed(analysis.maxSpeed) : "–")
+            }
+          }
+          if let vo2Max = workout.profile.vo2Max {
+            GridRow {
+              value(L("watch_vo2max"), .mint, vo2Max.formatted(.number.precision(.fractionLength(1))))
+            }
           }
         }
       }
       if summary.samples.contains(where: { $0.heartRate != nil }) {
         Section(L("watch_heart_rate")) {
           heartRateChart
+        }
+      }
+      let zones = analysis.zoneSeconds.map(\.doubleValue)
+      if zones.contains(where: { $0 > 0 }) {
+        Section(L("watch_heart_rate_zones")) {
+          HeartRateZones(seconds: zones, maxHeartRate: maxHeartRate)
         }
       }
       if summary.speeds.count > 1 {
@@ -425,23 +449,33 @@ struct WorkoutSummaryScreen: View {
           elevationChart
         }
       }
-      let splits = summary.splits(unitMeters: MapModel.isImperial ? 1609.344 : 1000)
+      let splits = analysis.splits
       if !splits.isEmpty {
         Section(L("watch_splits")) {
           ForEach(Array(splits.enumerated()), id: \.offset) { index, split in
-            HStack {
-              Text(index + 1 == splits.count && split.distance < (MapModel.isImperial ? 1609 : 999)
-                ? WatchDistance(value: split.distance, unit: .meters).formatted : "\(index + 1)")
-                .foregroundStyle(.secondary)
-              Spacer()
-              Text(Duration.seconds(split.duration).formatted(.time(pattern: split.duration >= 3600
+            HStack(spacing: 6) {
+              Text(index + 1 == splits.count && split.meters < unitMeters * 0.999
+                ? WatchDistance(value: split.meters, unit: .meters).formatted : "\(index + 1)")
+                .foregroundStyle(split.isFastest ? .orange : .secondary)
+              Spacer(minLength: 0)
+              Text(Duration.seconds(split.seconds).formatted(.time(pattern: split.seconds >= 3600
                   ? .hourMinuteSecond : .minuteSecond)))
                 .monospacedDigit()
-              Text(isPedestrian ? Self.pace(distance: split.distance, duration: split.duration) ?? ""
-                : Measurement.speed(split.distance / max(split.duration, 1)))
-                .font(.caption2)
-                .foregroundStyle(.cyan)
-                .frame(minWidth: 56, alignment: .trailing)
+                .foregroundStyle(split.isFastest ? .orange : .primary)
+              // A whole kilometer's time is its pace: the pace only of the rest, the speed of a ride.
+              if !isPedestrian || split.meters < unitMeters * 0.999 {
+                Text(isPedestrian ? Self.pace(distance: split.meters, duration: split.seconds) ?? ""
+                  : Measurement.speed(split.meters / max(split.seconds, 1)))
+                  .font(.caption2)
+                  .foregroundStyle(split.isFastest ? .orange : .cyan)
+                  .frame(minWidth: 52, alignment: .trailing)
+              }
+              if let rate = split.averageHeartRate {
+                Text("\(rate.intValue)")
+                  .font(.caption2)
+                  .foregroundStyle(.red)
+                  .frame(minWidth: 22, alignment: .trailing)
+              }
             }
             .font(.footnote)
             .lineLimit(1)
@@ -592,6 +626,12 @@ struct WorkoutSummaryScreen: View {
     }
   }
 
+  /// Steps a minute over the whole workout, as the fitness apps' average cadence.
+  private var cadence: Int? {
+    guard let steps = summary.steps, steps > 0, summary.duration > 60 else { return nil }
+    return Int((Double(steps) / (summary.duration / 60)).rounded())
+  }
+
   private func value(_ title: String, _ color: Color, _ text: String) -> some View {
     VStack(alignment: .leading, spacing: 0) {
       Text(title)
@@ -616,5 +656,45 @@ struct WorkoutSummaryScreen: View {
     formatter.unitStyle = .short
     let symbol = formatter.string(from: imperial ? UnitLength.miles : UnitLength.kilometers)
     return String(format: "%d:%02d /%@", seconds / 60, seconds % 60, symbol)
+  }
+}
+
+/// The time in each heart rate zone, the hardest on top as the fitness apps show them: the zone, its beats
+/// a minute by the maximum, a bar of its share and its minutes.
+struct HeartRateZones: View {
+  let seconds: [Double]
+  let maxHeartRate: Double
+
+  private static let colors: [Color] = [.blue, .green, .yellow, .orange, .red]
+
+  var body: some View {
+    let bounds = WatchWorkoutAnalysis.zoneBounds.map(\.doubleValue)
+    let longest = max(seconds.max() ?? 1, 1)
+    VStack(spacing: 4) {
+      ForEach((0 ..< seconds.count).reversed(), id: \.self) { zone in
+        HStack(spacing: 6) {
+          Text("\(zone + 1)")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Self.colors[zone])
+            .frame(width: 12)
+          VStack(alignment: .leading, spacing: 1) {
+            // The zones meet: each up to a beat below the next one's start.
+            Text("\(Int((bounds[zone] * maxHeartRate).rounded()))–\(Int((bounds[zone + 1] * maxHeartRate).rounded()) - (zone + 1 < seconds.count ? 1 : 0))")
+              .font(.caption2)
+              .foregroundStyle(.secondary)
+            GeometryReader { geometry in
+              Capsule()
+                .fill(Self.colors[zone])
+                .frame(width: max(geometry.size.width * seconds[zone] / longest, seconds[zone] > 0 ? 4 : 0))
+            }
+            .frame(height: 5)
+          }
+          Text(Duration.seconds(seconds[zone]).formatted(.time(pattern: seconds[zone] >= 3600
+              ? .hourMinuteSecond : .minuteSecond)))
+            .font(.caption2.monospacedDigit())
+            .frame(minWidth: 40, alignment: .trailing)
+        }
+      }
+    }
   }
 }

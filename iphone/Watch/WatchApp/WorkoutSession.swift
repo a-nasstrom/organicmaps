@@ -18,6 +18,8 @@ struct BodyProfile: Equatable {
   var weightKg: Double?
   var ageYears: Double?
   var sex = WatchSex.unknown
+  /// The latest the watch estimated on outdoor walks and runs, in ml/(kg·min).
+  var vo2Max: Double?
 }
 
 /// Navigation on the watch runs as a workout, as the watch's own navigation apps do: watchOS keeps the
@@ -41,6 +43,8 @@ final class WorkoutSession: NSObject, ObservableObject {
     HKQuantityType(.stepCount), HKQuantityType(.activeEnergyBurned),
     // The body, for the energy estimated when it is not measured.
     HKQuantityType(.bodyMass), HKCharacteristicType(.dateOfBirth), HKCharacteristicType(.biologicalSex),
+    // The cardio fitness shown in the summaries.
+    HKQuantityType(.vo2Max),
   ]
 
   var isRunning: Bool { session != nil }
@@ -108,6 +112,15 @@ final class WorkoutSession: NSObject, ObservableObject {
   }
 
   /// What Health allows to read of the user's body.
+  override init() {
+    super.init()
+    // The summaries tell the zones by the age and the cardio fitness also without a workout running; nothing
+    // is read before Health allows it.
+    if HKHealthStore.isHealthDataAvailable() {
+      loadProfile()
+    }
+  }
+
   private func loadProfile() {
     var profile = BodyProfile()
     if let birth = try? store.dateOfBirthComponents(), let date = Calendar.current.date(from: birth) {
@@ -126,6 +139,14 @@ final class WorkoutSession: NSObject, ObservableObject {
       Task { @MainActor in self.profile.weightKg = kilograms }
     }
     store.execute(query)
+    let vo2Max = HKSampleQuery(sampleType: HKQuantityType(.vo2Max), predicate: nil, limit: 1,
+                               sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierEndDate,
+                                                                  ascending: false)]) { _, samples, _ in
+      let unit = HKUnit.literUnit(with: .milli).unitDivided(by: HKUnit.gramUnit(with: .kilo).unitMultiplied(by: .minute()))
+      let value = (samples?.first as? HKQuantitySample)?.quantity.doubleValue(for: unit)
+      Task { @MainActor in self.profile.vo2Max = value }
+    }
+    store.execute(vo2Max)
   }
 
   private func update(from builder: HKLiveWorkoutBuilder, types: Set<HKSampleType>) {

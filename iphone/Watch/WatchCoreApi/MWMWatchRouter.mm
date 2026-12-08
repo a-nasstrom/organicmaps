@@ -7,6 +7,7 @@
 #include "wearable/route_builder.hpp"
 #include "wearable/route_follower.hpp"
 #include "wearable/route_generator.hpp"
+#include "wearable/workout_analysis.hpp"
 #include "wearable/workout_energy.hpp"
 
 #include "routing/routing_options.hpp"
@@ -592,6 +593,88 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   }
   auto const kcal = WorkoutEnergy::GetActiveKcal(activity, {weightKg, ageYears, coreSex}, segments);
   return kcal ? @(*kcal) : nil;
+}
+
+@end
+
+@implementation MWMWatchSplit
+
+- (instancetype)initWithSplit:(wearable::workout_analysis::Split const &)split isFastest:(BOOL)isFastest
+{
+  self = [super init];
+  if (self)
+  {
+    _meters = split.m_meters;
+    _seconds = split.m_seconds;
+    if (split.m_averageHeartRate)
+      _averageHeartRate = @(*split.m_averageHeartRate);
+    _isFastest = isFastest;
+  }
+  return self;
+}
+
+@end
+
+@implementation MWMWatchWorkoutAnalysis
+
++ (double)maxHeartRateForAge:(double)ageYears
+{
+  return wearable::workout_analysis::GetMaxHeartRate(ageYears);
+}
+
++ (NSArray<NSNumber *> *)zoneBounds
+{
+  NSMutableArray<NSNumber *> * bounds = [NSMutableArray array];
+  for (double const bound : wearable::workout_analysis::kZoneBounds)
+    [bounds addObject:@(bound)];
+  return bounds;
+}
+
+- (instancetype)initWithTimes:(NSArray<NSNumber *> *)times
+                    distances:(NSArray<NSNumber *> *)distances
+                    altitudes:(NSArray<NSNumber *> *)altitudes
+                   heartRates:(NSArray<NSNumber *> *)heartRates
+                   unitMeters:(double)unitMeters
+                 maxHeartRate:(double)maxHeartRate
+{
+  self = [super init];
+  if (!self)
+    return nil;
+  namespace analysis = wearable::workout_analysis;
+  NSUInteger const count = std::min({times.count, distances.count, altitudes.count, heartRates.count});
+  std::vector<wearable::WorkoutPoint> points;
+  points.reserve(count);
+  for (NSUInteger i = 0; i < count; ++i)
+  {
+    wearable::WorkoutPoint point{times[i].doubleValue, distances[i].doubleValue, {}, {}};
+    if (double const altitude = altitudes[i].doubleValue; !std::isnan(altitude))
+      point.m_altitude = altitude;
+    if (double const rate = heartRates[i].doubleValue; rate > 0)
+      point.m_heartRate = rate;
+    points.push_back(point);
+  }
+
+  NSMutableArray<NSNumber *> * zones = [NSMutableArray array];
+  for (double const seconds : analysis::GetZoneSeconds(points, maxHeartRate))
+    [zones addObject:@(seconds)];
+  _zoneSeconds = zones;
+
+  auto const terrain = analysis::GetTerrain(points);
+  _uphillMeters = terrain.m_uphillMeters;
+  _downhillMeters = terrain.m_downhillMeters;
+  if (terrain.m_minAltitude)
+    _minAltitude = @(*terrain.m_minAltitude);
+  if (terrain.m_maxAltitude)
+    _maxAltitude = @(*terrain.m_maxAltitude);
+  _maxSpeed = analysis::GetMaxSpeed(points);
+
+  auto const splits = analysis::GetSplits(points, unitMeters);
+  auto const fastest = analysis::GetFastestSplit(splits, unitMeters);
+  NSMutableArray<MWMWatchSplit *> * result = [NSMutableArray arrayWithCapacity:splits.size()];
+  for (size_t i = 0; i < splits.size(); ++i)
+    [result addObject:[[MWMWatchSplit alloc] initWithSplit:splits[i] isFastest:fastest == i]];
+  _splits = result;
+  return self;
 }
 
 @end

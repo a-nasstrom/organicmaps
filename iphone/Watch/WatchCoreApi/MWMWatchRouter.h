@@ -233,4 +233,46 @@ NS_SWIFT_NAME(WatchEnergy)
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
+/// A kilometer or a mile of a workout, or the rest of it.
+NS_SWIFT_NAME(WatchSplit)
+@interface MWMWatchSplit : NSObject
+@property(nonatomic, readonly) double meters;
+@property(nonatomic, readonly) double seconds;
+/// Nil when the heart rate was not measured.
+@property(nonatomic, readonly, nullable) NSNumber * averageHeartRate;
+/// The fastest whole split, as the fitness apps mark it.
+@property(nonatomic, readonly) BOOL isFastest;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+/// What a workout's summary tells beyond its totals (wearable::workout_analysis): the time in the heart rate
+/// zones, the way up, down and flat, the lowest and highest points, the splits and the fastest speed.
+NS_SWIFT_NAME(WatchWorkoutAnalysis)
+@interface MWMWatchWorkoutAnalysis : NSObject
+/// The age-predicted maximum heart rate (Tanaka et al. 2001).
++ (double)maxHeartRateForAge:(double)ageYears NS_SWIFT_NAME(maxHeartRate(age:));
+/// The lower bound of each of the five zones and the maximum, as shares of the maximum heart rate.
+@property(class, nonatomic, readonly) NSArray<NSNumber *> * zoneBounds;
+
+/// From the samples as for MWMWatchEnergy; the splits of `unitMeters`, the zones by `maxHeartRate` (0 for
+/// none).
+- (instancetype)initWithTimes:(NSArray<NSNumber *> *)times
+                    distances:(NSArray<NSNumber *> *)distances
+                    altitudes:(NSArray<NSNumber *> *)altitudes
+                   heartRates:(NSArray<NSNumber *> *)heartRates
+                   unitMeters:(double)unitMeters
+                 maxHeartRate:(double)maxHeartRate NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+
+/// Seconds in each of the five zones; all 0 without the heart rate or its maximum.
+@property(nonatomic, readonly) NSArray<NSNumber *> * zoneSeconds;
+@property(nonatomic, readonly) double uphillMeters;
+@property(nonatomic, readonly) double downhillMeters;
+@property(nonatomic, readonly, nullable) NSNumber * minAltitude;
+@property(nonatomic, readonly, nullable) NSNumber * maxAltitude;
+/// Meters per second over the fastest half minute.
+@property(nonatomic, readonly) double maxSpeed;
+@property(nonatomic, readonly) NSArray<MWMWatchSplit *> * splits;
+@end
+
 NS_ASSUME_NONNULL_END
