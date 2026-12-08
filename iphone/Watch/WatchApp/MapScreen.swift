@@ -19,7 +19,6 @@ struct RootScreen: View {
           case .collection(let id): CollectionScreen(id: id)
           case .bookmark(let id, let index): BookmarkScreen(collectionId: id, index: index)
           case .track(let id, let index): TrackScreen(collectionId: id, index: index)
-          case .phoneBookmarks: PhoneBookmarksScreen()
           case .trails: TrailsScreen()
           case .download(let id): DownloadScreen(parentId: id)
           case .trail(let index): TrailScreen(index: index)
@@ -31,7 +30,7 @@ struct RootScreen: View {
           case .layers: LayersScreen()
           case .settings: SettingsScreen()
           case .routeOptions: RouteOptionsScreen()
-          case .importTracks: PhoneBookmarksScreen(isImport: true)
+          case .importTracks: PhoneBookmarksScreen()
           }
         }
     }

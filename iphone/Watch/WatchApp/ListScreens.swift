@@ -492,53 +492,77 @@ struct PhoneMapsScreen: View {
   }
 }
 
+/// As the phone's bookmarks and tracks: the lists, each shown or hidden on the map with its eye, then importing
+/// more of them.
 struct BookmarksScreen: View {
+  @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var library: WatchLibrary
-  /// A list to delete by a swipe, asked first as the phone asks.
-  @State private var deleting: WatchLibrary.Collection?
 
   var body: some View {
     List {
       if !library.collections.isEmpty {
-        Section(L("watch_on_watch")) {
+        Section(L("bookmark_lists")) {
+          let allHidden = !library.collections.contains { $0.isVisible }
+          Button(L(allHidden ? "bookmark_lists_show_all" : "bookmark_lists_hide_all")) {
+            library.setAllVisible(allHidden)
+          }
           ForEach(library.collections) { collection in
-            NavigationLink(value: Screen.collection(collection.id)) {
-              HStack {
-                Image(systemName: collection.isVisible ? "eye" : "eye.slash")
-                  .foregroundStyle(.secondary)
-                Text(collection.bookmarks.name)
+            // The swipe and its button are enough, as the phone's swipe: not asked again.
+            row(collection)
+              .swipeActions {
+                Button(role: .destructive) {
+                  library.remove(collection: collection.id)
+                } label: {
+                  Label(L("delete"), systemImage: "trash")
+                }
               }
-            }
-            .swipeActions {
-              Button(role: .destructive) {
-                deleting = collection
-              } label: {
-                Label(L("delete"), systemImage: "trash")
-              }
-            }
           }
         }
       }
       Section {
-        NavigationLink(value: Screen.phoneBookmarks) {
-          Label(L("watch_from_iphone"), systemImage: "iphone")
+        NavigationLink(value: Screen.importTracks) {
+          Label(L("bookmarks_import"), systemImage: "square.and.arrow.down")
         }
       }
     }
     .navigationTitle(L("bookmarks_and_tracks"))
-    .confirmationDialog(deleting?.bookmarks.name ?? "", isPresented: Binding(get: { deleting != nil },
-                                                                             set: {
-                                                                               if !$0 {
-                                                                                 deleting = nil
-                                                                               }
-                                                                             }),
-                        titleVisibility: .visible) {
-      Button(L("delete"), role: .destructive) {
-        if let deleting {
-          library.remove(collection: deleting.id)
-        }
+  }
+
+  /// The eye shows or hides the list on the map, the rest of the row opens it; as on the phone.
+  private func row(_ collection: WatchLibrary.Collection) -> some View {
+    HStack(spacing: 6) {
+      Button {
+        library.setVisible(!collection.isVisible, collection: collection.id)
+      } label: {
+        Image(systemName: collection.isVisible ? "eye" : "eye.slash")
+          .foregroundStyle(collection.isVisible ? .primary : .secondary)
+          .frame(width: 28, height: 36)
+          .contentShape(Rectangle())
       }
-      Button(L("cancel"), role: .cancel) {}
+      // A row with several buttons needs a style, or a tap triggers all of them.
+      .buttonStyle(.plain)
+      Button {
+        app.path.append(Screen.collection(collection.id))
+      } label: {
+        HStack {
+          VStack(alignment: .leading, spacing: 1) {
+            Text(collection.bookmarks.name)
+              .lineLimit(2)
+            HStack {
+              Label("\(collection.bookmarks.bookmarks.count)", systemImage: "bookmark")
+              Label("\(collection.bookmarks.tracks.count)", systemImage: "scribble")
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+          }
+          Spacer(minLength: 0)
+          Image(systemName: "chevron.right")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+        }
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
     }
   }
 }
@@ -548,8 +572,6 @@ struct CollectionScreen: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var library: WatchLibrary
   @State private var isAskingDelete = false
-  /// A track to delete by a swipe, asked first as the phone asks.
-  @State private var deletingTrack: Int?
 
   var body: some View {
     if let collection = library.collections.first(where: { $0.id == id }) {
@@ -594,7 +616,7 @@ struct CollectionScreen: View {
               }
               .swipeActions {
                 Button(role: .destructive) {
-                  deletingTrack = index
+                  library.removeTrack(at: index, collection: id)
                 } label: {
                   Label(L("delete"), systemImage: "trash")
                 }
@@ -602,30 +624,16 @@ struct CollectionScreen: View {
             }
           }
         }
-        Button(L("delete"), role: .destructive) {
+        Button(L("delete_list"), role: .destructive) {
           isAskingDelete = true
         }
       }
       .navigationTitle(bookmarks.name)
-      // A whole list goes: asked first, as the phone asks.
+      // A whole list by a single tap: asked first, as a button so near the others is easy to hit.
       .confirmationDialog(bookmarks.name, isPresented: $isAskingDelete, titleVisibility: .visible) {
-        Button(L("delete"), role: .destructive) {
+        Button(L("delete_list"), role: .destructive) {
           app.path.removeLast()
           library.remove(collection: id)
-        }
-        Button(L("cancel"), role: .cancel) {}
-      }
-      .confirmationDialog(L("placepage_delete_track_confirmation_alert_message"),
-                          isPresented: Binding(get: { deletingTrack != nil }, set: {
-                            if !$0 {
-                              deletingTrack = nil
-                            }
-                          }),
-                          titleVisibility: .visible) {
-        Button(L("delete"), role: .destructive) {
-          if let deletingTrack {
-            library.removeTrack(at: deletingTrack, collection: id)
-          }
         }
         Button(L("cancel"), role: .cancel) {}
       }
@@ -765,15 +773,14 @@ extension WatchBookmarks.Track {
   }
 }
 
+/// The phone's lists to import, as GPX and KML files opened on the phone come to the watch.
 struct PhoneBookmarksScreen: View {
-  /// Opened to import tracks: how files get to the watch.
-  var isImport = false
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var phone: PhoneLink
   @EnvironmentObject private var library: WatchLibrary
 
   var body: some View {
-    PhoneList(hint: isImport ? L("watch_import_hint") : nil, load: { try await phone.listBookmarkCategories() }) {
+    PhoneList(hint: L("watch_import_hint"), load: { try await phone.listBookmarkCategories() }) {
       category in
       Button {
         Task { await app.perform { try await app.requestCollection(category.id) } }
@@ -793,7 +800,7 @@ struct PhoneBookmarksScreen: View {
         }
       }
     }
-    .navigationTitle(L(isImport ? "bookmarks_import" : "watch_from_iphone"))
+    .navigationTitle(L("bookmarks_import"))
   }
 
   private func status(of category: WatchBookmarkCategory) -> StatusIcon.Status {

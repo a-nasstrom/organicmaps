@@ -118,6 +118,13 @@ final class WatchLibrary: ObservableObject {
     UserDefaults.standard.set(hidden, forKey: Constants.hiddenCollectionsKey)
   }
 
+  /// As the phone's "Show all" and "Hide all" of the lists.
+  func setAllVisible(_ visible: Bool) {
+    for collection in collections {
+      setVisible(visible, collection: collection.id)
+    }
+  }
+
   /// Bookmarks and tracks saved on the watch, as the phone's default list.
   static let myPlacesId: UInt64 = 0x4F4D_5741_5443_4800
 

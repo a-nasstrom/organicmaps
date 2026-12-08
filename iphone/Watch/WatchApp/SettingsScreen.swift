@@ -27,9 +27,6 @@ struct SettingsScreen: View {
             }
           }
         }
-        NavigationLink(value: Screen.importTracks) {
-          Label(L("bookmarks_import"), systemImage: "square.and.arrow.down")
-        }
       }
       Section(L("general_settings")) {
         Picker(L("pref_appearance_title"), selection: $model.appearance) {

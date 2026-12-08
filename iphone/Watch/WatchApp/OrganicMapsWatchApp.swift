@@ -73,7 +73,6 @@ enum Screen: Hashable {
   /// A bookmark or a track by its index in the collection.
   case bookmark(UInt64, Int)
   case track(UInt64, Int)
-  case phoneBookmarks
   case trails
   /// Maps to download from the servers; a group of them, or the root for nil.
   case download(String?)

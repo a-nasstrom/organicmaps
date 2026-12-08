@@ -23938,7 +23938,7 @@ zh-Hans = 请输入正确的名称
 zh-Hant = 請輸入正確的名稱
 
 [bookmark_lists]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Lists
 af = Lyste
 ar = قوائم
@@ -23995,7 +23995,7 @@ zh-Hant = 列表
 
 [bookmark_lists_hide_all]
 comment = Do not display all bookmark lists on the map
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Hide all
 af = Versteek alles
 ar = إخفاء الكل
@@ -24050,7 +24050,7 @@ zh-Hans = 全部隐藏
 zh-Hant = 全部隱藏
 
 [bookmark_lists_show_all]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Show all
 af = Toon alles
 ar = إظهار الكل
@@ -26503,7 +26503,7 @@ zh-Hans = 导出为 GeoJSON
 zh-Hant = 導出為 GeoJSON
 
 [delete_list]
-tags = android-app,apple-maps
+tags = android-app,apple-maps,apple-watch
 en = Delete list
 af = Skrap lys
 ar = حذف القائمة
