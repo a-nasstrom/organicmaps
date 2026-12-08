@@ -80,4 +80,15 @@ UNIT_TEST(ElevationProfile_DistanceAlong)
   // Beyond the end.
   TEST_ALMOST_EQUAL_ABS(GetDistanceAlong(line, line[2].GetPoint() + m2::PointD(0.01, 0)), step * 2, 1.0, ());
 }
+UNIT_TEST(ElevationProfile_HikingDifficulty)
+{
+  // NPS Shenandoah: sqrt(2 * gain ft * miles). 9.6 km and 211 m: 692 ft, 5.97 mi, about 91.
+  TEST_ALMOST_EQUAL_ABS(GetHikingDifficultyRating(9600, 211), 90.9, 0.1, ());
+  TEST_EQUAL(GetHikingDifficulty(9600, 211), HikingDifficulty::Moderate, ());
+  // A level walk is the easiest whatever its length; 37 km and 1170 m is very strenuous.
+  TEST_EQUAL(GetHikingDifficulty(20000, 0), HikingDifficulty::Easy, ());
+  TEST_EQUAL(GetHikingDifficulty(3000, 100), HikingDifficulty::Easy, ());
+  TEST_EQUAL(GetHikingDifficulty(37300, 1170), HikingDifficulty::Hard, ());
+}
+
 }  // namespace elevation_profile_tests

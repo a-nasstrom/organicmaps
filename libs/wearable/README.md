@@ -19,7 +19,8 @@ the Wikipedia texts of `descriptions`. Never on `map` or `drape`.
 - `workout_energy.*`: the active energy of a workout the watch does not measure, by published
   equations (Keytel et al. 2005 by the heart rate, ACSM for walking and running, the Compendium of
   Physical Activities for cycling).
-- `elevation_profile.*`: the elevation chart of a route or a trail with its ascent and descent.
+- `elevation_profile.*`: the elevation chart of a route or a trail with its ascent and descent, and how hard
+  a hike is by the U.S. National Park Service's hiking difficulty rating.
 - `maps_catalog.*`: maps the watch downloads by itself: countries tree, names, hashes, servers, and
   the terrain blocks of each map (`twm_grid.json`).
 - `wearable_tests/`: unit tests.

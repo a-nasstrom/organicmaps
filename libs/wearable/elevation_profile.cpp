@@ -131,4 +131,32 @@ double GetDistanceAlong(std::vector<geometry::PointWithAltitude> const & line, m
   }
   return result;
 }
+double GetHikingDifficultyRating(double lengthMeters, double ascentMeters)
+{
+  double constexpr kFeetPerMeter = 3.28084;
+  double constexpr kMetersPerMile = 1609.344;
+  return std::sqrt(2 * std::max(ascentMeters, 0.0) * kFeetPerMeter * std::max(lengthMeters, 0.0) / kMetersPerMile);
+}
+
+HikingDifficulty GetHikingDifficulty(double lengthMeters, double ascentMeters)
+{
+  double const rating = GetHikingDifficultyRating(lengthMeters, ascentMeters);
+  if (rating < 50)
+    return HikingDifficulty::Easy;
+  if (rating < 150)
+    return HikingDifficulty::Moderate;
+  return HikingDifficulty::Hard;
+}
+
+std::string DebugPrint(HikingDifficulty difficulty)
+{
+  switch (difficulty)
+  {
+  case HikingDifficulty::Easy: return "Easy";
+  case HikingDifficulty::Moderate: return "Moderate";
+  case HikingDifficulty::Hard: return "Hard";
+  }
+  UNREACHABLE();
+}
+
 }  // namespace wearable
