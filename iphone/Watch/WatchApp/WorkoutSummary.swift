@@ -452,35 +452,7 @@ struct WorkoutSummaryScreen: View {
       let splits = analysis.splits
       if !splits.isEmpty {
         Section(L("watch_splits")) {
-          ForEach(Array(splits.enumerated()), id: \.offset) { index, split in
-            HStack(spacing: 6) {
-              Text(index + 1 == splits.count && split.meters < unitMeters * 0.999
-                ? WatchDistance(value: split.meters, unit: .meters).formatted : "\(index + 1)")
-                .foregroundStyle(split.isFastest ? .orange : .secondary)
-              Spacer(minLength: 0)
-              Text(Duration.seconds(split.seconds).formatted(.time(pattern: split.seconds >= 3600
-                  ? .hourMinuteSecond : .minuteSecond)))
-                .monospacedDigit()
-                .foregroundStyle(split.isFastest ? .orange : .primary)
-              // A whole kilometer's time is its pace: the pace only of the rest, the speed of a ride.
-              if !isPedestrian || split.meters < unitMeters * 0.999 {
-                Text(isPedestrian ? Self.pace(distance: split.meters, duration: split.seconds) ?? ""
-                  : Measurement.speed(split.meters / max(split.seconds, 1)))
-                  .font(.caption2)
-                  .foregroundStyle(split.isFastest ? .orange : .cyan)
-                  .frame(minWidth: 52, alignment: .trailing)
-              }
-              if let rate = split.averageHeartRate {
-                Text("\(rate.intValue)")
-                  .font(.caption2)
-                  .foregroundStyle(.red)
-                  .frame(minWidth: 22, alignment: .trailing)
-              }
-            }
-            .font(.footnote)
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-          }
+          SplitsTable(splits: splits, unitMeters: unitMeters, isPedestrian: isPedestrian)
         }
       }
       if summary.track.latLons.count > 1 {
@@ -733,5 +705,67 @@ struct HeartRateZones: View {
         }
       }
     }
+  }
+}
+
+/// The splits in one compact table, as Samsung Health's laps: the kilometer (or mile, the rest in its
+/// share), its pace or speed and its average heart rate under their symbols; the fastest in orange.
+struct SplitsTable: View {
+  let splits: [WatchSplit]
+  let unitMeters: Double
+  let isPedestrian: Bool
+
+  var body: some View {
+    let hasHeartRate = splits.contains { $0.averageHeartRate != nil }
+    Grid(alignment: .trailing, horizontalSpacing: 10, verticalSpacing: 4) {
+      GridRow {
+        Text(unitSymbol)
+          .gridColumnAlignment(.leading)
+        Image(systemName: isPedestrian ? "stopwatch" : "speedometer")
+        if hasHeartRate {
+          Image(systemName: "heart.fill")
+            .foregroundStyle(.red)
+        }
+      }
+      .font(.caption2)
+      .foregroundStyle(.secondary)
+      ForEach(Array(splits.enumerated()), id: \.offset) { index, split in
+        GridRow {
+          Text(label(of: split, index: index))
+            .foregroundStyle(split.isFastest ? .orange : .secondary)
+          Text(value(of: split))
+            .foregroundStyle(split.isFastest ? .orange : .primary)
+          if hasHeartRate {
+            Text(split.averageHeartRate.map { "\($0.intValue)" } ?? "–")
+              .foregroundStyle(.red)
+          }
+        }
+        .font(.footnote.monospacedDigit())
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private var unitSymbol: String {
+    let formatter = MeasurementFormatter()
+    formatter.unitStyle = .short
+    return formatter.string(from: MapModel.isImperial ? UnitLength.miles : UnitLength.kilometers)
+  }
+
+  /// The split's number, the rest as its share of the unit.
+  private func label(of split: WatchSplit, index: Int) -> String {
+    split.meters < unitMeters * 0.999 ? (split.meters / unitMeters).formatted(.number.precision(.fractionLength(2)))
+      : "\(index + 1)"
+  }
+
+  /// The time a unit takes, of the rest too; the speed of a ride.
+  private func value(of split: WatchSplit) -> String {
+    guard split.meters > 0, split.seconds > 0 else { return "–" }
+    guard isPedestrian else {
+      let factor = MapModel.isImperial ? 2.236936 : 3.6
+      return (split.meters / split.seconds * factor).formatted(.number.precision(.fractionLength(1)))
+    }
+    let seconds = Int((split.seconds / split.meters * unitMeters).rounded())
+    return String(format: "%d:%02d", seconds / 60, seconds % 60)
   }
 }
