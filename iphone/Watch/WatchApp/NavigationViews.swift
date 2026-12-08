@@ -471,14 +471,8 @@ struct ElevationView: View {
       Point(id: index, distance: pair.0.doubleValue, altitude: pair.1.doubleValue)
     }
     VStack(alignment: .leading, spacing: 6) {
+      header
       chart(points)
-      // Under the chart, seen with it; two lines of one height always, so nothing moves on a tap.
-      VStack(alignment: .leading, spacing: 2) {
-        let lines = info(points)
-        infoLine(lines.0)
-        infoLine(lines.1)
-      }
-      .font(.caption2)
       Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 2) {
         GridRow {
           value(L("elevation_profile_ascent"), "arrow.up.right", elevation.ascent)
@@ -496,52 +490,49 @@ struct ElevationView: View {
     mark ?? elevation.entryDistance?.doubleValue
   }
 
-  private typealias Line = (dot: Color?, text: String, color: Color)
-
-  /// Between A and B: how far, how much up and down along the way, and their heights; with A alone, A and
-  /// how to go on; otherwise the user's place and how to measure.
-  private func info(_ points: [Point]) -> (Line?, Line?) {
-    let hint: Line = (nil, L("watch_chart_measure_hint"), .secondary)
-    func place(_ distance: Double, _ dot: Color) -> Line? {
-      Self.altitude(at: distance, of: points).map {
-        (dot, "\(WatchDistance(value: distance, unit: .meters).formatted) · \(Measurement.altitude(Int($0.rounded())))", .primary)
-      }
+  /// How hard the way is for its activity, as the trails' dots; none by car.
+  static func difficultyColor(_ elevation: WatchElevation, type: WatchRouteType) -> Color? {
+    let grade = switch type {
+    case .bicycle: elevation.cyclingGrade
+    case .car: 0
+    default: elevation.hikingGrade
     }
-    guard let pointA else {
-      guard let mark = markDistance.flatMap({ place($0, .blue) }) else { return (hint, nil) }
-      return (mark, hint)
-    }
-    guard let pointB, let fromAltitude = Self.altitude(at: pointA, of: points),
-          let toAltitude = Self.altitude(at: pointB, of: points) else {
-      return (place(pointA, .orange), hint)
-    }
-    let (up, down) = Self.climbs(from: pointA, to: pointB, of: points)
-    let between: Line = (nil,
-                         "↔ \(WatchDistance(value: abs(pointB - pointA), unit: .meters).formatted) · ↗ \(Measurement.altitude(up)) ↘ \(Measurement.altitude(down))",
-                         .primary)
-    let heights: Line = (.orange,
-                         "\(Measurement.altitude(Int(fromAltitude.rounded()))) → \(Measurement.altitude(Int(toAltitude.rounded())))",
-                         .secondary)
-    return (between, heights)
+    return grade > 0 ? slopeColors[min(grade, slopeColors.count) - 1] : nil
   }
 
-  private func infoLine(_ line: Line?) -> some View {
+  /// The way's length with its difficulty, its ascent and descent.
+  private var header: some View {
     HStack(spacing: 4) {
-      Circle()
-        .fill(line?.dot ?? .clear)
-        .frame(width: 7, height: 7)
-      // The tallest of the lines sets the height of all of them.
-      ZStack(alignment: .leading) {
-        Text("↔↗↘→ 0").hidden()
-        Text(line?.text ?? " ")
-          .foregroundStyle(line?.color ?? .primary)
+      if let color = Self.difficultyColor(elevation, type: type) {
+        Circle()
+          .fill(color)
+          .frame(width: 7, height: 7)
       }
+      if let length = elevation.distances.last?.doubleValue {
+        Text(WatchDistance(value: length, unit: .meters).formatted)
+          .fixedSize()
+      }
+      Text("· ↗ \(Measurement.altitude(elevation.ascent)) ↘ \(Measurement.altitude(elevation.descent))")
+        .foregroundStyle(.secondary)
     }
+    .font(.caption2)
     .lineLimit(1)
-    .minimumScaleFactor(0.6)
+    .minimumScaleFactor(0.7)
   }
 
-  /// Up and down along the chart from one point to the other, whichever comes first.
+  /// A small label on the chart.
+  private static func tip(_ text: String, _ color: Color) -> some View {
+    Text(text)
+      .font(.system(size: 11, weight: .semibold))
+      .foregroundStyle(color)
+      .lineLimit(1)
+      .fixedSize()
+      .padding(.horizontal, 4)
+      .padding(.vertical, 1)
+      .background(.black.opacity(0.75), in: Capsule())
+  }
+
+  /// Up and down along the way between two points, in the way's direction whichever was tapped first.
   private static func climbs(from a: Double, to b: Double, of points: [Point]) -> (Int, Int) {
     let low = min(a, b), high = max(a, b)
     var heights = [altitude(at: low, of: points)].compactMap { $0 }
@@ -555,8 +546,7 @@ struct ElevationView: View {
         down += from - to
       }
     }
-    // Walked from A to B.
-    return a <= b ? (Int(up.rounded()), Int(down.rounded())) : (Int(down.rounded()), Int(up.rounded()))
+    return (Int(up.rounded()), Int(down.rounded()))
   }
 
   /// The line's colors along the way by how steep it is, the grade taken over a stretch around each point so
@@ -619,6 +609,24 @@ struct ElevationView: View {
         PointMark(x: .value("distance", point.distance), y: .value("altitude", point.altitude))
           .foregroundStyle(color)
           .symbolSize(30)
+          .annotation(position: .top, spacing: 2,
+                      overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
+            Self.tip(Measurement.altitude(Int(point.altitude.rounded())), color)
+          }
+      }
+      // Between A and B along the bottom, in place of the distance labels: how far, and how much up and
+      // down along the way.
+      if let pointA, let pointB {
+        let (up, down) = Self.climbs(from: pointA, to: pointB, of: points)
+        RuleMark(xStart: .value("A", min(pointA, pointB)), xEnd: .value("B", max(pointA, pointB)),
+                 y: .value("bottom", low))
+          .foregroundStyle(.white.opacity(0.8))
+          .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
+          .annotation(position: .bottom, spacing: 1,
+                      overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+            Self.tip("↔ \(WatchDistance(value: abs(pointB - pointA), unit: .meters).formatted)  ↗ \(Measurement.altitude(up)) ↘ \(Measurement.altitude(down))",
+                     .white)
+          }
       }
     }
     .chartOverlay { proxy in
@@ -655,7 +663,9 @@ struct ElevationView: View {
         AxisGridLine()
         AxisValueLabel {
           if let meters = value.as(Double.self) {
+            // Kept, not removed, under the measure: its room stays and the chart does not move.
             Text(WatchDistance(value: meters, unit: .meters).formatted)
+              .opacity(pointA != nil && pointB != nil ? 0 : 1)
           }
         }
       }
@@ -670,7 +680,7 @@ struct ElevationView: View {
         }
       }
     }
-    .frame(height: 90)
+    .frame(height: 100)
   }
 
   /// Interpolated between the chart's points.
@@ -686,11 +696,14 @@ struct ElevationView: View {
 
   private func value(_ title: String, _ image: String, _ meters: Int) -> some View {
     VStack(alignment: .leading, spacing: 0) {
+      // One size for all four, not each shrunk on its own.
       Text(title)
-        .font(.system(size: 11))
+        .font(.system(size: 9))
         .foregroundStyle(.secondary)
+        .fixedSize()
       Label(Measurement.altitude(meters), systemImage: image)
-        .font(.footnote)
+        .font(.system(size: 12))
+        .fixedSize()
     }
     .lineLimit(1)
     .minimumScaleFactor(0.7)

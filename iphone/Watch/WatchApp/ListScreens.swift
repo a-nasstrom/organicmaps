@@ -881,10 +881,7 @@ private struct TrailRow: View {
 
   /// How hard it is to walk or ride, from green, the easiest, through yellow to red.
   private var difficulty: Color? {
-    guard let elevation else { return nil }
-    let grade = trail.kind.routeType == .bicycle ? elevation.cyclingGrade : elevation.hikingGrade
-    let colors: [Color] = [.green, Color(red: 0.6, green: 0.85, blue: 0.2), .yellow, .orange, .red]
-    return colors[min(max(grade, 1), colors.count) - 1]
+    elevation.flatMap { ElevationView.difficultyColor($0, type: trail.kind.routeType) }
   }
 
   /// Of the trail itself, along its lines; of its chart when there are heights.
@@ -970,10 +967,6 @@ struct TrailScreen: View {
         }
         if let elevation {
           Section {
-            if let length = elevation.distances.last?.doubleValue {
-              Text(WatchDistance(value: length, unit: .meters).formatted)
-                .font(.headline)
-            }
             ElevationView(elevation: elevation, type: trail.kind.routeType)
           }
         }
