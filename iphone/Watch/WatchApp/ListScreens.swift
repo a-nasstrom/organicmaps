@@ -43,11 +43,11 @@ struct MenuScreen: View {
       NavigationLink(value: Screen.search) {
         Label(L("search"), systemImage: "magnifyingglass")
       }
-      NavigationLink(value: Screen.bookmarks) {
-        Label(L("bookmarks_and_tracks"), systemImage: "bookmark")
-      }
       NavigationLink(value: Screen.trails) {
         Label(L("watch_routes"), systemImage: "figure.hiking")
+      }
+      NavigationLink(value: Screen.bookmarks) {
+        Label(L("bookmarks_and_tracks"), systemImage: "bookmark")
       }
       if navigator.activity == nil {
         NavigationLink(value: Screen.startWorkout) {
