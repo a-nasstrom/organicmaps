@@ -80,15 +80,29 @@ UNIT_TEST(ElevationProfile_DistanceAlong)
   // Beyond the end.
   TEST_ALMOST_EQUAL_ABS(GetDistanceAlong(line, line[2].GetPoint() + m2::PointD(0.01, 0)), step * 2, 1.0, ());
 }
-UNIT_TEST(ElevationProfile_HikingDifficulty)
+UNIT_TEST(ElevationProfile_HikingGrade)
 {
-  // NPS Shenandoah: sqrt(2 * gain ft * miles). 9.6 km and 211 m: 692 ft, 5.97 mi, about 91.
+  // NPS Shenandoah: sqrt(2 * gain ft * miles). 9.6 km and 211 m: 692 ft, 5.97 mi, about 91, moderate.
   TEST_ALMOST_EQUAL_ABS(GetHikingDifficultyRating(9600, 211), 90.9, 0.1, ());
-  TEST_EQUAL(GetHikingDifficulty(9600, 211), HikingDifficulty::Moderate, ());
-  // A level walk is the easiest whatever its length; 37 km and 1170 m is very strenuous.
-  TEST_EQUAL(GetHikingDifficulty(20000, 0), HikingDifficulty::Easy, ());
-  TEST_EQUAL(GetHikingDifficulty(3000, 100), HikingDifficulty::Easy, ());
-  TEST_EQUAL(GetHikingDifficulty(37300, 1170), HikingDifficulty::Hard, ());
+  TEST_EQUAL(GetHikingGrade(9600, 211), 2, ());
+  // A level walk is the easiest whatever its length; 37 km and 1170 m (about 422) is very strenuous.
+  TEST_EQUAL(GetHikingGrade(20000, 0), 1, ());
+  TEST_EQUAL(GetHikingGrade(3000, 100), 1, ());
+  TEST_EQUAL(GetHikingGrade(37300, 1170), 5, ());
+  // 12.3 km and 300 m, about 123: moderately strenuous.
+  TEST_EQUAL(GetHikingGrade(12300, 300), 3, ());
+}
+
+UNIT_TEST(ElevationProfile_CyclingGrade)
+{
+  // British Cycling Grading: km * climb km, as its chart has 160 km with 1 km of climb at 160.
+  TEST_ALMOST_EQUAL_ABS(GetCyclingDifficultyScore(160000, 1000), 160.0, 1e-9, ());
+  TEST_EQUAL(GetCyclingGrade(160000, 1000), 2, ());
+  // The trail very strenuous on foot is an easy ride: 37.3 km with 1.17 km of climb scores 44.
+  TEST_EQUAL(GetCyclingGrade(37300, 1170), 1, ());
+  TEST_EQUAL(GetCyclingGrade(100000, 2500), 3, ());
+  TEST_EQUAL(GetCyclingGrade(100000, 3500), 4, ());
+  TEST_EQUAL(GetCyclingGrade(200000, 2500), 5, ());
 }
 
 }  // namespace elevation_profile_tests

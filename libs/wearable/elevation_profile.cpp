@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
 #include <limits>
 
 namespace wearable
@@ -138,25 +139,30 @@ double GetHikingDifficultyRating(double lengthMeters, double ascentMeters)
   return std::sqrt(2 * std::max(ascentMeters, 0.0) * kFeetPerMeter * std::max(lengthMeters, 0.0) / kMetersPerMile);
 }
 
-HikingDifficulty GetHikingDifficulty(double lengthMeters, double ascentMeters)
+namespace
 {
-  double const rating = GetHikingDifficultyRating(lengthMeters, ascentMeters);
-  if (rating < 50)
-    return HikingDifficulty::Easy;
-  if (rating < 150)
-    return HikingDifficulty::Moderate;
-  return HikingDifficulty::Hard;
+int GetGrade(double value, std::initializer_list<double> bounds)
+{
+  int grade = 1;
+  for (double const bound : bounds)
+    grade += value >= bound ? 1 : 0;
+  return grade;
+}
+}  // namespace
+
+int GetHikingGrade(double lengthMeters, double ascentMeters)
+{
+  return GetGrade(GetHikingDifficultyRating(lengthMeters, ascentMeters), {50, 100, 150, 200});
 }
 
-std::string DebugPrint(HikingDifficulty difficulty)
+double GetCyclingDifficultyScore(double lengthMeters, double ascentMeters)
 {
-  switch (difficulty)
-  {
-  case HikingDifficulty::Easy: return "Easy";
-  case HikingDifficulty::Moderate: return "Moderate";
-  case HikingDifficulty::Hard: return "Hard";
-  }
-  UNREACHABLE();
+  return std::max(lengthMeters, 0.0) / 1000 * std::max(ascentMeters, 0.0) / 1000;
+}
+
+int GetCyclingGrade(double lengthMeters, double ascentMeters)
+{
+  return GetGrade(GetCyclingDifficultyScore(lengthMeters, ascentMeters), {100, 200, 300, 450});
 }
 
 }  // namespace wearable

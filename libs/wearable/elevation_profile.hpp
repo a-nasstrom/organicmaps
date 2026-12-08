@@ -33,20 +33,18 @@ struct ElevationProfile
 ElevationProfile MakeElevationProfile(std::vector<geometry::PointWithAltitude> const & line, size_t maxPoints);
 ElevationProfile MakeElevationProfile(routing::Route const & route, size_t maxPoints);
 
-// How hard a hike is, by the U.S. National Park Service's hiking difficulty rating (Shenandoah National
-// Park): sqrt(2 * elevation gain in feet * length in miles). Its classes are joined into three, as a traffic
-// light: under 50 the easiest; 50 to 150 moderate and moderately strenuous; from 150 strenuous and very
-// strenuous.
-enum class HikingDifficulty
-{
-  Easy,
-  Moderate,
-  Hard,
-};
+// How hard a whole route is by its length and ascent, in five grades from 1, the easiest, to 5.
 
+// A hike, by the U.S. National Park Service's hiking difficulty rating (Shenandoah National Park):
+// sqrt(2 * elevation gain in feet * length in miles); its classes easiest (under 50), moderate (50-100),
+// moderately strenuous (100-150), strenuous (150-200) and very strenuous (200 and more).
 double GetHikingDifficultyRating(double lengthMeters, double ascentMeters);
-HikingDifficulty GetHikingDifficulty(double lengthMeters, double ascentMeters);
-std::string DebugPrint(HikingDifficulty difficulty);
+int GetHikingGrade(double lengthMeters, double ascentMeters);
+
+// A ride, by British Cycling Grading of sportives (2013): length in km * total climb in km, its grades 1 to 5
+// at about 100, 200, 300 and 450 (the bands of its chart).
+double GetCyclingDifficultyScore(double lengthMeters, double ascentMeters);
+int GetCyclingGrade(double lengthMeters, double ascentMeters);
 
 // From the start of the line to its place nearest to the point, to mark the point on the line's chart.
 double GetDistanceAlong(std::vector<geometry::PointWithAltitude> const & line, m2::PointD const & point);
