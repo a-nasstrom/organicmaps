@@ -293,8 +293,17 @@
 /* Apple Watch app: the title of the summary of a navigation stopped before the destination. */
 "watch_navigation_stopped" = "導航已停止";
 
-/* Apple Watch app: a navigation control, as the Workout app's Water Lock: the screen ignores touches until the Digital Crown is turned. */
-"watch_water_lock" = "鎖定";
+/* Apple Watch app: a navigation control, as the Workout app's Water Lock: the screen ignores touches, as when swimming, until the Digital Crown is turned. Use Apple's name of Water Lock in the language. */
+"watch_water_lock" = "水鎖";
+
+/* Apple Watch app: in the summary of a workout ended with the Water Lock on; watchOS keeps it until the Digital Crown is turned. */
+"watch_water_lock_hint" = "轉動數位錶冠以解鎖螢幕。";
+
+/* Apple Watch app: a button when starting a route planned from another point than the user's: lead the user to that point first (%@ is its name), then along the planned route. */
+"watch_start_via" = "經由%@";
+
+/* Apple Watch app: a button when starting a route planned from another point than the user's: leave out that point (%@ is its name) and go from the user's position. */
+"watch_start_without" = "不經%@";
 
 /* Apple Watch app settings: ask before a navigation stops, as the Workout app's End Workout Confirmation. */
 "watch_stop_confirmation" = "確認停止";
