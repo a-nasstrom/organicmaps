@@ -66,7 +66,7 @@ final class Navigator: ObservableObject {
 
   @Published private(set) var phase = Phase.idle {
     didSet {
-      if phase == .navigating || phase == .idle {
+      if phase == .navigating {
         isAppending = false
       }
     }
@@ -593,10 +593,10 @@ final class Navigator: ObservableObject {
     dropRoute()
     startPoint = nil
     waitingDestination = nil
+    isAppending = false
   }
 
   private func dropRoute() {
-    isAppending = false
     startsWhenBuilt = false
     router?.cancel()
     let router = router

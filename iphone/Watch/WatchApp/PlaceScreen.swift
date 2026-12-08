@@ -98,7 +98,24 @@ struct PlaceScreen: View {
   private var actions: some View {
     let latitude = place.coordinate.latitude, longitude = place.coordinate.longitude
     let isSaved = library.isSaved(latitude, longitude)
-    return HStack(spacing: 4) {
+    let save = actionButton(L(isSaved ? "delete" : "save"), isSaved ? .saved : .save) {
+      if isSaved {
+        library.unsave(latitude, longitude)
+      } else {
+        library.save(name: title, latitude: latitude, longitude: longitude)
+      }
+    }
+    // Adding the next points of the route: the place is a favorite or the next point, nothing else.
+    if isAppending {
+      return AnyView(HStack(spacing: 4) {
+        save
+        actionButton(L("route_add_destination"), .addPoint, tint: .blue) {
+          app.selection = nil
+          app.appendDestination(name: title, latitude: latitude, longitude: longitude)
+        }
+      })
+    }
+    return AnyView(HStack(spacing: 4) {
       actionButton(L("p2p_from_here"), .start) {
         app.selection = nil
         app.route(from: title, latitude: latitude, longitude: longitude)
@@ -109,23 +126,17 @@ struct PlaceScreen: View {
           app.addStop(name: title, latitude: latitude, longitude: longitude)
         }
       } else {
-        actionButton(L(isSaved ? "delete" : "save"), isSaved ? .saved : .save) {
-          if isSaved {
-            library.unsave(latitude, longitude)
-          } else {
-            library.save(name: title, latitude: latitude, longitude: longitude)
-          }
-        }
+        save
       }
-      actionButton(L(navigator.isAppending ? "route_add_destination" : "p2p_to_here"), .finish, tint: .blue) {
+      actionButton(L("p2p_to_here"), .finish, tint: .blue) {
         app.selection = nil
-        if navigator.isAppending, navigator.canAppendDestination {
-          app.appendDestination(name: title, latitude: latitude, longitude: longitude)
-        } else {
-          app.route(to: title, latitude: latitude, longitude: longitude)
-        }
+        app.route(to: title, latitude: latitude, longitude: longitude)
       }
-    }
+    })
+  }
+
+  private var isAppending: Bool {
+    navigator.isAppending && navigator.canAppendDestination && place.routePoint == nil
   }
 
   private func actionButton(_ title: String, _ icon: RouteIcon, tint: Color = .primary,
@@ -485,8 +496,8 @@ struct PlaceCard: View {
 }
 
 /// The phone's place page buttons under the card, in its order: "Route from", "Save" ("Add stop" when there
-/// is a route), "Route to"; when the next points are added from the route's overview, "Route to" adds the
-/// next point after the finish. "Remove stop" for a point of the route.
+/// is a route), "Route to"; only "Add destination" while the next points are added from the route's
+/// overview; "Remove stop" for a point of the route.
 struct PlaceButtons: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
@@ -496,7 +507,18 @@ struct PlaceButtons: View {
     if let place = app.selection {
       let title = app.selectionTitle
       let latitude = place.coordinate.latitude, longitude = place.coordinate.longitude
-      if place.routePoint != nil {
+      if navigator.isAppending, navigator.canAppendDestination, place.routePoint == nil {
+        // Adding the next points of the route: only that, in the middle; the card's cross closes it.
+        Spacer()
+        Button {
+          app.appendDestination(name: title, latitude: latitude, longitude: longitude)
+        } label: {
+          RouteIcon.addPoint.image(size: 24)
+        }
+        .tint(.blue)
+        .accessibilityLabel(L("route_add_destination"))
+        Spacer()
+      } else if place.routePoint != nil {
         Spacer()
         Button(role: .destructive, action: app.removeSelectedRoutePoint) {
           RouteIcon.remove.image(size: 22)
@@ -530,16 +552,12 @@ struct PlaceButtons: View {
           .accessibilityLabel(L(isSaved ? "delete" : "save"))
         }
         Button {
-          if navigator.isAppending, navigator.canAppendDestination {
-            app.appendDestination(name: title, latitude: latitude, longitude: longitude)
-          } else {
-            app.route(to: title, latitude: latitude, longitude: longitude)
-          }
+          app.route(to: title, latitude: latitude, longitude: longitude)
         } label: {
           RouteIcon.finish.image(size: 24)
         }
         .tint(.blue)
-        .accessibilityLabel(L(navigator.isAppending ? "route_add_destination" : "p2p_to_here"))
+        .accessibilityLabel(L("p2p_to_here"))
       }
     }
   }
@@ -592,7 +610,11 @@ struct RoutePointHint: View {
     if navigator.waitingDestination != nil {
       return "choose_start_location"
     }
-    if navigator.isAppending || navigator.startPoint != nil && navigator.destination == nil && navigator.phase == .idle {
+    // The points are added one after another, the route rebuilt after each.
+    if navigator.isAppending, navigator.destination != nil {
+      return "choose_destination"
+    }
+    if navigator.startPoint != nil, navigator.destination == nil, navigator.phase == .idle {
       return "choose_destination"
     }
     return nil
