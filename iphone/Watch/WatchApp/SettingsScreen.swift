@@ -59,13 +59,14 @@ struct SettingsScreen: View {
         }
       }
       Section {
-        Picker(L("watch_gps_accuracy"), selection: $model.gpsMode) {
-          Text(L("auto")).tag(WatchGpsMode.auto)
-          Text(L("watch_gps_maximum")).tag(WatchGpsMode.maximum)
-          Text(L("watch_gps_saving")).tag(WatchGpsMode.saving)
+        // Each choice tells what it costs in one line, rather than a long note under the list.
+        Picker(selection: $model.gpsMode) {
+          gpsMode(.auto, title: L("auto"), hint: L("watch_gps_auto_hint"))
+          gpsMode(.maximum, title: L("watch_gps_maximum"), hint: L("watch_gps_maximum_hint"))
+          gpsMode(.saving, title: L("watch_gps_saving"), hint: L("watch_gps_saving_hint"))
+        } label: {
+          MarqueeText(text: L("watch_gps_accuracy"))
         }
-      } footer: {
-        Text(L("watch_gps_accuracy_hint"))
       }
       Section(L("prefs_group_network")) {
         Toggle(L("mobile_data"), isOn: $allowsCellular)
@@ -81,6 +82,16 @@ struct SettingsScreen: View {
     .task(id: [downloader.states.count, library.maps.count, model.terrainChanges]) {
       hasUpdates = await !app.mapUpdates().isEmpty
     }
+  }
+
+  private func gpsMode(_ mode: WatchGpsMode, title: String, hint: String) -> some View {
+    VStack(alignment: .leading, spacing: 1) {
+      MarqueeText(text: title)
+      MarqueeText(text: hint)
+        .font(.caption2)
+        .foregroundStyle(.secondary)
+    }
+    .tag(mode)
   }
 }
 
