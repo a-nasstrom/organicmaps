@@ -101,9 +101,11 @@ See [`libs/wearable/wearable_framework.hpp`](../libs/wearable/wearable_framework
   followed along its longest line, from the end nearer to the user.
 - **Guidance** (`route_follower.*`): `routing::Route::MoveIterator` with GPS positions gives what the
   phone shows while navigating: the next turn, its distance, the street, the turn after it when it
-  follows within 400 m ("Then…"), what is left and the progress. Turn notices for taps on the wrist
-  come at the distances of the phone's voice prompts (`turns::NotificationManager`): some hundreds of
-  meters before the turn and at it. Uncertain positions do not move along a track, as in
+  comes within 13 s or within the next turn's notice ("Then…", as Valhalla joins maneuvers), what is
+  left and the progress. Turn notices for taps on the wrist are timed by the route's own speed to the
+  turn, not the GPS speed, which is 0 at a stop: 35 s before the turn (at least 200 m) and 10 s
+  before it, as Valhalla's pre-transition cues, on foot no nearer than 30 m so that a position of
+  the saving GPS (every 20 m) falls before the turn, in a vehicle no nearer than 40 m. Uncertain positions do not move along a track, as in
   `RoutingSession`. A route through stops (`RouteBuilder::Build` with checkpoints) is followed part by
   part, as `RoutingSession::PassCheckpoints` does.
 - **Elevation** (`elevation_profile.*`): the chart of a route or a trail with its ascent, descent and

@@ -63,6 +63,8 @@ UNIT_TEST(RouteFollower_Guidance)
   TEST(state.m_onRoute, ());
   TEST(!state.m_finished, ());
   TEST_EQUAL(state.m_turn, turns::CarDirection::TurnRight, ());
+  // The left turn comes some 10 s by the route after the right one: told with it.
+  TEST_EQUAL(state.m_thenTurn, turns::CarDirection::TurnLeft, ());
   double const segment = mercator::DistanceOnEarth(kGeometry[1], kGeometry[2]);
   TEST_ALMOST_EQUAL_ABS(state.m_distanceToTurnMeters, segment / 2, 1.0, ());
   TEST_GREATER(state.m_distanceToEndMeters, state.m_distanceToTurnMeters, ());
@@ -124,7 +126,8 @@ UNIT_TEST(RouteFollower_Track)
   TEST(state.m_onRoute, ());
   // Turn hints where the track bends, as the phone gives them.
   TEST_EQUAL(state.m_pedestrianTurn, turns::PedestrianDirection::TurnRight, ());
-  TEST_EQUAL(state.m_thenPedestrianTurn, turns::PedestrianDirection::TurnLeft, ());
+  // The left turn is some 45 s of walking after it: told on its own, not as "then".
+  TEST_EQUAL(state.m_thenPedestrianTurn, turns::PedestrianDirection::None, ());
   TEST_GREATER(state.m_completion, 0.1, ());
   TEST_LESS(state.m_completion, 0.3, ());
 
@@ -185,20 +188,22 @@ UNIT_TEST(RouteFollower_TurnNotices)
   auto state = at(350);
   TEST_EQUAL(state.m_pedestrianTurn, turns::PedestrianDirection::TurnRight, ());
   TEST_EQUAL(state.m_notice, RouteFollower::Notice::None, ());
-  // The finish follows the turn within 400 m.
-  TEST_EQUAL(state.m_thenPedestrianTurn, turns::PedestrianDirection::ReachedYourDestination, ());
-  // Walking: some 200 m before, then at the turn, each once.
+  // The finish is minutes of walking after the turn: no "then".
+  TEST_EQUAL(state.m_thenPedestrianTurn, turns::PedestrianDirection::None, ());
+  // Walking: some 200 m before, then at least 30 m before the turn, so that a position every 20 m of the
+  // saving GPS falls before it; each once.
   TEST_EQUAL(at(200).m_notice, RouteFollower::Notice::Approaching, ());
   TEST_EQUAL(at(150).m_notice, RouteFollower::Notice::None, ());
-  TEST_EQUAL(at(10).m_notice, RouteFollower::Notice::Turn, ());
-  TEST_EQUAL(at(5).m_notice, RouteFollower::Notice::None, ());
+  TEST_EQUAL(at(40).m_notice, RouteFollower::Notice::None, ());
+  TEST_EQUAL(at(28).m_notice, RouteFollower::Notice::Turn, ());
+  TEST_EQUAL(at(10).m_notice, RouteFollower::Notice::None, ());
 }
 
 UNIT_TEST(RouteFollower_NoApproachingNoticeForCloseTurn)
 {
   RouteFollower follower(MakeRoute(), VehicleType::Pedestrian);
-  // The first turn is some 30 m away: only the notice at the turn.
-  TEST_EQUAL(follower.Update(Gps(kStart + m2::PointD(0, kStep / 2))).m_notice, RouteFollower::Notice::None, ());
-  TEST_EQUAL(follower.Update(Gps(kStart + m2::PointD(0, kStep * 0.9))).m_notice, RouteFollower::Notice::Turn, ());
+  // The first turn is some 35 m away, within the notice at the turn: that one at once, no first one.
+  TEST_EQUAL(follower.Update(Gps(kStart + m2::PointD(0, kStep / 2))).m_notice, RouteFollower::Notice::Turn, ());
+  TEST_EQUAL(follower.Update(Gps(kStart + m2::PointD(0, kStep * 0.9))).m_notice, RouteFollower::Notice::None, ());
 }
 }  // namespace route_follower_tests

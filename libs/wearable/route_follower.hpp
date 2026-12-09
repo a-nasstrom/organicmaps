@@ -60,6 +60,8 @@ public:
 
 private:
   Notice GetNotice(routing::turns::TurnItem const & turn, double distanceMeters, double speedMps);
+  // Before the turn where its notice is given, for the speed.
+  double GetLeadMeters(double speedMps) const;
   double GetDistanceToRoute(m2::PointD const & point) const;
 
   std::shared_ptr<routing::Route> m_route;

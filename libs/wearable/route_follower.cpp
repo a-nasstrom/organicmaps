@@ -17,19 +17,24 @@ using routing::turns::TurnItem;
 
 // The destination counts as reached this close.
 double constexpr kFinishMeters = 20;
-// As the phone's turns::NotificationManager: the turn after the next one is told when it is this close
-// to the next one.
-double constexpr kThenTurnMeters = 400;
-// The first notice is given from 30 s before the turn, within these distances, plus the lead.
-double constexpr kApproachingSeconds = 30;
+// The turn after the next one is told with it when it comes this soon after it, as Valhalla joins two
+// maneuvers (13 s), or within the next one's notice.
+double constexpr kThenTurnSeconds = 13;
+// The first notice is given 35 s before the turn, as Valhalla's early pre-transition, within these
+// distances, plus the lead.
+double constexpr kApproachingSeconds = 35;
 double constexpr kApproachingMinMeters = 200;
 double constexpr kApproachingMaxMeters = 2000;
 // No first notice for a turn this close when it becomes the next one: the second one comes soon.
 double constexpr kApproachingSkipMeters = 170;
-// The second notice is given 8 s before the turn, within these distances.
-double constexpr kTurnLeadSeconds = 8;
-double constexpr kTurnLeadPedestrian[] = {15, 25};
-double constexpr kTurnLeadVehicle[] = {35, 150};
+// The second notice is given 10 s before the turn, as Valhalla's final one, within these distances. On foot
+// at least 30 m (our choice): with the saving GPS a position comes every 20 m, one must fall before the turn.
+// In a vehicle at least Valhalla's 40 m.
+double constexpr kTurnLeadSeconds = 10;
+double constexpr kTurnLeadPedestrian[] = {30, 50};
+double constexpr kTurnLeadVehicle[] = {40, 250};
+// Below this the route's time to the turn tells no speed.
+double constexpr kMinTimeToTurnSeconds = 1;
 
 bool IsNoticeable(TurnItem const & turn)
 {
@@ -45,6 +50,14 @@ RouteFollower::RouteFollower(std::shared_ptr<routing::Route> route, routing::Veh
   ASSERT(m_route && m_route->IsValid(), ());
 }
 
+double RouteFollower::GetLeadMeters(double speedMps) const
+{
+  // Public transport is guided on foot between its stops.
+  bool const onFoot = m_type == routing::VehicleType::Pedestrian || m_type == routing::VehicleType::Transit;
+  auto const & lead = onFoot ? kTurnLeadPedestrian : kTurnLeadVehicle;
+  return std::clamp(kTurnLeadSeconds * speedMps, lead[0], lead[1]);
+}
+
 RouteFollower::Notice RouteFollower::GetNotice(TurnItem const & turn, double distanceMeters, double speedMps)
 {
   if (!IsNoticeable(turn))
@@ -55,10 +68,7 @@ RouteFollower::Notice RouteFollower::GetNotice(TurnItem const & turn, double dis
     m_approachingGiven = distanceMeters <= kApproachingSkipMeters;
     m_turnGiven = false;
   }
-  // Public transport is guided on foot between its stops.
-  bool const onFoot = m_type == routing::VehicleType::Pedestrian || m_type == routing::VehicleType::Transit;
-  auto const & lead = onFoot ? kTurnLeadPedestrian : kTurnLeadVehicle;
-  double const leadMeters = std::clamp(kTurnLeadSeconds * speedMps, lead[0], lead[1]);
+  double const leadMeters = GetLeadMeters(speedMps);
   if (!m_turnGiven && distanceMeters <= leadMeters)
   {
     m_approachingGiven = m_turnGiven = true;
@@ -121,7 +131,13 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
   state.m_turn = turn.m_turn;
   state.m_pedestrianTurn = turn.m_pedestrianTurn;
   state.m_exitNum = turn.m_exitNum;
-  if (turns.size() > 1 && turns[1].m_distMeters - state.m_distanceToTurnMeters < kThenTurnMeters)
+  // The speed the route plans to the turn, as Valhalla times its notices by the route: the GPS speed is 0
+  // at a stop and jumps after it. Without the route's time, the GPS's.
+  double const timeToTurn = m_route->GetCurrentTimeToNearestTurnSec();
+  double const speedMps =
+      timeToTurn >= kMinTimeToTurnSeconds ? state.m_distanceToTurnMeters / timeToTurn : std::max(info.m_speed, 0.0);
+  double const thenMeters = std::max(kThenTurnSeconds * speedMps, GetLeadMeters(speedMps));
+  if (turns.size() > 1 && turns[1].m_distMeters - state.m_distanceToTurnMeters < thenMeters)
   {
     state.m_thenTurn = turns[1].m_turnItem.m_turn;
     state.m_thenPedestrianTurn = turns[1].m_turnItem.m_pedestrianTurn;
@@ -135,7 +151,7 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
 
   // Off the route the next turn is one the user is not heading to.
   if (state.m_onRoute)
-    state.m_notice = GetNotice(turn, state.m_distanceToTurnMeters, std::max(info.m_speed, 0.0));
+    state.m_notice = GetNotice(turn, state.m_distanceToTurnMeters, speedMps);
   m_last = state;
   return state;
 }
