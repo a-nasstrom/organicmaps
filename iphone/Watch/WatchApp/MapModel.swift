@@ -520,9 +520,11 @@ final class MapModel: NSObject, ObservableObject {
       for track in collection.bookmarks.tracks {
         tracks += track.parts.map { WatchMapTrack(latLons: $0.coordinates, argb: track.color) }
       }
+      // The places saved with the heart are hearts, as the button that saved them.
+      let shape: WatchMarkShape = collection.id == WatchLibrary.myPlacesId ? .heart : .dot
       bookmarks += collection.bookmarks.bookmarks.map {
         WatchMapBookmark(coordinate: CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude),
-                         argb: $0.color, name: $0.name)
+                         argb: $0.color, name: $0.name, shape: shape)
       }
     }
     collectionTracks = tracks
@@ -561,7 +563,8 @@ final class MapModel: NSObject, ObservableObject {
   func setSelection(_ coordinate: CLLocationCoordinate2D?) {
     // The phone's selection pin is red.
     let selectionColor: UInt32 = 0xFFE5_3935
-    selectionMark = coordinate.map { WatchMapBookmark(coordinate: $0, argb: selectionColor, name: "") }
+    // A halo around the object's icon: the icon stays seen, the selection is seen too.
+    selectionMark = coordinate.map { WatchMapBookmark(coordinate: $0, argb: selectionColor, name: "", shape: .halo) }
     updateTracks()
   }
 

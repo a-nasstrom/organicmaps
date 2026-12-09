@@ -96,6 +96,7 @@ final class WatchLibrary: ObservableObject {
     collections.first { $0.id != Self.myPlacesId && $0.bookmarks.name == name }
   }
 
+  /// A list received from the phone.
   func add(_ received: WatchBookmarks) {
     // A list already here keeps its number; a new one gets a number no other list here has, the phone's
     // being of another launch.
@@ -109,6 +110,12 @@ final class WatchLibrary: ObservableObject {
         $0.id == bookmarks.categoryId
       }
     }
+    store(bookmarks)
+  }
+
+  /// A list of the watch changed, under its own number: the watch's places are not matched by name with
+  /// the phone's lists, whose default one has the same name.
+  private func store(_ bookmarks: WatchBookmarks) {
     do {
       try FileManager.default.createDirectory(at: bookmarksDirectory, withIntermediateDirectories: true)
       try WatchProtocol.encode(bookmarks).write(to: url(of: bookmarks.categoryId), options: .atomic)
@@ -163,34 +170,34 @@ final class WatchLibrary: ObservableObject {
   func save(name: String, latitude: Double, longitude: Double) {
     var places = myPlaces
     places.bookmarks.append(.init(name: name, latitude: latitude, longitude: longitude, color: Self.bookmarkColor))
-    add(places)
+    store(places)
   }
 
   func unsave(_ latitude: Double, _ longitude: Double) {
     var places = myPlaces
     places.bookmarks.removeAll { Self.isSame($0, latitude, longitude) }
-    add(places)
+    store(places)
   }
 
   func removeBookmark(at index: Int, collection id: UInt64) {
     guard var bookmarks = collections.first(where: { $0.id == id })?.bookmarks,
           bookmarks.bookmarks.indices.contains(index) else { return }
     bookmarks.bookmarks.remove(at: index)
-    add(bookmarks)
+    store(bookmarks)
   }
 
   func removeTrack(at index: Int, collection id: UInt64) {
     guard var bookmarks = collections.first(where: { $0.id == id })?.bookmarks,
           bookmarks.tracks.indices.contains(index) else { return }
     bookmarks.tracks.remove(at: index)
-    add(bookmarks)
+    store(bookmarks)
   }
 
   /// A recorded way, as the phone saves a track recording.
   func save(track: WatchPolyline, name: String) {
     var places = myPlaces
     places.tracks.append(.init(name: name, color: Self.trackColor, parts: [track]))
-    add(places)
+    store(places)
   }
 
   private static func isSame(_ bookmark: WatchBookmarks.Bookmark, _ latitude: Double, _ longitude: Double) -> Bool {

@@ -156,6 +156,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
                               argb:(uint32_t)argb
                               name:(NSString *)name
                         routePoint:(BOOL)routePoint
+                             shape:(MWMWatchMarkShape)shape
 {
   self = [super init];
   if (self)
@@ -164,13 +165,30 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
     _argb = argb;
     _name = name;
     _routePoint = routePoint;
+    _shape = shape;
   }
   return self;
 }
 
+- (instancetype)initWithCoordinate:(CLLocationCoordinate2D)coordinate
+                              argb:(uint32_t)argb
+                              name:(NSString *)name
+                        routePoint:(BOOL)routePoint
+{
+  return [self initWithCoordinate:coordinate argb:argb name:name routePoint:routePoint shape:MWMWatchMarkShapeDot];
+}
+
+- (instancetype)initWithCoordinate:(CLLocationCoordinate2D)coordinate
+                              argb:(uint32_t)argb
+                              name:(NSString *)name
+                             shape:(MWMWatchMarkShape)shape
+{
+  return [self initWithCoordinate:coordinate argb:argb name:name routePoint:NO shape:shape];
+}
+
 - (instancetype)initWithCoordinate:(CLLocationCoordinate2D)coordinate argb:(uint32_t)argb name:(NSString *)name
 {
-  return [self initWithCoordinate:coordinate argb:argb name:name routePoint:NO];
+  return [self initWithCoordinate:coordinate argb:argb name:name routePoint:NO shape:MWMWatchMarkShapeDot];
 }
 
 @end
@@ -382,7 +400,8 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   for (MWMWatchMapBookmark * bookmark in bookmarks)
   {
     marks.push_back({mercator::FromLatLon(bookmark.coordinate.latitude, bookmark.coordinate.longitude), bookmark.argb,
-                     bookmark.name.UTF8String, static_cast<bool>(bookmark.routePoint)});
+                     bookmark.name.UTF8String, static_cast<bool>(bookmark.routePoint),
+                     static_cast<wearable::MarkShape>(bookmark.shape)});
   }
   _framework->GetUserLayer().SetTracksAndBookmarks(std::move(lines), std::move(marks));
 }

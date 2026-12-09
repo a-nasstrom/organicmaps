@@ -37,6 +37,16 @@ typedef NS_ENUM(NSInteger, MWMWatchNamePlacement) {
   MWMWatchNamePlacementHidden,
 } NS_SWIFT_NAME(WatchNamePlacement);
 
+/// How a mark looks on the map (wearable::MarkShape).
+typedef NS_ENUM(NSInteger, MWMWatchMarkShape) {
+  /// A bookmark of the phone's lists.
+  MWMWatchMarkShapeDot,
+  /// A place saved on the watch with the heart.
+  MWMWatchMarkShapeHeart,
+  /// The selected object: a halo around its icon.
+  MWMWatchMarkShapeHalo,
+} NS_SWIFT_NAME(WatchMarkShape);
+
 NS_SWIFT_NAME(WatchMapBookmark)
 NS_SWIFT_SENDABLE
 @interface MWMWatchMapBookmark : NSObject
@@ -45,10 +55,20 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) NSString * name;
 /// A point of the route, as the phone draws them: larger, its number or letter inside.
 @property(nonatomic, readonly) BOOL routePoint;
+@property(nonatomic, readonly) MWMWatchMarkShape shape;
 - (instancetype)initWithCoordinate:(CLLocationCoordinate2D)coordinate
                               argb:(uint32_t)argb
                               name:(NSString *)name
-                        routePoint:(BOOL)routePoint NS_DESIGNATED_INITIALIZER;
+                        routePoint:(BOOL)routePoint
+                             shape:(MWMWatchMarkShape)shape NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithCoordinate:(CLLocationCoordinate2D)coordinate
+                              argb:(uint32_t)argb
+                              name:(NSString *)name
+                        routePoint:(BOOL)routePoint;
+- (instancetype)initWithCoordinate:(CLLocationCoordinate2D)coordinate
+                              argb:(uint32_t)argb
+                              name:(NSString *)name
+                             shape:(MWMWatchMarkShape)shape;
 - (instancetype)initWithCoordinate:(CLLocationCoordinate2D)coordinate argb:(uint32_t)argb name:(NSString *)name;
 - (instancetype)init NS_UNAVAILABLE;
 @end

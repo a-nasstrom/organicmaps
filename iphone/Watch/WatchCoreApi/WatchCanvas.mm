@@ -294,6 +294,29 @@ void DrawOverlays(CGContextRef context, cpu_render::PlacedOverlays const & overl
     DrawText(context, text);
 }
 
+// A heart of about `r` from its center to the sides and the tip, as the heart of the save button: two lobes
+// on top, the tip down.
+void AddHeart(CGContextRef context, m2::PointF const & c, CGFloat r)
+{
+  CGFloat const lobe = r / 2;
+  CGFloat const lobeY = c.y - r * 0.2;
+  CGContextBeginPath(context);
+  CGContextMoveToPoint(context, c.x, c.y + r * 0.9);
+  CGContextAddCurveToPoint(context, c.x - r * 0.15, c.y + r * 0.55, c.x - r, c.y + r * 0.25, c.x - r, lobeY);
+  // Each lobe over its top, from its left to its right, in steps short enough to look round at this size.
+  int constexpr kSteps = 10;
+  for (CGFloat const lobeX : {c.x - lobe, c.x + lobe})
+  {
+    for (int i = 1; i <= kSteps; ++i)
+    {
+      CGFloat const angle = M_PI + M_PI * i / kSteps;
+      CGContextAddLineToPoint(context, lobeX + lobe * cos(angle), lobeY + lobe * sin(angle));
+    }
+  }
+  CGContextAddCurveToPoint(context, c.x + r, c.y + r * 0.25, c.x + r * 0.15, c.y + r * 0.55, c.x, c.y + r * 0.9);
+  CGContextClosePath(context);
+}
+
 void DrawUserFrame(CGContextRef context, wearable::UserFrame const & frame)
 {
   for (auto const & area : frame.m_areas)
@@ -319,10 +342,33 @@ void DrawUserFrame(CGContextRef context, wearable::UserFrame const & frame)
   for (auto const & mark : frame.m_marks)
   {
     auto const circle = [&](CGFloat r) { return CGRectMake(mark.m_center.x - r, mark.m_center.y - r, 2 * r, 2 * r); };
-    SetFillColor(context, mark.m_outlineColor);
-    CGContextFillEllipseInRect(context, circle(mark.m_radius + mark.m_outlineWidth));
-    SetFillColor(context, mark.m_color);
-    CGContextFillEllipseInRect(context, circle(mark.m_radius));
+    switch (mark.m_shape)
+    {
+    case wearable::MarkShape::Dot:
+      SetFillColor(context, mark.m_outlineColor);
+      CGContextFillEllipseInRect(context, circle(mark.m_radius + mark.m_outlineWidth));
+      SetFillColor(context, mark.m_color);
+      CGContextFillEllipseInRect(context, circle(mark.m_radius));
+      break;
+    case wearable::MarkShape::Heart:
+      // The outline as a wider stroke of the same path under the fill.
+      AddHeart(context, mark.m_center, mark.m_radius);
+      SetStrokeColor(context, mark.m_outlineColor);
+      CGContextSetLineWidth(context, 2 * mark.m_outlineWidth);
+      CGContextSetLineJoin(context, kCGLineJoinRound);
+      CGContextStrokePath(context);
+      AddHeart(context, mark.m_center, mark.m_radius);
+      SetFillColor(context, mark.m_color);
+      CGContextFillPath(context);
+      break;
+    case wearable::MarkShape::Halo:
+      SetFillColor(context, mark.m_color);
+      CGContextFillEllipseInRect(context, circle(mark.m_radius));
+      SetStrokeColor(context, mark.m_outlineColor);
+      CGContextSetLineWidth(context, mark.m_outlineWidth);
+      CGContextStrokeEllipseInRect(context, circle(mark.m_radius - mark.m_outlineWidth / 2));
+      break;
+    }
   }
 }
 }  // namespace watch
