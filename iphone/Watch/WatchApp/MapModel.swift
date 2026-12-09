@@ -40,6 +40,10 @@ final class MapModel: NSObject, ObservableObject {
     static let autoZoomMax = 17.0
     static let autoZoomMin = 14.0
     static let autoZoomBaseSpeed = 2.5
+    /// Courses are noisy at walking pace when standing still.
+    static let minCourseSpeed = 0.7
+    /// A course from the positions tells nothing after this long without a new one.
+    static let derivedMotionLifetime: TimeInterval = 20
     static let appearanceKey = "WatchMapAppearance"
     /// How often the automatic appearance checks the sun.
     static let appearanceCheckInterval: TimeInterval = 60
@@ -225,6 +229,8 @@ final class MapModel: NSObject, ObservableObject {
   private var isNavigating = false
   /// The compass direction in degrees clockwise from the north, when the watch has a compass.
   private var heading: CLLocationDirection?
+  private var derivedMotion: (course: Double, speed: Double, time: Date)?
+  private var motionAnchor: CLLocation?
   /// The style the core map has: outdoors and dark.
   private var appliedStyle: (outdoors: Bool, dark: Bool)?
   /// The map is drawn in its dark style now: the controls over it follow.
@@ -783,12 +789,63 @@ final class MapModel: NSObject, ObservableObject {
   /// Where the arrow of the position points, as on the phone: the course when moving, the compass
   /// otherwise; negative when neither is known.
   private var bearing: Double {
-    // Courses are noisy at walking pace when standing still.
-    let minCourseSpeed = 0.7
-    if let location = myLocation, location.course >= 0, location.speed >= minCourseSpeed {
+    if let location = myLocation, location.course >= 0, location.speed >= Constants.minCourseSpeed {
       return location.course
     }
+    if let derived = derivedMotion, let location = myLocation,
+       location.timestamp.timeIntervalSince(derived.time) < Constants.derivedMotionLifetime {
+      return derived.course
+    }
     return heading ?? -1
+  }
+
+  /// The speed for the auto zoom: the watch's, or from the last positions when it gives none.
+  private var speed: Double {
+    if let location = myLocation, location.speed >= 0 {
+      return location.speed
+    }
+    if let derived = derivedMotion, let location = myLocation,
+       location.timestamp.timeIntervalSince(derived.time) < Constants.derivedMotionLifetime {
+      return derived.speed
+    }
+    return -1
+  }
+
+  /// The course and speed from the last positions when the watch gives none, as positions from the phone
+  /// or of ten meters often come: the arrow points the way walked rather than becoming a dot.
+  private func updateDerivedMotion(_ location: CLLocation) {
+    guard location.course < 0 || location.speed < 0 else {
+      derivedMotion = nil
+      motionAnchor = location
+      return
+    }
+    guard let anchor = motionAnchor else {
+      motionAnchor = location
+      return
+    }
+    let meters = location.distance(from: anchor)
+    let seconds = location.timestamp.timeIntervalSince(anchor.timestamp)
+    // Beyond the positions' noise (our choice: their accuracy, at least ten meters).
+    guard meters >= max(10, location.horizontalAccuracy), seconds > 0 else {
+      if seconds > Constants.derivedMotionLifetime {
+        motionAnchor = location
+      }
+      return
+    }
+    let speed = meters / seconds
+    derivedMotion = speed >= Constants.minCourseSpeed
+      ? (course: Self.course(from: anchor.coordinate, to: location.coordinate), speed: speed, time: location.timestamp)
+      : nil
+    motionAnchor = location
+  }
+
+  /// The initial great-circle bearing in degrees clockwise from the north.
+  private static func course(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D) -> Double {
+    let lat1 = from.latitude * .pi / 180, lat2 = to.latitude * .pi / 180
+    let dLon = (to.longitude - from.longitude) * .pi / 180
+    let y = sin(dLon) * cos(lat2)
+    let x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dLon)
+    return (atan2(y, x) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360)
   }
 
   private func requestRender() {
@@ -890,6 +947,7 @@ final class MapModel: NSObject, ObservableObject {
       }
     }
     let isFirst = myLocation == nil
+    updateDerivedMotion(location)
     myLocation = location
     updateMapHeading()
     onLocation?(location)
@@ -900,8 +958,8 @@ final class MapModel: NSObject, ObservableObject {
     if isFollowing || (isFirst && !hasSavedCenter) {
       isFollowing = true
       center = location.coordinate
-      if isNavigating, autoZoom, location.speed >= 0 {
-        let target = Constants.autoZoomMax - log2(max(location.speed, Constants.autoZoomBaseSpeed) /
+      if isNavigating, autoZoom, speed >= 0 {
+        let target = Constants.autoZoomMax - log2(max(speed, Constants.autoZoomBaseSpeed) /
           Constants.autoZoomBaseSpeed)
         let clamped = min(max(target, Constants.autoZoomMin), Constants.autoZoomMax)
         // Steps of a quarter level, not to redraw the tiles at every speed change.
