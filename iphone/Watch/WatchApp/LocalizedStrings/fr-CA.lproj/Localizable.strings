@@ -369,8 +369,14 @@
 /* Apple Watch app settings, GPS accuracy: fewer and less exact positions while moving, for long hikes. */
 "watch_gps_saving" = "Économie de batterie";
 
-/* Apple Watch app settings: the explanation under the GPS accuracy choice. Keep the names of the options as translated in watch_gps_maximum, watch_gps_saving and auto. */
-"watch_gps_accuracy_hint" = "Pour la navigation et l'enregistrement de traces. Automatique met le GPS en pause lors des arrêts et économise en mode économie d'énergie. Maximale : la trace la plus précise, plus de batterie. Économie de batterie : moins de positions, pour les longues randonnées.";
+/* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
+"watch_gps_auto_hint" = "Pause aux arrêts";
+
+/* Apple Watch app settings, under the GPS accuracy option Maximum: the most exact track, but the battery drains faster. Keep it very short. */
+"watch_gps_maximum_hint" = "Plus précis, plus de batterie";
+
+/* Apple Watch app settings, under the GPS accuracy option Battery saving: fewer positions, for long hikes. Keep it very short. */
+"watch_gps_saving_hint" = "Pour les longues randonnées";
 
 /* Apple Watch app: shown while a route is being planned on the watch. */
 "watch_route_calculating" = "Planification de l'itinéraire…";

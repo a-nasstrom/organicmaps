@@ -369,8 +369,14 @@
 /* Apple Watch app settings, GPS accuracy: fewer and less exact positions while moving, for long hikes. */
 "watch_gps_saving" = "Bateria aurreztea";
 
-/* Apple Watch app settings: the explanation under the GPS accuracy choice. Keep the names of the options as translated in watch_gps_maximum, watch_gps_saving and auto. */
-"watch_gps_accuracy_hint" = "Nabigaziorako eta ibilbideak grabatzeko. Automatikoak GPSa eteten du atsedenaldietan eta aurrezten du energia gutxiko moduan. Gehienezkoa: ibilbiderik zehatzena, bateria gehiago. Bateria aurreztea: kokapen gutxiago, ibilaldi luzeetarako.";
+/* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
+"watch_gps_auto_hint" = "Etenaldia atsedenetan";
+
+/* Apple Watch app settings, under the GPS accuracy option Maximum: the most exact track, but the battery drains faster. Keep it very short. */
+"watch_gps_maximum_hint" = "Zehatzena, bateria gehiago";
+
+/* Apple Watch app settings, under the GPS accuracy option Battery saving: fewer positions, for long hikes. Keep it very short. */
+"watch_gps_saving_hint" = "Ibilaldi luzeetarako";
 
 /* Apple Watch app: shown while a route is being planned on the watch. */
 "watch_route_calculating" = "Ibilbidea planifikatzen…";

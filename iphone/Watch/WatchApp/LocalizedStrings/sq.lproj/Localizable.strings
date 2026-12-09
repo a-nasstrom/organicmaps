@@ -369,8 +369,14 @@
 /* Apple Watch app settings, GPS accuracy: fewer and less exact positions while moving, for long hikes. */
 "watch_gps_saving" = "Kursim i baterisë";
 
-/* Apple Watch app settings: the explanation under the GPS accuracy choice. Keep the names of the options as translated in watch_gps_maximum, watch_gps_saving and auto. */
-"watch_gps_accuracy_hint" = "Për navigim dhe regjistrim të gjurmës. Automatik ndalon GPS-in gjatë pushimeve dhe kursen në modalitetin e energjisë së ulët. Maksimale: gjurma më e saktë, më shumë bateri. Kursim i baterisë: më pak pozicione, për ecje të gjata.";
+/* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
+"watch_gps_auto_hint" = "Pushim gjatë ndalesave";
+
+/* Apple Watch app settings, under the GPS accuracy option Maximum: the most exact track, but the battery drains faster. Keep it very short. */
+"watch_gps_maximum_hint" = "Më e sakta, më shumë bateri";
+
+/* Apple Watch app settings, under the GPS accuracy option Battery saving: fewer positions, for long hikes. Keep it very short. */
+"watch_gps_saving_hint" = "Për ecje të gjata";
 
 /* Apple Watch app: shown while a route is being planned on the watch. */
 "watch_route_calculating" = "Duke planifikuar rrugën…";
