@@ -124,11 +124,23 @@ struct RouteOptionsScreen: View {
                                            changes += 1
                                          }))
           }
+          // Walking and cycling only: their routes weigh the climbs and the surfaces.
+          if type != .car {
+            Toggle(L("watch_prefer_flat"), isOn: preference(WatchRouter.prefersFlat, WatchRouter.setPrefersFlat, type))
+            Toggle(L("watch_prefer_paved"),
+                   isOn: preference(WatchRouter.prefersPaved, WatchRouter.setPrefersPaved, type))
+          }
         } header: {
           Image(systemName: image)
         }
       }
     }
     .navigationTitle(L("driving_options_title"))
+  }
+
+  /// A soft preference kept in the core's settings, redrawn after a change.
+  private func preference(_ get: @escaping (WatchRouteType) -> Bool, _ set: @escaping (Bool, WatchRouteType) -> Void,
+                          _ type: WatchRouteType) -> Binding<Bool> {
+    Binding(get: { _ = changes; return get(type) }, set: { set($0, type); changes += 1 })
   }
 }

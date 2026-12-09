@@ -360,6 +360,30 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   RoutingOptions::SaveToSettings(ToVehicle(type), RoutingOptions(mask));
 }
 
++ (BOOL)prefersFlatFor:(MWMWatchRouteType)type
+{
+  return routing::RoutePreferences::LoadFromSettings(ToVehicle(type)).m_preferFlat;
+}
+
++ (void)setPrefersFlat:(BOOL)prefers for:(MWMWatchRouteType)type
+{
+  auto preferences = routing::RoutePreferences::LoadFromSettings(ToVehicle(type));
+  preferences.m_preferFlat = prefers;
+  routing::RoutePreferences::SaveToSettings(ToVehicle(type), preferences);
+}
+
++ (BOOL)prefersPavedFor:(MWMWatchRouteType)type
+{
+  return routing::RoutePreferences::LoadFromSettings(ToVehicle(type)).m_preferPaved;
+}
+
++ (void)setPrefersPaved:(BOOL)prefers for:(MWMWatchRouteType)type
+{
+  auto preferences = routing::RoutePreferences::LoadFromSettings(ToVehicle(type));
+  preferences.m_preferPaved = prefers;
+  routing::RoutePreferences::SaveToSettings(ToVehicle(type), preferences);
+}
+
 - (instancetype)initWithMap:(MWMWatchMap *)map
 {
   self = [super init];

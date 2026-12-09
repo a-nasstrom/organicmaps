@@ -145,6 +145,12 @@ NS_SWIFT_SENDABLE
 + (MWMWatchRoads)supportedRoadsFor:(MWMWatchRouteType)type NS_SWIFT_NAME(supportedRoads(for:));
 + (MWMWatchRoads)avoidedRoadsFor:(MWMWatchRouteType)type NS_SWIFT_NAME(avoidedRoads(for:));
 + (void)setAvoidedRoads:(MWMWatchRoads)roads for:(MWMWatchRouteType)type NS_SWIFT_NAME(setAvoidedRoads(_:for:));
+/// Soft preferences of walking and cycling routes (routing::RoutePreferences): a little longer way is taken
+/// for a flatter or a paved one; nothing is avoided.
++ (BOOL)prefersFlatFor:(MWMWatchRouteType)type NS_SWIFT_NAME(prefersFlat(for:));
++ (void)setPrefersFlat:(BOOL)prefers for:(MWMWatchRouteType)type NS_SWIFT_NAME(setPrefersFlat(_:for:));
++ (BOOL)prefersPavedFor:(MWMWatchRouteType)type NS_SWIFT_NAME(prefersPaved(for:));
++ (void)setPrefersPaved:(BOOL)prefers for:(MWMWatchRouteType)type NS_SWIFT_NAME(setPrefersPaved(_:for:));
 - (instancetype)init NS_UNAVAILABLE;
 
 /// Country maps to route over, from -[MWMWatchMap countryMapIds].
