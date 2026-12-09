@@ -33,6 +33,28 @@ final class WorkoutSession: NSObject, ObservableObject {
   /// Health allowed the workout to measure the heart rate, steps and energy.
   @Published private(set) var isMeasuring = false
   @Published private(set) var profile = BodyProfile()
+  /// The maximum heart rate the user set, beats a minute; 0 for the one of the age in Health.
+  @Published var maxHeartRateSetting: Int {
+    didSet { UserDefaults.standard.set(maxHeartRateSetting, forKey: Self.maxHeartRateKey) }
+  }
+
+  private static let maxHeartRateKey = "WatchMaxHeartRate"
+
+  /// The maximum heart rate of the zones: the one set, or else the age's (Tanaka); nil without both.
+  var maxHeartRate: Double? {
+    maxHeartRateSetting > 0 ? Double(maxHeartRateSetting) : ageMaxHeartRate
+  }
+
+  /// By the age in Health, nil without it.
+  var ageMaxHeartRate: Double? {
+    profile.ageYears.map { WatchWorkoutAnalysis.maxHeartRate(age: $0) }
+  }
+
+  /// A heart rate in its zone's color, as the summaries' zones; red without a maximum.
+  func color(ofHeartRate heartRate: Double) -> Color {
+    maxHeartRate.map { HeartRateZones.color(of: heartRate, maxHeartRate: $0) } ?? .red
+  }
+
   /// The app's short note is shown before the system's Health request, as Apple asks: what the data is
   /// for, and that a request follows. Asked once per start of the app.
   @Published private(set) var isAskingHealth = false
@@ -144,6 +166,7 @@ final class WorkoutSession: NSObject, ObservableObject {
 
   /// What Health allows to read of the user's body.
   override init() {
+    maxHeartRateSetting = UserDefaults.standard.integer(forKey: Self.maxHeartRateKey)
     super.init()
     // The summaries tell the zones by the age and the cardio fitness also without a workout running; nothing
     // is read before Health allows it.

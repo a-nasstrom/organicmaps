@@ -261,7 +261,8 @@ struct MapScreen: View {
             Button {
               app.path.append(.navigationStats)
             } label: {
-              RemainingView(details: details, heartRate: workout.metrics.heartRate)
+              RemainingView(details: details, heartRate: workout.metrics.heartRate,
+                            heartColor: workout.metrics.heartRate.map(workout.color(ofHeartRate:)) ?? .red)
             }
             .buttonStyle(.plain)
           } else {

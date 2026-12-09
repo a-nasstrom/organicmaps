@@ -116,7 +116,7 @@ struct WorkoutPanel: View {
         Text(WatchDistance(value: navigator.traveledDistance, unit: .meters).formatted)
         if let heartRate = workout.metrics.heartRate {
           Text("\(Image(systemName: "heart.fill"))\(Int(heartRate.rounded()))")
-            .foregroundStyle(.red)
+            .foregroundStyle(workout.color(ofHeartRate: heartRate))
         }
       }
       .font(.caption2)
@@ -157,6 +157,8 @@ struct RemainingView: View {
   let details: WatchNavigationDetails
   /// Of the workout of the navigation on the watch.
   var heartRate: Double?
+  /// The heart's in its zone's color.
+  var heartColor = Color.red
 
   var body: some View {
     VStack(spacing: 2) {
@@ -180,7 +182,7 @@ struct RemainingView: View {
         if let heartRate {
           HStack(spacing: 1) {
             Image(systemName: "heart.fill")
-              .foregroundStyle(.red)
+              .foregroundStyle(heartColor)
             Text("\(Int(heartRate.rounded()))")
           }
         }
@@ -815,7 +817,7 @@ struct NavigationStatsScreen: View {
         .accessibilityLabel(L("watch_elapsed_time"))
       Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
         GridRow {
-          value(L("watch_heart_rate"), "heart.fill", .red,
+          value(L("watch_heart_rate"), "heart.fill", metrics.heartRate.map(workout.color(ofHeartRate:)) ?? .red,
                 metrics.heartRate.map { "\(Int($0.rounded()))" } ?? "–")
           value(L("placepage_distance"), "point.topleft.down.to.point.bottomright.curvepath", .green,
                 WatchDistance(value: distance, unit: .meters).formatted)

@@ -6,6 +6,7 @@ struct SettingsScreen: View {
   @EnvironmentObject private var model: MapModel
   @EnvironmentObject private var library: WatchLibrary
   @EnvironmentObject private var downloader: MapDownloader
+  @EnvironmentObject private var workout: WorkoutSession
   /// As the phone's badge of the downloader: maps or terrain to update.
   @State private var hasUpdates = false
   @AppStorage(Navigator.turnHapticsKey) private var turnHaptics = true
@@ -66,6 +67,22 @@ struct SettingsScreen: View {
           gpsMode(.saving, title: L("watch_gps_saving"), hint: L("watch_gps_saving_hint"))
         } label: {
           MarqueeText(text: L("watch_gps_accuracy"))
+        }
+        // The zones of the heart rate count from it: by the age in Health, or as the user knows it.
+        Picker(selection: $workout.maxHeartRateSetting) {
+          VStack(alignment: .leading, spacing: 1) {
+            MarqueeText(text: L("auto"))
+            MarqueeText(text: workout.ageMaxHeartRate.map { String(format: L("watch_by_age"), Int($0.rounded())) }
+              ?? L("watch_age_unknown"))
+              .font(.caption2)
+              .foregroundStyle(.secondary)
+          }
+          .tag(0)
+          ForEach(Array(stride(from: 120, through: 220, by: 5)), id: \.self) { beats in
+            Text("\(beats)").tag(beats)
+          }
+        } label: {
+          MarqueeText(text: L("watch_max_heart_rate"))
         }
       }
       Section(L("prefs_group_network")) {

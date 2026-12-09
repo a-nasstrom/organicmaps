@@ -258,6 +258,7 @@ struct NavigationsScreen: View {
 
 private struct NavigationRow: View {
   let summary: WorkoutSummary
+  @EnvironmentObject private var workout: WorkoutSession
 
   var body: some View {
     HStack(spacing: 8) {
@@ -276,7 +277,7 @@ private struct NavigationRow: View {
           Text(details)
           if let heartRate = summary.averageHeartRate {
             Text("\(Image(systemName: "heart.fill"))\(Int(heartRate.rounded()))")
-              .foregroundStyle(.red)
+              .foregroundStyle(workout.color(ofHeartRate: heartRate))
           }
         }
         .font(.caption2)
@@ -357,7 +358,7 @@ struct WorkoutSummaryScreen: View {
     let isPedestrian = summary.type == .pedestrian
     let unitMeters = MapModel.isImperial ? 1609.344 : 1000
     // The zones need the age, as the watch's own workouts do.
-    let maxHeartRate = workout.profile.ageYears.map { WatchWorkoutAnalysis.maxHeartRate(age: $0) } ?? 0
+    let maxHeartRate = workout.maxHeartRate ?? 0
     let analysis = summary.analysis(unitMeters: unitMeters, maxHeartRate: maxHeartRate)
     List {
       Section {
@@ -391,7 +392,8 @@ struct WorkoutSummaryScreen: View {
               value(L("watch_average_speed"), .cyan, summary.duration > 0
                 ? Measurement.speed(summary.distanceMeters / summary.duration) : "–")
             }
-            value(L("watch_heart_rate"), .red, summary.averageHeartRate.map { "\(Int($0.rounded()))" } ?? "–")
+            value(L("watch_heart_rate"), summary.averageHeartRate.map(workout.color(ofHeartRate:)) ?? .red,
+                  summary.averageHeartRate.map { "\(Int($0.rounded()))" } ?? "–")
           }
           GridRow {
             value(L("elevation_profile_ascent"), .green, summary.ascentMeters.map(Measurement.altitude) ?? "–")
@@ -431,8 +433,15 @@ struct WorkoutSummaryScreen: View {
         }
       }
       if summary.samples.contains(where: { $0.heartRate != nil }) {
-        Section(L("watch_heart_rate")) {
+        Section {
           heartRateChart(maxHeartRate: maxHeartRate)
+        } header: {
+          Text(L("watch_heart_rate"))
+        } footer: {
+          // Why the zones are missing, and where to set them.
+          if maxHeartRate <= 0 {
+            Text(L("watch_heart_zones_hint"))
+          }
         }
       }
       let zones = analysis.zoneSeconds.map(\.doubleValue)
