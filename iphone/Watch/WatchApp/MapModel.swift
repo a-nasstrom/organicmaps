@@ -409,6 +409,19 @@ final class MapModel: NSObject, ObservableObject {
     saveState()
   }
 
+  /// Moves the point to the screen's center, at the same zoom.
+  func move(to coordinate: CLLocationCoordinate2D) {
+    isFollowing = false
+    center = coordinate
+    requestRender()
+    saveState()
+  }
+
+  /// The middle of the map's view, in points.
+  var screenCenter: CGPoint {
+    CGPoint(x: sizePx.width / scale / 2, y: sizePx.height / scale / 2)
+  }
+
   /// Shows the whole area of the points.
   func show(_ latLons: [(Double, Double)]) {
     guard let map, !latLons.isEmpty, sizePx.width > 0 else { return }

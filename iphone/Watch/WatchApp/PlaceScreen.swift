@@ -437,16 +437,17 @@ struct PlaceCard: View {
               mark(of: place)
             }
             VStack(alignment: .leading, spacing: 0) {
-              Text(app.selectionTitle)
+              // A long name runs along its line, rather than cut.
+              MarqueeText(text: app.selectionTitle)
                 .font(.footnote.weight(.semibold))
               if let facts {
                 Text(facts)
                   .font(.caption2)
                   .foregroundStyle(.secondary)
+                  .lineLimit(1)
+                  .minimumScaleFactor(0.7)
               }
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
             Spacer(minLength: 0)
           }
           .contentShape(Rectangle())

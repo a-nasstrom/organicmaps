@@ -13,8 +13,10 @@ It runs without the phone once maps are on the watch.
     size and Download.
   - Map: drag to pan, Digital Crown, double tap and optional "+" and "-" buttons to zoom, the user's
     position with the arrow of the direction (the course when moving, the compass otherwise) and a
-    button to follow it, bookmarks, tracks and the route. A tap selects an object, a long tap any
-    point, as on the phone. A card over the map, as the phone's place page preview, shows its name,
+    button to follow it, bookmarks, tracks and the route. A tap selects an object; a long tap drops a
+    pin in the middle of the screen that stays there while the map moves under it, and selects the
+    object under its tip or else the point itself: any point of a street or between the trails can be
+    a route point. A card over the map, as the phone's place page preview, shows its name,
     its height above the sea (its own, or the terrain's) and its distance, with the phone's buttons
     under it, icons only: "Route from" (the phone's arrow from the point), "Save" (a heart, to My Places
     on the watch; "Add stop" before the finish when there is a route) and "Route to" (the checkered

@@ -74,6 +74,9 @@ struct MapScreen: View {
           ProgressView()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        if app.isPinning {
+          DroppedPin()
+        }
       }
       .frame(width: geometry.size.width, height: geometry.size.height)
       .contentShape(Rectangle())
@@ -104,7 +107,7 @@ struct MapScreen: View {
           .sequenced(before: DragGesture(minimumDistance: 0))
           .onEnded { value in
             if case .second(true, let drag?) = value {
-              Task { await app.select(atScreenPoint: drag.location, anyPoint: true) }
+              Task { await app.dropPin(atScreenPoint: drag.location) }
             }
           }
       )
@@ -395,5 +398,25 @@ extension WatchTurn {
     case .enterRoundabout, .stayOnRoundabout, .leaveRoundabout: "arrow.triangle.2.circlepath"
     case .destination: "flag.checkered"
     }
+  }
+}
+
+/// The pin of a long tap in the map's middle, its tip on the point: the map moves under it.
+private struct DroppedPin: View {
+  var body: some View {
+    ZStack {
+      // The point itself, under the tip.
+      Ellipse()
+        .fill(.black.opacity(0.35))
+        .frame(width: 10, height: 4)
+      Image(systemName: "mappin")
+        .font(.system(size: 30, weight: .semibold))
+        .foregroundStyle(Color(red: 0.9, green: 0.22, blue: 0.21))
+        .shadow(color: .black.opacity(0.5), radius: 1.5, y: 1)
+        // The symbol's tip at its bottom: raised so the tip is on the center.
+        .offset(y: -15)
+    }
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
   }
 }
