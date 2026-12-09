@@ -471,6 +471,18 @@
 /* Apple Watch app: the title of the time spent in the five heart rate zones in a workout's summary. */
 "watch_heart_rate_zones" = "ເຂດອັດຕາການເຕັ້ນຫົວໃຈ";
 
+/* Apple Watch app settings: the maximum heart rate the heart rate zones count from. */
+"watch_max_heart_rate" = "ອັດຕາການເຕັ້ນຫົວໃຈສູງສຸດ";
+
+/* Apple Watch app settings, under Auto of the max heart rate: the value from the age in Health, %d is beats a minute. */
+"watch_by_age" = "ຕາມອາຍຸ: %d";
+
+/* Apple Watch app settings, under Auto of the max heart rate: Health does not tell the age, so there is no value. */
+"watch_age_unknown" = "ບໍ່ມີອາຍຸໃນ ສຸຂະພາບ";
+
+/* Apple Watch app, under the heart rate chart of a workout without zones: where to set the max heart rate. */
+"watch_heart_zones_hint" = "ຕັ້ງອັດຕາການເຕັ້ນຫົວໃຈສູງສຸດໃນການຕັ້ງຄ່າເພື່ອເບິ່ງໂຊນ.";
+
 /* Apple Watch app: in a workout's summary, the distance of the way that went uphill. */
 "watch_uphill" = "ຂຶ້ນເນີນ";
 

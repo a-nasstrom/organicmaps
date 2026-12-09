@@ -471,6 +471,18 @@
 /* Apple Watch app: the title of the time spent in the five heart rate zones in a workout's summary. */
 "watch_heart_rate_zones" = "Zonas de frequência cardíaca";
 
+/* Apple Watch app settings: the maximum heart rate the heart rate zones count from. */
+"watch_max_heart_rate" = "Frequência cardíaca máx.";
+
+/* Apple Watch app settings, under Auto of the max heart rate: the value from the age in Health, %d is beats a minute. */
+"watch_by_age" = "Pela idade: %d";
+
+/* Apple Watch app settings, under Auto of the max heart rate: Health does not tell the age, so there is no value. */
+"watch_age_unknown" = "Sem idade na Saúde";
+
+/* Apple Watch app, under the heart rate chart of a workout without zones: where to set the max heart rate. */
+"watch_heart_zones_hint" = "Defina a frequência cardíaca máx. nas definições para ver as zonas.";
+
 /* Apple Watch app: in a workout's summary, the distance of the way that went uphill. */
 "watch_uphill" = "A subir";
 

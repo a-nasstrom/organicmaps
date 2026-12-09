@@ -471,6 +471,18 @@
 /* Apple Watch app: the title of the time spent in the five heart rate zones in a workout's summary. */
 "watch_heart_rate_zones" = "심박수 영역";
 
+/* Apple Watch app settings: the maximum heart rate the heart rate zones count from. */
+"watch_max_heart_rate" = "최대 심박수";
+
+/* Apple Watch app settings, under Auto of the max heart rate: the value from the age in Health, %d is beats a minute. */
+"watch_by_age" = "나이 기준: %d";
+
+/* Apple Watch app settings, under Auto of the max heart rate: Health does not tell the age, so there is no value. */
+"watch_age_unknown" = "건강 앱에 나이 없음";
+
+/* Apple Watch app, under the heart rate chart of a workout without zones: where to set the max heart rate. */
+"watch_heart_zones_hint" = "영역을 보려면 설정에서 최대 심박수를 지정하세요.";
+
 /* Apple Watch app: in a workout's summary, the distance of the way that went uphill. */
 "watch_uphill" = "오르막";
 
