@@ -211,6 +211,9 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly, nullable) MWMWatchElevation * routeElevation;
 /// What the kept route goes along; nil without a route, or for a track or the ruler, which go along no roads.
 @property(nonatomic, readonly, nullable) MWMWatchRouteComposition * routeComposition;
+/// What a recorded way went along, matched to the roads of the maps on the watch (wearable::GetTrackComposition);
+/// `latLons` as interleaved 32-bit latitudes and longitudes. Nil for a way of no length.
+- (nullable MWMWatchRouteComposition *)compositionOfTrack:(NSData *)latLons NS_SWIFT_NAME(composition(ofTrack:));
 
 /// Moves along the kept route; nil without a route.
 - (nullable MWMWatchNavigationState *)updateWithLocation:(CLLocation *)location;

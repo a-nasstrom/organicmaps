@@ -349,6 +349,8 @@ struct WorkoutSummaryScreen: View {
   @EnvironmentObject private var navigator: Navigator
   @EnvironmentObject private var workout: WorkoutSession
   @State private var isSaved = false
+  /// What the way went along, matched to the roads once the screen opens.
+  @State private var composition: WatchRouteComposition?
   @State private var isDeleting = false
 
   var body: some View {
@@ -449,6 +451,15 @@ struct WorkoutSummaryScreen: View {
           elevationChart
         }
       }
+      // As the route overview tells it before the start, for the way done.
+      if let composition {
+        Section(NSLocalizedString("type.psurface", tableName: "LocalizableTypes", comment: "")) {
+          CompositionView(parts: RouteParts.surfaces(composition))
+        }
+        Section(L("watch_road_types")) {
+          CompositionView(parts: RouteParts.ways(composition))
+        }
+      }
       let splits = analysis.splits
       if !splits.isEmpty {
         Section(L("watch_splits")) {
@@ -468,6 +479,10 @@ struct WorkoutSummaryScreen: View {
       if offersSaving, !isSaved {
         saving
       }
+    }
+    .task(id: summary.id) {
+      guard summary.track.coordinates.count > 16 else { return }
+      composition = await navigator.composition(of: summary.track)
     }
   }
 

@@ -3,6 +3,7 @@
 #import "MWMWatchMap+Core.h"
 
 #include "wearable/elevation_profile.hpp"
+#include "wearable/map_matching.hpp"
 #include "wearable/place_search.hpp"
 #include "wearable/route_builder.hpp"
 #include "wearable/route_follower.hpp"
@@ -556,6 +557,19 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   auto const & route = _follower->GetRoute();
   return [MWMWatchElevation
       elevationWithProfile:wearable::MakeElevationProfile(route, kChartPoints, _builder->GetBridgesAndTunnels(route))];
+}
+
+- (MWMWatchRouteComposition *)compositionOfTrack:(NSData *)latLons
+{
+  auto const * floats = static_cast<float const *>(latLons.bytes);
+  std::vector<m2::PointD> track;
+  track.reserve(latLons.length / sizeof(float) / 2);
+  for (size_t i = 0; i + 1 < latLons.length / sizeof(float); i += 2)
+    track.push_back(mercator::FromLatLon(floats[i], floats[i + 1]));
+  auto const composition = wearable::GetTrackComposition(track, *_dataSource);
+  if (composition.GetTotalMeters() <= 0)
+    return nil;
+  return [[MWMWatchRouteComposition alloc] initWithComposition:composition];
 }
 
 - (MWMWatchRouteComposition *)routeComposition

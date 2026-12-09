@@ -433,6 +433,14 @@ final class Navigator: ObservableObject {
     }
   }
 
+  /// What a recorded way went along: its surfaces and kinds of ways, matched to the roads.
+  func composition(of track: WatchPolyline) async -> WatchRouteComposition? {
+    guard let router else { return nil }
+    return await withCheckedContinuation { continuation in
+      queue.async { continuation.resume(returning: router.composition(ofTrack: track.coordinates)) }
+    }
+  }
+
   /// The way done on the route's elevation chart, to mark the position on it.
   var passedMeters: Double? {
     guard phase == .navigating, let total = elevation?.distances.last?.doubleValue else { return nil }

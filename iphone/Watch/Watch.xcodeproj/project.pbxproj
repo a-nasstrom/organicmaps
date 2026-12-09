@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		3D2AB85A34C7A52392F26972 /* map_matching.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 627456B501BE32EE1E5169AF /* map_matching.cpp */; };
 		6A0955D375B126329B3DBCA4 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 5529337994FB70C9A25E0861 /* InfoPlist.strings */; };
 		D208EC4462B38CC38520EAA9 /* Marquee.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8586CD391E78D74677C79AA4 /* Marquee.swift */; };
 		546F9CF355D30A86A0748A34 /* route_composition.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 31EE402CCCFF1CAC7433DB67 /* route_composition.cpp */; };
@@ -452,6 +453,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		7A341FA8C0A4190AE34A6D3E /* map_matching.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = map_matching.hpp; path = ../../libs/wearable/map_matching.hpp; sourceTree = "<group>"; };
+		627456B501BE32EE1E5169AF /* map_matching.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = map_matching.cpp; path = ../../libs/wearable/map_matching.cpp; sourceTree = "<group>"; };
 		9AFD2E72F710B64A33C16673 /* en-GB */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en-GB"; path = "LocalizedStrings/en-GB.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		7338F455C1C322B0CC459359 /* es-MX */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "es-MX"; path = "LocalizedStrings/es-MX.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		2C8251E5F7ABCE07E72E47F5 /* fr-CA */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "fr-CA"; path = "LocalizedStrings/fr-CA.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
@@ -928,6 +931,8 @@
 				33249548184EBFD6891002FF /* maps_catalog.hpp */,
 				E5EF0FB339E898C9B2972461 /* route_builder.cpp */,
 				31EE402CCCFF1CAC7433DB67 /* route_composition.cpp */,
+				7A341FA8C0A4190AE34A6D3E /* map_matching.hpp */,
+				627456B501BE32EE1E5169AF /* map_matching.cpp */,
 				1C7B10C8D87267884E37AE60 /* route_builder.hpp */,
 				5A5A8F4135E9D0E9DD007244 /* route_composition.hpp */,
 				1D5933CBFB887E465CEF205D /* route_follower.cpp */,
@@ -1625,6 +1630,7 @@
 				FC14940F17980BAB7DFAD4BB /* maps_catalog.cpp in Sources */,
 				947FB082864692BA15D38B3D /* route_builder.cpp in Sources */,
 				546F9CF355D30A86A0748A34 /* route_composition.cpp in Sources */,
+				3D2AB85A34C7A52392F26972 /* map_matching.cpp in Sources */,
 				34A447481A58CC0A6A316A93 /* route_follower.cpp in Sources */,
 				9CCD131A05871D323143F024 /* user_layer.cpp in Sources */,
 				9F0164E5961C647AF1339577 /* wearable_framework.cpp in Sources */,
