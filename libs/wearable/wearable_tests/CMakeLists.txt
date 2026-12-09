@@ -7,6 +7,7 @@ set(SRC
   place_search_tests.cpp
   power_policy_tests.cpp
   route_builder_tests.cpp
+  map_matching_tests.cpp
   route_composition_tests.cpp
   route_follower_tests.cpp
   route_generator_tests.cpp

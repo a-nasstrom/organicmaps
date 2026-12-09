@@ -1,6 +1,7 @@
 #include "testing/testing.hpp"
 
 #include "wearable/elevation_profile.hpp"
+#include "wearable/map_matching.hpp"
 #include "wearable/route_builder.hpp"
 #include "wearable/wearable_framework.hpp"
 
@@ -12,6 +13,7 @@
 #include "geometry/parametrized_segment.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 
 namespace route_builder_tests
@@ -175,5 +177,58 @@ UNIT_TEST(RouteBuilder_BridgesRealMap)
               straight.m_ascentMeters, "descent", terrain.m_descentMeters, "->", straight.m_descentMeters));
   TEST_GREATER(count, 0, ());
   TEST_LESS_OR_EQUAL(straight.m_ascentMeters, terrain.m_ascentMeters, ());
+}
+// A walk recorded along a route, with the GPS's noise, is matched to the route's own roads: its surfaces and
+// kinds of ways come out as the route's.
+UNIT_TEST(MapMatching_RecordedWalkRealMap)
+{
+  char const * path = std::getenv("OMIM_ROUTE_MAP");
+  if (!path)
+    return;
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(path), ());
+  RouteBuilder builder(framework.GetDataSource());
+  std::string name = path;
+  base::GetNameFromFullPath(name);
+  base::GetNameWithoutExt(name);
+  builder.SetCountries({name});
+  std::shared_ptr<routing::Route> route;
+  TEST_EQUAL(builder.Build(routing::VehicleType::Pedestrian, mercator::FromLatLon(46.6215, 14.2878),
+                           mercator::FromLatLon(46.6307, 14.2586), route),
+             routing::RouterResultCode::NoError, ());
+  auto const planned = builder.GetComposition(*route);
+
+  // A point every 5 m along the route, drifting up to 6 m to the sides over some 100 m, as the GPS's error
+  // wanders (a mercator unit is some 1.45 times the equator's meter at this latitude).
+  std::vector<m2::PointD> track;
+  auto const & line = route->GetPoly().GetPoints();
+  double const side = mercator::MetersToMercator(6) * 1.45;
+  double along = 0;
+  for (size_t i = 1; i < line.size(); ++i)
+  {
+    double const meters = mercator::DistanceOnEarth(line[i - 1], line[i]);
+    for (double done = 0; done < meters; done += 5)
+    {
+      m2::PointD const p = line[i - 1] + (line[i] - line[i - 1]) * (done / meters);
+      double const drift = std::sin((along + done) / 100 * 2 * M_PI);
+      track.push_back(p + m2::PointD(side * drift * 0.6, side * drift));
+    }
+    along += meters;
+  }
+  auto const walked = GetTrackComposition(track, framework.GetDataSource());
+  LOG(LINFO, ("Planned", planned.m_wayMeters, planned.m_surfaceMeters));
+  LOG(LINFO, ("Walked ", walked.m_wayMeters, walked.m_surfaceMeters));
+  // About as long as the route, and as the route by its kinds of ways and surfaces, within a tenth of it.
+  double const total = planned.GetTotalMeters();
+  TEST_ALMOST_EQUAL_ABS(walked.GetTotalMeters(), total, total * 0.1, ());
+  double wayDifference = 0;
+  double surfaceDifference = 0;
+  for (size_t i = 0; i < planned.m_wayMeters.size(); ++i)
+    wayDifference += std::abs(planned.m_wayMeters[i] - walked.m_wayMeters[i]);
+  for (size_t i = 0; i < planned.m_surfaceMeters.size(); ++i)
+    surfaceDifference += std::abs(planned.m_surfaceMeters[i] - walked.m_surfaceMeters[i]);
+  LOG(LINFO, ("Differences of ways", wayDifference / total, "surfaces", surfaceDifference / total));
+  TEST_LESS(wayDifference, total * 0.2, ());
+  TEST_LESS(surfaceDifference, total * 0.2, ());
 }
 }  // namespace route_builder_tests

@@ -110,8 +110,14 @@ See [`libs/wearable/wearable_framework.hpp`](../libs/wearable/wearable_framework
   part, as `RoutingSession::PassCheckpoints` does.
 - **Elevation** (`elevation_profile.*`): the chart of a route or a trail with its ascent, descent and
   lowest and highest points, counted as the phone's `ElevationInfo` does (changes under 5 m are
-  noise). Heights come from the `altitudes` section of the maps. `GetDistanceAlong` places a point
-  (a tap on a trail) on its chart.
+  noise). Heights come from the `altitudes` section of the maps, sampled from the terrain at each
+  point: over bridges and through tunnels (found by the road's types) the profile goes straight
+  between their ends. `GetDistanceAlong` places a point (a tap on a trail) on its chart.
+- **Composition** (`route_composition.*`, `map_matching.*`): what a route goes along, its surfaces and
+  kinds of ways in meters, read from its roads. A recorded workout is matched to the roads first, by
+  a hidden Markov model as Valhalla's Meili (its sigma 4.07 m, beta 3, 50 m search, a point every
+  10 m), lighter for a watch: a change of road costs a fixed penalty instead of routing between the
+  candidates; the lengths go along the roads, not the GPS's noise.
 - **Terrain** (`WearableFramework::RegisterTerrain`, `SetTerrainVisible`): the phone's terrain layer
   from the same `.twm` files, kept as on the phone in `terrain/<version>/<id>.twm` and read through
   `terrain::TerrainProvider`. `cpu_render` traces the contour lines with `terrain::TraceIsolines`

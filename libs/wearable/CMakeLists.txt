@@ -12,6 +12,8 @@ set(SRC
   power_policy.cpp
   power_policy.hpp
   route_builder.cpp
+  map_matching.cpp
+  map_matching.hpp
   route_composition.cpp
   route_composition.hpp
   route_builder.hpp
