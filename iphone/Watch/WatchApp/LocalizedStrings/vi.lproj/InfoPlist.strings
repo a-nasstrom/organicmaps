@@ -1,0 +1,16 @@
+
+
+/********** gps strings **********/
+
+
+/* Needed to explain why we require access to GPS coordinates when the app is active. */
+"NSLocationWhenInUseUsageDescription" = "Xác định vị trí hiện tại được sử dụng trong các tùy chọn theo tuyến đường và lưu đường đi gần đây của bạn.";
+
+/* Apple Watch app, shown by the system when asking to read Health data: heart rate, steps and calories for the workout summaries. */
+"NSHealthShareUsageDescription" = "Nhịp tim, bước chân và calo cho bản tóm tắt bài tập.";
+
+/* Apple Watch app, shown by the system when asking to write to Health: walks and rides are saved as workouts. */
+"NSHealthUpdateUsageDescription" = "Lưu các chuyến đi bộ và đạp xe thành bài tập trong Sức khỏe.";
+
+/* Apple Watch app, shown by the system when asking for motion data: the precise GPS pauses while the user rests. */
+"NSMotionUsageDescription" = "Tạm dừng GPS chính xác khi bạn nghỉ để tiết kiệm pin.";

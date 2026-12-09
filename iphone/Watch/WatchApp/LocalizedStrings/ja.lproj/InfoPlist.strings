@@ -1,0 +1,16 @@
+
+
+/********** gps strings **********/
+
+
+/* Needed to explain why we require access to GPS coordinates when the app is active. */
+"NSLocationWhenInUseUsageDescription" = "位置情報の取得は、ナビゲーションと最近移動したトラックの保存に使用されます。";
+
+/* Apple Watch app, shown by the system when asking to read Health data: heart rate, steps and calories for the workout summaries. */
+"NSHealthShareUsageDescription" = "ワークアウトのまとめ用の心拍数・歩数・カロリー。";
+
+/* Apple Watch app, shown by the system when asking to write to Health: walks and rides are saved as workouts. */
+"NSHealthUpdateUsageDescription" = "散歩やライドをワークアウトとしてヘルスケアに保存します。";
+
+/* Apple Watch app, shown by the system when asking for motion data: the precise GPS pauses while the user rests. */
+"NSMotionUsageDescription" = "休憩中は高精度GPSを一時停止してバッテリーを節約します。";

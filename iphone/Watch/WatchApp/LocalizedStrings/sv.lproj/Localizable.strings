@@ -16,10 +16,16 @@
 /* Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km */
 "miles" = "Engelska mil";
 
+/* Update maps later button text */
+"later" = "Senare";
+
 /* View and button titles for accessibility. Also used in iPhone home screen quick actions. */
 "search" = "Sök";
 "close" = "Stäng";
 "download" = "Ladda ner";
+
+/* REMOVE THIS STRING AFTER REFACTORING */
+"continue_button" = "Fortsätt";
 
 /* Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. */
 "bookmarks" = "Bokmärken";
@@ -407,6 +413,12 @@
 
 /* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them. */
 "watch_health_hint" = "Tillåt Organic Maps i inställningarna för Hälsa för att se puls, steg och energi.";
+
+/* Apple Watch app: the title of the short note shown before the system asks for Health access. */
+"watch_health_access_title" = "Hälsodata";
+
+/* Apple Watch app: the short note before the system asks for Health access: what the data is for and what comes next. */
+"watch_health_access_text" = "Puls, steg och kalorier till dina träningsöversikter. Hälsa frågar sedan: ge åtkomst för att se dem.";
 
 /* Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. */
 "watch_stop_navigation_question" = "Stoppa navigeringen?";

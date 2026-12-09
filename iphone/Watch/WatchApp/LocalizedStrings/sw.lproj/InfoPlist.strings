@@ -1,0 +1,16 @@
+
+
+/********** gps strings **********/
+
+
+/* Needed to explain why we require access to GPS coordinates when the app is active. */
+"NSLocationWhenInUseUsageDescription" = "Kutambua eneo lako ni muhimu kwa urambazaji na kuhifadhi njia uliyopita hivi karibuni.";
+
+/* Apple Watch app, shown by the system when asking to read Health data: heart rate, steps and calories for the workout summaries. */
+"NSHealthShareUsageDescription" = "Mapigo ya moyo, hatua na kalori kwa muhtasari wa mazoezi.";
+
+/* Apple Watch app, shown by the system when asking to write to Health: walks and rides are saved as workouts. */
+"NSHealthUpdateUsageDescription" = "Huhifadhi matembezi na safari kama mazoezi katika Afya.";
+
+/* Apple Watch app, shown by the system when asking for motion data: the precise GPS pauses while the user rests. */
+"NSMotionUsageDescription" = "Husitisha GPS sahihi unapopumzika ili kuokoa betri.";
