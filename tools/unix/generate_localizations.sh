@@ -107,6 +107,7 @@ GenerateStringResource "strings.txt" iphone/Maps/LocalizedStrings apple apple-ma
 GenerateStringResource "strings.txt" iphone/Maps/LocalizedStrings apple-plural apple-maps ""
 GenerateStringResource "strings.txt" iphone/Maps/LocalizedStrings apple apple-infoplist "InfoPlist.strings"
 GenerateStringResource "strings.txt" iphone/Watch/WatchApp/LocalizedStrings apple apple-watch ""
+GenerateStringResource "strings.txt" iphone/Watch/WatchApp/LocalizedStrings apple apple-watch-infoplist "InfoPlist.strings"
 
 # Generate Qt UI strings
 GenerateStringResource "strings.txt" qt/translations qt qt "" "-r"

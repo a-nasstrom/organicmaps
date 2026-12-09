@@ -6,6 +6,7 @@ func L(_ key: String) -> String {
 
 struct RootScreen: View {
   @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var workout: WorkoutSession
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
@@ -38,6 +39,14 @@ struct RootScreen: View {
           case .searchResults(let query, let isCategory): SearchResultsScreen(query: query, isCategory: isCategory)
           }
         }
+    }
+    // Before the system's request, whatever screen started the workout.
+    .sheet(isPresented: Binding(get: { workout.isAskingHealth }, set: {
+      if !$0 {
+        workout.answerHealth(allow: false)
+      }
+    })) {
+      HealthAccessNote()
     }
     // The sensors and the frames follow what the user sees.
     .onChange(of: scenePhase, initial: true) { updateScreen() }

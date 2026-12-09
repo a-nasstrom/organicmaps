@@ -1,5 +1,6 @@
 import HealthKit
 import os
+import SwiftUI
 
 /// What the workout of a navigation measured so far, as the watch's workouts show it.
 struct WorkoutMetrics: Equatable {
@@ -32,6 +33,12 @@ final class WorkoutSession: NSObject, ObservableObject {
   /// Health allowed the workout to measure the heart rate, steps and energy.
   @Published private(set) var isMeasuring = false
   @Published private(set) var profile = BodyProfile()
+  /// The app's short note is shown before the system's Health request, as Apple asks: what the data is
+  /// for, and that a request follows. Asked once per start of the app.
+  @Published private(set) var isAskingHealth = false
+  private var hasAskedHealth = false
+  /// The workout waiting for the user's answer.
+  private var pendingCollection: (session: HKWorkoutSession, start: Date)?
 
   private let store = HKHealthStore()
   private var session: HKWorkoutSession?
@@ -66,14 +73,34 @@ final class WorkoutSession: NSObject, ObservableObject {
       metrics = WorkoutMetrics(start: start)
       session.startActivity(with: start)
       // The session alone keeps the app running; the workout is measured only when Health allows it.
-      store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: Self.readTypes) { _, _ in
+      store.getRequestStatusForAuthorization(toShare: [HKObjectType.workoutType()], read: Self.readTypes) { status, _ in
         Task { @MainActor in
-          self.beginCollection(session: session, start: start)
-          self.loadProfile()
+          guard self.session === session else { return }
+          if status == .shouldRequest, !self.hasAskedHealth {
+            self.pendingCollection = (session, start)
+            self.isAskingHealth = true
+          } else {
+            self.beginCollection(session: session, start: start)
+          }
         }
       }
     } catch {
       logger.error("Cannot start a workout: \(error.localizedDescription)")
+    }
+  }
+
+  /// The user read the note: the system asks for Health access, then the workout is measured if allowed.
+  func answerHealth(allow: Bool) {
+    isAskingHealth = false
+    hasAskedHealth = true
+    guard let pending = pendingCollection else { return }
+    pendingCollection = nil
+    guard allow else { return }
+    store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: Self.readTypes) { _, _ in
+      Task { @MainActor in
+        self.beginCollection(session: pending.session, start: pending.start)
+        self.loadProfile()
+      }
     }
   }
 
@@ -97,6 +124,10 @@ final class WorkoutSession: NSObject, ObservableObject {
 
   func stop() {
     guard let session else { return }
+    if pendingCollection != nil {
+      pendingCollection = nil
+      isAskingHealth = false
+    }
     let builder = builder
     self.session = nil
     self.builder = nil
@@ -188,4 +219,40 @@ extension WorkoutSession: HKLiveWorkoutBuilderDelegate {
   }
 
   nonisolated func workoutBuilderDidCollectEvent(_: HKLiveWorkoutBuilder) {}
+}
+
+/// The app's note before the system's Health request: what the data is for and what comes next, in a few
+/// lines rather than the system's long screens alone.
+struct HealthAccessNote: View {
+  @EnvironmentObject private var workout: WorkoutSession
+
+  var body: some View {
+    ScrollView {
+      VStack(spacing: 8) {
+        Image(systemName: "heart.fill")
+          .font(.title2)
+          .foregroundStyle(.red)
+        Text(L("watch_health_access_title"))
+          .font(.headline)
+        Text(L("watch_health_access_text"))
+          .font(.footnote)
+          .multilineTextAlignment(.center)
+          .foregroundStyle(.secondary)
+        Button { workout.answerHealth(allow: true) } label: { answer(L("continue_button")) }
+          .tint(.green)
+        Button(role: .cancel) { workout.answerHealth(allow: false) } label: { answer(L("later")) }
+      }
+    }
+    // Answered by its buttons: without Health the navigation goes on unmeasured.
+    .toolbar(.hidden, for: .navigationBar)
+    .interactiveDismissDisabled()
+  }
+
+  /// In the middle, as the system's alerts: one line, a long word a little smaller.
+  private func answer(_ title: String) -> some View {
+    Text(title)
+      .lineLimit(1)
+      .minimumScaleFactor(0.7)
+      .frame(maxWidth: .infinity)
+  }
 }
