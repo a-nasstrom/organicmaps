@@ -17,6 +17,13 @@ using routing::turns::TurnItem;
 
 // The destination counts as reached this close.
 double constexpr kFinishMeters = 20;
+// A stop or the destination is reached this close to it in a straight line, also from another side than the
+// route's, as Ferrostar's arrival (our choice of the distance: the GPS's error plus a few steps).
+double constexpr kReachedMeters = 25;
+// Of a route whose start is this near its end, as a loop, the end counts by the straight line only after
+// half the route: not at its start.
+double constexpr kLoopMeters = 2 * kReachedMeters;
+double constexpr kLoopCompletion = 0.5;
 // The turn after the next one is told with it when it comes this soon after it, as Valhalla joins two
 // maneuvers (13 s), or within the next one's notice.
 double constexpr kThenTurnSeconds = 13;
@@ -107,21 +114,36 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
   }
 
   State state;
+  m2::PointD const position = mercator::FromLatLon(info.m_latitude, info.m_longitude);
   state.m_onRoute = m_route->MoveIterator(info);
-  m_offRouteCount = state.m_onRoute ? 0 : m_offRouteCount + 1;
-  // As RoutingSession::PassCheckpoints: the position is matched within the part up to the next stop.
-  while (state.m_onRoute && m_route->GetCurrentSubrouteIdx() + 1 < m_route->GetSubrouteCount() &&
-         m_route->IsSubroutePassed(m_route->GetCurrentSubrouteIdx()))
+  // As RoutingSession::PassCheckpoints: the position is matched within the part up to the next stop; the
+  // stop is reached also when the user comes to it from another side.
+  while (m_route->GetCurrentSubrouteIdx() + 1 < m_route->GetSubrouteCount())
   {
+    auto const & stop = m_route->GetSubrouteAttrs(m_route->GetCurrentSubrouteIdx()).GetFinish().GetPoint();
+    bool const passed = state.m_onRoute && m_route->IsSubroutePassed(m_route->GetCurrentSubrouteIdx());
+    if (!passed && mercator::DistanceOnEarth(position, stop) > kReachedMeters)
+      break;
     m_route->PassNextSubroute();
     state.m_stopReached = true;
+    // The next part is matched from the stop.
+    if (!passed)
+      state.m_onRoute = m_route->MoveIterator(info);
   }
+  m_offRouteCount = state.m_onRoute ? 0 : m_offRouteCount + 1;
 
   state.m_distanceToEndMeters = m_route->GetCurrentDistanceToEndMeters();
   state.m_timeToEndSeconds = m_route->GetCurrentTimeToEndSec();
-  state.m_finished = state.m_onRoute && state.m_distanceToEndMeters < kFinishMeters;
   double const total = m_route->GetTotalDistanceMeters();
   state.m_completion = total > 0 ? std::clamp(1 - state.m_distanceToEndMeters / total, 0.0, 1.0) : 0;
+  state.m_finished = state.m_onRoute && state.m_distanceToEndMeters < kFinishMeters;
+  if (!state.m_finished && m_route->GetCurrentSubrouteIdx() + 1 == m_route->GetSubrouteCount())
+  {
+    auto const & points = m_route->GetPoly().GetPoints();
+    bool const isLoop = mercator::DistanceOnEarth(points.front(), points.back()) < kLoopMeters;
+    state.m_finished = mercator::DistanceOnEarth(position, points.back()) <= kReachedMeters &&
+                       (!isLoop || state.m_completion >= kLoopCompletion);
+  }
 
   std::vector<routing::turns::TurnItemDist> turns;
   m_route->GetNextTurns(turns);

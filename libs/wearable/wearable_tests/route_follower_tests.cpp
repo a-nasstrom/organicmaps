@@ -9,6 +9,7 @@
 
 #include "geometry/mercator.hpp"
 
+#include <cmath>
 #include <memory>
 #include <vector>
 
@@ -169,6 +170,65 @@ UNIT_TEST(RouteFollower_Stops)
 
   state = follower.Update(Gps(kGeometry[4]));
   TEST(state.m_finished, ());
+}
+
+// A point some meters east of another, in mercator at this latitude.
+m2::PointD East(m2::PointD const & point, double meters)
+{
+  return point + m2::PointD(mercator::MetersToMercator(meters) / std::cos(mercator::YToLat(point.y) * M_PI / 180), 0);
+}
+
+// A point some meters north of another, in mercator at this latitude.
+m2::PointD North(m2::PointD const & point, double meters)
+{
+  return point + m2::PointD(0, mercator::MetersToMercator(meters) / std::cos(mercator::YToLat(point.y) * M_PI / 180));
+}
+
+UNIT_TEST(RouteFollower_FinishFromAnotherSide)
+{
+  auto const route = MakeRoute();
+  // Matched as a walk, within 20 m, as the router sets the routes it builds.
+  route->SetRoutingSettings(GetRoutingSettings(VehicleType::Pedestrian));
+  route->SetSubroutes(std::vector<Route::SubrouteAttrs>{
+      {geometry::PointWithAltitude(kGeometry[1], 0), geometry::PointWithAltitude(kGeometry[4], 0), 0, 4}});
+  RouteFollower follower(route, VehicleType::Pedestrian);
+  TEST(follower.Update(Gps(kGeometry[3])).m_onRoute, ());
+  // Coming to the end from the east, off the route's line, which comes from the south: 40 m from it not yet,
+  // 22 m from it reached, with no reroute.
+  auto const far = follower.Update(Gps(East(kGeometry[4], 40)));
+  TEST(!far.m_onRoute, ());
+  TEST(!far.m_finished, ());
+  auto const near = follower.Update(Gps(East(kGeometry[4], 22)));
+  TEST(!near.m_onRoute, ());
+  TEST(near.m_finished, ());
+}
+
+UNIT_TEST(RouteFollower_LoopNotFinishedAtItsStart)
+{
+  // A loop of about 280 m starting and ending at one point.
+  m2::PointD const s = kStart;
+  auto const route = BuildTrack(VehicleType::Pedestrian, {s, s + m2::PointD(0, 0.0006), s + m2::PointD(0.0006, 0.0006),
+                                                          s + m2::PointD(0.0006, 0), s + m2::PointD(0, 0.00001)});
+  RouteFollower follower(route, VehicleType::Pedestrian);
+  // At its start the end is near: not finished.
+  TEST(!follower.Update(Gps(s)).m_finished, ());
+  TEST(!follower.Update(Gps(North(s, 15))).m_finished, ());
+}
+
+UNIT_TEST(RouteFollower_StopFromAnotherSide)
+{
+  auto const route = MakeRoute();
+  // Matched as a walk, within 20 m, as the router sets the routes it builds.
+  route->SetRoutingSettings(GetRoutingSettings(VehicleType::Pedestrian));
+  auto const at = [](size_t i) { return geometry::PointWithAltitude(kGeometry[i], geometry::kDefaultAltitudeMeters); };
+  route->SetSubroutes(std::vector<Route::SubrouteAttrs>{{at(1), at(2), 0, 2}, {at(2), at(4), 2, 4}});
+  RouteFollower follower(route, VehicleType::Pedestrian);
+  TEST(follower.Update(Gps(kStart + m2::PointD(0, kStep / 4))).m_onRoute, ());
+  // 22 m north of the stop, beyond the route's corner: the stop is reached, the next part followed.
+  auto const state = follower.Update(Gps(North(kGeometry[2], 22)));
+  TEST(state.m_stopReached, ());
+  TEST(!state.m_finished, ());
+  TEST_EQUAL(route->GetCurrentSubrouteIdx(), 1, ());
 }
 
 UNIT_TEST(RouteFollower_TurnNotices)
