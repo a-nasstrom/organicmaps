@@ -66,4 +66,12 @@ std::string DebugPrint(RouteComposition::Way way);
 // Of the route's roads, read from the maps: `numMwmIds` are those the route was built with.
 RouteComposition GetRouteComposition(routing::Route const & route, DataSource const & dataSource,
                                      routing::NumMwmIds const & numMwmIds);
+
+// Whether each segment of the route is on a bridge or in a tunnel, by its road's types; for the heights,
+// which the maps sample from the terrain under them.
+std::vector<bool> GetBridgesAndTunnels(routing::Route const & route, DataSource const & dataSource,
+                                       routing::NumMwmIds const & numMwmIds);
+
+// A road's types by their names: a bridge or a tunnel ("highway-secondary-bridge", "highway-path-tunnel").
+bool IsBridgeOrTunnel(std::vector<std::string> const & types);
 }  // namespace wearable

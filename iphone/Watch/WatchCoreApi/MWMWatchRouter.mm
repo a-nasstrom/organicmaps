@@ -528,7 +528,10 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
 {
   if (!_follower)
     return nil;
-  return [MWMWatchElevation elevationWithProfile:wearable::MakeElevationProfile(_follower->GetRoute(), kChartPoints)];
+  // Straight over bridges and through tunnels, not along the terrain under or over them.
+  auto const & route = _follower->GetRoute();
+  return [MWMWatchElevation
+      elevationWithProfile:wearable::MakeElevationProfile(route, kChartPoints, _builder->GetBridgesAndTunnels(route))];
 }
 
 - (MWMWatchRouteComposition *)routeComposition

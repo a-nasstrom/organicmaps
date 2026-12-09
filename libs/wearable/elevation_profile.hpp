@@ -31,7 +31,11 @@ struct ElevationProfile
 
 // Empty when fewer than two points have heights.
 ElevationProfile MakeElevationProfile(std::vector<geometry::PointWithAltitude> const & line, size_t maxPoints);
-ElevationProfile MakeElevationProfile(routing::Route const & route, size_t maxPoints);
+// `level`, when given, tells of each route segment whether it is on a bridge or in a tunnel: the terrain's
+// heights under a bridge or over a tunnel are not the way's, which goes straight between its ends, as
+// Valhalla's elevation does. The heights of the maps are sampled from the terrain at each point.
+ElevationProfile MakeElevationProfile(routing::Route const & route, size_t maxPoints,
+                                      std::vector<bool> const & level = {});
 
 // How hard a whole route is by its length and ascent, in five grades from 1, the easiest, to 5.
 

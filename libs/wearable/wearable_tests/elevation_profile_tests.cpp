@@ -2,6 +2,9 @@
 
 #include "wearable/elevation_profile.hpp"
 
+#include "routing/route.hpp"
+#include "routing/routing_helpers.hpp"
+
 #include "geometry/mercator.hpp"
 
 #include <vector>
@@ -17,6 +20,37 @@ std::vector<PointWithAltitude> MakeLine(std::vector<geometry::Altitude> const & 
   for (size_t i = 0; i < altitudes.size(); ++i)
     line.emplace_back(mercator::FromLatLon(46.6, 14.3 + 0.001 * static_cast<double>(i)), altitudes[i]);
   return line;
+}
+
+// A route over a valley on a bridge: the terrain under the bridge is 40 m lower than its ends.
+UNIT_TEST(ElevationProfile_BridgeGoesStraight)
+{
+  std::vector<geometry::Altitude> const altitudes = {100, 60, 100, 100};
+  auto const line = MakeLine({100, 100, 60, 100, 100});
+  std::vector<routing::RouteSegment> segments;
+  for (size_t i = 0; i < altitudes.size(); ++i)
+  {
+    segments.emplace_back(routing::Segment(0, 0, static_cast<uint32_t>(i), true),
+                          routing::turns::TurnItem(static_cast<uint32_t>(i + 1), routing::turns::CarDirection::None),
+                          line[i + 1], routing::RouteSegment::RoadNameInfo());
+  }
+  routing::FillSegmentInfo({0, 10, 20, 30}, segments);
+  routing::Route route;
+  route.SetGeometry(line.begin(), line.end());
+  route.SetRouteSegments(std::move(segments));
+
+  // Without knowing the bridge, the terrain's dip is a descent and a climb.
+  auto const terrain = MakeElevationProfile(route, 10);
+  TEST_EQUAL(terrain.m_descentMeters, 40, ());
+  TEST_EQUAL(terrain.m_ascentMeters, 40, ());
+  TEST_EQUAL(terrain.m_minAltitude, 60, ());
+
+  // The second and third segments are the bridge: its ends stay, the way goes straight between them.
+  auto const bridge = MakeElevationProfile(route, 10, {false, true, true, false});
+  TEST_EQUAL(bridge.m_descentMeters, 0, ());
+  TEST_EQUAL(bridge.m_ascentMeters, 0, ());
+  TEST_EQUAL(bridge.m_minAltitude, 100, ());
+  TEST_EQUAL(bridge.m_altitudes.size(), 3, ());
 }
 
 UNIT_TEST(ElevationProfile_Totals)

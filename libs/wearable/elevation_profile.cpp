@@ -101,14 +101,22 @@ ElevationProfile MakeElevationProfile(std::vector<geometry::PointWithAltitude> c
   return MakeProfile(samples, maxPoints);
 }
 
-ElevationProfile MakeElevationProfile(routing::Route const & route, size_t maxPoints)
+ElevationProfile MakeElevationProfile(routing::Route const & route, size_t maxPoints, std::vector<bool> const & level)
 {
   auto const & segments = route.GetRouteSegments();
+  ASSERT(level.empty() || level.size() == segments.size(), (level.size(), segments.size()));
   std::vector<Sample> samples;
   samples.reserve(segments.size());
-  for (auto const & segment : segments)
+  for (size_t i = 0; i < segments.size(); ++i)
+  {
+    auto const & segment = segments[i];
+    // A segment's point is its end: within a bridge or a tunnel when the next one is on it too. Its ends
+    // stay, the chart and the totals go straight between them.
+    if (!level.empty() && level[i] && i + 1 < segments.size() && level[i + 1])
+      continue;
     if (segment.GetJunction().GetAltitude() != geometry::kInvalidAltitude)
       samples.push_back({segment.GetDistFromBeginningMeters(), segment.GetJunction().GetAltitude()});
+  }
   return MakeProfile(samples, maxPoints);
 }
 

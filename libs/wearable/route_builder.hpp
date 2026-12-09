@@ -92,6 +92,9 @@ public:
   // The surfaces and kinds of ways of a route this builder built by the roads, as the route planners tell
   // them; empty for tracks and the ruler.
   RouteComposition GetComposition(routing::Route const & route) const;
+  // Whether each segment of a route this builder built by the roads is on a bridge or in a tunnel, for its
+  // heights (MakeElevationProfile); empty for tracks and the ruler.
+  std::vector<bool> GetBridgesAndTunnels(routing::Route const & route) const;
 
   // Stops a build running on another thread; it returns Cancelled.
   void Cancel() { m_delegate.Cancel(); }

@@ -106,27 +106,28 @@ std::string DebugPrint(RouteComposition::Way way)
   return "Unknown";
 }
 
-RouteComposition GetRouteComposition(routing::Route const & route, DataSource const & dataSource,
-                                     routing::NumMwmIds const & numMwmIds)
+namespace
 {
-  RouteComposition composition;
-  std::map<FeatureID, std::pair<RouteComposition::Surface, RouteComposition::Way>> kinds;
+// The type names of each real road segment's feature, read once per feature; `fn(index, meters, types)`
+// gets null types for segments without a road of the maps (fakes, other maps).
+template <typename Fn>
+void ForEachRoadSegment(routing::Route const & route, DataSource const & dataSource,
+                        routing::NumMwmIds const & numMwmIds, Fn && fn)
+{
+  std::map<FeatureID, std::vector<std::string>> types;
   std::map<routing::NumMwmId, std::unique_ptr<FeaturesLoaderGuard>> guards;
   double previous = 0;
-  for (auto const & routeSegment : route.GetRouteSegments())
+  auto const & segments = route.GetRouteSegments();
+  for (size_t i = 0; i < segments.size(); ++i)
   {
-    double const meters = routeSegment.GetDistFromBeginningMeters() - previous;
-    previous = routeSegment.GetDistFromBeginningMeters();
-    auto const & segment = routeSegment.GetSegment();
-    if (meters <= 0)
-      continue;
+    double const meters = segments[i].GetDistFromBeginningMeters() - previous;
+    previous = segments[i].GetDistFromBeginningMeters();
+    auto const & segment = segments[i].GetSegment();
     if (!segment.IsRealSegment() || !numMwmIds.ContainsFileForMwm(segment.GetMwmId()))
     {
-      composition.m_wayMeters[static_cast<size_t>(RouteComposition::Way::Other)] += meters;
-      composition.m_surfaceMeters[static_cast<size_t>(RouteComposition::Surface::PavedGood)] += meters;
+      fn(i, meters, nullptr);
       continue;
     }
-
     auto & guard = guards[segment.GetMwmId()];
     if (!guard)
     {
@@ -134,19 +135,49 @@ RouteComposition GetRouteComposition(routing::Route const & route, DataSource co
       guard = std::make_unique<FeaturesLoaderGuard>(dataSource, mwmId);
     }
     FeatureID const id(guard->GetId(), segment.GetFeatureId());
-    auto it = kinds.find(id);
-    if (it == kinds.end())
+    auto it = types.find(id);
+    if (it == types.end())
     {
-      std::vector<std::string> types;
+      std::vector<std::string> names;
       if (auto feature = guard->GetFeatureByIndex(segment.GetFeatureId()))
         for (uint32_t const type : feature::TypesHolder(*feature))
-          types.push_back(classif().GetReadableObjectName(type));
-      it =
-          kinds.emplace(id, std::make_pair(RouteComposition::GetSurface(types), RouteComposition::GetWay(types))).first;
+          names.push_back(classif().GetReadableObjectName(type));
+      it = types.emplace(id, std::move(names)).first;
     }
-    composition.m_surfaceMeters[static_cast<size_t>(it->second.first)] += meters;
-    composition.m_wayMeters[static_cast<size_t>(it->second.second)] += meters;
+    fn(i, meters, &it->second);
   }
+}
+}  // namespace
+
+bool IsBridgeOrTunnel(std::vector<std::string> const & types)
+{
+  return std::any_of(types.begin(), types.end(), [](std::string const & type)
+  { return type.starts_with("highway-") && (type.ends_with("-bridge") || type.ends_with("-tunnel")); });
+}
+
+std::vector<bool> GetBridgesAndTunnels(routing::Route const & route, DataSource const & dataSource,
+                                       routing::NumMwmIds const & numMwmIds)
+{
+  std::vector<bool> level(route.GetRouteSegments().size(), false);
+  ForEachRoadSegment(route, dataSource, numMwmIds, [&](size_t i, double, std::vector<std::string> const * types)
+  { level[i] = types && IsBridgeOrTunnel(*types); });
+  return level;
+}
+
+RouteComposition GetRouteComposition(routing::Route const & route, DataSource const & dataSource,
+                                     routing::NumMwmIds const & numMwmIds)
+{
+  RouteComposition composition;
+  ForEachRoadSegment(route, dataSource, numMwmIds, [&](size_t, double meters, std::vector<std::string> const * types)
+  {
+    if (meters <= 0)
+      return;
+    // What the route builds between the roads.
+    auto const surface = types ? RouteComposition::GetSurface(*types) : RouteComposition::Surface::PavedGood;
+    auto const way = types ? RouteComposition::GetWay(*types) : RouteComposition::Way::Other;
+    composition.m_surfaceMeters[static_cast<size_t>(surface)] += meters;
+    composition.m_wayMeters[static_cast<size_t>(way)] += meters;
+  });
   return composition;
 }
 }  // namespace wearable

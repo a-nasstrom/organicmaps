@@ -1,5 +1,6 @@
 #include "testing/testing.hpp"
 
+#include "wearable/elevation_profile.hpp"
 #include "wearable/route_builder.hpp"
 #include "wearable/wearable_framework.hpp"
 
@@ -145,5 +146,34 @@ UNIT_TEST(RouteBuilder_AvoidRealMap)
   TEST_GREATER(farPoints, points.size() / 4, ());
   // Off the motorway the way takes longer.
   TEST_GREATER(avoiding->GetTotalTimeSec(), usual->GetTotalTimeSec() * 1.05, ());
+}
+// The way from Klagenfurt to Villach crosses rivers and roads on bridges: the heights go straight over
+// them rather than along the terrain, with no more climbing than the terrain's.
+UNIT_TEST(RouteBuilder_BridgesRealMap)
+{
+  char const * path = std::getenv("OMIM_ROUTE_MAP");
+  if (!path)
+    return;
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(path), ());
+  RouteBuilder builder(framework.GetDataSource());
+  std::string name = path;
+  base::GetNameFromFullPath(name);
+  base::GetNameWithoutExt(name);
+  builder.SetCountries({name});
+  std::shared_ptr<routing::Route> route;
+  // By bike: the routes of walkers and cyclists have the maps' heights.
+  TEST_EQUAL(builder.Build(routing::VehicleType::Bicycle, mercator::FromLatLon(46.6180, 14.2620),
+                           mercator::FromLatLon(46.6130, 13.8460), route),
+             routing::RouterResultCode::NoError, ());
+  auto const level = builder.GetBridgesAndTunnels(*route);
+  TEST_EQUAL(level.size(), route->GetRouteSegments().size(), ());
+  auto const count = std::count(level.begin(), level.end(), true);
+  auto const terrain = MakeElevationProfile(*route, 200);
+  auto const straight = MakeElevationProfile(*route, 200, level);
+  LOG(LINFO, ("Bridge and tunnel segments", count, "of", level.size(), "ascent", terrain.m_ascentMeters, "->",
+              straight.m_ascentMeters, "descent", terrain.m_descentMeters, "->", straight.m_descentMeters));
+  TEST_GREATER(count, 0, ());
+  TEST_LESS_OR_EQUAL(straight.m_ascentMeters, terrain.m_ascentMeters, ());
 }
 }  // namespace route_builder_tests

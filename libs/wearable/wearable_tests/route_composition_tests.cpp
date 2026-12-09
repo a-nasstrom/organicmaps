@@ -22,6 +22,15 @@ UNIT_TEST(RouteComposition_Surface)
   TEST_EQUAL(RouteComposition::GetSurface({}), Surface::PavedGood, ());
 }
 
+UNIT_TEST(RouteComposition_BridgeOrTunnel)
+{
+  TEST(IsBridgeOrTunnel({"highway-secondary-bridge", "psurface-paved_good"}), ());
+  TEST(IsBridgeOrTunnel({"highway-path-tunnel"}), ());
+  TEST(!IsBridgeOrTunnel({"highway-path-difficult"}), ());
+  TEST(!IsBridgeOrTunnel({"railway-rail-bridge"}), ());
+  TEST(!IsBridgeOrTunnel({}), ());
+}
+
 UNIT_TEST(RouteComposition_Way)
 {
   TEST_EQUAL(RouteComposition::GetWay({"highway-primary"}), Way::Road, ());

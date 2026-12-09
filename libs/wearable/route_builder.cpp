@@ -290,6 +290,13 @@ RouteComposition RouteBuilder::GetComposition(Route const & route) const
   return GetRouteComposition(route, m_dataSource, *m_numMwmIds);
 }
 
+std::vector<bool> RouteBuilder::GetBridgesAndTunnels(Route const & route) const
+{
+  if (!m_numMwmIds)
+    return {};
+  return wearable::GetBridgesAndTunnels(route, m_dataSource, *m_numMwmIds);
+}
+
 RouterResultCode RouteBuilder::BuildRuler(std::vector<m2::PointD> checkpoints, std::shared_ptr<Route> & route)
 {
   ASSERT_GREATER_OR_EQUAL(checkpoints.size(), 2, ());
