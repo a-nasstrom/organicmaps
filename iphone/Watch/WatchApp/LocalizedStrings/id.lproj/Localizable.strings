@@ -384,6 +384,12 @@
 /* Apple Watch app settings, under the GPS accuracy option Battery saving: fewer positions, for long hikes. Keep it very short. */
 "watch_gps_saving_hint" = "Untuk pendakian panjang";
 
+/* Apple Watch app, routing options for walking and cycling: a soft preference for flatter ways, taken even when a little longer; climbs are not avoided. */
+"watch_prefer_flat" = "Utamakan jalan datar";
+
+/* Apple Watch app, routing options for walking and cycling: a soft preference for paved ways, taken even when a little longer; unpaved ways are not avoided. */
+"watch_prefer_paved" = "Utamakan jalan beraspal";
+
 /* Apple Watch app: shown while a route is being planned on the watch. */
 "watch_route_calculating" = "Merencanakan rute…";
 
