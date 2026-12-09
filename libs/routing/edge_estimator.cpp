@@ -83,6 +83,30 @@ double CalcClimbSegment(EdgeEstimator::Purpose purpose, Segment const & segment,
   return distanceM / speedMpS;
 }
 
+// RoutePreferences, our choice after Valhalla's use_hills (up to 5 times the grade penalty) and
+// avoid_bad_surfaces: a climb's extra cost 3 times larger for a flatter way, an unpaved way twice as costly
+// for a paved one.
+double constexpr kPreferFlatClimbFactor = 3.0;
+double constexpr kPreferPavedUnpavedFactor = 2.0;
+
+// The climb penalty (a factor of time >= 1 for a climb) for the weight, more for a flatter way.
+double PreferFlat(EdgeEstimator::Purpose purpose, RoutePreferences const & preferences, double penalty)
+{
+  if (purpose != EdgeEstimator::Purpose::Weight || !preferences.m_preferFlat || penalty <= 1.0)
+    return penalty;
+  return 1.0 + (penalty - 1.0) * kPreferFlatClimbFactor;
+}
+
+// The weight of an unpaved way, more for a paved one.
+double PreferPaved(EdgeEstimator::Purpose purpose, RoutePreferences const & preferences, RoadGeometry const & road,
+                   double weight)
+{
+  if (purpose != EdgeEstimator::Purpose::Weight || !preferences.m_preferPaved ||
+      !road.GetRoutingOptions().Has(RoutingOptions::Road::Dirty))
+    return weight;
+  return weight * kPreferPavedUnpavedFactor;
+}
+
 // Turns onto and off service roads and living streets, see CarEstimator::GetTurnPenalty.
 double constexpr kServiceTurnPenaltyS = 30.0;
 }  // namespace
@@ -315,9 +339,12 @@ public:
                            time_t arrivalTime) const override
   {
     double const distanceM = road.GetDistance(segment.GetSegmentIdx());
-    double weight = CalcClimbSegment(purpose, segment, road, distanceM,
-                                     [purpose](double speedMpS, double tangent, geometry::Altitude altitude)
-    { return speedMpS / GetPedestrianClimbPenalty(purpose, tangent, altitude); });
+    double weight =
+        CalcClimbSegment(purpose, segment, road,
+                         distanceM, [purpose, this](double speedMpS, double tangent, geometry::Altitude altitude) {
+      return speedMpS / PreferFlat(purpose, GetPreferences(), GetPedestrianClimbPenalty(purpose, tangent, altitude));
+    });
+    weight = PreferPaved(purpose, GetPreferences(), road, weight);
 
     // Bias the transit alternative away from walking (see SetTransitAltFactors). No-op (factor 1.0)
     // for standalone pedestrian routing and for the primary transit route.
@@ -362,7 +389,7 @@ public:
     double const weight = CalcClimbSegment(purpose, segment, road, distanceM,
                                            [purpose, this](double speedMpS, double tangent, geometry::Altitude altitude)
     {
-      auto const factor = GetBicycleClimbPenalty(purpose, tangent, altitude);
+      auto const factor = PreferFlat(purpose, GetPreferences(), GetBicycleClimbPenalty(purpose, tangent, altitude));
       ASSERT_GREATER(factor, 0.0, ());
 
       /// @todo Take out "bad" bicycle road (path, track, footway, ...) check into BicycleModel?
@@ -390,7 +417,7 @@ public:
       return std::min(speedMpS, GetMaxWeightSpeedMpS());
     });
 
-    return ApplyStrategy(purpose, weight, distanceM);
+    return ApplyStrategy(purpose, PreferPaved(purpose, GetPreferences(), road, weight), distanceM);
   }
 
 private:

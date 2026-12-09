@@ -95,6 +95,48 @@ void RoutingOptions::SaveToSettings(VehicleType vehicleType, RoutingOptions opti
     settings::Set(key, static_cast<uint32_t>(options.GetOptions() & GetSupportedOptions(vehicleType)));
 }
 
+namespace
+{
+std::string_view PreferencesKey(VehicleType vehicleType)
+{
+  switch (vehicleType)
+  {
+  case VehicleType::Bicycle: return "route_preferences_bicycle";
+  case VehicleType::Pedestrian: return "route_preferences_pedestrian";
+  default: return {};
+  }
+}
+
+uint32_t constexpr kPreferFlatBit = 1;
+uint32_t constexpr kPreferPavedBit = 2;
+}  // namespace
+
+// static
+RoutePreferences RoutePreferences::LoadFromSettings(VehicleType vehicleType)
+{
+  auto const key = PreferencesKey(vehicleType);
+  uint32_t bits = 0;
+  if (!key.empty())
+    settings::TryGet(key, bits);
+  return {(bits & kPreferFlatBit) != 0, (bits & kPreferPavedBit) != 0};
+}
+
+// static
+void RoutePreferences::SaveToSettings(VehicleType vehicleType, RoutePreferences preferences)
+{
+  auto const key = PreferencesKey(vehicleType);
+  if (!key.empty())
+    settings::Set(key,
+                  (preferences.m_preferFlat ? kPreferFlatBit : 0) | (preferences.m_preferPaved ? kPreferPavedBit : 0));
+}
+
+std::string DebugPrint(RoutePreferences const & preferences)
+{
+  std::ostringstream os;
+  os << "RoutePreferences [ flat: " << preferences.m_preferFlat << ", paved: " << preferences.m_preferPaved << " ]";
+  return os.str();
+}
+
 // static
 bool RoutingOptions::LoadRouteOptimizationFromSettings()
 {

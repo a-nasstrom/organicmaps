@@ -100,6 +100,23 @@ private:
 std::string DebugPrint(RoutingOptions const & routingOptions);
 std::string DebugPrint(RoutingOptions::Road type);
 
+/// Soft preferences of a walker or a cyclist: unlike RoutingOptions nothing is avoided, the route only
+/// takes such ways when much shorter, as Valhalla's use_hills and avoid_bad_surfaces.
+struct RoutePreferences
+{
+  /// Climbs cost more: a flatter way is taken for a longer one.
+  bool m_preferFlat = false;
+  /// Unpaved ways cost more: a paved way is taken for a longer one.
+  bool m_preferPaved = false;
+
+  bool operator==(RoutePreferences const &) const = default;
+
+  static RoutePreferences LoadFromSettings(VehicleType vehicleType);
+  static void SaveToSettings(VehicleType vehicleType, RoutePreferences preferences);
+};
+
+std::string DebugPrint(RoutePreferences const & preferences);
+
 /// Options guard for debugging/tests.
 class RoutingOptionSetter
 {

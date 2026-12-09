@@ -69,6 +69,10 @@ public:
     m_transitAltBoardingPenaltyS = boardingPenaltyS;
   }
   double GetTransitWalkWeightFactor() const { return m_transitWalkWeightFactor; }
+
+  /// The walker's or cyclist's soft preferences, for the routing weight only (Purpose::Weight).
+  void SetPreferences(RoutePreferences const & preferences) { m_preferences = preferences; }
+  RoutePreferences const & GetPreferences() const { return m_preferences; }
   double GetTransitAltBoardingPenaltyS() const { return m_transitAltBoardingPenaltyS; }
 
   /// A* heuristic: straight-line time at the maximum possible speed. Under RoadRoutingStrategy::DistanceBiased
@@ -126,6 +130,7 @@ private:
   bool m_tightHeuristicAllowed = true;
   double m_transitWalkWeightFactor = 1.0;
   double m_transitAltBoardingPenaltyS = 0.0;
+  RoutePreferences m_preferences;
   ServiceEndings m_serviceEndings;
 
   // DataSource * m_dataSourcePtr;

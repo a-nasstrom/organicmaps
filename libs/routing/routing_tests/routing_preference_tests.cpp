@@ -550,4 +550,68 @@ UNIT_CLASS_TEST(TrailDifficultyFixture, RequiredExpertTrailFailsWithAvoidanceOn)
   TEST_EQUAL(calculate(after), RouterResultCode::StartPointNotFound, ());
   TEST(after.m_routes.empty(), ());
 }
+// RoutePreferences: soft, nothing avoided; a little longer way is taken for a paved or a flatter one.
+class SoftPreferencesFixture : public RoutingPreferenceFixture
+{
+public:
+  class Heights : public AltitudeGetter
+  {
+  public:
+    // A hill of 30 m at the middle of the short way of the second row.
+    geometry::Altitude GetAltitude(m2::PointD const & point) override
+    {
+      auto const latLon = mercator::ToLatLon(point);
+      return latLon.m_lat < 2.0001 && latLon.m_lat > 1.9999 && std::abs(latLon.m_lon - 1.015) < 1e-6 ? 30 : 0;
+    }
+  };
+
+  // Static: the base builds the map with the heights before the members of this class exist.
+  static Heights & GetHeights()
+  {
+    static Heights heights;
+    return heights;
+  }
+
+  SoftPreferencesFixture() : RoutingPreferenceFixture("routing_soft_preferences.osm", &GetHeights()) {}
+
+  // The length of the route between the row's ends, with the preferences.
+  double Length(VehicleType vehicle, double latitude, RoutePreferences const & preferences, bool & unpaved)
+  {
+    RoutePreferences::SaveToSettings(vehicle, preferences);
+    auto router = Router(vehicle, true /* loadAltitudes */);
+    RoutesResult result;
+    TEST_EQUAL(router->CalculateRoute(
+                   Checkpoints(mercator::FromLatLon(latitude, 1.001), mercator::FromLatLon(latitude, 1.029)), {}, false,
+                   false, {}, result),
+               RouterResultCode::NoError, (vehicle, preferences));
+    RoutePreferences::SaveToSettings(vehicle, {});
+    unpaved = UsesRoadType(result.GetActive(), RoutingOptions::Dirty);
+    // The last segment ends at the finish.
+    return result.GetActive().GetRouteSegments().back().GetDistFromBeginningMeters();
+  }
+};
+
+UNIT_CLASS_TEST(SoftPreferencesFixture, PreferPavedTakesTheLongerPavedWay)
+{
+  for (auto const vehicle : {VehicleType::Pedestrian, VehicleType::Bicycle})
+  {
+    bool unpaved = false;
+    double const usual = Length(vehicle, 1, {}, unpaved);
+    TEST(unpaved, (vehicle));
+    double const paved = Length(vehicle, 1, {false /* flat */, true /* paved */}, unpaved);
+    TEST(!unpaved, (vehicle));
+    // The detour is some 190 m longer than the gravel.
+    TEST_GREATER(paved, usual + 150, (vehicle, usual, paved));
+  }
+}
+
+UNIT_CLASS_TEST(SoftPreferencesFixture, PreferFlatTakesTheLongerFlatWay)
+{
+  bool unpaved = false;
+  double const usual = Length(VehicleType::Pedestrian, 2, {}, unpaved);
+  double const flat = Length(VehicleType::Pedestrian, 2, {true /* flat */, false /* paved */}, unpaved);
+  // The detour is some 300 m longer than the way over the hill.
+  TEST_GREATER(flat, usual + 250, (usual, flat));
+}
+
 }  // namespace routing_preference_tests
