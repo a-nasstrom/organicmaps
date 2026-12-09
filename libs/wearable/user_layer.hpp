@@ -20,6 +20,19 @@ struct UserLine
   bool m_selected = false;
 };
 
+// How a mark looks on the map.
+enum class MarkShape
+{
+  // A bookmark of the phone's lists, in its color.
+  Dot,
+  // A place the user saved on the watch with the heart.
+  Heart,
+  // The selected object: a translucent halo around its icon, the icon seen through.
+  Halo,
+};
+
+std::string DebugPrint(MarkShape shape);
+
 // A bookmark in mercator.
 struct UserMark
 {
@@ -29,6 +42,7 @@ struct UserMark
   // A point of the route, as the phone draws them: larger, over the route, its short name (a number or a
   // letter) inside.
   bool m_routePoint = false;
+  MarkShape m_shape = MarkShape::Dot;
 };
 
 // Tracks, bookmarks and the route of one frame in screen pixels, in draw order. Drawn over the map
@@ -48,6 +62,7 @@ struct UserFrame
     float m_outlineWidth = 0;  // ring around the mark
     cpu_render::ColorArgb m_color = 0;
     cpu_render::ColorArgb m_outlineColor = 0xFFFFFFFF;
+    MarkShape m_shape = MarkShape::Dot;
   };
 
   // A region filled with its outline, under the lines.

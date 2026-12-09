@@ -7,6 +7,17 @@
 
 namespace wearable
 {
+std::string DebugPrint(MarkShape shape)
+{
+  switch (shape)
+  {
+  case MarkShape::Dot: return "Dot";
+  case MarkShape::Heart: return "Heart";
+  case MarkShape::Halo: return "Halo";
+  }
+  return "Unknown";
+}
+
 namespace
 {
 // Sizes in points, multiplied by the visual scale; thinner than the phone's, as the watch shows the map
@@ -20,6 +31,12 @@ float constexpr kRouteOutlineWidth = 1;
 float constexpr kMarkRadius = 5;
 float constexpr kMarkOutlineWidth = 1.5;
 float constexpr kMarkFontSize = 11;
+// A heart is read at a glance only somewhat larger than a dot.
+float constexpr kHeartRadius = 7;
+// Around an icon of the map (about 8 points from its center), its edge and fill in the mark's color.
+float constexpr kHaloRadius = 17;
+float constexpr kHaloEdgeWidth = 2;
+cpu_render::ColorArgb constexpr kHaloFillAlpha = 0x55000000;
 // Of a route point with its number or letter inside, as the phone's.
 float constexpr kRoutePointRadius = 8;
 float constexpr kRoutePointFontSize = 11;
@@ -188,18 +205,34 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
 
   m2::RectD markRect(screen.minX(), screen.minY(), screen.maxX(), screen.maxY());
   markRect.Inflate(markRadius, markRadius);
-  auto const addMark = [&](m2::PointD const & point, cpu_render::ColorArgb color)
+  auto const addMark = [&](UserMark const & mark)
   {
-    m2::PointF const center = toScreen(point);
+    m2::PointF const center = toScreen(mark.m_point);
     if (!markRect.IsPointInside(m2::PointD(center)))
       return false;
-    frame.m_marks.push_back({center, markRadius, kMarkOutlineWidth * vs, color});
+    switch (mark.m_shape)
+    {
+    case MarkShape::Dot: frame.m_marks.push_back({center, markRadius, kMarkOutlineWidth * vs, mark.m_color}); break;
+    case MarkShape::Heart:
+      frame.m_marks.push_back(
+          {center, kHeartRadius * vs, kMarkOutlineWidth * vs, mark.m_color, 0xFFFFFFFF, MarkShape::Heart});
+      break;
+    case MarkShape::Halo:
+      frame.m_marks.push_back({center, kHaloRadius * vs, kHaloEdgeWidth * vs,
+                               (mark.m_color & 0x00FFFFFF) | kHaloFillAlpha, mark.m_color, MarkShape::Halo});
+      break;
+    }
     return true;
   };
 
+  // The halo of the selection first: under the bookmarks and the icons of the map.
+  for (auto const & mark : m_bookmarks)
+    if (!mark.m_routePoint && mark.m_shape == MarkShape::Halo)
+      addMark(mark);
+
   for (auto const & mark : m_bookmarks)
   {
-    if (mark.m_routePoint || !addMark(mark.m_point, mark.m_color) || mark.m_name.empty() ||
+    if (mark.m_routePoint || mark.m_shape == MarkShape::Halo || !addMark(mark) || mark.m_name.empty() ||
         m_namePlacement == NamePlacement::Hidden)
       continue;
     auto & label = frame.m_labels.emplace_back();
@@ -207,10 +240,11 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
     label.m_text = mark.m_name;
     float const fontSize = static_cast<float>(kMarkFontSize * vs * m_fontScale);
     label.m_textStyle = {fontSize, kMarkTextColor, kMarkHaloColor};
+    float const radius = frame.m_marks.back().m_radius;
     if (m_namePlacement == NamePlacement::Right)
-      label.m_textOffsetX = markRadius + kMarkOutlineWidth * vs;
+      label.m_textOffsetX = radius + kMarkOutlineWidth * vs;
     else
-      label.m_textOffsetY = markRadius + fontSize * 0.7f;
+      label.m_textOffsetY = radius + fontSize * 0.7f;
     label.m_priority = kBookmarkPriority;
   }
 

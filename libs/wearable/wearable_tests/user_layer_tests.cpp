@@ -95,6 +95,30 @@ UNIT_TEST(UserLayer_Bookmarks)
   TEST(frame.m_labels[0].m_symbol.empty(), ());
   TEST_GREATER(frame.m_labels[0].m_textOffsetY, frame.m_marks[0].m_radius, ());
 }
+UNIT_TEST(UserLayer_MarkShapes)
+{
+  UserLayer layer(2);
+  UserMark saved{{20, 30}, 0xFFE53935, "Cafe"};
+  saved.m_shape = MarkShape::Heart;
+  UserMark selection{{40, 40}, 0xFFE53935, ""};
+  selection.m_shape = MarkShape::Halo;
+  layer.SetTracksAndBookmarks({}, {saved, selection, {{50, 50}, 0xFF00FF00, ""}});
+
+  auto const frame = layer.Project(kScreen, ToScreen);
+  TEST_EQUAL(frame.m_marks.size(), 3, ());
+  // The halo under the others, larger than an icon and see-through, its edge in the full color.
+  TEST_EQUAL(frame.m_marks[0].m_shape, MarkShape::Halo, ());
+  TEST_GREATER(frame.m_marks[0].m_radius, frame.m_marks[2].m_radius * 2, ());
+  TEST_LESS(frame.m_marks[0].m_color >> 24, 0xFFu, ());
+  TEST_EQUAL(frame.m_marks[0].m_outlineColor, 0xFFE53935, ());
+  // The heart a bit larger than a dot, its name below it.
+  TEST_EQUAL(frame.m_marks[1].m_shape, MarkShape::Heart, ());
+  TEST_GREATER(frame.m_marks[1].m_radius, frame.m_marks[2].m_radius, ());
+  TEST_EQUAL(frame.m_marks[2].m_shape, MarkShape::Dot, ());
+  TEST_EQUAL(frame.m_labels.size(), 1, ());
+  TEST_GREATER(frame.m_labels[0].m_textOffsetY, frame.m_marks[1].m_radius, ());
+}
+
 UNIT_TEST(UserLayer_RoutePoints)
 {
   UserLayer layer(2);
