@@ -508,7 +508,8 @@ struct PlaceCard: View {
 
 /// The phone's place page buttons under the card, in its order: "Route from", "Save" ("Add stop" when there
 /// is a route, and "Add destination" while it is planned), "Route to"; only "Add destination" while the next points are added from the route's
-/// overview; "Remove stop" for a point of the route.
+/// overview; "Remove stop" for a point of the route. As the bar spreads them: one in the middle, two at the
+/// sides, three at the sides and in the middle, four evenly; the route's way on (finish, next point) last.
 struct PlaceButtons: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
@@ -535,10 +536,12 @@ struct PlaceButtons: View {
           RouteIcon.remove.image(size: 22)
         }
         .accessibilityLabel(L("placepage_remove_stop"))
+        Spacer()
       } else if !navigator.canChangeRoute {
         // A place does not change the route being followed: it can only be saved.
         Spacer()
         saveButton(title: title, latitude: latitude, longitude: longitude)
+        Spacer()
       } else {
         Button {
           app.route(from: title, latitude: latitude, longitude: longitude)
