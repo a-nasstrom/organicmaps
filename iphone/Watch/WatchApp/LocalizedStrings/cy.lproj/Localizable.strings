@@ -405,6 +405,12 @@
 /* Apple Watch app: shown for a few seconds while navigating, instead of the next turn, when the user reaches a stop of the route; the guidance goes on to the next point. */
 "watch_stop_reached" = "Wedi cyrraedd yr arhosfan";
 
+/* Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. */
+"watch_compass" = "Cwmpawd";
+
+/* Apple Watch app: a short hint under the Compass setting: what turning it off does. */
+"watch_compass_hint" = "I ffwrdd: mae’r saeth yn troi wrth symud yn unig, yn arbed batri";
+
 /* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
 "watch_import_hint" = "Agorwch ffeil GPX neu KML yn Organic Maps ar yr iPhone, yna dewiswch ei rhestr yma.";
 

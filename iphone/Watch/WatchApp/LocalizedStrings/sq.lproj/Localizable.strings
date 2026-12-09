@@ -405,6 +405,12 @@
 /* Apple Watch app: shown for a few seconds while navigating, instead of the next turn, when the user reaches a stop of the route; the guidance goes on to the next point. */
 "watch_stop_reached" = "Ndalesa u arrit";
 
+/* Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. */
+"watch_compass" = "Busulla";
+
+/* Apple Watch app: a short hint under the Compass setting: what turning it off does. */
+"watch_compass_hint" = "Fikur: shigjeta rrotullohet vetëm në lëvizje, kursen baterinë";
+
 /* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
 "watch_import_hint" = "Hapni një skedar GPX ose KML në Organic Maps në iPhone, pastaj zgjidhni listën e tij këtu.";
 

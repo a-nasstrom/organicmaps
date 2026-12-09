@@ -405,6 +405,12 @@
 /* Apple Watch app: shown for a few seconds while navigating, instead of the next turn, when the user reaches a stop of the route; the guidance goes on to the next point. */
 "watch_stop_reached" = "경유지 도착";
 
+/* Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. */
+"watch_compass" = "나침반";
+
+/* Apple Watch app: a short hint under the Compass setting: what turning it off does. */
+"watch_compass_hint" = "끔: 이동 중에만 화살표가 회전, 배터리 절약";
+
 /* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
 "watch_import_hint" = "iPhone의 Organic Maps에서 GPX 또는 KML 파일을 연 다음, 여기에서 해당 목록을 선택하세요.";
 

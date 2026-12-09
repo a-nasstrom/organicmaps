@@ -405,6 +405,12 @@
 /* Apple Watch app: shown for a few seconds while navigating, instead of the next turn, when the user reaches a stop of the route; the guidance goes on to the next point. */
 "watch_stop_reached" = "Zastávka dosiahnutá";
 
+/* Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. */
+"watch_compass" = "Kompas";
+
+/* Apple Watch app: a short hint under the Compass setting: what turning it off does. */
+"watch_compass_hint" = "Vypnuté: šípka sa otáča len za pohybu, šetrí batériu";
+
 /* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
 "watch_import_hint" = "Otvorte súbor GPX alebo KML v Organic Maps v iPhone a potom tu vyberte jeho zoznam.";
 
