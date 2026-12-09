@@ -101,6 +101,50 @@ UNIT_TEST(PowerPlan_Saving)
   TEST_EQUAL(GetPowerPlan(state).m_minFrameIntervalSeconds, 2, ());
 }
 
+UNIT_TEST(PowerPlan_GpsMode)
+{
+  PowerState state;
+  state.m_isActive = true;
+  auto const automatic = GetPowerPlan(state);
+
+  // Maximum: each precise position, also on a rest and when saving the battery.
+  state.m_gpsMode = GpsMode::Maximum;
+  auto plan = GetPowerPlan(state);
+  TEST_EQUAL(plan.m_location, LocationAccuracy::Precise, ());
+  TEST_EQUAL(plan.m_distanceFilterMeters, 0, ());
+  for (auto const change : {0, 1, 2})
+  {
+    PowerState s = state;
+    if (change == 0)
+      s.m_isStationary = true;
+    else if (change == 1)
+      s.m_isLowPower = true;
+    else
+      s.m_thermal = Thermal::Critical;
+    plan = GetPowerPlan(s);
+    TEST_EQUAL(plan.m_location, LocationAccuracy::Precise, (change));
+    TEST_EQUAL(plan.m_distanceFilterMeters, 0, (change));
+    TEST(plan.m_backgroundLocation, (change));
+  }
+
+  // Saving: less accuracy and fewer positions than Auto while moving, the same pause on a rest.
+  state.m_gpsMode = GpsMode::Saving;
+  plan = GetPowerPlan(state);
+  TEST_EQUAL(plan.m_location, LocationAccuracy::Browse, ());
+  TEST_GREATER(plan.m_distanceFilterMeters, automatic.m_distanceFilterMeters, ());
+  TEST(plan.m_backgroundLocation, ());
+  state.m_isStationary = true;
+  TEST_EQUAL(GetPowerPlan(state).m_location, LocationAccuracy::Coarse, ());
+
+  // Only guidance and recording follow the mode: the map looked at is the same.
+  for (auto const mode : {GpsMode::Maximum, GpsMode::Saving})
+  {
+    PowerState browsing;
+    browsing.m_gpsMode = mode;
+    TEST_EQUAL(GetPowerPlan(browsing), GetPowerPlan(PowerState{}), (mode));
+  }
+}
+
 UNIT_TEST(StationaryDetector_Rest)
 {
   auto const start = mercator::FromLatLon(46.61, 13.85);

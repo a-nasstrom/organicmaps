@@ -15,6 +15,8 @@ double constexpr kPreciseFilterMeters = 5;
 // When the battery or the heat asks for less.
 double constexpr kSavingFilterMeters = 10;
 double constexpr kBrowseFilterMeters = 10;
+// GpsMode::Saving while moving: a position each few steps of a walk.
+double constexpr kSavingModeFilterMeters = 20;
 // The map turns with the user only when navigating, by 5 degrees and more (MapModel); the position's arrow
 // needs no finer turns.
 double constexpr kHeadingFilterDegrees = 5;
@@ -33,11 +35,22 @@ PowerPlan GetPowerPlan(PowerState const & state)
   if (state.m_isActive)
   {
     plan.m_backgroundLocation = true;
-    if (state.m_isStationary)
+    if (state.m_gpsMode == GpsMode::Maximum)
+    {
+      // Each position, whatever the rest, the battery or the heat.
+      plan.m_location = LocationAccuracy::Precise;
+      plan.m_distanceFilterMeters = 0;
+    }
+    else if (state.m_isStationary)
     {
       // Only to see the user leave: the detector wants them farther than its radius.
       plan.m_location = LocationAccuracy::Coarse;
       plan.m_distanceFilterMeters = StationaryDetector::kStillRadiusMeters;
+    }
+    else if (state.m_gpsMode == GpsMode::Saving)
+    {
+      plan.m_location = LocationAccuracy::Browse;
+      plan.m_distanceFilterMeters = kSavingModeFilterMeters;
     }
     else
     {
@@ -116,6 +129,17 @@ void StationaryDetector::Update(double timeSeconds)
     return;
   m_isStationary = m_isStill == true && m_anchor && timeSeconds - m_stillSince >= kStillSeconds &&
                    timeSeconds - m_anchorSince >= kStillSeconds;
+}
+
+std::string DebugPrint(GpsMode mode)
+{
+  switch (mode)
+  {
+  case GpsMode::Auto: return "Auto";
+  case GpsMode::Maximum: return "Maximum";
+  case GpsMode::Saving: return "Saving";
+  }
+  return "Unknown";
 }
 
 std::string DebugPrint(LocationAccuracy accuracy)

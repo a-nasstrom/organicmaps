@@ -198,6 +198,10 @@ compass and the frame rate; the apps apply it:
 | rests while navigating (motion and positions) | coarse, until 50 m away | | |
 | in Low Power Mode or hot | filter 10 m | off | at most 2 a second |
 
+The settings' "GPS accuracy" changes only navigation and recording: Auto is the table above; Maximum
+takes each best position, also on rests, in Low Power Mode and hot; Battery saving takes ten meters
+every 20 m while moving (our choice) and rests as Auto.
+
 The watch's renderer draws a frame only when something drawn changed, moves the placed labels with the
 map for 150 ms before placing them again, renders missing tiles in batches between frames and shifts
 the last frame with the finger while dragging. Frames, labels and tiles are marked as `os_signpost`

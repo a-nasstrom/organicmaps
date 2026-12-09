@@ -16,6 +16,18 @@ enum class Thermal
   Critical,
 };
 
+// The user's choice of the positions' accuracy for navigation and track recording.
+enum class GpsMode
+{
+  // As the policy decides: precise while moving, paused on a rest, fewer positions to save the battery.
+  Auto,
+  // Every precise position, also on a rest and when saving: the most exact way, the most battery.
+  Maximum,
+  // Ten meters and fewer positions while moving, for long hikes (our choice: Apple's guide asks for no
+  // more accuracy than needed, and a way on foot keeps its shape at this).
+  Saving,
+};
+
 // What the app is doing now, which decides what the sensors and the drawing may cost.
 struct PowerState
 {
@@ -32,6 +44,7 @@ struct PowerState
   // The system's Low Power Mode.
   bool m_isLowPower = false;
   Thermal m_thermal = Thermal::Nominal;
+  GpsMode m_gpsMode = GpsMode::Auto;
 };
 
 // What the positions are for, from the cheapest.
@@ -104,6 +117,7 @@ private:
   bool m_isStationary = false;
 };
 
+std::string DebugPrint(GpsMode mode);
 std::string DebugPrint(LocationAccuracy accuracy);
 std::string DebugPrint(PowerPlan const & plan);
 }  // namespace wearable
