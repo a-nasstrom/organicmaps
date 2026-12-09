@@ -467,11 +467,11 @@ final class AppModel: ObservableObject {
     }
   }
 
-  /// Selects the named object under the point of the screen, or the point itself for a long tap.
-  /// As the phone's map selects by a tap: the named object; otherwise a trail drawn there, shown on the
-  /// map with a card to follow it (several under the finger are flipped through); a long tap selects the
-  /// point itself otherwise. A tap on nothing clears the selection.
-  func select(atScreenPoint point: CGPoint, anyPoint: Bool) async {
+  /// A long tap, as the phone's map selects by a tap: a point of the planned route; zoomed out, the maps of
+  /// the country; a trail drawn under the finger, shown on the map with a card to follow it (several under
+  /// the finger are flipped through); otherwise the named object nearest within the fingertip. On nothing,
+  /// the selection is cleared.
+  func select(atScreenPoint point: CGPoint) async {
     guard let tap = await map.tap(atScreenPoint: point) else { return }
     isPinning = false
     shownLines = nil
@@ -482,9 +482,9 @@ final class AppModel: ObservableObject {
                                 pointKind: point.kind)
       return
     }
-    // Zoomed out, where the maps of countries are seen as regions, a tap opens the maps of the country.
+    // Zoomed out, where the maps of countries are seen as regions, it opens the maps of the country.
     let countryMapsZoom = 10.0
-    if !anyPoint, map.zoom < countryMapsZoom {
+    if map.zoom < countryMapsZoom {
       if let map = await downloader.map(at: tap.coordinate), let country = await downloader.country(of: map.nodeId) {
         trailPreview = nil
         path = [.download(country.nodeId)]
@@ -492,31 +492,25 @@ final class AppModel: ObservableObject {
       return
     }
     // What is nearer to the finger: a trail drawn under it rather than a label beside it.
-    let found = anyPoint ? []
-      : await navigator.trails(near: tap.coordinate, radiusMeters: tap.radiusMeters).filter { map.showsTrails(of: $0.kind) }
+    let found = await navigator.trails(near: tap.coordinate, radiusMeters: tap.radiusMeters)
+      .filter { map.showsTrails(of: $0.kind) }
     if let place = tap.place, found.first.map({ tap.placeDistanceMeters <= $0.distanceMeters }) ?? true {
       trailPreview = nil
       selection = SelectedPlace(name: place.name.isEmpty ? nil : place.name, coordinate: place.coordinate, place: place)
       return
     }
-    if !anyPoint {
-      // A tap beside the card closes it, as on the phone.
-      selection = nil
-      if found.isEmpty {
-        trailPreview = nil
-      } else {
-        trails = found
-        trailPreview = TrailPreview(trails: found, index: 0, entry: tap.coordinate)
-      }
-      return
+    selection = nil
+    if found.isEmpty {
+      trailPreview = nil
+    } else {
+      trails = found
+      trailPreview = TrailPreview(trails: found, index: 0, entry: tap.coordinate)
     }
-    trailPreview = nil
-    selection = SelectedPlace(name: nil, coordinate: tap.coordinate)
   }
 
-  /// A long tap: a point of the planned route there is selected, as by a tap; otherwise a pin is dropped
+  /// A tap: a point of the planned route there is selected, as by a long tap; otherwise a pin is dropped
   /// there and the map moves the point to the screen's middle, under the pin. Any point can be chosen so, on
-  /// a street or between the trails, not only the objects a tap selects.
+  /// a street or between the trails, not only the objects a long tap selects.
   func dropPin(atScreenPoint point: CGPoint) async {
     guard let tap = await map.tap(atScreenPoint: point) else { return }
     shownLines = nil

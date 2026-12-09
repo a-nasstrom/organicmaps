@@ -62,6 +62,7 @@ struct MapScreen: View {
   /// The wrist is down: the screen stays on dimmed while the navigation's workout runs (Always On).
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
   @State private var lastDrag: CGSize = .zero
+  @StateObject private var press = LongPress()
 
   var body: some View {
     GeometryReader { geometry in
@@ -95,23 +96,30 @@ struct MapScreen: View {
             model.endDrag()
           }
       )
-      // As on the phone: a double tap zooms in, a tap selects an object, a long tap any point.
+      // A double tap zooms in. A tap drops a pin on the point, the object only when right on it: any point
+      // can be chosen. A long tap selects the nearest object or trail, as the phone's tap.
       .gesture(
         SpatialTapGesture(count: 2)
           .onEnded { _ in model.zoomIn() }
           .exclusively(before: SpatialTapGesture().onEnded { value in
-            Task { await app.select(atScreenPoint: value.location, anyPoint: false) }
+            // The release after a long tap is not a tap.
+            guard !press.hasFired else { return }
+            Task { await app.dropPin(atScreenPoint: value.location) }
           })
       )
       .simultaneousGesture(
-        LongPressGesture(minimumDuration: 0.5)
-          .sequenced(before: DragGesture(minimumDistance: 0))
-          .onEnded { value in
-            if case .second(true, let drag?) = value {
-              Task { await app.dropPin(atScreenPoint: drag.location) }
-            }
+        DragGesture(minimumDistance: 0)
+          .onChanged { value in
+            press.track(value) { location in Task { await app.select(atScreenPoint: location) } }
           }
+          .onEnded { _ in press.end() }
       )
+      .overlay {
+        if let location = press.ringLocation {
+          LongPressRing(progress: press.progress)
+            .position(location)
+        }
+      }
       .focusable()
       .digitalCrownRotation($model.zoom, from: MWMWatchMap.minZoom, through: MWMWatchMap.maxZoom, by: 0.1,
                             sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
@@ -419,5 +427,90 @@ private struct DroppedPin: View {
       .offset(y: Self.height * (0.5 - Self.footShare))
       .allowsHitTesting(false)
       .accessibilityHidden(true)
+  }
+}
+
+/// A long tap that shows its progress: a ring fills around the finger and the action runs once it is
+/// full, whether the finger stays or not. Moving the finger makes it a drag.
+@MainActor
+final class LongPress: ObservableObject {
+  static let duration = 1.0
+  /// The ring shows after this: a tap does not flash it.
+  static let ringDelay = 0.15
+  /// A finger moving more than this drags the map.
+  static let slop: CGFloat = 10
+
+  @Published private(set) var ringLocation: CGPoint?
+  @Published private(set) var progress = 0.0
+  /// The long tap ran: the finger's release is not a tap.
+  private(set) var hasFired = false
+  private var start: CGPoint?
+  private var task: Task<Void, Never>?
+
+  func track(_ value: DragGesture.Value, action: @escaping (CGPoint) -> Void) {
+    guard let start else {
+      begin(at: value.startLocation, action: action)
+      return
+    }
+    if task != nil, hypot(value.location.x - start.x, value.location.y - start.y) > Self.slop {
+      cancel()
+    }
+  }
+
+  func end() {
+    cancel()
+    start = nil
+    // The tap gesture ends after this one: the flag lives a moment longer.
+    if hasFired {
+      Task { [weak self] in
+        try? await Task.sleep(for: .milliseconds(300))
+        self?.hasFired = false
+      }
+    }
+  }
+
+  private func begin(at location: CGPoint, action: @escaping (CGPoint) -> Void) {
+    start = location
+    hasFired = false
+    task = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(Self.ringDelay))
+      guard let self, !Task.isCancelled else { return }
+      ringLocation = location
+      withAnimation(.linear(duration: Self.duration - Self.ringDelay)) { progress = 1 }
+      try? await Task.sleep(for: .seconds(Self.duration - Self.ringDelay))
+      guard !Task.isCancelled else { return }
+      WKInterfaceDevice.current().play(.click)
+      hasFired = true
+      task = nil
+      ringLocation = nil
+      progress = 0
+      action(location)
+    }
+  }
+
+  private func cancel() {
+    task?.cancel()
+    task = nil
+    ringLocation = nil
+    progress = 0
+  }
+}
+
+/// The long tap's progress around the finger, in green.
+private struct LongPressRing: View {
+  let progress: Double
+
+  var body: some View {
+    ZStack {
+      Circle()
+        .stroke(.black.opacity(0.35), lineWidth: 5)
+      Circle()
+        .trim(from: 0, to: progress)
+        .stroke(.green, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+        .rotationEffect(.degrees(-90))
+    }
+    .frame(width: 58, height: 58)
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
   }
 }
