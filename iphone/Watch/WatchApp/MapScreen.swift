@@ -76,6 +76,7 @@ struct MapScreen: View {
         }
         if app.isPinning {
           DroppedPin()
+            .offset(app.pinOffset)
         }
       }
       .frame(width: geometry.size.width, height: geometry.size.height)
@@ -401,22 +402,22 @@ extension WatchTurn {
   }
 }
 
-/// The pin of a long tap in the map's middle, its tip on the point: the map moves under it.
+/// The pin of a long tap in the map's middle, its foot on the point: the map moves under it. The phone's
+/// bookmark pin (bookmark-default) in the red of its selection.
 private struct DroppedPin: View {
+  /// The pin's foot from its top, as a share of its height.
+  private static let footShare = 26.9 / 30
+  private static let height: CGFloat = 40
+
   var body: some View {
-    ZStack {
-      // The point itself, under the tip.
-      Ellipse()
-        .fill(.black.opacity(0.35))
-        .frame(width: 10, height: 4)
-      Image(systemName: "mappin")
-        .font(.system(size: 30, weight: .semibold))
-        .foregroundStyle(Color(red: 0.9, green: 0.22, blue: 0.21))
-        .shadow(color: .black.opacity(0.5), radius: 1.5, y: 1)
-        // The symbol's tip at its bottom: raised so the tip is on the center.
-        .offset(y: -15)
-    }
-    .allowsHitTesting(false)
-    .accessibilityHidden(true)
+    Image("ic_dropped_pin")
+      .resizable()
+      .scaledToFit()
+      .frame(height: Self.height)
+      .shadow(color: .black.opacity(0.4), radius: 1.5, y: 1)
+      // The foot on the center.
+      .offset(y: Self.height * (0.5 - Self.footShare))
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
   }
 }

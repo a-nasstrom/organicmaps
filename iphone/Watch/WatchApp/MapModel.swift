@@ -409,12 +409,26 @@ final class MapModel: NSObject, ObservableObject {
     saveState()
   }
 
-  /// Moves the point to the screen's center, at the same zoom.
-  func move(to coordinate: CLLocationCoordinate2D) {
-    isFollowing = false
-    center = coordinate
-    requestRender()
-    saveState()
+  /// Moves the map by the points smoothly, as a drag would: the last frame follows and new ones come at the
+  /// drag's rate. `progress` gets the eased share moved, for what moves with the map.
+  func animatePan(by translation: CGSize, duration: Double = 0.35, progress: @escaping (Double) -> Void) async {
+    let start = Date.now
+    var moved = CGSize.zero
+    while !Task.isCancelled {
+      let time = min(Date.now.timeIntervalSince(start) / duration, 1)
+      // Ease out, as the system's animations and the zoom's.
+      let share = 1 - pow(1 - time, 3)
+      let step = CGSize(width: translation.width * share - moved.width,
+                        height: translation.height * share - moved.height)
+      drag(by: step)
+      moved = CGSize(width: moved.width + step.width, height: moved.height + step.height)
+      progress(share)
+      if time >= 1 {
+        break
+      }
+      try? await Task.sleep(for: .milliseconds(16))
+    }
+    endDrag()
   }
 
   /// The middle of the map's view, in points.

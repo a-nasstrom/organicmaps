@@ -144,6 +144,8 @@ final class AppModel: ObservableObject {
   /// A long tap dropped a pin: it stays in the middle of the screen while the map moves under it, and the
   /// card tells what is under its tip.
   @Published private(set) var isPinning = false
+  /// Where the pin is from the screen's middle while the map brings its point there.
+  @Published private(set) var pinOffset = CGSize.zero
 
   @Published private(set) var selectionInfo: WatchPlaceInfo?
   @Published private(set) var selectionElevation: Double?
@@ -526,9 +528,17 @@ final class AppModel: ObservableObject {
       return
     }
     WKInterfaceDevice.current().play(.click)
+    // The pin stands where the finger was and goes to the middle with its point: what was around stays
+    // in sight on the way.
+    let center = map.screenCenter
+    let toCenter = CGSize(width: center.x - point.x, height: center.y - point.y)
+    pinOffset = CGSize(width: -toCenter.width, height: -toCenter.height)
     isPinning = true
-    map.move(to: tap.coordinate)
     selection = SelectedPlace(name: nil, coordinate: tap.coordinate)
+    await map.animatePan(by: toCenter) { [weak self] share in
+      self?.pinOffset = CGSize(width: -toCenter.width * (1 - share), height: -toCenter.height * (1 - share))
+    }
+    pinOffset = .zero
     await updatePin()
   }
 
