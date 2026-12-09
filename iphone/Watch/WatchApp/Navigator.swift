@@ -45,9 +45,13 @@ final class Navigator: ObservableObject {
   }
 
   private enum Constants {
-    /// Positions in a row off the route before it is rebuilt, and the pause between rebuilds.
+    /// Positions in a row off the route before it is rebuilt.
     static let offRouteLimit = 3
-    static let rebuildInterval: TimeInterval = 10
+    /// The pause after a rebuild, by the rebuilds in a row that found no route, as Ferrostar backs off: where
+    /// there is no road, the battery is not spent on tries of up to 30 s each. A next try also waits for the
+    /// user to move on (our choice of the pauses and the distance).
+    static let rebuildPauses: [TimeInterval] = [10, 30, 60, 120]
+    static let retryMeters = 50.0
     /// Trails nearby are searched this far.
     static let trailsRadius = 5000.0
     static let routeTypeKey = "WatchRouteType"
@@ -91,6 +95,19 @@ final class Navigator: ObservableObject {
   @Published private(set) var details: WatchNavigationDetails?
   /// A new route is being built from the user's position after leaving the route.
   @Published private(set) var isRerouting = false
+  /// Going along the route the wrong way: "turn around" instead of the next turn.
+  @Published private(set) var isWrongWay = false
+
+  /// From the position the GPS gave to the route's line, while the GPS's error explains the difference: the map
+  /// shows the arrow on the route, along it.
+  struct RouteSnap: Equatable {
+    var latitudeOffset: Double
+    var longitudeOffset: Double
+    /// The route's direction there, degrees clockwise from the north; negative going the wrong way.
+    var course: Double
+  }
+
+  @Published private(set) var routeSnap: RouteSnap?
   /// The summary of a navigation just ended, shown until dismissed.
   @Published var arrival: WorkoutSummary?
   /// The summary of a track recording just ended, to save its way as a track.
@@ -107,7 +124,10 @@ final class Navigator: ObservableObject {
   @Published private(set) var traveledMeters = 0.0
   private var router: WatchRouter?
   private var isFollowingTrack = false
+  /// When the last rebuild ended, where, and the rebuilds in a row that found no route.
   private var lastRebuild = Date.distantPast
+  private var lastRebuildLocation: CLLocation?
+  private var rebuildFailures = 0
   private var isUpdating = false
   private var lastLocation: CLLocation?
   private var startDate = Date()
@@ -619,6 +639,10 @@ final class Navigator: ObservableObject {
     composition = nil
     details = nil
     isRerouting = false
+    isWrongWay = false
+    routeSnap = nil
+    rebuildFailures = 0
+    lastRebuild = .distantPast
     stops = []
   }
 
@@ -699,6 +723,12 @@ final class Navigator: ObservableObject {
       stops.removeFirst()
       WKInterfaceDevice.current().play(.success)
     }
+    isWrongWay = state.wrongWay
+    routeSnap = state.snapped
+      ? RouteSnap(latitudeOffset: state.shownCoordinate.latitude - location.coordinate.latitude,
+                  longitudeOffset: state.shownCoordinate.longitude - location.coordinate.longitude,
+                  course: state.wrongWay ? -1 : state.routeCourse)
+      : nil
     let turn = WatchTurn(rawValue: state.turn) ?? .none
     playNotice(state.notice, turn: turn)
     details = WatchNavigationDetails(turn: turn,
@@ -716,10 +746,10 @@ final class Navigator: ObservableObject {
                                      remainingAscent: remainingAscent(distanceToEnd: state.distanceToEndMeters))
     distanceMeters = state.distanceToEndMeters
     timeSeconds = state.timeToEndSeconds
-    let now = Date()
-    if !isFollowingTrack, state.offRouteCount >= Constants.offRouteLimit,
-       now.timeIntervalSince(lastRebuild) > Constants.rebuildInterval, let destination {
-      lastRebuild = now
+    if !isFollowingTrack, !isRerouting, state.offRouteCount >= Constants.offRouteLimit, let destination,
+       Date().timeIntervalSince(lastRebuild) > Constants.rebuildPauses[min(rebuildFailures,
+                                                                           Constants.rebuildPauses.count - 1)],
+       rebuildFailures == 0 || lastRebuildLocation.map({ location.distance(from: $0) >= Constants.retryMeters }) ?? true {
       rebuild(to: destination, from: location)
     }
   }
@@ -766,6 +796,8 @@ final class Navigator: ObservableObject {
       case .right, .sharpRight, .slightRight, .uTurnRight, .exitHighwayRight: device.play(.navigationRightTurn)
       default: device.play(.navigationGenericManeuver)
       }
+    case .turnAround:
+      device.play(.retry)
     case .none:
       break
     @unknown default:
@@ -786,7 +818,14 @@ final class Navigator: ObservableObject {
       DispatchQueue.main.async {
         guard self.phase == .navigating else { return }
         self.isRerouting = false
-        guard result == .success, let latLons = route.latLons else { return }
+        self.lastRebuild = Date()
+        self.lastRebuildLocation = location
+        guard result == .success, let latLons = route.latLons else {
+          self.rebuildFailures += 1
+          self.logger.info("No route back: \(result.rawValue), \(self.rebuildFailures) in a row")
+          return
+        }
+        self.rebuildFailures = 0
         self.route = WatchPolyline(coordinates: latLons)
         self.elevation = route.elevation
         self.composition = route.composition

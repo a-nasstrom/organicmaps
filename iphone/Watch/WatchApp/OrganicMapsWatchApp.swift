@@ -281,6 +281,10 @@ final class AppModel: ObservableObject {
       catalogVersion = await downloader.dataVersion
     }
     map.onLocation = { [weak self] location in self?.navigator.update(location) }
+    navigator.$routeSnap
+      .removeDuplicates()
+      .sink { [weak self] snap in self?.map.setRouteSnap(snap) }
+      .store(in: &subscriptions)
     navigator.$activity
       .map { $0 != nil }
       .removeDuplicates()

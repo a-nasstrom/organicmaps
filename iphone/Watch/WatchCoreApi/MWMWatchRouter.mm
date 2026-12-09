@@ -11,6 +11,7 @@
 #include "wearable/workout_analysis.hpp"
 #include "wearable/workout_energy.hpp"
 
+#include "routing/position_accumulator.hpp"
 #include "routing/routing_options.hpp"
 
 #include "indexer/data_source.hpp"
@@ -289,7 +290,13 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
     case wearable::RouteFollower::Notice::None: _notice = MWMWatchTurnNoticeNone; break;
     case wearable::RouteFollower::Notice::Approaching: _notice = MWMWatchTurnNoticeApproaching; break;
     case wearable::RouteFollower::Notice::Turn: _notice = MWMWatchTurnNoticeTurn; break;
+    case wearable::RouteFollower::Notice::TurnAround: _notice = MWMWatchTurnNoticeTurnAround; break;
     }
+    _wrongWay = state.m_wrongWay;
+    _snapped = state.m_snapped;
+    ms::LatLon const shown = mercator::ToLatLon(state.m_shownPoint);
+    _shownCoordinate = CLLocationCoordinate2DMake(shown.m_lat, shown.m_lon);
+    _routeCourse = state.m_routeBearing;
     _distanceToEndMeters = state.m_distanceToEndMeters;
     _timeToEndSeconds = state.m_timeToEndSeconds;
   }
@@ -339,6 +346,8 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   /// The maps' data, read on the router's queue too.
   DataSource * _dataSource;
   std::optional<wearable::RouteFollower> _follower;
+  // The last positions while following, for the direction a rebuilt route starts in, as the phone's.
+  routing::PositionAccumulator _positions;
   MWMWatchRouteType _type;
 }
 
@@ -410,9 +419,10 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   std::vector<m2::PointD> checkpoints = {mercator::FromLatLon(start.latitude, start.longitude),
                                          mercator::FromLatLon(finish.latitude, finish.longitude)};
   std::shared_ptr<routing::Route> route;
-  RouterResultCode const code = type == MWMWatchRouteTypeRuler
-                                  ? _builder->BuildRuler(std::move(checkpoints), route)
-                                  : _builder->Build(ToVehicle(type), std::move(checkpoints), route);
+  RouterResultCode const code =
+      type == MWMWatchRouteTypeRuler
+          ? _builder->BuildRuler(std::move(checkpoints), route)
+          : _builder->Build(ToVehicle(type), std::move(checkpoints), route, _positions.GetDirection());
   MWMWatchRouteResult const result = ToResult(code);
   [self keepRoute:std::move(route) type:type];
   return result;
@@ -429,8 +439,9 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   checkpoints.push_back(mercator::FromLatLon(finish.latitude, finish.longitude));
   std::shared_ptr<routing::Route> route;
   MWMWatchRouteResult const result =
-      ToResult(type == MWMWatchRouteTypeRuler ? _builder->BuildRuler(std::move(checkpoints), route)
-                                              : _builder->Build(ToVehicle(type), std::move(checkpoints), route));
+      ToResult(type == MWMWatchRouteTypeRuler
+                   ? _builder->BuildRuler(std::move(checkpoints), route)
+                   : _builder->Build(ToVehicle(type), std::move(checkpoints), route, _positions.GetDirection()));
   [self keepRoute:std::move(route) type:type];
   return result;
 }
@@ -505,6 +516,7 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
 - (void)clearRoute
 {
   _follower.reset();
+  _positions.Clear();
 }
 
 - (NSData *)routeLatLons
@@ -609,6 +621,7 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
     info.m_speed = location.speed;
   if (location.course >= 0)
     info.m_bearing = location.course;
+  _positions.PushNextPoint(mercator::FromLatLon(info.m_latitude, info.m_longitude));
   auto const state = _follower->Update(info);
   return [[MWMWatchNavigationState alloc]
       initWithState:state

@@ -409,8 +409,8 @@ final class MapModel: NSObject, ObservableObject {
 
   func showMyPosition() {
     isFollowing = true
-    if let myLocation {
-      center = myLocation.coordinate
+    if let shown = shownCoordinate {
+      center = shown
       let minZoom = isNavigating ? Constants.navigationZoom : Constants.myPositionZoom
       if zoom < minZoom {
         zoom = minZoom
@@ -778,6 +778,26 @@ final class MapModel: NSObject, ObservableObject {
 
   /// The heading of the map while navigating; changes of a few degrees are not drawn.
   private var mapHeading = 0.0
+  /// The arrow on the route's line while navigating, from the last position the guidance matched.
+  private var routeSnap: Navigator.RouteSnap?
+
+  func setRouteSnap(_ snap: Navigator.RouteSnap?) {
+    routeSnap = snap
+    if isFollowing, let shown = shownCoordinate {
+      center = shown
+    }
+    updateMapHeading()
+    requestRender()
+  }
+
+  /// Where the arrow is: the position, moved onto the route as the guidance last did until it matches the
+  /// next one, not to jump between them.
+  private var shownCoordinate: CLLocationCoordinate2D? {
+    guard let location = myLocation else { return nil }
+    guard let snap = routeSnap else { return location.coordinate }
+    return CLLocationCoordinate2D(latitude: location.coordinate.latitude + snap.latitudeOffset,
+                                  longitude: location.coordinate.longitude + snap.longitudeOffset)
+  }
 
   private func updateMapHeading() {
     let minChange = 5.0
@@ -792,6 +812,20 @@ final class MapModel: NSObject, ObservableObject {
   /// Where the arrow of the position points, as on the phone: the course when moving, the compass
   /// otherwise; negative when neither is known.
   private var bearing: Double {
+    guard let moving = movingCourse else { return heading ?? -1 }
+    // On the route, along it, as the phone's arrow: the course's noise does not turn it. Not when going
+    // across or against it (our choice: within a quarter turn).
+    if let snap = routeSnap, snap.course >= 0 {
+      let difference = abs((moving - snap.course + 540).truncatingRemainder(dividingBy: 360) - 180)
+      if difference < 90 {
+        return snap.course
+      }
+    }
+    return moving
+  }
+
+  /// The course while moving: the watch's, or from the last positions.
+  private var movingCourse: Double? {
     if let location = myLocation, location.course >= 0, location.speed >= Constants.minCourseSpeed {
       return location.course
     }
@@ -799,7 +833,7 @@ final class MapModel: NSObject, ObservableObject {
        location.timestamp.timeIntervalSince(derived.time) < Constants.derivedMotionLifetime {
       return derived.course
     }
-    return heading ?? -1
+    return nil
   }
 
   /// The speed for the auto zoom: the watch's, or from the last positions when it gives none.
@@ -877,13 +911,15 @@ final class MapModel: NSObject, ObservableObject {
     lastFrameTime = now
     isRendering = true
     let center = center, zoom = zoom, sizePx = sizePx, location = myLocation, core = core, bearing = bearing
+    let shown = shownCoordinate
     let view = navigationView
     let offset = frameOffset
     queue.async { [weak self] in
       guard let map = core.map else { return }
       map.setHeading(view.heading, centerOffsetPx: view.centerOffsetPx)
       if let location {
-        map.setMyPosition(location.coordinate, accuracy: location.horizontalAccuracy, bearing: bearing, visible: true)
+        map.setMyPosition(shown ?? location.coordinate, accuracy: location.horizontalAccuracy, bearing: bearing,
+                          visible: true)
       } else {
         map.setMyPosition(CLLocationCoordinate2D(), accuracy: 0, bearing: -1, visible: false)
       }
@@ -960,7 +996,7 @@ final class MapModel: NSObject, ObservableObject {
     }
     if isFollowing || (isFirst && !hasSavedCenter) {
       isFollowing = true
-      center = location.coordinate
+      center = shownCoordinate ?? location.coordinate
       if isNavigating, autoZoom, speed >= 0 {
         let target = Constants.autoZoomMax - log2(max(speed, Constants.autoZoomBaseSpeed) /
           Constants.autoZoomBaseSpeed)

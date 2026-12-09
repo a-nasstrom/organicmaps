@@ -63,6 +63,8 @@ typedef NS_ENUM(NSInteger, MWMWatchTurnNotice) {
   MWMWatchTurnNoticeApproaching,
   /// At the turn.
   MWMWatchTurnNoticeTurn,
+  /// Going along the route the wrong way, once each time.
+  MWMWatchTurnNoticeTurnAround,
 } NS_SWIFT_NAME(WatchTurnNotice);
 
 /// Heights along a route or a trail: the chart and the totals the phone shows.
@@ -129,6 +131,13 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) double distanceToRouteMeters;
 @property(nonatomic, readonly) double distanceToEndMeters;
 @property(nonatomic, readonly) double timeToEndSeconds;
+/// On the route but going against it: turn around.
+@property(nonatomic, readonly) BOOL wrongWay;
+/// Where to show the user: on the route's line when the GPS's error explains the difference.
+@property(nonatomic, readonly) CLLocationCoordinate2D shownCoordinate;
+@property(nonatomic, readonly) BOOL snapped;
+/// The route's direction there, degrees clockwise from the north, when snapped; negative otherwise.
+@property(nonatomic, readonly) double routeCourse;
 @end
 
 /// Builds routes on the watch and guides along them, without the phone. Not thread safe: call it from

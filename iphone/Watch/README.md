@@ -74,7 +74,9 @@ It runs without the phone once maps are on the watch.
     The map turns with the user, the position low on the screen; the route being planned and
     recalculated is shown, the first instruction comes right at the start, off the route the
     distance back to it, the climbing left, and a summary on arrival.
-    The position is followed, zoomed by the speed, and the route rebuilt when the user leaves it;
+    The position is followed, zoomed by the speed, shown on the route's line when the GPS's error
+    explains the difference (on foot 10 m at most), "Turn around" with a tap when going back along
+    the route, and the route rebuilt when the user leaves it, less often after failed rebuilds;
     tracks and trails get turn hints where they bend. Navigation runs as a workout
     (`WorkoutSession.swift`), so it goes on with the wrist down: the screen stays on dimmed (Always
     On) without the buttons, and the map ignores taps. A tap on what is left opens the workout's
