@@ -402,6 +402,9 @@
 /* Apple Watch app: shown while navigating instead of the next turn when the user goes along the route the wrong way. */
 "watch_turn_around" = "Dur lura";
 
+/* Apple Watch app: shown for a few seconds while navigating, instead of the next turn, when the user reaches a stop of the route; the guidance goes on to the next point. */
+"watch_stop_reached" = "Il-waqfa ntlaħqet";
+
 /* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
 "watch_import_hint" = "Iftaħ fajl GPX jew KML f'Organic Maps fuq l-iPhone, imbagħad agħżel il-lista tiegħu hawn.";
 

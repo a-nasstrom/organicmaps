@@ -402,6 +402,9 @@
 /* Apple Watch app: shown while navigating instead of the next turn when the user goes along the route the wrong way. */
 "watch_turn_around" = "Apsisukite";
 
+/* Apple Watch app: shown for a few seconds while navigating, instead of the next turn, when the user reaches a stop of the route; the guidance goes on to the next point. */
+"watch_stop_reached" = "Sustojimas pasiektas";
+
 /* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
 "watch_import_hint" = "Atidarykite GPX arba KML failą Organic Maps programoje iPhone, tada pasirinkite jo sąrašą čia.";
 
