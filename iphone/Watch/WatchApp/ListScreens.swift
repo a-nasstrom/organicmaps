@@ -692,12 +692,14 @@ struct BookmarkScreen: View {
             MarqueeLabel(L("placepage_add_stop"), systemImage: "plus.circle")
           }
         }
-        Section(L("p2p_to_here")) {
-          RouteTypeButtons { type in
-            library.setVisible(true, collection: collectionId)
-            app.route(to: bookmark.name, latitude: bookmark.latitude, longitude: bookmark.longitude, type: type)
+        if navigator.canChangeRoute {
+          Section(L("p2p_to_here")) {
+            RouteTypeButtons { type in
+              library.setVisible(true, collection: collectionId)
+              app.route(to: bookmark.name, latitude: bookmark.latitude, longitude: bookmark.longitude, type: type)
+            }
+            .listRowBackground(Color.clear)
           }
-          .listRowBackground(Color.clear)
         }
       }
       .navigationTitle(bookmark.name)
@@ -713,6 +715,7 @@ struct TrackScreen: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var library: WatchLibrary
   @EnvironmentObject private var model: MapModel
+  @EnvironmentObject private var navigator: Navigator
 
   var body: some View {
     if let collection = library.collections.first(where: { $0.id == collectionId }),
@@ -735,12 +738,14 @@ struct TrackScreen: View {
             .minimumScaleFactor(0.7)
           }
         }
-        Section(L("navigate_track")) {
-          RouteTypeButtons { type in
-            library.setVisible(true, collection: collectionId)
-            app.follow(track, type: type)
+        if navigator.canChangeRoute {
+          Section(L("navigate_track")) {
+            RouteTypeButtons { type in
+              library.setVisible(true, collection: collectionId)
+              app.follow(track, type: type)
+            }
+            .listRowBackground(Color.clear)
           }
-          .listRowBackground(Color.clear)
         }
         Button(marquee: L("search_show_on_map")) {
           library.setVisible(true, collection: collectionId)

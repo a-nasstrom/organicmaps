@@ -63,7 +63,8 @@ It runs without the phone once maps are on the watch.
     from the user's position; then the next turn, its distance and street, the turn
     after it, what is left with the arrival and progress, and taps on the wrist before turns.
     Stops are added from a place or a bookmark ("Add stop", before the finish, numbered on the map)
-    and removed in the route overview; a new finish keeps them, as on the phone. A tap on the map
+    and removed in the route overview or, also while navigating, by a tap on one; a new finish keeps
+    them, as on the phone. A reached stop is told by a tap and "Stop reached" for a few seconds. A tap on the map
     picks what is nearer to the finger: a trail under it rather than a label beside it.
     A track opens with its shape, length and distance, and is followed from its nearer end (the other
     way by the overview's reverse button). While navigating, the map comes back to the position 10 s

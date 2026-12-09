@@ -184,6 +184,8 @@ struct MapScreen: View {
       Group {
         if navigator.isRerouting {
           StatusPanel(text: L("watch_rerouting"), systemImage: nil, color: .orange)
+        } else if navigator.isStopReached {
+          StatusPanel(text: L("watch_stop_reached"), systemImage: "checkmark.circle.fill", color: .green)
         } else if navigator.isWrongWay {
           StatusPanel(text: L("watch_turn_around"), systemImage: "arrow.uturn.backward", color: .orange)
         } else if let details = navigationDetails, let distance = details.distanceToRoute {

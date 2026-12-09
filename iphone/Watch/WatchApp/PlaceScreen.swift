@@ -114,6 +114,10 @@ struct PlaceScreen: View {
         }
       })
     }
+    // A place does not change the route being followed.
+    if !navigator.canChangeRoute {
+      return AnyView(save)
+    }
     return AnyView(HStack(spacing: 4) {
       actionButton(L("p2p_from_here"), .start) {
         app.selection = nil
@@ -531,6 +535,10 @@ struct PlaceButtons: View {
           RouteIcon.remove.image(size: 22)
         }
         .accessibilityLabel(L("placepage_remove_stop"))
+      } else if !navigator.canChangeRoute {
+        // A place does not change the route being followed: it can only be saved.
+        Spacer()
+        saveButton(title: title, latitude: latitude, longitude: longitude)
       } else {
         Button {
           app.route(from: title, latitude: latitude, longitude: longitude)

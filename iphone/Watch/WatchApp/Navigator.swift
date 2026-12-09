@@ -52,6 +52,8 @@ final class Navigator: ObservableObject {
     /// user to move on (our choice of the pauses and the distance).
     static let rebuildPauses: [TimeInterval] = [10, 30, 60, 120]
     static let retryMeters = 50.0
+    /// "Stop reached" stays over the next turn this long.
+    static let stopReachedSeconds = 4.0
     /// Trails nearby are searched this far.
     static let trailsRadius = 5000.0
     static let routeTypeKey = "WatchRouteType"
@@ -97,6 +99,9 @@ final class Navigator: ObservableObject {
   @Published private(set) var isRerouting = false
   /// Going along the route the wrong way: "turn around" instead of the next turn.
   @Published private(set) var isWrongWay = false
+  /// A stop was just reached, as the phone tells it: shown for a few seconds instead of the next turn.
+  @Published private(set) var isStopReached = false
+  private var stopReachedTask: Task<Void, Never>?
 
   /// From the position the GPS gave to the route's line, while the GPS's error explains the difference: the map
   /// shows the arrow on the route, along it.
@@ -175,9 +180,15 @@ final class Navigator: ObservableObject {
     }
   }
 
-  /// A route of points, not along a track or a trail, takes stops, as on the phone.
+  /// While navigating, places do not change the route: no new start, stops or finish; the route is stopped and
+  /// planned again for that. Its stops can only be taken out, to skip them.
+  var canChangeRoute: Bool {
+    phase != .navigating
+  }
+
+  /// A planned route of points, not along a track or a trail, takes stops, as on the phone.
   var canAddStop: Bool {
-    (phase == .preview || phase == .navigating) && !isFollowingTrack && destination != nil
+    phase == .preview && !isFollowingTrack && destination != nil
   }
 
   /// While planning, the route grows point by point, as the phone's "Add destination": the point is the new
@@ -209,7 +220,7 @@ final class Navigator: ObservableObject {
   }
 
   func removeStop(_ stop: Stop) {
-    guard canAddStop, let destination else { return }
+    guard phase == .preview || phase == .navigating, !isFollowingTrack, let destination else { return }
     build(to: destination, from: planningStart, stops: stops.filter { $0 != stop })
   }
 
@@ -233,6 +244,7 @@ final class Navigator: ObservableObject {
 
   /// The finish moves there and the stops stay, as the phone's "Route to" with a route.
   func changeDestination(to destination: Destination) {
+    guard canChangeRoute else { return }
     // Without the user's position the finish waits for a start chosen on the map, as the phone asks.
     guard planningStart != nil else {
       waitingDestination = destination
@@ -249,9 +261,10 @@ final class Navigator: ObservableObject {
     case finish
   }
 
-  /// A point of the planned route within the radius: the start chosen on the map, a stop or the finish.
+  /// A point of the planned route within the radius: the start chosen on the map, a stop or the finish. While
+  /// navigating, a stop, to skip it, as the phone's "Remove stop".
   func routePoint(near coordinate: CLLocationCoordinate2D, radiusMeters: Double) -> (stop: Stop, kind: PointKind)? {
-    guard phase != .navigating, !isFollowingTrack else { return nil }
+    guard !isFollowingTrack else { return nil }
     let tap = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
     var points = stops.map { ($0, PointKind.stop) }
     if let startPoint {
@@ -641,6 +654,8 @@ final class Navigator: ObservableObject {
     isRerouting = false
     isWrongWay = false
     routeSnap = nil
+    stopReachedTask?.cancel()
+    isStopReached = false
     rebuildFailures = 0
     lastRebuild = .distantPast
     stops = []
@@ -722,6 +737,13 @@ final class Navigator: ObservableObject {
     if state.stopReached, !stops.isEmpty {
       stops.removeFirst()
       WKInterfaceDevice.current().play(.success)
+      isStopReached = true
+      stopReachedTask?.cancel()
+      stopReachedTask = Task { [weak self] in
+        try? await Task.sleep(for: .seconds(Constants.stopReachedSeconds))
+        guard !Task.isCancelled else { return }
+        self?.isStopReached = false
+      }
     }
     isWrongWay = state.wrongWay
     routeSnap = state.snapped
