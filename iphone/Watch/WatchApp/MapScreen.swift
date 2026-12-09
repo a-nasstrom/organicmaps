@@ -308,18 +308,19 @@ struct MapScreen: View {
     .buttonStyle(.plain)
   }
 
-  /// Back to the position; on it, a compass whose needle shows the north, and a tap turns the map along the
-  /// compass and back north up.
+  /// A compass whose needle shows the north: back to the position, then a tap turns the map along the compass
+  /// and back north up. Without the compass, the position's arrow.
   private var locationButton: some View {
     Button(action: model.tapPositionButton) {
-      if model.isFollowing, model.usesCompass {
+      // The compass stays when the map is moved: a tap brings the map back to the position.
+      if model.usesCompass {
         CompassNeedle()
           .rotationEffect(.degrees(model.northOnScreen))
       } else {
         Image(systemName: model.isFollowing ? "location.fill" : "location")
       }
     }
-    .accessibilityLabel(L(model.isFollowing && model.usesCompass ? "watch_compass" : "p2p_your_location"))
+    .accessibilityLabel(L(model.usesCompass ? "watch_compass" : "p2p_your_location"))
   }
 
   /// Of the route on the watch, or of the phone's navigation.

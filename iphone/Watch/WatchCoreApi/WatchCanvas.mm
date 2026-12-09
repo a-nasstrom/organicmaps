@@ -360,7 +360,7 @@ void DrawUserFrame(CGContextRef context, wearable::UserFrame const & frame)
       SetFillColor(context, mark.m_outlineColor);
       if (mark.m_shape == wearable::MarkShape::Heart)
       {
-        AddHeart(context, m2::PointF(mark.m_center.x, mark.m_center.y - 0.03f * mark.m_radius), 0.52f * mark.m_radius);
+        AddHeart(context, m2::PointF(mark.m_center.x, mark.m_center.y - 0.03f * mark.m_radius), 0.56f * mark.m_radius);
         CGContextFillPath(context);
       }
       else

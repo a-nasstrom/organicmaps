@@ -33,9 +33,9 @@ float constexpr kRouteOutlineWidth = 1;
 float constexpr kMarkRadius = 7;
 float constexpr kMarkOutlineWidth = 1.5;
 float constexpr kMarkFontSize = 11;
-// A place saved with the heart: a pink disc with a white heart inside, as Google's favorites, somewhat larger
-// than a bookmark for the heart to be read.
-float constexpr kHeartRadius = 9;
+// A place saved with the heart: a pink disc with a white heart inside, as Google's favorites, a little larger
+// than a bookmark for the heart to be read, not to weigh on the map.
+float constexpr kHeartRadius = 7.5;
 cpu_render::ColorArgb constexpr kHeartColor = 0xFFE8456B;
 // Around an icon of the map (about 8 points from its center), its edge and fill in the mark's color.
 float constexpr kHaloRadius = 17;
