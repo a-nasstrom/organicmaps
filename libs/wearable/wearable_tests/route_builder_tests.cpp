@@ -3,9 +3,12 @@
 #include "wearable/route_builder.hpp"
 #include "wearable/wearable_framework.hpp"
 
+#include "routing/routing_options.hpp"
+
 #include "base/file_name_utils.hpp"
 
 #include "geometry/mercator.hpp"
+#include "geometry/parametrized_segment.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -91,5 +94,56 @@ UNIT_TEST(RouteBuilder_CompositionRealMap)
   for (double const meters : composition.m_surfaceMeters)
     surfaces += meters;
   TEST_ALMOST_EQUAL_ABS(surfaces, composition.GetTotalMeters(), 1e-6, ());
+}
+// The roads to avoid, as the watch's settings save them, change the route: here the motorway between
+// Klagenfurt and Villach.
+UNIT_TEST(RouteBuilder_AvoidRealMap)
+{
+  char const * path = std::getenv("OMIM_ROUTE_MAP");
+  if (!path)
+    return;
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(path), ());
+  RouteBuilder builder(framework.GetDataSource());
+  std::string name = path;
+  base::GetNameFromFullPath(name);
+  base::GetNameWithoutExt(name);
+  builder.SetCountries({name});
+  auto const saved = routing::RoutingOptions::LoadFromSettings(routing::VehicleType::Car);
+  auto const build = [&](routing::RoutingOptions const & options)
+  {
+    routing::RoutingOptions::SaveToSettings(routing::VehicleType::Car, options);
+    std::shared_ptr<routing::Route> route;
+    TEST_EQUAL(builder.Build(routing::VehicleType::Car, mercator::FromLatLon(46.6180, 14.2620),
+                             mercator::FromLatLon(46.6130, 13.8460), route),
+               routing::RouterResultCode::NoError, ());
+    return route;
+  };
+  auto const usual = build({});
+  routing::RoutingOptions avoid;
+  avoid.Add(routing::RoutingOptions::Road::Motorway);
+  auto const avoiding = build(avoid);
+  routing::RoutingOptions::SaveToSettings(routing::VehicleType::Car, saved);
+  LOG(LINFO, ("Usual", usual->GetTotalDistanceMeters(), usual->GetTotalTimeSec(), "avoiding motorways",
+              avoiding->GetTotalDistanceMeters(), avoiding->GetTotalTimeSec()));
+  // Another way, not the same one with a penalty: much of it is away from the motorway's route.
+  auto const & usualPoints = usual->GetPoly().GetPoints();
+  double const away = mercator::MetersToMercator(200);
+  size_t farPoints = 0;
+  auto const & points = avoiding->GetPoly().GetPoints();
+  for (auto const & point : points)
+  {
+    double nearest = std::numeric_limits<double>::max();
+    for (size_t i = 1; i < usualPoints.size(); ++i)
+      nearest = std::min(
+          nearest,
+          m2::ParametrizedSegment<m2::PointD>(usualPoints[i - 1], usualPoints[i]).SquaredDistanceToPoint(point));
+    if (nearest > away * away)
+      ++farPoints;
+  }
+  LOG(LINFO, ("Points away from the usual route", farPoints, "of", points.size()));
+  TEST_GREATER(farPoints, points.size() / 4, ());
+  // Off the motorway the way takes longer.
+  TEST_GREATER(avoiding->GetTotalTimeSec(), usual->GetTotalTimeSec() * 1.05, ());
 }
 }  // namespace route_builder_tests
