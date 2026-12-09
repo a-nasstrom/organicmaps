@@ -399,6 +399,9 @@
 /* Apple Watch app: shown while navigating instead of the next turn when the user is off the route, followed by the distance to it. */
 "watch_off_route" = "ออกนอกเส้นทาง";
 
+/* Apple Watch app: shown while navigating instead of the next turn when the user goes along the route the wrong way. */
+"watch_turn_around" = "กลับหลัง";
+
 /* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
 "watch_import_hint" = "เปิดไฟล์ GPX หรือ KML ใน Organic Maps บน iPhone แล้วเลือกรายการของไฟล์นั้นที่นี่";
 
