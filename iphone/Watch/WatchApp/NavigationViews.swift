@@ -269,6 +269,25 @@ struct RouteOverviewScreen: View {
       Section {
         summary
       }
+      // Under the time and the length, as the phone's button under its route planning: named, so it is not
+      // taken for a mark, and over none of the list.
+      if navigator.phase == .preview, navigator.destination?.type.isNavigable ?? true {
+        Section {
+          Button {
+            if navigator.startPoint == nil {
+              app.path.removeAll()
+              navigator.start()
+            } else {
+              isAskingStart = true
+            }
+          } label: {
+            Label(L("p2p_start"), systemImage: (navigator.destination?.type ?? navigator.preferredType).systemImage)
+              .frame(maxWidth: .infinity)
+          }
+          .foregroundStyle(.black)
+          .listRowBackground(Capsule().fill(.green))
+        }
+      }
       Section {
         points
       }
@@ -303,27 +322,6 @@ struct RouteOverviewScreen: View {
       }
     }
     .navigationTitle(navigator.destination?.name ?? L("p2p_from_here"))
-    // Always in sight, as the phone's button under its route planning.
-    .toolbar {
-      // The way of travel in green, as on the map: a round button in the corner that hides less of the list.
-      ToolbarItemGroup(placement: .bottomBar) {
-        if navigator.phase == .preview, navigator.destination?.type.isNavigable ?? true {
-          Spacer()
-          Button {
-            if navigator.startPoint == nil {
-              app.path.removeAll()
-              navigator.start()
-            } else {
-              isAskingStart = true
-            }
-          } label: {
-            Image(systemName: (navigator.destination?.type ?? navigator.preferredType).systemImage)
-          }
-          .tint(.green)
-          .accessibilityLabel(L("p2p_start"))
-        }
-      }
-    }
     // As the phone, guidance goes from the user's position only: to the chosen start first and then along
     // the planned way, or straight to the finish without it.
     .confirmationDialog(L("p2p_only_from_current"), isPresented: $isAskingStart, titleVisibility: .visible) {
@@ -1206,43 +1204,95 @@ struct CompositionView: View {
         .clipShape(Capsule())
       }
       .frame(height: 8)
+      // Off the card's edge, as the charts.
+      .padding(.vertical, 4)
       ForEach(parts) { part in
-        let share = Text((part.meters / total).formatted(.percent.precision(.fractionLength(0))))
-          .monospacedDigit()
-        let length = Text(WatchDistance(value: part.meters, unit: .meters).formatted)
-          .foregroundStyle(.secondary)
-          .monospacedDigit()
-        // A long name takes its line and the numbers go under it, rather than cut or shrunk.
-        ViewThatFits(in: .horizontal) {
-          HStack(spacing: 6) {
-            legendName(part, isWhole: true)
-            Spacer(minLength: 4)
-            share
-            length.frame(minWidth: 44, alignment: .trailing)
-          }
-          VStack(alignment: .leading, spacing: 0) {
-            legendName(part, isWhole: false)
-            HStack(spacing: 6) {
-              Spacer(minLength: 0)
-              share
-              length.frame(minWidth: 44, alignment: .trailing)
-            }
-          }
+        HStack(spacing: 4) {
+          Circle()
+            .fill(part.color)
+            .frame(width: 8, height: 8)
+          // The numbers keep their place: a long name runs along its line.
+          MarqueeText(text: part.name)
+          Text((part.meters / total).formatted(.percent.precision(.fractionLength(0))))
+            .monospacedDigit()
+            .fixedSize()
+          Text(WatchDistance(value: part.meters, unit: .meters).formatted)
+            .foregroundStyle(.secondary)
+            .monospacedDigit()
+            .fixedSize()
+            .frame(minWidth: 44, alignment: .trailing)
         }
         .font(.caption2)
       }
     }
   }
+}
 
-  /// Whole on one line, or else wrapped when it is longer than the screen.
-  private func legendName(_ part: RoutePart, isWhole: Bool) -> some View {
-    HStack(spacing: 6) {
-      Circle()
-        .fill(part.color)
-        .frame(width: 8, height: 8)
-      Text(part.name)
-        .lineLimit(isWhole ? 1 : 2)
-        .fixedSize(horizontal: isWhole, vertical: false)
+/// One line that runs its text along when it does not fit, as the watch's Now Playing titles: still at the
+/// start for a moment, then round to the start again. Still in Always-On and with Reduce Motion, where the
+/// text wraps instead.
+struct MarqueeText: View {
+  let text: String
+  @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var textWidth: CGFloat = 0
+  @State private var boxWidth: CGFloat = 0
+  @State private var offset: CGFloat = 0
+
+  private static let gap: CGFloat = 24
+  private static let pointsPerSecond: CGFloat = 30
+  private static let pause: Duration = .seconds(2)
+  private static let fade: CGFloat = 8
+
+  var body: some View {
+    let overflows = textWidth > boxWidth + 0.5
+    let runs = overflows && !isLuminanceReduced && !reduceMotion
+    Group {
+      if reduceMotion {
+        Text(text)
+          .lineLimit(2)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      } else {
+        // A second copy follows the first: the text comes round without a jump.
+        HStack(spacing: Self.gap) {
+          Text(text)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { textWidth = $0 }
+          if runs {
+            Text(text)
+          }
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .offset(x: offset)
+        // Takes what the row leaves, however long the text.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+        .clipped()
+        .mask {
+          HStack(spacing: 0) {
+            LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+              .frame(width: runs && offset != 0 ? Self.fade : 0)
+            Color.black
+            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+              .frame(width: overflows ? Self.fade : 0)
+          }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { boxWidth = $0 }
+      }
+    }
+    .accessibilityLabel(text)
+    // Runs only on screen: the task ends when the line goes away.
+    .task(id: runs ? text : nil) {
+      offset = 0
+      guard runs else { return }
+      let distance = textWidth + Self.gap
+      let seconds = distance / Self.pointsPerSecond
+      while !Task.isCancelled {
+        try? await Task.sleep(for: Self.pause)
+        guard !Task.isCancelled else { break }
+        withAnimation(.linear(duration: seconds)) { offset = -distance }
+        try? await Task.sleep(for: .seconds(seconds))
+        offset = 0
+      }
     }
   }
 }
