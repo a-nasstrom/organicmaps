@@ -648,8 +648,8 @@ struct RoutePointHint: View {
 }
 
 /// The icons of the place buttons and the route's points: the phone's arrow from the point for the start,
-/// the checkered flag the phone marks the finish with, the phone's point on the way and bin, the heart of a
-/// favorite place.
+/// the checkered flag the phone marks the finish with, the phone's point on the way and its bin in red, the heart
+/// of a favorite place.
 enum RouteIcon {
   case start
   case finish
@@ -667,7 +667,8 @@ enum RouteIcon {
     case .finish: Self.symbol("flag.checkered", size: size * 0.85)
     case .addPoint: Self.asset("ic_add_route_point", size: size)
     case .addNext: Self.symbol("plus", size: size * 0.85)
-    case .remove: Self.asset("ic_remove_route_point", size: size)
+    // Red, as every removal: plainly not another way of the route.
+    case .remove: Self.asset("ic_remove_route_point", size: size).foregroundStyle(.red)
     case .save: Self.symbol("heart", size: size * 0.85)
     case .saved: Self.symbol("heart.fill", size: size * 0.85).foregroundStyle(.red)
     }

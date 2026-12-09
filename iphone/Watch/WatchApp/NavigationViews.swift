@@ -458,13 +458,15 @@ struct RouteOverviewScreen: View {
     }
   }
 
+  /// A red bin, as every removal in the app.
   private func removeButton(_ action: @escaping () -> Void) -> some View {
     Button(action: action) {
-      Image(systemName: "xmark")
+      Image(systemName: "trash")
         .font(.footnote)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(.red)
     }
     .buttonStyle(.plain)
+    .accessibilityLabel(L("delete"))
   }
 }
 
