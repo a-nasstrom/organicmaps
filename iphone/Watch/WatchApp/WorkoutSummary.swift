@@ -430,7 +430,7 @@ struct WorkoutSummaryScreen: View {
       }
       if summary.samples.contains(where: { $0.heartRate != nil }) {
         Section(L("watch_heart_rate")) {
-          heartRateChart
+          heartRateChart(maxHeartRate: maxHeartRate)
         }
       }
       let zones = analysis.zoneSeconds.map(\.doubleValue)
@@ -452,7 +452,8 @@ struct WorkoutSummaryScreen: View {
       let splits = analysis.splits
       if !splits.isEmpty {
         Section(L("watch_splits")) {
-          SplitsTable(splits: splits, unitMeters: unitMeters, isPedestrian: isPedestrian)
+          SplitsTable(splits: splits, unitMeters: unitMeters, isPedestrian: isPedestrian,
+                      maxHeartRate: maxHeartRate)
         }
       }
       if summary.track.latLons.count > 1 {
@@ -470,31 +471,45 @@ struct WorkoutSummaryScreen: View {
     }
   }
 
-  private var heartRateChart: some View {
+  /// In the zones' colors when the maximum is known, as the zones under it; red without.
+  private func heartRateChart(maxHeartRate: Double) -> some View {
     // A minute's average: single readings jump by several beats, the chart shows the trend.
     let points = Self.smoothed(summary.samples.compactMap { sample in sample.heartRate.map { (sample.time / 60, $0) } },
                                window: 1)
-    let low = (points.map(\.1).min() ?? 60) - 10
-    let high = (points.map(\.1).max() ?? 180) + 10
+    let lowest = points.map(\.1).min() ?? 60
+    let highest = points.map(\.1).max() ?? 180
+    let hasZones = maxHeartRate > 0
+    let color = { (heartRate: Double) in
+      hasZones ? HeartRateZones.color(of: heartRate, maxHeartRate: maxHeartRate) : .red
+    }
+    // One gradient over the line, by height: as cheap to draw as a single color.
+    let lineStyle: AnyShapeStyle = hasZones
+      ? AnyShapeStyle(LinearGradient(gradient: HeartRateZones.gradient(from: lowest, to: highest, maxHeartRate: maxHeartRate),
+                                     startPoint: .bottom, endPoint: .top))
+      : AnyShapeStyle(Color.red)
     return VStack(alignment: .leading, spacing: 2) {
       if let average = summary.averageHeartRate, let max = summary.maxHeartRate {
-        Text("\(L("watch_average")) \(Int(average.rounded())) · \(L("watch_maximum")) \(Int(max.rounded()))")
+        (Text("\(L("watch_average")) ").foregroundColor(.secondary)
+          + Text("\(Int(average.rounded()))").foregroundColor(color(average))
+          + Text(" · \(L("watch_maximum")) ").foregroundColor(.secondary)
+          + Text("\(Int(max.rounded()))").foregroundColor(color(max)))
           .font(.caption2)
-          .foregroundStyle(.red)
       }
       Chart {
         ForEach(points.indices, id: \.self) { index in
           LineMark(x: .value("min", points[index].0), y: .value("bpm", points[index].1))
-            .foregroundStyle(.red)
-            .interpolationMethod(.catmullRom)
+            .foregroundStyle(lineStyle)
+            .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            // Through the points without overshooting them, unlike Catmull-Rom.
+            .interpolationMethod(.monotone)
         }
         if let average = summary.averageHeartRate {
           RuleMark(y: .value("bpm", average))
-            .foregroundStyle(.red.opacity(0.5))
+            .foregroundStyle(color(average).opacity(0.5))
             .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
         }
       }
-      .chartYScale(domain: low ... high)
+      .chartYScale(domain: (lowest - 10) ... (highest + 10))
       .chartXScale(domain: 0 ... minutes)
       .chartXAxis { timeAxis }
       .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) }
@@ -674,7 +689,34 @@ struct HeartRateZones: View {
   let seconds: [Double]
   let maxHeartRate: Double
 
-  private static let colors: [Color] = [.blue, .green, .yellow, .orange, .red]
+  static let colors: [Color] = [.blue, .green, .yellow, .orange, .red]
+  /// Under the first zone: rest.
+  static let restColor = Color.gray
+
+  /// The color of the zone of a heart rate; above the maximum is the last zone.
+  static func color(of heartRate: Double, maxHeartRate: Double) -> Color {
+    let bounds = WatchWorkoutAnalysis.zoneBounds.map(\.doubleValue)
+    guard heartRate >= bounds[0] * maxHeartRate else { return restColor }
+    let zone = bounds.dropFirst().firstIndex { heartRate < $0 * maxHeartRate }.map { $0 - 1 } ?? colors.count - 1
+    return colors[zone]
+  }
+
+  /// A line's colors by zone from its lowest to its highest heart rate, for a gradient upwards. The colors
+  /// blend over a few beats at each zone's start: a line that crosses one is not cut into pieces.
+  static func gradient(from low: Double, to high: Double, maxHeartRate: Double) -> Gradient {
+    guard high > low else { return Gradient(colors: [color(of: low, maxHeartRate: maxHeartRate)]) }
+    let blend = 2.0
+    let location = { (heartRate: Double) in min(max((heartRate - low) / (high - low), 0), 1) }
+    var stops = [Gradient.Stop(color: color(of: low, maxHeartRate: maxHeartRate), location: 0)]
+    for bound in WatchWorkoutAnalysis.zoneBounds.map(\.doubleValue) {
+      let start = bound * maxHeartRate
+      guard start > low, start < high else { continue }
+      stops.append(.init(color: color(of: start - 1, maxHeartRate: maxHeartRate), location: location(start - blend)))
+      stops.append(.init(color: color(of: start, maxHeartRate: maxHeartRate), location: location(start + blend)))
+    }
+    stops.append(.init(color: color(of: high, maxHeartRate: maxHeartRate), location: 1))
+    return Gradient(stops: stops)
+  }
 
   var body: some View {
     let bounds = WatchWorkoutAnalysis.zoneBounds.map(\.doubleValue)
@@ -714,6 +756,8 @@ struct SplitsTable: View {
   let splits: [WatchSplit]
   let unitMeters: Double
   let isPedestrian: Bool
+  /// The heart rates in their zones' colors when it is known, red without.
+  var maxHeartRate: Double = 0
 
   var body: some View {
     let hasHeartRate = splits.contains { $0.averageHeartRate != nil }
@@ -737,7 +781,9 @@ struct SplitsTable: View {
             .foregroundStyle(split.isFastest ? .orange : .primary)
           if hasHeartRate {
             Text(split.averageHeartRate.map { "\($0.intValue)" } ?? "–")
-              .foregroundStyle(.red)
+              .foregroundStyle(split.averageHeartRate.map {
+                maxHeartRate > 0 ? HeartRateZones.color(of: $0.doubleValue, maxHeartRate: maxHeartRate) : .red
+              } ?? .red)
           }
         }
         .font(.footnote.monospacedDigit())
