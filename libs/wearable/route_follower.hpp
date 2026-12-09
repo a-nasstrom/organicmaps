@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace wearable
@@ -25,6 +26,8 @@ public:
     Approaching,
     // At the turn ("Turn right").
     Turn,
+    // Going along the route the wrong way ("Make a U-turn"), once each time.
+    TurnAround,
   };
 
   struct State
@@ -49,6 +52,14 @@ public:
     Notice m_notice = Notice::None;
     // A stop of the route was just passed: the guidance goes on to the next one.
     bool m_stopReached = false;
+    // On the route but going against it.
+    bool m_wrongWay = false;
+    // Where to show the user (mercator): on the route's line when the position is near enough that the GPS's
+    // error explains the difference, the position itself otherwise.
+    m2::PointD m_shownPoint;
+    bool m_snapped = false;
+    // The route's direction there, degrees clockwise from the north, when snapped; negative otherwise.
+    double m_routeBearing = -1;
   };
 
   RouteFollower(std::shared_ptr<routing::Route> route, routing::VehicleType type);
@@ -62,13 +73,22 @@ private:
   Notice GetNotice(routing::turns::TurnItem const & turn, double distanceMeters, double speedMps);
   // Before the turn where its notice is given, for the speed.
   double GetLeadMeters(double speedMps) const;
-  double GetDistanceToRoute(m2::PointD const & point) const;
+  // The direction the user goes, degrees clockwise from the north: the GPS's course when moving, else from
+  // the last positions; negative when not known.
+  double GetCourse(location::GpsInfo const & info, m2::PointD const & position);
+  // To the nearest segment of the route, which `segment` gets when given.
+  double GetDistanceToRoute(m2::PointD const & point, size_t * segment = nullptr) const;
 
   std::shared_ptr<routing::Route> m_route;
   routing::VehicleType m_type;
   double m_matchingThresholdMeters;
   uint32_t m_offRouteCount = 0;
   State m_last;
+
+  // Positions in a row going against the route, and the last one a course was taken from.
+  uint32_t m_wrongWayCount = 0;
+  bool m_turnAroundGiven = false;
+  std::optional<m2::PointD> m_courseAnchor;
 
   // The turn notices were given for.
   uint32_t m_noticeTurn = std::numeric_limits<uint32_t>::max();

@@ -323,7 +323,7 @@ RouterResultCode RouteBuilder::Build(VehicleType type, m2::PointD const & start,
 }
 
 RouterResultCode RouteBuilder::Build(VehicleType type, std::vector<m2::PointD> checkpoints,
-                                     std::shared_ptr<Route> & route)
+                                     std::shared_ptr<Route> & route, m2::PointD const & direction)
 {
   ASSERT_GREATER_OR_EQUAL(checkpoints.size(), 2, ());
   route.reset();
@@ -342,8 +342,9 @@ RouterResultCode RouteBuilder::Build(VehicleType type, std::vector<m2::PointD> c
   m_delegate.SetTimeout(kBuildTimeoutSeconds);
   RoutesResult result("watch", 0 /* routesId */);
   RouterResultCode const code = CheckTimeout(
-      m_router->CalculateRoute(Checkpoints(std::move(checkpoints)), m2::PointD::Zero(), false /* adjustToPrevRoute */,
-                               false /* needAlternatives */, m_delegate, result),
+      m_router->CalculateRoute(Checkpoints(std::move(checkpoints)),
+                               GetRoutingSettings(type).m_useDirectionForRouteBuilding ? direction : m2::PointD::Zero(),
+                               false /* adjustToPrevRoute */, false /* needAlternatives */, m_delegate, result),
       m_delegate);
   if (code != RouterResultCode::NoError || !result.IsValid())
   {

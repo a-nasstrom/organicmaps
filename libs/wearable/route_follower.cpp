@@ -6,6 +6,7 @@
 #include "base/assert.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <vector>
 
@@ -40,6 +41,32 @@ double constexpr kApproachingSkipMeters = 170;
 double constexpr kTurnLeadSeconds = 10;
 double constexpr kTurnLeadPedestrian[] = {30, 50};
 double constexpr kTurnLeadVehicle[] = {40, 250};
+// Going against the route: the course this far from the route's direction, this many positions in a row
+// (our choice: a U-turn, not a bend of the way or the noise of a course).
+double constexpr kWrongWayDegrees = 135;
+uint32_t constexpr kWrongWayPositions = 3;
+// Off the route but this near it, its nearest segment tells the way.
+double constexpr kWrongWayNearMeters = 50;
+// A course is taken from the GPS from this speed, from the positions after this way.
+double constexpr kMinCourseSpeedMps = 0.7;
+double constexpr kCourseStepMeters = 10;
+// On foot the position is shown on the route only within the GPS's error, at most this far: a path beside
+// the route is a few meters away, the route's line must not hide a wrong turn onto it (our choice; the
+// phone does not snap walking at all). By bike and car within the route's matching threshold, as the phone.
+double constexpr kWalkSnapMeters = 10;
+
+double Bearing(m2::PointD const & from, m2::PointD const & to)
+{
+  double const degrees = std::atan2(to.x - from.x, to.y - from.y) * 180 / M_PI;
+  return degrees < 0 ? degrees + 360 : degrees;
+}
+
+double AngleBetween(double a, double b)
+{
+  double const difference = std::fmod(std::abs(a - b), 360.0);
+  return difference > 180 ? 360 - difference : difference;
+}
+
 // Below this the route's time to the turn tells no speed.
 double constexpr kMinTimeToTurnSeconds = 1;
 
@@ -91,14 +118,39 @@ RouteFollower::Notice RouteFollower::GetNotice(TurnItem const & turn, double dis
   return Notice::None;
 }
 
-double RouteFollower::GetDistanceToRoute(m2::PointD const & point) const
+double RouteFollower::GetCourse(location::GpsInfo const & info, m2::PointD const & position)
+{
+  if (info.HasBearing() && info.HasSpeed() && info.m_speed >= kMinCourseSpeedMps)
+  {
+    m_courseAnchor = position;
+    return info.m_bearing;
+  }
+  if (!m_courseAnchor)
+  {
+    m_courseAnchor = position;
+    return -1;
+  }
+  if (mercator::DistanceOnEarth(*m_courseAnchor, position) < kCourseStepMeters)
+    return -1;
+  double const course = Bearing(*m_courseAnchor, position);
+  m_courseAnchor = position;
+  return course;
+}
+
+double RouteFollower::GetDistanceToRoute(m2::PointD const & point, size_t * segment) const
 {
   auto const & points = m_route->GetPoly().GetPoints();
   double nearest = std::numeric_limits<double>::max();
   for (size_t i = 1; i < points.size(); ++i)
   {
     m2::PointD const closest = m2::ParametrizedSegment<m2::PointD>(points[i - 1], points[i]).ClosestPointTo(point);
-    nearest = std::min(nearest, mercator::DistanceOnEarth(point, closest));
+    double const distance = mercator::DistanceOnEarth(point, closest);
+    if (distance < nearest)
+    {
+      nearest = distance;
+      if (segment)
+        *segment = i - 1;
+    }
   }
   return nearest;
 }
@@ -168,12 +220,66 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
   m_route->GetNextTurnStreetName(street);
   state.m_nextStreet = street.m_name.empty() ? street.m_ref : street.m_name;
 
+  // The route's segment the user is at: the matched one, or off the route the nearest one.
+  std::optional<size_t> segment;
   if (!state.m_onRoute)
-    state.m_distanceToRouteMeters = GetDistanceToRoute(mercator::FromLatLon(info.m_latitude, info.m_longitude));
+  {
+    size_t nearest = 0;
+    state.m_distanceToRouteMeters = GetDistanceToRoute(position, &nearest);
+    if (state.m_distanceToRouteMeters <= kWrongWayNearMeters)
+      segment = nearest;
+  }
+  else if (auto const iter = m_route->GetCurrentIter(); iter.IsValid())
+  {
+    segment = iter.m_ind;
+  }
+
+  // Shown on the route's line when the GPS's error explains the difference.
+  state.m_shownPoint = position;
+  if (state.m_onRoute)
+  {
+    auto const iter = m_route->GetCurrentIter();
+    auto const & points = m_route->GetPoly().GetPoints();
+    bool const onFoot = m_type == routing::VehicleType::Pedestrian || m_type == routing::VehicleType::Transit;
+    double const snapMeters =
+        onFoot ? std::min(kWalkSnapMeters, std::max(info.m_horizontalAccuracy, 5.0)) : m_matchingThresholdMeters;
+    if (iter.IsValid() && iter.m_ind + 1 < points.size() &&
+        mercator::DistanceOnEarth(position, iter.m_pt) <= snapMeters)
+    {
+      state.m_snapped = true;
+      state.m_shownPoint = iter.m_pt;
+      state.m_routeBearing = Bearing(points[iter.m_ind], points[iter.m_ind + 1]);
+    }
+  }
+  // Going against the route, as on a way back taken by mistake: on it or still near it, as the matching
+  // follows the route forward only and soon loses a user going back.
+  double const course = GetCourse(info, position);
+  auto const & points = m_route->GetPoly().GetPoints();
+  if (segment && *segment + 1 < points.size())
+  {
+    if (course >= 0)
+    {
+      bool const against = AngleBetween(course, Bearing(points[*segment], points[*segment + 1])) > kWrongWayDegrees;
+      m_wrongWayCount = against ? m_wrongWayCount + 1 : 0;
+      if (!against)
+        m_turnAroundGiven = false;
+    }
+  }
+  else
+  {
+    m_wrongWayCount = 0;
+    m_turnAroundGiven = false;
+  }
+  state.m_wrongWay = m_wrongWayCount >= kWrongWayPositions;
 
   // Off the route the next turn is one the user is not heading to.
   if (state.m_onRoute)
     state.m_notice = GetNotice(turn, state.m_distanceToTurnMeters, speedMps);
+  if (state.m_wrongWay && !m_turnAroundGiven)
+  {
+    m_turnAroundGiven = true;
+    state.m_notice = Notice::TurnAround;
+  }
   m_last = state;
   return state;
 }
@@ -185,6 +291,7 @@ std::string DebugPrint(RouteFollower::Notice notice)
   case RouteFollower::Notice::None: return "None";
   case RouteFollower::Notice::Approaching: return "Approaching";
   case RouteFollower::Notice::Turn: return "Turn";
+  case RouteFollower::Notice::TurnAround: return "TurnAround";
   }
   UNREACHABLE();
 }

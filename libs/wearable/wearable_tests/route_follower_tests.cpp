@@ -9,6 +9,7 @@
 
 #include "geometry/mercator.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <vector>
@@ -229,6 +230,72 @@ UNIT_TEST(RouteFollower_StopFromAnotherSide)
   TEST(state.m_stopReached, ());
   TEST(!state.m_finished, ());
   TEST_EQUAL(route->GetCurrentSubrouteIdx(), 1, ());
+}
+
+// A fix moving with a course, in degrees clockwise from the north.
+location::GpsInfo Moving(m2::PointD const & p, double bearing)
+{
+  auto info = Gps(p);
+  info.m_bearing = bearing;
+  info.m_speed = 1.4;
+  return info;
+}
+
+UNIT_TEST(RouteFollower_WrongWay)
+{
+  auto const route = MakeRoute();
+  route->SetRoutingSettings(GetRoutingSettings(VehicleType::Pedestrian));
+  RouteFollower follower(route, VehicleType::Pedestrian);
+  // North along the first stretch, then back south: told once, after three fixes going back.
+  for (double y : {0.2, 0.5, 0.8})
+    TEST(!follower.Update(Moving(kStart + m2::PointD(0, kStep * y), 0)).m_wrongWay, ());
+  std::vector<RouteFollower::Notice> notices;
+  for (double y : {0.7, 0.6, 0.5, 0.4, 0.3})
+  {
+    auto const state = follower.Update(Moving(kStart + m2::PointD(0, kStep * y), 180));
+    notices.push_back(state.m_notice);
+    TEST_EQUAL(state.m_wrongWay, notices.size() >= 3, (y));
+  }
+  TEST_EQUAL(std::count(notices.begin(), notices.end(), RouteFollower::Notice::TurnAround), 1, (notices));
+  TEST_EQUAL(notices[2], RouteFollower::Notice::TurnAround, ());
+  // Turned around: right again.
+  TEST(!follower.Update(Moving(kStart + m2::PointD(0, kStep * 0.35), 0)).m_wrongWay, ());
+
+  // Without the GPS's course, as standing or the saving GPS: from the positions some 13 m apart.
+  RouteFollower still(MakeRoute(), VehicleType::Pedestrian);
+  TEST(!still.Update(Gps(kStart + m2::PointD(0, kStep * 0.9))).m_wrongWay, ());
+  bool wrongWay = false;
+  for (double y = 0.7; y > 0.05; y -= 0.2)
+    wrongWay = still.Update(Gps(kStart + m2::PointD(0, kStep * y))).m_wrongWay;
+  TEST(wrongWay, ());
+}
+
+UNIT_TEST(RouteFollower_SnapsWithinTheGpsError)
+{
+  m2::PointD const onLine = kStart + m2::PointD(0, kStep / 2);
+  auto const at = [&](double meters, double accuracy, VehicleType type)
+  {
+    auto const route = MakeRoute();
+    route->SetRoutingSettings(GetRoutingSettings(type));
+    RouteFollower follower(route, type);
+    auto info = Gps(East(onLine, meters));
+    info.m_horizontalAccuracy = accuracy;
+    return follower.Update(info);
+  };
+  // On foot within the GPS's error, at most 10 m: shown on the route, along it.
+  auto state = at(4, 5, VehicleType::Pedestrian);
+  TEST(state.m_snapped, ());
+  TEST_ALMOST_EQUAL_ABS(mercator::DistanceOnEarth(state.m_shownPoint, onLine), 0.0, 0.5, ());
+  TEST_ALMOST_EQUAL_ABS(state.m_routeBearing, 0.0, 1.0, ());
+  TEST(at(8, 10, VehicleType::Pedestrian).m_snapped, ());
+  // Beyond the error, or beyond 10 m with a poor fix: a path beside the route, shown where the user is.
+  TEST(!at(8, 5, VehicleType::Pedestrian).m_snapped, ());
+  state = at(15, 30, VehicleType::Pedestrian);
+  TEST(state.m_onRoute, ());
+  TEST(!state.m_snapped, ());
+  TEST_LESS(state.m_routeBearing, 0, ());
+  // By car within the route's matching.
+  TEST(at(30, 5, VehicleType::Car).m_snapped, ());
 }
 
 UNIT_TEST(RouteFollower_TurnNotices)

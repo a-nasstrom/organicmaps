@@ -66,9 +66,11 @@ public:
   routing::RouterResultCode Build(routing::VehicleType type, m2::PointD const & start, m2::PointD const & finish,
                                   std::shared_ptr<routing::Route> & route);
   // Through the stops in their order, as the phone's route with intermediate points: the start, the stops,
-  // the finish.
+  // the finish. By car the route leaves the start in the direction the user moves (mercator, zero when not
+  // known), as the phone's: not back across the road or with a U-turn.
   routing::RouterResultCode Build(routing::VehicleType type, std::vector<m2::PointD> checkpoints,
-                                  std::shared_ptr<routing::Route> & route);
+                                  std::shared_ptr<routing::Route> & route,
+                                  m2::PointD const & direction = m2::PointD::Zero());
   // Straight lines through the points, as the phone's ruler: their length, without roads or maps.
   routing::RouterResultCode BuildRuler(std::vector<m2::PointD> checkpoints, std::shared_ptr<routing::Route> & route);
   // Trails with a road within the radius, the nearest first; also those under a tap, as the phone selects

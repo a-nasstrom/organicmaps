@@ -107,7 +107,20 @@ See [`libs/wearable/wearable_framework.hpp`](../libs/wearable/wearable_framework
   before it, as Valhalla's pre-transition cues, on foot no nearer than 30 m so that a position of
   the saving GPS (every 20 m) falls before the turn, in a vehicle no nearer than 40 m. Uncertain positions do not move along a track, as in
   `RoutingSession`. A route through stops (`RouteBuilder::Build` with checkpoints) is followed part by
-  part, as `RoutingSession::PassCheckpoints` does.
+  part, as `RoutingSession::PassCheckpoints` does. Ideas taken from Ferrostar (its code is not used):
+  a stop or the destination is also reached within 25 m in a straight line, coming from another
+  side, a loop only after half of it; going against the route, on it or within 50 m, for three
+  positions in a row (course beyond 135°) gives a "turn around" notice once; the position is shown
+  on the route's line by car and bike within the matching threshold, on foot only within the GPS's
+  error and at most 10 m, so that a path beside the route is not hidden. By car a rebuilt route
+  leaves in the direction of the last positions, as the phone's (`PositionAccumulator`). The app
+  rebuilds a route at most every 10 s, after failures every 30, 60 and 120 s and after 50 m of way.
+- **GPS simulator** (`wearable_tests/gps_simulator.*`, tests only): fixes along a route or a line
+  every 20 m as the saving GPS gives them, at the route's speed, with seeded drifting noise, dropouts
+  and detours to the side. `guidance_simulation_tests.cpp` walks whole routes with it and checks
+  that each turn is told once ahead and once at it, the noise is not taken for leaving the route or
+  for going back, the shown position moves 10 m at most on foot, and the end is reached; with
+  `OMIM_ROUTE_MAP=<path to an .mwm>` also on a real map.
 - **Elevation** (`elevation_profile.*`): the chart of a route or a trail with its ascent, descent and
   lowest and highest points, counted as the phone's `ElevationInfo` does (changes under 5 m are
   noise). Heights come from the `altitudes` section of the maps, sampled from the terrain at each
