@@ -35,6 +35,7 @@ final class MapModel: NSObject, ObservableObject {
     static let namePlacementKey = "WatchNamePlacement"
     static let transliterationKey = "WatchTransliteration"
     static let autoZoomKey = "WatchAutoZoom"
+    static let compassKey = "WatchCompass"
     static let gpsModeKey = "WatchGpsMode"
     /// Auto zoom: the zoom at walking pace and below, one less per doubling of the speed.
     static let autoZoomMax = 17.0
@@ -80,7 +81,47 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   @Published private(set) var hasMaps = true
-  @Published private(set) var isFollowing = false
+  @Published private(set) var isFollowing = false {
+    didSet {
+      if !isFollowing {
+        isHeadingUp = false
+      }
+    }
+  }
+
+  /// Outside navigation the map turns along the compass around the user, by the position button's second tap;
+  /// the navigation turns it by itself. Moving the map ends it.
+  @Published private(set) var isHeadingUp = false
+
+  /// The compass turns the arrow of the position and, when asked, the map. Off, the arrow follows the movement
+  /// only: the compass and the frames of the wrist's turns are spared.
+  @Published var usesCompass: Bool {
+    didSet {
+      UserDefaults.standard.set(usesCompass, forKey: Constants.compassKey)
+      if !usesCompass {
+        isHeadingUp = false
+      }
+      updatePower()
+      requestRender()
+    }
+  }
+
+  /// The position button: back to the position, then the map along the compass and back north up.
+  func tapPositionButton() {
+    guard isFollowing, !isNavigating, usesCompass else {
+      showMyPosition()
+      return
+    }
+    isHeadingUp.toggle()
+    updateMapHeading(force: true)
+    requestRender()
+  }
+
+  /// Where the north is on the screen, degrees clockwise: for the needle of the position button.
+  var northOnScreen: Double {
+    -navigationView.heading
+  }
+
   /// Hiking and cycling routes of the map data drawn over their roads.
   @Published var showsHikingTrails: Bool {
     didSet { trailsDidChange() }
@@ -283,6 +324,7 @@ final class MapModel: NSObject, ObservableObject {
     transliteration = defaults.bool(forKey: Constants.transliterationKey)
     imperialUnits = Self.isImperial
     autoZoom = defaults.object(forKey: Constants.autoZoomKey) as? Bool ?? true
+    usesCompass = defaults.object(forKey: Constants.compassKey) as? Bool ?? true
     gpsMode = WatchGpsMode(rawValue: defaults.integer(forKey: Constants.gpsModeKey)) ?? .auto
     super.init()
     powerState.gpsMode = gpsMode
@@ -505,6 +547,7 @@ final class MapModel: NSObject, ObservableObject {
     queue.async { core.map?.setRouteLatLons(latLons) }
     let startsNavigation = state.isNavigating && !isNavigating
     isNavigating = state.isNavigating
+    updateMapHeading(force: true)
     if startsNavigation {
       showMyPosition()
     } else if isNew, !state.isNavigating, let polyline = state.polyline {
@@ -770,14 +813,14 @@ final class MapModel: NSObject, ObservableObject {
   /// outdoor apps' navigation do, and the position sits low to show more of the way ahead; north up
   /// otherwise.
   private var navigationView: (heading: Double, centerOffsetPx: CGFloat) {
-    guard isNavigating, isFollowing else { return (0, 0) }
-    // Below the middle, above the panel of what is left.
-    let offsetShare = 0.15
+    guard isFollowing, isNavigating || isHeadingUp else { return (0, 0) }
+    // Navigating: below the middle, above the panel of what is left.
+    let offsetShare = isNavigating ? 0.15 : 0
     return (mapHeading, sizePx.height * offsetShare)
   }
 
-  /// The heading of the map while navigating; changes of a few degrees are not drawn.
-  private var mapHeading = 0.0
+  /// The heading of the map while navigating or along the compass; changes of a few degrees are not drawn.
+  @Published private var mapHeading = 0.0
   /// The arrow on the route's line while navigating, from the last position the guidance matched.
   private var routeSnap: Navigator.RouteSnap?
 
@@ -799,12 +842,15 @@ final class MapModel: NSObject, ObservableObject {
                                   longitude: location.coordinate.longitude + snap.longitudeOffset)
   }
 
-  private func updateMapHeading() {
+  private func updateMapHeading(force: Bool = false) {
+    // Only a turned map follows: a north up one is not redrawn by the wrist's turns.
+    guard isNavigating || isHeadingUp else { return }
     let minChange = 5.0
-    let target = bearing
+    // Along the compass, as asked; navigating, the way the user goes.
+    let target = isHeadingUp && !isNavigating ? (heading ?? bearing) : bearing
     guard target >= 0 else { return }
     let diff = abs((target - mapHeading + 540).truncatingRemainder(dividingBy: 360) - 180)
-    if diff >= minChange {
+    if force || diff >= minChange {
       mapHeading = target
     }
   }
@@ -1076,7 +1122,7 @@ extension MapModel {
       }
     }
 
-    if plan.compass, CLLocationManager.headingAvailable() {
+    if plan.compass, usesCompass, CLLocationManager.headingAvailable() {
       locationManager.headingFilter = plan.headingFilterDegrees
       if !isHeadingRunning {
         locationManager.startUpdatingHeading()

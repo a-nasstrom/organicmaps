@@ -48,6 +48,14 @@ struct SettingsScreen: View {
           Text(L("show_at_the_bottom")).tag(WatchNamePlacement.bottom)
           Text(L("hide")).tag(WatchNamePlacement.hidden)
         }
+        Toggle(isOn: $model.usesCompass) {
+          VStack(alignment: .leading, spacing: 1) {
+            MarqueeText(text: L("watch_compass"))
+            MarqueeText(text: L("watch_compass_hint"))
+              .font(.caption2)
+              .foregroundStyle(.secondary)
+          }
+        }
         Toggle(L("big_font"), isOn: $model.largeFont)
         Toggle(L("transliteration_title"), isOn: $model.transliteration)
       }

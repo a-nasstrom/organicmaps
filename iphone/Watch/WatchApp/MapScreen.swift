@@ -308,10 +308,18 @@ struct MapScreen: View {
     .buttonStyle(.plain)
   }
 
+  /// Back to the position; on it, a compass whose needle shows the north, and a tap turns the map along the
+  /// compass and back north up.
   private var locationButton: some View {
-    Button(action: model.showMyPosition) {
-      Image(systemName: model.isFollowing ? "location.fill" : "location")
+    Button(action: model.tapPositionButton) {
+      if model.isFollowing, model.usesCompass {
+        CompassNeedle()
+          .rotationEffect(.degrees(model.northOnScreen))
+      } else {
+        Image(systemName: model.isFollowing ? "location.fill" : "location")
+      }
     }
+    .accessibilityLabel(L(model.isFollowing && model.usesCompass ? "watch_compass" : "p2p_your_location"))
   }
 
   /// Of the route on the watch, or of the phone's navigation.
@@ -548,5 +556,27 @@ private struct LongPressRing: View {
     .frame(width: 58, height: 58)
     .allowsHitTesting(false)
     .accessibilityHidden(true)
+  }
+}
+
+/// A compass needle: the north half red, the south one white.
+struct CompassNeedle: View {
+  var body: some View {
+    ZStack {
+      NeedleHalf().fill(.red)
+      NeedleHalf().fill(.white).rotationEffect(.degrees(180))
+    }
+    .frame(width: 14, height: 24)
+  }
+
+  private struct NeedleHalf: Shape {
+    func path(in rect: CGRect) -> Path {
+      var path = Path()
+      path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+      path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+      path.addLine(to: CGPoint(x: rect.minX, y: rect.midY))
+      path.closeSubpath()
+      return path
+    }
   }
 }
