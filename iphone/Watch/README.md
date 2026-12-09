@@ -70,10 +70,10 @@ It runs without the phone once maps are on the watch.
     A track opens with its shape, length and distance, and is followed from its nearer end (the other
     way by the overview's reverse button). While navigating, the map comes back to the position 10 s
     after it is moved, and at once with the wrist down. The menu lists the items used on the way
-    first; deleting a list is asked first. The position button goes back to the position; on it,
-    it is a compass needle showing the north, and a tap turns the map along the compass and back north
-    up (navigating, the map turns by itself). The Compass setting turns the compass off: the arrow follows
-    the movement only. The menu and the position buttons sit in the top bar over
+    first; deleting a list is asked first. The position button is a compass needle showing the
+    north by the compass, whichever way the map is turned: a tap goes back to the position, then turns the map along the compass and back
+    north up (navigating, the map turns by the way, and a tap turns it north up and back). The Compass
+    setting turns the compass off: the button is the position's arrow, which follows the movement only. The menu and the position buttons sit in the top bar over
     a shade that keeps the clock readable; the shade and the zoom buttons follow the map's light or
     dark style (the Appearance setting: by the sun, light or dark; the watch has no system one).
     The map turns with the user, the position low on the screen; the route being planned and

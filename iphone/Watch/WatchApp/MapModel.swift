@@ -107,19 +107,28 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   /// The position button: back to the position, then the map along the compass and back north up.
+  /// Navigating, the map turns north up and back along the way.
   func tapPositionButton() {
-    guard isFollowing, !isNavigating, usesCompass else {
+    guard isFollowing, usesCompass else {
       showMyPosition()
       return
     }
-    isHeadingUp.toggle()
+    if isNavigating {
+      isNorthUpNavigating.toggle()
+    } else {
+      isHeadingUp.toggle()
+    }
     updateMapHeading(force: true)
     requestRender()
   }
 
-  /// Where the north is on the screen, degrees clockwise: for the needle of the position button.
+  /// Navigating with the map north up, as asked by the compass; until the next navigation.
+  @Published private(set) var isNorthUpNavigating = false
+
+  /// Where the north is from the watch, degrees clockwise, for the needle of the position button: by the compass,
+  /// as a compass shows it, whichever way the map is turned; without one, the map's north.
   var northOnScreen: Double {
-    -navigationView.heading
+    -(heading ?? navigationView.heading)
   }
 
   /// Hiking and cycling routes of the map data drawn over their roads.
@@ -268,8 +277,9 @@ final class MapModel: NSObject, ObservableObject {
   var onLocation: ((CLLocation) -> Void)?
   var onMapsChanged: ((WatchMapCore) -> Void)?
   private var isNavigating = false
-  /// The compass direction in degrees clockwise from the north, when the watch has a compass.
-  private var heading: CLLocationDirection?
+  /// The compass direction in degrees clockwise from the north, when the watch has a compass. Published for the
+  /// needle of the position button.
+  @Published private var heading: CLLocationDirection?
   private var derivedMotion: (course: Double, speed: Double, time: Date)?
   private var motionAnchor: CLLocation?
   /// The style the core map has: outdoors and dark.
@@ -549,6 +559,7 @@ final class MapModel: NSObject, ObservableObject {
     isNavigating = state.isNavigating
     updateMapHeading(force: true)
     if startsNavigation {
+      isNorthUpNavigating = false
       showMyPosition()
     } else if isNew, !state.isNavigating, let polyline = state.polyline {
       show(polyline.latLons)
@@ -816,7 +827,7 @@ final class MapModel: NSObject, ObservableObject {
     guard isFollowing, isNavigating || isHeadingUp else { return (0, 0) }
     // Navigating: below the middle, above the panel of what is left.
     let offsetShare = isNavigating ? 0.15 : 0
-    return (mapHeading, sizePx.height * offsetShare)
+    return (isNavigating && isNorthUpNavigating ? 0 : mapHeading, sizePx.height * offsetShare)
   }
 
   /// The heading of the map while navigating or along the compass; changes of a few degrees are not drawn.
