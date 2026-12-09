@@ -360,6 +360,18 @@
 /* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
 "watch_turn_haptics" = "Ketukan sebelum belokan";
 
+/* Apple Watch app settings: how exact and how often the positions are while navigating and recording a track (Auto, Maximum, Battery saving). */
+"watch_gps_accuracy" = "Akurasi GPS";
+
+/* Apple Watch app settings, GPS accuracy: every precise position also on rests and in Low Power Mode; the most exact track, the most battery. */
+"watch_gps_maximum" = "Maksimum";
+
+/* Apple Watch app settings, GPS accuracy: fewer and less exact positions while moving, for long hikes. */
+"watch_gps_saving" = "Hemat baterai";
+
+/* Apple Watch app settings: the explanation under the GPS accuracy choice. Keep the names of the options as translated in watch_gps_maximum, watch_gps_saving and auto. */
+"watch_gps_accuracy_hint" = "Untuk navigasi dan perekaman jejak. Otomatis menjeda GPS saat istirahat dan menghemat dalam Mode Daya Rendah. Maksimum: jejak paling akurat, lebih banyak baterai. Hemat baterai: lebih sedikit posisi, untuk pendakian panjang.";
+
 /* Apple Watch app: shown while a route is being planned on the watch. */
 "watch_route_calculating" = "Merencanakan rute…";
 

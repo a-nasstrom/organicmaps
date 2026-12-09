@@ -360,6 +360,18 @@
 /* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
 "watch_turn_haptics" = "نقرات قبل المنعطفات";
 
+/* Apple Watch app settings: how exact and how often the positions are while navigating and recording a track (Auto, Maximum, Battery saving). */
+"watch_gps_accuracy" = "دقة GPS";
+
+/* Apple Watch app settings, GPS accuracy: every precise position also on rests and in Low Power Mode; the most exact track, the most battery. */
+"watch_gps_maximum" = "القصوى";
+
+/* Apple Watch app settings, GPS accuracy: fewer and less exact positions while moving, for long hikes. */
+"watch_gps_saving" = "توفير البطارية";
+
+/* Apple Watch app settings: the explanation under the GPS accuracy choice. Keep the names of the options as translated in watch_gps_maximum, watch_gps_saving and auto. */
+"watch_gps_accuracy_hint" = "للملاحة وتسجيل المسار. «تلقائي» يوقف GPS مؤقتًا أثناء الاستراحة ويوفّر الطاقة في وضع الطاقة المنخفضة. «القصوى»: أدق مسار واستهلاك أكبر للبطارية. «توفير البطارية»: مواقع أقل، للرحلات الطويلة.";
+
 /* Apple Watch app: shown while a route is being planned on the watch. */
 "watch_route_calculating" = "جارٍ تخطيط المسار…";
 

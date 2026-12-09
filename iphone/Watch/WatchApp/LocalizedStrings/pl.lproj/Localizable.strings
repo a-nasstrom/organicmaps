@@ -360,6 +360,18 @@
 /* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
 "watch_turn_haptics" = "Wibracje przed skrętami";
 
+/* Apple Watch app settings: how exact and how often the positions are while navigating and recording a track (Auto, Maximum, Battery saving). */
+"watch_gps_accuracy" = "Dokładność GPS";
+
+/* Apple Watch app settings, GPS accuracy: every precise position also on rests and in Low Power Mode; the most exact track, the most battery. */
+"watch_gps_maximum" = "Maksymalna";
+
+/* Apple Watch app settings, GPS accuracy: fewer and less exact positions while moving, for long hikes. */
+"watch_gps_saving" = "Oszczędzanie baterii";
+
+/* Apple Watch app settings: the explanation under the GPS accuracy choice. Keep the names of the options as translated in watch_gps_maximum, watch_gps_saving and auto. */
+"watch_gps_accuracy_hint" = "Do nawigacji i nagrywania trasy. Automatyczna wstrzymuje GPS podczas postojów i oszczędza w trybie niskiego zużycia energii. Maksymalna: najdokładniejsza trasa, więcej baterii. Oszczędzanie baterii: mniej pozycji, na długie wędrówki.";
+
 /* Apple Watch app: shown while a route is being planned on the watch. */
 "watch_route_calculating" = "Wyznaczanie trasy…";
 
