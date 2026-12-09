@@ -36,7 +36,7 @@ struct LoopScreen: View {
         }
       }
       // Its row shows its name and the grade chosen.
-      Picker(L("elevation_profile_difficulty"), selection: $grade) {
+      Picker(marquee: L("elevation_profile_difficulty"), selection: $grade) {
         ForEach(1 ... 5, id: \.self) { grade in
           gradeLabel(grade).tag(grade)
         }
@@ -44,9 +44,9 @@ struct LoopScreen: View {
       Section {
         if let progress {
           ProgressView(value: progress)
-          Button(L("cancel"), role: .cancel) { navigator.cancelLoops() }
+          Button(marquee: L("cancel"), role: .cancel) { navigator.cancelLoops() }
         } else {
-          Button(L("watch_loop_find"), action: find)
+          Button(marquee: L("watch_loop_find"), action: find)
         }
       }
       if let loops {

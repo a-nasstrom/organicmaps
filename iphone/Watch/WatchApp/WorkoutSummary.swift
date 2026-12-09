@@ -360,14 +360,14 @@ struct WorkoutSummaryScreen: View {
     List {
       Section {
         VStack(alignment: .leading, spacing: 4) {
-          Label(L(summary.reached ? "trip_finished"
-                  : offersSaving ? "track_recording_title" : "watch_navigation_stopped"),
+          MarqueeLabel(L(summary.reached ? "trip_finished"
+                         : offersSaving ? "track_recording_title" : "watch_navigation_stopped"),
           systemImage: summary.reached ? "flag.checkered" : offersSaving ? "record.circle" : "stop.circle")
             .font(.headline)
             .foregroundStyle(summary.reached ? .green : .orange)
             .fixedSize(horizontal: false, vertical: true)
           if !summary.name.isEmpty {
-            Text(summary.name)
+            MarqueeText(text: summary.name)
               .font(.footnote)
           }
           Text("\(summary.start.formatted(date: .abbreviated, time: .shortened))–\(summary.end.formatted(date: .omitted, time: .shortened))")
@@ -632,7 +632,7 @@ struct WorkoutSummaryScreen: View {
           WKInterfaceDevice.current().play(.success)
           isSaved = true
         } label: {
-          Label(L("save"), systemImage: "square.and.arrow.down")
+          MarqueeLabel(L("save"), systemImage: "square.and.arrow.down")
         }
         .tint(.green)
         Button(role: .destructive) {

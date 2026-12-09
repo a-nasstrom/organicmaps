@@ -12,10 +12,10 @@ struct MenuScreen: View {
         StopNavigationButton { ask in
           Button(role: .destructive, action: ask) {
             VStack(alignment: .leading) {
-              Label(L(navigator.phase == .idle && navigator.activity?.isRecording == true
+              MarqueeLabel(L(navigator.phase == .idle && navigator.activity?.isRecording == true
                   ? "stop_track_recording" : "navigation_stop_button"), systemImage: "xmark.circle")
               if let name = navigator.destination?.name, !name.isEmpty {
-                Text(name)
+                MarqueeText(text: name)
                   .font(.footnote)
                   .foregroundStyle(.secondary)
               }
@@ -25,7 +25,7 @@ struct MenuScreen: View {
       } else if phone.routeState.polyline != nil {
         Button(action: app.showPhoneRoute) {
           VStack(alignment: .leading) {
-            Label(L("watch_route_from_iphone"), systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+            MarqueeLabel(L("watch_route_from_iphone"), systemImage: "point.topleft.down.to.point.bottomright.curvepath")
             if let remaining = phone.details?.remainingDistance {
               Text(remaining.formatted)
                 .font(.footnote)
@@ -36,32 +36,32 @@ struct MenuScreen: View {
       }
       // The map first, then where to go, then what was done; maps are in the settings.
       NavigationLink(value: Screen.layers) {
-        Label(L("layers_title"), systemImage: "square.3.layers.3d")
+        MarqueeLabel(L("layers_title"), systemImage: "square.3.layers.3d")
       }
       NavigationLink(value: Screen.search) {
-        Label(L("search"), systemImage: "magnifyingglass")
+        MarqueeLabel(L("search"), systemImage: "magnifyingglass")
       }
       NavigationLink(value: Screen.trails) {
-        Label(L("watch_routes"), systemImage: "figure.hiking")
+        MarqueeLabel(L("watch_routes"), systemImage: "figure.hiking")
       }
       NavigationLink(value: Screen.bookmarks) {
-        Label(L("bookmarks_and_tracks"), systemImage: "bookmark")
+        MarqueeLabel(L("bookmarks_and_tracks"), systemImage: "bookmark")
       }
       if navigator.activity == nil {
         NavigationLink(value: Screen.startWorkout) {
-          Label(L("start_track_recording"), systemImage: "record.circle")
+          MarqueeLabel(L("start_track_recording"), systemImage: "record.circle")
         }
       }
       NavigationLink(value: Screen.navigations) {
-        Label(L("watch_workouts"), systemImage: "figure.walk.motion")
+        MarqueeLabel(L("watch_workouts"), systemImage: "figure.walk.motion")
       }
       if let url = app.myLocationShareURL {
         ShareLink(item: url, subject: Text(L("share_my_position")), message: Text(L("share_my_position"))) {
-          Label(L("share_my_location"), systemImage: "location")
+          MarqueeLabel(L("share_my_location"), systemImage: "location")
         }
       }
       NavigationLink(value: Screen.settings) {
-        Label(L("settings"), systemImage: "gearshape")
+        MarqueeLabel(L("settings"), systemImage: "gearshape")
       }
     }
     .navigationTitle("Organic Maps")
@@ -111,7 +111,7 @@ private struct TerrainProgress: View {
     }
     if downloading.isEmpty, missing {
       NavigationLink(value: Screen.maps) {
-        Label(L("downloader_update_maps"), systemImage: "arrow.triangle.2.circlepath")
+        MarqueeLabel(L("downloader_update_maps"), systemImage: "arrow.triangle.2.circlepath")
       }
     }
   }
@@ -144,7 +144,7 @@ struct MapsScreen: View {
           } label: {
             HStack {
               VStack(alignment: .leading) {
-                Text(L("downloader_update_all_button"))
+                MarqueeText(text: L("downloader_update_all_button"))
                 Text(updates.sizeBytes.formatted(.byteCount(style: .file)))
                   .font(.footnote)
                   .foregroundStyle(.secondary)
@@ -172,7 +172,7 @@ struct MapsScreen: View {
         ForEach(library.countryMaps) { map in
           HStack {
             VStack(alignment: .leading) {
-              Text(map.name)
+              MarqueeText(text: map.name)
               Text(map.sizeBytes.formatted(.byteCount(style: .file)))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -197,10 +197,10 @@ struct MapsScreen: View {
       }
       Section {
         NavigationLink(value: Screen.download(nil)) {
-          Label(L("download"), systemImage: "arrow.down.circle")
+          MarqueeLabel(L("download"), systemImage: "arrow.down.circle")
         }
         NavigationLink(value: Screen.phoneMaps) {
-          Label(L("watch_from_iphone"), systemImage: "iphone")
+          MarqueeLabel(L("watch_from_iphone"), systemImage: "iphone")
         }
       }
     }
@@ -233,7 +233,7 @@ private struct DownloadingRow: View {
         case .checking:
           ProgressView(value: 1)
         case .failed:
-          Label(L("downloader_status_failed"), systemImage: "exclamationmark.triangle")
+          MarqueeLabel(L("downloader_status_failed"), systemImage: "exclamationmark.triangle")
             .font(.footnote)
             .foregroundStyle(.red)
         case nil:
@@ -269,7 +269,7 @@ struct DownloadScreen: View {
           } label: {
             HStack {
               VStack(alignment: .leading) {
-                Text(L("downloader_download_all_button"))
+                MarqueeText(text: L("downloader_download_all_button"))
                 Text(missing.reduce(0) { $0 + $1.sizeBytes }.formatted(.byteCount(style: .file)))
                   .font(.footnote)
                   .foregroundStyle(.secondary)
@@ -303,7 +303,7 @@ struct DownloadScreen: View {
               } else {
                 NavigationLink(value: Screen.download(node.nodeId)) {
                   VStack(alignment: .leading) {
-                    Text(node.name)
+                    MarqueeText(text: node.name)
                     Text(node.sizeBytes.formatted(.byteCount(style: .file)))
                       .font(.footnote)
                       .foregroundStyle(.secondary)
@@ -357,7 +357,7 @@ private struct CatalogMapRow: View {
     } label: {
       HStack {
         VStack(alignment: .leading) {
-          Text(node.name)
+          MarqueeText(text: node.name)
           Text(node.sizeBytes.formatted(.byteCount(style: .file)))
             .font(.footnote)
             .foregroundStyle(.secondary)
@@ -417,7 +417,7 @@ private struct PhoneList<Item: Identifiable, Row: View>: View {
             .font(.title2)
           Text(L("watch_iphone_not_reachable"))
             .multilineTextAlignment(.center)
-          Button(L("downloader_retry")) { Task { await reload() } }
+          Button(marquee: L("downloader_retry")) { Task { await reload() } }
         }
         .frame(maxWidth: .infinity)
       } else {
@@ -472,7 +472,7 @@ struct PhoneMapsScreen: View {
       } label: {
         HStack {
           VStack(alignment: .leading) {
-            Text(map.name)
+            MarqueeText(text: map.name)
             Text(map.sizeBytes.formatted(.byteCount(style: .file)))
               .font(.footnote)
               .foregroundStyle(.secondary)
@@ -506,7 +506,7 @@ struct BookmarksScreen: View {
       if !library.collections.isEmpty {
         Section(L("bookmark_lists")) {
           let allHidden = !library.collections.contains { $0.isVisible }
-          Button(L(allHidden ? "bookmark_lists_show_all" : "bookmark_lists_hide_all")) {
+          Button(marquee: L(allHidden ? "bookmark_lists_show_all" : "bookmark_lists_hide_all")) {
             library.setAllVisible(allHidden)
           }
           ForEach(library.collections) { collection in
@@ -524,7 +524,7 @@ struct BookmarksScreen: View {
       }
       Section {
         NavigationLink(value: Screen.importTracks) {
-          Label(L("bookmarks_import"), systemImage: "square.and.arrow.down")
+          MarqueeLabel(L("bookmarks_import"), systemImage: "square.and.arrow.down")
         }
       }
     }
@@ -549,8 +549,7 @@ struct BookmarksScreen: View {
       } label: {
         HStack {
           VStack(alignment: .leading, spacing: 1) {
-            Text(collection.bookmarks.name)
-              .lineLimit(2)
+            MarqueeText(text: collection.bookmarks.name)
             HStack {
               Label("\(collection.bookmarks.bookmarks.count)", systemImage: "bookmark")
               Label("\(collection.bookmarks.tracks.count)", systemImage: "scribble")
@@ -582,7 +581,7 @@ struct CollectionScreen: View {
       List {
         Toggle(L("show"), isOn: Binding(get: { collection.isVisible },
                                         set: { library.setVisible($0, collection: id) }))
-        Button(L("search_show_on_map")) {
+        Button(marquee: L("search_show_on_map")) {
           library.setVisible(true, collection: id)
           app.showOnMap(bookmarks.bookmarks.map { ($0.latitude, $0.longitude) } +
             bookmarks.tracks.flatMap { $0.parts.flatMap(\.latLons) })
@@ -592,7 +591,7 @@ struct CollectionScreen: View {
             ForEach(Array(bookmarks.bookmarks.enumerated()), id: \.offset) { index, bookmark in
               NavigationLink(value: Screen.bookmark(id, index)) {
                 Label {
-                  Text(bookmark.name)
+                  MarqueeText(text: bookmark.name)
                 } icon: {
                   Circle().fill(Color(argb: bookmark.color)).frame(width: 12, height: 12)
                 }
@@ -613,8 +612,7 @@ struct CollectionScreen: View {
               NavigationLink(value: Screen.track(id, index)) {
                 HStack(spacing: 8) {
                   RouteThumbnail(lines: track.parts.map(\.latLons), color: Color(argb: track.color))
-                  Text(track.name)
-                    .lineLimit(2)
+                  MarqueeText(text: track.name)
                 }
               }
               .swipeActions {
@@ -627,7 +625,7 @@ struct CollectionScreen: View {
             }
           }
         }
-        Button(L("delete_list"), role: .destructive) {
+        Button(marquee: L("delete_list"), role: .destructive) {
           isAskingDelete = true
         }
       }
@@ -682,7 +680,7 @@ struct BookmarkScreen: View {
        collection.bookmarks.bookmarks.indices.contains(index) {
       let bookmark = collection.bookmarks.bookmarks[index]
       List {
-        Button(L("search_show_on_map")) {
+        Button(marquee: L("search_show_on_map")) {
           library.setVisible(true, collection: collectionId)
           app.showOnMap([(bookmark.latitude, bookmark.longitude)])
         }
@@ -691,7 +689,7 @@ struct BookmarkScreen: View {
             library.setVisible(true, collection: collectionId)
             app.addStop(name: bookmark.name, latitude: bookmark.latitude, longitude: bookmark.longitude)
           } label: {
-            Label(L("placepage_add_stop"), systemImage: "plus.circle")
+            MarqueeLabel(L("placepage_add_stop"), systemImage: "plus.circle")
           }
         }
         Section(L("p2p_to_here")) {
@@ -744,7 +742,7 @@ struct TrackScreen: View {
           }
           .listRowBackground(Color.clear)
         }
-        Button(L("search_show_on_map")) {
+        Button(marquee: L("search_show_on_map")) {
           library.setVisible(true, collection: collectionId)
           app.showOnMap(track.parts.flatMap(\.latLons))
         }
@@ -790,7 +788,7 @@ struct PhoneBookmarksScreen: View {
       } label: {
         HStack {
           VStack(alignment: .leading) {
-            Text(category.name)
+            MarqueeText(text: category.name)
             HStack {
               Label("\(category.bookmarksCount)", systemImage: "bookmark")
               Label("\(category.tracksCount)", systemImage: "scribble")
@@ -853,7 +851,7 @@ struct TrailsScreen: View {
       }
       // Where no trail fits: one of the length and difficulty asked.
       NavigationLink(value: Screen.loop) {
-        Label(L("watch_loop_title"), systemImage: "arrow.triangle.capsulepath")
+        MarqueeLabel(L("watch_loop_title"), systemImage: "arrow.triangle.capsulepath")
       }
       Section(L("watch_trails_nearby")) {
         if let trails = shownTrails {
@@ -926,10 +924,9 @@ private struct TrailRow: View {
         HStack(spacing: 3) {
           Image(systemName: trail.kind.systemImage)
             .foregroundStyle(Color(argb: trail.argb))
-          Text(trail.name)
+          MarqueeText(text: trail.name)
         }
         .font(.footnote.weight(.semibold))
-        .lineLimit(2)
         // In one line: the trail's length, a dot of how hard it is to walk or ride (by its heights), and how
         // far it is from the user.
         HStack(spacing: 4) {
@@ -971,7 +968,7 @@ struct TrailScreen: View {
     if let trails = app.trails, trails.indices.contains(index) {
       let trail = trails[index]
       List {
-        Button(L("search_show_on_map")) {
+        Button(marquee: L("search_show_on_map")) {
           Task { await app.show(trail) }
         }
         Section(L("navigate_track")) {

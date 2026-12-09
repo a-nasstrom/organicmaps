@@ -37,7 +37,7 @@ struct PlaceScreen: View {
           withAnimation { showsDetails.toggle() }
         } label: {
           HStack {
-            Text(L("details"))
+            MarqueeText(text: L("details"))
             Spacer()
             Image(systemName: showsDetails ? "chevron.up" : "chevron.down")
               .font(.footnote)
@@ -58,7 +58,7 @@ struct PlaceScreen: View {
           if let url = URL(string: MWMWatchMap.shareURL(at: place.coordinate, zoom: model.zoom, name: place.name ?? "")) {
             let subject = place.name.map { String(format: L("share_place_subject"), $0) } ?? L("share_place_subject_default")
             ShareLink(item: url, subject: Text(subject), message: Text(subject)) {
-              Label(L("share"), systemImage: "square.and.arrow.up")
+              MarqueeLabel(L("share"), systemImage: "square.and.arrow.up")
             }
           }
         }
@@ -73,20 +73,19 @@ struct PlaceScreen: View {
 
   private var header: some View {
     VStack(alignment: .leading, spacing: 2) {
-      Text(title)
+      MarqueeText(text: title)
         .font(.headline)
       if let info, !info.secondaryTitle.isEmpty {
-        Text(info.secondaryTitle)
+        MarqueeText(text: info.secondaryTitle)
           .font(.footnote)
       }
       // In one line as the phone's subtitle, to keep the buttons in sight.
       let facts = [info.flatMap { $0.types.isEmpty ? nil : $0.types }, distance,
                    elevation.map { "▲ " + Measurement.altitude(Int($0.rounded())) }].compactMap { $0 }
       if !facts.isEmpty {
-        Text(facts.joined(separator: " • "))
+        MarqueeText(text: facts.joined(separator: " • "))
           .font(.footnote)
           .foregroundStyle(.secondary)
-          .lineLimit(2)
       }
       if let info, !info.openingHours.isEmpty {
         OpeningHoursStatusLine(openingHours: info.openingHours)
@@ -195,7 +194,7 @@ struct PlaceScreen: View {
           Label(info.wheelchair, systemImage: "figure.roll")
         }
         if let internet = info.hasInternet {
-          Label(L(internet.boolValue ? "yes_available" : "no_available"), systemImage: "wifi")
+          MarqueeLabel(L(internet.boolValue ? "yes_available" : "no_available"), systemImage: "wifi")
         }
         if info.hasAtm {
           Label(NSLocalizedString("type.amenity.atm", tableName: "LocalizableTypes", comment: ""),
@@ -595,10 +594,8 @@ struct RoutePointHint: View {
     if let key {
       HStack(spacing: 6) {
         (key == "choose_start_location" ? RouteIcon.start : RouteIcon.finish).image(size: 20)
-        Text(L(key))
+        MarqueeText(text: L(key))
           .font(.headline)
-          .lineLimit(1)
-          .minimumScaleFactor(0.7)
         Spacer(minLength: 0)
         hintButton("magnifyingglass") { app.path = [.search] }
           .accessibilityLabel(L("search"))

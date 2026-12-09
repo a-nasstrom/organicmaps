@@ -64,10 +64,8 @@ struct StatusPanel: View {
         ProgressView()
           .frame(width: 20, height: 20)
       }
-      Text(text)
+      MarqueeText(text: text)
         .font(.headline)
-        .lineLimit(2)
-        .minimumScaleFactor(0.7)
       Spacer(minLength: 0)
     }
     .foregroundStyle(.white)
@@ -281,7 +279,7 @@ struct RouteOverviewScreen: View {
               isAskingStart = true
             }
           } label: {
-            Label(L("p2p_start"), systemImage: (navigator.destination?.type ?? navigator.preferredType).systemImage)
+            MarqueeLabel(L("p2p_start"), systemImage: (navigator.destination?.type ?? navigator.preferredType).systemImage)
               .frame(maxWidth: .infinity)
           }
           .foregroundStyle(.black)
@@ -312,10 +310,10 @@ struct RouteOverviewScreen: View {
             // A loop starts and ends at one point: it goes round the other way rather than swap them.
             navigator.canReverse ? navigator.reverse() : navigator.swapStartAndFinish()
           } label: {
-            Label(L("reverse_route"), systemImage: "arrow.up.arrow.down")
+            MarqueeLabel(L("reverse_route"), systemImage: "arrow.up.arrow.down")
           }
         }
-        Button(L("cancel"), role: .cancel) {
+        Button(marquee: L("cancel"), role: .cancel) {
           app.path.removeAll()
           navigator.cancel()
         }
@@ -373,7 +371,7 @@ struct RouteOverviewScreen: View {
       }
     case .idle:
       // A start chosen, the finish not yet: it is chosen on the map, as on the phone.
-      Label(L("choose_destination"), systemImage: "map")
+      MarqueeLabel(L("choose_destination"), systemImage: "map")
         .foregroundStyle(.secondary)
     }
   }
@@ -383,9 +381,8 @@ struct RouteOverviewScreen: View {
   @ViewBuilder
   private var points: some View {
     HStack {
-      Label(navigator.startPoint?.name ?? L("p2p_your_location"),
-            systemImage: navigator.startPoint == nil ? "location.fill" : "a.circle.fill")
-        .lineLimit(2)
+      MarqueeLabel(navigator.startPoint?.name ?? L("p2p_your_location"),
+                   systemImage: navigator.startPoint == nil ? "location.fill" : "a.circle.fill")
       if navigator.startPoint != nil {
         Spacer(minLength: 0)
         removeButton { navigator.setStart(nil) }
@@ -394,8 +391,7 @@ struct RouteOverviewScreen: View {
     ForEach(Array(navigator.stops.enumerated()), id: \.element.id) { index, stop in
       HStack {
         Label {
-          Text(stop.name)
-            .lineLimit(2)
+          MarqueeText(text: stop.name)
         } icon: {
           Text(Navigator.letter(ofStop: index))
             .font(.footnote.weight(.bold))
@@ -428,8 +424,7 @@ struct RouteOverviewScreen: View {
     if let destination = navigator.destination {
       HStack {
         Label {
-          Text(destination.name)
-            .lineLimit(2)
+          MarqueeText(text: destination.name)
         } icon: {
           RouteIcon.finish.image(size: 20)
         }
@@ -444,7 +439,7 @@ struct RouteOverviewScreen: View {
         // The finish is chosen on the map.
         app.path.removeAll()
       } label: {
-        Label(L("choose_destination"), systemImage: "flag.checkered")
+        MarqueeLabel(L("choose_destination"), systemImage: "flag.checkered")
           .foregroundStyle(.secondary)
       }
     }
@@ -455,7 +450,7 @@ struct RouteOverviewScreen: View {
         navigator.isAppending = true
         app.path.removeAll()
       } label: {
-        Label(L("route_add_destination"), systemImage: "plus")
+        MarqueeLabel(L("route_add_destination"), systemImage: "plus")
           .foregroundStyle(.blue)
       }
     }
@@ -845,7 +840,7 @@ struct NavigationStatsScreen: View {
 
   private func value(_ title: String, _ image: String, _ color: Color, _ text: String) -> some View {
     VStack(alignment: .leading, spacing: 0) {
-      Label(title, systemImage: image)
+      MarqueeLabel(title, systemImage: image)
         .font(.system(size: 11))
         .foregroundStyle(color)
       Text(text)
@@ -1002,7 +997,7 @@ struct TrailPreviewCard: View {
             Image(systemName: trail.kind.systemImage)
               .foregroundStyle(Color(argb: trail.argb))
             VStack(alignment: .leading, spacing: 0) {
-              Text(trail.name)
+              MarqueeText(text: trail.name)
                 .font(.footnote.weight(.semibold))
               if let elevation = app.previewElevation, let length = elevation.distances.last?.doubleValue {
                 Text("\(WatchDistance(value: length, unit: .meters).formatted) · ↗ \(Measurement.altitude(elevation.ascent))")
@@ -1054,7 +1049,7 @@ struct WayPreviewCard: View {
           Image(systemName: summary.type.systemImage)
             .foregroundStyle(summary.type.color)
           VStack(alignment: .leading, spacing: 0) {
-            Text(preview.name)
+            MarqueeText(text: preview.name)
               .font(.footnote.weight(.semibold))
             let length = WatchDistance(value: summary.distanceMeters, unit: .meters).formatted
             Text(summary.ascentMeters.map { "\(length) · ↗ \(Measurement.altitude($0))" } ?? length)
@@ -1223,75 +1218,6 @@ struct CompositionView: View {
             .frame(minWidth: 44, alignment: .trailing)
         }
         .font(.caption2)
-      }
-    }
-  }
-}
-
-/// One line that runs its text along when it does not fit, as the watch's Now Playing titles: still at the
-/// start for a moment, then round to the start again. Still in Always-On and with Reduce Motion, where the
-/// text wraps instead.
-struct MarqueeText: View {
-  let text: String
-  @Environment(\.isLuminanceReduced) private var isLuminanceReduced
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @State private var textWidth: CGFloat = 0
-  @State private var boxWidth: CGFloat = 0
-  @State private var offset: CGFloat = 0
-
-  private static let gap: CGFloat = 24
-  private static let pointsPerSecond: CGFloat = 30
-  private static let pause: Duration = .seconds(2)
-  private static let fade: CGFloat = 8
-
-  var body: some View {
-    let overflows = textWidth > boxWidth + 0.5
-    let runs = overflows && !isLuminanceReduced && !reduceMotion
-    Group {
-      if reduceMotion {
-        Text(text)
-          .lineLimit(2)
-          .frame(maxWidth: .infinity, alignment: .leading)
-      } else {
-        // A second copy follows the first: the text comes round without a jump.
-        HStack(spacing: Self.gap) {
-          Text(text)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { textWidth = $0 }
-          if runs {
-            Text(text)
-          }
-        }
-        .lineLimit(1)
-        .fixedSize()
-        .offset(x: offset)
-        // Takes what the row leaves, however long the text.
-        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-        .clipped()
-        .mask {
-          HStack(spacing: 0) {
-            LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
-              .frame(width: runs && offset != 0 ? Self.fade : 0)
-            Color.black
-            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
-              .frame(width: overflows ? Self.fade : 0)
-          }
-        }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { boxWidth = $0 }
-      }
-    }
-    .accessibilityLabel(text)
-    // Runs only on screen: the task ends when the line goes away.
-    .task(id: runs ? text : nil) {
-      offset = 0
-      guard runs else { return }
-      let distance = textWidth + Self.gap
-      let seconds = distance / Self.pointsPerSecond
-      while !Task.isCancelled {
-        try? await Task.sleep(for: Self.pause)
-        guard !Task.isCancelled else { break }
-        withAnimation(.linear(duration: seconds)) { offset = -distance }
-        try? await Task.sleep(for: .seconds(seconds))
-        offset = 0
       }
     }
   }

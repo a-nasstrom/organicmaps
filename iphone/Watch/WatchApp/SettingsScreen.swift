@@ -18,7 +18,7 @@ struct SettingsScreen: View {
       Section {
         NavigationLink(value: Screen.maps) {
           HStack {
-            Label(L("download_maps"), systemImage: "arrow.down.circle")
+            MarqueeLabel(L("download_maps"), systemImage: "arrow.down.circle")
             if hasUpdates {
               Spacer()
               Circle()
@@ -29,12 +29,12 @@ struct SettingsScreen: View {
         }
       }
       Section(L("general_settings")) {
-        Picker(L("pref_appearance_title"), selection: $model.appearance) {
+        Picker(marquee: L("pref_appearance_title"), selection: $model.appearance) {
           ForEach(MapModel.Appearance.allCases, id: \.self) { appearance in
             Text(appearance.title).tag(appearance)
           }
         }
-        Picker(L("measurement_units"), selection: $model.imperialUnits) {
+        Picker(marquee: L("measurement_units"), selection: $model.imperialUnits) {
           Text(L("kilometres")).tag(false)
           Text(L("miles")).tag(true)
         }
@@ -42,7 +42,7 @@ struct SettingsScreen: View {
       Section(L("map")) {
         Toggle(L("pref_zoom_title"), isOn: $model.showsZoomButtons)
         Toggle(L("pref_map_3d_buildings_title"), isOn: $model.buildings3d)
-        Picker(L("bookmarks_text_placement_title"), selection: $model.namePlacement) {
+        Picker(marquee: L("bookmarks_text_placement_title"), selection: $model.namePlacement) {
           Text(L("show_to_the_right")).tag(WatchNamePlacement.right)
           Text(L("show_at_the_bottom")).tag(WatchNamePlacement.bottom)
           Text(L("hide")).tag(WatchNamePlacement.hidden)
@@ -55,7 +55,7 @@ struct SettingsScreen: View {
         Toggle(L("watch_turn_haptics"), isOn: $turnHaptics)
         Toggle(L("watch_stop_confirmation"), isOn: $stopConfirmation)
         NavigationLink(value: Screen.routeOptions) {
-          Text(L("driving_options_title"))
+          MarqueeText(text: L("driving_options_title"))
         }
       }
       Section {

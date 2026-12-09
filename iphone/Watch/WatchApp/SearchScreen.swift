@@ -21,8 +21,7 @@ struct SearchScreen: View {
         Section(L("history")) {
           ForEach(app.searchHistory, id: \.self) { text in
             NavigationLink(value: Screen.searchResults(text, isCategory: false)) {
-              Label(text, systemImage: "clock.arrow.circlepath")
-                .lineLimit(2)
+              MarqueeLabel(text, systemImage: "clock.arrow.circlepath")
             }
           }
         }
@@ -31,7 +30,7 @@ struct SearchScreen: View {
         ForEach(WatchSearch.categoryKeys, id: \.self) { key in
           // As the phone: the category's name and a space is its query.
           NavigationLink(value: Screen.searchResults(L(key) + " ", isCategory: true)) {
-            Label(L(key), systemImage: Self.symbol(of: key))
+            MarqueeLabel(L(key), systemImage: Self.symbol(of: key))
           }
         }
       }
@@ -117,15 +116,13 @@ struct SearchResultsScreen: View {
 
   private func row(_ found: WatchFoundPlace) -> some View {
     VStack(alignment: .leading, spacing: 1) {
-      Text(found.name.isEmpty ? found.type : found.name)
-        .lineLimit(2)
+      MarqueeText(text: found.name.isEmpty ? found.type : found.name)
       // The kind and the address, as the phone's second line.
       let details = [found.name.isEmpty ? "" : found.type, found.address].filter { !$0.isEmpty }
       if !details.isEmpty {
-        Text(details.joined(separator: " · "))
+        MarqueeText(text: details.joined(separator: " · "))
           .font(.footnote)
           .foregroundStyle(.secondary)
-          .lineLimit(2)
       }
       // As the phone's results: closed in red; open or unknown hours tell nothing.
       HStack(spacing: 6) {

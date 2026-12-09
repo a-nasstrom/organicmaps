@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		D208EC4462B38CC38520EAA9 /* Marquee.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8586CD391E78D74677C79AA4 /* Marquee.swift */; };
 		546F9CF355D30A86A0748A34 /* route_composition.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 31EE402CCCFF1CAC7433DB67 /* route_composition.cpp */; };
 		8C724DEF7AC06F2572649879 /* workout_analysis.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 50E01111E1A673F9EF144003 /* workout_analysis.cpp */; };
 		961740AC814E730477484EFF /* transit_colors.txt in Resources */ = {isa = PBXBuildFile; fileRef = 37BE4E2B2EBD6954175B5F1C /* transit_colors.txt */; };
@@ -450,6 +451,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		8586CD391E78D74677C79AA4 /* Marquee.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Marquee.swift; sourceTree = "<group>"; };
 		5A5A8F4135E9D0E9DD007244 /* route_composition.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = route_composition.hpp; path = ../../libs/wearable/route_composition.hpp; sourceTree = "<group>"; };
 		31EE402CCCFF1CAC7433DB67 /* route_composition.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = route_composition.cpp; path = ../../libs/wearable/route_composition.cpp; sourceTree = "<group>"; };
 		4AE5B69B152B91DA0BC72B24 /* workout_analysis.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = workout_analysis.hpp; path = ../../libs/wearable/workout_analysis.hpp; sourceTree = "<group>"; };
@@ -786,6 +788,7 @@
 				F1F33B137DCE6C892844AEF8 /* Navigator.swift */,
 				C90BC05363F2194CE5A67CDB /* NavigationViews.swift */,
 				CB19ECFE721A89E4133AE4CF /* PlaceScreen.swift */,
+				8586CD391E78D74677C79AA4 /* Marquee.swift */,
 				C864B67ECC16931A6941EB37 /* LoopScreen.swift */,
 				FB6412D6000DA942267C23B3 /* SearchScreen.swift */,
 				0495E920755F063067816470 /* Images.xcassets */,
@@ -1529,6 +1532,7 @@
 				628F0EFD00655D41C788AB02 /* Navigator.swift in Sources */,
 				FEA88247147AE62EA48547BA /* NavigationViews.swift in Sources */,
 				7B01D23C74FAF6B8904EF5F6 /* PlaceScreen.swift in Sources */,
+				D208EC4462B38CC38520EAA9 /* Marquee.swift in Sources */,
 				3277A6E330185BE1474C66DA /* LoopScreen.swift in Sources */,
 				203A4FE2D62B58B5419679C3 /* SearchScreen.swift in Sources */,
 				586E8CCA5F6015226CC64A89 /* WorkoutSession.swift in Sources */,
