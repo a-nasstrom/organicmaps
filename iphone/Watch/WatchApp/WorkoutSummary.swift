@@ -707,8 +707,8 @@ struct WorkoutSummaryScreen: View {
   }
 }
 
-/// The time in each heart rate zone, the hardest on top as the fitness apps show them: the zone, its beats
-/// a minute by the maximum, a bar of its share and its minutes.
+/// The time in each heart rate zone the workout was in, the hardest on top as the fitness apps show them: the
+/// zone, its beats a minute by the maximum, a bar of its share and its minutes.
 struct HeartRateZones: View {
   let seconds: [Double]
   let maxHeartRate: Double
@@ -746,7 +746,8 @@ struct HeartRateZones: View {
     let bounds = WatchWorkoutAnalysis.zoneBounds.map(\.doubleValue)
     let longest = max(seconds.max() ?? 1, 1)
     VStack(spacing: 4) {
-      ForEach((0 ..< seconds.count).reversed(), id: \.self) { zone in
+      // Only the zones the workout was in: the empty ones tell nothing.
+      ForEach((0 ..< seconds.count).reversed().filter { seconds[$0] > 0 }, id: \.self) { zone in
         HStack(spacing: 6) {
           Text("\(zone + 1)")
             .font(.footnote.weight(.semibold))
