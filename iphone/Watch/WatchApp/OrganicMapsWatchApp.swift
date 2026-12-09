@@ -173,11 +173,20 @@ final class AppModel: ObservableObject {
   /// The map of the region in the middle of the screen when it is not on the watch, as the phone offers to
   /// download the country seen; only zoomed in to where the country maps are drawn, not on the way.
   @Published private(set) var missingMap: WatchCatalogNode?
+  /// Maps whose card the user closed: not offered again until the app starts anew.
+  private var declinedMaps = Set<String>()
+
+  /// The card of the missing map is closed: the map stays usable around it.
+  func declineMissingMap() {
+    guard let node = missingMap else { return }
+    declinedMaps.insert(node.nodeId)
+    missingMap = nil
+  }
 
   private func updateMissingMap() async {
     let countryMapsZoom = 10.0
     guard map.zoom >= countryMapsZoom, navigator.phase == .idle, navigator.activity == nil,
-          let node = await downloader.map(at: map.center),
+          let node = await downloader.map(at: map.center), !declinedMaps.contains(node.nodeId),
           !library.maps.contains(where: { $0.id == node.nodeId }) else {
       missingMap = nil
       return

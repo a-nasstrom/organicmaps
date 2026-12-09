@@ -64,6 +64,14 @@ struct MapScreen: View {
   @State private var lastDrag: CGSize = .zero
   @StateObject private var press = LongPress()
 
+  /// A card over the bottom of the map: the place, a trail, a way or a map to download.
+  private var showsBottomCard: Bool {
+    (app.selection != nil && navigator.phase != .building)
+      || (app.trailPreview != nil && navigator.phase == .idle)
+      || (app.wayPreview != nil && navigator.phase == .idle && navigator.activity == nil)
+      || (app.missingMap != nil && app.selection == nil)
+  }
+
   var body: some View {
     GeometryReader { geometry in
       ZStack {
@@ -157,8 +165,10 @@ struct MapScreen: View {
           zoomButton("minus", action: model.zoomOut)
         }
         .padding(.trailing, 4)
-        // Between the panel of the next turn and what is left at the bottom.
+        // Between the panel of the next turn and what is left at the bottom; above a card, not under it.
         .padding(.top, navigationDetails?.distanceToTurn != nil || navigator.isRerouting ? 46 : 0)
+        .padding(.bottom, showsBottomCard ? 56 : 0)
+        .animation(.easeOut(duration: 0.2), value: showsBottomCard)
       }
     }
     .overlay(alignment: .top) {
@@ -313,10 +323,8 @@ private struct MissingMapCard: View {
   var body: some View {
     HStack(spacing: 6) {
       VStack(alignment: .leading, spacing: 1) {
-        Text(node.name)
+        MarqueeText(text: node.name)
           .font(.footnote.weight(.semibold))
-          .lineLimit(2)
-          .minimumScaleFactor(0.8)
         switch downloader.states[node.nodeId] {
         case .downloading(let progress):
           ProgressView(value: progress)
@@ -342,8 +350,20 @@ private struct MissingMapCard: View {
         .buttonStyle(.plain)
         .accessibilityLabel(L("downloader_download_map"))
       }
+      // As the place card's: the map around stays usable without the download.
+      Button {
+        app.declineMissingMap()
+      } label: {
+        Image(systemName: "xmark")
+          .font(.footnote.weight(.semibold))
+          .frame(width: 28, height: 28)
+          .background(.white.opacity(0.15), in: Circle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel(L("close"))
     }
-    .padding(.horizontal, 10)
+    .padding(.leading, 10)
+    .padding(.trailing, 4)
     .padding(.vertical, 6)
     .background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 12))
   }
