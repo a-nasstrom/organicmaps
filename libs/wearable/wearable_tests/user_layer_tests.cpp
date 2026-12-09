@@ -111,8 +111,9 @@ UNIT_TEST(UserLayer_MarkShapes)
   TEST_GREATER(frame.m_marks[0].m_radius, frame.m_marks[2].m_radius * 2, ());
   TEST_LESS(frame.m_marks[0].m_color >> 24, 0xFFu, ());
   TEST_EQUAL(frame.m_marks[0].m_outlineColor, 0xFFE53935, ());
-  // The heart a bit larger than a dot, its name below it.
+  // The heart a bit larger than a dot, in the favorites' own color, its name below it.
   TEST_EQUAL(frame.m_marks[1].m_shape, MarkShape::Heart, ());
+  TEST_NOT_EQUAL(frame.m_marks[1].m_color, 0xFFE53935, ());
   TEST_GREATER(frame.m_marks[1].m_radius, frame.m_marks[2].m_radius, ());
   TEST_EQUAL(frame.m_marks[2].m_shape, MarkShape::Dot, ());
   TEST_EQUAL(frame.m_labels.size(), 1, ());

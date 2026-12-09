@@ -28,11 +28,15 @@ float constexpr kSelectedTrackCasing = 1.5;
 cpu_render::ColorArgb constexpr kSelectedTrackCasingColor = 0xFFFFFFFF;
 float constexpr kRouteWidth = 4;
 float constexpr kRouteOutlineWidth = 1;
-float constexpr kMarkRadius = 5;
+// A bookmark is a disc in its color with a white rim and a white dot inside, as Google's saved places: large
+// enough for the dot to be seen.
+float constexpr kMarkRadius = 7;
 float constexpr kMarkOutlineWidth = 1.5;
 float constexpr kMarkFontSize = 11;
-// A heart is read at a glance only somewhat larger than a dot.
-float constexpr kHeartRadius = 7;
+// A place saved with the heart: a pink disc with a white heart inside, as Google's favorites, somewhat larger
+// than a bookmark for the heart to be read.
+float constexpr kHeartRadius = 9;
+cpu_render::ColorArgb constexpr kHeartColor = 0xFFE8456B;
 // Around an icon of the map (about 8 points from its center), its edge and fill in the mark's color.
 float constexpr kHaloRadius = 17;
 float constexpr kHaloEdgeWidth = 2;
@@ -204,7 +208,7 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
   AddLine(m_route, MakeLineStyle(kRouteColor, routeWidth), clipRect, toScreen, frame);
 
   m2::RectD markRect(screen.minX(), screen.minY(), screen.maxX(), screen.maxY());
-  markRect.Inflate(markRadius, markRadius);
+  markRect.Inflate((kHeartRadius + kMarkOutlineWidth) * vs, (kHeartRadius + kMarkOutlineWidth) * vs);
   auto const addMark = [&](UserMark const & mark)
   {
     m2::PointF const center = toScreen(mark.m_point);
@@ -215,7 +219,7 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
     case MarkShape::Dot: frame.m_marks.push_back({center, markRadius, kMarkOutlineWidth * vs, mark.m_color}); break;
     case MarkShape::Heart:
       frame.m_marks.push_back(
-          {center, kHeartRadius * vs, kMarkOutlineWidth * vs, mark.m_color, 0xFFFFFFFF, MarkShape::Heart});
+          {center, kHeartRadius * vs, kMarkOutlineWidth * vs, kHeartColor, 0xFFFFFFFF, MarkShape::Heart});
       break;
     case MarkShape::Halo:
       frame.m_marks.push_back({center, kHaloRadius * vs, kHaloEdgeWidth * vs,

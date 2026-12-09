@@ -345,22 +345,30 @@ void DrawUserFrame(CGContextRef context, wearable::UserFrame const & frame)
     switch (mark.m_shape)
     {
     case wearable::MarkShape::Dot:
+    case wearable::MarkShape::Heart:
+    {
+      // As Google's places: a disc in the color with a white rim over a soft shadow, a white sign inside.
+      CGContextSaveGState(context);
+      CGColorRef const shadow = CGColorCreateSRGB(0, 0, 0, 0.45);
+      CGContextSetShadowWithColor(context, CGSizeMake(0, -0.8 * mark.m_outlineWidth), 2 * mark.m_outlineWidth, shadow);
+      CGColorRelease(shadow);
       SetFillColor(context, mark.m_outlineColor);
       CGContextFillEllipseInRect(context, circle(mark.m_radius + mark.m_outlineWidth));
+      CGContextRestoreGState(context);
       SetFillColor(context, mark.m_color);
       CGContextFillEllipseInRect(context, circle(mark.m_radius));
+      SetFillColor(context, mark.m_outlineColor);
+      if (mark.m_shape == wearable::MarkShape::Heart)
+      {
+        AddHeart(context, m2::PointF(mark.m_center.x, mark.m_center.y - 0.03f * mark.m_radius), 0.52f * mark.m_radius);
+        CGContextFillPath(context);
+      }
+      else
+      {
+        CGContextFillEllipseInRect(context, circle(0.32f * mark.m_radius));
+      }
       break;
-    case wearable::MarkShape::Heart:
-      // The outline as a wider stroke of the same path under the fill.
-      AddHeart(context, mark.m_center, mark.m_radius);
-      SetStrokeColor(context, mark.m_outlineColor);
-      CGContextSetLineWidth(context, 2 * mark.m_outlineWidth);
-      CGContextSetLineJoin(context, kCGLineJoinRound);
-      CGContextStrokePath(context);
-      AddHeart(context, mark.m_center, mark.m_radius);
-      SetFillColor(context, mark.m_color);
-      CGContextFillPath(context);
-      break;
+    }
     case wearable::MarkShape::Halo:
       SetFillColor(context, mark.m_color);
       CGContextFillEllipseInRect(context, circle(mark.m_radius));

@@ -559,22 +559,31 @@ private struct LongPressRing: View {
   }
 }
 
-/// A compass needle: the north half red, the south one white.
+/// A slim compass needle, the north half red and the south one white, each in two tones split along its axis
+/// as a lit relief.
 struct CompassNeedle: View {
   var body: some View {
     ZStack {
-      NeedleHalf().fill(.red)
-      NeedleHalf().fill(.white).rotationEffect(.degrees(180))
+      Facet(isLeft: true).fill(Color(red: 0.94, green: 0.34, blue: 0.29))
+      Facet(isLeft: false).fill(Color(red: 0.79, green: 0.22, blue: 0.17))
+      Group {
+        Facet(isLeft: true).fill(Color(white: 0.78))
+        Facet(isLeft: false).fill(Color(white: 0.96))
+      }
+      .rotationEffect(.degrees(180))
     }
-    .frame(width: 14, height: 24)
+    .frame(width: 8.5, height: 28)
   }
 
-  private struct NeedleHalf: Shape {
+  /// A quarter of the needle: from its tip to the middle, on one side of its axis.
+  private struct Facet: Shape {
+    let isLeft: Bool
+
     func path(in rect: CGRect) -> Path {
       var path = Path()
       path.move(to: CGPoint(x: rect.midX, y: rect.minY))
-      path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
-      path.addLine(to: CGPoint(x: rect.minX, y: rect.midY))
+      path.addLine(to: CGPoint(x: isLeft ? rect.minX : rect.maxX, y: rect.midY))
+      path.addLine(to: CGPoint(x: rect.midX, y: rect.midY))
       path.closeSubpath()
       return path
     }
