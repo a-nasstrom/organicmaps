@@ -452,8 +452,12 @@ struct RouteOverviewScreen: View {
         navigator.isAppending = true
         app.path.removeAll()
       } label: {
-        MarqueeLabel(L("route_add_destination"), systemImage: "plus")
-          .foregroundStyle(.blue)
+        Label {
+          MarqueeText(text: L("route_add_destination"))
+        } icon: {
+          RouteIcon.addNext.image(size: 20)
+        }
+        .foregroundStyle(.blue)
       }
     }
   }

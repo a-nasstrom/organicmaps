@@ -527,8 +527,8 @@ struct PlaceButtons: View {
           app.appendDestination(name: title, latitude: latitude, longitude: longitude)
         } label: {
           RouteIcon.addNext.image(size: 24)
+            .foregroundStyle(.blue)
         }
-        .tint(.blue)
         .accessibilityLabel(L("route_add_destination"))
       } else if place.routePoint != nil {
         Spacer()
@@ -571,9 +571,10 @@ struct PlaceButtons: View {
         Button {
           app.route(to: title, latitude: latitude, longitude: longitude)
         } label: {
+          // The buttons are alike, their icons colored: the finish's flag in blue.
           RouteIcon.finish.image(size: 24)
+            .foregroundStyle(.blue)
         }
-        .tint(.blue)
         .accessibilityLabel(L("p2p_to_here"))
       }
     }
@@ -657,7 +658,7 @@ enum RouteIcon {
   case start
   case finish
   case addPoint
-  /// The next point of the route, after its finish.
+  /// The next point of the route, after its finish: it becomes the finish.
   case addNext
   case remove
   case save
@@ -669,7 +670,16 @@ enum RouteIcon {
     case .start: Self.asset("ic_route_from", size: size)
     case .finish: Self.symbol("flag.checkered", size: size * 0.85)
     case .addPoint: Self.asset("ic_add_route_point", size: size)
-    case .addNext: Self.symbol("plus", size: size * 0.85)
+    // A new finish after the finish, the old one becoming a stop: the finish's flag with a plus.
+    case .addNext:
+      Self.symbol("flag.checkered", size: size * 0.8)
+        .overlay(alignment: .bottomTrailing) {
+          Image(systemName: "plus.circle.fill")
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(.black, .white)
+            .font(.system(size: size * 0.45, weight: .bold))
+            .offset(x: size * 0.22, y: size * 0.18)
+        }
     // Red, as every removal: plainly not another way of the route.
     case .remove: Self.asset("ic_remove_route_point", size: size).foregroundStyle(.red)
     case .save: Self.symbol("heart", size: size * 0.85)
