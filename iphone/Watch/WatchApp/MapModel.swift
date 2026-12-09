@@ -35,6 +35,7 @@ final class MapModel: NSObject, ObservableObject {
     static let namePlacementKey = "WatchNamePlacement"
     static let transliterationKey = "WatchTransliteration"
     static let autoZoomKey = "WatchAutoZoom"
+    static let gpsModeKey = "WatchGpsMode"
     /// Auto zoom: the zoom at walking pace and below, one less per doubling of the speed.
     static let autoZoomMax = 17.0
     static let autoZoomMin = 14.0
@@ -149,6 +150,15 @@ final class MapModel: NSObject, ObservableObject {
     didSet { UserDefaults.standard.set(autoZoom, forKey: Constants.autoZoomKey) }
   }
 
+  /// The positions' accuracy for navigation and recording.
+  @Published var gpsMode: WatchGpsMode {
+    didSet {
+      UserDefaults.standard.set(gpsMode.rawValue, forKey: Constants.gpsModeKey)
+      powerState.gpsMode = gpsMode
+      updatePower()
+    }
+  }
+
   nonisolated static let imperialUnitsKey = "WatchImperialUnits"
   /// Feet and miles, by default as the watch's region.
   nonisolated static var isImperial: Bool {
@@ -231,7 +241,8 @@ final class MapModel: NSObject, ObservableObject {
   fileprivate let power = WatchPower()
   fileprivate let motion = CMMotionActivityManager()
   fileprivate var powerState = WatchPowerState(isVisible: true, isAlwaysOn: false, isMapShown: true, isActive: false,
-                                               isStationary: false, isLowPower: false, thermal: .nominal)
+                                               isStationary: false, isLowPower: false, thermal: .nominal,
+                                               gpsMode: .auto)
   fileprivate var powerPlan = WatchPowerPlan()
   fileprivate var isLocationRunning = false
   fileprivate var isHeadingRunning = false
@@ -266,7 +277,9 @@ final class MapModel: NSObject, ObservableObject {
     transliteration = defaults.bool(forKey: Constants.transliterationKey)
     imperialUnits = Self.isImperial
     autoZoom = defaults.object(forKey: Constants.autoZoomKey) as? Bool ?? true
+    gpsMode = WatchGpsMode(rawValue: defaults.integer(forKey: Constants.gpsModeKey)) ?? .auto
     super.init()
+    powerState.gpsMode = gpsMode
     MWMWatchMap.setTransliteration(transliteration)
     MWMWatchMap.setImperialUnits(imperialUnits)
 
@@ -991,7 +1004,8 @@ extension MapModel {
 
   /// The motion coprocessor tells a rest cheaply; only while guiding or recording.
   private func updateMotion() {
-    let wants = powerState.isActive && CMMotionActivityManager.isActivityAvailable()
+    // With the maximum accuracy the positions do not pause on a rest: no need to tell it.
+    let wants = powerState.isActive && powerState.gpsMode != .maximum && CMMotionActivityManager.isActivityAvailable()
       && ![.denied, .restricted].contains(CMMotionActivityManager.authorizationStatus())
     if wants, !isMotionRunning {
       isMotionRunning = true

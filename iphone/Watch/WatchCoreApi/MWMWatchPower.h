@@ -21,6 +21,13 @@ typedef NS_ENUM(NSInteger, MWMWatchLocationAccuracy) {
   MWMWatchLocationAccuracyPrecise,
 } NS_SWIFT_NAME(WatchLocationAccuracy);
 
+/// The user's choice of the positions' accuracy for navigation and recording (wearable::GpsMode).
+typedef NS_ENUM(NSInteger, MWMWatchGpsMode) {
+  MWMWatchGpsModeAuto,
+  MWMWatchGpsModeMaximum,
+  MWMWatchGpsModeSaving,
+} NS_SWIFT_NAME(WatchGpsMode);
+
 /// What the app does now (wearable::PowerState).
 typedef struct NS_SWIFT_NAME(WatchPowerState)
 {
@@ -31,6 +38,7 @@ typedef struct NS_SWIFT_NAME(WatchPowerState)
   bool isStationary;
   bool isLowPower;
   MWMWatchThermal thermal;
+  MWMWatchGpsMode gpsMode;
 } MWMWatchPowerState;
 
 /// The sensors and the drawing for a state (wearable::PowerPlan).

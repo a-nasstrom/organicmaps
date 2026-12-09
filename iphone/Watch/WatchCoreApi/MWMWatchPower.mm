@@ -19,6 +19,7 @@
   s.m_isStationary = state.isStationary;
   s.m_isLowPower = state.isLowPower;
   s.m_thermal = static_cast<wearable::Thermal>(state.thermal);
+  s.m_gpsMode = static_cast<wearable::GpsMode>(state.gpsMode);
   wearable::PowerPlan const plan = wearable::GetPowerPlan(s);
   return {
       .location = static_cast<MWMWatchLocationAccuracy>(plan.m_location),

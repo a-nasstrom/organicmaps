@@ -58,6 +58,15 @@ struct SettingsScreen: View {
           Text(L("driving_options_title"))
         }
       }
+      Section {
+        Picker(L("watch_gps_accuracy"), selection: $model.gpsMode) {
+          Text(L("auto")).tag(WatchGpsMode.auto)
+          Text(L("watch_gps_maximum")).tag(WatchGpsMode.maximum)
+          Text(L("watch_gps_saving")).tag(WatchGpsMode.saving)
+        }
+      } footer: {
+        Text(L("watch_gps_accuracy_hint"))
+      }
       Section(L("prefs_group_network")) {
         Toggle(L("mobile_data"), isOn: $allowsCellular)
       }

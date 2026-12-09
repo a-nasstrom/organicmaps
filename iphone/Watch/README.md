@@ -49,7 +49,8 @@ It runs without the phone once maps are on the watch.
   - Settings, those of the phone that apply on the watch: appearance (light, dark, automatic by the
     sun), units, zoom buttons, 3D buildings, where bookmark names go, a large font, transliteration,
     auto zoom, taps before turns (instead of voice instructions), confirming a stop, the roads to avoid per type of
-    route, mobile data.
+    route, the GPS accuracy of navigation and recording (automatic, maximum, battery saving; the
+    watch's own, see docs/WEARABLES.md), mobile data.
   - Navigation, as on the phone: "Route to" and "Route from" plan the route on the map, under the
     card of its length and Start; with only one end chosen the map asks for the other ("From" or
     "To"); the card of the route opens its overview, with the way
