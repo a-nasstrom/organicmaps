@@ -209,19 +209,20 @@ struct MapScreen: View {
       }
     }
     .overlay(alignment: .bottom) {
-      if app.selection != nil, navigator.phase != .building {
-        PlaceCard()
-          .padding(.horizontal, 6)
-      } else if app.trailPreview != nil, navigator.phase == .idle {
-        TrailPreviewCard()
-          .padding(.horizontal, 6)
-      } else if app.wayPreview != nil, navigator.phase == .idle, navigator.activity == nil {
-        WayPreviewCard()
-          .padding(.horizontal, 6)
-      } else if let node = app.missingMap, app.selection == nil {
-        MissingMapCard(node: node)
-          .padding(.horizontal, 6)
+      Group {
+        if app.selection != nil, navigator.phase != .building {
+          PlaceCard()
+        } else if app.trailPreview != nil, navigator.phase == .idle {
+          TrailPreviewCard()
+        } else if app.wayPreview != nil, navigator.phase == .idle, navigator.activity == nil {
+          WayPreviewCard()
+        } else if let node = app.missingMap, app.selection == nil {
+          MissingMapCard(node: node)
+        }
       }
+      // Apart from the buttons under it.
+      .padding(.horizontal, 6)
+      .padding(.bottom, 6)
     }
     .sheet(item: $navigator.arrival, onDismiss: { navigator.recording = nil }) { summary in
       WorkoutSummaryScreen(summary: summary, onShowMap: { navigator.arrival = nil },
