@@ -141,6 +141,11 @@ NS_SWIFT_SENDABLE
                                      center:(CLLocationCoordinate2D)center
                                        zoom:(double)zoom
                                      sizePx:(CGSize)sizePx NS_SWIFT_NAME(coordinate(atPoint:center:zoom:sizePx:));
+/// Where the point of the map is in a frame of `sizePx` pixels: the inverse of coordinateAtPoint.
+- (CGPoint)pointAtCoordinate:(CLLocationCoordinate2D)coordinate
+                      center:(CLLocationCoordinate2D)center
+                        zoom:(double)zoom
+                      sizePx:(CGSize)sizePx NS_SWIFT_NAME(point(at:center:zoom:sizePx:));
 /// The named icon or label of the last frame under a point of it, within the radius in pixels, as a tap
 /// on the phone's map selects what is drawn.
 - (nullable MWMWatchPlace *)placeAtPoint:(CGPoint)pointPx

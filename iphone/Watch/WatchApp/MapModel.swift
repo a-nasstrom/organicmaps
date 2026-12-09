@@ -431,6 +431,20 @@ final class MapModel: NSObject, ObservableObject {
     endDrag()
   }
 
+  /// Where the point of the map is on the screen now, in points: marks over the map follow its moves.
+  func screenPoint(of coordinate: CLLocationCoordinate2D) -> CGPoint? {
+    guard let map, sizePx.width > 0 else { return nil }
+    let point = map.point(at: coordinate, center: center, zoom: zoom, sizePx: sizePx)
+    return CGPoint(x: point.x / scale, y: point.y / scale)
+  }
+
+  /// Brings the point to the screen's middle smoothly, as a drag would.
+  func slide(to coordinate: CLLocationCoordinate2D) async {
+    guard let point = screenPoint(of: coordinate) else { return }
+    let center = screenCenter
+    await animatePan(by: CGSize(width: center.x - point.x, height: center.y - point.y)) { _ in }
+  }
+
   /// The middle of the map's view, in points.
   var screenCenter: CGPoint {
     CGPoint(x: sizePx.width / scale / 2, y: sizePx.height / scale / 2)

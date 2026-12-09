@@ -119,9 +119,9 @@ final class AppModel: ObservableObject {
   @Published var selection: SelectedPlace? {
     didSet {
       // The pin over the map's center marks the point instead.
-      map.setSelection(selection?.routePoint == nil && !isPinning ? selection?.coordinate : nil)
+      map.setSelection(selection?.routePoint == nil && pin == nil ? selection?.coordinate : nil)
       if selection == nil {
-        isPinning = false
+        pin = nil
       }
       selectionInfo = nil
       selectionElevation = nil
@@ -141,11 +141,8 @@ final class AppModel: ObservableObject {
     }
   }
 
-  /// A long tap dropped a pin: it stays in the middle of the screen while the map moves under it, and the
-  /// card tells what is under its tip.
-  @Published private(set) var isPinning = false
-  /// Where the pin is from the screen's middle while the map brings its point there.
-  @Published private(set) var pinOffset = CGSize.zero
+  /// A tap dropped a pin on this point of the map: it marks the selection there and moves with the map.
+  @Published private(set) var pin: CLLocationCoordinate2D?
 
   @Published private(set) var selectionInfo: WatchPlaceInfo?
   @Published private(set) var selectionElevation: Double?
@@ -246,12 +243,6 @@ final class AppModel: ObservableObject {
           await self.updateMissingMap()
         }
       }
-      .store(in: &subscriptions)
-    // The pin's point once the map stops under it: a moving map would look up the objects every frame.
-    map.cameraMoves
-      .filter { [weak self] in self?.isPinning == true }
-      .debounce(for: .milliseconds(250), scheduler: RunLoop.main)
-      .sink { [weak self] in Task { await self?.updatePin() } }
       .store(in: &subscriptions)
     map.cameraMoves
       .merge(with: navigator.$phase.map { _ in () }.eraseToAnyPublisher())
@@ -471,15 +462,17 @@ final class AppModel: ObservableObject {
   /// the country; a trail drawn under the finger, shown on the map with a card to follow it (several under
   /// the finger are flipped through); otherwise the named object nearest within the fingertip. On nothing,
   /// the selection is cleared.
+  /// What is chosen comes to the screen's middle smoothly.
   func select(atScreenPoint point: CGPoint) async {
     guard let tap = await map.tap(atScreenPoint: point) else { return }
-    isPinning = false
+    pin = nil
     shownLines = nil
     // A point of the route being planned, as the phone selects its route marks: to remove it.
     if let point = navigator.routePoint(near: tap.coordinate, radiusMeters: tap.radiusMeters) {
       trailPreview = nil
       selection = SelectedPlace(name: point.stop.name, coordinate: point.stop.coordinate, routePoint: point.stop,
                                 pointKind: point.kind)
+      await map.slide(to: point.stop.coordinate)
       return
     }
     // Zoomed out, where the maps of countries are seen as regions, it opens the maps of the country.
@@ -497,6 +490,7 @@ final class AppModel: ObservableObject {
     if let place = tap.place, found.first.map({ tap.placeDistanceMeters <= $0.distanceMeters }) ?? true {
       trailPreview = nil
       selection = SelectedPlace(name: place.name.isEmpty ? nil : place.name, coordinate: place.coordinate, place: place)
+      await map.slide(to: place.coordinate)
       return
     }
     selection = nil
@@ -505,52 +499,33 @@ final class AppModel: ObservableObject {
     } else {
       trails = found
       trailPreview = TrailPreview(trails: found, index: 0, entry: tap.coordinate)
+      // Where the finger was on the trail.
+      await map.slide(to: tap.coordinate)
     }
   }
 
   /// A tap: a point of the planned route there is selected, as by a long tap; otherwise a pin is dropped
-  /// there and the map moves the point to the screen's middle, under the pin. Any point can be chosen so, on
-  /// a street or between the trails, not only the objects a long tap selects.
+  /// right there, the map staying as it is, on the object when the finger is right on its icon or label and
+  /// on the point otherwise. Any point can be chosen so, on a street or between the trails; another tap
+  /// moves the pin.
   func dropPin(atScreenPoint point: CGPoint) async {
     guard let tap = await map.tap(atScreenPoint: point) else { return }
     shownLines = nil
     trailPreview = nil
     if let point = navigator.routePoint(near: tap.coordinate, radiusMeters: tap.radiusMeters) {
-      isPinning = false
+      pin = nil
       selection = SelectedPlace(name: point.stop.name, coordinate: point.stop.coordinate, routePoint: point.stop,
                                 pointKind: point.kind)
       return
     }
-    WKInterfaceDevice.current().play(.click)
-    // The pin stands where the finger was and goes to the middle with its point: what was around stays
-    // in sight on the way.
-    let center = map.screenCenter
-    let toCenter = CGSize(width: center.x - point.x, height: center.y - point.y)
-    pinOffset = CGSize(width: -toCenter.width, height: -toCenter.height)
-    isPinning = true
-    selection = SelectedPlace(name: nil, coordinate: tap.coordinate)
-    await map.animatePan(by: toCenter) { [weak self] share in
-      self?.pinOffset = CGSize(width: -toCenter.width * (1 - share), height: -toCenter.height * (1 - share))
-    }
-    pinOffset = .zero
-    await updatePin()
-  }
-
-  /// What is under the pin's tip: the object when the tip is on its icon or label, the point otherwise.
-  private func updatePin() async {
-    guard isPinning, let tap = await map.tap(atScreenPoint: map.screenCenter), isPinning else { return }
-    // On the icon, not within the fingertip a tap allows (our choice: about the icon's half).
+    // On the icon, not within the fingertip a long tap allows (our choice: about the icon's half).
     let onObjectShare = 0.35
     if let place = tap.place, tap.placeDistanceMeters <= tap.radiusMeters * onObjectShare {
-      // The same object again: its card stays as it is.
-      if let shown = selection?.place, shown.name == place.name,
-         shown.coordinate.latitude == place.coordinate.latitude,
-         shown.coordinate.longitude == place.coordinate.longitude {
-        return
-      }
+      pin = place.coordinate
       selection = SelectedPlace(name: place.name.isEmpty ? nil : place.name, coordinate: place.coordinate,
                                 place: place)
     } else {
+      pin = tap.coordinate
       selection = SelectedPlace(name: nil, coordinate: tap.coordinate)
     }
   }

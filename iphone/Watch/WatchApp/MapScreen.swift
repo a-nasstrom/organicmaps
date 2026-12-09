@@ -75,9 +75,10 @@ struct MapScreen: View {
           ProgressView()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        if app.isPinning {
+        // Follows the map as it moves: the frame shows the map moved by as much.
+        if let pin = app.pin, let point = model.screenPoint(of: pin) {
           DroppedPin()
-            .offset(app.pinOffset)
+            .position(point)
         }
       }
       .frame(width: geometry.size.width, height: geometry.size.height)
@@ -410,12 +411,12 @@ extension WatchTurn {
   }
 }
 
-/// The pin of a long tap in the map's middle, its foot on the point: the map moves under it. The phone's
-/// bookmark pin (bookmark-default) in the red of its selection.
+/// The pin of a tap, its foot on the point: the phone's bookmark pin (bookmark-default) in the red of its
+/// selection.
 private struct DroppedPin: View {
   /// The pin's foot from its top, as a share of its height.
   private static let footShare = 26.9 / 30
-  private static let height: CGFloat = 40
+  private static let height: CGFloat = 28
 
   var body: some View {
     Image("ic_dropped_pin")

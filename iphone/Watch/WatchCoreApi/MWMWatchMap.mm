@@ -555,6 +555,17 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return CLLocationCoordinate2DMake(latLon.m_lat, latLon.m_lon);
 }
 
+- (CGPoint)pointAtCoordinate:(CLLocationCoordinate2D)coordinate
+                      center:(CLLocationCoordinate2D)center
+                        zoom:(double)zoom
+                      sizePx:(CGSize)sizePx
+{
+  wearable::Viewport const viewport = [self viewportWithCenter:center zoom:zoom sizePx:sizePx];
+  m2::PointF const point =
+      _framework->ToScreen(viewport, mercator::FromLatLon(coordinate.latitude, coordinate.longitude));
+  return CGPointMake(point.x, point.y);
+}
+
 - (MWMWatchPlace *)placeAtPoint:(CGPoint)pointPx radiusPx:(CGFloat)radiusPx
 {
   m2::PointF const point(static_cast<float>(pointPx.x), static_cast<float>(pointPx.y));
