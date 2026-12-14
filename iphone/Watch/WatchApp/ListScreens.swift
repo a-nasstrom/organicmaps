@@ -6,14 +6,21 @@ struct MenuScreen: View {
   @EnvironmentObject private var phone: PhoneLink
   @EnvironmentObject private var navigator: Navigator
 
+  /// Stop what goes on: a recording, a navigation; a route not started yet is only dropped.
+  private var stopKey: String {
+    if navigator.phase == .idle, navigator.activity?.isRecording == true {
+      return "stop_track_recording"
+    }
+    return navigator.activity == nil ? "watch_cancel_route" : "navigation_stop_button"
+  }
+
   var body: some View {
     List {
       if navigator.phase != .idle || navigator.activity != nil {
         StopNavigationButton { ask in
           Button(role: .destructive, action: ask) {
             VStack(alignment: .leading) {
-              MarqueeLabel(L(navigator.phase == .idle && navigator.activity?.isRecording == true
-                  ? "stop_track_recording" : "navigation_stop_button"), systemImage: "xmark.circle")
+              MarqueeLabel(L(stopKey), systemImage: "xmark.circle")
               if let name = navigator.destination?.name, !name.isEmpty {
                 MarqueeText(text: name)
                   .font(.footnote)
