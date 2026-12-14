@@ -174,6 +174,37 @@ Guidance without our own workout session, for users of the Workout app or WorkOu
 Check whether Check In works with our workouts and say so in the hints; the place of the last
 cellular connection if it can be known reliably. No own live location sharing: it needs a server.
 
+## Later: after the whole plan
+
+### Step 18. Workout analysis
+
+From an iPhone analysis app the user showed (December 2026), to study when steps 0–17 are done; each idea
+gets its formula's source before it is built, and our own choices are marked.
+- **The workout's page:** the route colored by speed, a replay of it with the speed, elevation, distance
+  and heart rate at the moving point; perceived effort, duration, energy.
+- **Pace and movement:** distance and moving time, average and best pace, average speed and that of the
+  first half, the elevation difference; insights: the halves' paces and a negative split, VO2max from Health.
+- **Splits and segments:** per kilometer (pace, heart rate), segments with time, pace, distance, average
+  and maximum heart rate, cadence, power, ascent and descent; "analyze as work intervals"; the same route's
+  earlier workouts compared.
+- **Heart rate:** average, maximum, mean heart rate reserve; the chart colored by zones, the time in each
+  zone, the distribution by activity, the distribution of the effort ratings; the recovery 1 and 2 minutes
+  after the end.
+- **Running form and power (where the watch measures them):** power and its zones (normalized power,
+  intensity factor, variability index, work in kJ), cadence, vertical oscillation, ground contact time,
+  stride length, each as a chart over the workout.
+- **Load:** the elevation profile, an estimated muscle load by sport, training load (TRIMP, its rate,
+  the focus: anaerobic, high and low aerobic), fitness and fatigue before and after (CTL, ATL), aerobic
+  decoupling, efficiency factor; readiness, energy reserve, acute to chronic workload ratio, recovery time.
+- **Equipment:** shoes and gear per workout.
+- **Planned workouts:** warm-up, repeats of work and recovery with heart rate zone targets, cool-down,
+  built on the phone, followed on the watch; a strength workout's sets.
+- **On the wrist:** a pill with the next turn's distance over the map and a bar of the duration, heart
+  rate and distance while navigating.
+- **Core:** the formulas and the per-sample series (splits, zones, load) in `libs/wearable`, so Wear OS
+  shows the same; the platforms only read the samples.
+- **Tests:** each formula against published examples.
+
 ## Progress
 
 | Step | State |
@@ -182,4 +213,6 @@ cellular connection if it can be known reliably. No own live location sharing: i
 | 1 | done: `WorkoutRouteFilter`, the route saved with `HKWorkoutRouteBuilder`; checked in the simulator without Health access (the save itself needs Health allowed: on a real watch) |
 | 2 | done: off the route for sure (10 s, moved, accuracy gate, hysteresis), alerts with pauses, the point ahead to rejoin with an arrow, the rebuild from it, 20 m for "turn around"; after a study of the navigators' code. Not done: fewer taps at bends of tracks (the phone's `TrackRouter`, shared code) |
 | — | done after step 2: `wearable_gps_simulator`, drifting positions for the watch simulator; the approach to a far start (route from a chosen start, a track, a trail) apart from the route, guided first, the workout from the route's start by default; Health access asked again or where to allow it; the position and the map's turn gliding on a bright screen |
+| — | done after step 2: frames moved by the compositor (8 frames instead of 110 on a walk), the gliding return to the position, the compass's beam at a standing dot, Always On without the map (the next turn and the minutes left, drawn each second near a turn, else every 10 s) |
 | 3–17 | planned |
+| 18 | later: workout analysis, after the whole plan |
