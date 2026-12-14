@@ -365,6 +365,9 @@
 /* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
 "watch_turn_haptics" = "Vibration før sving";
 
+/* Apple Watch app settings: under "Taps before turns": the taps follow the watch's own haptics settings, which the app cannot read; the next turn is on the screen anyway. */
+"watch_turn_haptics_hint" = "Mærkes kun med haptik slået til i urets indstillinger; et fokus kan holde dem tilbage, lydløs slår kun lyden fra. Næste sving står altid på skærmen.";
+
 /* Apple Watch app settings: how exact and how often the positions are while navigating and recording a track (Auto, Maximum, Battery saving). */
 "watch_gps_accuracy" = "GPS-nøjagtighed";
 
@@ -424,30 +427,6 @@
 
 /* Apple Watch app: in the route overview, above the maps a track or a trail crosses that are not on the watch. */
 "watch_maps_missing_along" = "Ingen kort på uret for en del af vejen";
-
-/* Apple Watch app settings: opens the list of the taps on the wrist while navigating and what each one means. */
-"watch_taps_legend" = "Hvad vibrationerne betyder";
-
-/* Apple Watch app: under the list of the taps on the wrist: a tap on a row plays it. */
-"watch_taps_legend_hint" = "Tryk på en række for at mærke den.";
-
-/* Apple Watch app: the light tap some hundreds of meters before a turn while navigating. */
-"watch_tap_approaching" = "Sving forude";
-
-/* Apple Watch app: the tap of a left turn at the turn while navigating. */
-"watch_tap_left" = "Drej til venstre";
-
-/* Apple Watch app: the tap of a right turn at the turn while navigating. */
-"watch_tap_right" = "Drej til højre";
-
-/* Apple Watch app: the tap of a turn that is neither left nor right (straight on, a roundabout) while navigating. */
-"watch_tap_other_turn" = "Ligeud eller en rundkørsel";
-
-/* Apple Watch app: the tap when the user is back on the route after an off-route alert. */
-"watch_tap_back_on_route" = "Tilbage på ruten";
-
-/* Apple Watch app: the tap when a stop of the route or its finish is reached. */
-"watch_tap_arrival" = "Stop eller mål nået";
 
 /* Apple Watch app: the title of the short note shown before the system asks for location access. */
 "watch_location_access_title" = "Din placering";

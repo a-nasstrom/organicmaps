@@ -365,6 +365,9 @@
 /* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
 "watch_turn_haptics" = "Vibrācija pirms pagriezieniem";
 
+/* Apple Watch app settings: under "Taps before turns": the taps follow the watch's own haptics settings, which the app cannot read; the next turn is on the screen anyway. */
+"watch_turn_haptics_hint" = "Jūtama tikai tad, ja pulksteņa iestatījumos ir ieslēgta haptika; fokuss to var aizturēt, klusais režīms izslēdz tikai skaņu. Nākamais pagrieziens vienmēr ir ekrānā.";
+
 /* Apple Watch app settings: how exact and how often the positions are while navigating and recording a track (Auto, Maximum, Battery saving). */
 "watch_gps_accuracy" = "GPS precizitāte";
 
@@ -424,30 +427,6 @@
 
 /* Apple Watch app: in the route overview, above the maps a track or a trail crosses that are not on the watch. */
 "watch_maps_missing_along" = "Daļai ceļa pulkstenī nav karšu";
-
-/* Apple Watch app settings: opens the list of the taps on the wrist while navigating and what each one means. */
-"watch_taps_legend" = "Ko nozīmē vibrācija";
-
-/* Apple Watch app: under the list of the taps on the wrist: a tap on a row plays it. */
-"watch_taps_legend_hint" = "Pieskarieties rindai, lai to sajustu.";
-
-/* Apple Watch app: the light tap some hundreds of meters before a turn while navigating. */
-"watch_tap_approaching" = "Priekšā pagrieziens";
-
-/* Apple Watch app: the tap of a left turn at the turn while navigating. */
-"watch_tap_left" = "Pagriezieties pa kreisi";
-
-/* Apple Watch app: the tap of a right turn at the turn while navigating. */
-"watch_tap_right" = "Pagriezieties pa labi";
-
-/* Apple Watch app: the tap of a turn that is neither left nor right (straight on, a roundabout) while navigating. */
-"watch_tap_other_turn" = "Taisni vai aplis";
-
-/* Apple Watch app: the tap when the user is back on the route after an off-route alert. */
-"watch_tap_back_on_route" = "Atkal maršrutā";
-
-/* Apple Watch app: the tap when a stop of the route or its finish is reached. */
-"watch_tap_arrival" = "Pietura vai galamērķis sasniegts";
 
 /* Apple Watch app: the title of the short note shown before the system asks for location access. */
 "watch_location_access_title" = "Jūsu atrašanās vieta";

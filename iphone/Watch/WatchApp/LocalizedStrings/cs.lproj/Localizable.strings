@@ -365,6 +365,9 @@
 /* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
 "watch_turn_haptics" = "Klepnutí před odbočkami";
 
+/* Apple Watch app settings: under "Taps before turns": the taps follow the watch's own haptics settings, which the app cannot read; the next turn is on the screen anyway. */
+"watch_turn_haptics_hint" = "Cítit je jen se zapnutou haptikou v nastavení hodinek; režim soustředění je může zadržet, tichý režim ztlumí jen zvuk. Další odbočka je vždy na displeji.";
+
 /* Apple Watch app settings: how exact and how often the positions are while navigating and recording a track (Auto, Maximum, Battery saving). */
 "watch_gps_accuracy" = "Přesnost GPS";
 
@@ -424,30 +427,6 @@
 
 /* Apple Watch app: in the route overview, above the maps a track or a trail crosses that are not on the watch. */
 "watch_maps_missing_along" = "Pro část cesty nejsou v hodinkách mapy";
-
-/* Apple Watch app settings: opens the list of the taps on the wrist while navigating and what each one means. */
-"watch_taps_legend" = "Co znamenají klepnutí";
-
-/* Apple Watch app: under the list of the taps on the wrist: a tap on a row plays it. */
-"watch_taps_legend_hint" = "Klepnutím na řádek ho ucítíte.";
-
-/* Apple Watch app: the light tap some hundreds of meters before a turn while navigating. */
-"watch_tap_approaching" = "Odbočka před vámi";
-
-/* Apple Watch app: the tap of a left turn at the turn while navigating. */
-"watch_tap_left" = "Odbočte vlevo";
-
-/* Apple Watch app: the tap of a right turn at the turn while navigating. */
-"watch_tap_right" = "Odbočte vpravo";
-
-/* Apple Watch app: the tap of a turn that is neither left nor right (straight on, a roundabout) while navigating. */
-"watch_tap_other_turn" = "Rovně nebo kruhový objezd";
-
-/* Apple Watch app: the tap when the user is back on the route after an off-route alert. */
-"watch_tap_back_on_route" = "Zpět na trase";
-
-/* Apple Watch app: the tap when a stop of the route or its finish is reached. */
-"watch_tap_arrival" = "Zastávka nebo cíl dosažen";
 
 /* Apple Watch app: the title of the short note shown before the system asks for location access. */
 "watch_location_access_title" = "Vaše poloha";

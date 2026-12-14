@@ -365,6 +365,9 @@
 /* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
 "watch_turn_haptics" = "Taps before turns";
 
+/* Apple Watch app settings: under "Taps before turns": the taps follow the watch's own haptics settings, which the app cannot read; the next turn is on the screen anyway. */
+"watch_turn_haptics_hint" = "Felt only with haptics on in the watch's settings; a Focus may hold them back, Silent Mode mutes only their sound. The next turn is always on the screen.";
+
 /* Apple Watch app settings: how exact and how often the positions are while navigating and recording a track (Auto, Maximum, Battery saving). */
 "watch_gps_accuracy" = "GPS accuracy";
 
@@ -424,30 +427,6 @@
 
 /* Apple Watch app: in the route overview, above the maps a track or a trail crosses that are not on the watch. */
 "watch_maps_missing_along" = "No maps on the watch for part of the way";
-
-/* Apple Watch app settings: opens the list of the taps on the wrist while navigating and what each one means. */
-"watch_taps_legend" = "What the taps mean";
-
-/* Apple Watch app: under the list of the taps on the wrist: a tap on a row plays it. */
-"watch_taps_legend_hint" = "Tap a row to feel it.";
-
-/* Apple Watch app: the light tap some hundreds of meters before a turn while navigating. */
-"watch_tap_approaching" = "A turn ahead";
-
-/* Apple Watch app: the tap of a left turn at the turn while navigating. */
-"watch_tap_left" = "Turn left";
-
-/* Apple Watch app: the tap of a right turn at the turn while navigating. */
-"watch_tap_right" = "Turn right";
-
-/* Apple Watch app: the tap of a turn that is neither left nor right (straight on, a roundabout) while navigating. */
-"watch_tap_other_turn" = "Straight on or a roundabout";
-
-/* Apple Watch app: the tap when the user is back on the route after an off-route alert. */
-"watch_tap_back_on_route" = "Back on the route";
-
-/* Apple Watch app: the tap when a stop of the route or its finish is reached. */
-"watch_tap_arrival" = "Stop or finish reached";
 
 /* Apple Watch app: the title of the short note shown before the system asks for location access. */
 "watch_location_access_title" = "Your location";

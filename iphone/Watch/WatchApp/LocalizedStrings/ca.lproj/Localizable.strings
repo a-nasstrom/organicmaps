@@ -365,6 +365,9 @@
 /* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
 "watch_turn_haptics" = "Tocs abans dels girs";
 
+/* Apple Watch app settings: under "Taps before turns": the taps follow the watch's own haptics settings, which the app cannot read; the next turn is on the screen anyway. */
+"watch_turn_haptics_hint" = "Només es nota amb la resposta hàptica activada a la configuració del rellotge; un mode de concentració pot retenir-la i el mode silenci només n'apaga el so. El gir següent sempre és a la pantalla.";
+
 /* Apple Watch app settings: how exact and how often the positions are while navigating and recording a track (Auto, Maximum, Battery saving). */
 "watch_gps_accuracy" = "Precisió del GPS";
 
@@ -424,30 +427,6 @@
 
 /* Apple Watch app: in the route overview, above the maps a track or a trail crosses that are not on the watch. */
 "watch_maps_missing_along" = "Falten mapes al rellotge per a part del camí";
-
-/* Apple Watch app settings: opens the list of the taps on the wrist while navigating and what each one means. */
-"watch_taps_legend" = "Què volen dir els tocs";
-
-/* Apple Watch app: under the list of the taps on the wrist: a tap on a row plays it. */
-"watch_taps_legend_hint" = "Toqueu una fila per sentir-lo.";
-
-/* Apple Watch app: the light tap some hundreds of meters before a turn while navigating. */
-"watch_tap_approaching" = "Gir més endavant";
-
-/* Apple Watch app: the tap of a left turn at the turn while navigating. */
-"watch_tap_left" = "Gireu a l'esquerra";
-
-/* Apple Watch app: the tap of a right turn at the turn while navigating. */
-"watch_tap_right" = "Gireu a la dreta";
-
-/* Apple Watch app: the tap of a turn that is neither left nor right (straight on, a roundabout) while navigating. */
-"watch_tap_other_turn" = "Recte o una rotonda";
-
-/* Apple Watch app: the tap when the user is back on the route after an off-route alert. */
-"watch_tap_back_on_route" = "De nou a la ruta";
-
-/* Apple Watch app: the tap when a stop of the route or its finish is reached. */
-"watch_tap_arrival" = "Parada o final assolit";
 
 /* Apple Watch app: the title of the short note shown before the system asks for location access. */
 "watch_location_access_title" = "La vostra ubicació";
