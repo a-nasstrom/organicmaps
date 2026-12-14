@@ -20,6 +20,7 @@ set(SRC
   wearable_framework_tests.cpp
   workout_analysis_tests.cpp
   workout_energy_tests.cpp
+  workout_route_tests.cpp
 )
 
 omim_add_test(${PROJECT_NAME} ${SRC})

@@ -26,6 +26,7 @@ the Wikipedia texts of `descriptions`. Never on `map` or `drape`.
 - `workout_energy.*`: the active energy of a workout the watch does not measure, by published
   equations (Keytel et al. 2005 by the heart rate, ACSM for walking and running, the Compendium of
   Physical Activities for cycling).
+- `workout_route.*`: which positions make a workout's way, for its route in Health and its distance.
 - `elevation_profile.*`: the elevation chart of a route or a trail with its ascent and descent, and how hard
   it is in five grades: a hike by the U.S. National Park Service's hiking difficulty rating, a ride by
   British Cycling Grading.
