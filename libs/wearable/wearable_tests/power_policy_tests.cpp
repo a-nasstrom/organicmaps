@@ -17,7 +17,7 @@ UNIT_TEST(PowerPlan_Browsing)
   TEST(!plan.m_backgroundLocation, ());
   TEST(plan.m_compass, ());
   TEST_GREATER(plan.m_headingFilterDegrees, 1, ("Not the default degree"));
-  TEST(plan.m_drawsMap && plan.m_drawsLabels, ());
+  TEST(plan.m_drawsMap, ());
   TEST_EQUAL(plan.m_minFrameIntervalSeconds, 0, ());
 
   // A list over the map: positions for distances, no compass, no map.
@@ -27,7 +27,7 @@ UNIT_TEST(PowerPlan_Browsing)
   TEST(!plan.m_compass, ());
   TEST(!plan.m_drawsMap, ());
 
-  // The wrist down or the app in the background: nothing runs.
+  // The wrist down or the app in the background: nothing runs, no map is drawn.
   for (bool const alwaysOn : {true, false})
   {
     PowerState away;
@@ -36,8 +36,7 @@ UNIT_TEST(PowerPlan_Browsing)
     plan = GetPowerPlan(away);
     TEST_EQUAL(plan.m_location, LocationAccuracy::Off, ());
     TEST(!plan.m_compass, ());
-    TEST_EQUAL(plan.m_drawsMap, alwaysOn, ());
-    TEST(!plan.m_drawsLabels, ());
+    TEST(!plan.m_drawsMap, ());
   }
 }
 
@@ -50,16 +49,14 @@ UNIT_TEST(PowerPlan_Navigating)
   TEST(plan.m_backgroundLocation, ());
   TEST(plan.m_compass, ());
 
-  // With the wrist down the guidance goes on, the map is drawn once a second without labels.
+  // With the wrist down the guidance goes on; the screen shows the next turn and the metrics, no map.
   state.m_isVisible = false;
   state.m_isAlwaysOn = true;
   plan = GetPowerPlan(state);
   TEST_EQUAL(plan.m_location, LocationAccuracy::Precise, ());
   TEST(plan.m_backgroundLocation, ());
   TEST(!plan.m_compass, ());
-  TEST(plan.m_drawsMap, ());
-  TEST(!plan.m_drawsLabels, ());
-  TEST_EQUAL(plan.m_minFrameIntervalSeconds, 1, ());
+  TEST(!plan.m_drawsMap, ());
 
   // The screen off: positions only.
   state.m_isAlwaysOn = false;
@@ -96,8 +93,6 @@ UNIT_TEST(PowerPlan_Saving)
   state.m_thermal = Thermal::Fair;
   TEST_EQUAL(GetPowerPlan(state), normal, ());
   state.m_thermal = Thermal::Critical;
-  state.m_isVisible = false;
-  state.m_isAlwaysOn = true;
   TEST_EQUAL(GetPowerPlan(state).m_minFrameIntervalSeconds, 2, ());
 }
 

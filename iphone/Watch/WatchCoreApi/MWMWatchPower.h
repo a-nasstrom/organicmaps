@@ -51,7 +51,6 @@ typedef struct NS_SWIFT_NAME(WatchPowerPlan)
   double headingFilterDegrees;
   bool drawsMap;
   double minFrameIntervalSeconds;
-  bool drawsLabels;
 } MWMWatchPowerPlan;
 
 /// What the sensors and the drawing may cost, as in libs/wearable/power_policy.hpp; with whether the user

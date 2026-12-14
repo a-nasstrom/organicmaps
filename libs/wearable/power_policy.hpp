@@ -72,12 +72,11 @@ struct PowerPlan
   bool m_compass = false;
   // Degrees of a turn before the compass reports it.
   double m_headingFilterDegrees = 0;
-  // The map is drawn at all: not while nobody can see it.
+  // The map is drawn at all: only on a bright screen. With the wrist down (Always On) the glance is for the
+  // next turn and the workout's metrics, not for a map that would only spend the battery.
   bool m_drawsMap = false;
   // Seconds between frames at least; 0 for as fast as they are drawn.
   double m_minFrameIntervalSeconds = 0;
-  // Labels and icons of the map are placed; the dimmed screen shows only the way and the position.
-  bool m_drawsLabels = false;
 
   bool operator==(PowerPlan const &) const = default;
 };

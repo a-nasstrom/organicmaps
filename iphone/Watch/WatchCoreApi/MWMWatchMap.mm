@@ -57,10 +57,6 @@ size_t GetTileImagesLimit(size_t tileBytes)
   return std::clamp(available / kTileMemoryShare / tileBytes, kMinTileImages, kMaxTileImages);
 }
 cpu_render::ColorArgb constexpr kDefaultBackground = 0xFFEEEEEE;
-// The map under the way and the position with the wrist down. Apple asks for few lit pixels in Always On:
-// the light map is dimmed more than the dark one.
-CGFloat constexpr kDimmedLightAlpha = 0.25;
-CGFloat constexpr kDimmedDarkAlpha = 0.5;
 // Labels are placed again at most this often while the map moves; between, the placed ones move with it,
 // as drape updates its overlay tree every few frames and MapLibre places symbols every 300 ms.
 double constexpr kLabelsIntervalSeconds = 0.15;
@@ -252,7 +248,6 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   BOOL _needsPlacement;
   BOOL _hasMovedLabels;
   CGFloat _centerOffsetPx;
-  BOOL _dimmed;
 }
 
 + (double)minZoom
@@ -491,12 +486,6 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   wearable::WearableFramework::SetImperialUnits(imperial);
 }
 
-- (void)setDimmed:(BOOL)dimmed
-{
-  [self setNeedsPlacement];
-  _dimmed = dimmed;
-}
-
 - (void)setStyleOutdoors:(BOOL)outdoors dark:(BOOL)dark
 {
   MapStyle const style = outdoors ? (dark ? MapStyleOutdoorsDark : MapStyleOutdoorsLight)
@@ -643,10 +632,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   auto const tiles = _framework->GetVisibleTiles(viewport);
 
   CGContextRef const context = watch::CreateFlippedContext(viewport.m_widthPx, viewport.m_heightPx);
-  if (_dimmed)
-    CGContextSetRGBFillColor(context, 0, 0, 0, 1);
-  else
-    watch::SetFillColor(context, _background);
+  watch::SetFillColor(context, _background);
   CGContextFillRect(context, CGRectMake(0, 0, sizePx.width, sizePx.height));
   CGContextSetInterpolationQuality(context, kCGInterpolationMedium);
 
@@ -657,11 +643,6 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   CGContextTranslateCTM(context, space.m_anchor.x, space.m_anchor.y);
   CGContextRotateCTM(context, -space.m_heading);
   CGContextTranslateCTM(context, -screenCenter.x, -screenCenter.y);
-  if (_dimmed)
-  {
-    bool const isDark = MapStyleIsDark(_framework->GetStyle());
-    CGContextSetAlpha(context, isDark ? kDimmedDarkAlpha : kDimmedLightAlpha);
-  }
   _pendingTiles.clear();
   for (auto const & tile : tiles)
   {
@@ -672,9 +653,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
     CGImageRef const image = [self tileImage:tile.m_key];
     if (!image)
     {
-      // Not rendered with the wrist down: the tiles around stand in until the screen is bright again.
-      if (!_dimmed)
-        _pendingTiles.push_back(tile.m_key);
+      _pendingTiles.push_back(tile.m_key);
       [self drawFallbackOf:tile.m_key inRect:rect context:context];
       continue;
     }
@@ -726,9 +705,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   }
   os_signpost_id_t const signpost = os_signpost_id_generate(SignpostLog());
   os_signpost_interval_begin(SignpostLog(), signpost, "Labels");
-  // Dimmed, only the user's marks keep their icons: the map's labels are what lights most pixels.
-  _placed = _framework->PlaceOverlays(viewport, _dimmed ? std::vector<wearable::VisibleTile>{} : tiles, _measurer,
-                                      userLabels);
+  _placed = _framework->PlaceOverlays(viewport, tiles, _measurer, userLabels);
   os_signpost_interval_end(SignpostLog(), signpost, "Labels");
   _placedViewport = viewport;
   _placedTime = now;

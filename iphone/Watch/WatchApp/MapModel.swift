@@ -1174,10 +1174,8 @@ final class MapModel: NSObject, ObservableObject {
     return MapCamera(center: center, zoom: zoom, heading: view.heading, centerOffsetPx: view.centerOffsetPx)
   }
 
-  /// The pixels of the frames: the screen and the margin around it. Nothing glides in Always On: frames of the
-  /// screen only, which cost no more than before.
+  /// The pixels of the frames: the screen and the margin around it.
   private var frameSizePx: CGSize {
-    guard smoothsMovement else { return sizePx }
     let margin = 2 * Constants.frameMarginPoints * scale
     return CGSize(width: sizePx.width + margin, height: sizePx.height + margin)
   }
@@ -1380,8 +1378,8 @@ final class MapModel: NSObject, ObservableObject {
 // MARK: - Power
 
 /// The sensors and the frames follow what the user sees and does (WatchPower): no positions with the wrist
-/// down unless guiding or recording, no compass off the map, a dimmed frame once a second in Always On, the
-/// precise positions paused on a rest.
+/// down unless guiding or recording, no compass off the map, no map in Always On (the next turn and the
+/// metrics instead), the precise positions paused on a rest.
 extension MapModel {
   /// The screen is bright, dimmed with the wrist down (Always On), or the app is in the background.
   func setScreen(isVisible: Bool, isAlwaysOn: Bool) {
@@ -1457,12 +1455,7 @@ extension MapModel {
       heading = nil
     }
 
-    let dimmed = !plan.drawsLabels
-    if dimmed != (!old.drawsLabels) || plan.drawsMap != old.drawsMap {
-      let core = core
-      queue.async { core.map?.setDimmed(dimmed) }
-    }
-    if plan.drawsMap, !old.drawsMap || plan.drawsLabels != old.drawsLabels || plan.compass != old.compass {
+    if plan.drawsMap, !old.drawsMap || plan.compass != old.compass {
       requestRender()
     }
   }

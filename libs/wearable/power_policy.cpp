@@ -20,8 +20,6 @@ double constexpr kSavingModeFilterMeters = 20;
 // The map turns with the user only when navigating, by 5 degrees and more (MapModel); the position's arrow
 // needs no finer turns.
 double constexpr kHeadingFilterDegrees = 5;
-// The dimmed screen of Always On is updated about once a second during a workout.
-double constexpr kAlwaysOnFrameSeconds = 1;
 double constexpr kSavingFrameSeconds = 0.5;
 double constexpr kCriticalFrameSeconds = 2;
 }  // namespace
@@ -67,13 +65,10 @@ PowerPlan GetPowerPlan(PowerState const & state)
   plan.m_compass = state.m_isVisible && state.m_isMapShown && !saves;
   plan.m_headingFilterDegrees = plan.m_compass ? kHeadingFilterDegrees : 0;
 
-  plan.m_drawsMap = state.m_isMapShown && (state.m_isVisible || state.m_isAlwaysOn);
+  plan.m_drawsMap = state.m_isMapShown && state.m_isVisible;
   if (!plan.m_drawsMap)
     return plan;
-  plan.m_drawsLabels = state.m_isVisible;
   double interval = 0;
-  if (!state.m_isVisible)
-    interval = kAlwaysOnFrameSeconds;
   if (saves)
     interval = std::max(interval, kSavingFrameSeconds);
   if (state.m_thermal == Thermal::Critical)
@@ -160,7 +155,7 @@ std::string DebugPrint(PowerPlan const & plan)
   out << "PowerPlan [ location: " << DebugPrint(plan.m_location) << ", filter: " << plan.m_distanceFilterMeters
       << ", background: " << plan.m_backgroundLocation << ", compass: " << plan.m_compass
       << ", heading filter: " << plan.m_headingFilterDegrees << ", draws: " << plan.m_drawsMap
-      << ", labels: " << plan.m_drawsLabels << ", frame interval: " << plan.m_minFrameIntervalSeconds << " ]";
+      << ", frame interval: " << plan.m_minFrameIntervalSeconds << " ]";
   return out.str();
 }
 }  // namespace wearable

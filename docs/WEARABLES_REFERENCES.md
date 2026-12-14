@@ -68,6 +68,22 @@ From the comparison of watch map engines (December 2026), for rendering, caching
 - Watch apps with code: OpenHikes https://github.com/ZsomborRajki/OpenHikes (tile memory budget),
   WatchMap https://github.com/RobertSasak/WatchMap, PebbleMaps https://github.com/TomBolger/PebbleMaps.
 
+## Always On and ambient
+
+From the study of the dimmed screens of watch navigation and workout apps (December 2026):
+- Apple: https://developer.apple.com/documentation/watchos-apps/designing-your-app-for-the-always-on-state,
+  https://developer.apple.com/design/human-interface-guidelines/always-on, WWDC21 10002 and 10009
+  (https://developer.apple.com/videos/play/wwdc2021/10009/, the workout sample's `MetricsTimelineSchedule`:
+  each second with the wrist down); the dimmed screen updated only by a timeline:
+  https://developer.apple.com/forums/thread/712064.
+- Wear OS: https://developer.android.com/training/wearables/always-on,
+  https://developer.android.com/training/wearables/design/ongoing-activities; samples
+  https://github.com/android/health-samples/tree/main/health-services/ExerciseSampleCompose and AlwaysOnKotlin
+  (https://github.com/android/wear-os-samples/blob/988bd322a8347ac161b9c85ec356dfa1745ebf8c/AlwaysOnKotlin/compose/src/main/java/com/example/android/wearable/wear/alwayson/MainActivity.kt).
+- Apps with code: GlanceMap https://github.com/GlanceMap/GlanceMap (ambient: a clock, guidance going on),
+  trailwatch https://github.com/georgevgs/trailwatch (simplified map with the wrist down).
+- Sports watches: https://the5krunner.com/2021/06/14/always-on-sports-displays-get-clever-on-gps-watches/.
+
 ## Formulas and grades
 
 - Active energy: Keytel L.R. et al., J Sports Sci 23(3), 2005 (by heart rate); ACSM's Guidelines for

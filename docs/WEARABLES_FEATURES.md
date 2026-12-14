@@ -24,6 +24,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Wrong way](#wrong-way), [Position on the route](#position-on-the-route),
 [Off the route](#off-the-route), [Rerouting](#rerouting), [Approach to the start](#approach-to-the-start), [Tracks and trails](#tracks-and-trails), [Back to start](#back-to-start),
 [Compass button and map orientation](#compass-button-and-map-orientation), [Smooth movement](#smooth-movement),
+[Always On](#always-on),
 [Map marks](#map-marks),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
@@ -422,8 +423,9 @@ History: 5fd9bd0, d89e94a, 90ab2c8, 28d0749.
 What the user sees: on a bright screen the position's arrow, the map following it and the map's turn glide to
 each new position and heading at the screen's rate instead of jumping (most visible with the saving GPS, a
 position every 20 m, and at the map's turns); the position button brings the map back to the position
-gliding, also its turn and the position's place low on the screen while navigating. Dimmed (Always On) and in
-the background they jump as before, to spare the battery.
+gliding, also its turn and the position's place low on the screen while navigating. With the wrist down no
+map is drawn (see [Always On](#always-on)); the camera follows the latest position at once, so the map is
+there when the wrist comes up.
 
 How: the watch has a GPU, but apps reach it only through the system's layers (no Metal; drape needs one,
 and a GPU emulated on the CPU, as SwiftShader or Mesa llvmpipe, needs a JIT that watchOS forbids). So the map
@@ -444,8 +446,8 @@ Rules:
   Moved only, the frame goes by whole pixels and stays sharp.
 - Back to the position as the phone's camera (drape's `animation_constants.hpp`): 7 screens a second, at
   least 0.35 s (as the panning here), eased out; farther than 1.5 s at once.
-- Jumps over 300 m (a position fixed anew), a dimmed screen and the background: the latest at once, a frame
-  composed for it.
+- Jumps over 300 m (a position fixed anew) and a screen not bright: the latest at once, a frame composed for
+  it when the map is drawn.
 - The map's heading still changes only by 5° or more (the target), the glide smooths those steps.
 
 Measured in the simulator, the same 20 m-step walk with a drag (before → after): frames composed 110 → 8; a
@@ -472,9 +474,58 @@ Regression checks: walk with 20 m steps (`wearable_gps_simulator --step 20`, `si
 follows, the arrow stays at the center, few frames composed (signposts "Frame"); drag fast: no empty edges
 until the finger outruns the margin; navigating with turns: the map turns without jumps or empty corners, its
 labels upright once it stops; the position button after a drag: the map glides back; long tap: the object
-under the finger is selected; Always On: the latest position at once, a frame a second.
+under the finger is selected; wrist up after Always On: the map at the position at once.
 
 History: after step 2 of the plan; then the frames moved by the compositor and the gliding return.
+
+## Always On
+
+What the user sees: with the wrist down during navigation or a recording (a workout keeps the app on screen,
+dimmed) no map and no workout metrics, only what to do next, light text on black:
+- navigating, the next turn (its sign, the distance, the street after it), or the guidance's state instead:
+  rerouting, route start, stop reached, turn around, off the route with the distance back (no arrow back: the
+  compass is off with the wrist down); below, what is left in minutes and its distance ("To the start" on
+  the approach);
+- recording without a route, the minutes and the distance so far.
+The guidance, its taps, the off-route rules and the rerouting work as on the bright screen. Raising the wrist
+shows the map at the position with the details; a tap only wakes the screen.
+
+Rules:
+- No map frames with the wrist down: a dimmed map lit many pixels and cost a frame each second for a glance
+  that looks for the next turn (the user's call; as Garmin Edge's "Hide Map" keeps the turn prompts, and
+  Google Maps on Wear OS shows the next maneuver large in ambient). `wearable::GetPowerPlan`: `m_drawsMap`
+  only on a bright screen.
+- watchOS draws the dimmed screen only on its timeline's dates (up to each second during a workout), not on
+  each change of the data (seen in the simulator; Apple's forum 712064 reports the same on devices). The
+  dates (our choice): each second while the next turn is within 200 m or the guidance tells a state, so that
+  they show at once; every 10 s otherwise, as the distance changes little; recording, each minute. Each
+  minute alone would show going off the route up to a minute late. A new interval takes effect with the next
+  date.
+- Minutes, no seconds; no animations, no controls; little lit (Apple's Always On guide: fewer lit pixels,
+  dim secondary content, no subseconds).
+
+Core: `power_policy.*` (`m_drawsMap`; the dimmed map's labels and frame interval are gone).
+
+watchOS: `AlwaysOnScreen` (`NavigationViews.swift`: `interval`, `step`, `summary`), shown by `MapScreen` over
+everything when `isLuminanceReduced`, the map's layer and the bottom bar removed then; `MapModel.updatePower`.
+
+Wear OS: the same screen in ambient mode (`AmbientLifecycleObserver`): no map, light text on black (some 85%
+of the screen black), outlines rather than fills, no animations, the burn-in and low-bit flags followed.
+Ambient updates come with `onUpdateAmbient`, about once a minute: the turn's distance and the guidance's
+states need more often, as AlwaysOnKotlin did with `AlarmManager.setExact` every 10 s, or the navigation's
+Ongoing Activity (`CATEGORY_NAVIGATION`) to keep it on screen (to be checked on Wear OS). Health Services
+batches the exercise's data in ambient, so the guidance needs its own positions from a foreground service.
+
+Tests: `power_policy_tests.cpp` (no map with the wrist down, guidance positions kept).
+
+Regression checks: navigate and lower the wrist (the simulator's lock button): the turn's distance changes
+every 10 s far from it and each second within 200 m; leave the route: off the route, then the new route's
+turn; raise the wrist: the map at the position, the buttons back. Record a track: minutes and distance
+centered. On a device: the battery over the same walk with the wrist down, before and after.
+
+References: research notes "Always On в навигаторах" (local); [WEARABLES_REFERENCES.md](WEARABLES_REFERENCES.md).
+
+History: after the smooth movement; replaces the dimmed map without labels of the power plan.
 
 ## Map marks
 

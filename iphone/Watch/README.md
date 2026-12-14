@@ -81,7 +81,7 @@ It runs without the phone once maps are on the watch.
     dark style (the Appearance setting: by the sun, light or dark; the watch has no system one).
     The map turns with the user, the position low on the screen; on a bright screen the position, the
     map following it, its turns and the return to the position glide rather than jump: a frame bigger than the
-    screen is composed now and then and the system moves and turns it (Always On: at once); the route being planned and
+    screen is composed now and then and the system moves and turns it; the route being planned and
     recalculated is shown, the first instruction comes right at the start, off the route the
     distance back to it, the climbing left, and a summary on arrival.
     The position is followed, zoomed by the speed, shown on the route's line when the GPS's error
@@ -91,7 +91,8 @@ It runs without the phone once maps are on the watch.
     back on it, and the route rebuilt then, less often after failed rebuilds;
     tracks and trails get turn hints where they bend. Navigation runs as a workout
     (`WorkoutSession.swift`), so it goes on with the wrist down: the screen stays on dimmed (Always
-    On) without the buttons, and the map ignores taps. A tap on what is left opens the workout's
+    On) without the map, which would only spend the battery: the next turn (or off the route, turn around,
+    rerouting) and the minutes left, drawn each second near a turn, else every 10 s; taps only wake it. A tap on what is left opens the workout's
     metrics: time, heart rate, distance, average speed, steps and active energy, with the position
     on the elevation chart, and at its end the controls: stop and back to the start. Navigation stops, there or from the menu, after "Stop navigation?"
     (turned off in the settings, as the Workout app's End Workout Confirmation) and shows its

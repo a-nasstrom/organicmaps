@@ -84,7 +84,10 @@ struct MapScreen: View {
   var body: some View {
     GeometryReader { geometry in
       ZStack {
-        MapLayerView(layer: model.layer, size: geometry.size, pin: app.pin)
+        // With the wrist down the map is not drawn (AlwaysOnScreen over it).
+        if !isLuminanceReduced {
+          MapLayerView(layer: model.layer, size: geometry.size, pin: app.pin)
+        }
       }
       .frame(width: geometry.size.width, height: geometry.size.height)
       .contentShape(Rectangle())
@@ -220,6 +223,12 @@ struct MapScreen: View {
       .padding(.horizontal, 6)
       .padding(.bottom, 6)
     }
+    .overlay {
+      if isLuminanceReduced {
+        AlwaysOnScreen(details: navigationDetails)
+          .ignoresSafeArea()
+      }
+    }
     .sheet(item: $navigator.arrival, onDismiss: { navigator.recording = nil }) { summary in
       WorkoutSummaryScreen(summary: summary, onShowMap: { navigator.arrival = nil },
                            offersSaving: navigator.recording?.id == summary.id)
@@ -241,45 +250,8 @@ struct MapScreen: View {
         }
       }
       ToolbarItemGroup(placement: .bottomBar) {
-        switch navigator.phase {
-        case _ where app.selection != nil && navigator.phase != .building:
-          PlaceButtons()
-        case .building:
-          ProgressView()
-          Spacer()
-          Button(role: .cancel, action: navigator.cancel) {
-            Image(systemName: "xmark")
-          }
-        case .preview:
-          RoutePreview()
-        case .idle where app.trailPreview != nil:
-          TrailPreviewButtons()
-        case .idle where app.wayPreview != nil && navigator.activity == nil:
-          WayPreviewButtons()
-        case .navigating:
-          if let details = navigator.details {
-            // Opens the navigation's workout metrics.
-            Button {
-              app.path.append(.navigationStats)
-            } label: {
-              RemainingView(details: details, heartRate: workout.metrics.heartRate,
-                            heartColor: workout.metrics.heartRate.map(workout.color(ofHeartRate:)) ?? .red)
-            }
-            .buttonStyle(.plain)
-          } else {
-            Spacer()
-          }
-        case .idle where navigator.activity != nil:
-          Button {
-            app.path.append(.navigationStats)
-          } label: {
-            WorkoutPanel()
-          }
-          .buttonStyle(.plain)
-        case .idle where app.isShowingPhoneRoute:
-          PhoneRouteButtons()
-        case .idle:
-          Spacer()
+        if !isLuminanceReduced {
+          bottomBar
         }
       }
     }
@@ -288,6 +260,49 @@ struct MapScreen: View {
     }
     .alert(navigator.errorKey.map(L) ?? "", isPresented: isShowingError) {
       Button(L("ok")) {}
+    }
+  }
+
+  @ViewBuilder private var bottomBar: some View {
+    switch navigator.phase {
+    case _ where app.selection != nil && navigator.phase != .building:
+      PlaceButtons()
+    case .building:
+      ProgressView()
+      Spacer()
+      Button(role: .cancel, action: navigator.cancel) {
+        Image(systemName: "xmark")
+      }
+    case .preview:
+      RoutePreview()
+    case .idle where app.trailPreview != nil:
+      TrailPreviewButtons()
+    case .idle where app.wayPreview != nil && navigator.activity == nil:
+      WayPreviewButtons()
+    case .navigating:
+      if let details = navigator.details {
+        // Opens the navigation's workout metrics.
+        Button {
+          app.path.append(.navigationStats)
+        } label: {
+          RemainingView(details: details, heartRate: workout.metrics.heartRate,
+                        heartColor: workout.metrics.heartRate.map(workout.color(ofHeartRate:)) ?? .red)
+        }
+        .buttonStyle(.plain)
+      } else {
+        Spacer()
+      }
+    case .idle where navigator.activity != nil:
+      Button {
+        app.path.append(.navigationStats)
+      } label: {
+        WorkoutPanel()
+      }
+      .buttonStyle(.plain)
+    case .idle where app.isShowingPhoneRoute:
+      PhoneRouteButtons()
+    case .idle:
+      Spacer()
     }
   }
 
