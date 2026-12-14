@@ -61,8 +61,9 @@ It runs without the phone once maps are on the watch.
     chosen start and the finish, and Start always in sight (from a chosen start the guidance goes by the
     approach to it first); the start, the
     stops and the finish are drawn as the phone's route points (a letter or number inside), apart
-    from the user's position; then the next turn, its distance and street, the turn
-    after it, what is left with the arrival and progress, and taps on the wrist before turns.
+    from the user's position; then the next turn in one thin row (its distance, the street running,
+    the turn after it small), what is left in one line with the progress, and taps on the wrist
+    before turns.
     Stops are added from a place or a bookmark ("Add stop", before the finish, numbered on the map)
     and removed in the route overview or, also while navigating, by a tap on one; a new finish keeps
     them, as on the phone. A reached stop is told by a tap and "Stop reached" for a few seconds. A tap on the map

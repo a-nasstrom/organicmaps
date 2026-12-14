@@ -78,20 +78,29 @@ History: 334a862 (timing by the route's speed).
 
 ## "Then" turn
 
-What the user sees: under the next turn, "Then" and the turn after it when it comes soon after.
+What the user sees: the turn after the next one, small at the end of the next turn's line, when it comes soon
+after.
 
 Rules: shown when the turn after the next one is within 13 s at the route's speed or within the next
 turn's lead distance, whichever is larger. Source: Valhalla joins two maneuvers within 13 s.
 
 Core: `RouteFollower::State::m_thenTurn`, `m_thenPedestrianTurn`.
 
-watchOS: `TurnPanel` in `NavigationViews.swift`.
+watchOS: `TurnPanel` in `NavigationViews.swift`: one thin row (34 pt) on every watch, so that the map stays
+seen on the 40 mm: the turn, its distance, the street running in the rest of the line, the turn after it; the
+states (off the route, rerouting) as thin. Under the buttons by the safe area, not a fixed offset (the Ultra's
+sit lower). At the bottom one line too: the time left, the distance, the climbing and the heart rate while they
+fit (`RemainingView`, `ViewThatFits`), the arrival on the metrics' first page; recording, the time, distance and
+heart rate (`WorkoutPanel`).
 
-Wear OS: the same state field.
+Wear OS: the same state field; the rows thin, as the round screens are smaller still.
 
 Tests: `RouteFollower_Guidance` (the left turn told with the right one).
 
-History: 334a862.
+Regression checks: navigate on the 40 mm, the 46 mm and the Ultra: the turn's row below the menu and compass
+buttons, the street running, the map seen between it and the bottom line.
+
+History: 334a862; one-line panels after step 6.
 
 ## Arrival, stops and loops
 

@@ -8,45 +8,43 @@ import WatchKit
 struct TurnPanel: View {
   let details: WatchNavigationDetails
 
+  /// One thin row, so that the map stays seen on the smallest watch: the turn, its distance, the street running
+  /// in the rest of the line, the turn after it small at the end.
   var body: some View {
-    HStack(spacing: 8) {
+    HStack(spacing: 6) {
       Image(systemName: details.turn.systemImage)
-        .font(.system(size: 28, weight: .semibold))
+        .font(.system(size: 20, weight: .semibold))
         .overlay(alignment: .bottomTrailing) {
           if let exit = details.roundaboutExit {
             Text("\(exit)")
-              .font(.system(size: 11, weight: .bold))
+              .font(.system(size: 10, weight: .bold))
               .offset(x: 4, y: 4)
           }
         }
-        .frame(minWidth: 32)
-      VStack(alignment: .leading, spacing: 0) {
-        if let distance = details.distanceToTurn {
-          Text(distance.formatted)
-            .font(.title3.weight(.semibold))
-        }
-        if let street = details.nextStreet {
-          Text(street)
-            .font(.footnote)
-        }
+        .frame(minWidth: 24)
+      if let distance = details.distanceToTurn {
+        Text(distance.formatted)
+          .font(.system(size: 19, weight: .semibold, design: .rounded).monospacedDigit())
+          .lineLimit(1)
+          .fixedSize()
       }
-      .lineLimit(1)
-      .minimumScaleFactor(0.7)
-      Spacer(minLength: 0)
+      if let street = details.nextStreet {
+        MarqueeText(text: street)
+          .font(.system(size: 13))
+          .opacity(0.9)
+      } else {
+        Spacer(minLength: 0)
+      }
       if let then = details.thenTurn {
-        VStack(spacing: 0) {
-          Text(L("then_turn"))
-            .font(.system(size: 10))
-          Image(systemName: then.systemImage)
-            .font(.footnote.weight(.semibold))
-        }
-        .opacity(0.85)
+        Image(systemName: then.systemImage)
+          .font(.system(size: 12, weight: .semibold))
+          .opacity(0.75)
       }
     }
     .foregroundStyle(.white)
     .padding(.horizontal, 10)
-    .padding(.vertical, 6)
-    .background(Color.navigationPanel, in: RoundedRectangle(cornerRadius: 14))
+    .frame(height: 34)
+    .background(Color.navigationPanel, in: RoundedRectangle(cornerRadius: 12))
   }
 }
 
@@ -68,13 +66,14 @@ struct StatusPanel: View {
           .frame(width: 20, height: 20)
       }
       MarqueeText(text: text)
-        .font(.headline)
+        .font(.system(size: 15, weight: .semibold))
       Spacer(minLength: 0)
     }
     .foregroundStyle(.white)
     .padding(.horizontal, 10)
-    .padding(.vertical, 8)
-    .background(color, in: RoundedRectangle(cornerRadius: 14))
+    // As thin as the turn's.
+    .frame(height: 34)
+    .background(color, in: RoundedRectangle(cornerRadius: 12))
   }
 }
 
@@ -108,26 +107,25 @@ struct WorkoutPanel: View {
   @EnvironmentObject private var navigator: Navigator
   @EnvironmentObject private var workout: WorkoutSession
 
+  /// One line, as thin as the navigation's.
   var body: some View {
-    VStack(spacing: 2) {
+    HStack(spacing: 6) {
       if let start = navigator.startTime {
         Text(timerInterval: start ... .distantFuture, countsDown: false)
-          .font(.system(.headline, design: .rounded).monospacedDigit())
+          .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
           .foregroundStyle(.yellow)
       }
-      HStack(spacing: 6) {
-        Text(WatchDistance(value: navigator.traveledDistance, unit: .meters).formatted)
-        if let heartRate = workout.metrics.heartRate {
-          Text("\(Image(systemName: "heart.fill"))\(Int(heartRate.rounded()))")
-            .foregroundStyle(workout.color(ofHeartRate: heartRate))
-        }
+      Text(WatchDistance(value: navigator.traveledDistance, unit: .meters).formatted)
+      if let heartRate = workout.metrics.heartRate {
+        Text("\(Image(systemName: "heart.fill"))\(Int(heartRate.rounded()))")
+          .foregroundStyle(workout.color(ofHeartRate: heartRate))
       }
-      .font(.caption2)
     }
+    .font(.system(size: 13, design: .rounded).monospacedDigit())
     .lineLimit(1)
     .minimumScaleFactor(0.7)
     .padding(.horizontal, 10)
-    .padding(.vertical, 4)
+    .padding(.vertical, 6)
     .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 12))
   }
 }
@@ -303,39 +301,15 @@ struct RemainingView: View {
   /// The heart's in its zone's color.
   var heartColor = Color.red
 
+  /// One line over a thin progress bar: the time left first, then the distance, the climbing and the heart rate
+  /// while they fit (the arrival time is on the metrics' first page; the clock is at the top).
   var body: some View {
-    VStack(spacing: 2) {
-      HStack(spacing: 4) {
-        if let seconds = details.remainingTimeSeconds {
-          Text(Duration.seconds(seconds).formattedForRoute)
-            .font(.headline)
-          Text(Date.now.addingTimeInterval(TimeInterval(seconds)), style: .time)
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-        }
+    VStack(spacing: 3) {
+      ViewThatFits(in: .horizontal) {
+        line(ascent: true, heart: true)
+        line(ascent: false, heart: true)
+        line(ascent: false, heart: false)
       }
-      HStack(spacing: 6) {
-        // On the approach: what is left to the route's start, in the approach's green.
-        if details.toStart == true {
-          Text(L("watch_to_start"))
-            .foregroundStyle(.green)
-        }
-        if let distance = details.remainingDistance {
-          Text(distance.formatted)
-        }
-        // The climbing left, as outdoor apps show it.
-        if let ascent = details.remainingAscent, ascent > 0 {
-          Text("↗ \(Measurement.altitude(ascent))")
-        }
-        if let heartRate {
-          HStack(spacing: 1) {
-            Image(systemName: "heart.fill")
-              .foregroundStyle(heartColor)
-            Text("\(Int(heartRate.rounded()))")
-          }
-        }
-      }
-      .font(.caption2)
       if let completion = details.completion {
         // Thinner than the system progress bar.
         Capsule()
@@ -351,10 +325,39 @@ struct RemainingView: View {
       }
     }
     .lineLimit(1)
-    .minimumScaleFactor(0.7)
     .padding(.horizontal, 10)
     .padding(.vertical, 4)
     .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 12))
+  }
+
+  private func line(ascent showsAscent: Bool, heart showsHeart: Bool) -> some View {
+    HStack(spacing: 6) {
+      // On the approach: what is left to the route's start, in the approach's green.
+      if details.toStart == true {
+        Text(L("watch_to_start"))
+          .foregroundStyle(.green)
+      }
+      if let seconds = details.remainingTimeSeconds {
+        Text(Duration.seconds(seconds).formattedForRoute)
+          .font(.system(size: 15, weight: .semibold, design: .rounded))
+      }
+      if let distance = details.remainingDistance {
+        Text(distance.formatted)
+      }
+      // The climbing left, as outdoor apps show it.
+      if showsAscent, let ascent = details.remainingAscent, ascent > 0 {
+        Text("↗ \(Measurement.altitude(ascent))")
+      }
+      if showsHeart, let heartRate {
+        HStack(spacing: 1) {
+          Image(systemName: "heart.fill")
+            .foregroundStyle(heartColor)
+          Text("\(Int(heartRate.rounded()))")
+        }
+      }
+    }
+    .font(.system(size: 13, design: .rounded).monospacedDigit())
+    .fixedSize()
   }
 }
 
