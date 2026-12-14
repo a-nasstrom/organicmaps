@@ -28,3 +28,7 @@ time_t GetSunriseTime(time_t timeUtc, double latitude, double longitude);
 /// Returns the UTC time of sunset for the local day represented by timeUtc.
 /// Returns -1 if in polar day or polar night.
 time_t GetSunsetTime(time_t timeUtc, double latitude, double longitude);
+
+/// Returns the UTC time of the end of civil dusk (the sun 6 degrees below the horizon, when it gets dark) for the
+/// local day represented by timeUtc. Returns -1 when the sun does not go that low or does not rise that high.
+time_t GetCivilDuskTime(time_t timeUtc, double latitude, double longitude);

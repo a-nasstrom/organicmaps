@@ -486,3 +486,22 @@ UNIT_TEST(SunriseSunsetAlgorithm_London_July)
   TEST_EQUAL(DayTimeType::Day, GetDayTime(base::TimeGM(2015, 7, 1, 20, 10, 0), lat, lon), ());
   TEST_EQUAL(DayTimeType::Night, GetDayTime(base::TimeGM(2015, 7, 1, 21, 15, 0), lat, lon), ());
 }
+
+UNIT_TEST(SunriseSunsetAlgorithm_CivilDusk)
+{
+  // Moscow, 2015/4/12: the sun sets at about 16:30 UTC; civil dusk, the sun 6 degrees below the horizon,
+  // ends some 40 min later.
+  double const lat = 55.7522222;
+  double const lon = 37.6155556;
+  time_t const day = base::TimeGM(2015, 4, 12, 12, 0, 0);
+  time_t const sunset = GetSunsetTime(day, lat, lon);
+  time_t const dusk = GetCivilDuskTime(day, lat, lon);
+  TEST_GREATER(dusk - sunset, 25 * 60, (sunset, dusk));
+  TEST_LESS(dusk - sunset, 60 * 60, (sunset, dusk));
+
+  // Tromsø in the polar night: the sun stays below the horizon but rises above -6 degrees at noon, so there
+  // is a dusk; in a June white night it never goes that low. Longyearbyen in December: never that high.
+  TEST_NOT_EQUAL(GetCivilDuskTime(base::TimeGM(2015, 12, 21, 12, 0, 0), 69.65, 18.96), -1, ());
+  TEST_EQUAL(GetCivilDuskTime(base::TimeGM(2015, 6, 21, 12, 0, 0), 69.65, 18.96), -1, ());
+  TEST_EQUAL(GetCivilDuskTime(base::TimeGM(2015, 12, 21, 12, 0, 0), 78.22, 15.65), -1, ());
+}

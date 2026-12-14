@@ -14,6 +14,7 @@ namespace
 //   nautical     = 102 degrees
 //   astronomical = 108 degrees
 double constexpr kZenith = 90 + 50. / 60.;  // 90 degrees 50'
+double constexpr kCivilZenith = 96;
 
 time_t constexpr kOneDaySeconds = 24 * 60 * 60;
 
@@ -83,7 +84,8 @@ enum class DayEventType
 // This function was taken from source http://williams.best.vwh.net/sunrise_sunset_algorithm.htm.
 // Notation is kept to have source close to source.
 // Original article is // http://babel.hathitrust.org/cgi/pt?id=uiug.30112059294311;view=1up;seq=25
-std::pair<DayEventType, time_t> CalculateDayEventTime(time_t timeUtc, double latitude, double longitude, bool sunrise)
+std::pair<DayEventType, time_t> CalculateDayEventTime(time_t timeUtc, double latitude, double longitude, bool sunrise,
+                                                      double zenith = kZenith)
 {
   tm const * const gmt = gmtime(&timeUtc);
   if (nullptr == gmt)
@@ -143,7 +145,7 @@ std::pair<DayEventType, time_t> CalculateDayEventTime(time_t timeUtc, double lat
 
   // 7a. calculate the Sun's local hour angle
 
-  double cosH = (cos(math::DegToRad(kZenith)) - (sinDec * sin(math::DegToRad(latitude)))) /
+  double cosH = (cos(math::DegToRad(zenith)) - (sinDec * sin(math::DegToRad(latitude)))) /
                 (cosDec * cos(math::DegToRad(latitude)));
 
   // if cosH > 1 then sun is never rises on this location on specified date (polar night)
@@ -250,6 +252,12 @@ time_t GetSunriseTime(time_t timeUtc, double latitude, double longitude)
 time_t GetSunsetTime(time_t timeUtc, double latitude, double longitude)
 {
   auto const [type, t] = CalculateDayEventTime(timeUtc, latitude, longitude, false /* sunrise */);
+  return (type == DayEventType::PolarDay || type == DayEventType::PolarNight) ? -1 : t;
+}
+
+time_t GetCivilDuskTime(time_t timeUtc, double latitude, double longitude)
+{
+  auto const [type, t] = CalculateDayEventTime(timeUtc, latitude, longitude, false /* sunrise */, kCivilZenith);
   return (type == DayEventType::PolarDay || type == DayEventType::PolarNight) ? -1 : t;
 }
 
