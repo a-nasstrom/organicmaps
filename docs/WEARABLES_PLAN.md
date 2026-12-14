@@ -176,5 +176,5 @@ cellular connection if it can be known reliably. No own live location sharing: i
 
 | Step | State |
 |---|---|
-| 0 | planned |
+| 0 | done: specs of the guidance, stops, wrong way, the position on the route, rerouting, tracks, back to start, the compass, marks, the GPS simulator |
 | 1–17 | planned |
