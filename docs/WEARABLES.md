@@ -365,7 +365,8 @@ commit that could be sent upstream on its own:
 
 The workout and navigation features next, step by step with their rules for tests and docs:
 [WEARABLES_PLAN.md](WEARABLES_PLAN.md); the specs of the features done, to maintain them and to
-reimplement them on Wear OS: [WEARABLES_FEATURES.md](WEARABLES_FEATURES.md).
+reimplement them on Wear OS: [WEARABLES_FEATURES.md](WEARABLES_FEATURES.md); where the ideas, rules and
+formulas come from, for our own use: [WEARABLES_REFERENCES.md](WEARABLES_REFERENCES.md).
 
 ## Feasibility results
 

@@ -22,6 +22,8 @@ says otherwise.
   what the user sees, the rules and constants with their sources or "our choice", the core API, the
   watchOS layer, what Wear OS needs, the tests and the regression checks. `iphone/Watch/README.md`
   and `docs/WEARABLES.md` get the short user-facing and design lines.
+- **References.** An idea, rule or formula taken from another project, product or paper gets an
+  entry in [WEARABLES_REFERENCES.md](WEARABLES_REFERENCES.md) with the exact link.
 - **Strings.** New user strings get the `apple-watch` tag and all watch languages; the Wear OS app
   will share the keys.
 - **Shared OM code.** Kept small and isolated, as the fork's other seams (see `docs/WEARABLES.md`).

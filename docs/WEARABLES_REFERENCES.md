@@ -1,0 +1,87 @@
+# Wearables: references
+
+For our own use in the fork: the projects, documents and products the watch app took ideas, rules,
+constants or formulas from, and those worth looking at again. Each entry says what we took or why it
+matters; the feature specs ([WEARABLES_FEATURES.md](WEARABLES_FEATURES.md)) cite them per rule. Add an
+entry whenever an idea comes from outside; keep the link to the exact file or page.
+
+## Navigation engines
+
+- **Valhalla** — https://github.com/valhalla/valhalla, docs https://valhalla.github.io/valhalla/
+  - Turn notice timing (35 s early, 10 s final, at least 40 m in a vehicle) and joining two maneuvers
+    within 13 s ("Then"): route_follower's turn notices.
+  - Meili map matching (HMM, σ 4.07 m, β 3, search radius, step): `map_matching.*` for the composition
+    of a recorded way. https://valhalla.github.io/valhalla/contributing/architecture/meili/algorithms/,
+    configuration: https://valhalla.github.io/valhalla/contributing/architecture/meili/configuration/
+  - Elevation costing (climb and unpaved costs as soft preferences):
+    https://valhalla.github.io/valhalla/concepts/costing/elevation-costing/
+  - Mobile build: https://github.com/Rallista/valhalla-mobile (not used; for size and API reference).
+- **Ferrostar** — https://github.com/stadiamaps/ferrostar, docs https://stadiamaps.github.io/ferrostar/
+  - Arrival by straight-line distance, reroute backoff, the deviation detector, the GPS simulator for
+    whole-route tests, the snapped arrow: route_follower, Navigator, `gps_simulator.*`.
+    https://stadiamaps.github.io/ferrostar/configuring-the-navigation-controller.html
+  - Only ideas are taken; its Rust core is not ported (user's decision).
+- **Organic Maps phone** (this repository) — `libs/routing/routing_session.cpp`
+  (`PassCheckpoints`, matching, `PositionAccumulator` for the start direction), `libs/routing/track_router.cpp`
+  (turn hints along tracks), `libs/map/routing_manager.cpp`: the base the watch follows.
+
+## Map engines on small devices
+
+From the comparison of watch map engines (December 2026), for rendering, caching and labels:
+- mapsforge / VTM: https://github.com/mapsforge/mapsforge, https://github.com/mapsforge/vtm (tile cache,
+  label layer, frame buffer).
+- MapLibre Native: https://github.com/maplibre/maplibre-native (tile pyramid, collision index).
+- libosmscout: https://github.com/Framstag/libosmscout (label layouter, tiled renderer).
+- OsmAnd core: https://github.com/osmandapp/OsmAnd-core (symbols stage).
+- Navit: https://github.com/navit-gps/navit (transform, graphics).
+- Watch apps with code: OpenHikes https://github.com/ZsomborRajki/OpenHikes (tile memory budget),
+  WatchMap https://github.com/RobertSasak/WatchMap, PebbleMaps https://github.com/TomBolger/PebbleMaps.
+
+## Formulas and grades
+
+- Active energy: Keytel L.R. et al., J Sports Sci 23(3), 2005 (by heart rate); ACSM's Guidelines for
+  Exercise Testing and Prescription, 11th ed., 2021 (walking, running); Ainsworth B.E. et al., Compendium
+  of Physical Activities, Med Sci Sports Exerc 43(8), 2011 (cycling): `workout_energy.*`.
+- Maximum heart rate by age: Tanaka H. et al., J Am Coll Cardiol 37(1), 2001 (208 − 0.7 × age): the heart
+  rate zones.
+- Hike difficulty: U.S. National Park Service hiking difficulty rating (Shenandoah National Park, length
+  and ascent): trails' grades in `elevation_profile.*`.
+- Ride difficulty: British Cycling grading of sportives (2013, length × climb): `elevation_profile.*`.
+- Map matching: Newson P., Krumm J., "Hidden Markov Map Matching Through Noise and Sparseness",
+  ACM SIGSPATIAL 2009 (the model Meili follows).
+
+## Apple platform
+
+- Human Interface Guidelines, Workouts: https://developer.apple.com/design/human-interface-guidelines/workouts
+- Running workout sessions: https://developer.apple.com/documentation/healthkit/running-workout-sessions
+- HKWorkoutRouteBuilder (the workout's route): https://developer.apple.com/documentation/healthkit/hkworkoutroutebuilder
+- Location: desired accuracy, distance filter, activity type, background updates, heading:
+  https://developer.apple.com/documentation/corelocation/getting-heading-and-course-information,
+  https://developer.apple.com/documentation/corelocation/cllocationmanager/distancefilter
+- Always On: https://developer.apple.com/documentation/watchos-apps/designing-your-app-for-the-always-on-state
+- Power: https://developer.apple.com/documentation/xcode/measuring-your-app-s-power-use-with-power-profiler.md
+- WWDC on workout apps and the Smart Stack: https://developer.apple.com/videos/play/wwdc2023/10023/,
+  https://developer.apple.com/videos/play/wwdc2024/10205/, https://developer.apple.com/videos/play/wwdc2025/334/
+
+## Wear OS platform
+
+- Always On: https://developer.android.com/training/wearables/always-on
+- Power: https://developer.android.com/training/wearables/apps/power
+
+## Watch apps and devices to compare with
+
+- WorkOutDoors (the most configurable Apple Watch map app; compass to the route when off it):
+  https://apps.apple.com/us/app/workoutdoors/id1241909999
+- Footpath (spoken turns, metrics changed by a long press, beside another workout):
+  https://footpathapp.com/user-guide/apple-watch/
+- Cartograph Maps (offline routing on the watch with BRouter): https://apps.apple.com/us/app/cartograph-maps-3/id1588186796
+- WristTopo (climb alerts, Backtrack, published battery figures):
+  https://apps.apple.com/us/app/wristtopo-maps-for-watch/id6739765329
+- Gaia GPS on the watch: https://help.gaiagps.com/hc/en-us/articles/360058372613-Gaia-GPS-on-Apple-Watch
+- komoot and Strava offline routes on the watch (2026): https://the5krunner.com/2026/01/26/komoot-apple-watch-app-review/,
+  https://9to5mac.com/2026/01/28/apple-watch-offline-map-routes-debut-for-strava-and-komoot-apps/
+- Apple Backtrack: https://support.apple.com/guide/watch/use-backtrack-to-retrace-your-steps-apd25bfcec3f/watchos
+- Garmin back to start and navigation: https://the5krunner.com/garmin-features/navigation/back-to-start/
+- COROS navigation (off route after 20 m for 10 s, repeated): https://coros.com/stories/latest-news/get-more-from-navigation
+- Users on Garmin off-course alerts (why they turn them off):
+  https://forums.garmin.com/outdoor-recreation/outdoor-recreation/f/fenix-7-series/286482/trail-run---routes---off-course-alerts-even-when-toggled-off/1613724
