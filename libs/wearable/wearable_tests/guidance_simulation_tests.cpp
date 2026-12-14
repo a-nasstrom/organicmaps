@@ -32,6 +32,10 @@ struct Run
   bool m_finished = false;
   size_t m_stopsReached = 0;
   size_t m_turnArounds = 0;
+  // The off-route alerts, the returns told, how often the banner came and went.
+  size_t m_offRouteAlerts = 0;
+  size_t m_backOnRoute = 0;
+  size_t m_bannerChanges = 0;
   // Positions shown on the route's line, and the farthest one moved there.
   size_t m_snapped = 0;
   double m_maxSnapMeters = 0;
@@ -42,6 +46,7 @@ Run Follow(std::shared_ptr<Route> const & route, VehicleType type, std::vector<l
   RouteFollower follower(route, type);
   double const total = route->GetTotalDistanceMeters();
   Run run;
+  bool banner = false;
   for (auto const & fix : fixes)
   {
     auto const state = follower.Update(fix);
@@ -49,6 +54,10 @@ Run Follow(std::shared_ptr<Route> const & route, VehicleType type, std::vector<l
     run.m_finished |= state.m_finished;
     run.m_stopsReached += state.m_stopReached ? 1 : 0;
     run.m_turnArounds += state.m_notice == RouteFollower::Notice::TurnAround ? 1 : 0;
+    run.m_offRouteAlerts += state.m_notice == RouteFollower::Notice::OffRoute ? 1 : 0;
+    run.m_backOnRoute += state.m_notice == RouteFollower::Notice::BackOnRoute ? 1 : 0;
+    run.m_bannerChanges += state.m_offRoute != banner ? 1 : 0;
+    banner = state.m_offRoute;
     if (state.m_snapped)
     {
       ++run.m_snapped;
@@ -74,20 +83,35 @@ void TestEachTurnOnce(Run const & run)
     TEST_LESS_OR_EQUAL(count, 1, (at * 10));
 }
 
-// About 1.1 km north, right for 700 m, left for 500 m: a walk with two turns, along a track.
-std::shared_ptr<Route> MakeWalk()
+// A walk along a track of these points, from its first one.
+std::shared_ptr<Route> MakeTrack(std::vector<m2::PointD> const & points)
 {
-  m2::PointD const start = mercator::FromLatLon(53.9, 27.56);
-  std::vector<m2::PointD> const points = {start, start + m2::PointD(0, 0.016), start + m2::PointD(0.0063, 0.016),
-                                          start + m2::PointD(0.0063, 0.0232)};
   kml::TrackGeometry track;
   for (auto const & point : points)
     track.emplace_back(point, geometry::kDefaultAltitudeMeters);
   WearableFramework framework({});
   RouteBuilder builder(framework.GetDataSource());
   std::shared_ptr<Route> route;
-  TEST_EQUAL(builder.BuildTrack(VehicleType::Pedestrian, start, track, route), RouterResultCode::NoError, ());
+  TEST_EQUAL(builder.BuildTrack(VehicleType::Pedestrian, points.front(), track, route), RouterResultCode::NoError, ());
   return route;
+}
+
+m2::PointD const kWalkStart = mercator::FromLatLon(53.9, 27.56);
+
+// A point some meters east and north of the walk's start.
+m2::PointD Offset(double east, double north)
+{
+  double const perMeter = mercator::MetersToMercator(1);
+  return kWalkStart +
+         m2::PointD(east * perMeter / std::cos(53.9 * M_PI / 180), north * perMeter / std::cos(53.9 * M_PI / 180));
+}
+
+// About 1.1 km north, right for 700 m, left for 500 m: a walk with two turns, along a track.
+std::shared_ptr<Route> MakeWalk()
+{
+  m2::PointD const start = kWalkStart;
+  return MakeTrack(
+      {start, start + m2::PointD(0, 0.016), start + m2::PointD(0.0063, 0.016), start + m2::PointD(0.0063, 0.0232)});
 }
 
 UNIT_TEST(GuidanceSimulation_WalkWithNoise)
@@ -102,8 +126,11 @@ UNIT_TEST(GuidanceSimulation_WalkWithNoise)
   TEST_EQUAL(run.m_turns.size(), 2, (run.m_turns));
   TEST_LESS(run.m_maxOffRouteCount, 3, ());
   TEST(run.m_finished, ());
-  // The drift is never taken for going back; on foot the position is moved onto the route by 10 m at most.
+  // The drift is never taken for going back or off the route; on foot the position is moved onto the route by
+  // 10 m at most.
   TEST_EQUAL(run.m_turnArounds, 0, ());
+  TEST_EQUAL(run.m_offRouteAlerts, 0, ());
+  TEST_EQUAL(run.m_bannerChanges, 0, ());
   TEST_GREATER(run.m_snapped, 0, ());
   TEST_LESS_OR_EQUAL(run.m_maxSnapMeters, 10.0, ());
 }
@@ -166,6 +193,94 @@ UNIT_TEST(GuidanceSimulation_DetourLeavesTheRoute)
   GpsSimulation simulation;
   auto const run = Follow(route, VehicleType::Pedestrian, Simulate(*route, simulation, {{300, 200, 60}}));
   TEST_GREATER_OR_EQUAL(run.m_maxOffRouteCount, 3, ());
+  // Told at once and again after a minute (the 200 m take some 2.5 minutes), once back; the banner on and off
+  // once.
+  TEST_EQUAL(run.m_offRouteAlerts, 2, ());
+  TEST_EQUAL(run.m_backOnRoute, 1, ());
+  TEST_EQUAL(run.m_bannerChanges, 2, ());
+}
+
+UNIT_TEST(GuidanceSimulation_LongDetourRepeatsTheAlert)
+{
+  // 60 m to the side for 600 m (some 7 minutes): told at once, after a minute, after 2.5 minutes more; back
+  // on the route told, the notice of the turn ahead at the next position.
+  auto const route = MakeWalk();
+  GpsSimulation simulation;
+  auto const run = Follow(route, VehicleType::Pedestrian, Simulate(*route, simulation, {{200, 600, 60}}));
+  TEST_EQUAL(run.m_offRouteAlerts, 3, ());
+  TEST_EQUAL(run.m_backOnRoute, 1, ());
+}
+
+UNIT_TEST(GuidanceSimulation_PathAlongTheRouteEdge)
+{
+  // A path 25 m beside the route for 70 m with the GPS's drift: told once, the banner not flickering.
+  auto const route = MakeWalk();
+  GpsSimulation simulation;
+  simulation.m_noiseMeters = 3;
+  auto const run = Follow(route, VehicleType::Pedestrian, Simulate(*route, simulation, {{200, 70, 25}}));
+  TEST_EQUAL(run.m_offRouteAlerts, 1, ());
+  TEST_LESS_OR_EQUAL(run.m_bannerChanges, 2, ());
+}
+
+UNIT_TEST(GuidanceSimulation_StandingBesideTheRoute)
+{
+  // Resting 25 m from the route for two minutes, the positions jumping about by a few meters: not off it.
+  auto const route = MakeWalk();
+  RouteFollower follower(route, VehicleType::Pedestrian);
+  auto const fixAt = [](m2::PointD const & point, double time)
+  {
+    location::GpsInfo info;
+    ms::LatLon const latLon = mercator::ToLatLon(point);
+    info.m_latitude = latLon.m_lat;
+    info.m_longitude = latLon.m_lon;
+    info.m_timestamp = time;
+    info.m_horizontalAccuracy = 5;
+    return info;
+  };
+  follower.Update(fixAt(Offset(0, 100), 0));
+  for (int i = 1; i <= 120; ++i)
+  {
+    auto const state = follower.Update(fixAt(Offset(25 + 3 * std::sin(i), 130 + 3 * std::cos(i * 0.7)), i));
+    TEST(!state.m_offRoute, (i));
+    TEST_NOT_EQUAL(state.m_notice, RouteFollower::Notice::OffRoute, (i));
+  }
+}
+
+UNIT_TEST(GuidanceSimulation_InaccuratePositionsTellNothing)
+{
+  // A minute of positions 60 m off with an accuracy of 60 m (as under trees or in a canyon): not off the route.
+  auto const route = MakeWalk();
+  GpsSimulation simulation;
+  simulation.m_accuracyMeters = 60;
+  auto fixes = Simulate(*route, simulation, {{200, 100, 60}});
+  fixes.resize(std::min<size_t>(fixes.size(), 20));
+  auto const run = Follow(route, VehicleType::Pedestrian, fixes);
+  TEST_EQUAL(run.m_offRouteAlerts, 0, ());
+  TEST_EQUAL(run.m_bannerChanges, 0, ());
+}
+
+UNIT_TEST(GuidanceSimulation_RejoinAheadOnAnOutAndBack)
+{
+  // 600 m north and back 15 m east of the way there: off the way there to the east, the way back is nearer,
+  // but the point to rejoin is ahead on the way there.
+  auto const route = MakeTrack({kWalkStart, Offset(0, 600), Offset(15, 600), Offset(15, 0)});
+  RouteFollower follower(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  auto const fixes =
+      Simulate(std::vector<m2::PointD>{kWalkStart, Offset(0, 300), Offset(40, 330), Offset(40, 400)}, 1.4, simulation);
+  bool checked = false;
+  for (auto const & fix : fixes)
+  {
+    auto const state = follower.Update(fix);
+    if (!state.m_offRoute)
+      continue;
+    checked = true;
+    // On the way there (x of the start), ahead of 300 m.
+    TEST_LESS(std::abs(state.m_rejoinPoint.x - kWalkStart.x), std::abs(Offset(5, 0).x - kWalkStart.x), ());
+    TEST_GREATER(state.m_rejoinPoint.y, Offset(0, 250).y, ());
+    TEST_GREATER_OR_EQUAL(state.m_rejoinBearing, 0, ());
+  }
+  TEST(checked, ());
 }
 
 // A walk of the real map, with the saving GPS's noise: the same over the roads' turns. Turns closer than the
@@ -199,6 +314,8 @@ UNIT_TEST(GuidanceSimulation_RealMapWalk)
          run.m_maxOffRouteCount, "finished", run.m_finished, "shown on the route", run.m_snapped, "of", fixes.size()));
     TestEachTurnOnce(run);
     TEST_EQUAL(run.m_turnArounds, 0, (seed));
+    TEST_EQUAL(run.m_offRouteAlerts, 0, (seed));
+    TEST_EQUAL(run.m_bannerChanges, 0, (seed));
     TEST_LESS_OR_EQUAL(run.m_maxSnapMeters, 10.0, (seed));
     TEST_LESS(run.m_maxOffRouteCount, 3, (seed));
     TEST(run.m_finished, (seed));

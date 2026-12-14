@@ -42,9 +42,37 @@ double constexpr kTurnLeadSeconds = 10;
 double constexpr kTurnLeadPedestrian[] = {30, 50};
 double constexpr kTurnLeadVehicle[] = {40, 250};
 // Going against the route: the course this far from the route's direction, this many positions in a row
-// (our choice: a U-turn, not a bend of the way or the noise of a course).
+// (our choice: a U-turn, not a bend of the way or the noise of a course), over this way at least: with a
+// position each second three of them are a step or two (as MapLibre Navigation asks the distance to grow,
+// OsmAnd a U-turn to last 10 s).
 double constexpr kWrongWayDegrees = 135;
 uint32_t constexpr kWrongWayPositions = 3;
+double constexpr kWrongWayMeters = 20;
+// Off the route for sure: positions not matching it for this long, at least this many (a position every 20 m
+// with the saving GPS), as COROS's alert (20 m for 10 s); while moving this far or clearly away (twice the
+// matching distance), as the phone counts only positions that moved, so that drift while standing is not
+// taken for leaving.
+double constexpr kOffRouteSeconds = 10;
+uint32_t constexpr kOffRoutePositions = 2;
+double constexpr kOffRouteMovedMeters = 10;
+// Positions less accurate than this tell nothing about being on the route or off it, as OsmAnd's 50 m for
+// routing and Ferrostar's accuracy limit.
+double constexpr kMaxOffRouteAccuracyMeters = 50;
+// Back on the route within this share of the matching distance, not at its edge, for this many positions in
+// a row: the banner does not flicker there (our choice between OsmAnd's 0.3 of its alert distance and none).
+double constexpr kBackOnRouteShare = 0.75;
+uint32_t constexpr kBackOnRoutePositions = 2;
+// The alert of being off the route again after a minute, then after pauses 2.5 times longer each, as OsmAnd's
+// voice; the pauses start anew only after a minute back on the route, so that a way along the route's edge
+// does not buzz at every step off it.
+double constexpr kOffRouteRepeatSeconds = 60;
+double constexpr kOffRouteRepeatFactor = 2.5;
+// The point to rejoin the route is not behind the way done by more than this, as OsmAnd rejoins a track; of
+// the points ahead, the nearest by its distance plus this share of the route it skips (our choice: 10 m more
+// to walk spares 100 m of the route skipped), so that the way back of an out-and-back or a later part of a
+// loop is not taken for the way ahead.
+double constexpr kRejoinLookBackMeters = 300;
+double constexpr kRejoinSkipWeight = 0.1;
 // Off the route but this near it, its nearest segment tells the way.
 double constexpr kWrongWayNearMeters = 50;
 // A course is taken from the GPS from this speed, from the positions after this way.
@@ -52,7 +80,8 @@ double constexpr kMinCourseSpeedMps = 0.7;
 double constexpr kCourseStepMeters = 10;
 // On foot the position is shown on the route only within the GPS's error, at most this far: a path beside
 // the route is a few meters away, the route's line must not hide a wrong turn onto it (our choice; the
-// phone does not snap walking at all). By bike and car within the route's matching threshold, as the phone.
+// phone moves a walker onto the route within its 20 m matching, Route::MatchLocationToRoute, keeping only the
+// walker's direction). By bike and car within the route's matching threshold, as the phone.
 double constexpr kWalkSnapMeters = 10;
 
 double Bearing(m2::PointD const & from, m2::PointD const & to)
@@ -153,6 +182,93 @@ double RouteFollower::GetDistanceToRoute(m2::PointD const & point, size_t * segm
     }
   }
   return nearest;
+}
+
+m2::PointD RouteFollower::GetRejoinPoint(m2::PointD const & point) const
+{
+  auto const & points = m_route->GetPoly().GetPoints();
+  double const passed = m_route->GetCurrentDistanceFromBeginMeters();
+  double along = 0;
+  double bestCost = std::numeric_limits<double>::max();
+  m2::PointD best = points.back();
+  for (size_t i = 1; i < points.size(); ++i)
+  {
+    double const length = mercator::DistanceOnEarth(points[i - 1], points[i]);
+    if (along + length >= passed - kRejoinLookBackMeters)
+    {
+      m2::PointD const closest = m2::ParametrizedSegment<m2::PointD>(points[i - 1], points[i]).ClosestPointTo(point);
+      double const skipped = std::max(0.0, along + mercator::DistanceOnEarth(points[i - 1], closest) - passed);
+      double const cost = mercator::DistanceOnEarth(point, closest) + kRejoinSkipWeight * skipped;
+      if (cost < bestCost)
+      {
+        bestCost = cost;
+        best = closest;
+      }
+    }
+    along += length;
+  }
+  return best;
+}
+
+void RouteFollower::UpdateOffRoute(location::GpsInfo const & info, m2::PointD const & position, State & state)
+{
+  double const now = info.m_timestamp;
+  if (info.m_horizontalAccuracy >= 0 && info.m_horizontalAccuracy <= kMaxOffRouteAccuracyMeters)
+  {
+    double const threshold = std::max(m_matchingThresholdMeters, info.m_horizontalAccuracy);
+    if (state.m_onRoute)
+    {
+      m_offRouteRun.reset();
+      if (m_offRouteConfirmed)
+      {
+        bool const near =
+            mercator::DistanceOnEarth(position, m_route->GetCurrentIter().m_pt) <= kBackOnRouteShare * threshold;
+        m_backOnRoutePositions = near ? m_backOnRoutePositions + 1 : 0;
+        if (m_backOnRoutePositions >= kBackOnRoutePositions)
+        {
+          m_offRouteConfirmed = false;
+          m_backOnRoutePositions = 0;
+          m_backOnRouteTime = now;
+          if (m_offRouteNoticeGiven)
+            state.m_notice = Notice::BackOnRoute;
+          m_offRouteNoticeGiven = false;
+        }
+      }
+    }
+    else
+    {
+      if (!m_offRouteRun)
+        m_offRouteRun = OffRouteRun{now, position, 0};
+      ++m_offRouteRun->m_positions;
+      bool const lasted =
+          now - m_offRouteRun->m_startTime >= kOffRouteSeconds && m_offRouteRun->m_positions >= kOffRoutePositions;
+      bool const moved = mercator::DistanceOnEarth(m_offRouteRun->m_startPoint, position) >= kOffRouteMovedMeters ||
+                         state.m_distanceToRouteMeters >= 2 * threshold;
+      m_backOnRoutePositions = 0;
+      if (!m_offRouteConfirmed && lasted && moved)
+      {
+        m_offRouteConfirmed = true;
+        if (!m_backOnRouteTime || now - *m_backOnRouteTime >= kOffRouteRepeatSeconds)
+        {
+          m_nextOffRouteNoticeTime = now;
+          m_offRouteRepeatSeconds = kOffRouteRepeatSeconds;
+        }
+      }
+    }
+  }
+  state.m_offRoute = m_offRouteConfirmed;
+  if (!m_offRouteConfirmed)
+    return;
+  state.m_rejoinPoint = GetRejoinPoint(position);
+  state.m_rejoinDistanceMeters = mercator::DistanceOnEarth(position, state.m_rejoinPoint);
+  state.m_rejoinBearing = Bearing(position, state.m_rejoinPoint);
+  if (now >= m_nextOffRouteNoticeTime)
+  {
+    state.m_notice = Notice::OffRoute;
+    m_offRouteNoticeGiven = true;
+    m_nextOffRouteNoticeTime = now + m_offRouteRepeatSeconds;
+    m_offRouteRepeatSeconds *= kOffRouteRepeatFactor;
+  }
 }
 
 RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
@@ -262,19 +378,36 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
       bool const against = AngleBetween(course, Bearing(points[*segment], points[*segment + 1])) > kWrongWayDegrees;
       m_wrongWayCount = against ? m_wrongWayCount + 1 : 0;
       if (!against)
+      {
         m_turnAroundGiven = false;
+        m_wrongWayStart.reset();
+      }
+      else if (!m_wrongWayStart)
+      {
+        m_wrongWayStart = position;
+      }
     }
   }
   else
   {
     m_wrongWayCount = 0;
     m_turnAroundGiven = false;
+    m_wrongWayStart.reset();
   }
-  state.m_wrongWay = m_wrongWayCount >= kWrongWayPositions;
+  state.m_wrongWay = m_wrongWayCount >= kWrongWayPositions && m_wrongWayStart &&
+                     mercator::DistanceOnEarth(*m_wrongWayStart, position) >= kWrongWayMeters;
 
-  // Off the route the next turn is one the user is not heading to.
-  if (state.m_onRoute)
-    state.m_notice = GetNotice(turn, state.m_distanceToTurnMeters, speedMps);
+  // Off the route the next turn is one the user is not heading to. Off it for sure, the alerts of it. Back on
+  // it, that is told; a turn's first notice, due since, waits for the next position, the turn's own does not.
+  UpdateOffRoute(info, position, state);
+  if (state.m_onRoute && !state.m_offRoute)
+  {
+    Notice const turnNotice = GetNotice(turn, state.m_distanceToTurnMeters, speedMps);
+    if (turnNotice == Notice::Approaching && state.m_notice == Notice::BackOnRoute)
+      m_approachingGiven = false;
+    else if (turnNotice != Notice::None)
+      state.m_notice = turnNotice;
+  }
   if (state.m_wrongWay && !m_turnAroundGiven)
   {
     m_turnAroundGiven = true;
@@ -292,6 +425,8 @@ std::string DebugPrint(RouteFollower::Notice notice)
   case RouteFollower::Notice::Approaching: return "Approaching";
   case RouteFollower::Notice::Turn: return "Turn";
   case RouteFollower::Notice::TurnAround: return "TurnAround";
+  case RouteFollower::Notice::OffRoute: return "OffRoute";
+  case RouteFollower::Notice::BackOnRoute: return "BackOnRoute";
   }
   UNREACHABLE();
 }

@@ -246,18 +246,21 @@ UNIT_TEST(RouteFollower_WrongWay)
   auto const route = MakeRoute();
   route->SetRoutingSettings(GetRoutingSettings(VehicleType::Pedestrian));
   RouteFollower follower(route, VehicleType::Pedestrian);
-  // North along the first stretch, then back south: told once, after three fixes going back.
+  // North along the first stretch, then back south: told once, after three fixes going back and 20 m of way
+  // back (the fixes are some 6.5 m apart: at the fifth one).
   for (double y : {0.2, 0.5, 0.8})
     TEST(!follower.Update(Moving(kStart + m2::PointD(0, kStep * y), 0)).m_wrongWay, ());
+  m2::PointD const back = kStart + m2::PointD(0, kStep * 0.7);
   std::vector<RouteFollower::Notice> notices;
   for (double y : {0.7, 0.6, 0.5, 0.4, 0.3})
   {
-    auto const state = follower.Update(Moving(kStart + m2::PointD(0, kStep * y), 180));
+    m2::PointD const point = kStart + m2::PointD(0, kStep * y);
+    auto const state = follower.Update(Moving(point, 180));
     notices.push_back(state.m_notice);
-    TEST_EQUAL(state.m_wrongWay, notices.size() >= 3, (y));
+    TEST_EQUAL(state.m_wrongWay, notices.size() >= 3 && mercator::DistanceOnEarth(back, point) >= 20, (y));
   }
   TEST_EQUAL(std::count(notices.begin(), notices.end(), RouteFollower::Notice::TurnAround), 1, (notices));
-  TEST_EQUAL(notices[2], RouteFollower::Notice::TurnAround, ());
+  TEST_EQUAL(notices[4], RouteFollower::Notice::TurnAround, ());
   // Turned around: right again.
   TEST(!follower.Update(Moving(kStart + m2::PointD(0, kStep * 0.35), 0)).m_wrongWay, ());
 
@@ -268,6 +271,23 @@ UNIT_TEST(RouteFollower_WrongWay)
   for (double y = 0.7; y > 0.05; y -= 0.2)
     wrongWay = still.Update(Gps(kStart + m2::PointD(0, kStep * y))).m_wrongWay;
   TEST(wrongWay, ());
+}
+
+UNIT_TEST(RouteFollower_StepsBackAreNotWrongWay)
+{
+  // With a position each second, a few steps back (to look at something) are not a way back.
+  auto const route = MakeRoute();
+  route->SetRoutingSettings(GetRoutingSettings(VehicleType::Pedestrian));
+  RouteFollower follower(route, VehicleType::Pedestrian);
+  for (double y : {0.2, 0.3, 0.4})
+    follower.Update(Moving(kStart + m2::PointD(0, kStep * y), 0));
+  double const stepY = kStep * 1.4 / mercator::DistanceOnEarth(kStart, kStart + m2::PointD(0, kStep));
+  for (int i = 1; i <= 6; ++i)
+  {
+    auto const state = follower.Update(Moving(kStart + m2::PointD(0, kStep * 0.4 - stepY * i), 180));
+    TEST(!state.m_wrongWay, (i));
+    TEST_NOT_EQUAL(state.m_notice, RouteFollower::Notice::TurnAround, (i));
+  }
 }
 
 UNIT_TEST(RouteFollower_SnapsWithinTheGpsError)

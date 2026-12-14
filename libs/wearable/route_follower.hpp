@@ -28,6 +28,10 @@ public:
     Turn,
     // Going along the route the wrong way ("Make a U-turn"), once each time.
     TurnAround,
+    // Off the route for sure: told when it is, then again after 60 s and longer pauses while it lasts.
+    OffRoute,
+    // Back on the route after being told off it.
+    BackOnRoute,
   };
 
   struct State
@@ -49,6 +53,14 @@ public:
     double m_completion = 0;
     // Off the route: how far it is, to get back to it.
     double m_distanceToRouteMeters = 0;
+    // Off the route for sure, not a position or two of GPS drift: for the "off the route" banner and
+    // alert and for rebuilding the route.
+    bool m_offRoute = false;
+    // While off the route: the nearest point of the route ahead of the way done, where to rejoin it, its
+    // distance and direction (degrees clockwise from the north).
+    m2::PointD m_rejoinPoint;
+    double m_rejoinDistanceMeters = 0;
+    double m_rejoinBearing = -1;
     Notice m_notice = Notice::None;
     // A stop of the route was just passed: the guidance goes on to the next one.
     bool m_stopReached = false;
@@ -78,6 +90,11 @@ private:
   double GetCourse(location::GpsInfo const & info, m2::PointD const & position);
   // To the nearest segment of the route, which `segment` gets when given.
   double GetDistanceToRoute(m2::PointD const & point, size_t * segment = nullptr) const;
+  // The point to rejoin the route: on it, ahead of the way done (a little behind allowed), the nearest one
+  // counting the route it would skip, not the way back of a loop.
+  m2::PointD GetRejoinPoint(m2::PointD const & point) const;
+  // Whether the user is off the route for sure, by the positions not matched so far; the notices of it.
+  void UpdateOffRoute(location::GpsInfo const & info, m2::PointD const & position, State & state);
 
   std::shared_ptr<routing::Route> m_route;
   routing::VehicleType m_type;
@@ -85,8 +102,27 @@ private:
   uint32_t m_offRouteCount = 0;
   State m_last;
 
-  // Positions in a row going against the route, and the last one a course was taken from.
+  // Since when and where the positions do not match the route, how many; whether that is told, when next.
+  struct OffRouteRun
+  {
+    double m_startTime = 0;
+    m2::PointD m_startPoint;
+    uint32_t m_positions = 0;
+  };
+  std::optional<OffRouteRun> m_offRouteRun;
+  bool m_offRouteConfirmed = false;
+  // Whether the alert of this time off the route was given; positions in a row back on the route; since when
+  // the user is back on it (the alerts go on by their pauses after short returns).
+  bool m_offRouteNoticeGiven = false;
+  uint32_t m_backOnRoutePositions = 0;
+  std::optional<double> m_backOnRouteTime;
+  double m_nextOffRouteNoticeTime = 0;
+  double m_offRouteRepeatSeconds = 0;
+
+  // Positions in a row going against the route, where the first of them was, and the last one a course was
+  // taken from.
   uint32_t m_wrongWayCount = 0;
+  std::optional<m2::PointD> m_wrongWayStart;
   bool m_turnAroundGiven = false;
   std::optional<m2::PointD> m_courseAnchor;
 
