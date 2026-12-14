@@ -354,4 +354,66 @@ NS_SWIFT_NAME(WatchWorkoutAnalysis)
 @property(nonatomic, readonly) NSArray<MWMWatchSplit *> * splits;
 @end
 
+/// What the pages of a workout show (wearable::Metric), in the core's order.
+typedef NS_ENUM(NSInteger, MWMWatchMetric) {
+  MWMWatchMetricElapsedTime,
+  MWMWatchMetricDistance,
+  MWMWatchMetricCurrentPace,
+  MWMWatchMetricAveragePace,
+  MWMWatchMetricCurrentSpeed,
+  MWMWatchMetricAverageSpeed,
+  MWMWatchMetricHeartRate,
+  MWMWatchMetricHeartRateZone,
+  MWMWatchMetricAscent,
+  MWMWatchMetricAltitude,
+  MWMWatchMetricEnergy,
+  MWMWatchMetricSteps,
+  MWMWatchMetricRemainingDistance,
+  MWMWatchMetricRemainingTime,
+  MWMWatchMetricArrival,
+  MWMWatchMetricClockTime,
+} NS_SWIFT_NAME(WatchMetric);
+
+/// The kinds of workout the pages are set for (wearable::WorkoutKind).
+typedef NS_ENUM(NSInteger, MWMWatchWorkoutKind) {
+  MWMWatchWorkoutKindWalk,
+  MWMWatchWorkoutKindHike,
+  MWMWatchWorkoutKindRide,
+  MWMWatchWorkoutKindDrive,
+} NS_SWIFT_NAME(WatchWorkoutKind);
+
+/// The climbing and descending of a workout's heights.
+NS_SWIFT_NAME(WatchClimbs)
+@interface MWMWatchClimbs : NSObject
+@property(nonatomic, readonly) double ascent;
+@property(nonatomic, readonly) double descent;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+/// The metric pages of a workout (wearable::workout_metrics): the presets by kind, the choices of a field,
+/// large type, the pages kept as text, and the live values the core computes. Pages are arrays of metrics
+/// (MWMWatchMetric as numbers).
+NS_SWIFT_NAME(WatchMetrics)
+@interface MWMWatchMetrics : NSObject
++ (NSArray<NSArray<NSNumber *> *> *)defaultPagesForKind:(MWMWatchWorkoutKind)kind
+                                             navigating:(BOOL)navigating NS_SWIFT_NAME(defaultPages(kind:navigating:));
++ (NSArray<NSNumber *> *)choicesForKind:(MWMWatchWorkoutKind)kind
+                             navigating:(BOOL)navigating NS_SWIFT_NAME(choices(kind:navigating:));
++ (NSArray<NSArray<NSNumber *> *> *)largeTypePages:(NSArray<NSArray<NSNumber *> *> *)pages NS_SWIFT_NAME(largeType(_:));
++ (NSString *)stringFromPages:(NSArray<NSArray<NSNumber *> *> *)pages NS_SWIFT_NAME(string(from:));
++ (nullable NSArray<NSArray<NSNumber *> *> *)pagesFromString:(NSString *)text
+                                                        kind:(MWMWatchWorkoutKind)kind
+                                                  navigating:(BOOL)navigating
+    NS_SWIFT_NAME(pages(from:kind:navigating:));
+/// Meters per second over the last half minute of the samples; nil before.
++ (nullable NSNumber *)currentSpeedWithTimes:(NSArray<NSNumber *> *)times
+                                   distances:(NSArray<NSNumber *> *)distances
+    NS_SWIFT_NAME(currentSpeed(times:distances:));
+/// The heart rate's zone, 1 to 5; 0 below the first or without a maximum.
++ (NSInteger)zoneOfHeartRate:(double)heartRate
+                maxHeartRate:(double)maxHeartRate NS_SWIFT_NAME(zone(heartRate:maxHeartRate:));
+/// From the heights (NaN where unknown), changes under 5 m being noise; nil without two heights.
++ (nullable MWMWatchClimbs *)climbsWithAltitudes:(NSArray<NSNumber *> *)altitudes NS_SWIFT_NAME(climbs(altitudes:));
+@end
+
 NS_ASSUME_NONNULL_END

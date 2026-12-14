@@ -11,6 +11,7 @@
 #include "wearable/route_generator.hpp"
 #include "wearable/workout_analysis.hpp"
 #include "wearable/workout_energy.hpp"
+#include "wearable/workout_metrics.hpp"
 #include "wearable/workout_route.hpp"
 
 #include "routing/position_accumulator.hpp"
@@ -895,6 +896,116 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
     _wayMeters = ways;
   }
   return self;
+}
+
+@end
+
+namespace
+{
+NSArray<NSArray<NSNumber *> *> * ToNumbers(wearable::MetricPages const & pages)
+{
+  NSMutableArray<NSArray<NSNumber *> *> * result = [NSMutableArray arrayWithCapacity:pages.size()];
+  for (auto const & page : pages)
+  {
+    NSMutableArray<NSNumber *> * fields = [NSMutableArray arrayWithCapacity:page.size()];
+    for (auto const metric : page)
+      [fields addObject:@(static_cast<NSInteger>(metric))];
+    [result addObject:fields];
+  }
+  return result;
+}
+
+wearable::MetricPages FromNumbers(NSArray<NSArray<NSNumber *> *> * numbers)
+{
+  wearable::MetricPages pages;
+  for (NSArray<NSNumber *> * fields in numbers)
+  {
+    auto & page = pages.emplace_back();
+    for (NSNumber * field in fields)
+      page.push_back(static_cast<wearable::Metric>(field.integerValue));
+  }
+  return pages;
+}
+
+wearable::WorkoutKind ToKind(MWMWatchWorkoutKind kind)
+{
+  return static_cast<wearable::WorkoutKind>(kind);
+}
+}  // namespace
+
+@implementation MWMWatchClimbs
+
+- (instancetype)initWithClimbs:(wearable::workout_metrics::Climbs const &)climbs
+{
+  self = [super init];
+  if (self)
+  {
+    _ascent = climbs.m_ascent;
+    _descent = climbs.m_descent;
+  }
+  return self;
+}
+
+@end
+
+@implementation MWMWatchMetrics
+
++ (NSArray<NSArray<NSNumber *> *> *)defaultPagesForKind:(MWMWatchWorkoutKind)kind navigating:(BOOL)navigating
+{
+  return ToNumbers(wearable::workout_metrics::GetDefaultPages(ToKind(kind), navigating));
+}
+
++ (NSArray<NSNumber *> *)choicesForKind:(MWMWatchWorkoutKind)kind navigating:(BOOL)navigating
+{
+  return ToNumbers({wearable::workout_metrics::GetChoices(ToKind(kind), navigating)}).firstObject;
+}
+
++ (NSArray<NSArray<NSNumber *> *> *)largeTypePages:(NSArray<NSArray<NSNumber *> *> *)pages
+{
+  return ToNumbers(wearable::workout_metrics::ToLargeType(FromNumbers(pages)));
+}
+
++ (NSString *)stringFromPages:(NSArray<NSArray<NSNumber *> *> *)pages
+{
+  return @(wearable::workout_metrics::ToString(FromNumbers(pages)).c_str());
+}
+
++ (NSArray<NSArray<NSNumber *> *> *)pagesFromString:(NSString *)text
+                                               kind:(MWMWatchWorkoutKind)kind
+                                         navigating:(BOOL)navigating
+{
+  auto const pages = wearable::workout_metrics::FromString(text.UTF8String, ToKind(kind), navigating);
+  return pages ? ToNumbers(*pages) : nil;
+}
+
++ (NSNumber *)currentSpeedWithTimes:(NSArray<NSNumber *> *)times distances:(NSArray<NSNumber *> *)distances
+{
+  std::vector<wearable::WorkoutPoint> points;
+  NSUInteger const count = std::min(times.count, distances.count);
+  points.reserve(count);
+  for (NSUInteger i = 0; i < count; ++i)
+    points.push_back({times[i].doubleValue, distances[i].doubleValue, {}, {}});
+  auto const speed = wearable::workout_metrics::GetCurrentSpeed(points);
+  return speed ? @(*speed) : nil;
+}
+
++ (NSInteger)zoneOfHeartRate:(double)heartRate maxHeartRate:(double)maxHeartRate
+{
+  return static_cast<NSInteger>(wearable::workout_metrics::GetZone(heartRate, maxHeartRate).value_or(0));
+}
+
++ (MWMWatchClimbs *)climbsWithAltitudes:(NSArray<NSNumber *> *)altitudes
+{
+  std::vector<wearable::WorkoutPoint> points;
+  points.reserve(altitudes.count);
+  for (NSNumber * altitude in altitudes)
+  {
+    auto & point = points.emplace_back();
+    if (!std::isnan(altitude.doubleValue))
+      point.m_altitude = altitude.doubleValue;
+  }
+  auto const climbs = wearable::workout_metrics::GetClimbs(points);
+  return climbs ? [[MWMWatchClimbs alloc] initWithClimbs:*climbs] : nil;
 }
 
 @end

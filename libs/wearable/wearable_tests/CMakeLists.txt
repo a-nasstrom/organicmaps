@@ -19,6 +19,7 @@ set(SRC
   user_layer_tests.cpp
   wearable_framework_tests.cpp
   workout_analysis_tests.cpp
+  workout_metrics_tests.cpp
   workout_energy_tests.cpp
   workout_route_tests.cpp
 )

@@ -1,0 +1,87 @@
+#pragma once
+
+#include "wearable/workout_analysis.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace wearable
+{
+// What the pages of a workout show, as the Workout app's metrics and the sports watches' data fields.
+enum class Metric : uint8_t
+{
+  ElapsedTime,
+  Distance,
+  CurrentPace,
+  AveragePace,
+  CurrentSpeed,
+  AverageSpeed,
+  HeartRate,
+  HeartRateZone,
+  Ascent,
+  Altitude,
+  Energy,
+  Steps,
+  RemainingDistance,
+  RemainingTime,
+  Arrival,
+  ClockTime,
+  Count
+};
+
+std::string DebugPrint(Metric metric);
+
+// The kinds of workout the pages are set for. The platforms tell it from the way of travel: on foot along a
+// trail or a track, or with the outdoors style, it is a hike.
+enum class WorkoutKind : uint8_t
+{
+  Walk,
+  Hike,
+  Ride,
+  Drive,
+  Count
+};
+
+using MetricPage = std::vector<Metric>;
+using MetricPages = std::vector<MetricPage>;
+
+namespace workout_metrics
+{
+// As the Workout app's metrics: four to a page, the first the largest; two in large type.
+size_t constexpr kFieldsPerPage = 4;
+size_t constexpr kLargeFieldsPerPage = 2;
+// The current pace is over this last stretch of time, as the sports watches smooth the GPS (our choice).
+double constexpr kCurrentWindowSeconds = 30;
+
+// The pages a kind of workout starts with; navigating, a page of what is left of the route comes second.
+MetricPages GetDefaultPages(WorkoutKind kind, bool navigating);
+// Whether the metric tells something for the kind: pace on foot, speed on wheels, the route's only while
+// navigating, steps not in a car.
+bool IsAvailable(Metric metric, WorkoutKind kind, bool navigating);
+// What a field may become, in the catalog's order.
+std::vector<Metric> GetChoices(WorkoutKind kind, bool navigating);
+// The same fields, fewer to a page.
+MetricPages ToLargeType(MetricPages const & pages);
+// The pages the user set, kept as text ("0,1,2,3;8,9"); none for broken text or a metric not available.
+std::string ToString(MetricPages const & pages);
+std::optional<MetricPages> FromString(std::string const & text, WorkoutKind kind, bool navigating);
+
+// Meters per second over the last kCurrentWindowSeconds; none until the workout is that long or standing.
+std::optional<double> GetCurrentSpeed(std::vector<WorkoutPoint> const & points);
+// The zone of the heart rate, 1 to 5 (workout_analysis::kZoneBounds); none below the first.
+std::optional<size_t> GetZone(double heartRate, double maxHeartRate);
+
+struct Climbs
+{
+  double m_ascent = 0;
+  double m_descent = 0;
+};
+
+// The climbing and descending of the heights, changes under workout_analysis::kClimbThreshold being noise,
+// as the phone counts them; none without two heights.
+std::optional<Climbs> GetClimbs(std::vector<WorkoutPoint> const & points);
+}  // namespace workout_metrics
+}  // namespace wearable

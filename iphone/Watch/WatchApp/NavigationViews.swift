@@ -1031,45 +1031,78 @@ struct ElevationView: View {
   }
 }
 
-/// The navigation as a workout, as the watch's workouts show one: time, heart rate, distance, speed, steps
-/// and energy, with what is left of the route and the position on its elevation chart.
+/// The workout's metrics, as the Workout app shows them: vertical pages of four fields in large type (two with
+/// the large font setting), set by the kind of workout (wearable::workout_metrics) and changed by holding a
+/// field; navigating, a page of what is left of the route and its elevation chart; the controls last.
 struct NavigationStatsScreen: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
   @EnvironmentObject private var workout: WorkoutSession
+  @EnvironmentObject private var model: MapModel
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+  @State private var changing: MetricToChange?
+  /// Grows when the user changes a field: the kept pages are read again.
+  @State private var changes = 0
+  /// The page shown, kept across the screen's updates each second.
+  @State private var page = 0
+
+  private static let elevationPage = 100
+  private static let controlsPage = 101
+
+  private var kind: WatchWorkoutKind { navigator.workoutKind(outdoors: model.isOutdoors) }
+  private var isNavigating: Bool { navigator.phase == .navigating }
+
+  /// The pages kept for the kind and whether navigating, or its defaults.
+  private var pages: [[WatchMetric]] {
+    _ = changes
+    let kept = UserDefaults.standard.string(forKey: MetricPagesKey.key(kind: kind, navigating: isNavigating))
+      .flatMap { WatchMetrics.pages(from: $0, kind: kind, navigating: isNavigating) }
+    let numbers = kept ?? WatchMetrics.defaultPages(kind: kind, navigating: isNavigating)
+    return (model.largeFont ? WatchMetrics.largeType(numbers) : numbers)
+      .map { $0.compactMap { WatchMetric(rawValue: $0.intValue) } }
+  }
 
   var body: some View {
-    List {
-      if let start = navigator.startTime {
-        Section {
-          // Each second while the wrist is up, each minute with it down.
-          TimelineView(.periodic(from: start, by: isLuminanceReduced ? 60 : 1)) { context in
-            metrics(elapsed: context.date.timeIntervalSince(start))
+    TabView(selection: $page) {
+      ForEach(Array(pages.enumerated()), id: \.offset) { index, page in
+        // Each second while the wrist is up, each minute with it down.
+        TimelineView(.periodic(from: navigator.startTime ?? .now, by: isLuminanceReduced ? 60 : 1)) { context in
+          MetricPageView(values: page.map { value(of: $0, now: context.date) }, isLarge: model.largeFont) { field in
+            changing = MetricToChange(metric: page[field])
           }
         }
+        .tag(index)
       }
-      if navigator.phase == .navigating, let details = navigator.details {
-        Section {
-          RemainingView(details: details)
-            .listRowBackground(Color.clear)
-        }
-      }
-      if navigator.phase == .navigating, let elevation = navigator.elevation {
-        Section {
+      if isNavigating, let elevation = navigator.elevation {
+        ScrollView {
           ElevationView(elevation: elevation, mark: navigator.passedMeters,
                         type: navigator.destination?.type ?? .pedestrian)
         }
+        .tag(Self.elevationPage)
       }
-      // At the end of the screen, as the Workout app keeps its controls off the metrics.
+      // Last, as the Workout app keeps its controls off the metrics.
       if !isLuminanceReduced {
-        Section {
-          NavigationControls()
-            .listRowBackground(Color.clear)
+        ScrollView {
+          VStack(spacing: 8) {
+            NavigationControls()
+            healthAccess
+            Text(L("watch_metrics_hint"))
+              .font(.footnote)
+              .foregroundStyle(.secondary)
+              .frame(maxWidth: .infinity, alignment: .leading)
+          }
         }
+        .tag(Self.controlsPage)
       }
     }
+    .tabViewStyle(.verticalPage)
     .navigationTitle(navigator.destination?.name ?? L("watch_workout"))
+    .sheet(item: $changing) { change in
+      MetricChoices(choices: choices(replacing: change.metric)) { metric in
+        replace(change.metric, with: metric)
+        changing = nil
+      }
+    }
     .onChange(of: navigator.activity == nil) { _, ended in
       if ended {
         app.path.removeAll { $0 == .navigationStats }
@@ -1077,58 +1110,206 @@ struct NavigationStatsScreen: View {
     }
   }
 
-  private func metrics(elapsed: TimeInterval) -> some View {
-    let distance = navigator.traveledDistance
-    let metrics = workout.metrics
-    return VStack(alignment: .leading, spacing: 6) {
-      Text(isLuminanceReduced ? Duration.seconds(elapsed).formattedForRoute
-        : Duration.seconds(elapsed).formatted(.time(pattern: elapsed >= 3600 ? .hourMinuteSecond : .minuteSecond)))
-        .font(.system(.title2, design: .rounded).monospacedDigit().weight(.semibold))
-        .foregroundStyle(.yellow)
-        .accessibilityLabel(L("watch_elapsed_time"))
-      Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
-        GridRow {
-          value(L("watch_heart_rate"), "heart.fill", metrics.heartRate.map(workout.color(ofHeartRate:)) ?? .red,
-                metrics.heartRate.map { "\(Int($0.rounded()))" } ?? "–")
-          value(L("placepage_distance"), "point.topleft.down.to.point.bottomright.curvepath", .green,
-                WatchDistance(value: distance, unit: .meters).formatted)
+  /// Not measured: asked again while the system can ask, else where the access is changed.
+  @ViewBuilder private var healthAccess: some View {
+    if !workout.isMeasuring {
+      if workout.canAskHealth {
+        Button(action: workout.askHealth) {
+          MarqueeLabel(L("watch_health_allow"), systemImage: "heart.fill")
         }
-        GridRow {
-          value(L("watch_average_speed"), "speedometer", .cyan,
-                elapsed > 0 ? Measurement.speed(distance / elapsed) : "–")
-          value(L("watch_steps"), "shoeprints.fill", .orange, metrics.steps.map { $0.formatted() } ?? "–")
-        }
-        GridRow {
-          value(L("watch_active_energy"), "flame.fill", .pink, navigator.energyKcal.map(Measurement.energy) ?? "–")
-          Color.clear.frame(height: 0)
-        }
-      }
-      // Not measured: asked again while the system can ask, else where the access is changed.
-      if !workout.isMeasuring {
-        if workout.canAskHealth {
-          Button(action: workout.askHealth) {
-            MarqueeLabel(L("watch_health_allow"), systemImage: "heart.fill")
-          }
-          .tint(.red)
-        } else {
-          Text(L("watch_health_hint"))
-            .font(.system(size: 11))
-            .foregroundStyle(.secondary)
-        }
+        .tint(.red)
+      } else {
+        Text(L("watch_health_hint"))
+          .font(.system(size: 11))
+          .foregroundStyle(.secondary)
       }
     }
   }
 
-  private func value(_ title: String, _ image: String, _ color: Color, _ text: String) -> some View {
-    VStack(alignment: .leading, spacing: 0) {
-      MarqueeLabel(title, systemImage: image)
-        .font(.system(size: 11))
-        .foregroundStyle(color)
-      Text(text)
-        .font(.system(.body, design: .rounded).monospacedDigit())
+  /// What a field may become: the catalog's for the kind, without what the pages already show.
+  private func choices(replacing metric: WatchMetric) -> [WatchMetric] {
+    let shown = Set(pages.joined())
+    return WatchMetrics.choices(kind: kind, navigating: isNavigating)
+      .compactMap { WatchMetric(rawValue: $0.intValue) }
+      .filter { $0 == metric || !shown.contains($0) }
+  }
+
+  /// The field changed in the kept pages, whichever type size shows them.
+  private func replace(_ old: WatchMetric, with new: WatchMetric) {
+    let key = MetricPagesKey.key(kind: kind, navigating: isNavigating)
+    var numbers = UserDefaults.standard.string(forKey: key)
+      .flatMap { WatchMetrics.pages(from: $0, kind: kind, navigating: isNavigating) }
+      ?? WatchMetrics.defaultPages(kind: kind, navigating: isNavigating)
+    numbers = numbers.map { $0.map { $0.intValue == old.rawValue ? NSNumber(value: new.rawValue) : $0 } }
+    UserDefaults.standard.set(WatchMetrics.string(from: numbers), forKey: key)
+    changes += 1
+  }
+
+  private func value(of metric: WatchMetric, now: Date) -> MetricValue {
+    let elapsed = navigator.startTime.map { max(now.timeIntervalSince($0), 0) } ?? 0
+    let distance = navigator.traveledDistance
+    let details = navigator.details
+    let metrics = workout.metrics
+    switch metric {
+    case .elapsedTime:
+      return MetricValue(metric.title, "stopwatch", .yellow, isLuminanceReduced
+        ? Duration.seconds(elapsed).formattedForRoute
+        : Duration.seconds(elapsed).formatted(.time(pattern: elapsed >= 3600 ? .hourMinuteSecond : .minuteSecond)))
+    case .distance:
+      return MetricValue(metric.title, "point.topleft.down.to.point.bottomright.curvepath", .green,
+                         WatchDistance(value: distance, unit: .meters).formatted)
+    case .currentPace:
+      return MetricValue(metric.title, "timer", .cyan, navigator.currentSpeed.flatMap {
+        WorkoutSummaryScreen.pace(distance: $0 * 60, duration: 60)
+      } ?? "–")
+    case .averagePace:
+      return MetricValue(metric.title, "timer", .cyan,
+                         WorkoutSummaryScreen.pace(distance: distance, duration: elapsed) ?? "–")
+    case .currentSpeed:
+      return MetricValue(metric.title, "speedometer", .cyan, navigator.currentSpeed.map(Measurement.speed) ?? "–")
+    case .averageSpeed:
+      return MetricValue(metric.title, "speedometer", .cyan,
+                         elapsed > 0 ? Measurement.speed(distance / elapsed) : "–")
+    case .heartRate:
+      return MetricValue(metric.title, "heart.fill", metrics.heartRate.map(workout.color(ofHeartRate:)) ?? .red,
+                         metrics.heartRate.map { "\(Int($0.rounded()))" } ?? "–")
+    case .heartRateZone:
+      let zone = metrics.heartRate.flatMap { rate in
+        workout.maxHeartRate.map { WatchMetrics.zone(heartRate: rate, maxHeartRate: $0) }
+      } ?? 0
+      return MetricValue(metric.title, "heart.circle", metrics.heartRate.map(workout.color(ofHeartRate:)) ?? .red,
+                         zone > 0 ? "Z\(zone)" : "–")
+    case .ascent:
+      return MetricValue(metric.title, "arrow.up.right", .orange,
+                         navigator.climbs.map { Measurement.altitude($0.ascent) } ?? "–")
+    case .altitude:
+      return MetricValue(metric.title, "mountain.2.fill", .orange,
+                         navigator.currentAltitude.map { Measurement.altitude(Int($0.rounded())) } ?? "–")
+    case .energy:
+      return MetricValue(metric.title, "flame.fill", .pink, navigator.energyKcal.map(Measurement.energy) ?? "–")
+    case .steps:
+      return MetricValue(metric.title, "shoeprints.fill", .orange, metrics.steps.map { $0.formatted() } ?? "–")
+    case .remainingDistance:
+      return MetricValue(metric.title, "flag.checkered", .white,
+                         details?.remainingDistance?.formatted ?? "–")
+    case .remainingTime:
+      return MetricValue(metric.title, "hourglass", .white,
+                         details?.remainingTimeSeconds.map { Duration.seconds($0).formattedForRoute } ?? "–")
+    case .arrival:
+      return MetricValue(metric.title, "clock", .white, details?.remainingTimeSeconds.map {
+        now.addingTimeInterval(TimeInterval($0)).formatted(date: .omitted, time: .shortened)
+      } ?? "–")
+    case .clockTime:
+      return MetricValue(metric.title, "clock", .white, now.formatted(date: .omitted, time: .shortened))
+    @unknown default:
+      return MetricValue("", "questionmark", .white, "–")
     }
-    .lineLimit(1)
-    .minimumScaleFactor(0.6)
+  }
+}
+
+/// Where the kept pages of each kind of workout are.
+private enum MetricPagesKey {
+  static func key(kind: WatchWorkoutKind, navigating: Bool) -> String {
+    "WatchMetricPages.\(kind.rawValue).\(navigating ? 1 : 0)"
+  }
+}
+
+/// A field to change, held by the user.
+private struct MetricToChange: Identifiable {
+  let metric: WatchMetric
+  var id: Int { metric.rawValue }
+}
+
+/// A field's title, its sign and color, and its value as shown.
+struct MetricValue {
+  let title: String
+  let image: String
+  let color: Color
+  let text: String
+
+  init(_ title: String, _ image: String, _ color: Color, _ text: String) {
+    self.title = title
+    self.image = image
+    self.color = color
+    self.text = text
+  }
+}
+
+/// A page of fields, one under the other as the Workout app's: the first the largest, its value in the
+/// field's color; holding a field changes it.
+private struct MetricPageView: View {
+  let values: [MetricValue]
+  let isLarge: Bool
+  let onHold: (Int) -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: isLarge ? 6 : 2) {
+      ForEach(Array(values.enumerated()), id: \.offset) { index, value in
+        VStack(alignment: .leading, spacing: 0) {
+          Label(value.title, systemImage: value.image)
+            .font(.system(size: isLarge ? 14 : 12))
+            .foregroundStyle(value.color)
+          Text(value.text)
+            .font(.system(size: size(of: index), weight: .semibold, design: .rounded).monospacedDigit())
+            .foregroundStyle(index == 0 ? value.color : .white)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .onLongPressGesture { onHold(index) }
+      }
+      Spacer(minLength: 0)
+    }
+  }
+
+  private func size(of index: Int) -> CGFloat {
+    if isLarge {
+      return 44
+    }
+    return index == 0 ? 36 : 26
+  }
+}
+
+/// The metrics a field may show, as a list to pick from.
+private struct MetricChoices: View {
+  let choices: [WatchMetric]
+  let onPick: (WatchMetric) -> Void
+
+  var body: some View {
+    List(choices, id: \.rawValue) { metric in
+      Button {
+        onPick(metric)
+      } label: {
+        MarqueeText(text: metric.title)
+      }
+    }
+    .navigationTitle(L("watch_show_here"))
+  }
+}
+
+extension WatchMetric {
+  /// As the field is titled on the pages and in the choices.
+  var title: String {
+    switch self {
+    case .elapsedTime: L("watch_elapsed_time")
+    case .distance: L("placepage_distance")
+    case .currentPace: L("watch_pace")
+    case .averagePace: L("watch_average_pace")
+    case .currentSpeed: L("watch_speed")
+    case .averageSpeed: L("watch_average_speed")
+    case .heartRate: L("watch_heart_rate")
+    case .heartRateZone: L("watch_heart_rate_zone")
+    case .ascent: L("elevation_profile_ascent")
+    case .altitude: L("watch_elevation")
+    case .energy: L("watch_active_energy")
+    case .steps: L("watch_steps")
+    case .remainingDistance: L("watch_distance_left")
+    case .remainingTime: L("watch_time_left")
+    case .arrival: L("watch_arrival")
+    case .clockTime: L("watch_time_now")
+    @unknown default: ""
+    }
   }
 }
 

@@ -27,6 +27,9 @@ the Wikipedia texts of `descriptions`. Never on `map` or `drape`.
   equations (Keytel et al. 2005 by the heart rate, ACSM for walking and running, the Compendium of
   Physical Activities for cycling).
 - `workout_route.*`: which positions make a workout's way, for its route in Health and its distance.
+- `workout_metrics.*`: the metric pages of a workout: the fields, their presets by kind of workout, the
+  choices of a field, large type, the pages kept as text, and the live current speed, heart rate zone and
+  climbing.
 - `elevation_profile.*`: the elevation chart of a route or a trail with its ascent and descent, and how hard
   it is in five grades: a hike by the U.S. National Park Service's hiking difficulty rating, a ride by
   British Cycling Grading.

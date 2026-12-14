@@ -35,6 +35,8 @@ set(SRC
   workout_route.hpp
   workout_analysis.cpp
   workout_analysis.hpp
+  workout_metrics.cpp
+  workout_metrics.hpp
   # TODO: move the geometry part of relation tracks out of map (docs/WEARABLES.md, seam 9).
   ${OMIM_ROOT}/libs/map/relation_track.cpp
   ${OMIM_ROOT}/libs/map/relation_track.hpp

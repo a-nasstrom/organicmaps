@@ -24,7 +24,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Wrong way](#wrong-way), [Position on the route](#position-on-the-route),
 [Off the route](#off-the-route), [Rerouting](#rerouting), [Approach to the start](#approach-to-the-start), [Tracks and trails](#tracks-and-trails), [Back to start](#back-to-start),
 [Compass button and map orientation](#compass-button-and-map-orientation), [Smooth movement](#smooth-movement),
-[Always On](#always-on), [Ready to go](#ready-to-go), [Hands-free shortcuts](#hands-free-shortcuts),
+[Always On](#always-on), [Ready to go](#ready-to-go), [Hands-free shortcuts](#hands-free-shortcuts), [Metric pages](#metric-pages),
 [Map marks](#map-marks),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
@@ -639,6 +639,58 @@ each screen of the table; on an Ultra, the Action button's settings list the app
 press starts the recording, the next marks a heart at the position. The simulator has neither (not checked).
 
 History: step 4 of the plan.
+
+## Metric pages
+
+What the user sees: a tap on the workout's panel at the bottom of the map opens its metrics as the Workout
+app shows them: vertical pages (the crown or a swipe), four fields each one under the other, the first the
+largest in its color; with the "Large font" setting, two fields to a page and larger. The pages depend on the
+workout:
+
+| Kind | First page | Second page |
+|---|---|---|
+| Walk | time, distance, pace, heart rate | heart rate zone, average pace, steps, energy |
+| Hike | time, distance, ascent, heart rate | altitude, average pace, heart rate zone, energy |
+| Ride | time, distance, speed, heart rate | average speed, ascent, heart rate zone, energy |
+| Drive | time, distance, speed, time now | — |
+
+Navigating, a page of the route comes second: distance left, time left, arrival, ascent (average speed in a
+car). Then the elevation chart of the route, and last the controls (Stop, back to start) with the Health
+access and "Hold a field to change it.": holding a field lists what it may show instead ("Show here"), what
+the pages already show left out; the choice is kept for that kind of workout, navigating or not.
+
+Rules:
+- A hike: on foot (or by public transport, walked) along a trail or a track, or with the outdoors style;
+  else a walk. The presets are our choice after the Workout app (time, distance, pace, heart rate first) and
+  the hiking watches (ascent and altitude).
+- Pace on foot, speed on wheels; steps not in a car; the route's fields only while navigating.
+- The current pace and speed are over the last 30 s of the samples (our choice, as the sports watches smooth
+  the GPS); none before.
+- The climbing is the heights' changes beyond 5 m (workout_analysis::kClimbThreshold, as the phone counts it),
+  from the GPS heights when good, else the route's elevation at the position; the summary uses the same.
+- The heart rate zone is 1–5 by the share of the maximum heart rate (Edwards' zones, as the summary's).
+- The pages update each second, each minute with the wrist down.
+
+Core: `workout_metrics.*` (`Metric`, `WorkoutKind`, `GetDefaultPages`, `IsAvailable`, `GetChoices`,
+`ToLargeType`, `ToString`, `FromString`, `GetCurrentSpeed`, `GetZone`, `GetClimbs`).
+
+watchOS: `MWMWatchMetrics`, `MWMWatchClimbs` (`MWMWatchRouter`); `NavigationStatsScreen`, `MetricPageView`,
+`MetricChoices`, `WatchMetric.title` (`NavigationViews.swift`); `Navigator.workoutKind`, `currentSpeed`,
+`currentAltitude`, `climbs` (updated with each sample); `WorkoutSummary.climbs` by the core; strings
+`watch_pace`, `watch_heart_rate_zone`, `watch_distance_left`, `watch_time_left`, `watch_arrival`,
+`watch_time_now`, `watch_show_here`, `watch_metrics_hint`.
+
+Wear OS: the same catalog and presets through JNI; pages in a vertical pager (Compose `VerticalPager`),
+the rotary input turning them.
+
+Tests: `workout_metrics_tests.cpp` (the presets of every kind, the choices, large type, the kept pages and
+broken ones, the current speed over the window, the zones, the climbing over noise).
+
+Regression checks: record a walk (`simctl location start --speed=1.4`), open the metrics: time, distance,
+pace near 12 min/km, heart rate; the second page; hold a field, pick another, it stays; the controls last.
+Large font: two fields a page (not checked in the simulator).
+
+History: step 5 of the plan.
 
 ## Map marks
 

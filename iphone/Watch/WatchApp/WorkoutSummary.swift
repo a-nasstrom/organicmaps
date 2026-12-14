@@ -54,19 +54,8 @@ struct WorkoutSummary: Codable, Identifiable {
   /// The climbing and descending along the recorded heights, as the phone counts them: changes under 5 m
   /// are noise.
   static func climbs(of samples: [WorkoutSample]) -> (ascent: Int, descent: Int)? {
-    let altitudes = samples.compactMap(\.altitude)
-    guard var reference = altitudes.first, altitudes.count > 1 else { return nil }
-    let threshold = 5.0
-    var ascent = 0.0, descent = 0.0
-    for altitude in altitudes.dropFirst() where abs(altitude - reference) > threshold {
-      if altitude > reference {
-        ascent += altitude - reference
-      } else {
-        descent += reference - altitude
-      }
-      reference = altitude
-    }
-    return (Int(ascent.rounded()), Int(descent.rounded()))
+    WatchMetrics.climbs(altitudes: samples.map { NSNumber(value: $0.altitude ?? .nan) })
+      .map { (Int($0.ascent.rounded()), Int($0.descent.rounded())) }
   }
 
   /// The zones, the way up and down, the lowest and highest points, the splits of the unit and the fastest

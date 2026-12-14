@@ -687,6 +687,35 @@ final class Navigator: ObservableObject {
 
   /// A point for the summary's charts: the heights of the GPS when it measures them well, otherwise of the
   /// route's elevation chart at the position.
+  /// Live values of the workout for its metric pages, from the samples as they come.
+  private(set) var currentSpeed: Double?
+  private(set) var currentAltitude: Double?
+  private(set) var climbs: (ascent: Int, descent: Int)?
+
+  /// The pages' kind of workout: on foot along a trail or a track, or with the outdoors style, a hike.
+  func workoutKind(outdoors: Bool) -> WatchWorkoutKind {
+    switch activity?.type ?? destination?.type ?? .pedestrian {
+    case .bicycle: .ride
+    case .car: .drive
+    default: isFollowingTrack || outdoors ? .hike : .walk
+    }
+  }
+
+  private var liveSamplesCount = 0
+
+  private func updateLiveValues() {
+    let samples = recorder.samples
+    // A sample every few seconds: the values change with them only.
+    guard samples.count != liveSamplesCount else { return }
+    liveSamplesCount = samples.count
+    // The last half minute and a little: the core needs a sample at least that long ago.
+    let recent = samples.suffix(20)
+    currentSpeed = WatchMetrics.currentSpeed(times: recent.map { NSNumber(value: $0.time) },
+                                             distances: recent.map { NSNumber(value: $0.distance) })?.doubleValue
+    currentAltitude = samples.last?.altitude
+    climbs = WorkoutSummary.climbs(of: samples)
+  }
+
   private func record(_ location: CLLocation?, force: Bool = false) {
     let maxVerticalAccuracy = 20.0
     let altitude: Double? = if let location, location.verticalAccuracy > 0,
@@ -698,6 +727,7 @@ final class Navigator: ObservableObject {
     recorder.add(WorkoutSample(time: Date.now.timeIntervalSince(startDate), distance: traveledDistance,
                                altitude: altitude, heartRate: workout.metrics.heartRate),
                  at: location?.coordinate, force: force)
+    updateLiveValues()
   }
 
   private func routeAltitude(at distance: Double) -> Double? {
