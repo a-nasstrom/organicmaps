@@ -449,6 +449,18 @@
 /* Apple Watch app: the tap when a stop of the route or its finish is reached. */
 "watch_tap_arrival" = "ຮອດຈຸດແວະ ຫຼື ປາຍທາງ";
 
+/* Apple Watch app: the title of the short note shown before the system asks for location access. */
+"watch_location_access_title" = "ຕຳແໜ່ງຂອງທ່ານ";
+
+/* Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. */
+"watch_location_access_text" = "ສຳລັບຕຳແໜ່ງຂອງທ່ານໃນແຜນທີ່, ເສັ້ນທາງຈາກບ່ອນນັ້ນ ແລະ ການນຳທາງ; ມັນຢູ່ໃນໂມງເທົ່ານັ້ນ. ຕໍ່ໄປໂມງຈະຖາມ: ອະນຸຍາດໃນຂະນະໃຊ້ແອັບ.";
+
+/* Apple Watch app: the title of the short note shown before the system asks for Motion and Fitness access, as the system names it. */
+"watch_motion_access_title" = "ການເຄື່ອນໄຫວ ແລະ ຟິດເນສ";
+
+/* Apple Watch app: the short note before the system asks for Motion and Fitness access: what it is for and what comes next. */
+"watch_motion_access_text" = "ໂມງຮູ້ເມື່ອທ່ານພັກ ແລະ ຢຸດ GPS ແບບລະອຽດຊົ່ວຄາວເພື່ອປະຢັດແບັດເຕີຣີ. ຕໍ່ໄປໂມງຈະຖາມ.";
+
 /* Apple Watch app: a switch in the route overview: whether the workout is measured from the user's start, the way to the route's start included. */
 "watch_approach_in_workout" = "ທາງໄປຈຸດເລີ່ມໃນການອອກກຳລັງ";
 

@@ -449,6 +449,18 @@
 /* Apple Watch app: the tap when a stop of the route or its finish is reached. */
 "watch_tap_arrival" = "الوصول إلى توقف أو النهاية";
 
+/* Apple Watch app: the title of the short note shown before the system asks for location access. */
+"watch_location_access_title" = "موقعك";
+
+/* Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. */
+"watch_location_access_text" = "لمكانك على الخريطة والمسارات منه والملاحة؛ يبقى على الساعة. ستسألك الساعة بعد ذلك: اسمح به أثناء استخدام التطبيق.";
+
+/* Apple Watch app: the title of the short note shown before the system asks for Motion and Fitness access, as the system names it. */
+"watch_motion_access_title" = "الحركة واللياقة";
+
+/* Apple Watch app: the short note before the system asks for Motion and Fitness access: what it is for and what comes next. */
+"watch_motion_access_text" = "تلاحظ الساعة متى تستريح وتوقف GPS الدقيق مؤقتًا لتوفير البطارية. ستسأل الساعة بعد ذلك.";
+
 /* Apple Watch app: a switch in the route overview: whether the workout is measured from the user's start, the way to the route's start included. */
 "watch_approach_in_workout" = "الطريق إلى البداية ضمن التمرين";
 

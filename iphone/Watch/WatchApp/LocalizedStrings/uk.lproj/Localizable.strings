@@ -449,6 +449,18 @@
 /* Apple Watch app: the tap when a stop of the route or its finish is reached. */
 "watch_tap_arrival" = "Зупинка або фініш";
 
+/* Apple Watch app: the title of the short note shown before the system asks for location access. */
+"watch_location_access_title" = "Ваше місцезнаходження";
+
+/* Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. */
+"watch_location_access_text" = "Для вашої точки на мапі, маршрутів від неї та навігації; воно залишається на годиннику. Далі спитає годинник: дозвольте під час використання застосунку.";
+
+/* Apple Watch app: the title of the short note shown before the system asks for Motion and Fitness access, as the system names it. */
+"watch_motion_access_title" = "Рух і фітнес";
+
+/* Apple Watch app: the short note before the system asks for Motion and Fitness access: what it is for and what comes next. */
+"watch_motion_access_text" = "Годинник помічає, коли ви відпочиваєте, і призупиняє точний GPS, щоб берегти заряд. Далі спитає годинник.";
+
 /* Apple Watch app: a switch in the route overview: whether the workout is measured from the user's start, the way to the route's start included. */
 "watch_approach_in_workout" = "Підхід у тренуванні";
 

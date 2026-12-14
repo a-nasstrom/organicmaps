@@ -449,6 +449,18 @@
 /* Apple Watch app: the tap when a stop of the route or its finish is reached. */
 "watch_tap_arrival" = "Στάση ή τέλος";
 
+/* Apple Watch app: the title of the short note shown before the system asks for location access. */
+"watch_location_access_title" = "Η τοποθεσία σας";
+
+/* Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. */
+"watch_location_access_text" = "Για τη θέση σας στον χάρτη, διαδρομές από εκεί και πλοήγηση· μένει στο ρολόι. Στη συνέχεια θα ρωτήσει το ρολόι: επιτρέψτε την κατά τη χρήση της εφαρμογής.";
+
+/* Apple Watch app: the title of the short note shown before the system asks for Motion and Fitness access, as the system names it. */
+"watch_motion_access_title" = "Κίνηση και φυσική κατάσταση";
+
+/* Apple Watch app: the short note before the system asks for Motion and Fitness access: what it is for and what comes next. */
+"watch_motion_access_text" = "Το ρολόι καταλαβαίνει πότε ξεκουράζεστε και σταματά προσωρινά το ακριβές GPS για εξοικονόμηση μπαταρίας. Στη συνέχεια θα ρωτήσει το ρολόι.";
+
 /* Apple Watch app: a switch in the route overview: whether the workout is measured from the user's start, the way to the route's start included. */
 "watch_approach_in_workout" = "Η προσέγγιση στην προπόνηση";
 
