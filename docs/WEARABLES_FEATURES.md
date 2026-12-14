@@ -282,21 +282,30 @@ History: step 2 of the plan.
 ## Tracks and trails
 
 What the user sees: a track or a trail is followed like a route: from its nearer end (or the tapped
-point of a trail, in its direction or reversed), with a straight approach from the user, turn hints where
-it bends, its heights.
+point of a trail, in its direction or reversed), with the way to it from the user, turn hints where it
+bends, its heights.
 
-Rules: as the phone's `routing::TrackRouter`; uncertain fixes (accuracy above the matching threshold) do
-not move along a track, as `RoutingSession`; no rerouting along tracks.
+Rules:
+- As the phone's `routing::TrackRouter`; uncertain fixes (accuracy above the matching threshold) do not move
+  along a track, as `RoutingSession`; no rerouting along tracks (off it, the arrow to the point ahead, see
+  [Off the route](#off-the-route)).
+- The way to the track's first point: farther than 60 m, a route by the map's roads and paths, as OsmAnd
+  rejoins a track by a route beyond 60 m (a straight line crossed rails, rivers and buildings); nearer, or
+  without maps or a route found, straight as the phone's. Public transport walks to it.
 
-Core: `RouteBuilder::BuildTrack`, `BuildTrailRoute`, `FindTrails`, `BuildTrail`.
+Core: `RouteBuilder::BuildTrack` (`WithRoadApproach`), `BuildTrailRoute`, `FindTrails`, `BuildTrail`.
 
 watchOS: `Navigator.follow(track:...)`, trail previews in `MapScreen`.
 
 Wear OS: the same core calls.
 
-Tests: `RouteFollower_Track`, `trails_tests.cpp`.
+Tests: `RouteFollower_Track`, `trails_tests.cpp`, `route_builder_tests.cpp`: `RouteBuilder_TrackApproachRealMap`
+(straight without maps and within 60 m; by the roads from 800 m: 48 points, the longest leg 118 m).
 
-History: 0c7e1b7, 53347c8.
+Regression checks: in Klagenfurt (46.62128, 14.28600) a long tap on the trail "Wanderweg 34" to the west and
+its start: the way to it along the streets, not across the railway.
+
+History: road approach after step 2, 0c7e1b7, 53347c8.
 
 ## Back to start
 
@@ -419,5 +428,15 @@ detours to the side, to test guidance over whole routes.
 Core: `libs/wearable/wearable_tests/gps_simulator.*` (`Simulate`, `GpsSimulation`, `Detour`).
 
 Tests: `guidance_simulation_tests.cpp`; the real map walk with `OMIM_ROUTE_MAP=<path to an .mwm>`.
+
+On the watch simulator, the same drift through `wearable_gps_simulator` (built with the tests): it prints
+the waypoints for `simctl`, e.g. in zsh
+
+```
+P=$(build/wearable_gps_simulator --noise 15 --seed 3 --step 5 46.62150,14.28780 46.62148,14.28840)
+xcrun simctl location <device> start --speed=1.4 --interval=1 ${=P}
+```
+
+(`--detour FROM,LENGTH,OFFSET` adds a detour; dropouts do not apply: simctl moves between the points).
 
 History: ceba0be.

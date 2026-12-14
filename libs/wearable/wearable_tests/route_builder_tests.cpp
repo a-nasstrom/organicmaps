@@ -72,6 +72,67 @@ UNIT_TEST(RouteBuilder_TransitRealMap)
 }
 
 // Not a test: what a walk over the Kreuzbergl in Klagenfurt goes along, on the map given by OMIM_ROUTE_MAP.
+// The way to a track: by the map's roads and paths from afar, not straight across the rails; straight nearby
+// or without maps, as the phone's.
+UNIT_TEST(RouteBuilder_TrackApproachRealMap)
+{
+  m2::PointD const start = mercator::FromLatLon(46.62128, 14.28600);
+  kml::TrackGeometry const track = {{mercator::FromLatLon(46.6285, 14.2860), geometry::kDefaultAltitudeMeters},
+                                    {mercator::FromLatLon(46.6300, 14.2875), geometry::kDefaultAltitudeMeters}};
+  m2::PointD const entry = track.front().GetPoint();
+  double const straight = mercator::DistanceOnEarth(start, entry);
+  // The points of the route up to the track's first one.
+  auto const approachOf = [&](routing::Route const & route)
+  {
+    std::vector<m2::PointD> approach;
+    for (auto const & point : route.GetPoly().GetPoints())
+    {
+      approach.push_back(point);
+      if (point.EqualDxDy(entry, mercator::kPointEqualityEps))
+        break;
+    }
+    return approach;
+  };
+  auto const longestLeg = [](std::vector<m2::PointD> const & points)
+  {
+    double longest = 0;
+    for (size_t i = 1; i < points.size(); ++i)
+      longest = std::max(longest, mercator::DistanceOnEarth(points[i - 1], points[i]));
+    return longest;
+  };
+
+  WearableFramework framework({});
+  RouteBuilder builder(framework.GetDataSource());
+  std::shared_ptr<routing::Route> route;
+  // Without maps: straight.
+  TEST_EQUAL(builder.BuildTrack(routing::VehicleType::Pedestrian, start, track, route),
+             routing::RouterResultCode::NoError, ());
+  TEST_ALMOST_EQUAL_ABS(longestLeg(approachOf(*route)), straight, 1.0, ());
+
+  char const * path = std::getenv("OMIM_ROUTE_MAP");
+  if (!path)
+    return;
+  TEST(framework.RegisterMap(path), ());
+  std::string name = path;
+  base::GetNameFromFullPath(name);
+  base::GetNameWithoutExt(name);
+  builder.SetCountries({name});
+  TEST_EQUAL(builder.BuildTrack(routing::VehicleType::Pedestrian, start, track, route),
+             routing::RouterResultCode::NoError, ());
+  auto const approach = approachOf(*route);
+  LOG(LINFO, ("Straight", straight, "by the roads", approach.size(), "points, longest leg", longestLeg(approach)));
+  TEST_GREATER(approach.size(), 3, ());
+  TEST_LESS(longestLeg(approach), 0.8 * straight, ());
+  // Then the track as it is.
+  TEST(route->GetPoly().GetPoints().back().EqualDxDy(track.back().GetPoint(), mercator::kPointEqualityEps), ());
+
+  // Within 60 m: straight.
+  m2::PointD const near = mercator::FromLatLon(46.62815, 14.2860);
+  TEST_EQUAL(builder.BuildTrack(routing::VehicleType::Pedestrian, near, track, route),
+             routing::RouterResultCode::NoError, ());
+  TEST_ALMOST_EQUAL_ABS(longestLeg(approachOf(*route)), mercator::DistanceOnEarth(near, entry), 1.0, ());
+}
+
 UNIT_TEST(RouteBuilder_CompositionRealMap)
 {
   char const * path = std::getenv("OMIM_ROUTE_MAP");

@@ -196,6 +196,35 @@ std::vector<kml::TrackGeometry> RouteBuilder::BuildTrail(FeatureID const & relat
   return lines;
 }
 
+kml::TrackGeometry RouteBuilder::WithRoadApproach(VehicleType type, m2::PointD const & start,
+                                                  kml::TrackGeometry const & track)
+{
+  // Farther than this from the track, the way to it goes by the map's roads and paths, as OsmAnd rejoins a track
+  // by a route beyond 60 m: a straight line crosses rails, rivers and buildings. Nearer, straight as the phone.
+  double constexpr kRoadApproachMeters = 60;
+  m2::PointD const entry = track.front().GetPoint();
+  if (m_countries.empty() || mercator::DistanceOnEarth(start, entry) <= kRoadApproachMeters)
+    return track;
+  std::shared_ptr<Route> approach;
+  // Public transport is not taken to a track: it is walked to.
+  VehicleType const approachType = type == VehicleType::Transit ? VehicleType::Pedestrian : type;
+  if (Build(approachType, start, entry, approach) != RouterResultCode::NoError || !approach)
+    return track;
+  kml::TrackGeometry way;
+  approach->ForEachPoint([&](geometry::PointWithAltitude const & point)
+  {
+    geometry::Altitude const altitude =
+        point.GetAltitude() == geometry::kInvalidAltitude ? track.front().GetAltitude() : point.GetAltitude();
+    if (way.empty() || !way.back().GetPoint().EqualDxDy(point.GetPoint(), mercator::kPointEqualityEps))
+      way.emplace_back(point.GetPoint(), altitude);
+  });
+  // The route ends at the track's first point, which the track gives.
+  if (!way.empty() && way.back().GetPoint().EqualDxDy(entry, mercator::kPointEqualityEps))
+    way.pop_back();
+  way.insert(way.end(), track.begin(), track.end());
+  return way;
+}
+
 RouterResultCode RouteBuilder::BuildTrack(VehicleType type, m2::PointD const & start, kml::TrackGeometry const & track,
                                           std::shared_ptr<Route> & route)
 {
@@ -203,7 +232,7 @@ RouterResultCode RouteBuilder::BuildTrack(VehicleType type, m2::PointD const & s
   if (track.size() < 2)
     return RouterResultCode::RouteNotFound;
   auto data = std::make_shared<TrackFollowingData>();
-  data->m_points = track;
+  data->m_points = WithRoadApproach(type, start, track);
   TrackRouter router(type, std::move(data));
 
   m_delegate.Reset();

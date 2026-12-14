@@ -80,8 +80,9 @@ public:
   // be read.
   std::vector<kml::TrackGeometry> BuildTrail(FeatureID const & relation);
 
-  // A route along the track from its first point, with a straight approach from the start, turn hints
-  // where the track bends and its heights; as the phone follows tracks (routing::TrackRouter).
+  // A route along the track from its first point, with turn hints where the track bends and its heights; as
+  // the phone follows tracks (routing::TrackRouter). The way from the start to the track: by the map's roads
+  // and paths when farther than 60 m and a route is found there, else straight as the phone's.
   routing::RouterResultCode BuildTrack(routing::VehicleType type, m2::PointD const & start,
                                        kml::TrackGeometry const & track, std::shared_ptr<routing::Route> & route);
   // A route along the trail, as the phone follows a selected one: from the entry (a tap on the trail) on
@@ -103,6 +104,10 @@ public:
 
 private:
   void LoadCountries();
+  // The track with the way to its first point by the map's roads and paths ahead of it, when the start is far
+  // from it and such a route is found; the track as it is otherwise.
+  kml::TrackGeometry WithRoadApproach(routing::VehicleType type, m2::PointD const & start,
+                                      kml::TrackGeometry const & track);
   std::unique_ptr<routing::IndexRouter> MakeRouter(routing::VehicleType type);
 
   DataSource & m_dataSource;

@@ -26,3 +26,7 @@ set(SRC
 omim_add_test(${PROJECT_NAME} ${SRC})
 
 target_link_libraries(${PROJECT_NAME} PRIVATE wearable)
+
+# Positions with the GPS's drift for the watch simulator (simctl location), by the tests' simulation.
+omim_add_executable(wearable_gps_simulator gps_simulator.cpp gps_simulator_tool.cpp)
+target_link_libraries(wearable_gps_simulator PRIVATE wearable)

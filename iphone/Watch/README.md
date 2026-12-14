@@ -68,7 +68,7 @@ It runs without the phone once maps are on the watch.
     them, as on the phone. A reached stop is told by a tap and "Stop reached" for a few seconds. A tap on the map
     picks what is nearer to the finger: a trail under it rather than a label beside it.
     A track opens with its shape, length and distance, and is followed from its nearer end (the other
-    way by the overview's reverse button). While navigating, the map comes back to the position 10 s
+    way by the overview's reverse button); from afar the way to it goes by the roads. While navigating, the map comes back to the position 10 s
     after it is moved, and at once with the wrist down. The menu lists the items used on the way
     first; deleting a list is asked first. The position button is a compass needle showing the
     north by the compass, whichever way the map is turned: a tap goes back to the position, then turns the map along the compass and back
