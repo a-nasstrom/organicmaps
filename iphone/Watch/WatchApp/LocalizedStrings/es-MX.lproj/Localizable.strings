@@ -446,6 +446,30 @@
 /* Apple Watch app: what the Action button of Apple Watch Ultra does during a workout: saves the current position to My Places. */
 "watch_mark_place" = "Marcar este lugar";
 
+/* Apple Watch app: a workout metric: the current pace, minutes per kilometer or mile over the last half minute. */
+"watch_pace" = "Ritmo";
+
+/* Apple Watch app: a workout metric: the zone 1 to 5 the heart rate is in now. */
+"watch_heart_rate_zone" = "Zona de frecuencia cardiaca";
+
+/* Apple Watch app: a workout metric while navigating: the distance left to the finish. */
+"watch_distance_left" = "Distancia restante";
+
+/* Apple Watch app: a workout metric while navigating: the time left to the finish. */
+"watch_time_left" = "Tiempo restante";
+
+/* Apple Watch app: a workout metric while navigating: the time of day of the arrival at the finish. */
+"watch_arrival" = "Llegada";
+
+/* Apple Watch app: a workout metric: the time of day now. */
+"watch_time_now" = "Hora actual";
+
+/* Apple Watch app: the title of the list of metrics to show in a field the user held. */
+"watch_show_here" = "Mostrar aquí";
+
+/* Apple Watch app: under the workout controls: how to change what a field of the metric pages shows. */
+"watch_metrics_hint" = "Mantén presionado un campo para cambiarlo.";
+
 /* Apple Watch app: a switch in the route overview: whether the workout is measured from the user's start, the way to the route's start included. */
 "watch_approach_in_workout" = "La aproximación en el entrenamiento";
 
