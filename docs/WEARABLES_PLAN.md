@@ -67,11 +67,10 @@ map marks. No code change; each spec points at its tests.
 
 - **User:** before the start, whether the maps of the whole route are on the watch (and which are
   missing, with Download); the edge of the downloaded maps drawn on the map; permissions explained
-  before the system asks; a short legend of the taps (approaching, left, right, turn around, stop
-  reached, off route) in the settings.
+  before the system asks. (A legend of the taps was built and dropped: the user found it needless.)
 - **Core:** the parts of a route or track outside the registered maps; the outline of the downloaded
   maps for the user layer.
-- **watchOS:** the checks on the route overview, the legend screen, the explanation screens.
+- **watchOS:** the checks on the route overview, the explanation screens.
 - **Tests:** a route across a map edge, a track partly off the maps.
 
 ### Step 4. Hands-free shortcuts
@@ -214,6 +213,6 @@ gets its formula's source before it is built, and our own choices are marked.
 | 2 | done: off the route for sure (10 s, moved, accuracy gate, hysteresis), alerts with pauses, the point ahead to rejoin with an arrow, the rebuild from it, 20 m for "turn around"; after a study of the navigators' code. Not done: fewer taps at bends of tracks (the phone's `TrackRouter`, shared code) |
 | — | done after step 2: `wearable_gps_simulator`, drifting positions for the watch simulator; the approach to a far start (route from a chosen start, a track, a trail) apart from the route, guided first, the workout from the route's start by default; Health access asked again or where to allow it; the position and the map's turn gliding on a bright screen |
 | — | done after step 2: frames moved by the compositor (8 frames instead of 110 on a walk), the gliding return to the position, the compass's beam at a standing dot, Always On without the map (the next turn and the minutes left, drawn each second near a turn, else every 10 s) |
-| 3 | done: the edge of the maps on the watch at every zoom, the maps a route needs (the phone's AbsentRegionsFinder) with Download All and the route built when they arrive, the maps a track leaves in the overview, the legend of the taps, notes before the location and motion requests as before Health |
+| 3 | done: the edge of the maps on the watch at every zoom, the maps a route needs (the phone's AbsentRegionsFinder) with Download All and the route built when they arrive, the maps a track leaves in the overview, notes before the location and motion requests as before Health |
 | 4–17 | planned |
 | 18 | later: workout analysis, after the whole plan |

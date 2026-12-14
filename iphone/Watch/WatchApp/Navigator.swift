@@ -916,7 +916,7 @@ final class Navigator: ObservableObject {
     UserDefaults.standard.object(forKey: turnHapticsKey) as? Bool ?? true
   }
 
-  /// The taps on the wrist, the same in the guidance and in the settings' legend of them.
+  /// The taps on the wrist by their meaning.
   enum Tap {
     static let approaching = WKHapticType.click
     static let left = WKHapticType.navigationLeftTurn
