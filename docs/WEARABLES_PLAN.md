@@ -103,13 +103,24 @@ map marks. No code change; each spec points at its tests.
   ordered along it, with distance, time by the route's speed, ascent from the profile.
 - **Tests:** a synthetic route with points beside it and beyond the corridor; on a real map.
 
-### Step 7. Climbs
+### Step 7. Personal time on the route
 
-- **User:** the climbs of the route on its profile, colored by grade; during a climb what is left of
-  it (distance, height, mean grade) and how many are left; a tap at a climb's start. Part of Ahead.
-- **Core:** climb segmentation of the elevation profile (thresholds documented, as Garmin's ClimbPro
-  categories), the current climb from the route position.
-- **Tests:** profiles with one climb, rolling hills, a descent, noise.
+In place of the climbs, dropped at the user's choice (see Progress). From the study of Garmin's published
+features: their arrival times are their weak point (Up Ahead by the average speed so far, PacePro too fast
+uphill), and people differ more than the formulas do (one trail walked in 1.9 to 5.6 h; komoot about 26%
+too long on hikes, a personal model without bias: Medicina 2025).
+
+- **User:** the time to the finish, to each place in Ahead and after a reroute that fits the user's own
+  pace on the way's grades, better as the walk or ride goes on and kept for the next one; no new screen.
+- **Core:** the route's time as the sum over its stretches of length / (k · v(grade)): v by Tobler's
+  hiking function on foot (Campbell et al. 2019's curves if their coefficients are obtained) and the
+  router's speeds by bicycle; the grades from the terrain smoothed over 50–200 m, never from imported GPX
+  heights; k learned from the moving time against the predicted one (stops left out), per grade band as
+  ClimbPro's speed-by-grade table but for the whole route, drawn to one k while data is scarce, kept per
+  kind of activity. Our choices are documented as such.
+- **Tests:** a synthetic walker faster or slower than the model, uphill only, with stops; k converging and
+  kept; the times of Ahead and the finish consistent; a real route against a recorded walk.
+- **Then:** steps 9 (finish after sunset) and 14 (battery in sight) use this time.
 
 ### Step 8. Voice instructions
 
@@ -219,6 +230,6 @@ gets its formula's source before it is built, and our own choices are marked.
 | 4 | done: Double Tap on the main action of each screen (watchOS 11), the Action button of the Ultra starts a recording (walk, ride, drive) and marks a place during any workout; the Control Center control moved to step 13 (it needs the widget extension) |
 | 5 | done: vertical metric pages of four fields (two in large type) with presets for walk, hike, ride and drive and a page of the route while navigating, a field changed by holding it, the current pace, live climbing and the heart rate zone in the core. Not done: a run preset (no running workout yet); the values are formatted by the platforms' formatters, not in the core |
 | 6 | done: what lies ahead on the route (water, toilets, shelters, huts, viewpoints, peaks within 80 m, the marks, the stops, the finish) with the distance, time and climbing to each; a page of the most important that fits each watch without scrolling, the whole list behind its title; a tap and a banner 100 m before each. Also: the compass's beam under the arrow while moving |
-| 7 | dropped at the user's choice: climbs shaded on the chart, marked on the map and listed in Ahead added nothing the chart's grade colors and the terrain do not show, and crowded Ahead on rolling ground (tried in 689a40c, removed). Kept from it: a tap on the navigating chart tells its point, a row of Ahead shows its place on the map, the menu says "Cancel route" before the start |
+| 7 | planned: personal time on the route. Before it, climbs were tried and dropped at the user's choice: shaded on the chart, marked on the map and listed in Ahead they added nothing the chart's grade colors and the terrain do not show, and crowded Ahead on rolling ground (689a40c, removed). Kept from them: a tap on the navigating chart tells its point, a row of Ahead shows its place on the map, the menu says "Cancel route" before the start |
 | 8–17 | planned |
 | 18 | later: workout analysis, after the whole plan |
