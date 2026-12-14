@@ -317,6 +317,7 @@ struct MapScreen: View {
                         heartColor: workout.metrics.heartRate.map(workout.color(ofHeartRate:)) ?? .red)
         }
         .buttonStyle(.plain)
+        .mainAction(app.path.isEmpty)
       } else {
         Spacer()
       }
@@ -327,6 +328,7 @@ struct MapScreen: View {
         WorkoutPanel()
       }
       .buttonStyle(.plain)
+      .mainAction(app.path.isEmpty)
     case .idle where app.isShowingPhoneRoute:
       PhoneRouteButtons()
     case .idle:
@@ -360,6 +362,18 @@ struct MapScreen: View {
       }
     }
     .accessibilityLabel(L(model.usesCompass ? "watch_compass" : "p2p_your_location"))
+    // Double Tap: back to the position when the bottom bar has no action of its own.
+    .mainAction(app.path.isEmpty && !hasBottomAction)
+  }
+
+  /// The bottom bar's button takes Double Tap: a place's route, a start, the workout's metrics.
+  private var hasBottomAction: Bool {
+    switch navigator.phase {
+    case .preview, .navigating: true
+    case .building: false
+    case .idle: app.selection != nil || app.trailPreview != nil || app.wayPreview != nil || navigator.activity != nil
+      || app.isShowingPhoneRoute
+    }
   }
 
   /// Of the route on the watch, or of the phone's navigation.

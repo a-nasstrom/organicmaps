@@ -596,6 +596,8 @@ final class Navigator: ObservableObject {
     traveledMeters = 0
     workoutRoute = WatchWorkoutRoute(type: type)
     recorder = WorkoutRecorder()
+    // The Action button of Apple Watch Ultra marks a place during any workout of the app.
+    RecordWorkoutIntent.offerMarkingPlaces()
     if !waitsForRoute {
       record(lastLocation, force: true)
     }

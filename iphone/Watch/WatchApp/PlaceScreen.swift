@@ -576,6 +576,7 @@ struct PlaceButtons: View {
             .foregroundStyle(.blue)
         }
         .accessibilityLabel(L("p2p_to_here"))
+        .mainAction(app.path.isEmpty)
       }
     }
   }

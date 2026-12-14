@@ -24,7 +24,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Wrong way](#wrong-way), [Position on the route](#position-on-the-route),
 [Off the route](#off-the-route), [Rerouting](#rerouting), [Approach to the start](#approach-to-the-start), [Tracks and trails](#tracks-and-trails), [Back to start](#back-to-start),
 [Compass button and map orientation](#compass-button-and-map-orientation), [Smooth movement](#smooth-movement),
-[Always On](#always-on), [Ready to go](#ready-to-go),
+[Always On](#always-on), [Ready to go](#ready-to-go), [Hands-free shortcuts](#hands-free-shortcuts),
 [Map marks](#map-marks),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
@@ -591,6 +591,54 @@ first start (checked with the note forced in code, "Not now"; the system's reque
 the motion note on a device only (the simulator has no motion data).
 
 History: step 3 of the plan.
+
+## Hands-free shortcuts
+
+What the user sees:
+- Double Tap (thumb and index finger; Series 9, Ultra 2 and later, watchOS 11) does the screen's main action:
+
+  | Screen | Main action |
+  |---|---|
+  | The map, nothing selected | back to the position (then the compass's turns, as the button) |
+  | A place's card | route to it |
+  | A route built (bottom bar) | start |
+  | The route's overview | start |
+  | A trail, a way walked, the phone's route | start along it |
+  | Navigating, recording | open the workout's metrics |
+  | Lists, the metrics, the summary | the system's: scroll |
+
+- The Action button of Apple Watch Ultra (Settings → Action Button → Workout → Organic Maps, with Walking,
+  Cycling or Driving): a press starts a recording, as the menu's "Record Track", the map at the position;
+  during any workout of the app (a navigation or a recording) a press saves the position to My Places,
+  named by its time, with a tap.
+
+Rules:
+- One main action at a time (Apple: one per scene): the map's buttons take it only with no screen over the
+  map, the position button only when the bottom bar has none.
+- The Action button's intents are in the watch app itself, not an extension (Apple's Action button article);
+  the start opens the app (`openAppWhenRun`); the in-workout press is donated at each workout's start
+  (`donate(result: .result(actionButtonIntent:))`), only the last one counts.
+- Pausing a workout (Action and side buttons together) is not offered: the app's workouts have no pause yet
+  (step 11).
+
+Core: none. Wear OS maps the same table to its buttons (a hardware button's long press for the recording,
+the stem's press for the main action where the watch allows it).
+
+watchOS: `WatchIntents.swift` (`WatchWorkoutStyle`, `RecordWorkoutIntent: StartWorkoutIntent`,
+`MarkPlaceIntent`, `View.mainAction`), `AppModel.shared`, `startRecording`, `markPlace`,
+`Navigator.beginActivity` (the donation), the `.mainAction` of `MapScreen.locationButton`, `PlaceButtons`,
+`RoutePreview`, `RouteOverviewScreen`, `WayPreviewButtons`, `TrailPreviewButtons`, `PhoneRouteButtons`,
+the bottom bar's metrics buttons; strings `watch_workout_walk`, `watch_workout_drive`, `watch_mark_place`
+(cycling: `button_layer_cycling`).
+
+Tests: none in the core; the built app's `Metadata.appintents` lists `RecordWorkoutIntent` with the
+StartWorkout system protocol and `MarkPlaceIntent`.
+
+Regression checks: the menu's "Record Track" still starts and stops a recording. On a device: Double Tap on
+each screen of the table; on an Ultra, the Action button's settings list the app with its three kinds, a
+press starts the recording, the next marks a heart at the position. The simulator has neither (not checked).
+
+History: step 4 of the plan.
 
 ## Map marks
 

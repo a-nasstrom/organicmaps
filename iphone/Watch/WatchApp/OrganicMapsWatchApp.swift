@@ -7,7 +7,7 @@ import WatchKit
 @main
 struct OrganicMapsWatchApp: App {
   @WKApplicationDelegateAdaptor private var delegate: WatchAppDelegate
-  @StateObject private var app = AppModel()
+  @StateObject private var app = AppModel.shared
 
   var body: some Scene {
     WindowGroup {
@@ -104,6 +104,9 @@ enum Screen: Hashable {
 /// Connects the phone link, the stored data and the map.
 @MainActor
 final class AppModel: ObservableObject {
+  /// The one model, also for the Action button's intents (WatchIntents.swift), which run in the app.
+  static let shared = AppModel()
+
   let map = MapModel()
   let phone = PhoneLink()
   let library = WatchLibrary()
@@ -222,7 +225,23 @@ final class AppModel: ObservableObject {
 
   private var subscriptions = Set<AnyCancellable>()
 
-  init() {
+  /// A recording, as the menu's "Record Track": the map at the position.
+  func startRecording(type: WatchRouteType) {
+    path.removeAll()
+    navigator.startWorkout(type: type)
+    map.showMyPosition()
+  }
+
+  /// The position saved to My Places, named by its time: a waypoint of the way (the Action button during a
+  /// workout).
+  func markPlace() {
+    guard let location = map.myLocation else { return }
+    library.save(name: Date.now.formatted(date: .abbreviated, time: .shortened),
+                 latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
+    WKInterfaceDevice.current().play(.click)
+  }
+
+  private init() {
     phone.onMapReceived = { [weak self] url, id in
       guard let self else { return }
       map.installMap(from: url, id: id) { [weak self] in

@@ -283,9 +283,7 @@ struct StartWorkoutScreen: View {
   var body: some View {
     List {
       RouteTypeButtons { type in
-        app.path.removeAll()
-        navigator.startWorkout(type: type)
-        app.map.showMyPosition()
+        app.startRecording(type: type)
       }
       .listRowBackground(Color.clear)
       Text(L("watch_start_workout_hint"))
@@ -400,6 +398,7 @@ struct RoutePreview: View {
     .tint(type.isNavigable ? .green : .gray)
     .disabled(!type.isNavigable)
     .accessibilityLabel(L("p2p_start"))
+    .mainAction(app.path.isEmpty && type.isNavigable)
   }
 }
 
@@ -548,6 +547,7 @@ struct RouteOverviewScreen: View {
           }
           .foregroundStyle(.black)
           .listRowBackground(Capsule().fill(.green))
+          .mainAction()
         }
       }
       Section {
@@ -1364,6 +1364,7 @@ struct WayPreviewButtons: View {
         Image(systemName: type.systemImage)
       }
       .tint(.green)
+      .mainAction(app.path.isEmpty)
     }
   }
 }
@@ -1386,6 +1387,7 @@ struct TrailPreviewButtons: View {
         Image(systemName: trail.kind.routeType == .bicycle ? "bicycle" : "figure.walk")
       }
       .tint(.green)
+      .mainAction(app.path.isEmpty)
     }
   }
 }
@@ -1410,6 +1412,7 @@ struct PhoneRouteButtons: View {
     }
     .tint(.green)
     .accessibilityLabel(L("p2p_start"))
+    .mainAction(app.path.isEmpty)
   }
 }
 

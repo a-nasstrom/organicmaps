@@ -148,7 +148,9 @@ map marks. No code change; each spec points at its tests.
 
 - **User:** start from the watch face; during navigation the next turn, the arrival or what is left;
   a widget relevant near the start of a saved route.
-- **watchOS:** a WidgetKit extension, relevance (watchOS 10/11, POI categories in 26).
+- **watchOS:** a WidgetKit extension, relevance (watchOS 10/11, POI categories in 26); in it also the
+  Control Center control moved here from step 4 ("Record Track", "Back to start"): watch controls need the
+  same extension.
 - **Wear OS:** a Tile and complications.
 
 ### Step 14. Battery in sight
@@ -214,5 +216,6 @@ gets its formula's source before it is built, and our own choices are marked.
 | — | done after step 2: `wearable_gps_simulator`, drifting positions for the watch simulator; the approach to a far start (route from a chosen start, a track, a trail) apart from the route, guided first, the workout from the route's start by default; Health access asked again or where to allow it; the position and the map's turn gliding on a bright screen |
 | — | done after step 2: frames moved by the compositor (8 frames instead of 110 on a walk), the gliding return to the position, the compass's beam at a standing dot, Always On without the map (the next turn and the minutes left, drawn each second near a turn, else every 10 s) |
 | 3 | done: the edge of the maps on the watch at every zoom, the maps a route needs (the phone's AbsentRegionsFinder) with Download All and the route built when they arrive, the maps a track leaves in the overview, notes before the location and motion requests as before Health |
-| 4–17 | planned |
+| 4 | done: Double Tap on the main action of each screen (watchOS 11), the Action button of the Ultra starts a recording (walk, ride, drive) and marks a place during any workout; the Control Center control moved to step 13 (it needs the widget extension) |
+| 5–17 | planned |
 | 18 | later: workout analysis, after the whole plan |
