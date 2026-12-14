@@ -113,6 +113,10 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) NSInteger ascentMeters;
 /// 1 (easy) … 5, as the trails' difficulty for its way of travel.
 @property(nonatomic, readonly) NSInteger grade;
+/// Where it lies from the start: degrees clockwise from the north, towards the middle of its way.
+@property(nonatomic, readonly) double bearing;
+/// Its way, a few dozen points evenly along it: to draw its shape.
+@property(nonatomic, readonly) NSArray<CLLocation *> * outline;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
@@ -250,15 +254,17 @@ NS_SWIFT_SENDABLE
 - (nullable MWMWatchElevation *)elevationOfTrail:(MWMWatchTrail *)trail
                                            entry:(CLLocationCoordinate2D)entry NS_SWIFT_NAME(elevation(of:entry:));
 
-/// Round trips from the start about this long and of this grade (0 for any), the best first; for walking
+/// Round trips from the start about this long and of this grade (0 for any), towards the bearing (degrees
+/// clockwise from the north, negative for any direction), the best first and each another way; for walking
 /// and cycling. Takes seconds: `progress` gets the share done after each route tried; -cancel stops it.
 - (NSArray<MWMWatchLoop *> *)loopsFrom:(CLLocationCoordinate2D)start
                                   type:(MWMWatchRouteType)type
                           lengthMeters:(double)lengthMeters
                                  grade:(NSInteger)grade
+                               bearing:(double)bearing
                               maxCount:(NSInteger)maxCount
                               progress:(void (^)(double share))progress
-    NS_SWIFT_NAME(loops(from:type:lengthMeters:grade:maxCount:progress:));
+    NS_SWIFT_NAME(loops(from:type:lengthMeters:grade:bearing:maxCount:progress:));
 
 /// Stops a build running on the router's queue; may be called from any thread.
 - (void)cancel;

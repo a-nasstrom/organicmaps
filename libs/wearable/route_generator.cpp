@@ -21,8 +21,29 @@ namespace wearable
 {
 namespace
 {
-// Directions tried from the start: every 60 degrees.
+using SegmentKey = std::pair<std::pair<int64_t, int64_t>, std::pair<int64_t, int64_t>>;
+
+// A segment is gone again when it joins the same points: the router's ways meet at the same vertices.
+SegmentKey GetSegmentKey(m2::PointD const & a, m2::PointD const & b)
+{
+  auto const round = [](m2::PointD const & p)
+  {
+    double constexpr kStep = 1e-6;
+    return std::make_pair(static_cast<int64_t>(std::llround(p.x / kStep)),
+                          static_cast<int64_t>(std::llround(p.y / kStep)));
+  };
+  auto ka = round(a), kb = round(b);
+  return ka < kb ? std::make_pair(ka, kb) : std::make_pair(kb, ka);
+}
+
+// Directions tried from the start: every 60 degrees; or the one asked and these to its sides, a general
+// direction as Garmin's round trips take it.
 size_t constexpr kBearings = 6;
+double constexpr kSideBearing = math::pi * 40 / 180;
+// A loop going this much of its way along a better one is no other choice.
+double constexpr kMaxSharedShare = 0.4;
+// Points of the loop's shape.
+size_t constexpr kOutlinePoints = 40;
 // Routes built per direction to correct the radius by the length found.
 size_t constexpr kTriesPerBearing = 2;
 // A loop within this share of the length needs no more tries in its direction.
@@ -99,27 +120,85 @@ double LoopGenerator::GetRepeatedShare(std::vector<m2::PointD> const & line)
 {
   if (line.size() < 2)
     return 0;
-  // A segment is gone again when it joins the same points: the router's ways meet at the same vertices.
-  auto const key = [](m2::PointD const & a, m2::PointD const & b)
-  {
-    auto const round = [](m2::PointD const & p)
-    {
-      double constexpr kStep = 1e-6;
-      return std::make_pair(std::llround(p.x / kStep), std::llround(p.y / kStep));
-    };
-    auto ka = round(a), kb = round(b);
-    return ka < kb ? std::make_pair(ka, kb) : std::make_pair(kb, ka);
-  };
-  std::set<decltype(key(line[0], line[1]))> seen;
+  std::set<SegmentKey> seen;
   double total = 0, repeated = 0;
   for (size_t i = 1; i < line.size(); ++i)
   {
     double const length = mercator::DistanceOnEarth(line[i - 1], line[i]);
     total += length;
-    if (!seen.insert(key(line[i - 1], line[i])).second)
+    if (!seen.insert(GetSegmentKey(line[i - 1], line[i])).second)
       repeated += length;
   }
   return total > 0 ? repeated / total : 0;
+}
+
+double LoopGenerator::GetSharedShare(std::vector<m2::PointD> const & line, std::vector<m2::PointD> const & other)
+{
+  std::set<SegmentKey> others;
+  for (size_t i = 1; i < other.size(); ++i)
+    others.insert(GetSegmentKey(other[i - 1], other[i]));
+  double total = 0, shared = 0;
+  for (size_t i = 1; i < line.size(); ++i)
+  {
+    double const length = mercator::DistanceOnEarth(line[i - 1], line[i]);
+    total += length;
+    if (others.count(GetSegmentKey(line[i - 1], line[i])) != 0)
+      shared += length;
+  }
+  return total > 0 ? shared / total : 0;
+}
+
+double LoopGenerator::GetBearing(m2::PointD const & start, std::vector<m2::PointD> const & line)
+{
+  // The middle of the way, not of its points: the router puts more of them on curvy roads.
+  m2::PointD sum(0, 0);
+  double total = 0;
+  for (size_t i = 1; i < line.size(); ++i)
+  {
+    double const length = mercator::DistanceOnEarth(line[i - 1], line[i]);
+    sum += (line[i - 1] + line[i]) * (length / 2);
+    total += length;
+  }
+  if (total <= 0)
+    return 0;
+  m2::PointD const middle = sum / total;
+  // Mercator's y grows to the north, as the bearing's cosine.
+  double const bearing = std::atan2(middle.x - start.x, middle.y - start.y);
+  // A hair west of the north is not 2π.
+  double const wrapped = bearing < 0 ? bearing + 2 * math::pi : bearing;
+  return wrapped < 2 * math::pi ? wrapped : 0;
+}
+
+std::vector<double> LoopGenerator::GetBearings(std::optional<double> const & bearing)
+{
+  if (bearing)
+    return {*bearing, *bearing - kSideBearing, *bearing + kSideBearing};
+  std::vector<double> bearings;
+  for (size_t i = 0; i < kBearings; ++i)
+    bearings.push_back(2 * math::pi * i / kBearings);
+  return bearings;
+}
+
+std::vector<m2::PointD> LoopGenerator::GetOutline(std::vector<m2::PointD> const & line, size_t count)
+{
+  ASSERT_GREATER_OR_EQUAL(count, 2, ());
+  if (line.size() <= count)
+    return line;
+  std::vector<double> lengths(1, 0);
+  for (size_t i = 1; i < line.size(); ++i)
+    lengths.push_back(lengths.back() + line[i - 1].Length(line[i]));
+  std::vector<m2::PointD> outline;
+  size_t segment = 1;
+  for (size_t i = 0; i < count; ++i)
+  {
+    double const at = lengths.back() * i / (count - 1);
+    while (segment + 1 < line.size() && lengths[segment] < at)
+      ++segment;
+    double const length = lengths[segment] - lengths[segment - 1];
+    double const t = length > 0 ? std::clamp((at - lengths[segment - 1]) / length, 0.0, 1.0) : 0;
+    outline.push_back(line[segment - 1] + (line[segment] - line[segment - 1]) * t);
+  }
+  return outline;
 }
 
 std::vector<LoopRoute> LoopGenerator::Generate(LoopRequest const & request, size_t maxCount,
@@ -128,14 +207,22 @@ std::vector<LoopRoute> LoopGenerator::Generate(LoopRequest const & request, size
   ASSERT(request.m_type == routing::VehicleType::Pedestrian || request.m_type == routing::VehicleType::Bicycle, ());
   ASSERT_GREATER(request.m_lengthMeters, 0, ());
 
-  std::vector<std::pair<double, LoopRoute>> found;
-  size_t const totalTries = kBearings * kTriesPerBearing;
-  size_t tries = 0;
-  for (size_t i = 0; i < kBearings; ++i)
+  struct Found
   {
-    double const bearing = 2 * math::pi * i / kBearings;
+    double m_penalty;
+    LoopRoute m_loop;
+    std::vector<m2::PointD> m_line;
+  };
+  std::vector<Found> found;
+  auto const bearings = GetBearings(request.m_bearing);
+  size_t const totalTries = bearings.size() * kTriesPerBearing;
+  size_t tries = 0;
+  for (size_t i = 0; i < bearings.size(); ++i)
+  {
+    double const bearing = bearings[i];
     double detour = request.m_type == routing::VehicleType::Bicycle ? kBicycleDetour : kPedestrianDetour;
     std::optional<LoopRoute> best;
+    std::vector<m2::PointD> bestLine;
     for (size_t attempt = 0; attempt < kTriesPerBearing; ++attempt)
     {
       double const radius = request.m_lengthMeters / (detour * kSquarePerimeter);
@@ -163,13 +250,19 @@ std::vector<LoopRoute> LoopGenerator::Generate(LoopRequest const & request, size
       loop.m_lengthMeters = route->GetTotalDistanceMeters();
       loop.m_ascentMeters = MakeElevationProfile(*route, kProfilePoints).m_ascentMeters;
       loop.m_grade = GetGrade(request.m_type, loop.m_lengthMeters, loop.m_ascentMeters);
-      loop.m_repeatedShare = GetRepeatedShare(route->GetPoly().GetPoints());
+      auto const & line = route->GetPoly().GetPoints();
+      loop.m_repeatedShare = GetRepeatedShare(line);
+      loop.m_bearing = GetBearing(request.m_start, line);
       if (loop.m_lengthMeters <= 0)
         break;
 
       double const error = (loop.m_lengthMeters - request.m_lengthMeters) / request.m_lengthMeters;
       if (!best || GetPenalty(request, loop) < GetPenalty(request, *best))
+      {
+        loop.m_outline = GetOutline(line, kOutlinePoints);
         best = loop;
+        bestLine = line;
+      }
       if (std::abs(error) <= kLengthTolerance)
         break;
       // The detour of this direction, for the next radius.
@@ -181,16 +274,23 @@ std::vector<LoopRoute> LoopGenerator::Generate(LoopRequest const & request, size
       onProgress(static_cast<double>(tries) / totalTries);
     }
     if (best && std::abs(best->m_lengthMeters - request.m_lengthMeters) <= kMaxLengthError * request.m_lengthMeters)
-      found.emplace_back(GetPenalty(request, *best), std::move(*best));
+      found.push_back({GetPenalty(request, *best), std::move(*best), std::move(bestLine)});
   }
 
-  std::sort(found.begin(), found.end(), [](auto const & a, auto const & b) { return a.first < b.first; });
+  std::sort(found.begin(), found.end(), [](auto const & a, auto const & b) { return a.m_penalty < b.m_penalty; });
+  // Other choices, not the same way again: neighbouring directions often meet on the same roads.
   std::vector<LoopRoute> loops;
-  for (auto & [penalty, loop] : found)
+  std::vector<std::vector<m2::PointD> const *> taken;
+  for (auto & f : found)
   {
     if (loops.size() == maxCount)
       break;
-    loops.push_back(std::move(loop));
+    bool const same = std::any_of(taken.begin(), taken.end(), [&f](auto const * line)
+    { return GetSharedShare(f.m_line, *line) > kMaxSharedShare; });
+    if (same)
+      continue;
+    taken.push_back(&f.m_line);
+    loops.push_back(std::move(f.m_loop));
   }
   return loops;
 }

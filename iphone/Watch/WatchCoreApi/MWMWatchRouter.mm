@@ -29,6 +29,8 @@
 
 #include "geometry/mercator.hpp"
 
+#include "base/math.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -379,6 +381,14 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
     _lengthMeters = loop.m_lengthMeters;
     _ascentMeters = static_cast<NSInteger>(loop.m_ascentMeters);
     _grade = loop.m_grade;
+    _bearing = math::RadToDeg(loop.m_bearing);
+    NSMutableArray<CLLocation *> * outline = [NSMutableArray arrayWithCapacity:loop.m_outline.size()];
+    for (auto const & point : loop.m_outline)
+    {
+      ms::LatLon const latLon = mercator::ToLatLon(point);
+      [outline addObject:[[CLLocation alloc] initWithLatitude:latLon.m_lat longitude:latLon.m_lon]];
+    }
+    _outline = outline;
   }
   return self;
 }
@@ -731,6 +741,7 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
                                   type:(MWMWatchRouteType)type
                           lengthMeters:(double)lengthMeters
                                  grade:(NSInteger)grade
+                               bearing:(double)bearing
                               maxCount:(NSInteger)maxCount
                               progress:(void (^)(double))progress
 {
@@ -739,6 +750,8 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   request.m_start = mercator::FromLatLon(start.latitude, start.longitude);
   request.m_lengthMeters = lengthMeters;
   request.m_grade = static_cast<int>(grade);
+  if (bearing >= 0)
+    request.m_bearing = math::DegToRad(bearing);
   auto const loops = wearable::LoopGenerator(*_builder).Generate(request, static_cast<size_t>(maxCount),
                                                                  [progress](double share) { progress(share); });
   NSMutableArray<MWMWatchLoop *> * result = [NSMutableArray arrayWithCapacity:loops.size()];

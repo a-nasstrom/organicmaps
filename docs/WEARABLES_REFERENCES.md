@@ -128,6 +128,8 @@ From the study of the dimmed screens of watch navigation and workout apps (Decem
 - komoot and Strava offline routes on the watch (2026): https://the5krunner.com/2026/01/26/komoot-apple-watch-app-review/,
   https://9to5mac.com/2026/01/28/apple-watch-offline-map-routes-debut-for-strava-and-komoot-apps/
 - Apple Backtrack: https://support.apple.com/guide/watch/use-backtrack-to-retrace-your-steps-apd25bfcec3f/watchos
+- GraphHopper round trips (`round_trip.distance`, `round_trip.seed`, a heading for the direction):
+  https://docs.graphhopper.com
 - Garmin back to start and navigation: https://the5krunner.com/garmin-features/navigation/back-to-start/
 - COROS navigation (off route after 20 m for 10 s, repeated): https://coros.com/stories/latest-news/get-more-from-navigation
 - Users on Garmin off-course alerts (why they turn them off):

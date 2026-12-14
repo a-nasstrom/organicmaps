@@ -11,6 +11,8 @@ struct LoopScreen: View {
   /// In kilometers or miles, as the units of the settings.
   @AppStorage("WatchLoopLength") private var length = 10
   @AppStorage("WatchLoopGrade") private var grade = 3
+  /// An eighth of the compass from the north clockwise, or -1 for any direction.
+  @AppStorage("WatchLoopDirection") private var direction = -1
   /// Nil before a search.
   @State private var loops: [WatchLoop]?
   /// While searching.
@@ -31,7 +33,11 @@ struct LoopScreen: View {
       }
       Section(L("length")) {
         Stepper(value: $length, in: lengthRange, step: type == .bicycle ? 5 : 1) {
+          // The stepper's own font is too large: "10 km" broke into letters on 40 mm.
           Text(WatchDistance(value: Double(length) * unitMeters, unit: .meters).formatted)
+            .font(.title3.weight(.semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
             .frame(maxWidth: .infinity)
         }
       }
@@ -39,6 +45,11 @@ struct LoopScreen: View {
       Picker(marquee: L("elevation_profile_difficulty"), selection: $grade) {
         ForEach(1 ... 5, id: \.self) { grade in
           gradeLabel(grade).tag(grade)
+        }
+      }
+      Picker(marquee: L("watch_loop_direction"), selection: $direction) {
+        ForEach(-1 ... 7, id: \.self) { direction in
+          directionLabel(direction).tag(direction)
         }
       }
       Section {
@@ -101,11 +112,25 @@ struct LoopScreen: View {
     }
   }
 
+  private static let directionKeys = ["n", "ne", "e", "se", "s", "sw", "w", "nw"]
+
+  private func directionLabel(_ direction: Int) -> some View {
+    HStack(spacing: 6) {
+      if direction < 0 {
+        Image(systemName: "circle.dotted")
+        Text(L("watch_direction_any"))
+      } else {
+        Image(systemName: "location.north.fill")
+          .rotationEffect(.degrees(Double(direction) * 45))
+        Text(L("watch_direction_\(Self.directionKeys[direction])"))
+      }
+    }
+  }
+
   private func row(_ loop: WatchLoop) -> some View {
     HStack(spacing: 6) {
-      Circle()
-        .fill(ElevationView.slopeColors[min(max(loop.grade, 1), 5) - 1])
-        .frame(width: 8, height: 8)
+      LoopOutline(loop: loop, color: ElevationView.slopeColors[min(max(loop.grade, 1), 5) - 1])
+        .frame(width: 30, height: 30)
       Text(WatchDistance(value: loop.lengthMeters, unit: .meters).formatted)
       Text("↗ \(Measurement.altitude(loop.ascentMeters))")
         .foregroundStyle(.secondary)
@@ -121,7 +146,8 @@ struct LoopScreen: View {
     progress = 0
     Task {
       let found = await navigator.loops(from: start, type: type, lengthMeters: Double(length) * unitMeters,
-                                        grade: grade) { share in
+                                        grade: grade,
+                                        bearing: direction >= 0 ? Double(direction) * 45 : nil) { share in
         DispatchQueue.main.async {
           if progress != nil {
             progress = share
@@ -131,5 +157,38 @@ struct LoopScreen: View {
       progress = nil
       loops = found
     }
+  }
+}
+
+/// The loop's shape, north up, in the color of its grade, with its start: where it goes from the user.
+private struct LoopOutline: View {
+  let loop: WatchLoop
+  let color: Color
+
+  var body: some View {
+    Canvas { context, size in
+      let points = loop.outline.map(\.coordinate)
+      guard let first = points.first, points.count > 1 else { return }
+      // Meters east and north of the start: shapes are small enough for a flat projection.
+      let metersPerDegree = 111_320.0
+      let east = metersPerDegree * cos(first.latitude * .pi / 180)
+      let local = points.map { CGPoint(x: ($0.longitude - first.longitude) * east,
+                                       y: ($0.latitude - first.latitude) * metersPerDegree) }
+      let xs = local.map(\.x), ys = local.map(\.y)
+      let width = max(xs.max()! - xs.min()!, 1), height = max(ys.max()! - ys.min()!, 1)
+      let inset = 3.0
+      let scale = min((size.width - 2 * inset) / width, (size.height - 2 * inset) / height)
+      // Centered, the north up.
+      let dx = (size.width - width * scale) / 2, dy = (size.height - height * scale) / 2
+      let place = { (p: CGPoint) in
+        CGPoint(x: dx + (p.x - xs.min()!) * scale, y: size.height - dy - (p.y - ys.min()!) * scale)
+      }
+      var path = Path()
+      path.addLines(local.map(place))
+      context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+      let start = place(local[0])
+      context.fill(Path(ellipseIn: CGRect(x: start.x - 3, y: start.y - 3, width: 6, height: 6)), with: .color(.white))
+    }
+    .accessibilityHidden(true)
   }
 }

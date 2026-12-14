@@ -27,7 +27,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Always On](#always-on), [Ready to go](#ready-to-go), [Hands-free shortcuts](#hands-free-shortcuts), [Metric pages](#metric-pages),
 [Ahead](#ahead), [Personal time on the route](#personal-time-on-the-route), [Voice instructions](#voice-instructions),
 [Finish after sunset](#finish-after-sunset), [Route chevrons](#route-chevrons),
-[Auto-pause, laps, short workouts](#auto-pause-laps-short-workouts),
+[Auto-pause, laps, short workouts](#auto-pause-laps-short-workouts), [Round trip variants](#round-trip-variants),
 [Map marks](#map-marks),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
@@ -955,6 +955,42 @@ map (with Laps on); stop under 400 m: the summary offers to delete it and lists 
 recording walked 350 m east and back at 2 m/s (some 6 min) asks to end there.
 
 History: step 11 of the plan.
+
+## Round trip variants
+
+What the user sees: Menu → Routes → Round trip: the way of travel, the length, the difficulty and the direction
+("Any", or one of eight: North … Northwest, each with its arrow); "Find routes" gives up to 3 loops from the
+user back to them, each a row with its shape north up in the color of its grade and the start as a white dot
+(where it goes from the user at a glance), its real length and climbing. A tap opens it as any route.
+
+Rules:
+- Directions tried: any direction, every 60°; one asked, it and 40° to each side (a general direction, as
+  Garmin's round-trip courses take one; GraphHopper's round trip takes a heading likewise). Each direction is
+  built up to twice, the radius corrected by the length found (as before).
+- The loop's direction is the real one: from the start to the middle of its way (the points weighted by the
+  length around them, not by their number, so a curvy stretch does not pull it).
+- Variants are other ways: a loop going over 40% of its length along the segments of a better one is dropped
+  (our choice; neighbouring directions often meet on the same roads). So fewer than 3 may be offered.
+- The shape: 40 points evenly along the way.
+
+Core: `route_generator.*`: `LoopRequest::m_bearing`, `LoopRoute::m_bearing`, `m_outline`;
+`LoopGenerator::GetBearings`, `GetBearing`, `GetSharedShare`, `GetOutline`.
+
+watchOS: `MWMWatchLoop.bearing`, `outline`; `loops(from:type:lengthMeters:grade:bearing:maxCount:progress:)`;
+`LoopScreen` (the direction picker, `LoopOutline`; the length on one line, as "10 km" broke into letters on
+40 mm); strings `watch_loop_direction`, `watch_direction_any`, `watch_direction_n` … `watch_direction_nw`.
+
+Wear OS: the same core through JNI; the shape drawn on a Canvas.
+
+Tests: `route_generator_tests.cpp`: `LoopGenerator_SharedShare`, `LoopGenerator_Bearing` (a square's direction,
+a curvy side not pulling it, north is 0 not 2π), `LoopGenerator_Bearings`, `LoopGenerator_Outline`;
+`LoopGenerator_RealMap` with `OMIM_LOOP_MAP` (Carinthia): lengths within 25%, no two variants with over 60%
+of the shape within 100 m of each other (found at most 20%), south and east kept within 60° (found at most 45°).
+
+Regression checks: at 46.6257,14.2900, 10 km walking to the South: 3 loops, each shape below its white start
+dot, of other shapes; on 40 mm the length "− 10 km +" on one line and the rows fitting; a row opens the route.
+
+History: step 12 of the plan.
 
 ## Map marks
 

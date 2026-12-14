@@ -8,11 +8,13 @@
 #include "platform/platform.hpp"
 
 #include "geometry/mercator.hpp"
+#include "geometry/parametrized_segment.hpp"
 
 #include "base/file_name_utils.hpp"
 #include "base/math.hpp"
 #include "base/timer.hpp"
 
+#include <cmath>
 #include <cstdlib>
 
 namespace route_generator_tests
@@ -48,6 +50,80 @@ UNIT_TEST(LoopGenerator_RepeatedShare)
   TEST_ALMOST_EQUAL_ABS(LoopGenerator::GetRepeatedShare({a, b, c, b, a}), 0.5, 1e-6, ());
   // A spur on a loop: the side to d and back.
   TEST_ALMOST_EQUAL_ABS(LoopGenerator::GetRepeatedShare({a, b, c, d, c, b, a}), 0.5, 1e-6, ());
+}
+
+UNIT_TEST(LoopGenerator_SharedShare)
+{
+  m2::PointD const a(0, 0), b(0, 0.001), c(0.001, 0.001), d(0.001, 0), e(0.002, 0.001);
+  TEST_EQUAL(LoopGenerator::GetSharedShare({a, b}, {}), 0, ());
+  // The same loop the other way round shares all of it; a loop sharing one side of four, a quarter.
+  TEST_ALMOST_EQUAL_ABS(LoopGenerator::GetSharedShare({a, b, c, d, a}, {a, d, c, b, a}), 1.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(LoopGenerator::GetSharedShare({a, b, c, d, a}, {b, c, e, b}), 0.25, 1e-6, ());
+  TEST_ALMOST_EQUAL_ABS(LoopGenerator::GetSharedShare({a, b}, {c, d}), 0.0, 1e-9, ());
+}
+
+UNIT_TEST(LoopGenerator_Bearing)
+{
+  auto const start = mercator::FromLatLon(46.61, 13.85);
+  for (double const bearing : {0.0, math::pi / 4, math::pi, 1.75 * math::pi})
+  {
+    auto waypoints = LoopGenerator::GetWaypoints(start, 1000, bearing);
+    std::vector<m2::PointD> line = {start};
+    line.insert(line.end(), waypoints.begin(), waypoints.end());
+    line.push_back(start);
+    double const found = LoopGenerator::GetBearing(start, line);
+    TEST(found >= 0 && found < 2 * math::pi, (found));
+    TEST_ALMOST_EQUAL_ABS(std::remainder(found - bearing, 2 * math::pi), 0.0, 0.01, (bearing, found));
+  }
+  // The middle of the way, not of the points: many points on a short curvy side do not pull it there.
+  m2::PointD const s(0, 0);
+  std::vector<m2::PointD> line = {s, {0.01, 0}, {0.01, 0.01}};
+  for (int i = 1; i <= 50; ++i)
+    line.push_back({0.01 - 0.0002 * i, 0.01});
+  line.push_back(s);
+  TEST_ALMOST_EQUAL_ABS(LoopGenerator::GetBearing(s, line), math::pi / 4, 0.05, ());
+}
+
+UNIT_TEST(LoopGenerator_Bearings)
+{
+  TEST_EQUAL(LoopGenerator::GetBearings({}).size(), 6, ());
+  auto const east = LoopGenerator::GetBearings(math::pi / 2);
+  TEST_EQUAL(east.size(), 3, ());
+  TEST_ALMOST_EQUAL_ABS(east[0], math::pi / 2, 1e-9, ());
+  // Around it on both sides, within a general direction.
+  for (double const bearing : east)
+    TEST_LESS_OR_EQUAL(std::abs(bearing - math::pi / 2), math::pi / 4, ());
+}
+
+UNIT_TEST(LoopGenerator_Outline)
+{
+  std::vector<m2::PointD> const line = {{0, 0}, {0, 1}, {0, 1.5}, {0, 4}, {3, 4}};
+  TEST_EQUAL(LoopGenerator::GetOutline(line, 10), line, ());
+  auto const outline = LoopGenerator::GetOutline(line, 3);
+  // Its ends kept, the middle half the way along.
+  TEST_EQUAL(outline.size(), 3, ());
+  TEST(outline.front().EqualDxDy(line.front(), 1e-9), ());
+  TEST(outline.back().EqualDxDy(line.back(), 1e-9), ());
+  TEST(outline[1].EqualDxDy(m2::PointD(0, 3.5), 1e-9), (outline[1]));
+}
+
+// Of the outline's points, how many are within 100 m of the other outline: the same way taken.
+double GetNearShare(std::vector<m2::PointD> const & outline, std::vector<m2::PointD> const & other)
+{
+  size_t near = 0;
+  for (auto const & point : outline)
+  {
+    for (size_t k = 1; k < other.size(); ++k)
+    {
+      m2::ParametrizedSegment<m2::PointD> const segment(other[k - 1], other[k]);
+      if (mercator::DistanceOnEarth(point, segment.ClosestPointTo(point)) < 100)
+      {
+        ++near;
+        break;
+      }
+    }
+  }
+  return outline.empty() ? 0 : static_cast<double>(near) / outline.size();
 }
 
 // Not a test: how long and how good the loops are on a real map, given by OMIM_LOOP_MAP as the path to an
@@ -92,6 +168,38 @@ UNIT_TEST(LoopGenerator_RealMap)
                     loop.m_repeatedShare, "points", names));
       }
       TEST(!loops.empty(), ());
+      // Real choices: each near the length, none going mostly the way of another.
+      for (size_t i = 0; i < loops.size(); ++i)
+      {
+        TEST_LESS_OR_EQUAL(std::abs(loops[i].m_lengthMeters - request.m_lengthMeters), 0.25 * request.m_lengthMeters,
+                           ());
+        for (size_t j = 0; j < i; ++j)
+        {
+          double const near = GetNearShare(loops[i].m_outline, loops[j].m_outline);
+          LOG(LINFO, ("  near", i, j, near));
+          TEST_LESS_OR_EQUAL(near, 0.6, (i, j));
+        }
+      }
+    }
+
+    // A general direction kept: to the south and to the east.
+    for (double const bearing : {math::pi, math::pi / 2})
+    {
+      LoopRequest request;
+      request.m_type = type;
+      request.m_start = start;
+      request.m_lengthMeters = type == routing::VehicleType::Bicycle ? 30000 : 10000;
+      request.m_bearing = bearing;
+      auto const loops = generator.Generate(request, 3);
+      LOG(LINFO, ("type", type, "bearing", bearing, "loops", loops.size()));
+      TEST(!loops.empty(), ());
+      for (auto const & loop : loops)
+      {
+        double const off = std::abs(std::remainder(loop.m_bearing - bearing, 2 * math::pi));
+        LOG(LINFO,
+            ("  length", loop.m_lengthMeters, "ascent", loop.m_ascentMeters, "bearing", loop.m_bearing, "off", off));
+        TEST_LESS(off, math::pi / 3, (loop.m_bearing));
+      }
     }
   }
 }

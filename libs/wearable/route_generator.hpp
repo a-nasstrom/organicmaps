@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -22,6 +23,8 @@ struct LoopRequest
   double m_lengthMeters = 10000;
   // 1 (easy) … 5 by GetHikingGrade or GetCyclingGrade for the type; 0 for any.
   int m_grade = 0;
+  // Where the loop should lie from the start, radians clockwise from the north; any without it.
+  std::optional<double> m_bearing;
 };
 
 struct LoopRoute
@@ -35,6 +38,10 @@ struct LoopRoute
   int m_grade = 0;
   // Of the length, how much goes a second time along the same way, as a spur there and back.
   double m_repeatedShare = 0;
+  // Where the loop lies from the start, radians clockwise from the north: towards the middle of its way.
+  double m_bearing = 0;
+  // The way, a few dozen points evenly along it from the start: to draw the loop's shape.
+  std::vector<m2::PointD> m_outline;
 };
 
 // Round trips of a given length and difficulty where no trail fits: a loop through points on a circle
@@ -57,6 +64,15 @@ public:
   static std::vector<m2::PointD> GetWaypoints(m2::PointD const & start, double radiusMeters, double bearing);
   // Of the line's length, how much goes along a segment gone before, in either direction.
   static double GetRepeatedShare(std::vector<m2::PointD> const & line);
+  // Of the line's length, how much goes along a segment of the other line, in either direction.
+  static double GetSharedShare(std::vector<m2::PointD> const & line, std::vector<m2::PointD> const & other);
+  // From the start towards the middle of the line's way (its points weighted by the length around them),
+  // radians clockwise from the north in [0, 2π).
+  static double GetBearing(m2::PointD const & start, std::vector<m2::PointD> const & line);
+  // The directions to try: around the one asked, or all around.
+  static std::vector<double> GetBearings(std::optional<double> const & bearing);
+  // Points evenly along the line, its ends included.
+  static std::vector<m2::PointD> GetOutline(std::vector<m2::PointD> const & line, size_t count);
 
 private:
   RouteBuilder & m_builder;

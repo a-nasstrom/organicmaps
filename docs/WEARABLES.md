@@ -157,8 +157,10 @@ See [`libs/wearable/wearable_framework.hpp`](../libs/wearable/wearable_framework
   the light or dark ones of the style.
 - **Round trips** (`wearable::LoopGenerator`): where no trail fits, loops from the start of a length and
   a grade asked: the router builds a loop through three corners of a square in a circle passing the
-  start, in six directions, its radius corrected by the length found; the loops are ranked by the
-  length, the grade (`GetHikingGrade` or `GetCyclingGrade`) and the share of the way gone twice.
+  start, in six directions (or the one asked and 40° to its sides), its radius corrected by the length
+  found; the loops are ranked by the length, the grade (`GetHikingGrade` or `GetCyclingGrade`) and the
+  share of the way gone twice, and a loop going mostly along a better one is dropped; each has its real
+  direction and its shape.
 - **Search** (`wearable::PlaceSearch`): the phone's search everywhere with `search::Engine` on one
   thread, by a name, an address, coordinates or one of the phone's categories (its translated name and
   a space, as a category request). It needs `categories.txt`, `categories_cuisines.txt` and, for the
