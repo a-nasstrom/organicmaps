@@ -103,7 +103,8 @@ It runs without the phone once maps are on the watch.
     heights and heart rate, Back to start, as the Compass app's Backtrack, leads to where it began the
     way the user came or by the shortest route (during a navigation too), and at its end the way is
     saved as a track to My Places or deleted. The heart rate, steps and energy are measured and the workout saved to
-    Health with its route (shown in Fitness and the apps reading Health) only when the user allows it;
+    Health (asked again from the metrics while the system can ask, else the metrics say where on the
+    iPhone to allow it) with its route (shown in Fitness and the apps reading Health) only when the user allows it;
     the distance then comes from the GPS positions, the accurate ones without jumps. Without the
     measured energy it is estimated from the user's weight, age and sex in Health by published
     equations (`libs/wearable/workout_energy.*`: the heart rate by Keytel et al. 2005, walking and

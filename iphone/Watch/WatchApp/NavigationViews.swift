@@ -859,10 +859,18 @@ struct NavigationStatsScreen: View {
           Color.clear.frame(height: 0)
         }
       }
+      // Not measured: asked again while the system can ask, else where the access is changed.
       if !workout.isMeasuring {
-        Text(L("watch_health_hint"))
-          .font(.system(size: 11))
-          .foregroundStyle(.secondary)
+        if workout.canAskHealth {
+          Button(action: workout.askHealth) {
+            MarqueeLabel(L("watch_health_allow"), systemImage: "heart.fill")
+          }
+          .tint(.red)
+        } else {
+          Text(L("watch_health_hint"))
+            .font(.system(size: 11))
+            .foregroundStyle(.secondary)
+        }
       }
     }
   }

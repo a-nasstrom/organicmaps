@@ -59,6 +59,9 @@ final class WorkoutSession: NSObject, ObservableObject {
   /// The app's short note is shown before the system's Health request, as Apple asks: what the data is
   /// for, and that a request follows. Asked once per start of the app.
   @Published private(set) var isAskingHealth = false
+  /// The system's Health request not answered yet (the note answered "Later"): the metrics offer to ask again.
+  /// Once answered, the system does not ask again: the access is changed in Health on the iPhone.
+  @Published private(set) var canAskHealth = false
   private var hasAskedHealth = false
   /// The workout waiting for the user's answer.
   private var pendingCollection: (session: HKWorkoutSession, start: Date)?
@@ -108,6 +111,7 @@ final class WorkoutSession: NSObject, ObservableObject {
       store.getRequestStatusForAuthorization(toShare: Self.shareTypes, read: Self.readTypes) { status, _ in
         Task { @MainActor in
           guard self.session === session else { return }
+          self.canAskHealth = status == .shouldRequest
           if status == .shouldRequest, !self.hasAskedHealth {
             self.pendingCollection = (session, start)
             self.isAskingHealth = true
@@ -130,12 +134,20 @@ final class WorkoutSession: NSObject, ObservableObject {
     guard allow else { return }
     store.requestAuthorization(toShare: Self.shareTypes, read: Self.readTypes) { _, _ in
       Task { @MainActor in
+        self.canAskHealth = false
         if !self.waitsToCollect {
           self.beginCollection(session: pending.session, start: pending.start)
         }
         self.loadProfile()
       }
     }
+  }
+
+  /// Asks for Health again, by the app's note and the system's request, while the workout runs.
+  func askHealth() {
+    guard canAskHealth, let session, !isAskingHealth else { return }
+    pendingCollection = (session, Date())
+    isAskingHealth = true
   }
 
   /// The workout measured from now on, after the approach to the route's start.
