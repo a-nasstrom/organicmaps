@@ -3,6 +3,8 @@ project(wearable)
 set(SRC
   elevation_profile.cpp
   elevation_profile.hpp
+  guidance.cpp
+  guidance.hpp
   maps_catalog.cpp
   maps_catalog.hpp
   place_info.cpp

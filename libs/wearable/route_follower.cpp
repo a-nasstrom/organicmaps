@@ -427,6 +427,7 @@ std::string DebugPrint(RouteFollower::Notice notice)
   case RouteFollower::Notice::TurnAround: return "TurnAround";
   case RouteFollower::Notice::OffRoute: return "OffRoute";
   case RouteFollower::Notice::BackOnRoute: return "BackOnRoute";
+  case RouteFollower::Notice::RouteStart: return "RouteStart";
   }
   UNREACHABLE();
 }

@@ -32,6 +32,8 @@ public:
     OffRoute,
     // Back on the route after being told off it.
     BackOnRoute,
+    // At the start of the route after the approach to it: the route begins.
+    RouteStart,
   };
 
   struct State
@@ -66,6 +68,10 @@ public:
     bool m_stopReached = false;
     // On the route but going against it.
     bool m_wrongWay = false;
+    // On the approach to the route's start (Guidance): the state is the approach's, with what is left of it.
+    bool m_onApproach = false;
+    double m_toStartMeters = 0;
+    double m_toStartSeconds = 0;
     // Where to show the user (mercator): on the route's line when the position is near enough that the GPS's
     // error explains the difference, the position itself otherwise.
     m2::PointD m_shownPoint;

@@ -80,17 +80,29 @@ public:
   // be read.
   std::vector<kml::TrackGeometry> BuildTrail(FeatureID const & relation);
 
-  // A route along the track from its first point, with turn hints where the track bends and its heights; as
-  // the phone follows tracks (routing::TrackRouter). The way from the start to the track: by the map's roads
-  // and paths when farther than 60 m and a route is found there, else straight as the phone's.
+  // A route along the track from its first point, with a straight approach from the start, turn hints where
+  // the track bends and its heights; as the phone follows tracks (routing::TrackRouter).
   routing::RouterResultCode BuildTrack(routing::VehicleType type, m2::PointD const & start,
                                        kml::TrackGeometry const & track, std::shared_ptr<routing::Route> & route);
+  // The approach: the way from the user to the start of a route, a track or a trail when it is farther than
+  // 60 m, by the map's roads and paths for the way of travel (public transport walked to), guided before the
+  // route and not counted in it. Null nearer (the route starts at the user) or when no way is found.
+  routing::RouterResultCode BuildApproach(routing::VehicleType type, m2::PointD const & user, m2::PointD const & start,
+                                          std::shared_ptr<routing::Route> & approach);
+  // Along the track from the user: from its first point with the approach to it when that is far, straight
+  // from the user otherwise.
+  routing::RouterResultCode BuildTrackWithApproach(routing::VehicleType type, m2::PointD const & user,
+                                                   kml::TrackGeometry const & track,
+                                                   std::shared_ptr<routing::Route> & route,
+                                                   std::shared_ptr<routing::Route> & approach);
   // A route along the trail, as the phone follows a selected one: from the entry (a tap on the trail) on
   // the line nearest to it, in the trail's direction or `reverse`; without an entry, along the longest
   // line from its end nearer to the start.
+  // With `approach`, the way to the trail is the approach when far (BuildTrackWithApproach).
   routing::RouterResultCode BuildTrailRoute(routing::VehicleType type, m2::PointD const & start,
                                             FeatureID const & relation, std::optional<m2::PointD> const & entry,
-                                            bool reverse, std::shared_ptr<routing::Route> & route);
+                                            bool reverse, std::shared_ptr<routing::Route> & route,
+                                            std::shared_ptr<routing::Route> * approach = nullptr);
 
   // The surfaces and kinds of ways of a route this builder built by the roads, as the route planners tell
   // them; empty for tracks and the ruler.
@@ -104,10 +116,7 @@ public:
 
 private:
   void LoadCountries();
-  // The track with the way to its first point by the map's roads and paths ahead of it, when the start is far
-  // from it and such a route is found; the track as it is otherwise.
-  kml::TrackGeometry WithRoadApproach(routing::VehicleType type, m2::PointD const & start,
-                                      kml::TrackGeometry const & track);
+
   std::unique_ptr<routing::IndexRouter> MakeRouter(routing::VehicleType type);
 
   DataSource & m_dataSource;

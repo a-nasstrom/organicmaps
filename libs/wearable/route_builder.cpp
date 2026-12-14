@@ -196,33 +196,32 @@ std::vector<kml::TrackGeometry> RouteBuilder::BuildTrail(FeatureID const & relat
   return lines;
 }
 
-kml::TrackGeometry RouteBuilder::WithRoadApproach(VehicleType type, m2::PointD const & start,
-                                                  kml::TrackGeometry const & track)
+RouterResultCode RouteBuilder::BuildApproach(VehicleType type, m2::PointD const & user, m2::PointD const & start,
+                                             std::shared_ptr<Route> & approach)
 {
-  // Farther than this from the track, the way to it goes by the map's roads and paths, as OsmAnd rejoins a track
-  // by a route beyond 60 m: a straight line crosses rails, rivers and buildings. Nearer, straight as the phone.
-  double constexpr kRoadApproachMeters = 60;
-  m2::PointD const entry = track.front().GetPoint();
-  if (m_countries.empty() || mercator::DistanceOnEarth(start, entry) <= kRoadApproachMeters)
-    return track;
-  std::shared_ptr<Route> approach;
-  // Public transport is not taken to a track: it is walked to.
-  VehicleType const approachType = type == VehicleType::Transit ? VehicleType::Pedestrian : type;
-  if (Build(approachType, start, entry, approach) != RouterResultCode::NoError || !approach)
-    return track;
-  kml::TrackGeometry way;
-  approach->ForEachPoint([&](geometry::PointWithAltitude const & point)
-  {
-    geometry::Altitude const altitude =
-        point.GetAltitude() == geometry::kInvalidAltitude ? track.front().GetAltitude() : point.GetAltitude();
-    if (way.empty() || !way.back().GetPoint().EqualDxDy(point.GetPoint(), mercator::kPointEqualityEps))
-      way.emplace_back(point.GetPoint(), altitude);
-  });
-  // The route ends at the track's first point, which the track gives.
-  if (!way.empty() && way.back().GetPoint().EqualDxDy(entry, mercator::kPointEqualityEps))
-    way.pop_back();
-  way.insert(way.end(), track.begin(), track.end());
-  return way;
+  // Farther than this from the start, the way to it is an approach by the map's roads and paths, as OsmAnd
+  // rejoins a track by a route beyond 60 m: a straight line crosses rails, rivers and buildings. Nearer, the
+  // route starts at the user.
+  double constexpr kApproachMeters = 60;
+  approach.reset();
+  if (mercator::DistanceOnEarth(user, start) <= kApproachMeters)
+    return RouterResultCode::NoError;
+  // Public transport is not taken to a start: it is walked to.
+  return Build(type == VehicleType::Transit ? VehicleType::Pedestrian : type, user, start, approach);
+}
+
+RouterResultCode RouteBuilder::BuildTrackWithApproach(VehicleType type, m2::PointD const & user,
+                                                      kml::TrackGeometry const & track, std::shared_ptr<Route> & route,
+                                                      std::shared_ptr<Route> & approach)
+{
+  route.reset();
+  approach.reset();
+  if (track.size() < 2)
+    return RouterResultCode::RouteNotFound;
+  // Without a way to the track found, straight to it, as the phone.
+  if (BuildApproach(type, user, track.front().GetPoint(), approach) != RouterResultCode::NoError)
+    approach.reset();
+  return BuildTrack(type, approach ? track.front().GetPoint() : user, track, route);
 }
 
 RouterResultCode RouteBuilder::BuildTrack(VehicleType type, m2::PointD const & start, kml::TrackGeometry const & track,
@@ -232,7 +231,7 @@ RouterResultCode RouteBuilder::BuildTrack(VehicleType type, m2::PointD const & s
   if (track.size() < 2)
     return RouterResultCode::RouteNotFound;
   auto data = std::make_shared<TrackFollowingData>();
-  data->m_points = WithRoadApproach(type, start, track);
+  data->m_points = track;
   TrackRouter router(type, std::move(data));
 
   m_delegate.Reset();
@@ -274,8 +273,13 @@ std::pair<size_t, m2::PointD> FindNearestSegment(kml::TrackGeometry const & line
 
 RouterResultCode RouteBuilder::BuildTrailRoute(VehicleType type, m2::PointD const & start, FeatureID const & relation,
                                                std::optional<m2::PointD> const & entry, bool reverse,
-                                               std::shared_ptr<Route> & route)
+                                               std::shared_ptr<Route> & route, std::shared_ptr<Route> * approach)
 {
+  auto const build = [&](kml::TrackGeometry const & track)
+  {
+    return approach ? BuildTrackWithApproach(type, start, track, route, *approach)
+                    : BuildTrack(type, start, track, route);
+  };
   route.reset();
   auto lines = BuildTrail(relation);
   std::erase_if(lines, [](auto const & line) { return line.size() < 2; });
@@ -291,7 +295,7 @@ RouterResultCode RouteBuilder::BuildTrailRoute(VehicleType type, m2::PointD cons
     {
       std::reverse(track.begin(), track.end());
     }
-    return BuildTrack(type, start, track, route);
+    return build(track);
   }
 
   // The line under the tap, and what is left of it from there.
@@ -309,7 +313,7 @@ RouterResultCode RouteBuilder::BuildTrailRoute(VehicleType type, m2::PointD cons
   track.insert(track.end(), line.begin() + static_cast<std::ptrdiff_t>(next), line.end());
   if (track.size() < 2)
     return RouterResultCode::RouteNotFound;
-  return BuildTrack(type, start, track, route);
+  return build(track);
 }
 
 RouteComposition RouteBuilder::GetComposition(Route const & route) const

@@ -2,6 +2,7 @@
 
 #include "wearable/wearable_tests/gps_simulator.hpp"
 
+#include "wearable/guidance.hpp"
 #include "wearable/route_builder.hpp"
 #include "wearable/route_follower.hpp"
 #include "wearable/wearable_framework.hpp"
@@ -12,6 +13,7 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <limits>
 #include <map>
 #include <memory>
 #include <vector>
@@ -257,6 +259,61 @@ UNIT_TEST(GuidanceSimulation_InaccuratePositionsTellNothing)
   auto const run = Follow(route, VehicleType::Pedestrian, fixes);
   TEST_EQUAL(run.m_offRouteAlerts, 0, ());
   TEST_EQUAL(run.m_bannerChanges, 0, ());
+}
+
+UNIT_TEST(GuidanceSimulation_ApproachThenRoute)
+{
+  // 300 m west and 200 m south of the walk's start: the approach goes north, then east to the start.
+  auto const route = MakeWalk();
+  auto const approach = MakeTrack({Offset(-300, -200), Offset(-300, 0), kWalkStart});
+  Guidance guidance(route, VehicleType::Pedestrian, approach);
+  GpsSimulation simulation;
+  simulation.m_noiseMeters = 4;
+  auto fixes = Simulate(*approach, simulation);
+  auto const along = Simulate(*route, simulation);
+  fixes.insert(fixes.end(), along.begin(), along.end());
+
+  size_t starts = 0, routeTurns = 0;
+  bool finished = false, wasOnApproach = false;
+  double lastToStart = std::numeric_limits<double>::max();
+  for (auto const & fix : fixes)
+  {
+    auto const state = guidance.Update(fix);
+    starts += state.m_notice == RouteFollower::Notice::RouteStart ? 1 : 0;
+    if (state.m_onApproach)
+    {
+      wasOnApproach = true;
+      // The route's progress waits for its start; the way to it shrinks.
+      TEST_EQUAL(state.m_completion, 0, ());
+      TEST_LESS_OR_EQUAL(state.m_toStartMeters, lastToStart + 1, ());
+      lastToStart = state.m_toStartMeters;
+      TEST_EQUAL(starts, 0, ());
+      continue;
+    }
+    routeTurns += state.m_notice == RouteFollower::Notice::Turn ? 1 : 0;
+    finished |= state.m_finished;
+  }
+  TEST(wasOnApproach, ());
+  TEST_EQUAL(starts, 1, ());
+  // The approach's own turn is not the route's: the route's two turns, then its end.
+  TEST_EQUAL(routeTurns, 2, ());
+  TEST(finished, ());
+  TEST(!guidance.IsOnApproach(), ());
+}
+
+UNIT_TEST(GuidanceSimulation_StartReachedAnotherWay)
+{
+  // The approach goes round by the west; the user walks straight to the start instead: the route begins there.
+  auto const route = MakeWalk();
+  auto const approach = MakeTrack({Offset(-300, -200), Offset(-300, 0), kWalkStart});
+  Guidance guidance(route, VehicleType::Pedestrian, approach);
+  GpsSimulation simulation;
+  auto const fixes = Simulate(std::vector<m2::PointD>{Offset(-300, -200), kWalkStart, Offset(0, 100)}, 1.4, simulation);
+  size_t starts = 0;
+  for (auto const & fix : fixes)
+    starts += guidance.Update(fix).m_notice == RouteFollower::Notice::RouteStart ? 1 : 0;
+  TEST_EQUAL(starts, 1, ());
+  TEST(!guidance.IsOnApproach(), ());
 }
 
 UNIT_TEST(GuidanceSimulation_RejoinAheadOnAnOutAndBack)
