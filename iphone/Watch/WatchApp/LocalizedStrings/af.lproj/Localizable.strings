@@ -204,7 +204,6 @@
 "p2p_start" = "Begin";
 "p2p_from_here" = "Roete vanaf";
 "p2p_to_here" = "Roete na";
-"p2p_only_from_current" = "Navigering is slegs beskikbaar vanaf u huidige ligging.";
 "p2p_reroute_from_current" = "Wil u ’n roete vanaf u huidige ligging beplan?";
 
 /* Text for allday switch. */
@@ -411,6 +410,18 @@
 /* Apple Watch app: a short hint under the Compass setting: what turning it off does. */
 "watch_compass_hint" = "Af: die pyl draai net terwyl jy beweeg, spaar battery";
 
+/* Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. */
+"watch_to_start" = "Na die begin";
+
+/* Apple Watch app: shown for a few seconds while navigating when the user reaches the route's start after the approach to it. */
+"watch_route_start" = "Begin van die roete";
+
+/* Apple Watch app: a switch in the route overview: whether the workout is measured from the user's start, the way to the route's start included. */
+"watch_approach_in_workout" = "Aanloop in die oefensessie";
+
+/* Apple Watch app: a short hint under the switch "Approach in the workout": what turning it off does. */
+"watch_approach_in_workout_hint" = "Af: die oefensessie begin by die roete se begin";
+
 /* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
 "watch_import_hint" = "Open ’n GPX- of KML-lêer in Organic Maps op die iPhone en kies dan sy lys hier.";
 
@@ -443,12 +454,6 @@
 
 /* Apple Watch app: the title of the summary of a navigation stopped before the destination. */
 "watch_navigation_stopped" = "Navigasie gestop";
-
-/* Apple Watch app: a button when starting a route planned from another point than the user's: lead the user to that point first (%@ is its name), then along the planned route. */
-"watch_start_via" = "Via %@";
-
-/* Apple Watch app: a button when starting a route planned from another point than the user's: leave out that point (%@ is its name) and go from the user's position. */
-"watch_start_without" = "Sonder %@";
 
 /* Apple Watch app settings: ask before a navigation stops, as the Workout app's End Workout Confirmation. */
 "watch_stop_confirmation" = "Bevestig stop";

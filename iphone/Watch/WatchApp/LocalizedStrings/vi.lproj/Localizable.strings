@@ -204,7 +204,6 @@
 "p2p_start" = "Bắt đầu";
 "p2p_from_here" = "Từ";
 "p2p_to_here" = "Tuyến đến";
-"p2p_only_from_current" = "Chức năng tìm đường chỉ có sẵn từ vị trí hiện tại của bạn.";
 "p2p_reroute_from_current" = "Bạn có muốn chúng tôi vạch đường từ vị trí hiện tại của bạn không?";
 
 /* Text for allday switch. */
@@ -411,6 +410,18 @@
 /* Apple Watch app: a short hint under the Compass setting: what turning it off does. */
 "watch_compass_hint" = "Tắt: mũi tên chỉ xoay khi di chuyển, tiết kiệm pin";
 
+/* Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. */
+"watch_to_start" = "Đến điểm xuất phát";
+
+/* Apple Watch app: shown for a few seconds while navigating when the user reaches the route's start after the approach to it. */
+"watch_route_start" = "Bắt đầu tuyến đường";
+
+/* Apple Watch app: a switch in the route overview: whether the workout is measured from the user's start, the way to the route's start included. */
+"watch_approach_in_workout" = "Đường đến điểm xuất phát trong bài tập";
+
+/* Apple Watch app: a short hint under the switch "Approach in the workout": what turning it off does. */
+"watch_approach_in_workout_hint" = "Tắt: bài tập bắt đầu tại điểm đầu tuyến đường";
+
 /* Apple Watch app: under the iPhone's bookmark lists, how to get the tracks of GPX and KML files to the watch. */
 "watch_import_hint" = "Mở tệp GPX hoặc KML trong Organic Maps trên iPhone, rồi chọn danh sách của tệp đó ở đây.";
 
@@ -443,12 +454,6 @@
 
 /* Apple Watch app: the title of the summary of a navigation stopped before the destination. */
 "watch_navigation_stopped" = "Đã dừng điều hướng";
-
-/* Apple Watch app: a button when starting a route planned from another point than the user's: lead the user to that point first (%@ is its name), then along the planned route. */
-"watch_start_via" = "Qua %@";
-
-/* Apple Watch app: a button when starting a route planned from another point than the user's: leave out that point (%@ is its name) and go from the user's position. */
-"watch_start_without" = "Không qua %@";
 
 /* Apple Watch app settings: ask before a navigation stops, as the Workout app's End Workout Confirmation. */
 "watch_stop_confirmation" = "Xác nhận dừng";
