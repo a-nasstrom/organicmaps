@@ -194,6 +194,15 @@ final class WorkoutSession: NSObject, ObservableObject {
     }
   }
 
+  /// Auto-pause: the workout's time and Health's stop while the user stands.
+  func pause() {
+    session?.pause()
+  }
+
+  func resume() {
+    session?.resume()
+  }
+
   func stop() {
     guard let session else { return }
     if pendingCollection != nil {

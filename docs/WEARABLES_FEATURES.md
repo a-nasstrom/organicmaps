@@ -27,6 +27,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Always On](#always-on), [Ready to go](#ready-to-go), [Hands-free shortcuts](#hands-free-shortcuts), [Metric pages](#metric-pages),
 [Ahead](#ahead), [Personal time on the route](#personal-time-on-the-route), [Voice instructions](#voice-instructions),
 [Finish after sunset](#finish-after-sunset), [Route chevrons](#route-chevrons),
+[Auto-pause, laps, short workouts](#auto-pause-laps-short-workouts),
 [Map marks](#map-marks),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
@@ -908,6 +909,51 @@ Regression checks: a short route in Klagenfurt: chevrons along the line toward t
 navigating; a tap on the turn's banner drops a pin on the map under it.
 
 History: step 10 of the plan.
+
+## Auto-pause, laps, short workouts
+
+What the user sees: walking or riding, the workout pauses while the user stands (a tap, "⏸ Paused" in place of
+the time in a recording's line, a pause sign in the navigation's line) and resumes on moving off (a tap); the
+time, the pace and the splits are the moving ones. A lap is marked by hand under the controls ("Lap"), and
+each kilometer (or mile) ends one by itself: "Lap 3 · 5:12" over the map for 6 s with a tap; the laps by hand
+are listed in the summary. A workout under 400 m is offered to be deleted on its summary. A recording without a
+route that comes back to its start asks "Back at the start. End the workout?". Auto-pause in the settings, on
+by default.
+
+Rules:
+- Auto-pause (our choices, as Apple's and Garmin's): on foot slower than 0.5 m/s for 8 s, by bicycle slower than
+  1.5 m/s for 4 s (a traffic light); moving again faster than twice that for 2 positions, or 15 m (1.5 times the
+  accuracy, up to 50 m) from where it stopped, so that the drift standing does not resume it. The watch's GPS
+  gives no position while standing (a 5 m distance filter, then 20 m): no position for 15 s on foot, 10 s by
+  bicycle, is a stop too (checked each 2 s). Not for a hike (a trail or a track followed: the stops are part of
+  it, as Garmin's hiking leaves it off) nor a drive. The Health workout is paused with it.
+- Laps: of the splits' unit (a kilometer, a mile with imperial units), the next counted from a lap by hand;
+  times are moving times; the part beyond the unit goes to the next lap.
+- Short: under 400 m (the plan's "about 400 m", a lap of a track; our choice).
+- Back at the start (our choices): only a recording without a route; after being 300 m away and 5 min, within
+  30 m of the start again; once, and again only after going away once more.
+
+Core: `workout_events.*` (`AutoPause` with `Update` and `Tick`, `Laps`, `BackAtStart`, `kShortWorkoutMeters`).
+
+watchOS: `MWMWatchAutoPause`, `MWMWatchLaps`, `MWMWatchLap`, `MWMWatchBackAtStart`; `Navigator.isPaused`,
+`startTime` moved on by the pauses, `elapsedSeconds(at:)`, `setUpWorkoutEvents`, `handleWorkoutEvents`, the pause
+ticker, `markLap`, `lapNotice`, `isOfferingEndAtStart`; `WorkoutSession.pause`, `resume`; `WorkoutSummary.
+pausedSeconds`, `laps`, `duration` the moving time; samples in moving time; the summary's laps and short
+workout; `NavigationControls` (Lap); the banners and the dialog in `MapScreen`; `SettingsScreen`; strings
+`watch_auto_pause`, `watch_paused`, `watch_lap`, `watch_laps`, `watch_short_workout`, `watch_back_at_start`.
+
+Wear OS: the same core through JNI; Health Services' own auto-pause may be used instead where offered.
+
+Tests: `workout_events_tests.cpp` (a stop with the GPS drifting and a walk off, a slow walk and a short wait not
+paused, a traffic light by bicycle, no speed from the GPS, the GPS silent while standing then coarse positions,
+laps by distance and by hand, back at the start of a loop and not too soon).
+
+Regression checks: record a walk (`simctl location start --speed=1.4`), then `simctl location set` to stand:
+"Paused" after some 15 s, the time stands; walk on: resumed; Lap under the controls: "Lap 1 · 1:50" over the
+map; stop under 400 m: the summary offers to delete it and lists the lap. Back at the start not checked in the
+simulator (it needs 300 m and 5 min).
+
+History: step 11 of the plan.
 
 ## Map marks
 

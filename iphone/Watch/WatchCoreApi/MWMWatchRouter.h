@@ -407,6 +407,52 @@ typedef NS_ENUM(NSInteger, MWMWatchMetric) {
   MWMWatchMetricTimeToSunset,
 } NS_SWIFT_NAME(WatchMetric);
 
+/// What a workout notices on its own (wearable::workout_events).
+typedef NS_ENUM(NSInteger, MWMWatchPauseEvent) {
+  MWMWatchPauseEventNone,
+  MWMWatchPauseEventPaused,
+  MWMWatchPauseEventResumed,
+} NS_SWIFT_NAME(WatchPauseEvent);
+
+/// Stopped and moving again (wearable::workout_events::AutoPause).
+NS_SWIFT_NAME(WatchAutoPause)
+@interface MWMWatchAutoPause : NSObject
+- (instancetype)initForBicycle:(BOOL)bicycle NS_SWIFT_NAME(init(bicycle:));
+- (MWMWatchPauseEvent)updateWithLocation:(CLLocation *)location NS_SWIFT_NAME(update(with:));
+/// The time now without a new position: the GPS gives none while the user stands.
+- (MWMWatchPauseEvent)tickAt:(NSDate *)date NS_SWIFT_NAME(tick(at:));
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+/// A lap: its number, length and moving time.
+NS_SWIFT_NAME(WatchLap)
+NS_SWIFT_SENDABLE
+@interface MWMWatchLap : NSObject
+@property(nonatomic, readonly) NSInteger number;
+@property(nonatomic, readonly) double meters;
+@property(nonatomic, readonly) double seconds;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+/// Laps of a distance and by hand (wearable::workout_events::Laps).
+NS_SWIFT_NAME(WatchLaps)
+@interface MWMWatchLaps : NSObject
+- (instancetype)initWithUnitMeters:(double)unitMeters NS_SWIFT_NAME(init(unitMeters:));
+/// The distance and moving time so far: a lap when a unit is passed.
+- (nullable MWMWatchLap *)updateMeters:(double)meters seconds:(double)seconds NS_SWIFT_NAME(update(meters:seconds:));
+- (MWMWatchLap *)markMeters:(double)meters seconds:(double)seconds NS_SWIFT_NAME(mark(meters:seconds:));
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+/// Back at the start of a free workout (wearable::workout_events::BackAtStart).
+NS_SWIFT_NAME(WatchBackAtStart)
+@interface MWMWatchBackAtStart : NSObject
+@property(class, nonatomic, readonly) double shortWorkoutMeters;
+- (instancetype)initWithStart:(CLLocationCoordinate2D)start NS_SWIFT_NAME(init(start:));
+- (BOOL)updateAt:(CLLocationCoordinate2D)coordinate seconds:(double)seconds NS_SWIFT_NAME(update(at:seconds:));
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
 /// How light it is at an arrival (wearable::daylight::Light).
 typedef NS_ENUM(NSInteger, MWMWatchArrivalLight) {
   MWMWatchArrivalLightDay,

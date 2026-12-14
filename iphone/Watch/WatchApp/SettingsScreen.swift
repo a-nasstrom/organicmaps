@@ -12,6 +12,7 @@ struct SettingsScreen: View {
   @State private var hasUpdates = false
   @AppStorage(Navigator.turnHapticsKey) private var turnHaptics = true
   @AppStorage(Navigator.stopConfirmationKey) private var stopConfirmation = true
+  @AppStorage(Navigator.autoPauseKey) private var autoPause = true
   @AppStorage(MapDownloader.allowsCellularKey) private var allowsCellular = true
 
   var body: some View {
@@ -65,6 +66,7 @@ struct SettingsScreen: View {
         Toggle(L("watch_turn_haptics"), isOn: $turnHaptics)
         Toggle(L("pref_tts_enable_title"), isOn: $voice.isEnabled)
         Toggle(L("watch_stop_confirmation"), isOn: $stopConfirmation)
+        Toggle(L("watch_auto_pause"), isOn: $autoPause)
         NavigationLink(value: Screen.routeOptions) {
           MarqueeText(text: L("driving_options_title"))
         }

@@ -211,6 +211,10 @@ struct MapScreen: View {
             StatusPanel(text: "\(L("watch_off_route")) · \(distance.formatted)",
                         systemImage: "exclamationmark.triangle.fill", color: .red)
           }
+        } else if let lap = navigator.lapNotice {
+          // A lap ended: its number and moving time, a few seconds.
+          StatusPanel(text: "\(L("watch_lap")) \(lap.number) · \(Duration.seconds(lap.seconds).formatted(.time(pattern: lap.seconds >= 3600 ? .hourMinuteSecond : .minuteSecond)))",
+                      systemImage: "flag.2.crossed.fill", color: .yellow.opacity(0.9))
         } else if let warning = navigator.daylightNotice,
                   (navigationDetails?.distanceToTurn?.value ?? .infinity) > 150 {
           // The finish after the sunset, newly: a few seconds, never over a turn that is close.
@@ -255,6 +259,12 @@ struct MapScreen: View {
         AlwaysOnScreen(details: navigationDetails)
           .ignoresSafeArea()
       }
+    }
+    // A free workout back at its start, as the watches offer to end a loop there.
+    .confirmationDialog(L("watch_back_at_start"), isPresented: $navigator.isOfferingEndAtStart,
+                        titleVisibility: .visible) {
+      Button(L("navigation_stop_button"), role: .destructive) { navigator.stop() }
+      Button(L("cancel"), role: .cancel) {}
     }
     .sheet(item: $navigator.arrival, onDismiss: { navigator.recording = nil }) { summary in
       WorkoutSummaryScreen(summary: summary, onShowMap: { navigator.arrival = nil },
@@ -322,7 +332,8 @@ struct MapScreen: View {
           app.path.append(.navigationStats)
         } label: {
           RemainingView(details: details, heartRate: workout.metrics.heartRate,
-                        heartColor: workout.metrics.heartRate.map(workout.color(ofHeartRate:)) ?? .red)
+                        heartColor: workout.metrics.heartRate.map(workout.color(ofHeartRate:)) ?? .red,
+                        isPaused: navigator.isPaused)
         }
         .buttonStyle(.plain)
         .mainAction(app.path.isEmpty)

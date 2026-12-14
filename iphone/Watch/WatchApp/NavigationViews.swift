@@ -113,7 +113,12 @@ struct WorkoutPanel: View {
   /// One line, as thin as the navigation's.
   var body: some View {
     HStack(spacing: 6) {
-      if let start = navigator.startTime {
+      if navigator.isPaused {
+        // Auto-paused: the time stands.
+        Label(L("watch_paused"), systemImage: "pause.fill")
+          .font(.system(size: 13, weight: .semibold))
+          .foregroundStyle(.yellow)
+      } else if let start = navigator.startTime {
         Text(timerInterval: start ... .distantFuture, countsDown: false)
           .font(.system(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
           .foregroundStyle(.yellow)
@@ -303,6 +308,8 @@ struct RemainingView: View {
   var heartRate: Double?
   /// The heart's in its zone's color.
   var heartColor = Color.red
+  /// Auto-paused: told at the line's start.
+  var isPaused = false
 
   /// One line over a thin progress bar: the distance left, then the climbing and the heart rate while they fit.
   /// The time left and the arrival are on the metrics' first page, a tap away.
@@ -335,6 +342,10 @@ struct RemainingView: View {
 
   private func line(ascent showsAscent: Bool, heart showsHeart: Bool) -> some View {
     HStack(spacing: 6) {
+      if isPaused {
+        Image(systemName: "pause.fill")
+          .foregroundStyle(.yellow)
+      }
       // On the approach: what is left to the route's start, in the approach's green.
       if details.toStart == true {
         Text(L("watch_to_start"))
@@ -1231,7 +1242,7 @@ struct NavigationStatsScreen: View {
   }
 
   private func value(of metric: WatchMetric, now: Date) -> MetricValue {
-    let elapsed = navigator.startTime.map { max(now.timeIntervalSince($0), 0) } ?? 0
+    let elapsed = navigator.elapsedSeconds(at: now)
     let distance = navigator.traveledDistance
     let details = navigator.details
     let metrics = workout.metrics
@@ -1634,9 +1645,16 @@ struct NavigationControls: View {
   var body: some View {
     VStack(spacing: 10) {
       buttons
-      // The voice muted or not at hand, and the last instruction again, as the phone's navigation offers.
-      if navigator.phase == .navigating {
-        HStack(alignment: .top, spacing: 12) {
+      // Two in a row, as narrow watches fit: a lap by hand during a workout; the voice muted or not and the
+      // last instruction again while navigating, as the phone's navigation offers.
+      LazyVGrid(columns: [GridItem(.flexible(), alignment: .top), GridItem(.flexible(), alignment: .top)],
+                spacing: 10) {
+        if navigator.startTime != nil {
+          control(L("watch_lap"), "flag.2.crossed.fill", .yellow) {
+            navigator.markLap()
+          }
+        }
+        if navigator.phase == .navigating {
           control(L("watch_voice"), voice.isEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill",
                   voice.isEnabled ? .blue : .gray) {
             voice.isEnabled.toggle()
@@ -1646,7 +1664,6 @@ struct NavigationControls: View {
           }
           .disabled(voice.lastText == nil)
         }
-        .frame(maxWidth: .infinity)
       }
     }
   }

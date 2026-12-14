@@ -565,7 +565,114 @@ final class Navigator: ObservableObject {
   }
 
   /// When the navigation started, for its workout metrics.
-  var startTime: Date? { activity?.start }
+  /// The start, moved on by the time paused: the time since it is the moving time.
+  var startTime: Date? { activity.map { $0.start.addingTimeInterval(pausedSeconds) } }
+
+  /// The moving time at a moment; it stands still while paused.
+  func elapsedSeconds(at now: Date) -> Double {
+    guard let startTime else { return 0 }
+    return max((pauseStart ?? now).timeIntervalSince(startTime), 0)
+  }
+
+  // MARK: Auto-pause, laps, back at the start
+
+  static let autoPauseKey = "WatchAutoPause"
+  @Published private(set) var isPaused = false
+  private var pausedSeconds = 0.0
+  private var pauseStart: Date?
+  private var autoPause: WatchAutoPause?
+  private var laps: WatchLaps?
+  private var handLaps: [WorkoutLap] = []
+  /// A lap just ended: shown a few seconds over the map, with a tap.
+  @Published private(set) var lapNotice: WatchLap?
+  private var lapNoticeTask: Task<Void, Never>?
+  private var backAtStart: WatchBackAtStart?
+  private var pauseTicker: Task<Void, Never>?
+  /// A free workout back at its start: the end is offered.
+  @Published var isOfferingEndAtStart = false
+
+  /// Auto-pause walking and riding, not hiking (a trail or a track followed: stops to look around are part of
+  /// it, as Garmin's hiking leaves it off) nor driving; as set.
+  private func setUpWorkoutEvents(type: WatchRouteType) {
+    pausedSeconds = 0
+    pauseStart = nil
+    isPaused = false
+    handLaps = []
+    lapNotice = nil
+    isOfferingEndAtStart = false
+    backAtStart = nil
+    let enabled = UserDefaults.standard.object(forKey: Self.autoPauseKey) as? Bool ?? true
+    autoPause = enabled && (type == .bicycle || (type == .pedestrian && !isFollowingTrack))
+      ? WatchAutoPause(bicycle: type == .bicycle) : nil
+    // Standing, the GPS is silent: the stop is seen by the time without positions.
+    pauseTicker?.cancel()
+    pauseTicker = autoPause.map { autoPause in
+      Task { [weak self] in
+        while !Task.isCancelled {
+          try? await Task.sleep(for: .seconds(2))
+          guard let self, activity != nil else { return }
+          if autoPause.tick(at: .now) == .paused {
+            setPaused(true, at: .now)
+          }
+        }
+      }
+    }
+    laps = type == .car ? nil : WatchLaps(unitMeters: MapModel.isImperial ? 1609.344 : 1000)
+  }
+
+  private func handleWorkoutEvents(_ location: CLLocation) {
+    switch autoPause?.update(with: location) {
+    case .paused: setPaused(true, at: location.timestamp)
+    case .resumed: setPaused(false, at: location.timestamp)
+    default: break
+    }
+    if !isPaused, let lap = laps?.update(meters: traveledMeters, seconds: elapsedSeconds(at: location.timestamp)) {
+      tell(lap)
+    }
+    // A free workout, not a route: offered to end back at its start.
+    guard activity?.isRecording == true, phase == .idle, let start = activity?.startCoordinate else { return }
+    if backAtStart == nil {
+      backAtStart = WatchBackAtStart(start: start)
+    }
+    if backAtStart?.update(at: location.coordinate, seconds: elapsedSeconds(at: location.timestamp)) == true {
+      WKInterfaceDevice.current().play(Tap.arrival)
+      isOfferingEndAtStart = true
+    }
+  }
+
+  private func setPaused(_ paused: Bool, at date: Date) {
+    guard paused != isPaused else { return }
+    isPaused = paused
+    if paused {
+      pauseStart = date
+      workout.pause()
+      WKInterfaceDevice.current().play(.stop)
+    } else {
+      pausedSeconds += date.timeIntervalSince(pauseStart ?? date)
+      pauseStart = nil
+      workout.resume()
+      WKInterfaceDevice.current().play(.start)
+    }
+  }
+
+  /// A lap by hand, as the Workout app's double tap: ends here.
+  func markLap() {
+    guard activity != nil, let laps else { return }
+    let lap = laps.mark(meters: traveledMeters, seconds: elapsedSeconds(at: .now))
+    handLaps.append(WorkoutLap(meters: lap.meters, seconds: lap.seconds))
+    tell(lap)
+  }
+
+  private func tell(_ lap: WatchLap) {
+    WKInterfaceDevice.current().play(Tap.ahead)
+    lapNotice = lap
+    lapNoticeTask?.cancel()
+    lapNoticeTask = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(6))
+      guard !Task.isCancelled else { return }
+      self?.lapNotice = nil
+    }
+  }
 
   /// Measured by the workout, or along the GPS positions when Health does not allow it.
   var traveledDistance: Double {
@@ -611,6 +718,7 @@ final class Navigator: ObservableObject {
     traveledMeters = 0
     workoutRoute = WatchWorkoutRoute(type: type)
     recorder = WorkoutRecorder()
+    setUpWorkoutEvents(type: type)
     // The Action button of Apple Watch Ultra marks a place during any workout of the app.
     RecordWorkoutIntent.offerMarkingPlaces()
     if !waitsForRoute {
@@ -621,6 +729,8 @@ final class Navigator: ObservableObject {
   }
 
   private func endActivity() {
+    pauseTicker?.cancel()
+    pauseTicker = nil
     savePace(force: true)
     workout.stop()
     activity = nil
@@ -694,7 +804,9 @@ final class Navigator: ObservableObject {
                                  averageHeartRate: metrics.averageHeartRate
                                    ?? (heartRates.isEmpty ? nil : heartRates.reduce(0, +) / Double(heartRates.count)),
                                  maxHeartRate: metrics.maxHeartRate ?? heartRates.max(),
-                                 samples: samples, track: WatchPolyline(latLons: recorder.latLons))
+                                 samples: samples, track: WatchPolyline(latLons: recorder.latLons),
+                                 pausedSeconds: pausedSeconds + (pauseStart.map { Date.now.timeIntervalSince($0) } ?? 0),
+                                 laps: handLaps.isEmpty ? nil : handLaps)
     summary.save()
     history?.insert(summary, at: 0)
     recording = activity?.isRecording == true && summary.track.latLons.count > 1 ? summary : nil
@@ -870,7 +982,8 @@ final class Navigator: ObservableObject {
     } else {
       passedMeters.flatMap { routeAltitude(at: $0) }
     }
-    recorder.add(WorkoutSample(time: Date.now.timeIntervalSince(startDate), distance: traveledDistance,
+    // The moving time: the splits' and charts' time without the stops auto-paused.
+    recorder.add(WorkoutSample(time: elapsedSeconds(at: .now), distance: traveledDistance,
                                altitude: altitude, heartRate: workout.metrics.heartRate),
                  at: location?.coordinate, force: force)
     updateLiveValues()
@@ -947,6 +1060,7 @@ final class Navigator: ObservableObject {
         activity?.startCoordinate = location.coordinate
       }
       record(location)
+      handleWorkoutEvents(location)
     }
     guard phase == .navigating, let router, !isUpdating else { return }
     isUpdating = true

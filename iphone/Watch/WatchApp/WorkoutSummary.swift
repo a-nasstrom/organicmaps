@@ -6,7 +6,7 @@ import WatchKit
 
 /// A point of a navigation's workout, recorded every few seconds for its charts.
 struct WorkoutSample: Codable {
-  /// Seconds since the start.
+  /// Moving seconds since the start: the stops auto-paused left out.
   var time: TimeInterval
   /// Meters done since the start.
   var distance: Double
@@ -29,6 +29,12 @@ extension [WorkoutSample] {
 
 /// What a navigation did, as the watch's Fitness app sums a workout up: its totals, charts and splits. The
 /// last one is kept to look at later.
+/// A lap of a workout: its length and moving time.
+struct WorkoutLap: Codable {
+  var meters: Double
+  var seconds: Double
+}
+
 struct WorkoutSummary: Codable, Identifiable {
   var id = UUID()
   /// The destination was reached, not the navigation stopped on the way.
@@ -47,8 +53,13 @@ struct WorkoutSummary: Codable, Identifiable {
   var samples: [WorkoutSample]
   /// The way done, to show on the map.
   var track: WatchPolyline
+  /// The time stood still, paused (auto-pause); none in older summaries.
+  var pausedSeconds: Double?
+  /// The laps marked by hand.
+  var laps: [WorkoutLap]?
 
-  var duration: TimeInterval { end.timeIntervalSince(start) }
+  /// The moving time.
+  var duration: TimeInterval { max(end.timeIntervalSince(start) - (pausedSeconds ?? 0), 0) }
   var type: WatchRouteType { WatchRouteType(rawValue: routeType) ?? .pedestrian }
 
   /// The climbing and descending along the recorded heights, as the phone counts them: changes under 5 m
@@ -350,6 +361,17 @@ struct WorkoutSummaryScreen: View {
     let maxHeartRate = workout.maxHeartRate ?? 0
     let analysis = summary.analysis(unitMeters: unitMeters, maxHeartRate: maxHeartRate)
     List {
+      // A workout too short to keep, just ended: offered to be deleted.
+      if onShowMap != nil, summary.distanceMeters < WatchBackAtStart.shortWorkoutMeters {
+        Section {
+          Text(L("watch_short_workout"))
+            .font(.footnote)
+          Button(L("delete"), role: .destructive) {
+            navigator.delete(summary)
+            navigator.arrival = nil
+          }
+        }
+      }
       Section {
         VStack(alignment: .leading, spacing: 4) {
           MarqueeLabel(L(summary.reached ? "trip_finished"
@@ -457,6 +479,24 @@ struct WorkoutSummaryScreen: View {
         }
         Section(L("watch_road_types")) {
           CompositionView(parts: RouteParts.ways(composition))
+        }
+      }
+      // The laps marked by hand, with their length and moving time.
+      if let laps = summary.laps, !laps.isEmpty {
+        Section(L("watch_laps")) {
+          ForEach(Array(laps.enumerated()), id: \.offset) { index, lap in
+            HStack {
+              Text("\(index + 1)")
+                .foregroundStyle(.yellow)
+                .frame(width: 20, alignment: .leading)
+              Text(WatchDistance(value: lap.meters, unit: .meters).formatted)
+              Spacer()
+              Text(Duration.seconds(lap.seconds).formatted(.time(pattern: lap.seconds >= 3600
+                  ? .hourMinuteSecond : .minuteSecond)))
+                .monospacedDigit()
+            }
+            .font(.footnote)
+          }
         }
       }
       let splits = analysis.splits

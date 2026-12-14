@@ -39,6 +39,8 @@ set(SRC
   wearable_framework.hpp
   workout_energy.cpp
   workout_energy.hpp
+  workout_events.cpp
+  workout_events.hpp
   workout_route.cpp
   workout_route.hpp
   workout_analysis.cpp

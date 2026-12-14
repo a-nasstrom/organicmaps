@@ -234,5 +234,6 @@ gets its formula's source before it is built, and our own choices are marked.
 | 8 | done: spoken turns in the phone's words and language with the taps (in some hundreds of meters, at the turn with "Then", u-turn, off a track, recalculating, arrival), through headphones or the speaker with ducking; Voice on/off and Repeat under the controls, the setting. Also: the map glides north up while navigating |
 | 9 | done: the arrival at the user's pace weighed against the sunset and the end of civil dusk at the finish, a warning on the overview and over the map at the start or when worse, the field "Until sunset"; `base/sunrise_sunset` gained the civil dusk |
 | 10 | done: white chevrons inside the route's line from zoom 15, spaced on the screen from the route's start; the banners pass touches to the map |
-| 11–17 | planned |
+| 11 | done: auto-pause walking and riding (not hiking, not driving) by speed and by the GPS falling silent, laps of a kilometer or mile and by hand with a banner, the moving time in the time, pace, splits and summary, short workouts offered to delete, a recording back at its start offered to end |
+| 12–17 | planned |
 | 18 | later: workout analysis, after the whole plan |

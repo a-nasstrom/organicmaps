@@ -9,6 +9,7 @@
 #include "wearable/place_search.hpp"
 #include "wearable/route_ahead.hpp"
 #include "wearable/voice_notices.hpp"
+#include "wearable/workout_events.hpp"
 
 #include "platform/preferred_languages.hpp"
 
@@ -1108,6 +1109,105 @@ wearable::WorkoutKind ToKind(MWMWatchWorkoutKind kind)
     _descent = climbs.m_descent;
   }
   return self;
+}
+
+@end
+
+@implementation MWMWatchAutoPause
+{
+  std::unique_ptr<wearable::workout_events::AutoPause> _pause;
+}
+
+- (instancetype)initForBicycle:(BOOL)bicycle
+{
+  self = [super init];
+  if (self)
+    _pause = std::make_unique<wearable::workout_events::AutoPause>(bicycle);
+  return self;
+}
+
+- (MWMWatchPauseEvent)updateWithLocation:(CLLocation *)location
+{
+  auto const point = mercator::FromLatLon(location.coordinate.latitude, location.coordinate.longitude);
+  return static_cast<MWMWatchPauseEvent>(
+      _pause->Update(point, location.timestamp.timeIntervalSince1970, location.speed, location.horizontalAccuracy));
+}
+
+- (MWMWatchPauseEvent)tickAt:(NSDate *)date
+{
+  return static_cast<MWMWatchPauseEvent>(_pause->Tick(date.timeIntervalSince1970));
+}
+
+@end
+
+@interface MWMWatchLap ()
+- (instancetype)initWithLap:(wearable::workout_events::Lap const &)lap;
+@end
+
+@implementation MWMWatchLap
+
+- (instancetype)initWithLap:(wearable::workout_events::Lap const &)lap
+{
+  self = [super init];
+  if (self)
+  {
+    _number = lap.m_number;
+    _meters = lap.m_meters;
+    _seconds = lap.m_seconds;
+  }
+  return self;
+}
+
+@end
+
+@implementation MWMWatchLaps
+{
+  std::unique_ptr<wearable::workout_events::Laps> _laps;
+}
+
+- (instancetype)initWithUnitMeters:(double)unitMeters
+{
+  self = [super init];
+  if (self)
+    _laps = std::make_unique<wearable::workout_events::Laps>(unitMeters);
+  return self;
+}
+
+- (MWMWatchLap *)updateMeters:(double)meters seconds:(double)seconds
+{
+  auto const lap = _laps->Update(meters, seconds);
+  return lap ? [[MWMWatchLap alloc] initWithLap:*lap] : nil;
+}
+
+- (MWMWatchLap *)markMeters:(double)meters seconds:(double)seconds
+{
+  return [[MWMWatchLap alloc] initWithLap:_laps->Mark(meters, seconds)];
+}
+
+@end
+
+@implementation MWMWatchBackAtStart
+{
+  std::unique_ptr<wearable::workout_events::BackAtStart> _back;
+}
+
++ (double)shortWorkoutMeters
+{
+  return wearable::workout_events::kShortWorkoutMeters;
+}
+
+- (instancetype)initWithStart:(CLLocationCoordinate2D)start
+{
+  self = [super init];
+  if (self)
+    _back =
+        std::make_unique<wearable::workout_events::BackAtStart>(mercator::FromLatLon(start.latitude, start.longitude));
+  return self;
+}
+
+- (BOOL)updateAt:(CLLocationCoordinate2D)coordinate seconds:(double)seconds
+{
+  return _back->Update(mercator::FromLatLon(coordinate.latitude, coordinate.longitude), seconds);
 }
 
 @end
