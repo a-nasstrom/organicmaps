@@ -434,7 +434,10 @@ the map with the way up, the needle's red end to the right; navigating, tap: nor
 on a watch with a compass (the simulator has none: check it with a heading set in code): turns with the
 wrist; walking, under the arrow, turning with the wrist while the arrow keeps the way.
 
-History: 5fd9bd0, d89e94a, 90ab2c8, 28d0749.
+The switch to north up and back glides as the map's turns along the way do (`MapModel.updateMapHeading` sets
+the heading the map turns to, 0 for north up; it jumped before while navigating).
+
+History: 5fd9bd0, d89e94a, 90ab2c8, 28d0749; the glide to north up after step 7.
 
 ## Smooth movement
 

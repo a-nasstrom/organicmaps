@@ -929,10 +929,11 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   private var followedView: (heading: Double, centerOffsetPx: CGFloat) {
-    guard isFollowing, isNavigating || isHeadingUp else { return (0, 0) }
+    guard isFollowing else { return (0, 0) }
     // Navigating: below the middle, above the panel of what is left.
     let offsetShare = isNavigating ? 0.15 : 0
-    return (isNavigating && isNorthUpNavigating ? 0 : shownMapHeading, sizePx.height * offsetShare)
+    // North up glides there as the turns along the way do: a tap on the compass turns the map, not jumps it.
+    return (shownMapHeading, sizePx.height * offsetShare)
   }
 
   /// The heading of the map while navigating or along the compass; changes of a few degrees are not drawn.
@@ -1084,8 +1085,14 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   private func updateMapHeading(force: Bool = false) {
-    // Only a turned map follows: a north up one is not redrawn by the wrist's turns.
-    guard isNavigating || isHeadingUp else { return }
+    // North up, as asked or outside navigation: the map turns there and is not redrawn by the wrist's turns.
+    if isNavigating ? isNorthUpNavigating : !isHeadingUp {
+      // Set once: each set would redraw the views watching it.
+      if mapHeading != 0 {
+        mapHeading = 0
+      }
+      return
+    }
     let minChange = 5.0
     // Along the compass, as asked; navigating, the way the user goes.
     let target = isHeadingUp && !isNavigating ? (heading ?? bearing) : bearing
