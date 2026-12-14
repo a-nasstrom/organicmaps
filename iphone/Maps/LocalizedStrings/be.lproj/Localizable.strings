@@ -1094,7 +1094,7 @@
 "show_track" = "Паказаць трэк";
 
 /* Main screen title "Map" displayed in the navigation back button's menu. */
-"map" = "Карта";
+"map" = "Мапа";
 
 /* Message for the bug report alert. */
 "bugreport_alert_message" = "Хочаце адправіць справаздачу пра памылку распрацоўшчыкам?\nМы разлічваем на нашых карыстальнікаў, бо Organic Maps не збірае ніякай інфармацыі пра памылкі аўтаматычна. Загадзя дзякуем за падтрымку Organic Maps!";

@@ -144,7 +144,7 @@
 "pref_map_3d_buildings_title" = "3D-будынкі";
 "pref_map_auto_zoom" = "Аўтаматычны маштаб";
 "placepage_distance" = "Адлегласць";
-"search_show_on_map" = "Паглядзець на карце";
+"search_show_on_map" = "Паглядзець на мапе";
 
 /* Update all button text */
 "downloader_update_all_button" = "Абнавіць усе";
@@ -205,15 +205,15 @@
 "p2p_from_here" = "Адсюль";
 "p2p_to_here" = "Дасюль";
 "p2p_only_from_current" = "Навігацыя магчыма толькі ад цяперашняга месцазнаходжання.";
-"p2p_reroute_from_current" = "Хочаце перапракласці маршрут ад цяперашняга месцазнаходжання?";
+"p2p_reroute_from_current" = "Жадаеце перапракласці маршрут ад цяперашняга месцазнаходжання?";
 
 /* Text for allday switch. */
 "editor_time_allday" = "Цэлы дзень (24 гадзіны)";
-"editor_time_open" = "Адкрыта";
+"editor_time_open" = "Адчынена";
 "twentyfour_seven" = "24/7";
 "opens_in" = "Адчыняецца праз %@";
 "closes_in" = "Зачыняецца праз %@";
-"closed" = "Закрыта";
+"closed" = "Зачынена";
 "details" = "Падрабязнасці";
 "downloader_update_maps" = "Абнавіць мапы";
 "downloader_search_field_hint" = "Пошук мапы";
@@ -323,7 +323,7 @@
 "placepage_delete_track_confirmation_alert_message" = "Вы ўпэўнены, што хочаце выдаліць гэты маршрут?";
 
 /* Main screen title "Map" displayed in the navigation back button's menu. */
-"map" = "Карта";
+"map" = "Мапа";
 
 
 /********** Uncategorized **********/
