@@ -181,5 +181,5 @@ cellular connection if it can be known reliably. No own live location sharing: i
 | 0 | done: specs of the guidance, stops, wrong way, the position on the route, rerouting, tracks, back to start, the compass, marks, the GPS simulator |
 | 1 | done: `WorkoutRouteFilter`, the route saved with `HKWorkoutRouteBuilder`; checked in the simulator without Health access (the save itself needs Health allowed: on a real watch) |
 | 2 | done: off the route for sure (10 s, moved, accuracy gate, hysteresis), alerts with pauses, the point ahead to rejoin with an arrow, the rebuild from it, 20 m for "turn around"; after a study of the navigators' code. Not done: fewer taps at bends of tracks (the phone's `TrackRouter`, shared code) |
-| — | done after step 2: the way to a track or trail by the roads beyond 60 m; `wearable_gps_simulator`, drifting positions for the watch simulator |
+| — | done after step 2: `wearable_gps_simulator`, drifting positions for the watch simulator; the approach to a far start (route from a chosen start, a track, a trail) apart from the route, guided first, the workout from the route's start by default |
 | 3–17 | planned |

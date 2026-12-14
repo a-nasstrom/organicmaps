@@ -144,6 +144,8 @@ struct WatchNavigationDetails: Codable, Equatable {
   var distanceToRoute: WatchDistance?
   /// The climbing left, in meters.
   var remainingAscent: Int?
+  /// On the approach to the route's start: what is left is to the start.
+  var toStart: Bool?
 }
 
 /// A map downloaded on the phone.

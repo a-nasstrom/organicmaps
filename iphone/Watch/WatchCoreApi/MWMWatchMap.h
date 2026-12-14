@@ -111,6 +111,8 @@ NS_SWIFT_SENDABLE
 
 /// The route as interleaved latitude and longitude 32-bit floats; nil clears it.
 - (void)setRouteLatLons:(nullable NSData *)latLons;
+/// The approach to the route's start, drawn apart from the route (dashed green); nil clears it.
+- (void)setApproachLatLons:(nullable NSData *)latLons;
 - (void)setTracks:(NSArray<MWMWatchMapTrack *> *)tracks bookmarks:(NSArray<MWMWatchMapBookmark *> *)bookmarks;
 /// The regions of the maps on the watch, shown zoomed out: rings of interleaved latitude and longitude floats.
 - (void)setRegions:(NSArray<NSData *> *)rings;

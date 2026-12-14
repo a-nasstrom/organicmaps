@@ -22,6 +22,8 @@ final class Navigator: ObservableObject {
     var startCoordinate: CLLocationCoordinate2D?
     /// Started without a route, as the phone's track recording: its way may be saved as a track.
     var isRecording = false
+    /// On the approach to the route's start, not measured: the workout begins there (the user's choice).
+    var waitsForRoute = false
   }
 
   /// A point the route goes through before its finish, as the phone's intermediate points.
@@ -50,8 +52,9 @@ final class Navigator: ObservableObject {
     /// user to move on (our choice of the pauses and the distance).
     static let rebuildPauses: [TimeInterval] = [10, 30, 60, 120]
     static let retryMeters = 50.0
-    /// "Stop reached" stays over the next turn this long.
+    /// "Stop reached" and "Route start" stay over the next turn this long.
     static let stopReachedSeconds = 4.0
+    static let approachInWorkoutKey = "WatchApproachInWorkout"
     /// Trails nearby are searched this far.
     static let trailsRadius = 5000.0
     static let routeTypeKey = "WatchRouteType"
@@ -86,6 +89,21 @@ final class Navigator: ObservableObject {
   /// The finish chosen while no start is known: the route is built once the start is chosen.
   @Published private(set) var waitingDestination: Destination?
   @Published private(set) var route: WatchPolyline?
+  /// The approach from the user to the route's start when it is far (over 60 m), guided before the route and
+  /// not counted in it: its line, length and time.
+  @Published private(set) var approach: WatchPolyline?
+  @Published private(set) var approachDistanceMeters = 0.0
+  @Published private(set) var approachTimeSeconds = 0.0
+  /// Navigating along the approach, before the route's start.
+  @Published private(set) var isOnApproach = false
+  /// "Route start" for a few seconds at the route's start after the approach.
+  @Published private(set) var isRouteStarted = false
+  /// The workout measured from the user's start, the approach in it; otherwise from the route's start (the
+  /// user's choice, kept).
+  @Published var includesApproachInWorkout: Bool = UserDefaults.standard.bool(forKey: Constants.approachInWorkoutKey) {
+    didSet { UserDefaults.standard.set(includesApproachInWorkout, forKey: Constants.approachInWorkoutKey) }
+  }
+
   @Published private(set) var distanceMeters = 0.0
   @Published private(set) var timeSeconds = 0.0
   /// Heights along the route, when the maps have them.
@@ -174,8 +192,14 @@ final class Navigator: ObservableObject {
     let wasNavigating = phase == .navigating
     UserDefaults.standard.set(destination.type.rawValue, forKey: Constants.routeTypeKey)
     let points = stops.map { CLLocation(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) }
+    // From a start chosen on the map, the way there from the user is the approach.
+    let user = startPoint != nil && phase != .navigating ? lastLocation?.coordinate : nil
     build(destination, isTrack: false, from: location) { router, start in
-      router.buildRoute(from: start, via: points, to: destination.coordinate, type: destination.type)
+      let result = router.buildRoute(from: start, via: points, to: destination.coordinate, type: destination.type)
+      if result == .success, let user {
+        _ = router.buildApproach(from: user)
+      }
+      return result
     }
     if phase == .building {
       self.stops = stops
@@ -338,16 +362,6 @@ final class Navigator: ObservableObject {
           from: planningStart, stops: stops.reversed())
   }
 
-  /// Guidance goes from the user's position only: the planned route is built again from there, without
-  /// the chosen start or through it first, and starts.
-  func startFromMyPosition(viaStart: Bool) {
-    guard let destination else { return }
-    let first = viaStart ? startPoint.map { [$0] } ?? [] : []
-    startPoint = nil
-    build(to: destination, from: lastLocation, stops: first + stops)
-    startsWhenBuilt = phase == .building
-  }
-
   /// Guidance along a track as the phone gives it: an approach to its first point, then hints where it bends.
   func follow(track parts: [WatchPolyline], name: String, type: WatchRouteType, from location: CLLocation?) {
     lastTrail = nil
@@ -420,7 +434,8 @@ final class Navigator: ObservableObject {
       let result = body(router, start)
       let route = Route(latLons: router.routeLatLons, distance: router.routeDistanceMeters,
                         time: router.routeTimeSeconds, elevation: router.routeElevation,
-                        composition: router.routeComposition)
+                        composition: router.routeComposition, approachLatLons: router.approachLatLons,
+                        approachDistance: router.approachDistanceMeters, approachTime: router.approachTimeSeconds)
       DispatchQueue.main.async {
         guard self.destination == destination, self.phase == .building else { return }
         self.didBuild(result, route: route)
@@ -499,11 +514,16 @@ final class Navigator: ObservableObject {
   }
 
   func start() {
-    guard phase == .preview, startPoint == nil, let destination, destination.type.isNavigable else { return }
+    guard phase == .preview, let destination, destination.type.isNavigable else { return }
+    // The guidance goes from the user: to a start chosen on the map by the approach.
+    startPoint = nil
     phase = .navigating
-    // A route taken during a workout goes on with it.
+    isOnApproach = approach != nil
+    // A route taken during a workout goes on with it. With an approach, the workout begins at the route's start
+    // unless the user takes the approach in.
     if activity == nil {
-      beginActivity(type: destination.type, routeDistance: distanceMeters)
+      beginActivity(type: destination.type, routeDistance: distanceMeters,
+                    waitsForRoute: approach != nil && !includesApproachInWorkout)
     }
     // The first instruction right away, not at the next position.
     if let lastLocation {
@@ -519,15 +539,19 @@ final class Navigator: ObservableObject {
     activity?.isRecording = true
   }
 
-  private func beginActivity(type: WatchRouteType, routeDistance: Double) {
+  private func beginActivity(type: WatchRouteType, routeDistance: Double, waitsForRoute: Bool = false) {
     startDate = .now
-    activity = Activity(start: startDate, type: type, startCoordinate: lastLocation?.coordinate)
+    activity = Activity(start: startDate, type: type, startCoordinate: lastLocation?.coordinate,
+                        waitsForRoute: waitsForRoute)
     startDistance = routeDistance
     traveledMeters = 0
     workoutRoute = WatchWorkoutRoute(type: type)
     recorder = WorkoutRecorder()
-    record(lastLocation, force: true)
-    workout.start(for: type)
+    if !waitsForRoute {
+      record(lastLocation, force: true)
+    }
+    // The session keeps the guidance going with the wrist down; the measuring waits for the route's start.
+    workout.start(for: type, collecting: !waitsForRoute)
   }
 
   private func endActivity() {
@@ -659,6 +683,12 @@ final class Navigator: ObservableObject {
     isWrongWay = false
     rejoinCourse = nil
     routeSnap = nil
+    approach = nil
+    approachDistanceMeters = 0
+    approachTimeSeconds = 0
+    isOnApproach = false
+    routeStartedTask?.cancel()
+    isRouteStarted = false
     stopReachedTask?.cancel()
     isStopReached = false
     rebuildFailures = 0
@@ -670,12 +700,14 @@ final class Navigator: ObservableObject {
     // The way: accurate positions, not jumps faster than the way of travel (WatchWorkoutRoute), for the
     // distance done and the route saved with the workout.
     let maxAccuracy = 30.0
-    if activity != nil, let workoutRoute, workoutRoute.add(location) {
+    // Not on the approach that the workout does not take in.
+    let measures = activity != nil && activity?.waitsForRoute != true
+    if measures, let workoutRoute, workoutRoute.add(location) {
       traveledMeters = workoutRoute.distanceMeters
       workout.addRoute(location)
     }
     lastLocation = location
-    if activity != nil {
+    if measures {
       if activity?.startCoordinate == nil, location.horizontalAccuracy <= maxAccuracy {
         activity?.startCoordinate = location.coordinate
       }
@@ -699,6 +731,9 @@ final class Navigator: ObservableObject {
     var time: Double
     var elevation: WatchElevation?
     var composition: WatchRouteComposition?
+    var approachLatLons: Data?
+    var approachDistance = 0.0
+    var approachTime = 0.0
   }
 
   private func didBuild(_ result: WatchRouteResult, route: Route) {
@@ -721,6 +756,9 @@ final class Navigator: ObservableObject {
     timeSeconds = route.time
     elevation = route.elevation
     composition = route.composition
+    approach = route.approachLatLons.map { WatchPolyline(coordinates: $0) }
+    approachDistanceMeters = route.approachDistance
+    approachTimeSeconds = route.approachTime
     phase = .preview
     if startsWhenBuilt {
       startsWhenBuilt = false
@@ -747,6 +785,10 @@ final class Navigator: ObservableObject {
         self?.isStopReached = false
       }
     }
+    if state.notice == .routeStart {
+      didReachRouteStart(at: location)
+    }
+    isOnApproach = state.onApproach
     isWrongWay = state.wrongWay
     rejoinCourse = state.offRoute && state.rejoinCourse >= 0 ? state.rejoinCourse : nil
     routeSnap = state.snapped
@@ -762,16 +804,28 @@ final class Navigator: ObservableObject {
                                      distanceToTurn: state.onRoute
                                        ? WatchDistance(value: state.distanceToTurnMeters, unit: .meters) : nil,
                                      nextStreet: state.nextStreet.isEmpty ? nil : state.nextStreet,
-                                     remainingDistance: WatchDistance(value: state.distanceToEndMeters, unit: .meters),
-                                     remainingTimeSeconds: Int(state.timeToEndSeconds),
+                                     // On the approach, what is left of it to the route's start.
+                                     remainingDistance: WatchDistance(value: state.onApproach
+                                       ? state.toStartMeters : state.distanceToEndMeters, unit: .meters),
+                                     remainingTimeSeconds: Int(state.onApproach ? state.toStartSeconds : state.timeToEndSeconds),
                                      thenTurn: WatchTurn(rawValue: state.thenTurn).flatMap { $0 == .none ? nil : $0 },
                                      completion: state.completion,
                                      // Off the route for sure, not a position of drift: the way to rejoin it ahead.
                                      distanceToRoute: state.offRoute
                                        ? WatchDistance(value: state.rejoinDistanceMeters, unit: .meters) : nil,
-                                     remainingAscent: remainingAscent(distanceToEnd: state.distanceToEndMeters))
-    distanceMeters = state.distanceToEndMeters
-    timeSeconds = state.timeToEndSeconds
+                                     remainingAscent: state.onApproach
+                                       ? nil : remainingAscent(distanceToEnd: state.distanceToEndMeters),
+                                     toStart: state.onApproach ? true : nil)
+    // The route's own numbers wait for its start.
+    if !state.onApproach {
+      distanceMeters = state.distanceToEndMeters
+      timeSeconds = state.timeToEndSeconds
+    }
+    // Off the approach for sure: a new approach from here, the route kept; tracks and trails too.
+    if state.onApproach, state.offRoute, !isRerouting, canRebuildNow(at: location) {
+      rebuildApproach(from: location)
+      return
+    }
     // Off the route for sure (the core's rule: some 10 s and some way off it, not drift), as the phone rebuilds.
     if !isFollowingTrack, !isRerouting, state.offRoute, let destination,
        Date().timeIntervalSince(lastRebuild) > Constants.rebuildPauses[min(rebuildFailures,
@@ -825,6 +879,8 @@ final class Navigator: ObservableObject {
       }
     case .turnAround:
       device.play(.retry)
+    case .routeStart:
+      device.play(.start)
     case .offRoute:
       device.play(.failure)
     case .backOnRoute:
@@ -833,6 +889,64 @@ final class Navigator: ObservableObject {
       break
     @unknown default:
       break
+    }
+  }
+
+  /// Whether the pause after the last rebuild is over, after failures longer and after some way.
+  private func canRebuildNow(at location: CLLocation) -> Bool {
+    Date().timeIntervalSince(lastRebuild) > Constants.rebuildPauses[min(rebuildFailures, Constants.rebuildPauses.count - 1)]
+      && (rebuildFailures == 0 || lastRebuildLocation.map { location.distance(from: $0) >= Constants.retryMeters } ?? true)
+  }
+
+  /// At the route's start after the approach: told, the approach gone, the workout measured from here unless
+  /// it took the approach in.
+  private func didReachRouteStart(at location: CLLocation) {
+    approach = nil
+    isRouteStarted = true
+    routeStartedTask?.cancel()
+    routeStartedTask = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(Constants.stopReachedSeconds))
+      guard !Task.isCancelled else { return }
+      self?.isRouteStarted = false
+    }
+    if activity?.waitsForRoute == true {
+      startDate = .now
+      activity?.start = startDate
+      activity?.waitsForRoute = false
+      activity?.startCoordinate = location.coordinate
+      traveledMeters = 0
+      if let type = activity?.type {
+        workoutRoute = WatchWorkoutRoute(type: type)
+      }
+      recorder = WorkoutRecorder()
+      record(location, force: true)
+      workout.beginCollecting()
+    }
+  }
+
+  private var routeStartedTask: Task<Void, Never>?
+
+  /// A new approach from where the user is to the route's start, the route kept.
+  private func rebuildApproach(from location: CLLocation) {
+    guard let router else { return }
+    let user = location.coordinate
+    isRerouting = true
+    queue.async {
+      let result = router.buildApproach(from: user)
+      let latLons = router.approachLatLons
+      DispatchQueue.main.async {
+        guard self.phase == .navigating else { return }
+        self.isRerouting = false
+        self.lastRebuild = Date()
+        self.lastRebuildLocation = location
+        guard result == .success else {
+          self.rebuildFailures += 1
+          return
+        }
+        self.rebuildFailures = 0
+        self.approach = latLons.map { WatchPolyline(coordinates: $0) }
+        self.update(location)
+      }
     }
   }
 

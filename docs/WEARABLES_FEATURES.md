@@ -22,7 +22,7 @@ History: the commits that changed the behavior, newest first.
 Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Arrival, stops and loops](#arrival-stops-and-loops), [Stops while navigating](#stops-while-navigating),
 [Wrong way](#wrong-way), [Position on the route](#position-on-the-route),
-[Off the route](#off-the-route), [Rerouting](#rerouting), [Tracks and trails](#tracks-and-trails), [Back to start](#back-to-start),
+[Off the route](#off-the-route), [Rerouting](#rerouting), [Approach to the start](#approach-to-the-start), [Tracks and trails](#tracks-and-trails), [Back to start](#back-to-start),
 [Compass button and map orientation](#compass-button-and-map-orientation), [Map marks](#map-marks),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
@@ -200,7 +200,7 @@ History: 8b91a10, a40cb4f.
 ## Rerouting
 
 What the user sees: off the route for sure (see [Off the route](#off-the-route)), a new route from the
-position through the remaining stops ("Recalculating").
+position through the remaining stops ("Recalculating"); off the approach, a new approach, the route kept.
 
 Rules:
 - Rebuilt once off the route for sure (the core's `State::m_offRoute`), not while following a track. Until
@@ -289,23 +289,71 @@ Rules:
 - As the phone's `routing::TrackRouter`; uncertain fixes (accuracy above the matching threshold) do not move
   along a track, as `RoutingSession`; no rerouting along tracks (off it, the arrow to the point ahead, see
   [Off the route](#off-the-route)).
-- The way to the track's first point: farther than 60 m, a route by the map's roads and paths, as OsmAnd
-  rejoins a track by a route beyond 60 m (a straight line crossed rails, rivers and buildings); nearer, or
-  without maps or a route found, straight as the phone's. Public transport walks to it.
+- The way to the track's first point: farther than 60 m, the approach (see
+  [Approach to the start](#approach-to-the-start)), not part of the track's route; nearer, or without maps or
+  a route found, straight from the user as the phone's.
 
-Core: `RouteBuilder::BuildTrack` (`WithRoadApproach`), `BuildTrailRoute`, `FindTrails`, `BuildTrail`.
+Core: `RouteBuilder::BuildTrack`, `BuildTrackWithApproach`, `BuildTrailRoute` (with the approach),
+`FindTrails`, `BuildTrail`.
 
 watchOS: `Navigator.follow(track:...)`, trail previews in `MapScreen`.
 
 Wear OS: the same core calls.
 
-Tests: `RouteFollower_Track`, `trails_tests.cpp`, `route_builder_tests.cpp`: `RouteBuilder_TrackApproachRealMap`
-(straight without maps and within 60 m; by the roads from 800 m: 48 points, the longest leg 118 m).
+Tests: `RouteFollower_Track`, `trails_tests.cpp`, `route_builder_tests.cpp`: `RouteBuilder_TrackApproachRealMap`.
 
-Regression checks: in Klagenfurt (46.62128, 14.28600) a long tap on the trail "Wanderweg 34" to the west and
-its start: the way to it along the streets, not across the railway.
+History: the approach apart after step 2, 0c7e1b7, 53347c8.
 
-History: road approach after step 2, 0c7e1b7, 53347c8.
+## Approach to the start
+
+What the user sees: when a route's, a track's or a trail's start is far (over 60 m), the way there is the
+approach, apart from the route: a green dashed line (over a white outline, thinner than the route); in the
+route overview "To the start · 860 m · 11 min" and the switch "Approach in the workout"; while on it the
+usual turn notices and at the bottom "To the start 860 m"; at the start a tap and "Route start" for 4 s, the
+dashed line gone, the route guided from there.
+
+Rules (the user's decisions, December 2026):
+- Everything before the route's start is the approach: a start chosen on the map ("Route from"), a track's or
+  a trail's first point. Starting at the user, there is none: within 60 m of the start the route starts at the
+  user (as OsmAnd rejoins a track by a route only beyond 60 m).
+- The approach is the shortest way by the map for the route's way of travel (on foot, by bike, by car; public
+  transport walked to), built when the route is planned, so it is in sight before the start.
+- The route's length, time, heights, difficulty, surfaces and progress are its own; the arrival in the
+  overview counts the approach's time too.
+- The approach ends within 25 m of the route's start, also reached another way than the approach's.
+- Off the approach for sure, a new approach from the position (the same pauses as rebuilding a route); the
+  route is kept.
+- The workout: by default measured from the route's start (the session runs from the start of the guidance,
+  to keep it going with the wrist down, its measuring waits); with "Approach in the workout" from the user's
+  start. The choice is kept.
+- The question "via the start or without it" on starting from a chosen start is gone: the approach is always
+  there, the user may go to the route another way.
+
+Core: `RouteBuilder::BuildApproach`, `BuildTrackWithApproach`; `libs/wearable/guidance.*`: `Guidance` (the
+approach's `RouteFollower`, then the route's), `State::m_onApproach`, `m_toStartMeters`, `m_toStartSeconds`,
+`Notice::RouteStart`; `UserLayer::SetApproach`.
+
+watchOS: `MWMWatchRouter` (`buildApproachFrom:`, `approachLatLons`, `approachDistanceMeters`,
+`approachTimeSeconds`, the state's `onApproach`, `toStartMeters`, `toStartSeconds`), `MWMWatchMap
+setApproachLatLons:`; `Navigator` (`approach`, `isOnApproach`, `isRouteStarted`, `includesApproachInWorkout`,
+`didReachRouteStart`, `rebuildApproach`), `WorkoutSession.start(for:collecting:)`, `beginCollecting()`;
+`RouteOverview` (`approachRow`, the switch), `RemainingView` ("To the start"), `MapScreen` ("Route start").
+
+Wear OS: the same core; the workout's measuring from the route's start with Health Services.
+
+Tests: `guidance_simulation_tests.cpp`: `GuidanceSimulation_ApproachThenRoute` (on the approach the route's
+progress 0 and the way to the start shrinking, one "route start", then the route's two turns and its end),
+`GuidanceSimulation_StartReachedAnotherWay`; `route_builder_tests.cpp`: `RouteBuilder_TrackApproachRealMap`
+(no approach without maps or within 60 m; from 800 m an approach of 1.2 km by the streets, 49 points, the
+longest leg 118 m; the track's route its own length); `user_layer_tests.cpp`: `UserLayer_Approach`.
+
+Regression checks: in Klagenfurt (46.62128, 14.28600) a long tap on the trail "Wanderweg 34" to the west: the
+route 16.4 km (the trail), the overview "To the start 860 m • 11 min" and the switch; Start: the green dashed
+approach along the streets, "To the start 860 m" at the bottom.
+
+History: after step 2 of the plan.
+
+
 
 ## Back to start
 
@@ -399,6 +447,8 @@ Rules:
 - The workout's activity: on foot hiking, by bike cycling, otherwise other; outdoor.
 - The route is saved only when Health allows sharing workout routes (asked with the workouts, after the
   app's note); without it the workout is still kept by the app.
+- With an approach to the route's start, the workout is measured from the route's start unless the user
+  takes the approach in (see [Approach to the start](#approach-to-the-start)).
 
 Core: `libs/wearable/workout_route.*`: `WorkoutRouteFilter::Add`, `GetDistanceMeters`,
 `GetLastAddedMeters`.

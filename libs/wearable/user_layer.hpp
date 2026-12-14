@@ -98,6 +98,9 @@ public:
   void SetTracksAndBookmarks(std::vector<UserLine> && tracks, std::vector<UserMark> && bookmarks);
   // An empty polyline clears the route.
   void SetRoute(std::vector<m2::PointD> && polyline);
+  // The approach to the route's start (Guidance), drawn apart from the route: dashed in its own color, not
+  // to be taken for the route. An empty polyline clears it.
+  void SetApproach(std::vector<m2::PointD> && polyline) { m_approach = std::move(polyline); }
   // The regions of the maps on the watch, as rings: shown zoomed out, below the zoom of the country maps,
   // to see where the maps are.
   void SetRegions(std::vector<std::vector<m2::PointD>> && rings) { m_regions = std::move(rings); }
@@ -123,6 +126,7 @@ private:
   std::vector<UserLine> m_tracks;
   std::vector<UserMark> m_bookmarks;
   std::vector<m2::PointD> m_route;
+  std::vector<m2::PointD> m_approach;
   std::vector<std::vector<m2::PointD>> m_regions;
 };
 }  // namespace wearable

@@ -551,6 +551,14 @@ final class MapModel: NSObject, ObservableObject {
 
   // MARK: - Route, bookmarks and tracks
 
+  /// The approach to the route's start, apart from the route.
+  func setApproach(_ polyline: WatchPolyline?) {
+    let latLons = polyline?.coordinates
+    let core = core
+    queue.async { core.map?.setApproachLatLons(latLons) }
+    requestRender()
+  }
+
   func setRoute(_ state: WatchRouteState, isNew: Bool) {
     let latLons = state.polyline?.coordinates
     let core = core

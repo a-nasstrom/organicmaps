@@ -82,8 +82,12 @@ final class WorkoutSession: NSObject, ObservableObject {
   ]
 
   var isRunning: Bool { session != nil }
+  /// The session runs, the workout is not measured yet: on the approach to a route's start.
+  private var waitsToCollect = false
 
-  func start(for type: WatchRouteType) {
+  /// With `collecting` false the session only keeps the app running, as on the approach to a route's start:
+  /// the workout is measured from `beginCollecting()`.
+  func start(for type: WatchRouteType, collecting: Bool = true) {
     guard session == nil, HKHealthStore.isHealthDataAvailable() else { return }
     let configuration = HKWorkoutConfiguration()
     configuration.activityType = switch type {
@@ -96,6 +100,7 @@ final class WorkoutSession: NSObject, ObservableObject {
       let session = try HKWorkoutSession(healthStore: store, configuration: configuration)
       session.delegate = self
       self.session = session
+      waitsToCollect = !collecting
       let start = Date()
       metrics = WorkoutMetrics(start: start)
       session.startActivity(with: start)
@@ -106,7 +111,7 @@ final class WorkoutSession: NSObject, ObservableObject {
           if status == .shouldRequest, !self.hasAskedHealth {
             self.pendingCollection = (session, start)
             self.isAskingHealth = true
-          } else {
+          } else if !self.waitsToCollect {
             self.beginCollection(session: session, start: start)
           }
         }
@@ -125,10 +130,26 @@ final class WorkoutSession: NSObject, ObservableObject {
     guard allow else { return }
     store.requestAuthorization(toShare: Self.shareTypes, read: Self.readTypes) { _, _ in
       Task { @MainActor in
-        self.beginCollection(session: pending.session, start: pending.start)
+        if !self.waitsToCollect {
+          self.beginCollection(session: pending.session, start: pending.start)
+        }
         self.loadProfile()
       }
     }
+  }
+
+  /// The workout measured from now on, after the approach to the route's start.
+  func beginCollecting() {
+    guard waitsToCollect, let session else { return }
+    waitsToCollect = false
+    let start = Date()
+    metrics = WorkoutMetrics(start: start)
+    // Still asking Health: the answer begins it.
+    if isAskingHealth {
+      pendingCollection = (session, start)
+      return
+    }
+    beginCollection(session: session, start: start)
   }
 
   private func beginCollection(session: HKWorkoutSession, start: Date) {
@@ -169,6 +190,7 @@ final class WorkoutSession: NSObject, ObservableObject {
     }
     let builder = builder
     let routeBuilder = routeBuilder
+    waitsToCollect = false
     self.session = nil
     self.builder = nil
     self.routeBuilder = nil

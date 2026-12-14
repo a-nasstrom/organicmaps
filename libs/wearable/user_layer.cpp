@@ -57,6 +57,11 @@ float constexpr kMinPointDistancePx = 1;
 
 cpu_render::ColorArgb constexpr kRouteColor = 0xFF2F7CF6;
 cpu_render::ColorArgb constexpr kRouteOutlineColor = 0xFFFFFFFF;
+// The approach to the route's start: green dashes over a white outline, thinner than the route (the user's
+// choice: in its own color, plainly not the route).
+cpu_render::ColorArgb constexpr kApproachColor = 0xFF34C759;
+float constexpr kApproachWidthShare = 0.75;
+float constexpr kApproachDash[] = {6, 4};
 cpu_render::ColorArgb constexpr kRouteStartColor = 0xFF2F7CF6;
 cpu_render::ColorArgb constexpr kMarkTextColor = 0xFF202020;
 cpu_render::ColorArgb constexpr kMarkHaloColor = 0xFFFFFFFF;
@@ -98,6 +103,8 @@ m2::RectD UserLayer::GetBounds() const
   if (!m_route.empty())
   {
     for (auto const & p : m_route)
+      bounds.Add(p);
+    for (auto const & p : m_approach)
       bounds.Add(p);
     return bounds;
   }
@@ -203,6 +210,16 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
         AddLine(track.m_points, MakeLineStyle(track.m_color, kTrackWidth * vs), clipRect, toScreen, frame);
       }
     }
+  }
+  if (!m_approach.empty())
+  {
+    float const width = routeWidth * kApproachWidthShare;
+    AddLine(m_approach, MakeLineStyle(kRouteOutlineColor, width + routeOutlineWidth - routeWidth), clipRect, toScreen,
+            frame);
+    auto style = MakeLineStyle(kApproachColor, width);
+    style.m_dashes = {kApproachDash[0] * static_cast<float>(vs), kApproachDash[1] * static_cast<float>(vs)};
+    style.m_cap = cpu_render::LineCap::Butt;
+    AddLine(m_approach, style, clipRect, toScreen, frame);
   }
   AddLine(m_route, MakeLineStyle(kRouteOutlineColor, routeOutlineWidth), clipRect, toScreen, frame);
   AddLine(m_route, MakeLineStyle(kRouteColor, routeWidth), clipRect, toScreen, frame);

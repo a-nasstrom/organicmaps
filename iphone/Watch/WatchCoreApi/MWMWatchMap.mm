@@ -378,6 +378,12 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   _framework->GetUserLayer().SetRoute(latLons ? ToMercator(latLons) : std::vector<m2::PointD>());
 }
 
+- (void)setApproachLatLons:(NSData *)latLons
+{
+  [self setNeedsPlacement];
+  _framework->GetUserLayer().SetApproach(latLons ? ToMercator(latLons) : std::vector<m2::PointD>());
+}
+
 - (void)setRegions:(NSArray<NSData *> *)rings
 {
   [self setNeedsPlacement];

@@ -175,6 +175,11 @@ struct RemainingView: View {
         }
       }
       HStack(spacing: 6) {
+        // On the approach: what is left to the route's start, in the approach's green.
+        if details.toStart == true {
+          Text(L("watch_to_start"))
+            .foregroundStyle(.green)
+        }
         if let distance = details.remainingDistance {
           Text(distance.formatted)
         }
@@ -261,7 +266,6 @@ struct RoutePreview: View {
 struct RouteOverviewScreen: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
-  @State private var isAskingStart = false
 
   var body: some View {
     List {
@@ -272,17 +276,28 @@ struct RouteOverviewScreen: View {
       Section {
         summary
       }
+      // The way to a far start, before the route and not counted in it: in sight before the start, with the
+      // choice whether the workout takes it in.
+      if navigator.phase == .preview, navigator.approach != nil {
+        Section {
+          approachRow
+          Toggle(isOn: $navigator.includesApproachInWorkout) {
+            VStack(alignment: .leading, spacing: 1) {
+              MarqueeText(text: L("watch_approach_in_workout"))
+              MarqueeText(text: L("watch_approach_in_workout_hint"))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            }
+          }
+        }
+      }
       // Under the time and the length, as the phone's button under its route planning: named, so it is not
       // taken for a mark, and over none of the list.
       if navigator.phase == .preview, navigator.destination?.type.isNavigable ?? true {
         Section {
           Button {
-            if navigator.startPoint == nil {
-              app.path.removeAll()
-              navigator.start()
-            } else {
-              isAskingStart = true
-            }
+            app.path.removeAll()
+            navigator.start()
           } label: {
             MarqueeLabel(L("p2p_start"), systemImage: (navigator.destination?.type ?? navigator.preferredType).systemImage)
               .frame(maxWidth: .infinity)
@@ -325,26 +340,27 @@ struct RouteOverviewScreen: View {
       }
     }
     .navigationTitle(navigator.destination?.name ?? L("p2p_from_here"))
-    // As the phone, guidance goes from the user's position only: to the chosen start first and then along
-    // the planned way, or straight to the finish without it.
-    .confirmationDialog(L("p2p_only_from_current"), isPresented: $isAskingStart, titleVisibility: .visible) {
-      if let start = navigator.startPoint {
-        Button(String(format: L("watch_start_via"), start.name)) {
-          app.path.removeAll()
-          navigator.startFromMyPosition(viaStart: true)
-        }
-        Button(String(format: L("watch_start_without"), start.name)) {
-          app.path.removeAll()
-          navigator.startFromMyPosition(viaStart: false)
-        }
-      }
-      Button(L("cancel"), role: .cancel) {}
-    }
     .onChange(of: navigator.phase) { _, phase in
       // Closed when the route is dropped, as after a failure without a start chosen.
       if phase == .idle, navigator.startPoint == nil, app.path.last == .routeOverview {
         app.path.removeAll()
       }
+    }
+  }
+
+  /// The approach: to the start, how far and how long, in its line's green.
+  private var approachRow: some View {
+    Label {
+      VStack(alignment: .leading, spacing: 1) {
+        MarqueeText(text: L("watch_to_start"))
+        Text(WatchDistance(value: navigator.approachDistanceMeters, unit: .meters).formatted + " • "
+          + Duration.seconds(navigator.approachTimeSeconds).formattedForRoute)
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+      }
+    } icon: {
+      Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
+        .foregroundStyle(.green)
     }
   }
 
@@ -370,7 +386,9 @@ struct RouteOverviewScreen: View {
           Text("• " + WatchDistance(value: navigator.distanceMeters, unit: .meters).formatted)
             .foregroundStyle(.secondary)
         }
-        Text(Date.now.addingTimeInterval(navigator.timeSeconds), style: .time)
+        // The arrival after the approach too.
+        Text(Date.now.addingTimeInterval(navigator.timeSeconds
+            + (navigator.phase == .preview ? navigator.approachTimeSeconds : 0)), style: .time)
           .font(.footnote)
           .foregroundStyle(.secondary)
       }

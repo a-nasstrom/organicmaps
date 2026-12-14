@@ -3,6 +3,7 @@
 #import "MWMWatchMap+Core.h"
 
 #include "wearable/elevation_profile.hpp"
+#include "wearable/guidance.hpp"
 #include "wearable/map_matching.hpp"
 #include "wearable/place_search.hpp"
 #include "wearable/route_builder.hpp"
@@ -294,8 +295,12 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
     case wearable::RouteFollower::Notice::TurnAround: _notice = MWMWatchTurnNoticeTurnAround; break;
     case wearable::RouteFollower::Notice::OffRoute: _notice = MWMWatchTurnNoticeOffRoute; break;
     case wearable::RouteFollower::Notice::BackOnRoute: _notice = MWMWatchTurnNoticeBackOnRoute; break;
+    case wearable::RouteFollower::Notice::RouteStart: _notice = MWMWatchTurnNoticeRouteStart; break;
     }
     _offRoute = state.m_offRoute;
+    _onApproach = state.m_onApproach;
+    _toStartMeters = state.m_toStartMeters;
+    _toStartSeconds = state.m_toStartSeconds;
     ms::LatLon const rejoin = mercator::ToLatLon(state.m_rejoinPoint);
     _rejoinCoordinate = CLLocationCoordinate2DMake(rejoin.m_lat, rejoin.m_lon);
     _rejoinDistanceMeters = state.m_rejoinDistanceMeters;
@@ -353,7 +358,7 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   std::unique_ptr<wearable::RouteBuilder> _builder;
   /// The maps' data, read on the router's queue too.
   DataSource * _dataSource;
-  std::optional<wearable::RouteFollower> _follower;
+  std::optional<wearable::Guidance> _guidance;
   // The last positions while following, for the direction a rebuilt route starts in, as the phone's.
   routing::PositionAccumulator _positions;
   MWMWatchRouteType _type;
@@ -456,10 +461,46 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
 
 - (void)keepRoute:(std::shared_ptr<routing::Route>)route type:(MWMWatchRouteType)type
 {
+  [self keepRoute:std::move(route) approach:nullptr type:type];
+}
+
+- (void)keepRoute:(std::shared_ptr<routing::Route>)route
+         approach:(std::shared_ptr<routing::Route>)approach
+             type:(MWMWatchRouteType)type
+{
   if (!route)
     return;
-  _follower.emplace(std::move(route), ToVehicle(type));
+  _guidance.emplace(std::move(route), ToVehicle(type), std::move(approach));
   _type = type;
+}
+
+- (MWMWatchRouteResult)buildApproachFrom:(CLLocationCoordinate2D)user
+{
+  if (!_guidance)
+    return MWMWatchRouteResultError;
+  std::shared_ptr<routing::Route> approach;
+  auto const code = _builder->BuildApproach(ToVehicle(_type), mercator::FromLatLon(user.latitude, user.longitude),
+                                            _guidance->GetRoute().GetPoly().GetPoints().front(), approach);
+  _guidance->SetApproach(std::move(approach));
+  return ToResult(code);
+}
+
+- (NSData *)approachLatLons
+{
+  auto const * approach = _guidance ? _guidance->GetApproach() : nullptr;
+  return approach ? ToLatLons(approach->GetPoly().GetPoints()) : nil;
+}
+
+- (double)approachDistanceMeters
+{
+  auto const * approach = _guidance ? _guidance->GetApproach() : nullptr;
+  return approach ? approach->GetTotalDistanceMeters() : 0;
+}
+
+- (double)approachTimeSeconds
+{
+  auto const * approach = _guidance ? _guidance->GetApproach() : nullptr;
+  return approach ? approach->GetTotalTimeSec() : 0;
 }
 
 - (MWMWatchRouteResult)followTrackLatLons:(NSData *)latLons
@@ -473,9 +514,10 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   for (size_t i = 0; i < count; ++i)
     track.emplace_back(mercator::FromLatLon(floats[2 * i], floats[2 * i + 1]), geometry::kInvalidAltitude);
   std::shared_ptr<routing::Route> route;
-  auto const code =
-      _builder->BuildTrack(ToTrackVehicle(type), mercator::FromLatLon(start.latitude, start.longitude), track, route);
-  [self keepRoute:std::move(route) type:type];
+  std::shared_ptr<routing::Route> approach;
+  auto const code = _builder->BuildTrackWithApproach(
+      ToTrackVehicle(type), mercator::FromLatLon(start.latitude, start.longitude), track, route, approach);
+  [self keepRoute:std::move(route) approach:std::move(approach) type:type];
   return ToResult(code);
 }
 
@@ -489,10 +531,11 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   if (CLLocationCoordinate2DIsValid(entry))
     entryPoint = mercator::FromLatLon(entry.latitude, entry.longitude);
   std::shared_ptr<routing::Route> route;
+  std::shared_ptr<routing::Route> approach;
   auto const code =
       _builder->BuildTrailRoute(ToTrackVehicle(type), mercator::FromLatLon(start.latitude, start.longitude),
-                                trail.relation, entryPoint, reverse, route);
-  [self keepRoute:std::move(route) type:type];
+                                trail.relation, entryPoint, reverse, route, &approach);
+  [self keepRoute:std::move(route) approach:std::move(approach) type:type];
   return ToResult(code);
 }
 
@@ -523,13 +566,13 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
 
 - (void)clearRoute
 {
-  _follower.reset();
+  _guidance.reset();
   _positions.Clear();
 }
 
 - (NSData *)routeLatLons
 {
-  return _follower ? ToLatLons(_follower->GetRoute().GetPoly().GetPoints()) : nil;
+  return _guidance ? ToLatLons(_guidance->GetRoute().GetPoly().GetPoints()) : nil;
 }
 
 - (NSArray<MWMWatchTrail *> *)trailsNear:(CLLocationCoordinate2D)center radiusMeters:(double)radiusMeters
@@ -571,10 +614,10 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
 
 - (MWMWatchElevation *)routeElevation
 {
-  if (!_follower)
+  if (!_guidance)
     return nil;
   // Straight over bridges and through tunnels, not along the terrain under or over them.
-  auto const & route = _follower->GetRoute();
+  auto const & route = _guidance->GetRoute();
   return [MWMWatchElevation
       elevationWithProfile:wearable::MakeElevationProfile(route, kChartPoints, _builder->GetBridgesAndTunnels(route))];
 }
@@ -594,9 +637,9 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
 
 - (MWMWatchRouteComposition *)routeComposition
 {
-  if (!_follower)
+  if (!_guidance)
     return nil;
-  auto const composition = _builder->GetComposition(_follower->GetRoute());
+  auto const composition = _builder->GetComposition(_guidance->GetRoute());
   double const total = composition.GetTotalMeters();
   double const other = composition.m_wayMeters[static_cast<size_t>(wearable::RouteComposition::Way::Other)];
   // A track's or the ruler's lines go along no roads the maps know.
@@ -607,17 +650,17 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
 
 - (double)routeDistanceMeters
 {
-  return _follower ? _follower->GetRoute().GetTotalDistanceMeters() : 0;
+  return _guidance ? _guidance->GetRoute().GetTotalDistanceMeters() : 0;
 }
 
 - (double)routeTimeSeconds
 {
-  return _follower ? _follower->GetRoute().GetTotalTimeSec() : 0;
+  return _guidance ? _guidance->GetRoute().GetTotalTimeSec() : 0;
 }
 
 - (MWMWatchNavigationState *)updateWithLocation:(CLLocation *)location
 {
-  if (!_follower)
+  if (!_guidance)
     return nil;
   location::GpsInfo info;
   info.m_source = location::EAppleNative;
@@ -630,10 +673,10 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   if (location.course >= 0)
     info.m_bearing = location.course;
   _positions.PushNextPoint(mercator::FromLatLon(info.m_latitude, info.m_longitude));
-  auto const state = _follower->Update(info);
+  auto const state = _guidance->Update(info);
   return [[MWMWatchNavigationState alloc]
       initWithState:state
-      offRouteCount:_follower->GetOffRouteCount()
+      offRouteCount:_guidance->GetOffRouteCount()
          pedestrian:_type != MWMWatchRouteTypeBicycle && _type != MWMWatchRouteTypeCar];
 }
 

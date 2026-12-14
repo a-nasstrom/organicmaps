@@ -58,8 +58,8 @@ It runs without the phone once maps are on the watch.
     of travel (walk, bike, car; the last one is kept), the time, length and arrival, the points from
     the start (the user, or a place chosen with "Route from", then the finish is picked on the map)
     through the stops to the finish, each removed with its cross, the elevation profile, the swap of a
-    chosen start and the finish, and Start always in sight (from a chosen start, as guidance goes from
-    the user's position, it asks whether to go via that start first or without it); the start, the
+    chosen start and the finish, and Start always in sight (from a chosen start the guidance goes by the
+    approach to it first); the start, the
     stops and the finish are drawn as the phone's route points (a letter or number inside), apart
     from the user's position; then the next turn, its distance and street, the turn
     after it, what is left with the arrival and progress, and taps on the wrist before turns.
@@ -68,7 +68,10 @@ It runs without the phone once maps are on the watch.
     them, as on the phone. A reached stop is told by a tap and "Stop reached" for a few seconds. A tap on the map
     picks what is nearer to the finger: a trail under it rather than a label beside it.
     A track opens with its shape, length and distance, and is followed from its nearer end (the other
-    way by the overview's reverse button); from afar the way to it goes by the roads. While navigating, the map comes back to the position 10 s
+    way by the overview's reverse button). A start farther than 60 m (a chosen start, a track's, a trail's)
+    gets an approach: the shortest way there, a green dashed line apart from the route, not counted in it,
+    shown in the overview ("To the start", and whether the workout takes it in: by default it begins at the
+    route's start), guided first, "Route start" there. While navigating, the map comes back to the position 10 s
     after it is moved, and at once with the wrist down. The menu lists the items used on the way
     first; deleting a list is asked first. The position button is a compass needle showing the
     north by the compass, whichever way the map is turned: a tap goes back to the position, then turns the map along the compass and back

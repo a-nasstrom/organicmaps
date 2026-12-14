@@ -69,6 +69,8 @@ typedef NS_ENUM(NSInteger, MWMWatchTurnNotice) {
   MWMWatchTurnNoticeOffRoute,
   /// Back on the route after the alert of being off it.
   MWMWatchTurnNoticeBackOnRoute,
+  /// At the route's start after the approach to it: the route begins.
+  MWMWatchTurnNoticeRouteStart,
 } NS_SWIFT_NAME(WatchTurnNotice);
 
 /// Heights along a route or a trail: the chart and the totals the phone shows.
@@ -149,6 +151,10 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) CLLocationCoordinate2D rejoinCoordinate;
 @property(nonatomic, readonly) double rejoinDistanceMeters;
 @property(nonatomic, readonly) double rejoinCourse;
+/// On the approach to the route's start: the state is the approach's, with what is left of it.
+@property(nonatomic, readonly) BOOL onApproach;
+@property(nonatomic, readonly) double toStartMeters;
+@property(nonatomic, readonly) double toStartSeconds;
 @end
 
 /// Builds routes on the watch and guides along them, without the phone. Not thread safe: call it from
@@ -185,8 +191,9 @@ NS_SWIFT_SENDABLE
                                   via:(NSArray<CLLocation *> *)stops
                                    to:(CLLocationCoordinate2D)finish
                                  type:(MWMWatchRouteType)type NS_SWIFT_NAME(buildRoute(from:via:to:type:));
-/// Keeps a route along the track for guidance, as the phone follows tracks: from its first point with a
-/// straight approach from the start, with turn hints where the track bends.
+/// Keeps a route along the track for guidance, as the phone follows tracks: from its first point, with turn
+/// hints where the track bends; the way to it from afar (over 60 m) is the approach, guided before it and not
+/// counted in it, nearer it is straight.
 - (MWMWatchRouteResult)followTrackLatLons:(NSData *)latLons
                                      from:(CLLocationCoordinate2D)start
                                      type:(MWMWatchRouteType)type NS_SWIFT_NAME(followTrack(latLons:from:type:));
@@ -198,6 +205,14 @@ NS_SWIFT_SENDABLE
                              entry:(CLLocationCoordinate2D)entry
                            reverse:(BOOL)reverse
                               type:(MWMWatchRouteType)type NS_SWIFT_NAME(follow(trail:from:entry:reverse:type:));
+/// The approach to the kept route's start from the user (over 60 m, by the map for its way of travel): kept for
+/// guidance before the route, after leaving the last one or when starting from a start chosen on the map.
+/// None nearer: the route starts at the user.
+- (MWMWatchRouteResult)buildApproachFrom:(CLLocationCoordinate2D)user NS_SWIFT_NAME(buildApproach(from:));
+/// The approach kept, as interleaved latitude and longitude floats, its length and time; nil and 0 without one.
+@property(nonatomic, readonly, nullable) NSData * approachLatLons;
+@property(nonatomic, readonly) double approachDistanceMeters;
+@property(nonatomic, readonly) double approachTimeSeconds;
 /// Trails with a road within the radius, the nearest first.
 - (NSArray<MWMWatchTrail *> *)trailsNear:(CLLocationCoordinate2D)center
                             radiusMeters:(double)radiusMeters NS_SWIFT_NAME(trails(near:radiusMeters:));

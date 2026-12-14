@@ -47,6 +47,25 @@ UNIT_TEST(UserLayer_Route)
   TEST(layer.IsEmpty(), ());
 }
 
+UNIT_TEST(UserLayer_Approach)
+{
+  UserLayer layer(2);
+  layer.SetRoute({{10, 10}, {50, 10}});
+  layer.SetApproach({{10, 60}, {10, 10}});
+  TEST_EQUAL(layer.GetBounds(), m2::RectD(10, 10, 50, 60), ());
+  auto const frame = layer.Project(kScreen, ToScreen);
+  // Under the route: its outline, then its dashes, thinner than the route and in another color.
+  TEST_EQUAL(frame.m_lines.size(), 4, ());
+  auto const & approach = frame.m_lines[1].m_style;
+  auto const & route = frame.m_lines[3].m_style;
+  TEST(!approach.m_dashes.empty(), ());
+  TEST(route.m_dashes.empty(), ());
+  TEST_LESS(approach.m_width, route.m_width, ());
+  TEST_NOT_EQUAL(approach.m_color, route.m_color, ());
+  layer.SetApproach({});
+  TEST_EQUAL(layer.Project(kScreen, ToScreen).m_lines.size(), 2, ());
+}
+
 UNIT_TEST(UserLayer_ClipsLines)
 {
   UserLayer layer(1);
