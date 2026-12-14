@@ -220,10 +220,10 @@ struct MapScreen: View {
           RoutePointHint()
         }
       }
-      // Below the menu button and the clock.
+      // Below the menu button and the clock: the safe area's top is under the bar of the buttons on every watch
+      // (the Ultra's sits lower than a fixed offset).
       .padding(.horizontal, 4)
-      .padding(.top, 54)
-      .ignoresSafeArea()
+      .ignoresSafeArea(edges: [.horizontal, .bottom])
     }
     .overlay {
       if navigator.phase == .building {
