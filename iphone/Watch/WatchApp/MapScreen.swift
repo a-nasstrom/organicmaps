@@ -189,9 +189,15 @@ struct MapScreen: View {
         } else if navigator.isWrongWay {
           StatusPanel(text: L("watch_turn_around"), systemImage: "arrow.uturn.backward", color: .orange)
         } else if let details = navigationDetails, let distance = details.distanceToRoute {
-          // Off the route the next turn is not the one to take: the way back instead.
-          StatusPanel(text: "\(L("watch_off_route")) · \(distance.formatted)",
-                      systemImage: "exclamationmark.triangle.fill", color: .red)
+          // Off the route the next turn is not the one to take: the way back instead, an arrow to the point of
+          // the route ahead to rejoin it as the compass shows the north.
+          if let course = navigator.rejoinCourse {
+            StatusPanel(text: "\(L("watch_off_route")) · \(distance.formatted)", systemImage: "location.north.fill",
+                        color: .red, imageRotation: course + model.northOnScreen)
+          } else {
+            StatusPanel(text: "\(L("watch_off_route")) · \(distance.formatted)",
+                        systemImage: "exclamationmark.triangle.fill", color: .red)
+          }
         } else if let details = navigationDetails, details.distanceToTurn != nil {
           TurnPanel(details: details)
         } else {

@@ -292,7 +292,14 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
     case wearable::RouteFollower::Notice::Approaching: _notice = MWMWatchTurnNoticeApproaching; break;
     case wearable::RouteFollower::Notice::Turn: _notice = MWMWatchTurnNoticeTurn; break;
     case wearable::RouteFollower::Notice::TurnAround: _notice = MWMWatchTurnNoticeTurnAround; break;
+    case wearable::RouteFollower::Notice::OffRoute: _notice = MWMWatchTurnNoticeOffRoute; break;
+    case wearable::RouteFollower::Notice::BackOnRoute: _notice = MWMWatchTurnNoticeBackOnRoute; break;
     }
+    _offRoute = state.m_offRoute;
+    ms::LatLon const rejoin = mercator::ToLatLon(state.m_rejoinPoint);
+    _rejoinCoordinate = CLLocationCoordinate2DMake(rejoin.m_lat, rejoin.m_lon);
+    _rejoinDistanceMeters = state.m_rejoinDistanceMeters;
+    _rejoinCourse = state.m_rejoinBearing;
     _wrongWay = state.m_wrongWay;
     _snapped = state.m_snapped;
     ms::LatLon const shown = mercator::ToLatLon(state.m_shownPoint);

@@ -45,8 +45,6 @@ final class Navigator: ObservableObject {
   }
 
   private enum Constants {
-    /// Positions in a row off the route before it is rebuilt.
-    static let offRouteLimit = 3
     /// The pause after a rebuild, by the rebuilds in a row that found no route, as Ferrostar backs off: where
     /// there is no road, the battery is not spent on tries of up to 30 s each. A next try also waits for the
     /// user to move on (our choice of the pauses and the distance).
@@ -99,6 +97,9 @@ final class Navigator: ObservableObject {
   @Published private(set) var isRerouting = false
   /// Going along the route the wrong way: "turn around" instead of the next turn.
   @Published private(set) var isWrongWay = false
+  /// Off the route for sure: the direction to the point of the route ahead to rejoin it, degrees clockwise from
+  /// the north; nil on the route.
+  @Published private(set) var rejoinCourse: Double?
   /// A stop was just reached, as the phone tells it: shown for a few seconds instead of the next turn.
   @Published private(set) var isStopReached = false
   private var stopReachedTask: Task<Void, Never>?
@@ -656,6 +657,7 @@ final class Navigator: ObservableObject {
     details = nil
     isRerouting = false
     isWrongWay = false
+    rejoinCourse = nil
     routeSnap = nil
     stopReachedTask?.cancel()
     isStopReached = false
@@ -746,6 +748,7 @@ final class Navigator: ObservableObject {
       }
     }
     isWrongWay = state.wrongWay
+    rejoinCourse = state.offRoute && state.rejoinCourse >= 0 ? state.rejoinCourse : nil
     routeSnap = state.snapped
       ? RouteSnap(latitudeOffset: state.shownCoordinate.latitude - location.coordinate.latitude,
                   longitudeOffset: state.shownCoordinate.longitude - location.coordinate.longitude,
@@ -763,12 +766,14 @@ final class Navigator: ObservableObject {
                                      remainingTimeSeconds: Int(state.timeToEndSeconds),
                                      thenTurn: WatchTurn(rawValue: state.thenTurn).flatMap { $0 == .none ? nil : $0 },
                                      completion: state.completion,
-                                     distanceToRoute: state.onRoute
-                                       ? nil : WatchDistance(value: state.distanceToRouteMeters, unit: .meters),
+                                     // Off the route for sure, not a position of drift: the way to rejoin it ahead.
+                                     distanceToRoute: state.offRoute
+                                       ? WatchDistance(value: state.rejoinDistanceMeters, unit: .meters) : nil,
                                      remainingAscent: remainingAscent(distanceToEnd: state.distanceToEndMeters))
     distanceMeters = state.distanceToEndMeters
     timeSeconds = state.timeToEndSeconds
-    if !isFollowingTrack, !isRerouting, state.offRouteCount >= Constants.offRouteLimit, let destination,
+    // Off the route for sure (the core's rule: some 10 s and some way off it, not drift), as the phone rebuilds.
+    if !isFollowingTrack, !isRerouting, state.offRoute, let destination,
        Date().timeIntervalSince(lastRebuild) > Constants.rebuildPauses[min(rebuildFailures,
                                                                            Constants.rebuildPauses.count - 1)],
        rebuildFailures == 0 || lastRebuildLocation.map({ location.distance(from: $0) >= Constants.retryMeters }) ?? true {
@@ -820,6 +825,10 @@ final class Navigator: ObservableObject {
       }
     case .turnAround:
       device.play(.retry)
+    case .offRoute:
+      device.play(.failure)
+    case .backOnRoute:
+      device.play(.directionUp)
     case .none:
       break
     @unknown default:

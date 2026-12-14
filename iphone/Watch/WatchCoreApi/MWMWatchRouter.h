@@ -65,6 +65,10 @@ typedef NS_ENUM(NSInteger, MWMWatchTurnNotice) {
   MWMWatchTurnNoticeTurn,
   /// Going along the route the wrong way, once each time.
   MWMWatchTurnNoticeTurnAround,
+  /// Off the route for sure: when it is, then after a minute and longer pauses while it lasts.
+  MWMWatchTurnNoticeOffRoute,
+  /// Back on the route after the alert of being off it.
+  MWMWatchTurnNoticeBackOnRoute,
 } NS_SWIFT_NAME(WatchTurnNotice);
 
 /// Heights along a route or a trail: the chart and the totals the phone shows.
@@ -138,6 +142,13 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) BOOL snapped;
 /// The route's direction there, degrees clockwise from the north, when snapped; negative otherwise.
 @property(nonatomic, readonly) double routeCourse;
+/// Off the route for sure, not a position or two of drift: the banner, the alert, rebuilding the route.
+@property(nonatomic, readonly) BOOL offRoute;
+/// While off the route: the point to rejoin it, ahead of the way done, its distance and direction (degrees
+/// clockwise from the north).
+@property(nonatomic, readonly) CLLocationCoordinate2D rejoinCoordinate;
+@property(nonatomic, readonly) double rejoinDistanceMeters;
+@property(nonatomic, readonly) double rejoinCourse;
 @end
 
 /// Builds routes on the watch and guides along them, without the phone. Not thread safe: call it from

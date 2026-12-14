@@ -25,6 +25,33 @@ entry whenever an idea comes from outside; keep the link to the exact file or pa
   (`PassCheckpoints`, matching, `PositionAccumulator` for the start direction), `libs/routing/track_router.cpp`
   (turn hints along tracks), `libs/map/routing_manager.cpp`: the base the watch follows.
 
+## Off the route (studied for step 2, December 2026)
+
+- OsmAnd `RoutingHelper` (corridor 2 × (30 m + accuracy), 50 m accuracy for routing, recalculation pauses
+  3 s ×1.5 up to 120 s, U-turn 135° for 10 s, rejoin a track ahead looking back 300 m, a road route to it
+  beyond 60 m) and `VoiceRouter` (off-route voice after some 20 s, again after 60 s ×2.5, "back on route"
+  within 0.3): https://github.com/osmandapp/OsmAnd/blob/master/OsmAnd/src/net/osmand/plus/routing/RoutingHelper.java,
+  https://github.com/osmandapp/OsmAnd/blob/master/OsmAnd/src/net/osmand/plus/routing/VoiceRouter.java
+- Organic Maps phone `RoutingSession` (`m_moveAwayCounter`: only positions that moved count, 6–11 of them):
+  `libs/routing/routing_session.cpp`.
+- MapLibre Navigation Android (off route beyond max(50 m, accuracy), halved near maneuvers; moving away from
+  the maneuver: 3 growing distances over 50 m; no new off route within 50 m of the last reroute):
+  https://github.com/maplibre/maplibre-navigation-android, iOS: https://github.com/maplibre/maplibre-navigation-ios
+- Mapbox Navigation SDK v0.x/v1 (open: `LegacyRouteController`, `OffRouteDetector`; reroute sound, faster
+  route checks): https://github.com/mapbox/mapbox-navigation-ios, https://github.com/mapbox/mapbox-navigation-android
+- Ferrostar deviation detection (accuracy limit, off the step but on the route is not off it; reroute after
+  5 s and 50 m): https://github.com/stadiamaps/ferrostar/blob/main/common/ferrostar/src/deviation_detection.rs
+- GraphHopper Maps navigation branch (reroute beyond 50 m, at most every 10 s):
+  https://github.com/graphhopper/graphhopper-maps
+- Navit ("please turn around" after 3 reversed updates): https://github.com/navit-gps/navit/blob/trunk/navit/navigation.c
+- COROS off-route alert (20 m for 10 s, repeated, can be turned off):
+  https://coros.com/stories/latest-news/get-more-from-navigation
+- Locus Map guidance (out-of-route distance and repeat as settings; the distance and direction of the nearest
+  route point spoken): https://docs.locusmap.app/
+- Valhalla Meili defaults (σ 4.07, β 3, 50 m search, 10 m interpolation; whole traces, no live mode).
+- Kalman filters (Mad Location Manager, KalmanLocationManager): not used, Core Location already filters; only
+  the course could be smoothed.
+
 ## Map engines on small devices
 
 From the comparison of watch map engines (December 2026), for rendering, caching and labels:

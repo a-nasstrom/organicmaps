@@ -22,7 +22,7 @@ History: the commits that changed the behavior, newest first.
 Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Arrival, stops and loops](#arrival-stops-and-loops), [Stops while navigating](#stops-while-navigating),
 [Wrong way](#wrong-way), [Position on the route](#position-on-the-route),
-[Rerouting](#rerouting), [Tracks and trails](#tracks-and-trails), [Back to start](#back-to-start),
+[Off the route](#off-the-route), [Rerouting](#rerouting), [Tracks and trails](#tracks-and-trails), [Back to start](#back-to-start),
 [Compass button and map orientation](#compass-button-and-map-orientation), [Map marks](#map-marks),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
@@ -147,7 +147,9 @@ turn, until going the route's way again.
 Rules:
 - The course is the GPS's when moving at 0.7 m/s or more, else from the positions 10 m or more apart.
 - Against the route: the course more than 135° from the direction of the route's segment at the user, for
-  3 positions in a row (our choice: a U-turn, not a bend of the way or the noise of a course).
+  3 positions in a row and over 20 m of way back (our choice: a U-turn, not a bend of the way, the noise of
+  a course or a few steps back; MapLibre Navigation asks the distance to grow, OsmAnd a U-turn to last
+  10 s).
 - Also off the route within 50 m of it, by its nearest segment: the matching follows the route forward
   only and soon loses a user going back.
 - Told once (`Notice::TurnAround`, haptic `.retry`) until the user goes the right way again.
@@ -158,12 +160,13 @@ watchOS: `Navigator.isWrongWay`, `MapScreen` (`StatusPanel` "watch_turn_around")
 
 Wear OS: the same state.
 
-Tests: `RouteFollower_WrongWay` (by the GPS course and by positions), `GuidanceSimulation_WalkingBack`;
+Tests: `RouteFollower_WrongWay` (by the GPS course and by positions), `RouteFollower_StepsBackAreNotWrongWay`,
+`GuidanceSimulation_WalkingBack`;
 the noisy walks check no false "turn around".
 
 Regression checks: walk 50 m along a route, then back: "Turn around" after a few positions.
 
-History: 8b91a10, a40cb4f.
+History: step 2 (20 m of way back), 8b91a10, a40cb4f.
 
 ## Position on the route
 
@@ -173,7 +176,8 @@ error explains the difference; elsewhere, where the user is.
 Rules:
 - On foot (and public transport): only within the fix's accuracy (at least 5 m) and at most 10 m, so that
   a path beside the route, on trails often a few meters away, is not hidden by the line (our choice; the
-  phone does not snap walking).
+  phone moves a walker onto the route within its 20 m matching, `Route::MatchLocationToRoute`, keeping only
+  the walker's direction).
 - By bike and car: within the route's matching threshold (30 m, 50 m), as the phone.
 - The arrow points along the route when the moving course is within 90° of it; going against or across
   it, along the course; standing, by the compass.
@@ -195,12 +199,13 @@ History: 8b91a10, a40cb4f.
 
 ## Rerouting
 
-What the user sees: off the route, "Off the route" with the distance back; after a few positions a new
-route from the position through the remaining stops ("Recalculating").
+What the user sees: off the route for sure (see [Off the route](#off-the-route)), a new route from the
+position through the remaining stops ("Recalculating").
 
 Rules:
-- Rebuilt after 3 positions in a row off the route (matched within the route's threshold: on foot 20 m,
-  bike 30 m, car 50 m, or the fix's accuracy if larger), not while following a track.
+- Rebuilt once off the route for sure (the core's `State::m_offRoute`), not while following a track. Until
+  step 2 it was 3 unmatched positions in a row, the most hasty rule among the navigators studied (one
+  position of 1 Hz GPS each second), and a few drifting positions could rebuild the route.
 - The pause after a rebuild ends: 10 s; after rebuilds in a row that found no route 30, 60, 120 s, and a
   next try only after 50 m of way (as Ferrostar backs off; our choice of the pauses). A build gives up
   after 30 s.
@@ -211,8 +216,8 @@ Rules:
 Core: `RouteBuilder::Build(type, checkpoints, route, direction)`; the direction applied only when the
 routing settings say so (`m_useDirectionForRouteBuilding`).
 
-watchOS: `Navigator.didUpdate`, `rebuild(to:from:)`, `Constants.offRouteLimit`, `rebuildPauses`,
-`retryMeters`; `MWMWatchRouter` feeds `routing::PositionAccumulator`.
+watchOS: `Navigator.didUpdate`, `rebuild(to:from:)`, `Constants.rebuildPauses`, `retryMeters`;
+`MWMWatchRouter` feeds `routing::PositionAccumulator`.
 
 Wear OS: the same rules; the backoff belongs to the app (it owns the background queue).
 
@@ -221,7 +226,58 @@ Tests: `GuidanceSimulation_DetourLeavesTheRoute` (a detour is taken as off the r
 
 Regression checks: walk 100 m off a route: "Recalculating" once, a new route from the position.
 
-History: 8b91a10, 668cb22 (30 s limit).
+History: step 2 (rebuilt when off for sure), 8b91a10, 668cb22 (30 s limit).
+
+## Off the route
+
+What the user sees: off the route for sure, a tap (`.failure`) and a red "Off the route · 50 m" with an arrow
+to the point of the route ahead to rejoin it (turned as the compass needle, by the north of the watch); the
+tap again after a minute, then after 2.5 and 6 minutes while it lasts; back on the route, a tap
+(`.directionUp`) and the next turn again. A position or two of drift beside the route shows nothing.
+
+Rules (from the study of the navigators' code, see WEARABLES_REFERENCES.md, "Off the route"):
+- Off the route for sure: positions not matching the route (matching: on foot 20 m, bike 30 m, car 50 m, or
+  the fix's accuracy if larger) for 10 s and at least 2 of them (COROS alerts after 20 m for 10 s; the
+  saving GPS gives a position every 20 m), while moving 10 m or being clearly away (twice the matching
+  distance), as the phone counts only positions that moved (`m_moveAwayCounter`): drift while standing is
+  not leaving.
+- Positions less accurate than 50 m count neither way (OsmAnd's 50 m for routing, Ferrostar's accuracy
+  limit).
+- Back on the route within 0.75 of the matching distance for 2 positions in a row (our choice: no flicker at
+  the edge; OsmAnd tells "back on route" within 0.3 of its alert distance).
+- The alert again after 60 s, then pauses 2.5 times longer (OsmAnd's voice); after a return shorter than a
+  minute the pauses go on, they start anew only after a minute on the route. "Back on the route" only after
+  an alert of being off it.
+- Back on the route with a turn's first notice due: "back on the route" first, the turn's notice at the next
+  position; a turn's own notice is never delayed.
+- The point to rejoin: on the route, not more than 300 m behind the way done (as OsmAnd rejoins a track),
+  the one with the least distance plus 0.1 of the route it skips (our choice), so the way back of an
+  out-and-back or a later part of a loop is not taken for the way ahead.
+- While off for sure no turn notices; the banner replaces the next turn.
+- The alerts follow the "Taps before turns" setting.
+- Measured on a 2.3 km walk with drifting positions (accuracy said to be 5 m): before step 2 the banner
+  came and went about 57 times at 24–40 m of drift; now 1–21 times, 4–11 alerts, none up to 18 m of drift;
+  with the accuracy the GPS reports none at all.
+
+Core: `RouteFollower::Update`: `State::m_offRoute`, `m_rejoinPoint`, `m_rejoinDistanceMeters`,
+`m_rejoinBearing`, `Notice::OffRoute`, `Notice::BackOnRoute`; `UpdateOffRoute`, `GetRejoinPoint`.
+
+watchOS: `MWMWatchNavigationState.offRoute`, `rejoinCoordinate`, `rejoinDistanceMeters`, `rejoinCourse`;
+`Navigator.rejoinCourse`, `playNotice` (haptics), `didUpdate` (rebuild); `MapScreen` (`StatusPanel` with the
+rotated `location.north.fill`).
+
+Wear OS: the same state; the arrow turned by the compass.
+
+Tests: `guidance_simulation_tests.cpp`: `GuidanceSimulation_DetourLeavesTheRoute` (two alerts, one return,
+the banner on and off once), `GuidanceSimulation_LongDetourRepeatsTheAlert` (alerts at once, after 1 and
+2.5 more minutes), `GuidanceSimulation_PathAlongTheRouteEdge`, `GuidanceSimulation_StandingBesideTheRoute`,
+`GuidanceSimulation_InaccuratePositionsTellNothing`, `GuidanceSimulation_RejoinAheadOnAnOutAndBack`; the
+noisy walks and the real map walk: no alert, the banner never on.
+
+Regression checks: navigating, walk 60 m away from the route: nothing for some 10 s, then the rebuild; along
+a trail (no rebuild), walk away: the red banner with the distance and the arrow to the trail.
+
+History: step 2 of the plan.
 
 ## Tracks and trails
 

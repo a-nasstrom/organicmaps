@@ -55,11 +55,14 @@ struct StatusPanel: View {
   let text: String
   let systemImage: String?
   let color: Color
+  /// Turns the image, degrees clockwise: an arrow pointing a way.
+  var imageRotation: Double = 0
 
   var body: some View {
     HStack(spacing: 8) {
       if let systemImage {
         Image(systemName: systemImage)
+          .rotationEffect(.degrees(imageRotation))
       } else {
         ProgressView()
           .frame(width: 20, height: 20)
