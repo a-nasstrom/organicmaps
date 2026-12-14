@@ -1649,7 +1649,7 @@ struct NavigationControls: View {
       // last instruction again while navigating, as the phone's navigation offers.
       LazyVGrid(columns: [GridItem(.flexible(), alignment: .top), GridItem(.flexible(), alignment: .top)],
                 spacing: 10) {
-        if navigator.startTime != nil {
+        if navigator.startTime != nil, navigator.countsLaps {
           control(L("watch_lap"), "flag.2.crossed.fill", .yellow) {
             navigator.markLap()
           }

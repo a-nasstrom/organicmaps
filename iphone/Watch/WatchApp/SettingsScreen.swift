@@ -13,6 +13,7 @@ struct SettingsScreen: View {
   @AppStorage(Navigator.turnHapticsKey) private var turnHaptics = true
   @AppStorage(Navigator.stopConfirmationKey) private var stopConfirmation = true
   @AppStorage(Navigator.autoPauseKey) private var autoPause = true
+  @AppStorage(Navigator.lapsKey) private var laps = false
   @AppStorage(MapDownloader.allowsCellularKey) private var allowsCellular = true
 
   var body: some View {
@@ -67,6 +68,8 @@ struct SettingsScreen: View {
         Toggle(L("pref_tts_enable_title"), isOn: $voice.isEnabled)
         Toggle(L("watch_stop_confirmation"), isOn: $stopConfirmation)
         Toggle(L("watch_auto_pause"), isOn: $autoPause)
+        // Each kilometer or mile and by hand; off by default.
+        Toggle(L("watch_laps"), isOn: $laps)
         NavigationLink(value: Screen.routeOptions) {
           MarqueeText(text: L("driving_options_title"))
         }

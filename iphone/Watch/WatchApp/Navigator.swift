@@ -577,6 +577,10 @@ final class Navigator: ObservableObject {
   // MARK: Auto-pause, laps, back at the start
 
   static let autoPauseKey = "WatchAutoPause"
+  /// Laps are counted only when asked: a hiking tool, most walks need none.
+  static let lapsKey = "WatchLaps"
+  /// Laps counted in this workout: the Lap button shows.
+  @Published private(set) var countsLaps = false
   @Published private(set) var isPaused = false
   private var pausedSeconds = 0.0
   private var pauseStart: Date?
@@ -617,7 +621,9 @@ final class Navigator: ObservableObject {
         }
       }
     }
-    laps = type == .car ? nil : WatchLaps(unitMeters: MapModel.isImperial ? 1609.344 : 1000)
+    let countsLaps = UserDefaults.standard.bool(forKey: Self.lapsKey)
+    laps = countsLaps && type != .car ? WatchLaps(unitMeters: MapModel.isImperial ? 1609.344 : 1000) : nil
+    self.countsLaps = laps != nil
   }
 
   private func handleWorkoutEvents(_ location: CLLocation) {

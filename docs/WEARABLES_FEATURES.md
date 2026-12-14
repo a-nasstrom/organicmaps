@@ -914,9 +914,9 @@ History: step 10 of the plan.
 
 What the user sees: walking or riding, the workout pauses while the user stands (a tap, "⏸ Paused" in place of
 the time in a recording's line, a pause sign in the navigation's line) and resumes on moving off (a tap); the
-time, the pace and the splits are the moving ones. A lap is marked by hand under the controls ("Lap"), and
-each kilometer (or mile) ends one by itself: "Lap 3 · 5:12" over the map for 6 s with a tap; the laps by hand
-are listed in the summary. A workout under 400 m is offered to be deleted on its summary. A recording without a
+time, the pace and the splits are the moving ones. With Laps on in the settings (off by default: a hiking
+tool, most walks need none), each kilometer (or mile) ends a lap by itself and one is marked by hand under the
+controls ("Lap"): "Lap 3 · 5:12" over the map for 6 s with a tap; the laps by hand are listed in the summary. A workout under 400 m is offered to be deleted on its summary. A recording without a
 route that comes back to its start asks "Back at the start. End the workout?". Auto-pause in the settings, on
 by default.
 
@@ -940,7 +940,8 @@ watchOS: `MWMWatchAutoPause`, `MWMWatchLaps`, `MWMWatchLap`, `MWMWatchBackAtStar
 ticker, `markLap`, `lapNotice`, `isOfferingEndAtStart`; `WorkoutSession.pause`, `resume`; `WorkoutSummary.
 pausedSeconds`, `laps`, `duration` the moving time; samples in moving time; the summary's laps and short
 workout; `NavigationControls` (Lap); the banners and the dialog in `MapScreen`; `SettingsScreen`; strings
-`watch_auto_pause`, `watch_paused`, `watch_lap`, `watch_laps`, `watch_short_workout`, `watch_back_at_start`.
+`watch_auto_pause`, `watch_paused`, `watch_lap`, `watch_laps` (also the setting), `watch_short_workout`,
+`watch_back_at_start`; `Navigator.lapsKey`, `countsLaps`.
 
 Wear OS: the same core through JNI; Health Services' own auto-pause may be used instead where offered.
 
@@ -950,8 +951,8 @@ laps by distance and by hand, back at the start of a loop and not too soon).
 
 Regression checks: record a walk (`simctl location start --speed=1.4`), then `simctl location set` to stand:
 "Paused" after some 15 s, the time stands; walk on: resumed; Lap under the controls: "Lap 1 · 1:50" over the
-map; stop under 400 m: the summary offers to delete it and lists the lap. Back at the start not checked in the
-simulator (it needs 300 m and 5 min).
+map (with Laps on); stop under 400 m: the summary offers to delete it and lists the lap. Back at the start: a
+recording walked 350 m east and back at 2 m/s (some 6 min) asks to end there.
 
 History: step 11 of the plan.
 
