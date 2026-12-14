@@ -46,9 +46,17 @@ final class MapLayer: ObservableObject {
   /// The user's position over the map, in points of the screen.
   struct Position: Equatable {
     var point: CGPoint
-    /// Degrees clockwise from the screen's up; nil for a dot.
+    /// The arrow where the user goes, degrees clockwise from the screen's up; nil for a dot.
     var angle: Double?
     var accuracyRadius: CGFloat
+    /// The compass's beam at a dot, where the watch looks, as Google Maps shows it: its middle in degrees
+    /// clockwise from the screen's up and its half width, wider as the compass is less sure.
+    var beam: (angle: Double, halfWidth: Double)?
+
+    static func == (lhs: Position, rhs: Position) -> Bool {
+      lhs.point == rhs.point && lhs.angle == rhs.angle && lhs.accuracyRadius == rhs.accuracyRadius
+        && lhs.beam?.angle == rhs.beam?.angle && lhs.beam?.halfWidth == rhs.beam?.halfWidth
+    }
   }
 
   @Published fileprivate(set) var frame: Frame?
@@ -98,7 +106,10 @@ final class MapModel: NSObject, ObservableObject {
     static let animationStep: TimeInterval = 1.0 / 60
     /// Frames are composed this many points bigger on each side, so that the last one, moved, still fills the
     /// screen; a new one is composed when less than half of it is left (our choice).
-    static let frameMarginPoints = 32.0
+    static let frameMarginPoints = 48.0
+    /// The compass's beam: its half width is the compass's error within these bounds (our choice).
+    static let beamMinHalfWidth = 20.0
+    static let beamMaxHalfWidth = 50.0
     /// Back to the position as the phone's camera moves (drape's animation_constants): 7 screens a second,
     /// farther than 1.5 s at once; at least 0.35 s, as the panning here.
     static let returnScreensPerSecond = 7.0
@@ -324,9 +335,9 @@ final class MapModel: NSObject, ObservableObject {
   var onLocation: ((CLLocation) -> Void)?
   var onMapsChanged: ((WatchMapCore) -> Void)?
   private var isNavigating = false
-  /// The compass direction in degrees clockwise from the north, when the watch has a compass. Published for the
-  /// needle of the position button.
-  @Published private var heading: CLLocationDirection?
+  /// The compass direction in degrees clockwise from the north, when the watch has a compass, and its error.
+  private var heading: CLLocationDirection?
+  private var headingAccuracy: CLLocationDirection = 0
   private var derivedMotion: (course: Double, speed: Double, time: Date)?
   private var motionAnchor: CLLocation?
   /// The style the core map has: outdoors and dark.
@@ -1163,8 +1174,10 @@ final class MapModel: NSObject, ObservableObject {
     return MapCamera(center: center, zoom: zoom, heading: view.heading, centerOffsetPx: view.centerOffsetPx)
   }
 
-  /// The pixels of the frames: the screen and the margin around it.
+  /// The pixels of the frames: the screen and the margin around it. Nothing glides in Always On: frames of the
+  /// screen only, which cost no more than before.
   private var frameSizePx: CGSize {
+    guard smoothsMovement else { return sizePx }
     let margin = 2 * Constants.frameMarginPoints * scale
     return CGSize(width: sizePx.width + margin, height: sizePx.height + margin)
   }
@@ -1229,9 +1242,15 @@ final class MapModel: NSObject, ObservableObject {
           (metersPerDegree * max(cos(shown.latitude * .pi / 180), 0.01))
       )
       let edge = screenPointPx(of: east, map: map, camera: camera)
+      // Standing outside navigation, a dot with the compass's beam; moving or navigating, the arrow.
+      let looks = isHeadingRunning && heading != nil && movingCourse == nil && !isNavigating && shownBearing >= 0
+      let beam = looks ? (angle: shownBearing - camera.heading,
+                          halfWidth: min(max(headingAccuracy, Constants.beamMinHalfWidth),
+                                         Constants.beamMaxHalfWidth)) : nil
       position = MapLayer.Position(point: CGPoint(x: point.x / scale, y: point.y / scale),
-                                   angle: shownBearing < 0 ? nil : shownBearing - camera.heading,
-                                   accuracyRadius: hypot(edge.x - point.x, edge.y - point.y) / scale)
+                                   angle: shownBearing < 0 || looks ? nil : shownBearing - camera.heading,
+                                   accuracyRadius: hypot(edge.x - point.x, edge.y - point.y) / scale,
+                                   beam: beam)
     }
     if position != layer.position {
       layer.position = position
@@ -1496,9 +1515,11 @@ extension MapModel: CLLocationManagerDelegate {
   nonisolated func locationManager(_: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
     guard newHeading.headingAccuracy >= 0 else { return }
     let heading = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
+    let accuracy = newHeading.headingAccuracy
     Task { @MainActor in
       guard self.isHeadingRunning else { return }
       self.heading = heading
+      self.headingAccuracy = accuracy
       self.updateMapHeading()
       self.moveShown()
     }

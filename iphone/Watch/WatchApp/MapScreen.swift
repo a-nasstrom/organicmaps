@@ -493,6 +493,8 @@ private struct MapLayerView: View {
 private struct MyPositionMark: View {
   private static let color = Color(red: 0x1E / 255.0, green: 0x96 / 255.0, blue: 0xF0 / 255.0)
   private static let radius: CGFloat = 6
+  /// As Google Maps' beam: some six times the dot (our choice).
+  private static let beamLength: CGFloat = 36
 
   let position: MapLayer.Position
 
@@ -502,6 +504,13 @@ private struct MyPositionMark: View {
         Circle()
           .fill(Self.color.opacity(0x26 / 255.0))
           .frame(width: 2 * position.accuracyRadius, height: 2 * position.accuracyRadius)
+      }
+      if let beam = position.beam {
+        CompassBeam(halfWidth: beam.halfWidth)
+          .fill(RadialGradient(colors: [Self.color.opacity(0.85), Self.color.opacity(0)], center: .center,
+                               startRadius: Self.radius, endRadius: Self.beamLength))
+          .frame(width: 2 * Self.beamLength, height: 2 * Self.beamLength)
+          .rotationEffect(.degrees(beam.angle))
       }
       if let angle = position.angle {
         PositionArrow(size: Self.radius * 1.5)
@@ -520,6 +529,21 @@ private struct MyPositionMark: View {
     }
     .allowsHitTesting(false)
     .accessibilityHidden(true)
+  }
+}
+
+/// A sector from the middle of its frame up to its edge, pointing up, the half width in degrees to each side.
+private struct CompassBeam: Shape {
+  let halfWidth: Double
+
+  func path(in rect: CGRect) -> Path {
+    let center = CGPoint(x: rect.midX, y: rect.midY)
+    var path = Path()
+    path.move(to: center)
+    path.addArc(center: center, radius: min(rect.width, rect.height) / 2, startAngle: .degrees(-90 - halfWidth),
+                endAngle: .degrees(-90 + halfWidth), clockwise: false)
+    path.closeSubpath()
+    return path
   }
 }
 

@@ -393,19 +393,27 @@ Rules:
 - Without a compass the needle shows the map's north.
 - The arrow: the GPS course from 0.7 m/s, else the course of the last positions (10 m or the accuracy
   apart, kept 20 s), else the compass.
+- Standing outside navigation with the compass on: a dot with the compass's beam where the watch looks, as
+  Google Maps shows it (a sector fading out from the dot, 36 points long); its half width is the compass's
+  error between 20° and 50° (our choice). Moving or navigating: the arrow. No beam with the compass off or the
+  screen dimmed (the sensor is off then).
 
 Core: none (the heading is passed to the renderer: `MWMWatchMap.setHeading`).
 
 watchOS: `MapModel.tapPositionButton`, `isHeadingUp`, `isNorthUpNavigating`, `usesCompass`,
-`northOnScreen`, `updateMapHeading`, `bearing`; `MapScreen.locationButton`, `CompassNeedle`;
+`northOnScreen`, `updateMapHeading`, `bearing`, `headingAccuracy`, `Constants.beamMinHalfWidth`,
+`beamMaxHalfWidth`; `MapScreen.locationButton`, `CompassNeedle`, `MyPositionMark`, `CompassBeam`;
 `SettingsScreen` ("watch_compass").
 
-Wear OS: the same states; the rotary input and the sensor manager's rotation vector for the heading.
+Wear OS: the same states; the rotary input and the sensor manager's rotation vector for the heading (its
+estimated accuracy for the beam's width).
 
 Tests: none in the core; regression checks.
 
 Regression checks: tap the button off the position, on it, again; walk west (`simctl location start`):
-the map with the way up, the needle's red end to the right; navigating, tap: north up, tap: back.
+the map with the way up, the needle's red end to the right; navigating, tap: north up, tap: back. The beam
+on a watch with a compass (the simulator has none: check it with a heading set in code): turns with the
+wrist, gone when walking.
 
 History: 5fd9bd0, d89e94a, 90ab2c8, 28d0749.
 
@@ -429,7 +437,8 @@ Rules:
   1 − e^(−t/τ): τ 0.3 s for the position (there within a second), 0.12 s for the turns (within some 0.4 s);
   done within 0.3 m and 0.5° (our choice).
 - Steps every 1/60 s, only while anything glides; they move the last frame, they do not compose one.
-- Frames are 32 points bigger on each side (our choice); a new one is composed (at most 15 a second, as when
+- Frames are 48 points bigger on each side (our choice: a turn of some 14° around the position low on the
+  screen still fills it); a new one is composed (at most 15 a second, as when
   dragging) when the moved last frame leaves less than half of that margin around the screen's corners, when
   the zoom changes, and at rest when the frame is turned or scaled (sharp again, the labels upright).
   Moved only, the frame goes by whole pixels and stays sharp.
