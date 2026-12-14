@@ -1,0 +1,180 @@
+# Wearables: workout and navigation plan
+
+The next steps of the watch app, from a study (December 2026) of comparable watch apps (WorkOutDoors,
+Footpath, Gaia GPS, AllTrails, komoot, Strava, Cartograph, WristTopo, Apple's Workout, Maps and
+Compass, Garmin, Suunto, COROS, Wear OS apps) and their users' feedback:
+first what makes users distrust watch navigation (noisy alerts, an "offline" that is not, small type,
+workouts without their route in Health), then what no other Apple Watch app has (points and climbs
+ahead, loops with variants). Each step is done and merged on its own, in this order unless a step
+says otherwise.
+
+## Rules for every step
+
+- **Core first.** The behavior lives in `libs/wearable` (C++), with its constants and their reasons,
+  so the Wear OS app gets it through JNI as the watchOS app gets it through `WatchCoreApi`. The
+  platform layers only show it and talk to the system (HealthKit, WidgetKit, App Intents on watchOS;
+  Health Services, Tiles, Ongoing Activity on Wear OS).
+- **Tests.** Every core change comes with unit tests in `libs/wearable/wearable_tests`; guidance over
+  whole routes with `gps_simulator.*` and `guidance_simulation_tests.cpp`, with a real map variant
+  behind `OMIM_ROUTE_MAP` where it matters. The platform part is checked in the watch simulator by the
+  steps written in its feature spec, kept as a regression check.
+- **Docs.** Each step adds or updates its section in [WEARABLES_FEATURES.md](WEARABLES_FEATURES.md):
+  what the user sees, the rules and constants with their sources or "our choice", the core API, the
+  watchOS layer, what Wear OS needs, the tests and the regression checks. `iphone/Watch/README.md`
+  and `docs/WEARABLES.md` get the short user-facing and design lines.
+- **Strings.** New user strings get the `apple-watch` tag and all watch languages; the Wear OS app
+  will share the keys.
+- **Shared OM code.** Kept small and isolated, as the fork's other seams (see `docs/WEARABLES.md`).
+- **watchOS versions.** The app supports watchOS 10: APIs of later versions (Double Tap 11, Controls
+  and RelevanceKit 26) behind `#available`, the feature absent before.
+
+## Step 0. Feature specs of what exists
+
+Write [WEARABLES_FEATURES.md](WEARABLES_FEATURES.md) with its template and the specs of the guidance
+done so far, as the base the next steps extend and Wear OS reimplements: turn notices and their
+timing, "then" turns, arrival and stops by distance, loops, wrong way ("turn around"), the arrow on
+the route, rerouting and its backoff, the start direction by car, back to start, the compass button,
+map marks. No code change; each spec points at its tests.
+
+## Priority 1: trust
+
+### Step 1. The workout's route in Health
+
+- **User:** the way of every workout shows in Fitness, Health and the apps reading Health (Strava);
+  with watchOS 26 the app's workouts can be suggested in the Smart Stack.
+- **Core:** `WorkoutRouteFilter`: which positions go into the route (accuracy, jumps faster than
+  travel, repeated positions), the same filter for the distance already counted in `Navigator`.
+- **watchOS:** `HKWorkoutRouteBuilder` fed while recording, finished with the workout; the exact
+  `HKWorkoutActivityType` per way of travel.
+- **Wear OS:** the exercise route of Health Services / Health Connect.
+- **Tests:** the filter on simulated walks with noise, jumps and dropouts.
+
+### Step 2. Off-route alerts that can be trusted
+
+- **User:** "off the route" only after a set distance for a set time (e.g. 20 m for 10 s, as COROS),
+  repeated once a minute until back, can be turned off; when no route back is found, an arrow to the
+  nearest point of the route ahead, not to its start; along tracks and trails no taps at mere bends.
+- **Core:** `RouteFollower` gets the alert rule and the "point ahead to rejoin"; the bend hints of
+  tracks get a threshold of what counts as a turn at a junction.
+- **watchOS:** the alert's tap and banner, the arrow on the map, the setting.
+- **Wear OS:** the same state, its own haptics.
+- **Tests:** simulated walks along a path beside the route, a detour and back, a wrong turn; no alert
+  on GPS drift, one alert per detour, the rejoin point ahead of the user.
+
+### Step 3. Ready to go
+
+- **User:** before the start, whether the maps of the whole route are on the watch (and which are
+  missing, with Download); the edge of the downloaded maps drawn on the map; permissions explained
+  before the system asks; a short legend of the taps (approaching, left, right, turn around, stop
+  reached, off route) in the settings.
+- **Core:** the parts of a route or track outside the registered maps; the outline of the downloaded
+  maps for the user layer.
+- **watchOS:** the checks on the route overview, the legend screen, the explanation screens.
+- **Tests:** a route across a map edge, a track partly off the maps.
+
+### Step 4. Hands-free shortcuts
+
+- **User:** the Action button (Ultra) starts a navigation or a workout, marks a place or starts back
+  to start; Double Tap does the screen's main action (repeat the instruction, a lap); a Control for
+  Control Center and the Smart Stack.
+- **Core:** none; the spec lists the main action of each screen, shared with Wear OS buttons.
+- **watchOS:** App Intents (`StartWorkoutIntent` for the Action button), `handGestureShortcut`
+  (watchOS 11), `ControlWidget` (watchOS 26).
+- **Wear OS:** hardware button mapping where the watch allows it.
+- **Tests:** simulator checks per screen.
+
+### Step 5. Metric screens by activity, large type
+
+- **User:** 2–3 pages of large metrics with presets for walk, hike, run and ride; heart rate on the
+  navigation screen; a field changed by a long press; a large type mode.
+- **Core:** the metric catalog (what each field is, its formatting and units) and the presets per
+  activity, so both apps show the same fields.
+- **watchOS:** the pages and the field picker.
+- **Tests:** presets, formatting in metric and imperial units.
+
+## Priority 2: what other Apple Watch apps lack
+
+### Step 6. Ahead
+
+- **User:** a list of what is ahead on the route: stops, bookmarks near it, water, shelters, huts,
+  peaks, the finish, each with distance, arrival time and climbing to it; a tap when one is near.
+- **Core:** points within a corridor along the route from the map data and the user's marks,
+  ordered along it, with distance, time by the route's speed, ascent from the profile.
+- **Tests:** a synthetic route with points beside it and beyond the corridor; on a real map.
+
+### Step 7. Climbs
+
+- **User:** the climbs of the route on its profile, colored by grade; during a climb what is left of
+  it (distance, height, mean grade) and how many are left; a tap at a climb's start. Part of Ahead.
+- **Core:** climb segmentation of the elevation profile (thresholds documented, as Garmin's ClimbPro
+  categories), the current climb from the route position.
+- **Tests:** profiles with one climb, rolling hills, a descent, noise.
+
+### Step 8. Voice instructions
+
+- **User:** spoken turns as the phone's, mute and repeat.
+- **Core:** the phone's notification texts (`routing/turns_notification_manager`,
+  `data/sound-strings`) from `RouteFollower`'s notices.
+- **watchOS:** `AVSpeechSynthesizer`, audio session with headphones or the speaker.
+- **Tests:** the texts of notices for languages and units.
+
+### Step 9. Finish after sunset
+
+- **User:** time to sunset in the metrics, a warning when the arrival is after sunset or dusk.
+- **Core:** sunset by `base/sunrise_sunset`, the arrival by the route's remaining time and the pace so far.
+- **Tests:** dates and latitudes, polar day and night, an arrival on the next day.
+
+### Step 10. Which way at junctions
+
+- **User:** chevrons along the route line showing its direction; banners that never block touches.
+- **Core:** arrows along the route in `user_layer` for `cpu_render`.
+- **Tests:** arrow spacing and direction in the projected frame.
+
+### Step 11. Auto-pause, laps, short workouts
+
+- **User:** auto-pause (off by default for hikes), laps by hand and by distance, workouts under about
+  400 m offered to discard, the end offered back at the start.
+- **Core:** the pause, lap and "back at start" detectors.
+- **Tests:** simulated stops, traffic lights, a loop back to the start.
+
+### Step 12. Loop variants
+
+- **User:** 2–3 loops with their real length and climbing, and a general direction.
+- **Core:** `route_generator` returns variants by direction.
+- **Tests:** lengths within tolerance, distinct variants, a direction kept.
+
+### Step 13. Complications and the Smart Stack
+
+- **User:** start from the watch face; during navigation the next turn, the arrival or what is left;
+  a widget relevant near the start of a saved route.
+- **watchOS:** a WidgetKit extension, relevance (watchOS 10/11, POI categories in 26).
+- **Wear OS:** a Tile and complications.
+
+### Step 14. Battery in sight
+
+- **User:** the charge on the navigation screen, whether it lasts to the finish at the current drain,
+  a low battery warning with the saving GPS mode offered.
+- **Core:** the drain estimate and the forecast against the remaining time.
+- **Tests:** steady and changing drains, charging, a long remaining time.
+
+## Priority 3
+
+### Step 15. The workout mirrored on the iPhone
+
+`startMirroringToCompanionDevice` and a Live Activity on the phone.
+
+### Step 16. Alongside another workout app
+
+Guidance without our own workout session, for users of the Workout app or WorkOutDoors; an option.
+
+### Step 17. Safety without a server
+
+Check whether Check In works with our workouts and say so in the hints; the place of the last
+cellular connection if it can be known reliably. No own live location sharing: it needs a server.
+
+## Progress
+
+| Step | State |
+|---|---|
+| 0 | planned |
+| 1–17 | planned |
