@@ -365,9 +365,6 @@
 /* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
 "watch_turn_haptics" = "Bank fyrir beygjur";
 
-/* Apple Watch app settings: under "Taps before turns": the taps follow the watch's own haptics settings, which the app cannot read; the next turn is on the screen anyway. */
-"watch_turn_haptics_hint" = "Finnst aðeins ef snertisvörun er kveikt í stillingum úrsins; Fókus getur haldið aftur af henni, Hljóðlaus stilling slekkur aðeins á hljóðinu. Næsta beygja er alltaf á skjánum.";
-
 /* Apple Watch app settings: how exact and how often the positions are while navigating and recording a track (Auto, Maximum, Battery saving). */
 "watch_gps_accuracy" = "Nákvæmni GPS";
 

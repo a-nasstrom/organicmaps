@@ -365,9 +365,6 @@
 /* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
 "watch_turn_haptics" = "Dodiri prije skretanja";
 
-/* Apple Watch app settings: under "Taps before turns": the taps follow the watch's own haptics settings, which the app cannot read; the next turn is on the screen anyway. */
-"watch_turn_haptics_hint" = "Osjeti se samo uz uključenu haptiku u postavkama sata; fokus je može zadržati, a tihi način isključuje samo zvuk. Sljedeće skretanje uvijek je na zaslonu.";
-
 /* Apple Watch app settings: how exact and how often the positions are while navigating and recording a track (Auto, Maximum, Battery saving). */
 "watch_gps_accuracy" = "Točnost GPS-a";
 

@@ -365,9 +365,6 @@
 /* Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. */
 "watch_turn_haptics" = "Mtetemo kabla ya kona";
 
-/* Apple Watch app settings: under "Taps before turns": the taps follow the watch's own haptics settings, which the app cannot read; the next turn is on the screen anyway. */
-"watch_turn_haptics_hint" = "Huhisiwa tu haptiki zikiwa zimewashwa kwenye mipangilio ya saa; Focus inaweza kuzizuia, hali ya kimya huzima sauti tu. Kona inayofuata iko kwenye skrini kila wakati.";
-
 /* Apple Watch app settings: how exact and how often the positions are while navigating and recording a track (Auto, Maximum, Battery saving). */
 "watch_gps_accuracy" = "Usahihi wa GPS";
 
