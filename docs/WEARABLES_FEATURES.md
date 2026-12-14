@@ -23,7 +23,8 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Arrival, stops and loops](#arrival-stops-and-loops), [Stops while navigating](#stops-while-navigating),
 [Wrong way](#wrong-way), [Position on the route](#position-on-the-route),
 [Off the route](#off-the-route), [Rerouting](#rerouting), [Approach to the start](#approach-to-the-start), [Tracks and trails](#tracks-and-trails), [Back to start](#back-to-start),
-[Compass button and map orientation](#compass-button-and-map-orientation), [Map marks](#map-marks),
+[Compass button and map orientation](#compass-button-and-map-orientation), [Smooth movement](#smooth-movement),
+[Map marks](#map-marks),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
 ## Turn notices
@@ -407,6 +408,36 @@ Regression checks: tap the button off the position, on it, again; walk west (`si
 the map with the way up, the needle's red end to the right; navigating, tap: north up, tap: back.
 
 History: 5fd9bd0, d89e94a, 90ab2c8, 28d0749.
+
+## Smooth movement
+
+What the user sees: on a bright screen the position's arrow, the map following it and the map's turn glide to
+each new position and heading instead of jumping (most visible with the saving GPS, a position every 20 m,
+and at the map's turns); dimmed (Always On) and in the background they jump as before, to spare the battery.
+
+Rules (our choice):
+- The drawn position, the map's heading and the arrow's bearing go toward the latest ones by
+  1 − e^(−t/τ): τ 0.3 s for the position (there within a second), 0.12 s for the turns (within some 0.4 s);
+  done within 0.3 m and 0.5°.
+- Steps every 1/30 s, frames as while dragging (at most 15 a second), only while gliding.
+- Jumps over 300 m (a position fixed anew), a dimmed screen and the background: the latest at once.
+- The map's heading still changes only by 5° or more (the target), the glide smooths those steps.
+
+Core: none.
+
+watchOS: `MapModel` (`shownPosition`, `shownMapHeading`, `shownBearing`, `moveShown`, `stepShown`, `turn`;
+`requestRender` draws the shown values; `Constants.positionSmoothingSeconds`, `turnSmoothingSeconds`,
+`smoothingStep`, `smoothingMaxJumpMeters`).
+
+Wear OS: the same glide in its renderer's loop (a Choreographer frame callback), only while interactive.
+
+Tests: none in the core; regression checks.
+
+Regression checks: walk with 20 m steps (`wearable_gps_simulator --step 20`, `simctl location start`): the map
+follows, the arrow stays at the center; navigating with turns: the map turns without jumps; Always On: the
+latest position at once, a frame a second.
+
+History: after step 2 of the plan.
 
 ## Map marks
 

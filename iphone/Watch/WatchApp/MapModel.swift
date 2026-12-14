@@ -45,6 +45,13 @@ final class MapModel: NSObject, ObservableObject {
     static let minCourseSpeed = 0.7
     /// A course from the positions tells nothing after this long without a new one.
     static let derivedMotionLifetime: TimeInterval = 20
+    /// On a bright screen the position, the map's turn and the arrow glide to their new values rather than jump:
+    /// the share left after a second falls as e^(-t/τ) (our choice: the position within a second, a turn within
+    /// some 0.4 s), the frames as often as while dragging. Farther jumps than this are a position fixed anew.
+    static let positionSmoothingSeconds = 0.3
+    static let turnSmoothingSeconds = 0.12
+    static let smoothingStep: TimeInterval = 1.0 / 30
+    static let smoothingMaxJumpMeters = 300.0
     static let appearanceKey = "WatchMapAppearance"
     /// How often the automatic appearance checks the sun.
     static let appearanceCheckInterval: TimeInterval = 60
@@ -119,6 +126,7 @@ final class MapModel: NSObject, ObservableObject {
       isHeadingUp.toggle()
     }
     updateMapHeading(force: true)
+    moveShown()
     requestRender()
   }
 
@@ -566,6 +574,7 @@ final class MapModel: NSObject, ObservableObject {
     let startsNavigation = state.isNavigating && !isNavigating
     isNavigating = state.isNavigating
     updateMapHeading(force: true)
+    moveShown()
     if startsNavigation {
       isNorthUpNavigating = false
       showMyPosition()
@@ -835,7 +844,7 @@ final class MapModel: NSObject, ObservableObject {
     guard isFollowing, isNavigating || isHeadingUp else { return (0, 0) }
     // Navigating: below the middle, above the panel of what is left.
     let offsetShare = isNavigating ? 0.15 : 0
-    return (isNavigating && isNorthUpNavigating ? 0 : mapHeading, sizePx.height * offsetShare)
+    return (isNavigating && isNorthUpNavigating ? 0 : shownMapHeading, sizePx.height * offsetShare)
   }
 
   /// The heading of the map while navigating or along the compass; changes of a few degrees are not drawn.
@@ -845,10 +854,8 @@ final class MapModel: NSObject, ObservableObject {
 
   func setRouteSnap(_ snap: Navigator.RouteSnap?) {
     routeSnap = snap
-    if isFollowing, let shown = shownCoordinate {
-      center = shown
-    }
     updateMapHeading()
+    moveShown()
     requestRender()
   }
 
@@ -859,6 +866,93 @@ final class MapModel: NSObject, ObservableObject {
     guard let snap = routeSnap else { return location.coordinate }
     return CLLocationCoordinate2D(latitude: location.coordinate.latitude + snap.latitudeOffset,
                                   longitude: location.coordinate.longitude + snap.longitudeOffset)
+  }
+
+  // MARK: Smooth movement
+
+  /// What is drawn: the position, the map's heading and the arrow's bearing on their way to the latest ones.
+  private var shownPosition: CLLocationCoordinate2D?
+  @Published private var shownMapHeading = 0.0
+  private var shownBearing = -1.0
+  private var smoothing: Task<Void, Never>?
+
+  /// Only a bright screen glides; Always On and the background draw the latest at once.
+  private var smoothsMovement: Bool {
+    powerState.isVisible && !powerState.isAlwaysOn
+  }
+
+  /// The drawn position, heading and arrow go to the latest ones: at once, or gliding on a bright screen.
+  private func moveShown() {
+    let target = shownCoordinate
+    let jumps = target.flatMap { target in
+      shownPosition.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude)
+        .distance(from: CLLocation(latitude: target.latitude, longitude: target.longitude))
+      }
+    }.map { $0 > Constants.smoothingMaxJumpMeters } ?? true
+    guard smoothsMovement, !jumps else {
+      smoothing?.cancel()
+      smoothing = nil
+      shownPosition = target
+      shownMapHeading = mapHeading
+      shownBearing = bearing
+      if isFollowing, let target {
+        center = target
+      }
+      return
+    }
+    guard smoothing == nil else { return }
+    smoothing = Task { @MainActor [weak self] in
+      var last = ProcessInfo.processInfo.systemUptime
+      while !Task.isCancelled {
+        try? await Task.sleep(for: .seconds(Constants.smoothingStep))
+        guard let self else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        let done = stepShown(seconds: now - last)
+        last = now
+        if isFollowing, let shownPosition {
+          center = shownPosition
+        }
+        requestRender()
+        if done {
+          break
+        }
+      }
+      self?.smoothing = nil
+    }
+  }
+
+  /// One step of the glide; true once the drawn values are at the latest ones.
+  private func stepShown(seconds: TimeInterval) -> Bool {
+    let position = 1 - exp(-seconds / Constants.positionSmoothingSeconds)
+    let turn = 1 - exp(-seconds / Constants.turnSmoothingSeconds)
+    var done = true
+    if let target = shownCoordinate, let current = shownPosition {
+      let next = CLLocationCoordinate2D(latitude: current.latitude + (target.latitude - current.latitude) * position,
+                                        longitude: current.longitude + (target.longitude - current.longitude) * position)
+      let left = CLLocation(latitude: next.latitude, longitude: next.longitude)
+        .distance(from: CLLocation(latitude: target.latitude, longitude: target.longitude))
+      shownPosition = left < 0.3 ? target : next
+      done = done && left < 0.3
+    } else {
+      shownPosition = shownCoordinate
+    }
+    let (heading, headingDone) = Self.turn(shownMapHeading, toward: mapHeading, share: turn)
+    shownMapHeading = heading
+    if bearing < 0 || shownBearing < 0 {
+      shownBearing = bearing
+    } else {
+      let (arrow, arrowDone) = Self.turn(shownBearing, toward: bearing, share: turn)
+      shownBearing = arrow
+      done = done && arrowDone
+    }
+    return done && headingDone
+  }
+
+  /// An angle turned by a share of the shortest way toward another; whether it is there.
+  private static func turn(_ angle: Double, toward target: Double, share: Double) -> (Double, Bool) {
+    let difference = (target - angle + 540).truncatingRemainder(dividingBy: 360) - 180
+    guard abs(difference) > 0.5 else { return (target, true) }
+    return ((angle + difference * share + 360).truncatingRemainder(dividingBy: 360), false)
   }
 
   private func updateMapHeading(force: Bool = false) {
@@ -959,7 +1053,7 @@ final class MapModel: NSObject, ObservableObject {
     let now = ProcessInfo.processInfo.systemUptime
     // While dragging or zooming the last frame follows the finger (frameOffset) or the crown (frameScale):
     // fewer frames are composed.
-    let isMoving = isDragging || now - lastZoomChange < Constants.dragFrameInterval * 2
+    let isMoving = isDragging || smoothing != nil || now - lastZoomChange < Constants.dragFrameInterval * 2
     let interval = max(powerPlan.minFrameIntervalSeconds, isMoving ? Constants.dragFrameInterval : 0)
     let wait = lastFrameTime + interval - now
     if wait > 0 {
@@ -975,8 +1069,8 @@ final class MapModel: NSObject, ObservableObject {
     }
     lastFrameTime = now
     isRendering = true
-    let center = center, zoom = zoom, sizePx = sizePx, location = myLocation, core = core, bearing = bearing
-    let shown = shownCoordinate
+    let center = center, zoom = zoom, sizePx = sizePx, location = myLocation, core = core, bearing = shownBearing
+    let shown = shownPosition ?? shownCoordinate
     let view = navigationView
     let offset = frameOffset
     queue.async { [weak self] in
@@ -1061,7 +1155,6 @@ final class MapModel: NSObject, ObservableObject {
     }
     if isFollowing || (isFirst && !hasSavedCenter) {
       isFollowing = true
-      center = shownCoordinate ?? location.coordinate
       if isNavigating, autoZoom, speed >= 0 {
         let target = Constants.autoZoomMax - log2(max(speed, Constants.autoZoomBaseSpeed) /
           Constants.autoZoomBaseSpeed)
@@ -1072,6 +1165,7 @@ final class MapModel: NSObject, ObservableObject {
         }
       }
     }
+    moveShown()
     requestRender()
   }
 }
@@ -1087,6 +1181,8 @@ extension MapModel {
     guard powerState.isVisible != isVisible || powerState.isAlwaysOn != isAlwaysOn else { return }
     powerState.isVisible = isVisible
     powerState.isAlwaysOn = isAlwaysOn
+    // Gliding only on a bright screen: dimmed, the latest at once.
+    moveShown()
     updatePower()
     if !isVisible, !isAlwaysOn {
       // A suspended app holding less memory is ended later: the glance back starts warm.
@@ -1216,6 +1312,7 @@ extension MapModel: CLLocationManagerDelegate {
       guard self.isHeadingRunning else { return }
       self.heading = heading
       self.updateMapHeading()
+      self.moveShown()
       self.requestRender()
     }
   }
