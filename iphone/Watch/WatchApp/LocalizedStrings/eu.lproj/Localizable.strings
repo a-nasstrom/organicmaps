@@ -440,8 +440,11 @@
 /* Apple Watch app: the average speed since the start of a navigation. */
 "watch_average_speed" = "Batez besteko abiadura";
 
-/* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them. */
-"watch_health_hint" = "Baimendu Organic Maps Osasuna aplikazioaren ezarpenetan bihotz-maiztasuna, pausoak eta energia ikusteko.";
+/* Apple Watch app: a button under the navigation metrics when Health was not asked yet: asks for its access again. */
+"watch_health_allow" = "Baimendu Osasunerako sarbidea";
+
+/* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them and the system asks no more: where on the iPhone to allow it (the Health app, the profile, Apps). */
+"watch_health_hint" = "Pultsurako, urratsetarako eta energiarako: iPhonen, Osasuna → zure profila → Aplikazioak → Organic Maps, aktibatu kategoria guztiak.";
 
 /* Apple Watch app: the title of the short note shown before the system asks for Health access. */
 "watch_health_access_title" = "Osasun-datuak";

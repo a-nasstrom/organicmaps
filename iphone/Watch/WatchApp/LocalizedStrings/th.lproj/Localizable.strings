@@ -440,8 +440,11 @@
 /* Apple Watch app: the average speed since the start of a navigation. */
 "watch_average_speed" = "ความเร็วเฉลี่ย";
 
-/* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them. */
-"watch_health_hint" = "อนุญาต Organic Maps ในการตั้งค่าสุขภาพเพื่อดูอัตราการเต้นของหัวใจ ก้าว และพลังงาน";
+/* Apple Watch app: a button under the navigation metrics when Health was not asked yet: asks for its access again. */
+"watch_health_allow" = "อนุญาตการเข้าถึงสุขภาพ";
+
+/* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them and the system asks no more: where on the iPhone to allow it (the Health app, the profile, Apps). */
+"watch_health_hint" = "สำหรับอัตราการเต้นของหัวใจ ก้าว และพลังงาน: บน iPhone สุขภาพ → โปรไฟล์ของคุณ → แอป → Organic Maps เปิดทุกหมวดหมู่";
 
 /* Apple Watch app: the title of the short note shown before the system asks for Health access. */
 "watch_health_access_title" = "ข้อมูลสุขภาพ";

@@ -440,8 +440,11 @@
 /* Apple Watch app: the average speed since the start of a navigation. */
 "watch_average_speed" = "Tốc độ trung bình";
 
-/* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them. */
-"watch_health_hint" = "Cho phép Organic Maps trong cài đặt Sức khỏe để xem nhịp tim, số bước và năng lượng.";
+/* Apple Watch app: a button under the navigation metrics when Health was not asked yet: asks for its access again. */
+"watch_health_allow" = "Cho phép truy cập Sức khỏe";
+
+/* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them and the system asks no more: where on the iPhone to allow it (the Health app, the profile, Apps). */
+"watch_health_hint" = "Để xem nhịp tim, bước và năng lượng: trên iPhone, Sức khỏe → hồ sơ của bạn → Ứng dụng → Organic Maps, bật mọi danh mục.";
 
 /* Apple Watch app: the title of the short note shown before the system asks for Health access. */
 "watch_health_access_title" = "Dữ liệu sức khỏe";

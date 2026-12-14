@@ -440,8 +440,11 @@
 /* Apple Watch app: the average speed since the start of a navigation. */
 "watch_average_speed" = "Просечна брзина";
 
-/* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them. */
-"watch_health_hint" = "Дозволите Organic Maps у подешавањима апликације Здравље да бисте видели пулс, кораке и енергију.";
+/* Apple Watch app: a button under the navigation metrics when Health was not asked yet: asks for its access again. */
+"watch_health_allow" = "Дозволи приступ Здрављу";
+
+/* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them and the system asks no more: where on the iPhone to allow it (the Health app, the profile, Apps). */
+"watch_health_hint" = "За пулс, кораке и енергију: на iPhone-у Здравље → ваш профил → Апликације → Organic Maps, укључите све категорије.";
 
 /* Apple Watch app: the title of the short note shown before the system asks for Health access. */
 "watch_health_access_title" = "Здравствени подаци";

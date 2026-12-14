@@ -440,8 +440,11 @@
 /* Apple Watch app: the average speed since the start of a navigation. */
 "watch_average_speed" = "ຄວາມໄວສະເລ່ຍ";
 
-/* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them. */
-"watch_health_hint" = "ອະນຸຍາດ Organic Maps ໃນການຕັ້ງຄ່າຂອງ Health ເພື່ອເບິ່ງອັດຕາການເຕັ້ນຂອງຫົວໃຈ, ຈຳນວນກ້າວ ແລະ ພະລັງງານ.";
+/* Apple Watch app: a button under the navigation metrics when Health was not asked yet: asks for its access again. */
+"watch_health_allow" = "ອະນຸຍາດສຸຂະພາບ";
+
+/* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them and the system asks no more: where on the iPhone to allow it (the Health app, the profile, Apps). */
+"watch_health_hint" = "ສຳລັບອັດຕາຫົວໃຈ, ກ້າວ ແລະ ພະລັງງານ: ໃນ iPhone, ສຸຂະພາບ → ໂປຣໄຟລ໌ → ແອັບ → Organic Maps, ເປີດທຸກໝວດ.";
 
 /* Apple Watch app: the title of the short note shown before the system asks for Health access. */
 "watch_health_access_title" = "ຂໍ້ມູນສຸຂະພາບ";

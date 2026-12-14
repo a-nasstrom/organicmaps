@@ -440,8 +440,11 @@
 /* Apple Watch app: the average speed since the start of a navigation. */
 "watch_average_speed" = "평균 속도";
 
-/* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them. */
-"watch_health_hint" = "심박수, 걸음 및 에너지를 보려면 건강 설정에서 Organic Maps를 허용하세요.";
+/* Apple Watch app: a button under the navigation metrics when Health was not asked yet: asks for its access again. */
+"watch_health_allow" = "건강 접근 허용";
+
+/* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them and the system asks no more: where on the iPhone to allow it (the Health app, the profile, Apps). */
+"watch_health_hint" = "심박수, 걸음 수, 에너지를 보려면: iPhone에서 건강 → 프로필 → 앱 → Organic Maps에서 모든 카테고리를 켜세요.";
 
 /* Apple Watch app: the title of the short note shown before the system asks for Health access. */
 "watch_health_access_title" = "건강 데이터";

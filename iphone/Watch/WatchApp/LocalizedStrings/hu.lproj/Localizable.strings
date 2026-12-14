@@ -440,8 +440,11 @@
 /* Apple Watch app: the average speed since the start of a navigation. */
 "watch_average_speed" = "Átlagsebesség";
 
-/* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them. */
-"watch_health_hint" = "Engedélyezze az Organic Maps alkalmazást az Egészség beállításaiban a pulzusszám, a lépések és a kalória megjelenítéséhez.";
+/* Apple Watch app: a button under the navigation metrics when Health was not asked yet: asks for its access again. */
+"watch_health_allow" = "Hozzáférés az Egészséghez";
+
+/* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them and the system asks no more: where on the iPhone to allow it (the Health app, the profile, Apps). */
+"watch_health_hint" = "A pulzushoz, lépésekhez és energiához: az iPhone-on Egészség → profilod → Appok → Organic Maps, kapcsold be az összes kategóriát.";
 
 /* Apple Watch app: the title of the short note shown before the system asks for Health access. */
 "watch_health_access_title" = "Egészségadatok";

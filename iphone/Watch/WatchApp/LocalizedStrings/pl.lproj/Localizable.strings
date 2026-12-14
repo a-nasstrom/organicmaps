@@ -440,8 +440,11 @@
 /* Apple Watch app: the average speed since the start of a navigation. */
 "watch_average_speed" = "Średnia prędkość";
 
-/* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them. */
-"watch_health_hint" = "Zezwól Organic Maps na dostęp w ustawieniach aplikacji Zdrowie, aby widzieć tętno, kroki i energię.";
+/* Apple Watch app: a button under the navigation metrics when Health was not asked yet: asks for its access again. */
+"watch_health_allow" = "Zezwól na dostęp do Zdrowia";
+
+/* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them and the system asks no more: where on the iPhone to allow it (the Health app, the profile, Apps). */
+"watch_health_hint" = "Dla tętna, kroków i energii: na iPhonie Zdrowie → twój profil → Aplikacje → Organic Maps, włącz wszystkie kategorie.";
 
 /* Apple Watch app: the title of the short note shown before the system asks for Health access. */
 "watch_health_access_title" = "Dane o zdrowiu";

@@ -440,8 +440,11 @@
 /* Apple Watch app: the average speed since the start of a navigation. */
 "watch_average_speed" = "औसत गति";
 
-/* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them. */
-"watch_health_hint" = "हृदय गति, कदम और कैलोरी देखने के लिए स्वास्थ्य सेटिंग्स में Organic Maps को अनुमति दें।";
+/* Apple Watch app: a button under the navigation metrics when Health was not asked yet: asks for its access again. */
+"watch_health_allow" = "Health तक पहुँच दें";
+
+/* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them and the system asks no more: where on the iPhone to allow it (the Health app, the profile, Apps). */
+"watch_health_hint" = "हृदय गति, कदम और ऊर्जा के लिए: iPhone पर Health → आपकी प्रोफ़ाइल → ऐप्स → Organic Maps, सभी श्रेणियाँ चालू करें।";
 
 /* Apple Watch app: the title of the short note shown before the system asks for Health access. */
 "watch_health_access_title" = "स्वास्थ्य डेटा";
