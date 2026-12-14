@@ -371,6 +371,12 @@ final class AppModel: ObservableObject {
   /// their routes apart, the phone's shown only when asked for.
   @Published private(set) var isShowingPhoneRoute = false
 
+  /// Back to the map, there.
+  func show(_ coordinate: CLLocationCoordinate2D) {
+    path = []
+    map.show(coordinate)
+  }
+
   func showPhoneRoute() {
     guard let polyline = phone.routeState.polyline else { return }
     isShowingPhoneRoute = true

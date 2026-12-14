@@ -694,73 +694,26 @@ final class Navigator: ObservableObject {
   var aheadMarks: (latLons: Data, names: [String]) = (Data(), [])
   /// What lies ahead on the route, ordered along it (wearable::route_ahead): found once a route is kept.
   @Published private(set) var ahead: [WatchAheadPoint] = []
-  /// The route's climbs (wearable::route_climbs) with the route's time to each foot: found with the places.
-  @Published private(set) var routeClimbs: [RouteClimb] = []
-  /// A place ahead came near, or a climb starts: shown a few seconds, with a tap.
-  @Published private(set) var nearAhead: AheadItem?
+  /// A place ahead came near: shown a few seconds, with a tap.
+  @Published private(set) var nearAhead: WatchAheadPoint?
   private var toldAhead = Set<Int>()
-  private var toldClimbs = Set<Int>()
   private var nearAheadTask: Task<Void, Never>?
-
-  struct RouteClimb {
-    let number: Int
-    let climb: WatchRouteClimb
-    /// The route's time from its start to the climb's foot.
-    let startSeconds: Double
-  }
-
-  /// A place or a climb ahead, as the list and the notices show them.
-  enum AheadItem: Identifiable {
-    case place(WatchAheadPoint)
-    case climb(RouteClimb)
-
-    var id: String {
-      switch self {
-      case .place(let point): "p\(point.kind.rawValue)-\(point.routeMeters)"
-      case .climb(let climb): "c\(climb.number)"
-      }
-    }
-
-    /// Where it is along the route: a climb at its foot.
-    var routeMeters: Double {
-      switch self {
-      case .place(let point): point.routeMeters
-      case .climb(let climb): climb.climb.startMeters
-      }
-    }
-
-    var routeSeconds: Double {
-      switch self {
-      case .place(let point): point.routeSeconds
-      case .climb(let climb): climb.startSeconds
-      }
-    }
-  }
 
   private func findAhead() {
     guard let router else { return }
     let marks = aheadMarks
     let stops = stops.map { CLLocation(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) }
-    // No climbs by car: the climbing apps' are for legs and pedals.
-    let type = activity?.type ?? destination?.type ?? .pedestrian
     queue.async {
       let points = router.ahead(markLatLons: marks.latLons, markNames: marks.names, stops: stops)
-      let found = type == .car ? [] : router.routeClimbs(bicycle: type == .bicycle)
-      let climbs = found.enumerated().map { index, climb in
-        RouteClimb(number: index + 1, climb: climb, startSeconds: router.routeSeconds(atMeters: climb.startMeters))
-      }
       DispatchQueue.main.async {
         self.ahead = points
-        self.routeClimbs = climbs
         self.toldAhead = []
-        self.toldClimbs = []
       }
     }
   }
 
-  /// Within 100 m of a place ahead (our choice: some steps before, as the turn's notice on foot), and at a
-  /// climb's foot (as ClimbPro's): a tap and its name; each once. The stops and the finish have their own
-  /// notices.
+  /// Within 100 m of a place ahead (our choice: some steps before, as the turn's notice on foot): a tap and its
+  /// name; each once. The stops and the finish have their own notices.
   private func tellNearAhead() {
     guard let passed = passedMeters else { return }
     let nearMeters = 100.0
@@ -771,49 +724,27 @@ final class Navigator: ObservableObject {
       toldAhead.insert(index)
       // Passed already (a rebuild, a jump of the position): not told.
       guard left > -20, point.kind != .stop, point.kind != .finish else { continue }
-      tell(.place(point))
-    }
-    for (index, climb) in routeClimbs.enumerated() where !toldClimbs.contains(index) {
-      let left = climb.climb.startMeters - passed
-      guard left <= 10 else { break }
-      toldClimbs.insert(index)
-      guard passed < climb.climb.endMeters - climb.climb.length / 2 else { continue }
-      tell(.climb(climb))
-    }
-  }
-
-  private func tell(_ item: AheadItem) {
-    if Self.turnHaptics {
-      WKInterfaceDevice.current().play(Tap.ahead)
-    }
-    nearAhead = item
-    nearAheadTask?.cancel()
-    nearAheadTask = Task { [weak self] in
-      try? await Task.sleep(for: .seconds(6))
-      guard !Task.isCancelled else { return }
-      self?.nearAhead = nil
+      if Self.turnHaptics {
+        WKInterfaceDevice.current().play(Tap.ahead)
+      }
+      nearAhead = point
+      nearAheadTask?.cancel()
+      nearAheadTask = Task { [weak self] in
+        try? await Task.sleep(for: .seconds(6))
+        guard !Task.isCancelled else { return }
+        self?.nearAhead = nil
+      }
     }
   }
 
-  /// The climb the position is on.
-  var currentClimb: RouteClimb? {
-    guard let passed = passedMeters else { return nil }
-    return routeClimbs.first { passed >= $0.climb.startMeters && passed <= $0.climb.endMeters }
-  }
-
-  /// The way from the position to a distance along the route: meters, seconds by the route's times, and the
-  /// climbing.
-  func way(toMeters meters: Double, routeSeconds: Double) -> (meters: Double, seconds: Double, ascent: Double)? {
+  /// The way to a place ahead from the position: meters, seconds by the route's times, and the climbing.
+  func way(to point: WatchAheadPoint) -> (meters: Double, seconds: Double, ascent: Double)? {
     guard let passed = passedMeters, let total = ahead.last?.routeSeconds, let left = details?.remainingTimeSeconds
     else { return nil }
     let ascent = elevation.map {
-      WatchRouter.ascent(distances: $0.distances, altitudes: $0.altitudes, from: passed, to: meters)
+      WatchRouter.ascent(distances: $0.distances, altitudes: $0.altitudes, from: passed, to: point.routeMeters)
     } ?? 0
-    return (meters - passed, max(routeSeconds - (total - Double(left)), 0), ascent)
-  }
-
-  func way(to point: WatchAheadPoint) -> (meters: Double, seconds: Double, ascent: Double)? {
-    way(toMeters: point.routeMeters, routeSeconds: point.routeSeconds)
+    return (point.routeMeters - passed, max(point.routeSeconds - (total - Double(left)), 0), ascent)
   }
 
   /// The workout's samples so far, for its live charts.
@@ -884,7 +815,6 @@ final class Navigator: ObservableObject {
 
   private func dropRoute() {
     ahead = []
-    routeClimbs = []
     nearAhead = nil
     startsWhenBuilt = false
     router?.cancel()

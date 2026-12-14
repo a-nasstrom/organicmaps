@@ -95,8 +95,7 @@ It runs without the phone once maps are on the watch.
     On) without the map, which would only spend the battery: the next turn (or off the route, turn around,
     rerouting) and the minutes left, drawn each second near a turn, else every 10 s; taps only wake it. A tap on what is left opens the workout's
     metrics: time, heart rate, distance, average speed, steps and active energy, with the position
-    on the elevation chart with the route's climbs shaded and numbered, what lies ahead (the climb the user is
-    on with what is left of it, the next water, toilets, climb and sights that fit the screen, with
+    on the elevation chart, what lies ahead (the next water, toilets and sights that fit the screen, with
     the distance, time and climbing to each, the title opening all of them to the finish; a tap and their
     name 100 m before each), and at its end the controls: stop and back to the start. Navigation stops, there or from the menu, after "Stop navigation?"
     (turned off in the settings, as the Workout app's End Workout Confirmation) and shows its

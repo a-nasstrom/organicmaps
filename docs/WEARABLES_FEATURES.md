@@ -25,7 +25,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Off the route](#off-the-route), [Rerouting](#rerouting), [Approach to the start](#approach-to-the-start), [Tracks and trails](#tracks-and-trails), [Back to start](#back-to-start),
 [Compass button and map orientation](#compass-button-and-map-orientation), [Smooth movement](#smooth-movement),
 [Always On](#always-on), [Ready to go](#ready-to-go), [Hands-free shortcuts](#hands-free-shortcuts), [Metric pages](#metric-pages),
-[Ahead](#ahead), [Climbs](#climbs),
+[Ahead](#ahead),
 [Map marks](#map-marks),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
@@ -657,8 +657,9 @@ What the user sees: a tap on the workout's panel at the bottom of the map opens 
 summary, a screen at a time (a swipe or the crown): pages of four tiles, two by two, each a rounded card with
 its title and sign in its color (a long title runs in its line) over a large value; with the "Large font"
 setting two tiles a page, one a row. Then the elevation chart on a page of its own (navigating, the route's
-chart of the overview, its line colored by the grades for the way of travel as the phone's; recording, the
-heights done, green), the heart rate chart in the zones' colors, and last the controls (Stop, back to start)
+chart of the overview, its line colored by the grades for the way of travel as the phone's, without the totals
+of the overview and the summary: a tap on it tells its point's height and kilometer and, ahead, the way and
+the climbing to it from the position; recording, the heights done, green), the heart rate chart in the zones' colors, and last the controls (Stop, back to start)
 with the Health access and "Hold a field to change it.". Holding a tile lists what it may show instead
 ("Show here"), what the pages already show left out; the choice is kept for that kind of workout,
 navigating or not.
@@ -712,9 +713,9 @@ What the user sees: navigating, after the route's numbers, a page "Ahead ›" wi
 each as a row: its sign in its kind's color, its name (or kind; a name of a number alone, as a shelter's "1",
 with its kind), and the way to it: distance, time by the route, climbing. The page never scrolls (the pages
 turn by swiping): as many rows as fit on the watch, in this order of importance: the next water, toilets and
-two sights (a viewpoint, a peak, a hut, a shelter, a mark of the user), with the climbs (see [Climbs](#climbs)):
-the one the user is on first, the next one after the toilets; else the next stop or the finish;
-shown in their order along the route. The title opens the whole list, to the finish, with the way back. When
+two sights (a viewpoint, a peak, a hut, a shelter, a mark of the user), else the next stop or the finish;
+shown in their order along the route. The title opens the whole list, to the finish, with the way back. A tap
+on a row shows the place on the map. When
 one comes within 100 m: a gentle tap (`.notification`, not a turn's) and its name with its sign for 6 s over
 the map, never over a turn closer than 150 m.
 
@@ -752,48 +753,6 @@ toilets and the mark, on the 46 mm and the Ultra without scrolling; "Ahead ›" 
 (`simctl location start`): the tap and the banner at the water.
 
 History: step 6 of the plan.
-
-## Climbs
-
-What the user sees: on the route's elevation chart (the overview, the metrics' elevation page) the climbs shaded
-in their grade's color and numbered from the start. In Ahead, the next climb ("Climb 1/2 · 3 % · 1 km ↗ 30 m",
-the way and time to its foot) and, while on one, the climb first with what is left of it (distance, climbing)
-and its part done filled. At a climb's foot a gentle tap and the climb over the map for 6 s. No climbs by car.
-
-Rules:
-- By bicycle Garmin ClimbPro's "All climbs": at least 500 m at an average grade of at least 3% (its score,
-  length in meters times grade in percent, at least 1500).
-- On foot Wahoo Summit's climbs after its revision for shorter, steeper ones: from 400 m at 3% down to 250 m at
-  7% and steeper, linearly (as DC Rainmaker reports them; Wahoo gives no figures). Short steep climbs count on
-  foot, not by bicycle.
-- Our choices, as ClimbPro keeps a climb over short descents: the heights smoothed over 100 m to find them; a
-  dip ends a climb when deeper than 10 m or a fifth of the height climbed; 1 km without a new top ends it;
-  the foot moved up past a start rising less than 3% over 100 m (a flat approach does not hide a steep climb);
-  the top and the foot taken from the true heights near the smoothed ones; a rise too gentle on the whole is
-  parted at its flattest 300 m (rising less than 3%) and its sides kept when they are climbs, so that a long
-  drag keeps its steep parts (ClimbPro misses them).
-- Found on a profile of up to 1000 points (the chart's 120 would lose short climbs on a long route), straight
-  over bridges and through tunnels as the chart's.
-- The colors are the chart's line's (`ElevationView.slopeColor`): on foot by Tobler's hiking function, by bicycle
-  by the gradient bands of climb profiles at 3, 6, 9 and 12%; the route's difficulty (NPS rating, British
-  Cycling grading), the ascent (5 m threshold) and the trails' grades stay as they are.
-
-Core: `route_climbs.*` (`Climb`, `route_climbs::GetClimbs`, `GetClimbAt`, `GetMinLength`, the constants).
-
-watchOS: `MWMWatchRouteClimb`, `MWMWatchRouter.routeClimbs(bicycle:)`, `routeSeconds(atMeters:)`;
-`Navigator.routeClimbs`, `RouteClimb`, `AheadItem`, `currentClimb`, `way(toMeters:routeSeconds:)`, the notice
-in `tellNearAhead`; `AheadItemRow`, `ElevationView.climbs`, `slopeColor`; string `watch_climb`.
-
-Wear OS: the same core through JNI; the chart's bands and the rows as on the watch.
-
-Tests: `route_climbs_tests.cpp` (the least lengths, one climb, none down or flat or too gentle, rolling hills,
-short and steep on foot not by bicycle, dips, a gentle start, noise, the climb at a distance, the steep parts of
-a drag, and on the real map the Kreuzbergl's short steep climb).
-
-Regression checks: route Klagenfurt to Villach on foot (the search's history): two climbs near 21 and 24 km on
-the overview's chart; navigating, the next climb in Ahead after the toilets.
-
-History: step 7 of the plan.
 
 ## Map marks
 
