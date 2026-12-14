@@ -224,8 +224,10 @@ takes each best position, also on rests, in Low Power Mode and hot; Battery savi
 every 20 m while moving (our choice) and rests as Auto.
 
 The watch's renderer draws a frame only when something drawn changed, moves the placed labels with the
-map for 150 ms before placing them again, renders missing tiles in batches between frames and shifts
-the last frame with the finger while dragging. Frames, labels and tiles are marked as `os_signpost`
+map for 150 ms before placing them again, renders missing tiles in batches between frames and composes
+frames 32 points bigger than the screen on each side: between them the system's compositor moves, turns and
+scales the last frame to the camera (dragging, following the position, the map's turns), and the position is
+a layer of its own (see "Smooth movement" in `WEARABLES_FEATURES.md`). Frames, labels and tiles are marked as `os_signpost`
 intervals (subsystem `app.organicmaps.watch`, Points of Interest) for Instruments. Measure the
 battery with the same 60-minute walk before and after a change: the system's Workout app, our
 navigation with the map on screen, with the wrist down, and on the metrics screen.

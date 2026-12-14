@@ -102,13 +102,6 @@ NS_SWIFT_SENDABLE
 /// Center of the registered country maps, or of the world when there are none.
 @property(nonatomic, readonly) CLLocationCoordinate2D countryMapsCenter;
 
-/// The user's position to draw, with accuracy in meters and the direction in degrees clockwise from the
-/// north (an arrow, as on the phone), negative when unknown (a dot); NO hides it.
-- (void)setMyPosition:(CLLocationCoordinate2D)coordinate
-             accuracy:(double)accuracy
-              bearing:(double)bearing
-              visible:(BOOL)visible;
-
 /// The route as interleaved latitude and longitude 32-bit floats; nil clears it.
 - (void)setRouteLatLons:(nullable NSData *)latLons;
 /// The approach to the route's start, drawn apart from the route (dashed green); nil clears it.
@@ -158,16 +151,22 @@ NS_SWIFT_SENDABLE
 /// show more of the way ahead while navigating.
 - (void)setHeading:(double)heading centerOffsetPx:(CGFloat)centerOffsetPx;
 
-/// The point of the map under a point of a frame of `sizePx` pixels.
+/// The point of the map under a point of a frame of `sizePx` pixels showing the map as -setHeading: tells.
+/// Pure: may be called on any thread.
 - (CLLocationCoordinate2D)coordinateAtPoint:(CGPoint)pointPx
                                      center:(CLLocationCoordinate2D)center
                                        zoom:(double)zoom
-                                     sizePx:(CGSize)sizePx NS_SWIFT_NAME(coordinate(atPoint:center:zoom:sizePx:));
-/// Where the point of the map is in a frame of `sizePx` pixels: the inverse of coordinateAtPoint.
+                                    heading:(double)heading
+                             centerOffsetPx:(CGFloat)centerOffsetPx
+                                     sizePx:(CGSize)sizePx
+    NS_SWIFT_NAME(coordinate(atPoint:center:zoom:heading:centerOffsetPx:sizePx:));
+/// Where the point of the map is in such a frame: the inverse of coordinateAtPoint. Pure.
 - (CGPoint)pointAtCoordinate:(CLLocationCoordinate2D)coordinate
                       center:(CLLocationCoordinate2D)center
                         zoom:(double)zoom
-                      sizePx:(CGSize)sizePx NS_SWIFT_NAME(point(at:center:zoom:sizePx:));
+                     heading:(double)heading
+              centerOffsetPx:(CGFloat)centerOffsetPx
+                      sizePx:(CGSize)sizePx NS_SWIFT_NAME(point(at:center:zoom:heading:centerOffsetPx:sizePx:));
 /// The named icon or label of the last frame under a point of it, within the radius in pixels, as a tap
 /// on the phone's map selects what is drawn.
 - (nullable MWMWatchPlace *)placeAtPoint:(CGPoint)pointPx

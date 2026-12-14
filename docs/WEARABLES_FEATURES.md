@@ -412,32 +412,60 @@ History: 5fd9bd0, d89e94a, 90ab2c8, 28d0749.
 ## Smooth movement
 
 What the user sees: on a bright screen the position's arrow, the map following it and the map's turn glide to
-each new position and heading instead of jumping (most visible with the saving GPS, a position every 20 m,
-and at the map's turns); dimmed (Always On) and in the background they jump as before, to spare the battery.
+each new position and heading at the screen's rate instead of jumping (most visible with the saving GPS, a
+position every 20 m, and at the map's turns); the position button brings the map back to the position
+gliding, also its turn and the position's place low on the screen while navigating. Dimmed (Always On) and in
+the background they jump as before, to spare the battery.
 
-Rules (our choice):
+How: the watch has a GPU, but apps reach it only through the system's layers (no Metal; drape needs one,
+and a GPU emulated on the CPU, as SwiftShader or Mesa llvmpipe, needs a JIT that watchOS forbids). So the map
+is composed on the CPU now and then, into a frame bigger than the screen, and the screen's compositor moves,
+turns and scales the last frame to the camera at every step, as tiled web maps (Leaflet) move their tiles and
+the phone's drape moves its camera over the cached geometry. The position's arrow and the dropped pin are
+layers of their own over it.
+
+Rules:
 - The drawn position, the map's heading and the arrow's bearing go toward the latest ones by
   1 − e^(−t/τ): τ 0.3 s for the position (there within a second), 0.12 s for the turns (within some 0.4 s);
-  done within 0.3 m and 0.5°.
-- Steps every 1/30 s, frames as while dragging (at most 15 a second), only while gliding.
-- Jumps over 300 m (a position fixed anew), a dimmed screen and the background: the latest at once.
+  done within 0.3 m and 0.5° (our choice).
+- Steps every 1/60 s, only while anything glides; they move the last frame, they do not compose one.
+- Frames are 32 points bigger on each side (our choice); a new one is composed (at most 15 a second, as when
+  dragging) when the moved last frame leaves less than half of that margin around the screen's corners, when
+  the zoom changes, and at rest when the frame is turned or scaled (sharp again, the labels upright).
+  Moved only, the frame goes by whole pixels and stays sharp.
+- Back to the position as the phone's camera (drape's `animation_constants.hpp`): 7 screens a second, at
+  least 0.35 s (as the panning here), eased out; farther than 1.5 s at once.
+- Jumps over 300 m (a position fixed anew), a dimmed screen and the background: the latest at once, a frame
+  composed for it.
 - The map's heading still changes only by 5° or more (the target), the glide smooths those steps.
 
-Core: none.
+Measured in the simulator, the same 20 m-step walk with a drag (before → after): frames composed 110 → 8; a
+navigation of 40 s with turns: 20 frames, most at its start and after the map's turns. A frame of the screen
+with its margin takes about as long as one of the screen did (7–11 ms on a Mac).
 
-watchOS: `MapModel` (`shownPosition`, `shownMapHeading`, `shownBearing`, `moveShown`, `stepShown`, `turn`;
-`requestRender` draws the shown values; `Constants.positionSmoothingSeconds`, `turnSmoothingSeconds`,
-`smoothingStep`, `smoothingMaxJumpMeters`).
+Core: none (`MWMWatchMap`'s conversions between points and the map take the camera, so they are pure).
 
-Wear OS: the same glide in its renderer's loop (a Choreographer frame callback), only while interactive.
+watchOS: `MapLayer` (the frame with its `MapCamera`, its `Placement`, the `Position`), `MapModel`
+(`camera`, `frameSizePx`, `cameraDidMove`, `frameCoversScreen`, `updateLayer`, `requestRender`;
+`shownPosition`, `shownMapHeading`, `shownBearing`, `moveShown`, `startAnimating`, `stepShown`, `turn`;
+`showMyPosition`, `Returning`, `followedCenter`; `Constants.positionSmoothingSeconds`, `turnSmoothingSeconds`,
+`animationStep`, `frameMarginPoints`, `returnScreensPerSecond`, `returnMinSeconds`, `returnMaxSeconds`,
+`smoothingMaxJumpMeters`), `MapScreen` (`MapLayerView`, `MyPositionMark`, `PositionArrow`). Taps select from the
+labels of the last frame, the point taken to its pixels.
+
+Wear OS: the same: the frame of the CPU renderer as a bitmap bigger than the screen, moved by a matrix on a
+hardware-accelerated `Canvas` (or a `graphicsLayer` in Compose) at each Choreographer frame, only while
+interactive; the position as a view of its own.
 
 Tests: none in the core; regression checks.
 
 Regression checks: walk with 20 m steps (`wearable_gps_simulator --step 20`, `simctl location start`): the map
-follows, the arrow stays at the center; navigating with turns: the map turns without jumps; Always On: the
-latest position at once, a frame a second.
+follows, the arrow stays at the center, few frames composed (signposts "Frame"); drag fast: no empty edges
+until the finger outruns the margin; navigating with turns: the map turns without jumps or empty corners, its
+labels upright once it stops; the position button after a drag: the map glides back; long tap: the object
+under the finger is selected; Always On: the latest position at once, a frame a second.
 
-History: after step 2 of the plan.
+History: after step 2 of the plan; then the frames moved by the compositor and the gliding return.
 
 ## Map marks
 

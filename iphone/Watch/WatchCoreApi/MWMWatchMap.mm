@@ -38,6 +38,17 @@ size_t constexpr kMinTileImages = 12;
 // Of the memory left to the app, the most the tiles may take.
 size_t constexpr kTileMemoryShare = 4;
 
+wearable::Viewport MakeViewport(CLLocationCoordinate2D center, double zoom, double headingDegrees,
+                                CGFloat centerOffsetPx, CGSize sizePx)
+{
+  wearable::Viewport viewport{mercator::FromLatLon(center.latitude, center.longitude),
+                              wearable::WearableFramework::ClampZoom(zoom), static_cast<uint32_t>(sizePx.width),
+                              static_cast<uint32_t>(sizePx.height)};
+  viewport.m_heading = headingDegrees * M_PI / 180;
+  viewport.m_centerOffsetPx = static_cast<float>(centerOffsetPx);
+  return viewport;
+}
+
 size_t GetTileImagesLimit(size_t tileBytes)
 {
   size_t const available = os_proc_available_memory();
@@ -46,9 +57,6 @@ size_t GetTileImagesLimit(size_t tileBytes)
   return std::clamp(available / kTileMemoryShare / tileBytes, kMinTileImages, kMaxTileImages);
 }
 cpu_render::ColorArgb constexpr kDefaultBackground = 0xFFEEEEEE;
-cpu_render::ColorArgb constexpr kMyPositionColor = 0xFF1E96F0;
-cpu_render::ColorArgb constexpr kMyPositionAccuracyColor = 0x261E96F0;
-CGFloat constexpr kMyPositionRadius = 6;  // points
 // The map under the way and the position with the wrist down. Apple asks for few lit pixels in Always On:
 // the light map is dimmed more than the dark one.
 CGFloat constexpr kDimmedLightAlpha = 0.25;
@@ -233,9 +241,6 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   std::vector<cpu_render::TileKey> _pendingTiles;
   cpu_render::ColorArgb _background;
 
-  m2::PointD _myPosition;
-  double _myAccuracy;
-  double _myBearing;
   double _headingDegrees;
   wearable::Viewport _lastViewport;
   // The labels and icons of the last frame, placed for _placedViewport at _placedTime.
@@ -247,7 +252,6 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   BOOL _needsPlacement;
   BOOL _hasMovedLabels;
   CGFloat _centerOffsetPx;
-  BOOL _myPositionVisible;
   BOOL _dimmed;
 }
 
@@ -356,20 +360,6 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 {
   _needsFrame = YES;
   _needsPlacement = YES;
-}
-
-- (void)setMyPosition:(CLLocationCoordinate2D)coordinate
-             accuracy:(double)accuracy
-              bearing:(double)bearing
-              visible:(BOOL)visible
-{
-  m2::PointD const position = mercator::FromLatLon(coordinate.latitude, coordinate.longitude);
-  if (bearing != _myBearing || position != _myPosition || accuracy != _myAccuracy || visible != _myPositionVisible)
-    _needsFrame = YES;
-  _myBearing = bearing;
-  _myPosition = position;
-  _myAccuracy = accuracy;
-  _myPositionVisible = visible;
 }
 
 - (void)setRouteLatLons:(NSData *)latLons
@@ -545,12 +535,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 
 - (wearable::Viewport)viewportWithCenter:(CLLocationCoordinate2D)center zoom:(double)zoom sizePx:(CGSize)sizePx
 {
-  wearable::Viewport viewport{mercator::FromLatLon(center.latitude, center.longitude),
-                              wearable::WearableFramework::ClampZoom(zoom), static_cast<uint32_t>(sizePx.width),
-                              static_cast<uint32_t>(sizePx.height)};
-  viewport.m_heading = _headingDegrees * M_PI / 180;
-  viewport.m_centerOffsetPx = static_cast<float>(_centerOffsetPx);
-  return viewport;
+  return MakeViewport(center, zoom, _headingDegrees, _centerOffsetPx, sizePx);
 }
 
 - (void)setHeading:(double)heading centerOffsetPx:(CGFloat)centerOffsetPx
@@ -572,9 +557,11 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 - (CLLocationCoordinate2D)coordinateAtPoint:(CGPoint)pointPx
                                      center:(CLLocationCoordinate2D)center
                                        zoom:(double)zoom
+                                    heading:(double)heading
+                             centerOffsetPx:(CGFloat)centerOffsetPx
                                      sizePx:(CGSize)sizePx
 {
-  wearable::Viewport const viewport = [self viewportWithCenter:center zoom:zoom sizePx:sizePx];
+  wearable::Viewport const viewport = MakeViewport(center, zoom, heading, centerOffsetPx, sizePx);
   ms::LatLon const latLon = mercator::ToLatLon(
       _framework->FromScreen(viewport, {static_cast<float>(pointPx.x), static_cast<float>(pointPx.y)}));
   return CLLocationCoordinate2DMake(latLon.m_lat, latLon.m_lon);
@@ -583,9 +570,11 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 - (CGPoint)pointAtCoordinate:(CLLocationCoordinate2D)coordinate
                       center:(CLLocationCoordinate2D)center
                         zoom:(double)zoom
+                     heading:(double)heading
+              centerOffsetPx:(CGFloat)centerOffsetPx
                       sizePx:(CGSize)sizePx
 {
-  wearable::Viewport const viewport = [self viewportWithCenter:center zoom:zoom sizePx:sizePx];
+  wearable::Viewport const viewport = MakeViewport(center, zoom, heading, centerOffsetPx, sizePx);
   m2::PointF const point =
       _framework->ToScreen(viewport, mercator::FromLatLon(coordinate.latitude, coordinate.longitude));
   return CGPointMake(point.x, point.y);
@@ -705,8 +694,6 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   [self placeOverlaysFor:viewport tiles:tiles userLabels:user.m_labels];
   watch::DrawOverlays(context, _placed, *_symbols);
   _lastViewport = viewport;
-  if (_myPositionVisible)
-    [self drawMyPositionInContext:context viewport:viewport];
 
   CGImageRef const frame = CGBitmapContextCreateImage(context);
   CGContextRelease(context);
@@ -777,48 +764,6 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
       DrawImage(context, image, CGRectMake(rect.origin.x + (i % 2) * w, rect.origin.y + (i / 2) * h, w, h));
   }
   CGContextRestoreGState(context);
-}
-
-- (void)drawMyPositionInContext:(CGContextRef)context viewport:(wearable::Viewport const &)viewport
-{
-  m2::PointF const center = _framework->ToScreen(viewport, _myPosition);
-  m2::RectD const accuracyRect = mercator::RectByCenterXYAndSizeInMeters(_myPosition, _myAccuracy);
-  CGFloat const accuracyRadius = _framework->ToScreen(viewport, {accuracyRect.maxX(), _myPosition.y}).x - center.x;
-  CGFloat const radius = kMyPositionRadius * _scale;
-  if (accuracyRadius > radius)
-  {
-    watch::SetFillColor(context, kMyPositionAccuracyColor);
-    CGContextFillEllipseInRect(context, CGRectMake(center.x - accuracyRadius, center.y - accuracyRadius,
-                                                   2 * accuracyRadius, 2 * accuracyRadius));
-  }
-  if (_myBearing < 0)
-  {
-    CGRect const dot = CGRectMake(center.x - radius, center.y - radius, 2 * radius, 2 * radius);
-    CGContextSetRGBFillColor(context, 1, 1, 1, 1);
-    CGContextFillEllipseInRect(context, CGRectInset(dot, -_scale * 2, -_scale * 2));
-    watch::SetFillColor(context, kMyPositionColor);
-    CGContextFillEllipseInRect(context, dot);
-    return;
-  }
-  // The arrow of the phone's position pointing where the user goes or looks, with a white outline.
-  CGFloat const size = radius * 1.5;
-  CGPoint const shape[] = {{0, -size}, {size * 0.75, size * 0.8}, {0, size * 0.35}, {-size * 0.75, size * 0.8}};
-  // The arrow turns with the map.
-  CGFloat const angle = _myBearing * M_PI / 180 - viewport.m_heading;
-  CGAffineTransform const transform =
-      CGAffineTransformRotate(CGAffineTransformMakeTranslation(center.x, center.y), angle);
-  CGMutablePathRef const path = CGPathCreateMutable();
-  CGPathAddLines(path, &transform, shape, std::size(shape));
-  CGPathCloseSubpath(path);
-  CGContextAddPath(context, path);
-  CGContextSetRGBStrokeColor(context, 1, 1, 1, 1);
-  CGContextSetLineWidth(context, _scale * 2.5);
-  CGContextSetLineJoin(context, kCGLineJoinRound);
-  CGContextStrokePath(context);
-  CGContextAddPath(context, path);
-  watch::SetFillColor(context, kMyPositionColor);
-  CGContextFillPath(context);
-  CGPathRelease(path);
 }
 
 - (void)evictTilesOver:(size_t)limit

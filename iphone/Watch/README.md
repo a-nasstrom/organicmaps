@@ -80,7 +80,8 @@ It runs without the phone once maps are on the watch.
     a shade that keeps the clock readable; the shade and the zoom buttons follow the map's light or
     dark style (the Appearance setting: by the sun, light or dark; the watch has no system one).
     The map turns with the user, the position low on the screen; on a bright screen the position, the
-    map following it and its turns glide rather than jump (Always On: at once); the route being planned and
+    map following it, its turns and the return to the position glide rather than jump: a frame bigger than the
+    screen is composed now and then and the system moves and turns it (Always On: at once); the route being planned and
     recalculated is shown, the first instruction comes right at the start, off the route the
     distance back to it, the climbing left, and a summary on arrival.
     The position is followed, zoomed by the speed, shown on the route's line when the GPS's error

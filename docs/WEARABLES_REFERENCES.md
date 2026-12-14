@@ -61,6 +61,10 @@ From the comparison of watch map engines (December 2026), for rendering, caching
 - libosmscout: https://github.com/Framstag/libosmscout (label layouter, tiled renderer).
 - OsmAnd core: https://github.com/osmandapp/OsmAnd-core (symbols stage).
 - Navit: https://github.com/navit-gps/navit (transform, graphics).
+- Moving the last image instead of drawing anew (smooth movement): Leaflet's tiles moved by CSS transforms,
+  https://github.com/Leaflet/Leaflet (GridLayer, `keepBuffer`); the phone's camera animations,
+  `libs/drape_frontend/animation_constants.hpp`. GPUs emulated on the CPU, ruled out (need a JIT):
+  SwiftShader https://github.com/google/swiftshader, Mesa llvmpipe https://docs.mesa3d.org/drivers/llvmpipe.html.
 - Watch apps with code: OpenHikes https://github.com/ZsomborRajki/OpenHikes (tile memory budget),
   WatchMap https://github.com/RobertSasak/WatchMap, PebbleMaps https://github.com/TomBolger/PebbleMaps.
 

@@ -84,19 +84,7 @@ struct MapScreen: View {
   var body: some View {
     GeometryReader { geometry in
       ZStack {
-        if let frame = model.frame {
-          Image(decorative: frame, scale: model.scale)
-            .offset(model.frameOffset)
-            .scaleEffect(model.frameScale, anchor: model.frameAnchor)
-        } else {
-          ProgressView()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        // Follows the map as it moves: the frame shows the map moved by as much.
-        if let pin = app.pin, let point = model.screenPoint(of: pin) {
-          DroppedPin()
-            .position(point)
-        }
+        MapLayerView(layer: model.layer, size: geometry.size, pin: app.pin)
       }
       .frame(width: geometry.size.width, height: geometry.size.height)
       .contentShape(Rectangle())
@@ -465,6 +453,92 @@ extension WatchTurn {
 
 /// The pin of a tap, its foot on the point: the phone's bookmark pin (bookmark-default) in the red of its
 /// selection.
+/// The last frame of the map moved, turned and scaled to the camera by the screen's compositor, and what goes
+/// over it at the screen's rate: the position and the dropped pin.
+private struct MapLayerView: View {
+  @ObservedObject var layer: MapLayer
+  @EnvironmentObject private var model: MapModel
+  let size: CGSize
+  let pin: CLLocationCoordinate2D?
+
+  var body: some View {
+    ZStack {
+      if let frame = layer.frame {
+        let placement = layer.placement
+        // Bigger than the screen, centered on it.
+        Image(decorative: frame.image, scale: model.scale)
+          .scaleEffect(placement.scale, anchor: placement.anchor)
+          .rotationEffect(.degrees(placement.rotation), anchor: placement.anchor)
+          .offset(placement.offset)
+          .frame(width: size.width, height: size.height)
+      } else {
+        ProgressView()
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+      }
+      if let position = layer.position {
+        MyPositionMark(position: position)
+          .position(position.point)
+      }
+      if let pin, let point = model.screenPoint(of: pin) {
+        DroppedPin()
+          .position(point)
+      }
+    }
+    .frame(width: size.width, height: size.height)
+  }
+}
+
+/// The user's position as on the phone: an arrow where the user goes or looks, a dot when neither is known,
+/// over the circle of the accuracy.
+private struct MyPositionMark: View {
+  private static let color = Color(red: 0x1E / 255.0, green: 0x96 / 255.0, blue: 0xF0 / 255.0)
+  private static let radius: CGFloat = 6
+
+  let position: MapLayer.Position
+
+  var body: some View {
+    ZStack {
+      if position.accuracyRadius > Self.radius {
+        Circle()
+          .fill(Self.color.opacity(0x26 / 255.0))
+          .frame(width: 2 * position.accuracyRadius, height: 2 * position.accuracyRadius)
+      }
+      if let angle = position.angle {
+        PositionArrow(size: Self.radius * 1.5)
+          .stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
+          .background(PositionArrow(size: Self.radius * 1.5).fill(Self.color))
+          .frame(width: 4 * Self.radius, height: 4 * Self.radius)
+          .rotationEffect(.degrees(angle))
+      } else {
+        Circle()
+          .fill(.white)
+          .frame(width: 2 * Self.radius + 4, height: 2 * Self.radius + 4)
+        Circle()
+          .fill(Self.color)
+          .frame(width: 2 * Self.radius, height: 2 * Self.radius)
+      }
+    }
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
+  }
+}
+
+/// The phone's arrow of the position, pointing up, around the middle of its frame.
+private struct PositionArrow: Shape {
+  let size: CGFloat
+
+  func path(in rect: CGRect) -> Path {
+    let x = rect.midX, y = rect.midY
+    var path = Path()
+    path.move(to: CGPoint(x: x, y: y - size))
+    path.addLine(to: CGPoint(x: x + size * 0.75, y: y + size * 0.8))
+    path.addLine(to: CGPoint(x: x, y: y + size * 0.35))
+    path.addLine(to: CGPoint(x: x - size * 0.75, y: y + size * 0.8))
+    path.closeSubpath()
+    return path
+  }
+}
+
 private struct DroppedPin: View {
   /// The pin's foot from its top, as a share of its height.
   private static let footShare = 26.9 / 30

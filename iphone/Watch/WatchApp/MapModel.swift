@@ -13,6 +13,49 @@ struct WatchMapCore {
   let versions: [String: Int64]
 }
 
+/// How the map is shown: the center, the zoom, the direction at the top in degrees clockwise from the north and the
+/// pixels below the middle where the center is.
+struct MapCamera {
+  var center: CLLocationCoordinate2D
+  var zoom: Double
+  var heading: Double
+  var centerOffsetPx: CGFloat
+}
+
+/// The last frame of the map and what moves over it at the screen's rate. The frame is composed on the CPU, now
+/// and then and bigger than the screen; in between the screen's compositor moves, turns and scales it to the
+/// camera, as tiled web maps move their tiles. Observed apart from the model: a glide redraws only this layer.
+@MainActor
+final class MapLayer: ObservableObject {
+  struct Frame {
+    let image: CGImage
+    /// How the frame shows the map.
+    let camera: MapCamera
+    let sizePx: CGSize
+  }
+
+  /// How the frame, centered on the screen, is drawn now: scaled and turned around its center's point, then
+  /// moved by points.
+  struct Placement: Equatable {
+    var offset = CGSize.zero
+    var rotation = 0.0
+    var scale = 1.0
+    var anchor = UnitPoint.center
+  }
+
+  /// The user's position over the map, in points of the screen.
+  struct Position: Equatable {
+    var point: CGPoint
+    /// Degrees clockwise from the screen's up; nil for a dot.
+    var angle: Double?
+    var accuracyRadius: CGFloat
+  }
+
+  @Published fileprivate(set) var frame: Frame?
+  @Published fileprivate(set) var placement = Placement()
+  @Published fileprivate(set) var position: Position?
+}
+
 /// Map state of the watch app. Frames are drawn on a serial queue; at most one job runs at a time and
 /// tiles missing in a frame are rendered one by one, each followed by a new frame.
 @MainActor
@@ -46,12 +89,21 @@ final class MapModel: NSObject, ObservableObject {
     /// A course from the positions tells nothing after this long without a new one.
     static let derivedMotionLifetime: TimeInterval = 20
     /// On a bright screen the position, the map's turn and the arrow glide to their new values rather than jump:
-    /// the share left after a second falls as e^(-t/τ) (our choice: the position within a second, a turn within
-    /// some 0.4 s), the frames as often as while dragging. Farther jumps than this are a position fixed anew.
+    /// the share left falls as e^(-t/τ) (our choice: the position within a second, a turn within some 0.4 s).
+    /// Farther jumps than this are a position fixed anew.
     static let positionSmoothingSeconds = 0.3
     static let turnSmoothingSeconds = 0.12
-    static let smoothingStep: TimeInterval = 1.0 / 30
     static let smoothingMaxJumpMeters = 300.0
+    /// Steps of the glides: the last frame moves at the screen's rate, it is not composed anew.
+    static let animationStep: TimeInterval = 1.0 / 60
+    /// Frames are composed this many points bigger on each side, so that the last one, moved, still fills the
+    /// screen; a new one is composed when less than half of it is left (our choice).
+    static let frameMarginPoints = 32.0
+    /// Back to the position as the phone's camera moves (drape's animation_constants): 7 screens a second,
+    /// farther than 1.5 s at once; at least 0.35 s, as the panning here.
+    static let returnScreensPerSecond = 7.0
+    static let returnMinSeconds = 0.35
+    static let returnMaxSeconds = 1.5
     static let appearanceKey = "WatchMapAppearance"
     /// How often the automatic appearance checks the sun.
     static let appearanceCheckInterval: TimeInterval = 60
@@ -74,24 +126,14 @@ final class MapModel: NSObject, ObservableObject {
     var map: MWMWatchMap?
   }
 
-  @Published private(set) var frame: CGImage?
-  /// Points the frame is drawn moved by: the drag since it was requested.
-  @Published private(set) var frameOffset = CGSize.zero
-  /// The zoom the frame was drawn at: the crown's turns scale it until a new frame comes.
-  @Published private(set) var frameZoom = 0.0
-  /// Where the map's center is in the frame, as a share of its size: the scaling's anchor.
-  @Published private(set) var frameAnchor = UnitPoint.center
-
-  /// How much the frame is scaled to the zoom now.
-  var frameScale: CGFloat {
-    frame == nil ? 1 : CGFloat(pow(2, zoom - frameZoom))
-  }
+  let layer = MapLayer()
 
   @Published private(set) var hasMaps = true
   @Published private(set) var isFollowing = false {
     didSet {
       if !isFollowing {
         isHeadingUp = false
+        returning = nil
       }
     }
   }
@@ -127,7 +169,6 @@ final class MapModel: NSObject, ObservableObject {
     }
     updateMapHeading(force: true)
     moveShown()
-    requestRender()
   }
 
   /// Navigating with the map north up, as asked by the compass; until the next navigation.
@@ -135,9 +176,7 @@ final class MapModel: NSObject, ObservableObject {
 
   /// Where the north is from the watch, degrees clockwise, for the needle of the position button: by the compass,
   /// as a compass shows it, whichever way the map is turned; without one, the map's north.
-  var northOnScreen: Double {
-    -(heading ?? navigationView.heading)
-  }
+  @Published private(set) var northOnScreen = 0.0
 
   /// Hiking and cycling routes of the map data drawn over their roads.
   @Published var showsHikingTrails: Bool {
@@ -412,12 +451,11 @@ final class MapModel: NSObject, ObservableObject {
   func drag(by translation: CGSize) {
     guard let map else { return }
     isDragging = true
-    frameOffset = CGSize(width: frameOffset.width + translation.width, height: frameOffset.height + translation.height)
     isFollowing = false
     returnToPositionLater()
     center = map.center(byDragging: center, zoom: zoom, heading: navigationView.heading,
                         deltaPx: CGPoint(x: translation.width * scale, y: translation.height * scale))
-    requestRender()
+    cameraDidMove()
   }
 
   private var returnToPosition: Task<Void, Never>?
@@ -467,16 +505,30 @@ final class MapModel: NSObject, ObservableObject {
     }
   }
 
+  /// Back to the position, the map following it: gliding there on a bright screen, as the phone's camera.
   func showMyPosition() {
+    let from = camera
     isFollowing = true
-    if let shown = shownCoordinate {
-      center = shown
-      let minZoom = isNavigating ? Constants.navigationZoom : Constants.myPositionZoom
-      if zoom < minZoom {
-        zoom = minZoom
-      }
-      requestRender()
+    returning = nil
+    guard let target = shownPosition ?? shownCoordinate else { return }
+    let minZoom = isNavigating ? Constants.navigationZoom : Constants.myPositionZoom
+    if zoom < minZoom {
+      animateZoom(to: minZoom)
     }
+    if smoothsMovement, let map, sizePx.width > 0 {
+      let point = map.point(at: target, center: from.center, zoom: from.zoom, heading: from.heading,
+                            centerOffsetPx: from.centerOffsetPx, sizePx: sizePx)
+      let screens = hypot(point.x - sizePx.width / 2, point.y - sizePx.height / 2 - from.centerOffsetPx) /
+        min(sizePx.width, sizePx.height)
+      let seconds = max(Constants.returnMinSeconds, screens / Constants.returnScreensPerSecond)
+      if seconds <= Constants.returnMaxSeconds {
+        returning = Returning(from: from, start: ProcessInfo.processInfo.systemUptime, seconds: seconds)
+        startAnimating()
+        return
+      }
+    }
+    center = target
+    requestRender()
   }
 
   /// Shows the point at a street zoom.
@@ -513,8 +565,14 @@ final class MapModel: NSObject, ObservableObject {
   /// Where the point of the map is on the screen now, in points: marks over the map follow its moves.
   func screenPoint(of coordinate: CLLocationCoordinate2D) -> CGPoint? {
     guard let map, sizePx.width > 0 else { return nil }
-    let point = map.point(at: coordinate, center: center, zoom: zoom, sizePx: sizePx)
+    let point = screenPointPx(of: coordinate, map: map, camera: camera)
     return CGPoint(x: point.x / scale, y: point.y / scale)
+  }
+
+  private func screenPointPx(of coordinate: CLLocationCoordinate2D, map: MWMWatchMap,
+                             camera: MapCamera) -> CGPoint {
+    map.point(at: coordinate, center: camera.center, zoom: camera.zoom, heading: camera.heading,
+              centerOffsetPx: camera.centerOffsetPx, sizePx: sizePx)
   }
 
   /// Brings the point to the screen's middle smoothly, as a drag would.
@@ -651,27 +709,31 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   func tap(atScreenPoint point: CGPoint) async -> Tap? {
-    let center = center, zoom = zoom, sizePx = sizePx, scale = scale, core = core
+    guard let map, sizePx.width > 0 else { return nil }
+    let camera = camera, core = core
     // A fingertip around the point: lines are thin on a watch.
     let radiusPx = 22 * scale
-    return await withCheckedContinuation { continuation in
-      queue.async {
-        guard let map = core.map else {
-          continuation.resume(returning: nil)
-          return
-        }
-        let pointPx = CGPoint(x: point.x * scale, y: point.y * scale)
-        let coordinate = map.coordinate(atPoint: pointPx, center: center, zoom: zoom, sizePx: sizePx)
-        let edge = map.coordinate(atPoint: CGPoint(x: pointPx.x + radiusPx, y: pointPx.y), center: center, zoom: zoom,
-                                  sizePx: sizePx)
-        let radius = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
-          .distance(from: CLLocation(latitude: edge.latitude, longitude: edge.longitude))
-        let place = map.place(atPoint: pointPx, radiusPx: radiusPx)
-        continuation.resume(returning: Tap(coordinate: coordinate, radiusMeters: radius,
-                                           place: place,
-                                           placeDistanceMeters: radius * Double(place?.distancePx ?? 0) / radiusPx))
-      }
+    let pointPx = CGPoint(x: point.x * scale, y: point.y * scale)
+    let coordinate = map.coordinate(atPoint: pointPx, center: camera.center, zoom: camera.zoom,
+                                    heading: camera.heading, centerOffsetPx: camera.centerOffsetPx, sizePx: sizePx)
+    let edge = map.coordinate(atPoint: CGPoint(x: pointPx.x + radiusPx, y: pointPx.y), center: camera.center,
+                              zoom: camera.zoom, heading: camera.heading, centerOffsetPx: camera.centerOffsetPx,
+                              sizePx: sizePx)
+    let radius = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+      .distance(from: CLLocation(latitude: edge.latitude, longitude: edge.longitude))
+    guard let frame = layer.frame else {
+      return Tap(coordinate: coordinate, radiusMeters: radius, place: nil)
     }
+    // The labels are those of the last frame, in its pixels.
+    let shown = frame.camera
+    let framePointPx = map.point(at: coordinate, center: shown.center, zoom: shown.zoom, heading: shown.heading,
+                                 centerOffsetPx: shown.centerOffsetPx, sizePx: frame.sizePx)
+    let frameRadiusPx = radiusPx * pow(2, shown.zoom - camera.zoom)
+    let place = await withCheckedContinuation { continuation in
+      queue.async { continuation.resume(returning: core.map?.place(atPoint: framePointPx, radiusPx: frameRadiusPx)) }
+    }
+    return Tap(coordinate: coordinate, radiusMeters: radius, place: place,
+               placeDistanceMeters: radius * Double(place?.distancePx ?? 0) / frameRadiusPx)
   }
 
   /// What the place page tells about the object, nil for a mark of the user.
@@ -841,6 +903,15 @@ final class MapModel: NSObject, ObservableObject {
   /// outdoor apps' navigation do, and the position sits low to show more of the way ahead; north up
   /// otherwise.
   private var navigationView: (heading: Double, centerOffsetPx: CGFloat) {
+    let followed = followedView
+    guard let returning, let progress = returnProgress else { return followed }
+    // Back to the position the map turns and moves its center to where the following shows them.
+    let from = returning.from
+    return (Self.turn(from.heading, toward: followed.heading, share: progress).0,
+            from.centerOffsetPx + (followed.centerOffsetPx - from.centerOffsetPx) * progress)
+  }
+
+  private var followedView: (heading: Double, centerOffsetPx: CGFloat) {
     guard isFollowing, isNavigating || isHeadingUp else { return (0, 0) }
     // Navigating: below the middle, above the panel of what is left.
     let offsetShare = isNavigating ? 0.15 : 0
@@ -856,7 +927,6 @@ final class MapModel: NSObject, ObservableObject {
     routeSnap = snap
     updateMapHeading()
     moveShown()
-    requestRender()
   }
 
   /// Where the arrow is: the position, moved onto the route as the guidance last did until it matches the
@@ -872,9 +942,35 @@ final class MapModel: NSObject, ObservableObject {
 
   /// What is drawn: the position, the map's heading and the arrow's bearing on their way to the latest ones.
   private var shownPosition: CLLocationCoordinate2D?
-  @Published private var shownMapHeading = 0.0
+  private var shownMapHeading = 0.0
   private var shownBearing = -1.0
-  private var smoothing: Task<Void, Never>?
+  /// The glides and the return to the position, at the screen's rate while any goes on.
+  private var animation: Task<Void, Never>?
+
+  /// Back to the position: the camera goes from where the map was over the seconds.
+  private struct Returning {
+    let from: MapCamera
+    let start: TimeInterval
+    let seconds: TimeInterval
+  }
+
+  private var returning: Returning?
+
+  /// The eased share of the way back to the position, nil when not going back.
+  private var returnProgress: Double? {
+    guard let returning else { return nil }
+    let time = min((ProcessInfo.processInfo.systemUptime - returning.start) / returning.seconds, 1)
+    // Ease out, as the zoom and the panning.
+    return 1 - pow(1 - time, 3)
+  }
+
+  /// The center while following the drawn position: on the way to it when going back.
+  private func followedCenter(of position: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
+    guard let returning, let progress = returnProgress else { return position }
+    let from = returning.from.center
+    return CLLocationCoordinate2D(latitude: from.latitude + (position.latitude - from.latitude) * progress,
+                                  longitude: from.longitude + (position.longitude - from.longitude) * progress)
+  }
 
   /// Only a bright screen glides; Always On and the background draw the latest at once.
   private var smoothsMovement: Bool {
@@ -890,34 +986,49 @@ final class MapModel: NSObject, ObservableObject {
       }
     }.map { $0 > Constants.smoothingMaxJumpMeters } ?? true
     guard smoothsMovement, !jumps else {
-      smoothing?.cancel()
-      smoothing = nil
+      animation?.cancel()
+      animation = nil
+      returning = nil
       shownPosition = target
       shownMapHeading = mapHeading
       shownBearing = bearing
       if isFollowing, let target {
         center = target
       }
+      requestRender()
       return
     }
-    guard smoothing == nil else { return }
-    smoothing = Task { @MainActor [weak self] in
+    startAnimating()
+  }
+
+  private func startAnimating() {
+    guard animation == nil else { return }
+    animation = Task { @MainActor [weak self] in
       var last = ProcessInfo.processInfo.systemUptime
       while !Task.isCancelled {
-        try? await Task.sleep(for: .seconds(Constants.smoothingStep))
-        guard let self else { return }
+        try? await Task.sleep(for: .seconds(Constants.animationStep))
+        guard let self, !Task.isCancelled else { return }
         let now = ProcessInfo.processInfo.systemUptime
-        let done = stepShown(seconds: now - last)
+        let glided = stepShown(seconds: now - last)
         last = now
+        let returned = (returnProgress ?? 1) >= 1
         if isFollowing, let shownPosition {
-          center = shownPosition
+          center = followedCenter(of: shownPosition)
         }
-        requestRender()
-        if done {
+        if returned {
+          returning = nil
+        }
+        cameraDidMove()
+        if glided, returned {
           break
         }
       }
-      self?.smoothing = nil
+      guard let self, !Task.isCancelled else { return }
+      animation = nil
+      // At rest the frame is composed for the camera: turned or scaled it is blurred, and its labels tilt.
+      if layer.placement.rotation != 0 || layer.placement.scale != 1 {
+        requestRender()
+      }
     }
   }
 
@@ -1044,16 +1155,105 @@ final class MapModel: NSObject, ObservableObject {
     return (atan2(y, x) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360)
   }
 
+  // MARK: Frames
+
+  /// How the map is shown now.
+  private var camera: MapCamera {
+    let view = navigationView
+    return MapCamera(center: center, zoom: zoom, heading: view.heading, centerOffsetPx: view.centerOffsetPx)
+  }
+
+  /// The pixels of the frames: the screen and the margin around it.
+  private var frameSizePx: CGSize {
+    let margin = 2 * Constants.frameMarginPoints * scale
+    return CGSize(width: sizePx.width + margin, height: sizePx.height + margin)
+  }
+
+  /// The camera moved: the last frame follows it, a new one is composed when it no longer fills the screen.
+  private func cameraDidMove() {
+    updateLayer()
+    if !isRendering, !frameCoversScreen {
+      requestRender()
+    }
+  }
+
+  /// The last frame, moved to the camera now, still fills the screen with half of its margin to spare.
+  private var frameCoversScreen: Bool {
+    guard let map, let frame = layer.frame, frame.sizePx == frameSizePx else { return false }
+    let camera = camera, shown = frame.camera
+    // Zooming composes new frames, as when dragging: the scaled frame loses its sharpness.
+    guard camera.zoom == shown.zoom else { return false }
+    let spare = Constants.frameMarginPoints * scale / 2
+    let bounds = CGRect(origin: .zero, size: frame.sizePx).insetBy(dx: spare, dy: spare)
+    let corners = [CGPoint.zero, CGPoint(x: sizePx.width, y: 0), CGPoint(x: 0, y: sizePx.height),
+                   CGPoint(x: sizePx.width, y: sizePx.height)]
+    return corners.allSatisfy { corner in
+      let coordinate = map.coordinate(atPoint: corner, center: camera.center, zoom: camera.zoom,
+                                      heading: camera.heading, centerOffsetPx: camera.centerOffsetPx, sizePx: sizePx)
+      return bounds.contains(map.point(at: coordinate, center: shown.center, zoom: shown.zoom, heading: shown.heading,
+                                       centerOffsetPx: shown.centerOffsetPx, sizePx: frame.sizePx))
+    }
+  }
+
+  /// The last frame placed for the camera now, the position over it and the needle's north.
+  private func updateLayer() {
+    guard let map, sizePx.width > 0 else { return }
+    let camera = camera
+    if let frame = layer.frame {
+      let shown = frame.camera
+      // The frame is centered on the screen; its center's point goes where the camera shows it now.
+      let point = screenPointPx(of: shown.center, map: map, camera: camera)
+      var placement = MapLayer.Placement(
+        offset: CGSize(width: (point.x - sizePx.width / 2) / scale,
+                       height: (point.y - sizePx.height / 2 - shown.centerOffsetPx) / scale),
+        rotation: (shown.heading - camera.heading + 540).truncatingRemainder(dividingBy: 360) - 180,
+        scale: pow(2, camera.zoom - shown.zoom),
+        anchor: UnitPoint(x: 0.5, y: 0.5 + shown.centerOffsetPx / frame.sizePx.height)
+      )
+      if placement.rotation == 0, placement.scale == 1 {
+        // Moved by whole pixels the frame stays sharp.
+        placement.offset = CGSize(width: (placement.offset.width * scale).rounded() / scale,
+                                  height: (placement.offset.height * scale).rounded() / scale)
+      }
+      if placement != layer.placement {
+        layer.placement = placement
+      }
+    }
+    var position: MapLayer.Position?
+    if let location = myLocation, let shown = shownPosition ?? shownCoordinate {
+      let point = screenPointPx(of: shown, map: map, camera: camera)
+      let metersPerDegree = 111_320.0
+      let east = CLLocationCoordinate2D(
+        latitude: shown.latitude,
+        longitude: shown.longitude + location.horizontalAccuracy /
+          (metersPerDegree * max(cos(shown.latitude * .pi / 180), 0.01))
+      )
+      let edge = screenPointPx(of: east, map: map, camera: camera)
+      position = MapLayer.Position(point: CGPoint(x: point.x / scale, y: point.y / scale),
+                                   angle: shownBearing < 0 ? nil : shownBearing - camera.heading,
+                                   accuracyRadius: hypot(edge.x - point.x, edge.y - point.y) / scale)
+    }
+    if position != layer.position {
+      layer.position = position
+    }
+    // A degree is not seen on the needle: the model's views are not redrawn for less.
+    let north = -(heading ?? camera.heading)
+    if abs((north - northOnScreen + 540).truncatingRemainder(dividingBy: 360) - 180) >= 1 {
+      northOnScreen = north
+    }
+  }
+
   private func requestRender() {
+    updateLayer()
     guard map != nil, sizePx.width > 0, powerPlan.drawsMap else { return }
     if isRendering {
       needsRender = true
       return
     }
     let now = ProcessInfo.processInfo.systemUptime
-    // While dragging or zooming the last frame follows the finger (frameOffset) or the crown (frameScale):
+    // While dragging, gliding or zooming the last frame follows the finger, the position or the crown (MapLayer):
     // fewer frames are composed.
-    let isMoving = isDragging || smoothing != nil || now - lastZoomChange < Constants.dragFrameInterval * 2
+    let isMoving = isDragging || animation != nil || now - lastZoomChange < Constants.dragFrameInterval * 2
     let interval = max(powerPlan.minFrameIntervalSeconds, isMoving ? Constants.dragFrameInterval : 0)
     let wait = lastFrameTime + interval - now
     if wait > 0 {
@@ -1069,34 +1269,23 @@ final class MapModel: NSObject, ObservableObject {
     }
     lastFrameTime = now
     isRendering = true
-    let center = center, zoom = zoom, sizePx = sizePx, location = myLocation, core = core, bearing = shownBearing
-    let shown = shownPosition ?? shownCoordinate
-    let view = navigationView
-    let offset = frameOffset
+    let camera = camera, frameSizePx = frameSizePx, core = core
     queue.async { [weak self] in
       guard let map = core.map else { return }
-      map.setHeading(view.heading, centerOffsetPx: view.centerOffsetPx)
-      if let location {
-        map.setMyPosition(shown ?? location.coordinate, accuracy: location.horizontalAccuracy, bearing: bearing,
-                          visible: true)
-      } else {
-        map.setMyPosition(CLLocationCoordinate2D(), accuracy: 0, bearing: -1, visible: false)
-      }
+      map.setHeading(camera.heading, centerOffsetPx: camera.centerOffsetPx)
       var pendingTiles = 0
-      let frame = map.newFrame(withCenter: center, zoom: zoom, sizePx: sizePx, pendingTiles: &pendingTiles)
+      let frame = map.newFrame(withCenter: camera.center, zoom: camera.zoom, sizePx: frameSizePx,
+                               pendingTiles: &pendingTiles)
       let hasMovedLabels = map.hasMovedLabels
       DispatchQueue.main.async {
         guard let self else { return }
         if let frame {
-          self.frame = frame
-          // The frame is drawn where the finger was at the request; it follows the rest of the drag.
-          self.frameOffset = CGSize(width: self.frameOffset.width - offset.width,
-                                    height: self.frameOffset.height - offset.height)
-          self.frameZoom = zoom
-          self.frameAnchor = UnitPoint(x: 0.5, y: 0.5 + view.centerOffsetPx / max(sizePx.height, 1))
+          // Placed for the camera now: the map moved on while it was composed.
+          self.layer.frame = MapLayer.Frame(image: frame, camera: camera, sizePx: frameSizePx)
+          self.updateLayer()
         }
         self.isRendering = false
-        if self.needsRender {
+        if self.needsRender || !self.frameCoversScreen {
           self.needsRender = false
           self.requestRender()
         } else if pendingTiles > 0 {
@@ -1166,7 +1355,6 @@ final class MapModel: NSObject, ObservableObject {
       }
     }
     moveShown()
-    requestRender()
   }
 }
 
@@ -1313,7 +1501,6 @@ extension MapModel: CLLocationManagerDelegate {
       self.heading = heading
       self.updateMapHeading()
       self.moveShown()
-      self.requestRender()
     }
   }
 
