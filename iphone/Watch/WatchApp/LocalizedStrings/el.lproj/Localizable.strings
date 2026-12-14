@@ -425,6 +425,30 @@
 /* Apple Watch app: in the route overview, above the maps a track or a trail crosses that are not on the watch. */
 "watch_maps_missing_along" = "Δεν υπάρχουν χάρτες στο ρολόι για μέρος της διαδρομής";
 
+/* Apple Watch app settings: opens the list of the taps on the wrist while navigating and what each one means. */
+"watch_taps_legend" = "Τι σημαίνουν οι δονήσεις";
+
+/* Apple Watch app: under the list of the taps on the wrist: a tap on a row plays it. */
+"watch_taps_legend_hint" = "Πατήστε μια γραμμή για να τη νιώσετε.";
+
+/* Apple Watch app: the light tap some hundreds of meters before a turn while navigating. */
+"watch_tap_approaching" = "Στροφή μπροστά";
+
+/* Apple Watch app: the tap of a left turn at the turn while navigating. */
+"watch_tap_left" = "Στρίψτε αριστερά";
+
+/* Apple Watch app: the tap of a right turn at the turn while navigating. */
+"watch_tap_right" = "Στρίψτε δεξιά";
+
+/* Apple Watch app: the tap of a turn that is neither left nor right (straight on, a roundabout) while navigating. */
+"watch_tap_other_turn" = "Ευθεία ή κυκλικός κόμβος";
+
+/* Apple Watch app: the tap when the user is back on the route after an off-route alert. */
+"watch_tap_back_on_route" = "Πίσω στη διαδρομή";
+
+/* Apple Watch app: the tap when a stop of the route or its finish is reached. */
+"watch_tap_arrival" = "Στάση ή τέλος";
+
 /* Apple Watch app: a switch in the route overview: whether the workout is measured from the user's start, the way to the route's start included. */
 "watch_approach_in_workout" = "Η προσέγγιση στην προπόνηση";
 

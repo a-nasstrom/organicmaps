@@ -425,6 +425,30 @@
 /* Apple Watch app: in the route overview, above the maps a track or a trail crosses that are not on the watch. */
 "watch_maps_missing_along" = "手錶上缺少部分路段的地圖";
 
+/* Apple Watch app settings: opens the list of the taps on the wrist while navigating and what each one means. */
+"watch_taps_legend" = "觸感提醒的含義";
+
+/* Apple Watch app: under the list of the taps on the wrist: a tap on a row plays it. */
+"watch_taps_legend_hint" = "輕點一行即可感受。";
+
+/* Apple Watch app: the light tap some hundreds of meters before a turn while navigating. */
+"watch_tap_approaching" = "前方轉彎";
+
+/* Apple Watch app: the tap of a left turn at the turn while navigating. */
+"watch_tap_left" = "左轉";
+
+/* Apple Watch app: the tap of a right turn at the turn while navigating. */
+"watch_tap_right" = "右轉";
+
+/* Apple Watch app: the tap of a turn that is neither left nor right (straight on, a roundabout) while navigating. */
+"watch_tap_other_turn" = "直行或圓環";
+
+/* Apple Watch app: the tap when the user is back on the route after an off-route alert. */
+"watch_tap_back_on_route" = "回到路線";
+
+/* Apple Watch app: the tap when a stop of the route or its finish is reached. */
+"watch_tap_arrival" = "到達途經點或終點";
+
 /* Apple Watch app: a switch in the route overview: whether the workout is measured from the user's start, the way to the route's start included. */
 "watch_approach_in_workout" = "前往起點計入體能訓練";
 
