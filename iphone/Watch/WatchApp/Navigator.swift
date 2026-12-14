@@ -162,6 +162,8 @@ final class Navigator: ObservableObject {
   private let queue = DispatchQueue(label: "app.organicmaps.watch.route", qos: .userInitiated)
   /// Keeps the guidance running with the screen off.
   let workout = WorkoutSession()
+  /// The spoken instructions.
+  let voice = VoiceGuide(language: VoiceGuide.voiceLocale())
   /// Along the GPS positions since the start, for when Health does not measure the workout.
   @Published private(set) var traveledMeters = 0.0
   private var router: WatchRouter?
@@ -199,6 +201,8 @@ final class Navigator: ObservableObject {
   func mapsDidChange(_ map: WatchMapCore) {
     let router = router ?? WatchRouter(map: map.map)
     if self.router == nil {
+      let locale = VoiceGuide.voiceLocale()
+      queue.async { router.setVoiceLocale(locale) }
       // The user's pace from the last routes, on foot and by bicycle.
       for bicycle in [false, true] {
         if let pace = UserDefaults.standard.string(forKey: Self.paceKey(bicycle: bicycle)) {
@@ -840,6 +844,7 @@ final class Navigator: ObservableObject {
   }
 
   private func dropRoute() {
+    voice.reset()
     ahead = []
     nearAhead = nil
     startsWhenBuilt = false
@@ -888,7 +893,9 @@ final class Navigator: ObservableObject {
     }
     guard phase == .navigating, let router, !isUpdating else { return }
     isUpdating = true
+    let followsTrack = isFollowingTrack
     queue.async {
+      router.followsTrack = followsTrack
       let state = router.update(with: location)
       DispatchQueue.main.async {
         self.isUpdating = false
@@ -945,6 +952,7 @@ final class Navigator: ObservableObject {
 
   private func didUpdate(_ state: WatchNavigationState, location: CLLocation) {
     if state.finished {
+      voice.say(router?.arrivedVoiceText ?? "")
       WKInterfaceDevice.current().play(Tap.arrival)
       arrival = summary(reached: true)
       endActivity()
@@ -975,6 +983,7 @@ final class Navigator: ObservableObject {
       : nil
     let turn = WatchTurn(rawValue: state.turn) ?? .none
     playNotice(state.notice, turn: turn)
+    voice.say(state.voiceText)
     details = WatchNavigationDetails(turn: turn,
                                      roundaboutExit: state.roundaboutExit > 0 ? state.roundaboutExit : nil,
                                      // Off the route the distance is to a turn the user is not heading to.
@@ -1125,6 +1134,7 @@ final class Navigator: ObservableObject {
     guard let router else { return }
     let user = location.coordinate
     isRerouting = true
+    voice.say(router.recalculatingVoiceText)
     queue.async {
       let result = router.buildApproach(from: user)
       let latLons = router.approachLatLons
@@ -1149,6 +1159,7 @@ final class Navigator: ObservableObject {
     let start = location.coordinate
     let points = stops.map { CLLocation(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) }
     isRerouting = true
+    voice.say(router.recalculatingVoiceText)
     queue.async {
       let result = router.buildRoute(from: start, via: points, to: destination.coordinate, type: destination.type)
       let route = Route(latLons: router.routeLatLons, distance: router.routeDistanceMeters,

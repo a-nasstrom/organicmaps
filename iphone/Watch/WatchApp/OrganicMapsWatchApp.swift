@@ -20,6 +20,7 @@ struct OrganicMapsWatchApp: App {
         .environmentObject(app.library)
         .environmentObject(app.navigator)
         .environmentObject(app.navigator.workout)
+        .environmentObject(app.navigator.voice)
         .environmentObject(app.downloader)
     }
   }

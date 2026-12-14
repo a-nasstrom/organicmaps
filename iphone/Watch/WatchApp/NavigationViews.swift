@@ -1597,9 +1597,30 @@ extension WatchMetric {
 struct NavigationControls: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
+  @EnvironmentObject private var voice: VoiceGuide
   @State private var isAskingWayBack = false
 
   var body: some View {
+    VStack(spacing: 10) {
+      buttons
+      // The voice muted or not at hand, and the last instruction again, as the phone's navigation offers.
+      if navigator.phase == .navigating {
+        HStack(alignment: .top, spacing: 12) {
+          control(L("watch_voice"), voice.isEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill",
+                  voice.isEnabled ? .blue : .gray) {
+            voice.isEnabled.toggle()
+          }
+          control(L("watch_voice_repeat"), "arrow.counterclockwise", .blue) {
+            voice.repeatLast()
+          }
+          .disabled(voice.lastText == nil)
+        }
+        .frame(maxWidth: .infinity)
+      }
+    }
+  }
+
+  private var buttons: some View {
     HStack(alignment: .top, spacing: 12) {
       StopNavigationButton { ask in
         control(L("navigation_stop_button"), "xmark", .red, action: ask)

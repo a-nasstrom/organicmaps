@@ -25,7 +25,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Off the route](#off-the-route), [Rerouting](#rerouting), [Approach to the start](#approach-to-the-start), [Tracks and trails](#tracks-and-trails), [Back to start](#back-to-start),
 [Compass button and map orientation](#compass-button-and-map-orientation), [Smooth movement](#smooth-movement),
 [Always On](#always-on), [Ready to go](#ready-to-go), [Hands-free shortcuts](#hands-free-shortcuts), [Metric pages](#metric-pages),
-[Ahead](#ahead), [Personal time on the route](#personal-time-on-the-route),
+[Ahead](#ahead), [Personal time on the route](#personal-time-on-the-route), [Voice instructions](#voice-instructions),
 [Map marks](#map-marks),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
@@ -797,6 +797,47 @@ Regression checks: a route of 770 m in Klagenfurt (10 min by the router); walked
 starts from the pace kept.
 
 History: step 7 of the plan, after the study of Garmin's published features.
+
+## Voice instructions
+
+What the user sees (hears): while navigating, the turns spoken in the phone's words and language, with the taps
+on the wrist: "In two hundred meters Turn right." some hundreds of meters before a turn, "Turn right. Then Turn
+left." at it, "Make a u-turn." going the wrong way, "You have left the track." off a followed track,
+"Recalculating the route" when the route is rebuilt, "You have arrived." at the finish. Through headphones, or
+the watch's speaker without them; music ducked, a podcast paused meanwhile. Under the navigation's controls
+(the last metrics page): Voice on or off and Repeat, the last instruction again; Voice Instructions in the
+settings too. On by default.
+
+Rules:
+- The moments are the watch's notices (see Turn notices), so that voice and taps come together; the words are
+  the phone's (data/sound-strings, routing::turns::sound::GetTtsText), in the app's language (its script or
+  region when the phone's voice has one: zh-Hant, pt-BR, es-MX), English when there is none.
+- The distance said is the nearest the voice can say (50, 100, 200, 250, 300… meters, or feet with imperial
+  units; our choice: nearest, the phone rounds up as it speaks ahead of its point).
+- Off a route nothing is said until its rebuild says "Recalculating"; off a track, which is followed and not
+  rebuilt, "You have left the track".
+- A newer instruction replaces one still being said. Street names are not said (the phone's default, and the
+  watch shows them).
+
+Core: `voice_notices.*` (`VoiceNotices`: `SetLocale`, `SetUnits`, `GetText`, `GetRecalculatingText`,
+`GetArrivedText`, `GetSpokenDistance`).
+
+watchOS: `MWMWatchNavigationState.voiceText`, `MWMWatchRouter.setVoiceLocale`, `followsTrack`,
+`recalculatingVoiceText`, `arrivedVoiceText`; `VoiceGuide` (`AVSpeechSynthesizer`, `AVAudioSession` playback
+with voice prompts, ducking others; `WatchVoice` in UserDefaults; logged under the "voice" category);
+`Navigator.voice`; `NavigationControls`; `SettingsScreen`; data/sound-strings bundled; strings `watch_voice`,
+`watch_voice_repeat`, `pref_tts_enable_title`.
+
+Wear OS: the same core through JNI; Android's TextToSpeech with audio focus ducking.
+
+Tests: `voice_notices_tests.cpp` (the distances said in meters and feet, English texts of each notice and of the
+turn after it, on foot in feet, other languages and an unknown one in English).
+
+Regression checks: route Klagenfurt to 46.6302, 14.2958 and ride it (`simctl location start --speed=4`): the
+log of the "voice" category shows "In … meters Turn right." then "Turn right." at Henselstraße and "You have
+arrived."; Voice off: the log says off, nothing spoken.
+
+History: step 8 of the plan.
 
 ## Map marks
 

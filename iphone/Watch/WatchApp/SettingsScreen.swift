@@ -7,6 +7,7 @@ struct SettingsScreen: View {
   @EnvironmentObject private var library: WatchLibrary
   @EnvironmentObject private var downloader: MapDownloader
   @EnvironmentObject private var workout: WorkoutSession
+  @EnvironmentObject private var voice: VoiceGuide
   /// As the phone's badge of the downloader: maps or terrain to update.
   @State private var hasUpdates = false
   @AppStorage(Navigator.turnHapticsKey) private var turnHaptics = true
@@ -62,6 +63,7 @@ struct SettingsScreen: View {
       Section(L("prefs_group_route")) {
         Toggle(L("pref_map_auto_zoom"), isOn: $model.autoZoom)
         Toggle(L("watch_turn_haptics"), isOn: $turnHaptics)
+        Toggle(L("pref_tts_enable_title"), isOn: $voice.isEnabled)
         Toggle(L("watch_stop_confirmation"), isOn: $stopConfirmation)
         NavigationLink(value: Screen.routeOptions) {
           MarqueeText(text: L("driving_options_title"))

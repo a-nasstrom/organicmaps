@@ -31,6 +31,8 @@ set(SRC
   subway_layer.hpp
   user_layer.cpp
   user_layer.hpp
+  voice_notices.cpp
+  voice_notices.hpp
   wearable_framework.cpp
   wearable_framework.hpp
   workout_energy.cpp

@@ -49,7 +49,7 @@ It runs without the phone once maps are on the watch.
     files are opened).
   - Settings, those of the phone that apply on the watch: appearance (light, dark, automatic by the
     sun), units, zoom buttons, 3D buildings, where bookmark names go, a large font, transliteration,
-    auto zoom, taps before turns (instead of voice instructions), confirming a stop, the roads to avoid per type of
+    auto zoom, taps before turns, voice instructions, confirming a stop, the roads to avoid per type of
     route, the GPS accuracy of navigation and recording (automatic, maximum, battery saving; the
     watch's own, see docs/WEARABLES.md), mobile data.
   - Navigation, as on the phone: "Route to" and "Route from" plan the route on the map, under the
@@ -64,7 +64,8 @@ It runs without the phone once maps are on the watch.
     stops and the finish are drawn as the phone's route points (a letter or number inside), apart
     from the user's position; then the next turn in one thin row (its distance, the street running,
     the turn after it small), what is left in one line with the progress, and taps on the wrist
-    before turns.
+    before turns with the phone's spoken instructions (headphones or the speaker; Voice and Repeat under
+    the controls).
     Stops are added from a place or a bookmark ("Add stop", before the finish, numbered on the map)
     and removed in the route overview or, also while navigating, by a tap on one; a new finish keeps
     them, as on the phone. A reached stop is told by a tap and "Stop reached" for a few seconds. A tap on the map

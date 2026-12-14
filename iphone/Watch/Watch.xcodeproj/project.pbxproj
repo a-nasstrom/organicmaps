@@ -13,6 +13,7 @@
 		546F9CF355D30A86A0748A34 /* route_composition.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 31EE402CCCFF1CAC7433DB67 /* route_composition.cpp */; };
 		8C724DEF7AC06F2572649879 /* workout_analysis.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 50E01111E1A673F9EF144003 /* workout_analysis.cpp */; };
 		91C2493B4A3F2D80A7412E34 /* route_ahead.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A4CC0ACB7F713CA8CE761C01 /* route_ahead.cpp */; };
+		B10FCAAC4359C87DCC0B825B /* voice_notices.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 887CD5A0DC89283AFF84EF52 /* voice_notices.cpp */; };
 		0D2B52E5BF5E7DF638474B9E /* personal_pace.cpp in Sources */ = {isa = PBXBuildFile; fileRef = DBE9863BE1ED5089D7DE20F5 /* personal_pace.cpp */; };
 		1995F86ED429C422EBC95AEA /* workout_metrics.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1ED43055BDEC6834B3882E87 /* workout_metrics.cpp */; };
 		961740AC814E730477484EFF /* transit_colors.txt in Resources */ = {isa = PBXBuildFile; fileRef = 37BE4E2B2EBD6954175B5F1C /* transit_colors.txt */; };
@@ -23,6 +24,7 @@
 		99979895B8CB48856A2E8C4C /* route_generator.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5E3BC3D97DBBB1066C5E7B8A /* route_generator.cpp */; };
 		3277A6E330185BE1474C66DA /* LoopScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C864B67ECC16931A6941EB37 /* LoopScreen.swift */; };
 		26894CF087A933A2DFF721C5 /* WatchIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7833AB6A14A7E9C2A2393CEA /* WatchIntents.swift */; };
+		2A5775FA1C856CB95C5859AC /* VoiceGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B5FC158DA4043DF899B4A9D /* VoiceGuide.swift */; };
 		C661E255A3C706525DFDEEC9 /* categories_cuisines.txt in Resources */ = {isa = PBXBuildFile; fileRef = EC9D34F0C70204B7DFCE96C7 /* categories_cuisines.txt */; };
 		35FA8D4E27BAC2FDFFFFE7CF /* editor.config in Resources */ = {isa = PBXBuildFile; fileRef = 9C3095298B7C7667DDC51785 /* editor.config */; };
 		FC00E7D354D939F4B1760C9C /* libpugixml.a in Frameworks */ = {isa = PBXBuildFile; fileRef = AA98448B679FA12BDE3C632A /* libpugixml.a */; };
@@ -73,6 +75,7 @@
 		50FA061D43AFF8BA37D4548A /* twm_grid.json in Resources */ = {isa = PBXBuildFile; fileRef = 9E70058868EA8F7E55268968 /* twm_grid.json */; };
 		D67C9D95E21624A9AC8F8101 /* icudt78l.dat in Resources */ = {isa = PBXBuildFile; fileRef = 0CB6BA6078E0932EEF76FF49 /* icudt78l.dat */; };
 		CA3B101E464065452120BC87 /* countries-strings in Resources */ = {isa = PBXBuildFile; fileRef = 457324066321B2CF970BA103 /* countries-strings */; };
+		32400D001B5C77BFA9C0F826 /* sound-strings in Resources */ = {isa = PBXBuildFile; fileRef = F1972E8CBA69ECA860CB5FA8 /* sound-strings */; };
 		D525A8796A6885B4508C9410 /* light in Copy Symbols */ = {isa = PBXBuildFile; fileRef = 1907A850393D8332848FEFC0 /* light */; };
 		7048F822A29B294BF535F478 /* dark in Copy Symbols */ = {isa = PBXBuildFile; fileRef = 118D12AB862093274BA2BF69 /* dark */; };
 		EB97BB8EDFB9AE990FC82587 /* librouting.a in Frameworks */ = {isa = PBXBuildFile; fileRef = CD739BADB4042A4D92660C54 /* librouting.a */; };
@@ -524,8 +527,10 @@
 		4AE5B69B152B91DA0BC72B24 /* workout_analysis.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = workout_analysis.hpp; path = ../../libs/wearable/workout_analysis.hpp; sourceTree = "<group>"; };
 		50E01111E1A673F9EF144003 /* workout_analysis.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = workout_analysis.cpp; path = ../../libs/wearable/workout_analysis.cpp; sourceTree = "<group>"; };
 		A4CC0ACB7F713CA8CE761C01 /* route_ahead.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = route_ahead.cpp; path = ../../libs/wearable/route_ahead.cpp; sourceTree = "<group>"; };
+		887CD5A0DC89283AFF84EF52 /* voice_notices.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = voice_notices.cpp; path = ../../libs/wearable/voice_notices.cpp; sourceTree = "<group>"; };
 		DBE9863BE1ED5089D7DE20F5 /* personal_pace.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = personal_pace.cpp; path = ../../libs/wearable/personal_pace.cpp; sourceTree = "<group>"; };
 		3B171995957F54D4FAED7C17 /* route_ahead.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = route_ahead.hpp; path = ../../libs/wearable/route_ahead.hpp; sourceTree = "<group>"; };
+		39EADA842A5BED559CA8A1C9 /* voice_notices.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = voice_notices.hpp; path = ../../libs/wearable/voice_notices.hpp; sourceTree = "<group>"; };
 		6B0443FCE6A4829EF82833AE /* personal_pace.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = personal_pace.hpp; path = ../../libs/wearable/personal_pace.hpp; sourceTree = "<group>"; };
 		1ED43055BDEC6834B3882E87 /* workout_metrics.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = workout_metrics.cpp; path = ../../libs/wearable/workout_metrics.cpp; sourceTree = "<group>"; };
 		289F20DB4C16198985DC075F /* workout_metrics.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = workout_metrics.hpp; path = ../../libs/wearable/workout_metrics.hpp; sourceTree = "<group>"; };
@@ -541,6 +546,7 @@
 		5E3BC3D97DBBB1066C5E7B8A /* route_generator.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = route_generator.cpp; path = ../../libs/wearable/route_generator.cpp; sourceTree = "<group>"; };
 		C864B67ECC16931A6941EB37 /* LoopScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopScreen.swift; sourceTree = "<group>"; };
 		7833AB6A14A7E9C2A2393CEA /* WatchIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchIntents.swift; sourceTree = "<group>"; };
+		5B5FC158DA4043DF899B4A9D /* VoiceGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceGuide.swift; sourceTree = "<group>"; };
 		EC9D34F0C70204B7DFCE96C7 /* categories_cuisines.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = categories_cuisines.txt; path = ../../data/categories_cuisines.txt; sourceTree = "<group>"; };
 		9C3095298B7C7667DDC51785 /* editor.config */ = {isa = PBXFileReference; lastKnownFileType = text.xml; name = editor.config; path = ../../data/editor.config; sourceTree = "<group>"; };
 		02F830C67B5B56F4C4EE01D0 /* pugixml.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = pugixml.xcodeproj; path = ../../xcode/pugixml/pugixml.xcodeproj; sourceTree = "<group>"; };
@@ -615,6 +621,7 @@
 		9E70058868EA8F7E55268968 /* twm_grid.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = twm_grid.json; path = ../../data/twm_grid.json; sourceTree = "<group>"; };
 		0CB6BA6078E0932EEF76FF49 /* icudt78l.dat */ = {isa = PBXFileReference; lastKnownFileType = file; name = icudt78l.dat; path = ../../data/icudt78l.dat; sourceTree = "<group>"; };
 		457324066321B2CF970BA103 /* countries-strings */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "countries-strings"; path = "../../data/countries-strings"; sourceTree = "<group>"; };
+		F1972E8CBA69ECA860CB5FA8 /* sound-strings */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "sound-strings"; path = "../../data/sound-strings"; sourceTree = "<group>"; };
 		1907A850393D8332848FEFC0 /* light */ = {isa = PBXFileReference; lastKnownFileType = folder; name = light; path = ../../data/symbols/xhdpi/light; sourceTree = "<group>"; };
 		118D12AB862093274BA2BF69 /* dark */ = {isa = PBXFileReference; lastKnownFileType = folder; name = dark; path = ../../data/symbols/xhdpi/dark; sourceTree = "<group>"; };
 		87672A9AD6918E2C44C4BCA7 /* routing.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = routing.xcodeproj; path = ../../xcode/routing/routing.xcodeproj; sourceTree = "<group>"; };
@@ -869,6 +876,7 @@
 				8586CD391E78D74677C79AA4 /* Marquee.swift */,
 				C864B67ECC16931A6941EB37 /* LoopScreen.swift */,
 				7833AB6A14A7E9C2A2393CEA /* WatchIntents.swift */,
+				5B5FC158DA4043DF899B4A9D /* VoiceGuide.swift */,
 				FB6412D6000DA942267C23B3 /* SearchScreen.swift */,
 				0495E920755F063067816470 /* Images.xcassets */,
 				0C7D8F901CFC5D072820E351 /* WorkoutSession.swift */,
@@ -941,6 +949,7 @@
 				292754263EABDA1F8BED1DBE /* workout_energy.cpp */,
 				50E01111E1A673F9EF144003 /* workout_analysis.cpp */,
 				A4CC0ACB7F713CA8CE761C01 /* route_ahead.cpp */,
+				887CD5A0DC89283AFF84EF52 /* voice_notices.cpp */,
 				DBE9863BE1ED5089D7DE20F5 /* personal_pace.cpp */,
 				1ED43055BDEC6834B3882E87 /* workout_metrics.cpp */,
 				FA3F6E69BE125C092FC3A1E3 /* workout_energy.hpp */,
@@ -948,6 +957,7 @@
 				9EFEEB01D1E54F95ABF7142A /* workout_route.hpp */,
 				4AE5B69B152B91DA0BC72B24 /* workout_analysis.hpp */,
 				3B171995957F54D4FAED7C17 /* route_ahead.hpp */,
+				39EADA842A5BED559CA8A1C9 /* voice_notices.hpp */,
 				6B0443FCE6A4829EF82833AE /* personal_pace.hpp */,
 				289F20DB4C16198985DC075F /* workout_metrics.hpp */,
 				B10864BBBAB26EEA667632BE /* ui2oh.cpp */,
@@ -996,6 +1006,7 @@
 				37BE4E2B2EBD6954175B5F1C /* transit_colors.txt */,
 				0CB6BA6078E0932EEF76FF49 /* icudt78l.dat */,
 				457324066321B2CF970BA103 /* countries-strings */,
+				F1972E8CBA69ECA860CB5FA8 /* sound-strings */,
 				1907A850393D8332848FEFC0 /* light */,
 				118D12AB862093274BA2BF69 /* dark */,
 			);
@@ -1604,6 +1615,7 @@
 				961740AC814E730477484EFF /* transit_colors.txt in Resources */,
 				D67C9D95E21624A9AC8F8101 /* icudt78l.dat in Resources */,
 				CA3B101E464065452120BC87 /* countries-strings in Resources */,
+				32400D001B5C77BFA9C0F826 /* sound-strings in Resources */,
 				0476FDD7488004A576F897D9 /* Localizable.strings in Resources */,
 				6A0955D375B126329B3DBCA4 /* InfoPlist.strings in Resources */,
 				4E76BD513720EACAE8F2464B /* LocalizableTypes.strings in Resources */,
@@ -1628,6 +1640,7 @@
 				D208EC4462B38CC38520EAA9 /* Marquee.swift in Sources */,
 				3277A6E330185BE1474C66DA /* LoopScreen.swift in Sources */,
 				26894CF087A933A2DFF721C5 /* WatchIntents.swift in Sources */,
+				2A5775FA1C856CB95C5859AC /* VoiceGuide.swift in Sources */,
 				203A4FE2D62B58B5419679C3 /* SearchScreen.swift in Sources */,
 				586E8CCA5F6015226CC64A89 /* WorkoutSession.swift in Sources */,
 				32BAC66753382C15ACE5801D /* WorkoutSummary.swift in Sources */,
@@ -1655,6 +1668,7 @@
 				BC1881F8187A6DA3C99DC489 /* workout_route.cpp in Sources */,
 				8C724DEF7AC06F2572649879 /* workout_analysis.cpp in Sources */,
 				91C2493B4A3F2D80A7412E34 /* route_ahead.cpp in Sources */,
+				B10FCAAC4359C87DCC0B825B /* voice_notices.cpp in Sources */,
 				0D2B52E5BF5E7DF638474B9E /* personal_pace.cpp in Sources */,
 				1995F86ED429C422EBC95AEA /* workout_metrics.cpp in Sources */,
 				38498069F294DA52F2581563 /* ui2oh.cpp in Sources */,

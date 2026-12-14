@@ -7,6 +7,7 @@
 #include "wearable/map_matching.hpp"
 #include "wearable/place_search.hpp"
 #include "wearable/route_ahead.hpp"
+#include "wearable/voice_notices.hpp"
 
 #include "platform/preferred_languages.hpp"
 
@@ -295,6 +296,10 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
 
 @end
 
+@interface MWMWatchNavigationState ()
+@property(nonatomic, readwrite) NSString * voiceText;
+@end
+
 @implementation MWMWatchNavigationState
 
 - (instancetype)initWithState:(wearable::RouteFollower::State const &)state
@@ -306,6 +311,7 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   {
     _onRoute = state.m_onRoute;
     _offRouteCount = offRouteCount;
+    _voiceText = @"";
     _finished = state.m_finished;
     _turn = pedestrian ? ToWatchTurn(state.m_pedestrianTurn) : ToWatchTurn(state.m_turn);
     _roundaboutExit = state.m_exitNum;
@@ -398,6 +404,7 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   std::mutex _paceMutex;
   wearable::PersonalPace::Bands _footPace;
   wearable::PersonalPace::Bands _bicyclePace;
+  wearable::VoiceNotices _voice;
 }
 
 + (MWMWatchRoads)supportedRoadsFor:(MWMWatchRouteType)type
@@ -540,6 +547,21 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   case MWMWatchRouteTypeBicycle: return &_bicyclePace;
   default: return nullptr;
   }
+}
+
+- (void)setVoiceLocale:(NSString *)locale
+{
+  _voice.SetLocale(locale.UTF8String);
+}
+
+- (NSString *)recalculatingVoiceText
+{
+  return @(_voice.GetRecalculatingText().c_str());
+}
+
+- (NSString *)arrivedVoiceText
+{
+  return @(_voice.GetArrivedText().c_str());
 }
 
 - (void)setPace:(NSString *)pace bicycle:(BOOL)bicycle
@@ -840,10 +862,13 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   if (auto const * pace = _guidance->GetPace(); pace)
     if (auto * bands = [self paceBandsFor:_type])
       *bands = pace->GetBands();
-  return [[MWMWatchNavigationState alloc]
+  auto * result = [[MWMWatchNavigationState alloc]
       initWithState:state
       offRouteCount:_guidance->GetOffRouteCount()
          pedestrian:_type != MWMWatchRouteTypeBicycle && _type != MWMWatchRouteTypeCar];
+  _voice.SetUnits(measurement_utils::GetMeasurementUnits());
+  result.voiceText = @(_voice.GetText(state, _followsTrack).c_str());
+  return result;
 }
 
 @end

@@ -123,6 +123,8 @@ NS_SWIFT_SENDABLE
 /// Positions in a row that did not match the route; rebuild the route when it grows.
 @property(nonatomic, readonly) NSInteger offRouteCount;
 @property(nonatomic, readonly) BOOL finished;
+/// The notice of this position in the phone's spoken words (wearable::VoiceNotices); empty when it says nothing.
+@property(nonatomic, readonly) NSString * voiceText;
 /// A raw value of WatchTurn from the phone protocol.
 @property(nonatomic, readonly) NSInteger turn;
 @property(nonatomic, readonly) NSInteger roundaboutExit;
@@ -270,6 +272,14 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) double routeTimeSeconds;
 /// The user's seconds between two distances along the kept route; may be called from any thread.
 - (double)personalSecondsFrom:(double)fromMeters to:(double)toMeters NS_SWIFT_NAME(personalSeconds(from:to:));
+/// The voice's language: a locale of the bundled sound-strings ("en", "ru", "zh-Hant"); English without one.
+/// Set on the router's queue.
+- (void)setVoiceLocale:(NSString *)locale NS_SWIFT_NAME(setVoiceLocale(_:));
+/// Following a track: off it the voice says so, as it is not rebuilt. Set on the router's queue.
+@property(nonatomic) BOOL followsTrack;
+/// "Recalculating the route" and "You have arrived" in the voice's language.
+@property(nonatomic, readonly) NSString * recalculatingVoiceText;
+@property(nonatomic, readonly) NSString * arrivedVoiceText;
 /// The user's pace kept between routes (wearable::PersonalPace's text), on foot and by bicycle; set before
 /// building, read to keep it. Learned while following a route on foot or by bicycle.
 - (void)setPace:(NSString *)pace bicycle:(BOOL)bicycle NS_SWIFT_NAME(setPace(_:bicycle:));
