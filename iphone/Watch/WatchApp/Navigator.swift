@@ -687,6 +687,9 @@ final class Navigator: ObservableObject {
 
   /// A point for the summary's charts: the heights of the GPS when it measures them well, otherwise of the
   /// route's elevation chart at the position.
+  /// The workout's samples so far, for its live charts.
+  var samples: [WorkoutSample] { recorder.samples }
+
   /// Live values of the workout for its metric pages, from the samples as they come.
   private(set) var currentSpeed: Double?
   private(set) var currentAltitude: Double?

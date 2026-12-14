@@ -423,7 +423,8 @@ struct WorkoutSummaryScreen: View {
       }
       if summary.samples.contains(where: { $0.heartRate != nil }) {
         Section {
-          heartRateChart(maxHeartRate: maxHeartRate)
+          WorkoutHeartRateChart(samples: summary.samples, average: summary.averageHeartRate,
+                                maximum: summary.maxHeartRate, maxHeartRate: maxHeartRate)
         } header: {
           Text(L("watch_heart_rate"))
         } footer: {
@@ -446,7 +447,7 @@ struct WorkoutSummaryScreen: View {
       }
       if summary.samples.filter({ $0.altitude != nil }).count > 1 {
         Section(L("watch_elevation")) {
-          elevationChart
+          WorkoutAltitudeChart(samples: summary.samples)
         }
       }
       // As the route overview tells it before the start, for the way done.
@@ -483,56 +484,6 @@ struct WorkoutSummaryScreen: View {
       composition = await navigator.composition(of: summary.track)
     }
   }
-
-  /// In the zones' colors when the maximum is known, as the zones under it; red without.
-  private func heartRateChart(maxHeartRate: Double) -> some View {
-    // A minute's average: single readings jump by several beats, the chart shows the trend.
-    let points = Self.smoothed(summary.samples.compactMap { sample in sample.heartRate.map { (sample.time / 60, $0) } },
-                               window: 1)
-    let lowest = points.map(\.1).min() ?? 60
-    let highest = points.map(\.1).max() ?? 180
-    let hasZones = maxHeartRate > 0
-    let color = { (heartRate: Double) in
-      hasZones ? HeartRateZones.color(of: heartRate, maxHeartRate: maxHeartRate) : .red
-    }
-    // One gradient over the line, by height: as cheap to draw as a single color.
-    let lineStyle: AnyShapeStyle = hasZones
-      ? AnyShapeStyle(LinearGradient(gradient: HeartRateZones.gradient(from: lowest, to: highest, maxHeartRate: maxHeartRate),
-                                     startPoint: .bottom, endPoint: .top))
-      : AnyShapeStyle(Color.red)
-    return VStack(alignment: .leading, spacing: 2) {
-      if let average = summary.averageHeartRate, let max = summary.maxHeartRate {
-        (Text("\(L("watch_average")) ").foregroundColor(.secondary)
-          + Text("\(Int(average.rounded()))").foregroundColor(color(average))
-          + Text(" · \(L("watch_maximum")) ").foregroundColor(.secondary)
-          + Text("\(Int(max.rounded()))").foregroundColor(color(max)))
-          .font(.caption2)
-      }
-      Chart {
-        ForEach(points.indices, id: \.self) { index in
-          LineMark(x: .value("min", points[index].0), y: .value("bpm", points[index].1))
-            .foregroundStyle(lineStyle)
-            .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-            // Through the points without overshooting them, unlike Catmull-Rom.
-            .interpolationMethod(.monotone)
-        }
-        if let average = summary.averageHeartRate {
-          RuleMark(y: .value("bpm", average))
-            .foregroundStyle(color(average).opacity(0.5))
-            .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-        }
-      }
-      .chartYScale(domain: (lowest - 10) ... (highest + 10))
-      .chartXScale(domain: 0 ... minutes)
-      .chartXAxis { timeAxis }
-      .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) }
-      .frame(height: 80)
-      .padding(.top, Self.chartTopPadding)
-    }
-  }
-
-  /// The top axis label stands half above the plot: room for it inside the card.
-  private static let chartTopPadding: CGFloat = 6
 
   /// A centered moving average over `window` (of x) and at most `maxPoints` points: smooth lines, cheap to
   /// draw.
@@ -574,64 +525,11 @@ struct WorkoutSummaryScreen: View {
           .interpolationMethod(.catmullRom)
       }
     }
-    .chartXScale(domain: 0 ... minutes)
-    .chartXAxis { timeAxis }
+    .chartXScale(domain: 0 ... WorkoutCharts.minutes(of: summary.samples))
+    .chartXAxis { WorkoutCharts.timeAxis }
     .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) }
     .frame(height: 80)
-    .padding(.top, Self.chartTopPadding)
-  }
-
-  /// The charts' time axis: the whole workout.
-  private var minutes: Double {
-    max(summary.samples.last?.time ?? 0, 60) / 60
-  }
-
-  private var elevationChart: some View {
-    // Over 50 m: the heights of GPS and the barometer wander by a few meters.
-    let points = Self.smoothed(summary.samples.compactMap { sample in sample.altitude.map { (sample.distance, $0) } },
-                               window: 50)
-    let low = points.map(\.1).min() ?? 0
-    let high = points.map(\.1).max() ?? 0
-    let padding = max((high - low) * 0.1, 10)
-    return Chart {
-      ForEach(points.indices, id: \.self) { index in
-        AreaMark(x: .value("distance", points[index].0), yStart: .value("low", low - padding),
-                 yEnd: .value("altitude", points[index].1))
-          .foregroundStyle(.linearGradient(colors: [.green.opacity(0.6), .green.opacity(0.1)], startPoint: .top,
-                                           endPoint: .bottom))
-          .interpolationMethod(.catmullRom)
-        LineMark(x: .value("distance", points[index].0), y: .value("altitude", points[index].1))
-          .foregroundStyle(.green)
-          .interpolationMethod(.catmullRom)
-      }
-    }
-    .chartYScale(domain: (low - padding) ... (high + padding))
-    .chartXScale(domain: 0 ... max(points.last?.0 ?? 1, 1))
-    .chartXAxis {
-      AxisMarks(values: .automatic(desiredCount: 3)) { value in
-        AxisGridLine()
-        AxisValueLabel {
-          if let meters = value.as(Double.self) {
-            Text(WatchDistance(value: meters, unit: .meters).formatted)
-          }
-        }
-      }
-    }
-    .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) }
-    .frame(height: 80)
-    .padding(.top, Self.chartTopPadding)
-  }
-
-  /// Minutes since the start.
-  private var timeAxis: some AxisContent {
-    AxisMarks(values: .automatic(desiredCount: 3)) { value in
-      AxisGridLine()
-      AxisValueLabel {
-        if let minutes = value.as(Double.self) {
-          Text(Duration.seconds(minutes * 60).formattedForRoute)
-        }
-      }
-    }
+    .padding(.top, WorkoutCharts.topPadding)
   }
 
   /// Save or delete the recorded way, as the phone does when its track recording stops.
@@ -827,5 +725,141 @@ struct SplitsTable: View {
     }
     let seconds = Int((split.seconds / split.meters * unitMeters).rounded())
     return String(format: "%d:%02d", seconds / 60, seconds % 60)
+  }
+}
+
+/// What the workout's charts share: the summary's and the live ones.
+enum WorkoutCharts {
+  /// The top axis label stands half above the plot: room for it inside the card.
+  static let topPadding: CGFloat = 6
+
+  /// The charts' time axis: the whole workout, a minute at least.
+  static func minutes(of samples: [WorkoutSample]) -> Double {
+    max(samples.last?.time ?? 0, 60) / 60
+  }
+
+  /// Minutes since the start.
+  static var timeAxis: some AxisContent {
+    AxisMarks(values: .automatic(desiredCount: 3)) { value in
+      AxisGridLine()
+      AxisValueLabel {
+        if let minutes = value.as(Double.self) {
+          Text(Duration.seconds(minutes * 60).formattedForRoute)
+        }
+      }
+    }
+  }
+
+  /// Drawn anew only when a sample comes: they come each few seconds, the screen each second.
+  static func same(_ lhs: [WorkoutSample], _ rhs: [WorkoutSample]) -> Bool {
+    lhs.count == rhs.count && lhs.last?.time == rhs.last?.time
+  }
+}
+
+/// The heart rate over the workout in the zones' colors when the maximum is known, as the zones under it; red
+/// without; its average dashed.
+struct WorkoutHeartRateChart: View, Equatable {
+  let samples: [WorkoutSample]
+  let average: Double?
+  let maximum: Double?
+  let maxHeartRate: Double
+
+  static func == (lhs: Self, rhs: Self) -> Bool {
+    WorkoutCharts.same(lhs.samples, rhs.samples) && lhs.average == rhs.average && lhs.maximum == rhs.maximum
+      && lhs.maxHeartRate == rhs.maxHeartRate
+  }
+
+  var body: some View {
+    // A minute's average: single readings jump by several beats, the chart shows the trend.
+    let points = WorkoutSummaryScreen.smoothed(
+      samples.compactMap { sample in sample.heartRate.map { (sample.time / 60, $0) } }, window: 1
+    )
+    let lowest = points.map(\.1).min() ?? 60
+    let highest = points.map(\.1).max() ?? 180
+    let hasZones = maxHeartRate > 0
+    let color = { (heartRate: Double) in
+      hasZones ? HeartRateZones.color(of: heartRate, maxHeartRate: maxHeartRate) : .red
+    }
+    // One gradient over the line, by height: as cheap to draw as a single color.
+    let lineStyle: AnyShapeStyle = hasZones
+      ? AnyShapeStyle(LinearGradient(gradient: HeartRateZones.gradient(from: lowest, to: highest,
+                                                                       maxHeartRate: maxHeartRate),
+                                     startPoint: .bottom, endPoint: .top))
+      : AnyShapeStyle(Color.red)
+    return VStack(alignment: .leading, spacing: 2) {
+      if let average, let maximum {
+        (Text("\(L("watch_average")) ").foregroundColor(.secondary)
+          + Text("\(Int(average.rounded()))").foregroundColor(color(average))
+          + Text(" · \(L("watch_maximum")) ").foregroundColor(.secondary)
+          + Text("\(Int(maximum.rounded()))").foregroundColor(color(maximum)))
+          .font(.caption2)
+      }
+      Chart {
+        ForEach(points.indices, id: \.self) { index in
+          LineMark(x: .value("min", points[index].0), y: .value("bpm", points[index].1))
+            .foregroundStyle(lineStyle)
+            .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            // Through the points without overshooting them, unlike Catmull-Rom.
+            .interpolationMethod(.monotone)
+        }
+        if let average {
+          RuleMark(y: .value("bpm", average))
+            .foregroundStyle(color(average).opacity(0.5))
+            .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+        }
+      }
+      .chartYScale(domain: (lowest - 10) ... (highest + 10))
+      .chartXScale(domain: 0 ... WorkoutCharts.minutes(of: samples))
+      .chartXAxis { WorkoutCharts.timeAxis }
+      .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) }
+      .frame(height: 80)
+      .padding(.top, WorkoutCharts.topPadding)
+    }
+  }
+}
+
+/// The heights over the way done, filled green down from the line.
+struct WorkoutAltitudeChart: View, Equatable {
+  let samples: [WorkoutSample]
+
+  static func == (lhs: Self, rhs: Self) -> Bool {
+    WorkoutCharts.same(lhs.samples, rhs.samples)
+  }
+
+  var body: some View {
+    // Over 50 m: the heights of GPS and the barometer wander by a few meters.
+    let points = WorkoutSummaryScreen.smoothed(
+      samples.compactMap { sample in sample.altitude.map { (sample.distance, $0) } }, window: 50
+    )
+    let low = points.map(\.1).min() ?? 0
+    let high = points.map(\.1).max() ?? 0
+    let padding = max((high - low) * 0.1, 10)
+    return Chart {
+      ForEach(points.indices, id: \.self) { index in
+        AreaMark(x: .value("distance", points[index].0), yStart: .value("low", low - padding),
+                 yEnd: .value("altitude", points[index].1))
+          .foregroundStyle(.linearGradient(colors: [.green.opacity(0.6), .green.opacity(0.1)], startPoint: .top,
+                                           endPoint: .bottom))
+          .interpolationMethod(.catmullRom)
+        LineMark(x: .value("distance", points[index].0), y: .value("altitude", points[index].1))
+          .foregroundStyle(.green)
+          .interpolationMethod(.catmullRom)
+      }
+    }
+    .chartYScale(domain: (low - padding) ... (high + padding))
+    .chartXScale(domain: 0 ... max(points.last?.0 ?? 1, 1))
+    .chartXAxis {
+      AxisMarks(values: .automatic(desiredCount: 3)) { value in
+        AxisGridLine()
+        AxisValueLabel {
+          if let meters = value.as(Double.self) {
+            Text(WatchDistance(value: meters, unit: .meters).formatted)
+          }
+        }
+      }
+    }
+    .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) }
+    .frame(height: 80)
+    .padding(.top, WorkoutCharts.topPadding)
   }
 }

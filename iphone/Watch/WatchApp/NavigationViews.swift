@@ -1031,9 +1031,11 @@ struct ElevationView: View {
   }
 }
 
-/// The workout's metrics, as the Workout app shows them: vertical pages of four fields in large type (two with
-/// the large font setting), set by the kind of workout (wearable::workout_metrics) and changed by holding a
-/// field; navigating, a page of what is left of the route and its elevation chart; the controls last.
+/// The workout's metrics in the summary's look, a screen at a time (the crown or a swipe): pages of four tiles
+/// (two larger with the large font setting) set by the kind of workout (wearable::workout_metrics), a tile
+/// changed by holding it; navigating, a page of what is left of the route; the elevation chart (the route's,
+/// colored by its grades, or the heights done) and the heart rate chart in the zones' colors, each a page; the
+/// controls last.
 struct NavigationStatsScreen: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
@@ -1047,7 +1049,8 @@ struct NavigationStatsScreen: View {
   @State private var page = 0
 
   private static let elevationPage = 100
-  private static let controlsPage = 101
+  private static let heartRatePage = 101
+  private static let controlsPage = 102
 
   private var kind: WatchWorkoutKind { navigator.workoutKind(outdoors: model.isOutdoors) }
   private var isNavigating: Bool { navigator.phase == .navigating }
@@ -1067,18 +1070,32 @@ struct NavigationStatsScreen: View {
       ForEach(Array(pages.enumerated()), id: \.offset) { index, page in
         // Each second while the wrist is up, each minute with it down.
         TimelineView(.periodic(from: navigator.startTime ?? .now, by: isLuminanceReduced ? 60 : 1)) { context in
-          MetricPageView(values: page.map { value(of: $0, now: context.date) }, isLarge: model.largeFont) { field in
+          MetricTiles(values: page.map { value(of: $0, now: context.date) }, isLarge: model.largeFont) { field in
             changing = MetricToChange(metric: page[field])
           }
         }
         .tag(index)
       }
       if isNavigating, let elevation = navigator.elevation {
-        ScrollView {
+        ChartCard(title: L("watch_elevation"), image: "mountain.2.fill", color: .orange) {
           ElevationView(elevation: elevation, mark: navigator.passedMeters,
                         type: navigator.destination?.type ?? .pedestrian)
         }
         .tag(Self.elevationPage)
+      } else if navigator.samples.filter({ $0.altitude != nil }).count > 1 {
+        ChartCard(title: L("watch_elevation"), image: "mountain.2.fill", color: .green) {
+          WorkoutAltitudeChart(samples: navigator.samples)
+            .equatable()
+        }
+        .tag(Self.elevationPage)
+      }
+      if navigator.samples.contains(where: { $0.heartRate != nil }) {
+        ChartCard(title: L("watch_heart_rate"), image: "heart.fill", color: .red) {
+          WorkoutHeartRateChart(samples: navigator.samples, average: workout.metrics.averageHeartRate,
+                                maximum: workout.metrics.maxHeartRate, maxHeartRate: workout.maxHeartRate ?? 0)
+            .equatable()
+        }
+        .tag(Self.heartRatePage)
       }
       // Last, as the Workout app keeps its controls off the metrics.
       if !isLuminanceReduced {
@@ -1235,39 +1252,75 @@ struct MetricValue {
   }
 }
 
-/// A page of fields, one under the other as the Workout app's: the first the largest, its value in the
-/// field's color; holding a field changes it.
-private struct MetricPageView: View {
+/// A screen of tiles as the workout's summary cards: two by two (one a row with the large font), each its title
+/// and sign in its color over a large value; holding a tile changes it.
+private struct MetricTiles: View {
   let values: [MetricValue]
   let isLarge: Bool
   let onHold: (Int) -> Void
 
   var body: some View {
-    VStack(alignment: .leading, spacing: isLarge ? 6 : 2) {
-      ForEach(Array(values.enumerated()), id: \.offset) { index, value in
-        VStack(alignment: .leading, spacing: 0) {
-          Label(value.title, systemImage: value.image)
-            .font(.system(size: isLarge ? 14 : 12))
-            .foregroundStyle(value.color)
-          Text(value.text)
-            .font(.system(size: size(of: index), weight: .semibold, design: .rounded).monospacedDigit())
-            .foregroundStyle(index == 0 ? value.color : .white)
+    let columns = isLarge ? 1 : 2
+    let rows = stride(from: 0, to: values.count, by: columns).map { Array($0 ..< min($0 + columns, values.count)) }
+    VStack(spacing: 6) {
+      ForEach(rows, id: \.self) { row in
+        HStack(spacing: 6) {
+          ForEach(row, id: \.self) { index in
+            tile(values[index])
+              .onLongPressGesture { onHold(index) }
+          }
+          // A last tile alone keeps its width.
+          if row.count < columns {
+            Color.clear
+          }
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.5)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-        .onLongPressGesture { onHold(index) }
       }
-      Spacer(minLength: 0)
     }
   }
 
-  private func size(of index: Int) -> CGFloat {
-    if isLarge {
-      return 44
+  private func tile(_ value: MetricValue) -> some View {
+    VStack(alignment: .leading, spacing: 2) {
+      // A long title runs in its line, as every label of the app.
+      HStack(spacing: 4) {
+        Image(systemName: value.image)
+        MarqueeText(text: value.title)
+      }
+      .font(.system(size: isLarge ? 14 : 11, weight: .medium))
+      .foregroundStyle(value.color)
+      Spacer(minLength: 0)
+      Text(value.text)
+        .font(.system(size: isLarge ? 36 : 22, weight: .semibold, design: .rounded).monospacedDigit())
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
     }
-    return index == 0 ? 36 : 26
+    .padding(.horizontal, 8)
+    .padding(.vertical, 6)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+    .contentShape(RoundedRectangle(cornerRadius: 14))
+  }
+}
+
+/// A chart on a screen of its own, in a card titled as the summary's.
+private struct ChartCard<Content: View>: View {
+  let title: String
+  let image: String
+  let color: Color
+  @ViewBuilder let content: Content
+
+  var body: some View {
+    // A chart with its figures may be taller than the screen: it scrolls within its page.
+    ScrollView {
+      VStack(alignment: .leading, spacing: 4) {
+        Label(title, systemImage: image)
+          .font(.system(size: 13, weight: .medium))
+          .foregroundStyle(color)
+        content
+      }
+      .padding(8)
+      .frame(maxWidth: .infinity, alignment: .topLeading)
+      .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+    }
   }
 }
 

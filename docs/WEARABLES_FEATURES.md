@@ -642,27 +642,28 @@ History: step 4 of the plan.
 
 ## Metric pages
 
-What the user sees: a tap on the workout's panel at the bottom of the map opens its metrics as the Workout
-app shows them: vertical pages (the crown or a swipe), four fields each one under the other, the first the
-largest in its color; with the "Large font" setting, two fields to a page and larger. The pages depend on the
-workout:
+What the user sees: a tap on the workout's panel at the bottom of the map opens its metrics in the look of its
+summary, a screen at a time (a swipe or the crown): pages of four tiles, two by two, each a rounded card with
+its title and sign in its color (a long title runs in its line) over a large value; with the "Large font"
+setting two tiles a page, one a row. Then the elevation chart on a page of its own (navigating, the route's
+chart of the overview, its line colored by the grades for the way of travel as the phone's; recording, the
+heights done, green), the heart rate chart in the zones' colors, and last the controls (Stop, back to start)
+with the Health access and "Hold a field to change it.". Holding a tile lists what it may show instead
+("Show here"), what the pages already show left out; the choice is kept for that kind of workout,
+navigating or not.
 
-| Kind | First page | Second page |
+| Kind | Recording: pages | Navigating: pages |
 |---|---|---|
-| Walk | time, distance, pace, heart rate | heart rate zone, average pace, steps, energy |
-| Hike | time, distance, ascent, heart rate | altitude, average pace, heart rate zone, energy |
-| Ride | time, distance, speed, heart rate | average speed, ascent, heart rate zone, energy |
-| Drive | time, distance, speed, time now | — |
-
-Navigating, a page of the route comes second: distance left, time left, arrival, ascent (average speed in a
-car). Then the elevation chart of the route, and last the controls (Stop, back to start) with the Health
-access and "Hold a field to change it.": holding a field lists what it may show instead ("Show here"), what
-the pages already show left out; the choice is kept for that kind of workout, navigating or not.
+| Walk | time, distance, pace, heart rate · heart rate zone, average pace, steps, energy | time, distance left, arrival, pace · distance, heart rate, time left, average pace · zone, steps, energy |
+| Hike | time, distance, ascent, heart rate · altitude, average pace, zone, energy | time, distance left, arrival, ascent · distance, heart rate, time left, altitude · average pace, zone, energy |
+| Ride | time, distance, speed, heart rate · average speed, ascent, zone, energy | time, distance left, arrival, speed · distance, heart rate, time left, ascent · average speed, zone, energy |
+| Drive | time, distance, speed, time now | time, distance left, arrival, speed · distance, time left, average speed, time now |
 
 Rules:
 - A hike: on foot (or by public transport, walked) along a trail or a track, or with the outdoors style;
   else a walk. The presets are our choice after the Workout app (time, distance, pace, heart rate first) and
-  the hiking watches (ascent and altitude).
+  the hiking watches (ascent and altitude); navigating, the way ahead first, as the navigation apps' bottom bar
+  (time on the way, distance left, arrival, how fast), then the way done and the heart.
 - Pace on foot, speed on wheels; steps not in a car; the route's fields only while navigating.
 - The current pace and speed are over the last 30 s of the samples (our choice, as the sports watches smooth
   the GPS); none before.
@@ -674,8 +675,10 @@ Rules:
 Core: `workout_metrics.*` (`Metric`, `WorkoutKind`, `GetDefaultPages`, `IsAvailable`, `GetChoices`,
 `ToLargeType`, `ToString`, `FromString`, `GetCurrentSpeed`, `GetZone`, `GetClimbs`).
 
-watchOS: `MWMWatchMetrics`, `MWMWatchClimbs` (`MWMWatchRouter`); `NavigationStatsScreen`, `MetricPageView`,
-`MetricChoices`, `WatchMetric.title` (`NavigationViews.swift`); `Navigator.workoutKind`, `currentSpeed`,
+watchOS: `MWMWatchMetrics`, `MWMWatchClimbs` (`MWMWatchRouter`); `NavigationStatsScreen`, `MetricTiles`,
+`ChartCard`, `MetricChoices`, `WatchMetric.title` (`NavigationViews.swift`); `WorkoutHeartRateChart`,
+`WorkoutAltitudeChart`, `WorkoutCharts` shared with the summary (`WorkoutSummary.swift`), drawn anew only when a
+sample comes; `Navigator.workoutKind`, `currentSpeed`,
 `currentAltitude`, `climbs` (updated with each sample); `WorkoutSummary.climbs` by the core; strings
 `watch_pace`, `watch_heart_rate_zone`, `watch_distance_left`, `watch_time_left`, `watch_arrival`,
 `watch_time_now`, `watch_show_here`, `watch_metrics_hint`.

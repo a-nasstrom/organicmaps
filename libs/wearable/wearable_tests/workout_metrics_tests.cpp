@@ -32,10 +32,20 @@ UNIT_TEST(WorkoutMetrics_DefaultPages)
         for (auto const metric : page)
           TEST(IsAvailable(metric, kind, navigating), (metric, k, navigating));
       }
-      // Navigating, what is left of the route on the second page.
+      // Navigating, the way ahead on the first page: the distance left and the arrival; the time left after.
       TEST_EQUAL(Contains(pages, Metric::RemainingDistance), navigating, ());
       if (navigating)
-        TEST_EQUAL(pages[1][0], Metric::RemainingDistance, ());
+      {
+        TEST_EQUAL(pages[0][1], Metric::RemainingDistance, ());
+        TEST_EQUAL(pages[0][2], Metric::Arrival, ());
+        TEST(Contains({pages[1]}, Metric::RemainingTime), ());
+      }
+      // No metric twice.
+      std::vector<Metric> all;
+      for (auto const & page : pages)
+        all.insert(all.end(), page.begin(), page.end());
+      std::sort(all.begin(), all.end());
+      TEST(std::adjacent_find(all.begin(), all.end()) == all.end(), (all));
     }
   }
   // Pace on foot, speed on wheels; a hike shows the climbing first.

@@ -56,7 +56,7 @@ size_t constexpr kLargeFieldsPerPage = 2;
 // The current pace is over this last stretch of time, as the sports watches smooth the GPS (our choice).
 double constexpr kCurrentWindowSeconds = 30;
 
-// The pages a kind of workout starts with; navigating, a page of what is left of the route comes second.
+// The pages a kind of workout starts with; navigating, the way ahead first (the distance left, the arrival).
 MetricPages GetDefaultPages(WorkoutKind kind, bool navigating);
 // Whether the metric tells something for the kind: pace on foot, speed on wheels, the route's only while
 // navigating, steps not in a car.

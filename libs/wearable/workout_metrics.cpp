@@ -44,9 +44,33 @@ bool IsRoute(Metric metric)
 }  // namespace
 
 // Our choice after the Workout app (time, distance, pace, heart rate first) and the hiking watches (ascent and
-// altitude for a hike): the most looked at on the first page.
+// altitude for a hike): the most looked at on the first page. Navigating, the way ahead first, as the
+// navigation apps' bottom bar: the time on the way, the distance left, the arrival and how fast; then the way
+// done and the heart.
 MetricPages GetDefaultPages(WorkoutKind kind, bool navigating)
 {
+  if (navigating)
+  {
+    switch (kind)
+    {
+    case WorkoutKind::Walk:
+      return {{Metric::ElapsedTime, Metric::RemainingDistance, Metric::Arrival, Metric::CurrentPace},
+              {Metric::Distance, Metric::HeartRate, Metric::RemainingTime, Metric::AveragePace},
+              {Metric::HeartRateZone, Metric::Steps, Metric::Energy}};
+    case WorkoutKind::Hike:
+      return {{Metric::ElapsedTime, Metric::RemainingDistance, Metric::Arrival, Metric::Ascent},
+              {Metric::Distance, Metric::HeartRate, Metric::RemainingTime, Metric::Altitude},
+              {Metric::AveragePace, Metric::HeartRateZone, Metric::Energy}};
+    case WorkoutKind::Ride:
+      return {{Metric::ElapsedTime, Metric::RemainingDistance, Metric::Arrival, Metric::CurrentSpeed},
+              {Metric::Distance, Metric::HeartRate, Metric::RemainingTime, Metric::Ascent},
+              {Metric::AverageSpeed, Metric::HeartRateZone, Metric::Energy}};
+    case WorkoutKind::Drive:
+      return {{Metric::ElapsedTime, Metric::RemainingDistance, Metric::Arrival, Metric::CurrentSpeed},
+              {Metric::Distance, Metric::RemainingTime, Metric::AverageSpeed, Metric::ClockTime}};
+    case WorkoutKind::Count: UNREACHABLE();
+    }
+  }
   MetricPages pages;
   switch (kind)
   {
@@ -66,11 +90,6 @@ MetricPages GetDefaultPages(WorkoutKind kind, bool navigating)
     pages = {{Metric::ElapsedTime, Metric::Distance, Metric::CurrentSpeed, Metric::ClockTime}};
     break;
   case WorkoutKind::Count: UNREACHABLE();
-  }
-  if (navigating)
-  {
-    pages.insert(pages.begin() + 1, {Metric::RemainingDistance, Metric::RemainingTime, Metric::Arrival,
-                                     kind == WorkoutKind::Drive ? Metric::AverageSpeed : Metric::Ascent});
   }
   return pages;
 }
