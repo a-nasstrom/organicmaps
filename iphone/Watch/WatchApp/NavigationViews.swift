@@ -555,7 +555,8 @@ struct RouteOverviewScreen: View {
       }
       if navigator.phase == .preview, let elevation = navigator.elevation {
         Section {
-          ElevationView(elevation: elevation, type: navigator.destination?.type ?? navigator.preferredType)
+          ElevationView(elevation: elevation, type: navigator.destination?.type ?? navigator.preferredType,
+                        climbs: navigator.routeClimbs.map(\.climb))
         }
       }
       // As route planners show them: what the way goes along before the start.
@@ -774,6 +775,8 @@ struct ElevationView: View {
   var mark: Double?
   /// For the steepness of the line.
   var type = WatchRouteType.pedestrian
+  /// The route's climbs, shaded in their grade's color and numbered.
+  var climbs: [WatchRouteClimb] = []
 
   @State private var pointA: Double?
   @State private var pointB: Double?
@@ -870,6 +873,13 @@ struct ElevationView: View {
     return (Int(up.rounded()), Int(down.rounded()))
   }
 
+  /// The color of a grade (rise over run) for the way of travel: on foot by Tobler's hiking function, by bicycle
+  /// by the gradient bands of climb profiles, as the line's.
+  static func slopeColor(grade: Double, type: WatchRouteType) -> Color {
+    let slope = type == .bicycle ? WatchElevation.cyclingSlopeGrade(grade) : WatchElevation.hikingSlopeGrade(grade)
+    return slopeColors[min(max(slope, 1), slopeColors.count) - 1]
+  }
+
   /// The line's colors along the way by how steep it is, the grade taken over a stretch around each point so
   /// that noise in the heights does not flicker.
   private func slopeGradient(_ points: [Point]) -> LinearGradient {
@@ -882,9 +892,7 @@ struct ElevationView: View {
       let from = max(point.distance - half, 0), to = min(point.distance + half, total)
       let rise = (Self.altitude(at: to, of: points) ?? point.altitude) - (Self.altitude(at: from, of: points) ?? point.altitude)
       let grade = to > from ? rise / (to - from) : 0
-      let slope = type == .bicycle ? WatchElevation.cyclingSlopeGrade(grade) : WatchElevation.hikingSlopeGrade(grade)
-      return Gradient.Stop(color: Self.slopeColors[min(max(slope, 1), Self.slopeColors.count) - 1],
-                           location: point.distance / total)
+      return Gradient.Stop(color: Self.slopeColor(grade: grade, type: type), location: point.distance / total)
     }
     return LinearGradient(stops: stops, startPoint: .leading, endPoint: .trailing)
   }
@@ -901,6 +909,18 @@ struct ElevationView: View {
     let points2 = [(point(pointA, id: -2), Color.orange), (point(pointB, id: -3), Color.white)]
     let gradient = slopeGradient(points)
     return Chart {
+      // The climbs behind the line, as the climbing apps mark them, numbered from the start.
+      ForEach(Array(climbs.enumerated()), id: \.offset) { index, climb in
+        let color = Self.slopeColor(grade: climb.grade, type: type)
+        RectangleMark(xStart: .value("foot", climb.startMeters), xEnd: .value("top", climb.endMeters),
+                      yStart: .value("low", low), yEnd: .value("high", high))
+          .foregroundStyle(color.opacity(0.22))
+          .annotation(position: .overlay, alignment: .top, spacing: 1) {
+            Text("\(index + 1)")
+              .font(.system(size: 9, weight: .bold))
+              .foregroundStyle(color)
+          }
+      }
       // One line, colored along the way by steepness, and a fill under it.
       ForEach(points) { point in
         AreaMark(x: .value("distance", point.distance), yStart: .value("low", low),
@@ -1080,7 +1100,7 @@ struct NavigationStatsScreen: View {
       // What lies ahead, after the numbers: the places, the stops and the finish with the way to each.
       // One screen without scrolling on any watch: as many of the next water, toilets and two sights as fit, the
       // title opening them all.
-      if isNavigating, !navigator.upcomingAhead.isEmpty {
+      if isNavigating, !navigator.upcomingItems.isEmpty {
         GeometryReader { geometry in
           VStack(alignment: .leading, spacing: AheadRow.spacing) {
             Button { app.path.append(.ahead) } label: {
@@ -1095,8 +1115,8 @@ struct NavigationStatsScreen: View {
             }
             .buttonStyle(.plain)
             let fitting = Int((geometry.size.height - AheadRow.titleHeight) / (AheadRow.height + AheadRow.spacing))
-            ForEach(navigator.aheadHighlights(count: max(fitting, 1)), id: \.routeMeters) { point in
-              AheadRow(point: point, way: navigator.way(to: point), stopName: navigator.stopName(of: point))
+            ForEach(navigator.aheadHighlights(count: max(fitting, 1))) { item in
+              AheadItemRow(item: item)
             }
           }
         }
@@ -1105,7 +1125,7 @@ struct NavigationStatsScreen: View {
       if isNavigating, let elevation = navigator.elevation {
         ChartCard(title: L("watch_elevation"), image: "mountain.2.fill", color: .orange) {
           ElevationView(elevation: elevation, mark: navigator.passedMeters,
-                        type: navigator.destination?.type ?? .pedestrian)
+                        type: navigator.destination?.type ?? .pedestrian, climbs: navigator.routeClimbs.map(\.climb))
         }
         .tag(Self.elevationPage)
       } else if navigator.samples.filter({ $0.altitude != nil }).count > 1 {
@@ -1285,8 +1305,8 @@ struct AheadScreen: View {
   var body: some View {
     ScrollView {
       VStack(spacing: 4) {
-        ForEach(navigator.upcomingAhead, id: \.routeMeters) { point in
-          AheadRow(point: point, way: navigator.way(to: point), stopName: navigator.stopName(of: point))
+        ForEach(navigator.upcomingItems) { item in
+          AheadItemRow(item: item)
         }
       }
     }
@@ -1301,18 +1321,57 @@ extension Navigator {
     return ahead.filter { $0.routeMeters >= passed - 20 }
   }
 
-  /// What matters most on the way, as the outdoor apps put first (our choice), as many as fit: the next water,
-  /// toilets and two sights, in this order of importance, else the next stop or the finish; shown in their order
-  /// along the route.
-  func aheadHighlights(count: Int) -> [WatchAheadPoint] {
+  /// The places ahead and the climbs not yet topped, in their order along the route.
+  var upcomingItems: [AheadItem] {
+    let passed = passedMeters ?? 0
+    let places = upcomingAhead.map { AheadItem.place($0) }
+    let climbs = routeClimbs.filter { $0.climb.endMeters >= passed }.map { AheadItem.climb($0) }
+    return (places + climbs).sorted { $0.routeMeters < $1.routeMeters }
+  }
+
+  /// What matters most on the way, as the outdoor apps put first (our choice), as many as fit: the climb the
+  /// user is on, the next water and toilets, the next climb and two sights, in this order of importance, else
+  /// the next stop or the finish; shown in their order along the route.
+  func aheadHighlights(count: Int) -> [AheadItem] {
     let upcoming = upcomingAhead
+    let passed = passedMeters ?? 0
     let sights: Set<WatchAheadKind> = [.viewpoint, .peak, .hut, .shelter, .mark]
-    var picked = [upcoming.first { $0.kind == .water }, upcoming.first { $0.kind == .toilets }].compactMap { $0 }
-    picked += upcoming.filter { sights.contains($0.kind) }.prefix(2)
+    var picked = [AheadItem]()
+    if let climb = currentClimb {
+      picked.append(.climb(climb))
+    }
+    picked += [upcoming.first { $0.kind == .water }, upcoming.first { $0.kind == .toilets }].compactMap { $0 }
+      .map { AheadItem.place($0) }
+    if let next = routeClimbs.first(where: { $0.climb.startMeters > passed }) {
+      picked.append(.climb(next))
+    }
+    picked += upcoming.filter { sights.contains($0.kind) }.prefix(2).map { AheadItem.place($0) }
     if picked.isEmpty, let next = upcoming.first(where: { $0.kind == .stop || $0.kind == .finish }) {
-      picked = [next]
+      picked = [.place(next)]
     }
     return picked.prefix(count).sorted { $0.routeMeters < $1.routeMeters }
+  }
+
+  /// The way of travel, for the steepness's colors.
+  var routeType: WatchRouteType {
+    activity?.type ?? destination?.type ?? .pedestrian
+  }
+
+  /// How an item is told on the map: its title, sign and color.
+  func notice(of item: AheadItem) -> (title: String, image: String, color: Color) {
+    switch item {
+    case .place(let point):
+      return (point.title(stopName: nil), point.kind.image, point.kind.color)
+    case .climb(let climb):
+      let size = "\(WatchDistance(value: climb.climb.length, unit: .meters).formatted) ↗ \(Measurement.altitude(Int(climb.climb.height.rounded())))"
+      return ("\(climbTitle(climb)) · \(size)", "arrow.up.right",
+              ElevationView.slopeColor(grade: climb.climb.grade, type: routeType))
+    }
+  }
+
+  /// "Climb 2/5 · 8 %".
+  func climbTitle(_ climb: RouteClimb) -> String {
+    "\(L("watch_climb")) \(climb.number)/\(routeClimbs.count) · \(climb.climb.grade.formatted(.percent.precision(.fractionLength(0))))"
   }
 
   /// A stop's name, as the route's planning named it; the finish's is the destination's.
@@ -1330,12 +1389,53 @@ extension Navigator {
   }
 }
 
-/// A place ahead as a tile: its sign in its kind's color, its name or kind, and the way to it: distance, time
-/// and climbing.
+/// A place or a climb ahead as a tile: its sign in its color, its name, and the way to it: distance, time and
+/// climbing; on a climb what is left of it, its part done filled.
+private struct AheadItemRow: View {
+  @EnvironmentObject private var navigator: Navigator
+  let item: Navigator.AheadItem
+
+  var body: some View {
+    switch item {
+    case .place(let point):
+      AheadRow(image: point.kind.image, color: point.kind.color,
+               title: point.title(stopName: navigator.stopName(of: point)), detail: Self.way(navigator.way(to: point)))
+    case .climb(let climb):
+      let color = ElevationView.slopeColor(grade: climb.climb.grade, type: navigator.routeType)
+      let size = "\(WatchDistance(value: climb.climb.length, unit: .meters).formatted) ↗ \(Measurement.altitude(Int(climb.climb.height.rounded())))"
+      if let passed = navigator.passedMeters, passed >= climb.climb.startMeters {
+        // On it: what is left to its top.
+        let left = navigator.way(toMeters: climb.climb.endMeters, routeSeconds: 0)
+        AheadRow(image: "arrow.up.right", color: color, title: navigator.climbTitle(climb),
+                 detail: left.map { "\(WatchDistance(value: max($0.meters, 0), unit: .meters).formatted) ↗ \(Measurement.altitude(Int($0.ascent.rounded())))" } ?? size,
+                 progress: min(max((passed - climb.climb.startMeters) / climb.climb.length, 0), 1))
+      } else {
+        let way = navigator.way(toMeters: climb.climb.startMeters, routeSeconds: climb.startSeconds)
+        AheadRow(image: "arrow.up.right", color: color, title: "\(navigator.climbTitle(climb)) · \(size)",
+                 detail: Self.way(way, ascent: false))
+      }
+    }
+  }
+
+  private static func way(_ way: (meters: Double, seconds: Double, ascent: Double)?, ascent: Bool = true) -> String? {
+    guard let way else { return nil }
+    var parts = [WatchDistance(value: max(way.meters, 0), unit: .meters).formatted,
+                 Duration.seconds(way.seconds).formattedForRoute]
+    if ascent, way.ascent >= 1 {
+      parts.append("↗ \(Measurement.altitude(Int(way.ascent.rounded())))")
+    }
+    return parts.joined(separator: "  ")
+  }
+}
+
+/// A row of what lies ahead, of a fixed height.
 private struct AheadRow: View {
-  let point: WatchAheadPoint
-  let way: (meters: Double, seconds: Double, ascent: Double)?
-  let stopName: String?
+  let image: String
+  let color: Color
+  let title: String
+  let detail: String?
+  /// The part of a climb done, filled in its color.
+  var progress: Double?
 
   /// Fixed, so that a page knows how many fit on its watch.
   static let height: CGFloat = 36
@@ -1344,32 +1444,39 @@ private struct AheadRow: View {
 
   var body: some View {
     HStack(spacing: 6) {
-      Image(systemName: point.kind.image)
+      Image(systemName: image)
         .font(.system(size: 14, weight: .semibold))
-        .foregroundStyle(point.kind.color)
+        .foregroundStyle(color)
         .frame(width: 20)
       VStack(alignment: .leading, spacing: 0) {
-        MarqueeText(text: point.title(stopName: stopName))
+        MarqueeText(text: title)
           .font(.system(size: 14, weight: .semibold))
-        if let way {
-          HStack(spacing: 6) {
-            Text(WatchDistance(value: max(way.meters, 0), unit: .meters).formatted)
-            Text(Duration.seconds(way.seconds).formattedForRoute)
-            if way.ascent >= 1 {
-              Text("↗ \(Measurement.altitude(Int(way.ascent.rounded())))")
-            }
-          }
-          .font(.system(size: 11, design: .rounded).monospacedDigit())
-          .foregroundStyle(.secondary)
-          .lineLimit(1)
-          .minimumScaleFactor(0.7)
+        if let detail {
+          Text(detail)
+            .font(.system(size: 11, design: .rounded).monospacedDigit())
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
         }
       }
       Spacer(minLength: 0)
     }
     .padding(.horizontal, 8)
     .frame(height: Self.height)
-    .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+    .background {
+      RoundedRectangle(cornerRadius: 10)
+        .fill(Color.white.opacity(0.12))
+        .overlay(alignment: .leading) {
+          if let progress {
+            GeometryReader { geometry in
+              Rectangle()
+                .fill(color.opacity(0.3))
+                .frame(width: geometry.size.width * progress)
+            }
+          }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
   }
 }
 

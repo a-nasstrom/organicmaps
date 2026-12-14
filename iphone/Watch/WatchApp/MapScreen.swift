@@ -211,9 +211,10 @@ struct MapScreen: View {
             StatusPanel(text: "\(L("watch_off_route")) · \(distance.formatted)",
                         systemImage: "exclamationmark.triangle.fill", color: .red)
           }
-        } else if let point = navigator.nearAhead, (navigationDetails?.distanceToTurn?.value ?? .infinity) > 150 {
-          // A place ahead is near, a few seconds; never over a turn that is close.
-          StatusPanel(text: point.title(stopName: nil), systemImage: point.kind.image, color: point.kind.color)
+        } else if let item = navigator.nearAhead, (navigationDetails?.distanceToTurn?.value ?? .infinity) > 150 {
+          // A place ahead is near or a climb starts, a few seconds; never over a turn that is close.
+          let notice = navigator.notice(of: item)
+          StatusPanel(text: notice.title, systemImage: notice.image, color: notice.color)
         } else if let details = navigationDetails, details.distanceToTurn != nil {
           TurnPanel(details: details)
         } else {

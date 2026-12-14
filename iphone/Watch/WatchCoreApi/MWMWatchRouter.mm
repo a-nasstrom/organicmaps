@@ -7,6 +7,7 @@
 #include "wearable/map_matching.hpp"
 #include "wearable/place_search.hpp"
 #include "wearable/route_ahead.hpp"
+#include "wearable/route_climbs.hpp"
 
 #include "platform/preferred_languages.hpp"
 
@@ -40,6 +41,8 @@ using routing::turns::PedestrianDirection;
 
 // Points of an elevation chart: a few per pixel of the watch screen width.
 size_t constexpr kChartPoints = 120;
+// The climbs are found on a finer profile than the chart's: a 40 km route's 120 points would lose short ones.
+size_t constexpr kClimbPoints = 1000;
 
 // Raw values of WatchTurn in the phone protocol, the same as RouteTurnDirection of the iPhone app.
 enum WatchTurn : NSInteger
@@ -378,6 +381,10 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
 - (instancetype)initWithComposition:(wearable::RouteComposition const &)composition;
 @end
 
+@interface MWMWatchRouteClimb ()
+- (instancetype)initWithClimb:(wearable::Climb const &)climb;
+@end
+
 @interface MWMWatchAheadPoint ()
 - (instancetype)initWithPoint:(wearable::AheadPoint const &)point seconds:(double)seconds;
 @end
@@ -555,6 +562,27 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
     [result addObject:[[MWMWatchAheadPoint alloc]
                           initWithPoint:point
                                 seconds:wearable::route_ahead::GetTimeAt(route, point.m_routeMeters)]];
+  return result;
+}
+
+- (double)routeSecondsAtMeters:(double)meters
+{
+  return _guidance ? wearable::route_ahead::GetTimeAt(_guidance->GetRoute(), meters) : 0;
+}
+
+- (NSArray<MWMWatchRouteClimb *> *)routeClimbsByBicycle:(BOOL)bicycle
+{
+  if (!_guidance)
+    return @[];
+  auto const & route = _guidance->GetRoute();
+  auto const profile = wearable::MakeElevationProfile(route, kClimbPoints, _builder->GetBridgesAndTunnels(route));
+  std::vector<double> const altitudes(profile.m_altitudes.begin(), profile.m_altitudes.end());
+  auto const climbs = wearable::route_climbs::GetClimbs(
+      profile.m_distancesMeters, altitudes,
+      bicycle ? wearable::route_climbs::Activity::Bicycle : wearable::route_climbs::Activity::Foot);
+  NSMutableArray<MWMWatchRouteClimb *> * result = [NSMutableArray arrayWithCapacity:climbs.size()];
+  for (auto const & climb : climbs)
+    [result addObject:[[MWMWatchRouteClimb alloc] initWithClimb:climb]];
   return result;
 }
 
@@ -983,6 +1011,26 @@ wearable::WorkoutKind ToKind(MWMWatchWorkoutKind kind)
   return static_cast<wearable::WorkoutKind>(kind);
 }
 }  // namespace
+
+@implementation MWMWatchRouteClimb
+
+- (instancetype)initWithClimb:(wearable::Climb const &)climb
+{
+  self = [super init];
+  if (self)
+  {
+    _startMeters = climb.m_startMeters;
+    _endMeters = climb.m_endMeters;
+    _startAltitude = climb.m_startAltitude;
+    _endAltitude = climb.m_endAltitude;
+    _length = climb.GetLength();
+    _height = climb.GetHeight();
+    _grade = climb.GetGrade();
+  }
+  return self;
+}
+
+@end
 
 @implementation MWMWatchAheadPoint
 

@@ -7,6 +7,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 @class MWMWatchAheadPoint;
+@class MWMWatchRouteClimb;
 
 typedef NS_ENUM(NSInteger, MWMWatchRouteType) {
   MWMWatchRouteTypePedestrian,
@@ -224,6 +225,11 @@ NS_SWIFT_SENDABLE
                                               markNames:(NSArray<NSString *> *)markNames
                                                   stops:(NSArray<CLLocation *> *)stops
     NS_SWIFT_NAME(ahead(markLatLons:markNames:stops:));
+/// The climbs of the kept route (wearable::route_climbs), in their order: on foot short steep ones too, by
+/// bicycle as Garmin ClimbPro's. On the router's queue: it samples the terrain.
+- (NSArray<MWMWatchRouteClimb *> *)routeClimbsByBicycle:(BOOL)bicycle NS_SWIFT_NAME(routeClimbs(bicycle:));
+/// The kept route's time from its start to a distance along it, by its own speeds.
+- (double)routeSecondsAtMeters:(double)meters NS_SWIFT_NAME(routeSeconds(atMeters:));
 /// The climbing between two distances of an elevation profile.
 + (double)ascentWithDistances:(NSArray<NSNumber *> *)distances
                     altitudes:(NSArray<NSNumber *> *)altitudes
@@ -408,6 +414,22 @@ typedef NS_ENUM(NSInteger, MWMWatchAheadKind) {
   MWMWatchAheadKindStop,
   MWMWatchAheadKindFinish,
 } NS_SWIFT_NAME(WatchAheadKind);
+
+/// A climb of a route, from its foot to its top.
+NS_SWIFT_NAME(WatchRouteClimb)
+NS_SWIFT_SENDABLE
+@interface MWMWatchRouteClimb : NSObject
+/// Along the route from its start.
+@property(nonatomic, readonly) double startMeters;
+@property(nonatomic, readonly) double endMeters;
+@property(nonatomic, readonly) double startAltitude;
+@property(nonatomic, readonly) double endAltitude;
+@property(nonatomic, readonly) double length;
+@property(nonatomic, readonly) double height;
+/// Rise over run.
+@property(nonatomic, readonly) double grade;
+- (instancetype)init NS_UNAVAILABLE;
+@end
 
 /// A place ahead on the route.
 NS_SWIFT_NAME(WatchAheadPoint)

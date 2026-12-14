@@ -219,5 +219,6 @@ gets its formula's source before it is built, and our own choices are marked.
 | 4 | done: Double Tap on the main action of each screen (watchOS 11), the Action button of the Ultra starts a recording (walk, ride, drive) and marks a place during any workout; the Control Center control moved to step 13 (it needs the widget extension) |
 | 5 | done: vertical metric pages of four fields (two in large type) with presets for walk, hike, ride and drive and a page of the route while navigating, a field changed by holding it, the current pace, live climbing and the heart rate zone in the core. Not done: a run preset (no running workout yet); the values are formatted by the platforms' formatters, not in the core |
 | 6 | done: what lies ahead on the route (water, toilets, shelters, huts, viewpoints, peaks within 80 m, the marks, the stops, the finish) with the distance, time and climbing to each; a page of the most important that fits each watch without scrolling, the whole list behind its title; a tap and a banner 100 m before each. Also: the compass's beam under the arrow while moving |
-| 7–17 | planned |
+| 7 | done: the route's climbs (ClimbPro's by bicycle, Wahoo's shorter steeper ones on foot, the steep parts of a long drag) shaded and numbered on the elevation chart, in Ahead with what is left while on one, a tap at a climb's foot; the existing grades, difficulty and ascent unchanged. Also: the menu says "Cancel route" before the start |
+| 8–17 | planned |
 | 18 | later: workout analysis, after the whole plan |
