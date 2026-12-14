@@ -61,6 +61,14 @@ float constexpr kMapsEdgeDash[] = {4, 3};
 float constexpr kMinPointDistancePx = 1;
 
 cpu_render::ColorArgb constexpr kRouteColor = 0xFF2F7CF6;
+// Chevrons inside the route's line (our choice of size and spacing, as the navigation apps' arrows along the
+// route): white, from street zooms on, where the way between turns is long enough on the screen to need them.
+cpu_render::ColorArgb constexpr kChevronColor = 0xE6FFFFFF;
+float constexpr kChevronSpacing = 36;
+float constexpr kChevronLength = 3;
+float constexpr kChevronWidth = 4.5;
+float constexpr kChevronStroke = 1.2;
+double constexpr kChevronMinZoom = 15;
 cpu_render::ColorArgb constexpr kRouteOutlineColor = 0xFFFFFFFF;
 // The approach to the route's start: green dashes over a white outline, thinner than the route (the user's
 // choice: in its own color, plainly not the route).
@@ -213,6 +221,42 @@ void UserLayer::AddLine(std::vector<m2::PointD> const & points, cpu_render::Line
     addPath(part->GetPath());
 }
 
+void UserLayer::AddRouteChevrons(m2::RectD const & clipRect, ToScreenFn const & toScreen, UserFrame & frame) const
+{
+  if (m_route.size() < 2)
+    return;
+  auto const vs = static_cast<float>(m_visualScale);
+  float const spacing = kChevronSpacing * vs;
+  float const halfLength = kChevronLength * vs / 2;
+  float const halfWidth = kChevronWidth * vs / 2;
+  auto style = MakeLineStyle(kChevronColor, kChevronStroke * vs);
+  // From the route's start, half a spacing in, then each spacing.
+  double next = spacing / 2;
+  double done = 0;
+  m2::PointF from = toScreen(m_route.front());
+  for (size_t i = 1; i < m_route.size(); ++i)
+  {
+    m2::PointF const to = toScreen(m_route[i]);
+    double const length = (to - from).Length();
+    if (length > 0)
+    {
+      m2::PointF const direction = (to - from) / static_cast<float>(length);
+      m2::PointF const normal(-direction.y, direction.x);
+      for (; next <= done + length; next += spacing)
+      {
+        m2::PointF const center = from + direction * static_cast<float>(next - done);
+        if (!clipRect.IsPointInside(m2::PointD(center)))
+          continue;
+        m2::PointF const back = center - direction * halfLength;
+        frame.m_lines.push_back(
+            {{back + normal * halfWidth, center + direction * halfLength, back - normal * halfWidth}, style});
+      }
+    }
+    done += length;
+    from = to;
+  }
+}
+
 UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScreen, double zoom) const
 {
   auto const vs = static_cast<float>(m_visualScale);
@@ -291,6 +335,8 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
   }
   AddLine(m_route, MakeLineStyle(kRouteOutlineColor, routeOutlineWidth), clipRect, toScreen, frame);
   AddLine(m_route, MakeLineStyle(kRouteColor, routeWidth), clipRect, toScreen, frame);
+  if (zoom >= kChevronMinZoom)
+    AddRouteChevrons(clipRect, toScreen, frame);
 
   m2::RectD markRect(screen.minX(), screen.minY(), screen.maxX(), screen.maxY());
   markRect.Inflate((kHeartRadius + kMarkOutlineWidth) * vs, (kHeartRadius + kMarkOutlineWidth) * vs);

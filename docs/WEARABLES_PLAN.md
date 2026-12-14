@@ -233,5 +233,6 @@ gets its formula's source before it is built, and our own choices are marked.
 | 7 | done: the route's time at the user's own pace on its grades, learned while following on foot or by bicycle and kept, for the preview, the time left, the arrival and Ahead. Before it, climbs were tried and dropped at the user's choice: shaded on the chart, marked on the map and listed in Ahead they added nothing the chart's grade colors and the terrain do not show, and crowded Ahead on rolling ground (689a40c, removed). Kept from them: a tap on the navigating chart tells its point, a row of Ahead shows its place on the map, the menu says "Cancel route" before the start |
 | 8 | done: spoken turns in the phone's words and language with the taps (in some hundreds of meters, at the turn with "Then", u-turn, off a track, recalculating, arrival), through headphones or the speaker with ducking; Voice on/off and Repeat under the controls, the setting. Also: the map glides north up while navigating |
 | 9 | done: the arrival at the user's pace weighed against the sunset and the end of civil dusk at the finish, a warning on the overview and over the map at the start or when worse, the field "Until sunset"; `base/sunrise_sunset` gained the civil dusk |
-| 10–17 | planned |
+| 10 | done: white chevrons inside the route's line from zoom 15, spaced on the screen from the route's start; the banners pass touches to the map |
+| 11–17 | planned |
 | 18 | later: workout analysis, after the whole plan |

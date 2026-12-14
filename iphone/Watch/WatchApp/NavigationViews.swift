@@ -45,6 +45,8 @@ struct TurnPanel: View {
     .padding(.horizontal, 10)
     .frame(height: 28)
     .background(Color.navigationPanel, in: RoundedRectangle(cornerRadius: 12))
+    // A banner, not a control: touches go to the map under it.
+    .allowsHitTesting(false)
   }
 }
 
@@ -74,6 +76,7 @@ struct StatusPanel: View {
     // As thin as the turn's.
     .frame(height: 28)
     .background(color, in: RoundedRectangle(cornerRadius: 12))
+    .allowsHitTesting(false)
   }
 }
 

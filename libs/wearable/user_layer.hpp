@@ -124,6 +124,9 @@ public:
 private:
   void AddLine(std::vector<m2::PointD> const & points, cpu_render::LineStyle const & style, m2::RectD const & clipRect,
                ToScreenFn const & toScreen, UserFrame & frame) const;
+  // Chevrons along the route's line, pointing the way, as the navigation apps draw them: at a fixed spacing on
+  // the screen from the route's start, so that they stay on their places as the map moves or turns.
+  void AddRouteChevrons(m2::RectD const & clipRect, ToScreenFn const & toScreen, UserFrame & frame) const;
 
   double m_visualScale;
   NamePlacement m_namePlacement = NamePlacement::Bottom;

@@ -30,7 +30,8 @@ UNIT_TEST(UserLayer_Route)
   TEST(!layer.IsEmpty(), ());
   TEST_EQUAL(layer.GetBounds(), m2::RectD(10, 10, 50, 50), ());
 
-  auto const frame = layer.Project(kScreen, ToScreen);
+  // Below the chevrons' zoom.
+  auto const frame = layer.Project(kScreen, ToScreen, 14);
   // The outline under the route.
   TEST_EQUAL(frame.m_lines.size(), 2, ());
   TEST_GREATER(frame.m_lines[0].m_style.m_width, frame.m_lines[1].m_style.m_width, ());
@@ -48,13 +49,43 @@ UNIT_TEST(UserLayer_Route)
   TEST(layer.IsEmpty(), ());
 }
 
+// Chevrons along the route at street zooms: each spacing from the start, pointing the way, none zoomed out.
+UNIT_TEST(UserLayer_RouteChevrons)
+{
+  UserLayer layer(1);
+  // 90 px east, then 90 px south (down the screen).
+  layer.SetRoute({{5, 5}, {95, 5}, {95, 95}});
+  TEST_EQUAL(layer.Project(kScreen, ToScreen, 14).m_lines.size(), 2, ());
+  auto const frame = layer.Project(kScreen, ToScreen, 16);
+  // At 18, 54, 90 along the first leg and 126, 162 along the second: five chevrons over the route's two lines.
+  TEST_EQUAL(frame.m_lines.size(), 2 + 5, ());
+  for (size_t i = 2; i < frame.m_lines.size(); ++i)
+  {
+    auto const & chevron = frame.m_lines[i].m_points;
+    TEST_EQUAL(chevron.size(), 3, ());
+    TEST_LESS(frame.m_lines[i].m_style.m_width, frame.m_lines[1].m_style.m_width, ());
+  }
+  // The first points east: its tip ahead of its arms, on the line.
+  auto const & east = frame.m_lines[2].m_points;
+  TEST(east[1].EqualDxDy({5 + 18 + 1.5f, 5}, 1e-4f), (east));
+  TEST_GREATER(east[1].x, east[0].x, ());
+  TEST_ALMOST_EQUAL_ABS(east[0].x, east[2].x, 1e-4f, ());
+  // The last points south.
+  auto const & south = frame.m_lines.back().m_points;
+  TEST(south[1].EqualDxDy({95, 77 + 1.5f}, 1e-4f), (south));
+  TEST_GREATER(south[1].y, south[0].y, ());
+  // Off the screen none: the same route moved away.
+  layer.SetRoute({{500, 500}, {600, 500}});
+  TEST_EQUAL(layer.Project(kScreen, ToScreen, 16).m_lines.size(), 0, ());
+}
+
 UNIT_TEST(UserLayer_Approach)
 {
   UserLayer layer(2);
   layer.SetRoute({{10, 10}, {50, 10}});
   layer.SetApproach({{10, 60}, {10, 10}});
   TEST_EQUAL(layer.GetBounds(), m2::RectD(10, 10, 50, 60), ());
-  auto const frame = layer.Project(kScreen, ToScreen);
+  auto const frame = layer.Project(kScreen, ToScreen, 14);
   // Under the route: its outline, then its dashes, thinner than the route and in another color.
   TEST_EQUAL(frame.m_lines.size(), 4, ());
   auto const & approach = frame.m_lines[1].m_style;
@@ -64,7 +95,7 @@ UNIT_TEST(UserLayer_Approach)
   TEST_LESS(approach.m_width, route.m_width, ());
   TEST_NOT_EQUAL(approach.m_color, route.m_color, ());
   layer.SetApproach({});
-  TEST_EQUAL(layer.Project(kScreen, ToScreen).m_lines.size(), 2, ());
+  TEST_EQUAL(layer.Project(kScreen, ToScreen, 14).m_lines.size(), 2, ());
 }
 
 UNIT_TEST(UserLayer_ClipsLines)

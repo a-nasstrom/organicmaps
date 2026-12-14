@@ -26,7 +26,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Compass button and map orientation](#compass-button-and-map-orientation), [Smooth movement](#smooth-movement),
 [Always On](#always-on), [Ready to go](#ready-to-go), [Hands-free shortcuts](#hands-free-shortcuts), [Metric pages](#metric-pages),
 [Ahead](#ahead), [Personal time on the route](#personal-time-on-the-route), [Voice instructions](#voice-instructions),
-[Finish after sunset](#finish-after-sunset),
+[Finish after sunset](#finish-after-sunset), [Route chevrons](#route-chevrons),
 [Map marks](#map-marks),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
@@ -879,6 +879,35 @@ Villach shows "Arrival after dark · sunset 16:17" in red on the overview and ov
 "Arrival after sunset" in orange; the field "Until sunset" counts down.
 
 History: step 9 of the plan.
+
+## Route chevrons
+
+What the user sees: from street zooms (15) on, small white chevrons inside the route's blue line pointing the
+way, so that at a junction the line shows which way it goes; they stay on their places as the map moves and
+turns. The banners over the map (the next turn, off the route, rerouting, a place ahead, the sunset) never take
+a touch: it goes to the map under them.
+
+Rules:
+- One chevron each 36 points of the screen along the line from the route's start, the first half a spacing
+  in; 3 points long, 4.5 wide, a 1.2 point white stroke at 90% (our choices, as the navigation apps' arrows
+  along the route, sized to sit inside the 4 point line). Only those on the screen are drawn.
+- Not below zoom 15, where the line is short between turns and chevrons would crowd it.
+- The route point hint (choosing a start or a finish) keeps its buttons: it is not a banner.
+
+Core: `UserLayer::AddRouteChevrons` (`user_layer.cpp`, the constants `kChevron*`), drawn by `cpu_render` with the
+route's lines.
+
+watchOS: `TurnPanel`, `StatusPanel` with `allowsHitTesting(false)`.
+
+Wear OS: the same core frame.
+
+Tests: `user_layer_tests.cpp` `UserLayer_RouteChevrons` (none zoomed out, the spacing from the start along two
+legs, each pointing its leg's way, none off the screen).
+
+Regression checks: a short route in Klagenfurt: chevrons along the line toward the finish in the preview and
+navigating; a tap on the turn's banner drops a pin on the map under it.
+
+History: step 10 of the plan.
 
 ## Map marks
 
