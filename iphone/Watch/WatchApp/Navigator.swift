@@ -198,6 +198,14 @@ final class Navigator: ObservableObject {
   /// Called when the map loads and when its maps change.
   func mapsDidChange(_ map: WatchMapCore) {
     let router = router ?? WatchRouter(map: map.map)
+    if self.router == nil {
+      // The user's pace from the last routes, on foot and by bicycle.
+      for bicycle in [false, true] {
+        if let pace = UserDefaults.standard.string(forKey: Self.paceKey(bicycle: bicycle)) {
+          router.setPace(pace, bicycle: bicycle)
+        }
+      }
+    }
     self.router = router
     let countries = map.countryIds
     queue.async { router.setCountries(countries) }
@@ -606,6 +614,7 @@ final class Navigator: ObservableObject {
   }
 
   private func endActivity() {
+    savePace(force: true)
     workout.stop()
     activity = nil
   }
@@ -738,13 +747,29 @@ final class Navigator: ObservableObject {
   }
 
   /// The way to a place ahead from the position: meters, seconds by the route's times, and the climbing.
+  /// The pace learned on the way, kept for the next routes: saved each minute and at the end.
+  private static func paceKey(bicycle: Bool) -> String {
+    bicycle ? "WatchPace.bicycle" : "WatchPace.foot"
+  }
+
+  private var lastPaceSave = Date.distantPast
+
+  private func savePace(force: Bool = false) {
+    guard let router, force || Date().timeIntervalSince(lastPaceSave) >= 60 else { return }
+    lastPaceSave = Date()
+    for bicycle in [false, true] {
+      UserDefaults.standard.set(router.pace(bicycle: bicycle), forKey: Self.paceKey(bicycle: bicycle))
+    }
+  }
+
+  /// The way to a place ahead from the position: meters, seconds at the user's pace on the way's grades, and
+  /// the climbing.
   func way(to point: WatchAheadPoint) -> (meters: Double, seconds: Double, ascent: Double)? {
-    guard let passed = passedMeters, let total = ahead.last?.routeSeconds, let left = details?.remainingTimeSeconds
-    else { return nil }
+    guard let passed = passedMeters, let router else { return nil }
     let ascent = elevation.map {
       WatchRouter.ascent(distances: $0.distances, altitudes: $0.altitudes, from: passed, to: point.routeMeters)
     } ?? 0
-    return (point.routeMeters - passed, max(point.routeSeconds - (total - Double(left)), 0), ascent)
+    return (point.routeMeters - passed, router.personalSeconds(from: passed, to: point.routeMeters), ascent)
   }
 
   /// The workout's samples so far, for its live charts.
@@ -806,6 +831,7 @@ final class Navigator: ObservableObject {
 
   /// Drops the route and its start; a workout goes on until it stops.
   func cancel() {
+    savePace(force: true)
     dropRoute()
     dismissMissingMaps()
     startPoint = nil
@@ -972,6 +998,7 @@ final class Navigator: ObservableObject {
       distanceMeters = state.distanceToEndMeters
       timeSeconds = state.timeToEndSeconds
       tellNearAhead()
+      savePace()
     }
     // Off the approach for sure: a new approach from here, the route kept; tracks and trails too.
     if state.onApproach, state.offRoute, !isRerouting, canRebuildNow(at: location) {

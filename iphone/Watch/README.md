@@ -55,7 +55,8 @@ It runs without the phone once maps are on the watch.
   - Navigation, as on the phone: "Route to" and "Route from" plan the route on the map, under the
     card of its length and Start; with only one end chosen the map asks for the other ("From" or
     "To"); the card of the route opens its overview, with the way
-    of travel (walk, bike, car; the last one is kept), the time, length and arrival, the points from
+    of travel (walk, bike, car; the last one is kept), the time (on foot and by bike at the user's own
+    pace on the way's grades, learned while following routes), length and arrival, the points from
     the start (the user, or a place chosen with "Route from", then the finish is picked on the map)
     through the stops to the finish, each removed with its cross, the elevation profile, the swap of a
     chosen start and the finish, and Start always in sight (from a chosen start the guidance goes by the

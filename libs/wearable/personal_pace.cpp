@@ -1,0 +1,171 @@
+#include "wearable/personal_pace.hpp"
+
+#include "base/assert.hpp"
+#include "base/string_utils.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <iomanip>
+#include <sstream>
+
+namespace wearable
+{
+size_t PersonalPace::GetBand(double grade)
+{
+  return static_cast<size_t>(std::upper_bound(kBandBounds.begin(), kBandBounds.end(), grade) - kBandBounds.begin());
+}
+
+void PersonalPace::SetRoute(std::vector<double> const & distances, std::vector<double> const & altitudes,
+                            std::vector<double> const & routeSeconds)
+{
+  ASSERT_EQUAL(distances.size(), altitudes.size(), ());
+  ASSERT_EQUAL(distances.size(), routeSeconds.size(), ());
+  m_stretches.clear();
+  m_last.reset();
+  size_t const count = std::min({distances.size(), altitudes.size(), routeSeconds.size()});
+  auto const altitudeAt = [&](double meters)
+  {
+    auto const it = std::lower_bound(distances.begin(), distances.begin() + count, meters);
+    if (it == distances.begin())
+      return altitudes.front();
+    if (it == distances.begin() + count)
+      return altitudes[count - 1];
+    size_t const i = static_cast<size_t>(it - distances.begin());
+    double const share = (meters - distances[i - 1]) / std::max(distances[i] - distances[i - 1], 1e-9);
+    return altitudes[i - 1] + (altitudes[i] - altitudes[i - 1]) * share;
+  };
+  for (size_t i = 1; i < count; ++i)
+  {
+    double const from = distances[i - 1];
+    double const to = distances[i];
+    if (to <= from)
+      continue;
+    double const middle = (from + to) / 2;
+    double const low = std::max(middle - kGradeMeters / 2, distances.front());
+    double const high = std::min(middle + kGradeMeters / 2, distances[count - 1]);
+    double const grade = high > low ? (altitudeAt(high) - altitudeAt(low)) / (high - low) : 0;
+    m_stretches.push_back({from, to, std::max(routeSeconds[i] - routeSeconds[i - 1], 0.0), GetBand(grade)});
+  }
+}
+
+double PersonalPace::GetOverallFactor() const
+{
+  double route = 0, user = 0;
+  for (auto const & band : m_bands)
+  {
+    route += band.m_routeSeconds;
+    user += band.m_seconds;
+  }
+  return std::clamp((user + kPriorSeconds) / (route + kPriorSeconds), kMinFactor, kMaxFactor);
+}
+
+double PersonalPace::GetFactor(size_t band) const
+{
+  CHECK_LESS(band, kBandCount, ());
+  Band const & b = m_bands[band];
+  return std::clamp((b.m_seconds + kBandPriorSeconds * GetOverallFactor()) / (b.m_routeSeconds + kBandPriorSeconds),
+                    kMinFactor, kMaxFactor);
+}
+
+std::array<double, PersonalPace::kBandCount> PersonalPace::GetRouteSeconds(double fromMeters, double toMeters) const
+{
+  std::array<double, kBandCount> seconds{};
+  for (auto const & stretch : m_stretches)
+  {
+    double const from = std::max(fromMeters, stretch.m_from);
+    double const to = std::min(toMeters, stretch.m_to);
+    if (to > from)
+      seconds[stretch.m_band] += stretch.m_routeSeconds * (to - from) / (stretch.m_to - stretch.m_from);
+  }
+  return seconds;
+}
+
+double PersonalPace::GetSeconds(double fromMeters, double toMeters) const
+{
+  if (toMeters <= fromMeters)
+    return 0;
+  auto const seconds = GetRouteSeconds(fromMeters, toMeters);
+  double total = 0;
+  for (size_t band = 0; band < kBandCount; ++band)
+    if (seconds[band] > 0)
+      total += seconds[band] * GetFactor(band);
+  return total;
+}
+
+void PersonalPace::Update(double routeMeters, double timestampSeconds, bool moving)
+{
+  if (!moving)
+  {
+    // Standing: the time does not count, the next move starts from here.
+    m_last.reset();
+    return;
+  }
+  Position const position{routeMeters, timestampSeconds};
+  auto const last = m_last;
+  m_last = position;
+  if (!last)
+    return;
+  double const meters = routeMeters - last->m_meters;
+  double const seconds = timestampSeconds - last->m_timestamp;
+  if (meters <= 0 || seconds <= 0 || seconds > kMaxGapSeconds || meters / seconds > kMaxSpeed)
+    return;
+  auto const routeSeconds = GetRouteSeconds(last->m_meters, routeMeters);
+  double route = 0;
+  for (double const s : routeSeconds)
+    route += s;
+  if (route <= 0 || seconds / route < kMinRatio || seconds / route > kMaxRatio)
+    return;
+  for (size_t band = 0; band < kBandCount; ++band)
+  {
+    m_bands[band].m_routeSeconds += routeSeconds[band];
+    m_bands[band].m_seconds += seconds * routeSeconds[band] / route;
+  }
+  // The recent way counts as much as the old.
+  double kept = 0;
+  for (auto const & band : m_bands)
+    kept += band.m_routeSeconds;
+  if (kept > kMaxSeconds)
+  {
+    for (auto & band : m_bands)
+    {
+      band.m_routeSeconds *= kMaxSeconds / kept;
+      band.m_seconds *= kMaxSeconds / kept;
+    }
+  }
+}
+
+std::string PersonalPace::ToString(Bands const & bands)
+{
+  std::ostringstream out;
+  out << std::fixed << std::setprecision(1);
+  for (size_t i = 0; i < kBandCount; ++i)
+    out << (i > 0 ? ";" : "") << bands[i].m_routeSeconds << "," << bands[i].m_seconds;
+  return out.str();
+}
+
+std::optional<PersonalPace::Bands> PersonalPace::FromString(std::string_view text)
+{
+  Bands bands;
+  size_t i = 0;
+  for (auto const band : strings::Tokenize(text, ";"))
+  {
+    auto const values = strings::Tokenize(band, ",");
+    if (i >= kBandCount || values.size() != 2 || !strings::to_double(values[0], bands[i].m_routeSeconds) ||
+        !strings::to_double(values[1], bands[i].m_seconds) || bands[i].m_routeSeconds < 0 || bands[i].m_seconds < 0)
+    {
+      return {};
+    }
+    ++i;
+  }
+  if (i != kBandCount)
+    return {};
+  return bands;
+}
+
+std::string DebugPrint(PersonalPace::Band const & band)
+{
+  std::ostringstream out;
+  out << "Band [" << band.m_routeSeconds << " s by the router, " << band.m_seconds << " s by the user]";
+  return out.str();
+}
+}  // namespace wearable

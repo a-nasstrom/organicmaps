@@ -33,6 +33,8 @@ the Wikipedia texts of `descriptions`. Never on `map` or `drape`.
 - `route_ahead.*`: what lies ahead on a route: the map's water, toilets, shelters, huts, viewpoints and peaks
   near it, the user's marks, the stops and the finish, ordered along it, with the route's time and the
   profile's climbing to each.
+- `personal_pace.*`: the user's own time on a route: the router's time on each stretch times the user's
+  factor for its grade, learned on the way and kept between routes.
 - `elevation_profile.*`: the elevation chart of a route or a trail with its ascent and descent, and how hard
   it is in five grades: a hike by the U.S. National Park Service's hiking difficulty rating, a ride by
   British Cycling Grading.

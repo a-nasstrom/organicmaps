@@ -29,6 +29,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <vector>
 
@@ -40,6 +41,8 @@ using routing::turns::PedestrianDirection;
 
 // Points of an elevation chart: a few per pixel of the watch screen width.
 size_t constexpr kChartPoints = 120;
+// The pace's stretches: a profile finer than the chart's, some 40 m apart on a 40 km route.
+size_t constexpr kPacePoints = 1000;
 
 // Raw values of WatchTurn in the phone protocol, the same as RouteTurnDirection of the iPhone app.
 enum WatchTurn : NSInteger
@@ -391,6 +394,10 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   // The last positions while following, for the direction a rebuilt route starts in, as the phone's.
   routing::PositionAccumulator _positions;
   MWMWatchRouteType _type;
+  // The guidance's pace is read from the main thread while the router's queue learns it.
+  std::mutex _paceMutex;
+  wearable::PersonalPace::Bands _footPace;
+  wearable::PersonalPace::Bands _bicyclePace;
 }
 
 + (MWMWatchRoads)supportedRoadsFor:(MWMWatchRouteType)type
@@ -499,8 +506,61 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
 {
   if (!route)
     return;
+  std::optional<wearable::PersonalPace> pace;
+  if (auto * bands = [self paceBandsFor:type])
+  {
+    // On a profile finer than the chart's, straight over bridges and through tunnels as it.
+    auto const profile = wearable::MakeElevationProfile(*route, kPacePoints, _builder->GetBridgesAndTunnels(*route));
+    if (!profile.IsEmpty())
+    {
+      std::vector<double> const altitudes(profile.m_altitudes.begin(), profile.m_altitudes.end());
+      std::vector<double> seconds;
+      seconds.reserve(profile.m_distancesMeters.size());
+      for (double const distance : profile.m_distancesMeters)
+        seconds.push_back(wearable::route_ahead::GetTimeAt(*route, distance));
+      pace.emplace();
+      pace->SetRoute(profile.m_distancesMeters, altitudes, seconds);
+      pace->SetBands(*bands);
+    }
+  }
+  std::lock_guard lock(_paceMutex);
   _guidance.emplace(std::move(route), ToVehicle(type), std::move(approach));
+  if (pace)
+    _guidance->SetPace(std::move(*pace));
   _type = type;
+}
+
+/// The kept pace of a way of travel: on foot or by bicycle; none by car or for the ruler.
+- (wearable::PersonalPace::Bands *)paceBandsFor:(MWMWatchRouteType)type
+{
+  switch (type)
+  {
+  case MWMWatchRouteTypePedestrian:
+  case MWMWatchRouteTypeTransit: return &_footPace;
+  case MWMWatchRouteTypeBicycle: return &_bicyclePace;
+  default: return nullptr;
+  }
+}
+
+- (void)setPace:(NSString *)pace bicycle:(BOOL)bicycle
+{
+  if (auto const bands = wearable::PersonalPace::FromString(pace.UTF8String))
+  {
+    std::lock_guard lock(_paceMutex);
+    (bicycle ? _bicyclePace : _footPace) = *bands;
+  }
+}
+
+- (NSString *)paceByBicycle:(BOOL)bicycle
+{
+  std::lock_guard lock(_paceMutex);
+  return @(wearable::PersonalPace::ToString(bicycle ? _bicyclePace : _footPace).c_str());
+}
+
+- (double)personalSecondsFrom:(double)fromMeters to:(double)toMeters
+{
+  std::lock_guard lock(_paceMutex);
+  return _guidance ? _guidance->GetSeconds(fromMeters, toMeters) : 0;
 }
 
 - (NSArray<NSString *> *)missingMapsFrom:(CLLocationCoordinate2D)start
@@ -665,6 +725,7 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
 
 - (void)clearRoute
 {
+  std::lock_guard lock(_paceMutex);
   _guidance.reset();
   _positions.Clear();
 }
@@ -754,7 +815,8 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
 
 - (double)routeTimeSeconds
 {
-  return _guidance ? _guidance->GetRoute().GetTotalTimeSec() : 0;
+  std::lock_guard lock(_paceMutex);
+  return _guidance ? _guidance->GetSeconds(0, _guidance->GetRoute().GetTotalDistanceMeters()) : 0;
 }
 
 - (MWMWatchNavigationState *)updateWithLocation:(CLLocation *)location
@@ -772,7 +834,12 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   if (location.course >= 0)
     info.m_bearing = location.course;
   _positions.PushNextPoint(mercator::FromLatLon(info.m_latitude, info.m_longitude));
+  std::lock_guard lock(_paceMutex);
   auto const state = _guidance->Update(info);
+  // The pace learned is kept for the next routes of the way of travel.
+  if (auto const * pace = _guidance->GetPace(); pace)
+    if (auto * bands = [self paceBandsFor:_type])
+      *bands = pace->GetBands();
   return [[MWMWatchNavigationState alloc]
       initWithState:state
       offRouteCount:_guidance->GetOffRouteCount()

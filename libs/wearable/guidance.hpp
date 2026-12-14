@@ -1,5 +1,6 @@
 #pragma once
 
+#include "wearable/personal_pace.hpp"
 #include "wearable/route_follower.hpp"
 
 #include <memory>
@@ -27,9 +28,19 @@ public:
   // Of the route, or of the approach while on it.
   uint32_t GetOffRouteCount() const;
 
+  // The user's pace on the route's grades: the route's time to its end is the user's, learned on the way.
+  void SetPace(PersonalPace && pace) { m_pace = std::move(pace); }
+  PersonalPace const * GetPace() const { return m_pace ? &*m_pace : nullptr; }
+  // The user's seconds between two distances along the route; the router's without a pace.
+  double GetSeconds(double fromMeters, double toMeters) const;
+
 private:
   routing::VehicleType m_type;
   RouteFollower m_route;
   std::optional<RouteFollower> m_approach;
+  std::optional<PersonalPace> m_pace;
+
+  // Learns the pace from a position on the route and tells the time to its end at it.
+  void ApplyPace(location::GpsInfo const & info, RouteFollower::State & state);
 };
 }  // namespace wearable

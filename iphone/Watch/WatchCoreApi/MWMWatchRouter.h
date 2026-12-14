@@ -265,7 +265,15 @@ NS_SWIFT_SENDABLE
 /// The kept route as interleaved latitude and longitude 32-bit floats, nil without a route.
 @property(nonatomic, readonly, nullable) NSData * routeLatLons;
 @property(nonatomic, readonly) double routeDistanceMeters;
+/// The user's time on the kept route at their pace on its grades (wearable::PersonalPace), the router's while
+/// there is no history; may be read from any thread.
 @property(nonatomic, readonly) double routeTimeSeconds;
+/// The user's seconds between two distances along the kept route; may be called from any thread.
+- (double)personalSecondsFrom:(double)fromMeters to:(double)toMeters NS_SWIFT_NAME(personalSeconds(from:to:));
+/// The user's pace kept between routes (wearable::PersonalPace's text), on foot and by bicycle; set before
+/// building, read to keep it. Learned while following a route on foot or by bicycle.
+- (void)setPace:(NSString *)pace bicycle:(BOOL)bicycle NS_SWIFT_NAME(setPace(_:bicycle:));
+- (NSString *)paceByBicycle:(BOOL)bicycle NS_SWIFT_NAME(pace(bicycle:));
 /// Heights along the kept route; nil without a route or when the maps have none.
 @property(nonatomic, readonly, nullable) MWMWatchElevation * routeElevation;
 /// What the kept route goes along; nil without a route, or for a track or the ruler, which go along no roads.

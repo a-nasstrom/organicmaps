@@ -25,7 +25,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Off the route](#off-the-route), [Rerouting](#rerouting), [Approach to the start](#approach-to-the-start), [Tracks and trails](#tracks-and-trails), [Back to start](#back-to-start),
 [Compass button and map orientation](#compass-button-and-map-orientation), [Smooth movement](#smooth-movement),
 [Always On](#always-on), [Ready to go](#ready-to-go), [Hands-free shortcuts](#hands-free-shortcuts), [Metric pages](#metric-pages),
-[Ahead](#ahead),
+[Ahead](#ahead), [Personal time on the route](#personal-time-on-the-route),
 [Map marks](#map-marks),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
@@ -753,6 +753,47 @@ toilets and the mark, on the 46 mm and the Ultra without scrolling; "Ahead ›" 
 (`simctl location start`): the tap and the banner at the water.
 
 History: step 6 of the plan.
+
+## Personal time on the route
+
+What the user sees: the time of a route on foot or by bicycle (the preview, the time left, the arrival, the
+times in Ahead, Always On's minutes) is at first the router's and then the user's own: learned while following
+a route, better as the walk or ride goes on, kept for the next routes. No new screen.
+
+Rules:
+- The router's time on each stretch already follows the grade (on foot Tobler's hiking function, by bicycle its
+  climbing penalty, `routing/edge_estimator.cpp`); the user's time is it times the user's factor for the
+  stretch's grade band (steep down below -15%, down to -8%, gently down to -3%, flat to 3%, gently up to 8%, up
+  to 15%, steep up), as Garmin's ClimbPro keeps a speed-by-grade table for a climb, here for the whole route.
+  People differ more than the formulas do: one trail was walked in 1.9 to 5.6 h, and generic estimates were up
+  to 26% too long (Medicina 2025); Garmin's Up Ahead times by the average speed so far, without grades.
+- The grades are the route's terrain heights (its elevation profile of up to 1000 points, straight over bridges
+  and through tunnels), over 100 m around each stretch; never the heights of an imported GPX.
+- Learned only from the way along the route while moving: not standing (below 0.3 m/s), not off the route,
+  going the wrong way, on the approach or with the workout paused; not over a gap of more than 60 s, a jump
+  faster than 30 m/s or a time a quarter or four times the router's (a lost signal, a bus).
+- Our choices: the factor is drawn to 1 until 10 min of the router's time are walked or ridden, a band's to the
+  whole factor until 5 min; at most 4 h are kept, scaled down so that the recent way counts as much; factors
+  stay within 0.4 to 3. Kept apart on foot and by bicycle; none by car.
+
+Core: `personal_pace.*` (`PersonalPace`: `SetRoute`, `Update`, `GetSeconds`, `GetFactor`, `ToString`,
+`FromString`); `Guidance::SetPace`, `GetSeconds`, the time to the end at the user's pace in its state.
+
+watchOS: `MWMWatchRouter.setPace(_:bicycle:)`, `pace(bicycle:)`, `personalSeconds(from:to:)`, `routeTimeSeconds`
+at the user's pace, the pace made with each kept route under a lock (read from the main thread);
+`Navigator.savePace` (each minute and at the end, UserDefaults `WatchPace.foot`, `WatchPace.bicycle`), `way(to:)`.
+
+Wear OS: the same core through JNI; the pace kept in the app's preferences.
+
+Tests: `personal_pace_tests.cpp` (the bands, the router's time without a history, a slower walker, slower only
+uphill, stops, gaps and jumps not counted, kept and faded, and on the real map the router's time along the
+route and through `Guidance`).
+
+Regression checks: a route of 770 m in Klagenfurt (10 min by the router); walked at 0.7 m/s
+(`simctl location start --speed=0.7`) the time left grows past the router's after some minutes; a new route
+starts from the pace kept.
+
+History: step 7 of the plan, after the study of Garmin's published features.
 
 ## Map marks
 
