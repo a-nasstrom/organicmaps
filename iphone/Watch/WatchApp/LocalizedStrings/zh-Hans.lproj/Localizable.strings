@@ -479,9 +479,6 @@
 /* Apple Watch app: an intermediate stop of the route, in the list of what lies ahead. */
 "watch_stop" = "途经点";
 
-/* Apple Watch app: a climb of the route (a stretch going up, as Garmin ClimbPro shows them), in "Climb 2/5 · 8 %" in the list of what lies ahead and on the map when it starts. */
-"watch_climb" = "爬坡";
-
 /* Apple Watch app: the menu's item that drops a built route before it is started (while navigating it is "Stop"). */
 "watch_cancel_route" = "取消路线";
 
