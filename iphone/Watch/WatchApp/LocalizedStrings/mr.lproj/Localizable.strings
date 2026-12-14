@@ -416,6 +416,15 @@
 /* Apple Watch app: shown for a few seconds while navigating when the user reaches the route's start after the approach to it. */
 "watch_route_start" = "मार्गाची सुरुवात";
 
+/* Apple Watch app: the title of the screen listing the maps a route needs that are not on the watch. */
+"watch_maps_needed" = "नकाशे आवश्यक";
+
+/* Apple Watch app: under the list of maps a route needs: the route is built by itself once they are downloaded to the watch. */
+"watch_route_after_download" = "ते घड्याळावर आल्यावर मार्ग तयार होईल.";
+
+/* Apple Watch app: in the route overview, above the maps a track or a trail crosses that are not on the watch. */
+"watch_maps_missing_along" = "वाटेच्या काही भागाचे नकाशे घड्याळावर नाहीत";
+
 /* Apple Watch app: a switch in the route overview: whether the workout is measured from the user's start, the way to the route's start included. */
 "watch_approach_in_workout" = "सुरुवातीपर्यंतचा मार्ग व्यायामात";
 
