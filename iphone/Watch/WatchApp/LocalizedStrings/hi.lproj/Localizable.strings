@@ -521,6 +521,36 @@
 /* Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. */
 "watch_back_at_start" = "शुरुआत पर वापस। वर्कआउट समाप्त करें?";
 
+/* Apple Watch app: a round trip finder's setting: where the round trip should lie from the start. */
+"watch_loop_direction" = "दिशा";
+
+/* Apple Watch app: a round trip finder's choice of the direction: in any direction from the start. */
+"watch_direction_any" = "कोई भी";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the north of the start. */
+"watch_direction_n" = "उत्तर";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the northeast of the start. */
+"watch_direction_ne" = "उत्तर-पूर्व";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the east of the start. */
+"watch_direction_e" = "पूर्व";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the southeast of the start. */
+"watch_direction_se" = "दक्षिण-पूर्व";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the south of the start. */
+"watch_direction_s" = "दक्षिण";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the southwest of the start. */
+"watch_direction_sw" = "दक्षिण-पश्चिम";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the west of the start. */
+"watch_direction_w" = "पश्चिम";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the northwest of the start. */
+"watch_direction_nw" = "उत्तर-पश्चिम";
+
 /* Apple Watch app: a switch in the route overview: whether the workout is measured from the user's start, the way to the route's start included. */
 "watch_approach_in_workout" = "शुरुआत तक का रास्ता वर्कआउट में";
 

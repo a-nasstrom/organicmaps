@@ -521,6 +521,36 @@
 /* Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. */
 "watch_back_at_start" = "Πίσω στην αφετηρία. Τέλος προπόνησης;";
 
+/* Apple Watch app: a round trip finder's setting: where the round trip should lie from the start. */
+"watch_loop_direction" = "Κατεύθυνση";
+
+/* Apple Watch app: a round trip finder's choice of the direction: in any direction from the start. */
+"watch_direction_any" = "Οποιαδήποτε";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the north of the start. */
+"watch_direction_n" = "Βόρεια";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the northeast of the start. */
+"watch_direction_ne" = "Βορειοανατολικά";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the east of the start. */
+"watch_direction_e" = "Ανατολικά";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the southeast of the start. */
+"watch_direction_se" = "Νοτιοανατολικά";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the south of the start. */
+"watch_direction_s" = "Νότια";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the southwest of the start. */
+"watch_direction_sw" = "Νοτιοδυτικά";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the west of the start. */
+"watch_direction_w" = "Δυτικά";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the northwest of the start. */
+"watch_direction_nw" = "Βορειοδυτικά";
+
 /* Apple Watch app: a switch in the route overview: whether the workout is measured from the user's start, the way to the route's start included. */
 "watch_approach_in_workout" = "Η προσέγγιση στην προπόνηση";
 

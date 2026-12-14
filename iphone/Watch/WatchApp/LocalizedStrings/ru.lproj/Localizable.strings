@@ -521,6 +521,36 @@
 /* Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. */
 "watch_back_at_start" = "Вы вернулись к старту. Завершить тренировку?";
 
+/* Apple Watch app: a round trip finder's setting: where the round trip should lie from the start. */
+"watch_loop_direction" = "Направление";
+
+/* Apple Watch app: a round trip finder's choice of the direction: in any direction from the start. */
+"watch_direction_any" = "Любое";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the north of the start. */
+"watch_direction_n" = "Север";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the northeast of the start. */
+"watch_direction_ne" = "Северо-восток";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the east of the start. */
+"watch_direction_e" = "Восток";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the southeast of the start. */
+"watch_direction_se" = "Юго-восток";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the south of the start. */
+"watch_direction_s" = "Юг";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the southwest of the start. */
+"watch_direction_sw" = "Юго-запад";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the west of the start. */
+"watch_direction_w" = "Запад";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the northwest of the start. */
+"watch_direction_nw" = "Северо-запад";
+
 /* Apple Watch app: a switch in the route overview: whether the workout is measured from the user's start, the way to the route's start included. */
 "watch_approach_in_workout" = "Подход в тренировке";
 

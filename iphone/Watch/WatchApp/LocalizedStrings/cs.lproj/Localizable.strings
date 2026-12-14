@@ -521,6 +521,36 @@
 /* Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. */
 "watch_back_at_start" = "Zpět na startu. Ukončit trénink?";
 
+/* Apple Watch app: a round trip finder's setting: where the round trip should lie from the start. */
+"watch_loop_direction" = "Směr";
+
+/* Apple Watch app: a round trip finder's choice of the direction: in any direction from the start. */
+"watch_direction_any" = "Libovolný";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the north of the start. */
+"watch_direction_n" = "Sever";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the northeast of the start. */
+"watch_direction_ne" = "Severovýchod";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the east of the start. */
+"watch_direction_e" = "Východ";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the southeast of the start. */
+"watch_direction_se" = "Jihovýchod";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the south of the start. */
+"watch_direction_s" = "Jih";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the southwest of the start. */
+"watch_direction_sw" = "Jihozápad";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the west of the start. */
+"watch_direction_w" = "Západ";
+
+/* Apple Watch app: a round trip finder's choice of the direction: to the northwest of the start. */
+"watch_direction_nw" = "Severozápad";
+
 /* Apple Watch app: a switch in the route overview: whether the workout is measured from the user's start, the way to the route's start included. */
 "watch_approach_in_workout" = "Cesta na start v tréninku";
 
