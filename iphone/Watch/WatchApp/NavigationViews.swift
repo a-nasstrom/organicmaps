@@ -13,37 +13,37 @@ struct TurnPanel: View {
   var body: some View {
     HStack(spacing: 6) {
       Image(systemName: details.turn.systemImage)
-        .font(.system(size: 20, weight: .semibold))
+        .font(.system(size: 17, weight: .semibold))
         .overlay(alignment: .bottomTrailing) {
           if let exit = details.roundaboutExit {
             Text("\(exit)")
-              .font(.system(size: 10, weight: .bold))
+              .font(.system(size: 9, weight: .bold))
               .offset(x: 4, y: 4)
           }
         }
-        .frame(minWidth: 24)
+        .frame(minWidth: 20)
       if let distance = details.distanceToTurn {
         Text(distance.formatted)
-          .font(.system(size: 19, weight: .semibold, design: .rounded).monospacedDigit())
+          .font(.system(size: 16, weight: .semibold, design: .rounded).monospacedDigit())
           .lineLimit(1)
           .fixedSize()
       }
       if let street = details.nextStreet {
         MarqueeText(text: street)
-          .font(.system(size: 13))
+          .font(.system(size: 12))
           .opacity(0.9)
       } else {
         Spacer(minLength: 0)
       }
       if let then = details.thenTurn {
         Image(systemName: then.systemImage)
-          .font(.system(size: 12, weight: .semibold))
+          .font(.system(size: 11, weight: .semibold))
           .opacity(0.75)
       }
     }
     .foregroundStyle(.white)
     .padding(.horizontal, 10)
-    .frame(height: 34)
+    .frame(height: 28)
     .background(Color.navigationPanel, in: RoundedRectangle(cornerRadius: 12))
   }
 }
@@ -57,22 +57,22 @@ struct StatusPanel: View {
   var imageRotation: Double = 0
 
   var body: some View {
-    HStack(spacing: 8) {
+    HStack(spacing: 6) {
       if let systemImage {
         Image(systemName: systemImage)
           .rotationEffect(.degrees(imageRotation))
       } else {
         ProgressView()
-          .frame(width: 20, height: 20)
+          .frame(width: 16, height: 16)
       }
       MarqueeText(text: text)
-        .font(.system(size: 15, weight: .semibold))
       Spacer(minLength: 0)
     }
+    .font(.system(size: 13, weight: .semibold))
     .foregroundStyle(.white)
     .padding(.horizontal, 10)
     // As thin as the turn's.
-    .frame(height: 34)
+    .frame(height: 28)
     .background(color, in: RoundedRectangle(cornerRadius: 12))
   }
 }
@@ -112,7 +112,7 @@ struct WorkoutPanel: View {
     HStack(spacing: 6) {
       if let start = navigator.startTime {
         Text(timerInterval: start ... .distantFuture, countsDown: false)
-          .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
+          .font(.system(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
           .foregroundStyle(.yellow)
       }
       Text(WatchDistance(value: navigator.traveledDistance, unit: .meters).formatted)
@@ -121,11 +121,11 @@ struct WorkoutPanel: View {
           .foregroundStyle(workout.color(ofHeartRate: heartRate))
       }
     }
-    .font(.system(size: 13, design: .rounded).monospacedDigit())
+    .font(.system(size: 11, design: .rounded).monospacedDigit())
     .lineLimit(1)
     .minimumScaleFactor(0.7)
     .padding(.horizontal, 10)
-    .padding(.vertical, 6)
+    .padding(.vertical, 4)
     .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 12))
   }
 }
@@ -304,7 +304,7 @@ struct RemainingView: View {
   /// One line over a thin progress bar: the time left first, then the distance, the climbing and the heart rate
   /// while they fit (the arrival time is on the metrics' first page; the clock is at the top).
   var body: some View {
-    VStack(spacing: 3) {
+    VStack(spacing: 2) {
       ViewThatFits(in: .horizontal) {
         line(ascent: true, heart: true)
         line(ascent: false, heart: true)
@@ -321,12 +321,12 @@ struct RemainingView: View {
                 .frame(width: geometry.size.width * completion)
             }
           }
-          .frame(height: 3)
+          .frame(height: 2)
       }
     }
     .lineLimit(1)
     .padding(.horizontal, 10)
-    .padding(.vertical, 4)
+    .padding(.vertical, 3)
     .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 12))
   }
 
@@ -339,7 +339,7 @@ struct RemainingView: View {
       }
       if let seconds = details.remainingTimeSeconds {
         Text(Duration.seconds(seconds).formattedForRoute)
-          .font(.system(size: 15, weight: .semibold, design: .rounded))
+          .font(.system(size: 13, weight: .semibold, design: .rounded))
       }
       if let distance = details.remainingDistance {
         Text(distance.formatted)
@@ -356,7 +356,7 @@ struct RemainingView: View {
         }
       }
     }
-    .font(.system(size: 13, design: .rounded).monospacedDigit())
+    .font(.system(size: 11, design: .rounded).monospacedDigit())
     .fixedSize()
   }
 }

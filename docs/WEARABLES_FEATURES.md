@@ -86,7 +86,7 @@ turn's lead distance, whichever is larger. Source: Valhalla joins two maneuvers 
 
 Core: `RouteFollower::State::m_thenTurn`, `m_thenPedestrianTurn`.
 
-watchOS: `TurnPanel` in `NavigationViews.swift`: one thin row (34 pt) on every watch, so that the map stays
+watchOS: `TurnPanel` in `NavigationViews.swift`: one thin row (28 pt, its text 12–16 pt) on every watch, so that the map stays
 seen on the 40 mm: the turn, its distance, the street running in the rest of the line, the turn after it; the
 states (off the route, rerouting) as thin. Under the buttons by the safe area, not a fixed offset (the Ultra's
 sit lower). At the bottom one line too: the time left, the distance, the climbing and the heart rate while they
