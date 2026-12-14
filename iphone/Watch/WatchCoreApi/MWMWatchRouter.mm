@@ -133,6 +133,25 @@ NSData * ToLatLons(std::vector<m2::PointD> const & points)
   return [NSData dataWithBytes:latLons.data() length:latLons.size() * sizeof(float)];
 }
 
+std::vector<m2::PointD> FromLatLons(NSData * latLons)
+{
+  auto const * floats = static_cast<float const *>(latLons.bytes);
+  size_t const count = latLons.length / sizeof(float) / 2;
+  std::vector<m2::PointD> points;
+  points.reserve(count);
+  for (size_t i = 0; i < count; ++i)
+    points.push_back(mercator::FromLatLon(floats[2 * i], floats[2 * i + 1]));
+  return points;
+}
+
+NSArray<NSString *> * ToStrings(std::vector<std::string> const & strings)
+{
+  NSMutableArray<NSString *> * result = [NSMutableArray arrayWithCapacity:strings.size()];
+  for (auto const & string : strings)
+    [result addObject:@(string.c_str())];
+  return result;
+}
+
 std::vector<m2::PointD> ToPoints(std::vector<geometry::PointWithAltitude> const & line)
 {
   std::vector<m2::PointD> points;
@@ -472,6 +491,34 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
     return;
   _guidance.emplace(std::move(route), ToVehicle(type), std::move(approach));
   _type = type;
+}
+
+- (NSArray<NSString *> *)missingMapsFrom:(CLLocationCoordinate2D)start
+                                     via:(NSArray<CLLocation *> *)stops
+                                      to:(CLLocationCoordinate2D)finish
+{
+  std::vector<m2::PointD> checkpoints = {mercator::FromLatLon(start.latitude, start.longitude)};
+  for (CLLocation * stop in stops)
+    checkpoints.push_back(mercator::FromLatLon(stop.coordinate.latitude, stop.coordinate.longitude));
+  checkpoints.push_back(mercator::FromLatLon(finish.latitude, finish.longitude));
+  return ToStrings(_builder->FindMissingMaps(checkpoints));
+}
+
+- (NSArray<NSString *> *)missingMapsAlongLatLons:(NSData *)latLons
+{
+  return ToStrings(_builder->FindMissingMapsAlong(FromLatLons(latLons)));
+}
+
+- (NSArray<NSString *> *)missingMapsAlongRoute
+{
+  if (!_guidance)
+    return @[];
+  std::vector<m2::PointD> line;
+  if (auto const * approach = _guidance->GetApproach())
+    line = approach->GetPoly().GetPoints();
+  auto const & route = _guidance->GetRoute().GetPoly().GetPoints();
+  line.insert(line.end(), route.begin(), route.end());
+  return ToStrings(_builder->FindMissingMapsAlong(line));
 }
 
 - (MWMWatchRouteResult)buildApproachFrom:(CLLocationCoordinate2D)user

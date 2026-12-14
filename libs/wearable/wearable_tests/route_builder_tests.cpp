@@ -309,6 +309,21 @@ UNIT_TEST(RouteBuilder_MissingMaps)
   // Within the maps there: none.
   builder.SetCountries({"Austria_Carinthia", "Austria_Salzburg"});
   TEST(builder.FindMissingMaps({klagenfurt, mercator::FromLatLon(46.61, 13.85)}).empty(), ());
+
+  // With the map of Carinthia only, a route into Salzburg is not built for want of its map, whatever the router
+  // says.
+  char const * path = std::getenv("OMIM_ROUTE_MAP");
+  if (!path)
+    return;
+  TEST(framework.RegisterMap(path), ());
+  std::string name = path;
+  base::GetNameFromFullPath(name);
+  base::GetNameWithoutExt(name);
+  builder.SetCountries({name});
+  std::shared_ptr<routing::Route> route;
+  TEST_EQUAL(builder.Build(routing::VehicleType::Pedestrian, klagenfurt, salzburg, route),
+             routing::RouterResultCode::NeedMoreMaps, ());
+  TEST(!route, ());
 }
 
 // A track's maps: those under it, in the order the track reaches them.

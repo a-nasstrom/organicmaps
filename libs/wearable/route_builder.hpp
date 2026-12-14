@@ -66,7 +66,7 @@ public:
   routing::RouterResultCode Build(routing::VehicleType type, m2::PointD const & start, m2::PointD const & finish,
                                   std::shared_ptr<routing::Route> & route);
   // Through the stops in their order, as the phone's route with intermediate points: the start, the stops,
-  // the finish. By car the route leaves the start in the direction the user moves (mercator, zero when not
+  // the finish. NeedMoreMaps when it fails and maps along it are not on the watch (FindMissingMaps). By car the route leaves the start in the direction the user moves (mercator, zero when not
   // known), as the phone's: not back across the road or with a U-turn.
   routing::RouterResultCode Build(routing::VehicleType type, std::vector<m2::PointD> checkpoints,
                                   std::shared_ptr<routing::Route> & route,

@@ -205,6 +205,16 @@ NS_SWIFT_SENDABLE
                              entry:(CLLocationCoordinate2D)entry
                            reverse:(BOOL)reverse
                               type:(MWMWatchRouteType)type NS_SWIFT_NAME(follow(trail:from:entry:reverse:type:));
+/// The maps a route from the start through the stops to the finish needs that are not on the watch, as the
+/// phone's router tells them: map ids, empty when all are there.
+- (NSArray<NSString *> *)missingMapsFrom:(CLLocationCoordinate2D)start
+                                     via:(NSArray<CLLocation *> *)stops
+                                      to:(CLLocationCoordinate2D)finish NS_SWIFT_NAME(missingMaps(from:via:to:));
+/// The maps under a track (interleaved latitude and longitude floats) that are not on the watch, in its order.
+- (NSArray<NSString *> *)missingMapsAlongLatLons:(NSData *)latLons NS_SWIFT_NAME(missingMaps(alongLatLons:));
+/// The maps under the kept route and its approach that are not on the watch, in the order they are reached:
+/// a track or a trail may leave them.
+@property(nonatomic, readonly) NSArray<NSString *> * missingMapsAlongRoute;
 /// The approach to the kept route's start from the user (over 60 m, by the map for its way of travel): kept for
 /// guidance before the route, after leaving the last one or when starting from a start chosen on the map.
 /// None nearer: the route starts at the user.

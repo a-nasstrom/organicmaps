@@ -141,6 +141,24 @@ final class Navigator: ObservableObject {
   /// The localization key of the last failure.
   @Published var errorKey: String?
 
+  /// Maps the route needs that are not on the watch: those without which it could not be built, or those a
+  /// track or a trail crosses. Taken off as they arrive; then the route is built again by itself.
+  struct MissingMaps: Equatable {
+    var ids: [String]
+    /// The route could not be built: the screen of the maps shows instead of the route.
+    var blocksRoute: Bool
+  }
+
+  @Published private(set) var missingMaps: MissingMaps?
+  /// The last route asked for, built again when its missing maps arrive.
+  private var retryBuild: (() -> Void)?
+
+  /// The maps' screen is closed without them: the route is not built again.
+  func dismissMissingMaps() {
+    missingMaps = nil
+    retryBuild = nil
+  }
+
   private let queue = DispatchQueue(label: "app.organicmaps.watch.route", qos: .userInitiated)
   /// Keeps the guidance running with the screen off.
   let workout = WorkoutSession()
@@ -183,6 +201,17 @@ final class Navigator: ObservableObject {
     self.router = router
     let countries = map.countryIds
     queue.async { router.setCountries(countries) }
+    guard var missing = missingMaps else { return }
+    missing.ids.removeAll { countries.contains($0) }
+    guard missing.ids.isEmpty else {
+      missingMaps = missing
+      return
+    }
+    missingMaps = nil
+    // Built again once they are all there: after the router has them (its queue is serial).
+    if missing.blocksRoute ? phase == .idle : phase == .preview {
+      retryBuild?()
+    }
   }
 
   /// A route to the destination through the stops. While navigating, the new route is followed at once.
@@ -194,7 +223,10 @@ final class Navigator: ObservableObject {
     let points = stops.map { CLLocation(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) }
     // From a start chosen on the map, the way there from the user is the approach.
     let user = startPoint != nil && phase != .navigating ? lastLocation?.coordinate : nil
-    build(destination, isTrack: false, from: location) { router, start in
+    retryBuild = { [weak self] in self?.build(to: destination, from: location, stops: stops) }
+    build(destination, isTrack: false, from: location, missing: { router, start in
+      router.missingMaps(from: start, via: points, to: destination.coordinate)
+    }) { router, start in
       let result = router.buildRoute(from: start, via: points, to: destination.coordinate, type: destination.type)
       if result == .success, let user {
         _ = router.buildApproach(from: user)
@@ -370,7 +402,10 @@ final class Navigator: ObservableObject {
     guard let last = parts.last?.latLons.last else { return }
     let destination = Destination(name: name, coordinate: CLLocationCoordinate2D(latitude: last.0, longitude: last.1),
                                   type: type)
-    build(destination, isTrack: true, from: location) { router, start in
+    retryBuild = { [weak self] in self?.follow(track: parts, name: name, type: type, from: location) }
+    build(destination, isTrack: true, from: location, missing: { router, _ in
+      router.missingMaps(alongLatLons: latLons)
+    }) { router, start in
       router.followTrack(latLons: latLons, from: start, type: type)
     }
   }
@@ -384,6 +419,9 @@ final class Navigator: ObservableObject {
     let destination = Destination(name: trail.name, coordinate: kCLLocationCoordinate2DInvalid, type: type)
     lastTrail = (trail, entry, reverse)
     lastTrack = nil
+    retryBuild = { [weak self] in
+      self?.follow(trail: trail, type: type, from: location, entry: entry, reverse: reverse)
+    }
     build(destination, isTrack: true, from: location) { router, start in
       router.follow(trail: trail, from: start, entry: entry ?? kCLLocationCoordinate2DInvalid, reverse: reverse,
                     type: type)
@@ -418,7 +456,9 @@ final class Navigator: ObservableObject {
            reverse: !lastTrail.reverse)
   }
 
+  /// `missing` tells the maps the route needs when it cannot be built without them.
   private func build(_ destination: Destination, isTrack: Bool, from location: CLLocation?,
+                     missing: (@Sendable (WatchRouter, CLLocationCoordinate2D) -> [String])? = nil,
                      _ body: @escaping @Sendable (WatchRouter, CLLocationCoordinate2D) -> WatchRouteResult) {
     guard let router else { return }
     guard let location else {
@@ -426,19 +466,26 @@ final class Navigator: ObservableObject {
       return
     }
     dropRoute()
+    missingMaps = nil
     self.destination = destination
     isFollowingTrack = isTrack
     phase = .building
     let start = location.coordinate
     queue.async {
       let result = body(router, start)
+      // Before the start, as the phone asks for the maps along a route: those it needs, or those a track leaves.
+      let missingIds = switch result {
+      case .success: router.missingMapsAlongRoute
+      case .needMoreMaps: missing?(router, start) ?? []
+      default: [String]()
+      }
       let route = Route(latLons: router.routeLatLons, distance: router.routeDistanceMeters,
                         time: router.routeTimeSeconds, elevation: router.routeElevation,
                         composition: router.routeComposition, approachLatLons: router.approachLatLons,
                         approachDistance: router.approachDistanceMeters, approachTime: router.approachTimeSeconds)
       DispatchQueue.main.async {
         guard self.destination == destination, self.phase == .building else { return }
-        self.didBuild(result, route: route)
+        self.didBuild(result, route: route, missing: missingIds)
       }
     }
   }
@@ -518,6 +565,8 @@ final class Navigator: ObservableObject {
     // The guidance goes from the user: to a start chosen on the map by the approach.
     startPoint = nil
     phase = .navigating
+    // The maps a track leaves are not asked for on the way.
+    dismissMissingMaps()
     isOnApproach = approach != nil
     // A route taken during a workout goes on with it. With an approach, the workout begins at the route's start
     // unless the user takes the approach in.
@@ -663,6 +712,7 @@ final class Navigator: ObservableObject {
   /// Drops the route and its start; a workout goes on until it stops.
   func cancel() {
     dropRoute()
+    dismissMissingMaps()
     startPoint = nil
     waitingDestination = nil
     isAppending = false
@@ -736,9 +786,11 @@ final class Navigator: ObservableObject {
     var approachTime = 0.0
   }
 
-  private func didBuild(_ result: WatchRouteResult, route: Route) {
+  private func didBuild(_ result: WatchRouteResult, route: Route, missing: [String]) {
     guard result == .success, let latLons = route.latLons else {
-      if result != .cancelled {
+      if result == .needMoreMaps, !missing.isEmpty {
+        missingMaps = MissingMaps(ids: missing, blocksRoute: true)
+      } else if result != .cancelled {
         errorKey = Self.errorKey(result)
         logger.warning("No route: \(result.rawValue)")
       }
@@ -747,6 +799,7 @@ final class Navigator: ObservableObject {
       startsWhenBuilt = false
       return
     }
+    missingMaps = missing.isEmpty ? nil : MissingMaps(ids: missing, blocksRoute: false)
     let polyline = WatchPolyline(coordinates: latLons)
     if let last = polyline.latLons.last {
       destination?.coordinate = CLLocationCoordinate2D(latitude: last.0, longitude: last.1)

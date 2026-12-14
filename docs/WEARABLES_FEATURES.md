@@ -529,28 +529,48 @@ History: after the smooth movement; replaces the dimmed map without labels of th
 
 ## Ready to go
 
-What the user sees: where the maps on the watch end: zoomed out (below zoom 10) their area tinted blue with
-its outer edge; zoomed in, a thin blue dashed line where they end (beyond it only the coarse world map).
-The borders between two downloaded maps are not drawn.
+What the user sees:
+- Where the maps on the watch end: zoomed out (below zoom 10) their area tinted blue with its outer edge;
+  zoomed in, a thin blue dashed line where they end (beyond it only the coarse world map). The borders
+  between two downloaded maps are not drawn.
+- A route that needs maps not on the watch: instead of an error, "Maps needed" with the phone's text, each
+  map with its size and progress, "Download All", and "The route is built once they are on the watch": it
+  is built again by itself when the last one arrives. Closing the screen drops it.
+- A track or a trail leaving the maps: in the route overview, "No maps on the watch for part of the way"
+  with the same rows; when they arrive the route is built again (better along the roads there).
 
 Rules:
+- The maps a route needs are the phone's: `routing::AbsentRegionsFinder` (the regions of the points, and
+  those the world map's graph of roads across borders goes through), so a route by the A10 from Klagenfurt
+  to Salzburg needs Carinthia and Salzburg, not Styria the straight line crosses. As the phone's
+  `AsyncRouter`, missing maps override the router's failure (an end on a map not there is "not found").
+- A track's maps are those under it, looked up every 200 m at least (our choice); a trail's from the route
+  built along it.
 - The edge is the regions' borders without those two of them share: neighbour maps' borders in
   packed_polygons.bin have the same points (Carinthia shares 78 edges with Salzburg, 37 with Styria-Graz),
   so a shared border is dropped exactly, whichever way the rings run.
 - Zoomed in the edge is 1 point wide, dashed 4/3 points (our choice: not a road or the route).
 
-Core: `GetRegionsOutline`, `UserLayer::SetRegions` and `Project` (`user_layer.*`).
+Core: `GetRegionsOutline`, `UserLayer::SetRegions` and `Project` (`user_layer.*`);
+`RouteBuilder::FindMissingMaps`, `FindMissingMapsAlong`, `Build` returning NeedMoreMaps (`route_builder.*`).
 
 watchOS: `MapModel.setRegions` with the borders of the maps on the watch (`MapDownloader.borders`);
-`WatchCanvas` fills an area without stroking it when it has no outline.
+`WatchCanvas` fills an area without stroking it when it has no outline; `MWMWatchRouter.missingMaps(from:via:to:)`,
+`missingMaps(alongLatLons:)`, `missingMapsAlongRoute`; `Navigator.missingMaps`, `retryBuild`,
+`dismissMissingMaps`, `mapsDidChange`; `MissingMapsScreen`, `MissingMapsSection`, `MapDownloadRow`, the
+overview's section; strings `watch_maps_needed`, `watch_route_after_download`, `watch_maps_missing_along`.
 
-Wear OS: the same user layer.
+Wear OS: the same user layer and route builder; the same screens.
 
 Tests: `UserLayer_Regions`, `UserLayer_RegionsOutline` (a ring alone, neighbours either way round),
-`UserLayer_RegionsOutlineRealBorders` (Carinthia and Salzburg from the catalog).
+`UserLayer_RegionsOutlineRealBorders` (Carinthia and Salzburg from the catalog); `RouteBuilder_MissingMaps`
+(by the roads, with the map of Carinthia a route into Salzburg is NeedMoreMaps), `RouteBuilder_MissingMapsAlong`
+(the order along a line, dense points).
 
 Regression checks: at the Italian border of Carinthia (46.5265, 13.6990), zoom 11: the dashed edge where the
-detailed map ends; zoom 8: the area tinted, its edge solid, no border between two downloaded maps.
+detailed map ends; zoom 8: the area tinted, its edge solid, no border between two downloaded maps. With only
+Carinthia, a pin in Slovenia (46.2385, 13.6770), route: "Maps needed" with Slovenia West and its size;
+downloading it builds the route (not checked in the simulator: a 118 MB download).
 
 History: step 3 of the plan.
 

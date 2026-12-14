@@ -258,6 +258,15 @@ struct MapScreen: View {
     .sheet(item: $app.placeDetails) { place in
       PlaceScreen(place: place)
     }
+    // Instead of the route that needs them: the maps to download, the route built when they are there.
+    .sheet(isPresented: Binding(get: { navigator.missingMaps?.blocksRoute == true },
+                                set: {
+                                  if !$0 {
+                                    navigator.dismissMissingMaps()
+                                  }
+                                })) {
+      MissingMapsScreen()
+    }
     .alert(navigator.errorKey.map(L) ?? "", isPresented: isShowingError) {
       Button(L("ok")) {}
     }

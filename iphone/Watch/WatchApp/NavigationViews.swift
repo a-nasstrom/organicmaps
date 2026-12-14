@@ -403,6 +403,96 @@ struct RoutePreview: View {
   }
 }
 
+/// The maps a route needs that are not on the watch, as the phone's dialog to download the maps along a route:
+/// each with its size and progress, all downloaded at once; the route is built again when they are there.
+struct MissingMapsScreen: View {
+  @EnvironmentObject private var navigator: Navigator
+
+  var body: some View {
+    List {
+      Section {
+        Text(L("routing_requires_all_map"))
+          .font(.footnote)
+          .listRowBackground(Color.clear)
+      }
+      if let ids = navigator.missingMaps?.ids {
+        MissingMapsSection(ids: ids)
+      }
+      Section {
+        Text(L("watch_route_after_download"))
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+          .listRowBackground(Color.clear)
+      }
+    }
+    .navigationTitle(L("watch_maps_needed"))
+  }
+}
+
+/// Rows of maps to download with a button for all of them.
+struct MissingMapsSection: View {
+  let ids: [String]
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var downloader: MapDownloader
+  @State private var nodes: [WatchCatalogNode]?
+
+  var body: some View {
+    Section {
+      if let nodes {
+        // Those that arrived go: the route is built again once none is left.
+        let shown = nodes.filter { ids.contains($0.nodeId) }
+        ForEach(shown, id: \.nodeId) { node in
+          MapDownloadRow(node: node)
+        }
+        if shown.contains(where: { downloader.states[$0.nodeId] == nil || downloader.states[$0.nodeId] == .failed }) {
+          Button {
+            shown.forEach(app.download)
+          } label: {
+            MarqueeLabel(L("downloader_download_all_button"), systemImage: "arrow.down.circle.fill")
+          }
+          .tint(.green)
+        }
+      } else {
+        // A section's own modifiers are not run: the loading is the row's.
+        ProgressView()
+          .task {
+            var found = [WatchCatalogNode]()
+            for id in ids {
+              if let node = await downloader.map(id: id) {
+                found.append(node)
+              }
+            }
+            nodes = found
+          }
+      }
+    }
+  }
+}
+
+/// A map: its name and size, its progress while it downloads.
+struct MapDownloadRow: View {
+  let node: WatchCatalogNode
+  @EnvironmentObject private var downloader: MapDownloader
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      MarqueeText(text: node.name)
+      switch downloader.states[node.nodeId] {
+      case .downloading(let progress):
+        ProgressView(value: progress)
+          .tint(.green)
+      case .checking:
+        ProgressView(value: 1)
+          .tint(.green)
+      default:
+        Text(node.sizeBytes.formatted(.byteCount(style: .file)))
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+      }
+    }
+  }
+}
+
 /// The route before the start, as the phone's route planning: the way of travel, time, length and heights,
 /// the points from the start through the stops to the finish, and the start of the guidance.
 struct RouteOverviewScreen: View {
@@ -432,6 +522,18 @@ struct RouteOverviewScreen: View {
             }
           }
         }
+      }
+      // A track or a trail leaving the maps on the watch: before the start, which maps, to download them.
+      if navigator.phase == .preview, let missing = navigator.missingMaps, !missing.blocksRoute {
+        Section {
+          Label {
+            MarqueeText(text: L("watch_maps_missing_along"))
+          } icon: {
+            Image(systemName: "exclamationmark.triangle.fill")
+              .foregroundStyle(.orange)
+          }
+        }
+        MissingMapsSection(ids: missing.ids)
       }
       // Under the time and the length, as the phone's button under its route planning: named, so it is not
       // taken for a mark, and over none of the list.

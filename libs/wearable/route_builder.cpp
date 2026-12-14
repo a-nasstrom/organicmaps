@@ -434,6 +434,7 @@ RouterResultCode RouteBuilder::Build(VehicleType type, std::vector<m2::PointD> c
   m_delegate.Reset();
   m_delegate.SetTimeout(kBuildTimeoutSeconds);
   RoutesResult result("watch", 0 /* routesId */);
+  std::vector<m2::PointD> const points = checkpoints;
   RouterResultCode const code = CheckTimeout(
       m_router->CalculateRoute(Checkpoints(std::move(checkpoints)),
                                GetRoutingSettings(type).m_useDirectionForRouteBuilding ? direction : m2::PointD::Zero(),
@@ -442,6 +443,10 @@ RouterResultCode RouteBuilder::Build(VehicleType type, std::vector<m2::PointD> c
   if (code != RouterResultCode::NoError || !result.IsValid())
   {
     LOG(LINFO, ("No route", code));
+    // As the phone's AsyncRouter: maps missing along the way tell more than the router's failure (its points
+    // are not found on a map that is not there).
+    if (code != RouterResultCode::Cancelled && !FindMissingMaps(points).empty())
+      return RouterResultCode::NeedMoreMaps;
     return code == RouterResultCode::NoError ? RouterResultCode::RouteNotFound : code;
   }
   route = std::make_shared<Route>(result.GetActive());
