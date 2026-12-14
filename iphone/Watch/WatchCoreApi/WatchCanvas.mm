@@ -334,8 +334,16 @@ void DrawUserFrame(CGContextRef context, wearable::UserFrame const & frame)
     CGContextEOFillPath(context);
     CGContextAddPath(context, path);
     CGPathRelease(path);
-    SetLineStyle(context, area.m_outline);
-    CGContextStrokePath(context);
+    // An area without an outline: its path is not stroked.
+    if (area.m_outline.m_width > 0)
+    {
+      SetLineStyle(context, area.m_outline);
+      CGContextStrokePath(context);
+    }
+    else
+    {
+      CGContextBeginPath(context);
+    }
   }
   for (auto const & line : frame.m_lines)
     DrawPolyline(context, line.m_points, line.m_style);

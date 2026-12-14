@@ -79,6 +79,11 @@ struct UserFrame
   std::vector<cpu_render::Overlay> m_labels;
 };
 
+// The edge of the maps on the watch: the borders of their regions without those two of them share, as
+// polylines. Neighbour maps' borders have the same points (packed_polygons.bin), so a shared border is
+// dropped exactly.
+std::vector<std::vector<m2::PointD>> GetRegionsOutline(std::vector<std::vector<m2::PointD>> const & rings);
+
 // What the user put on the map: tracks and bookmarks from the phone and the route.
 class UserLayer
 {
@@ -101,9 +106,9 @@ public:
   // The approach to the route's start (Guidance), drawn apart from the route: dashed in its own color, not
   // to be taken for the route. An empty polyline clears it.
   void SetApproach(std::vector<m2::PointD> && polyline) { m_approach = std::move(polyline); }
-  // The regions of the maps on the watch, as rings: shown zoomed out, below the zoom of the country maps,
-  // to see where the maps are.
-  void SetRegions(std::vector<std::vector<m2::PointD>> && rings) { m_regions = std::move(rings); }
+  // The regions of the maps on the watch, as rings: filled zoomed out, below the zoom of the country maps, to
+  // see where the maps are; their outer edge dashed at every zoom, to see where they end.
+  void SetRegions(std::vector<std::vector<m2::PointD>> && rings);
   std::vector<m2::PointD> const & GetRoute() const { return m_route; }
   // Bounds of the route, or of tracks and bookmarks when there is no route; empty when both are empty.
   m2::RectD GetBounds() const;
@@ -128,5 +133,6 @@ private:
   std::vector<m2::PointD> m_route;
   std::vector<m2::PointD> m_approach;
   std::vector<std::vector<m2::PointD>> m_regions;
+  std::vector<std::vector<m2::PointD>> m_regionsOutline;
 };
 }  // namespace wearable

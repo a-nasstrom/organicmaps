@@ -111,6 +111,15 @@ public:
   // heights (MakeElevationProfile); empty for tracks and the ruler.
   std::vector<bool> GetBridgesAndTunnels(routing::Route const & route) const;
 
+  // The maps a route through the points needs that are not on the watch, as the phone's router tells them
+  // (routing::AbsentRegionsFinder: the regions of the points and those the route between them crosses, by
+  // the world map's graph of the roads across borders). Empty when all are there.
+  std::vector<std::string> FindMissingMaps(std::vector<m2::PointD> const & checkpoints);
+  // The maps under a line (a track or a trail) that are not on the watch, in the order the line reaches
+  // them; its points every 200 m at least are looked up (our choice: a track's points are dense, a region
+  // narrower than that is not missed by the way on it).
+  std::vector<std::string> FindMissingMapsAlong(std::vector<m2::PointD> const & line);
+
   // Stops a build running on another thread; it returns Cancelled.
   void Cancel() { m_delegate.Cancel(); }
 
@@ -118,6 +127,7 @@ private:
   void LoadCountries();
 
   std::unique_ptr<routing::IndexRouter> MakeRouter(routing::VehicleType type);
+  bool HasMap(std::string const & countryId) const;
 
   DataSource & m_dataSource;
   std::vector<std::string> m_countries;
@@ -127,6 +137,8 @@ private:
   std::unique_ptr<routing::IndexRouter> m_router;
   // The maps of m_router, by its numbers of them in the route's segments.
   std::shared_ptr<routing::NumMwmIds> m_numMwmIds;
+  // All the maps of the countries tree, for the world map's graph across borders.
+  std::shared_ptr<routing::NumMwmIds> m_allMwmIds;
   routing::VehicleType m_routerType = routing::VehicleType::Count;
   routing::RouterDelegate m_delegate;
 };

@@ -2,6 +2,7 @@
 
 #include "map/relation_track.hpp"
 
+#include "routing/absent_regions_finder.hpp"
 #include "routing/checkpoints.hpp"
 #include "routing/index_router.hpp"
 #include "routing/routing_settings.hpp"
@@ -119,6 +120,65 @@ std::unique_ptr<IndexRouter> RouteBuilder::MakeRouter(VehicleType type)
   bool const loadAltitudes = type != VehicleType::Car;
   return std::make_unique<IndexRouter>(type, loadAltitudes, parentGetter, countryFileGetter, countryRectGetter,
                                        numMwmIds, MakeNumMwmTree(*numMwmIds, info), *m_traffic, m_dataSource);
+}
+
+bool RouteBuilder::HasMap(std::string const & countryId) const
+{
+  return std::find(m_countries.begin(), m_countries.end(), countryId) != m_countries.end();
+}
+
+std::vector<std::string> RouteBuilder::FindMissingMaps(std::vector<m2::PointD> const & checkpoints)
+{
+  ASSERT_GREATER_OR_EQUAL(checkpoints.size(), 2, ());
+  LoadCountries();
+  if (!m_allMwmIds)
+  {
+    m_allMwmIds = std::make_shared<NumMwmIds>();
+    m_countryTree->GetRoot().ForEachInSubtree([this](storage::CountryTree::Node const & node)
+    {
+      if (node.ChildrenCount() == 0)
+        m_allMwmIds->RegisterFile(platform::CountryFile(node.Value().Name()));
+    });
+  }
+  auto const & info = *m_countryInfo;
+  AbsentRegionsFinder finder([&info](m2::PointD const & p) { return info.GetRegionCountryId(p); },
+                             [this](std::string const & id) { return HasMap(id); }, m_allMwmIds, m_dataSource);
+  m_delegate.Reset();
+  if (finder.GenerateAbsentRegions(Checkpoints(std::vector<m2::PointD>(checkpoints)), m_delegate) ==
+      RouterResultCode::InternalError)
+    return {};
+  auto const absent = finder.GetAbsentRegions();
+  return {absent.begin(), absent.end()};
+}
+
+std::vector<std::string> RouteBuilder::FindMissingMapsAlong(std::vector<m2::PointD> const & line)
+{
+  double constexpr kStepMeters = 200;
+  LoadCountries();
+  std::vector<std::string> missing;
+  auto const check = [&](m2::PointD const & point)
+  {
+    std::string const id = m_countryInfo->GetRegionCountryId(point);
+    if (!id.empty() && !HasMap(id) && std::find(missing.begin(), missing.end(), id) == missing.end())
+      missing.push_back(id);
+  };
+  std::optional<m2::PointD> last;
+  for (size_t i = 0; i < line.size(); ++i)
+  {
+    if (last)
+    {
+      double const length = mercator::DistanceOnEarth(*last, line[i]);
+      // Dense points are skipped; a long leg is looked at each step along it.
+      if (length < kStepMeters && i + 1 < line.size())
+        continue;
+      auto const steps = static_cast<int>(length / kStepMeters);
+      for (int k = 1; k < steps; ++k)
+        check(*last + (line[i] - *last) * (static_cast<double>(k) / steps));
+    }
+    check(line[i]);
+    last = line[i];
+  }
+  return missing;
 }
 
 std::vector<Trail> RouteBuilder::FindTrails(m2::PointD const & center, double radiusMeters, size_t maxCount)

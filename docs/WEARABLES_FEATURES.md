@@ -24,7 +24,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Wrong way](#wrong-way), [Position on the route](#position-on-the-route),
 [Off the route](#off-the-route), [Rerouting](#rerouting), [Approach to the start](#approach-to-the-start), [Tracks and trails](#tracks-and-trails), [Back to start](#back-to-start),
 [Compass button and map orientation](#compass-button-and-map-orientation), [Smooth movement](#smooth-movement),
-[Always On](#always-on),
+[Always On](#always-on), [Ready to go](#ready-to-go),
 [Map marks](#map-marks),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
@@ -526,6 +526,33 @@ centered. On a device: the battery over the same walk with the wrist down, befor
 References: research notes "Always On в навигаторах" (local); [WEARABLES_REFERENCES.md](WEARABLES_REFERENCES.md).
 
 History: after the smooth movement; replaces the dimmed map without labels of the power plan.
+
+## Ready to go
+
+What the user sees: where the maps on the watch end: zoomed out (below zoom 10) their area tinted blue with
+its outer edge; zoomed in, a thin blue dashed line where they end (beyond it only the coarse world map).
+The borders between two downloaded maps are not drawn.
+
+Rules:
+- The edge is the regions' borders without those two of them share: neighbour maps' borders in
+  packed_polygons.bin have the same points (Carinthia shares 78 edges with Salzburg, 37 with Styria-Graz),
+  so a shared border is dropped exactly, whichever way the rings run.
+- Zoomed in the edge is 1 point wide, dashed 4/3 points (our choice: not a road or the route).
+
+Core: `GetRegionsOutline`, `UserLayer::SetRegions` and `Project` (`user_layer.*`).
+
+watchOS: `MapModel.setRegions` with the borders of the maps on the watch (`MapDownloader.borders`);
+`WatchCanvas` fills an area without stroking it when it has no outline.
+
+Wear OS: the same user layer.
+
+Tests: `UserLayer_Regions`, `UserLayer_RegionsOutline` (a ring alone, neighbours either way round),
+`UserLayer_RegionsOutlineRealBorders` (Carinthia and Salzburg from the catalog).
+
+Regression checks: at the Italian border of Carinthia (46.5265, 13.6990), zoom 11: the dashed edge where the
+detailed map ends; zoom 8: the area tinted, its edge solid, no border between two downloaded maps.
+
+History: step 3 of the plan.
 
 ## Map marks
 

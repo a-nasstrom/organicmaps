@@ -288,4 +288,51 @@ UNIT_TEST(MapMatching_RecordedWalkRealMap)
   TEST_LESS(wayDifference, total * 0.2, ());
   TEST_LESS(surfaceDifference, total * 0.2, ());
 }
+// Before a route is built, the maps it needs that are not on the watch, as the phone's router tells them.
+UNIT_TEST(RouteBuilder_MissingMaps)
+{
+  m2::PointD const klagenfurt = mercator::FromLatLon(46.6247, 14.3053);
+  m2::PointD const salzburg = mercator::FromLatLon(47.8095, 13.0550);
+  auto const contains = [](std::vector<std::string> const & ids, std::string const & id)
+  { return std::find(ids.begin(), ids.end(), id) != ids.end(); };
+
+  WearableFramework framework({});
+  RouteBuilder builder(framework.GetDataSource());
+  auto missing = builder.FindMissingMaps({klagenfurt, salzburg});
+  LOG(LINFO, ("Missing between Klagenfurt and Salzburg", missing));
+  TEST(contains(missing, "Austria_Carinthia") && contains(missing, "Austria_Salzburg"), (missing));
+
+  builder.SetCountries({"Austria_Carinthia"});
+  missing = builder.FindMissingMaps({klagenfurt, salzburg});
+  TEST(!contains(missing, "Austria_Carinthia") && contains(missing, "Austria_Salzburg"), (missing));
+
+  // Within the maps there: none.
+  builder.SetCountries({"Austria_Carinthia", "Austria_Salzburg"});
+  TEST(builder.FindMissingMaps({klagenfurt, mercator::FromLatLon(46.61, 13.85)}).empty(), ());
+}
+
+// A track's maps: those under it, in the order the track reaches them.
+UNIT_TEST(RouteBuilder_MissingMapsAlong)
+{
+  std::vector<m2::PointD> const track = {mercator::FromLatLon(46.6247, 14.3053),
+                                         mercator::FromLatLon(47.8095, 13.0550)};
+  WearableFramework framework({});
+  RouteBuilder builder(framework.GetDataSource());
+  auto missing = builder.FindMissingMapsAlong(track);
+  LOG(LINFO, ("Under the line", missing));
+  TEST_GREATER_OR_EQUAL(missing.size(), 2, ());
+  TEST_EQUAL(missing.front(), "Austria_Carinthia", ());
+  TEST_EQUAL(missing.back(), "Austria_Salzburg", ());
+
+  builder.SetCountries({"Austria_Carinthia"});
+  missing = builder.FindMissingMapsAlong(track);
+  TEST(std::find(missing.begin(), missing.end(), "Austria_Carinthia") == missing.end(), (missing));
+  TEST_EQUAL(missing.back(), "Austria_Salzburg", ());
+
+  // Dense points are not each looked up, and nothing is missed: a short track within one map.
+  std::vector<m2::PointD> dense;
+  for (int i = 0; i <= 1000; ++i)
+    dense.push_back(mercator::FromLatLon(46.62 + i * 1e-5, 14.30));
+  TEST(builder.FindMissingMapsAlong(dense).empty(), ());
+}
 }  // namespace route_builder_tests

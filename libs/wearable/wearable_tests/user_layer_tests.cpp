@@ -1,5 +1,6 @@
 #include "testing/testing.hpp"
 
+#include "wearable/maps_catalog.hpp"
 #include "wearable/user_layer.hpp"
 
 namespace user_layer_tests
@@ -168,17 +169,74 @@ UNIT_TEST(UserLayer_Regions)
   // Not part of what the user put on the map.
   TEST(layer.IsEmpty(), ());
 
-  // Zoomed out the regions on the screen are filled with their outline, under the lines.
+  // Zoomed out the regions on the screen are filled, their edge drawn as a line, under the other lines.
   auto const zoomedOut = layer.Project(kScreen, ToScreen, 7);
   TEST_EQUAL(zoomedOut.m_areas.size(), 1, ());
   TEST_EQUAL(zoomedOut.m_areas[0].m_rings.size(), 1, ());
   TEST_EQUAL(zoomedOut.m_areas[0].m_rings[0].size(), 4, ());
-  TEST_GREATER(zoomedOut.m_areas[0].m_outline.m_width, 0, ());
+  TEST_EQUAL(zoomedOut.m_areas[0].m_outline.m_width, 0, ());
   // Translucent, the map shows through.
   TEST_LESS(zoomedOut.m_areas[0].m_fillColor >> 24, 0x80, ());
+  TEST_EQUAL(zoomedOut.m_lines.size(), 1, ());
+  TEST(zoomedOut.m_lines[0].m_style.m_dashes.empty(), ());
 
-  // From the zoom of the country maps, the maps themselves show where they are.
-  TEST(layer.Project(kScreen, ToScreen, 12).m_areas.empty(), ());
+  // From the zoom of the country maps, the maps themselves show; their edge is dashed, to see where they end.
+  auto const zoomedIn = layer.Project(kScreen, ToScreen, 12);
+  TEST(zoomedIn.m_areas.empty(), ());
+  TEST_EQUAL(zoomedIn.m_lines.size(), 1, ());
+  TEST(!zoomedIn.m_lines[0].m_style.m_dashes.empty(), ());
+}
+
+UNIT_TEST(UserLayer_RegionsOutline)
+{
+  // A ring alone: its whole border, closed.
+  auto lines = GetRegionsOutline({{{0, 0}, {10, 0}, {10, 10}, {0, 10}}});
+  TEST_EQUAL(lines.size(), 1, ());
+  TEST_EQUAL(lines[0].size(), 5, ());
+  TEST_EQUAL(lines[0].front(), lines[0].back(), ());
+
+  // Neighbours sharing a border, the other one's ring the other way round: only the outer edge, unbroken.
+  lines = GetRegionsOutline({{{0, 0}, {10, 0}, {10, 10}, {0, 10}}, {{10, 0}, {20, 0}, {20, 10}, {10, 10}}});
+  size_t edges = 0;
+  for (auto const & line : lines)
+  {
+    edges += line.size() - 1;
+    for (size_t i = 0; i + 1 < line.size(); ++i)
+    {
+      bool const isShared = (line[i] == m2::PointD(10, 0) && line[i + 1] == m2::PointD(10, 10)) ||
+                            (line[i] == m2::PointD(10, 10) && line[i + 1] == m2::PointD(10, 0));
+      TEST(!isShared, (line));
+    }
+  }
+  TEST_EQUAL(edges, 6, ());
+  TEST_EQUAL(lines.size(), 2, ("One line per ring, each from the shared border around", lines));
+
+  // The same ring direction in both: still shared.
+  lines = GetRegionsOutline({{{0, 0}, {10, 0}, {10, 10}, {0, 10}}, {{10, 10}, {20, 10}, {20, 0}, {10, 0}}});
+  edges = 0;
+  for (auto const & line : lines)
+    edges += line.size() - 1;
+  TEST_EQUAL(edges, 6, ());
+}
+
+// The maps of the watch's catalog: neighbour regions share their border's points.
+UNIT_TEST(UserLayer_RegionsOutlineRealBorders)
+{
+  MapsCatalog catalog("en");
+  auto carinthia = catalog.GetBorders("Austria_Carinthia");
+  auto const salzburg = catalog.GetBorders("Austria_Salzburg");
+  TEST(!carinthia.empty() && !salzburg.empty(), ());
+  size_t all = 0;
+  for (auto const & ring : carinthia)
+    all += ring.size();
+  for (auto const & ring : salzburg)
+    all += ring.size();
+  carinthia.insert(carinthia.end(), salzburg.begin(), salzburg.end());
+  size_t outline = 0;
+  for (auto const & line : GetRegionsOutline(carinthia))
+    outline += line.size() - 1;
+  // Some 80 edges of the common border dropped from both.
+  TEST_LESS(outline + 100, all, (outline, all));
 }
 
 UNIT_TEST(UserLayer_NamePlacementAndFont)

@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <limits>
+#include <map>
+#include <utility>
 
 namespace wearable
 {
@@ -52,6 +54,9 @@ double constexpr kRegionsMaxZoom = 10;
 cpu_render::ColorArgb constexpr kRegionFillColor = 0x332F7CF6;
 cpu_render::ColorArgb constexpr kRegionOutlineColor = 0xCC2F7CF6;
 float constexpr kRegionOutlineWidth = 1.5;
+// Zoomed in, the edge of the maps is dashed and thin: plainly not a road or the route (our choice).
+float constexpr kMapsEdgeWidth = 1;
+float constexpr kMapsEdgeDash[] = {4, 3};
 // Points of a projected line closer than this are dropped.
 float constexpr kMinPointDistancePx = 1;
 
@@ -85,6 +90,58 @@ cpu_render::LineStyle MakeLineStyle(cpu_render::ColorArgb color, float width)
   return style;
 }
 }  // namespace
+
+std::vector<std::vector<m2::PointD>> GetRegionsOutline(std::vector<std::vector<m2::PointD>> const & rings)
+{
+  using Edge = std::pair<m2::PointD, m2::PointD>;
+  auto const key = [](m2::PointD const & a, m2::PointD const & b) { return a < b ? Edge(a, b) : Edge(b, a); };
+  std::map<Edge, int> counts;
+  for (auto const & ring : rings)
+    for (size_t i = 0; i < ring.size(); ++i)
+      ++counts[key(ring[i], ring[(i + 1) % ring.size()])];
+
+  std::vector<std::vector<m2::PointD>> lines;
+  for (auto const & ring : rings)
+  {
+    size_t const n = ring.size();
+    if (n < 3)
+      continue;
+    auto const isShared = [&](size_t i) { return counts[key(ring[i], ring[(i + 1) % n])] > 1; };
+    // From after a shared edge, so that a line does not break where the ring closes.
+    size_t start = 0;
+    while (start < n && !isShared(start))
+      ++start;
+    if (start == n)
+    {
+      lines.emplace_back(ring).push_back(ring.front());
+      continue;
+    }
+    std::vector<m2::PointD> line;
+    for (size_t k = 1; k <= n; ++k)
+    {
+      size_t const i = (start + k) % n;
+      if (isShared(i))
+      {
+        if (line.size() >= 2)
+          lines.push_back(std::move(line));
+        line.clear();
+        continue;
+      }
+      if (line.empty())
+        line.push_back(ring[i]);
+      line.push_back(ring[(i + 1) % n]);
+    }
+    if (line.size() >= 2)
+      lines.push_back(std::move(line));
+  }
+  return lines;
+}
+
+void UserLayer::SetRegions(std::vector<std::vector<m2::PointD>> && rings)
+{
+  m_regionsOutline = GetRegionsOutline(rings);
+  m_regions = std::move(rings);
+}
 
 void UserLayer::SetTracksAndBookmarks(std::vector<UserLine> && tracks, std::vector<UserMark> && bookmarks)
 {
@@ -172,7 +229,8 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
     m2::RectD const screenRect(screen.minX(), screen.minY(), screen.maxX(), screen.maxY());
     auto & area = frame.m_areas.emplace_back();
     area.m_fillColor = kRegionFillColor;
-    area.m_outline = MakeLineStyle(kRegionOutlineColor, kRegionOutlineWidth * vs);
+    // The borders between the maps are not drawn: only the outer edge below.
+    area.m_outline = MakeLineStyle(0, 0);
     for (auto const & region : m_regions)
     {
       std::vector<m2::PointF> ring;
@@ -190,6 +248,16 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
     }
     if (area.m_rings.empty())
       frame.m_areas.clear();
+  }
+  if (!m_regionsOutline.empty())
+  {
+    bool const zoomedOut = zoom < kRegionsMaxZoom;
+    auto style = MakeLineStyle(kRegionOutlineColor, (zoomedOut ? kRegionOutlineWidth : kMapsEdgeWidth) * vs);
+    if (!zoomedOut)
+      for (float const dash : kMapsEdgeDash)
+        style.m_dashes.push_back(dash * vs);
+    for (auto const & line : m_regionsOutline)
+      AddLine(line, style, clipRect, toScreen, frame);
   }
   // The selected tracks over the others.
   for (bool const selected : {false, true})
