@@ -437,6 +437,15 @@
 /* Apple Watch app: the short note before the system asks for Motion and Fitness access: what it is for and what comes next. */
 "watch_motion_access_text" = "Гадзіннік заўважае, калі вы адпачываеце, і прыпыняе дакладны GPS, каб берагчы зарад. Далей спытае гадзіннік.";
 
+/* Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording on foot. */
+"watch_workout_walk" = "Хада";
+
+/* Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording by car. */
+"watch_workout_drive" = "Аўтамабіль";
+
+/* Apple Watch app: what the Action button of Apple Watch Ultra does during a workout: saves the current position to My Places. */
+"watch_mark_place" = "Адзначыць месца";
+
 /* Apple Watch app: a switch in the route overview: whether the workout is measured from the user's start, the way to the route's start included. */
 "watch_approach_in_workout" = "Падыход у трэніроўцы";
 
