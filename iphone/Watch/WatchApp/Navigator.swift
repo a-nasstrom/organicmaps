@@ -821,7 +821,7 @@ final class Navigator: ObservableObject {
 
   private func didUpdate(_ state: WatchNavigationState, location: CLLocation) {
     if state.finished {
-      WKInterfaceDevice.current().play(.success)
+      WKInterfaceDevice.current().play(Tap.arrival)
       arrival = summary(reached: true)
       endActivity()
       cancel()
@@ -829,7 +829,7 @@ final class Navigator: ObservableObject {
     }
     if state.stopReached, !stops.isEmpty {
       stops.removeFirst()
-      WKInterfaceDevice.current().play(.success)
+      WKInterfaceDevice.current().play(Tap.arrival)
       isStopReached = true
       stopReachedTask?.cancel()
       stopReachedTask = Task { [weak self] in
@@ -916,6 +916,19 @@ final class Navigator: ObservableObject {
     UserDefaults.standard.object(forKey: turnHapticsKey) as? Bool ?? true
   }
 
+  /// The taps on the wrist, the same in the guidance and in the settings' legend of them.
+  enum Tap {
+    static let approaching = WKHapticType.click
+    static let left = WKHapticType.navigationLeftTurn
+    static let right = WKHapticType.navigationRightTurn
+    static let otherTurn = WKHapticType.navigationGenericManeuver
+    static let turnAround = WKHapticType.retry
+    static let routeStart = WKHapticType.start
+    static let offRoute = WKHapticType.failure
+    static let backOnRoute = WKHapticType.directionUp
+    static let arrival = WKHapticType.success
+  }
+
   /// Taps on the wrist before a turn, as the phone speaks: a light one some hundreds of meters before, the
   /// one of the turn's side at the turn.
   private func playNotice(_ notice: WatchTurnNotice, turn: WatchTurn) {
@@ -923,21 +936,21 @@ final class Navigator: ObservableObject {
     let device = WKInterfaceDevice.current()
     switch notice {
     case .approaching:
-      device.play(.click)
+      device.play(Tap.approaching)
     case .turn:
       switch turn {
-      case .left, .sharpLeft, .slightLeft, .uTurnLeft, .exitHighwayLeft: device.play(.navigationLeftTurn)
-      case .right, .sharpRight, .slightRight, .uTurnRight, .exitHighwayRight: device.play(.navigationRightTurn)
-      default: device.play(.navigationGenericManeuver)
+      case .left, .sharpLeft, .slightLeft, .uTurnLeft, .exitHighwayLeft: device.play(Tap.left)
+      case .right, .sharpRight, .slightRight, .uTurnRight, .exitHighwayRight: device.play(Tap.right)
+      default: device.play(Tap.otherTurn)
       }
     case .turnAround:
-      device.play(.retry)
+      device.play(Tap.turnAround)
     case .routeStart:
-      device.play(.start)
+      device.play(Tap.routeStart)
     case .offRoute:
-      device.play(.failure)
+      device.play(Tap.offRoute)
     case .backOnRoute:
-      device.play(.directionUp)
+      device.play(Tap.backOnRoute)
     case .none:
       break
     @unknown default:

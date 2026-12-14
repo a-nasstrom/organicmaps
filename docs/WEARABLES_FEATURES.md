@@ -538,6 +538,9 @@ What the user sees:
   is built again by itself when the last one arrives. Closing the screen drops it.
 - A track or a trail leaving the maps: in the route overview, "No maps on the watch for part of the way"
   with the same rows; when they arrive the route is built again (better along the roads there).
+- Settings → "What the taps mean" under "Taps before turns": each tap of the navigation with its meaning
+  (a turn ahead, left, right, straight on or a roundabout, turn around, off the route, back on the route,
+  route start, stop or finish reached); a tap on a row plays it, to learn them before the way.
 
 Rules:
 - The maps a route needs are the phone's: `routing::AbsentRegionsFinder` (the regions of the points, and
@@ -558,7 +561,9 @@ watchOS: `MapModel.setRegions` with the borders of the maps on the watch (`MapDo
 `WatchCanvas` fills an area without stroking it when it has no outline; `MWMWatchRouter.missingMaps(from:via:to:)`,
 `missingMaps(alongLatLons:)`, `missingMapsAlongRoute`; `Navigator.missingMaps`, `retryBuild`,
 `dismissMissingMaps`, `mapsDidChange`; `MissingMapsScreen`, `MissingMapsSection`, `MapDownloadRow`, the
-overview's section; strings `watch_maps_needed`, `watch_route_after_download`, `watch_maps_missing_along`.
+overview's section; strings `watch_maps_needed`, `watch_route_after_download`, `watch_maps_missing_along`;
+`Navigator.Tap` (the haptic of each notice, one source for the guidance and the legend), `TapsLegendScreen`
+(`SettingsScreen.swift`), strings `watch_taps_legend`, `watch_taps_legend_hint`, `watch_tap_*`.
 
 Wear OS: the same user layer and route builder; the same screens.
 
@@ -570,7 +575,8 @@ Tests: `UserLayer_Regions`, `UserLayer_RegionsOutline` (a ring alone, neighbours
 Regression checks: at the Italian border of Carinthia (46.5265, 13.6990), zoom 11: the dashed edge where the
 detailed map ends; zoom 8: the area tinted, its edge solid, no border between two downloaded maps. With only
 Carinthia, a pin in Slovenia (46.2385, 13.6770), route: "Maps needed" with Slovenia West and its size;
-downloading it builds the route (not checked in the simulator: a 118 MB download).
+"Download All" downloads it and the route (113 km by Villach) is built by itself (checked in the simulator).
+Settings → "What the taps mean": nine rows, a tap plays each (felt on a device only).
 
 History: step 3 of the plan.
 

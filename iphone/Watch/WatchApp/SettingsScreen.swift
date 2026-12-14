@@ -62,6 +62,11 @@ struct SettingsScreen: View {
       Section(L("prefs_group_route")) {
         Toggle(L("pref_map_auto_zoom"), isOn: $model.autoZoom)
         Toggle(L("watch_turn_haptics"), isOn: $turnHaptics)
+        NavigationLink {
+          TapsLegendScreen()
+        } label: {
+          MarqueeText(text: L("watch_taps_legend"))
+        }
         Toggle(L("watch_stop_confirmation"), isOn: $stopConfirmation)
         NavigationLink(value: Screen.routeOptions) {
           MarqueeText(text: L("driving_options_title"))
@@ -167,5 +172,45 @@ struct RouteOptionsScreen: View {
   private func preference(_ get: @escaping (WatchRouteType) -> Bool, _ set: @escaping (Bool, WatchRouteType) -> Void,
                           _ type: WatchRouteType) -> Binding<Bool> {
     Binding(get: { _ = changes; return get(type) }, set: { set($0, type); changes += 1 })
+  }
+}
+
+/// What each tap on the wrist during navigation means, as a legend: a tap on a row plays it, to learn them
+/// before the way.
+private struct TapsLegendScreen: View {
+  private typealias Tap = Navigator.Tap
+
+  private static let taps: [(key: String, image: String, color: Color, haptic: WKHapticType)] = [
+    ("watch_tap_approaching", "bell.fill", .white, Tap.approaching),
+    ("watch_tap_left", "arrow.turn.up.left", .white, Tap.left),
+    ("watch_tap_right", "arrow.turn.up.right", .white, Tap.right),
+    ("watch_tap_other_turn", "arrow.up", .white, Tap.otherTurn),
+    ("watch_turn_around", "arrow.uturn.backward", .orange, Tap.turnAround),
+    ("watch_off_route", "exclamationmark.triangle.fill", .red, Tap.offRoute),
+    ("watch_tap_back_on_route", "checkmark.circle.fill", .green, Tap.backOnRoute),
+    ("watch_route_start", "flag.fill", .green, Tap.routeStart),
+    ("watch_tap_arrival", "flag.checkered", .green, Tap.arrival),
+  ]
+
+  var body: some View {
+    List {
+      Section {
+        ForEach(Self.taps, id: \.key) { tap in
+          Button {
+            WKInterfaceDevice.current().play(tap.haptic)
+          } label: {
+            Label {
+              MarqueeText(text: L(tap.key))
+            } icon: {
+              Image(systemName: tap.image)
+                .foregroundStyle(tap.color)
+            }
+          }
+        }
+      } footer: {
+        Text(L("watch_taps_legend_hint"))
+      }
+    }
+    .navigationTitle(L("watch_taps_legend"))
   }
 }

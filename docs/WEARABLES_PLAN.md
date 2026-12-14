@@ -214,5 +214,6 @@ gets its formula's source before it is built, and our own choices are marked.
 | 2 | done: off the route for sure (10 s, moved, accuracy gate, hysteresis), alerts with pauses, the point ahead to rejoin with an arrow, the rebuild from it, 20 m for "turn around"; after a study of the navigators' code. Not done: fewer taps at bends of tracks (the phone's `TrackRouter`, shared code) |
 | — | done after step 2: `wearable_gps_simulator`, drifting positions for the watch simulator; the approach to a far start (route from a chosen start, a track, a trail) apart from the route, guided first, the workout from the route's start by default; Health access asked again or where to allow it; the position and the map's turn gliding on a bright screen |
 | — | done after step 2: frames moved by the compositor (8 frames instead of 110 on a walk), the gliding return to the position, the compass's beam at a standing dot, Always On without the map (the next turn and the minutes left, drawn each second near a turn, else every 10 s) |
-| 3–17 | planned |
+| 3 | in progress: the edge of the maps on the watch at every zoom, the maps a route needs with Download All and the route built when they arrive, the maps a track leaves in the overview, the legend of the taps |
+| 4–17 | planned |
 | 18 | later: workout analysis, after the whole plan |
