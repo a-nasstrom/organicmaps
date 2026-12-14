@@ -140,6 +140,8 @@ final class Navigator: ObservableObject {
   private var startDistance = 0.0
   /// For the summary's charts.
   private var recorder = WorkoutRecorder()
+  /// The positions that make the workout's way.
+  private var workoutRoute: WatchWorkoutRoute?
   /// A route back to the start goes at once, without its preview.
   private var startsWhenBuilt = false
   private let logger = Logger(subsystem: "app.organicmaps.watch", category: "route")
@@ -521,6 +523,7 @@ final class Navigator: ObservableObject {
     activity = Activity(start: startDate, type: type, startCoordinate: lastLocation?.coordinate)
     startDistance = routeDistance
     traveledMeters = 0
+    workoutRoute = WatchWorkoutRoute(type: type)
     recorder = WorkoutRecorder()
     record(lastLocation, force: true)
     workout.start(for: type)
@@ -662,15 +665,12 @@ final class Navigator: ObservableObject {
   }
 
   func update(_ location: CLLocation) {
-    // Uncertain positions would add their jitter to the distance, and a jump faster than any travel is a
-    // position fixed anew, not a way done.
+    // The way: accurate positions, not jumps faster than the way of travel (WatchWorkoutRoute), for the
+    // distance done and the route saved with the workout.
     let maxAccuracy = 30.0
-    let maxSpeed = 50.0
-    if activity != nil, let lastLocation, location.horizontalAccuracy <= maxAccuracy {
-      let meters = location.distance(from: lastLocation)
-      if meters <= maxSpeed * max(location.timestamp.timeIntervalSince(lastLocation.timestamp), 1) {
-        traveledMeters += meters
-      }
+    if activity != nil, let workoutRoute, workoutRoute.add(location) {
+      traveledMeters = workoutRoute.distanceMeters
+      workout.addRoute(location)
     }
     lastLocation = location
     if activity != nil {

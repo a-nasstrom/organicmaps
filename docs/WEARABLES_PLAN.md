@@ -177,4 +177,5 @@ cellular connection if it can be known reliably. No own live location sharing: i
 | Step | State |
 |---|---|
 | 0 | done: specs of the guidance, stops, wrong way, the position on the route, rerouting, tracks, back to start, the compass, marks, the GPS simulator |
-| 1–17 | planned |
+| 1 | done: `WorkoutRouteFilter`, the route saved with `HKWorkoutRouteBuilder`; checked in the simulator without Health access (the save itself needs Health allowed: on a real watch) |
+| 2–17 | planned |

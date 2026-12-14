@@ -1,3 +1,4 @@
+import CoreLocation
 import HealthKit
 import os
 import SwiftUI
@@ -65,6 +66,10 @@ final class WorkoutSession: NSObject, ObservableObject {
   private let store = HKHealthStore()
   private var session: HKWorkoutSession?
   private var builder: HKLiveWorkoutBuilder?
+  /// The way of the workout, saved with it so that Fitness, Health and the apps reading Health show it.
+  private var routeBuilder: HKWorkoutRouteBuilder?
+  /// Saved: the workout and its route.
+  private static let shareTypes: Set<HKSampleType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute()]
   private let logger = Logger(subsystem: "app.organicmaps.watch", category: "workout")
 
   private static let readTypes: Set<HKObjectType> = [
@@ -95,7 +100,7 @@ final class WorkoutSession: NSObject, ObservableObject {
       metrics = WorkoutMetrics(start: start)
       session.startActivity(with: start)
       // The session alone keeps the app running; the workout is measured only when Health allows it.
-      store.getRequestStatusForAuthorization(toShare: [HKObjectType.workoutType()], read: Self.readTypes) { status, _ in
+      store.getRequestStatusForAuthorization(toShare: Self.shareTypes, read: Self.readTypes) { status, _ in
         Task { @MainActor in
           guard self.session === session else { return }
           if status == .shouldRequest, !self.hasAskedHealth {
@@ -118,7 +123,7 @@ final class WorkoutSession: NSObject, ObservableObject {
     guard let pending = pendingCollection else { return }
     pendingCollection = nil
     guard allow else { return }
-    store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: Self.readTypes) { _, _ in
+    store.requestAuthorization(toShare: Self.shareTypes, read: Self.readTypes) { _, _ in
       Task { @MainActor in
         self.beginCollection(session: pending.session, start: pending.start)
         self.loadProfile()
@@ -136,10 +141,22 @@ final class WorkoutSession: NSObject, ObservableObject {
     builder.dataSource = dataSource
     builder.delegate = self
     self.builder = builder
+    if store.authorizationStatus(for: HKSeriesType.workoutRoute()) == .sharingAuthorized {
+      routeBuilder = HKWorkoutRouteBuilder(healthStore: store, device: nil)
+    }
     isMeasuring = true
     builder.beginCollection(withStart: start) { [logger] _, error in
       if let error {
         logger.warning("Workout collection did not start: \(error.localizedDescription)")
+      }
+    }
+  }
+
+  /// A position of the way (one kept by WatchWorkoutRoute), for the route saved with the workout.
+  func addRoute(_ location: CLLocation) {
+    routeBuilder?.insertRouteData([location]) { [logger] _, error in
+      if let error {
+        logger.warning("Route position not added: \(error.localizedDescription)")
       }
     }
   }
@@ -151,14 +168,22 @@ final class WorkoutSession: NSObject, ObservableObject {
       isAskingHealth = false
     }
     let builder = builder
+    let routeBuilder = routeBuilder
     self.session = nil
     self.builder = nil
+    self.routeBuilder = nil
     isMeasuring = false
     session.end()
     builder?.endCollection(withEnd: Date()) { [logger] _, _ in
-      builder?.finishWorkout { _, error in
+      builder?.finishWorkout { workout, error in
         if let error {
           logger.warning("Workout not saved: \(error.localizedDescription)")
+        }
+        guard let workout, let routeBuilder else { return }
+        routeBuilder.finishRoute(with: workout, metadata: nil) { _, error in
+          if let error {
+            logger.warning("Workout route not saved: \(error.localizedDescription)")
+          }
         }
       }
     }

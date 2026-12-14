@@ -254,6 +254,18 @@ NS_SWIFT_NAME(WatchEnergy)
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
+/// The positions of a workout that make its way (wearable::WorkoutRouteFilter): accurate, in order and not
+/// jumps faster than the way of travel; for the route saved with the workout and the distance done.
+NS_SWIFT_NAME(WatchWorkoutRoute)
+@interface MWMWatchWorkoutRoute : NSObject
+- (instancetype)initWithType:(MWMWatchRouteType)type NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+/// Whether the position is kept for the way.
+- (BOOL)addLocation:(CLLocation *)location NS_SWIFT_NAME(add(_:));
+/// Along the kept positions.
+@property(nonatomic, readonly) double distanceMeters;
+@end
+
 /// A kilometer or a mile of a workout, or the rest of it.
 /// The surfaces and kinds of ways of a route in meters (wearable::RouteComposition), in the order of its
 /// enums: paved good and bad, unpaved good and bad; roads, streets, footways, cycleways, tracks, paths, other.

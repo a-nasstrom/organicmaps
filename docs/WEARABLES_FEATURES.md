@@ -24,7 +24,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Wrong way](#wrong-way), [Position on the route](#position-on-the-route),
 [Rerouting](#rerouting), [Tracks and trails](#tracks-and-trails), [Back to start](#back-to-start),
 [Compass button and map orientation](#compass-button-and-map-orientation), [Map marks](#map-marks),
-[GPS simulator](#gps-simulator).
+[Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
 ## Turn notices
 
@@ -315,6 +315,44 @@ Wear OS: the frame's marks are drawn by the platform canvas the same way.
 Tests: `user_layer_tests.cpp`: `UserLayer_MarkShapes`, `UserLayer_Bookmarks`, `UserLayer_RoutePoints`.
 
 History: d89e94a, 90ab2c8, fd5f02b.
+
+## Workout route
+
+What the user sees: every workout (a navigation or a recording) is saved to Health with its way, so
+Fitness, Health and the apps reading Health (Strava) show it on a map; the distance done is counted
+along the same positions.
+
+Rules:
+- A position is kept when its accuracy is 30 m or better (our choice: less accurate ones add their
+  jitter to the distance and zigzags to the way; Apple's workout route sample keeps up to 50 m), when it
+  is later than the last kept one, and when it is not a jump faster than the way of travel allows: on foot
+  12 m/s, by bike 30 m/s, by car 70 m/s (our choice: above a sprinter, a descent, a highway). Positions
+  closer than 1 s count as 1 s apart.
+- A jump that 3 positions in a row confirm (each reachable from the one before) is where the user is:
+  the way goes on from there, the jump not counted (a wrong first fix, a long tunnel).
+- The distance is along the kept positions; the route saved has the same positions.
+- The workout's activity: on foot hiking, by bike cycling, otherwise other; outdoor.
+- The route is saved only when Health allows sharing workout routes (asked with the workouts, after the
+  app's note); without it the workout is still kept by the app.
+
+Core: `libs/wearable/workout_route.*`: `WorkoutRouteFilter::Add`, `GetDistanceMeters`,
+`GetLastAddedMeters`.
+
+watchOS: `MWMWatchWorkoutRoute` (`MWMWatchRouter.h`); `Navigator.update` (the distance, the positions
+passed on), `WorkoutSession` (`HKWorkoutRouteBuilder.insertRouteData`, `finishRoute(with:)` after
+`finishWorkout`, `HKSeriesType.workoutRoute()` in the shared types).
+
+Wear OS: the same filter through JNI; the route as the exercise route of Health Services / Health
+Connect.
+
+Tests: `workout_route_tests.cpp`: `WorkoutRoute_SteadyWalk`, `WorkoutRoute_InaccurateAndLatePositions`,
+`WorkoutRoute_OutlierDropped`, `WorkoutRoute_ConfirmedJump`, `WorkoutRoute_SpeedByWayOfTravel`,
+`WorkoutRoute_Dropout`, `WorkoutRoute_SimulatedWalk` (1 km with drift and dropouts within 3%).
+
+Regression checks: record a walk of about 140 m (`simctl location start`): the distance about 130–140 m;
+with Health allowed, the workout in the Fitness app of the paired iPhone with its route on the map.
+
+History: step 1 of the plan.
 
 ## GPS simulator
 

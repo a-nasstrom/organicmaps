@@ -10,6 +10,7 @@
 #include "wearable/route_generator.hpp"
 #include "wearable/workout_analysis.hpp"
 #include "wearable/workout_energy.hpp"
+#include "wearable/workout_route.hpp"
 
 #include "routing/position_accumulator.hpp"
 #include "routing/routing_options.hpp"
@@ -627,6 +628,36 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
       initWithState:state
       offRouteCount:_follower->GetOffRouteCount()
          pedestrian:_type != MWMWatchRouteTypeBicycle && _type != MWMWatchRouteTypeCar];
+}
+
+@end
+
+@implementation MWMWatchWorkoutRoute
+{
+  std::optional<wearable::WorkoutRouteFilter> _filter;
+}
+
+- (instancetype)initWithType:(MWMWatchRouteType)type
+{
+  self = [super init];
+  if (self)
+    _filter.emplace(ToTrackVehicle(type));
+  return self;
+}
+
+- (BOOL)addLocation:(CLLocation *)location
+{
+  location::GpsInfo info;
+  info.m_timestamp = location.timestamp.timeIntervalSince1970;
+  info.m_latitude = location.coordinate.latitude;
+  info.m_longitude = location.coordinate.longitude;
+  info.m_horizontalAccuracy = location.horizontalAccuracy;
+  return _filter->Add(info);
+}
+
+- (double)distanceMeters
+{
+  return _filter->GetDistanceMeters();
 }
 
 @end
