@@ -959,7 +959,9 @@ History: step 11 of the plan.
 ## Round trip variants
 
 What the user sees: Menu → Routes → Round trip: the way of travel, the length, the difficulty and the direction
-("Any", or one of eight: North … Northwest, each with its arrow); "Find routes" gives up to 3 loops from the
+("Any", or one of eight: North … Northwest, each with its arrow). The difficulty is a stepper as the length:
+0 "Auto" (any difficulty, the loops by their length alone), then 1 … 5, each step lighting one more bar of a
+rising scale in the grades' colors (green to red), its name in the header on the right in its color; "Find routes" gives up to 3 loops from the
 user back to them, each a row with its shape north up in the color of its grade and the start as a white dot
 (where it goes from the user at a glance), its real length and climbing. A tap opens it as any route.
 
@@ -969,26 +971,35 @@ Rules:
   built up to twice, the radius corrected by the length found (as before).
 - The loop's direction is the real one: from the start to the middle of its way (the points weighted by the
   length around them, not by their number, so a curvy stretch does not pull it).
-- Variants are other ways: a loop going over 40% of its length along the segments of a better one is dropped
-  (our choice; neighbouring directions often meet on the same roads). So fewer than 3 may be offered.
+- Variants are other ways: a loop with over half of its shape within 75 m of a better one's way is dropped
+  (our choices; neighbouring directions often meet on the same roads, or on a street or path alongside, which
+  exact shared segments missed). So fewer than 3 may be offered. Two loops of the same length and climbing
+  may still be offered on flat ground: their radius is fitted to the length; their ways differ.
 - The shape: 40 points evenly along the way.
 
 Core: `route_generator.*`: `LoopRequest::m_bearing`, `LoopRoute::m_bearing`, `m_outline`;
-`LoopGenerator::GetBearings`, `GetBearing`, `GetSharedShare`, `GetOutline`.
+`LoopGenerator::GetBearings`, `GetBearing`, `GetNearShare`, `GetOutline`.
 
 watchOS: `MWMWatchLoop.bearing`, `outline`; `loops(from:type:lengthMeters:grade:bearing:maxCount:progress:)`;
-`LoopScreen` (the direction picker, `LoopOutline`; the length on one line, as "10 km" broke into letters on
-40 mm); strings `watch_loop_direction`, `watch_direction_any`, `watch_direction_n` … `watch_direction_nw`.
+`LoopScreen` (the direction picker, `LoopOutline`, `GradeScale`; the length on one line, as "10 km" broke into
+letters on 40 mm; the grade's name in the header, as the stepper's middle is too narrow on 40 mm; both
+steppers kept within their bounds, as the watch's stepper on a stored value let the grade reach 6); strings
+`watch_loop_direction`, `watch_direction_any`, `watch_direction_n` … `watch_direction_nw`,
+`watch_loop_grade_auto`.
 
 Wear OS: the same core through JNI; the shape drawn on a Canvas.
 
-Tests: `route_generator_tests.cpp`: `LoopGenerator_SharedShare`, `LoopGenerator_Bearing` (a square's direction,
+Tests: `route_generator_tests.cpp`: `LoopGenerator_NearShare` (a street alongside is the same way, 200 m off
+another), `LoopGenerator_Bearing` (a square's direction,
 a curvy side not pulling it, north is 0 not 2π), `LoopGenerator_Bearings`, `LoopGenerator_Outline`;
 `LoopGenerator_RealMap` with `OMIM_LOOP_MAP` (Carinthia): lengths within 25%, no two variants with over 60%
-of the shape within 100 m of each other (found at most 20%), south and east kept within 60° (found at most 45°).
+of the shape within 100 m of each other (found at most 20%), south and east kept within 60° (found at most 45°);
+walking east in Klagenfurt, the variants once taken for one way are another way (at most 22.5% near).
 
-Regression checks: at 46.6257,14.2900, 10 km walking to the South: 3 loops, each shape below its white start
-dot, of other shapes; on 40 mm the length "− 10 km +" on one line and the rows fitting; a row opens the route.
+Regression checks, on 40, 46 and 49 mm: at 46.6257,14.2900, 10 km walking to the South: 3 loops, each shape
+below its white start dot, of other shapes; East: to the right of the dot; the length "− 10 km +" and the
+header "Difficulty … Very hard" on one line; "−" down to "Auto" with grey bars, "+" up to 5 and no further;
+"Auto" finds loops; a row opens the route.
 
 History: step 12 of the plan.
 

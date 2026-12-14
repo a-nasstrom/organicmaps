@@ -10,6 +10,7 @@ struct LoopScreen: View {
   @AppStorage("WatchLoopType") private var type = WatchRouteType.pedestrian
   /// In kilometers or miles, as the units of the settings.
   @AppStorage("WatchLoopLength") private var length = 10
+  /// 0 for any difficulty (by the length alone), else 1 (easy) … 5.
   @AppStorage("WatchLoopGrade") private var grade = 3
   /// An eighth of the compass from the north clockwise, or -1 for any direction.
   @AppStorage("WatchLoopDirection") private var direction = -1
@@ -32,7 +33,7 @@ struct LoopScreen: View {
         .listRowBackground(Color.clear)
       }
       Section(L("length")) {
-        Stepper(value: $length, in: lengthRange, step: type == .bicycle ? 5 : 1) {
+        Stepper(value: clamped($length, lengthRange), in: lengthRange, step: type == .bicycle ? 5 : 1) {
           // The stepper's own font is too large: "10 km" broke into letters on 40 mm.
           Text(WatchDistance(value: Double(length) * unitMeters, unit: .meters).formatted)
             .font(.title3.weight(.semibold))
@@ -41,10 +42,24 @@ struct LoopScreen: View {
             .frame(maxWidth: .infinity)
         }
       }
-      // Its row shows its name and the grade chosen.
-      Picker(marquee: L("elevation_profile_difficulty"), selection: $grade) {
-        ForEach(1 ... 5, id: \.self) { grade in
-          gradeLabel(grade).tag(grade)
+      // As the length: each step lights one more bar of a rising scale; its name in the header, as the
+      // middle of the stepper is too narrow for it on 40 mm.
+      Section {
+        Stepper(value: clamped($grade, 0 ... 5), in: 0 ... 5) {
+          GradeScale(grade: clamped($grade, 0 ... 5).wrappedValue)
+            .frame(maxWidth: .infinity)
+        }
+      } header: {
+        let grade = clamped($grade, 0 ... 5).wrappedValue
+        HStack {
+          Text(L("elevation_profile_difficulty"))
+            .lineLimit(1)
+            .layoutPriority(1)
+          Spacer(minLength: 6)
+          Text(grade == 0 ? L("watch_loop_grade_auto") : L("watch_loop_grade_\(grade)"))
+            .foregroundStyle(grade == 0 ? Color.secondary : ElevationView.slopeColors[grade - 1])
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
         }
       }
       Picker(marquee: L("watch_loop_direction"), selection: $direction) {
@@ -80,6 +95,8 @@ struct LoopScreen: View {
     }
     .navigationTitle(L("watch_loop_title"))
     .onChange(of: type) { length = min(max(length, lengthRange.lowerBound), lengthRange.upperBound) }
+    // A value stored out of bounds by an earlier build.
+    .onAppear { grade = min(max(grade, 0), 5) }
     .onDisappear {
       if progress != nil {
         navigator.cancelLoops()
@@ -103,13 +120,10 @@ struct LoopScreen: View {
     .buttonStyle(.plain)
   }
 
-  private func gradeLabel(_ grade: Int) -> some View {
-    HStack(spacing: 6) {
-      Circle()
-        .fill(ElevationView.slopeColors[grade - 1])
-        .frame(width: 8, height: 8)
-      Text(L("watch_loop_grade_\(grade)"))
-    }
+  /// The watch's stepper on a stored value let a tap past its bound (the grade became 6): kept within it.
+  private func clamped(_ value: Binding<Int>, _ range: ClosedRange<Int>) -> Binding<Int> {
+    Binding(get: { min(max(value.wrappedValue, range.lowerBound), range.upperBound) },
+            set: { value.wrappedValue = min(max($0, range.lowerBound), range.upperBound) })
   }
 
   private static let directionKeys = ["n", "ne", "e", "se", "s", "sw", "w", "nw"]
@@ -144,10 +158,12 @@ struct LoopScreen: View {
     searchStart = start
     loops = nil
     progress = 0
+    let lengthMeters = Double(clamped($length, lengthRange).wrappedValue) * unitMeters
+    let grade = clamped($grade, 0 ... 5).wrappedValue
+    let bearing = direction >= 0 ? Double(direction) * 45 : nil
     Task {
-      let found = await navigator.loops(from: start, type: type, lengthMeters: Double(length) * unitMeters,
-                                        grade: grade,
-                                        bearing: direction >= 0 ? Double(direction) * 45 : nil) { share in
+      let found = await navigator.loops(from: start, type: type, lengthMeters: lengthMeters, grade: grade,
+                                        bearing: bearing) { share in
         DispatchQueue.main.async {
           if progress != nil {
             progress = share
@@ -190,5 +206,22 @@ private struct LoopOutline: View {
       context.fill(Path(ellipseIn: CGRect(x: start.x - 3, y: start.y - 3, width: 6, height: 6)), with: .color(.white))
     }
     .accessibilityHidden(true)
+  }
+}
+
+/// Five bars rising from easy to very hard, lit up to the grade in the grades' colors; none for any difficulty.
+private struct GradeScale: View {
+  let grade: Int
+
+  var body: some View {
+    HStack(alignment: .bottom, spacing: 4) {
+      ForEach(1 ... 5, id: \.self) { bar in
+        RoundedRectangle(cornerRadius: 2)
+          .fill(bar <= grade ? ElevationView.slopeColors[bar - 1] : Color.white.opacity(0.2))
+          .frame(width: 7, height: 6 + CGFloat(bar) * 5)
+      }
+    }
+    .accessibilityElement()
+    .accessibilityLabel(grade == 0 ? L("watch_loop_grade_auto") : L("watch_loop_grade_\(grade)"))
   }
 }

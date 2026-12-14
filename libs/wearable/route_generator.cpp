@@ -7,6 +7,7 @@
 #include "routing/route.hpp"
 
 #include "geometry/mercator.hpp"
+#include "geometry/parametrized_segment.hpp"
 
 #include "base/assert.hpp"
 #include "base/math.hpp"
@@ -40,8 +41,10 @@ SegmentKey GetSegmentKey(m2::PointD const & a, m2::PointD const & b)
 // direction as Garmin's round trips take it.
 size_t constexpr kBearings = 6;
 double constexpr kSideBearing = math::pi * 40 / 180;
-// A loop going this much of its way along a better one is no other choice.
-double constexpr kMaxSharedShare = 0.4;
+// A loop going this much of its way near a better one is no other choice to the user: a street or a path
+// alongside counts as the same way (our choices).
+double constexpr kMaxNearShare = 0.5;
+double constexpr kNearMeters = 75;
 // Points of the loop's shape.
 size_t constexpr kOutlinePoints = 40;
 // Routes built per direction to correct the radius by the length found.
@@ -132,20 +135,25 @@ double LoopGenerator::GetRepeatedShare(std::vector<m2::PointD> const & line)
   return total > 0 ? repeated / total : 0;
 }
 
-double LoopGenerator::GetSharedShare(std::vector<m2::PointD> const & line, std::vector<m2::PointD> const & other)
+double LoopGenerator::GetNearShare(std::vector<m2::PointD> const & outline, std::vector<m2::PointD> const & line,
+                                   double maxMeters)
 {
-  std::set<SegmentKey> others;
-  for (size_t i = 1; i < other.size(); ++i)
-    others.insert(GetSegmentKey(other[i - 1], other[i]));
-  double total = 0, shared = 0;
-  for (size_t i = 1; i < line.size(); ++i)
+  if (outline.empty())
+    return 0;
+  size_t near = 0;
+  for (auto const & point : outline)
   {
-    double const length = mercator::DistanceOnEarth(line[i - 1], line[i]);
-    total += length;
-    if (others.count(GetSegmentKey(line[i - 1], line[i])) != 0)
-      shared += length;
+    for (size_t i = 1; i < line.size(); ++i)
+    {
+      m2::ParametrizedSegment<m2::PointD> const segment(line[i - 1], line[i]);
+      if (mercator::DistanceOnEarth(point, segment.ClosestPointTo(point)) <= maxMeters)
+      {
+        ++near;
+        break;
+      }
+    }
   }
-  return total > 0 ? shared / total : 0;
+  return static_cast<double>(near) / outline.size();
 }
 
 double LoopGenerator::GetBearing(m2::PointD const & start, std::vector<m2::PointD> const & line)
@@ -286,7 +294,7 @@ std::vector<LoopRoute> LoopGenerator::Generate(LoopRequest const & request, size
     if (loops.size() == maxCount)
       break;
     bool const same = std::any_of(taken.begin(), taken.end(), [&f](auto const * line)
-    { return GetSharedShare(f.m_line, *line) > kMaxSharedShare; });
+    { return GetNearShare(f.m_loop.m_outline, *line, kNearMeters) > kMaxNearShare; });
     if (same)
       continue;
     taken.push_back(&f.m_line);

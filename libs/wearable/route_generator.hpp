@@ -64,8 +64,9 @@ public:
   static std::vector<m2::PointD> GetWaypoints(m2::PointD const & start, double radiusMeters, double bearing);
   // Of the line's length, how much goes along a segment gone before, in either direction.
   static double GetRepeatedShare(std::vector<m2::PointD> const & line);
-  // Of the line's length, how much goes along a segment of the other line, in either direction.
-  static double GetSharedShare(std::vector<m2::PointD> const & line, std::vector<m2::PointD> const & other);
+  // Of the outline's points, how many are within the distance of the line.
+  static double GetNearShare(std::vector<m2::PointD> const & outline, std::vector<m2::PointD> const & line,
+                             double maxMeters);
   // From the start towards the middle of the line's way (its points weighted by the length around them),
   // radians clockwise from the north in [0, 2π).
   static double GetBearing(m2::PointD const & start, std::vector<m2::PointD> const & line);

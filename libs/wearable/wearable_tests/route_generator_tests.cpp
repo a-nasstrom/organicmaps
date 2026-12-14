@@ -8,7 +8,6 @@
 #include "platform/platform.hpp"
 
 #include "geometry/mercator.hpp"
-#include "geometry/parametrized_segment.hpp"
 
 #include "base/file_name_utils.hpp"
 #include "base/math.hpp"
@@ -52,14 +51,21 @@ UNIT_TEST(LoopGenerator_RepeatedShare)
   TEST_ALMOST_EQUAL_ABS(LoopGenerator::GetRepeatedShare({a, b, c, d, c, b, a}), 0.5, 1e-6, ());
 }
 
-UNIT_TEST(LoopGenerator_SharedShare)
+UNIT_TEST(LoopGenerator_NearShare)
 {
-  m2::PointD const a(0, 0), b(0, 0.001), c(0.001, 0.001), d(0.001, 0), e(0.002, 0.001);
-  TEST_EQUAL(LoopGenerator::GetSharedShare({a, b}, {}), 0, ());
-  // The same loop the other way round shares all of it; a loop sharing one side of four, a quarter.
-  TEST_ALMOST_EQUAL_ABS(LoopGenerator::GetSharedShare({a, b, c, d, a}, {a, d, c, b, a}), 1.0, 1e-9, ());
-  TEST_ALMOST_EQUAL_ABS(LoopGenerator::GetSharedShare({a, b, c, d, a}, {b, c, e, b}), 0.25, 1e-6, ());
-  TEST_ALMOST_EQUAL_ABS(LoopGenerator::GetSharedShare({a, b}, {c, d}), 0.0, 1e-9, ());
+  auto const start = mercator::FromLatLon(46.61, 13.85);
+  auto const east = [&start](double meters, double north) { return mercator::GetSmPoint(start, meters, north); };
+  std::vector<m2::PointD> const line = {start, east(1000, 0)};
+  TEST_EQUAL(LoopGenerator::GetNearShare({}, line, 75), 0, ());
+  // A street alongside 50 m away is the same way; 200 m away another.
+  TEST_ALMOST_EQUAL_ABS(LoopGenerator::GetNearShare({east(0, 50), east(500, 50), east(1000, 50)}, line, 75), 1.0, 1e-9,
+                        ());
+  TEST_ALMOST_EQUAL_ABS(LoopGenerator::GetNearShare({east(0, 200), east(500, 200), east(1000, 200)}, line, 75), 0.0,
+                        1e-9, ());
+  // Half of it along, half away.
+  TEST_ALMOST_EQUAL_ABS(
+      LoopGenerator::GetNearShare({east(100, 0), east(400, 10), east(600, 500), east(900, 800)}, line, 75), 0.5, 1e-9,
+      ());
 }
 
 UNIT_TEST(LoopGenerator_Bearing)
@@ -105,25 +111,6 @@ UNIT_TEST(LoopGenerator_Outline)
   TEST(outline.front().EqualDxDy(line.front(), 1e-9), ());
   TEST(outline.back().EqualDxDy(line.back(), 1e-9), ());
   TEST(outline[1].EqualDxDy(m2::PointD(0, 3.5), 1e-9), (outline[1]));
-}
-
-// Of the outline's points, how many are within 100 m of the other outline: the same way taken.
-double GetNearShare(std::vector<m2::PointD> const & outline, std::vector<m2::PointD> const & other)
-{
-  size_t near = 0;
-  for (auto const & point : outline)
-  {
-    for (size_t k = 1; k < other.size(); ++k)
-    {
-      m2::ParametrizedSegment<m2::PointD> const segment(other[k - 1], other[k]);
-      if (mercator::DistanceOnEarth(point, segment.ClosestPointTo(point)) < 100)
-      {
-        ++near;
-        break;
-      }
-    }
-  }
-  return outline.empty() ? 0 : static_cast<double>(near) / outline.size();
 }
 
 // Not a test: how long and how good the loops are on a real map, given by OMIM_LOOP_MAP as the path to an
@@ -175,7 +162,7 @@ UNIT_TEST(LoopGenerator_RealMap)
                            ());
         for (size_t j = 0; j < i; ++j)
         {
-          double const near = GetNearShare(loops[i].m_outline, loops[j].m_outline);
+          double const near = LoopGenerator::GetNearShare(loops[i].m_outline, loops[j].m_outline, 100);
           LOG(LINFO, ("  near", i, j, near));
           TEST_LESS_OR_EQUAL(near, 0.6, (i, j));
         }
@@ -200,6 +187,23 @@ UNIT_TEST(LoopGenerator_RealMap)
             ("  length", loop.m_lengthMeters, "ascent", loop.m_ascentMeters, "bearing", loop.m_bearing, "off", off));
         TEST_LESS(off, math::pi / 3, (loop.m_bearing));
       }
+    }
+  }
+
+  // Two of three variants walking east in Klagenfurt went along neighbouring streets: other ways now.
+  LoopRequest request;
+  request.m_start = mercator::FromLatLon(46.6257, 14.2900);
+  request.m_grade = 3;
+  request.m_bearing = math::pi / 2;
+  auto const loops = generator.Generate(request, 3);
+  for (size_t i = 0; i < loops.size(); ++i)
+  {
+    LOG(LINFO, ("east", loops[i].m_lengthMeters, loops[i].m_ascentMeters));
+    for (size_t j = 0; j < i; ++j)
+    {
+      double const near = LoopGenerator::GetNearShare(loops[i].m_outline, loops[j].m_outline, 75);
+      LOG(LINFO, ("  near", i, j, near));
+      TEST_LESS_OR_EQUAL(near, 0.6, (i, j));
     }
   }
 }

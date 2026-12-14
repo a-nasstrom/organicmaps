@@ -235,6 +235,6 @@ gets its formula's source before it is built, and our own choices are marked.
 | 9 | done: the arrival at the user's pace weighed against the sunset and the end of civil dusk at the finish, a warning on the overview and over the map at the start or when worse, the field "Until sunset"; `base/sunrise_sunset` gained the civil dusk |
 | 10 | done: white chevrons inside the route's line from zoom 15, spaced on the screen from the route's start; the banners pass touches to the map |
 | 11 | done: auto-pause walking and riding (not hiking, not driving) by speed and by the GPS falling silent, laps of a kilometer or mile and by hand with a banner (a setting, off by default), the moving time in the time, pace, splits and summary, short workouts offered to delete, a recording back at its start offered to end |
-| 12 | done: round trips in a general direction (any, or one of eight) with distinct variants, each with its real length, climbing and shape; the length on one line on 40 mm |
+| 12 | done: round trips in a general direction (any, or one of eight) with distinct variants (not along the same or a neighbouring way), each with its real length, climbing and shape; the difficulty a stepper with a rising scale from "Auto"; checked on 40, 46 and 49 mm |
 | 13–17 | planned |
 | 18 | later: workout analysis, after the whole plan |
