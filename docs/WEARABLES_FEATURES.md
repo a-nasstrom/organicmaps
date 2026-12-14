@@ -54,8 +54,7 @@ Rules:
   Haptics, or a Focus (`WKInterfaceDevice.play` has no result). Apple's guide: in Silent Mode the haptic still
   comes and only its sound is muted; how Haptics off or a Focus treat an app's haptics is not documented.
   So nothing depends on a tap being felt: the next turn and the guidance's states are always on the screen
-  (and on the Always On screen), and the setting says under it what the taps follow
-  (`watch_turn_haptics_hint`). Sources: developer.apple.com `WKInterfaceDevice/play(_:)`, Apple developer
+  (and on the Always On screen). No hint about it in the settings (the user's call: plain enough). Sources: developer.apple.com `WKInterfaceDevice/play(_:)`, Apple developer
   forums 131246 (a haptic plays with its sound, silent when the watch is), Apple Watch User Guide (Silent,
   Theater, Do Not Disturb, Focus; Maps: sounds don't play in Silent Mode).
 

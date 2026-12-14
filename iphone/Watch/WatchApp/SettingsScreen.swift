@@ -61,14 +61,7 @@ struct SettingsScreen: View {
       }
       Section(L("prefs_group_route")) {
         Toggle(L("pref_map_auto_zoom"), isOn: $model.autoZoom)
-        // The watch's own haptics settings, Silent Mode and Focus cannot be read by apps: told here, as the turn
-        // is on the screen anyway.
         Toggle(L("watch_turn_haptics"), isOn: $turnHaptics)
-        // Under it, whole: a toggle's label keeps to a line.
-        Text(L("watch_turn_haptics_hint"))
-          .font(.caption2)
-          .foregroundStyle(.secondary)
-          .listRowBackground(Color.clear)
         Toggle(L("watch_stop_confirmation"), isOn: $stopConfirmation)
         NavigationLink(value: Screen.routeOptions) {
           MarqueeText(text: L("driving_options_title"))
