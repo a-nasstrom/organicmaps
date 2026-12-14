@@ -2,6 +2,7 @@
 
 #import "MWMWatchMap+Core.h"
 
+#include "wearable/daylight.hpp"
 #include "wearable/elevation_profile.hpp"
 #include "wearable/guidance.hpp"
 #include "wearable/map_matching.hpp"
@@ -1107,6 +1108,31 @@ wearable::WorkoutKind ToKind(MWMWatchWorkoutKind kind)
     _descent = climbs.m_descent;
   }
   return self;
+}
+
+@end
+
+@implementation MWMWatchDaylight
+
++ (NSNumber *)secondsToSunsetAt:(CLLocationCoordinate2D)coordinate now:(NSDate *)now
+{
+  auto const seconds = wearable::daylight::GetSecondsToSunset(static_cast<time_t>(now.timeIntervalSince1970),
+                                                              coordinate.latitude, coordinate.longitude);
+  return seconds ? @(*seconds) : nil;
+}
+
++ (NSDate *)sunsetAt:(CLLocationCoordinate2D)coordinate now:(NSDate *)now
+{
+  auto const evening = wearable::daylight::GetEvening(static_cast<time_t>(now.timeIntervalSince1970),
+                                                      coordinate.latitude, coordinate.longitude);
+  return evening ? [NSDate dateWithTimeIntervalSince1970:evening->m_sunset] : nil;
+}
+
++ (MWMWatchArrivalLight)arrivalLightAt:(CLLocationCoordinate2D)finish arrival:(NSDate *)arrival now:(NSDate *)now
+{
+  return static_cast<MWMWatchArrivalLight>(wearable::daylight::GetArrivalLight(
+      static_cast<time_t>(now.timeIntervalSince1970), static_cast<time_t>(arrival.timeIntervalSince1970),
+      finish.latitude, finish.longitude));
 }
 
 @end

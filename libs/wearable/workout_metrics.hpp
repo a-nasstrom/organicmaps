@@ -29,6 +29,8 @@ enum class Metric : uint8_t
   RemainingTime,
   Arrival,
   ClockTime,
+  // Time to the sunset where the user is (daylight::GetSecondsToSunset).
+  TimeToSunset,
   Count
 };
 

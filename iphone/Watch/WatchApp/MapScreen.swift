@@ -211,6 +211,10 @@ struct MapScreen: View {
             StatusPanel(text: "\(L("watch_off_route")) · \(distance.formatted)",
                         systemImage: "exclamationmark.triangle.fill", color: .red)
           }
+        } else if let warning = navigator.daylightNotice,
+                  (navigationDetails?.distanceToTurn?.value ?? .infinity) > 150 {
+          // The finish after the sunset, newly: a few seconds, never over a turn that is close.
+          StatusPanel(text: warning.text, systemImage: "sun.horizon.fill", color: warning.color)
         } else if let point = navigator.nearAhead, (navigationDetails?.distanceToTurn?.value ?? .infinity) > 150 {
           // A place ahead is near, a few seconds; never over a turn that is close.
           StatusPanel(text: point.title(stopName: nil), systemImage: point.kind.image, color: point.kind.color)

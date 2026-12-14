@@ -36,6 +36,8 @@ the Wikipedia texts of `descriptions`. Never on `map` or `drape`.
 - `personal_pace.*`: the user's own time on a route: the router's time on each stretch times the user's
   factor for its grade, learned on the way and kept between routes.
 - `voice_notices.*`: the watch's turn notices in the phone's spoken words (data/sound-strings) and units.
+- `daylight.*`: whether a way ends in the daylight: the next sunset and the end of civil dusk against the
+  arrival, and the time to the sunset.
 - `elevation_profile.*`: the elevation chart of a route or a trail with its ascent and descent, and how hard
   it is in five grades: a hike by the U.S. National Park Service's hiking difficulty rating, a ride by
   British Cycling Grading.

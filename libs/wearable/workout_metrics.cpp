@@ -28,6 +28,7 @@ std::string DebugPrint(Metric metric)
   case Metric::RemainingTime: return "RemainingTime";
   case Metric::Arrival: return "Arrival";
   case Metric::ClockTime: return "ClockTime";
+  case Metric::TimeToSunset: return "TimeToSunset";
   case Metric::Count: break;
   }
   UNREACHABLE();
@@ -60,11 +61,11 @@ MetricPages GetDefaultPages(WorkoutKind kind, bool navigating)
     case WorkoutKind::Hike:
       return {{Metric::ElapsedTime, Metric::RemainingDistance, Metric::Arrival, Metric::Ascent},
               {Metric::Distance, Metric::HeartRate, Metric::RemainingTime, Metric::Altitude},
-              {Metric::AveragePace, Metric::HeartRateZone, Metric::Energy}};
+              {Metric::AveragePace, Metric::HeartRateZone, Metric::Energy, Metric::TimeToSunset}};
     case WorkoutKind::Ride:
       return {{Metric::ElapsedTime, Metric::RemainingDistance, Metric::Arrival, Metric::CurrentSpeed},
               {Metric::Distance, Metric::HeartRate, Metric::RemainingTime, Metric::Ascent},
-              {Metric::AverageSpeed, Metric::HeartRateZone, Metric::Energy}};
+              {Metric::AverageSpeed, Metric::HeartRateZone, Metric::Energy, Metric::TimeToSunset}};
     case WorkoutKind::Drive:
       return {{Metric::ElapsedTime, Metric::RemainingDistance, Metric::Arrival, Metric::CurrentSpeed},
               {Metric::Distance, Metric::RemainingTime, Metric::AverageSpeed, Metric::ClockTime}};

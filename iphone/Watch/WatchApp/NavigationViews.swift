@@ -635,6 +635,13 @@ struct RouteOverviewScreen: View {
             + (navigator.phase == .preview ? navigator.approachTimeSeconds : 0)), style: .time)
           .font(.footnote)
           .foregroundStyle(.secondary)
+        // As planning a hike: the finish after the sunset or in the dark, with the sunset's time.
+        if let warning = navigator.daylightWarning {
+          Label(warning.text, systemImage: "sun.horizon.fill")
+            .font(.footnote)
+            .foregroundStyle(warning.color)
+            .lineLimit(2)
+        }
       }
     case .idle:
       // A start chosen, the finish not yet: it is chosen on the map, as on the phone.
@@ -1276,6 +1283,10 @@ struct NavigationStatsScreen: View {
       } ?? "–")
     case .clockTime:
       return MetricValue(metric.title, "clock", .white, now.formatted(date: .omitted, time: .shortened))
+    case .timeToSunset:
+      let seconds = navigator.position.flatMap { WatchDaylight.secondsToSunset(at: $0, now: Navigator.now)?.doubleValue }
+      return MetricValue(metric.title, "sun.horizon.fill", .orange,
+                         seconds.map { Duration.seconds($0).formattedForRoute } ?? "–")
     @unknown default:
       return MetricValue("", "questionmark", .white, "–")
     }
@@ -1413,6 +1424,22 @@ private struct AheadRow: View {
     .padding(.horizontal, 8)
     .frame(height: Self.height)
     .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+  }
+}
+
+/// The finish after the sunset or in the dark: its words and color.
+struct DaylightWarning: Equatable {
+  let light: WatchArrivalLight
+  let sunset: Date?
+
+  var text: String {
+    let words = L(light == .afterDark ? "watch_arrival_after_dark" : "watch_arrival_after_sunset")
+    guard let sunset else { return words }
+    return "\(words) · \(L("watch_sunset")) \(sunset.formatted(date: .omitted, time: .shortened))"
+  }
+
+  var color: Color {
+    light == .afterDark ? .red : .orange
   }
 }
 
@@ -1587,6 +1614,7 @@ extension WatchMetric {
     case .remainingTime: L("watch_time_left")
     case .arrival: L("watch_arrival")
     case .clockTime: L("watch_time_now")
+    case .timeToSunset: L("watch_time_to_sunset")
     @unknown default: ""
     }
   }

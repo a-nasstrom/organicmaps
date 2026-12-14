@@ -40,6 +40,9 @@ UNIT_TEST(WorkoutMetrics_DefaultPages)
         TEST_EQUAL(pages[0][2], Metric::Arrival, ());
         TEST(Contains({pages[1]}, Metric::RemainingTime), ());
       }
+      // Hiking and riding a route, the time to the sunset at hand.
+      bool const outdoors = kind == WorkoutKind::Hike || kind == WorkoutKind::Ride;
+      TEST_EQUAL(Contains(pages, Metric::TimeToSunset), navigating && outdoors, (k));
       // No metric twice.
       std::vector<Metric> all;
       for (auto const & page : pages)

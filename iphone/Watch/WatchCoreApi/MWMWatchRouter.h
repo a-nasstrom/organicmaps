@@ -404,7 +404,29 @@ typedef NS_ENUM(NSInteger, MWMWatchMetric) {
   MWMWatchMetricRemainingTime,
   MWMWatchMetricArrival,
   MWMWatchMetricClockTime,
+  MWMWatchMetricTimeToSunset,
 } NS_SWIFT_NAME(WatchMetric);
+
+/// How light it is at an arrival (wearable::daylight::Light).
+typedef NS_ENUM(NSInteger, MWMWatchArrivalLight) {
+  MWMWatchArrivalLightDay,
+  MWMWatchArrivalLightAfterSunset,
+  MWMWatchArrivalLightAfterDark,
+} NS_SWIFT_NAME(WatchArrivalLight);
+
+/// The sunset against a way (wearable::daylight).
+NS_SWIFT_NAME(WatchDaylight)
+@interface MWMWatchDaylight : NSObject
+/// Seconds from now to the sunset there; nil at night or in the polar day or night.
++ (nullable NSNumber *)secondsToSunsetAt:(CLLocationCoordinate2D)coordinate
+                                     now:(NSDate *)now NS_SWIFT_NAME(secondsToSunset(at:now:));
+/// The next sunset there; nil as above.
++ (nullable NSDate *)sunsetAt:(CLLocationCoordinate2D)coordinate now:(NSDate *)now NS_SWIFT_NAME(sunset(at:now:));
+/// How light it is at an arrival at the finish, weighed from now.
++ (MWMWatchArrivalLight)arrivalLightAt:(CLLocationCoordinate2D)finish
+                               arrival:(NSDate *)arrival
+                                   now:(NSDate *)now NS_SWIFT_NAME(arrivalLight(at:arrival:now:));
+@end
 
 /// The kinds of workout the pages are set for (wearable::WorkoutKind).
 typedef NS_ENUM(NSInteger, MWMWatchWorkoutKind) {

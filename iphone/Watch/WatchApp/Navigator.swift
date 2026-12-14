@@ -577,6 +577,9 @@ final class Navigator: ObservableObject {
     // The guidance goes from the user: to a start chosen on the map by the approach.
     startPoint = nil
     phase = .navigating
+    // The finish after the sunset, as planned: told at the start.
+    toldLight = .day
+    checkDaylight(force: true)
     // The maps a track leaves are not asked for on the way.
     dismissMissingMaps()
     isOnApproach = approach != nil
@@ -751,6 +754,57 @@ final class Navigator: ObservableObject {
   }
 
   /// The way to a place ahead from the position: meters, seconds by the route's times, and the climbing.
+  // MARK: Daylight
+
+  /// The finish after the sunset or in the dark, by the arrival at the user's pace; nil in the day.
+  @Published private(set) var daylightWarning: DaylightWarning?
+  /// A warning newly worse while navigating: shown a few seconds over the map, with a tap.
+  @Published private(set) var daylightNotice: DaylightWarning?
+  private var lastDaylightCheck = Date.distantPast
+  /// The worst light told on this way: at its start, then only a worse one.
+  private var toldLight = WatchArrivalLight.day
+  private var daylightNoticeTask: Task<Void, Never>?
+
+  /// The time the sun is weighed at.
+  static var now: Date {
+    Date()
+  }
+
+  /// Where the user is, for the time to the sunset.
+  var position: CLLocationCoordinate2D? {
+    lastLocation?.coordinate
+  }
+
+  /// Weighs the arrival against the sunset at the finish: when a route is kept and each minute on the way. On
+  /// the way a worse one is told once (our choice: a tap and 8 s over the map, as a place ahead).
+  private func checkDaylight(force: Bool = false) {
+    guard force || Date().timeIntervalSince(lastDaylightCheck) >= 60 else { return }
+    lastDaylightCheck = Date()
+    guard let finish = route?.latLons.last, destination?.type != .ruler else {
+      daylightWarning = nil
+      return
+    }
+    let coordinate = CLLocationCoordinate2D(latitude: finish.0, longitude: finish.1)
+    let left = timeSeconds + (phase == .preview ? approachTimeSeconds : 0)
+    let now = Self.now
+    let light = WatchDaylight.arrivalLight(at: coordinate, arrival: now.addingTimeInterval(left), now: now)
+    let warning = light == .day ? nil
+      : DaylightWarning(light: light, sunset: WatchDaylight.sunset(at: coordinate, now: now))
+    daylightWarning = warning
+    guard phase == .navigating, let warning, warning.light.rawValue > toldLight.rawValue else { return }
+    toldLight = warning.light
+    if Self.turnHaptics {
+      WKInterfaceDevice.current().play(Tap.ahead)
+    }
+    daylightNotice = warning
+    daylightNoticeTask?.cancel()
+    daylightNoticeTask = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(8))
+      guard !Task.isCancelled else { return }
+      self?.daylightNotice = nil
+    }
+  }
+
   /// The pace learned on the way, kept for the next routes: saved each minute and at the end.
   private static func paceKey(bicycle: Bool) -> String {
     bicycle ? "WatchPace.bicycle" : "WatchPace.foot"
@@ -845,6 +899,9 @@ final class Navigator: ObservableObject {
 
   private func dropRoute() {
     voice.reset()
+    daylightWarning = nil
+    daylightNotice = nil
+    toldLight = .day
     ahead = []
     nearAhead = nil
     startsWhenBuilt = false
@@ -936,6 +993,7 @@ final class Navigator: ObservableObject {
     }
     self.route = polyline
     findAhead()
+    defer { checkDaylight(force: true) }
     distanceMeters = route.distance
     timeSeconds = route.time
     elevation = route.elevation
@@ -1008,6 +1066,7 @@ final class Navigator: ObservableObject {
       timeSeconds = state.timeToEndSeconds
       tellNearAhead()
       savePace()
+      checkDaylight()
     }
     // Off the approach for sure: a new approach from here, the route kept; tracks and trails too.
     if state.onApproach, state.offRoute, !isRerouting, canRebuildNow(at: location) {

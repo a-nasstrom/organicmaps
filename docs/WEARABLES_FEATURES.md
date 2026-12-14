@@ -26,6 +26,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Compass button and map orientation](#compass-button-and-map-orientation), [Smooth movement](#smooth-movement),
 [Always On](#always-on), [Ready to go](#ready-to-go), [Hands-free shortcuts](#hands-free-shortcuts), [Metric pages](#metric-pages),
 [Ahead](#ahead), [Personal time on the route](#personal-time-on-the-route), [Voice instructions](#voice-instructions),
+[Finish after sunset](#finish-after-sunset),
 [Map marks](#map-marks),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
@@ -670,8 +671,8 @@ navigating or not.
 | Kind | Recording: pages | Navigating: pages |
 |---|---|---|
 | Walk | time, distance, pace, heart rate · heart rate zone, average pace, steps, energy | time, distance left, arrival, pace · distance, heart rate, time left, average pace · zone, steps, energy |
-| Hike | time, distance, ascent, heart rate · altitude, average pace, zone, energy | time, distance left, arrival, ascent · distance, heart rate, time left, altitude · average pace, zone, energy |
-| Ride | time, distance, speed, heart rate · average speed, ascent, zone, energy | time, distance left, arrival, speed · distance, heart rate, time left, ascent · average speed, zone, energy |
+| Hike | time, distance, ascent, heart rate · altitude, average pace, zone, energy | time, distance left, arrival, ascent · distance, heart rate, time left, altitude · average pace, zone, energy, until sunset |
+| Ride | time, distance, speed, heart rate · average speed, ascent, zone, energy | time, distance left, arrival, speed · distance, heart rate, time left, ascent · average speed, zone, energy, until sunset |
 | Drive | time, distance, speed, time now | time, distance left, arrival, speed · distance, time left, average speed, time now |
 
 Rules:
@@ -838,6 +839,46 @@ log of the "voice" category shows "In … meters Turn right." then "Turn right."
 arrived."; Voice off: the log says off, nothing spoken.
 
 History: step 8 of the plan.
+
+## Finish after sunset
+
+What the user sees: on the route overview, under the arrival, "Arrival after sunset · sunset 16:17" in orange
+or "Arrival after dark · sunset 16:17" in red when the finish at the user's pace comes after the sunset or after
+dusk; navigating, the same over the map for 8 s with a tap at the start, and again only when it gets worse
+(after the sunset, then in the dark), never over a turn closer than 150 m. A metric field "Until sunset" (by
+default on the hike's and ride's third page while navigating, and a choice of every kind).
+
+Rules:
+- The arrival is the route's time left at the user's own pace (see Personal time on the route), with the
+  approach while planning; the evening is the finish's: the next sunset after now and the end of civil dusk
+  (the sun 6 degrees below the horizon, `base/sunrise_sunset` `GetCivilDuskTime`).
+- No warning when the way begins at night (the user knows it is dark), in the polar day (no sunset) or the polar
+  night; an arrival on the next day is after dark.
+- The sunsets are of UTC days: the next one after now is taken from yesterday's, today's and tomorrow's, so that
+  a morning in Tokyo, still the day before in UTC, gets the local day's.
+- Checked when a route is kept and each minute on the way. Garmin's "Til Sunset" warns at a set time before the
+  sunset whatever is left of the way; this one weighs the way left (our choice).
+
+Core: `daylight.*` (`daylight::GetEvening`, `GetSecondsToSunset`, `GetArrivalLight`); `base/sunrise_sunset`
+`GetCivilDuskTime`; `workout_metrics` `Metric::TimeToSunset`.
+
+watchOS: `MWMWatchDaylight` (`secondsToSunset(at:now:)`, `sunset(at:now:)`, `arrivalLight(at:arrival:now:)`),
+`WatchMetric.timeToSunset`; `Navigator.checkDaylight`, `daylightWarning`, `daylightNotice`, `Navigator.now`;
+`DaylightWarning`; the overview's row, the banner in `MapScreen`; strings `watch_time_to_sunset`,
+`watch_arrival_after_sunset`, `watch_arrival_after_dark`, `watch_sunset`.
+
+Wear OS: the same core through JNI.
+
+Tests: `daylight_tests.cpp` (a December evening in Klagenfurt, arrivals before the sunset, in the dusk, after
+dark and on the next day, a start at night, the polar day and night, a Tokyo morning of the day before in UTC);
+`base_tests` `SunriseSunsetAlgorithm_CivilDusk` (Moscow, Tromsø's polar night and white night, Longyearbyen);
+`workout_metrics_tests` (the field on the hike's and ride's pages).
+
+Regression checks: with `Navigator.now` moved to the early afternoon (only for the check), a walk Klagenfurt to
+Villach shows "Arrival after dark · sunset 16:17" in red on the overview and over the map at the start, a ride
+"Arrival after sunset" in orange; the field "Until sunset" counts down.
+
+History: step 9 of the plan.
 
 ## Map marks
 
