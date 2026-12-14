@@ -89,8 +89,8 @@ Core: `RouteFollower::State::m_thenTurn`, `m_thenPedestrianTurn`.
 watchOS: `TurnPanel` in `NavigationViews.swift`: one thin row (28 pt, its text 12–16 pt) on every watch, so that the map stays
 seen on the 40 mm: the turn, its distance, the street running in the rest of the line, the turn after it; the
 states (off the route, rerouting) as thin. Under the buttons by the safe area, not a fixed offset (the Ultra's
-sit lower). At the bottom one line too: the time left, the distance, the climbing and the heart rate while they
-fit (`RemainingView`, `ViewThatFits`), the arrival on the metrics' first page; recording, the time, distance and
+sit lower). At the bottom one line too: the distance left, the climbing and the heart rate while they
+fit (`RemainingView`, `ViewThatFits`), the time left and the arrival on the metrics' first page, a tap away; recording, the time, distance and
 heart rate (`WorkoutPanel`).
 
 Wear OS: the same state field; the rows thin, as the round screens are smaller still.

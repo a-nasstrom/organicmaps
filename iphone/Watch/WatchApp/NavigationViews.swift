@@ -301,8 +301,8 @@ struct RemainingView: View {
   /// The heart's in its zone's color.
   var heartColor = Color.red
 
-  /// One line over a thin progress bar: the time left first, then the distance, the climbing and the heart rate
-  /// while they fit (the arrival time is on the metrics' first page; the clock is at the top).
+  /// One line over a thin progress bar: the distance left, then the climbing and the heart rate while they fit.
+  /// The time left and the arrival are on the metrics' first page, a tap away.
   var body: some View {
     VStack(spacing: 2) {
       ViewThatFits(in: .horizontal) {
@@ -337,12 +337,9 @@ struct RemainingView: View {
         Text(L("watch_to_start"))
           .foregroundStyle(.green)
       }
-      if let seconds = details.remainingTimeSeconds {
-        Text(Duration.seconds(seconds).formattedForRoute)
-          .font(.system(size: 13, weight: .semibold, design: .rounded))
-      }
       if let distance = details.remainingDistance {
         Text(distance.formatted)
+          .font(.system(size: 13, weight: .semibold, design: .rounded))
       }
       // The climbing left, as outdoor apps show it.
       if showsAscent, let ascent = details.remainingAscent, ascent > 0 {
