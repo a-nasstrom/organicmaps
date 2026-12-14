@@ -541,6 +541,11 @@ What the user sees:
 - Settings → "What the taps mean" under "Taps before turns": each tap of the navigation with its meaning
   (a turn ahead, left, right, straight on or a roundabout, turn around, off the route, back on the route,
   route start, stop or finish reached); a tap on a row plays it, to learn them before the way.
+- Before each system request for access, a short note of the app: what it is for and that the watch asks
+  next, "Continue" or "Not now": the location at the first start ("Your location": the place on the map,
+  routes, guidance; it stays on the watch), Health when a workout first starts, "Motion and fitness" when a
+  navigation first needs to tell rests (the precise GPS paused to spare the battery). "Not now" asks again
+  at the next start; the app goes on without it.
 
 Rules:
 - The maps a route needs are the phone's: `routing::AbsentRegionsFinder` (the regions of the points, and
@@ -563,7 +568,9 @@ watchOS: `MapModel.setRegions` with the borders of the maps on the watch (`MapDo
 `dismissMissingMaps`, `mapsDidChange`; `MissingMapsScreen`, `MissingMapsSection`, `MapDownloadRow`, the
 overview's section; strings `watch_maps_needed`, `watch_route_after_download`, `watch_maps_missing_along`;
 `Navigator.Tap` (the haptic of each notice, one source for the guidance and the legend), `TapsLegendScreen`
-(`SettingsScreen.swift`), strings `watch_taps_legend`, `watch_taps_legend_hint`, `watch_tap_*`.
+(`SettingsScreen.swift`), strings `watch_taps_legend`, `watch_taps_legend_hint`, `watch_tap_*`; `AccessNote`
+(`WorkoutSession.swift`) shown by `RootScreen` for Health, `MapModel.isAskingLocation`, `answerLocation`,
+`isAskingMotion`, `answerMotion` (in `updateMotion`), strings `watch_location_access_*`, `watch_motion_access_*`.
 
 Wear OS: the same user layer and route builder; the same screens.
 
@@ -576,7 +583,9 @@ Regression checks: at the Italian border of Carinthia (46.5265, 13.6990), zoom 1
 detailed map ends; zoom 8: the area tinted, its edge solid, no border between two downloaded maps. With only
 Carinthia, a pin in Slovenia (46.2385, 13.6770), route: "Maps needed" with Slovenia West and its size;
 "Download All" downloads it and the route (113 km by Villach) is built by itself (checked in the simulator).
-Settings → "What the taps mean": nine rows, a tap plays each (felt on a device only).
+Settings → "What the taps mean": nine rows, a tap plays each (felt on a device only). The location note on a
+first start (checked with the note forced in code, "Not now"; the system's request itself on a fresh install);
+the motion note on a device only (the simulator has no motion data).
 
 History: step 3 of the plan.
 

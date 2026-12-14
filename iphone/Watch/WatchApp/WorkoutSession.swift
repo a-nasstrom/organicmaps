@@ -303,29 +303,34 @@ extension WorkoutSession: HKLiveWorkoutBuilderDelegate {
   nonisolated func workoutBuilderDidCollectEvent(_: HKLiveWorkoutBuilder) {}
 }
 
-/// The app's note before the system's Health request: what the data is for and what comes next, in a few
-/// lines rather than the system's long screens alone.
-struct HealthAccessNote: View {
-  @EnvironmentObject private var workout: WorkoutSession
+/// The app's note before a system's request for access (Health, the location, the motion): what it is for and
+/// what comes next, in a few lines rather than the system's screens alone. Answered by its buttons: without
+/// the access the app goes on without what it gives.
+struct AccessNote: View {
+  let image: String
+  let color: Color
+  let title: String
+  let text: String
+  let answer: (Bool) -> Void
 
   var body: some View {
     ScrollView {
       VStack(spacing: 8) {
-        Image(systemName: "heart.fill")
+        Image(systemName: image)
           .font(.title2)
-          .foregroundStyle(.red)
-        Text(L("watch_health_access_title"))
+          .foregroundStyle(color)
+        Text(title)
           .font(.headline)
-        Text(L("watch_health_access_text"))
+          .multilineTextAlignment(.center)
+        Text(text)
           .font(.footnote)
           .multilineTextAlignment(.center)
           .foregroundStyle(.secondary)
-        Button { workout.answerHealth(allow: true) } label: { answer(L("continue_button")) }
+        Button { answer(true) } label: { answer(L("continue_button")) }
           .tint(.green)
-        Button(role: .cancel) { workout.answerHealth(allow: false) } label: { answer(L("later")) }
+        Button(role: .cancel) { answer(false) } label: { answer(L("later")) }
       }
     }
-    // Answered by its buttons: without Health the navigation goes on unmeasured.
     .toolbar(.hidden, for: .navigationBar)
     .interactiveDismissDisabled()
   }

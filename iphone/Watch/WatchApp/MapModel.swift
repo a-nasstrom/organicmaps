@@ -362,6 +362,11 @@ final class MapModel: NSObject, ObservableObject {
   fileprivate var isLocationRunning = false
   fileprivate var isHeadingRunning = false
   fileprivate var isMotionRunning = false
+  /// The app's notes before the system asks for the position and the motion (AccessNote).
+  @Published fileprivate(set) var isAskingLocation = false
+  @Published fileprivate(set) var isAskingMotion = false
+  fileprivate var hasAnsweredMotion = false
+  fileprivate var isMotionDeclined = false
   fileprivate var restCheck: Task<Void, Never>?
   private let memoryPressure = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
   private var lastFrameTime: TimeInterval = 0
@@ -402,7 +407,8 @@ final class MapModel: NSObject, ObservableObject {
     locationManager.delegate = self
     // On foot or on a bike, also when only looking at the map.
     locationManager.activityType = .fitness
-    locationManager.requestWhenInUseAuthorization()
+    // The system asks after the app's note (RootScreen).
+    isAskingLocation = locationManager.authorizationStatus == .notDetermined
     for name in [Notification.Name.NSProcessInfoPowerStateDidChange, ProcessInfo.thermalStateDidChangeNotification] {
       NotificationCenter.default.publisher(for: name)
         .receive(on: DispatchQueue.main)
@@ -1461,10 +1467,16 @@ extension MapModel {
   }
 
   /// The motion coprocessor tells a rest cheaply; only while guiding or recording.
-  private func updateMotion() {
+  func updateMotion() {
     // With the maximum accuracy the positions do not pause on a rest: no need to tell it.
+    let status = CMMotionActivityManager.authorizationStatus()
     let wants = powerState.isActive && powerState.gpsMode != .maximum && CMMotionActivityManager.isActivityAvailable()
-      && ![.denied, .restricted].contains(CMMotionActivityManager.authorizationStatus())
+      && ![.denied, .restricted].contains(status) && !isMotionDeclined
+    if wants, !isMotionRunning, status == .notDetermined, !hasAnsweredMotion {
+      // The system asks after the app's note.
+      isAskingMotion = true
+      return
+    }
     if wants, !isMotionRunning {
       isMotionRunning = true
       motion.startActivityUpdates(to: .main) { [weak self] activity in
@@ -1496,6 +1508,27 @@ extension MapModel {
       logger.info("Rest: \(self.power.isStationary)")
       updatePower()
     }
+  }
+}
+
+// MARK: - Access notes
+
+extension MapModel {
+  /// The note was read: the system asks for the position when allowed, else the map goes on without it.
+  func answerLocation(allow: Bool) {
+    isAskingLocation = false
+    if allow {
+      locationManager.requestWhenInUseAuthorization()
+    }
+  }
+
+  /// The note was read: the system asks for the motion when allowed; else the positions do not pause on rests
+  /// until the app starts anew.
+  func answerMotion(allow: Bool) {
+    isAskingMotion = false
+    hasAnsweredMotion = true
+    isMotionDeclined = !allow
+    updateMotion()
   }
 }
 

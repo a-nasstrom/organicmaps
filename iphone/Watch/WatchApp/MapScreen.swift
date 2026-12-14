@@ -7,6 +7,7 @@ func L(_ key: String) -> String {
 struct RootScreen: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var workout: WorkoutSession
+  @EnvironmentObject private var model: MapModel
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
@@ -40,13 +41,31 @@ struct RootScreen: View {
           }
         }
     }
-    // Before the system's request, whatever screen started the workout.
+    // Before the system's requests, whatever screen asked: the position at the first start, Health and the motion
+    // when a workout needs them, one after the other.
     .sheet(isPresented: Binding(get: { workout.isAskingHealth }, set: {
       if !$0 {
         workout.answerHealth(allow: false)
       }
     })) {
-      HealthAccessNote()
+      AccessNote(image: "heart.fill", color: .red, title: L("watch_health_access_title"),
+                 text: L("watch_health_access_text"), answer: workout.answerHealth)
+    }
+    .sheet(isPresented: Binding(get: { model.isAskingLocation }, set: {
+      if !$0 {
+        model.answerLocation(allow: false)
+      }
+    })) {
+      AccessNote(image: "location.fill", color: .blue, title: L("watch_location_access_title"),
+                 text: L("watch_location_access_text"), answer: model.answerLocation)
+    }
+    .sheet(isPresented: Binding(get: { model.isAskingMotion && !workout.isAskingHealth }, set: {
+      if !$0 {
+        model.answerMotion(allow: false)
+      }
+    })) {
+      AccessNote(image: "figure.walk.motion", color: .green, title: L("watch_motion_access_title"),
+                 text: L("watch_motion_access_text"), answer: model.answerMotion)
     }
     // The sensors and the frames follow what the user sees.
     .onChange(of: scenePhase, initial: true) { updateScreen() }
