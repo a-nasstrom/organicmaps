@@ -6,6 +6,8 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+@class MWMWatchAheadPoint;
+
 typedef NS_ENUM(NSInteger, MWMWatchRouteType) {
   MWMWatchRouteTypePedestrian,
   MWMWatchRouteTypeBicycle,
@@ -215,6 +217,18 @@ NS_SWIFT_SENDABLE
 /// The maps under the kept route and its approach that are not on the watch, in the order they are reached:
 /// a track or a trail may leave them.
 @property(nonatomic, readonly) NSArray<NSString *> * missingMapsAlongRoute;
+/// What lies ahead on the kept route (wearable::route_ahead), ordered along it: the map's places within 80 m,
+/// the marks (`markLatLons` as interleaved latitude and longitude floats, `markNames` theirs), the stops and the
+/// finish. On the router's queue: it reads the maps.
+- (NSArray<MWMWatchAheadPoint *> *)aheadWithMarkLatLons:(NSData *)markLatLons
+                                              markNames:(NSArray<NSString *> *)markNames
+                                                  stops:(NSArray<CLLocation *> *)stops
+    NS_SWIFT_NAME(ahead(markLatLons:markNames:stops:));
+/// The climbing between two distances of an elevation profile.
++ (double)ascentWithDistances:(NSArray<NSNumber *> *)distances
+                    altitudes:(NSArray<NSNumber *> *)altitudes
+                         from:(double)from
+                           to:(double)to NS_SWIFT_NAME(ascent(distances:altitudes:from:to:));
 /// The approach to the kept route's start from the user (over 60 m, by the map for its way of travel): kept for
 /// guidance before the route, after leaving the last one or when starting from a start chosen on the map.
 /// None nearer: the route starts at the user.
@@ -381,6 +395,35 @@ typedef NS_ENUM(NSInteger, MWMWatchWorkoutKind) {
   MWMWatchWorkoutKindRide,
   MWMWatchWorkoutKindDrive,
 } NS_SWIFT_NAME(WatchWorkoutKind);
+
+/// The kinds of what lies ahead on a route (wearable::AheadKind).
+typedef NS_ENUM(NSInteger, MWMWatchAheadKind) {
+  MWMWatchAheadKindWater,
+  MWMWatchAheadKindToilets,
+  MWMWatchAheadKindShelter,
+  MWMWatchAheadKindHut,
+  MWMWatchAheadKindViewpoint,
+  MWMWatchAheadKindPeak,
+  MWMWatchAheadKindMark,
+  MWMWatchAheadKindStop,
+  MWMWatchAheadKindFinish,
+} NS_SWIFT_NAME(WatchAheadKind);
+
+/// A place ahead on the route.
+NS_SWIFT_NAME(WatchAheadPoint)
+NS_SWIFT_SENDABLE
+@interface MWMWatchAheadPoint : NSObject
+@property(nonatomic, readonly) MWMWatchAheadKind kind;
+/// Empty when it has no name.
+@property(nonatomic, readonly) NSString * name;
+@property(nonatomic, readonly) CLLocationCoordinate2D coordinate;
+/// Along the route from its start, and the route's time to there.
+@property(nonatomic, readonly) double routeMeters;
+@property(nonatomic, readonly) double routeSeconds;
+/// From the route.
+@property(nonatomic, readonly) double offsetMeters;
+- (instancetype)init NS_UNAVAILABLE;
+@end
 
 /// The climbing and descending of a workout's heights.
 NS_SWIFT_NAME(WatchClimbs)

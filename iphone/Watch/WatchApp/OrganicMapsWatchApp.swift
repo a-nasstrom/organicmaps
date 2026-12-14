@@ -86,6 +86,8 @@ enum Screen: Hashable {
   /// The built route before the start.
   case routeOverview
   case navigationStats
+  /// All that lies ahead on the route.
+  case ahead
   case navigations
   case startWorkout
   case navigation(UUID)
@@ -261,7 +263,13 @@ final class AppModel: ObservableObject {
       self?.library.add(bookmarks)
     }
     library.$collections
-      .sink { [weak self] in self?.map.setCollections($0) }
+      .sink { [weak self] collections in
+        self?.map.setCollections(collections)
+        // The marks shown on the map are those the route may pass, in the list of what lies ahead.
+        let bookmarks = collections.filter(\.isVisible).flatMap(\.bookmarks.bookmarks)
+        self?.navigator.aheadMarks = (WatchPolyline(latLons: bookmarks.map { ($0.latitude, $0.longitude) }).coordinates,
+                                      bookmarks.map(\.name))
+      }
       .store(in: &subscriptions)
     // Where the maps on the watch are, seen zoomed out; and a map to download where there is none.
     library.$maps

@@ -1246,11 +1246,17 @@ final class MapModel: NSObject, ObservableObject {
           (metersPerDegree * max(cos(shown.latitude * .pi / 180), 0.01))
       )
       let edge = screenPointPx(of: east, map: map, camera: camera)
-      // Standing outside navigation, a dot with the compass's beam; moving or navigating, the arrow.
+      // Standing outside navigation, a dot with the compass's beam; moving or navigating, the arrow of the way
+      // with the beam under it: where the watch looks against where the user goes.
       let looks = isHeadingRunning && heading != nil && movingCourse == nil && !isNavigating && shownBearing >= 0
-      let beam = looks ? (angle: shownBearing - camera.heading,
-                          halfWidth: min(max(headingAccuracy, Constants.beamMinHalfWidth),
-                                         Constants.beamMaxHalfWidth)) : nil
+      let halfWidth = min(max(headingAccuracy, Constants.beamMinHalfWidth), Constants.beamMaxHalfWidth)
+      let beam: (angle: Double, halfWidth: Double)? = if looks {
+        (shownBearing - camera.heading, halfWidth)
+      } else if isHeadingRunning, let heading {
+        (heading - camera.heading, halfWidth)
+      } else {
+        nil
+      }
       position = MapLayer.Position(point: CGPoint(x: point.x / scale, y: point.y / scale),
                                    angle: shownBearing < 0 || looks ? nil : shownBearing - camera.heading,
                                    accuracyRadius: hypot(edge.x - point.x, edge.y - point.y) / scale,

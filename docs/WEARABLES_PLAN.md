@@ -218,5 +218,6 @@ gets its formula's source before it is built, and our own choices are marked.
 | 3 | done: the edge of the maps on the watch at every zoom, the maps a route needs (the phone's AbsentRegionsFinder) with Download All and the route built when they arrive, the maps a track leaves in the overview, notes before the location and motion requests as before Health |
 | 4 | done: Double Tap on the main action of each screen (watchOS 11), the Action button of the Ultra starts a recording (walk, ride, drive) and marks a place during any workout; the Control Center control moved to step 13 (it needs the widget extension) |
 | 5 | done: vertical metric pages of four fields (two in large type) with presets for walk, hike, ride and drive and a page of the route while navigating, a field changed by holding it, the current pace, live climbing and the heart rate zone in the core. Not done: a run preset (no running workout yet); the values are formatted by the platforms' formatters, not in the core |
-| 6–17 | planned |
+| 6 | done: what lies ahead on the route (water, toilets, shelters, huts, viewpoints, peaks within 80 m, the marks, the stops, the finish) with the distance, time and climbing to each; a page of the most important that fits each watch without scrolling, the whole list behind its title; a tap and a banner 100 m before each. Also: the compass's beam under the arrow while moving |
+| 7–17 | planned |
 | 18 | later: workout analysis, after the whole plan |

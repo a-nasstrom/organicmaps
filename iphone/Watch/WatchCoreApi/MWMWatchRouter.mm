@@ -6,6 +6,11 @@
 #include "wearable/guidance.hpp"
 #include "wearable/map_matching.hpp"
 #include "wearable/place_search.hpp"
+#include "wearable/route_ahead.hpp"
+
+#include "platform/preferred_languages.hpp"
+
+#include "coding/string_utf8_multilang.hpp"
 #include "wearable/route_builder.hpp"
 #include "wearable/route_follower.hpp"
 #include "wearable/route_generator.hpp"
@@ -373,6 +378,10 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
 - (instancetype)initWithComposition:(wearable::RouteComposition const &)composition;
 @end
 
+@interface MWMWatchAheadPoint ()
+- (instancetype)initWithPoint:(wearable::AheadPoint const &)point seconds:(double)seconds;
+@end
+
 @implementation MWMWatchRouter
 {
   std::unique_ptr<wearable::RouteBuilder> _builder;
@@ -520,6 +529,48 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   auto const & route = _guidance->GetRoute().GetPoly().GetPoints();
   line.insert(line.end(), route.begin(), route.end());
   return ToStrings(_builder->FindMissingMapsAlong(line));
+}
+
+- (NSArray<MWMWatchAheadPoint *> *)aheadWithMarkLatLons:(NSData *)markLatLons
+                                              markNames:(NSArray<NSString *> *)markNames
+                                                  stops:(NSArray<CLLocation *> *)stops
+{
+  if (!_guidance)
+    return @[];
+  auto const & route = _guidance->GetRoute();
+  std::vector<wearable::AheadMark> marks;
+  auto const markPoints = FromLatLons(markLatLons);
+  for (size_t i = 0; i < markPoints.size() && i < markNames.count; ++i)
+    marks.push_back({markPoints[i], markNames[i].UTF8String});
+  std::vector<m2::PointD> stopPoints;
+  for (CLLocation * stop in stops)
+    stopPoints.push_back(mercator::FromLatLon(stop.coordinate.latitude, stop.coordinate.longitude));
+  int8_t lang = StringUtf8Multilang::GetLangIndex(languages::GetCurrentMapLanguage());
+  if (lang == StringUtf8Multilang::kUnsupportedLanguageCode)
+    lang = StringUtf8Multilang::kDefaultCode;
+  auto const points =
+      wearable::route_ahead::FindAhead(*_dataSource, route.GetPoly().GetPoints(), marks, stopPoints, lang);
+  NSMutableArray<MWMWatchAheadPoint *> * result = [NSMutableArray arrayWithCapacity:points.size()];
+  for (auto const & point : points)
+    [result addObject:[[MWMWatchAheadPoint alloc]
+                          initWithPoint:point
+                                seconds:wearable::route_ahead::GetTimeAt(route, point.m_routeMeters)]];
+  return result;
+}
+
++ (double)ascentWithDistances:(NSArray<NSNumber *> *)distances
+                    altitudes:(NSArray<NSNumber *> *)altitudes
+                         from:(double)from
+                           to:(double)to
+{
+  std::vector<double> d, a;
+  for (NSNumber * value in distances)
+    d.push_back(value.doubleValue);
+  for (NSNumber * value in altitudes)
+    a.push_back(value.doubleValue);
+  d.resize(std::min(d.size(), a.size()));
+  a.resize(d.size());
+  return wearable::route_ahead::GetAscentBetween(d, a, from, to);
 }
 
 - (MWMWatchRouteResult)buildApproachFrom:(CLLocationCoordinate2D)user
@@ -932,6 +983,26 @@ wearable::WorkoutKind ToKind(MWMWatchWorkoutKind kind)
   return static_cast<wearable::WorkoutKind>(kind);
 }
 }  // namespace
+
+@implementation MWMWatchAheadPoint
+
+- (instancetype)initWithPoint:(wearable::AheadPoint const &)point seconds:(double)seconds
+{
+  self = [super init];
+  if (self)
+  {
+    _kind = static_cast<MWMWatchAheadKind>(point.m_kind);
+    _name = @(point.m_name.c_str());
+    auto const latLon = mercator::ToLatLon(point.m_point);
+    _coordinate = CLLocationCoordinate2DMake(latLon.m_lat, latLon.m_lon);
+    _routeMeters = point.m_routeMeters;
+    _routeSeconds = seconds;
+    _offsetMeters = point.m_offsetMeters;
+  }
+  return self;
+}
+
+@end
 
 @implementation MWMWatchClimbs
 

@@ -25,6 +25,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Off the route](#off-the-route), [Rerouting](#rerouting), [Approach to the start](#approach-to-the-start), [Tracks and trails](#tracks-and-trails), [Back to start](#back-to-start),
 [Compass button and map orientation](#compass-button-and-map-orientation), [Smooth movement](#smooth-movement),
 [Always On](#always-on), [Ready to go](#ready-to-go), [Hands-free shortcuts](#hands-free-shortcuts), [Metric pages](#metric-pages),
+[Ahead](#ahead),
 [Map marks](#map-marks),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
@@ -403,8 +404,9 @@ Rules:
   apart, kept 20 s), else the compass.
 - Standing outside navigation with the compass on: a dot with the compass's beam where the watch looks, as
   Google Maps shows it (a sector fading out from the dot, 36 points long); its half width is the compass's
-  error between 20° and 50° (our choice). Moving or navigating: the arrow. No beam with the compass off or the
-  screen dimmed (the sensor is off then).
+  error between 20° and 50° (our choice). Moving or navigating: the arrow of the way with the same beam under
+  it, by the compass, so the watch's direction is seen against the way (as the user asked: where the wrist
+  points while walking). No beam with the compass off or the screen dimmed (the sensor is off then).
 
 Core: none (the heading is passed to the renderer: `MWMWatchMap.setHeading`).
 
@@ -421,7 +423,7 @@ Tests: none in the core; regression checks.
 Regression checks: tap the button off the position, on it, again; walk west (`simctl location start`):
 the map with the way up, the needle's red end to the right; navigating, tap: north up, tap: back. The beam
 on a watch with a compass (the simulator has none: check it with a heading set in code): turns with the
-wrist, gone when walking.
+wrist; walking, under the arrow, turning with the wrist while the arrow keeps the way.
 
 History: 5fd9bd0, d89e94a, 90ab2c8, 28d0749.
 
@@ -694,6 +696,52 @@ pace near 12 min/km, heart rate; the second page; hold a field, pick another, it
 Large font: two fields a page (not checked in the simulator).
 
 History: step 5 of the plan.
+
+## Ahead
+
+What the user sees: navigating, after the route's numbers, a page "Ahead ›" with what matters most on the way,
+each as a row: its sign in its kind's color, its name (or kind; a name of a number alone, as a shelter's "1",
+with its kind), and the way to it: distance, time by the route, climbing. The page never scrolls (the pages
+turn by swiping): as many rows as fit on the watch, in this order of importance: the next water, toilets and
+two sights (a viewpoint, a peak, a hut, a shelter, a mark of the user), else the next stop or the finish;
+shown in their order along the route. The title opens the whole list, to the finish, with the way back. When
+one comes within 100 m: a gentle tap (`.notification`, not a turn's) and its name with its sign for 6 s over
+the map, never over a turn closer than 150 m.
+
+Rules:
+- The map's places within 80 m of the route (our choice: a spring a short walk off the path counts, a hut across
+  the valley does not), each once, where the route first passes it: drinking water, water points and springs;
+  toilets; shelters (not those of a bus stop or a platform), huts (basic huts, wilderness and alpine huts);
+  viewpoints; peaks. The marks shown on the map within the same 80 m; the stops; the finish.
+- The same kind closer than 50 m along the route is one place (a spring and its trough).
+- The time to each is the route's own time at its distance minus the route's time done; the climbing is the
+  profile's rises between the position and it.
+- Found once per route kept (built, rebuilt), on the router's queue: the route is read in stretches of 1 km,
+  the map queried in rects around them.
+- Each place is told once; one passed already (a rebuild, a jump of the position) is not.
+
+Core: `route_ahead.*` (`AheadKind`, `AheadPoint`, `AheadMark`, `route_ahead::FindAhead`, `GetTimeAt`,
+`GetAscentBetween`, `kCorridorMeters`, `kSamePlaceMeters`).
+
+watchOS: `MWMWatchAheadPoint`, `MWMWatchRouter.ahead(markLatLons:markNames:stops:)`,
+`ascent(distances:altitudes:from:to:)`; `Navigator.ahead`, `nearAhead`, `findAhead`, `tellNearAhead`,
+`way(to:)`, `aheadMarks` (the visible collections' bookmarks, set by `AppModel`), `upcomingAhead`,
+`aheadHighlights(count:)`, `stopName(of:)`; `AheadRow` (fixed height, so a page knows how many fit),
+`AheadScreen`, `Screen.ahead`, the page in `NavigationStatsScreen`; the banner in `MapScreen`; strings
+`watch_ahead`, `watch_finish`, `watch_stop`, the kinds by the map's type names (`LocalizableTypes`).
+
+Wear OS: the same core through JNI; the page in the vertical pager with rows of a fixed height, the list a
+`ScalingLazyColumn`.
+
+Tests: `route_ahead_tests.cpp` (marks beside the route and beyond the corridor, the stops and the finish in
+their order; the climbing between two distances; on the real map a walk over the Kreuzbergl: the map's places
+in order within the corridor, not the bus stop's shelter, the time at the end the route's).
+
+Regression checks: a route from Klagenfurt to Villach (the search's history): the page shows the next water,
+toilets and the mark, on the 46 mm and the Ultra without scrolling; "Ahead ›" opens all and back; walk the route
+(`simctl location start`): the tap and the banner at the water.
+
+History: step 6 of the plan.
 
 ## Map marks
 

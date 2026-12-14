@@ -13,6 +13,8 @@ set(SRC
   place_search.hpp
   power_policy.cpp
   power_policy.hpp
+  route_ahead.cpp
+  route_ahead.hpp
   route_builder.cpp
   map_matching.cpp
   map_matching.hpp

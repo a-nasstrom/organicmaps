@@ -30,6 +30,9 @@ the Wikipedia texts of `descriptions`. Never on `map` or `drape`.
 - `workout_metrics.*`: the metric pages of a workout: the fields, their presets by kind of workout, the
   choices of a field, large type, the pages kept as text, and the live current speed, heart rate zone and
   climbing.
+- `route_ahead.*`: what lies ahead on a route: the map's water, toilets, shelters, huts, viewpoints and peaks
+  near it, the user's marks, the stops and the finish, ordered along it, with the route's time and the
+  profile's climbing to each.
 - `elevation_profile.*`: the elevation chart of a route or a trail with its ascent and descent, and how hard
   it is in five grades: a hike by the U.S. National Park Service's hiking difficulty rating, a ride by
   British Cycling Grading.

@@ -1,0 +1,78 @@
+#pragma once
+
+#include "geometry/point2d.hpp"
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+class DataSource;
+
+namespace routing
+{
+class Route;
+}  // namespace routing
+
+namespace wearable
+{
+// What lies ahead on a route, as the hiking apps list what is coming (Garmin's Up Ahead, komoot's waypoints along
+// a tour): the map's water, toilets, shelters, huts, viewpoints and peaks and the user's marks near the route,
+// the stops and the finish, ordered along it.
+enum class AheadKind : uint8_t
+{
+  Water,
+  Toilets,
+  Shelter,
+  Hut,
+  Viewpoint,
+  Peak,
+  Mark,
+  Stop,
+  Finish,
+  Count
+};
+
+std::string DebugPrint(AheadKind kind);
+
+struct AheadPoint
+{
+  AheadKind m_kind = AheadKind::Count;
+  // The object's or the mark's name; empty when it has none.
+  std::string m_name;
+  m2::PointD m_point;
+  // Along the route from its start, at the point's projection on it.
+  double m_routeMeters = 0;
+  // From the route.
+  double m_offsetMeters = 0;
+};
+
+// A mark of the user near which the route may pass: a bookmark, a place saved on the watch.
+struct AheadMark
+{
+  m2::PointD m_point;
+  std::string m_name;
+};
+
+namespace route_ahead
+{
+// Points this near the route count, on foot or on wheels (our choice: a spring a short walk off the path counts,
+// a hut across the valley does not).
+double constexpr kCorridorMeters = 80;
+// The same kind closer than this along the route is one place (a spring and its trough, two benches of a shelter).
+double constexpr kSamePlaceMeters = 50;
+
+// The points along the route (mercator), each once and first where the route passes it, with the stops and the
+// finish; `lang` names the objects, as the app's language.
+std::vector<AheadPoint> FindAhead(DataSource & dataSource, std::vector<m2::PointD> const & route,
+                                  std::vector<AheadMark> const & marks, std::vector<m2::PointD> const & stops,
+                                  int8_t lang);
+
+// Seconds from the route's start to a distance along it, by the route's own times.
+double GetTimeAt(routing::Route const & route, double routeMeters);
+
+// The climbing between two distances of an elevation profile, its rises summed.
+double GetAscentBetween(std::vector<double> const & distances, std::vector<double> const & altitudes, double from,
+                        double to);
+}  // namespace route_ahead
+}  // namespace wearable

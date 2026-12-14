@@ -28,6 +28,7 @@ struct RootScreen: View {
           case .trail(let index): TrailScreen(index: index)
           case .routeOverview: RouteOverviewScreen()
           case .navigationStats: NavigationStatsScreen()
+          case .ahead: AheadScreen()
           case .navigations: NavigationsScreen()
           case .startWorkout: StartWorkoutScreen()
           case .navigation(let id): NavigationSummaryScreen(id: id)
@@ -210,6 +211,9 @@ struct MapScreen: View {
             StatusPanel(text: "\(L("watch_off_route")) · \(distance.formatted)",
                         systemImage: "exclamationmark.triangle.fill", color: .red)
           }
+        } else if let point = navigator.nearAhead, (navigationDetails?.distanceToTurn?.value ?? .infinity) > 150 {
+          // A place ahead is near, a few seconds; never over a turn that is close.
+          StatusPanel(text: point.title(stopName: nil), systemImage: point.kind.image, color: point.kind.color)
         } else if let details = navigationDetails, details.distanceToTurn != nil {
           TurnPanel(details: details)
         } else {

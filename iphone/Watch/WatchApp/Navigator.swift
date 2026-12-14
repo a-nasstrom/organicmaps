@@ -687,6 +687,66 @@ final class Navigator: ObservableObject {
 
   /// A point for the summary's charts: the heights of the GPS when it measures them well, otherwise of the
   /// route's elevation chart at the position.
+  // MARK: Ahead
+
+  /// The user's marks for the places ahead, as interleaved latitudes and longitudes and their names: set by the
+  /// app as its library changes.
+  var aheadMarks: (latLons: Data, names: [String]) = (Data(), [])
+  /// What lies ahead on the route, ordered along it (wearable::route_ahead): found once a route is kept.
+  @Published private(set) var ahead: [WatchAheadPoint] = []
+  /// A place ahead came near: shown a few seconds, with a tap.
+  @Published private(set) var nearAhead: WatchAheadPoint?
+  private var toldAhead = Set<Int>()
+  private var nearAheadTask: Task<Void, Never>?
+
+  private func findAhead() {
+    guard let router else { return }
+    let marks = aheadMarks
+    let stops = stops.map { CLLocation(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) }
+    queue.async {
+      let points = router.ahead(markLatLons: marks.latLons, markNames: marks.names, stops: stops)
+      DispatchQueue.main.async {
+        self.ahead = points
+        self.toldAhead = []
+      }
+    }
+  }
+
+  /// Within 100 m of a place ahead (our choice: some steps before, as the turn's notice on foot): a tap and its
+  /// name; each once. The stops and the finish have their own notices.
+  private func tellNearAhead() {
+    guard let passed = passedMeters else { return }
+    let nearMeters = 100.0
+    for (index, point) in ahead.enumerated() where !toldAhead.contains(index) {
+      let left = point.routeMeters - passed
+      // Ordered along the route: the rest is farther.
+      guard left <= nearMeters else { break }
+      toldAhead.insert(index)
+      // Passed already (a rebuild, a jump of the position): not told.
+      guard left > -20, point.kind != .stop, point.kind != .finish else { continue }
+      if Self.turnHaptics {
+        WKInterfaceDevice.current().play(Tap.ahead)
+      }
+      nearAhead = point
+      nearAheadTask?.cancel()
+      nearAheadTask = Task { [weak self] in
+        try? await Task.sleep(for: .seconds(6))
+        guard !Task.isCancelled else { return }
+        self?.nearAhead = nil
+      }
+    }
+  }
+
+  /// The way to a place ahead from the position: meters, seconds by the route's times, and the climbing.
+  func way(to point: WatchAheadPoint) -> (meters: Double, seconds: Double, ascent: Double)? {
+    guard let passed = passedMeters, let total = ahead.last?.routeSeconds, let left = details?.remainingTimeSeconds
+    else { return nil }
+    let ascent = elevation.map {
+      WatchRouter.ascent(distances: $0.distances, altitudes: $0.altitudes, from: passed, to: point.routeMeters)
+    } ?? 0
+    return (point.routeMeters - passed, max(point.routeSeconds - (total - Double(left)), 0), ascent)
+  }
+
   /// The workout's samples so far, for its live charts.
   var samples: [WorkoutSample] { recorder.samples }
 
@@ -754,6 +814,8 @@ final class Navigator: ObservableObject {
   }
 
   private func dropRoute() {
+    ahead = []
+    nearAhead = nil
     startsWhenBuilt = false
     router?.cancel()
     let router = router
@@ -840,6 +902,7 @@ final class Navigator: ObservableObject {
       destination?.coordinate = CLLocationCoordinate2D(latitude: last.0, longitude: last.1)
     }
     self.route = polyline
+    findAhead()
     distanceMeters = route.distance
     timeSeconds = route.time
     elevation = route.elevation
@@ -908,6 +971,7 @@ final class Navigator: ObservableObject {
     if !state.onApproach {
       distanceMeters = state.distanceToEndMeters
       timeSeconds = state.timeToEndSeconds
+      tellNearAhead()
     }
     // Off the approach for sure: a new approach from here, the route kept; tracks and trails too.
     if state.onApproach, state.offRoute, !isRerouting, canRebuildNow(at: location) {
@@ -962,6 +1026,8 @@ final class Navigator: ObservableObject {
     static let offRoute = WKHapticType.failure
     static let backOnRoute = WKHapticType.directionUp
     static let arrival = WKHapticType.success
+    /// A place ahead is near: a gentle tap, not a turn's.
+    static let ahead = WKHapticType.notification
   }
 
   /// Taps on the wrist before a turn, as the phone speaks: a light one some hundreds of meters before, the
@@ -1073,6 +1139,7 @@ final class Navigator: ObservableObject {
         }
         self.rebuildFailures = 0
         self.route = WatchPolyline(coordinates: latLons)
+        self.findAhead()
         self.elevation = route.elevation
         self.composition = route.composition
         self.update(location)
