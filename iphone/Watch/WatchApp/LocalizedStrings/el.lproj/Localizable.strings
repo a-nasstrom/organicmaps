@@ -491,6 +491,18 @@
 /* Apple Watch app: the button under the navigation that says the last spoken turn instruction again. */
 "watch_voice_repeat" = "Επανάληψη";
 
+/* Apple Watch app: the workout field of the time left until the sunset where the user is. */
+"watch_time_to_sunset" = "Ως τη δύση";
+
+/* Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. */
+"watch_arrival_after_sunset" = "Άφιξη μετά τη δύση";
+
+/* Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after dark, after the end of civil dusk. Followed by the sunset time. */
+"watch_arrival_after_dark" = "Άφιξη στο σκοτάδι";
+
+/* Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). */
+"watch_sunset" = "δύση";
+
 /* Apple Watch app: a switch in the route overview: whether the workout is measured from the user's start, the way to the route's start included. */
 "watch_approach_in_workout" = "Η προσέγγιση στην προπόνηση";
 
