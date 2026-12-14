@@ -503,6 +503,24 @@
 /* Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). */
 "watch_sunset" = "solnedgang";
 
+/* Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail, nor drives). */
+"watch_auto_pause" = "Automatisk pause";
+
+/* Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. */
+"watch_paused" = "Pauset";
+
+/* Apple Watch app: a lap of a workout: the button that marks one by hand and the banner "Lap 3 · 5:12" when one ends. */
+"watch_lap" = "Runde";
+
+/* Apple Watch app: the section of the workout summary listing the laps marked by hand. */
+"watch_laps" = "Runder";
+
+/* Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. */
+"watch_short_workout" = "En kort økt: behold eller slett den.";
+
+/* Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. */
+"watch_back_at_start" = "Tilbake ved start. Avslutte økten?";
+
 /* Apple Watch app: a switch in the route overview: whether the workout is measured from the user's start, the way to the route's start included. */
 "watch_approach_in_workout" = "Veien til start i treningen";
 
