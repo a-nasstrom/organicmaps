@@ -405,6 +405,7 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
     label.m_text = mark.m_name;
     label.m_textStyle = {kRoutePointFontSize * vs, kRoutePointTextColor, mark.m_color};
     label.m_priority = kRoutePointPriority;
+    label.m_isTarget = false;
   }
 
   if (!m_route.empty())

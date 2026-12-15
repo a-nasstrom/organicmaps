@@ -87,6 +87,17 @@ UNIT_TEST(OverlayPlacer_TileTransform)
   TEST_EQUAL(placed.m_texts[0].m_center, m2::PointF(90, 80), ());
 }
 
+UNIT_TEST(OverlayPlacer_LabelsThatAreNoTargets)
+{
+  // The letter of a route's point is drawn and keeps its room, but a tap doesn't find it.
+  auto letter = MakeLabel({100, 100}, "A", 5);
+  letter.m_isTarget = false;
+  auto const placed = Place({letter, MakeLabel({50, 50}, "Cafe", 1)});
+  TEST_EQUAL(placed.m_texts.size(), 2, ());
+  TEST_EQUAL(placed.m_targets.size(), 1, ());
+  TEST_EQUAL(placed.m_targets[0].m_name, "Cafe", ());
+}
+
 UNIT_TEST(OverlayPlacer_IconWithCaption)
 {
   Overlay poi = MakeLabel({100, 100}, "Cafe", 3);
