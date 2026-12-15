@@ -347,8 +347,8 @@ commit that could be sent upstream on its own:
 - A branch is merged into `wearables` only when the Apple Watch app still works: `wearable_tests`
   and `cpu_render_tests` pass, the guidance simulations show no regression, and the change is checked
   in the simulator on the three watch sizes (SE 40 mm, Series 46 mm, Ultra 49 mm). A change that
-  touches Wear OS also builds the Wear OS app and is checked on its three emulator sizes (small round,
-  large round, square). Merges, not rebases, because `wearables` is shared; `--no-ff`, so that each
+  touches Wear OS also builds the Wear OS app and is checked on its three round emulator sizes (192, 227
+  and 240 dp). Merges, not rebases, because `wearables` is shared; `--no-ff`, so that each
   topic stays visible in the history.
 - Upstream `master` is merged into `wearables` regularly, in a `wearables-upstream-<date>` branch
   checked like any other.
