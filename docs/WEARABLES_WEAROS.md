@@ -230,7 +230,7 @@ regression checks on the three emulator sizes.
 |---|---|---|
 | W1 | The map: tiles, labels, icons, pan, crown zoom, double tap, coarser tiles until new ones | done |
 | W1 | The position: dot and arrow, the map following it, back to the position | done |
-| W1 | [Compass button and map orientation](WEARABLES_FEATURES.md#compass-button-and-map-orientation), the compass's beam | done; the Compass setting with the settings |
+| W1 | [Compass button and map orientation](WEARABLES_FEATURES.md#compass-button-and-map-orientation), the compass's beam | done; outside navigation a dot with the look's beam (the user's choice, watchOS open); the Compass setting with the settings |
 | W1 | [Smooth movement](WEARABLES_FEATURES.md#smooth-movement): gliding position and turns, frames moved between composed ones | done |
 | W1 | GPS and compass by the core's power plan (`power_policy`), the note before the location access, no map with the wrist down | done; the rest detector with W3 |
 | W1 | Styles: default and outdoors, light, dark, by the sun; hiking and cycling trails; terrain; subway | |

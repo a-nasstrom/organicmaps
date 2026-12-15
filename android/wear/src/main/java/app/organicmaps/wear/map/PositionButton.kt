@@ -47,7 +47,8 @@ internal class PositionButton(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         val cx = width / 2f
         val cy = height / 2f
-        canvas.drawCircle(cx, cy, minOf(cx, cy), background)
+        // A small circle in the middle of the 48 dp to touch, as the watch's toolbar buttons.
+        canvas.drawCircle(cx, cy, VISUAL_DP / 2 * density, background)
         if (showsCompass) drawNeedle(canvas, cx, cy) else drawArrow(canvas, cx, cy)
     }
 
@@ -89,16 +90,17 @@ internal class PositionButton(context: Context) : View(context) {
     }
 
     private companion object {
-        // CompassNeedle: 8.5 x 28 points; the colors of its four facets.
-        const val NEEDLE_WIDTH_DP = 8.5f
-        const val NEEDLE_HEIGHT_DP = 28f
+        // CompassNeedle's shape and colors, smaller: the button sits over the map.
+        const val VISUAL_DP = 32f
+        const val NEEDLE_WIDTH_DP = 6f
+        const val NEEDLE_HEIGHT_DP = 20f
         const val NORTH_LIGHT = 0xFFF0574A.toInt()
         const val NORTH_DARK = 0xFFC9382B.toInt()
         const val SOUTH_DARK = 0xFFC7C7C7.toInt()
         const val SOUTH_LIGHT = 0xFFF5F5F5.toInt()
         const val BACKGROUND = 0xB3202020.toInt()
         const val ARROW = 0xFFFFFFFF.toInt()
-        const val ARROW_SIZE_DP = 8f
+        const val ARROW_SIZE_DP = 6f
         const val ARROW_LINE_DP = 1.5f
     }
 }

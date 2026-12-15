@@ -138,10 +138,10 @@ class MapActivity : ComponentActivity() {
         )
 
         button = PositionButton(this).apply { setOnClickListener { model.tapPositionButton() } }
-        // Top right inside the round screen: its center at 45 degrees, its edge clear of the rim.
+        // Top right inside the round screen: its center at 45 degrees, its small circle clear of the rim.
         val size = dp(BUTTON_DP)
         val screen = resources.displayMetrics.widthPixels
-        val offset = ((screen / 2f - size / 2f - dp(RIM_DP)) * BUTTON_DIAGONAL).toInt()
+        val offset = ((screen / 2f - dp(BUTTON_VISUAL_DP) / 2f - dp(RIM_DP)) * BUTTON_DIAGONAL).toInt()
         root.addView(
             button,
             FrameLayout.LayoutParams(size, size).apply {
@@ -271,9 +271,10 @@ class MapActivity : ComponentActivity() {
         const val CLOCK_SP = 14f
         const val CLOCK_TOP_DP = 6f
 
-        // 48 dp to touch (WO-V2), 6 dp from the rim; cos 45 degrees.
+        // 48 dp to touch (WO-V2) around a 32 dp circle 4 dp from the rim; cos 45 degrees.
         const val BUTTON_DP = 48f
-        const val RIM_DP = 6f
+        const val BUTTON_VISUAL_DP = 32f
+        const val RIM_DP = 4f
         const val BUTTON_DIAGONAL = 0.7071f
     }
 }
