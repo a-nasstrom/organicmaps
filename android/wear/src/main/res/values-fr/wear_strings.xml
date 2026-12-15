@@ -4,6 +4,7 @@
     <!-- SECTION: Strings -->
     <!-- Button which deletes downloaded country -->
     <string name="delete">Supprimer</string>
+    <string name="download_maps">Télécharger des cartes</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Kilomètres</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
@@ -11,6 +12,7 @@
     <!-- Update maps later button text -->
     <string name="later">Plus tard</string>
     <string name="close">Fermer</string>
+    <string name="download">Télécharger</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Continuer</string>
     <!-- Settings button in system menu -->
@@ -19,6 +21,7 @@
     <string name="measurement_units">Unités de mesure</string>
 
     <!-- SECTION: Other translations -->
+    <string name="prefs_group_network">Réseau</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
     <string name="pref_zoom_title">Boutons « + » et « - » sur la carte</string>
     <!-- Generic «Auto» string -->
@@ -27,6 +30,13 @@
     <string name="pref_map_3d_buildings_title">Bâtiments en 3D</string>
     <!-- Menu button -->
     <string name="menu">Menu</string>
+    <string name="downloader_near_me_subtitle">Près de moi</string>
+    <string name="downloader_download_all_button">Tout télécharger</string>
+    <string name="downloader_downloading">Téléchargement en cours :</string>
+    <!-- Context menu item for downloader. -->
+    <string name="downloader_download_map">Télécharger la carte</string>
+    <!-- Item in context menu. -->
+    <string name="downloader_delete_map">Supprimer carte</string>
     <string name="save">Sauvegarder</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Version d\'Organic Maps : %s</string>
@@ -36,8 +46,11 @@
     <string name="pref_appearance_light">Claire</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Sombre</string>
+    <!-- Status of failed country in the list -->
+    <string name="downloader_status_failed">Echec</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <string name="search_not_found">Oups, aucun résultat trouvé.</string>
     <string name="p2p_your_location">Votre emplacement</string>
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">Toute la journée (24 heures)</string>
@@ -47,6 +60,7 @@
     <string name="closes_in">Fermé dans %s</string>
     <string name="closed">Fermé</string>
     <string name="details">Détails</string>
+    <string name="downloader_search_field_hint">Trouver la carte</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Opérateur : %s</string>
     <string name="downloader_no_downloaded_maps_title">Vous n\'avez téléchargé aucune carte</string>
@@ -54,6 +68,7 @@
     <string name="hour">h</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">min</string>
+    <string name="mobile_data">Internet mobile</string>
     <string name="big_font">Augmenter la taille de police sur la carte</string>
     <string name="transliteration_title">Translittéré en alphabet latin</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
@@ -96,6 +111,10 @@
     <string name="ft">ft</string>
 
     <!-- SECTION: gps strings -->
+    <!-- Apple Watch app: a menu item and a screen title for the maps stored on the watch. -->
+    <string name="watch_maps">Cartes</string>
+    <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
+    <string name="watch_on_watch">Sur la montre</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">Relief</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->

@@ -4,6 +4,7 @@
     <!-- SECTION: Strings -->
     <!-- Button which deletes downloaded country -->
     <string name="delete">Dileu</string>
+    <string name="download_maps">Lawrlwytho mapiau</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Cilomedrau</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
@@ -11,6 +12,7 @@
     <!-- Update maps later button text -->
     <string name="later">Nes ymlaen</string>
     <string name="close">Cau</string>
+    <string name="download">Lawrlwytho</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Parhau</string>
     <!-- Settings button in system menu -->
@@ -19,6 +21,7 @@
     <string name="measurement_units">Unedau mesur</string>
 
     <!-- SECTION: Other translations -->
+    <string name="prefs_group_network">Rhwydwaith</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
     <string name="pref_zoom_title">Botymau “+” a “-” ar y map</string>
     <!-- Generic «Auto» string -->
@@ -27,6 +30,13 @@
     <string name="pref_map_3d_buildings_title">Adeiladau 3D</string>
     <!-- Menu button -->
     <string name="menu">Dewislen</string>
+    <string name="downloader_near_me_subtitle">Gerllaw</string>
+    <string name="downloader_download_all_button">Lawrlwytho Popeth</string>
+    <string name="downloader_downloading">Wrthi\'n lawrlwytho:</string>
+    <!-- Context menu item for downloader. -->
+    <string name="downloader_download_map">Lawrlwytho map</string>
+    <!-- Item in context menu. -->
+    <string name="downloader_delete_map">Dileu map</string>
     <string name="save">Cadw</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Fersiwn Organic Maps: %s</string>
@@ -36,8 +46,11 @@
     <string name="pref_appearance_light">Golau</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Tywyll</string>
+    <!-- Status of failed country in the list -->
+    <string name="downloader_status_failed">Methodd</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <string name="search_not_found">Wps, ni chanfuwyd unrhyw ganlyniadau.</string>
     <string name="p2p_your_location">Eich lleoliad</string>
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">Drwy\'r dydd (24 awr)</string>
@@ -47,6 +60,7 @@
     <string name="closes_in">Yn cau mewn %s</string>
     <string name="closed">Ar gau</string>
     <string name="details">Manylion</string>
+    <string name="downloader_search_field_hint">Chwilio am fap</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Gweithredwr: %s</string>
     <string name="downloader_no_downloaded_maps_title">Nid ydych wedi lawrlwytho unrhyw fapiau</string>
@@ -54,6 +68,7 @@
     <string name="hour">awr</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">mun</string>
+    <string name="mobile_data">Rhyngrwyd symudol</string>
     <string name="big_font">Cynyddu maint labeli\'r map</string>
     <string name="transliteration_title">Trosi i\'r wyddor Ladin</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
@@ -100,6 +115,10 @@
     <string name="wear_no_navigation_message">Agorwch Organic Maps ar eich ffôn i ddechrau llywio.</string>
     <!-- Displayed in the Wear OS app when navigation is active on the phone. -->
     <string name="wear_navigation_active_message">Mae llywio yn rhedeg ar eich ffôn.</string>
+    <!-- Apple Watch app: a menu item and a screen title for the maps stored on the watch. -->
+    <string name="watch_maps">Mapiau</string>
+    <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
+    <string name="watch_on_watch">Ar yr oriawr</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">Tirwedd</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->

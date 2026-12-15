@@ -4,6 +4,7 @@
     <!-- SECTION: Strings -->
     <!-- Button which deletes downloaded country -->
     <string name="delete">删除</string>
+    <string name="download_maps">下载地图</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">公里</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
@@ -11,6 +12,7 @@
     <!-- Update maps later button text -->
     <string name="later">以后再说</string>
     <string name="close">关闭</string>
+    <string name="download">下载</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">继续</string>
     <!-- Settings button in system menu -->
@@ -19,6 +21,7 @@
     <string name="measurement_units">测量单位</string>
 
     <!-- SECTION: Other translations -->
+    <string name="prefs_group_network">网络</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
     <string name="pref_zoom_title">地图上的“+”和“-”按钮</string>
     <!-- Generic «Auto» string -->
@@ -27,6 +30,13 @@
     <string name="pref_map_3d_buildings_title">3D 建筑</string>
     <!-- Menu button -->
     <string name="menu">菜单</string>
+    <string name="downloader_near_me_subtitle">在我附近</string>
+    <string name="downloader_download_all_button">下载全部</string>
+    <string name="downloader_downloading">正在下载：</string>
+    <!-- Context menu item for downloader. -->
+    <string name="downloader_download_map">下载地图</string>
+    <!-- Item in context menu. -->
+    <string name="downloader_delete_map">删除地图</string>
     <string name="save">保存</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Organic Maps 版本：%s</string>
@@ -36,8 +46,11 @@
     <string name="pref_appearance_light">浅色</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">深色</string>
+    <!-- Status of failed country in the list -->
+    <string name="downloader_status_failed">失败</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <string name="search_not_found">很抱歉，没有搜到任何地点。</string>
     <string name="p2p_your_location">您的位置</string>
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">全天（24 小时）</string>
@@ -47,6 +60,7 @@
     <string name="closes_in">将于 %s 后不营业</string>
     <string name="closed">已停止营业</string>
     <string name="details">详细信息</string>
+    <string name="downloader_search_field_hint">搜索地图</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">运营方: %s</string>
     <string name="downloader_no_downloaded_maps_title">您尚未下载任何地图</string>
@@ -54,6 +68,7 @@
     <string name="hour">小时</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">分钟</string>
+    <string name="mobile_data">移动网络</string>
     <string name="big_font">增大地图上的字体大小</string>
     <string name="transliteration_title">拉丁字母音译</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
@@ -96,6 +111,10 @@
     <string name="ft">英尺</string>
 
     <!-- SECTION: gps strings -->
+    <!-- Apple Watch app: a menu item and a screen title for the maps stored on the watch. -->
+    <string name="watch_maps">地图</string>
+    <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
+    <string name="watch_on_watch">手表上</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">地形</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->

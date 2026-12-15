@@ -4,6 +4,7 @@
     <!-- SECTION: Strings -->
     <!-- Button which deletes downloaded country -->
     <string name="delete">Fshi</string>
+    <string name="download_maps">Shkarko Harta</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Kilometra</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
@@ -11,6 +12,7 @@
     <!-- Update maps later button text -->
     <string name="later">Më vonë</string>
     <string name="close">Mbyll</string>
+    <string name="download">Shkarko</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Vazhdo</string>
     <!-- Settings button in system menu -->
@@ -19,6 +21,7 @@
     <string name="measurement_units">Njësitë matëse</string>
 
     <!-- SECTION: Other translations -->
+    <string name="prefs_group_network">Rrjeti</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
     <string name="pref_zoom_title">Butonat “+” dhe “-” në hartë</string>
     <!-- Generic «Auto» string -->
@@ -27,6 +30,13 @@
     <string name="pref_map_3d_buildings_title">Ndërtesat 3D</string>
     <!-- Menu button -->
     <string name="menu">Menuja</string>
+    <string name="downloader_near_me_subtitle">Pranë meje</string>
+    <string name="downloader_download_all_button">Shkarko të Gjitha</string>
+    <string name="downloader_downloading">Duke shkarkuar:</string>
+    <!-- Context menu item for downloader. -->
+    <string name="downloader_download_map">Shkarko hartën</string>
+    <!-- Item in context menu. -->
+    <string name="downloader_delete_map">Fshi Hartën</string>
     <string name="save">Ruaj</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Versioni Organic Maps: %s</string>
@@ -36,8 +46,11 @@
     <string name="pref_appearance_light">Dritë</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Errësirë</string>
+    <!-- Status of failed country in the list -->
+    <string name="downloader_status_failed">Dështoi</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <string name="search_not_found">Ups, nuk u gjetën rezultate.</string>
     <string name="p2p_your_location">Vendndodhja Juaj</string>
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">Gjithë Ditën (24 orë)</string>
@@ -47,6 +60,7 @@
     <string name="closes_in">Mbyllet në %s</string>
     <string name="closed">Mbyllur</string>
     <string name="details">Detajet</string>
+    <string name="downloader_search_field_hint">Gjej hartën</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Operatori: %s</string>
     <string name="downloader_no_downloaded_maps_title">Nuk keni shkarkuar asnjë hartë</string>
@@ -54,6 +68,7 @@
     <string name="hour">orë</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">min</string>
+    <string name="mobile_data">Internet Celular</string>
     <string name="big_font">Rrit madhësinë për etiketat e hartës</string>
     <string name="transliteration_title">Translitero në alfabetin latin</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
@@ -96,6 +111,10 @@
     <string name="ft">ft</string>
 
     <!-- SECTION: gps strings -->
+    <!-- Apple Watch app: a menu item and a screen title for the maps stored on the watch. -->
+    <string name="watch_maps">Hartat</string>
+    <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
+    <string name="watch_on_watch">Në orë</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">Terren</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->

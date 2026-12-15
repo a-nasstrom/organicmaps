@@ -361,6 +361,18 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeW
   return array;
 }
 
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeRegisterMap(JNIEnv * env, jclass,
+                                                                                          jlong handle, jstring path)
+{
+  return Map(handle).RegisterMap(ToString(env, path));
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDeregisterMap(JNIEnv * env, jclass,
+                                                                                            jlong handle, jstring path)
+{
+  return Map(handle).DeregisterMap(ToString(env, path));
+}
+
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMissingMapAt(JNIEnv * env, jclass,
                                                                                              jlong handle, jdouble lat,
                                                                                              jdouble lon)

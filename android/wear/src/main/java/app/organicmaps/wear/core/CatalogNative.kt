@@ -1,0 +1,48 @@
+package app.organicmaps.wear.core
+
+/** The core's maps catalog (WearCatalogJni.cpp), safe to call from any thread once [WearCore.init] ran. */
+@Suppress("TooManyFunctions")
+internal object CatalogNative {
+    init {
+        System.loadLibrary("organicmaps_wear")
+    }
+
+    /** Nodes of WearCatalogJni.cpp: the children of a group, the root for an empty id. */
+    @JvmStatic
+    external fun nativeChildren(parentId: String): ByteArray
+
+    @JvmStatic
+    external fun nativeSearch(query: String, maxCount: Int): ByteArray
+
+    @JvmStatic
+    external fun nativeMapAt(lat: Double, lon: Double): ByteArray
+
+    @JvmStatic
+    external fun nativeNode(id: String): ByteArray
+
+    /** The country of the map: its group under the root, or the map itself when it is a whole country. */
+    @JvmStatic
+    external fun nativeCountry(mapId: String): ByteArray
+
+    /** The maps of a group, or the map itself. */
+    @JvmStatic
+    external fun nativeMaps(id: String): ByteArray
+
+    @JvmStatic
+    external fun nativeDataVersion(): Long
+
+    /** The map's file relative to a server, like "maps/261110/Andorra.mwm". */
+    @JvmStatic
+    external fun nativeFileUrl(id: String): String
+
+    /** Whether the file is the map of this data version: its size and hash. */
+    @JvmStatic
+    external fun nativeCheckFile(id: String, path: String): Boolean
+
+    /** Download servers from the meta server's answer, the built-in ones when it cannot be read. */
+    @JvmStatic
+    external fun nativeServers(metaAnswer: String): Array<String>
+
+    @JvmStatic
+    external fun nativeMetaServerUrl(): String
+}

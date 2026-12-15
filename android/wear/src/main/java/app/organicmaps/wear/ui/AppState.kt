@@ -16,6 +16,7 @@ import app.organicmaps.wear.map.MissingMap
 import app.organicmaps.wear.map.MyPlaces
 import app.organicmaps.wear.map.PlaceInfo
 import app.organicmaps.wear.map.SelectedPlace
+import app.organicmaps.wear.maps.Catalog
 import java.util.Locale
 
 /** What the screens show and change; the activity keeps it, the map model tells it about the position button. */
@@ -23,6 +24,7 @@ import java.util.Locale
 internal class AppState(
     val model: MapModel,
     val renderer: MapRenderer,
+    val maps: MapsState,
     private val myPlaces: MyPlaces,
     initialSettings: MapSettings,
     val version: String,
@@ -74,6 +76,9 @@ internal class AppState(
     private val main = Handler(Looper.getMainLooper())
     private val checkMissingMap = Runnable { updateMissingMap() }
 
+    /** A country whose maps a long tap on its region asked for: the download screen opens it. */
+    var openDownload by mutableStateOf<String?>(null)
+
     /** Where the ring of a long tap fills, in pixels of the map; null while there is none. */
     var longPressAt by mutableStateOf<Offset?>(null)
 
@@ -122,9 +127,12 @@ internal class AppState(
 
     /** A long tap selects the nearest object within the fingertip and brings it to the middle, as the phone's tap. */
     fun selectNearest(x: Float, y: Float) {
-        tap(x, y) { _, _, place ->
-            // Zoomed out, where the maps of countries are seen as regions, it opens the maps of the country (W2.1).
-            if (model.zoom < COUNTRY_MAPS_ZOOM) return@tap
+        tap(x, y) { lat, lon, place ->
+            // Zoomed out, where the maps of countries are seen as regions, it opens the maps of the country.
+            if (model.zoom < COUNTRY_MAPS_ZOOM) {
+                openCountryAt(lat, lon)
+                return@tap
+            }
             model.pin = null
             if (place == null) {
                 select(null)
@@ -141,6 +149,18 @@ internal class AppState(
     fun cameraMoved() {
         main.removeCallbacks(checkMissingMap)
         main.postDelayed(checkMissingMap, MISSING_MAP_DELAY_MS)
+    }
+
+    /** A map came or went: the hint, the regions' card and the missing map follow. */
+    fun mapsChanged(hasMaps: Boolean) {
+        this.hasMaps = hasMaps
+        cameraMoved()
+    }
+
+    private fun openCountryAt(lat: Double, lon: Double) {
+        maps.withCatalog({ Catalog.mapAt(lat, lon)?.let { Catalog.country(it.id) } }) { country ->
+            country?.let { openDownload = it.id }
+        }
     }
 
     /** The card of the missing map is closed: the map stays usable around it. */

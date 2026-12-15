@@ -4,6 +4,7 @@
     <!-- SECTION: Strings -->
     <!-- Button which deletes downloaded country -->
     <string name="delete">Zmazať</string>
+    <string name="download_maps">Stiahnuť mapy</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Kilometre</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
@@ -11,6 +12,7 @@
     <!-- Update maps later button text -->
     <string name="later">Neskôr</string>
     <string name="close">Zavrieť</string>
+    <string name="download">Stiahnuť</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Pokračovať</string>
     <!-- Settings button in system menu -->
@@ -19,6 +21,7 @@
     <string name="measurement_units">Meracie jednotky</string>
 
     <!-- SECTION: Other translations -->
+    <string name="prefs_group_network">Sieť</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
     <string name="pref_zoom_title">Tlačidlá „+“ a „-“ na mape</string>
     <!-- Generic «Auto» string -->
@@ -27,6 +30,13 @@
     <string name="pref_map_3d_buildings_title">3D budovy</string>
     <!-- Menu button -->
     <string name="menu">Ponuka</string>
+    <string name="downloader_near_me_subtitle">Neďaleko mňa</string>
+    <string name="downloader_download_all_button">Stiahnuť všetko</string>
+    <string name="downloader_downloading">Sťahovanie:</string>
+    <!-- Context menu item for downloader. -->
+    <string name="downloader_download_map">Stiahnuť mapu</string>
+    <!-- Item in context menu. -->
+    <string name="downloader_delete_map">Zmazať mapu</string>
     <string name="save">Uložiť</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Verzia Organic Maps: %s</string>
@@ -36,8 +46,11 @@
     <string name="pref_appearance_light">Svetlý</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Tmavý</string>
+    <!-- Status of failed country in the list -->
+    <string name="downloader_status_failed">Zlyhalo</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <string name="search_not_found">Ľutujeme, ale nič sme nenašli.</string>
     <string name="p2p_your_location">Vaša poloha</string>
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">Nepretržite (24 hodín)</string>
@@ -47,6 +60,7 @@
     <string name="closes_in">Zatvoria o %s</string>
     <string name="closed">Zatvorené</string>
     <string name="details">Podrobnosti</string>
+    <string name="downloader_search_field_hint">Nájsť mapu</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Prevádzkovateľ: %s</string>
     <string name="downloader_no_downloaded_maps_title">Neprevzali ste žiadne mapy</string>
@@ -54,6 +68,7 @@
     <string name="hour">hod</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">min</string>
+    <string name="mobile_data">Mobilný internet</string>
     <string name="big_font">Zväčšiť veľkosť písma na mape</string>
     <string name="transliteration_title">Prepis do latinky</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
@@ -96,6 +111,10 @@
     <string name="ft">ft</string>
 
     <!-- SECTION: gps strings -->
+    <!-- Apple Watch app: a menu item and a screen title for the maps stored on the watch. -->
+    <string name="watch_maps">Mapy</string>
+    <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
+    <string name="watch_on_watch">V hodinkách</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">Terén</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->

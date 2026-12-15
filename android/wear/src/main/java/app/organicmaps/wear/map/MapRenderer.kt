@@ -1,5 +1,6 @@
 package app.organicmaps.wear.map
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -17,6 +18,7 @@ import android.os.Trace
 import android.util.Log
 import android.view.Choreographer
 import android.view.Surface
+import app.organicmaps.wear.core.WearCore
 import app.organicmaps.wear.core.WearMapNative
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -54,7 +56,7 @@ internal data class MapMark(val lat: Double, val lon: Double, val color: Int, va
  */
 internal class MapRenderer(private val density: Float, private val language: String, pin: Drawable) {
     /** Paths end with a slash. Terrain files are kept as on the phone, "<terrain>/<version>/<id>.twm". */
-    data class Paths(val apk: String, val writable: String, val tmp: String, val maps: String, val terrain: String)
+    data class Paths(val maps: String, val terrain: String)
 
     /** What the tiles show: the style and the layers, as the watchOS app's MapModel applies them to MWMWatchMap. */
     data class Look(
@@ -128,9 +130,10 @@ internal class MapRenderer(private val density: Float, private val language: Str
         }
 
     /** Starts the core and registers the maps; `onReady` gets the camera that shows them, on the render thread. */
-    fun start(paths: Paths, onReady: (MapCamera?) -> Unit) {
+    fun start(context: Context, paths: Paths, onReady: (MapCamera?) -> Unit) {
+        val app = context.applicationContext
         handler.post {
-            WearMapNative.nativeInitPlatform(paths.apk, paths.writable, paths.tmp, language)
+            WearCore.init(app)
             map = WearMapNative.nativeCreate(density, language)
             val png = WearMapNative.nativeSymbolsPng(map)
             symbols = BitmapFactory.decodeByteArray(png, 0, png.size)
@@ -140,7 +143,7 @@ internal class MapRenderer(private val density: Float, private val language: Str
             tileSizePx = WearMapNative.nativeTileSizePx(map)
             val bounds = WearMapNative.nativeCountryMapsBounds(map)
             onReady(
-                if (bounds.size == 4) {
+                if (bounds.size == BOUNDS_FIELDS) {
                     MapCamera((bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2, DEFAULT_ZOOM)
                 } else {
                     null
@@ -172,6 +175,31 @@ internal class MapRenderer(private val density: Float, private val language: Str
             done.countDown()
         }
         done.await()
+    }
+
+    /**
+     * A map downloaded while the app runs, or one to delete; `onDone` tells on the main thread whether country maps are
+     * left. The tiles are drawn again with or without it.
+     */
+    fun registerMap(path: String, onDone: (Boolean) -> Unit) = changeMaps(onDone) {
+        WearMapNative.nativeRegisterMap(map, path)
+    }
+
+    fun deregisterMap(path: String, onDone: (Boolean) -> Unit) = changeMaps(onDone) {
+        WearMapNative.nativeDeregisterMap(map, path)
+    }
+
+    private fun changeMaps(onDone: (Boolean) -> Unit, change: () -> Unit) {
+        handler.post {
+            if (map == 0L) return@post
+            change()
+            WearMapNative.nativeInvalidateTiles(map)
+            tiles.clear()
+            needsCompose = true
+            requestDisplay()
+            val hasMaps = WearMapNative.nativeCountryMapsBounds(map).size == BOUNDS_FIELDS
+            main.post { onDone(hasMaps) }
+        }
     }
 
     /** The user's marks; the frame is composed again with them. */
@@ -590,6 +618,9 @@ internal class MapRenderer(private val density: Float, private val language: Str
         const val MS_PER_S = 1000.0
         const val DEFAULT_BACKGROUND = 0xFFEEEEEE.toInt()
         const val EARTH_METERS_PER_DEGREE = 111_320.0
+
+        // nativeCountryMapsBounds: south-west and north-east, empty without country maps.
+        const val BOUNDS_FIELDS = 4
 
         // MWMWatchMap.placeAtPoint: an icon of the map reaches about 8 points from its center.
         const val ICON_RADIUS_DP = 8f

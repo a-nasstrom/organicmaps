@@ -4,10 +4,12 @@
     <!-- SECTION: Strings -->
     <!-- Button which deletes downloaded country -->
     <string name="delete">Apagar</string>
+    <string name="download_maps">Baixar mapas</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Quilômetros</string>
     <!-- Update maps later button text -->
     <string name="later">Depois</string>
+    <string name="download">Baixar</string>
     <!-- Measurement units title in settings activity -->
     <string name="measurement_units">Unidades de medidas</string>
 
@@ -18,6 +20,12 @@
     <string name="auto">Automotivo</string>
     <!-- Settings «Map» category: «3D buildings» title -->
     <string name="pref_map_3d_buildings_title">Prédios em 3D</string>
+    <string name="downloader_download_all_button">Baixar tudo</string>
+    <string name="downloader_downloading">Baixando:</string>
+    <!-- Context menu item for downloader. -->
+    <string name="downloader_download_map">Baixar o mapa</string>
+    <!-- Item in context menu. -->
+    <string name="downloader_delete_map">Apagar mapa</string>
     <string name="save">Salvar</string>
     <!-- Settings «Map» category: «Appearance» title -->
     <string name="pref_appearance_title">Aparência</string>
@@ -25,13 +33,18 @@
     <string name="pref_appearance_light">Clara</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Escura</string>
+    <!-- Status of failed country in the list -->
+    <string name="downloader_status_failed">Falha</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <string name="search_not_found">Sinto muito, nenhum resultado foi encontrado.</string>
     <string name="p2p_your_location">Sua localização</string>
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">O dia todo (24 horas)</string>
     <string name="twentyfour_seven">24/7</string>
+    <string name="downloader_search_field_hint">Localizar mapa</string>
     <string name="downloader_no_downloaded_maps_title">Você não fez o download de nenhum mapa</string>
+    <string name="mobile_data">Internet móvel</string>
     <string name="big_font">Aumentar o tamanho dos rótulos dos mapas</string>
     <string name="transliteration_title">Transliterar para alfabeto latino</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
@@ -57,6 +70,10 @@
     <string name="km">km</string>
 
     <!-- SECTION: gps strings -->
+    <!-- Apple Watch app: a menu item and a screen title for the maps stored on the watch. -->
+    <string name="watch_maps">Mapas</string>
+    <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
+    <string name="watch_on_watch">No relógio</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">Relevo</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->

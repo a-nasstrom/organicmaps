@@ -1,6 +1,5 @@
 #pragma once
 
-#include "wearable/maps_catalog.hpp"
 #include "wearable/wearable_framework.hpp"
 
 #include "cpu_render/display_list.hpp"
@@ -37,6 +36,9 @@ public:
   explicit WearMap(float visualScale, std::string const & language);
 
   size_t RegisterMaps(std::string const & dir);
+  // A map downloaded while the app runs, or one to delete; the regions follow.
+  bool RegisterMap(std::string const & path);
+  bool DeregisterMap(std::string const & path);
   // Bounds of the registered country maps as minLat, minLon, maxLat, maxLon; empty when there are none.
   std::vector<double> GetCountryMapsBounds() const;
   uint32_t GetTileSizePx() const { return m_framework.GetTileSizePx(); }
@@ -86,14 +88,10 @@ public:
 
 private:
   wearable::Viewport MakeViewport(View const & view) const;
-  wearable::MapsCatalog & Catalog();
   // The regions of the country maps on the watch, drawn zoomed out and outlined at every zoom (W1.5).
   void UpdateRegions();
 
   wearable::WearableFramework m_framework;
-  std::string m_language;
-  // Read on the first use: its tree, names and borders are needed only for the maps' edge and downloads.
-  std::unique_ptr<wearable::MapsCatalog> m_catalog;
   std::map<std::pair<std::string, float>, m2::PointF> m_textSizes;
 
   cpu_render::PlacedOverlays m_placed;

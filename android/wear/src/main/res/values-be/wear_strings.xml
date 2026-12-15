@@ -4,6 +4,7 @@
     <!-- SECTION: Strings -->
     <!-- Button which deletes downloaded country -->
     <string name="delete">Выдаліць</string>
+    <string name="download_maps">Спампаваць мапы</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Кіламетры</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
@@ -11,6 +12,7 @@
     <!-- Update maps later button text -->
     <string name="later">Потым</string>
     <string name="close">Закрыць</string>
+    <string name="download">Спампаваць</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Працягнуць</string>
     <!-- Settings button in system menu -->
@@ -19,6 +21,7 @@
     <string name="measurement_units">Адзінкі вымярэння</string>
 
     <!-- SECTION: Other translations -->
+    <string name="prefs_group_network">Сетка</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
     <string name="pref_zoom_title">Кнопкі «+» і «-» на мапе</string>
     <!-- Generic «Auto» string -->
@@ -27,6 +30,13 @@
     <string name="pref_map_3d_buildings_title">3D-будынкі</string>
     <!-- Menu button -->
     <string name="menu">Меню</string>
+    <string name="downloader_near_me_subtitle">Каля мяне</string>
+    <string name="downloader_download_all_button">Спампаваць усе</string>
+    <string name="downloader_downloading">Спампоўванне:</string>
+    <!-- Context menu item for downloader. -->
+    <string name="downloader_download_map">Спампаваць мапу</string>
+    <!-- Item in context menu. -->
+    <string name="downloader_delete_map">Выдаліць мапу</string>
     <string name="save">Захаваць</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Версія Organic Maps: %s</string>
@@ -36,8 +46,11 @@
     <string name="pref_appearance_light">Светлы</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Цёмны</string>
+    <!-- Status of failed country in the list -->
+    <string name="downloader_status_failed">Не ўдалося</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <string name="search_not_found">Нічога не знойдзена.</string>
     <string name="p2p_your_location">Ваша месцазнаходжанне</string>
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">Цэлы дзень (24 гадзіны)</string>
@@ -47,6 +60,7 @@
     <string name="closes_in">Зачыняецца праз %s</string>
     <string name="closed">Зачынена</string>
     <string name="details">Падрабязнасці</string>
+    <string name="downloader_search_field_hint">Пошук мапы</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Аператар: %s</string>
     <string name="downloader_no_downloaded_maps_title">Вы не спампавалі ніводнай мапы</string>
@@ -54,6 +68,7 @@
     <string name="hour">г</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">хв</string>
+    <string name="mobile_data">Мабільны інтэрнэт</string>
     <string name="big_font">Павялічыць шрыфт мапы</string>
     <string name="transliteration_title">Транслітарацыя лацінкай</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
@@ -96,6 +111,10 @@
     <string name="ft">фут</string>
 
     <!-- SECTION: gps strings -->
+    <!-- Apple Watch app: a menu item and a screen title for the maps stored on the watch. -->
+    <string name="watch_maps">Мапы</string>
+    <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
+    <string name="watch_on_watch">На гадзінніку</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">Рэльеф</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
