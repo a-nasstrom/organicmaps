@@ -63,7 +63,7 @@ internal fun MapsScreen(state: AppState, onDownload: () -> Unit) {
                 modifier = modifier,
                 transformation = transformation,
                 icon = { Icon(painterResource(R.drawable.ic_download), contentDescription = null) },
-                label = { Text(labels.download) },
+                label = { Marquee(labels.download) },
             )
         }
     }
@@ -98,7 +98,7 @@ private fun ListRows.updateAll(maps: MapsState, label: String) {
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_update), contentDescription = null, tint = STORED_COLOR) },
-            label = { Text(label) },
+            label = { Marquee(label) },
             secondaryLabel = { Text(Formatter.formatShortFileSize(context, maps.updates.sizeBytes)) },
         )
     }
@@ -122,7 +122,7 @@ internal fun ListRows.downloading(
                 onClick = { if (download == MapDownloads.State.Failed) maps.retry(id) else maps.downloads.cancel(id) },
                 modifier = modifier,
                 transformation = transformation,
-                label = { Text(names[id] ?: id, maxLines = 2) },
+                label = { Marquee(names[id] ?: id) },
                 secondaryLabel = { Text(statusText(context, download)) },
                 icon = { StatusIcon(download, isStored = false) },
             )
@@ -146,7 +146,7 @@ private fun ListRows.localMap(
             onLongClick = onDelete,
             modifier = modifier,
             transformation = transformation,
-            label = { Text(names[map.id] ?: map.id, maxLines = 2) },
+            label = { Marquee(names[map.id] ?: map.id) },
             secondaryLabel = { Text(if (isOutdated) "$size • $outdated" else size) },
             icon =
                 if (isOutdated) {
@@ -267,7 +267,7 @@ private fun ListRows.downloadAll(state: AppState, missing: List<CatalogNode>, la
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_download), contentDescription = null) },
-            label = { Text(label) },
+            label = { Marquee(label) },
             secondaryLabel = { Text(Formatter.formatShortFileSize(context, missing.sumOf { it.sizeBytes })) },
         )
     }
@@ -285,7 +285,7 @@ private fun ListRows.searchRows(
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
-            label = { Text(search.query.ifEmpty { labels.searchHint }, maxLines = 1) },
+            label = { Marquee(search.query.ifEmpty { labels.searchHint }) },
         )
     }
     if (search.query.isNotEmpty() && search.found.isEmpty()) plain { PlainText(labels.notFound) }
@@ -304,7 +304,7 @@ private fun ListRows.catalogRow(state: AppState, node: CatalogNode, onOpen: (Str
             enabled = !node.isMap || (!isStored && (download == null || download == MapDownloads.State.Failed)),
             modifier = modifier,
             transformation = transformation,
-            label = { Text(node.name, maxLines = 2) },
+            label = { Marquee(node.name) },
             secondaryLabel = { Text(Formatter.formatShortFileSize(context, node.sizeBytes)) },
             icon = if (node.isMap) ({ StatusIcon(download, isStored) }) else null,
         )
@@ -369,7 +369,7 @@ private fun name(id: String, terrain: String): String = if (id.startsWith(Terrai
 
 // A note in a list, as the watchOS lists' secondary text.
 @Composable
-private fun PlainText(text: String) {
+internal fun PlainText(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodySmall,

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "wearable/place_search.hpp"
 #include "wearable/wearable_framework.hpp"
 
 #include "cpu_render/display_list.hpp"
@@ -83,6 +84,12 @@ public:
   std::vector<uint8_t> PlaceAt(float x, float y, float radiusPx, float iconRadiusPx);
   // What the phone's place page tells about the picked object, see WritePlaceInfo; empty when none.
   std::vector<uint8_t> GetPickedInfo(std::string const & language);
+  // A found place's object, for GetPickedInfo.
+  void SetPicked(FeatureID const & id) { m_picked = id; }
+
+  // The phone's search over the maps on the watch (wearable::PlaceSearch), made on the first use and told when the
+  // maps change.
+  wearable::PlaceSearch & GetSearch();
   // Meters above the sea from the terrain files, NaN where there are none.
   double GetElevation(double lat, double lon) const;
 
@@ -105,5 +112,7 @@ private:
   // The labels were moved with the map instead of placed for it: place them when it stops.
   bool m_hasMovedLabels = false;
   FeatureID m_picked;
+  std::unique_ptr<wearable::PlaceSearch> m_search;
+  std::string m_language;
 };
 }  // namespace wear

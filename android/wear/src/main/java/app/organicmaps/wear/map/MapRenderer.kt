@@ -100,6 +100,9 @@ internal class MapRenderer(private val density: Float, private val language: Str
     private val pinPainter = PinPainter(pin, density)
     private val main = Handler(Looper.getMainLooper())
 
+    // Main thread: tells the latest search's results from an earlier one's.
+    private var searchNumber = 0
+
     // Missing tiles of the last composed frame and their distances to its middle.
     private val pendingTiles = ArrayList<Pair<TileKey, Float>>()
     private val tileRect = RectF()
@@ -293,6 +296,49 @@ internal class MapRenderer(private val density: Float, private val language: Str
             val missing = if (map != 0L) MissingMap.read(WearMapNative.nativeMissingMapAt(map, lat, lon)) else null
             main.post { onResult(missing) }
         }
+    }
+
+    /**
+     * The phone's search around the map's center, as MWMWatchSearch: the results so far come on the main thread,
+     * the last time finished; a search cancels the one before, whose results do not come any more.
+     */
+    fun search(
+        query: String,
+        isCategory: Boolean,
+        position: Pair<Double, Double>?,
+        center: Pair<Double, Double>,
+        onResults: (List<FoundPlace>, Boolean) -> Unit,
+    ) {
+        val number = ++searchNumber
+        handler.post {
+            if (map == 0L) return@post
+            val listener =
+                WearMapNative.SearchListener { bytes, finished ->
+                    val found = FoundPlace.read(bytes)
+                    main.post { if (searchNumber == number) onResults(found, finished) }
+                }
+            WearMapNative.nativeSearch(
+                map,
+                query,
+                isCategory,
+                position != null,
+                position?.first ?: 0.0,
+                position?.second ?: 0.0,
+                center.first,
+                center.second,
+                listener,
+            )
+        }
+    }
+
+    fun cancelSearch() {
+        ++searchNumber
+        handler.post { if (map != 0L) WearMapNative.nativeCancelSearch(map) }
+    }
+
+    /** A found place's object, for [pickedInfo] after it. */
+    fun pickFound(place: FoundPlace) {
+        handler.post { if (map != 0L) WearMapNative.nativePickFound(map, place.lat, place.lon) }
     }
 
     private fun readPlace(bytes: ByteArray, radiusPx: Float): MapPlace? {

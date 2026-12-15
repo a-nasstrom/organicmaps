@@ -1,10 +1,12 @@
 package app.organicmaps.wear.ui
 
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.material3.SurfaceTransformation
+import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.TransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 
@@ -23,4 +25,10 @@ internal class ListRows(private val column: TransformingLazyColumnScope, private
     fun plain(content: @Composable () -> Unit) {
         column.item { content() }
     }
+}
+
+/** A row's title in one line running along it rather than cut or wrapped, as MarqueeText in the watchOS app. */
+@Composable
+internal fun Marquee(text: String) {
+    Text(text, maxLines = 1, modifier = Modifier.basicMarquee())
 }

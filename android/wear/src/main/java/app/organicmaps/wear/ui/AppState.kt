@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import app.organicmaps.wear.map.FoundPlace
 import app.organicmaps.wear.map.MapMark
 import app.organicmaps.wear.map.MapModel
 import app.organicmaps.wear.map.MapPlace
@@ -144,6 +145,14 @@ internal class AppState(
     }
 
     fun clearSelection() = select(null)
+
+    /** A found place on the map with its card, as AppModel.show: from there the route from or to it (W3.2). */
+    fun show(found: FoundPlace) {
+        model.pin = null
+        model.show(found.lat, found.lon)
+        if (found.isObject) renderer.pickFound(found)
+        select(SelectedPlace(found.name.ifEmpty { null }, found.lat, found.lon, found.isObject))
+    }
 
     /** The camera moved: the map in the middle is looked up once it rests a moment (AppModel's 0.4 s). */
     fun cameraMoved() {
