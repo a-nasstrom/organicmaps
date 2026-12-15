@@ -2,12 +2,15 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Button which deletes downloaded country -->
+    <string name="delete">Dileu</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Cilomedrau</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
     <string name="miles">Milltiroedd</string>
     <!-- Update maps later button text -->
     <string name="later">Nes ymlaen</string>
+    <string name="close">Cau</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Parhau</string>
     <!-- Settings button in system menu -->
@@ -24,6 +27,7 @@
     <string name="pref_map_3d_buildings_title">Adeiladau 3D</string>
     <!-- Menu button -->
     <string name="menu">Dewislen</string>
+    <string name="save">Cadw</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Fersiwn Organic Maps: %s</string>
     <!-- Settings «Map» category: «Appearance» title -->
@@ -35,6 +39,16 @@
 
     <!-- SECTION: Strings for downloading map from search -->
     <string name="p2p_your_location">Eich lleoliad</string>
+    <!-- Text for allday switch. -->
+    <string name="editor_time_allday">Drwy\'r dydd (24 awr)</string>
+    <string name="editor_time_open">Ar agor</string>
+    <string name="twentyfour_seven">24/7</string>
+    <string name="opens_in">Yn agor mewn %s</string>
+    <string name="closes_in">Yn cau mewn %s</string>
+    <string name="closed">Ar gau</string>
+    <string name="details">Manylion</string>
+    <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
+    <string name="operator">Gweithredwr: %s</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">awr</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -48,6 +62,16 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Trên tanddaearol</string>
     <string name="layers_title">Arddulliau a haenau map</string>
+    <!-- E.g. "WiFi:Yes" -->
+    <string name="yes_available">Oes</string>
+    <!-- E.g. "WiFi:No" -->
+    <string name="no_available">Nac oes</string>
+    <!-- Place Page opening hours text -->
+    <string name="closed_now">Ar gau nawr</string>
+    <string name="opens_tomorrow_at">Yn agor yfory am %s</string>
+    <string name="opens_dayoftheweek_at">Yn agor %1$s am %2$s</string>
+    <string name="opens_at">Yn agor am %s</string>
+    <string name="closes_at">Yn cau am %s</string>
     <string name="general_settings">Gosodiadau cyffredinol</string>
 
     <!-- SECTION: Bookmark types used for sorting -->

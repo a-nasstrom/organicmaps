@@ -88,6 +88,8 @@ dependencies {
     implementation libs.androidx.compose.ui
     implementation libs.androidx.compose.foundation
     implementation libs.androidx.activity.compose
+    // Play services bring Fragment 1.2, older than the Activity Result API needs.
+    implementation libs.androidx.fragment
     implementation libs.androidx.wear.compose.material3
     implementation libs.androidx.wear.compose.foundation
     implementation libs.androidx.wear.compose.navigation

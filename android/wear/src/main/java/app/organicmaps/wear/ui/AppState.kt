@@ -4,16 +4,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import app.organicmaps.wear.map.MapMark
 import app.organicmaps.wear.map.MapModel
+import app.organicmaps.wear.map.MapPlace
 import app.organicmaps.wear.map.MapRenderer
 import app.organicmaps.wear.map.MapSettings
+import app.organicmaps.wear.map.MyPlaces
+import app.organicmaps.wear.map.PlaceInfo
+import app.organicmaps.wear.map.SelectedPlace
+import java.util.Locale
 
 /** What the screens show and change; the activity keeps it, the map model tells it about the position button. */
+@Suppress("LongParameterList")
 internal class AppState(
     val model: MapModel,
     val renderer: MapRenderer,
+    private val myPlaces: MyPlaces,
     initialSettings: MapSettings,
     val version: String,
+    /** A fingertip around a tap, in pixels. */
+    private val fingertipPx: Float,
     private val onSettingsChanged: (MapSettings) -> Unit,
     private val onLocationAnswer: (Boolean) -> Unit,
 ) {
@@ -33,6 +44,31 @@ internal class AppState(
     var isDarkMap by mutableStateOf(false)
         private set
 
+    /** The place selected on the map, shown by a card over it, as the phone's place page preview. */
+    var selection by mutableStateOf<SelectedPlace?>(null)
+        private set
+
+    /** Nil while loading, and for a point without an object of the map. */
+    var selectionInfo by mutableStateOf<PlaceInfo?>(null)
+        private set
+
+    /** The object's own height when it has one, the terrain's otherwise. */
+    var selectionElevation by mutableStateOf<Double?>(null)
+        private set
+
+    /** Where the ring of a long tap fills, in pixels of the map; null while there is none. */
+    var longPressAt by mutableStateOf<Offset?>(null)
+
+    private var savedPlaces by mutableStateOf(myPlaces.places)
+
+    /** What the selected place is called: its name, its kind, or its coordinates. */
+    val selectionTitle: String
+        get() {
+            val place = selection ?: return ""
+            selectionInfo?.title?.takeIf { it.isNotEmpty() }?.let { return it }
+            return place.name ?: String.format(Locale.US, "%.5f, %.5f", place.lat, place.lon)
+        }
+
     fun change(newSettings: MapSettings) {
         settings = newSettings
         onSettingsChanged(newSettings)
@@ -48,5 +84,98 @@ internal class AppState(
         north = model.northOnScreen.toFloat()
         isFollowing = model.isFollowing
         isDarkMap = model.isDarkMap
+    }
+
+    /**
+     * A tap drops a pin right there, the map staying as it is: on the object when the finger is right on its icon or
+     * label, on the point otherwise. Any point can be chosen so; another tap moves the pin (AppModel.dropPin).
+     */
+    fun dropPin(x: Float, y: Float) {
+        tap(x, y) { lat, lon, place ->
+            if (place != null && place.distanceShare <= ON_OBJECT_SHARE) {
+                model.pin = place.lat to place.lon
+                select(place.selected())
+            } else {
+                model.pin = lat to lon
+                select(SelectedPlace(name = null, lat = lat, lon = lon))
+            }
+        }
+    }
+
+    /** A long tap selects the nearest object within the fingertip and brings it to the middle, as the phone's tap. */
+    fun selectNearest(x: Float, y: Float) {
+        tap(x, y) { _, _, place ->
+            // Zoomed out, where the maps of countries are seen as regions, it opens the maps of the country (W2.1).
+            if (model.zoom < COUNTRY_MAPS_ZOOM) return@tap
+            model.pin = null
+            if (place == null) {
+                select(null)
+                return@tap
+            }
+            select(place.selected())
+            model.slideTo(place.lat, place.lon)
+        }
+    }
+
+    fun clearSelection() = select(null)
+
+    fun isSaved(place: SelectedPlace): Boolean = savedPlaces.any { it.isAt(place.lat, place.lon) }
+
+    /** The heart: the place goes to My places on the watch, or out of it. */
+    fun toggleSaved(place: SelectedPlace, title: String) {
+        if (myPlaces.isSaved(place.lat, place.lon)) {
+            myPlaces.unsave(place.lat, place.lon)
+        } else {
+            myPlaces.save(title, place.lat, place.lon)
+        }
+        savedPlaces = myPlaces.places
+        updateMarks()
+    }
+
+    /** The saved places as hearts and the selection's halo, unless the pin marks it. */
+    fun updateMarks() {
+        val marks = savedPlaces.mapTo(ArrayList()) {
+            MapMark(it.lat, it.lon, BOOKMARK_COLOR, it.name, MapMark.Shape.HEART)
+        }
+        val place = selection
+        if (place != null && model.pin == null) {
+            marks.add(MapMark(place.lat, place.lon, SELECTION_COLOR, "", MapMark.Shape.HALO))
+        }
+        renderer.setMarks(marks)
+    }
+
+    private fun select(place: SelectedPlace?) {
+        selection = place
+        selectionInfo = null
+        selectionElevation = null
+        if (place == null) model.pin = null
+        updateMarks()
+        if (place == null) return
+        if (place.isObject) {
+            renderer.pickedInfo { info ->
+                if (selection?.id == place.id) selectionInfo = info
+            }
+        }
+        renderer.elevation(place.lat, place.lon) { meters ->
+            if (selection?.id == place.id) selectionElevation = selectionInfo?.elevation ?: meters
+        }
+    }
+
+    // What is under a point of the screen: its coordinates and the nearest icon or label (MapModel.tap on watchOS).
+    private fun tap(x: Float, y: Float, onResult: (Double, Double, MapPlace?) -> Unit) {
+        val (lat, lon) = model.coordinateAt(x, y) ?: return
+        renderer.pick(lat, lon, fingertipPx, model.zoom) { place -> onResult(lat, lon, place) }
+    }
+
+    private fun MapPlace.selected() = SelectedPlace(name.ifEmpty { null }, lat, lon, isObject)
+
+    private companion object {
+        // On the icon, not within the fingertip a long tap allows (the watchOS app's choice: about the icon's half).
+        const val ON_OBJECT_SHARE = 0.35
+        const val COUNTRY_MAPS_ZOOM = 10.0
+
+        // The phone's color of new bookmarks (drawn as pink hearts by the core) and its selection red.
+        const val BOOKMARK_COLOR = 0xFFE51B23.toInt()
+        const val SELECTION_COLOR = 0xFFE53935.toInt()
     }
 }

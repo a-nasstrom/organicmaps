@@ -18,4 +18,9 @@ internal class ListRows(private val column: TransformingLazyColumnScope, private
             content(Modifier.fillMaxWidth().transformedHeight(this, spec), SurfaceTransformation(spec))
         }
     }
+
+    /** Text without a surface: it keeps its size, as the watchOS app's list text. */
+    fun plain(content: @Composable () -> Unit) {
+        column.item { content() }
+    }
 }

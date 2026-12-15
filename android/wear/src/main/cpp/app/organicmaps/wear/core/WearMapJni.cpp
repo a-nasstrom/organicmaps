@@ -4,6 +4,12 @@
 #include "wearable/power_policy.hpp"
 #include "wearable/wearable_framework.hpp"
 
+#include "wearable/place_info.hpp"
+
+#include "platform/distance.hpp"
+
+#include "geometry/mercator.hpp"
+
 #include "base/sunrise_sunset.hpp"
 
 #include <ctime>
@@ -84,9 +90,8 @@ extern "C"
 {
 JNIEXPORT jint JNI_OnLoad(JavaVM * vm, void *)
 {
-  wear::SetJavaVM(vm);
   JNIEnv * env = nullptr;
-  if (vm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) != JNI_OK)
+  if (vm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) != JNI_OK || !wear::SetJavaVM(vm, env))
     return JNI_ERR;
   jclass const measurer = env->FindClass("app/organicmaps/wear/core/WearMapNative$TextMeasurer");
   if (!measurer)
@@ -246,6 +251,127 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIs
   case DayTimeType::PolarNight: return JNI_TRUE;
   }
   return JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetMarks(JNIEnv * env, jclass, jlong handle,
+                                                                                   jdoubleArray lats, jdoubleArray lons,
+                                                                                   jintArray colors, jobjectArray names,
+                                                                                   jintArray shapes)
+{
+  jsize const count = env->GetArrayLength(lats);
+  std::vector<double> latValues(count), lonValues(count);
+  std::vector<jint> colorValues(count), shapeValues(count);
+  env->GetDoubleArrayRegion(lats, 0, count, latValues.data());
+  env->GetDoubleArrayRegion(lons, 0, count, lonValues.data());
+  env->GetIntArrayRegion(colors, 0, count, colorValues.data());
+  env->GetIntArrayRegion(shapes, 0, count, shapeValues.data());
+  std::vector<wearable::UserMark> marks;
+  marks.reserve(count);
+  for (jsize i = 0; i < count; ++i)
+  {
+    auto const name = static_cast<jstring>(env->GetObjectArrayElement(names, i));
+    marks.push_back({mercator::FromLatLon(latValues[i], lonValues[i]), static_cast<uint32_t>(colorValues[i]),
+                     ToString(env, name), false /* routePoint */, static_cast<wearable::MarkShape>(shapeValues[i])});
+    env->DeleteLocalRef(name);
+  }
+  Map(handle).SetMarks(std::move(marks));
+}
+
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeUserFrame(
+    JNIEnv * env, jclass, jlong handle, jdouble lat, jdouble lon, jdouble zoom, jint width, jint height,
+    jdouble heading, jfloat centerOffsetPx)
+{
+  std::vector<uint8_t> const bytes =
+      Map(handle).GetUserFrame(MakeView(lat, lon, zoom, width, height, heading, centerOffsetPx));
+  return ToBytes(env, bytes.data(), bytes.size());
+}
+
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePlaceAt(JNIEnv * env, jclass,
+                                                                                        jlong handle, jfloat x,
+                                                                                        jfloat y, jfloat radiusPx,
+                                                                                        jfloat iconRadiusPx)
+{
+  std::vector<uint8_t> const bytes = Map(handle).PlaceAt(x, y, radiusPx, iconRadiusPx);
+  return ToBytes(env, bytes.data(), bytes.size());
+}
+
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePickedInfo(JNIEnv * env, jclass,
+                                                                                           jlong handle,
+                                                                                           jstring language)
+{
+  std::vector<uint8_t> const bytes = Map(handle).GetPickedInfo(ToString(env, language));
+  return ToBytes(env, bytes.data(), bytes.size());
+}
+
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeElevation(JNIEnv *, jclass, jlong handle,
+                                                                                       jdouble lat, jdouble lon)
+{
+  return Map(handle).GetElevation(lat, lon);
+}
+
+// The point in the phone's place page formats (wearable::FormatCoordinates).
+JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFormatCoordinates(JNIEnv * env,
+                                                                                                    jclass, jdouble lat,
+                                                                                                    jdouble lon)
+{
+  std::vector<std::string> const formats = wearable::FormatCoordinates({lat, lon});
+  jclass const stringClass = env->FindClass("java/lang/String");
+  jobjectArray array = env->NewObjectArray(static_cast<jsize>(formats.size()), stringClass, nullptr);
+  for (size_t i = 0; i < formats.size(); ++i)
+  {
+    jstring const s = env->NewStringUTF(formats[i].c_str());
+    env->SetObjectArrayElement(array, static_cast<jsize>(i), s);
+    env->DeleteLocalRef(s);
+  }
+  env->DeleteLocalRef(stringClass);
+  return array;
+}
+
+// Whether it is open now (wearable::OpeningHoursStatus::State) and the time of the next change in seconds, 0 when
+// not known.
+JNIEXPORT jlongArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeOpeningHoursStatus(JNIEnv * env, jclass,
+                                                                                                   jstring hours,
+                                                                                                   jlong now)
+{
+  auto const status = wearable::GetOpeningHoursStatus(ToString(env, hours), static_cast<std::time_t>(now));
+  jlong const values[] = {static_cast<jlong>(status.m_state), static_cast<jlong>(status.m_nextChange)};
+  jlongArray array = env->NewLongArray(2);
+  env->SetLongArrayRegion(array, 0, 2, values);
+  return array;
+}
+
+// The week from today (osmoh::Weekday, Sunday 1): per row the first and last day, all day, the shifts' count and
+// their minutes from midnight; null when the hours cannot be listed so.
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeWeekSchedule(JNIEnv * env, jclass,
+                                                                                            jstring hours, jint today)
+{
+  auto const rows = wearable::GetWeekSchedule(ToString(env, hours), static_cast<osmoh::Weekday>(today));
+  if (!rows)
+    return nullptr;
+  std::vector<jint> values;
+  for (auto const & row : *rows)
+  {
+    values.insert(values.end(), {static_cast<jint>(row.m_firstDay), static_cast<jint>(row.m_lastDay),
+                                 row.m_allDay ? 1 : 0, static_cast<jint>(row.m_shifts.size())});
+    for (auto const & [from, to] : row.m_shifts)
+      values.insert(values.end(), {from, to});
+  }
+  jintArray array = env->NewIntArray(static_cast<jsize>(values.size()));
+  env->SetIntArrayRegion(array, 0, static_cast<jsize>(values.size()), values.data());
+  return array;
+}
+
+// As the phone formats a distance and a height in the units of the settings.
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFormatDistance(JNIEnv * env, jclass,
+                                                                                            jdouble meters)
+{
+  return env->NewStringUTF(platform::Distance::CreateFormatted(meters).ToString().c_str());
+}
+
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFormatAltitude(JNIEnv * env, jclass,
+                                                                                            jdouble meters)
+{
+  return env->NewStringUTF(platform::Distance::FormatAltitude(meters).c_str());
 }
 
 // The sensors and the frames for what the app does (wearable::GetPowerPlan): location accuracy (0 off, 1 coarse,

@@ -2,12 +2,15 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Button which deletes downloaded country -->
+    <string name="delete">Sil</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Kilometre</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
     <string name="miles">Mil</string>
     <!-- Update maps later button text -->
     <string name="later">Sonra</string>
+    <string name="close">Kapat</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Sürdür</string>
     <!-- Settings button in system menu -->
@@ -24,6 +27,7 @@
     <string name="pref_map_3d_buildings_title">3B yapılar</string>
     <!-- Menu button -->
     <string name="menu">Menü</string>
+    <string name="save">Kaydet</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Organic Maps sürümü: %s</string>
     <!-- Settings «Map» category: «Appearance» title -->
@@ -35,6 +39,16 @@
 
     <!-- SECTION: Strings for downloading map from search -->
     <string name="p2p_your_location">Konumunuz</string>
+    <!-- Text for allday switch. -->
+    <string name="editor_time_allday">Tüm Gün (24 saat)</string>
+    <string name="editor_time_open">Açık</string>
+    <string name="twentyfour_seven">7/24</string>
+    <string name="opens_in">%s sonra açılıyor</string>
+    <string name="closes_in">%s sonra kapanıyor</string>
+    <string name="closed">Kapalı</string>
+    <string name="details">Ayrıntılar</string>
+    <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
+    <string name="operator">İşletici: %s</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">sa</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -48,6 +62,16 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Metro</string>
     <string name="layers_title">Harita Stilleri ve Katmanlar</string>
+    <!-- E.g. "WiFi:Yes" -->
+    <string name="yes_available">Var</string>
+    <!-- E.g. "WiFi:No" -->
+    <string name="no_available">Yok</string>
+    <!-- Place Page opening hours text -->
+    <string name="closed_now">Şu anda kapalı</string>
+    <string name="opens_tomorrow_at">Açılış yarın %s</string>
+    <string name="opens_dayoftheweek_at">Açılış %1$s %2$s</string>
+    <string name="opens_at">Açılış %s</string>
+    <string name="closes_at">Kapanış %s</string>
     <string name="general_settings">Genel ayarlar</string>
 
     <!-- SECTION: Bookmark types used for sorting -->

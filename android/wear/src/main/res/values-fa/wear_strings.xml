@@ -2,12 +2,15 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Button which deletes downloaded country -->
+    <string name="delete">حذف</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">کیلومتر</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
     <string name="miles">مایل</string>
     <!-- Update maps later button text -->
     <string name="later">بعداً</string>
+    <string name="close">بستن</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">ادامه</string>
     <!-- Settings button in system menu -->
@@ -24,6 +27,7 @@
     <string name="pref_map_3d_buildings_title">ساختمان‌های سه بعدی</string>
     <!-- Menu button -->
     <string name="menu">منو</string>
+    <string name="save">ذخیره</string>
     <!-- Prints version number in About dialog -->
     <string name="version">نسخه Organic Maps: %s</string>
     <!-- Settings «Map» category: «Appearance» title -->
@@ -35,6 +39,16 @@
 
     <!-- SECTION: Strings for downloading map from search -->
     <string name="p2p_your_location">موقعیت شما</string>
+    <!-- Text for allday switch. -->
+    <string name="editor_time_allday">شبانه روزی (24 ساعته)</string>
+    <string name="editor_time_open">باز</string>
+    <string name="twentyfour_seven">شبانه روزی</string>
+    <string name="opens_in">در %s باز می‌شود</string>
+    <string name="closes_in">در %s بسته می‌شود</string>
+    <string name="closed">تعطیل</string>
+    <string name="details">جزئیات</string>
+    <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
+    <string name="operator">اپراتور: %s</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">ساعت</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -48,6 +62,16 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">مترو</string>
     <string name="layers_title">سبک ها و لایه های نقشه</string>
+    <!-- E.g. "WiFi:Yes" -->
+    <string name="yes_available">بلی</string>
+    <!-- E.g. "WiFi:No" -->
+    <string name="no_available">خیر</string>
+    <!-- Place Page opening hours text -->
+    <string name="closed_now">اکنون تعطیل است</string>
+    <string name="opens_tomorrow_at">فردا در %s باز می‌شود</string>
+    <string name="opens_dayoftheweek_at">باز می‌شود %1$s در %2$s</string>
+    <string name="opens_at">در %s باز می‌شود</string>
+    <string name="closes_at">در %s بسته می‌شود</string>
     <string name="general_settings">تنظیمات عمومی</string>
 
     <!-- SECTION: Bookmark types used for sorting -->

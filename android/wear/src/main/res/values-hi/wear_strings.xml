@@ -2,12 +2,15 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Button which deletes downloaded country -->
+    <string name="delete">हटाना</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">किलोमीटर</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
     <string name="miles">मील</string>
     <!-- Update maps later button text -->
     <string name="later">बाद में</string>
+    <string name="close">बंद करना</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">जारी रखने के लिए</string>
     <!-- Settings button in system menu -->
@@ -24,6 +27,7 @@
     <string name="pref_map_3d_buildings_title">3डी इमारतें</string>
     <!-- Menu button -->
     <string name="menu">मेन्यू</string>
+    <string name="save">सहेजें</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Organic Maps संस्करण: %s</string>
     <!-- Settings «Map» category: «Appearance» title -->
@@ -35,6 +39,16 @@
 
     <!-- SECTION: Strings for downloading map from search -->
     <string name="p2p_your_location">आपकी लोकेशन</string>
+    <!-- Text for allday switch. -->
+    <string name="editor_time_allday">पूरा दिन (24 घंटे)</string>
+    <string name="editor_time_open">खुला</string>
+    <string name="twentyfour_seven">24/7</string>
+    <string name="opens_in">%s में खुल जाएगा</string>
+    <string name="closes_in">%s में बंद हो जाता है</string>
+    <string name="closed">बंद</string>
+    <string name="details">विवरण</string>
+    <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
+    <string name="operator">ऑपरेटर: %s</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">घंटे</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -48,6 +62,16 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">भूमिगत मार्ग</string>
     <string name="layers_title">मानचित्र शैलियाँ और परतें</string>
+    <!-- E.g. "WiFi:Yes" -->
+    <string name="yes_available">हॉं</string>
+    <!-- E.g. "WiFi:No" -->
+    <string name="no_available">नहीं</string>
+    <!-- Place Page opening hours text -->
+    <string name="closed_now">अब बंद</string>
+    <string name="opens_tomorrow_at">कल सुबह %s बजे खुलेगा</string>
+    <string name="opens_dayoftheweek_at">%1$s को %2$s पर खोलता है</string>
+    <string name="opens_at">%s बजे खुलता है</string>
+    <string name="closes_at">%s बजे बंद हो जाता है</string>
     <string name="general_settings">सामान्य सेटिंग्स</string>
 
     <!-- SECTION: Bookmark types used for sorting -->

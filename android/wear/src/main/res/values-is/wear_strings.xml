@@ -2,12 +2,15 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Button which deletes downloaded country -->
+    <string name="delete">Eyða</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Kílómetrar</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
     <string name="miles">Mílur</string>
     <!-- Update maps later button text -->
     <string name="later">Seinna</string>
+    <string name="close">Loka</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Halda áfram</string>
     <!-- Settings button in system menu -->
@@ -24,6 +27,7 @@
     <string name="pref_map_3d_buildings_title">3D-byggingar</string>
     <!-- Menu button -->
     <string name="menu">Valmynd</string>
+    <string name="save">Vista</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Organic Maps útgáfa: %s</string>
     <!-- Settings «Map» category: «Appearance» title -->
@@ -35,6 +39,16 @@
 
     <!-- SECTION: Strings for downloading map from search -->
     <string name="p2p_your_location">Staðsetning þín</string>
+    <!-- Text for allday switch. -->
+    <string name="editor_time_allday">Allan sólarhringinn (24 klst)</string>
+    <string name="editor_time_open">Opið</string>
+    <string name="twentyfour_seven">24/7</string>
+    <string name="opens_in">Opnar eftir %s</string>
+    <string name="closes_in">Lokar eftir %s</string>
+    <string name="closed">Lokað</string>
+    <string name="details">Nánar</string>
+    <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
+    <string name="operator">Rekstraraðili: %s</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">klst</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -48,6 +62,16 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Neðanjarðarlest</string>
     <string name="layers_title">Stílar landakorta og þekjur</string>
+    <!-- E.g. "WiFi:Yes" -->
+    <string name="yes_available">Já</string>
+    <!-- E.g. "WiFi:No" -->
+    <string name="no_available">Nei</string>
+    <!-- Place Page opening hours text -->
+    <string name="closed_now">Lokað núna</string>
+    <string name="opens_tomorrow_at">Opnar á morgun kl. %s</string>
+    <string name="opens_dayoftheweek_at">Opnar %1$s kl. %2$s</string>
+    <string name="opens_at">Opnar %s</string>
+    <string name="closes_at">Lokar %s</string>
     <string name="general_settings">Almennar stillingar</string>
 
     <!-- SECTION: Bookmark types used for sorting -->

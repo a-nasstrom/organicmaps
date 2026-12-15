@@ -18,6 +18,8 @@ namespace wear
 namespace
 {
 JavaVM * g_vm = nullptr;
+jclass g_stringsClass = nullptr;
+jmethodID g_localizedTypeMethod = nullptr;
 
 void LogToLogcat(base::LogLevel level, base::SrcPoint const & src, std::string const & message)
 {
@@ -56,9 +58,17 @@ void WearPlatform::Initialize(std::string const & apkPath, std::string const & w
   InitTransliterationInstanceWithDefaultDirs();
 }
 
-void SetJavaVM(JavaVM * vm)
+bool SetJavaVM(JavaVM * vm, JNIEnv * env)
 {
   g_vm = vm;
+  jclass const strings = env->FindClass("app/organicmaps/wear/core/WearStrings");
+  if (!strings)
+    return false;
+  g_stringsClass = static_cast<jclass>(env->NewGlobalRef(strings));
+  env->DeleteLocalRef(strings);
+  g_localizedTypeMethod =
+      env->GetStaticMethodID(g_stringsClass, "localizedType", "(Ljava/lang/String;)Ljava/lang/String;");
+  return g_localizedTypeMethod != nullptr;
 }
 }  // namespace wear
 
@@ -129,9 +139,24 @@ std::unique_ptr<StringCollator> CreateStringCollator(std::string const &)
 }
 
 // Place pages and search come later; until then the core's keys are shown as they are.
+// As the phone's Utils.getLocalizedFeatureType: from types_strings.xml, the type itself when there is no name.
 std::string GetLocalizedTypeName(std::string const & type)
 {
-  return type;
+  JNIEnv * env = nullptr;
+  // Called on the app's threads, which are Java threads.
+  if (!wear::g_vm || wear::g_vm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) != JNI_OK)
+    return type;
+  jstring const jType = env->NewStringUTF(type.c_str());
+  auto const jName =
+      static_cast<jstring>(env->CallStaticObjectMethod(wear::g_stringsClass, wear::g_localizedTypeMethod, jType));
+  env->DeleteLocalRef(jType);
+  if (!jName)
+    return type;
+  char const * chars = env->GetStringUTFChars(jName, nullptr);
+  std::string name(chars);
+  env->ReleaseStringUTFChars(jName, chars);
+  env->DeleteLocalRef(jName);
+  return name;
 }
 
 std::string GetLocalizedBrandName(std::string const & brand)

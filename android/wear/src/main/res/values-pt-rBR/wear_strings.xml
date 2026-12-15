@@ -2,6 +2,8 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Button which deletes downloaded country -->
+    <string name="delete">Apagar</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Quilômetros</string>
     <!-- Update maps later button text -->
@@ -16,6 +18,7 @@
     <string name="auto">Automotivo</string>
     <!-- Settings «Map» category: «3D buildings» title -->
     <string name="pref_map_3d_buildings_title">Prédios em 3D</string>
+    <string name="save">Salvar</string>
     <!-- Settings «Map» category: «Appearance» title -->
     <string name="pref_appearance_title">Aparência</string>
     <!-- Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. -->
@@ -25,12 +28,19 @@
 
     <!-- SECTION: Strings for downloading map from search -->
     <string name="p2p_your_location">Sua localização</string>
+    <!-- Text for allday switch. -->
+    <string name="editor_time_allday">O dia todo (24 horas)</string>
+    <string name="twentyfour_seven">24/7</string>
     <string name="big_font">Aumentar o tamanho dos rótulos dos mapas</string>
     <string name="transliteration_title">Transliterar para alfabeto latino</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_hiking">Caminhadas</string>
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Metrô</string>
+    <string name="opens_tomorrow_at">Abre amanhã em %s</string>
+    <string name="opens_dayoftheweek_at">Abre %1$s em %2$s</string>
+    <string name="opens_at">Abre em %s</string>
+    <string name="closes_at">Encerra às %s</string>
     <string name="general_settings">Definições gerais</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
