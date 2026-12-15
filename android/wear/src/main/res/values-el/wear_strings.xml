@@ -2,12 +2,15 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Button which deletes downloaded country -->
+    <string name="delete">Διαγραφή</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Χιλιόμετρα</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
     <string name="miles">Μίλια</string>
     <!-- Update maps later button text -->
     <string name="later">Αργότερα</string>
+    <string name="close">Κλείσιμο</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Συνέχεια</string>
     <!-- Settings button in system menu -->
@@ -24,6 +27,7 @@
     <string name="pref_map_3d_buildings_title">Τρισδιάστατα κτίρια</string>
     <!-- Menu button -->
     <string name="menu">Μενού</string>
+    <string name="save">Αποθήκευση</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Έκδοση Organic Maps: %s</string>
     <!-- Settings «Map» category: «Appearance» title -->
@@ -35,6 +39,16 @@
 
     <!-- SECTION: Strings for downloading map from search -->
     <string name="p2p_your_location">Η τοποθεσία σας</string>
+    <!-- Text for allday switch. -->
+    <string name="editor_time_allday">Όλη την ημέρα (24 ώρες)</string>
+    <string name="editor_time_open">Ανοικτό</string>
+    <string name="twentyfour_seven">24/7</string>
+    <string name="opens_in">Ανοίγει σε %s</string>
+    <string name="closes_in">Κλείνει σε %s</string>
+    <string name="closed">Κλειστό</string>
+    <string name="details">Λεπτομέρειες</string>
+    <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
+    <string name="operator">Χειριστής: %s</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">ώ.</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -48,6 +62,16 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Μετρό</string>
     <string name="layers_title">Στυλ χάρτη και επίπεδα</string>
+    <!-- E.g. "WiFi:Yes" -->
+    <string name="yes_available">Ενεργ.</string>
+    <!-- E.g. "WiFi:No" -->
+    <string name="no_available">Απενεργ.</string>
+    <!-- Place Page opening hours text -->
+    <string name="closed_now">Κλειστό τώρα</string>
+    <string name="opens_tomorrow_at">Ανοίγει αύριο στις %s</string>
+    <string name="opens_dayoftheweek_at">Ανοίγει %1$s στις %2$s</string>
+    <string name="opens_at">Ανοίγει στις %s</string>
+    <string name="closes_at">Κλείνει στις %s</string>
     <string name="general_settings">Γενικές ρυθμίσεις</string>
 
     <!-- SECTION: Bookmark types used for sorting -->

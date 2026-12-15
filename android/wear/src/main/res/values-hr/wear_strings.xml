@@ -2,12 +2,15 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Button which deletes downloaded country -->
+    <string name="delete">Izbriši</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Kilometri</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
     <string name="miles">Milje</string>
     <!-- Update maps later button text -->
     <string name="later">Kasnije</string>
+    <string name="close">Zatvori</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Nastavi</string>
     <!-- Settings button in system menu -->
@@ -24,6 +27,7 @@
     <string name="pref_map_3d_buildings_title">3D zgrade</string>
     <!-- Menu button -->
     <string name="menu">Izbornik</string>
+    <string name="save">Spremi</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Organic Maps verzija: %s</string>
     <!-- Settings «Map» category: «Appearance» title -->
@@ -35,6 +39,16 @@
 
     <!-- SECTION: Strings for downloading map from search -->
     <string name="p2p_your_location">Tvoja lokacija</string>
+    <!-- Text for allday switch. -->
+    <string name="editor_time_allday">Cijeli dan (24 sata)</string>
+    <string name="editor_time_open">Otvoreno</string>
+    <string name="twentyfour_seven">24/7</string>
+    <string name="opens_in">Otvara za %s</string>
+    <string name="closes_in">Zatvara za %s</string>
+    <string name="closed">Zatvoreno</string>
+    <string name="details">Detalji</string>
+    <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
+    <string name="operator">Operater: %s</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">h</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -48,6 +62,16 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Podzemna željeznica</string>
     <string name="layers_title">Stilovi karta i slojevi</string>
+    <!-- E.g. "WiFi:Yes" -->
+    <string name="yes_available">Da</string>
+    <!-- E.g. "WiFi:No" -->
+    <string name="no_available">Ne</string>
+    <!-- Place Page opening hours text -->
+    <string name="closed_now">Zatvoreno sada</string>
+    <string name="opens_tomorrow_at">Otvara se sutra u %s</string>
+    <string name="opens_dayoftheweek_at">Otvara %1$s u %2$s</string>
+    <string name="opens_at">Otvara se u %s</string>
+    <string name="closes_at">Zatvara se u %s</string>
     <string name="general_settings">Opće postavke</string>
 
     <!-- SECTION: Bookmark types used for sorting -->

@@ -2,12 +2,15 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Button which deletes downloaded country -->
+    <string name="delete">Удалить</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Километры</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
     <string name="miles">Мили</string>
     <!-- Update maps later button text -->
     <string name="later">Не сейчас</string>
+    <string name="close">Закрыть</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Продолжить</string>
     <!-- Settings button in system menu -->
@@ -24,6 +27,7 @@
     <string name="pref_map_3d_buildings_title">3D здания</string>
     <!-- Menu button -->
     <string name="menu">Меню</string>
+    <string name="save">Сохранить</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Версия Organic Maps: %s</string>
     <!-- Settings «Map» category: «Appearance» title -->
@@ -35,6 +39,16 @@
 
     <!-- SECTION: Strings for downloading map from search -->
     <string name="p2p_your_location">Ваше местоположение</string>
+    <!-- Text for allday switch. -->
+    <string name="editor_time_allday">Весь день (24 часа)</string>
+    <string name="editor_time_open">Открыто</string>
+    <string name="twentyfour_seven">Круглосуточно</string>
+    <string name="opens_in">Открывается через %s</string>
+    <string name="closes_in">Закроется через %s</string>
+    <string name="closed">Закрыто</string>
+    <string name="details">Подробнее</string>
+    <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
+    <string name="operator">Оператор: %s</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">ч</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -48,6 +62,16 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Метро</string>
     <string name="layers_title">Стили и слои карты</string>
+    <!-- E.g. "WiFi:Yes" -->
+    <string name="yes_available">Есть</string>
+    <!-- E.g. "WiFi:No" -->
+    <string name="no_available">Нет</string>
+    <!-- Place Page opening hours text -->
+    <string name="closed_now">Сейчас закрыто</string>
+    <string name="opens_tomorrow_at">Откроется завтра в %s</string>
+    <string name="opens_dayoftheweek_at">Открывается в %1$s в %2$s</string>
+    <string name="opens_at">Открывается в %s</string>
+    <string name="closes_at">Закрывается в %s</string>
     <string name="general_settings">Общие настройки</string>
 
     <!-- SECTION: Bookmark types used for sorting -->

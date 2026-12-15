@@ -2,12 +2,15 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Button which deletes downloaded country -->
+    <string name="delete">Ta bort</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Kilometer</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
     <string name="miles">Engelska mil</string>
     <!-- Update maps later button text -->
     <string name="later">Senare</string>
+    <string name="close">Stäng</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Fortsätt</string>
     <!-- Settings button in system menu -->
@@ -24,6 +27,7 @@
     <string name="pref_map_3d_buildings_title">3D-byggnader</string>
     <!-- Menu button -->
     <string name="menu">Meny</string>
+    <string name="save">Spara</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Organic Maps-version: %s</string>
     <!-- Settings «Map» category: «Appearance» title -->
@@ -35,6 +39,16 @@
 
     <!-- SECTION: Strings for downloading map from search -->
     <string name="p2p_your_location">Din plats</string>
+    <!-- Text for allday switch. -->
+    <string name="editor_time_allday">Hela dagen (24 timmar)</string>
+    <string name="editor_time_open">Öppet</string>
+    <string name="twentyfour_seven">Dygnet runt</string>
+    <string name="opens_in">Öppnar om %s</string>
+    <string name="closes_in">Stänger om %s</string>
+    <string name="closed">Stängt</string>
+    <string name="details">Detaljer</string>
+    <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
+    <string name="operator">Operatör: %s</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">tim</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -48,6 +62,16 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Tunnelbana</string>
     <string name="layers_title">Kartstilar och lager</string>
+    <!-- E.g. "WiFi:Yes" -->
+    <string name="yes_available">Ja</string>
+    <!-- E.g. "WiFi:No" -->
+    <string name="no_available">Nej</string>
+    <!-- Place Page opening hours text -->
+    <string name="closed_now">Stängt just nu</string>
+    <string name="opens_tomorrow_at">Öppnar i morgon på %s</string>
+    <string name="opens_dayoftheweek_at">Öppnar %1$s vid %2$s</string>
+    <string name="opens_at">Öppnas vid %s</string>
+    <string name="closes_at">Stänger vid %s</string>
     <string name="general_settings">Allmänna inställningar</string>
 
     <!-- SECTION: Bookmark types used for sorting -->

@@ -2,12 +2,15 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Button which deletes downloaded country -->
+    <string name="delete">Șterge</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Kilometri</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
     <string name="miles">Mile</string>
     <!-- Update maps later button text -->
     <string name="later">Mai târziu</string>
+    <string name="close">Închide</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Continuă</string>
     <!-- Settings button in system menu -->
@@ -24,6 +27,7 @@
     <string name="pref_map_3d_buildings_title">Clădiri 3D</string>
     <!-- Menu button -->
     <string name="menu">Meniu</string>
+    <string name="save">Salvează</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Versiunea Organic Maps: %s</string>
     <!-- Settings «Map» category: «Appearance» title -->
@@ -35,6 +39,16 @@
 
     <!-- SECTION: Strings for downloading map from search -->
     <string name="p2p_your_location">Poziția ta</string>
+    <!-- Text for allday switch. -->
+    <string name="editor_time_allday">Toată ziua (24 ore)</string>
+    <string name="editor_time_open">Deschis</string>
+    <string name="twentyfour_seven">24/7</string>
+    <string name="opens_in">Deschide în %s</string>
+    <string name="closes_in">Închide în %s</string>
+    <string name="closed">Închis</string>
+    <string name="details">Detalii</string>
+    <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
+    <string name="operator">Operator: %s</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">h</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -48,6 +62,16 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Metrou</string>
     <string name="layers_title">Stiluri și straturi de hartă</string>
+    <!-- E.g. "WiFi:Yes" -->
+    <string name="yes_available">Da</string>
+    <!-- E.g. "WiFi:No" -->
+    <string name="no_available">Nu</string>
+    <!-- Place Page opening hours text -->
+    <string name="closed_now">Închis acum</string>
+    <string name="opens_tomorrow_at">Deschide mâine la %s</string>
+    <string name="opens_dayoftheweek_at">Deschide %1$s la %2$s</string>
+    <string name="opens_at">Deschide la %s</string>
+    <string name="closes_at">Închide la %s</string>
     <string name="general_settings">Opțiuni generale</string>
 
     <!-- SECTION: Bookmark types used for sorting -->

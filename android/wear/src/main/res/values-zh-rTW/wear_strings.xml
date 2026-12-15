@@ -2,12 +2,15 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Button which deletes downloaded country -->
+    <string name="delete">刪除</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">公里</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
     <string name="miles">英哩</string>
     <!-- Update maps later button text -->
     <string name="later">以後再說</string>
+    <string name="close">關閉</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">繼續</string>
     <!-- Settings button in system menu -->
@@ -24,6 +27,7 @@
     <string name="pref_map_3d_buildings_title">3D 建築</string>
     <!-- Menu button -->
     <string name="menu">菜單</string>
+    <string name="save">儲存</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Organic Maps 版本：%s</string>
     <!-- Settings «Map» category: «Appearance» title -->
@@ -35,6 +39,16 @@
 
     <!-- SECTION: Strings for downloading map from search -->
     <string name="p2p_your_location">您的位置</string>
+    <!-- Text for allday switch. -->
+    <string name="editor_time_allday">全天 (24 小時)</string>
+    <string name="editor_time_open">營業中</string>
+    <string name="twentyfour_seven">24/7 全天候營業</string>
+    <string name="opens_in">將於 %s 後開業</string>
+    <string name="closes_in">將於 %s 後歇業</string>
+    <string name="closed">已停止營業</string>
+    <string name="details">詳細資訊</string>
+    <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
+    <string name="operator">運營方: %s</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">小時</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -48,6 +62,16 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">捷運</string>
     <string name="layers_title">地圖樣式和圖層</string>
+    <!-- E.g. "WiFi:Yes" -->
+    <string name="yes_available">是</string>
+    <!-- E.g. "WiFi:No" -->
+    <string name="no_available">否</string>
+    <!-- Place Page opening hours text -->
+    <string name="closed_now">現已關門</string>
+    <string name="opens_tomorrow_at">明天 %s 營業</string>
+    <string name="opens_dayoftheweek_at">%1$s %2$s 營業</string>
+    <string name="opens_at">%s 營業</string>
+    <string name="closes_at">%s 關門</string>
     <string name="general_settings">一般設定</string>
 
     <!-- SECTION: Bookmark types used for sorting -->

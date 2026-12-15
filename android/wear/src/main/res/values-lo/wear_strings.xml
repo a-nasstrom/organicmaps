@@ -2,12 +2,15 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Button which deletes downloaded country -->
+    <string name="delete">ລຶບ</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">ກິໂລແມັດ</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
     <string name="miles">ໄມລ໌</string>
     <!-- Update maps later button text -->
     <string name="later">ພາຍຫຼັງ</string>
+    <string name="close">ປິດ</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">ຕໍ່ໄປ</string>
     <!-- Settings button in system menu -->
@@ -24,6 +27,7 @@
     <string name="pref_map_3d_buildings_title">ອາຄານ 3D</string>
     <!-- Menu button -->
     <string name="menu">ເມນູ</string>
+    <string name="save">ບັນທຶກ</string>
     <!-- Prints version number in About dialog -->
     <string name="version">ເວີຊັນ Organic Maps: %s</string>
     <!-- Settings «Map» category: «Appearance» title -->
@@ -35,6 +39,16 @@
 
     <!-- SECTION: Strings for downloading map from search -->
     <string name="p2p_your_location">ຕຳແໜ່ງຂອງທ່ານ</string>
+    <!-- Text for allday switch. -->
+    <string name="editor_time_allday">ທັງໝົດມື້ (24 ຊົ່ວໂມງ)</string>
+    <string name="editor_time_open">ເປີດ</string>
+    <string name="twentyfour_seven">24/7</string>
+    <string name="opens_in">ຈະເປີດໃນອີກ %s</string>
+    <string name="closes_in">ຈະປິດໃນອີກ %s</string>
+    <string name="closed">ປິດ</string>
+    <string name="details">ລາຍລະອຽດ</string>
+    <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
+    <string name="operator">ຜູ້ດຳເນີນການ: %s</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">ຊມ</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -48,6 +62,16 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">ລົດໄຟໃຕ້ດິນ</string>
     <string name="layers_title">ຮູບແບບແຜນທີ່ ແລະ ເລເຢີ້</string>
+    <!-- E.g. "WiFi:Yes" -->
+    <string name="yes_available">ມີ</string>
+    <!-- E.g. "WiFi:No" -->
+    <string name="no_available">ບໍ່ມີ</string>
+    <!-- Place Page opening hours text -->
+    <string name="closed_now">ປິດຢູ່ໃນຂະນະນີ້</string>
+    <string name="opens_tomorrow_at">ຈະເປີດມື້ອື່ນເວລາ %s</string>
+    <string name="opens_dayoftheweek_at">ຈະເປີດວັນ%1$s ເວລາ %2$s</string>
+    <string name="opens_at">ຈະເປີດເວລາ %s</string>
+    <string name="closes_at">ຈະປິດເວລາ %s</string>
     <string name="general_settings">ການຕັ້ງຄ່າທົ່ວໄປ</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
