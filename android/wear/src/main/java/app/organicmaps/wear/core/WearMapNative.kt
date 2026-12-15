@@ -1,0 +1,68 @@
+package app.organicmaps.wear.core
+
+/**
+ * The watch's own core (libs/wearable through android/wear/src/main/cpp). Not thread safe: a map is created and
+ * called on one render thread. Buffers are little-endian; their layouts are described in WearMap.cpp.
+ */
+internal object WearMapNative {
+    init {
+        System.loadLibrary("organicmaps_wear")
+    }
+
+    /** Measures labels for the core with the paint that draws them: width and height as float bits, packed. */
+    fun interface TextMeasurer {
+        fun measure(text: String, fontSize: Float): Long
+    }
+
+    /** Paths end with a slash. Resources are read from the APK, as on the phone. */
+    @JvmStatic
+    external fun nativeInitPlatform(apkPath: String, writableDir: String, tmpDir: String, language: String)
+
+    @JvmStatic
+    external fun nativeCreate(visualScale: Float, language: String): Long
+
+    @JvmStatic
+    external fun nativeDestroy(map: Long)
+
+    @JvmStatic
+    external fun nativeRegisterMaps(map: Long, dir: String): Int
+
+    /** minLat, minLon, maxLat, maxLon of the country maps, empty when there are none. */
+    @JvmStatic
+    external fun nativeCountryMapsBounds(map: Long): DoubleArray
+
+    @JvmStatic
+    external fun nativeTileSizePx(map: Long): Int
+
+    @JvmStatic
+    external fun nativeSymbolsPng(map: Long): ByteArray
+
+    // Plain values rather than an object: nothing to unpack on the native side of the call.
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeVisibleTiles(
+        map: Long,
+        lat: Double,
+        lon: Double,
+        zoom: Double,
+        widthPx: Int,
+        heightPx: Int,
+        headingDegrees: Double,
+    ): FloatArray
+
+    @JvmStatic
+    external fun nativeRenderTile(map: Long, x: Int, y: Int, zoom: Int): ByteArray
+
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativePlaceOverlays(
+        map: Long,
+        lat: Double,
+        lon: Double,
+        zoom: Double,
+        widthPx: Int,
+        heightPx: Int,
+        headingDegrees: Double,
+        measurer: TextMeasurer,
+    ): ByteArray
+}

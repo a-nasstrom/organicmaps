@@ -271,4 +271,6 @@ endif()
 
 if (PLATFORM_ANDROID)
   add_subdirectory(android/sdk/src/main/cpp)
+  # The Wear OS app's core (docs/WEARABLES_WEAROS.md), built only when its target is asked for.
+  add_subdirectory(android/wear/src/main/cpp)
 endif()

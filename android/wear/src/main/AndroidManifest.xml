@@ -14,14 +14,21 @@
       android:name="com.google.android.wearable.standalone"
       android:value="false" />
 
+    <!-- The watch's own map; panning screens may leave swipe-to-dismiss off (Wear app quality, WO-V3). -->
     <activity
-      android:name=".MainActivity"
-      android:exported="true">
+      android:name=".MapActivity"
+      android:exported="true"
+      android:theme="@style/MapTheme">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
     </activity>
+
+    <!-- The phone's navigation, opened from the map while the phone navigates. -->
+    <activity
+      android:name=".MainActivity"
+      android:exported="false" />
 
   </application>
 </manifest>

@@ -4,4 +4,9 @@
     <item name="android:windowActionBar">false</item>
     <item name="android:windowLightStatusBar">false</item>
   </style>
+
+  <style name="MapTheme" parent="WearTheme">
+    <item name="android:windowSwipeToDismiss">false</item>
+    <item name="android:windowBackground">@android:color/black</item>
+  </style>
 </resources>

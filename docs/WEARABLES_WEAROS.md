@@ -204,6 +204,8 @@ branch `wearables-wearos-<topic>` merged into the stable branch when done.
   that pans and zooms with the crown. Measure on real watches, `armeabi-v7a` (a Galaxy Watch with
   Exynos and a Pixel Watch with Snapdragon if possible; the bench first, then the app): tile times,
   frame times, memory, battery per hour. Without a real watch only the 64-bit build is checked.
+  - Done (December 2026, see "The map on the watch" below): the bridge and the map screen. Left: the
+    position, measurements on real watches and in a release build.
 - **W2. Maps on the watch.** The `maps_catalog` download over Wi-Fi with WorkManager, hash check,
   the countries list and search, WorldCoasts with the first map, updates, deletion.
 - **W3. Routes and guidance on the watch.** `route_builder` and `route_follower` with the watch's
@@ -216,3 +218,36 @@ branch `wearables-wearos-<topic>` merged into the stable branch when done.
 - **W6. Glanceables.** A Tile or Widget with the next turn and what is left, complications.
 - **W7. The rest of the Apple Watch features** in the order of [WEARABLES_PLAN.md](WEARABLES_PLAN.md),
   each by its spec in [WEARABLES_FEATURES.md](WEARABLES_FEATURES.md).
+
+## The map on the watch
+
+`MapActivity` is the app's start screen: the watch's maps drawn by the watch's core, as on watchOS. When
+the phone navigates as the app opens, the phone's navigation screen (`MainActivity`) comes first, as
+before.
+
+- **Native.** `android/wear/src/main/cpp`: `WearMap` keeps what `MWMWatchMap` keeps on watchOS (the
+  framework, the labels of the last frame and their move with the map for 150 ms before they are placed
+  again) and hands tiles and labels to Kotlin as little-endian byte buffers, one JNI call per tile and
+  one per frame's labels. `WearPlatform` gives the core paths (resources from the APK, maps in the app's
+  `files/maps`), logcat and the language; the ICU data is unpacked from the APK at start.
+- **Drawing.** `MapRenderer` owns a render thread with its own `Looper`: a frame is drawn on the surface's
+  hardware canvas (`lockHardwareCanvas`) at the next vsync after a change and never while nothing changes.
+  Tiles are rasterized once with a software `Canvas` into 512 px bitmaps kept in an LRU of 24, the nearest
+  missing ones first, in batches of 100 ms; until then a coarser cached tile is stretched over them.
+  Labels and icons are drawn per frame from the core's placement, with the text measured by the `Paint`
+  that draws it. Frames, labels and tiles are `android.os.Trace` sections for Perfetto.
+- **Input.** Dragging moves the map, a double tap zooms in, the crown or bezel zooms by a quarter level per
+  step with a tick every half level. The map screen has no swipe-to-dismiss, which panning screens may
+  leave off (WO-V3); the app is left with the watch's button.
+- **State.** The camera is kept between launches (WO-V5); cached tiles are freed when the screen is hidden.
+- **Views, not Compose, for now.** The map is a `SurfaceView`, the layer Compose's `AndroidExternalSurface`
+  wraps too; Compose for Wear OS comes with the first lists and menus (W2).
+- **Checked** on the Wear OS 6 emulators (small round 384 px, large round 454 px, square 360 px) with
+  Andorra: the town, its roads, rivers, paths, icons and labels, also along lines, as on the Apple Watch.
+  Debug build; speed is for real watches and a release build to tell.
+- **Known:** with no camera kept, the map opens at the middle of the maps' header bounds, which for
+  Andorra lies just outside the country (the watchOS app does the same); labels can be cut at the edge of
+  a square screen, as on watchOS.
+
+Copy maps onto a watch or emulator with
+`android/wear/scripts/copy_maps_to_watch.sh <adb serial> data/World.mwm data/WorldCoasts.mwm <Country>.mwm`.

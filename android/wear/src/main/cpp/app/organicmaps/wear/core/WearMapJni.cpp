@@ -1,0 +1,168 @@
+#include "app/organicmaps/wear/core/WearMap.hpp"
+#include "app/organicmaps/wear/core/WearPlatform.hpp"
+
+#include <jni.h>
+
+#include <bit>
+#include <string>
+#include <vector>
+
+namespace
+{
+// WearMapNative.TextMeasurer.measure, looked up once.
+jmethodID g_measureMethod = nullptr;
+
+std::string ToString(JNIEnv * env, jstring s)
+{
+  char const * chars = env->GetStringUTFChars(s, nullptr);
+  std::string result(chars);
+  env->ReleaseStringUTFChars(s, chars);
+  return result;
+}
+
+jbyteArray ToBytes(JNIEnv * env, void const * data, size_t size)
+{
+  jbyteArray array = env->NewByteArray(static_cast<jsize>(size));
+  env->SetByteArrayRegion(array, 0, static_cast<jsize>(size), static_cast<jbyte const *>(data));
+  return array;
+}
+
+wear::WearMap & Map(jlong handle)
+{
+  return *reinterpret_cast<wear::WearMap *>(handle);
+}
+
+wear::View MakeView(jdouble lat, jdouble lon, jdouble zoom, jint width, jint height, jdouble heading)
+{
+  return {lat, lon, zoom, static_cast<uint32_t>(width), static_cast<uint32_t>(height), heading};
+}
+
+// Measures with the Paint that draws the labels (WearMapNative.TextMeasurer), on the render thread that
+// called into the core; sizes are kept by the map between frames.
+class JavaTextMeasurer : public cpu_render::TextMeasurer
+{
+public:
+  JavaTextMeasurer(JNIEnv * env, jobject measurer, std::map<std::pair<std::string, float>, m2::PointF> & cache)
+    : m_env(env)
+    , m_measurer(measurer)
+    , m_cache(cache)
+  {}
+
+  m2::PointF Measure(std::string const & text, float fontSize) const override
+  {
+    auto const key = std::make_pair(text, fontSize);
+    if (auto const it = m_cache.find(key); it != m_cache.end())
+      return it->second;
+    if (m_cache.size() > 4096)
+      m_cache.clear();
+    jstring const jtext = m_env->NewStringUTF(text.c_str());
+    jlong const packed = m_env->CallLongMethod(m_measurer, g_measureMethod, jtext, fontSize);
+    m_env->DeleteLocalRef(jtext);
+    // Width in the high 32 bits, height in the low ones, as float bits.
+    m2::PointF const size(std::bit_cast<float>(static_cast<uint32_t>(static_cast<uint64_t>(packed) >> 32)),
+                          std::bit_cast<float>(static_cast<uint32_t>(packed & 0xFFFFFFFF)));
+    m_cache.emplace(key, size);
+    return size;
+  }
+
+private:
+  JNIEnv * m_env;
+  jobject m_measurer;
+  std::map<std::pair<std::string, float>, m2::PointF> & m_cache;
+};
+}  // namespace
+
+extern "C"
+{
+JNIEXPORT jint JNI_OnLoad(JavaVM * vm, void *)
+{
+  wear::SetJavaVM(vm);
+  JNIEnv * env = nullptr;
+  if (vm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) != JNI_OK)
+    return JNI_ERR;
+  jclass const measurer = env->FindClass("app/organicmaps/wear/core/WearMapNative$TextMeasurer");
+  if (!measurer)
+    return JNI_ERR;
+  g_measureMethod = env->GetMethodID(measurer, "measure", "(Ljava/lang/String;F)J");
+  env->DeleteLocalRef(measurer);
+  return g_measureMethod ? JNI_VERSION_1_6 : JNI_ERR;
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeInitPlatform(JNIEnv * env, jclass,
+                                                                                       jstring apkPath,
+                                                                                       jstring writableDir,
+                                                                                       jstring tmpDir, jstring language)
+{
+  wear::WearPlatform::Instance().Initialize(ToString(env, apkPath), ToString(env, writableDir), ToString(env, tmpDir),
+                                            ToString(env, language));
+}
+
+JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeCreate(JNIEnv * env, jclass,
+                                                                                  jfloat visualScale, jstring language)
+{
+  return reinterpret_cast<jlong>(new wear::WearMap(visualScale, ToString(env, language)));
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDestroy(JNIEnv *, jclass, jlong handle)
+{
+  delete reinterpret_cast<wear::WearMap *>(handle);
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeRegisterMaps(JNIEnv * env, jclass,
+                                                                                       jlong handle, jstring dir)
+{
+  return static_cast<jint>(Map(handle).RegisterMaps(ToString(env, dir)));
+}
+
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeCountryMapsBounds(JNIEnv * env,
+                                                                                                    jclass,
+                                                                                                    jlong handle)
+{
+  std::vector<double> const bounds = Map(handle).GetCountryMapsBounds();
+  jdoubleArray array = env->NewDoubleArray(static_cast<jsize>(bounds.size()));
+  env->SetDoubleArrayRegion(array, 0, static_cast<jsize>(bounds.size()), bounds.data());
+  return array;
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeTileSizePx(JNIEnv *, jclass, jlong handle)
+{
+  return static_cast<jint>(Map(handle).GetTileSizePx());
+}
+
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSymbolsPng(JNIEnv * env, jclass,
+                                                                                           jlong handle)
+{
+  std::string const png = Map(handle).GetSymbolsPng();
+  return ToBytes(env, png.data(), png.size());
+}
+
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeVisibleTiles(JNIEnv * env, jclass,
+                                                                                              jlong handle, jdouble lat,
+                                                                                              jdouble lon, jdouble zoom,
+                                                                                              jint width, jint height,
+                                                                                              jdouble heading)
+{
+  std::vector<float> const tiles = Map(handle).GetVisibleTiles(MakeView(lat, lon, zoom, width, height, heading));
+  jfloatArray array = env->NewFloatArray(static_cast<jsize>(tiles.size()));
+  env->SetFloatArrayRegion(array, 0, static_cast<jsize>(tiles.size()), tiles.data());
+  return array;
+}
+
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeRenderTile(JNIEnv * env, jclass,
+                                                                                           jlong handle, jint x, jint y,
+                                                                                           jint zoom)
+{
+  std::vector<uint8_t> const bytes = Map(handle).RenderTile(x, y, zoom);
+  return ToBytes(env, bytes.data(), bytes.size());
+}
+
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePlaceOverlays(
+    JNIEnv * env, jclass, jlong handle, jdouble lat, jdouble lon, jdouble zoom, jint width, jint height,
+    jdouble heading, jobject measurer)
+{
+  wear::WearMap & map = Map(handle);
+  JavaTextMeasurer const javaMeasurer(env, measurer, map.GetTextSizes());
+  std::vector<uint8_t> const bytes = map.PlaceOverlays(MakeView(lat, lon, zoom, width, height, heading), javaMeasurer);
+  return ToBytes(env, bytes.data(), bytes.size());
+}
+}  // extern "C"
