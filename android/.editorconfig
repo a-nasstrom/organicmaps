@@ -11,3 +11,5 @@ charset = utf-8
 ktlint_code_style = android_studio
 ij_kotlin_allow_trailing_comma_on_call_site = true
 ij_kotlin_allow_trailing_comma = true
+# Composable functions are named as types (the Wear OS app's screens).
+ktlint_function_naming_ignore_when_annotated_with = Composable
