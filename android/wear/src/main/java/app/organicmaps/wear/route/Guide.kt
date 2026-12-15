@@ -1,0 +1,199 @@
+package app.organicmaps.wear.route
+
+import android.location.Location
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.organicmaps.wear.core.RouterNative
+import app.organicmaps.wear.map.MapModel
+import kotlin.math.min
+
+/**
+ * Follows the route of the [Navigator], as Navigator.swift does after the start: each position goes to the core's
+ * guidance, whose state the panels show and the taps tell; off the route for sure, the route is built again from the
+ * user, off the approach, the approach. Main thread; the core's work on the router's one.
+ */
+internal class Guide(
+    private val navigator: Navigator,
+    private val router: RouterThread,
+    private val model: MapModel,
+    private val taps: TurnTaps,
+) {
+    /** What is told for a few seconds over the next turn. */
+    enum class Passing { ROUTE_START, STOP_REACHED, DAYLIGHT }
+
+    /** The guidance at the last position; null until the first one. */
+    var state by mutableStateOf<NavigationState?>(null)
+        private set
+    var isRerouting by mutableStateOf(false)
+        private set
+    var passing by mutableStateOf<Passing?>(null)
+        private set
+
+    /** When the guidance started, milliseconds since 1970. */
+    var startMillis = 0L
+        private set
+
+    private val main = Handler(Looper.getMainLooper())
+    private val endPassing = Runnable { passing = null }
+
+    // Tells this guidance's results from an earlier one's.
+    private var session = 0
+    private var isUpdating = false
+    private var lastRebuild = 0L
+    private var lastRebuildLocation: Location? = null
+    private var rebuildFailures = 0
+    private var lastMinute = 0L
+
+    // The worst light told on this way: at its start, then only a worse one.
+    private var toldDark = false
+    private var toldSunset = false
+
+    fun start() {
+        reset()
+        startMillis = System.currentTimeMillis()
+        lastMinute = SystemClock.elapsedRealtime()
+        tellDaylight()
+        // The first instruction right away, not at the next position.
+        model.lastLocation?.let(::update)
+    }
+
+    /** The guidance ends: the pace learned on the way is kept for the next routes. */
+    fun reset() {
+        if (state != null) router.savePaces()
+        ++session
+        state = null
+        isRerouting = false
+        passing = null
+        main.removeCallbacks(endPassing)
+        rebuildFailures = 0
+        lastRebuild = 0
+        lastRebuildLocation = null
+        toldDark = false
+        toldSunset = false
+        model.setRouteSnap(null)
+    }
+
+    fun update(location: Location) {
+        if (navigator.phase != Navigator.Phase.NAVIGATING || isUpdating) return
+        isUpdating = true
+        val number = session
+        router.run({ handle ->
+            NavigationState.read(
+                RouterNative.nativeUpdate(
+                    handle,
+                    location.time / MS_PER_S,
+                    location.latitude,
+                    location.longitude,
+                    location.accuracy.toDouble(),
+                    if (location.hasSpeed()) location.speed.toDouble() else UNKNOWN,
+                    if (location.hasBearing()) location.bearing.toDouble() else UNKNOWN,
+                ),
+            )
+        }) { newState ->
+            isUpdating = false
+            if (number == session && newState != null) didUpdate(newState, location)
+        }
+    }
+
+    private fun didUpdate(newState: NavigationState, location: Location) {
+        if (newState.isFinished) {
+            taps.arrival()
+            navigator.didArrive()
+            return
+        }
+        if (newState.isStopReached && navigator.passStop()) {
+            taps.arrival()
+            show(Passing.STOP_REACHED, PASSING_MS)
+        }
+        if (newState.notice == Notice.ROUTE_START) {
+            navigator.didReachRouteStart()
+            show(Passing.ROUTE_START, PASSING_MS)
+        }
+        state = newState
+        model.setRouteSnap(newState.snap)
+        taps.play(newState.notice, newState.turn)
+        if (!newState.isOnApproach) checkEachMinute(newState)
+        // Off it for sure (the core's rule: some 10 s and some way off, not drift), as the phone rebuilds.
+        if (newState.isOffRoute && !isRerouting && canRebuildNow(location)) rebuild(newState.isOnApproach, location)
+    }
+
+    // Whether the pause after the last rebuild is over, after failures longer and after some way: where there is no
+    // road, the battery is not spent on tries of up to 30 s each (Navigator.swift's pauses).
+    private fun canRebuildNow(location: Location): Boolean {
+        val last = lastRebuildLocation ?: return true
+        val pause = REBUILD_PAUSES_MS[min(rebuildFailures, REBUILD_PAUSES_MS.size - 1)]
+        return SystemClock.elapsedRealtime() - lastRebuild > pause &&
+            (rebuildFailures == 0 || location.distanceTo(last) >= RETRY_METERS)
+    }
+
+    private fun rebuild(onlyApproach: Boolean, location: Location) {
+        val finish = navigator.destination ?: return
+        isRerouting = true
+        val number = session
+        val start = location.latitude to location.longitude
+        val points = listOf(start) + navigator.stops.map { it.lat to it.lon } + (finish.lat to finish.lon)
+        val type = navigator.type
+        router.run({ handle ->
+            val code =
+                if (onlyApproach) {
+                    RouteResult.entries[RouterNative.nativeBuildApproach(handle, start.first, start.second)]
+                } else {
+                    buildRoute(handle, type, points, user = null)
+                }
+            if (code == RouteResult.SUCCESS) RouteData.read(RouterNative.nativeRouteData(handle)) else null
+        }) { route ->
+            if (number != session) return@run
+            isRerouting = false
+            lastRebuild = SystemClock.elapsedRealtime()
+            lastRebuildLocation = location
+            if (route == null) {
+                ++rebuildFailures
+                return@run
+            }
+            rebuildFailures = 0
+            navigator.didRebuild(route)
+            update(location)
+        }
+    }
+
+    // The finish against the sunset, at the user's pace.
+    private fun checkEachMinute(newState: NavigationState) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastMinute < MINUTE_MS) return
+        lastMinute = now
+        router.savePaces()
+        navigator.checkDaylight(newState.secondsLeft)
+        tellDaylight()
+    }
+
+    private fun tellDaylight() {
+        val daylight = navigator.daylight ?: return
+        if (if (daylight.isDark) toldDark else toldSunset || toldDark) return
+        toldSunset = true
+        toldDark = daylight.isDark
+        taps.attention()
+        show(Passing.DAYLIGHT, DAYLIGHT_MS)
+    }
+
+    private fun show(what: Passing, millis: Long) {
+        passing = what
+        main.removeCallbacks(endPassing)
+        main.postDelayed(endPassing, millis)
+    }
+
+    private companion object {
+        const val UNKNOWN = -1.0
+        const val MS_PER_S = 1000.0
+        const val MINUTE_MS = 60_000L
+        const val RETRY_METERS = 50f
+
+        // "Stop reached" and "Route start" stay over the next turn this long, the daylight longer.
+        const val PASSING_MS = 4000L
+        const val DAYLIGHT_MS = 8000L
+        val REBUILD_PAUSES_MS = longArrayOf(10_000, 30_000, 60_000, 120_000)
+    }
+}

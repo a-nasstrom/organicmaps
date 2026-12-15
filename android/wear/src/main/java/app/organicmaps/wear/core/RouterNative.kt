@@ -1,6 +1,6 @@
 package app.organicmaps.wear.core
 
-/** The router of WearRouterJni.cpp: MWMWatchRouter's planning. One thread builds; [nativeCancel] from any. */
+/** The router of WearRouterJni.cpp: MWMWatchRouter. One thread builds and updates; [nativeCancel] from any. */
 @Suppress("TooManyFunctions")
 internal object RouterNative {
     init {
@@ -37,6 +37,30 @@ internal object RouterNative {
         userLat: Double,
         userLon: Double,
     ): Int
+
+    /** A new approach from where the user is to the route's start, the route kept. A RouteResult ordinal. */
+    @JvmStatic
+    external fun nativeBuildApproach(router: Long, lat: Double, lon: Double): Int
+
+    /**
+     * The guidance at a position, see WearRouter::Update; empty without a route. The time in seconds since 1970, the
+     * speed in meters per second and the course negative when not known.
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeUpdate(
+        router: Long,
+        timestamp: Double,
+        lat: Double,
+        lon: Double,
+        accuracy: Double,
+        speed: Double,
+        course: Double,
+    ): ByteArray
+
+    /** The pace learned (wearable::PersonalPace::ToString). */
+    @JvmStatic
+    external fun nativePace(router: Long, bicycle: Boolean): String
 
     @JvmStatic
     external fun nativeCancel(router: Long)

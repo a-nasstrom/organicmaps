@@ -40,11 +40,82 @@ public:
     }
   }
 
+  // Its UTF-8 length, then the bytes.
+  void String(std::string const & s)
+  {
+    Raw(static_cast<int32_t>(s.size()));
+    m_bytes.insert(m_bytes.end(), s.begin(), s.end());
+  }
+
   std::vector<uint8_t> Take() { return std::move(m_bytes); }
 
 private:
   std::vector<uint8_t> m_bytes;
 };
+
+// The turns of the watch apps (WatchTurn in WatchProtocol.swift, Turn in Navigation.kt), in their order.
+enum class WatchTurn : int32_t
+{
+  None,
+  Straight,
+  Right,
+  SharpRight,
+  SlightRight,
+  Left,
+  SharpLeft,
+  SlightLeft,
+  UTurnLeft,
+  UTurnRight,
+  EnterRoundabout,
+  LeaveRoundabout,
+  StayOnRoundabout,
+  StartAtEndOfStreet,
+  Destination,
+  ExitHighwayLeft,
+  ExitHighwayRight,
+};
+
+WatchTurn ToWatchTurn(routing::turns::CarDirection turn)
+{
+  using routing::turns::CarDirection;
+  switch (turn)
+  {
+  case CarDirection::None:
+  case CarDirection::Count: return WatchTurn::None;
+  case CarDirection::GoStraight: return WatchTurn::Straight;
+  case CarDirection::TurnRight: return WatchTurn::Right;
+  case CarDirection::TurnSharpRight: return WatchTurn::SharpRight;
+  case CarDirection::TurnSlightRight: return WatchTurn::SlightRight;
+  case CarDirection::TurnLeft: return WatchTurn::Left;
+  case CarDirection::TurnSharpLeft: return WatchTurn::SharpLeft;
+  case CarDirection::TurnSlightLeft: return WatchTurn::SlightLeft;
+  case CarDirection::UTurnLeft: return WatchTurn::UTurnLeft;
+  case CarDirection::UTurnRight: return WatchTurn::UTurnRight;
+  case CarDirection::EnterRoundAbout: return WatchTurn::EnterRoundabout;
+  case CarDirection::LeaveRoundAbout: return WatchTurn::LeaveRoundabout;
+  case CarDirection::StayOnRoundAbout: return WatchTurn::StayOnRoundabout;
+  case CarDirection::StartAtEndOfStreet: return WatchTurn::StartAtEndOfStreet;
+  case CarDirection::ReachedYourDestination: return WatchTurn::Destination;
+  case CarDirection::ExitHighwayToLeft: return WatchTurn::ExitHighwayLeft;
+  case CarDirection::ExitHighwayToRight: return WatchTurn::ExitHighwayRight;
+  }
+  return WatchTurn::None;
+}
+
+WatchTurn ToWatchTurn(routing::turns::PedestrianDirection turn)
+{
+  using routing::turns::PedestrianDirection;
+  switch (turn)
+  {
+  case PedestrianDirection::None:
+  case PedestrianDirection::Count: return WatchTurn::None;
+  case PedestrianDirection::GoStraight: return WatchTurn::Straight;
+  case PedestrianDirection::TurnRight: return WatchTurn::Right;
+  case PedestrianDirection::TurnLeft: return WatchTurn::Left;
+  case PedestrianDirection::ReachedYourDestination: return WatchTurn::Destination;
+  }
+  return WatchTurn::None;
+}
 }  // namespace
 
 routing::VehicleType ToVehicle(RouteType type)
@@ -65,36 +136,81 @@ WearRouter::WearRouter(DataSource & dataSource) : m_builder(dataSource) {}
 
 void WearRouter::SetPaces(std::string const & foot, std::string const & bicycle)
 {
-  m_footPace = wearable::PersonalPace::FromString(foot);
-  m_bicyclePace = wearable::PersonalPace::FromString(bicycle);
+  m_footPace = wearable::PersonalPace::FromString(foot).value_or(wearable::PersonalPace::Bands());
+  m_bicyclePace = wearable::PersonalPace::FromString(bicycle).value_or(wearable::PersonalPace::Bands());
 }
 
 routing::RouterResultCode WearRouter::Build(RouteType type, std::vector<m2::PointD> checkpoints,
                                             std::optional<m2::PointD> const & user)
 {
   std::shared_ptr<routing::Route> route;
-  auto const code = type == RouteType::Ruler ? m_builder.BuildRuler(std::move(checkpoints), route)
-                                             : m_builder.Build(ToVehicle(type), std::move(checkpoints), route);
-  m_guidance.reset();
-  if (route)
-    KeepRoute(std::move(route), type);
+  auto const code = type == RouteType::Ruler
+                      ? m_builder.BuildRuler(std::move(checkpoints), route)
+                      : m_builder.Build(ToVehicle(type), std::move(checkpoints), route, m_positions.GetDirection());
+  if (!route)
+    return code;
+  KeepRoute(std::move(route), type);
   // From a chosen start, the way there from the user, guided before the route.
-  if (m_guidance && user)
-  {
-    std::shared_ptr<routing::Route> approach;
-    m_builder.BuildApproach(ToVehicle(type), *user, m_guidance->GetRoute().GetPoly().GetPoints().front(), approach);
-    m_guidance->SetApproach(std::move(approach));
-  }
+  if (user)
+    BuildApproach(*user);
   return code;
 }
 
-wearable::PersonalPace::Bands const * WearRouter::GetPaceBands(RouteType type) const
+routing::RouterResultCode WearRouter::BuildApproach(m2::PointD const & user)
+{
+  if (!m_guidance)
+    return routing::RouterResultCode::InternalError;
+  std::shared_ptr<routing::Route> approach;
+  auto const code =
+      m_builder.BuildApproach(ToVehicle(m_type), user, m_guidance->GetRoute().GetPoly().GetPoints().front(), approach);
+  m_guidance->SetApproach(std::move(approach));
+  return code;
+}
+
+std::vector<uint8_t> WearRouter::Update(location::GpsInfo const & info)
+{
+  RouteWriter w;
+  if (!m_guidance)
+    return w.Take();
+  m_positions.PushNextPoint(mercator::FromLatLon(info.m_latitude, info.m_longitude));
+  auto const state = m_guidance->Update(info);
+  // The pace learned is kept for the next routes of the way of travel.
+  if (auto const * pace = m_guidance->GetPace())
+    if (auto * bands = GetPaceBands(m_type))
+      *bands = pace->GetBands();
+
+  bool const onFoot = m_type != RouteType::Bicycle && m_type != RouteType::Car;
+  bool const flags[] = {state.m_onRoute, state.m_finished, state.m_stopReached, state.m_wrongWay,
+                        state.m_snapped, state.m_offRoute, state.m_onApproach};
+  int32_t mask = 0;
+  for (size_t i = 0; i < std::size(flags); ++i)
+    mask |= flags[i] ? 1 << i : 0;
+  w.Raw(mask);
+  w.Raw(static_cast<int32_t>(state.m_notice));
+  w.Raw(onFoot ? ToWatchTurn(state.m_pedestrianTurn) : ToWatchTurn(state.m_turn));
+  w.Raw(onFoot ? ToWatchTurn(state.m_thenPedestrianTurn) : ToWatchTurn(state.m_thenTurn));
+  w.Raw(static_cast<int32_t>(state.m_exitNum));
+  w.Raw(state.m_distanceToTurnMeters);
+  w.Raw(state.m_onApproach ? state.m_toStartMeters : state.m_distanceToEndMeters);
+  w.Raw(state.m_onApproach ? state.m_toStartSeconds : state.m_timeToEndSeconds);
+  w.Raw(state.m_completion);
+  auto const shown = mercator::ToLatLon(state.m_shownPoint);
+  w.Raw(shown.m_lat);
+  w.Raw(shown.m_lon);
+  w.Raw(state.m_routeBearing);
+  w.Raw(state.m_rejoinDistanceMeters);
+  w.Raw(state.m_rejoinBearing);
+  w.String(state.m_nextStreet);
+  return w.Take();
+}
+
+wearable::PersonalPace::Bands * WearRouter::GetPaceBands(RouteType type)
 {
   switch (type)
   {
   case RouteType::Pedestrian:
-  case RouteType::Transit: return m_footPace ? &*m_footPace : nullptr;
-  case RouteType::Bicycle: return m_bicyclePace ? &*m_bicyclePace : nullptr;
+  case RouteType::Transit: return &m_footPace;
+  case RouteType::Bicycle: return &m_bicyclePace;
   default: return nullptr;
   }
 }
@@ -106,7 +222,8 @@ void WearRouter::KeepRoute(std::shared_ptr<routing::Route> route, RouteType type
   if (auto const * bands = GetPaceBands(type))
   {
     // On a profile finer than the chart's, straight over bridges and through tunnels as it.
-    auto const profile = wearable::MakeElevationProfile(*route, kRoutePacePoints, m_builder.GetBridgesAndTunnels(*route));
+    auto const profile =
+        wearable::MakeElevationProfile(*route, kRoutePacePoints, m_builder.GetBridgesAndTunnels(*route));
     if (!profile.IsEmpty())
     {
       std::vector<double> const altitudes(profile.m_altitudes.begin(), profile.m_altitudes.end());

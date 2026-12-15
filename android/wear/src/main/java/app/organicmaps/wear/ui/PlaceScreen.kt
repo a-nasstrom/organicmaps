@@ -143,6 +143,11 @@ private fun PlaceActions(state: AppState, place: SelectedPlace, title: String, o
             }
             return@Row
         }
+        // A place does not change the route being followed: it can only be saved.
+        if (!navigator.canChangeRoute) {
+            save()
+            return@Row
+        }
         ActionButton(R.drawable.ic_route_start, R.string.p2p_from_here) {
             route { navigator.routeFrom(title, place.lat, place.lon) }
         }

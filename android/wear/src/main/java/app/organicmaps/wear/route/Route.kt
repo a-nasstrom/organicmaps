@@ -3,6 +3,8 @@ package app.organicmaps.wear.route
 import app.organicmaps.wear.R
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.abs
+import kotlin.math.max
 
 /** The ways of travel, as the watchOS app's WatchRouteType and in its order. */
 internal enum class RouteType(val icon: Int) {
@@ -49,11 +51,30 @@ internal data class Elevation(
 ) {
     val length: Float get() = distances.lastOrNull() ?: 0f
 
+    /** The climbing left, counted as the route's total: changes under 5 m are noise (Navigator.remainingAscent). */
+    fun ascentLeft(metersLeft: Double): Double {
+        val passed = length - metersLeft
+        var climbed = 0f
+        var reference: Float? = null
+        for (i in distances.indices.filter { distances[it] >= passed }) {
+            val change = altitudes[i] - (reference ?: altitudes[i].also { reference = it })
+            if (abs(change) > NOISE_METERS) {
+                climbed += max(change, 0f)
+                reference = altitudes[i]
+            }
+        }
+        return climbed.toDouble()
+    }
+
     override fun equals(other: Any?): Boolean = other is Elevation &&
         distances.contentEquals(other.distances) &&
         altitudes.contentEquals(other.altitudes)
 
     override fun hashCode(): Int = distances.contentHashCode() * 31 + altitudes.contentHashCode()
+
+    private companion object {
+        const val NOISE_METERS = 5f
+    }
 }
 
 /** The surfaces and the kinds of ways of a route, in meters (wearable::RouteComposition's orders). */

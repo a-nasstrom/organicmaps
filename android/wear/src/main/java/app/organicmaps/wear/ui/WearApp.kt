@@ -70,6 +70,7 @@ private fun Screens(state: AppState) {
                 settingsScreens(state, navController)
             }
             RouteAlerts(state, navController)
+            ArrivalDialog(state.navigator)
             // A long tap on a region zoomed out opens the maps of its country.
             val country = state.openDownload
             LaunchedEffect(country) {
@@ -93,6 +94,7 @@ private fun NavGraphBuilder.mapScreens(state: AppState, navController: NavHostCo
                 place = { navController.navigate(Screen.PLACE) },
                 maps = { navController.navigate(Screen.MAPS) },
                 routeOverview = { navController.navigate(Screen.ROUTE) },
+                navigation = { navController.navigate(Screen.NAVIGATION) },
             ),
         )
     }
@@ -148,6 +150,9 @@ private fun NavGraphBuilder.routeScreens(state: AppState, navController: NavHost
             onAppend = { navController.popBackStack(Screen.MAP, inclusive = false) },
             onClose = { navController.popBackStack(Screen.MAP, inclusive = false) },
         )
+    }
+    composable(Screen.NAVIGATION) {
+        NavigationScreen(state) { navController.popBackStack(Screen.MAP, inclusive = false) }
     }
     composable(Screen.ROUTE_OPTIONS) { RouteOptionsScreen() }
     composable(Screen.MISSING_MAPS) {
@@ -238,6 +243,7 @@ private object Screen {
     const val PLACE = "place"
     const val MAPS = "maps"
     const val ROUTE = "route"
+    const val NAVIGATION = "navigation"
     const val ROUTE_OPTIONS = "route_options"
     const val MISSING_MAPS = "missing_maps"
     const val SEARCH = "search"

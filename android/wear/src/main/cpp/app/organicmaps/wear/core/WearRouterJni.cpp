@@ -181,6 +181,43 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeBuild(J
   return static_cast<jint>(router_jni::ToResult(code));
 }
 
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeBuildApproach(JNIEnv *, jclass, jlong handle,
+                                                                                       jdouble lat, jdouble lon)
+{
+  return static_cast<jint>(
+      router_jni::ToResult(router_jni::Router(handle).BuildApproach(mercator::FromLatLon(lat, lon))));
+}
+
+// A position while following the route; the speed and the course negative when not known.
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeUpdate(JNIEnv * env, jclass,
+                                                                                      jlong handle, jdouble timestamp,
+                                                                                      jdouble lat, jdouble lon,
+                                                                                      jdouble accuracy, jdouble speed,
+                                                                                      jdouble course)
+{
+  location::GpsInfo info;
+  info.m_source = location::EAndroidNative;
+  info.m_timestamp = timestamp;
+  info.m_latitude = lat;
+  info.m_longitude = lon;
+  info.m_horizontalAccuracy = accuracy;
+  if (speed >= 0)
+    info.m_speed = speed;
+  if (course >= 0)
+    info.m_bearing = course;
+  auto const bytes = router_jni::Router(handle).Update(info);
+  jbyteArray array = env->NewByteArray(static_cast<jsize>(bytes.size()));
+  env->SetByteArrayRegion(array, 0, static_cast<jsize>(bytes.size()), reinterpret_cast<jbyte const *>(bytes.data()));
+  return array;
+}
+
+// The pace learned on foot or by bicycle, to keep for the next start of the app.
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_RouterNative_nativePace(JNIEnv * env, jclass, jlong handle,
+                                                                                 jboolean bicycle)
+{
+  return env->NewStringUTF(router_jni::Router(handle).GetPace(bicycle).c_str());
+}
+
 // From any thread: the running build returns Cancelled.
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeCancel(JNIEnv *, jclass, jlong handle)
 {

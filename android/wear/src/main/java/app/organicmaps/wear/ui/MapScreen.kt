@@ -2,6 +2,7 @@ package app.organicmaps.wear.ui
 
 import android.view.HapticFeedbackConstants
 import android.view.ViewConfiguration
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -85,6 +86,11 @@ internal fun MapScreen(state: AppState, links: MapLinks) {
         }
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    // Back closes the card first; navigating, it leads to what is left and the stop, not out of the app.
+    val isNavigating = state.navigator.phase == Navigator.Phase.NAVIGATING
+    BackHandler(enabled = state.selection != null || isNavigating) {
+        if (state.selection != null) state.clearSelection() else links.navigation()
+    }
 }
 
 // The cards over the bottom of the map and the planning in its middle: the place, the planned route, a map to download.
@@ -98,6 +104,15 @@ private fun BoxScope.MapCards(state: AppState, maxWidth: Dp, maxHeight: Dp, link
     val navigator = state.navigator
     // As AppModel.updateMissingMap: a map to download is offered with no route on the way.
     val missingMap = state.missingMap.takeIf { navigator.phase == Navigator.Phase.IDLE }
+    if (navigator.phase == Navigator.Phase.NAVIGATING) {
+        GuidancePanel(
+            state,
+            Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = maxHeight * GUIDANCE_TOP_SHARE)
+                .width(maxWidth * GUIDANCE_WIDTH_SHARE),
+        )
+    }
     if (navigator.phase == Navigator.Phase.BUILDING) {
         PlanningPanel(navigator, Modifier.align(Alignment.Center))
     }
@@ -106,11 +121,9 @@ private fun BoxScope.MapCards(state: AppState, maxWidth: Dp, maxHeight: Dp, link
     } else if (navigator.wantedPoint != null) {
         RoutePointHint(navigator, onSearch = links.search, modifier = card)
     } else if (navigator.phase == Navigator.Phase.PREVIEW) {
-        RoutePreviewBar(
-            navigator,
-            onOverview = links.routeOverview,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = maxHeight * CARD_BOTTOM_SHARE),
-        )
+        RoutePreviewBar(navigator, minOf(maxWidth, maxHeight), onOverview = links.routeOverview)
+    } else if (navigator.phase == Navigator.Phase.NAVIGATING) {
+        RemainingBar(navigator, onOpen = links.navigation, modifier = Modifier.align(Alignment.BottomCenter))
     } else if (missingMap != null) {
         MissingMapCard(
             missingMap,
@@ -248,6 +261,10 @@ private const val QUARTER_TURN = 90f
 // that wide, 15 % above the bottom with the card's two lines.
 private const val CARD_WIDTH_SHARE = 0.70f
 private const val CARD_BOTTOM_SHARE = 0.15f
+
+// The next turn right under the clock and the buttons, where the round screen is nearly its full width.
+private const val GUIDANCE_TOP_SHARE = 0.28f
+private const val GUIDANCE_WIDTH_SHARE = 0.86f
 private const val HINT_SIDE_SHARE = 0.12f
 private val BUTTON_CIRCLE = 32.dp
 private val RIM = 4.dp

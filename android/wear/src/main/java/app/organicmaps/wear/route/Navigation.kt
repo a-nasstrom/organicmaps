@@ -1,0 +1,113 @@
+package app.organicmaps.wear.route
+
+import app.organicmaps.wear.R
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+/** The next turn (WatchTurn in the watchOS app's protocol, in its order). */
+internal enum class Turn(val icon: Int, val side: Side = Side.NONE) {
+    NONE(R.drawable.ic_turn_straight),
+    STRAIGHT(R.drawable.ic_turn_straight),
+    RIGHT(R.drawable.ic_turn_right, Side.RIGHT),
+    SHARP_RIGHT(R.drawable.ic_turn_sharp_right, Side.RIGHT),
+    SLIGHT_RIGHT(R.drawable.ic_turn_slight_right, Side.RIGHT),
+    LEFT(R.drawable.ic_turn_left, Side.LEFT),
+    SHARP_LEFT(R.drawable.ic_turn_sharp_left, Side.LEFT),
+    SLIGHT_LEFT(R.drawable.ic_turn_slight_left, Side.LEFT),
+    U_TURN_LEFT(R.drawable.ic_turn_u_left, Side.LEFT),
+    U_TURN_RIGHT(R.drawable.ic_turn_u_right, Side.RIGHT),
+    ENTER_ROUNDABOUT(R.drawable.ic_turn_roundabout),
+    LEAVE_ROUNDABOUT(R.drawable.ic_turn_roundabout),
+    STAY_ON_ROUNDABOUT(R.drawable.ic_turn_roundabout),
+    START_AT_END_OF_STREET(R.drawable.ic_turn_straight),
+    DESTINATION(R.drawable.ic_route_finish),
+    EXIT_HIGHWAY_LEFT(R.drawable.ic_turn_slight_left, Side.LEFT),
+    EXIT_HIGHWAY_RIGHT(R.drawable.ic_turn_slight_right, Side.RIGHT),
+    ;
+
+    enum class Side { NONE, LEFT, RIGHT }
+}
+
+/** What to tell by a tap on the wrist (wearable::RouteFollower::Notice, in its order). */
+internal enum class Notice {
+    NONE,
+    APPROACHING,
+    TURN,
+    TURN_AROUND,
+    OFF_ROUTE,
+    BACK_ON_ROUTE,
+    ROUTE_START,
+}
+
+/** The guidance at a position (wearable::RouteFollower::State). */
+internal data class NavigationState(
+    val onRoute: Boolean,
+    val isFinished: Boolean,
+    val isStopReached: Boolean,
+    val isWrongWay: Boolean,
+    /** Off the route for sure, not a position or two of drift. */
+    val isOffRoute: Boolean,
+    /** On the way to the route's start: what is left is to it. */
+    val isOnApproach: Boolean,
+    val notice: Notice,
+    val turn: Turn,
+    /** The turn after the next one when it follows soon. */
+    val thenTurn: Turn,
+    val roundaboutExit: Int,
+    val metersToTurn: Double,
+    val metersLeft: Double,
+    val secondsLeft: Double,
+    /** Of the route passed, from 0 to 1. */
+    val completion: Double,
+    /** The point of the route's line to show the user at, with the route's course there; null off it. */
+    val snap: Snap?,
+    /** Where to rejoin the route ahead: how far and which way, degrees from the north, negative when not known. */
+    val rejoinMeters: Double,
+    val rejoinCourse: Double,
+    val nextStreet: String,
+) {
+    data class Snap(val lat: Double, val lon: Double, val course: Double)
+
+    companion object {
+        /** The layout of WearRouter::Update; null for an empty buffer, without a route. */
+        fun read(bytes: ByteArray): NavigationState? {
+            if (bytes.isEmpty()) return null
+            val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+            val flags = buffer.int
+            fun flag(bit: Int) = flags and (1 shl bit) != 0
+            val isWrongWay = flag(WRONG_WAY)
+            return NavigationState(
+                onRoute = flag(ON_ROUTE),
+                isFinished = flag(FINISHED),
+                isStopReached = flag(STOP_REACHED),
+                isWrongWay = isWrongWay,
+                isOffRoute = flag(OFF_ROUTE),
+                isOnApproach = flag(ON_APPROACH),
+                notice = Notice.entries[buffer.int],
+                turn = Turn.entries[buffer.int],
+                thenTurn = Turn.entries[buffer.int],
+                roundaboutExit = buffer.int,
+                metersToTurn = buffer.double,
+                metersLeft = buffer.double,
+                secondsLeft = buffer.double,
+                completion = buffer.double,
+                // The user going against the route is not turned along it.
+                snap =
+                    Snap(buffer.double, buffer.double, buffer.double)
+                        .let { if (isWrongWay) it.copy(course = -1.0) else it }
+                        .takeIf { flag(SNAPPED) },
+                rejoinMeters = buffer.double,
+                rejoinCourse = buffer.double,
+                nextStreet = ByteArray(buffer.int).also(buffer::get).decodeToString(),
+            )
+        }
+
+        private const val ON_ROUTE = 0
+        private const val FINISHED = 1
+        private const val STOP_REACHED = 2
+        private const val WRONG_WAY = 3
+        private const val SNAPPED = 4
+        private const val OFF_ROUTE = 5
+        private const val ON_APPROACH = 6
+    }
+}

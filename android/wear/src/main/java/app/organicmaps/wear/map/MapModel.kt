@@ -11,6 +11,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.view.Choreographer
 import app.organicmaps.wear.core.WearMapNative
+import app.organicmaps.wear.route.NavigationState
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.hypot
@@ -37,6 +38,9 @@ internal class MapModel(
 
     /** The camera moved, by the finger, the crown or the position. */
     var onCameraMoved: (() -> Unit)? = null
+
+    /** A position came, for the guidance. */
+    var onLocation: ((Location) -> Unit)? = null
 
     var lat = 0.0
         private set
@@ -67,9 +71,14 @@ internal class MapModel(
     var northOnScreen = 0.0
         private set
 
-    // Navigation comes with step W3; until then the map is north up unless turned along the compass.
-    private val isNavigating = false
-    private val isNorthUpNavigating = false
+    // While navigating the map turns with the user and comes back to the position by itself.
+    private var isNavigating = false
+
+    // Navigating with the map north up, as asked by the position button; until the next navigation.
+    private var isNorthUpNavigating = false
+
+    // Where the guidance moved the last position onto the route, as offsets, and the route's course there.
+    private var routeSnap: NavigationState.Snap? = null
 
     private var widthPx = 0
     private var heightPx = 0
@@ -78,12 +87,12 @@ internal class MapModel(
     private var lastZoomChange = 0L
 
     private var myLocation: Location? = null
+
+    /** The user's last position. */
+    val lastLocation: Location? get() = myLocation
     private var heading: Double? = null
     private var headingAccuracy = 0.0
-    private var derivedCourse: Double? = null
-    private var derivedSpeed = -1.0
-    private var derivedTime = 0L
-    private var motionAnchor: Location? = null
+    private val motion = Motion()
 
     private var mapHeading = 0.0
     private var shownLat: Double? = null
@@ -117,6 +126,7 @@ internal class MapModel(
 
     private val animationStep = Choreographer.FrameCallback { step() }
     private val settle = Runnable { publish() }
+    private val returnToPosition = Runnable { if (isNavigating && !isFollowing) showMyPosition() }
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
     private data class Returning(val from: MapCamera, val start: Long, val millis: Long)
@@ -237,6 +247,9 @@ internal class MapModel(
     fun endDrag() {
         isDragging = false
         publish()
+        // While navigating the map comes back, as the phone's after 20 s; sooner on a watch, glanced at.
+        handler.removeCallbacks(returnToPosition)
+        if (isNavigating) handler.postDelayed(returnToPosition, RETURN_DELAY_MS)
     }
 
     /** The crown sets the zoom at once, as the Digital Crown does. */
@@ -268,10 +281,34 @@ internal class MapModel(
             showMyPosition()
             return
         }
-        isHeadingUp = !isHeadingUp
+        if (isNavigating) isNorthUpNavigating = !isNorthUpNavigating else isHeadingUp = !isHeadingUp
         updateMapHeading(force = true)
         moveShown()
         onButtonChanged?.invoke()
+    }
+
+    /** The guidance starts or ends: the precise positions, the map along the way and the position low while it goes. */
+    fun setNavigating(navigating: Boolean) {
+        if (isNavigating == navigating) return
+        isNavigating = navigating
+        isNorthUpNavigating = false
+        handler.removeCallbacks(returnToPosition)
+        updatePower()
+        updateMapHeading(force = true)
+        if (navigating) showMyPosition() else moveShown()
+    }
+
+    /** The last position on the route's line, as the guidance matched it; null off the route. */
+    fun setRouteSnap(snap: NavigationState.Snap?) {
+        val location = myLocation
+        routeSnap =
+            if (snap == null || location == null) {
+                null
+            } else {
+                snap.copy(lat = snap.lat - location.latitude, lon = snap.lon - location.longitude)
+            }
+        updateMapHeading()
+        moveShown()
     }
 
     fun setLocationAccess(granted: Boolean) {
@@ -387,8 +424,11 @@ internal class MapModel(
         publish()
     }
 
-    // The latitude and longitude of the arrow; until W3 the position itself, not moved onto a route.
-    private fun shownCoordinate(): Pair<Double, Double>? = myLocation?.let { it.latitude to it.longitude }
+    // The latitude and longitude of the arrow: the position, moved onto the route as the guidance last did until it
+    // matches the next one, not to jump between them.
+    private fun shownCoordinate(): Pair<Double, Double>? = myLocation?.let {
+        (it.latitude + (routeSnap?.lat ?: 0.0)) to (it.longitude + (routeSnap?.lon ?: 0.0))
+    }
 
     // While navigating and following, the map turns with the user and the position sits low; north up otherwise.
     private fun navigationView(): Pair<Double, Float> {
@@ -561,59 +601,20 @@ internal class MapModel(
     }
 
     // Where the arrow points, as on the phone: the course when moving, the compass otherwise; negative if neither.
-    private fun bearing(): Double = movingCourse() ?: heading ?: -1.0
-
-    private fun movingCourse(): Double? {
-        val location = myLocation ?: return null
-        if (location.hasBearing() && location.hasSpeed() && location.speed >= MIN_COURSE_SPEED) {
-            return location.bearing.toDouble()
-        }
-        val course = derivedCourse ?: return null
-        return if (location.elapsedRealtimeMillis() - derivedTime < DERIVED_MOTION_LIFETIME_MS) course else null
-    }
-
-    private fun speed(): Double {
-        val location = myLocation ?: return -1.0
-        if (location.hasSpeed()) return location.speed.toDouble()
-        val fresh = location.elapsedRealtimeMillis() - derivedTime < DERIVED_MOTION_LIFETIME_MS
-        return if (derivedCourse != null && fresh) derivedSpeed else -1.0
-    }
-
-    // The course and speed from the last positions when the watch gives none: the arrow points the way walked.
-    private fun updateDerivedMotion(location: Location) {
-        if (location.hasBearing() && location.hasSpeed()) {
-            derivedCourse = null
-            motionAnchor = location
-            return
-        }
-        val anchor = motionAnchor
-        if (anchor == null) {
-            motionAnchor = location
-            return
-        }
-        val meters = location.distanceTo(anchor).toDouble()
-        val seconds = (location.elapsedRealtimeMillis() - anchor.elapsedRealtimeMillis()) / MS_PER_S
-        // Beyond the positions' noise (our choice: their accuracy, at least ten meters).
-        if (meters < max(MIN_DERIVED_METERS, location.accuracy.toDouble()) || seconds <= 0) {
-            if (seconds * MS_PER_S > DERIVED_MOTION_LIFETIME_MS) motionAnchor = location
-            return
-        }
-        val speed = meters / seconds
-        if (speed >= MIN_COURSE_SPEED) {
-            derivedCourse = anchor.bearingTo(location).toDouble().mod(FULL_TURN)
-            derivedSpeed = speed
-            derivedTime = location.elapsedRealtimeMillis()
-        } else {
-            derivedCourse = null
-        }
-        motionAnchor = location
+    // On the route, along it, as the phone's arrow: the course's noise does not turn it; not when going across or
+    // against it (within a quarter turn, as on watchOS).
+    private fun bearing(): Double {
+        val moving = motion.course(myLocation) ?: return heading ?: -1.0
+        val course = routeSnap?.course ?: return moving
+        return if (course >= 0 && abs(MapCamera.angleDifference(moving, course)) < QUARTER_TURN) course else moving
     }
 
     private fun didUpdate(location: Location) {
         val isFirst = myLocation == null
-        updateDerivedMotion(location)
+        motion.update(location)
         myLocation = location
         updateMapHeading()
+        onLocation?.invoke(location)
         val now = SystemClock.uptimeMillis()
         if (settings.appearance == Appearance.AUTO && (isFirst || now - lastAppearanceCheck > APPEARANCE_CHECK_MS)) {
             lastAppearanceCheck = now
@@ -623,13 +624,12 @@ internal class MapModel(
         }
         if (isFollowing || (isFirst && !hasSavedCenter)) {
             if (!isFollowing) isFollowing = true
-            if (isNavigating && speed() >= 0) {
-                val target = AUTO_ZOOM_MAX - log2(max(speed(), AUTO_ZOOM_BASE_SPEED) / AUTO_ZOOM_BASE_SPEED)
+            val speed = motion.speed(location)
+            if (isNavigating && settings.autoZoom && speed >= 0) {
+                val target = AUTO_ZOOM_MAX - log2(max(speed, AUTO_ZOOM_BASE_SPEED) / AUTO_ZOOM_BASE_SPEED)
                 val clamped = target.coerceIn(AUTO_ZOOM_MIN, AUTO_ZOOM_MAX)
                 // Steps of a quarter level, not to redraw the tiles at every speed change.
-                if (abs(clamped - zoom) >=
-                    AUTO_ZOOM_STEP
-                ) {
+                if (abs(clamped - zoom) >= AUTO_ZOOM_STEP) {
                     zoom = (clamped / AUTO_ZOOM_STEP).roundToInt() * AUTO_ZOOM_STEP
                 }
             }
@@ -667,7 +667,7 @@ internal class MapModel(
                 isVisible = isVisible,
                 isAlwaysOn = isAlwaysOn,
                 isMapShown = true,
-                isActive = false,
+                isActive = isNavigating,
                 isStationary = false,
                 isLowPower = power?.isPowerSaveMode == true,
                 thermal = thermal(power),
@@ -737,14 +737,14 @@ internal class MapModel(
         onCameraMoved?.invoke()
     }
 
-    // Outside navigation with the compass, as Google Maps shows it: a dot with the beam where the watch looks, also
-    // walking (the user's choice: the watch is held toward the way, so the beam shows it without a second
-    // direction). Navigating, or without the compass, the arrow of the way, with the beam under it when navigating.
+    // As Google Maps shows it, navigating too: a dot with the beam where the watch looks by the compass (the user's
+    // choice: the map turns along the way, so a second direction at the position only confuses). Without the compass,
+    // the arrow of the way.
     private fun positionMark(camera: MapCamera): PositionMark? {
         val location = myLocation ?: return null
         val shown = shownLat?.let { it to shownLon } ?: shownCoordinate() ?: return null
         val compass = heading.takeIf { isCompassRunning }
-        val dot = (compass != null && !isNavigating) || shownBearing < 0
+        val dot = compass != null || shownBearing < 0
         return PositionMark(
             lat = shown.first,
             lon = shown.second,
@@ -765,9 +765,6 @@ internal class MapModel(
         const val AUTO_ZOOM_MIN = 14.0
         const val AUTO_ZOOM_BASE_SPEED = 2.5
         const val AUTO_ZOOM_STEP = 0.25
-        const val MIN_COURSE_SPEED = 0.7f
-        const val MIN_DERIVED_METERS = 10.0
-        const val DERIVED_MOTION_LIFETIME_MS = 20_000L
         const val POSITION_SMOOTHING_S = 0.3
         const val TURN_SMOOTHING_S = 0.12
         const val SMOOTHING_MAX_JUMP_M = 300.0
@@ -779,13 +776,15 @@ internal class MapModel(
         const val RETURN_MIN_S = 0.35
         const val RETURN_MAX_S = 1.5
         const val MIN_HEADING_CHANGE = 5.0
+        const val QUARTER_TURN = 90.0
+        const val RETURN_DELAY_MS = 10_000L
         const val ZOOM_ANIMATION_MS = 300.0
         const val SLIDE_MS = 350.0
 
         // The square inside the round screen, a little inside it; a line shorter than about 10 m is not zoomed past
         // the position's zoom.
-        const val FIT_SHARE = 0.52
-        const val FIT_SHIFT_SHARE = 0.08
+        const val FIT_SHARE = 0.5
+        const val FIT_SHIFT_SHARE = 0.09
         const val FIT_MIN_SPAN = 1e-4
         const val EASE_POWER = 3.0
 
@@ -823,5 +822,3 @@ internal class MapModel(
         }
     }
 }
-
-private fun Location.elapsedRealtimeMillis(): Long = elapsedRealtimeNanos / 1_000_000L

@@ -5,8 +5,9 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -19,8 +20,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.Icon
@@ -68,70 +69,57 @@ internal fun PlanningPanel(navigator: Navigator, modifier: Modifier = Modifier) 
 }
 
 /**
- * The planned route at the bottom of the map, as RoutePreview in the watchOS app: the cross cancels it; the capsule
- * with its length and climb (its time without heights) opens its overview. The start of guidance comes with W3.3.
+ * The planned route over the map, as RoutePreview in the watchOS app, along the round screen's rim: its length and
+ * climb with its time at the very bottom, opening its overview; the cross that cancels it and the green
+ * start of the navigation on the sides, as far from the rim as the buttons at the top.
  */
 @Composable
-internal fun RoutePreviewBar(navigator: Navigator, onOverview: () -> Unit, modifier: Modifier = Modifier) {
+internal fun BoxScope.RoutePreviewBar(navigator: Navigator, screen: Dp, onOverview: () -> Unit) {
     val route = navigator.route ?: return
     val context = LocalContext.current
-    val ascent = route.elevation?.ascent?.takeIf { it > 0 }
-    val second =
-        when {
-            ascent != null -> "↗ " + PlaceTexts.altitudeValue(ascent)
-            navigator.type == RouteType.RULER -> null
-            else -> PlaceTexts.interval(context, (route.timeSeconds / SECONDS_PER_MINUTE).roundToInt())
-        }
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(BUTTON)
-                    .background(Color.Black.copy(alpha = PANEL_ALPHA), CircleShape)
-                    .clickable(role = Role.Button, onClick = navigator::cancel),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_close),
-                contentDescription = stringResource(R.string.cancel),
-                tint = Color.White,
-                modifier = Modifier.size(ICON),
-            )
-        }
-        RouteCapsule(navigator, route.distanceMeters, second, onOverview)
+    val minutes = (route.timeSeconds / SECONDS_PER_MINUTE).roundToInt()
+    // The ruler only measures.
+    val time = if (navigator.type == RouteType.RULER) null else PlaceTexts.interval(context, minutes)
+    BottomLens(onOverview, Modifier.align(Alignment.BottomCenter), below = time) {
+        LensDistance(route.distanceMeters, route.elevation?.ascent)
+    }
+    val radius = screen / 2 - BUTTON / 2 - RIM
+    val x = radius * BUTTON_SIN
+    val y = radius * BUTTON_COS
+    RoundButton(
+        R.drawable.ic_close,
+        R.string.cancel,
+        Color.Black.copy(alpha = PANEL_ALPHA),
+        Modifier.align(Alignment.Center).offset(-x, y),
+        navigator::cancel,
+    )
+    if (navigator.canStart) {
+        RoundButton(
+            navigator.type.icon,
+            R.string.p2p_start,
+            START_GREEN,
+            Modifier.align(Alignment.Center).offset(x, y),
+            navigator::start,
+        )
     }
 }
 
-// The route's length with its way of travel, its climb or time under it; a tap opens the overview.
 @Composable
-private fun RouteCapsule(navigator: Navigator, distanceMeters: Double, second: String?, onOverview: () -> Unit) {
-    Column(
+private fun RoundButton(icon: Int, description: Int, color: Color, modifier: Modifier, onClick: () -> Unit) {
+    Box(
         modifier =
-            Modifier
-                .background(Color.Black.copy(alpha = PANEL_ALPHA), RoundedCornerShape(PANEL_CORNER))
-                .clickable(role = Role.Button, onClick = onOverview)
-                .padding(horizontal = 14.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            modifier
+                .size(BUTTON)
+                .background(color, CircleShape)
+                .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Icon(painterResource(navigator.type.icon), contentDescription = null, modifier = Modifier.size(SMALL_ICON))
-            Text(
-                PlaceTexts.distance(distanceMeters),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-        second?.let {
-            Text(
-                it,
-                style = MaterialTheme.typography.bodyExtraSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Icon(
+            painterResource(icon),
+            contentDescription = stringResource(description),
+            tint = Color.White,
+            modifier = Modifier.size(ICON),
+        )
     }
 }
 
@@ -139,9 +127,13 @@ private const val PANEL_ALPHA = 0.8f
 private const val SECONDS_PER_MINUTE = 60.0
 private val PANEL_CORNER = 18.dp
 private val PROGRESS = 24.dp
-private val BUTTON = 40.dp
-private val ICON = 18.dp
-private val SMALL_ICON = 16.dp
+private val BUTTON = 42.dp
+private val ICON = 22.dp
+private val RIM = 4.dp
+
+// The buttons' centers 58 degrees from the bottom along the rim, over the lens's ends.
+private const val BUTTON_SIN = 0.848f
+private const val BUTTON_COS = 0.530f
 
 // The watchOS red of a cancel.
 private val CANCEL_COLOR = Color(0xFFFF453A)

@@ -22,6 +22,7 @@ import app.organicmaps.wear.protocol.WearNavigationData
 import app.organicmaps.wear.protocol.WearNavigationMode
 import app.organicmaps.wear.protocol.gms.WearNavigationDataMapCodec
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.TurnTaps
 import app.organicmaps.wear.ui.AppState
 import app.organicmaps.wear.ui.MapsState
 import app.organicmaps.wear.ui.WearApp
@@ -104,7 +105,7 @@ class MapActivity : ComponentActivity() {
     // The screens' state with the maps on the watch and their downloads.
     private fun createState(settings: MapSettings, density: Float): AppState {
         val downloads = MapDownloads(this).apply { observe(this@MapActivity) }
-        navigator = Navigator(this, renderer, model)
+        navigator = Navigator(this, renderer, model, TurnTaps(this) { state.settings.turnTaps })
         val maps =
             MapsState(
                 context = this,

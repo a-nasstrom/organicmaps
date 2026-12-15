@@ -11,6 +11,8 @@
 
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
   <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+  <!-- Taps on the wrist before turns. -->
+  <uses-permission android:name="android.permission.VIBRATE" />
   <!-- Maps downloaded by the watch: over Wi-Fi asked for while they come, in a foreground service that goes on with
        the app closed (MapDownloadWorker). -->
   <uses-permission android:name="android.permission.INTERNET" />

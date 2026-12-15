@@ -175,12 +175,22 @@ internal fun SettingsScreen(
             state.change(settings.copy(transliteration = it))
         }
         section(routeTitle)
+        navigationSettings(state)
         choice(routeOptions, null, onRouteOptions)
         section(networkTitle)
         toggle(R.string.mobile_data, settings.mobileData) { state.change(settings.copy(mobileData = it)) }
         row { modifier, _ ->
             Text(version, modifier = modifier, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
         }
+    }
+}
+
+private fun ListRows.navigationSettings(state: AppState) {
+    val settings = state.settings
+    toggle(R.string.pref_map_auto_zoom, settings.autoZoom) { state.change(settings.copy(autoZoom = it)) }
+    toggle(R.string.watch_turn_haptics, settings.turnTaps) { state.change(settings.copy(turnTaps = it)) }
+    toggle(R.string.watch_stop_confirmation, settings.stopConfirmation) {
+        state.change(settings.copy(stopConfirmation = it))
     }
 }
 
