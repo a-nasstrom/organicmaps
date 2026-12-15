@@ -324,16 +324,19 @@ commit that could be sent upstream on its own:
 ## Repository workflow (fork)
 
 - `master` mirrors upstream `organicmaps/organicmaps` and gets no own commits.
-- `wearables` is the fork's own master: the stable state everything starts from. Since 2026-12-15 it
+- `wearables` is the fork's own master: the stable state everything starts from, for the watch apps
+  and for the phone apps alike, which will be customized in full over time. Since 2026-12-15 it
   holds the working Apple Watch app (it was developed in `wearables-spike-watchos`, which `wearables`
-  was fast-forwarded to).
+  was fast-forwarded to). Later the fork may move to a repository of its own name with this branch
+  as its main branch; until then `wearables` plays that role.
 - Nothing is committed on `wearables` directly. Every change, for any platform, is made in a branch
   cut from `wearables` and merged back when it is done and checked:
   - `wearables-ios-<topic>`: the Apple Watch app and the iPhone side of its phone link;
   - `wearables-wearos-<topic>`: the Wear OS app and its JNI bridge;
   - `wearables-android-<topic>`: the Android phone side (the phone link, phone-rendered tiles);
   - `wearables-<vendor>-<topic>` for other watches (`garmin`, ...), `wearables-core-<topic>` for
-    `libs/wearable` and `libs/cpu_render` alone, `wearables-docs-<topic>` for documents only.
+    `libs/wearable` and `libs/cpu_render` alone, `wearables-om-<topic>` for the shared Organic Maps
+    code (routing, search, styles, ...), `wearables-docs-<topic>` for documents only.
   (git cannot have both `wearables` and `wearables/<topic>`, hence the dashes.)
 - A branch is merged into `wearables` only when the Apple Watch app still works: `wearable_tests`
   and `cpu_render_tests` pass, the guidance simulations show no regression, and the change is checked
@@ -343,8 +346,12 @@ commit that could be sent upstream on its own:
   topic stays visible in the history.
 - Upstream `master` is merged into `wearables` regularly, in a `wearables-upstream-<date>` branch
   checked like any other.
-- Improvements for upstream go in a branch from a fresh `origin/master` and a pull request to
-  `organicmaps/organicmaps` (see `docs/PR_GUIDE.md`), never from a `wearables` branch.
+- Improvements that could also go to upstream are made like everything else: in a branch from
+  `wearables`, merged into `wearables`. Only if we decide to send one upstream, its commits are
+  cherry-picked onto a branch from a fresh `origin/master` (`upstream-<topic>`) for the pull request
+  to `organicmaps/organicmaps` (see `docs/PR_GUIDE.md`): a pull request from a `wearables` branch
+  would carry all of the fork's commits. Keep such commits small and free of watch code, so that they
+  apply to `origin/master` as they are.
 - Commits follow `docs/COMMIT_MESSAGES.md`: `[wearables]`, `[ios]`, `[android]` or the library name as
   the subsystem, and `Signed-off-by`.
 
