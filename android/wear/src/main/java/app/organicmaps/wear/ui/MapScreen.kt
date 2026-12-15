@@ -45,6 +45,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import app.organicmaps.wear.R
 import app.organicmaps.wear.map.MapSurfaceView
 import app.organicmaps.wear.map.MapTouches
+import app.organicmaps.wear.route.Navigator
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
@@ -54,7 +55,7 @@ import kotlin.math.roundToInt
  * with a tick at every half level.
  */
 @Composable
-internal fun MapScreen(state: AppState, onMenu: () -> Unit, onPlace: () -> Unit, onMaps: () -> Unit) {
+internal fun MapScreen(state: AppState, links: MapLinks) {
     val view = LocalView.current
     val scrollFactor = ViewConfiguration.get(LocalContext.current).scaledVerticalScrollFactor
     val focus = remember { FocusRequester() }
@@ -78,35 +79,52 @@ internal fun MapScreen(state: AppState, onMenu: () -> Unit, onPlace: () -> Unit,
             modifier = Modifier.fillMaxSize(),
         )
         if (!state.isAmbient) {
-            MapButtons(state, maxWidth, maxHeight, onMenu)
+            MapButtons(state, maxWidth, maxHeight, links.menu)
             state.longPressAt?.let { LongPressRing(it) }
-            val card =
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = maxHeight * CARD_BOTTOM_SHARE)
-                    .width(maxWidth * CARD_WIDTH_SHARE)
-            val missingMap = state.missingMap
-            if (state.selection != null) {
-                PlaceCard(state, onOpen = onPlace, modifier = card)
-            } else if (missingMap != null) {
-                MissingMapCard(
-                    missingMap,
-                    download = state.maps.downloads.states[missingMap.id],
-                    onDownload = { state.maps.download(missingMap.id) },
-                    onClose = state::declineMissingMap,
-                    modifier = card,
-                )
-            }
-            // The card offers the map here; without it, where to get maps.
-            if (!state.hasMaps && missingMap == null) {
-                NoMapsHint(
-                    onMaps,
-                    Modifier.align(Alignment.Center).padding(horizontal = maxWidth * HINT_SIDE_SHARE),
-                )
-            }
+            MapCards(state, maxWidth, maxHeight, links)
         }
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
+}
+
+// The cards over the bottom of the map and the planning in its middle: the place, the planned route, a map to download.
+@Composable
+private fun BoxScope.MapCards(state: AppState, maxWidth: Dp, maxHeight: Dp, links: MapLinks) {
+    val card =
+        Modifier
+            .align(Alignment.BottomCenter)
+            .padding(bottom = maxHeight * CARD_BOTTOM_SHARE)
+            .width(maxWidth * CARD_WIDTH_SHARE)
+    val navigator = state.navigator
+    // As AppModel.updateMissingMap: a map to download is offered with no route on the way.
+    val missingMap = state.missingMap.takeIf { navigator.phase == Navigator.Phase.IDLE }
+    if (navigator.phase == Navigator.Phase.BUILDING) {
+        PlanningPanel(navigator, Modifier.align(Alignment.Center))
+    }
+    if (state.selection != null) {
+        PlaceCard(state, onOpen = links.place, modifier = card)
+    } else if (navigator.phase == Navigator.Phase.PREVIEW) {
+        RoutePreviewBar(
+            navigator,
+            onOverview = links.routeOverview,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = maxHeight * CARD_BOTTOM_SHARE),
+        )
+    } else if (missingMap != null) {
+        MissingMapCard(
+            missingMap,
+            download = state.maps.downloads.states[missingMap.id],
+            onDownload = { state.maps.download(missingMap.id) },
+            onClose = state::declineMissingMap,
+            modifier = card,
+        )
+    }
+    // The card offers the map here; without it, where to get maps.
+    if (!state.hasMaps && missingMap == null) {
+        NoMapsHint(
+            links.maps,
+            Modifier.align(Alignment.Center).padding(horizontal = maxWidth * HINT_SIDE_SHARE),
+        )
+    }
 }
 
 private class MapTouchHandler(private val state: AppState) : MapTouches {

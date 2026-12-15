@@ -103,7 +103,10 @@ internal object WearMapNative {
         measurer: TextMeasurer,
     ): ByteArray
 
-    /** The marks on the map: places saved on the watch and the selection (wearable::UserMark, MarkShape order). */
+    /**
+     * The marks on the map: places saved on the watch, the selection, the route's points with their letters
+     * (wearable::UserMark, MarkShape order).
+     */
     @Suppress("LongParameterList")
     @JvmStatic
     external fun nativeSetMarks(
@@ -113,6 +116,7 @@ internal object WearMapNative {
         colors: IntArray,
         names: Array<String>,
         shapes: IntArray,
+        routePoints: BooleanArray,
     )
 
     /** The marks and lines of the user for a frame, see WriteUserFrame in WearMap.cpp. */
@@ -191,6 +195,10 @@ internal object WearMapNative {
     fun interface SearchListener {
         fun onResults(bytes: ByteArray, finished: Boolean)
     }
+
+    /** The planned route and the approach to its start, latitude and longitude pairs; empty clears them. */
+    @JvmStatic
+    external fun nativeSetRoute(map: Long, route: FloatArray, approach: FloatArray)
 
     /** The downloadable map covering the point when it is not on the watch, see WearMap::GetMissingMapAt. */
     @JvmStatic

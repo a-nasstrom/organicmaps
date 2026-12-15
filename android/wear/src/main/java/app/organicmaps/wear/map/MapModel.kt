@@ -314,6 +314,37 @@ internal class MapModel(
         publish()
     }
 
+    /**
+     * The whole line on the screen, as MapModel.show(latLons) on watchOS: its middle in the middle and zoomed to fit
+     * the square inside the round screen. `latLons` are latitude and longitude pairs.
+     */
+    fun showAll(latLons: FloatArray) {
+        val tileSize = renderer.tileSizePx
+        if (latLons.size < 2 || tileSize == 0 || widthPx == 0) return
+        var minLat = Double.MAX_VALUE
+        var maxLat = -Double.MAX_VALUE
+        var minLon = Double.MAX_VALUE
+        var maxLon = -Double.MAX_VALUE
+        for (i in latLons.indices step 2) {
+            minLat = min(minLat, latLons[i].toDouble())
+            maxLat = max(maxLat, latLons[i].toDouble())
+            minLon = min(minLon, latLons[i + 1].toDouble())
+            maxLon = max(maxLon, latLons[i + 1].toDouble())
+        }
+        isFollowing = false
+        slide = null
+        lat = MapCamera.yToLat((MapCamera.latToY(minLat) + MapCamera.latToY(maxLat)) / 2)
+        lon = (minLon + maxLon) / 2
+        val side = min(widthPx, heightPx) * FIT_SHARE
+        val pxPerUnit =
+            min(
+                side / max(maxLon - minLon, FIT_MIN_SPAN),
+                side / max(MapCamera.latToY(maxLat) - MapCamera.latToY(minLat), FIT_MIN_SPAN),
+            )
+        zoom = log2(pxPerUnit / MapCamera.pxPerUnit(tileSize, 0.0)).coerceIn(MapCamera.MIN_ZOOM, MY_POSITION_ZOOM)
+        publish()
+    }
+
     /** The map moves to the point, as MapModel.slide on watchOS: the selected place in the middle. */
     fun slideTo(lat: Double, lon: Double) {
         isFollowing = false
@@ -747,6 +778,11 @@ internal class MapModel(
         const val MIN_HEADING_CHANGE = 5.0
         const val ZOOM_ANIMATION_MS = 300.0
         const val SLIDE_MS = 350.0
+
+        // The square inside the round screen, a little inside it; a line shorter than about 10 m is not zoomed past
+        // the position's zoom.
+        const val FIT_SHARE = 0.65
+        const val FIT_MIN_SPAN = 1e-4
         const val EASE_POWER = 3.0
 
         // Frames composed while dragging come at most every 1/15 s; the zoom settles after two of them.
