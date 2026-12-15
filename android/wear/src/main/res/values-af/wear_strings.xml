@@ -2,10 +2,36 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Choose measurement on first launch alert - choose metric system button -->
+    <string name="kilometres">Kilometers</string>
+    <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
+    <string name="miles">Myle</string>
     <!-- Update maps later button text -->
     <string name="later">Later</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Gaan voort</string>
+    <!-- Settings button in system menu -->
+    <string name="settings">Instellings</string>
+    <!-- Measurement units title in settings activity -->
+    <string name="measurement_units">Afstandseenhede</string>
+
+    <!-- SECTION: Other translations -->
+    <!-- Setting name which enables or disables zoom buttons on the map screen. -->
+    <string name="pref_zoom_title">Knoppies + en - op die kaart</string>
+    <!-- Generic «Auto» string -->
+    <string name="auto">Outomaties</string>
+    <!-- Settings «Map» category: «3D buildings» title -->
+    <string name="pref_map_3d_buildings_title">3D-geboue</string>
+    <!-- Menu button -->
+    <string name="menu">Kieslys</string>
+    <!-- Prints version number in About dialog -->
+    <string name="version">Organic Maps weergawe: %s</string>
+    <!-- Settings «Map» category: «Appearance» title -->
+    <string name="pref_appearance_title">Uitsien</string>
+    <!-- Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. -->
+    <string name="pref_appearance_light">Lig</string>
+    <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
+    <string name="pref_appearance_dark">Donker</string>
 
     <!-- SECTION: Strings for downloading map from search -->
     <string name="p2p_your_location">U ligging</string>
@@ -13,6 +39,26 @@
     <string name="hour">h</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">min</string>
+    <string name="big_font">Vergroot lettergrootte op kaart</string>
+    <string name="transliteration_title">Transliterasie in Latynse alfabet</string>
+    <!-- Hiking routes layer name in the Styles and Layers dialog -->
+    <string name="button_layer_hiking">Staptoere</string>
+    <!-- Cycling routes layer name in the Styles and Layers dialog -->
+    <string name="button_layer_cycling">Fietsroetes</string>
+    <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
+    <string name="button_layer_subway">Moltrein</string>
+    <string name="layers_title">Kaartstyle en -lae</string>
+    <string name="general_settings">Algemene instellings</string>
+
+    <!-- SECTION: Bookmark types used for sorting -->
+    <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
+    <string name="button_layer_outdoor">Stap</string>
+    <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_in">Zoem in</string>
+    <!-- Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_out">Zoem uit</string>
+    <!-- Main screen title "Map" displayed in the navigation back button's menu. -->
+    <string name="map">Kaart</string>
 
     <!-- SECTION: Uncategorized -->
     <!-- abbreviation for meters -->
@@ -25,8 +71,12 @@
     <string name="ft">vt.</string>
 
     <!-- SECTION: gps strings -->
+    <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
+    <string name="watch_terrain">Terrein</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
     <string name="watch_compass">Kompas</string>
+    <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
+    <string name="watch_compass_hint">Af: die pyl draai net terwyl jy beweeg, spaar battery</string>
     <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
     <string name="watch_location_access_title">Jou ligging</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->

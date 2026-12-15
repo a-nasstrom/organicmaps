@@ -2,10 +2,36 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Choose measurement on first launch alert - choose metric system button -->
+    <string name="kilometres">กิโลเมตร</string>
+    <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
+    <string name="miles">ไมล์</string>
     <!-- Update maps later button text -->
     <string name="later">ภายหลัง</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">ดำเนินการต่อ</string>
+    <!-- Settings button in system menu -->
+    <string name="settings">การตั้งค่า</string>
+    <!-- Measurement units title in settings activity -->
+    <string name="measurement_units">หน่วยการวัด</string>
+
+    <!-- SECTION: Other translations -->
+    <!-- Setting name which enables or disables zoom buttons on the map screen. -->
+    <string name="pref_zoom_title">ปุ่ม + และ - บนแผนที่</string>
+    <!-- Generic «Auto» string -->
+    <string name="auto">อัตโนมัติ</string>
+    <!-- Settings «Map» category: «3D buildings» title -->
+    <string name="pref_map_3d_buildings_title">ตึก 3D</string>
+    <!-- Menu button -->
+    <string name="menu">เมนู</string>
+    <!-- Prints version number in About dialog -->
+    <string name="version">เวอร์ชัน Organic Maps: %s</string>
+    <!-- Settings «Map» category: «Appearance» title -->
+    <string name="pref_appearance_title">รูปแบบ</string>
+    <!-- Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. -->
+    <string name="pref_appearance_light">สว่าง</string>
+    <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
+    <string name="pref_appearance_dark">มืด</string>
 
     <!-- SECTION: Strings for downloading map from search -->
     <string name="p2p_your_location">ตำแหน่งที่ตั้งของคุณ</string>
@@ -13,6 +39,26 @@
     <string name="hour">ชม.</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">น.</string>
+    <string name="big_font">เพิ่มขนาดฟอนต์บนแผนที่</string>
+    <string name="transliteration_title">การทับศัพท์เป็นภาษาละติน</string>
+    <!-- Hiking routes layer name in the Styles and Layers dialog -->
+    <string name="button_layer_hiking">การเดินป่า</string>
+    <!-- Cycling routes layer name in the Styles and Layers dialog -->
+    <string name="button_layer_cycling">การปั่นจักรยาน</string>
+    <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
+    <string name="button_layer_subway">รถไฟใต้ดิน</string>
+    <string name="layers_title">รูปแบบและเลเยอร์ของแผนที่</string>
+    <string name="general_settings">การตั้งค่าทั่วไป</string>
+
+    <!-- SECTION: Bookmark types used for sorting -->
+    <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
+    <string name="button_layer_outdoor">การเดินป่า</string>
+    <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_in">ขยายเข้า</string>
+    <!-- Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_out">ซูมออก</string>
+    <!-- Main screen title "Map" displayed in the navigation back button's menu. -->
+    <string name="map">แผนที่</string>
 
     <!-- SECTION: Uncategorized -->
     <!-- abbreviation for meters -->
@@ -25,8 +71,12 @@
     <string name="ft">ฟุต</string>
 
     <!-- SECTION: gps strings -->
+    <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
+    <string name="watch_terrain">ภูมิประเทศ</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
     <string name="watch_compass">เข็มทิศ</string>
+    <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
+    <string name="watch_compass_hint">ปิด: ลูกศรหมุนเฉพาะขณะเคลื่อนที่ ประหยัดแบตเตอรี่</string>
     <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
     <string name="watch_location_access_title">ตำแหน่งของคุณ</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->

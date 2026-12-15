@@ -1,0 +1,93 @@
+package app.organicmaps.wear.map
+
+import android.content.Context
+import android.icu.util.LocaleData
+import android.icu.util.ULocale
+
+/** Light or dark map, as the phone's appearance setting; automatic follows the sun at the user's place. */
+internal enum class Appearance {
+    AUTO,
+    LIGHT,
+    DARK,
+}
+
+/**
+ * The map's layers and settings, as the watchOS app's (MapModel.swift, the Layers and Settings screens), with its
+ * defaults: everything off but the compass, the appearance by the sun, the units of the watch's region.
+ */
+internal data class MapSettings(
+    val outdoors: Boolean = false,
+    val appearance: Appearance = Appearance.AUTO,
+    val terrain: Boolean = false,
+    val hikingTrails: Boolean = false,
+    val cyclingTrails: Boolean = false,
+    val subway: Boolean = false,
+    val zoomButtons: Boolean = false,
+    val buildings3d: Boolean = false,
+    val largeFont: Boolean = false,
+    val transliteration: Boolean = false,
+    val imperialUnits: Boolean = false,
+    val compass: Boolean = true,
+) {
+    companion object {
+        private const val PREFS = "map"
+
+        fun load(context: Context): MapSettings {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val defaults = MapSettings()
+            return MapSettings(
+                outdoors = prefs.getBoolean(KEY_OUTDOORS, defaults.outdoors),
+                appearance =
+                    prefs.getString(KEY_APPEARANCE, null)?.let { name ->
+                        Appearance.entries.firstOrNull { it.name == name }
+                    } ?: defaults.appearance,
+                terrain = prefs.getBoolean(KEY_TERRAIN, defaults.terrain),
+                hikingTrails = prefs.getBoolean(KEY_HIKING, defaults.hikingTrails),
+                cyclingTrails = prefs.getBoolean(KEY_CYCLING, defaults.cyclingTrails),
+                subway = prefs.getBoolean(KEY_SUBWAY, defaults.subway),
+                zoomButtons = prefs.getBoolean(KEY_ZOOM_BUTTONS, defaults.zoomButtons),
+                buildings3d = prefs.getBoolean(KEY_BUILDINGS_3D, defaults.buildings3d),
+                largeFont = prefs.getBoolean(KEY_LARGE_FONT, defaults.largeFont),
+                transliteration = prefs.getBoolean(KEY_TRANSLITERATION, defaults.transliteration),
+                imperialUnits = prefs.getBoolean(KEY_IMPERIAL, isImperialRegion()),
+                compass = prefs.getBoolean(KEY_COMPASS, defaults.compass),
+            )
+        }
+
+        fun save(context: Context, settings: MapSettings) {
+            context
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_OUTDOORS, settings.outdoors)
+                .putString(KEY_APPEARANCE, settings.appearance.name)
+                .putBoolean(KEY_TERRAIN, settings.terrain)
+                .putBoolean(KEY_HIKING, settings.hikingTrails)
+                .putBoolean(KEY_CYCLING, settings.cyclingTrails)
+                .putBoolean(KEY_SUBWAY, settings.subway)
+                .putBoolean(KEY_ZOOM_BUTTONS, settings.zoomButtons)
+                .putBoolean(KEY_BUILDINGS_3D, settings.buildings3d)
+                .putBoolean(KEY_LARGE_FONT, settings.largeFont)
+                .putBoolean(KEY_TRANSLITERATION, settings.transliteration)
+                .putBoolean(KEY_IMPERIAL, settings.imperialUnits)
+                .putBoolean(KEY_COMPASS, settings.compass)
+                .apply()
+        }
+
+        // Feet and miles, by default as the watch's region.
+        private fun isImperialRegion(): Boolean =
+            LocaleData.getMeasurementSystem(ULocale.getDefault()) != LocaleData.MeasurementSystem.SI
+
+        private const val KEY_OUTDOORS = "outdoors"
+        private const val KEY_APPEARANCE = "appearance"
+        private const val KEY_TERRAIN = "terrain"
+        private const val KEY_HIKING = "hikingTrails"
+        private const val KEY_CYCLING = "cyclingTrails"
+        private const val KEY_SUBWAY = "subway"
+        private const val KEY_ZOOM_BUTTONS = "zoomButtons"
+        private const val KEY_BUILDINGS_3D = "buildings3d"
+        private const val KEY_LARGE_FONT = "largeFont"
+        private const val KEY_TRANSLITERATION = "transliteration"
+        private const val KEY_IMPERIAL = "imperialUnits"
+        private const val KEY_COMPASS = "compass"
+    }
+}

@@ -1,0 +1,243 @@
+package app.organicmaps.wear.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.FilledTonalButton
+import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.ListHeader
+import androidx.wear.compose.material3.ListSubHeader
+import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.RadioButton
+import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.SurfaceTransformation
+import androidx.wear.compose.material3.SwitchButton
+import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.lazy.TransformationSpec
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
+import app.organicmaps.wear.R
+import app.organicmaps.wear.map.Appearance
+
+/** A screen of rows, as the watchOS app's lists: its title first, then the rows, scrolled by the crown too. */
+@Composable
+private fun ListScreen(title: String, content: ListRows.() -> Unit) {
+    val listState = rememberTransformingLazyColumnState()
+    val spec = rememberTransformationSpec()
+    ScreenScaffold(scrollState = listState) { contentPadding ->
+        TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
+            val rows = ListRows(this, spec)
+            rows.row { modifier, transformation ->
+                ListHeader(modifier = modifier, transformation = transformation) { Text(title) }
+            }
+            rows.content()
+        }
+    }
+}
+
+/** The map's menu (MenuScreen in ListScreens.swift); its other rows come with their steps. */
+@Composable
+internal fun MenuScreen(onLayers: () -> Unit, onSettings: () -> Unit) {
+    ListScreen(stringResource(R.string.menu)) {
+        row { modifier, transformation ->
+            FilledTonalButton(
+                onClick = onLayers,
+                modifier = modifier,
+                transformation = transformation,
+                icon = { Icon(painterResource(R.drawable.ic_layers), contentDescription = null) },
+                label = { Text(stringResource(R.string.layers_title)) },
+            )
+        }
+        row { modifier, transformation ->
+            FilledTonalButton(
+                onClick = onSettings,
+                modifier = modifier,
+                transformation = transformation,
+                icon = { Icon(painterResource(R.drawable.ic_settings), contentDescription = null) },
+                label = { Text(stringResource(R.string.settings)) },
+            )
+        }
+    }
+}
+
+/** The phone's five layers, in its order, as LayersScreen in ListScreens.swift. */
+@Composable
+internal fun LayersScreen(state: AppState) {
+    val settings = state.settings
+    ListScreen(stringResource(R.string.layers_title)) {
+        toggle(R.string.button_layer_outdoor, settings.outdoors) { state.change(settings.copy(outdoors = it)) }
+        toggle(R.string.watch_terrain, settings.terrain) { state.change(settings.copy(terrain = it)) }
+        toggle(R.string.button_layer_hiking, settings.hikingTrails) { state.change(settings.copy(hikingTrails = it)) }
+        toggle(R.string.button_layer_cycling, settings.cyclingTrails) {
+            state.change(settings.copy(cyclingTrails = it))
+        }
+        toggle(R.string.button_layer_subway, settings.subway) { state.change(settings.copy(subway = it)) }
+    }
+}
+
+/** The settings that apply to the map now, as SettingsScreen.swift's general and map sections. */
+@Composable
+internal fun SettingsScreen(state: AppState, onAppearance: () -> Unit, onUnits: () -> Unit) {
+    val settings = state.settings
+    val appearance =
+        stringResource(
+            when (settings.appearance) {
+                Appearance.AUTO -> R.string.auto
+                Appearance.LIGHT -> R.string.pref_appearance_light
+                Appearance.DARK -> R.string.pref_appearance_dark
+            },
+        )
+    val units = stringResource(if (settings.imperialUnits) R.string.miles else R.string.kilometres)
+    val generalTitle = stringResource(R.string.general_settings)
+    val mapTitle = stringResource(R.string.map)
+    val appearanceTitle = stringResource(R.string.pref_appearance_title)
+    val unitsTitle = stringResource(R.string.measurement_units)
+    val version = stringResource(R.string.version, state.version)
+    ListScreen(stringResource(R.string.settings)) {
+        section(generalTitle)
+        choice(appearanceTitle, appearance, onAppearance)
+        choice(unitsTitle, units, onUnits)
+        section(mapTitle)
+        toggle(R.string.pref_zoom_title, settings.zoomButtons) { state.change(settings.copy(zoomButtons = it)) }
+        toggle(R.string.pref_map_3d_buildings_title, settings.buildings3d) {
+            state.change(settings.copy(buildings3d = it))
+        }
+        toggle(R.string.watch_compass, settings.compass, R.string.watch_compass_hint) {
+            state.change(settings.copy(compass = it))
+        }
+        toggle(R.string.big_font, settings.largeFont) { state.change(settings.copy(largeFont = it)) }
+        toggle(R.string.transliteration_title, settings.transliteration) {
+            state.change(settings.copy(transliteration = it))
+        }
+        row { modifier, _ ->
+            Text(version, modifier = modifier, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** One of a few options, as the watchOS app's pickers: a tap chooses it and goes back. */
+@Composable
+internal fun <T> ChoiceScreen(title: String, options: List<Pair<String, T>>, selected: T, onSelect: (T) -> Unit) {
+    ListScreen(title) {
+        options.forEach { (label, value) ->
+            row { modifier, transformation ->
+                RadioButton(
+                    selected = value == selected,
+                    onSelect = { onSelect(value) },
+                    modifier = modifier,
+                    transformation = transformation,
+                    label = { Text(label) },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The app's note before the system asks for an access, as the watchOS app's AccessNote: what it is for and what comes
+ * next, then Continue and Later. Without the access the app goes on without what it gives.
+ */
+@Composable
+internal fun AccessNoteScreen(title: String, text: String, onAnswer: (Boolean) -> Unit) {
+    val continueLabel = stringResource(R.string.continue_button)
+    val laterLabel = stringResource(R.string.later)
+    ListScreen(title) {
+        row { _, _ -> LocationIcon() }
+        row { modifier, _ ->
+            Text(
+                text,
+                modifier = modifier,
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        row { modifier, transformation ->
+            Button(
+                onClick = { onAnswer(true) },
+                modifier = modifier,
+                transformation = transformation,
+                colors = ButtonDefaults.buttonColors(containerColor = CONTINUE),
+                label = { Text(continueLabel, maxLines = 1) },
+            )
+        }
+        row { modifier, transformation ->
+            FilledTonalButton(
+                onClick = { onAnswer(false) },
+                modifier = modifier,
+                transformation = transformation,
+                label = { Text(laterLabel, maxLines = 1) },
+            )
+        }
+    }
+}
+
+private fun ListRows.section(title: String) {
+    row { modifier, transformation ->
+        ListSubHeader(modifier = modifier, transformation = transformation) { Text(title) }
+    }
+}
+
+private fun ListRows.toggle(label: Int, checked: Boolean, hint: Int? = null, onChange: (Boolean) -> Unit) {
+    row { modifier, transformation ->
+        SwitchButton(
+            checked = checked,
+            onCheckedChange = onChange,
+            modifier = modifier,
+            transformation = transformation,
+            label = { Text(stringResource(label)) },
+            secondaryLabel = hint?.let { { Text(stringResource(it), maxLines = HINT_LINES) } },
+        )
+    }
+}
+
+private fun ListRows.choice(label: String, value: String, onClick: () -> Unit) {
+    row { modifier, transformation ->
+        FilledTonalButton(
+            onClick = onClick,
+            modifier = modifier,
+            transformation = transformation,
+            label = { Text(label) },
+            secondaryLabel = { Text(value) },
+        )
+    }
+}
+
+// The location arrow in blue, as the note's image on watchOS.
+@Composable
+private fun LocationIcon() {
+    Canvas(Modifier.size(ICON)) {
+        val s = size.width / 2
+        val path =
+            Path().apply {
+                moveTo(2 * s, 0f)
+                lineTo(0f, s * ARROW_BACK_Y)
+                lineTo(s * ARROW_NOTCH_X, s * ARROW_NOTCH_Y)
+                lineTo(s * ARROW_TIP_X, 2 * s)
+                close()
+            }
+        drawPath(path, POSITION_BLUE)
+    }
+}
+
+private val ICON = 22.dp
+private val CONTINUE = Color(0xFF2E7D32)
+private val POSITION_BLUE = Color(0xFF1E96F0)
+private const val HINT_LINES = 3
+private const val ARROW_BACK_Y = 0.9f
+private const val ARROW_NOTCH_X = 0.95f
+private const val ARROW_NOTCH_Y = 1.05f
+private const val ARROW_TIP_X = 1.1f

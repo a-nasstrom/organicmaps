@@ -2,10 +2,36 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Choose measurement on first launch alert - choose metric system button -->
+    <string name="kilometres">公里</string>
+    <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
+    <string name="miles">英里</string>
     <!-- Update maps later button text -->
     <string name="later">以后再说</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">继续</string>
+    <!-- Settings button in system menu -->
+    <string name="settings">设置</string>
+    <!-- Measurement units title in settings activity -->
+    <string name="measurement_units">测量单位</string>
+
+    <!-- SECTION: Other translations -->
+    <!-- Setting name which enables or disables zoom buttons on the map screen. -->
+    <string name="pref_zoom_title">地图上的“+”和“-”按钮</string>
+    <!-- Generic «Auto» string -->
+    <string name="auto">自动</string>
+    <!-- Settings «Map» category: «3D buildings» title -->
+    <string name="pref_map_3d_buildings_title">3D 建筑</string>
+    <!-- Menu button -->
+    <string name="menu">菜单</string>
+    <!-- Prints version number in About dialog -->
+    <string name="version">Organic Maps 版本：%s</string>
+    <!-- Settings «Map» category: «Appearance» title -->
+    <string name="pref_appearance_title">外观</string>
+    <!-- Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. -->
+    <string name="pref_appearance_light">浅色</string>
+    <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
+    <string name="pref_appearance_dark">深色</string>
 
     <!-- SECTION: Strings for downloading map from search -->
     <string name="p2p_your_location">您的位置</string>
@@ -13,6 +39,26 @@
     <string name="hour">小时</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">分钟</string>
+    <string name="big_font">增大地图上的字体大小</string>
+    <string name="transliteration_title">拉丁字母音译</string>
+    <!-- Hiking routes layer name in the Styles and Layers dialog -->
+    <string name="button_layer_hiking">徒步</string>
+    <!-- Cycling routes layer name in the Styles and Layers dialog -->
+    <string name="button_layer_cycling">骑行</string>
+    <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
+    <string name="button_layer_subway">地铁</string>
+    <string name="layers_title">地图样式和图层</string>
+    <string name="general_settings">常规设置</string>
+
+    <!-- SECTION: Bookmark types used for sorting -->
+    <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
+    <string name="button_layer_outdoor">户外</string>
+    <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_in">放大</string>
+    <!-- Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_out">缩小</string>
+    <!-- Main screen title "Map" displayed in the navigation back button's menu. -->
+    <string name="map">地图</string>
 
     <!-- SECTION: Uncategorized -->
     <!-- abbreviation for meters -->
@@ -25,8 +71,12 @@
     <string name="ft">英尺</string>
 
     <!-- SECTION: gps strings -->
+    <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
+    <string name="watch_terrain">地形</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
     <string name="watch_compass">指南针</string>
+    <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
+    <string name="watch_compass_hint">关闭：箭头仅在移动时转动，节省电量</string>
     <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
     <string name="watch_location_access_title">你的位置</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->

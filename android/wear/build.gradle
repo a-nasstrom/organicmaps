@@ -1,5 +1,6 @@
 plugins {
     id 'com.android.application'
+    alias libs.plugins.kotlin.compose
 }
 
 apply from: "${rootProject.rootDir}/groovy/common-config.gradle"
@@ -8,6 +9,10 @@ apply from: "${rootProject.rootDir}/groovy/application-signing.gradle"
 android {
     namespace 'app.organicmaps.wear'
     enableKotlin = true  // see app/build.gradle
+
+    buildFeatures {
+        compose = true
+    }
 
     defaultConfig {
         applicationId rootProject.ext.appId
@@ -80,6 +85,12 @@ dependencies {
     implementation libs.google.gms.wearable
     implementation libs.google.gms.location
     implementation libs.androidx.wear
+    implementation libs.androidx.compose.ui
+    implementation libs.androidx.compose.foundation
+    implementation libs.androidx.activity.compose
+    implementation libs.androidx.wear.compose.material3
+    implementation libs.androidx.wear.compose.foundation
+    implementation libs.androidx.wear.compose.navigation
 
     testImplementation libs.androidx.junit
     testImplementation libs.mockito.core

@@ -53,6 +53,18 @@ public:
   // Text sizes measured by the app, kept between frames.
   std::map<std::pair<std::string, float>, m2::PointF> & GetTextSizes() { return m_textSizes; }
 
+  // As MWMWatchMap's settings: each changes what tiles show, so the app renders its tiles again. Returns whether the
+  // style changed: its symbols then differ too (the light and the dark ones).
+  bool SetStyle(bool outdoors, bool dark);
+  void SetTrails(bool hiking, bool cycling);
+  void SetSubwayVisible(bool visible);
+  void SetTerrainVisible(bool visible);
+  size_t RegisterTerrain(std::string const & dir);
+  void SetLargeFont(bool large);
+  void Set3dBuildings(bool enabled);
+  // Tiles drawn again for a change outside the map, as other units of the contour lines.
+  void InvalidateTiles();
+
 private:
   wearable::Viewport MakeViewport(View const & view) const;
 

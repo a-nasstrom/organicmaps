@@ -42,8 +42,22 @@ internal data class MapScene(
  * Public methods may be called from the UI thread.
  */
 internal class MapRenderer(private val density: Float, private val language: String) {
-    /** Paths end with a slash. */
-    data class Paths(val apk: String, val writable: String, val tmp: String, val maps: String)
+    /** Paths end with a slash. Terrain files are kept as on the phone, "<terrain>/<version>/<id>.twm". */
+    data class Paths(val apk: String, val writable: String, val tmp: String, val maps: String, val terrain: String)
+
+    /** What the tiles show: the style and the layers, as the watchOS app's MapModel applies them to MWMWatchMap. */
+    data class Look(
+        val outdoors: Boolean = false,
+        val dark: Boolean = false,
+        val hikingTrails: Boolean = false,
+        val cyclingTrails: Boolean = false,
+        val subway: Boolean = false,
+        val terrain: Boolean = false,
+        val largeFont: Boolean = false,
+        val buildings3d: Boolean = false,
+        val transliteration: Boolean = false,
+        val imperialUnits: Boolean = false,
+    )
 
     private val thread = HandlerThread("MapRender").apply { start() }
     private val handler = Handler(thread.looper)
@@ -62,6 +76,7 @@ internal class MapRenderer(private val density: Float, private val language: Str
     private var widthPx = 0
     private var heightPx = 0
     private var displayScheduled = false
+    private var look = Look()
     private var symbols: Bitmap? = null
     private var background = DEFAULT_BACKGROUND
     private val margin = (FRAME_MARGIN_DP * density).roundToInt()
@@ -106,6 +121,8 @@ internal class MapRenderer(private val density: Float, private val language: Str
             val png = WearMapNative.nativeSymbolsPng(map)
             symbols = BitmapFactory.decodeByteArray(png, 0, png.size)
             WearMapNative.nativeRegisterMaps(map, paths.maps)
+            WearMapNative.nativeRegisterTerrain(map, paths.terrain)
+            applyLook(look, force = true)
             tileSizePx = WearMapNative.nativeTileSizePx(map)
             val bounds = WearMapNative.nativeCountryMapsBounds(map)
             onReady(
@@ -117,6 +134,11 @@ internal class MapRenderer(private val density: Float, private val language: Str
             )
             requestDisplay()
         }
+    }
+
+    /** The style and the layers; tiles are rendered again for a change. */
+    fun setLook(newLook: Look) {
+        handler.post { applyLook(newLook, force = false) }
     }
 
     fun setScene(newScene: MapScene) {
@@ -160,6 +182,56 @@ internal class MapRenderer(private val density: Float, private val language: Str
             tiles.clear()
             thread.quitSafely()
         }
+    }
+
+    // As MWMWatchMap's setters: each that changes the tiles drops them; the last frame stays until new ones come.
+    private fun applyLook(newLook: Look, force: Boolean) {
+        val old = look
+        look = newLook
+        if (map == 0L) return
+        val styled = applyStyle(old, newLook, force)
+        val layered = applyLayers(old, newLook, force)
+        if (!styled && !layered) return
+        tiles.clear()
+        needsCompose = true
+        requestDisplay()
+    }
+
+    private fun applyStyle(old: Look, new: Look, force: Boolean): Boolean {
+        if (!force && old.outdoors == new.outdoors && old.dark == new.dark) return false
+        // The light and the dark symbols differ.
+        if (WearMapNative.nativeSetStyle(map, new.outdoors, new.dark) || force) {
+            val png = WearMapNative.nativeSymbolsPng(map)
+            symbols = BitmapFactory.decodeByteArray(png, 0, png.size)
+        }
+        return true
+    }
+
+    private fun applyLayers(old: Look, new: Look, force: Boolean): Boolean {
+        val changes =
+            listOf(
+                (old.hikingTrails != new.hikingTrails || old.cyclingTrails != new.cyclingTrails) to {
+                    WearMapNative.nativeSetTrails(map, new.hikingTrails, new.cyclingTrails)
+                },
+                (old.subway != new.subway) to { WearMapNative.nativeSetSubway(map, new.subway) },
+                (old.terrain != new.terrain) to { WearMapNative.nativeSetTerrain(map, new.terrain) },
+                (old.largeFont != new.largeFont) to { WearMapNative.nativeSetLargeFont(map, new.largeFont) },
+                (old.buildings3d != new.buildings3d) to { WearMapNative.nativeSet3dBuildings(map, new.buildings3d) },
+                (old.transliteration != new.transliteration || old.imperialUnits != new.imperialUnits) to {
+                    WearMapNative.nativeSetTransliteration(new.transliteration)
+                    // The contour lines' heights and what the core formats.
+                    WearMapNative.nativeSetImperialUnits(new.imperialUnits)
+                    WearMapNative.nativeInvalidateTiles(map)
+                },
+            )
+        var changed = false
+        for ((isChanged, apply) in changes) {
+            if (force || isChanged) {
+                apply()
+                changed = true
+            }
+        }
+        return changed
     }
 
     // Changes until the next vsync go into one frame; nothing is drawn while nothing changes.

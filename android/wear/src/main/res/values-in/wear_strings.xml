@@ -2,10 +2,36 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Choose measurement on first launch alert - choose metric system button -->
+    <string name="kilometres">Kilometer</string>
+    <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
+    <string name="miles">Mil</string>
     <!-- Update maps later button text -->
     <string name="later">Nanti</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Lanjutkan</string>
+    <!-- Settings button in system menu -->
+    <string name="settings">Pengaturan</string>
+    <!-- Measurement units title in settings activity -->
+    <string name="measurement_units">Unit Pengukuran</string>
+
+    <!-- SECTION: Other translations -->
+    <!-- Setting name which enables or disables zoom buttons on the map screen. -->
+    <string name="pref_zoom_title">Tombol + dan - pada peta</string>
+    <!-- Generic «Auto» string -->
+    <string name="auto">Otomatis</string>
+    <!-- Settings «Map» category: «3D buildings» title -->
+    <string name="pref_map_3d_buildings_title">Bangunan 3D</string>
+    <!-- Menu button -->
+    <string name="menu">Menu</string>
+    <!-- Prints version number in About dialog -->
+    <string name="version">Versi Organic Maps: %s</string>
+    <!-- Settings «Map» category: «Appearance» title -->
+    <string name="pref_appearance_title">Tampilan</string>
+    <!-- Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. -->
+    <string name="pref_appearance_light">Terang</string>
+    <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
+    <string name="pref_appearance_dark">Gelap</string>
 
     <!-- SECTION: Strings for downloading map from search -->
     <string name="p2p_your_location">Lokasi Anda</string>
@@ -13,6 +39,26 @@
     <string name="hour">j</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">mnt</string>
+    <string name="big_font">Perbesar ukuran huruf pada peta</string>
+    <string name="transliteration_title">Transliterasi ke dalam bahasa Latin</string>
+    <!-- Hiking routes layer name in the Styles and Layers dialog -->
+    <string name="button_layer_hiking">Pendakian</string>
+    <!-- Cycling routes layer name in the Styles and Layers dialog -->
+    <string name="button_layer_cycling">Bersepeda</string>
+    <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
+    <string name="button_layer_subway">Kereta bawah tanah</string>
+    <string name="layers_title">Gaya dan Lapisan Peta</string>
+    <string name="general_settings">Setelan umum</string>
+
+    <!-- SECTION: Bookmark types used for sorting -->
+    <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
+    <string name="button_layer_outdoor">Pendakian</string>
+    <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_in">Perbesar</string>
+    <!-- Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_out">Perkecil</string>
+    <!-- Main screen title "Map" displayed in the navigation back button's menu. -->
+    <string name="map">Peta</string>
 
     <!-- SECTION: Uncategorized -->
     <!-- abbreviation for meters -->
@@ -25,8 +71,12 @@
     <string name="ft">kaki</string>
 
     <!-- SECTION: gps strings -->
+    <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
+    <string name="watch_terrain">Medan</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
     <string name="watch_compass">Kompas</string>
+    <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
+    <string name="watch_compass_hint">Mati: panah hanya berputar saat bergerak, hemat baterai</string>
     <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
     <string name="watch_location_access_title">Lokasi Anda</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->

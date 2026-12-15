@@ -2,10 +2,36 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Choose measurement on first launch alert - choose metric system button -->
+    <string name="kilometres">किलोमीटर</string>
+    <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
+    <string name="miles">मील</string>
     <!-- Update maps later button text -->
     <string name="later">बाद में</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">जारी रखने के लिए</string>
+    <!-- Settings button in system menu -->
+    <string name="settings">समायोजन</string>
+    <!-- Measurement units title in settings activity -->
+    <string name="measurement_units">नाप की इकाइयां</string>
+
+    <!-- SECTION: Other translations -->
+    <!-- Setting name which enables or disables zoom buttons on the map screen. -->
+    <string name="pref_zoom_title">मानचित्र पर + और - बटन</string>
+    <!-- Generic «Auto» string -->
+    <string name="auto">स्वचालित</string>
+    <!-- Settings «Map» category: «3D buildings» title -->
+    <string name="pref_map_3d_buildings_title">3डी इमारतें</string>
+    <!-- Menu button -->
+    <string name="menu">मेन्यू</string>
+    <!-- Prints version number in About dialog -->
+    <string name="version">Organic Maps संस्करण: %s</string>
+    <!-- Settings «Map» category: «Appearance» title -->
+    <string name="pref_appearance_title">प्रकटन</string>
+    <!-- Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. -->
+    <string name="pref_appearance_light">हल्का</string>
+    <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
+    <string name="pref_appearance_dark">गहरा</string>
 
     <!-- SECTION: Strings for downloading map from search -->
     <string name="p2p_your_location">आपकी लोकेशन</string>
@@ -13,6 +39,26 @@
     <string name="hour">घंटे</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">मिनट</string>
+    <string name="big_font">मानचित्र लेबल के लिए आकार बढ़ाएँ</string>
+    <string name="transliteration_title">लैटिन में लिप्यंतरण</string>
+    <!-- Hiking routes layer name in the Styles and Layers dialog -->
+    <string name="button_layer_hiking">हाइकिंग</string>
+    <!-- Cycling routes layer name in the Styles and Layers dialog -->
+    <string name="button_layer_cycling">साइकिलिंग</string>
+    <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
+    <string name="button_layer_subway">भूमिगत मार्ग</string>
+    <string name="layers_title">मानचित्र शैलियाँ और परतें</string>
+    <string name="general_settings">सामान्य सेटिंग्स</string>
+
+    <!-- SECTION: Bookmark types used for sorting -->
+    <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
+    <string name="button_layer_outdoor">लंबी पैदल यात्रा</string>
+    <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_in">ज़ूम इन</string>
+    <!-- Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_out">ज़ूम आउट</string>
+    <!-- Main screen title "Map" displayed in the navigation back button's menu. -->
+    <string name="map">नक्शा</string>
 
     <!-- SECTION: Uncategorized -->
     <!-- abbreviation for meters -->
@@ -25,8 +71,12 @@
     <string name="ft">फीट</string>
 
     <!-- SECTION: gps strings -->
+    <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
+    <string name="watch_terrain">भू-भाग</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
     <string name="watch_compass">कम्पास</string>
+    <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
+    <string name="watch_compass_hint">बंद: तीर केवल चलते समय घूमता है, बैटरी बचती है</string>
     <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
     <string name="watch_location_access_title">आपका स्थान</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->

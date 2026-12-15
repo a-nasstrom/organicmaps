@@ -2,10 +2,36 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Choose measurement on first launch alert - choose metric system button -->
+    <string name="kilometres">Kílómetrar</string>
+    <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
+    <string name="miles">Mílur</string>
     <!-- Update maps later button text -->
     <string name="later">Seinna</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Halda áfram</string>
+    <!-- Settings button in system menu -->
+    <string name="settings">Stillingar</string>
+    <!-- Measurement units title in settings activity -->
+    <string name="measurement_units">Mælieiningar</string>
+
+    <!-- SECTION: Other translations -->
+    <!-- Setting name which enables or disables zoom buttons on the map screen. -->
+    <string name="pref_zoom_title">Hnapparnir „+“ og „-“ á kortinu</string>
+    <!-- Generic «Auto» string -->
+    <string name="auto">Sjálfvirkt</string>
+    <!-- Settings «Map» category: «3D buildings» title -->
+    <string name="pref_map_3d_buildings_title">3D-byggingar</string>
+    <!-- Menu button -->
+    <string name="menu">Valmynd</string>
+    <!-- Prints version number in About dialog -->
+    <string name="version">Organic Maps útgáfa: %s</string>
+    <!-- Settings «Map» category: «Appearance» title -->
+    <string name="pref_appearance_title">Útlit</string>
+    <!-- Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. -->
+    <string name="pref_appearance_light">Ljóst</string>
+    <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
+    <string name="pref_appearance_dark">Dökkt</string>
 
     <!-- SECTION: Strings for downloading map from search -->
     <string name="p2p_your_location">Staðsetning þín</string>
@@ -13,6 +39,26 @@
     <string name="hour">klst</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">mín</string>
+    <string name="big_font">Auka stærð á skýringum</string>
+    <string name="transliteration_title">Umrita yfir í latneskt stafróf</string>
+    <!-- Hiking routes layer name in the Styles and Layers dialog -->
+    <string name="button_layer_hiking">Gönguleiðir</string>
+    <!-- Cycling routes layer name in the Styles and Layers dialog -->
+    <string name="button_layer_cycling">Hjólreiðar</string>
+    <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
+    <string name="button_layer_subway">Neðanjarðarlest</string>
+    <string name="layers_title">Stílar landakorta og þekjur</string>
+    <string name="general_settings">Almennar stillingar</string>
+
+    <!-- SECTION: Bookmark types used for sorting -->
+    <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
+    <string name="button_layer_outdoor">Utandyra</string>
+    <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_in">Renna að</string>
+    <!-- Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_out">Renna frá</string>
+    <!-- Main screen title "Map" displayed in the navigation back button's menu. -->
+    <string name="map">Landakort</string>
 
     <!-- SECTION: Uncategorized -->
     <!-- abbreviation for meters -->
@@ -25,8 +71,12 @@
     <string name="ft">ft</string>
 
     <!-- SECTION: gps strings -->
+    <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
+    <string name="watch_terrain">Landslag</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
     <string name="watch_compass">Áttaviti</string>
+    <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
+    <string name="watch_compass_hint">Slökkt: örin snýst aðeins á hreyfingu, sparar rafhlöðu</string>
     <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
     <string name="watch_location_access_title">Staðsetning þín</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->

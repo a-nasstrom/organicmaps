@@ -51,6 +51,41 @@ internal object WearMapNative {
         centerOffsetPx: Float,
     ): FloatArray
 
+    /** True when the style changed: its symbols then differ too. */
+    @JvmStatic
+    external fun nativeSetStyle(map: Long, outdoors: Boolean, dark: Boolean): Boolean
+
+    @JvmStatic
+    external fun nativeSetTrails(map: Long, hiking: Boolean, cycling: Boolean)
+
+    @JvmStatic
+    external fun nativeSetSubway(map: Long, visible: Boolean)
+
+    @JvmStatic
+    external fun nativeSetTerrain(map: Long, visible: Boolean)
+
+    @JvmStatic
+    external fun nativeRegisterTerrain(map: Long, dir: String): Int
+
+    @JvmStatic
+    external fun nativeSetLargeFont(map: Long, large: Boolean)
+
+    @JvmStatic
+    external fun nativeSet3dBuildings(map: Long, enabled: Boolean)
+
+    @JvmStatic
+    external fun nativeInvalidateTiles(map: Long)
+
+    @JvmStatic
+    external fun nativeSetTransliteration(enabled: Boolean)
+
+    @JvmStatic
+    external fun nativeSetImperialUnits(imperial: Boolean)
+
+    /** Whether the sun is down there now, for the automatic dark style. */
+    @JvmStatic
+    external fun nativeIsNight(lat: Double, lon: Double): Boolean
+
     @JvmStatic
     external fun nativeRenderTile(map: Long, x: Int, y: Int, zoom: Int): ByteArray
 

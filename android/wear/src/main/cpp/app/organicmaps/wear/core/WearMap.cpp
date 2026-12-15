@@ -175,6 +175,60 @@ wearable::Viewport WearMap::MakeViewport(View const & view) const
   return viewport;
 }
 
+bool WearMap::SetStyle(bool outdoors, bool dark)
+{
+  MapStyle const style = outdoors ? (dark ? MapStyleOutdoorsDark : MapStyleOutdoorsLight)
+                                  : (dark ? MapStyleDefaultDark : MapStyleDefaultLight);
+  if (style == m_framework.GetStyle())
+    return false;
+  m_framework.SetStyle(style);
+  m_needsPlacement = true;
+  return true;
+}
+
+void WearMap::SetTrails(bool hiking, bool cycling)
+{
+  m_framework.SetTrailsVisible(hiking, cycling);
+  m_needsPlacement = true;
+}
+
+void WearMap::SetSubwayVisible(bool visible)
+{
+  m_framework.SetSubwayVisible(visible);
+  m_needsPlacement = true;
+}
+
+void WearMap::SetTerrainVisible(bool visible)
+{
+  m_framework.SetTerrainVisible(visible);
+  m_needsPlacement = true;
+}
+
+size_t WearMap::RegisterTerrain(std::string const & dir)
+{
+  m_needsPlacement = true;
+  return m_framework.RegisterTerrain(dir);
+}
+
+void WearMap::SetLargeFont(bool large)
+{
+  m_framework.SetLargeFont(large);
+  m_needsPlacement = true;
+}
+
+void WearMap::Set3dBuildings(bool enabled)
+{
+  m_framework.Set3dBuildings(enabled);
+  m_needsPlacement = true;
+}
+
+void WearMap::InvalidateTiles()
+{
+  // The labels of the tiles go with them (MWMWatchMap.invalidateTiles).
+  m_framework.SetTerrainVisible(m_framework.IsTerrainVisible());
+  m_needsPlacement = true;
+}
+
 std::vector<float> WearMap::GetVisibleTiles(View const & view) const
 {
   wearable::Viewport const viewport = MakeViewport(view);

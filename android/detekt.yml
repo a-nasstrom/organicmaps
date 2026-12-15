@@ -16,6 +16,10 @@ exceptions:
 
 naming:
   active: true
+  # Composable functions are named as types (the Wear OS app's screens).
+  FunctionNaming:
+    active: true
+    ignoreAnnotated: ['Composable']
   VariableNaming:
     active: true
     variablePattern: '(?!m[A-Z])[a-z][A-Za-z0-9]*'

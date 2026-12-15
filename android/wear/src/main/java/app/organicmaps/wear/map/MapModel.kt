@@ -129,14 +129,62 @@ internal class MapModel(
         val minFrameIntervalSeconds: Double = 0.0,
     )
 
+    /** The map is dark now, by the appearance setting or the sun: the buttons over it follow. */
+    var isDarkMap = false
+        private set
+
+    private var settings = MapSettings()
+    private var lastAppearanceCheck = 0L
+
     /** The saved camera, if any: the first position then does not move the map to it. */
-    fun restore(lat: Double, lon: Double, zoom: Double, compass: Boolean) {
+    fun restore(lat: Double, lon: Double, zoom: Double) {
         this.lat = lat
         this.lon = lon
         this.zoom = zoom
-        usesCompass = compass
         hasSavedCenter = true
         publish()
+    }
+
+    /** The layers and the settings, as the watchOS app's MapModel applies them. */
+    fun applySettings(newSettings: MapSettings) {
+        settings = newSettings
+        if (usesCompass != newSettings.compass) {
+            usesCompass = newSettings.compass
+            // Without the compass the map is not turned along it.
+            if (!usesCompass) isHeadingUp = false
+            updatePower()
+        }
+        applyStyle()
+        onButtonChanged?.invoke()
+    }
+
+    // The light or dark style by the setting; automatic, dark while the sun is down at the user's place.
+    private fun applyStyle() {
+        val location = myLocation
+        isDarkMap =
+            when (settings.appearance) {
+                Appearance.LIGHT -> false
+
+                Appearance.DARK -> true
+
+                Appearance.AUTO ->
+                    location != null &&
+                        WearMapNative.nativeIsNight(location.latitude, location.longitude)
+            }
+        renderer.setLook(
+            MapRenderer.Look(
+                outdoors = settings.outdoors,
+                dark = isDarkMap,
+                hikingTrails = settings.hikingTrails,
+                cyclingTrails = settings.cyclingTrails,
+                subway = settings.subway,
+                terrain = settings.terrain,
+                largeFont = settings.largeFont,
+                buildings3d = settings.buildings3d,
+                transliteration = settings.transliteration,
+                imperialUnits = settings.imperialUnits,
+            ),
+        )
     }
 
     /** Where the maps are, when nothing was saved and no position came yet. */
@@ -181,10 +229,16 @@ internal class MapModel(
         handler.postDelayed(settle, ZOOM_SETTLE_MS)
     }
 
-    /** A double tap: one level in, smoothly, as the phone's buttons zoom. */
+    /** A double tap or the plus button: one level in, smoothly, as the phone's buttons zoom. */
     fun zoomIn() {
         val from = zoomAnimation?.to ?: zoom
         animateZoom(min(from.roundToInt() + 1.0, MapCamera.MAX_ZOOM))
+    }
+
+    /** The minus button: one level out, smoothly. */
+    fun zoomOut() {
+        val from = zoomAnimation?.to ?: zoom
+        animateZoom(max(from.roundToInt() - 1.0, MapCamera.MIN_ZOOM))
     }
 
     /** The position button: back to the position, then the map along the compass and back north up. */
@@ -459,6 +513,13 @@ internal class MapModel(
         updateDerivedMotion(location)
         myLocation = location
         updateMapHeading()
+        val now = SystemClock.uptimeMillis()
+        if (settings.appearance == Appearance.AUTO && (isFirst || now - lastAppearanceCheck > APPEARANCE_CHECK_MS)) {
+            lastAppearanceCheck = now
+            val wasDark = isDarkMap
+            applyStyle()
+            if (wasDark != isDarkMap) onButtonChanged?.invoke()
+        }
         if (isFollowing || (isFirst && !hasSavedCenter)) {
             if (!isFollowing) isFollowing = true
             if (isNavigating && speed() >= 0) {
@@ -621,7 +682,9 @@ internal class MapModel(
         const val ZOOM_SETTLE_MS = 2 * 1000L / 15
         const val MS_PER_S = 1000.0
         const val FULL_TURN = 360.0
-        const val LOCATION_INTERVAL_MS = 1000L
+
+        // How often the automatic appearance checks the sun.
+        const val APPEARANCE_CHECK_MS = 60_000L
 
         // wearable::LocationAccuracy and wearable::Thermal.
         const val LOCATION_OFF = 0
