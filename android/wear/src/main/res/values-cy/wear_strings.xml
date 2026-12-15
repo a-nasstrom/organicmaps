@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
+    <!-- SECTION: Strings -->
+    <!-- Update maps later button text -->
+    <string name="later">Nes ymlaen</string>
+    <!-- REMOVE THIS STRING AFTER REFACTORING -->
+    <string name="continue_button">Parhau</string>
+
     <!-- SECTION: Strings for downloading map from search -->
+    <string name="p2p_your_location">Eich lleoliad</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">awr</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -22,4 +29,10 @@
     <string name="wear_no_navigation_message">Agorwch Organic Maps ar eich ffôn i ddechrau llywio.</string>
     <!-- Displayed in the Wear OS app when navigation is active on the phone. -->
     <string name="wear_navigation_active_message">Mae llywio yn rhedeg ar eich ffôn.</string>
+    <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
+    <string name="watch_compass">Cwmpawd</string>
+    <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
+    <string name="watch_location_access_title">Eich lleoliad</string>
+    <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
+    <string name="watch_location_access_text">Ar gyfer eich lle ar y map, llwybrau oddi yno a llywio; mae\'n aros ar yr oriawr. Bydd yr oriawr yn gofyn nesaf: caniatewch hynny wrth ddefnyddio\'r ap.</string>
 </resources>

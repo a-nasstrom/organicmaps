@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
+    <!-- SECTION: Strings -->
+    <!-- Update maps later button text -->
+    <string name="later">Senare</string>
+    <!-- REMOVE THIS STRING AFTER REFACTORING -->
+    <string name="continue_button">Fortsätt</string>
+
     <!-- SECTION: Strings for downloading map from search -->
+    <string name="p2p_your_location">Din plats</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">tim</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -22,4 +29,10 @@
     <string name="wear_no_navigation_message">Öppna Organic Maps på telefonen för att starta navigeringen.</string>
     <!-- Displayed in the Wear OS app when navigation is active on the phone. -->
     <string name="wear_navigation_active_message">Navigeringen pågår på telefonen.</string>
+    <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
+    <string name="watch_compass">Kompass</string>
+    <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
+    <string name="watch_location_access_title">Din plats</string>
+    <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
+    <string name="watch_location_access_text">För din plats på kartan, rutter därifrån och navigering; den stannar på klockan. Sedan frågar klockan: tillåt den när appen används.</string>
 </resources>

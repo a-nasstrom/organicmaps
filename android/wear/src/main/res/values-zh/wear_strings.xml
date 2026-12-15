@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
+    <!-- SECTION: Strings -->
+    <!-- Update maps later button text -->
+    <string name="later">以后再说</string>
+    <!-- REMOVE THIS STRING AFTER REFACTORING -->
+    <string name="continue_button">继续</string>
+
     <!-- SECTION: Strings for downloading map from search -->
+    <string name="p2p_your_location">您的位置</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">小时</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -16,4 +23,12 @@
     <string name="mi">英里</string>
     <!-- Short label for feet (1 ft = 0.3048 m), after numbers; local abbreviations and uninflected unit names are allowed -->
     <string name="ft">英尺</string>
+
+    <!-- SECTION: gps strings -->
+    <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
+    <string name="watch_compass">指南针</string>
+    <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
+    <string name="watch_location_access_title">你的位置</string>
+    <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
+    <string name="watch_location_access_text">用于地图上的你的位置、从那里出发的路线和导航；仅保留在手表上。接下来手表会询问：请在使用 App 期间允许。</string>
 </resources>
