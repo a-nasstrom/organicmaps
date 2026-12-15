@@ -253,7 +253,7 @@ libs/wearable/                       NEW  watch application facade
   route_follower.{hpp,cpp}                guidance along a route or a track
   maps_catalog.{hpp,cpp}                  maps to download: countries tree, names, hashes, servers
   wearable_tests/                         unit tests
-  watch_core_bench/                       feasibility benchmark (step 1)
+  watch_core_bench/                       feasibility benchmark (step 1), watchOS and Wear OS over adb
 
 libs/indexer/feature_stylist.{hpp,cpp}  planned, moved from drape_frontend/stylist.* (seam 1)
 
@@ -366,7 +366,8 @@ commit that could be sent upstream on its own:
    watch itself with updates. Left: map transfer from the phone checked on a real watch (it does not
    complete in the simulator, see below), its progress, a background download checked on a real
    watch.
-5. Wear OS map using the same core; then phone-rendered tiles for vendor watches.
+5. Wear OS map using the same core; then phone-rendered tiles for vendor watches. The research and
+   its steps W1-W7: [WEARABLES_WEAROS.md](WEARABLES_WEAROS.md).
 
 The workout and navigation features next, step by step with their rules for tests and docs:
 [WEARABLES_PLAN.md](WEARABLES_PLAN.md); the specs of the features done, to maintain them and to
@@ -480,4 +481,5 @@ apps draw their own maps on the CPU: WorkOutDoors ("created from scratch", vecto
 watch) and Pedometer++ (its own SwiftUI tile engine), as `cpu_render` does; the Komoot watch app keeps
 a 3 km corridor of the route offline and recalculates routes online only. On Wear OS, Mapsforge or
 MapLibre with BRouter do run on watches (GlanceMap), but none of them reads `.mwm`: they would need
-their own data and downloads. OM's own drape on OpenGL ES is the first thing to try there.
+their own data and downloads. OM's own drape on OpenGL ES would run there, but the Wear OS app takes
+`cpu_render` on Canvas to share the watch renderer with watchOS; see [WEARABLES_WEAROS.md](WEARABLES_WEAROS.md).

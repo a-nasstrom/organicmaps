@@ -115,6 +115,45 @@ From the study of the dimmed screens of watch navigation and workout apps (Decem
 - Always On: https://developer.android.com/training/wearables/always-on
 - Power: https://developer.android.com/training/wearables/apps/power
 
+Studied for the Wear OS research (December 2026, [WEARABLES_WEAROS.md](WEARABLES_WEAROS.md)):
+
+- Standalone apps (the manifest flag, phone detection): https://developer.android.com/training/wearables/apps/standalone-apps
+- App quality (swipe to dismiss, Ongoing Activity for long tasks, 192 dp round screens, same package and key as the phone app): https://developer.android.com/docs/quality-guidelines/wear-app-quality
+- Target API (35 from 31 August 2026): https://developer.android.com/google/play/requirements/target-sdk
+- 64-bit requirement from 15 September 2026, 32-bit still delivered: https://developer.android.com/blog/posts/get-your-wear-os-apps-ready-for-the-64-bit-requirement
+- 32-bit userspace of current watches (developer reports): Pixel Watch 4 https://github.com/JddAndrewLauren/hummingbird/pull/810,
+  Pixel Watch 3 https://github.com/jpcottin/VulkanBreakoutWear/pull/3, Galaxy Watch 8 https://github.com/MocLG/Time-My-Galaxy/issues/17,
+  Galaxy Watch Ultra 2 https://github.com/mcdax/wristcards/pull/23
+- Emulator images (64-bit only since Wear OS 4): https://developer.android.com/training/wearables/get-started/emulator
+- Watch heap minimums and hardware minimums: Android 16 CDD §2.4, §3.7 https://source.android.com/docs/compatibility/16/android-16-cdd
+- Memory budgets (Wear OS 7.1): https://developer.android.com/topic/performance/memory/app-memory-budgets
+- Watch specs: Galaxy Watch 4-9 and Pixel Watch 1-4 on Wikipedia (https://en.wikipedia.org/wiki/Samsung_Galaxy_Watch_8,
+  https://en.wikipedia.org/wiki/Pixel_Watch_4 and the neighbouring pages), Snapdragon W5 https://www.cnx-software.com/2022/07/20/qualcomm-snapdragon-w5-and-w5-wearables-platforms-promise-higher-efficiency-and-performance/
+- Versions: Wear OS 6 https://developer.android.com/training/wearables/versions/6/changes, Wear OS 7
+  https://developer.android.com/training/wearables/versions/7/changes, what's new in Wear OS 7
+  https://android-developers.googleblog.com/2026/05/whats-new-wear-os-7.html
+- Location on the watch: https://developer.android.com/training/wearables/apps/location-detection;
+  foreground service types: https://developer.android.com/develop/background-work/services/fgs/service-types
+- Health Services exercises: https://developer.android.com/health-and-fitness/guides/health-services/active-data;
+  Health Connect exercise routes: https://developer.android.com/health-and-fitness/health-connect/features/exercise-routes
+- Ongoing Activity: https://developer.android.com/training/wearables/notifications/ongoing-activity;
+  Live Updates: https://developer.android.com/training/wearables/notifications/live-updates
+- Tiles: https://developer.android.com/training/wearables/tiles/get_started; Widgets: https://developer.android.com/training/wearables/widgets/migration;
+  complications: https://developer.android.com/training/wearables/complications/exposing-data
+- Network on the watch (Wi-Fi requests for big downloads): https://developer.android.com/training/wearables/data/network-communication;
+  Data Layer clients and limits: https://developer.android.com/training/wearables/data/client-types
+- Compose for Wear OS: https://developer.android.com/training/wearables/compose; rotary input:
+  https://developer.android.com/training/wearables/compose/rotary-input
+- Text to speech on the watch: https://android-developers.googleblog.com/2024/03/introducing-new-text-to-speech-engine-wear-os.html
+- Wear OS map apps: Komoot https://www.bike-magazin.de/en/workshop/bike-computer/komoot-on-your-smartwatch-new-app-for-wear-os-android/,
+  Google Maps offline on the watch https://support.google.com/wearos/answer/6056852, AllTrails
+  https://support.alltrails.com/hc/en-us/articles/37215507920148-Downloading-and-using-the-AllTrails-Wear-OS-watch-app,
+  Locus https://docs.locusmap.app/doku.php/manual:user_guide:add-ons:wearforlocus, Strava
+  https://the5krunner.com/2026/11/30/quick-read-strava-wear-os/, WristNav https://boothy91.github.io/wrist-nav-site,
+  GlanceMap https://github.com/GlanceMap, OsmAnd's stalled Wear layout https://www.github.com/osmandapp/OsmAnd/discussions/18502
+- What Organic Maps users want on a watch: https://github.com/orgs/organicmaps/discussions/3273;
+  upstream's companion plan: https://github.com/organicmaps/organicmaps/issues/12030
+
 ## Watch apps and devices to compare with
 
 - WorkOutDoors (the most configurable Apple Watch map app; compass to the route when off it):
