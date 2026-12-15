@@ -11,6 +11,8 @@
     <string name="miles">Milles</string>
     <!-- Update maps later button text -->
     <string name="later">Más sero</string>
+    <!-- View and button titles for accessibility. Also used in iPhone home screen quick actions. -->
+    <string name="search">Guetar</string>
     <string name="close">Zarrar</string>
     <string name="download">Baxar</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
@@ -19,6 +21,28 @@
     <string name="settings">Configuración</string>
     <!-- Measurement units title in settings activity -->
     <string name="measurement_units">Unidaes de midida</string>
+
+    <!-- SECTION: Search categories -->
+    <!-- Search category for public transport; any changes should be duplicated in categories.txt @category_transport! -->
+    <string name="category_transport">Tresporte</string>
+    <!-- Search category for parking lots; any changes should be duplicated in categories.txt @category_parking! -->
+    <string name="category_parking">Aparcaderu</string>
+    <!-- Search category for places to stay; any changes should be duplicated in categories.txt @category_hotel! -->
+    <string name="category_hotel">Hotel</string>
+    <!-- Search category for entertainment; any changes should be duplicated in categories.txt @category_entertainment! Also a bookmarks list group header when sorting by type. -->
+    <string name="category_entertainment">Arruelu</string>
+    <!-- Search category for ATMs; any changes should be duplicated in categories.txt @category_atm! -->
+    <string name="category_atm">Caxeru automáticu</string>
+    <!-- Search category for banks; any changes should be duplicated in categories.txt @category_bank! -->
+    <string name="category_bank">Bancu</string>
+    <!-- Search category for pharmacies; any changes should be duplicated in categories.txt @category_pharmacy! -->
+    <string name="category_pharmacy">Farmacia</string>
+    <!-- Search category for hospitals; any changes should be duplicated in categories.txt @category_hospital! -->
+    <string name="category_hospital">Hospital</string>
+    <!-- Search category for police; any changes should be duplicated in categories.txt @category_police! -->
+    <string name="category_police">Policía</string>
+    <!-- Search category for recycling; any changes should be duplicated in categories.txt @category_recycling! -->
+    <string name="category_recycling">Reciclaxe</string>
 
     <!-- SECTION: Other translations -->
     <string name="prefs_group_network">Rede</string>
@@ -42,6 +66,7 @@
     <string name="downloader_status_outdated">Anovar</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <string name="categories">Categoríes</string>
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">Tol día (24 hores)</string>
     <string name="twentyfour_seven">24/7</string>

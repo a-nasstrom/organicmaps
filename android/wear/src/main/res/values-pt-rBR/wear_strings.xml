@@ -9,9 +9,29 @@
     <string name="kilometres">Quilômetros</string>
     <!-- Update maps later button text -->
     <string name="later">Depois</string>
+    <!-- View and button titles for accessibility. Also used in iPhone home screen quick actions. -->
+    <string name="search">Buscar</string>
     <string name="download">Baixar</string>
     <!-- Measurement units title in settings activity -->
     <string name="measurement_units">Unidades de medidas</string>
+
+    <!-- SECTION: Search categories -->
+    <!-- Search category for grocery stores; any changes should be duplicated in categories.txt @category_food! -->
+    <string name="category_food">Mercados</string>
+    <!-- Search category for fuel stations; any changes should be duplicated in categories.txt @category_fuel! -->
+    <string name="category_fuel">Combustível</string>
+    <!-- Search category for second_hand/charity/antique/auction shops; any changes should be duplicated in categories.txt @category_secondhand! -->
+    <string name="category_secondhand">De segunda mão</string>
+    <!-- Search category sight seeings and touristic attractions; any changes should be duplicated in categories.txt @category_tourism! -->
+    <string name="category_tourism">Atrações</string>
+    <!-- Search category for ATMs; any changes should be duplicated in categories.txt @category_atm! -->
+    <string name="category_atm">Caixa eletrônico</string>
+    <!-- Search category for water park/disneyland/playground/toys store; any changes should be duplicated in categories.txt @category_children! -->
+    <string name="category_children">Feriados em família</string>
+    <!-- Search category for toilets; any changes should be duplicated in categories.txt @category_toilet! -->
+    <string name="category_toilet">Banheiro</string>
+    <!-- Search category for RV facilities; any changes should be duplicated in categories.txt @category_rv! -->
+    <string name="category_rv">Instalações para trailers</string>
 
     <!-- SECTION: Other translations -->
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
@@ -39,6 +59,7 @@
     <string name="downloader_status_failed">Falha</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <string name="history">História</string>
     <string name="search_not_found">Sinto muito, nenhum resultado foi encontrado.</string>
     <string name="p2p_your_location">Sua localização</string>
     <!-- Text for allday switch. -->

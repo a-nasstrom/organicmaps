@@ -11,6 +11,8 @@
     <string name="miles">ໄມລ໌</string>
     <!-- Update maps later button text -->
     <string name="later">ພາຍຫຼັງ</string>
+    <!-- View and button titles for accessibility. Also used in iPhone home screen quick actions. -->
+    <string name="search">ຄົ້ນຫາ</string>
     <string name="close">ປິດ</string>
     <string name="download">ດາວໂຫລດ</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
@@ -54,6 +56,8 @@
     <string name="downloader_status_failed">ຫຼົ້ມເຫຼວ</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <string name="categories">ໝວດໝູ່</string>
+    <string name="history">ປະຫວັດ</string>
     <string name="search_not_found">ຂໍອະໄພ, ບໍ່ພົບຜົນການຄົ້ນຫາ.</string>
     <string name="p2p_your_location">ຕຳແໜ່ງຂອງທ່ານ</string>
     <!-- Text for allday switch. -->
@@ -106,6 +110,8 @@
     <string name="map">ແຜນທີ່</string>
 
     <!-- SECTION: Uncategorized -->
+    <!-- Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! -->
+    <string name="category_wifi">WiFi</string>
     <!-- abbreviation for meters -->
     <string name="m">ມ</string>
     <!-- abbreviation for kilometers -->
