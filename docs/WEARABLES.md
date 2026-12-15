@@ -324,10 +324,27 @@ commit that could be sent upstream on its own:
 ## Repository workflow (fork)
 
 - `master` mirrors upstream `organicmaps/organicmaps` and gets no own commits.
-- `wearables` is the integration branch. Work happens in `wearables-<topic>` branches merged into it
-  (git cannot have both `wearables` and `wearables/<topic>`).
-- Upstream `master` is merged into `wearables` regularly. Merges, not rebases, because the branch is
-  shared.
+- `wearables` is the fork's own master: the stable state everything starts from. Since 2026-12-15 it
+  holds the working Apple Watch app (it was developed in `wearables-spike-watchos`, which `wearables`
+  was fast-forwarded to).
+- Nothing is committed on `wearables` directly. Every change, for any platform, is made in a branch
+  cut from `wearables` and merged back when it is done and checked:
+  - `wearables-ios-<topic>`: the Apple Watch app and the iPhone side of its phone link;
+  - `wearables-wearos-<topic>`: the Wear OS app and its JNI bridge;
+  - `wearables-android-<topic>`: the Android phone side (the phone link, phone-rendered tiles);
+  - `wearables-<vendor>-<topic>` for other watches (`garmin`, ...), `wearables-core-<topic>` for
+    `libs/wearable` and `libs/cpu_render` alone, `wearables-docs-<topic>` for documents only.
+  (git cannot have both `wearables` and `wearables/<topic>`, hence the dashes.)
+- A branch is merged into `wearables` only when the Apple Watch app still works: `wearable_tests`
+  and `cpu_render_tests` pass, the guidance simulations show no regression, and the change is checked
+  in the simulator on the three watch sizes (SE 40 mm, Series 46 mm, Ultra 49 mm). A change that
+  touches Wear OS also builds the Wear OS app and is checked on its three emulator sizes (small round,
+  large round, square). Merges, not rebases, because `wearables` is shared; `--no-ff`, so that each
+  topic stays visible in the history.
+- Upstream `master` is merged into `wearables` regularly, in a `wearables-upstream-<date>` branch
+  checked like any other.
+- Improvements for upstream go in a branch from a fresh `origin/master` and a pull request to
+  `organicmaps/organicmaps` (see `docs/PR_GUIDE.md`), never from a `wearables` branch.
 - Commits follow `docs/COMMIT_MESSAGES.md`: `[wearables]`, `[ios]`, `[android]` or the library name as
   the subsystem, and `Signed-off-by`.
 
