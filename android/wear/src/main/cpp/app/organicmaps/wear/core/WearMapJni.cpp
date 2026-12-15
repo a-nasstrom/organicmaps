@@ -2,6 +2,11 @@
 #include "app/organicmaps/wear/core/WearPlatform.hpp"
 
 #include "wearable/power_policy.hpp"
+#include "wearable/wearable_framework.hpp"
+
+#include "base/sunrise_sunset.hpp"
+
+#include <ctime>
 
 #include <jni.h>
 
@@ -167,6 +172,80 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_native
   std::vector<uint8_t> const bytes =
       map.PlaceOverlays(MakeView(lat, lon, zoom, width, height, heading, centerOffsetPx), javaMeasurer);
   return ToBytes(env, bytes.data(), bytes.size());
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetStyle(JNIEnv *, jclass, jlong handle,
+                                                                                       jboolean outdoors, jboolean dark)
+{
+  return Map(handle).SetStyle(outdoors, dark);
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetTrails(JNIEnv *, jclass, jlong handle,
+                                                                                    jboolean hiking, jboolean cycling)
+{
+  Map(handle).SetTrails(hiking, cycling);
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetSubway(JNIEnv *, jclass, jlong handle,
+                                                                                    jboolean visible)
+{
+  Map(handle).SetSubwayVisible(visible);
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetTerrain(JNIEnv *, jclass, jlong handle,
+                                                                                     jboolean visible)
+{
+  Map(handle).SetTerrainVisible(visible);
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeRegisterTerrain(JNIEnv * env, jclass,
+                                                                                          jlong handle, jstring dir)
+{
+  return static_cast<jint>(Map(handle).RegisterTerrain(ToString(env, dir)));
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetLargeFont(JNIEnv *, jclass, jlong handle,
+                                                                                       jboolean large)
+{
+  Map(handle).SetLargeFont(large);
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSet3dBuildings(JNIEnv *, jclass, jlong handle,
+                                                                                         jboolean enabled)
+{
+  Map(handle).Set3dBuildings(enabled);
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeInvalidateTiles(JNIEnv *, jclass,
+                                                                                          jlong handle)
+{
+  Map(handle).InvalidateTiles();
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetTransliteration(JNIEnv *, jclass,
+                                                                                             jboolean enabled)
+{
+  wearable::WearableFramework::SetTransliteration(enabled);
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetImperialUnits(JNIEnv *, jclass,
+                                                                                           jboolean imperial)
+{
+  wearable::WearableFramework::SetImperialUnits(imperial);
+}
+
+// Whether the sun is down there now, for the automatic dark style (MWMWatchMap.isNightAt).
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsNight(JNIEnv *, jclass, jdouble lat,
+                                                                                      jdouble lon)
+{
+  switch (GetDayTime(time(nullptr), lat, lon))
+  {
+  case DayTimeType::Day:
+  case DayTimeType::PolarDay: return JNI_FALSE;
+  case DayTimeType::Night:
+  case DayTimeType::PolarNight: return JNI_TRUE;
+  }
+  return JNI_FALSE;
 }
 
 // The sensors and the frames for what the app does (wearable::GetPowerPlan): location accuracy (0 off, 1 coarse,

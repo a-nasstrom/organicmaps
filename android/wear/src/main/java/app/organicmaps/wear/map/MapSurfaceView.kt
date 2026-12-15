@@ -3,17 +3,13 @@ package app.organicmaps.wear.map
 import android.annotation.SuppressLint
 import android.content.Context
 import android.view.GestureDetector
-import android.view.HapticFeedbackConstants
-import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
-import kotlin.math.floor
 
 /**
  * The map's own surface layer, drawn by [MapRenderer] from its thread. A finger drags the map, a double tap zooms
- * in, the crown or the bezel zooms in and out with a tick at every half level, as the Digital Crown does on
- * watchOS.
+ * in; the crown is the map screen's (MapScreen.kt).
  */
 @SuppressLint("ViewConstructor")
 internal class MapSurfaceView(context: Context, private val renderer: MapRenderer, private val model: MapModel) :
@@ -39,9 +35,6 @@ internal class MapSurfaceView(context: Context, private val renderer: MapRendere
 
     init {
         holder.addCallback(this)
-        // Rotary events go to the focused view.
-        isFocusable = true
-        isFocusableInTouchMode = true
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -53,20 +46,6 @@ internal class MapSurfaceView(context: Context, private val renderer: MapRendere
         return handled
     }
 
-    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
-        if (event.action != MotionEvent.ACTION_SCROLL || !event.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)) {
-            return super.onGenericMotionEvent(event)
-        }
-        // Clockwise gives negative values and zooms in, as the crown does on the Apple Watch.
-        val delta = -event.getAxisValue(MotionEvent.AXIS_SCROLL) * ZOOM_PER_ROTARY_UNIT
-        val before = model.zoom
-        model.zoomBy(delta.toDouble())
-        if (floor(model.zoom / TICK_ZOOM) != floor(before / TICK_ZOOM)) {
-            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-        }
-        return true
-    }
-
     override fun surfaceCreated(holder: SurfaceHolder) = Unit
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
@@ -76,11 +55,5 @@ internal class MapSurfaceView(context: Context, private val renderer: MapRendere
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         renderer.setSurface(null, 0, 0)
-    }
-
-    private companion object {
-        // Our choice: about four crown steps per zoom level.
-        const val ZOOM_PER_ROTARY_UNIT = 0.25f
-        const val TICK_ZOOM = 0.5
     }
 }
