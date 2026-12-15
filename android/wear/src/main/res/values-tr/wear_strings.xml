@@ -4,6 +4,7 @@
     <!-- SECTION: Strings -->
     <!-- Button which deletes downloaded country -->
     <string name="delete">Sil</string>
+    <string name="download_maps">Harita İndir</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Kilometre</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
@@ -11,6 +12,7 @@
     <!-- Update maps later button text -->
     <string name="later">Sonra</string>
     <string name="close">Kapat</string>
+    <string name="download">İndir</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Sürdür</string>
     <!-- Settings button in system menu -->
@@ -19,6 +21,7 @@
     <string name="measurement_units">Ölçü birimleri</string>
 
     <!-- SECTION: Other translations -->
+    <string name="prefs_group_network">Ağ</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
     <string name="pref_zoom_title">Haritadaki + ve - düğmeleri</string>
     <!-- Generic «Auto» string -->
@@ -27,6 +30,13 @@
     <string name="pref_map_3d_buildings_title">3B yapılar</string>
     <!-- Menu button -->
     <string name="menu">Menü</string>
+    <string name="downloader_near_me_subtitle">Yakınlarımda</string>
+    <string name="downloader_download_all_button">Tümünü İndir</string>
+    <string name="downloader_downloading">İndiriliyor:</string>
+    <!-- Context menu item for downloader. -->
+    <string name="downloader_download_map">Haritayı indir</string>
+    <!-- Item in context menu. -->
+    <string name="downloader_delete_map">Haritayı Sil</string>
     <string name="save">Kaydet</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Organic Maps sürümü: %s</string>
@@ -36,8 +46,11 @@
     <string name="pref_appearance_light">Açık</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Koyu</string>
+    <!-- Status of failed country in the list -->
+    <string name="downloader_status_failed">Başarısız</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <string name="search_not_found">Tüh, sonuç bulunamadı.</string>
     <string name="p2p_your_location">Konumunuz</string>
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">Tüm Gün (24 saat)</string>
@@ -47,6 +60,7 @@
     <string name="closes_in">%s sonra kapanıyor</string>
     <string name="closed">Kapalı</string>
     <string name="details">Ayrıntılar</string>
+    <string name="downloader_search_field_hint">Harita bul</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">İşletici: %s</string>
     <string name="downloader_no_downloaded_maps_title">Hiç harita indirmediniz</string>
@@ -54,6 +68,7 @@
     <string name="hour">sa</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">dk</string>
+    <string name="mobile_data">Mobil İnternet</string>
     <string name="big_font">Haritadaki yazı tipi boyutunu artır</string>
     <string name="transliteration_title">Latin alfabesine çevir</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
@@ -96,6 +111,10 @@
     <string name="ft">fit</string>
 
     <!-- SECTION: gps strings -->
+    <!-- Apple Watch app: a menu item and a screen title for the maps stored on the watch. -->
+    <string name="watch_maps">Haritalar</string>
+    <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
+    <string name="watch_on_watch">Saatte</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">Arazi</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->

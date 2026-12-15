@@ -4,6 +4,7 @@
     <!-- SECTION: Strings -->
     <!-- Button which deletes downloaded country -->
     <string name="delete">Sil</string>
+    <string name="download_maps">Xəritəni yüklə</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Kilometr</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
@@ -11,6 +12,7 @@
     <!-- Update maps later button text -->
     <string name="later">Daha sonra</string>
     <string name="close">Yaxın</string>
+    <string name="download">Yüklə</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Davam et</string>
     <!-- Settings button in system menu -->
@@ -19,6 +21,7 @@
     <string name="measurement_units">Ölçü vahidləri</string>
 
     <!-- SECTION: Other translations -->
+    <string name="prefs_group_network">Şəbəkə</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
     <string name="pref_zoom_title">+ və - düymələri xəritədə</string>
     <!-- Generic «Auto» string -->
@@ -27,6 +30,13 @@
     <string name="pref_map_3d_buildings_title">3D strukturları</string>
     <!-- Menu button -->
     <string name="menu">Menyu</string>
+    <string name="downloader_near_me_subtitle">Mənə yaxın</string>
+    <string name="downloader_download_all_button">Hamısını Yükləyin</string>
+    <string name="downloader_downloading">Endirilir:</string>
+    <!-- Context menu item for downloader. -->
+    <string name="downloader_download_map">Xəritəni yükləyin</string>
+    <!-- Item in context menu. -->
+    <string name="downloader_delete_map">Xəritəni silin</string>
     <string name="save">Yadda saxla</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Organic Maps versiyası: %s</string>
@@ -36,8 +46,11 @@
     <string name="pref_appearance_light">Parlaq</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Tünd</string>
+    <!-- Status of failed country in the list -->
+    <string name="downloader_status_failed">Uğursuz</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <string name="search_not_found">Üzr istəyirik, heç bir nəticə tapılmadı.</string>
     <string name="p2p_your_location">Məkanınız</string>
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">Bütün gün (24 saat)</string>
@@ -47,6 +60,7 @@
     <string name="closes_in">%s sonra bağlanır</string>
     <string name="closed">Bağlı</string>
     <string name="details">Təfərrüatlar</string>
+    <string name="downloader_search_field_hint">Xəritəni tapın</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Operator: %s</string>
     <string name="downloader_no_downloaded_maps_title">Siz heç bir xəritə endirməmisiniz</string>
@@ -54,6 +68,7 @@
     <string name="hour">saat</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">dəq</string>
+    <string name="mobile_data">Mobil Internet</string>
     <string name="big_font">Xəritədə şrift ölçüsünü artırın</string>
     <string name="transliteration_title">Latın transliterasiyası</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
@@ -96,6 +111,10 @@
     <string name="ft">ft</string>
 
     <!-- SECTION: gps strings -->
+    <!-- Apple Watch app: a menu item and a screen title for the maps stored on the watch. -->
+    <string name="watch_maps">Xəritələr</string>
+    <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
+    <string name="watch_on_watch">Saatda</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">Relyef</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->

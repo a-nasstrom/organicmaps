@@ -4,6 +4,7 @@
     <!-- SECTION: Strings -->
     <!-- Button which deletes downloaded country -->
     <string name="delete">Izbriši</string>
+    <string name="download_maps">Prenesi zemljevide</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Kilometri</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
@@ -11,6 +12,7 @@
     <!-- Update maps later button text -->
     <string name="later">Kasneje</string>
     <string name="close">Zapri</string>
+    <string name="download">Prenesi</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Nadaljuj</string>
     <!-- Settings button in system menu -->
@@ -19,6 +21,7 @@
     <string name="measurement_units">Merske enote</string>
 
     <!-- SECTION: Other translations -->
+    <string name="prefs_group_network">Omrežje</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
     <string name="pref_zoom_title">Gumbi „+“ in „-“ na zemljevidu</string>
     <!-- Generic «Auto» string -->
@@ -27,6 +30,13 @@
     <string name="pref_map_3d_buildings_title">3D zgradbe</string>
     <!-- Menu button -->
     <string name="menu">Meni</string>
+    <string name="downloader_near_me_subtitle">V bližini</string>
+    <string name="downloader_download_all_button">Prenesi vse</string>
+    <string name="downloader_downloading">Prenašanje:</string>
+    <!-- Context menu item for downloader. -->
+    <string name="downloader_download_map">Prenesi zemljevid</string>
+    <!-- Item in context menu. -->
+    <string name="downloader_delete_map">Izbriši zemljevid</string>
     <string name="save">Shrani</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Različica Organic Maps: %s</string>
@@ -36,8 +46,11 @@
     <string name="pref_appearance_light">Svetla</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Temna</string>
+    <!-- Status of failed country in the list -->
+    <string name="downloader_status_failed">Ni uspelo</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <string name="search_not_found">Ups, ni bilo najdenih rezultatov.</string>
     <string name="p2p_your_location">Vaša lokacija</string>
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">Ves dan (24 ur)</string>
@@ -47,6 +60,7 @@
     <string name="closes_in">Zapira se čez %s</string>
     <string name="closed">Zaprto</string>
     <string name="details">Podrobnosti</string>
+    <string name="downloader_search_field_hint">Najdi zemljevid</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Upravljavec: %s</string>
     <string name="downloader_no_downloaded_maps_title">Niste prenesli nobenega zemljevida</string>
@@ -54,6 +68,7 @@
     <string name="hour">h</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">min</string>
+    <string name="mobile_data">Mobilni internet</string>
     <string name="big_font">Povečaj velikost oznak na zemljevidu</string>
     <string name="transliteration_title">Transliteriraj v latinico</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
@@ -96,6 +111,10 @@
     <string name="ft">ft</string>
 
     <!-- SECTION: gps strings -->
+    <!-- Apple Watch app: a menu item and a screen title for the maps stored on the watch. -->
+    <string name="watch_maps">Zemljevidi</string>
+    <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
+    <string name="watch_on_watch">Na uri</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">Teren</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->

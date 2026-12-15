@@ -4,6 +4,7 @@
     <!-- SECTION: Strings -->
     <!-- Button which deletes downloaded country -->
     <string name="delete">हटाना</string>
+    <string name="download_maps">मानचित्र डाउनलोड करें</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">किलोमीटर</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
@@ -11,6 +12,7 @@
     <!-- Update maps later button text -->
     <string name="later">बाद में</string>
     <string name="close">बंद करना</string>
+    <string name="download">डाउन लोड करना</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">जारी रखने के लिए</string>
     <!-- Settings button in system menu -->
@@ -19,6 +21,7 @@
     <string name="measurement_units">नाप की इकाइयां</string>
 
     <!-- SECTION: Other translations -->
+    <string name="prefs_group_network">नेटवर्क</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
     <string name="pref_zoom_title">मानचित्र पर + और - बटन</string>
     <!-- Generic «Auto» string -->
@@ -27,6 +30,13 @@
     <string name="pref_map_3d_buildings_title">3डी इमारतें</string>
     <!-- Menu button -->
     <string name="menu">मेन्यू</string>
+    <string name="downloader_near_me_subtitle">मेरे पास</string>
+    <string name="downloader_download_all_button">सभी डाउनलोड</string>
+    <string name="downloader_downloading">डाउनलोड हो रहा है:</string>
+    <!-- Context menu item for downloader. -->
+    <string name="downloader_download_map">नक्शा डाउनलोड करें</string>
+    <!-- Item in context menu. -->
+    <string name="downloader_delete_map">नक्शा हटाएँ</string>
     <string name="save">सहेजें</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Organic Maps संस्करण: %s</string>
@@ -36,8 +46,11 @@
     <string name="pref_appearance_light">हल्का</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">गहरा</string>
+    <!-- Status of failed country in the list -->
+    <string name="downloader_status_failed">असफल</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <string name="search_not_found">उफ़, कोई परिणाम नहीं मिला.</string>
     <string name="p2p_your_location">आपकी लोकेशन</string>
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">पूरा दिन (24 घंटे)</string>
@@ -47,6 +60,7 @@
     <string name="closes_in">%s में बंद हो जाता है</string>
     <string name="closed">बंद</string>
     <string name="details">विवरण</string>
+    <string name="downloader_search_field_hint">मानचित्र ढूंढें</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">ऑपरेटर: %s</string>
     <string name="downloader_no_downloaded_maps_title">आपने कोई भी नक्शा डाउनलोड नहीं किया है</string>
@@ -54,6 +68,7 @@
     <string name="hour">घंटे</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">मिनट</string>
+    <string name="mobile_data">मोबाइल इंटरनेट</string>
     <string name="big_font">मानचित्र लेबल के लिए आकार बढ़ाएँ</string>
     <string name="transliteration_title">लैटिन में लिप्यंतरण</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
@@ -96,6 +111,10 @@
     <string name="ft">फीट</string>
 
     <!-- SECTION: gps strings -->
+    <!-- Apple Watch app: a menu item and a screen title for the maps stored on the watch. -->
+    <string name="watch_maps">मानचित्र</string>
+    <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
+    <string name="watch_on_watch">वॉच पर</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">भू-भाग</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
