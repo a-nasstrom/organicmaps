@@ -54,66 +54,6 @@ import app.organicmaps.wear.map.SelectedPlace
 import java.util.Calendar
 
 /**
- * The place selected on the map in a card over it, as the phone's place page preview (PlaceCard in the watchOS app):
- * what it is called, its height and how far it is; a tap opens its page, the cross closes it.
- */
-@Composable
-internal fun PlaceCard(state: AppState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val place = state.selection ?: return
-    val facts =
-        listOfNotNull(
-            state.selectionElevation?.let(PlaceTexts::altitude),
-            state.model.distanceTo(place.lat, place.lon)?.let(PlaceTexts::distance),
-        ).joinToString(SEPARATOR)
-    Row(
-        modifier =
-            modifier
-                .background(Color.Black.copy(alpha = CARD_ALPHA), RoundedCornerShape(CARD_CORNER))
-                .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Column(modifier = Modifier.weight(1f).clickable(role = Role.Button, onClick = onOpen)) {
-            // A long name runs along its line, rather than cut.
-            Text(
-                state.selectionTitle,
-                // The watchOS footnote, 13 points: a usual name fits the small watch's card.
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
-                modifier = Modifier.basicMarquee(),
-            )
-            if (facts.isNotEmpty()) {
-                Text(
-                    facts,
-                    style = MaterialTheme.typography.bodyExtraSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        Box(
-            modifier =
-                Modifier
-                    .size(CLOSE_TARGET)
-                    .clickable(role = Role.Button, onClick = state::clearSelection),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_close),
-                contentDescription = stringResource(R.string.close),
-                tint = Color.White,
-                modifier =
-                    Modifier
-                        .background(Color.White.copy(alpha = CLOSE_ALPHA), CircleShape)
-                        .padding(5.dp)
-                        .size(18.dp),
-            )
-        }
-    }
-}
-
-/**
  * A place selected on the map, as the phone's place page without editing (PlaceScreen in the watchOS app). At once:
  * its name, kind, distance, height and whether it is open now, and the heart that saves it; the route buttons come
  * with routes (W3.2). "Details" shows the rest: the week, its phone and other details, its descriptions and its
@@ -382,13 +322,9 @@ private fun start(context: Context, intent: Intent) {
     }
 }
 
-private const val SEPARATOR = " • "
+internal const val SEPARATOR = " • "
 private const val WIKIPEDIA = "Wikipedia"
 private const val COLLAPSED_LINES = 5
-private const val CARD_ALPHA = 0.8f
-private const val CLOSE_ALPHA = 0.15f
-private val CARD_CORNER = 12.dp
-private val CLOSE_TARGET = 40.dp
 private val ACTION_ICON = 28.dp
 private val PROPERTY_ICON = 20.dp
 

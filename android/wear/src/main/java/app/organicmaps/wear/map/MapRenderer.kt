@@ -228,6 +228,14 @@ internal class MapRenderer(private val density: Float, private val language: Str
         }
     }
 
+    /** The map of the catalog covering the point when it is not on the watch, on the main thread. */
+    fun missingMapAt(lat: Double, lon: Double, onResult: (MissingMap?) -> Unit) {
+        handler.post {
+            val missing = if (map != 0L) MissingMap.read(WearMapNative.nativeMissingMapAt(map, lat, lon)) else null
+            main.post { onResult(missing) }
+        }
+    }
+
     private fun readPlace(bytes: ByteArray, radiusPx: Float): MapPlace? {
         val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
         if (buffer.get().toInt() == 0) return null

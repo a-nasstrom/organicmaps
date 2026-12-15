@@ -141,6 +141,10 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeElevation(map: Long, lat: Double, lon: Double): Double
 
+    /** The downloadable map covering the point when it is not on the watch, see WearMap::GetMissingMapAt. */
+    @JvmStatic
+    external fun nativeMissingMapAt(map: Long, lat: Double, lon: Double): ByteArray
+
     /** The point in the phone's place page formats: DMS, decimal degrees, UTM, MGRS. */
     @JvmStatic
     external fun nativeFormatCoordinates(lat: Double, lon: Double): Array<String>

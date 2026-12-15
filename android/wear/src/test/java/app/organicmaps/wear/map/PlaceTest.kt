@@ -62,6 +62,14 @@ class PlaceTest {
     }
 
     @Test
+    fun missingMapReadsTheCoreLayout() {
+        val size = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putDouble(61_865_984.0).array()
+        val bytes = Bytes().byte(1).str("Spain_Catalonia_Lleida").str("Lleida Province").array() + size
+        assertEquals(MissingMap("Spain_Catalonia_Lleida", "Lleida Province", 61_865_984L), MissingMap.read(bytes))
+        assertNull(MissingMap.read(byteArrayOf(0)))
+    }
+
+    @Test
     fun weekRowsWithShifts() {
         // Monday to Friday with a break, Saturday closed, Sunday all day.
         val rows = OpeningHours.readWeek(intArrayOf(2, 6, 0, 2, 540, 780, 840, 1080, 7, 7, 0, 0, 1, 1, 1, 0))

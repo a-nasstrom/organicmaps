@@ -81,6 +81,7 @@ class MapActivity : ComponentActivity() {
                 onLocationAnswer = { allow -> if (allow) askLocation() },
             )
         model.onButtonChanged = state::refresh
+        model.onCameraMoved = state::cameraMoved
         model.applySettings(settings)
 
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
@@ -91,7 +92,13 @@ class MapActivity : ComponentActivity() {
                 prefs.getFloat(KEY_ZOOM, 0f).toDouble(),
             )
         }
-        renderer.start(paths()) { shown -> shown?.let { runOnUiThread { model.showMaps(it) } } }
+        renderer.start(paths()) { shown ->
+            runOnUiThread {
+                state.hasMaps = shown != null
+                shown?.let(model::showMaps)
+                state.cameraMoved()
+            }
+        }
         state.updateMarks()
 
         if (hasLocationAccess()) {
