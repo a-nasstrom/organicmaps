@@ -18,12 +18,14 @@ echo "Building cpu_render_tests" >&2
 "$SCRIPTS/compile_for_watch.sh" watchsimulator arm64 "$CONFIG" "$PRODUCTS" "$PRODUCTS/cpu_render_tests" \
   "$LIBS/testing/testingmain.cpp" "${CORE[@]}" "$LIBS"/cpu_render/cpu_render_tests/*.cpp
 echo "Building wearable_tests" >&2
+# All of libs/wearable and the sources the watch app compiles itself (Watch.xcodeproj); the tests without the GPS simulator tool, which has its own main.
+TESTS=()
+for test in "$LIBS"/wearable/wearable_tests/*.cpp; do
+  [ "$(basename "$test")" = gps_simulator_tool.cpp ] || TESTS+=("$test")
+done
 "$SCRIPTS/compile_for_watch.sh" watchsimulator arm64 "$CONFIG" "$PRODUCTS" "$PRODUCTS/wearable_tests" \
-  "$LIBS/testing/testingmain.cpp" "${CORE[@]}" "$LIBS/wearable/wearable_framework.cpp" \
-  "$LIBS/wearable/user_layer.cpp" "$LIBS/wearable/route_builder.cpp" "$LIBS/wearable/route_follower.cpp" \
-  "$LIBS/wearable/maps_catalog.cpp" "$LIBS/wearable/elevation_profile.cpp" \
-  "$LIBS/map/relation_track.cpp" \
-  "$LIBS"/wearable/wearable_tests/*.cpp
+  "$LIBS/testing/testingmain.cpp" "${CORE[@]}" "$LIBS"/wearable/*.cpp "$LIBS/map/relation_track.cpp" \
+  "$LIBS/descriptions/loader.cpp" "${TESTS[@]}"
 
 xcrun simctl boot "$SIMULATOR" 2>/dev/null || true
 WRITABLE=$(mktemp -d)

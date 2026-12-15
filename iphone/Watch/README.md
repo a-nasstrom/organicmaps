@@ -178,7 +178,17 @@ position can be passed as launch arguments: `-WatchMapLatitude 53.9 -WatchMapLon
 iphone/Watch/scripts/run_core_tests.sh Debug
 ```
 
-builds `cpu_render_tests` and `wearable_tests` for the watch simulator and runs them there. The same
-tests are part of the desktop CMake build.
+builds `cpu_render_tests` and `wearable_tests` for the watch simulator and runs them there, with all of
+`libs/wearable` and the libraries the watch app links (`build_core.sh`, `compile_for_watch.sh`: keep them
+in step with `Watch.xcodeproj` when the core grows). The same tests are part of the desktop CMake build.
+
+## Known
+
+- watchOS 27.3: the first view that takes the Digital Crown makes the system's crown indicator window,
+  whose status bar change lays out a navigation bar inside SwiftUI's update; with the navigation stack
+  already there the app stopped at launch ("setting value during update"). `RootScreen` takes the crown
+  in a first frame without the stack, then the map gets the crown's focus.
+- Crown turns sent to the watchOS 27.3 simulator by automation tools reach no app, not even the app grid;
+  check the crown by hand in the Simulator or on a watch.
 
 See [docs/WEARABLES.md](../../docs/WEARABLES.md).
