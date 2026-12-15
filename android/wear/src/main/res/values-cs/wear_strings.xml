@@ -30,6 +30,8 @@
     <string name="pref_map_3d_buildings_title">3D budovy</string>
     <!-- Menu button -->
     <string name="menu">Nabídka</string>
+    <!-- Update all button text -->
+    <string name="downloader_update_all_button">Aktualizovat vše</string>
     <string name="downloader_near_me_subtitle">Poblíž mě</string>
     <string name="downloader_download_all_button">Stáhnout vše</string>
     <string name="downloader_downloading">Probíhá stahování:</string>
@@ -46,6 +48,8 @@
     <string name="pref_appearance_light">Světlý</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Tmavý</string>
+    <!-- Status of outdated country in the list -->
+    <string name="downloader_status_outdated">Aktualizace</string>
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">Selhalo</string>
 
@@ -60,6 +64,7 @@
     <string name="closes_in">Zavírá za %s</string>
     <string name="closed">Zavřeno</string>
     <string name="details">Podrobnosti</string>
+    <string name="downloader_update_maps">Aktualizujte mapy</string>
     <string name="downloader_search_field_hint">Najít mapu</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Operátor: %s</string>

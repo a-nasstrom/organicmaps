@@ -33,6 +33,8 @@
     <string name="pref_appearance_light">Clara</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Escura</string>
+    <!-- Status of outdated country in the list -->
+    <string name="downloader_status_outdated">Atualização</string>
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">Falha</string>
 

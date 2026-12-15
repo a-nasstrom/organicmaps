@@ -30,6 +30,8 @@
     <string name="pref_map_3d_buildings_title">3D zgradbe</string>
     <!-- Menu button -->
     <string name="menu">Meni</string>
+    <!-- Update all button text -->
+    <string name="downloader_update_all_button">Posodobi vse</string>
     <string name="downloader_near_me_subtitle">V bližini</string>
     <string name="downloader_download_all_button">Prenesi vse</string>
     <string name="downloader_downloading">Prenašanje:</string>
@@ -46,6 +48,8 @@
     <string name="pref_appearance_light">Svetla</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Temna</string>
+    <!-- Status of outdated country in the list -->
+    <string name="downloader_status_outdated">Posodobi</string>
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">Ni uspelo</string>
 
@@ -60,6 +64,7 @@
     <string name="closes_in">Zapira se čez %s</string>
     <string name="closed">Zaprto</string>
     <string name="details">Podrobnosti</string>
+    <string name="downloader_update_maps">Posodobi zemljevide</string>
     <string name="downloader_search_field_hint">Najdi zemljevid</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Upravljavec: %s</string>

@@ -30,6 +30,8 @@
     <string name="pref_map_3d_buildings_title">Adeiladau 3D</string>
     <!-- Menu button -->
     <string name="menu">Dewislen</string>
+    <!-- Update all button text -->
+    <string name="downloader_update_all_button">Diweddaru Popeth</string>
     <string name="downloader_near_me_subtitle">Gerllaw</string>
     <string name="downloader_download_all_button">Lawrlwytho Popeth</string>
     <string name="downloader_downloading">Wrthi\'n lawrlwytho:</string>
@@ -46,6 +48,8 @@
     <string name="pref_appearance_light">Golau</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Tywyll</string>
+    <!-- Status of outdated country in the list -->
+    <string name="downloader_status_outdated">Diweddaru</string>
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">Methodd</string>
 
@@ -60,6 +64,7 @@
     <string name="closes_in">Yn cau mewn %s</string>
     <string name="closed">Ar gau</string>
     <string name="details">Manylion</string>
+    <string name="downloader_update_maps">Diweddaru mapiau</string>
     <string name="downloader_search_field_hint">Chwilio am fap</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Gweithredwr: %s</string>

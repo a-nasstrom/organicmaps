@@ -30,6 +30,8 @@
     <string name="pref_map_3d_buildings_title">3D շենքեր</string>
     <!-- Menu button -->
     <string name="menu">Մենյու</string>
+    <!-- Update all button text -->
+    <string name="downloader_update_all_button">Թարմացնել բոլորը</string>
     <string name="downloader_near_me_subtitle">Իմ մոտակայքում</string>
     <string name="downloader_download_all_button">Ներբեռնել բոլորը</string>
     <string name="downloader_downloading">Ներբեռնվում է՝</string>
@@ -46,6 +48,8 @@
     <string name="pref_appearance_light">Լուսավոր</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Մուգ</string>
+    <!-- Status of outdated country in the list -->
+    <string name="downloader_status_outdated">Թարմացնել</string>
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">Ձախողվեց</string>
 
@@ -60,6 +64,7 @@
     <string name="closes_in">Փակվում է %s</string>
     <string name="closed">Փակ է</string>
     <string name="details">Մանրամասներ</string>
+    <string name="downloader_update_maps">Թարմացնել քարտեզները</string>
     <string name="downloader_search_field_hint">Գտնել քարտեզ</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Օպերատոր՝ %s</string>

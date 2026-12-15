@@ -30,6 +30,8 @@
     <string name="pref_map_3d_buildings_title">3D-gebouwen</string>
     <!-- Menu button -->
     <string name="menu">Menu</string>
+    <!-- Update all button text -->
+    <string name="downloader_update_all_button">Update alles</string>
     <string name="downloader_near_me_subtitle">Bij mij in de buurt</string>
     <string name="downloader_download_all_button">Download alles</string>
     <string name="downloader_downloading">Aan het downloaden:</string>
@@ -46,6 +48,8 @@
     <string name="pref_appearance_light">Licht</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Donker</string>
+    <!-- Status of outdated country in the list -->
+    <string name="downloader_status_outdated">Updaten</string>
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">Mislukt</string>
 
@@ -60,6 +64,7 @@
     <string name="closes_in">Sluit over %s</string>
     <string name="closed">Gesloten</string>
     <string name="details">Details</string>
+    <string name="downloader_update_maps">Update kaarten</string>
     <string name="downloader_search_field_hint">Vind een kaart</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Exploitant: %s</string>

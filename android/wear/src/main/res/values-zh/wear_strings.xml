@@ -30,6 +30,8 @@
     <string name="pref_map_3d_buildings_title">3D 建筑</string>
     <!-- Menu button -->
     <string name="menu">菜单</string>
+    <!-- Update all button text -->
+    <string name="downloader_update_all_button">更新全部</string>
     <string name="downloader_near_me_subtitle">在我附近</string>
     <string name="downloader_download_all_button">下载全部</string>
     <string name="downloader_downloading">正在下载：</string>
@@ -46,6 +48,8 @@
     <string name="pref_appearance_light">浅色</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">深色</string>
+    <!-- Status of outdated country in the list -->
+    <string name="downloader_status_outdated">更新</string>
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">失败</string>
 
@@ -60,6 +64,7 @@
     <string name="closes_in">将于 %s 后不营业</string>
     <string name="closed">已停止营业</string>
     <string name="details">详细信息</string>
+    <string name="downloader_update_maps">更新地图</string>
     <string name="downloader_search_field_hint">搜索地图</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">运营方: %s</string>

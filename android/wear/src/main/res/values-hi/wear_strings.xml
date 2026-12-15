@@ -30,6 +30,8 @@
     <string name="pref_map_3d_buildings_title">3डी इमारतें</string>
     <!-- Menu button -->
     <string name="menu">मेन्यू</string>
+    <!-- Update all button text -->
+    <string name="downloader_update_all_button">सभी अपडेट करें</string>
     <string name="downloader_near_me_subtitle">मेरे पास</string>
     <string name="downloader_download_all_button">सभी डाउनलोड</string>
     <string name="downloader_downloading">डाउनलोड हो रहा है:</string>
@@ -46,6 +48,8 @@
     <string name="pref_appearance_light">हल्का</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">गहरा</string>
+    <!-- Status of outdated country in the list -->
+    <string name="downloader_status_outdated">अपडेट</string>
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">असफल</string>
 
@@ -60,6 +64,7 @@
     <string name="closes_in">%s में बंद हो जाता है</string>
     <string name="closed">बंद</string>
     <string name="details">विवरण</string>
+    <string name="downloader_update_maps">नक्शे अपडेट करें</string>
     <string name="downloader_search_field_hint">मानचित्र ढूंढें</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">ऑपरेटर: %s</string>

@@ -30,6 +30,8 @@
     <string name="pref_map_3d_buildings_title">3D-Gebäude</string>
     <!-- Menu button -->
     <string name="menu">Menü</string>
+    <!-- Update all button text -->
+    <string name="downloader_update_all_button">Alle aktualisieren</string>
     <string name="downloader_near_me_subtitle">In meiner Nähe</string>
     <string name="downloader_download_all_button">Alle herunterladen</string>
     <string name="downloader_downloading">Wird heruntergeladen:</string>
@@ -46,6 +48,8 @@
     <string name="pref_appearance_light">Hell</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Dunkel</string>
+    <!-- Status of outdated country in the list -->
+    <string name="downloader_status_outdated">Aktualisieren</string>
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">Fehlgeschlagen</string>
 
@@ -60,6 +64,7 @@
     <string name="closes_in">Schließt in %s</string>
     <string name="closed">Geschlossen</string>
     <string name="details">Einzelheiten</string>
+    <string name="downloader_update_maps">Karten aktualisieren</string>
     <string name="downloader_search_field_hint">Karte finden</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Betreiber: %s</string>
