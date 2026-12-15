@@ -1,0 +1,67 @@
+#pragma once
+
+#include "wearable/wearable_framework.hpp"
+
+#include "cpu_render/display_list.hpp"
+#include "cpu_render/overlay_placer.hpp"
+
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace wear
+{
+// What a frame shows: the screen in pixels, its center and zoom, the direction at its top.
+struct View
+{
+  double m_lat = 0;
+  double m_lon = 0;
+  double m_zoom = 15;
+  uint32_t m_widthPx = 0;
+  uint32_t m_heightPx = 0;
+  double m_headingDegrees = 0;
+};
+
+// The watch map of the Wear OS app over wearable::WearableFramework, as MWMWatchMap is on watchOS: the core
+// gives tiles as display lists and places the labels of a frame; the app rasterizes them with Canvas. Data
+// goes to Kotlin as little-endian byte buffers (see WearMapNative.kt). Not thread safe: one render thread.
+class WearMap
+{
+public:
+  explicit WearMap(float visualScale, std::string const & language);
+
+  size_t RegisterMaps(std::string const & dir);
+  // Bounds of the registered country maps as minLat, minLon, maxLat, maxLon; empty when there are none.
+  std::vector<double> GetCountryMapsBounds() const;
+  uint32_t GetTileSizePx() const { return m_framework.GetTileSizePx(); }
+  std::string GetSymbolsPng() const;
+
+  // The tile space and the tiles of a frame: anchor x, y, heading in radians, square width, height, then
+  // x, y, zoom, minX, minY, maxX, maxY of every tile.
+  std::vector<float> GetVisibleTiles(View const & view) const;
+  // A tile's geometry, see WriteDisplayList.
+  std::vector<uint8_t> RenderTile(int x, int y, int zoom);
+  // Icons and labels of the frame. While the map only moves, the last ones move with it for a short time
+  // before they are placed again, as on watchOS. The first byte tells whether they were moved.
+  std::vector<uint8_t> PlaceOverlays(View const & view, cpu_render::TextMeasurer const & measurer);
+
+  // Text sizes measured by the app, kept between frames.
+  std::map<std::pair<std::string, float>, m2::PointF> & GetTextSizes() { return m_textSizes; }
+
+private:
+  wearable::Viewport MakeViewport(View const & view) const;
+
+  wearable::WearableFramework m_framework;
+  std::map<std::pair<std::string, float>, m2::PointF> m_textSizes;
+
+  cpu_render::PlacedOverlays m_placed;
+  wearable::Viewport m_placedViewport;
+  double m_placedTime = 0;
+  bool m_needsPlacement = true;
+  // The labels were moved with the map instead of placed for it: place them when it stops.
+  bool m_hasMovedLabels = false;
+};
+}  // namespace wear

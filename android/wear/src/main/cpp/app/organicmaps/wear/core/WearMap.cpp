@@ -1,0 +1,255 @@
+#include "app/organicmaps/wear/core/WearMap.hpp"
+
+#include "indexer/map_style_reader.hpp"
+
+#include "coding/reader.hpp"
+
+#include "geometry/mercator.hpp"
+
+#include "base/logging.hpp"
+#include "base/timer.hpp"
+
+#include <cmath>
+#include <cstring>
+#include <variant>
+
+namespace wear
+{
+namespace
+{
+// Labels are placed again at most this often while the map moves; between, the placed ones move with it,
+// as on watchOS (MWMWatchMap.mm).
+double constexpr kLabelsIntervalSeconds = 0.15;
+
+class Writer
+{
+public:
+  void U8(uint8_t v) { m_bytes.push_back(v); }
+  void I32(int32_t v) { Raw(&v, sizeof(v)); }
+  void U32(uint32_t v) { Raw(&v, sizeof(v)); }
+  void F32(float v) { Raw(&v, sizeof(v)); }
+  void Str(std::string const & s)
+  {
+    I32(static_cast<int32_t>(s.size()));
+    Raw(s.data(), s.size());
+  }
+  void Points(std::vector<m2::PointF> const & points)
+  {
+    I32(static_cast<int32_t>(points.size()));
+    for (auto const & p : points)
+    {
+      F32(p.x);
+      F32(p.y);
+    }
+  }
+  void Line(cpu_render::LineStyle const & style)
+  {
+    U32(style.m_color);
+    F32(style.m_width);
+    U8(static_cast<uint8_t>(style.m_cap));
+    U8(static_cast<uint8_t>(style.m_join));
+    I32(static_cast<int32_t>(style.m_dashes.size()));
+    for (float const d : style.m_dashes)
+      F32(d);
+  }
+  void Rect(m2::RectF const & r)
+  {
+    F32(r.minX());
+    F32(r.minY());
+    F32(r.maxX());
+    F32(r.maxY());
+  }
+  std::vector<uint8_t> && Take() { return std::move(m_bytes); }
+
+private:
+  // Android's ABIs are all little-endian, as the Kotlin reader expects.
+  void Raw(void const * p, size_t size)
+  {
+    auto const * b = static_cast<uint8_t const *>(p);
+    m_bytes.insert(m_bytes.end(), b, b + size);
+  }
+
+  std::vector<uint8_t> m_bytes;
+};
+
+// Background color, tile size, then the primitives in draw order: 0 area (fill, triangles, outline segments
+// and their style when there are any), 1 line (style, points), 2 shade (width, height, premultiplied RGBA).
+std::vector<uint8_t> WriteDisplayList(cpu_render::DisplayList const & list)
+{
+  Writer w;
+  w.U32(list.m_backgroundColor);
+  w.U32(list.m_tileSizePx);
+  w.I32(static_cast<int32_t>(list.m_geometry.size()));
+  for (auto const & primitive : list.m_geometry)
+  {
+    if (auto const * area = std::get_if<cpu_render::AreaPrimitive>(&primitive))
+    {
+      w.U8(0);
+      w.U32(area->m_fillColor);
+      w.Points(area->m_triangles);
+      w.Points(area->m_outlineSegments);
+      if (!area->m_outlineSegments.empty())
+        w.Line(area->m_outline);
+    }
+    else if (auto const * line = std::get_if<cpu_render::LinePrimitive>(&primitive))
+    {
+      w.U8(1);
+      w.Line(line->m_style);
+      w.Points(line->m_points);
+    }
+    else
+    {
+      auto const & shade = std::get<cpu_render::ShadePrimitive>(primitive);
+      w.U8(2);
+      w.U32(shade.m_width);
+      w.U32(shade.m_height);
+      w.I32(static_cast<int32_t>(shade.m_rgba.size()));
+      for (uint8_t const b : shade.m_rgba)
+        w.U8(b);
+    }
+  }
+  return w.Take();
+}
+
+bool SameScale(wearable::Viewport const & a, wearable::Viewport const & b)
+{
+  return a.m_zoom == b.m_zoom && a.m_widthPx == b.m_widthPx && a.m_heightPx == b.m_heightPx &&
+         a.m_heading == b.m_heading && a.m_centerOffsetPx == b.m_centerOffsetPx;
+}
+
+void Shift(cpu_render::PlacedOverlays & placed, m2::PointF const & d)
+{
+  for (auto & symbol : placed.m_symbols)
+    symbol.m_rect.Offset(d);
+  for (auto & text : placed.m_texts)
+    text.m_center += d;
+  for (auto & target : placed.m_targets)
+  {
+    target.m_rect.Offset(d);
+    target.m_anchor += d;
+  }
+}
+}  // namespace
+
+WearMap::WearMap(float visualScale, std::string const & language)
+  : m_framework([&]
+{
+  wearable::WearableFramework::Params params;
+  params.m_visualScale = visualScale;
+  params.m_lang = language;
+  return params;
+}())
+{}
+
+size_t WearMap::RegisterMaps(std::string const & dir)
+{
+  size_t const count = m_framework.RegisterMaps(dir);
+  LOG(LINFO, ("Registered", count, "maps in", dir));
+  m_needsPlacement = true;
+  return count;
+}
+
+std::vector<double> WearMap::GetCountryMapsBounds() const
+{
+  m2::RectD const rect = m_framework.GetCountryMapsBounds();
+  if (rect.IsEmptyInterior())
+    return {};
+  ms::LatLon const sw = mercator::ToLatLon(rect.LeftBottom());
+  ms::LatLon const ne = mercator::ToLatLon(rect.RightTop());
+  return {sw.m_lat, sw.m_lon, ne.m_lat, ne.m_lon};
+}
+
+std::string WearMap::GetSymbolsPng() const
+{
+  std::string png;
+  ReaderPtr<Reader>(GetStyleReader().GetResourceReader("symbols.png", "xhdpi")).ReadAsString(png);
+  return png;
+}
+
+wearable::Viewport WearMap::MakeViewport(View const & view) const
+{
+  wearable::Viewport viewport{mercator::FromLatLon(view.m_lat, view.m_lon),
+                              wearable::WearableFramework::ClampZoom(view.m_zoom), view.m_widthPx, view.m_heightPx};
+  viewport.m_heading = view.m_headingDegrees * M_PI / 180;
+  return viewport;
+}
+
+std::vector<float> WearMap::GetVisibleTiles(View const & view) const
+{
+  wearable::Viewport const viewport = MakeViewport(view);
+  wearable::TileSpace const space = wearable::WearableFramework::GetTileSpace(viewport);
+  auto const tiles = m_framework.GetVisibleTiles(viewport);
+  std::vector<float> out = {space.m_anchor.x, space.m_anchor.y, static_cast<float>(space.m_heading),
+                            static_cast<float>(space.m_viewport.m_widthPx),
+                            static_cast<float>(space.m_viewport.m_heightPx)};
+  out.reserve(out.size() + tiles.size() * 7);
+  for (auto const & tile : tiles)
+  {
+    auto const & r = tile.m_screenRect;
+    out.insert(out.end(), {static_cast<float>(tile.m_key.m_x), static_cast<float>(tile.m_key.m_y),
+                           static_cast<float>(tile.m_key.m_zoom), r.minX(), r.minY(), r.maxX(), r.maxY()});
+  }
+  return out;
+}
+
+std::vector<uint8_t> WearMap::RenderTile(int x, int y, int zoom)
+{
+  base::Timer timer;
+  cpu_render::DisplayList const list = m_framework.RenderTile({x, y, zoom});
+  LOG(LDEBUG, ("Tile", x, y, zoom, timer.ElapsedSeconds() * 1000, "ms,", list.m_geometry.size(), "primitives"));
+  m_needsPlacement = true;
+  return WriteDisplayList(list);
+}
+
+// Moved flag, then the icons (name, rect in the atlas, rect on the screen) and the labels (text, font size,
+// color, halo color, center, angle).
+std::vector<uint8_t> WearMap::PlaceOverlays(View const & view, cpu_render::TextMeasurer const & measurer)
+{
+  wearable::Viewport const viewport = MakeViewport(view);
+  double const now = base::Timer::LocalTime();
+  bool const sameScale = !m_needsPlacement && SameScale(viewport, m_placedViewport);
+  if (sameScale && viewport.m_center == m_placedViewport.m_center && !m_hasMovedLabels)
+  {
+    // The same frame: the labels stay.
+  }
+  else if (sameScale && now - m_placedTime < kLabelsIntervalSeconds)
+  {
+    m2::PointF const from = m_framework.ToScreen(m_placedViewport, m_placedViewport.m_center);
+    m2::PointF const to = m_framework.ToScreen(viewport, m_placedViewport.m_center);
+    Shift(m_placed, to - from);
+    m_hasMovedLabels = true;
+  }
+  else
+  {
+    auto const tiles = m_framework.GetVisibleTiles(viewport);
+    m_placed = m_framework.PlaceOverlays(viewport, tiles, measurer);
+    m_placedTime = now;
+    m_needsPlacement = false;
+    m_hasMovedLabels = false;
+  }
+  m_placedViewport = viewport;
+
+  Writer w;
+  w.U8(m_hasMovedLabels ? 1 : 0);
+  auto const & atlas = m_framework.GetSymbolAtlas();
+  w.I32(static_cast<int32_t>(m_placed.m_symbols.size()));
+  for (auto const & symbol : m_placed.m_symbols)
+  {
+    auto const * rect = atlas.Find(symbol.m_name);
+    w.Rect(rect ? *rect : m2::RectF());
+    w.Rect(symbol.m_rect);
+  }
+  w.I32(static_cast<int32_t>(m_placed.m_texts.size()));
+  for (auto const & text : m_placed.m_texts)
+  {
+    w.Str(text.m_text);
+    w.F32(text.m_style.m_fontSize);
+    w.U32(text.m_style.m_color);
+    w.U32(text.m_style.m_haloColor);
+    w.F32(text.m_center.x);
+    w.F32(text.m_center.y);
+    w.F32(text.m_angle);
+  }
+  return w.Take();
+}
+}  // namespace wear
