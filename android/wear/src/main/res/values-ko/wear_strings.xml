@@ -79,6 +79,7 @@
     <string name="auto">자동</string>
     <!-- Settings «Map» category: «3D buildings» title -->
     <string name="pref_map_3d_buildings_title">주변 건물 3D</string>
+    <string name="pref_map_auto_zoom">자동 줌</string>
     <!-- Menu button -->
     <string name="menu">메뉴</string>
     <!-- Update all button text -->
@@ -117,6 +118,7 @@
     <string name="history">내역</string>
     <string name="search_not_found">죄송합니다. 아무것도 찾지 못했습니다.</string>
     <string name="p2p_your_location">위치</string>
+    <string name="p2p_start">시작</string>
     <string name="p2p_from_here">출발지</string>
     <string name="p2p_to_here">목적지</string>
     <!-- Text for allday switch. -->
@@ -137,6 +139,7 @@
     <string name="hour">h</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">분</string>
+    <string name="navigation_stop_button">중지</string>
     <string name="mobile_data">모바일 인터넷</string>
     <string name="big_font">지도에서 글꼴 크기 늘리기</string>
     <string name="transliteration_title">라틴어로 음역</string>
@@ -168,6 +171,7 @@
     <string name="yes_available">네</string>
     <!-- E.g. "WiFi:No" -->
     <string name="no_available">아니오</string>
+    <string name="trip_finished">도착했습니다!</string>
     <string name="ok">확인</string>
     <!-- Place Page opening hours text -->
     <string name="closed_now">지금 닫힘</string>
@@ -210,18 +214,30 @@
     <string name="watch_on_watch">Watch에 저장됨</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">지형</string>
+    <!-- Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. -->
+    <string name="watch_turn_haptics">회전 전 진동</string>
     <!-- Apple Watch app, routing options for walking and cycling: a soft preference for flatter ways, taken even when a little longer; climbs are not avoided. -->
     <string name="watch_prefer_flat">평탄한 길 선호</string>
     <!-- Apple Watch app, routing options for walking and cycling: a soft preference for paved ways, taken even when a little longer; unpaved ways are not avoided. -->
     <string name="watch_prefer_paved">포장도로 선호</string>
     <!-- Apple Watch app: shown while a route is being planned on the watch. -->
     <string name="watch_route_calculating">경로 계획 중…</string>
+    <!-- Apple Watch app: shown while navigating, when a new route is being planned after the user left the route. -->
+    <string name="watch_rerouting">경로 재탐색 중…</string>
+    <!-- Apple Watch app: shown while navigating instead of the next turn when the user is off the route, followed by the distance to it. -->
+    <string name="watch_off_route">경로 이탈</string>
+    <!-- Apple Watch app: shown while navigating instead of the next turn when the user goes along the route the wrong way. -->
+    <string name="watch_turn_around">돌아가세요</string>
+    <!-- Apple Watch app: shown for a few seconds while navigating, instead of the next turn, when the user reaches a stop of the route; the guidance goes on to the next point. -->
+    <string name="watch_stop_reached">경유지 도착</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
     <string name="watch_compass">나침반</string>
     <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
     <string name="watch_compass_hint">끔: 이동 중에만 화살표가 회전, 배터리 절약</string>
     <!-- Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. -->
     <string name="watch_to_start">출발점까지</string>
+    <!-- Apple Watch app: shown for a few seconds while navigating when the user reaches the route's start after the approach to it. -->
+    <string name="watch_route_start">경로 시작</string>
     <!-- Apple Watch app: the title of the screen listing the maps a route needs that are not on the watch. -->
     <string name="watch_maps_needed">필요한 지도</string>
     <!-- Apple Watch app: under the list of maps a route needs: the route is built by itself once they are downloaded to the watch. -->
@@ -232,12 +248,24 @@
     <string name="watch_location_access_title">내 위치</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
     <string name="watch_location_access_text">지도 위 내 위치, 그곳에서의 경로와 내비게이션에 사용되며 워치에만 남습니다. 다음에 워치가 묻습니다: 앱을 사용하는 동안 허용하세요.</string>
+    <!-- Apple Watch app: a workout metric while navigating: the distance left to the finish. -->
+    <string name="watch_distance_left">남은 거리</string>
+    <!-- Apple Watch app: a workout metric while navigating: the time left to the finish. -->
+    <string name="watch_time_left">남은 시간</string>
+    <!-- Apple Watch app: a workout metric while navigating: the time of day of the arrival at the finish. -->
+    <string name="watch_arrival">도착</string>
+    <!-- Apple Watch app: the workout field of the time left until the sunset where the user is. -->
+    <string name="watch_time_to_sunset">일몰까지</string>
     <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. -->
     <string name="watch_arrival_after_sunset">일몰 후 도착</string>
     <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after dark, after the end of civil dusk. Followed by the sunset time. -->
     <string name="watch_arrival_after_dark">어두워진 후 도착</string>
     <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
     <string name="watch_sunset">일몰</string>
+    <!-- Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. -->
+    <string name="watch_stop_navigation_question">내비게이션을 중지할까요?</string>
+    <!-- Apple Watch app settings: ask before a navigation stops, as the Workout app's End Workout Confirmation. -->
+    <string name="watch_stop_confirmation">중지 확인</string>
     <!-- Apple Watch app: the title of the shares of the kinds of ways (roads, streets, tracks, paths) of a planned route. -->
     <string name="watch_road_types">길 종류</string>
     <!-- Apple Watch app: a surface of a planned route: smooth paved (asphalt, concrete, paving stones). -->

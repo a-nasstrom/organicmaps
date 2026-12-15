@@ -40,6 +40,7 @@
     <string name="auto">Automotivo</string>
     <!-- Settings «Map» category: «3D buildings» title -->
     <string name="pref_map_3d_buildings_title">Prédios em 3D</string>
+    <string name="pref_map_auto_zoom">Zoom automático</string>
     <string name="downloader_download_all_button">Baixar tudo</string>
     <string name="downloader_downloading">Baixando:</string>
     <!-- Context menu item for downloader. -->
@@ -70,6 +71,7 @@
     <string name="history">História</string>
     <string name="search_not_found">Sinto muito, nenhum resultado foi encontrado.</string>
     <string name="p2p_your_location">Sua localização</string>
+    <string name="p2p_start">Início</string>
     <string name="p2p_from_here">Rota de</string>
     <string name="p2p_to_here">Para</string>
     <!-- Text for allday switch. -->
@@ -77,6 +79,7 @@
     <string name="twentyfour_seven">24/7</string>
     <string name="downloader_search_field_hint">Localizar mapa</string>
     <string name="downloader_no_downloaded_maps_title">Você não fez o download de nenhum mapa</string>
+    <string name="navigation_stop_button">Pare</string>
     <string name="mobile_data">Internet móvel</string>
     <string name="big_font">Aumentar o tamanho dos rótulos dos mapas</string>
     <string name="transliteration_title">Transliterar para alfabeto latino</string>
@@ -101,6 +104,7 @@
     <!-- Routing option to avoid stairs on walking and cycling routes -->
     <string name="avoid_steps">Evitar escadas</string>
     <string name="avoid_motorways">Evitar rodovias</string>
+    <string name="trip_finished">Você chegou!</string>
     <string name="ok">Tudo bem</string>
     <string name="opens_tomorrow_at">Abre amanhã em %s</string>
     <string name="opens_dayoftheweek_at">Abre %1$s em %2$s</string>
@@ -129,18 +133,30 @@
     <string name="watch_on_watch">No relógio</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">Relevo</string>
+    <!-- Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. -->
+    <string name="watch_turn_haptics">Toques antes das curvas</string>
     <!-- Apple Watch app, routing options for walking and cycling: a soft preference for flatter ways, taken even when a little longer; climbs are not avoided. -->
     <string name="watch_prefer_flat">Preferir caminhos planos</string>
     <!-- Apple Watch app, routing options for walking and cycling: a soft preference for paved ways, taken even when a little longer; unpaved ways are not avoided. -->
     <string name="watch_prefer_paved">Preferir caminhos pavimentados</string>
     <!-- Apple Watch app: shown while a route is being planned on the watch. -->
     <string name="watch_route_calculating">Planejando a rota…</string>
+    <!-- Apple Watch app: shown while navigating, when a new route is being planned after the user left the route. -->
+    <string name="watch_rerouting">Recalculando a rota…</string>
+    <!-- Apple Watch app: shown while navigating instead of the next turn when the user is off the route, followed by the distance to it. -->
+    <string name="watch_off_route">Fora da rota</string>
+    <!-- Apple Watch app: shown while navigating instead of the next turn when the user goes along the route the wrong way. -->
+    <string name="watch_turn_around">Dê meia-volta</string>
+    <!-- Apple Watch app: shown for a few seconds while navigating, instead of the next turn, when the user reaches a stop of the route; the guidance goes on to the next point. -->
+    <string name="watch_stop_reached">Parada alcançada</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
     <string name="watch_compass">Bússola</string>
     <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
     <string name="watch_compass_hint">Desligada: a seta só gira em movimento, economiza bateria</string>
     <!-- Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. -->
     <string name="watch_to_start">Até o início</string>
+    <!-- Apple Watch app: shown for a few seconds while navigating when the user reaches the route's start after the approach to it. -->
+    <string name="watch_route_start">Início da rota</string>
     <!-- Apple Watch app: the title of the screen listing the maps a route needs that are not on the watch. -->
     <string name="watch_maps_needed">Mapas necessários</string>
     <!-- Apple Watch app: under the list of maps a route needs: the route is built by itself once they are downloaded to the watch. -->
@@ -151,12 +167,24 @@
     <string name="watch_location_access_title">Sua localização</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
     <string name="watch_location_access_text">Para o seu lugar no mapa, rotas a partir dele e navegação; fica no relógio. Depois o relógio pergunta: permita durante o uso do app.</string>
+    <!-- Apple Watch app: a workout metric while navigating: the distance left to the finish. -->
+    <string name="watch_distance_left">Distância restante</string>
+    <!-- Apple Watch app: a workout metric while navigating: the time left to the finish. -->
+    <string name="watch_time_left">Tempo restante</string>
+    <!-- Apple Watch app: a workout metric while navigating: the time of day of the arrival at the finish. -->
+    <string name="watch_arrival">Chegada</string>
+    <!-- Apple Watch app: the workout field of the time left until the sunset where the user is. -->
+    <string name="watch_time_to_sunset">Até o pôr do sol</string>
     <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. -->
     <string name="watch_arrival_after_sunset">Chegada após o pôr do sol</string>
     <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after dark, after the end of civil dusk. Followed by the sunset time. -->
     <string name="watch_arrival_after_dark">Chegada já de noite</string>
     <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
     <string name="watch_sunset">pôr do sol</string>
+    <!-- Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. -->
+    <string name="watch_stop_navigation_question">Parar a navegação?</string>
+    <!-- Apple Watch app settings: ask before a navigation stops, as the Workout app's End Workout Confirmation. -->
+    <string name="watch_stop_confirmation">Confirmar antes de parar</string>
     <!-- Apple Watch app: the title of the shares of the kinds of ways (roads, streets, tracks, paths) of a planned route. -->
     <string name="watch_road_types">Tipos de via</string>
     <!-- Apple Watch app: a surface of a planned route: smooth paved (asphalt, concrete, paving stones). -->
