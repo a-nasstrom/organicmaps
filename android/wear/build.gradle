@@ -15,7 +15,8 @@ android {
         // the same base Organic Maps version code for Google Play multi-form-factor uploads.
         versionCode rootProject.ext.versionCode * 10 + 1
         versionName rootProject.ext.versionName
-        minSdk 26
+        // Wear OS 3 (API 30) is the oldest on Play; the map's frames are RenderNodes (API 29).
+        minSdk 30
 
         // The watch's own core: libs/wearable without drape (docs/WEARABLES_WEAROS.md).
         externalNativeBuild {
@@ -77,6 +78,8 @@ dependencies {
     implementation project(':libs:wear-protocol')
     implementation project(':libs:wear-protocol-gms')
     implementation libs.google.gms.wearable
+    implementation libs.google.gms.location
+    implementation libs.androidx.wear
 
     testImplementation libs.androidx.junit
     testImplementation libs.mockito.core
