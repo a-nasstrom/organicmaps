@@ -426,8 +426,12 @@ watchOS: `MapModel.tapPositionButton`, `isHeadingUp`, `isNorthUpNavigating`, `us
 `beamMaxHalfWidth`; `MapScreen.locationButton`, `CompassNeedle`, `MyPositionMark`, `CompassBeam`;
 `SettingsScreen` ("watch_compass").
 
-Wear OS: the same states; the rotary input and the sensor manager's rotation vector for the heading (its
-estimated accuracy for the beam's width).
+Wear OS: done, the same states and rules: `android/wear/.../map/MapModel.kt` (`tapPositionButton`,
+`isHeadingUp`, `updateMapHeading`, `bearing`, `movingCourse`, `positionMark`), `PositionButton.kt` (the needle, the
+location arrow with the compass off), `PositionPainter.kt` (the dot, the arrow, the beam). The heading from the
+sensor manager's rotation vector, turned to the true north by `GeomagneticField`; its estimated accuracy (the
+vector's fifth value) for the beam's width. The Compass setting comes with the settings screen. Checked on the
+three emulator sizes with the emulator's magnetic field turned (`adb emu sensor set magnetic-field`).
 
 Tests: none in the core; regression checks.
 
@@ -487,9 +491,11 @@ watchOS: `MapLayer` (the frame with its `MapCamera`, its `Placement`, the `Posit
 `smoothingMaxJumpMeters`), `MapScreen` (`MapLayerView`, `MyPositionMark`, `PositionArrow`). Taps select from the
 labels of the last frame, the point taken to its pixels.
 
-Wear OS: the same: the frame of the CPU renderer as a bitmap bigger than the screen, moved by a matrix on a
-hardware-accelerated `Canvas` (or a `graphicsLayer` in Compose) at each Choreographer frame, only while
-interactive; the position as a view of its own.
+Wear OS: done, the same rules and constants: the frame of the CPU renderer, 48 dp bigger on each side, is recorded
+into a `RenderNode` (no bitmap: the replay stays sharp) and replayed on the surface's hardware canvas, moved, turned
+and scaled to the camera, at each Choreographer frame only while anything moves; the position is drawn over it on
+the same canvas (`MapRenderer.kt`: `isComposeDue`, `frameCoversScreen`, `drawScene`; `MapModel.kt`: `moveShown`,
+`stepShown`, `showMyPosition`, `Returning`). Evicted tiles are not recycled while a recorded frame may draw them.
 
 Tests: none in the core; regression checks.
 
@@ -1083,5 +1089,16 @@ xcrun simctl location <device> start --speed=1.4 --interval=1 ${=P}
 ```
 
 (`--detour FROM,LENGTH,OFFSET` adds a detour; dropouts do not apply: simctl moves between the points).
+
+On the Wear OS emulators, `android/wear/scripts/simulate_walk.sh` walks the same points through the test GPS
+provider, with the app opened on the platform's GPS (debug builds, `--ez platformGps true`):
+
+```
+P=$(build/wearable_gps_simulator --noise 15 --seed 3 --step 20 42.5063,1.5218 42.5068,1.5250)
+android/wear/scripts/simulate_walk.sh emulator-5556 1.4 ${=P}
+```
+
+The emulators' own `geo fix` gives every position a course of 0 and `geo nmea` gives none; the test provider's
+positions come without a course, so the app takes it from the last positions.
 
 History: ceba0be.

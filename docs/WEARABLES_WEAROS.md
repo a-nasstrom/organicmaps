@@ -204,8 +204,8 @@ branch `wearables-wearos-<topic>` merged into the stable branch when done.
   that pans and zooms with the crown. Measure on real watches, `armeabi-v7a` (a Galaxy Watch with
   Exynos and a Pixel Watch with Snapdragon if possible; the bench first, then the app): tile times,
   frame times, memory, battery per hour. Without a real watch only the 64-bit build is checked.
-  - Done (December 2026, see "The map on the watch" below): the bridge and the map screen. Left: the
-    position, measurements on real watches and in a release build.
+  - Done (December 2026, see "The map on the watch" below): the bridge, the map screen, the position with
+    the compass and the smooth movement. Left: measurements on real watches and in a release build.
 - **W2. Maps on the watch.** The `maps_catalog` download over Wi-Fi with WorkManager, hash check,
   the countries list and search, WorldCoasts with the first map, updates, deletion.
 - **W3. Routes and guidance on the watch.** `route_builder` and `route_follower` with the watch's
@@ -219,6 +219,38 @@ branch `wearables-wearos-<topic>` merged into the stable branch when done.
 - **W7. The rest of the Apple Watch features** in the order of [WEARABLES_PLAN.md](WEARABLES_PLAN.md),
   each by its spec in [WEARABLES_FEATURES.md](WEARABLES_FEATURES.md).
 
+## Parity with the Apple Watch app
+
+Everything the watchOS app does (the roadmap in [WEARABLES.md](WEARABLES.md), the plan's progress in
+[WEARABLES_PLAN.md](WEARABLES_PLAN.md), the specs in [WEARABLES_FEATURES.md](WEARABLES_FEATURES.md)), with the
+Wear OS step that brings it, in that order. Each is done when it behaves as its spec says and passes its
+regression checks on the three emulator sizes.
+
+| Step | Apple Watch feature | Wear OS |
+|---|---|---|
+| W1 | The map: tiles, labels, icons, pan, crown zoom, double tap, coarser tiles until new ones | done |
+| W1 | The position: dot and arrow, the map following it, back to the position | done |
+| W1 | [Compass button and map orientation](WEARABLES_FEATURES.md#compass-button-and-map-orientation), the compass's beam | done; the Compass setting with the settings |
+| W1 | [Smooth movement](WEARABLES_FEATURES.md#smooth-movement): gliding position and turns, frames moved between composed ones | done |
+| W1 | GPS and compass by the core's power plan (`power_policy`), the note before the location access, no map with the wrist down | done; the rest detector with W3 |
+| W1 | Styles: default and outdoors, light, dark, by the sun; hiking and cycling trails; terrain; subway | |
+| W1 | Settings of the map: 3D buildings, large font, transliteration, units, zoom buttons, bookmark names, auto zoom, compass, GPS mode | |
+| W1 | A place by a tap or a long tap, its page, a route there, sharing; [map marks](WEARABLES_FEATURES.md#map-marks) | |
+| W2 | Maps downloaded by the watch: catalog, search in 42 languages, WorldCoasts with the first, updates, deletion; terrain blocks; the edge of the maps at every zoom | |
+| W2 | The maps a route needs, Download All, the route built when they arrive | |
+| W3 | Routes on the watch (walk, ride, drive), routes through stops, roads to avoid; search of places | |
+| W3 | [Turn notices](WEARABLES_FEATURES.md#turn-notices), ["Then"](WEARABLES_FEATURES.md#then-turn), taps on the wrist, [route chevrons](WEARABLES_FEATURES.md#route-chevrons) | |
+| W3 | [Position on the route](WEARABLES_FEATURES.md#position-on-the-route), [wrong way](WEARABLES_FEATURES.md#wrong-way), [off the route](WEARABLES_FEATURES.md#off-the-route), [rerouting](WEARABLES_FEATURES.md#rerouting) | |
+| W3 | [Arrival, stops and loops](WEARABLES_FEATURES.md#arrival-stops-and-loops), [stops while navigating](WEARABLES_FEATURES.md#stops-while-navigating), [approach to the start](WEARABLES_FEATURES.md#approach-to-the-start) | |
+| W3 | [Tracks and trails](WEARABLES_FEATURES.md#tracks-and-trails), [back to start](WEARABLES_FEATURES.md#back-to-start), [round trip variants](WEARABLES_FEATURES.md#round-trip-variants) | |
+| W3 | Route overview, elevation profiles, [Ahead](WEARABLES_FEATURES.md#ahead), [personal time](WEARABLES_FEATURES.md#personal-time-on-the-route), [finish after sunset](WEARABLES_FEATURES.md#finish-after-sunset) | |
+| W3 | [Always On](WEARABLES_FEATURES.md#always-on) (Ongoing Activity), [ready to go](WEARABLES_FEATURES.md#ready-to-go), [hands-free shortcuts](WEARABLES_FEATURES.md#hands-free-shortcuts), [voice instructions](WEARABLES_FEATURES.md#voice-instructions) | |
+| W4 | Workouts: [metric pages](WEARABLES_FEATURES.md#metric-pages), [auto-pause, laps, short workouts](WEARABLES_FEATURES.md#auto-pause-laps-short-workouts), energy, summary with charts and splits, the last 30, without a route | |
+| W4 | [Workout route](WEARABLES_FEATURES.md#workout-route) saved to health data | |
+| W5 | Phone link: the phone's route and navigation, maps, bookmarks and tracks, a list or GPX sent from the phone | |
+| W6 | Complications and the Smart Stack: a Tile or Widget, complications | |
+| — | [GPS simulator](WEARABLES_FEATURES.md#gps-simulator) for the emulators | done (`simulate_walk.sh`) |
+
 ## The map on the watch
 
 `MapActivity` is the app's start screen: the watch's maps drawn by the watch's core, as on watchOS. When
@@ -230,18 +262,32 @@ before.
   again) and hands tiles and labels to Kotlin as little-endian byte buffers, one JNI call per tile and
   one per frame's labels. `WearPlatform` gives the core paths (resources from the APK, maps in the app's
   `files/maps`), logcat and the language; the ICU data is unpacked from the APK at start.
-- **Drawing.** `MapRenderer` owns a render thread with its own `Looper`: a frame is drawn on the surface's
-  hardware canvas (`lockHardwareCanvas`) at the next vsync after a change and never while nothing changes.
-  Tiles are rasterized once with a software `Canvas` into 512 px bitmaps kept in an LRU of 24, the nearest
-  missing ones first, in batches of 100 ms; until then a coarser cached tile is stretched over them.
-  Labels and icons are drawn per frame from the core's placement, with the text measured by the `Paint`
-  that draws it. Frames, labels and tiles are `android.os.Trace` sections for Perfetto.
+- **Drawing.** `MapRenderer` owns a render thread with its own `Looper`, as the watchOS app's render queue
+  ("Smooth movement" in [WEARABLES_FEATURES.md](WEARABLES_FEATURES.md#smooth-movement)): a frame of the screen
+  and 48 dp around it is composed now and then (at most 15 a second while the map moves) and recorded into a
+  `RenderNode`; at each vsync while anything moves the last frame is replayed on the surface's hardware canvas
+  (`lockHardwareCanvas`), moved, turned and scaled to the camera, the position drawn over it; nothing is drawn
+  while nothing changes. A new frame comes when the moved one leaves less than half its margin, when the zoom
+  changes, when tiles arrive, 0.2 s after labels moved, and at rest when turned or scaled. Tiles are rasterized
+  once with a software `Canvas` into 512 px bitmaps kept in an LRU of 24, the nearest missing ones first, in
+  batches of 100 ms; until then a coarser cached tile is stretched over them. Frames, labels and tiles are
+  `android.os.Trace` sections for Perfetto.
+- **Position.** `MapModel` (the UI thread) is `MapModel.swift`'s position: the map follows the first position
+  unless a camera was kept, the button brings it back gliding (7 screens a second, 0.35-1.5 s) and turns it
+  along the compass and back north up, the arrow takes the course from 0.7 m/s or from the last positions, a dot
+  with the compass's beam when standing; the position and the turns glide (τ 0.3 s and 0.12 s). Positions come
+  from the fused provider of Play services (the watch's GPS, or the phone's for watches without one), the
+  platform's GPS without Play services; the compass from the rotation vector. What runs follows the core's
+  `GetPowerPlan` (through JNI): ten meters every 10 m on the map, nothing with the wrist down (Always On through
+  `AmbientLifecycleObserver`, which also stops the map, as on watchOS). The app's note comes before the system
+  asks for the location, with the watchOS app's strings (tagged `android-wear`).
 - **Input.** Dragging moves the map, a double tap zooms in, the crown or bezel zooms by a quarter level per
   step with a tick every half level. The map screen has no swipe-to-dismiss, which panning screens may
   leave off (WO-V3); the app is left with the watch's button.
 - **State.** The camera is kept between launches (WO-V5); cached tiles are freed when the screen is hidden.
 - **Views, not Compose, for now.** The map is a `SurfaceView`, the layer Compose's `AndroidExternalSurface`
-  wraps too; Compose for Wear OS comes with the first lists and menus (W2).
+  wraps too; Compose for Wear OS comes with the first lists and menus (W2). `minSdk` is 30 (Wear OS 3, the
+  oldest on Play; `RenderNode` needs 29).
 - **Checked** on the Wear OS 6 emulators (small round 384 px, large round 454 px, square 360 px) with
   Andorra: the town, its roads, rivers, paths, icons and labels, also along lines, as on the Apple Watch.
   Debug build; speed is for real watches and a release build to tell.
@@ -250,4 +296,6 @@ before.
   a square screen, as on watchOS.
 
 Copy maps onto a watch or emulator with
-`android/wear/scripts/copy_maps_to_watch.sh <adb serial> data/World.mwm data/WorldCoasts.mwm <Country>.mwm`.
+`android/wear/scripts/copy_maps_to_watch.sh <adb serial> data/World.mwm data/WorldCoasts.mwm <Country>.mwm`;
+walk an emulator with `android/wear/scripts/simulate_walk.sh` (see "GPS simulator" in the specs). A watch paired with
+the phone emulator gets no positions of its own from the fused provider: open the app with `--ez platformGps true`.
