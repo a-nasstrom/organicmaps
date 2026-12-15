@@ -33,8 +33,11 @@ internal class MapDownloads(context: Context) {
     var states by mutableStateOf<Map<String, State>>(emptyMap())
         private set
 
-    /** A map downloaded and checked, in the maps directory: to register. */
+    /** A map or a terrain block downloaded and checked, in its directory: to register. */
     var onDownloaded: ((String) -> Unit)? = null
+
+    /** Downloads started or ended. */
+    var onChanged: (() -> Unit)? = null
 
     // Downloads seen going on in this session: their end is news, an old end is not.
     private val seenActive = HashSet<UUID>()
@@ -62,11 +65,13 @@ internal class MapDownloads(context: Context) {
                 .build()
         states = states + (id to State.Downloading(0f))
         work.enqueueUniqueWork(WORK_PREFIX + id, ExistingWorkPolicy.REPLACE, request)
+        onChanged?.invoke()
     }
 
     fun cancel(id: String) {
         states = states - id
         work.cancelUniqueWork(WORK_PREFIX + id)
+        onChanged?.invoke()
     }
 
     private fun update(infos: List<WorkInfo>) {
@@ -92,7 +97,9 @@ internal class MapDownloads(context: Context) {
                 WorkInfo.State.CANCELLED -> Unit
             }
         }
+        val changed = next.keys != states.keys
         states = next
+        if (changed) onChanged?.invoke()
     }
 
     private companion object {

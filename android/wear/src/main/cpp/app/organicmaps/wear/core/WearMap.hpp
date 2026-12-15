@@ -63,6 +63,10 @@ public:
   void SetSubwayVisible(bool visible);
   void SetTerrainVisible(bool visible);
   size_t RegisterTerrain(std::string const & dir);
+  // Terrain blocks to delete, by id like "N45E012": forgotten first, so that their files can go.
+  void DeregisterTerrain(std::vector<std::string> const & ids);
+  // Data versions of the maps on the watch, the world maps included: per map its id and version.
+  std::vector<uint8_t> GetMapVersions() const;
   void SetLargeFont(bool large);
   void Set3dBuildings(bool enabled);
   // Tiles drawn again for a change outside the map, as other units of the contour lines.

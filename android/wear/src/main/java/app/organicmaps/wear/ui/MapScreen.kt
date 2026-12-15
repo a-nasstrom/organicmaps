@@ -225,9 +225,9 @@ private const val FULL_TURN = 360f
 private const val QUARTER_TURN = 90f
 
 // The card over the bottom of the round screen, its corners inside the circle: 70 % wide fits where the chord is
-// that wide, 13 % above the bottom with the card's height.
+// that wide, 15 % above the bottom with the card's two lines.
 private const val CARD_WIDTH_SHARE = 0.70f
-private const val CARD_BOTTOM_SHARE = 0.13f
+private const val CARD_BOTTOM_SHARE = 0.15f
 private const val HINT_SIDE_SHARE = 0.12f
 private val BUTTON_CIRCLE = 32.dp
 private val RIM = 4.dp

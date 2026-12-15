@@ -149,6 +149,14 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeDeregisterMap(map: Long, path: String): Boolean
 
+    /** Terrain blocks to delete, by id like "N45E012": forgotten first, so that their files can go. */
+    @JvmStatic
+    external fun nativeDeregisterTerrain(map: Long, ids: Array<String>)
+
+    /** Data versions of the maps on the watch, the world maps included, see WearMap::GetMapVersions. */
+    @JvmStatic
+    external fun nativeMapVersions(map: Long): ByteArray
+
     /** The downloadable map covering the point when it is not on the watch, see WearMap::GetMissingMapAt. */
     @JvmStatic
     external fun nativeMissingMapAt(map: Long, lat: Double, lon: Double): ByteArray

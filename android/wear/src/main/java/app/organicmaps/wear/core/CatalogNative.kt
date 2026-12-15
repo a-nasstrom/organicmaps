@@ -39,6 +39,21 @@ internal object CatalogNative {
     @JvmStatic
     external fun nativeCheckFile(id: String, path: String): Boolean
 
+    /** The terrain blocks of the map, downloaded with it: per block its id like "N45E012" and its size. */
+    @JvmStatic
+    external fun nativeTerrainBlocks(mapId: String): ByteArray
+
+    /** The block's file relative to a server; empty for an unknown block. */
+    @JvmStatic
+    external fun nativeTerrainFileUrl(blockId: String): String
+
+    /** Where the block is kept in the terrain directory, "<version>/<id>.twm", as on the phone. */
+    @JvmStatic
+    external fun nativeTerrainLocalPath(blockId: String): String
+
+    @JvmStatic
+    external fun nativeCheckTerrainFile(blockId: String, path: String): Boolean
+
     /** Download servers from the meta server's answer, the built-in ones when it cannot be read. */
     @JvmStatic
     external fun nativeServers(metaAnswer: String): Array<String>

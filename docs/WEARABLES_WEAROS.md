@@ -239,8 +239,13 @@ How every step goes:
   a `dataSync` foreground service, over Wi-Fi or the watch's mobile data asked for while they run, the hash
   checked, the next server on failure), the world maps with the first map, the progress in the lists and on the
   missing map's card; the mobile data setting.
-- W2.2 Updates: versions against the catalog, update all; the terrain blocks of each map downloaded with it, so
-  that the Terrain layer shows contour lines and hill shading.
+- W2.2 done: updates and terrain. A map older than the catalog's data version is outdated (its version from the
+  core, `GetMapVersions`): "Outdated" on its row, a tap downloads it again, the new file replaces the old one and is
+  registered anew. "Update All" with its size downloads the outdated maps, missing world maps and the missing terrain
+  of every map; "Update Maps" under Download Maps in the settings tells there is some. The terrain blocks of a map
+  (`MapsCatalog::GetTerrainBlocks`) come with it and go to `terrain/<version>/<id>.twm` as on the phone; deleting a
+  map deletes the blocks no other map needs. The Layers screen shows the terrain being downloaded and, when some
+  is missing, Update Maps.
 
 **W3. Routes and navigation**
 
@@ -309,7 +314,7 @@ regression checks on the three emulator sizes.
 | W1 | Styles: default and outdoors, light, dark, by the sun; hiking and cycling trails; terrain; subway | done (the Layers screen); terrain shows once its files come with W2 |
 | W1 | Settings of the map: 3D buildings, large font, transliteration, units, zoom buttons, bookmark names, auto zoom, compass, GPS mode | done: appearance, units, zoom buttons, 3D buildings, compass, large font, transliteration, the version; bookmark names with W5, auto zoom and GPS mode with W3, mobile data with W2 |
 | W1 | A place by a tap or a long tap, its page, a route there, sharing; [map marks](WEARABLES_FEATURES.md#map-marks) | done: the pin, the long tap's ring, the card, the page, the heart and its marks; the route buttons with W3, sharing through the phone with W5 |
-| W2 | Maps downloaded by the watch: catalog, search in 42 languages, WorldCoasts with the first, updates, deletion; terrain blocks; the edge of the maps at every zoom | done: the catalog, search, downloads, deletion, the world maps (W2.1), the edge of the maps (W1.5); updates and terrain with W2.2 |
+| W2 | Maps downloaded by the watch: catalog, search in 42 languages, WorldCoasts with the first, updates, deletion; terrain blocks; the edge of the maps at every zoom | done: the catalog, search, downloads, deletion, the world maps (W2.1), updates and terrain (W2.2), the edge of the maps (W1.5) |
 | W2 | The maps a route needs, Download All, the route built when they arrive | |
 | W3 | Routes on the watch (walk, ride, drive), routes through stops, roads to avoid; search of places | |
 | W3 | [Turn notices](WEARABLES_FEATURES.md#turn-notices), ["Then"](WEARABLES_FEATURES.md#then-turn), taps on the wrist, [route chevrons](WEARABLES_FEATURES.md#route-chevrons) | |
@@ -376,6 +381,9 @@ before.
   10 s, as Wear OS gives apps the phone's Bluetooth link otherwise, takes the servers from the meta server, checks
   the file's size and BLAKE3 hash with the catalog and moves it to the maps; the app registers it at once
   (`WearMap::RegisterMap`, the regions follow). The screens see the downloads through WorkManager's work infos.
+  Terrain blocks are downloads too ("terrain/N45E012", as on watchOS), checked with their own hash and registered
+  by scanning the terrain directory. A newer map is moved over the old file while the app may read it: on Linux the
+  open file stays readable until the app forgets it and registers the new one.
 - **State.** The camera is kept between launches (WO-V5); cached tiles are freed when the screen is hidden.
 - **Screens.** Compose for Wear OS, Material 3 (`android/wear/.../wear/ui`): `AppScaffold` with the system
   clock, `SwipeDismissableNavHost` (the map first; the others go back by the system's back gesture or button),
@@ -398,7 +406,9 @@ before.
   town, its roads, rivers, paths, icons and labels, also along lines, as on the Apple Watch; a place by a tap
   and a long tap, its card and page, saving and removing it; the region of Andorra zoomed out, the card of
   Lleida Province across its border, the hint without country maps; Liechtenstein and Monaco downloaded from the
-  servers (Monaco with World and WorldCoasts), search, Spain's screen from its region, a map deleted.
+  servers (Monaco with World and WorldCoasts), search, Spain's screen from its region, a map deleted; the terrain
+  of Andorra and Liechtenstein by Update All, contour lines and hill shading, Liechtenstein's block deleted with it
+  and downloaded again with the map. A real outdated map is not checked: the servers keep only the current data.
   Debug build; speed is for real watches and a release build to tell.
 - **Known:** with no camera kept, the map opens at the middle of the maps' header bounds, which for
   Andorra lies just outside the country (the watchOS app does the same).

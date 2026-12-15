@@ -268,6 +268,25 @@ size_t WearMap::RegisterTerrain(std::string const & dir)
   return m_framework.RegisterTerrain(dir);
 }
 
+void WearMap::DeregisterTerrain(std::vector<std::string> const & ids)
+{
+  m_framework.DeregisterTerrain(ids);
+  m_needsPlacement = true;
+}
+
+std::vector<uint8_t> WearMap::GetMapVersions() const
+{
+  auto const versions = m_framework.GetMapVersions();
+  Writer w;
+  w.I32(static_cast<int32_t>(versions.size()));
+  for (auto const & [id, version] : versions)
+  {
+    w.Str(id);
+    w.F64(static_cast<double>(version));
+  }
+  return w.Take();
+}
+
 void WearMap::SetLargeFont(bool large)
 {
   m_framework.SetLargeFont(large);

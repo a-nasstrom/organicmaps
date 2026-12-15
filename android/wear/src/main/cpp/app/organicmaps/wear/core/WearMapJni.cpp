@@ -373,6 +373,27 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDe
   return Map(handle).DeregisterMap(ToString(env, path));
 }
 
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDeregisterTerrain(JNIEnv * env, jclass,
+                                                                                            jlong handle,
+                                                                                            jobjectArray ids)
+{
+  std::vector<std::string> blockIds;
+  for (jsize i = 0; i < env->GetArrayLength(ids); ++i)
+  {
+    auto const id = static_cast<jstring>(env->GetObjectArrayElement(ids, i));
+    blockIds.push_back(ToString(env, id));
+    env->DeleteLocalRef(id);
+  }
+  Map(handle).DeregisterTerrain(blockIds);
+}
+
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMapVersions(JNIEnv * env, jclass,
+                                                                                            jlong handle)
+{
+  std::vector<uint8_t> const bytes = Map(handle).GetMapVersions();
+  return ToBytes(env, bytes.data(), bytes.size());
+}
+
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMissingMapAt(JNIEnv * env, jclass,
                                                                                              jlong handle, jdouble lat,
                                                                                              jdouble lon)

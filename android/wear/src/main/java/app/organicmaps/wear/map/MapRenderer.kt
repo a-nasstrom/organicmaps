@@ -177,19 +177,42 @@ internal class MapRenderer(private val density: Float, private val language: Str
         done.await()
     }
 
+    /** What the screens know of the maps on the watch: whether country maps are there, and every map's version. */
+    data class MapsInfo(val hasMaps: Boolean, val versions: Map<String, Long>)
+
     /**
-     * A map downloaded while the app runs, or one to delete; `onDone` tells on the main thread whether country maps are
-     * left. The tiles are drawn again with or without it.
+     * A map downloaded while the app runs, or one to delete; `onDone` gets the maps then, on the main thread. The tiles
+     * are drawn again with or without it.
      */
-    fun registerMap(path: String, onDone: (Boolean) -> Unit) = changeMaps(onDone) {
+    fun registerMap(path: String, onDone: (MapsInfo) -> Unit) = changeMaps(onDone) {
+        // A newer file of a registered map: its old one is forgotten first.
+        WearMapNative.nativeDeregisterMap(map, path)
         WearMapNative.nativeRegisterMap(map, path)
     }
 
-    fun deregisterMap(path: String, onDone: (Boolean) -> Unit) = changeMaps(onDone) {
+    fun deregisterMap(path: String, onDone: (MapsInfo) -> Unit) = changeMaps(onDone) {
         WearMapNative.nativeDeregisterMap(map, path)
     }
 
-    private fun changeMaps(onDone: (Boolean) -> Unit, change: () -> Unit) {
+    /** Terrain blocks downloaded into the terrain directory are found there. */
+    fun registerTerrain(dir: String, onDone: (MapsInfo) -> Unit) = changeMaps(onDone) {
+        WearMapNative.nativeRegisterTerrain(map, dir)
+    }
+
+    fun deregisterTerrain(ids: List<String>, onDone: (MapsInfo) -> Unit) = changeMaps(onDone) {
+        WearMapNative.nativeDeregisterTerrain(map, ids.toTypedArray())
+    }
+
+    /** The maps as they are, on the main thread: after [start], when they are registered. */
+    fun mapsInfo(onResult: (MapsInfo) -> Unit) {
+        handler.post {
+            if (map == 0L) return@post
+            val info = readMapsInfo()
+            main.post { onResult(info) }
+        }
+    }
+
+    private fun changeMaps(onDone: (MapsInfo) -> Unit, change: () -> Unit) {
         handler.post {
             if (map == 0L) return@post
             change()
@@ -197,9 +220,17 @@ internal class MapRenderer(private val density: Float, private val language: Str
             tiles.clear()
             needsCompose = true
             requestDisplay()
-            val hasMaps = WearMapNative.nativeCountryMapsBounds(map).size == BOUNDS_FIELDS
-            main.post { onDone(hasMaps) }
+            val info = readMapsInfo()
+            main.post { onDone(info) }
         }
+    }
+
+    private fun readMapsInfo() =
+        MapsInfo(WearMapNative.nativeCountryMapsBounds(map).size == BOUNDS_FIELDS, readVersions())
+
+    private fun readVersions(): Map<String, Long> {
+        val buffer = ByteBuffer.wrap(WearMapNative.nativeMapVersions(map)).order(ByteOrder.LITTLE_ENDIAN)
+        return HashMap<String, Long>().apply { repeat(buffer.int) { put(buffer.string(), buffer.double.toLong()) } }
     }
 
     /** The user's marks; the frame is composed again with them. */

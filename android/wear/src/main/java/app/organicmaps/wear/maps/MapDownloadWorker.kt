@@ -33,15 +33,26 @@ import java.util.concurrent.TimeUnit
  */
 internal class MapDownloadWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     private val id = inputData.getString(KEY_ID).orEmpty()
+
+    // A terrain block's id, like "N45E012", for a terrain download.
+    private val block = id.takeIf {
+        it.startsWith(TerrainBlock.TERRAIN_PREFIX)
+    }?.removePrefix(TerrainBlock.TERRAIN_PREFIX)
     private var lastShare = -1
 
     override fun doWork(): Result {
         WearCore.init(applicationContext)
-        val name = Catalog.node(id)?.name ?: id
+        val name = if (block !=
+            null
+        ) {
+            "${applicationContext.getString(R.string.watch_terrain)} $block"
+        } else {
+            Catalog.node(id)?.name ?: id
+        }
         setForegroundAsync(foregroundInfo(name, null))
-        val path = CatalogNative.nativeFileUrl(id)
+        val path = if (block != null) CatalogNative.nativeTerrainFileUrl(block) else CatalogNative.nativeFileUrl(id)
         val downloads = File(applicationContext.cacheDir, DOWNLOADS_DIR).apply { mkdirs() }
-        val temp = File(downloads, "$id.tmp")
+        val temp = File(downloads, id.replace('/', '_') + ".tmp")
         val network = FastNetwork(applicationContext, inputData.getBoolean(KEY_MOBILE_DATA, true))
         try {
             for (server in servers(appVersion())) {
@@ -58,6 +69,21 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
         return Result.failure(workDataOf(KEY_ID to id))
     }
 
+    private fun isValid(file: File): Boolean = if (block != null) {
+        CatalogNative.nativeCheckTerrainFile(block, file.path)
+    } else {
+        CatalogNative.nativeCheckFile(id, file.path)
+    }
+
+    // A map to the maps, a terrain block to "<terrain>/<version>/<id>.twm", as on the phone.
+    private fun destination(): File = if (block != null) {
+        File(WearCore.terrainDir(applicationContext), CatalogNative.nativeTerrainLocalPath(block)).apply {
+            parentFile?.mkdirs()
+        }
+    } else {
+        File(WearCore.mapsDir(applicationContext), id + MAP_EXTENSION)
+    }
+
     private fun appVersion(): String =
         applicationContext.packageManager.getPackageInfo(applicationContext.packageName, 0).versionName.orEmpty()
 
@@ -65,11 +91,8 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
     private fun install(url: URL, temp: File, network: Network?, name: String): Boolean {
         if (!download(url, temp, network, name)) return false
         setProgressAsync(workDataOf(KEY_CHECKING to true))
-        if (CatalogNative.nativeCheckFile(id, temp.path) &&
-            temp.renameTo(File(WearCore.mapsDir(applicationContext), id + MAP_EXTENSION))
-        ) {
-            return true
-        }
+        // A map replaced while the app has it open stays readable to it until the app registers the new one.
+        if (isValid(temp) && temp.renameTo(destination())) return true
         Log.w(TAG, "$id from $url is not the catalog's file")
         return false
     }

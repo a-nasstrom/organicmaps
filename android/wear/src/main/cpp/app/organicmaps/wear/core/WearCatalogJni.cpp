@@ -150,6 +150,61 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeCh
   return With([&](wearable::MapsCatalog & catalog) { return catalog.CheckFile(mapId, file); });
 }
 
+// The terrain blocks of the map, as the phone downloads them with it: per block its id like "N45E012" and its size.
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeTerrainBlocks(JNIEnv * env, jclass,
+                                                                                              jstring mapId)
+{
+  auto const id = CatalogString(env, mapId);
+  auto const blocks = With([&](wearable::MapsCatalog & catalog) { return catalog.GetTerrainBlocks(id); });
+  std::vector<uint8_t> bytes;
+  auto const add = [&bytes](auto value)
+  {
+    auto const * p = reinterpret_cast<uint8_t const *>(&value);
+    bytes.insert(bytes.end(), p, p + sizeof(value));
+  };
+  add(static_cast<int32_t>(blocks.size()));
+  for (auto const & block : blocks)
+  {
+    add(static_cast<int32_t>(block.m_id.size()));
+    bytes.insert(bytes.end(), block.m_id.begin(), block.m_id.end());
+    add(static_cast<double>(block.m_sizeBytes));
+  }
+  jbyteArray array = env->NewByteArray(static_cast<jsize>(bytes.size()));
+  env->SetByteArrayRegion(array, 0, static_cast<jsize>(bytes.size()), reinterpret_cast<jbyte const *>(bytes.data()));
+  return array;
+}
+
+// The block's file relative to a server, like "terrain/261104/N45E012.twm"; empty for an unknown block.
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeTerrainFileUrl(JNIEnv * env, jclass,
+                                                                                            jstring blockId)
+{
+  auto const id = CatalogString(env, blockId);
+  auto const block = With([&](wearable::MapsCatalog & catalog) { return catalog.GetTerrainBlock(id); });
+  return env->NewStringUTF(block ? wearable::MapsCatalog::GetTerrainFileUrl(*block).c_str() : "");
+}
+
+// Where the block is kept in the terrain directory, "<version>/<id>.twm", as on the phone.
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeTerrainLocalPath(JNIEnv * env, jclass,
+                                                                                              jstring blockId)
+{
+  auto const id = CatalogString(env, blockId);
+  auto const block = With([&](wearable::MapsCatalog & catalog) { return catalog.GetTerrainBlock(id); });
+  return env->NewStringUTF(block ? wearable::MapsCatalog::GetTerrainLocalPath(*block).c_str() : "");
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeCheckTerrainFile(JNIEnv * env, jclass,
+                                                                                               jstring blockId,
+                                                                                               jstring path)
+{
+  auto const id = CatalogString(env, blockId);
+  auto const file = CatalogString(env, path);
+  return With([&](wearable::MapsCatalog & catalog)
+  {
+    auto const block = catalog.GetTerrainBlock(id);
+    return block && catalog.CheckTerrainFile(*block, file);
+  });
+}
+
 JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeServers(JNIEnv * env, jclass,
                                                                                           jstring metaAnswer)
 {

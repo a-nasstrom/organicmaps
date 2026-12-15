@@ -14,6 +14,16 @@ internal data class CatalogNode(
     val mapsCount: Int,
 )
 
+/** A terrain file (.twm) of contour lines and hill shading, downloaded with the maps it covers. */
+internal data class TerrainBlock(val id: String, val sizeBytes: Long) {
+    /** Its download id, as MapDownloader.terrainId on watchOS: "terrain/N45E012". */
+    val downloadId: String get() = TERRAIN_PREFIX + id
+
+    companion object {
+        const val TERRAIN_PREFIX = "terrain/"
+    }
+}
+
 /**
  * The maps the watch can download by itself, as MapDownloader's catalog on watchOS. Calls read files: off the main
  * thread.
@@ -36,6 +46,13 @@ internal object Catalog {
 
     /** The maps of a group, or the map itself. */
     fun maps(id: String): List<CatalogNode> = readNodes(CatalogNative.nativeMaps(id))
+
+    fun dataVersion(): Long = CatalogNative.nativeDataVersion()
+
+    fun terrainBlocks(mapId: String): List<TerrainBlock> {
+        val buffer = ByteBuffer.wrap(CatalogNative.nativeTerrainBlocks(mapId)).order(ByteOrder.LITTLE_ENDIAN)
+        return List(buffer.int) { TerrainBlock(buffer.string(), buffer.double.toLong()) }
+    }
 
     /** The layout of WearCatalogJni.cpp. */
     fun readNodes(bytes: ByteArray): List<CatalogNode> {
