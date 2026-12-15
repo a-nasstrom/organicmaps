@@ -195,29 +195,94 @@ always-on screen and taps only at turns; small per-region maps downloaded by the
 
 ## Steps
 
-Each step: the core unchanged or extended with tests and the watchOS checks; the Wear OS code in
-`android/`; a check on the three Wear OS emulator sizes (small round, large round, square); a
-branch `wearables-wearos-<topic>` merged into the stable branch when done.
+The Apple Watch app's features in the order they are ported (the user's order, December 2026): the map, maps on
+the watch, routes and navigation, workouts, the phone link, then the glanceables. Each step names the watchOS
+screens it brings (`iphone/Watch/WatchApp`); "done" marks what is merged into `wearables`.
 
-- **W1. Core on the watch.** JNI bridge (`android/sdk/wear/render` or `android/wear`), the watch's
-  `Platform` (paths, locale, threads without the phone's JNI), the `Canvas` backend, a map screen
-  that pans and zooms with the crown. Measure on real watches, `armeabi-v7a` (a Galaxy Watch with
-  Exynos and a Pixel Watch with Snapdragon if possible; the bench first, then the app): tile times,
-  frame times, memory, battery per hour. Without a real watch only the 64-bit build is checked.
-  - Done (December 2026, see "The map on the watch" below): the bridge, the map screen, the position with
-    the compass and the smooth movement. Left: measurements on real watches and in a release build.
-- **W2. Maps on the watch.** The `maps_catalog` download over Wi-Fi with WorkManager, hash check,
-  the countries list and search, WorldCoasts with the first map, updates, deletion.
-- **W3. Routes and guidance on the watch.** `route_builder` and `route_follower` with the watch's
-  location, the turn screen, haptics, rerouting, the Ongoing Activity, always-on.
-- **W4. Workouts.** Health Services exercise with the route, metrics pages from
-  `workout_metrics`, auto-pause and laps from `workout_events`, the summary; saved through the
-  phone's Health Connect.
-- **W5. Phone link.** The phone's route and navigation (existing `wear-protocol`), bookmarks and
-  tracks, maps from the phone over `ChannelClient`; standalone flag on.
-- **W6. Glanceables.** A Tile or Widget with the next turn and what is left, complications.
-- **W7. The rest of the Apple Watch features** in the order of [WEARABLES_PLAN.md](WEARABLES_PLAN.md),
-  each by its spec in [WEARABLES_FEATURES.md](WEARABLES_FEATURES.md).
+How every step goes:
+
+- A branch `wearables-wearos-<topic>` from `wearables`; intermediate commits are fine there; merged with
+  `--no-ff` when the step is done and checked.
+- The behavior of the watchOS app and its spec in [WEARABLES_FEATURES.md](WEARABLES_FEATURES.md); the core
+  through JNI, unchanged or extended with tests and the watchOS checks.
+- The watchOS app's strings, tagged `android-wear` (`data/strings/strings.txt`), new ones for both apps.
+- Checked on the three round Wear OS emulators: small (384 px, 192 dp), large (454 px, 227 dp) and extra large
+  (480 px, 240 dp), with Andorra and `simulate_walk.sh` where positions matter. The phone only where the step is
+  about it (W5).
+- The look: black screens, the map first; on the map only small buttons near the rim (32 dp circles in 48 dp
+  targets) and panels that leave most of it seen; lists of Material 3 rows with the system's edge
+  transformations; a screen's main action as Material 3's edge button at the bottom, as the watchOS app's bottom
+  bar; the watchOS app's colors for the position, routes and marks; nothing cut by the round screen.
+
+**W1. The map**
+
+- W1.1 done: the core on the watch, the map screen (tiles, labels, pan, crown, double tap).
+- W1.2 done: the position, the compass and the map along it, the smooth movement, GPS by the power plan.
+- W1.3 done: the menu, Layers, the map's settings.
+- W1.4 A place: a tap selects an icon or a label, a long tap drops a pin (`MapScreen`'s long press ring);
+  `PlaceCard` at the bottom, `PlaceScreen` with what the phone's place page tells (`wearable::GetPlaceInfo`:
+  type, opening hours and the week, coordinates in the phone's formats, elevation, Wikipedia text), sharing,
+  saving it with the heart (My places, [map marks](WEARABLES_FEATURES.md#map-marks)).
+- W1.5 The edge of the maps: the regions on the watch outlined when zoomed out, the hint where to get maps when
+  there are none, `MissingMapCard` where the map is not on the watch.
+
+**W2. Maps on the watch**
+
+- W2.1 `MapsScreen` and `DownloadScreen`: the maps on the watch with their sizes, deletion; the catalog by
+  countries and regions with search in 42 languages (`maps_catalog`, `countries-strings`); downloads by the watch
+  over Wi-Fi (WorkManager, a `dataSync` foreground service, the hash checked, the next server on failure),
+  WorldCoasts with the first map, the progress; the mobile data setting.
+- W2.2 Updates: versions against the catalog, update all; the terrain blocks of each map downloaded with it, so
+  that the Terrain layer shows contour lines and hill shading.
+
+**W3. Routes and navigation**
+
+- W3.1 `SearchScreen`, `SearchResultsScreen`: places by a name, an address, coordinates or a category, typed or
+  dictated (`place_search`); a result opens the place (W1.4).
+- W3.2 Routes: walking, cycling, driving from the position to a place (`route_builder`), routes through stops
+  (`PlanningPanel`), roads to avoid (`RouteOptionsScreen`), `RouteOverviewScreen` with the elevation profile, the
+  time at the user's [pace](WEARABLES_FEATURES.md#personal-time-on-the-route) and the
+  [sunset](WEARABLES_FEATURES.md#finish-after-sunset); `MissingMapsScreen` for the maps a route needs.
+- W3.3 The navigation screen: `TurnPanel` (the next turn and "Then"), `RemainingView`, taps on the wrist before
+  turns, [route chevrons](WEARABLES_FEATURES.md#route-chevrons), the map turned along the way with the position
+  low, the auto zoom, back to the position after 10 s, `NavigationStatsScreen`, stopping with a confirmation.
+- W3.4 Guidance: [position on the route](WEARABLES_FEATURES.md#position-on-the-route),
+  [wrong way](WEARABLES_FEATURES.md#wrong-way), [off the route](WEARABLES_FEATURES.md#off-the-route),
+  [rerouting](WEARABLES_FEATURES.md#rerouting), [arrival, stops and loops](WEARABLES_FEATURES.md#arrival-stops-and-loops),
+  [stops while navigating](WEARABLES_FEATURES.md#stops-while-navigating),
+  [approach to the start](WEARABLES_FEATURES.md#approach-to-the-start) (`route_follower`, `guidance`).
+- W3.5 In the background and with the wrist down: a foreground service for location, the Ongoing Activity (Live
+  Updates on Wear OS 7), `AlwaysOnScreen` ([Always On](WEARABLES_FEATURES.md#always-on)), the power plan while
+  active with the rest detector.
+- W3.6 [Voice instructions](WEARABLES_FEATURES.md#voice-instructions), [Ahead](WEARABLES_FEATURES.md#ahead)
+  (`AheadScreen`).
+- W3.7 Trails and tracks: `TrailsScreen`, `TrailScreen`, `TrailPreviewCard` (the hiking and cycling routes of the
+  map data nearby), following them and tracks, [back to start](WEARABLES_FEATURES.md#back-to-start)
+  (`WayPreviewCard`), [round trips](WEARABLES_FEATURES.md#round-trip-variants) (`LoopScreen`).
+
+**W4. Workouts**
+
+- W4.1 `StartWorkoutScreen`: walking, hiking, riding, driving without a route, with Health Services; navigation as a
+  workout; `WorkoutPanel`, [metric pages](WEARABLES_FEATURES.md#metric-pages).
+- W4.2 [Auto-pause, laps, short workouts](WEARABLES_FEATURES.md#auto-pause-laps-short-workouts), back at the start;
+  `WorkoutSummaryScreen` (charts, splits, heart rate zones, energy), `NavigationsScreen` and
+  `NavigationSummaryScreen` (the last 30 with their shapes).
+- W4.3 The [workout's route](WEARABLES_FEATURES.md#workout-route) saved to health data (Health Connect, through the
+  phone if the watch has none).
+- W4.4 [Ready to go](WEARABLES_FEATURES.md#ready-to-go), [hands-free shortcuts](WEARABLES_FEATURES.md#hands-free-shortcuts)
+  (the watch's buttons where the system allows).
+
+**W5. The phone link**
+
+- W5.1 Bookmarks and tracks from the phone: `BookmarksScreen`, `CollectionScreen`, `BookmarkScreen`, `TrackScreen`,
+  `PhoneBookmarksScreen`, tracks of GPX and KML files opened there; sharing the position.
+- W5.2 The phone's route and navigation on the watch (`wear-protocol`, the existing navigation screen merged into
+  the map's), maps sent from the phone (`PhoneMapsScreen`), the standalone flag on.
+
+**W6. Glanceables**: a Tile (a Widget on Wear OS 7) with the next turn and what is left, complications.
+
+**W7. Before release**: baseline and startup profiles, R8, the speed of a release build on real watches (32-bit),
+battery per hour of navigation, the app's icon and store listing.
 
 ## Parity with the Apple Watch app
 
