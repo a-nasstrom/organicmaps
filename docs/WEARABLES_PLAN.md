@@ -6,7 +6,8 @@ Compass, Garmin, Suunto, COROS, Wear OS apps) and their users' feedback:
 first what makes users distrust watch navigation (noisy alerts, an "offline" that is not, small type,
 workouts without their route in Health), then what no other Apple Watch app has (points and climbs
 ahead, loops with variants). Each step is done and merged on its own, in this order unless a step
-says otherwise.
+says otherwise. What the done steps left open and the decisions that hold for the next ones:
+[WEARABLES_STATUS.md](WEARABLES_STATUS.md).
 
 ## Rules for every step
 

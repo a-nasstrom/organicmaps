@@ -2,7 +2,8 @@
 
 Organic Maps for Apple Watch: a watchOS app (watchOS 10+) that draws offline maps on the watch with
 the CPU renderer from `libs/cpu_render`, builds routes on the watch and works with the iPhone app.
-It runs without the phone once maps are on the watch.
+It runs without the phone once maps are on the watch. Where the work stands and what is left:
+[docs/WEARABLES_STATUS.md](../../docs/WEARABLES_STATUS.md).
 
 - `Watch.xcodeproj`: the `OMapsWatch` scheme in `xcode/omim.xcworkspace`. It references the core
   library projects in `xcode/` and builds them for the watch.

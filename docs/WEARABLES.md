@@ -9,6 +9,9 @@ and the hiking and cycling routes of the map data, builds routes on the watch an
 along them, routes and trails alike, and mirrors the route and navigation of the iPhone app (roadmap
 steps 3 and 4). Paths marked _planned_ do not exist yet.
 
+Where the work stands, what is left and how to continue: [WEARABLES_STATUS.md](WEARABLES_STATUS.md); the
+research behind it: [wearables_research/](wearables_research/README.md).
+
 ## Goals and constraints
 
 - Offline OpenStreetMap data from the same `.mwm` files and the same `drules` styles as the main apps,
