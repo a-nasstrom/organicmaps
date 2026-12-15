@@ -1,7 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
+    <!-- SECTION: Strings -->
+    <!-- Update maps later button text -->
+    <string name="later">Depois</string>
+
+    <!-- SECTION: Strings for downloading map from search -->
+    <string name="p2p_your_location">Sua localização</string>
+
     <!-- SECTION: Uncategorized -->
     <!-- abbreviation for kilometers -->
     <string name="km">km</string>
+
+    <!-- SECTION: gps strings -->
+    <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
+    <string name="watch_compass">Bússola</string>
+    <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
+    <string name="watch_location_access_title">Sua localização</string>
+    <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
+    <string name="watch_location_access_text">Para o seu lugar no mapa, rotas a partir dele e navegação; fica no relógio. Depois o relógio pergunta: permita durante o uso do app.</string>
 </resources>

@@ -1,0 +1,76 @@
+package app.organicmaps.wear.map
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class MapCameraTest {
+    private val tileSize = 512
+
+    @Test
+    fun centerIsAtTheAnchor() {
+        val camera = MapCamera(42.5, 1.52, 15.0, heading = 30.0, centerOffsetPx = 40f)
+        val point = camera.toScreen(42.5, 1.52, 384, 384, tileSize)
+        assertEquals(192f, point[0], EPS_PX)
+        assertEquals(232f, point[1], EPS_PX)
+    }
+
+    @Test
+    fun screenAndMapRoundTrip() {
+        val camera = MapCamera(42.5, 1.52, 15.5, heading = 123.0, centerOffsetPx = 30f)
+        for ((x, y) in listOf(0f to 0f, 384f to 0f, 100f to 300f, 384f to 384f)) {
+            val point = camera.fromScreen(x, y, 384, 384, tileSize)
+            val back = camera.toScreen(point[0], point[1], 384, 384, tileSize)
+            assertEquals(x, back[0], EPS_PX)
+            assertEquals(y, back[1], EPS_PX)
+        }
+    }
+
+    @Test
+    fun eastIsRightAndNorthIsUpWhenNorthUp() {
+        val camera = MapCamera(0.0, 0.0, 10.0)
+        val east = camera.toScreen(0.0, 0.01, 200, 200, tileSize)
+        val north = camera.toScreen(0.01, 0.0, 200, 200, tileSize)
+        assert(east[0] > 100f)
+        assertEquals(100f, east[1], EPS_PX)
+        assert(north[1] < 100f)
+        assertEquals(100f, north[0], EPS_PX)
+    }
+
+    @Test
+    fun headingEastPutsEastUp() {
+        // Heading 90: the east is at the top of the screen.
+        val camera = MapCamera(0.0, 0.0, 10.0, heading = 90.0)
+        val east = camera.toScreen(0.0, 0.01, 200, 200, tileSize)
+        assertEquals(100f, east[0], EPS_PX)
+        assert(east[1] < 100f)
+    }
+
+    @Test
+    fun draggingMovesTheMapWithTheFinger() {
+        val camera = MapCamera(42.5, 1.52, 15.0, heading = 45.0)
+        val dragged = camera.dragged(50f, -20f, tileSize)
+        // The point under the screen's center goes where the finger took it.
+        val point = dragged.toScreen(camera.lat, camera.lon, 384, 384, tileSize)
+        assertEquals(192f + 50f, point[0], EPS_PX)
+        assertEquals(192f - 20f, point[1], EPS_PX)
+    }
+
+    @Test
+    fun zoomStaysInTheCoresRange() {
+        val camera = MapCamera(0.0, 0.0, 18.5)
+        assertEquals(MapCamera.MAX_ZOOM, camera.zoomedBy(2.0).zoom, 0.0)
+        assertEquals(MapCamera.MIN_ZOOM, camera.zoomedBy(-30.0).zoom, 0.0)
+    }
+
+    @Test
+    fun anglesTurnTheShortestWay() {
+        assertEquals(20.0, MapCamera.angleDifference(350.0, 10.0), EPS_DEG)
+        assertEquals(-20.0, MapCamera.angleDifference(10.0, 350.0), EPS_DEG)
+        assertEquals(-180.0, MapCamera.angleDifference(0.0, 180.0), EPS_DEG)
+    }
+
+    private companion object {
+        const val EPS_PX = 0.01f
+        const val EPS_DEG = 1e-9
+    }
+}

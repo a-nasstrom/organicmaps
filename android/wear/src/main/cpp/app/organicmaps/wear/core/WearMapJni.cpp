@@ -1,6 +1,8 @@
 #include "app/organicmaps/wear/core/WearMap.hpp"
 #include "app/organicmaps/wear/core/WearPlatform.hpp"
 
+#include "wearable/power_policy.hpp"
+
 #include <jni.h>
 
 #include <bit>
@@ -32,9 +34,10 @@ wear::WearMap & Map(jlong handle)
   return *reinterpret_cast<wear::WearMap *>(handle);
 }
 
-wear::View MakeView(jdouble lat, jdouble lon, jdouble zoom, jint width, jint height, jdouble heading)
+wear::View MakeView(jdouble lat, jdouble lon, jdouble zoom, jint width, jint height, jdouble heading,
+                    jfloat centerOffsetPx)
 {
-  return {lat, lon, zoom, static_cast<uint32_t>(width), static_cast<uint32_t>(height), heading};
+  return {lat, lon, zoom, static_cast<uint32_t>(width), static_cast<uint32_t>(height), heading, centerOffsetPx};
 }
 
 // Measures with the Paint that draws the labels (WearMapNative.TextMeasurer), on the render thread that
@@ -136,13 +139,12 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_native
   return ToBytes(env, png.data(), png.size());
 }
 
-JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeVisibleTiles(JNIEnv * env, jclass,
-                                                                                              jlong handle, jdouble lat,
-                                                                                              jdouble lon, jdouble zoom,
-                                                                                              jint width, jint height,
-                                                                                              jdouble heading)
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeVisibleTiles(
+    JNIEnv * env, jclass, jlong handle, jdouble lat, jdouble lon, jdouble zoom, jint width, jint height,
+    jdouble heading, jfloat centerOffsetPx)
 {
-  std::vector<float> const tiles = Map(handle).GetVisibleTiles(MakeView(lat, lon, zoom, width, height, heading));
+  std::vector<float> const tiles =
+      Map(handle).GetVisibleTiles(MakeView(lat, lon, zoom, width, height, heading, centerOffsetPx));
   jfloatArray array = env->NewFloatArray(static_cast<jsize>(tiles.size()));
   env->SetFloatArrayRegion(array, 0, static_cast<jsize>(tiles.size()), tiles.data());
   return array;
@@ -158,11 +160,38 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_native
 
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePlaceOverlays(
     JNIEnv * env, jclass, jlong handle, jdouble lat, jdouble lon, jdouble zoom, jint width, jint height,
-    jdouble heading, jobject measurer)
+    jdouble heading, jfloat centerOffsetPx, jobject measurer)
 {
   wear::WearMap & map = Map(handle);
   JavaTextMeasurer const javaMeasurer(env, measurer, map.GetTextSizes());
-  std::vector<uint8_t> const bytes = map.PlaceOverlays(MakeView(lat, lon, zoom, width, height, heading), javaMeasurer);
+  std::vector<uint8_t> const bytes =
+      map.PlaceOverlays(MakeView(lat, lon, zoom, width, height, heading, centerOffsetPx), javaMeasurer);
   return ToBytes(env, bytes.data(), bytes.size());
+}
+
+// The sensors and the frames for what the app does (wearable::GetPowerPlan): location accuracy (0 off, 1 coarse,
+// 2 browse, 3 precise), distance filter, background location, compass, heading filter, draws the map, the least
+// seconds between frames.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePowerPlan(
+    JNIEnv * env, jclass, jboolean isVisible, jboolean isAlwaysOn, jboolean isMapShown, jboolean isActive,
+    jboolean isStationary, jboolean isLowPower, jint thermal, jint gpsMode)
+{
+  wearable::PowerState state;
+  state.m_isVisible = isVisible;
+  state.m_isAlwaysOn = isAlwaysOn;
+  state.m_isMapShown = isMapShown;
+  state.m_isActive = isActive;
+  state.m_isStationary = isStationary;
+  state.m_isLowPower = isLowPower;
+  state.m_thermal = static_cast<wearable::Thermal>(thermal);
+  state.m_gpsMode = static_cast<wearable::GpsMode>(gpsMode);
+  wearable::PowerPlan const plan = wearable::GetPowerPlan(state);
+  double const values[] = {static_cast<double>(plan.m_location),  plan.m_distanceFilterMeters,
+                           plan.m_backgroundLocation ? 1.0 : 0.0, plan.m_compass ? 1.0 : 0.0,
+                           plan.m_headingFilterDegrees,           plan.m_drawsMap ? 1.0 : 0.0,
+                           plan.m_minFrameIntervalSeconds};
+  jdoubleArray array = env->NewDoubleArray(std::size(values));
+  env->SetDoubleArrayRegion(array, 0, std::size(values), values);
+  return array;
 }
 }  // extern "C"

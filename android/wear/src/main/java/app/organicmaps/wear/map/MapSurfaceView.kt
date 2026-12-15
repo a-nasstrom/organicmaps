@@ -16,7 +16,7 @@ import kotlin.math.floor
  * watchOS.
  */
 @SuppressLint("ViewConstructor")
-internal class MapSurfaceView(context: Context, private val renderer: MapRenderer) :
+internal class MapSurfaceView(context: Context, private val renderer: MapRenderer, private val model: MapModel) :
     SurfaceView(context),
     SurfaceHolder.Callback {
     private val gestures =
@@ -26,14 +26,12 @@ internal class MapSurfaceView(context: Context, private val renderer: MapRendere
                 override fun onDown(e: MotionEvent): Boolean = true
 
                 override fun onScroll(e1: MotionEvent?, e2: MotionEvent, distanceX: Float, distanceY: Float): Boolean {
-                    val tileSize = renderer.worldTileSizePx
-                    if (tileSize == 0) return false
-                    renderer.setCamera(renderer.camera.dragged(-distanceX, -distanceY, tileSize))
+                    model.drag(-distanceX, -distanceY)
                     return true
                 }
 
                 override fun onDoubleTap(e: MotionEvent): Boolean {
-                    renderer.setCamera(renderer.camera.zoomedBy(1.0))
+                    model.zoomIn()
                     return true
                 }
             },
@@ -47,7 +45,13 @@ internal class MapSurfaceView(context: Context, private val renderer: MapRendere
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(event: MotionEvent): Boolean = gestures.onTouchEvent(event)
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val handled = gestures.onTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+            model.endDrag()
+        }
+        return handled
+    }
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
         if (event.action != MotionEvent.ACTION_SCROLL || !event.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)) {
@@ -55,12 +59,11 @@ internal class MapSurfaceView(context: Context, private val renderer: MapRendere
         }
         // Clockwise gives negative values and zooms in, as the crown does on the Apple Watch.
         val delta = -event.getAxisValue(MotionEvent.AXIS_SCROLL) * ZOOM_PER_ROTARY_UNIT
-        val before = renderer.camera
-        val after = before.zoomedBy(delta.toDouble())
-        if (floor(after.zoom / TICK_ZOOM) != floor(before.zoom / TICK_ZOOM)) {
+        val before = model.zoom
+        model.zoomBy(delta.toDouble())
+        if (floor(model.zoom / TICK_ZOOM) != floor(before / TICK_ZOOM)) {
             performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         }
-        renderer.setCamera(after)
         return true
     }
 
@@ -68,6 +71,7 @@ internal class MapSurfaceView(context: Context, private val renderer: MapRendere
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         renderer.setSurface(holder.surface, width, height)
+        model.setScreenSize(width, height)
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {

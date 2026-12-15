@@ -3,9 +3,11 @@ package app.organicmaps.wear.map
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.RenderNode
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
@@ -17,68 +19,94 @@ import app.organicmaps.wear.core.WearMapNative
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.CountDownLatch
+import kotlin.math.cos
 import kotlin.math.roundToInt
 
+/** What the screen shows now: the camera, the position over the map, whether the map moves, whether it is drawn. */
+internal data class MapScene(
+    val camera: MapCamera,
+    val position: PositionMark? = null,
+    /** Dragged, gliding or zoomed just now: frames are composed at most 15 a second. */
+    val isMoving: Boolean = false,
+    /** Off with the wrist down (Always On), as the watchOS app draws no map then. */
+    val drawsMap: Boolean = true,
+    /** The least seconds between composed frames, from the core's power plan. */
+    val minFrameIntervalSeconds: Double = 0.0,
+)
+
 /**
- * Draws the map on a surface from its own thread, as MapModel and MWMWatchMap do on watchOS: the core gives tiles
- * and the labels of a frame, tiles are rasterized once and cached, and a frame is composed on the hardware canvas
- * only when something changed. Public methods may be called from the UI thread.
+ * Draws the map on a surface from its own thread, as MapModel and MWMWatchMap do on watchOS (see "Smooth movement"
+ * in docs/WEARABLES_FEATURES.md): a frame of tiles and labels, bigger than the screen, is composed now and then and
+ * recorded into a RenderNode; at every vsync while the map moves, the last frame is replayed on the hardware
+ * canvas, moved, turned and scaled to the camera, the position drawn over it. Tiles are rasterized once and cached.
+ * Public methods may be called from the UI thread.
  */
-internal class MapRenderer(private val visualScale: Float, private val language: String) {
+internal class MapRenderer(private val density: Float, private val language: String) {
     /** Paths end with a slash. */
     data class Paths(val apk: String, val writable: String, val tmp: String, val maps: String)
 
     private val thread = HandlerThread("MapRender").apply { start() }
     private val handler = Handler(thread.looper)
 
+    @Volatile
+    private var scene = MapScene(MapCamera(0.0, 0.0, MapCamera.MIN_ZOOM))
+
+    /** The core's tile at zoom 0 for the whole world, once the core is ready; 0 before. */
+    @Volatile
+    var tileSizePx = 0
+        private set
+
     // Owned by the render thread.
     private var map = 0L
-    private var tileSizePx = 0
     private var surface: Surface? = null
     private var widthPx = 0
     private var heightPx = 0
-    private var frameScheduled = false
+    private var displayScheduled = false
     private var symbols: Bitmap? = null
     private var background = DEFAULT_BACKGROUND
+    private val margin = (FRAME_MARGIN_DP * density).roundToInt()
     private val rasterizer = TileRasterizer()
     private val labels = LabelPainter()
+    private val positionPainter = PositionPainter(density)
 
-    // Missing tiles of the last frame and their distances to the middle of the tile space.
+    // Missing tiles of the last composed frame and their distances to its middle.
     private val pendingTiles = ArrayList<Pair<TileKey, Float>>()
     private val tileRect = RectF()
     private val fallbackRect = RectF()
     private val tilePaint = Paint(Paint.FILTER_BITMAP_FLAG)
+
+    // Evicted tiles are not recycled: the recorded frame may still draw them. Their pixels go with the last
+    // reference.
     private val tiles =
-        object : LinkedHashMap<TileKey, Bitmap>(MAX_TILES, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<TileKey, Bitmap>): Boolean {
-                if (size <= MAX_TILES) return false
-                eldest.value.recycle()
-                return true
-            }
+        object : LinkedHashMap<TileKey, Bitmap>(MAX_TILES, LOAD_FACTOR, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<TileKey, Bitmap>): Boolean = size > MAX_TILES
         }
 
-    @Volatile
-    var camera = MapCamera(0.0, 0.0, MapCamera.MIN_ZOOM)
-        private set
+    // The last composed frame: recorded for frameCamera on a frameWidth x frameHeight canvas.
+    private val frame = RenderNode("MapFrame")
+    private var hasFrame = false
+    private var frameCamera = scene.camera
+    private var frameWidth = 0
+    private var frameHeight = 0
+    private var lastCompose = 0L
+    private var needsCompose = true
 
-    /** The core's tile at zoom 0 for the whole world, once the core is ready; 0 before. */
-    @Volatile
-    var worldTileSizePx = 0
-        private set
-
-    private val frameCallback = Choreographer.FrameCallback { drawFrame() }
-    private val labelsAgain = Runnable { requestFrame() }
+    private val displayCallback = Choreographer.FrameCallback { display() }
+    private val labelsAgain =
+        Runnable {
+            needsCompose = true
+            requestDisplay()
+        }
 
     /** Starts the core and registers the maps; `onReady` gets the camera that shows them, on the render thread. */
     fun start(paths: Paths, onReady: (MapCamera?) -> Unit) {
         handler.post {
             WearMapNative.nativeInitPlatform(paths.apk, paths.writable, paths.tmp, language)
-            map = WearMapNative.nativeCreate(visualScale, language)
-            tileSizePx = WearMapNative.nativeTileSizePx(map)
+            map = WearMapNative.nativeCreate(density, language)
             val png = WearMapNative.nativeSymbolsPng(map)
             symbols = BitmapFactory.decodeByteArray(png, 0, png.size)
             WearMapNative.nativeRegisterMaps(map, paths.maps)
-            worldTileSizePx = tileSizePx
+            tileSizePx = WearMapNative.nativeTileSizePx(map)
             val bounds = WearMapNative.nativeCountryMapsBounds(map)
             onReady(
                 if (bounds.size == 4) {
@@ -87,13 +115,13 @@ internal class MapRenderer(private val visualScale: Float, private val language:
                     null
                 },
             )
-            drawFrame()
+            requestDisplay()
         }
     }
 
-    fun setCamera(newCamera: MapCamera) {
-        camera = newCamera
-        requestFrame()
+    fun setScene(newScene: MapScene) {
+        scene = newScene
+        requestDisplay()
     }
 
     fun setSurface(newSurface: Surface?, width: Int, height: Int) {
@@ -103,15 +131,19 @@ internal class MapRenderer(private val visualScale: Float, private val language:
             surface = newSurface
             widthPx = width
             heightPx = height
-            if (newSurface != null) drawFrame()
+            needsCompose = true
+            if (newSurface != null) display()
             done.countDown()
         }
         done.await()
     }
 
-    /** Frees the cached tiles when the screen is hidden; the visible ones are rendered again when it comes back. */
+    /** Frees the frame and the cached tiles when the screen is hidden; they are drawn again when it comes back. */
     fun trimMemory() {
         handler.post {
+            frame.discardDisplayList()
+            hasFrame = false
+            needsCompose = true
             tiles.values.forEach { it.recycle() }
             tiles.clear()
         }
@@ -119,7 +151,9 @@ internal class MapRenderer(private val visualScale: Float, private val language:
 
     fun release() {
         handler.post {
-            Choreographer.getInstance().removeFrameCallback(frameCallback)
+            Choreographer.getInstance().removeFrameCallback(displayCallback)
+            handler.removeCallbacksAndMessages(null)
+            frame.discardDisplayList()
             if (map != 0L) WearMapNative.nativeDestroy(map)
             map = 0L
             tiles.values.forEach { it.recycle() }
@@ -129,20 +163,21 @@ internal class MapRenderer(private val visualScale: Float, private val language:
     }
 
     // Changes until the next vsync go into one frame; nothing is drawn while nothing changes.
-    private fun requestFrame() {
+    private fun requestDisplay() {
         handler.post {
-            if (!frameScheduled && surface != null && map != 0L) {
-                frameScheduled = true
-                Choreographer.getInstance().postFrameCallback(frameCallback)
+            if (!displayScheduled && surface != null && map != 0L) {
+                displayScheduled = true
+                Choreographer.getInstance().postFrameCallback(displayCallback)
             }
         }
     }
 
-    private fun drawFrame() {
-        frameScheduled = false
+    private fun display() {
+        displayScheduled = false
         val target = surface ?: return
         if (map == 0L || widthPx == 0 || heightPx == 0) return
-        val cam = camera
+        val current = scene
+        if (current.drawsMap && isComposeDue(current)) composeWhenAllowed(current)
         val canvas =
             try {
                 target.lockHardwareCanvas()
@@ -150,33 +185,125 @@ internal class MapRenderer(private val visualScale: Float, private val language:
                 Log.w(TAG, "Cannot draw the map", e)
                 return
             }
-        var movedLabels = false
-        // Sections for Perfetto, as the watchOS app's signposts: what a frame, its labels and a tile cost.
-        Trace.beginSection("Frame")
         try {
-            canvas.drawColor(background)
-            drawTiles(canvas, cam)
-            Trace.beginSection("Labels")
-            movedLabels = drawLabels(canvas, cam)
-            Trace.endSection()
+            if (current.drawsMap) drawScene(canvas, current) else canvas.drawColor(Color.BLACK)
         } finally {
             target.unlockCanvasAndPost(canvas)
-            Trace.endSection()
         }
-
-        handler.removeCallbacks(labelsAgain)
+        if (!current.drawsMap) return
         if (pendingTiles.isNotEmpty()) {
             renderPendingTiles()
-            requestFrame()
-        } else if (movedLabels) {
-            handler.postDelayed(labelsAgain, LABELS_DELAY_MS)
+            needsCompose = true
+            requestDisplay()
+        } else if (!current.isMoving && isTransformed(current.camera)) {
+            // At rest the frame is composed for the camera: turned or scaled it is blurred, its labels tilt.
+            needsCompose = true
+            requestDisplay()
         }
     }
 
-    // Tiles go to their north-up square, turned by the heading around the center's point on the screen.
-    private fun drawTiles(canvas: Canvas, cam: MapCamera) {
+    // While the map moves, at most 15 frames a second are composed: the last one follows in between.
+    private fun composeWhenAllowed(current: MapScene) {
+        val interval = maxOf(current.minFrameIntervalSeconds, if (current.isMoving) DRAG_FRAME_INTERVAL_S else 0.0)
+        val wait = lastCompose + (interval * MS_PER_S).toLong() - SystemClock.uptimeMillis()
+        if (wait <= 0 || !hasFrame) {
+            compose(current.camera)
+        } else {
+            handler.postDelayed({ requestDisplay() }, wait)
+        }
+    }
+
+    private fun isComposeDue(current: MapScene): Boolean = needsCompose ||
+        !hasFrame ||
+        frameWidth != widthPx + 2 * margin ||
+        frameHeight != heightPx + 2 * margin ||
+        frameCamera.zoom != current.camera.zoom ||
+        !frameCoversScreen(current.camera)
+
+    private fun isTransformed(camera: MapCamera): Boolean =
+        frameCamera.heading != camera.heading || frameCamera.zoom != camera.zoom
+
+    /** The last frame, moved to the camera, still fills the screen with half of its margin to spare. */
+    private fun frameCoversScreen(camera: MapCamera): Boolean {
+        val spare = margin / 2f
+        val w = widthPx.toFloat()
+        val h = heightPx.toFloat()
+        val corners = arrayOf(0f to 0f, w to 0f, 0f to h, w to h)
+        return corners.all { (x, y) ->
+            val point = camera.fromScreen(x, y, widthPx, heightPx, tileSizePx)
+            val inFrame = frameCamera.toScreen(point[0], point[1], frameWidth, frameHeight, tileSizePx)
+            inFrame[0] in spare..frameWidth - spare && inFrame[1] in spare..frameHeight - spare
+        }
+    }
+
+    // The tiles and labels of the screen and its margin, recorded once for the camera.
+    private fun compose(camera: MapCamera) {
+        Trace.beginSection("Frame")
+        needsCompose = false
+        lastCompose = SystemClock.uptimeMillis()
+        frameWidth = widthPx + 2 * margin
+        frameHeight = heightPx + 2 * margin
+        frameCamera = camera
+        frame.setPosition(0, 0, frameWidth, frameHeight)
+        val canvas = frame.beginRecording(frameWidth, frameHeight)
+        var movedLabels = false
+        try {
+            canvas.drawColor(background)
+            drawTiles(canvas, camera)
+            Trace.beginSection("Labels")
+            movedLabels = drawLabels(canvas, camera)
+            Trace.endSection()
+        } finally {
+            frame.endRecording()
+            Trace.endSection()
+        }
+        hasFrame = true
+        handler.removeCallbacks(labelsAgain)
+        if (movedLabels) handler.postDelayed(labelsAgain, LABELS_DELAY_MS)
+    }
+
+    // The last frame where the camera shows its center now, then the position over it.
+    private fun drawScene(canvas: Canvas, current: MapScene) {
+        val camera = current.camera
+        canvas.drawColor(background)
+        if (hasFrame) {
+            val ks = MapCamera.pxPerUnit(tileSizePx, camera.zoom)
+            val kf = MapCamera.pxPerUnit(tileSizePx, frameCamera.zoom)
+            canvas.save()
+            canvas.translate(widthPx / 2f, heightPx / 2f + camera.centerOffsetPx)
+            canvas.rotate(-camera.heading.toFloat())
+            canvas.translate(
+                ((frameCamera.lon - camera.lon) * ks).toFloat(),
+                ((MapCamera.latToY(camera.lat) - MapCamera.latToY(frameCamera.lat)) * ks).toFloat(),
+            )
+            val scale = (ks / kf).toFloat()
+            canvas.scale(scale, scale)
+            canvas.rotate(frameCamera.heading.toFloat())
+            canvas.translate(-frameWidth / 2f, -(frameHeight / 2f + frameCamera.centerOffsetPx))
+            canvas.drawRenderNode(frame)
+            canvas.restore()
+        }
+        current.position?.let { mark ->
+            val point = camera.toScreen(mark.lat, mark.lon, widthPx, heightPx, tileSizePx)
+            val metersPerPx =
+                EARTH_METERS_PER_DEGREE * cos(Math.toRadians(mark.lat)) / MapCamera.pxPerUnit(tileSizePx, camera.zoom)
+            positionPainter.draw(canvas, mark, point[0], point[1], (mark.accuracyMeters / metersPerPx).toFloat())
+        }
+    }
+
+    // Tiles go to their north-up square, turned by the heading around the center's point on the frame.
+    private fun drawTiles(canvas: Canvas, camera: MapCamera) {
         val space =
-            WearMapNative.nativeVisibleTiles(map, cam.lat, cam.lon, cam.zoom, widthPx, heightPx, HEADING)
+            WearMapNative.nativeVisibleTiles(
+                map,
+                camera.lat,
+                camera.lon,
+                camera.zoom,
+                frameWidth,
+                frameHeight,
+                camera.heading,
+                camera.centerOffsetPx,
+            )
         canvas.save()
         canvas.translate(space[0], space[1])
         canvas.rotate(-Math.toDegrees(space[2].toDouble()).toFloat())
@@ -229,16 +356,17 @@ internal class MapRenderer(private val visualScale: Float, private val language:
         }
     }
 
-    private fun drawLabels(canvas: Canvas, cam: MapCamera): Boolean {
+    private fun drawLabels(canvas: Canvas, camera: MapCamera): Boolean {
         val bytes =
             WearMapNative.nativePlaceOverlays(
                 map,
-                cam.lat,
-                cam.lon,
-                cam.zoom,
-                widthPx,
-                heightPx,
-                HEADING,
+                camera.lat,
+                camera.lon,
+                camera.zoom,
+                frameWidth,
+                frameHeight,
+                camera.heading,
+                camera.centerOffsetPx,
                 labels.measurer,
             )
         val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
@@ -251,6 +379,7 @@ internal class MapRenderer(private val visualScale: Float, private val language:
     private fun renderPendingTiles() {
         val start = SystemClock.uptimeMillis()
         val missing = pendingTiles.map { it.first }.filterNot { tiles.containsKey(it) }
+        pendingTiles.clear()
         for (key in missing) {
             Trace.beginSection("Tile")
             val bytes = WearMapNative.nativeRenderTile(map, key.x, key.y, key.zoom)
@@ -266,16 +395,21 @@ internal class MapRenderer(private val visualScale: Float, private val language:
     private companion object {
         const val TAG = "MapRenderer"
         const val DEFAULT_ZOOM = 15.0
-        const val HEADING = 0.0
 
         // 512 x 512 tiles of 1 MB each, as on watchOS.
         const val MAX_TILES = 24
+        const val LOAD_FACTOR = 0.75f
         const val MAX_FALLBACK_LEVELS = 3
         const val TILES_BATCH_MS = 100L
 
-        // After the map stops, its labels are placed for it (MapModel.swift, labelsDelay).
+        // MapModel.swift: frames 48 points bigger on each side, at most 15 a second while moving; the labels
+        // placed again 0.2 s after they last moved with the map.
+        const val FRAME_MARGIN_DP = 48f
+        const val DRAG_FRAME_INTERVAL_S = 1.0 / 15
         const val LABELS_DELAY_MS = 200L
+        const val MS_PER_S = 1000.0
         const val DEFAULT_BACKGROUND = 0xFFEEEEEE.toInt()
+        const val EARTH_METERS_PER_DEGREE = 111_320.0
 
         // nativeVisibleTiles: the tile space, then each tile.
         const val SPACE_FIELDS = 5

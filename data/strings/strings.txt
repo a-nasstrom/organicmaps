@@ -480,7 +480,7 @@ zh-Hant = 英哩
 
 [later]
 comment = Update maps later button text
-tags = android-app,apple-maps,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch
 en = Later
 af = Later
 ar = لاحقاً
@@ -2060,7 +2060,7 @@ zh-Hant = 暫停
 
 [continue_button]
 comment = REMOVE THIS STRING AFTER REFACTORING
-tags = android-app,apple-maps,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch
 en = Continue
 af = Gaan voort
 ar = استمرار
@@ -14800,7 +14800,7 @@ zh-Hans = 维基共享资源
 zh-Hant = 維基共享資源
 
 [p2p_your_location]
-tags = android-app,apple-maps,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch
 en = Your Location
 af = U ligging
 ar = موقعك
@@ -46824,7 +46824,7 @@ zh-Hant = 已抵達途經點
 
 [watch_compass]
 comment = Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Compass
 af = Kompas
 ar = البوصلة
@@ -47272,7 +47272,7 @@ zh-Hant = 手錶上缺少部分路段的地圖
 
 [watch_location_access_title]
 comment = Apple Watch app: the title of the short note shown before the system asks for location access.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Your location
 af = Jou ligging
 ar = موقعك
@@ -47336,7 +47336,7 @@ zh-Hant = 你的位置
 
 [watch_location_access_text]
 comment = Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = For your place on the map, routes from it and guidance; it stays on the watch. The watch asks next: allow it while using the app.
 af = Vir jou plek op die kaart, roetes daarvandaan en navigasie; dit bly op die horlosie. Die horlosie vra volgende: laat dit toe terwyl jy die app gebruik.
 ar = لمكانك على الخريطة والمسارات منه والملاحة؛ يبقى على الساعة. ستسألك الساعة بعد ذلك: اسمح به أثناء استخدام التطبيق.

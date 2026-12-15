@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
+    <!-- SECTION: Strings -->
+    <!-- Update maps later button text -->
+    <string name="later">Más sero</string>
+    <!-- REMOVE THIS STRING AFTER REFACTORING -->
+    <string name="continue_button">Siguir</string>
+
     <!-- SECTION: Strings for downloading map from search -->
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">h</string>
@@ -12,4 +18,12 @@
     <string name="m">m</string>
     <!-- abbreviation for kilometers -->
     <string name="km">km</string>
+
+    <!-- SECTION: gps strings -->
+    <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
+    <string name="watch_compass">Brúxula</string>
+    <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
+    <string name="watch_location_access_title">La to llocalización</string>
+    <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
+    <string name="watch_location_access_text">Pa la to posición nel mapa, les rutes dende ella y la navegación; queda nel reló. Darréu entruga\'l reló: permítilo mentanto uses l\'aplicación.</string>
 </resources>

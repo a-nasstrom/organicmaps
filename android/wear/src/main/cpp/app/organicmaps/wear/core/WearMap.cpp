@@ -171,6 +171,7 @@ wearable::Viewport WearMap::MakeViewport(View const & view) const
   wearable::Viewport viewport{mercator::FromLatLon(view.m_lat, view.m_lon),
                               wearable::WearableFramework::ClampZoom(view.m_zoom), view.m_widthPx, view.m_heightPx};
   viewport.m_heading = view.m_headingDegrees * M_PI / 180;
+  viewport.m_centerOffsetPx = view.m_centerOffsetPx;
   return viewport;
 }
 

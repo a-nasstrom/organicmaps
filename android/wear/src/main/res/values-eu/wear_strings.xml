@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
+    <!-- SECTION: Strings -->
+    <!-- Update maps later button text -->
+    <string name="later">Geroago</string>
+    <!-- REMOVE THIS STRING AFTER REFACTORING -->
+    <string name="continue_button">Jarraitu</string>
+
     <!-- SECTION: Strings for downloading map from search -->
+    <string name="p2p_your_location">Zure kokapena</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">h</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -16,4 +23,12 @@
     <string name="mi">mi</string>
     <!-- Short label for feet (1 ft = 0.3048 m), after numbers; local abbreviations and uninflected unit names are allowed -->
     <string name="ft">oin</string>
+
+    <!-- SECTION: gps strings -->
+    <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
+    <string name="watch_compass">Iparrorratza</string>
+    <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
+    <string name="watch_location_access_title">Zure kokapena</string>
+    <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
+    <string name="watch_location_access_text">Mapako zure lekurako, handik abiatzen diren ibilbideetarako eta nabigaziorako; erlojuan geratzen da. Ondoren erlojuak galdetuko du: baimendu aplikazioa erabiltzean.</string>
 </resources>
