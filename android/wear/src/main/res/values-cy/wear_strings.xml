@@ -79,6 +79,7 @@
     <string name="auto">Awtomatig</string>
     <!-- Settings «Map» category: «3D buildings» title -->
     <string name="pref_map_3d_buildings_title">Adeiladau 3D</string>
+    <string name="pref_map_auto_zoom">Chwyddo awtomatig</string>
     <!-- Menu button -->
     <string name="menu">Dewislen</string>
     <!-- Update all button text -->
@@ -117,6 +118,7 @@
     <string name="history">Hanes</string>
     <string name="search_not_found">Wps, ni chanfuwyd unrhyw ganlyniadau.</string>
     <string name="p2p_your_location">Eich lleoliad</string>
+    <string name="p2p_start">Dechrau</string>
     <string name="p2p_from_here">Llwybr o</string>
     <string name="p2p_to_here">Llwybr i</string>
     <!-- Text for allday switch. -->
@@ -137,6 +139,7 @@
     <string name="hour">awr</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">mun</string>
+    <string name="navigation_stop_button">Stopio</string>
     <string name="mobile_data">Rhyngrwyd symudol</string>
     <string name="big_font">Cynyddu maint labeli\'r map</string>
     <string name="transliteration_title">Trosi i\'r wyddor Ladin</string>
@@ -168,6 +171,7 @@
     <string name="yes_available">Oes</string>
     <!-- E.g. "WiFi:No" -->
     <string name="no_available">Nac oes</string>
+    <string name="trip_finished">Rydych chi wedi cyrraedd!</string>
     <string name="ok">Iawn</string>
     <!-- Place Page opening hours text -->
     <string name="closed_now">Ar gau nawr</string>
@@ -214,18 +218,30 @@
     <string name="watch_on_watch">Ar yr oriawr</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">Tirwedd</string>
+    <!-- Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. -->
+    <string name="watch_turn_haptics">Tapiau cyn troadau</string>
     <!-- Apple Watch app, routing options for walking and cycling: a soft preference for flatter ways, taken even when a little longer; climbs are not avoided. -->
     <string name="watch_prefer_flat">Ffafrio ffyrdd gwastad</string>
     <!-- Apple Watch app, routing options for walking and cycling: a soft preference for paved ways, taken even when a little longer; unpaved ways are not avoided. -->
     <string name="watch_prefer_paved">Ffafrio ffyrdd ag wyneb caled</string>
     <!-- Apple Watch app: shown while a route is being planned on the watch. -->
     <string name="watch_route_calculating">Wrthi’n cynllunio’r llwybr…</string>
+    <!-- Apple Watch app: shown while navigating, when a new route is being planned after the user left the route. -->
+    <string name="watch_rerouting">Wrthi’n ailgyfrifo’r llwybr…</string>
+    <!-- Apple Watch app: shown while navigating instead of the next turn when the user is off the route, followed by the distance to it. -->
+    <string name="watch_off_route">Oddi ar y llwybr</string>
+    <!-- Apple Watch app: shown while navigating instead of the next turn when the user goes along the route the wrong way. -->
+    <string name="watch_turn_around">Trowch yn ôl</string>
+    <!-- Apple Watch app: shown for a few seconds while navigating, instead of the next turn, when the user reaches a stop of the route; the guidance goes on to the next point. -->
+    <string name="watch_stop_reached">Wedi cyrraedd yr arhosfan</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
     <string name="watch_compass">Cwmpawd</string>
     <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
     <string name="watch_compass_hint">I ffwrdd: mae’r saeth yn troi wrth symud yn unig, yn arbed batri</string>
     <!-- Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. -->
     <string name="watch_to_start">I\'r dechrau</string>
+    <!-- Apple Watch app: shown for a few seconds while navigating when the user reaches the route's start after the approach to it. -->
+    <string name="watch_route_start">Dechrau\'r llwybr</string>
     <!-- Apple Watch app: the title of the screen listing the maps a route needs that are not on the watch. -->
     <string name="watch_maps_needed">Mapiau angenrheidiol</string>
     <!-- Apple Watch app: under the list of maps a route needs: the route is built by itself once they are downloaded to the watch. -->
@@ -236,12 +252,24 @@
     <string name="watch_location_access_title">Eich lleoliad</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
     <string name="watch_location_access_text">Ar gyfer eich lle ar y map, llwybrau oddi yno a llywio; mae\'n aros ar yr oriawr. Bydd yr oriawr yn gofyn nesaf: caniatewch hynny wrth ddefnyddio\'r ap.</string>
+    <!-- Apple Watch app: a workout metric while navigating: the distance left to the finish. -->
+    <string name="watch_distance_left">Pellter ar ôl</string>
+    <!-- Apple Watch app: a workout metric while navigating: the time left to the finish. -->
+    <string name="watch_time_left">Amser ar ôl</string>
+    <!-- Apple Watch app: a workout metric while navigating: the time of day of the arrival at the finish. -->
+    <string name="watch_arrival">Cyrraedd</string>
+    <!-- Apple Watch app: the workout field of the time left until the sunset where the user is. -->
+    <string name="watch_time_to_sunset">Tan y machlud</string>
     <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. -->
     <string name="watch_arrival_after_sunset">Cyrraedd ar ôl machlud</string>
     <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after dark, after the end of civil dusk. Followed by the sunset time. -->
     <string name="watch_arrival_after_dark">Cyrraedd yn y tywyllwch</string>
     <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
     <string name="watch_sunset">machlud</string>
+    <!-- Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. -->
+    <string name="watch_stop_navigation_question">Stopio llywio?</string>
+    <!-- Apple Watch app settings: ask before a navigation stops, as the Workout app's End Workout Confirmation. -->
+    <string name="watch_stop_confirmation">Cadarnhau stopio</string>
     <!-- Apple Watch app: the title of the shares of the kinds of ways (roads, streets, tracks, paths) of a planned route. -->
     <string name="watch_road_types">Mathau o ffyrdd</string>
     <!-- Apple Watch app: a surface of a planned route: smooth paved (asphalt, concrete, paving stones). -->

@@ -4,8 +4,11 @@
 #include "wearable/personal_pace.hpp"
 #include "wearable/route_builder.hpp"
 
+#include "routing/position_accumulator.hpp"
 #include "routing/routing_callbacks.hpp"
 #include "routing/vehicle_mask.hpp"
+
+#include "platform/location.hpp"
 
 #include "geometry/point2d.hpp"
 
@@ -32,9 +35,9 @@ enum class RouteType : int32_t
 
 routing::VehicleType ToVehicle(RouteType type);
 
-// What MWMWatchRouter does for planning on watchOS: builds a route through the points with
-// wearable::RouteBuilder, the approach to its start from the user, and keeps it in a wearable::Guidance with
-// the user's pace for its time. Not thread-safe: one thread builds (the app's router thread); Cancel from any.
+// What MWMWatchRouter does on watchOS: builds a route through the points with wearable::RouteBuilder, the
+// approach to its start from the user, keeps it in a wearable::Guidance with the user's pace for its time and
+// guides along it. Not thread-safe: one thread builds and updates (the app's router thread); Cancel from any.
 class WearRouter
 {
 public:
@@ -44,11 +47,26 @@ public:
   // The kept paces (PersonalPace::ToString) on foot and by bicycle; empty for none yet.
   void SetPaces(std::string const & foot, std::string const & bicycle);
 
-  // Through the checkpoints: the start, the stops, the finish. With a user position, the approach from it.
+  std::string GetPace(bool bicycle) const
+  {
+    return wearable::PersonalPace::ToString(bicycle ? m_bicyclePace : m_footPace);
+  }
+
+  // Through the checkpoints: the start, the stops, the finish. With a user position, the approach from it. The
+  // route kept before stays when none is built: the guidance goes on along it.
   routing::RouterResultCode Build(RouteType type, std::vector<m2::PointD> checkpoints,
                                   std::optional<m2::PointD> const & user);
   void Cancel() { m_builder.Cancel(); }
-  void Clear() { m_guidance.reset(); }
+  // A new approach from where the user is, the route kept.
+  routing::RouterResultCode BuildApproach(m2::PointD const & user);
+  void Clear()
+  {
+    m_guidance.reset();
+    m_positions.Clear();
+  }
+
+  // The guidance at a position, see NavigationState.read in Kotlin for the layout; empty without a route.
+  std::vector<uint8_t> Update(location::GpsInfo const & info);
 
   // The route kept by the last build, see WriteRoute in WearRouterJni.cpp; empty without one.
   std::vector<uint8_t> GetRouteData() const;
@@ -61,12 +79,14 @@ public:
 
 private:
   void KeepRoute(std::shared_ptr<routing::Route> route, RouteType type);
-  wearable::PersonalPace::Bands const * GetPaceBands(RouteType type) const;
+  wearable::PersonalPace::Bands * GetPaceBands(RouteType type);
 
   wearable::RouteBuilder m_builder;
   std::optional<wearable::Guidance> m_guidance;
+  // The last positions while following, for the direction a rebuilt route starts in, as the phone's.
+  routing::PositionAccumulator m_positions;
   RouteType m_type = RouteType::Pedestrian;
-  std::optional<wearable::PersonalPace::Bands> m_footPace;
-  std::optional<wearable::PersonalPace::Bands> m_bicyclePace;
+  wearable::PersonalPace::Bands m_footPace;
+  wearable::PersonalPace::Bands m_bicyclePace;
 };
 }  // namespace wear

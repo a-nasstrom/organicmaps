@@ -79,6 +79,7 @@
     <string name="auto">خودکار</string>
     <!-- Settings «Map» category: «3D buildings» title -->
     <string name="pref_map_3d_buildings_title">ساختمان‌های سه بعدی</string>
+    <string name="pref_map_auto_zoom">بزرگنمایی خودکار</string>
     <!-- Menu button -->
     <string name="menu">منو</string>
     <!-- Update all button text -->
@@ -117,6 +118,7 @@
     <string name="history">تاریخچه</string>
     <string name="search_not_found">اوه، نتیجه‌ای یافت نشد.</string>
     <string name="p2p_your_location">موقعیت شما</string>
+    <string name="p2p_start">شروع</string>
     <string name="p2p_from_here">مسیر از</string>
     <string name="p2p_to_here">مسیر به</string>
     <!-- Text for allday switch. -->
@@ -137,6 +139,7 @@
     <string name="hour">ساعت</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">دقیقه</string>
+    <string name="navigation_stop_button">توقف</string>
     <string name="mobile_data">دیتای موبایل</string>
     <string name="big_font">افزایش اندازه متن بر روی نقشه</string>
     <string name="transliteration_title">ترجمه به الفبای لاتین</string>
@@ -168,6 +171,7 @@
     <string name="yes_available">بلی</string>
     <!-- E.g. "WiFi:No" -->
     <string name="no_available">خیر</string>
+    <string name="trip_finished">شما به مقصد رسیدید!</string>
     <string name="ok">موافقت کردن</string>
     <!-- Place Page opening hours text -->
     <string name="closed_now">اکنون تعطیل است</string>
@@ -210,18 +214,30 @@
     <string name="watch_on_watch">روی ساعت</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">ناهمواری</string>
+    <!-- Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. -->
+    <string name="watch_turn_haptics">لرزش پیش از پیچ‌ها</string>
     <!-- Apple Watch app, routing options for walking and cycling: a soft preference for flatter ways, taken even when a little longer; climbs are not avoided. -->
     <string name="watch_prefer_flat">ترجیح راه‌های هموارتر</string>
     <!-- Apple Watch app, routing options for walking and cycling: a soft preference for paved ways, taken even when a little longer; unpaved ways are not avoided. -->
     <string name="watch_prefer_paved">ترجیح راه‌های آسفالت</string>
     <!-- Apple Watch app: shown while a route is being planned on the watch. -->
     <string name="watch_route_calculating">در حال برنامه‌ریزی مسیر…</string>
+    <!-- Apple Watch app: shown while navigating, when a new route is being planned after the user left the route. -->
+    <string name="watch_rerouting">در حال محاسبهٔ دوبارهٔ مسیر…</string>
+    <!-- Apple Watch app: shown while navigating instead of the next turn when the user is off the route, followed by the distance to it. -->
+    <string name="watch_off_route">خارج از مسیر</string>
+    <!-- Apple Watch app: shown while navigating instead of the next turn when the user goes along the route the wrong way. -->
+    <string name="watch_turn_around">برگردید</string>
+    <!-- Apple Watch app: shown for a few seconds while navigating, instead of the next turn, when the user reaches a stop of the route; the guidance goes on to the next point. -->
+    <string name="watch_stop_reached">به توقف رسیدید</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
     <string name="watch_compass">قطب‌نما</string>
     <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
     <string name="watch_compass_hint">خاموش: پیکان فقط هنگام حرکت می‌چرخد و باتری صرفه‌جویی می‌شود</string>
     <!-- Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. -->
     <string name="watch_to_start">تا شروع</string>
+    <!-- Apple Watch app: shown for a few seconds while navigating when the user reaches the route's start after the approach to it. -->
+    <string name="watch_route_start">شروع مسیر</string>
     <!-- Apple Watch app: the title of the screen listing the maps a route needs that are not on the watch. -->
     <string name="watch_maps_needed">نقشه‌های لازم</string>
     <!-- Apple Watch app: under the list of maps a route needs: the route is built by itself once they are downloaded to the watch. -->
@@ -232,12 +248,24 @@
     <string name="watch_location_access_title">مکان شما</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
     <string name="watch_location_access_text">برای جای شما روی نقشه، مسیرها از آن‌جا و مسیریابی؛ روی ساعت می‌ماند. سپس ساعت می‌پرسد: هنگام استفاده از برنامه اجازه دهید.</string>
+    <!-- Apple Watch app: a workout metric while navigating: the distance left to the finish. -->
+    <string name="watch_distance_left">مسافت باقی‌مانده</string>
+    <!-- Apple Watch app: a workout metric while navigating: the time left to the finish. -->
+    <string name="watch_time_left">زمان باقی‌مانده</string>
+    <!-- Apple Watch app: a workout metric while navigating: the time of day of the arrival at the finish. -->
+    <string name="watch_arrival">رسیدن</string>
+    <!-- Apple Watch app: the workout field of the time left until the sunset where the user is. -->
+    <string name="watch_time_to_sunset">تا غروب</string>
     <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. -->
     <string name="watch_arrival_after_sunset">رسیدن پس از غروب</string>
     <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after dark, after the end of civil dusk. Followed by the sunset time. -->
     <string name="watch_arrival_after_dark">رسیدن در تاریکی</string>
     <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
     <string name="watch_sunset">غروب</string>
+    <!-- Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. -->
+    <string name="watch_stop_navigation_question">مسیریابی متوقف شود؟</string>
+    <!-- Apple Watch app settings: ask before a navigation stops, as the Workout app's End Workout Confirmation. -->
+    <string name="watch_stop_confirmation">تأیید توقف</string>
     <!-- Apple Watch app: the title of the shares of the kinds of ways (roads, streets, tracks, paths) of a planned route. -->
     <string name="watch_road_types">انواع راه</string>
     <!-- Apple Watch app: a surface of a planned route: smooth paved (asphalt, concrete, paving stones). -->

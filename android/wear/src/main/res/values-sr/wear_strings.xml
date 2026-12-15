@@ -79,6 +79,7 @@
     <string name="auto">Аутоматски</string>
     <!-- Settings «Map» category: «3D buildings» title -->
     <string name="pref_map_3d_buildings_title">3D зграде</string>
+    <string name="pref_map_auto_zoom">Аутоматско увећавање</string>
     <!-- Menu button -->
     <string name="menu">Мени</string>
     <!-- Update all button text -->
@@ -117,6 +118,7 @@
     <string name="history">Историја</string>
     <string name="search_not_found">Упс, нема резултата.</string>
     <string name="p2p_your_location">Ваша локација</string>
+    <string name="p2p_start">Крени</string>
     <string name="p2p_from_here">Старт</string>
     <string name="p2p_to_here">Одредиште</string>
     <!-- Text for allday switch. -->
@@ -137,6 +139,7 @@
     <string name="hour">ч</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">мин</string>
+    <string name="navigation_stop_button">Стоп</string>
     <string name="mobile_data">Мобилни интернет</string>
     <string name="big_font">Увећана слова на мапи</string>
     <string name="transliteration_title">Транслитерација у латиницу</string>
@@ -168,6 +171,7 @@
     <string name="yes_available">Да</string>
     <!-- E.g. "WiFi:No" -->
     <string name="no_available">Не</string>
+    <string name="trip_finished">Стигли сте!</string>
     <string name="ok">ОК</string>
     <!-- Place Page opening hours text -->
     <string name="closed_now">Затворено сада</string>
@@ -210,18 +214,30 @@
     <string name="watch_on_watch">На сату</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">Терен</string>
+    <!-- Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. -->
+    <string name="watch_turn_haptics">Вибрација пре скретања</string>
     <!-- Apple Watch app, routing options for walking and cycling: a soft preference for flatter ways, taken even when a little longer; climbs are not avoided. -->
     <string name="watch_prefer_flat">Предност равнијим путевима</string>
     <!-- Apple Watch app, routing options for walking and cycling: a soft preference for paved ways, taken even when a little longer; unpaved ways are not avoided. -->
     <string name="watch_prefer_paved">Предност асфалтираним путевима</string>
     <!-- Apple Watch app: shown while a route is being planned on the watch. -->
     <string name="watch_route_calculating">Планирање руте…</string>
+    <!-- Apple Watch app: shown while navigating, when a new route is being planned after the user left the route. -->
+    <string name="watch_rerouting">Поновно израчунавање руте…</string>
+    <!-- Apple Watch app: shown while navigating instead of the next turn when the user is off the route, followed by the distance to it. -->
+    <string name="watch_off_route">Ван руте</string>
+    <!-- Apple Watch app: shown while navigating instead of the next turn when the user goes along the route the wrong way. -->
+    <string name="watch_turn_around">Окрените се</string>
+    <!-- Apple Watch app: shown for a few seconds while navigating, instead of the next turn, when the user reaches a stop of the route; the guidance goes on to the next point. -->
+    <string name="watch_stop_reached">Стајалиште достигнуто</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
     <string name="watch_compass">Компас</string>
     <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
     <string name="watch_compass_hint">Искључено: стрелица се окреће само у кретању, штеди батерију</string>
     <!-- Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. -->
     <string name="watch_to_start">До старта</string>
+    <!-- Apple Watch app: shown for a few seconds while navigating when the user reaches the route's start after the approach to it. -->
+    <string name="watch_route_start">Почетак руте</string>
     <!-- Apple Watch app: the title of the screen listing the maps a route needs that are not on the watch. -->
     <string name="watch_maps_needed">Потребне мапе</string>
     <!-- Apple Watch app: under the list of maps a route needs: the route is built by itself once they are downloaded to the watch. -->
@@ -232,12 +248,24 @@
     <string name="watch_location_access_title">Ваша локација</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
     <string name="watch_location_access_text">За ваше место на мапи, руте одатле и навигацију; остаје на сату. Затим ће сат питати: дозволите током коришћења апликације.</string>
+    <!-- Apple Watch app: a workout metric while navigating: the distance left to the finish. -->
+    <string name="watch_distance_left">Преостала удаљеност</string>
+    <!-- Apple Watch app: a workout metric while navigating: the time left to the finish. -->
+    <string name="watch_time_left">Преостало време</string>
+    <!-- Apple Watch app: a workout metric while navigating: the time of day of the arrival at the finish. -->
+    <string name="watch_arrival">Долазак</string>
+    <!-- Apple Watch app: the workout field of the time left until the sunset where the user is. -->
+    <string name="watch_time_to_sunset">До заласка сунца</string>
     <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. -->
     <string name="watch_arrival_after_sunset">Долазак после заласка</string>
     <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after dark, after the end of civil dusk. Followed by the sunset time. -->
     <string name="watch_arrival_after_dark">Долазак по мраку</string>
     <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
     <string name="watch_sunset">залазак сунца</string>
+    <!-- Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. -->
+    <string name="watch_stop_navigation_question">Зауставити навигацију?</string>
+    <!-- Apple Watch app settings: ask before a navigation stops, as the Workout app's End Workout Confirmation. -->
+    <string name="watch_stop_confirmation">Потврда заустављања</string>
     <!-- Apple Watch app: the title of the shares of the kinds of ways (roads, streets, tracks, paths) of a planned route. -->
     <string name="watch_road_types">Врсте путева</string>
     <!-- Apple Watch app: a surface of a planned route: smooth paved (asphalt, concrete, paving stones). -->

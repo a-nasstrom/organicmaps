@@ -2,8 +2,6 @@ package app.organicmaps.wear.route
 
 import android.content.Context
 import android.location.Location
-import android.os.Handler
-import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,18 +10,21 @@ import app.organicmaps.wear.core.RouterNative
 import app.organicmaps.wear.map.MapModel
 import app.organicmaps.wear.map.MapRenderer
 import java.util.UUID
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 /**
  * Plans routes on the watch, as Navigator.swift does before the start: to a place from the user or from a chosen
  * start, through stops, by a way of travel, with the approach to a chosen start; the built route on the map, fitted
  * to the screen, and what the overview tells. Builds run on the router's thread, one at a time; a new one cancels the
- * one before, whose result is dropped. Guidance comes with W3.3. Main thread.
+ * one before, whose result is dropped. From the start on, the [guide] follows the route. Main thread.
  */
 @Suppress("TooManyFunctions")
-internal class Navigator(context: Context, private val renderer: MapRenderer, private val model: MapModel) {
-    enum class Phase { IDLE, BUILDING, PREVIEW }
+internal class Navigator(
+    context: Context,
+    private val renderer: MapRenderer,
+    private val model: MapModel,
+    taps: TurnTaps,
+) {
+    enum class Phase { IDLE, BUILDING, PREVIEW, NAVIGATING }
 
     /** A point of the route with its name: the finish, a stop or a chosen start. */
     data class Point(val name: String, val lat: Double, val lon: Double, val id: UUID = UUID.randomUUID())
@@ -34,21 +35,30 @@ internal class Navigator(context: Context, private val renderer: MapRenderer, pr
     /** Arriving after the sunset or in the dark, and when the sun sets there. */
     data class Daylight(val isDark: Boolean, val sunsetMillis: Long)
 
+    /** The way done when the finish is reached. */
+    data class Arrival(val name: String, val meters: Double, val seconds: Double)
+
     enum class PointKind { START, STOP, FINISH }
 
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    private val thread = Executors.newSingleThreadExecutor { Thread(it, "MapRouter") }
-    private val main = Handler(Looper.getMainLooper())
+    private val router = RouterThread(renderer, prefs)
 
-    // Made on the router's thread; cancelled from the main one.
-    @Volatile
-    private var router = 0L
-    private var countries: List<String> = emptyList()
-    private var countriesSent: List<String>? = null
+    /** The guidance along the route once it is started. */
+    val guide = Guide(this, router, model, taps)
 
     // Tells the latest build's result from an earlier one's.
     private var buildNumber = 0
     private var retryBuild: (() -> Unit)? = null
+
+    // A stop taken out while navigating: the new route is followed at once.
+    private var startsWhenBuilt = false
+
+    // The route's length at the start, rebuilt or not.
+    private var startMeters = 0.0
+
+    init {
+        model.onLocation = guide::update
+    }
 
     var phase by mutableStateOf(Phase.IDLE)
         private set
@@ -77,6 +87,8 @@ internal class Navigator(context: Context, private val renderer: MapRenderer, pr
     var daylight by mutableStateOf<Daylight?>(null)
         private set
 
+    var arrival by mutableStateOf<Arrival?>(null)
+
     /** The message of a build that failed, a string resource. */
     var errorMessage by mutableStateOf<Int?>(null)
 
@@ -98,15 +110,59 @@ internal class Navigator(context: Context, private val renderer: MapRenderer, pr
 
     val canAddStop: Boolean get() = phase == Phase.PREVIEW && destination != null
     val canAppendDestination: Boolean get() = canAddStop
+
+    /** A place does not change the route being followed: only its stops can be taken out, to skip them. */
+    val canChangeRoute: Boolean get() = phase != Phase.NAVIGATING
+    val canStart: Boolean get() = phase == Phase.PREVIEW && type.isNavigable
     val canSwap: Boolean get() = startPoint != null && destination != null && phase == Phase.PREVIEW
 
     /** A start chosen by the user, or the user's position. */
     private val planningStart: Pair<Double, Double>?
         get() = startPoint?.let { it.lat to it.lon } ?: model.myPosition()
 
+    /** The guidance begins, from the user: to a start chosen on the map by the approach. */
+    fun start() {
+        val data = route
+        if (!canStart || data == null) return
+        startPoint = null
+        isAppending = false
+        missingMaps = null
+        startMeters = data.distanceMeters
+        phase = Phase.NAVIGATING
+        onPointsChanged?.invoke()
+        model.setNavigating(true)
+        guide.start()
+    }
+
+    /** The finish is reached: told with the way done, the route gone. */
+    fun didArrive() {
+        val seconds = (System.currentTimeMillis() - guide.startMillis) / MS_PER_S
+        arrival = Arrival(destination?.name.orEmpty(), startMeters, seconds)
+        cancel()
+    }
+
+    /** The first stop is behind: false when none was left. */
+    fun passStop(): Boolean {
+        if (stops.isEmpty()) return false
+        stops = stops.drop(1)
+        onPointsChanged?.invoke()
+        return true
+    }
+
+    /** The approach is done: the route begins. */
+    fun didReachRouteStart() {
+        route?.let { renderer.setRoute(it.line, FloatArray(0)) }
+    }
+
+    /** The route or its approach built again from the user on the way. */
+    fun didRebuild(data: RouteData) {
+        route = data
+        renderer.setRoute(data.line, data.approach.line)
+    }
+
     /** The maps on the watch changed: the router routes over them; a route that waited for them is built. */
     fun mapsChanged(countryMaps: List<String>) {
-        countries = countryMaps
+        router.countries = countryMaps
         val missing = missingMaps ?: return
         val left = missing.ids.filterNot { it in countryMaps }
         missingMaps = if (left.isEmpty()) null else missing.copy(ids = left)
@@ -117,6 +173,7 @@ internal class Navigator(context: Context, private val renderer: MapRenderer, pr
 
     /** "Route to": the place becomes the finish; stops stay while they can be added. */
     fun routeTo(name: String, lat: Double, lon: Double) {
+        if (!canChangeRoute) return
         val finish = Point(name, lat, lon)
         if (planningStart == null) {
             waitingDestination = finish
@@ -131,6 +188,7 @@ internal class Navigator(context: Context, private val renderer: MapRenderer, pr
 
     /** A chosen start, or null for the user's position again. */
     fun setStart(point: Point?) {
+        if (!canChangeRoute) return
         startPoint = point
         val waiting = waitingDestination
         val current = destination
@@ -242,12 +300,7 @@ internal class Navigator(context: Context, private val renderer: MapRenderer, pr
 
     fun release() {
         dropRoute()
-        thread.execute {
-            if (router != 0L) RouterNative.nativeDestroy(router)
-            router = 0L
-        }
-        thread.shutdown()
-        thread.awaitTermination(RELEASE_WAIT_S, TimeUnit.SECONDS)
+        router.release()
     }
 
     private fun build(finish: Point, via: List<Point>) {
@@ -257,7 +310,9 @@ internal class Navigator(context: Context, private val renderer: MapRenderer, pr
             return
         }
         retryBuild = { build(finish, via) }
+        val wasNavigating = phase == Phase.NAVIGATING
         dropRoute()
+        startsWhenBuilt = wasNavigating
         destination = finish
         stops = via
         phase = Phase.BUILDING
@@ -266,50 +321,22 @@ internal class Navigator(context: Context, private val renderer: MapRenderer, pr
         val buildType = type
         val points = listOf(start) + via.map { it.lat to it.lon } + (finish.lat to finish.lon)
         val user = if (startPoint != null) model.myPosition() else null
-        val maps = countries
-        thread.execute {
-            val result = buildOnThread(buildType, points, user, maps)
-            main.post { if (number == buildNumber && phase == Phase.BUILDING) didBuild(result) }
+        router.run({ buildOnThread(it, buildType, points, user) }) { result ->
+            if (number == buildNumber && phase == Phase.BUILDING) {
+                didBuild(result ?: BuildResult(RouteResult.ERROR, null, emptyList()))
+            }
         }
     }
 
     private class BuildResult(val code: RouteResult, val route: RouteData?, val missing: List<String>)
 
-    // On the router's thread.
     private fun buildOnThread(
+        router: Long,
         type: RouteType,
         points: List<Pair<Double, Double>>,
         user: Pair<Double, Double>?,
-        maps: List<String>,
     ): BuildResult {
-        if (router == 0L) {
-            val map = renderer.mapHandle
-            if (map == 0L) return BuildResult(RouteResult.ERROR, null, emptyList())
-            router = RouterNative.nativeCreate(map)
-        }
-        if (maps != countriesSent) {
-            RouterNative.nativeSetCountries(router, maps.toTypedArray())
-            countriesSent = maps
-        }
-        RouterNative.nativeSetPaces(
-            router,
-            prefs.getString(KEY_FOOT_PACE, "")!!,
-            prefs.getString(KEY_BICYCLE_PACE, "")!!,
-        )
-        val lats = DoubleArray(points.size) { points[it].first }
-        val lons = DoubleArray(points.size) { points[it].second }
-        val code =
-            RouteResult.entries[
-                RouterNative.nativeBuild(
-                    router,
-                    type.ordinal,
-                    lats,
-                    lons,
-                    user != null,
-                    user?.first ?: 0.0,
-                    user?.second ?: 0.0,
-                ),
-            ]
+        val code = buildRoute(router, type, points, user)
         return when (code) {
             RouteResult.SUCCESS ->
                 BuildResult(
@@ -319,7 +346,16 @@ internal class Navigator(context: Context, private val renderer: MapRenderer, pr
                 )
 
             RouteResult.NEED_MORE_MAPS ->
-                BuildResult(code, null, RouterNative.nativeMissingMaps(router, lats, lons).toList())
+                BuildResult(
+                    code,
+                    null,
+                    RouterNative
+                        .nativeMissingMaps(
+                            router,
+                            DoubleArray(points.size) { points[it].first },
+                            DoubleArray(points.size) { points[it].second },
+                        ).toList(),
+                )
 
             else -> BuildResult(code, null, emptyList())
         }
@@ -345,20 +381,24 @@ internal class Navigator(context: Context, private val renderer: MapRenderer, pr
         missingMaps = if (result.missing.isEmpty()) null else MissingMaps(result.missing, blocksRoute = false)
         phase = Phase.PREVIEW
         renderer.setRoute(data.line, data.approach.line)
+        checkDaylight(data.timeSeconds + data.approach.timeSeconds)
+        if (startsWhenBuilt) {
+            start()
+            return
+        }
         model.showAll(data.approach.line + data.line)
-        checkDaylight(data)
         onPointsChanged?.invoke()
     }
 
-    // As Navigator.checkDaylight: an arrival after the sunset or in the dark, at the user's pace.
-    private fun checkDaylight(data: RouteData) {
+    /** As Navigator.checkDaylight: an arrival after the sunset or in the dark, the way left at the user's pace. */
+    fun checkDaylight(secondsLeft: Double) {
         val finish = destination
         if (type == RouteType.RULER || finish == null) {
             daylight = null
             return
         }
         val now = System.currentTimeMillis()
-        val arrival = now + ((data.timeSeconds + data.approach.timeSeconds) * MS_PER_S).toLong()
+        val arrival = now + (secondsLeft * MS_PER_S).toLong()
         val values = RouterNative.nativeArrivalLight(
             finish.lat,
             finish.lon,
@@ -370,8 +410,11 @@ internal class Navigator(context: Context, private val renderer: MapRenderer, pr
 
     private fun dropRoute() {
         ++buildNumber
-        if (router != 0L) RouterNative.nativeCancel(router)
-        thread.execute { if (router != 0L) RouterNative.nativeClear(router) }
+        startsWhenBuilt = false
+        guide.reset()
+        model.setNavigating(false)
+        router.cancel()
+        router.clear()
         if (route != null) renderer.setRoute(FloatArray(0), FloatArray(0))
         route = null
         daylight = null
@@ -389,12 +432,9 @@ internal class Navigator(context: Context, private val renderer: MapRenderer, pr
     private companion object {
         const val PREFS = "route"
         const val KEY_TYPE = "type"
-        const val KEY_FOOT_PACE = "pace.foot"
-        const val KEY_BICYCLE_PACE = "pace.bicycle"
         const val STOP_LETTERS = "BCDEFGHIJKLMNOPQRSTUVWXYZ"
         const val MS_PER_S = 1000.0
         const val MS_PER_S_LONG = 1000L
-        const val RELEASE_WAIT_S = 2L
 
         // wearable::daylight::Light.
         const val LIGHT_DAY = 0L

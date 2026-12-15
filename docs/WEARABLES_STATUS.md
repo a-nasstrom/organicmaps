@@ -1,7 +1,7 @@
 # Wearables: where the work stands and how to continue
 
 The entry point for the next sessions on the watch apps (written 2026-12-15, after steps 0–12 of the
-Apple Watch plan; the Wear OS app's state added the same day, after its step W3.2). It says what is done, what is left, what was decided and why, and where everything
+Apple Watch plan; the Wear OS app's state added the same day, after its step W3.4). It says what is done, what is left, what was decided and why, and where everything
 is. The details are in the documents it links:
 
 | Document | What it holds |
@@ -93,11 +93,14 @@ Steps W1–W7 of [WEARABLES_WEAROS.md](WEARABLES_WEAROS.md), on the same core th
 | W2.2 | done | Updates, Update All, terrain with every map, terrain in Layers |
 | W3.1 | done | Search by name, address, coordinates and the phone's categories |
 | W3.2 | done | Routes on foot, by bicycle, by car, by transit and the ruler, through stops; the overview, roads to avoid, the maps a route needs |
-| W3.3–W7 | left | Navigation and guidance, background, voice, trails; workouts; the phone link; glanceables; release |
+| W3.3 | done | The navigation screen: the next turn, what is left along the rim, the map along the way, taps on the wrist, the stop |
+| W3.4 | done | Guidance: off the route, rerouting, the wrong way, stops, the approach, the arrival, the learned pace |
+| W3.5–W7 | left | Navigation in the background and with the wrist down, voice, trails; workouts; the phone link; glanceables; release |
 
 Left open there: a really outdated map replaced on update (the servers keep only the current data);
-sharing, which Wear OS has no sheet for, comes through the phone with W5; a planned route has
-no start button until the guidance of W3.3. The screens are drawn smaller on watches narrower than 227 dp, as watchOS draws its 40 mm
+sharing, which Wear OS has no sheet for, comes through the phone with W5; the navigation
+goes on only while the app is on the screen until W3.5, and ends with a short "You have arrived!" until the
+workouts' summary (W4). The screens are drawn smaller on watches narrower than 227 dp, as watchOS draws its 40 mm
 watch, and row titles run along one line, as the watchOS app's `MarqueeText`.
 
 ### Found on 2026-12-15, fixed
@@ -111,6 +114,9 @@ watch, and row titles run along one line, as the watchOS app's `MarqueeText`.
   in the 27.3 simulator: the crown is to be checked by hand.
 - **A long tap near a route's point chose its letter** on both watches, a place named "A". The letters are
   no targets of a tap now (`OverlayPlacer_LabelsThatAreNoTargets`).
+- **A route from a region without its map on the watch stopped the app** on both watches, also when rebuilt
+  while navigating out of the maps: the router looked up the region's number among the watch's maps. It
+  tells the maps needed now (`RouteBuilder_StartWithoutItsMap`).
 - **`run_core_tests.sh` no longer linked**: it compiled a few files of `libs/wearable` chosen when it
   was written. It takes all of them and the watch app's libraries; `cpu_render_tests` and
   `wearable_tests` pass on the watch simulator again.

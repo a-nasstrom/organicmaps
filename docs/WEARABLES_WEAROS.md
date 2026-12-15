@@ -265,18 +265,30 @@ How every step goes:
   the time, the arrival and the light then, the points to move and remove, the height profile, the surfaces, the
   reversal. A route without its maps opens `MissingMapsScreen`, which closes itself once they are downloaded and
   the route is built; a ruler over missing maps offers them in the overview. The roads to avoid and the preferred
-  ways are in the settings and hold from the next build, as on the Apple Watch. The start button comes with W3.3,
-  routes along tracks and trails with W3.7. Found on the way: a long tap near a route's point took its letter for
+  ways are in the settings and hold from the next build, as on the Apple Watch. Routes along tracks and trails
+  come with W3.7. Found on the way: a long tap near a route's point took its letter for
   a place of the map named "A" on both watches; the letters are no targets of a tap now (`Overlay::m_isTarget`,
   `OverlayPlacer_LabelsThatAreNoTargets`).
-- W3.3 The navigation screen: `TurnPanel` (the next turn and "Then"), `RemainingView`, taps on the wrist before
-  turns, [route chevrons](WEARABLES_FEATURES.md#route-chevrons), the map turned along the way with the position
-  low, the auto zoom, back to the position after 10 s, `NavigationStatsScreen`, stopping with a confirmation.
-- W3.4 Guidance: [position on the route](WEARABLES_FEATURES.md#position-on-the-route),
-  [wrong way](WEARABLES_FEATURES.md#wrong-way), [off the route](WEARABLES_FEATURES.md#off-the-route),
-  [rerouting](WEARABLES_FEATURES.md#rerouting), [arrival, stops and loops](WEARABLES_FEATURES.md#arrival-stops-and-loops),
-  [stops while navigating](WEARABLES_FEATURES.md#stops-while-navigating),
-  [approach to the start](WEARABLES_FEATURES.md#approach-to-the-start) (`route_follower`, `guidance`).
+- W3.3 done: the navigation. The green start of the planned route turns the map along the way with the position low
+  and zooms it by the speed; moved by the finger, the map comes back after 10 s, and the position button keeps it
+  north up. `GuidancePanel` under the clock has the next turn, its distance, the street and the turn after it. What is
+  left is in `BottomLens`, a lens along the round screen's rim with the way done as an arc, so that it never covers the
+  position and leaves nothing empty under it; the planned route's length is there too, with the cross and the start
+  along the rim beside it. Behind it `NavigationScreen` has the distance, the time, the arrival, the time to the
+  sunset, the stop (asked about first, by the setting) and the heights with the position; Back leads there, not out
+  of the app. `TurnTaps` tells the side of a turn by its rhythm: left two pairs of taps, right a steady row. The user
+  is a dot with the beam where the watch looks, navigating too (the user's choice; the watchOS app has an arrow); the
+  arrow only without the compass. The surfaces and the ways of a route are one colored bar each, as on watchOS.
+- W3.4 done: the guidance. `Guide` sends each position to the core's `Guidance` on the router's thread: the position
+  [on the route](WEARABLES_FEATURES.md#position-on-the-route), the [wrong way](WEARABLES_FEATURES.md#wrong-way),
+  [off the route](WEARABLES_FEATURES.md#off-the-route) with the way back to it,
+  [rerouting](WEARABLES_FEATURES.md#rerouting) with Navigator.swift's pauses,
+  [stops and the arrival](WEARABLES_FEATURES.md#arrival-stops-and-loops), the
+  [approach to the start](WEARABLES_FEATURES.md#approach-to-the-start), the pace learned on the way. Places do not
+  change the route being followed; its stops can be taken out. Walked on the emulators with `simulate_walk.sh` along
+  the router's own line. Loops come with W3.7. Found on the way: a route built from a region whose map is not on the
+  watch stopped the app (an assertion in Debug, undefined in Release) on both watches, as the router took the phone's
+  full list of maps for granted; it asks for the maps now (`RouteBuilder_StartWithoutItsMap`).
 - W3.5 In the background and with the wrist down: a foreground service for location, the Ongoing Activity (Live
   Updates on Wear OS 7), `AlwaysOnScreen` ([Always On](WEARABLES_FEATURES.md#always-on)), the power plan while
   active with the rest detector.
@@ -326,16 +338,16 @@ regression checks on the three emulator sizes.
 | W1 | [Smooth movement](WEARABLES_FEATURES.md#smooth-movement): gliding position and turns, frames moved between composed ones | done |
 | W1 | GPS and compass by the core's power plan (`power_policy`), the note before the location access, no map with the wrist down | done; the rest detector with W3 |
 | W1 | Styles: default and outdoors, light, dark, by the sun; hiking and cycling trails; terrain; subway | done (the Layers screen); terrain shows once its files come with W2 |
-| W1 | Settings of the map: 3D buildings, large font, transliteration, units, zoom buttons, bookmark names, auto zoom, compass, GPS mode | done: appearance, units, zoom buttons, 3D buildings, compass, large font, transliteration, the version; bookmark names with W5, auto zoom and GPS mode with W3, mobile data with W2 |
+| W1 | Settings of the map: 3D buildings, large font, transliteration, units, zoom buttons, bookmark names, auto zoom, compass, GPS mode | done: appearance, units, zoom buttons, 3D buildings, compass, large font, transliteration, the version; auto zoom (W3.3), mobile data (W2); bookmark names with W5, GPS mode with W3.5 |
 | W1 | A place by a tap or a long tap, its page, a route there, sharing; [map marks](WEARABLES_FEATURES.md#map-marks) | done: the pin, the long tap's ring, the card, the page, the heart and its marks, the route buttons (W3.2); sharing through the phone with W5 |
 | W2 | Maps downloaded by the watch: catalog, search in 42 languages, WorldCoasts with the first, updates, deletion; terrain blocks; the edge of the maps at every zoom | done: the catalog, search, downloads, deletion, the world maps (W2.1), updates and terrain (W2.2), the edge of the maps (W1.5) |
 | W2 | The maps a route needs, Download All, the route built when they arrive | |
 | W3 | Routes on the watch (walk, ride, drive), routes through stops, roads to avoid; search of places | done: search (W3.1), routes (W3.2) |
-| W3 | [Turn notices](WEARABLES_FEATURES.md#turn-notices), ["Then"](WEARABLES_FEATURES.md#then-turn), taps on the wrist, [route chevrons](WEARABLES_FEATURES.md#route-chevrons) | |
-| W3 | [Position on the route](WEARABLES_FEATURES.md#position-on-the-route), [wrong way](WEARABLES_FEATURES.md#wrong-way), [off the route](WEARABLES_FEATURES.md#off-the-route), [rerouting](WEARABLES_FEATURES.md#rerouting) | |
-| W3 | [Arrival, stops and loops](WEARABLES_FEATURES.md#arrival-stops-and-loops), [stops while navigating](WEARABLES_FEATURES.md#stops-while-navigating), [approach to the start](WEARABLES_FEATURES.md#approach-to-the-start) | |
+| W3 | [Turn notices](WEARABLES_FEATURES.md#turn-notices), ["Then"](WEARABLES_FEATURES.md#then-turn), taps on the wrist, [route chevrons](WEARABLES_FEATURES.md#route-chevrons) |done (W3.3) |
+| W3 | [Position on the route](WEARABLES_FEATURES.md#position-on-the-route), [wrong way](WEARABLES_FEATURES.md#wrong-way), [off the route](WEARABLES_FEATURES.md#off-the-route), [rerouting](WEARABLES_FEATURES.md#rerouting) |done (W3.4) |
+| W3 | [Arrival, stops and loops](WEARABLES_FEATURES.md#arrival-stops-and-loops), [stops while navigating](WEARABLES_FEATURES.md#stops-while-navigating), [approach to the start](WEARABLES_FEATURES.md#approach-to-the-start) |done (W3.4) but the loops, with W3.7 |
 | W3 | [Tracks and trails](WEARABLES_FEATURES.md#tracks-and-trails), [back to start](WEARABLES_FEATURES.md#back-to-start), [round trip variants](WEARABLES_FEATURES.md#round-trip-variants) | |
-| W3 | Route overview, elevation profiles, [Ahead](WEARABLES_FEATURES.md#ahead), [personal time](WEARABLES_FEATURES.md#personal-time-on-the-route), [finish after sunset](WEARABLES_FEATURES.md#finish-after-sunset) | done: the overview, the profile, the finish after sunset (W3.2); the personal time is ready for a learned pace, which comes with the guidance (W3.4) and the workouts (W4); Ahead with W3.6 |
+| W3 | Route overview, elevation profiles, [Ahead](WEARABLES_FEATURES.md#ahead), [personal time](WEARABLES_FEATURES.md#personal-time-on-the-route), [finish after sunset](WEARABLES_FEATURES.md#finish-after-sunset) | done: the overview, the profile, the finish after sunset (W3.2); the personal time, learned on the way (W3.4); Ahead with W3.6 |
 | W3 | [Always On](WEARABLES_FEATURES.md#always-on) (Ongoing Activity), [ready to go](WEARABLES_FEATURES.md#ready-to-go), [hands-free shortcuts](WEARABLES_FEATURES.md#hands-free-shortcuts), [voice instructions](WEARABLES_FEATURES.md#voice-instructions) | |
 | W4 | Workouts: [metric pages](WEARABLES_FEATURES.md#metric-pages), [auto-pause, laps, short workouts](WEARABLES_FEATURES.md#auto-pause-laps-short-workouts), energy, summary with charts and splits, the last 30, without a route | |
 | W4 | [Workout route](WEARABLES_FEATURES.md#workout-route) saved to health data | |

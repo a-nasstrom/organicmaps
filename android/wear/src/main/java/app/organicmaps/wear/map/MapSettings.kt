@@ -30,6 +30,12 @@ internal data class MapSettings(
     val compass: Boolean = true,
     /** Downloads over the watch's own mobile data too, not only Wi-Fi, as the phone's setting. */
     val mobileData: Boolean = true,
+    /** Navigating, zooms out when moving faster. */
+    val autoZoom: Boolean = true,
+    /** The taps on the wrist before turns. */
+    val turnTaps: Boolean = true,
+    /** "Stop navigation?" before it stops. */
+    val stopConfirmation: Boolean = true,
 ) {
     companion object {
         private const val PREFS = "map"
@@ -54,6 +60,9 @@ internal data class MapSettings(
                 imperialUnits = prefs.getBoolean(KEY_IMPERIAL, isImperialRegion()),
                 compass = prefs.getBoolean(KEY_COMPASS, defaults.compass),
                 mobileData = prefs.getBoolean(KEY_MOBILE_DATA, defaults.mobileData),
+                autoZoom = prefs.getBoolean(KEY_AUTO_ZOOM, defaults.autoZoom),
+                turnTaps = prefs.getBoolean(KEY_TURN_TAPS, defaults.turnTaps),
+                stopConfirmation = prefs.getBoolean(KEY_STOP_CONFIRMATION, defaults.stopConfirmation),
             )
         }
 
@@ -74,6 +83,9 @@ internal data class MapSettings(
                 .putBoolean(KEY_IMPERIAL, settings.imperialUnits)
                 .putBoolean(KEY_COMPASS, settings.compass)
                 .putBoolean(KEY_MOBILE_DATA, settings.mobileData)
+                .putBoolean(KEY_AUTO_ZOOM, settings.autoZoom)
+                .putBoolean(KEY_TURN_TAPS, settings.turnTaps)
+                .putBoolean(KEY_STOP_CONFIRMATION, settings.stopConfirmation)
                 .apply()
         }
 
@@ -94,5 +106,8 @@ internal data class MapSettings(
         private const val KEY_IMPERIAL = "imperialUnits"
         private const val KEY_COMPASS = "compass"
         private const val KEY_MOBILE_DATA = "mobileData"
+        private const val KEY_AUTO_ZOOM = "autoZoom"
+        private const val KEY_TURN_TAPS = "turnTaps"
+        private const val KEY_STOP_CONFIRMATION = "stopConfirmation"
     }
 }

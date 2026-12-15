@@ -7,6 +7,8 @@
 
 #include "routing/routing_options.hpp"
 
+#include "platform/platform.hpp"
+
 #include "base/file_name_utils.hpp"
 
 #include "geometry/mercator.hpp"
@@ -27,6 +29,20 @@ UNIT_TEST(RouteBuilder_NeedsMaps)
   std::shared_ptr<routing::Route> route;
   auto const code = builder.Build(routing::VehicleType::Pedestrian, mercator::FromLatLon(53.9, 27.56),
                                   mercator::FromLatLon(53.91, 27.57), route);
+  TEST_EQUAL(code, routing::RouterResultCode::NeedMoreMaps, ());
+  TEST(!route, ());
+}
+
+UNIT_TEST(RouteBuilder_StartWithoutItsMap)
+{
+  // The watch has some map, but not the one of the region the user is in.
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm")), ());
+  RouteBuilder builder(framework.GetDataSource());
+  builder.SetCountries({"minsk-pass"});
+  std::shared_ptr<routing::Route> route;
+  auto const code = builder.Build(routing::VehicleType::Pedestrian, mercator::FromLatLon(42.5, 1.5),
+                                  mercator::FromLatLon(42.51, 1.52), route);
   TEST_EQUAL(code, routing::RouterResultCode::NeedMoreMaps, ());
   TEST(!route, ());
 }

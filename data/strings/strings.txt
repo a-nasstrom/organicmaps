@@ -7910,7 +7910,7 @@ zh-Hans = 不可用
 zh-Hant = 無法使用
 
 [pref_map_auto_zoom]
-tags = android-app,apple-maps,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch
 en = Auto zoom
 af = Outomatiese zoem
 ar = تكبير تلقائي
@@ -14857,7 +14857,7 @@ zh-Hans = 您的位置
 zh-Hant = 您的位置
 
 [p2p_start]
-tags = android-app,android-libs-car,apple-maps,apple-watch
+tags = android-app,android-libs-car,android-wear,apple-maps,apple-watch
 en = Start
 af = Begin
 ar = ابدأ
@@ -22142,7 +22142,7 @@ zh-Hans = OpenStreetMap 编辑人员将检查更改并在有任何问题时与�
 zh-Hant = OpenStreetMap 編輯人員將檢查更改並在有任何問題時與您聯繫。
 
 [navigation_stop_button]
-tags = android-app,android-libs-routing,apple-maps,apple-watch
+tags = android-app,android-libs-routing,android-wear,apple-maps,apple-watch
 en = Stop
 af = Stop
 ar = توقف
@@ -29016,7 +29016,7 @@ zh-Hans = 网络：%@
 zh-Hant = 網路： %@
 
 [trip_finished]
-tags = android-app,android-libs-car,apple-maps,apple-watch
+tags = android-app,android-libs-car,android-wear,apple-maps,apple-watch
 en = You have arrived!
 af = U het aangekom!
 ar = لقد وصلت!
@@ -45928,7 +45928,7 @@ zh-Hant = 地形
 
 [watch_turn_haptics]
 comment = Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Taps before turns
 af = Tikke voor draaie
 ar = نقرات قبل المنعطفات
@@ -46568,7 +46568,7 @@ zh-Hant = 正在規劃路線…
 
 [watch_rerouting]
 comment = Apple Watch app: shown while navigating, when a new route is being planned after the user left the route.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Recalculating the route…
 af = Herbereken die roete…
 ar = جارٍ إعادة حساب المسار…
@@ -46632,7 +46632,7 @@ zh-Hant = 正在重新規劃路線…
 
 [watch_off_route]
 comment = Apple Watch app: shown while navigating instead of the next turn when the user is off the route, followed by the distance to it.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Off the route
 af = Van die roete af
 ar = خارج المسار
@@ -46696,7 +46696,7 @@ zh-Hant = 偏離路線
 
 [watch_turn_around]
 comment = Apple Watch app: shown while navigating instead of the next turn when the user goes along the route the wrong way.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Turn around
 af = Draai om
 ar = استدر للخلف
@@ -46760,7 +46760,7 @@ zh-Hant = 掉頭
 
 [watch_stop_reached]
 comment = Apple Watch app: shown for a few seconds while navigating, instead of the next turn, when the user reaches a stop of the route; the guidance goes on to the next point.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Stop reached
 af = Stilhouplek bereik
 ar = تم الوصول إلى نقطة التوقف
@@ -47016,7 +47016,7 @@ zh-Hant = 到起點
 
 [watch_route_start]
 comment = Apple Watch app: shown for a few seconds while navigating when the user reaches the route's start after the approach to it.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Route start
 af = Begin van die roete
 ar = بداية المسار
@@ -47848,7 +47848,7 @@ zh-Hant = 心率區間
 
 [watch_distance_left]
 comment = Apple Watch app: a workout metric while navigating: the distance left to the finish.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Distance left
 af = Afstand oor
 ar = المسافة المتبقية
@@ -47912,7 +47912,7 @@ zh-Hant = 剩餘距離
 
 [watch_time_left]
 comment = Apple Watch app: a workout metric while navigating: the time left to the finish.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Time left
 af = Tyd oor
 ar = الوقت المتبقي
@@ -47976,7 +47976,7 @@ zh-Hant = 剩餘時間
 
 [watch_arrival]
 comment = Apple Watch app: a workout metric while navigating: the time of day of the arrival at the finish.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Arrival
 af = Aankoms
 ar = الوصول
@@ -48616,7 +48616,7 @@ zh-Hant = 重複
 
 [watch_time_to_sunset]
 comment = Apple Watch app: the workout field of the time left until the sunset where the user is.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Until sunset
 af = Tot sononder
 ar = حتى الغروب
@@ -50856,7 +50856,7 @@ zh-Hant = 心率、步數和卡路里用於體能訓練摘要。接下來健康�
 
 [watch_stop_navigation_question]
 comment = Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Stop navigation?
 af = Stop navigasie?
 ar = إيقاف الملاحة؟
@@ -50986,7 +50986,7 @@ zh-Hant = 導航已停止
 
 [watch_stop_confirmation]
 comment = Apple Watch app settings: ask before a navigation stops, as the Workout app's End Workout Confirmation.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Confirm stopping
 af = Bevestig stop
 ar = تأكيد الإيقاف

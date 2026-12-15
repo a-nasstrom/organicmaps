@@ -27,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -45,10 +44,8 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.RouterNative
-import app.organicmaps.wear.core.WearStrings
 import app.organicmaps.wear.maps.Catalog
 import app.organicmaps.wear.maps.MapDownloads
-import app.organicmaps.wear.route.Composition
 import app.organicmaps.wear.route.Elevation
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.RouteType
@@ -61,7 +58,7 @@ import kotlin.math.roundToInt
  * The planned route, as RouteOverviewScreen in the watchOS app: the way of travel; its time at the user's pace and
  * length, the arrival and the light then; the approach to a chosen start; the maps it lacks along; its points, each
  * to move or remove, and the next destination; its heights; its surfaces and ways; the swap of the start and the
- * finish; Cancel. The start of guidance comes with W3.3.
+ * finish; Cancel.
  */
 @Composable
 internal fun RouteOverviewScreen(state: AppState, onAppend: () -> Unit, onClose: () -> Unit) {
@@ -69,15 +66,16 @@ internal fun RouteOverviewScreen(state: AppState, onAppend: () -> Unit, onClose:
     var choosing by remember { mutableStateOf<Pair<Navigator.Point, Navigator.PointKind>?>(null) }
     // Closed when the route goes, as the watchOS screen.
     LaunchedEffect(navigator.phase, navigator.startPoint) {
-        if (navigator.phase == Navigator.Phase.IDLE && navigator.startPoint == null) onClose()
+        val isPlanning = navigator.phase != Navigator.Phase.IDLE && navigator.phase != Navigator.Phase.NAVIGATING
+        if (!isPlanning && navigator.startPoint == null) onClose()
     }
     val missingTitle = stringResource(R.string.watch_maps_missing_along)
-    val roadTypes = stringResource(R.string.watch_road_types)
     ListScreen(navigator.destination?.name ?: stringResource(R.string.p2p_from_here)) {
         plain { TypePicker(navigator) }
         plain { Summary(navigator) }
         approach(navigator)
         missingAlong(state, missingTitle)
+        if (navigator.canStart) startButton(navigator)
         points(navigator) { choosing = it }
         row { modifier, transformation ->
             FilledTonalButton(
@@ -94,7 +92,7 @@ internal fun RouteOverviewScreen(state: AppState, onAppend: () -> Unit, onClose:
             )
         }
         navigator.route?.elevation?.let { elevation -> plain { ElevationChart(elevation, navigator.type) } }
-        navigator.route?.composition?.let { composition(it, roadTypes) }
+        navigator.route?.composition?.let { composition -> plain { CompositionView(composition) } }
         if (navigator.canSwap) {
             row { modifier, transformation ->
                 FilledTonalButton(
@@ -117,6 +115,25 @@ internal fun RouteOverviewScreen(state: AppState, onAppend: () -> Unit, onClose:
         }
     }
     PointDialog(navigator, choosing) { choosing = null }
+}
+
+// The main action, green as on the phone.
+private fun ListRows.startButton(navigator: Navigator) {
+    row { modifier, transformation ->
+        FilledTonalButton(
+            onClick = navigator::start,
+            modifier = modifier,
+            transformation = transformation,
+            icon = { Icon(painterResource(navigator.type.icon), contentDescription = null) },
+            label = { Marquee(stringResource(R.string.p2p_start)) },
+            colors =
+                ButtonDefaults.filledTonalButtonColors(
+                    containerColor = START_GREEN,
+                    contentColor = Color.White,
+                    iconColor = Color.White,
+                ),
+        )
+    }
 }
 
 // The phone's five ways of travel, in its order; the chosen one highlighted.
@@ -206,7 +223,7 @@ private fun Summary(navigator: Navigator) {
     }
 }
 
-private fun daylightText(context: Context, daylight: Navigator.Daylight): String {
+internal fun daylightText(context: Context, daylight: Navigator.Daylight): String {
     val warning = context.getString(
         if (daylight.isDark) R.string.watch_arrival_after_dark else R.string.watch_arrival_after_sunset,
     )
@@ -367,10 +384,10 @@ private fun PointDialog(
 /**
  * The heights along the route, as ElevationView in the watchOS app: the difficulty, the length, the climb and the
  * descent; the line colored by how steep it is for the way of travel, the grade taken over a stretch around each
- * point; the lowest and the highest points.
+ * point; the lowest and the highest points; navigating, where the user is.
  */
 @Composable
-private fun ElevationChart(elevation: Elevation, type: RouteType) {
+internal fun ElevationChart(elevation: Elevation, type: RouteType, passedMeters: Double? = null) {
     val colors = remember(elevation, type) { slopeColors(elevation, type) }
     val grade = if (type == RouteType.BICYCLE) elevation.cyclingGrade else elevation.hikingGrade
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
@@ -408,6 +425,11 @@ private fun ElevationChart(elevation: Elevation, type: RouteType) {
             drawPath(area, Color.White.copy(alpha = AREA_ALPHA))
             for (i in 1 until elevation.altitudes.size) {
                 drawLine(colors[i], point(i - 1), point(i), strokeWidth = LINE_WIDTH.toPx())
+            }
+            passedMeters?.let {
+                val passed = it.toFloat().coerceIn(0f, length)
+                val y = size.height * (1 - (altitudeAt(elevation, passed) - low) / span)
+                drawCircle(Color.White, MARK_RADIUS.toPx(), Offset(size.width * passed / length, y))
             }
         }
         ElevationValue(R.string.elevation_profile_min_elevation, elevation.minAltitude)
@@ -451,48 +473,6 @@ private fun altitudeAt(elevation: Elevation, distance: Float): Float {
     val d1 = elevation.distances[index]
     val share = if (d1 > d0) (distance - d0) / (d1 - d0) else 0f
     return elevation.altitudes[index - 1] + (elevation.altitudes[index] - elevation.altitudes[index - 1]) * share
-}
-
-// The surfaces and the kinds of ways, as the route planners tell them: shares of 1 % and more, the largest first.
-private fun ListRows.composition(composition: Composition, roadTypes: String) {
-    val surfaces =
-        listOf(
-            R.string.watch_surface_paved_good,
-            R.string.watch_surface_paved_bad,
-            R.string.watch_surface_unpaved_good,
-            R.string.watch_surface_unpaved_bad,
-        )
-    section(WearStrings.localizedType("psurface"))
-    shares(composition.surfaceMeters) { index -> { context -> context.getString(surfaces[index]) } }
-    section(roadTypes)
-    shares(composition.wayMeters) { index ->
-        { context ->
-            WAY_TYPES.getOrNull(index)?.let(WearStrings::localizedType) ?: context.getString(R.string.watch_way_other)
-        }
-    }
-}
-
-private fun ListRows.shares(meters: List<Double>, name: (Int) -> (Context) -> String) {
-    val total = meters.sum()
-    if (total <= 0) return
-    meters
-        .withIndex()
-        .map { it.index to it.value / total }
-        .filter { it.second >= MIN_SHARE }
-        .sortedByDescending { it.second }
-        .forEach { (index, share) ->
-            plain {
-                val context = LocalContext.current
-                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp)) {
-                    Text(
-                        name(index)(context),
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text("${(share * PERCENT).roundToInt()} %", style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
 }
 
 /**
@@ -580,17 +560,6 @@ internal fun MissingMapsScreen(state: AppState, onDone: () -> Unit) {
     }
 }
 
-// wearable::RouteComposition::Way as the map's types name them; Other has its own string.
-private val WAY_TYPES =
-    listOf(
-        "highway-tertiary",
-        "highway-residential",
-        "highway-footway",
-        "highway-cycleway",
-        "highway-track",
-        "highway-path",
-    )
-
 private const val SECONDS_PER_MINUTE = 60.0
 private const val MS_PER_S = 1000.0
 private const val PICKER_ALPHA = 0.08f
@@ -599,8 +568,6 @@ private const val AREA_ALPHA = 0.12f
 private const val MIN_SPAN = 10f
 private const val SLOPE_STRETCHES = 80f
 private const val MIN_STRETCH_M = 50f
-private const val MIN_SHARE = 0.01
-private const val PERCENT = 100
 private const val PREFER_FLAT = 1
 private const val PREFER_PAVED = 2
 private val TYPE_HEIGHT = 32.dp
@@ -610,10 +577,12 @@ private val LETTER = 22.dp
 private val GRADE_DOT = 8.dp
 private val CHART_HEIGHT = 64.dp
 private val LINE_WIDTH = 2.dp
+private val MARK_RADIUS = 4.dp
 
 // The watchOS system colors and the phone's route point colors.
 private val ROUTE_BLUE = Color(0xFF0A84FF)
 private val START_BLUE = Color(0xFF1E96F0)
+internal val START_GREEN = Color(0xFF248A3D)
 private val STOP_ORANGE = Color(0xFFFF9800)
 private val APPROACH_GREEN = Color(0xFF30D158)
 private val SUNSET_ORANGE = Color(0xFFFF9F0A)

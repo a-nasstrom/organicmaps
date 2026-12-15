@@ -752,7 +752,8 @@ RouterResultCode IndexRouter::DoCalculateRoute(Checkpoints const & checkpoints, 
   {
     NumMwmId guidesMwmId = kFakeNumMwmId;
     platform::CountryFile const country(m_countryFileFn(checkpoints.GetStart()));
-    if (!country.IsEmpty())
+    // The watches register only the maps they have, the phone all of them.
+    if (!country.IsEmpty() && m_numMwmIds->ContainsFile(country))
       guidesMwmId = m_numMwmIds->GetId(country);
 
     m_guides.SetGuidesGraphParams(guidesMwmId, m_estimator->GetMaxWeightSpeedMpS());
