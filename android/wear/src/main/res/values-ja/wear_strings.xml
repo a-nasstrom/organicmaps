@@ -2,10 +2,36 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Choose measurement on first launch alert - choose metric system button -->
+    <string name="kilometres">キロメートル</string>
+    <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
+    <string name="miles">マイル</string>
     <!-- Update maps later button text -->
     <string name="later">後で</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">続行</string>
+    <!-- Settings button in system menu -->
+    <string name="settings">設定</string>
+    <!-- Measurement units title in settings activity -->
+    <string name="measurement_units">距離の単位</string>
+
+    <!-- SECTION: Other translations -->
+    <!-- Setting name which enables or disables zoom buttons on the map screen. -->
+    <string name="pref_zoom_title">地図上の「+」と「-」ボタン</string>
+    <!-- Generic «Auto» string -->
+    <string name="auto">自動</string>
+    <!-- Settings «Map» category: «3D buildings» title -->
+    <string name="pref_map_3d_buildings_title">3Dビル</string>
+    <!-- Menu button -->
+    <string name="menu">メニュー</string>
+    <!-- Prints version number in About dialog -->
+    <string name="version">Organic Mapsバージョン: %s</string>
+    <!-- Settings «Map» category: «Appearance» title -->
+    <string name="pref_appearance_title">外観</string>
+    <!-- Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. -->
+    <string name="pref_appearance_light">ライト</string>
+    <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
+    <string name="pref_appearance_dark">ダーク</string>
 
     <!-- SECTION: Strings for downloading map from search -->
     <string name="p2p_your_location">現在位置</string>
@@ -13,6 +39,26 @@
     <string name="hour">時間</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">分</string>
+    <string name="big_font">地図上のフォントサイズを大きくする</string>
+    <string name="transliteration_title">ラテン文字への翻字</string>
+    <!-- Hiking routes layer name in the Styles and Layers dialog -->
+    <string name="button_layer_hiking">ハイキング</string>
+    <!-- Cycling routes layer name in the Styles and Layers dialog -->
+    <string name="button_layer_cycling">サイクリング</string>
+    <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
+    <string name="button_layer_subway">地下鉄</string>
+    <string name="layers_title">マップのスタイルとレイヤー</string>
+    <string name="general_settings">一般設定</string>
+
+    <!-- SECTION: Bookmark types used for sorting -->
+    <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
+    <string name="button_layer_outdoor">ハイキング</string>
+    <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_in">ズームイン</string>
+    <!-- Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_out">ズームアウト</string>
+    <!-- Main screen title "Map" displayed in the navigation back button's menu. -->
+    <string name="map">地図</string>
 
     <!-- SECTION: Uncategorized -->
     <!-- abbreviation for meters -->
@@ -25,8 +71,12 @@
     <string name="ft">ft</string>
 
     <!-- SECTION: gps strings -->
+    <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
+    <string name="watch_terrain">地形</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
     <string name="watch_compass">コンパス</string>
+    <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
+    <string name="watch_compass_hint">オフ：矢印は移動中のみ回転し、バッテリーを節約</string>
     <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
     <string name="watch_location_access_title">現在地</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->

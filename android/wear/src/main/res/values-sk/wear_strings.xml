@@ -2,10 +2,36 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Choose measurement on first launch alert - choose metric system button -->
+    <string name="kilometres">Kilometre</string>
+    <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
+    <string name="miles">Míle</string>
     <!-- Update maps later button text -->
     <string name="later">Neskôr</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Pokračovať</string>
+    <!-- Settings button in system menu -->
+    <string name="settings">Nastavenia</string>
+    <!-- Measurement units title in settings activity -->
+    <string name="measurement_units">Meracie jednotky</string>
+
+    <!-- SECTION: Other translations -->
+    <!-- Setting name which enables or disables zoom buttons on the map screen. -->
+    <string name="pref_zoom_title">Tlačidlá „+“ a „-“ na mape</string>
+    <!-- Generic «Auto» string -->
+    <string name="auto">Automaticky</string>
+    <!-- Settings «Map» category: «3D buildings» title -->
+    <string name="pref_map_3d_buildings_title">3D budovy</string>
+    <!-- Menu button -->
+    <string name="menu">Ponuka</string>
+    <!-- Prints version number in About dialog -->
+    <string name="version">Verzia Organic Maps: %s</string>
+    <!-- Settings «Map» category: «Appearance» title -->
+    <string name="pref_appearance_title">Vzhľad</string>
+    <!-- Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. -->
+    <string name="pref_appearance_light">Svetlý</string>
+    <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
+    <string name="pref_appearance_dark">Tmavý</string>
 
     <!-- SECTION: Strings for downloading map from search -->
     <string name="p2p_your_location">Vaša poloha</string>
@@ -13,6 +39,26 @@
     <string name="hour">hod</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">min</string>
+    <string name="big_font">Zväčšiť veľkosť písma na mape</string>
+    <string name="transliteration_title">Prepis do latinky</string>
+    <!-- Hiking routes layer name in the Styles and Layers dialog -->
+    <string name="button_layer_hiking">Turistika</string>
+    <!-- Cycling routes layer name in the Styles and Layers dialog -->
+    <string name="button_layer_cycling">Cyklistika</string>
+    <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
+    <string name="button_layer_subway">Metro</string>
+    <string name="layers_title">Štýly a vrstvy mapy</string>
+    <string name="general_settings">Všeobecné nastavenia</string>
+
+    <!-- SECTION: Bookmark types used for sorting -->
+    <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
+    <string name="button_layer_outdoor">Turistika</string>
+    <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_in">Priblíženie</string>
+    <!-- Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_out">Oddialenie</string>
+    <!-- Main screen title "Map" displayed in the navigation back button's menu. -->
+    <string name="map">Mapa</string>
 
     <!-- SECTION: Uncategorized -->
     <!-- abbreviation for meters -->
@@ -25,8 +71,12 @@
     <string name="ft">ft</string>
 
     <!-- SECTION: gps strings -->
+    <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
+    <string name="watch_terrain">Terén</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
     <string name="watch_compass">Kompas</string>
+    <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
+    <string name="watch_compass_hint">Vypnuté: šípka sa otáča len za pohybu, šetrí batériu</string>
     <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
     <string name="watch_location_access_title">Vaša poloha</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
