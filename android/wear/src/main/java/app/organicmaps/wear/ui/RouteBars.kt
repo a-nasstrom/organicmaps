@@ -41,6 +41,7 @@ internal fun PlanningPanel(navigator: Navigator, modifier: Modifier = Modifier) 
         modifier =
             modifier
                 .background(Color.Black.copy(alpha = PANEL_ALPHA), RoundedCornerShape(PANEL_CORNER))
+                .keepTouches()
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),

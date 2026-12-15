@@ -342,6 +342,9 @@ internal class MapModel(
                 side / max(MapCamera.latToY(maxLat) - MapCamera.latToY(minLat), FIT_MIN_SPAN),
             )
         zoom = log2(pxPerUnit / MapCamera.pxPerUnit(tileSize, 0.0)).coerceIn(MapCamera.MIN_ZOOM, MY_POSITION_ZOOM)
+        // Above the bar under it.
+        val shift = heightPx * FIT_SHIFT_SHARE / MapCamera.pxPerUnit(tileSize, zoom)
+        lat = MapCamera.yToLat(MapCamera.latToY(lat) - shift)
         publish()
     }
 
@@ -781,7 +784,8 @@ internal class MapModel(
 
         // The square inside the round screen, a little inside it; a line shorter than about 10 m is not zoomed past
         // the position's zoom.
-        const val FIT_SHARE = 0.65
+        const val FIT_SHARE = 0.52
+        const val FIT_SHIFT_SHARE = 0.08
         const val FIT_MIN_SPAN = 1e-4
         const val EASE_POWER = 3.0
 

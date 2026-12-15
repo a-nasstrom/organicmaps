@@ -261,9 +261,11 @@ internal fun ListRows.missingMapRows(state: AppState, ids: List<String>) {
                 enabled = download == null || download == MapDownloads.State.Failed,
                 modifier = modifier,
                 transformation = transformation,
-                icon = { Icon(painterResource(R.drawable.ic_download), contentDescription = null) },
+                icon = { StatusIcon(download, isStored = false) },
                 label = { Marquee(name) },
-                secondaryLabel = { Text(Formatter.formatShortFileSize(context, size)) },
+                secondaryLabel = {
+                    Text(download?.let { statusText(context, it) } ?: Formatter.formatShortFileSize(context, size))
+                },
             )
         }
     }
@@ -553,8 +555,10 @@ private fun Int.withBit(bit: Int, set: Boolean) = if (set) this or bit else this
  * sizes, all at once; the route is built when they are there.
  */
 @Composable
-internal fun MissingMapsScreen(state: AppState) {
-    val missing = state.navigator.missingMaps?.ids.orEmpty()
+internal fun MissingMapsScreen(state: AppState, onDone: () -> Unit) {
+    val missing = state.navigator.missingMaps?.takeIf { it.blocksRoute }?.ids.orEmpty()
+    // Closed when the maps are there and the route is built, as the watchOS sheet.
+    LaunchedEffect(missing.isEmpty()) { if (missing.isEmpty()) onDone() }
     val needed = stringResource(R.string.routing_requires_all_map)
     val after = stringResource(R.string.watch_route_after_download)
     val downloadAll = stringResource(R.string.downloader_download_all_button)

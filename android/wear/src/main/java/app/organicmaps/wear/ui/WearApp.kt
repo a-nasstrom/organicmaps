@@ -89,6 +89,7 @@ private fun NavGraphBuilder.mapScreens(state: AppState, navController: NavHostCo
             state,
             MapLinks(
                 menu = { navController.navigate(Screen.MENU) },
+                search = { navController.navigate(Screen.SEARCH) },
                 place = { navController.navigate(Screen.PLACE) },
                 maps = { navController.navigate(Screen.MAPS) },
                 routeOverview = { navController.navigate(Screen.ROUTE) },
@@ -149,7 +150,9 @@ private fun NavGraphBuilder.routeScreens(state: AppState, navController: NavHost
         )
     }
     composable(Screen.ROUTE_OPTIONS) { RouteOptionsScreen() }
-    composable(Screen.MISSING_MAPS) { MissingMapsScreen(state) }
+    composable(Screen.MISSING_MAPS) {
+        MissingMapsScreen(state) { navController.popBackStack(Screen.MAP, inclusive = false) }
+    }
 }
 
 // A build's failure in an alert, as watchOS; the maps a route needs on their screen, opened once.
@@ -160,7 +163,14 @@ private fun RouteAlerts(state: AppState, navController: NavHostController) {
     AlertDialog(
         visible = message != null,
         onDismissRequest = { navigator.errorMessage = null },
-        title = { Text(message?.let { stringResource(it) }.orEmpty()) },
+        title = {
+            // The whole of the reason: a title has three lines by default.
+            Text(
+                message?.let { stringResource(it) }.orEmpty(),
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = Int.MAX_VALUE,
+            )
+        },
         edgeButton = {
             AlertDialogDefaults.EdgeButton(onClick = { navigator.errorMessage = null }) {
                 Text(stringResource(R.string.ok))

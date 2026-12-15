@@ -103,6 +103,8 @@ private fun BoxScope.MapCards(state: AppState, maxWidth: Dp, maxHeight: Dp, link
     }
     if (state.selection != null) {
         PlaceCard(state, onOpen = links.place, modifier = card)
+    } else if (navigator.wantedPoint != null) {
+        RoutePointHint(navigator, onSearch = links.search, modifier = card)
     } else if (navigator.phase == Navigator.Phase.PREVIEW) {
         RoutePreviewBar(
             navigator,

@@ -86,6 +86,16 @@ internal class Navigator(context: Context, private val renderer: MapRenderer, pr
     /** The marks of the route's points and the route changed: the map's marks follow. */
     var onPointsChanged: (() -> Unit)? = null
 
+    /** The end of the route to choose while the other is chosen, or the next destination while they are added. */
+    val wantedPoint: PointKind?
+        get() =
+            when {
+                waitingDestination != null -> PointKind.START
+                isAppending && canAppendDestination -> PointKind.FINISH
+                startPoint != null && destination == null && phase == Phase.IDLE -> PointKind.FINISH
+                else -> null
+            }
+
     val canAddStop: Boolean get() = phase == Phase.PREVIEW && destination != null
     val canAppendDestination: Boolean get() = canAddStop
     val canSwap: Boolean get() = startPoint != null && destination != null && phase == Phase.PREVIEW
@@ -201,6 +211,11 @@ internal class Navigator(context: Context, private val renderer: MapRenderer, pr
         isAppending = false
         retryBuild = null
         onPointsChanged?.invoke()
+    }
+
+    /** No more points are asked for: the added ones stay, half a route goes. */
+    fun stopAsking() {
+        if (isAppending) isAppending = false else cancel()
     }
 
     fun dismissMissingMaps() {

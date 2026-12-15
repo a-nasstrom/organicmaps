@@ -313,7 +313,7 @@ private fun ListRows.catalogRow(state: AppState, node: CatalogNode, onOpen: (Str
 
 // As the watchOS rows' icons: the progress, the check of a stored map, a failure, or the download arrow.
 @Composable
-private fun StatusIcon(download: MapDownloads.State?, isStored: Boolean) {
+internal fun StatusIcon(download: MapDownloads.State?, isStored: Boolean) {
     when (download) {
         is MapDownloads.State.Downloading ->
             CircularProgressIndicator(progress = { download.progress }, modifier = Modifier.size(ICON))
@@ -332,7 +332,7 @@ private fun StatusIcon(download: MapDownloads.State?, isStored: Boolean) {
     }
 }
 
-private fun statusText(context: Context, download: MapDownloads.State): String = when (download) {
+internal fun statusText(context: Context, download: MapDownloads.State): String = when (download) {
     is MapDownloads.State.Downloading -> "${(download.progress * PERCENT).toInt()} %"
     MapDownloads.State.Checking -> "100 %"
     MapDownloads.State.Failed -> context.getString(R.string.downloader_status_failed)
