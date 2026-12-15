@@ -432,6 +432,10 @@ location arrow with the compass off), `PositionPainter.kt` (the dot, the arrow, 
 sensor manager's rotation vector, turned to the true north by `GeomagneticField`; its estimated accuracy (the
 vector's fifth value) for the beam's width. The Compass setting comes with the settings screen. Checked on the
 three emulator sizes with the emulator's magnetic field turned (`adb emu sensor set magnetic-field`).
+Different from watchOS since 2026-12-15, at the user's choice: outside navigation with the compass the mark is a dot
+with the beam where the watch looks, also walking, as Google Maps shows it (the watch is held toward the way, and a
+second direction from the course looked wrong next to the beam); the arrow of the way is for navigation and for a
+watch without the compass. Whether the watchOS app follows is open. The button is a 32 dp circle in its 48 dp.
 
 Tests: none in the core; regression checks.
 

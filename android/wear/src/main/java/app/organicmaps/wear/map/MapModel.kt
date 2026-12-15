@@ -572,25 +572,20 @@ internal class MapModel(
         renderer.setScene(MapScene(camera, positionMark(camera), moving, plan.drawsMap, plan.minFrameIntervalSeconds))
     }
 
-    // Standing outside navigation, a dot with the compass's beam; moving or navigating, the arrow of the way with the
-    // beam under it: where the watch looks against where the user goes.
+    // Outside navigation with the compass, as Google Maps shows it: a dot with the beam where the watch looks, also
+    // walking (the user's choice: the watch is held toward the way, so the beam shows it without a second
+    // direction). Navigating, or without the compass, the arrow of the way, with the beam under it when navigating.
     private fun positionMark(camera: MapCamera): PositionMark? {
         val location = myLocation ?: return null
         val shown = shownLat?.let { it to shownLon } ?: shownCoordinate() ?: return null
         val compass = heading.takeIf { isCompassRunning }
-        val looks = compass != null && movingCourse() == null && !isNavigating && shownBearing >= 0
-        val beamAngle =
-            when {
-                looks -> (shownBearing - camera.heading).toFloat()
-                compass != null -> (compass - camera.heading).toFloat()
-                else -> null
-            }
+        val dot = (compass != null && !isNavigating) || shownBearing < 0
         return PositionMark(
             lat = shown.first,
             lon = shown.second,
             accuracyMeters = location.accuracy.toDouble(),
-            arrowAngle = if (shownBearing < 0 || looks) null else (shownBearing - camera.heading).toFloat(),
-            beamAngle = beamAngle,
+            arrowAngle = if (dot) null else (shownBearing - camera.heading).toFloat(),
+            beamAngle = compass?.let { (it - camera.heading).toFloat() },
             beamHalfWidth = headingAccuracy.coerceIn(BEAM_MIN_HALF_WIDTH, BEAM_MAX_HALF_WIDTH).toFloat(),
         )
     }
