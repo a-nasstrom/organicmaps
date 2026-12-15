@@ -19,9 +19,9 @@ December 2026.
   workouts on the watch. The phone link is an addition, as on watchOS. Upstream plans a phone
   companion only ([#12030](https://github.com/organicmaps/organicmaps/issues/12030)); our Wear OS
   code stays in our own directories so that upstream merges stay easy.
-- **Branches.** The branch of the finished Apple Watch app is the fork's stable base. Wear OS work
-  happens in `wearables-wearos-<topic>` branches cut from it and merged back when the watchOS checks
-  pass.
+- **Branches.** `wearables`, which holds the finished Apple Watch app, is the fork's own master. Wear
+  OS work happens in `wearables-wearos-<topic>` branches cut from it and merged back when the watchOS
+  checks pass (see "Repository workflow" in [WEARABLES.md](WEARABLES.md)).
 
 ## What exists on Android today
 
