@@ -297,6 +297,9 @@ internal class MapModel(
         return point[0] to point[1]
     }
 
+    /** The user's latitude and longitude, null without a position. */
+    fun myPosition(): Pair<Double, Double>? = myLocation?.let { it.latitude to it.longitude }
+
     /** Meters from the user, null without a position. */
     fun distanceTo(lat: Double, lon: Double): Double? =
         myLocation?.let { metersBetween(it.latitude, it.longitude, lat, lon) }

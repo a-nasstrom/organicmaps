@@ -141,6 +141,14 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeElevation(map: Long, lat: Double, lon: Double): Double
 
+    /** A map downloaded while the app runs; the regions follow. */
+    @JvmStatic
+    external fun nativeRegisterMap(map: Long, path: String): Boolean
+
+    /** A map to delete: forgotten first, so that its file can go. */
+    @JvmStatic
+    external fun nativeDeregisterMap(map: Long, path: String): Boolean
+
     /** The downloadable map covering the point when it is not on the watch, see WearMap::GetMissingMapAt. */
     @JvmStatic
     external fun nativeMissingMapAt(map: Long, lat: Double, lon: Double): ByteArray

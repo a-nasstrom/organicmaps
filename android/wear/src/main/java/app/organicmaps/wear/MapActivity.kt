@@ -11,16 +11,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.wear.ambient.AmbientLifecycleObserver
-import app.organicmaps.wear.core.WearStrings
+import app.organicmaps.wear.core.WearCore
 import app.organicmaps.wear.map.LocationSource
 import app.organicmaps.wear.map.MapModel
 import app.organicmaps.wear.map.MapRenderer
 import app.organicmaps.wear.map.MapSettings
 import app.organicmaps.wear.map.MyPlaces
+import app.organicmaps.wear.maps.MapDownloads
 import app.organicmaps.wear.protocol.WearNavigationData
 import app.organicmaps.wear.protocol.WearNavigationMode
 import app.organicmaps.wear.protocol.gms.WearNavigationDataMapCodec
 import app.organicmaps.wear.ui.AppState
+import app.organicmaps.wear.ui.MapsState
 import app.organicmaps.wear.ui.WearApp
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.DataClient
@@ -56,7 +58,6 @@ class MapActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WearStrings.init(applicationContext)
         val density = resources.displayMetrics.density
         val pin = checkNotNull(getDrawable(R.drawable.ic_dropped_pin))
         renderer = MapRenderer(density, Locale.getDefault().language, pin)
@@ -65,21 +66,7 @@ class MapActivity : ComponentActivity() {
         lifecycle.addObserver(AmbientLifecycleObserver(this, ambient))
 
         val settings = MapSettings.load(this)
-        state =
-            AppState(
-                model = model,
-                renderer = renderer,
-                myPlaces = MyPlaces(File(filesDir, BOOKMARKS_DIR)),
-                initialSettings = settings,
-                version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty(),
-                // MapModel.tap on watchOS: a fingertip of 22 points around the point, as lines are thin on a watch.
-                fingertipPx = FINGERTIP_DP * density,
-                onSettingsChanged = { changed ->
-                    MapSettings.save(this, changed)
-                    model.applySettings(changed)
-                },
-                onLocationAnswer = { allow -> if (allow) askLocation() },
-            )
+        state = createState(settings, density)
         model.onButtonChanged = state::refresh
         model.onCameraMoved = state::cameraMoved
         model.applySettings(settings)
@@ -92,7 +79,7 @@ class MapActivity : ComponentActivity() {
                 prefs.getFloat(KEY_ZOOM, 0f).toDouble(),
             )
         }
-        renderer.start(paths()) { shown ->
+        renderer.start(this, paths()) { shown ->
             runOnUiThread {
                 state.hasMaps = shown != null
                 shown?.let(model::showMaps)
@@ -108,6 +95,34 @@ class MapActivity : ComponentActivity() {
         }
         setContent { WearApp(state) }
         if (savedInstanceState == null) showPhoneNavigationIfActive()
+    }
+
+    // The screens' state with the maps on the watch and their downloads.
+    private fun createState(settings: MapSettings, density: Float): AppState {
+        val downloads = MapDownloads(this).apply { observe(this@MapActivity) }
+        val maps =
+            MapsState(
+                context = this,
+                renderer = renderer,
+                downloads = downloads,
+                allowsMobileData = { state.settings.mobileData },
+                onChanged = { hasMaps -> state.mapsChanged(hasMaps) },
+            )
+        return AppState(
+            model = model,
+            renderer = renderer,
+            maps = maps,
+            myPlaces = MyPlaces(File(filesDir, BOOKMARKS_DIR)),
+            initialSettings = settings,
+            version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty(),
+            // MapModel.tap on watchOS: a fingertip of 22 points around the point, as lines are thin on a watch.
+            fingertipPx = FINGERTIP_DP * density,
+            onSettingsChanged = { changed ->
+                MapSettings.save(this, changed)
+                model.applySettings(changed)
+            },
+            onLocationAnswer = { allow -> if (allow) askLocation() },
+        )
     }
 
     override fun onResume() {
@@ -158,19 +173,10 @@ class MapActivity : ComponentActivity() {
             .apply()
     }
 
-    private fun paths(): MapRenderer.Paths {
-        // Until the watch downloads maps and terrain (docs/WEARABLES_WEAROS.md, step W2),
-        // android/wear/scripts/copy_maps_to_watch.sh copies maps here.
-        val maps = File(filesDir, MAPS_DIR).apply { mkdirs() }
-        val terrain = File(filesDir, TERRAIN_DIR).apply { mkdirs() }
-        return MapRenderer.Paths(
-            apk = applicationInfo.sourceDir,
-            writable = filesDir.absolutePath + File.separator,
-            tmp = cacheDir.absolutePath + File.separator,
-            maps = maps.absolutePath + File.separator,
-            terrain = terrain.absolutePath + File.separator,
-        )
-    }
+    private fun paths(): MapRenderer.Paths = MapRenderer.Paths(
+        maps = WearCore.mapsDir(this).absolutePath + File.separator,
+        terrain = WearCore.terrainDir(this).absolutePath + File.separator,
+    )
 
     private fun showPhoneNavigationIfActive() {
         Wearable
@@ -211,8 +217,6 @@ class MapActivity : ComponentActivity() {
 
     private companion object {
         const val TAG = "MapActivity"
-        const val MAPS_DIR = "maps"
-        const val TERRAIN_DIR = "terrain"
         const val BOOKMARKS_DIR = "bookmarks"
         const val FINGERTIP_DP = 22f
         const val PREFS = "map"

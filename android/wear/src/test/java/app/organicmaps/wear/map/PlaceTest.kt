@@ -1,6 +1,8 @@
 package app.organicmaps.wear.map
 
 import androidx.test.core.app.ApplicationProvider
+import app.organicmaps.wear.maps.Catalog
+import app.organicmaps.wear.maps.CatalogNode
 import app.organicmaps.wear.ui.PlaceTexts
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -67,6 +69,22 @@ class PlaceTest {
         val bytes = Bytes().byte(1).str("Spain_Catalonia_Lleida").str("Lleida Province").array() + size
         assertEquals(MissingMap("Spain_Catalonia_Lleida", "Lleida Province", 61_865_984L), MissingMap.read(bytes))
         assertNull(MissingMap.read(byteArrayOf(0)))
+    }
+
+    @Test
+    fun catalogNodesReadTheCoreLayout() {
+        fun double(value: Double) = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putDouble(value).array()
+        val bytes =
+            Bytes().int(2).str("Spain").str("Spain").byte(0).array() + double(1.6e9) + Bytes().int(59).array() +
+                Bytes().str("Monaco").str("Monaco").byte(1).array() + double(1_123_807.0) + Bytes().int(1).array()
+        assertEquals(
+            listOf(
+                CatalogNode("Spain", "Spain", isMap = false, sizeBytes = 1_600_000_000L, mapsCount = 59),
+                CatalogNode("Monaco", "Monaco", isMap = true, sizeBytes = 1_123_807L, mapsCount = 1),
+            ),
+            Catalog.readNodes(bytes),
+        )
+        assertTrue(Catalog.readNodes(Bytes().int(0).array()).isEmpty())
     }
 
     @Test

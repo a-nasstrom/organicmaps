@@ -28,6 +28,8 @@ internal data class MapSettings(
     val transliteration: Boolean = false,
     val imperialUnits: Boolean = false,
     val compass: Boolean = true,
+    /** Downloads over the watch's own mobile data too, not only Wi-Fi, as the phone's setting. */
+    val mobileData: Boolean = true,
 ) {
     companion object {
         private const val PREFS = "map"
@@ -51,6 +53,7 @@ internal data class MapSettings(
                 transliteration = prefs.getBoolean(KEY_TRANSLITERATION, defaults.transliteration),
                 imperialUnits = prefs.getBoolean(KEY_IMPERIAL, isImperialRegion()),
                 compass = prefs.getBoolean(KEY_COMPASS, defaults.compass),
+                mobileData = prefs.getBoolean(KEY_MOBILE_DATA, defaults.mobileData),
             )
         }
 
@@ -70,6 +73,7 @@ internal data class MapSettings(
                 .putBoolean(KEY_TRANSLITERATION, settings.transliteration)
                 .putBoolean(KEY_IMPERIAL, settings.imperialUnits)
                 .putBoolean(KEY_COMPASS, settings.compass)
+                .putBoolean(KEY_MOBILE_DATA, settings.mobileData)
                 .apply()
         }
 
@@ -89,5 +93,6 @@ internal data class MapSettings(
         private const val KEY_TRANSLITERATION = "transliteration"
         private const val KEY_IMPERIAL = "imperialUnits"
         private const val KEY_COMPASS = "compass"
+        private const val KEY_MOBILE_DATA = "mobileData"
     }
 }

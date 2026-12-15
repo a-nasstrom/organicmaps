@@ -228,15 +228,17 @@ How every step goes:
 - W1.5 done: the edge of the maps. The regions of the country maps on the watch filled zoomed out and their outer
   edge dashed at every zoom (`MapsCatalog::GetBorders` into `UserLayer::SetRegions`), "You haven't downloaded any
   maps" without them, `MissingMapCard` with the name and size of the map in the middle of the screen from zoom 10
-  when it is not on the watch, closed for the session by its cross. Its download button and the tap on a region
-  zoomed out come with the watch's downloads (W2.1).
+  when it is not on the watch, closed for the session by its cross; its download button and the long tap on a
+  region zoomed out came with W2.1.
 
 **W2. Maps on the watch**
 
-- W2.1 `MapsScreen` and `DownloadScreen`: the maps on the watch with their sizes, deletion; the catalog by
-  countries and regions with search in 42 languages (`maps_catalog`, `countries-strings`); downloads by the watch
-  over Wi-Fi (WorkManager, a `dataSync` foreground service, the hash checked, the next server on failure),
-  WorldCoasts with the first map, the progress; the mobile data setting.
+- W2.1 done: `MapsScreen` (Settings, Download Maps) and `DownloadScreen`: the maps on the watch with their sizes,
+  deletion with a confirmation; the catalog by countries and regions, the map here, Download All of a country,
+  search in the names of 42 languages by the system's input (typed or dictated); downloads by the watch (WorkManager,
+  a `dataSync` foreground service, over Wi-Fi or the watch's mobile data asked for while they run, the hash
+  checked, the next server on failure), the world maps with the first map, the progress in the lists and on the
+  missing map's card; the mobile data setting.
 - W2.2 Updates: versions against the catalog, update all; the terrain blocks of each map downloaded with it, so
   that the Terrain layer shows contour lines and hill shading.
 
@@ -307,7 +309,7 @@ regression checks on the three emulator sizes.
 | W1 | Styles: default and outdoors, light, dark, by the sun; hiking and cycling trails; terrain; subway | done (the Layers screen); terrain shows once its files come with W2 |
 | W1 | Settings of the map: 3D buildings, large font, transliteration, units, zoom buttons, bookmark names, auto zoom, compass, GPS mode | done: appearance, units, zoom buttons, 3D buildings, compass, large font, transliteration, the version; bookmark names with W5, auto zoom and GPS mode with W3, mobile data with W2 |
 | W1 | A place by a tap or a long tap, its page, a route there, sharing; [map marks](WEARABLES_FEATURES.md#map-marks) | done: the pin, the long tap's ring, the card, the page, the heart and its marks; the route buttons with W3, sharing through the phone with W5 |
-| W2 | Maps downloaded by the watch: catalog, search in 42 languages, WorldCoasts with the first, updates, deletion; terrain blocks; the edge of the maps at every zoom | the edge of the maps, the missing map's card and the hint done (W1.5) |
+| W2 | Maps downloaded by the watch: catalog, search in 42 languages, WorldCoasts with the first, updates, deletion; terrain blocks; the edge of the maps at every zoom | done: the catalog, search, downloads, deletion, the world maps (W2.1), the edge of the maps (W1.5); updates and terrain with W2.2 |
 | W2 | The maps a route needs, Download All, the route built when they arrive | |
 | W3 | Routes on the watch (walk, ride, drive), routes through stops, roads to avoid; search of places | |
 | W3 | [Turn notices](WEARABLES_FEATURES.md#turn-notices), ["Then"](WEARABLES_FEATURES.md#then-turn), taps on the wrist, [route chevrons](WEARABLES_FEATURES.md#route-chevrons) | |
@@ -367,6 +369,13 @@ before.
   `packed_polygons.bin` uncompressed in the APK as on the phone, `twm_grid.json`, `countries-strings`, the Apple
   Watch app's resources) on the render thread when the maps are registered, and sets the regions of the
   registered country maps; the map in the middle is looked up 0.4 s after the camera rests, as `AppModel` does.
+  The catalog is one for the process (`WearCatalog`, under a lock), shared by the map and the downloads.
+- **Downloads.** `MapDownloadWorker` is a WorkManager worker per map (one unique work, so never twice at once): it
+  sets up the core itself (`WearCore`), as the system may run it with no screen open, runs as a `dataSync`
+  foreground service with a notification, asks `ConnectivityManager` for Wi-Fi (and cellular with the setting) for
+  10 s, as Wear OS gives apps the phone's Bluetooth link otherwise, takes the servers from the meta server, checks
+  the file's size and BLAKE3 hash with the catalog and moves it to the maps; the app registers it at once
+  (`WearMap::RegisterMap`, the regions follow). The screens see the downloads through WorkManager's work infos.
 - **State.** The camera is kept between launches (WO-V5); cached tiles are freed when the screen is hidden.
 - **Screens.** Compose for Wear OS, Material 3 (`android/wear/.../wear/ui`): `AppScaffold` with the system
   clock, `SwipeDismissableNavHost` (the map first; the others go back by the system's back gesture or button),
@@ -388,7 +397,8 @@ before.
 - **Checked** on the Wear OS 6 emulators (round 384, 454 and 480 px: 192, 227 and 240 dp) with Andorra: the
   town, its roads, rivers, paths, icons and labels, also along lines, as on the Apple Watch; a place by a tap
   and a long tap, its card and page, saving and removing it; the region of Andorra zoomed out, the card of
-  Lleida Province across its border, the hint without country maps.
+  Lleida Province across its border, the hint without country maps; Liechtenstein and Monaco downloaded from the
+  servers (Monaco with World and WorldCoasts), search, Spain's screen from its region, a map deleted.
   Debug build; speed is for real watches and a release build to tell.
 - **Known:** with no camera kept, the map opens at the middle of the maps' header bounds, which for
   Andorra lies just outside the country (the watchOS app does the same).

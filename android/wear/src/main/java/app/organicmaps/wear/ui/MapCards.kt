@@ -24,10 +24,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.LinearProgressIndicator
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
 import app.organicmaps.wear.map.MissingMap
+import app.organicmaps.wear.maps.MapDownloads
 
 /**
  * The place selected on the map in a card over it, as the phone's place page preview (PlaceCard in the watchOS app):
@@ -41,23 +43,62 @@ internal fun PlaceCard(state: AppState, onOpen: () -> Unit, modifier: Modifier =
             state.selectionElevation?.let(PlaceTexts::altitude),
             state.model.distanceTo(place.lat, place.lon)?.let(PlaceTexts::distance),
         ).joinToString(SEPARATOR)
-    BottomCard(state.selectionTitle, facts, onOpen, state::clearSelection, modifier)
+    BottomCard(onClose = state::clearSelection, modifier = modifier, onOpen = onOpen) {
+        CardTitle(state.selectionTitle)
+        Subtitle(facts)
+    }
 }
 
 /**
  * A region without a map on the watch in the middle of the screen, as the phone offers the country seen
- * (MissingMapCard in the watchOS app): its name and size; the download comes with the watch's downloads (W2.1).
- * The cross closes it, and the map stays usable around it.
+ * (MissingMapCard in the watchOS app): its name and size, and to download it; its progress while it downloads. The
+ * cross closes it, and the map stays usable around it.
  */
 @Composable
-internal fun MissingMapCard(map: MissingMap, onClose: () -> Unit, modifier: Modifier = Modifier) {
+internal fun MissingMapCard(
+    map: MissingMap,
+    download: MapDownloads.State?,
+    onDownload: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val size = Formatter.formatShortFileSize(LocalContext.current, map.sizeBytes)
-    BottomCard(map.name, size, onOpen = null, onClose = onClose, modifier = modifier)
+    val offered = download == null || download == MapDownloads.State.Failed
+    BottomCard(
+        onClose = onClose,
+        modifier = modifier,
+        action = { if (offered) DownloadButton(onDownload) },
+    ) {
+        CardTitle(map.name)
+        when (download) {
+            is MapDownloads.State.Downloading -> Progress(download.progress)
+            MapDownloads.State.Checking -> Progress(1f)
+            else -> Subtitle(size)
+        }
+    }
 }
 
-/** Without country maps on the watch, where to get them, in the middle of the map (NoMapsHint in the watchOS app). */
 @Composable
-internal fun NoMapsHint(modifier: Modifier = Modifier) {
+private fun DownloadButton(onDownload: () -> Unit) {
+    Box(
+        modifier = Modifier.size(CLOSE_TARGET).clickable(role = Role.Button, onClick = onDownload),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_download),
+            contentDescription = stringResource(R.string.downloader_download_map),
+            tint = DOWNLOAD_COLOR,
+            modifier = Modifier.size(DOWNLOAD_ICON),
+        )
+    }
+}
+
+/**
+ * Without country maps on the watch, where to get them, in the middle of the map (NoMapsHint in the watchOS app): a
+ * tap opens the maps.
+ */
+@Composable
+internal fun NoMapsHint(onMaps: () -> Unit, modifier: Modifier = Modifier) {
     Text(
         stringResource(R.string.downloader_no_downloaded_maps_title),
         style = MaterialTheme.typography.bodySmall,
@@ -66,18 +107,20 @@ internal fun NoMapsHint(modifier: Modifier = Modifier) {
         modifier =
             modifier
                 .background(Color.Black.copy(alpha = HINT_ALPHA), RoundedCornerShape(CARD_CORNER))
+                .clickable(role = Role.Button, onClick = onMaps)
                 .padding(10.dp),
     )
 }
 
-// A card over the bottom of the map: a title running along its line rather than cut, a line under it, the cross.
+// A card over the bottom of the map: a title running along its line rather than cut, a line under it, an action, the
+// cross.
 @Composable
 private fun BottomCard(
-    title: String,
-    subtitle: String,
-    onOpen: (() -> Unit)?,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpen: (() -> Unit)? = null,
+    action: @Composable () -> Unit = {},
+    content: @Composable () -> Unit,
 ) {
     Row(
         modifier =
@@ -88,24 +131,8 @@ private fun BottomCard(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         val text = if (onOpen != null) Modifier.clickable(role = Role.Button, onClick = onOpen) else Modifier
-        Column(modifier = Modifier.weight(1f).then(text)) {
-            Text(
-                title,
-                // The watchOS footnote, 13 points: a usual name fits the small watch's card.
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
-                modifier = Modifier.basicMarquee(),
-            )
-            if (subtitle.isNotEmpty()) {
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodyExtraSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+        Column(modifier = Modifier.weight(1f).then(text)) { content() }
+        action()
         Box(
             modifier = Modifier.size(CLOSE_TARGET).clickable(role = Role.Button, onClick = onClose),
             contentAlignment = Alignment.Center,
@@ -124,8 +151,41 @@ private fun BottomCard(
     }
 }
 
+// A long name runs along its line, rather than cut.
+@Composable
+private fun CardTitle(text: String) {
+    Text(
+        text,
+        // The watchOS footnote, 13 points: a usual name fits the small watch's card.
+        style = MaterialTheme.typography.labelSmall,
+        maxLines = 1,
+        modifier = Modifier.basicMarquee(),
+    )
+}
+
+@Composable
+private fun Subtitle(text: String) {
+    if (text.isEmpty()) return
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyExtraSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+private fun Progress(progress: Float) {
+    LinearProgressIndicator(progress = { progress }, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
+}
+
 private const val CARD_ALPHA = 0.8f
 private const val HINT_ALPHA = 0.75f
 private const val CLOSE_ALPHA = 0.15f
 private val CARD_CORNER = 12.dp
 private val CLOSE_TARGET = 40.dp
+private val DOWNLOAD_ICON = 28.dp
+
+// The watchOS green of the download arrow.
+private val DOWNLOAD_COLOR = Color(0xFF30D158)

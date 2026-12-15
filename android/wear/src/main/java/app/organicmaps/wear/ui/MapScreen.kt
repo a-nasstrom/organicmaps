@@ -54,7 +54,7 @@ import kotlin.math.roundToInt
  * with a tick at every half level.
  */
 @Composable
-internal fun MapScreen(state: AppState, onMenu: () -> Unit, onPlace: () -> Unit) {
+internal fun MapScreen(state: AppState, onMenu: () -> Unit, onPlace: () -> Unit, onMaps: () -> Unit) {
     val view = LocalView.current
     val scrollFactor = ViewConfiguration.get(LocalContext.current).scaledVerticalScrollFactor
     val focus = remember { FocusRequester() }
@@ -89,11 +89,20 @@ internal fun MapScreen(state: AppState, onMenu: () -> Unit, onPlace: () -> Unit)
             if (state.selection != null) {
                 PlaceCard(state, onOpen = onPlace, modifier = card)
             } else if (missingMap != null) {
-                MissingMapCard(missingMap, onClose = state::declineMissingMap, modifier = card)
+                MissingMapCard(
+                    missingMap,
+                    download = state.maps.downloads.states[missingMap.id],
+                    onDownload = { state.maps.download(missingMap.id) },
+                    onClose = state::declineMissingMap,
+                    modifier = card,
+                )
             }
             // The card offers the map here; without it, where to get maps.
             if (!state.hasMaps && missingMap == null) {
-                NoMapsHint(Modifier.align(Alignment.Center).padding(horizontal = maxWidth * HINT_SIDE_SHARE))
+                NoMapsHint(
+                    onMaps,
+                    Modifier.align(Alignment.Center).padding(horizontal = maxWidth * HINT_SIDE_SHARE),
+                )
             }
         }
     }

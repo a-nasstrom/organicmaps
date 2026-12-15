@@ -1,5 +1,7 @@
 #include "app/organicmaps/wear/core/WearMap.hpp"
 
+#include "app/organicmaps/wear/core/WearCatalog.hpp"
+
 #include "wearable/place_info.hpp"
 
 #include "indexer/map_style_reader.hpp"
@@ -171,15 +173,13 @@ void Shift(cpu_render::PlacedOverlays & placed, m2::PointF const & d)
 }  // namespace
 
 WearMap::WearMap(float visualScale, std::string const & language)
-  : m_framework(
-        [&]
+  : m_framework([&]
 {
   wearable::WearableFramework::Params params;
   params.m_visualScale = visualScale;
   params.m_lang = language;
   return params;
 }())
-  , m_language(language)
 {}
 
 size_t WearMap::RegisterMaps(std::string const & dir)
@@ -189,6 +189,22 @@ size_t WearMap::RegisterMaps(std::string const & dir)
   UpdateRegions();
   m_needsPlacement = true;
   return count;
+}
+
+bool WearMap::RegisterMap(std::string const & path)
+{
+  bool const registered = m_framework.RegisterMap(path);
+  UpdateRegions();
+  m_needsPlacement = true;
+  return registered;
+}
+
+bool WearMap::DeregisterMap(std::string const & path)
+{
+  bool const deregistered = m_framework.DeregisterMap(path);
+  UpdateRegions();
+  m_needsPlacement = true;
+  return deregistered;
 }
 
 std::vector<double> WearMap::GetCountryMapsBounds() const
@@ -435,26 +451,23 @@ double WearMap::GetElevation(double lat, double lon) const
   auto const elevation = m_framework.GetElevation(mercator::FromLatLon(lat, lon));
   return elevation ? *elevation : std::numeric_limits<double>::quiet_NaN();
 }
-wearable::MapsCatalog & WearMap::Catalog()
-{
-  if (!m_catalog)
-    m_catalog = std::make_unique<wearable::MapsCatalog>(m_language);
-  return *m_catalog;
-}
-
 void WearMap::UpdateRegions()
 {
   std::vector<std::vector<m2::PointD>> rings;
-  for (auto const & id : m_framework.GetCountries())
-    for (auto & ring : Catalog().GetBorders(id))
-      rings.push_back(std::move(ring));
+  WearCatalog::With([&](wearable::MapsCatalog & catalog)
+  {
+    for (auto const & id : m_framework.GetCountries())
+      for (auto & ring : catalog.GetBorders(id))
+        rings.push_back(std::move(ring));
+  });
   m_framework.GetUserLayer().SetRegions(std::move(rings));
 }
 
 std::vector<uint8_t> WearMap::GetMissingMapAt(double lat, double lon)
 {
   Writer w;
-  auto const node = Catalog().GetMapAt(mercator::FromLatLon(lat, lon));
+  auto const node = WearCatalog::With([&](wearable::MapsCatalog & catalog)
+  { return catalog.GetMapAt(mercator::FromLatLon(lat, lon)); });
   auto const countries = m_framework.GetCountries();
   if (!node || std::find(countries.begin(), countries.end(), node->m_id) != countries.end())
   {

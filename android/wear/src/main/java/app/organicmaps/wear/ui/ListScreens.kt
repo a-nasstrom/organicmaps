@@ -34,7 +34,7 @@ import app.organicmaps.wear.map.Appearance
 
 /** A screen of rows, as the watchOS app's lists: its title first, then the rows, scrolled by the crown too. */
 @Composable
-private fun ListScreen(title: String, content: ListRows.() -> Unit) {
+internal fun ListScreen(title: String, content: ListRows.() -> Unit) {
     val listState = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
     ScreenScaffold(scrollState = listState) { contentPadding ->
@@ -90,7 +90,7 @@ internal fun LayersScreen(state: AppState) {
 
 /** The settings that apply to the map now, as SettingsScreen.swift's general and map sections. */
 @Composable
-internal fun SettingsScreen(state: AppState, onAppearance: () -> Unit, onUnits: () -> Unit) {
+internal fun SettingsScreen(state: AppState, onMaps: () -> Unit, onAppearance: () -> Unit, onUnits: () -> Unit) {
     val settings = state.settings
     val appearance =
         stringResource(
@@ -106,7 +106,19 @@ internal fun SettingsScreen(state: AppState, onAppearance: () -> Unit, onUnits: 
     val appearanceTitle = stringResource(R.string.pref_appearance_title)
     val unitsTitle = stringResource(R.string.measurement_units)
     val version = stringResource(R.string.version, state.version)
+    val mapsTitle = stringResource(R.string.download_maps)
+    val networkTitle = stringResource(R.string.prefs_group_network)
     ListScreen(stringResource(R.string.settings)) {
+        // What is set up once, kept out of the menu used on the way.
+        row { modifier, transformation ->
+            FilledTonalButton(
+                onClick = onMaps,
+                modifier = modifier,
+                transformation = transformation,
+                icon = { Icon(painterResource(R.drawable.ic_download), contentDescription = null) },
+                label = { Text(mapsTitle) },
+            )
+        }
         section(generalTitle)
         choice(appearanceTitle, appearance, onAppearance)
         choice(unitsTitle, units, onUnits)
@@ -122,6 +134,8 @@ internal fun SettingsScreen(state: AppState, onAppearance: () -> Unit, onUnits: 
         toggle(R.string.transliteration_title, settings.transliteration) {
             state.change(settings.copy(transliteration = it))
         }
+        section(networkTitle)
+        toggle(R.string.mobile_data, settings.mobileData) { state.change(settings.copy(mobileData = it)) }
         row { modifier, _ ->
             Text(version, modifier = modifier, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
         }
@@ -185,13 +199,13 @@ internal fun AccessNoteScreen(title: String, text: String, onAnswer: (Boolean) -
     }
 }
 
-private fun ListRows.section(title: String) {
+internal fun ListRows.section(title: String) {
     row { modifier, transformation ->
         ListSubHeader(modifier = modifier, transformation = transformation) { Text(title) }
     }
 }
 
-private fun ListRows.toggle(label: Int, checked: Boolean, hint: Int? = null, onChange: (Boolean) -> Unit) {
+internal fun ListRows.toggle(label: Int, checked: Boolean, hint: Int? = null, onChange: (Boolean) -> Unit) {
     row { modifier, transformation ->
         SwitchButton(
             checked = checked,
