@@ -53,10 +53,10 @@ Every platform implements one small backend that replays a `DisplayList`:
 | Backend | Where | Used by |
 |---|---|---|
 | CoreGraphics + CoreText | `iphone/Watch/WatchCoreApi` | watchOS; iPhone for phone-rendered tiles (planned) |
-| `android.graphics.Canvas` | Wear OS module (planned) | Wear OS; Android phone for phone-rendered tiles |
+| `android.graphics.Canvas` | `android/wear/.../wear/map` | Wear OS; Android phone for phone-rendered tiles (planned) |
 | SVG writer | `libs/cpu_render` (planned) | Golden images in desktop tests and CI |
 
-JNI consumers will get the `DisplayList` as a flat buffer instead of one JNI call per primitive.
+JNI consumers get the `DisplayList` as a flat buffer instead of one JNI call per primitive.
 
 Text is the one thing that needs the platform during layout: label collision needs text sizes, so
 the placer asks a `cpu_render::TextMeasurer` supplied by the backend. Shaping and drawing stay on the
@@ -267,8 +267,11 @@ iphone/Watch/                        NEW  watchOS app
   WatchTests/                       planned
 iphone/Maps/Core/Watch/              NEW  WatchConnectivity on the phone (like Core/CarPlay)
 
-android/wear/                        EXISTS  Wear OS app, text navigation today
-android/sdk/wear/render/            planned  JNI to libs/wearable + Canvas backend for the map
+android/wear/                        EXISTS  Wear OS app: the watch's own map, the phone's navigation
+  src/main/cpp/                      NEW  JNI bridge to libs/wearable, the watch's Platform
+  src/main/java/.../wear/map/        NEW  Canvas backend, render thread, map surface
+  src/main/assets/                   NEW  links to the core's resources in data/
+  scripts/copy_maps_to_watch.sh      NEW  maps onto a watch until it downloads them
 ```
 
 Vendor watches without C++ (Garmin and others) get their own top-level directory next to `iphone/`
@@ -290,7 +293,8 @@ tile mode and the shared message fields.
   the watch app and the core libraries for watchOS.
 - **Desktop CMake:** `cpu_render` and `wearable` are added to `libs/CMakeLists.txt` with their tests,
   so renderer logic is tested on Linux and macOS CI without a watch.
-- **Wear OS:** the map module builds a native library from the same CMake targets, without `drape`.
+- **Wear OS:** `android/wear` builds `liborganicmaps_wear.so` (`android/wear/src/main/cpp`) from the
+  same CMake targets, without `drape` and `map`, for `armeabi-v7a` and `arm64-v8a`.
 
 ## Changes to existing upstream files ("seams")
 
@@ -320,6 +324,8 @@ commit that could be sent upstream on its own:
    only, apart from two drape-specific builders. `libs/wearable` compiles it until the geometry part
    moves out of `map`. Seam 1 also covers `drape_frontend/relations_draw_info.*` and the plain C++
    `drape/color.cpp`, which `cpu_render` compiles for the route stripes.
+10. Done. `CMakeLists.txt`: `android/wear/src/main/cpp` next to the phone's JNI library for Android
+    builds; its target is built only when the Wear OS app asks for it.
 
 ## Repository workflow (fork)
 
