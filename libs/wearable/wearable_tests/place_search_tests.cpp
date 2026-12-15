@@ -85,6 +85,21 @@ UNIT_TEST(PlaceSearch_ByNameAndCategory)
   for (auto const & place : found)
     TEST(!place.m_type.empty(), (place.m_name));
 }
+// A query with the name of a region is matched against the regions the maps belong to (countries.json's
+// affiliations), as Storage gives them to the phone's search.
+UNIT_TEST(PlaceSearch_RegionName)
+{
+  WearableFramework framework({});
+  // The regions are the World map's.
+  TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "World.mwm")), ());
+  TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm")), ());
+  auto const viewport = framework.GetCountryMapsBounds();
+  PlaceSearch search(framework.GetDataSource(), "en");
+  search.OnMapsChanged();
+  for (std::string const query : {"Belarus", "Minsk", "Andorra", "Papa"})
+    Find(search, query, false /* isCategory */, viewport);
+}
+
 UNIT_TEST(PlaceSearch_TellingName)
 {
   TEST(IsTellingName("Gailweg"), ());

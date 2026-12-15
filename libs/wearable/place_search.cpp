@@ -8,6 +8,7 @@
 #include "search/search_params.hpp"
 
 #include "storage/country_info_getter.hpp"
+#include "storage/country_tree.hpp"
 
 #include "indexer/categories_holder.hpp"
 #include "indexer/data_source.hpp"
@@ -15,6 +16,8 @@
 #include "platform/platform.hpp"
 
 #include "base/assert.hpp"
+
+#include "defines.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -62,6 +65,11 @@ PlaceSearch::PlaceSearch(DataSource & dataSource, std::string const & locale)
   : m_countryInfo(storage::CountryInfoReader::CreateCountryInfoGetter(GetPlatform()))
   , m_locale(locale)
 {
+  storage::CountryTree countries;
+  storage::CountriesInfo info;
+  storage::LoadCountriesFromFile(COUNTRIES_FILE, countries, info);
+  m_affiliations = std::move(info.m_affiliations);
+  m_countryInfo->SetAffiliations(&m_affiliations);
   m_engine = std::make_unique<search::Engine>(dataSource, GetDefaultCategories(), *m_countryInfo,
                                               search::Engine::Params(locale, kSearchThreads));
 }

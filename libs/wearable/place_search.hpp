@@ -1,5 +1,7 @@
 #pragma once
 
+#include "storage/storage_defines.hpp"
+
 #include "indexer/feature_decl.hpp"
 
 #include "geometry/point2d.hpp"
@@ -71,6 +73,8 @@ public:
   void Cancel();
 
 private:
+  // The regions each map belongs to (countries.json), for queries with a region's name, as Storage gives them.
+  storage::Affiliations m_affiliations;
   std::unique_ptr<storage::CountryInfoGetter> m_countryInfo;
   std::unique_ptr<search::Engine> m_engine;
   std::weak_ptr<search::ProcessorHandle> m_handle;
