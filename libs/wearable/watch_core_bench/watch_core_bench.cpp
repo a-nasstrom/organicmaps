@@ -25,11 +25,14 @@
 #include "base/string_utils.hpp"
 #include "base/timer.hpp"
 
+#if defined(__APPLE__)
 #include <mach/mach.h>
+#endif
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -37,11 +40,21 @@ namespace
 {
 uint64_t PeakFootprintBytes()
 {
+#if defined(__APPLE__)
   task_vm_info_data_t info;
   mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
   if (task_info(mach_task_self(), TASK_VM_INFO, reinterpret_cast<task_info_t>(&info), &count) != KERN_SUCCESS)
     return 0;
   return info.ledger_phys_footprint_peak;
+#else
+  // Peak resident set, the closest Linux measure: it also counts the clean pages of mapped .mwm files.
+  std::ifstream status("/proc/self/status");
+  std::string line;
+  while (std::getline(status, line))
+    if (line.starts_with("VmHWM:"))
+      return std::stoull(line.substr(6)) * 1024;
+  return 0;
+#endif
 }
 
 double ToMb(uint64_t bytes)
@@ -103,6 +116,10 @@ int main(int argc, char ** argv)
   if (resources.back() != '/')
     resources += '/';
   GetPlatform().SetResourceDir(resources);
+#if defined(__ANDROID__)
+  // Android reads resources from the app's APK; plain files are found through the writable directory.
+  GetPlatform().SetWritableDirForTests(resources);
+#endif
   Transliteration::Instance().Init(resources);
 
   base::Timer timer;

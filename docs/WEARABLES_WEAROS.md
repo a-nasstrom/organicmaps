@@ -1,0 +1,218 @@
+# Wear OS: research and plan
+
+The research before porting the Apple Watch app to Wear OS, done the way the watchOS port was started
+(see "Feasibility results" in [WEARABLES.md](WEARABLES.md)), and the steps that follow from it.
+December 2026.
+
+## Decisions
+
+- **The watch runs the same core as the Apple Watch.** `libs/wearable` and `libs/cpu_render` (C++)
+  are built with the NDK and called through a JNI bridge in `android/`, as the watchOS app calls them
+  through `iphone/Watch/WatchCoreApi`. The UI, the platform services (workouts, location, Tiles,
+  the phone link) and the map backend (`android.graphics.Canvas`) are Wear OS code of their own.
+  Fixes in routing, guidance and rendering reach both watches.
+- **The Apple Watch app must not suffer.** Wear OS needs no change of the core so far (below). A
+  change of the core for Wear OS keeps the core's behavior on watchOS or extends it behind a new
+  parameter, and passes the watchOS checks: `wearable_tests`, the guidance simulations and the three
+  watch sizes in the simulator, plus a Wear OS build.
+- **Standalone.** The watch app works without the phone: maps on the watch, routes on the watch,
+  workouts on the watch. The phone link is an addition, as on watchOS. Upstream plans a phone
+  companion only ([#12030](https://github.com/organicmaps/organicmaps/issues/12030)); our Wear OS
+  code stays in our own directories so that upstream merges stay easy.
+- **Branches.** `wearables`, which holds the finished Apple Watch app, is the fork's own master. Wear
+  OS work happens in `wearables-wearos-<topic>` branches cut from it and merged back when the watchOS
+  checks pass (see "Repository workflow" in [WEARABLES.md](WEARABLES.md)).
+
+## What exists on Android today
+
+- `android/wear`: a non-standalone watch app (`com.google.android.wearable.standalone=false`) that
+  shows the phone's navigation as text: the distance to the next turn, the street, the distance and
+  time left. It does not open when navigation starts on the phone, has no turn arrow, no map and no
+  haptics.
+- `android/sdk/wear` (`core`, `gms`) and `android/libs/wear-protocol(-gms)`: the phone publishes its
+  navigation state as a Data Layer `DataMap` (`WearNavigationData`, `WearNavigationDetails`).
+- Checked 2026-12-15 on a paired Pixel 9 (Android 16) and Wear OS 6 small round (384x384) emulator
+  pair: a walking route in Andorra started on the phone; the watch showed 75 m, Carrer Prada
+  Casadet, 1.6 km | 20 min, and 63 m, Avinguda Meritxell, 1.3 km | 17 min after simulated movement.
+  The phone's companion is the Google Pixel Watch app: "Wear OS by Google" is not offered for
+  Android 16.
+
+## The core on Android
+
+`libs/wearable` with everything it links (`cpu_render`, `routing`, `search`, `storage`, `indexer`,
+`platform`, 3party) builds with NDK r29 for `arm64-v8a` and `armeabi-v7a`, Release, with no change.
+`arm64-v8a` builds without warnings; `armeabi-v7a` has the six `#pragma float_control` warnings that
+the phone's 32-bit build has too.
+
+`libs/wearable/watch_core_bench` runs on Android now:
+[`build_and_run_android.sh`](../libs/wearable/watch_core_bench/build_and_run_android.sh) builds the
+core and the bench with the NDK, pushes it with the resources and a map over `adb` and runs it. The
+app's `Platform` parts live in the phone's JNI code, so the bench brings a stub of them
+(`bench_platform_android.cpp`); a watch app will bring its own, smaller than the phone's.
+
+Wear OS 6 emulator (`sdk_gwear_arm64`, Android 16) on an M4 Pro Mac, Release, the same work as on
+watchOS: read every feature of a tile, style it, decode its geometry.
+
+| Map | Zooms | Non-empty tiles | Avg ms/tile | Max ms/tile | Peak RSS |
+|---|---|---|---|---|---|
+| `minsk-pass.mwm` (test map) | 12-17 | 1,710 | 0.21-0.61 | 3.6 | 27.1 MB |
+| `Andorra.mwm` (3.6 MB, data 261110) | 10-17 | 46,998 | 0.07-0.80 | 3.2 | 26.5 MB |
+
+- The test map gives the same 1,710 non-empty tiles as the watchOS simulator, at the same speed
+  (0.2-1.2 ms there): the emulator, like the simulator, runs on the Mac's CPU. Device numbers are
+  still to be measured; expect several times slower.
+- Loading classificator and drules takes 17 ms. Peak RSS counts the clean pages of mapped `.mwm`
+  files, which the watchOS footprint does not, so it reads higher than the 16-21 MB there.
+- The bench stripped is 4.7 MB for `arm64-v8a` and 3.2 MB for `armeabi-v7a`, ICU included: about what
+  the core adds to the watch APK per ABI.
+- The Wear OS 6 emulator image is `arm64-v8a` only, so the 32-bit build links but runs only on a
+  real watch, which is the build users run (see "Watch hardware").
+
+Run it:
+
+```
+libs/wearable/watch_core_bench/build_and_run_android.sh arm64-v8a emulator-5556 \
+  /path/to/Andorra.mwm 10,11,12,13,14,15,16,17
+```
+
+## Watch hardware
+
+| Watch | SoC | RAM / storage | Screen | Wear OS shipped -> latest |
+|---|---|---|---|---|
+| Galaxy Watch 4, 5 (2021-22) | Exynos W920, 2x A55 1.18 GHz | 1.5 / 16 GB | round 396², 450² | 3 -> 6 |
+| Galaxy Watch 6 (2023) | Exynos W930, 2x A55 1.4 GHz | 2 / 16 GB | round 432², 480² | 4 -> 6 |
+| Galaxy Watch 7, 8, Ultra (2024-25) | Exynos W1000, 1x A78 + 4x A55 | 2 / 32-64 GB | round 432²-480² | 5 -> 7 |
+| Galaxy Watch 9, Ultra 2 (2026) | Snapdragon Wear Elite | 2 / 32-64 GB | round 438²-498² | 7 |
+| Pixel Watch 1 | Exynos 9110 | 2 / 32 GB | round | 3.5 -> 5.1 |
+| Pixel Watch 2, 3 | Snapdragon SW5100, Adreno 702 | 2 / 32 GB | round 450²-456² | 4-5 -> 7 |
+| Pixel Watch 4 (2025) | Snapdragon W5 Gen 2, 4x A53 | 2 / 32 GB | round 456² | 6 |
+| OnePlus Watch 2, 3; TicWatch Pro 5; Xiaomi Watch 2 Pro | Snapdragon W5(+) Gen 1, 4x A53 | 2 / 32 GB | round 466² | 3.5-5 |
+
+Sources: manufacturers' and Wikipedia spec pages, collected in
+[WEARABLES_REFERENCES.md](WEARABLES_REFERENCES.md#wear-os-platform). Every current watch is round;
+2 GB of RAM is the norm, 1.5 GB the floor (Galaxy Watch 4 and 5).
+
+- **The watches run a 32-bit userspace.** The CPUs and kernels are 64-bit, but Pixel Watch 3 and 4
+  and Galaxy Watch 4, 8 and Ultra 2 report `ro.product.cpu.abilist` = `armeabi-v7a,armeabi` and
+  refuse `arm64-v8a`-only APKs (developer reports, no official list; check every test watch with
+  `adb shell getprop ro.product.cpu.abilist`). So `armeabi-v7a` is the ABI our users run, as
+  `arm64_32` is on older Apple Watches: 32-bit pointers, the `uint64_t`-to-`size_t` narrowing noted
+  for watchOS, and a 32-bit address space for memory-mapped maps (fine for a few regions of a few
+  hundred MB).
+- **The emulators are 64-bit only** (Wear OS 4 and later images: `arm64-v8a`, `x86_64`). The 32-bit
+  build is checked only on a real watch.
+- **Memory.** The watch CDD guarantees a Java heap of 48 MB at about 320 dpi; native memory (the
+  core) is bounded only by the low-memory killer on 1.5-2 GB watches. Wear OS 7.1 (API 37.2) adds
+  `<memory-budget android:feature="watch">`, a soft resident limit; Google's example budget is 48 MB.
+  The core's 20-30 MB fits; tile caches must stay bounded as on watchOS.
+- **GPU.** Adreno 702 has OpenGL ES 3.1 and Vulkan 1.0; the Mali-G68 of the Exynos watches is not
+  documented for apps. Google's power guidance names the screen, high CPU and GPS as the big costs
+  and asks for few animations and short batched work.
+- **Versions.** Wear OS 3/3.5 = API 30, 4 = 33, 5 = 34, 5.1 = 35, 6 = 36, 7 = 37, 7.1 = 37.2. Galaxy
+  Watch 4 and later are on Wear OS 6 or 7; Pixel Watch 1 stops at 5.1; TicWatch and Xiaomi stay on
+  3.5-4. Google publishes no version shares. A sensible `minSdk` is 30 (Wear OS 3), the floor of
+  Wear OS on Play.
+
+## Rendering: `cpu_render` on Canvas, not `drape`
+
+Wear OS gives apps OpenGL ES, so the phone's `drape` could draw the map, which [WEARABLES.md](WEARABLES.md)
+noted as the first thing to try. With the shared core it is not:
+
+- `cpu_render` already draws the watch map of the Apple Watch: its styles for small screens, label
+  placement per frame, thinner route lines, the outdoors and dark styles, terrain. `drape` would be a
+  second watch renderer to tune and keep in step, against the "one renderer for all watches" goal.
+- `cpu_render` produces a `DisplayList`; the Wear OS backend replays it on `android.graphics.Canvas`
+  (paths, `Paint`, `StaticLayout` for text), about the size of the CoreGraphics backend. Frames are
+  drawn only when something changes, which suits the watch's power budget better than a GL context
+  kept alive.
+- `drape` brings `map`, the GL context, shaders and its threads: more memory and battery on a watch,
+  and the `map` dependency that `libs/wearable` avoids by design.
+
+`drape` stays the fallback if Canvas turns out too slow on real watches; the first device
+measurements decide (step W1).
+
+## Apple Watch features and their Wear OS counterparts
+
+| Apple Watch (done) | Wear OS | Notes |
+|---|---|---|
+| SwiftUI screens | Compose for Wear OS, Material 3 (`AppScaffold`, `ScreenScaffold`, `SwipeDismissableNavHost`, `TransformingLazyColumn`, `EdgeButton`) | 192 dp round screens must fit (Play quality WO-V16) |
+| Map drawn with CoreGraphics | `cpu_render` `DisplayList` replayed on `Canvas` in a `View`/`AndroidView` | no Wear guidance for map views; the map screen is exempt from swipe-to-dismiss but needs a close action (WO-V3) |
+| Digital Crown zoom | `Modifier.onRotaryScrollEvent` (crown, physical and touch bezel) | |
+| Core Location | `FusedLocationProviderClient` (watch GPS or the phone's), `FEATURE_LOCATION_GPS` check, `onLocationAvailability` | foreground service type `location` while navigating |
+| HKWorkoutSession, metrics, auto-pause, laps | Health Services `ExerciseClient` (`prepareExerciseAsync`, `ExerciseConfig`, `ExerciseUpdate`, `ActiveDurationCheckpoint`, laps, auto-pause) | one exercise at a time across all apps; foreground service `health\|location`; `READ_HEART_RATE` on Wear OS 6 |
+| The workout and its route in Health | Health Connect `ExerciseSessionRecord` with `ExerciseRoute` | documented for phones only: send the workout to the phone app and write it there (to check) |
+| Navigation as a workout with the wrist down (Always On) | always-on by default for apps targeting API 36 (Wear OS 6+); Compose `AmbientModeManager`, `AmbientTickEffect` (about once a minute) | 85% black, `--` for stale values, burn-in margins; matches the watchOS Always On screen |
+| Live activity of the navigation | `OngoingActivity` (`CATEGORY_NAVIGATION`/`CATEGORY_WORKOUT`, `Status`) on Wear OS 5-6, Live Updates (`ProgressStyle`, `setShortCriticalText`) on Wear OS 7 | required for long tasks (WO-V4); keeps the app from returning to the watch face |
+| Smart Stack, complications | Tiles (ProtoLayout Material 3) and Wear Widgets (Wear OS 7, Glance), complications (`SuspendingComplicationDataSourceService`, at most every 5 min) | Galaxy Watch shows widgets on Wear OS 7, Pixel Watch tiles |
+| Taps on the wrist before turns | `Vibrator`, `VibrationEffect` compositions | |
+| Voice notices | `TextToSpeech` (Wear OS 4+ engine, 7 preloaded languages, about 10 s cold start) | warm up at navigation start; background audio needs a while-in-use foreground service on Wear OS 7 |
+| Maps downloaded on the watch (`URLSession` in the background) | WorkManager with `UNMETERED`, `ConnectivityManager.requestNetwork(TRANSPORT_WIFI)` + `bindProcessToNetwork`, foreground service `dataSync` | over the phone's Bluetooth proxy about 4 KB/s: a map needs Wi-Fi or LTE; send the user to the Wi-Fi settings when none comes |
+| WatchConnectivity | Data Layer: `DataClient` (state, assets over 100 KB), `MessageClient` (under 100 KB, no retry), `ChannelClient` (files), `CapabilityClient` | Android phones only; a Wear OS watch paired to an iPhone works standalone only |
+| App Store watch app embedded in the iPhone app | separate watch APK with the phone's package name and signing key (WO-G7) | already so in `android/wear` |
+
+Sources: the Android developer docs for each API, the Wear OS quality guidelines and the Wear OS 6
+and 7 release notes; links in [WEARABLES_REFERENCES.md](WEARABLES_REFERENCES.md#wear-os-platform).
+
+## Play requirements with dates
+
+- From 31 August 2026 new apps and updates for Wear OS target API 35 or higher.
+- From 15 September 2026 Wear OS apps with native code must ship `arm64-v8a` in addition to
+  `armeabi-v7a`; Play keeps delivering to 32-bit watches. Both ABIs of the core build.
+- The standalone flag decides whether Play shows the app on watches without a paired phone.
+
+## Other Wear OS map apps
+
+| App | Standalone | Maps on the watch | Routing on the watch |
+|---|---|---|---|
+| Google Maps | partly | synced from the phone | offline driving only; walking and cycling online |
+| Komoot (relaunched October 2026) | yes | a corridor along the route (as on its Apple Watch app) | back to the planned route |
+| Strava | records alone, needs an Android phone | not confirmed | subscribers only |
+| AllTrails | no | paid tier | phone |
+| Locus Map | no | from the phone over Bluetooth | phone |
+| Outdooractive | not known | position only | phone |
+| OsmAnd | no Wear OS app | | |
+| WristNav, GlanceMap (indie) | yes | Mapsforge vector maps | BRouter on the watch |
+| Gaia GPS, Bergfex, Footpath | Apple Watch only | | |
+
+What their users complain about: battery drain while navigating and the screen going off (Google
+Maps on Galaxy Watch), dependence on the phone (Google Maps on LTE watches, Locus, AllTrails), GPS
+tracks that wander, map downloads of gigabytes that fail, controls cut on round screens, paywalls.
+Organic Maps' own users ask for an arrow to the trail, a buzz off the route, the next water or hut,
+and navigation when the phone is dead
+([discussion #3273](https://github.com/orgs/organicmaps/discussions/3273)).
+
+What nobody does well, and the Apple Watch app already does: free whole-region offline vector maps
+with walking and cycling routing and rerouting on the watch; what lies ahead on the route; workouts
+and the map in one app (Wear OS runs one exercise at a time); battery-aware navigation with a simple
+always-on screen and taps only at turns; small per-region maps downloaded by the watch.
+
+## Open questions
+
+1. Speed of feature reading and Canvas drawing on real watches, in their 32-bit userspace (step W1).
+2. Health Connect on the watch: documented only for phones.
+3. `DownloadManager` on Wear OS: not documented; plan an HTTP client under WorkManager.
+4. Whether `drape` is needed at all (only if W1 shows Canvas too slow).
+
+## Steps
+
+Each step: the core unchanged or extended with tests and the watchOS checks; the Wear OS code in
+`android/`; a check on the three Wear OS emulator sizes (small round, large round, square); a
+branch `wearables-wearos-<topic>` merged into the stable branch when done.
+
+- **W1. Core on the watch.** JNI bridge (`android/sdk/wear/render` or `android/wear`), the watch's
+  `Platform` (paths, locale, threads without the phone's JNI), the `Canvas` backend, a map screen
+  that pans and zooms with the crown. Measure on real watches, `armeabi-v7a` (a Galaxy Watch with
+  Exynos and a Pixel Watch with Snapdragon if possible; the bench first, then the app): tile times,
+  frame times, memory, battery per hour. Without a real watch only the 64-bit build is checked.
+- **W2. Maps on the watch.** The `maps_catalog` download over Wi-Fi with WorkManager, hash check,
+  the countries list and search, WorldCoasts with the first map, updates, deletion.
+- **W3. Routes and guidance on the watch.** `route_builder` and `route_follower` with the watch's
+  location, the turn screen, haptics, rerouting, the Ongoing Activity, always-on.
+- **W4. Workouts.** Health Services exercise with the route, metrics pages from
+  `workout_metrics`, auto-pause and laps from `workout_events`, the summary; saved through the
+  phone's Health Connect.
+- **W5. Phone link.** The phone's route and navigation (existing `wear-protocol`), bookmarks and
+  tracks, maps from the phone over `ChannelClient`; standalone flag on.
+- **W6. Glanceables.** A Tile or Widget with the next turn and what is left, complications.
+- **W7. The rest of the Apple Watch features** in the order of [WEARABLES_PLAN.md](WEARABLES_PLAN.md),
+  each by its spec in [WEARABLES_FEATURES.md](WEARABLES_FEATURES.md).
