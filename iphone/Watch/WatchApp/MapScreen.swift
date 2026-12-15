@@ -10,8 +10,25 @@ struct RootScreen: View {
   @EnvironmentObject private var model: MapModel
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+  /// The first frame only sets up the crown. On watchOS 27.3 the first view that takes the crown makes the system's
+  /// crown indicator window, whose status bar change lays out a navigation bar inside SwiftUI's update and stops the
+  /// app; without a navigation stack yet, nothing is laid out, and the map's crown later finds the indicator made.
+  @State private var hasCrownIndicator = false
+  @State private var crownWarmUp = 0.0
 
   var body: some View {
+    if hasCrownIndicator {
+      screens
+    } else {
+      Color.black
+        .ignoresSafeArea()
+        .focusable()
+        .digitalCrownRotation($crownWarmUp)
+        .task { hasCrownIndicator = true }
+    }
+  }
+
+  private var screens: some View {
     NavigationStack(path: $app.path) {
       MapScreen()
         .navigationDestination(for: Screen.self) { screen in
@@ -92,6 +109,8 @@ struct MapScreen: View {
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
   @State private var lastDrag: CGSize = .zero
   @StateObject private var press = LongPress()
+  /// The crown zooms the map: it gets the focus from the first frame's view (RootScreen).
+  @FocusState private var hasCrown: Bool
 
   /// A card over the bottom of the map: the place, a trail, a way or a map to download.
   private var showsBottomCard: Bool {
@@ -150,9 +169,13 @@ struct MapScreen: View {
         }
       }
       .focusable()
+      .focused($hasCrown)
       .digitalCrownRotation($model.zoom, from: MWMWatchMap.minZoom, through: MWMWatchMap.maxZoom, by: 0.1,
                             sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
-      .onAppear { model.setScreenSize(geometry.size) }
+      .onAppear {
+        model.setScreenSize(geometry.size)
+        hasCrown = true
+      }
       .onChange(of: geometry.size) { _, size in model.setScreenSize(size) }
     }
     .ignoresSafeArea()

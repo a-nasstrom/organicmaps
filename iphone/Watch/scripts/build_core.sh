@@ -9,8 +9,10 @@ ARCH=${2:-arm64}
 CONFIG=${3:-Release}
 OMIM_ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 BUILD_DIR=${BUILD_DIR:-$OMIM_ROOT/build-watchos}/$SDK-$ARCH-$CONFIG
+# As the watch app links them (Watch.xcodeproj).
 LIBS=(base geometry coding expat icu minizip succinct timezone platform indexer
-  opening_hours routing_common traffic transit storage routing sperr terrain ge0)
+  opening_hours routing_common traffic transit storage routing sperr terrain ge0
+  pugixml open_location_code editor search)
 
 mkdir -p "$BUILD_DIR/logs"
 for lib in "${LIBS[@]}"; do
