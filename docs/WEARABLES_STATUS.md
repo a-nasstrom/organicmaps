@@ -1,0 +1,133 @@
+# Wearables: where the work stands and how to continue
+
+The entry point for the next sessions on the watch apps (written 2026-12-15, after steps 0–12 of the
+Apple Watch plan). It says what is done, what is left, what was decided and why, and where everything
+is. The details are in the documents it links:
+
+| Document | What it holds |
+|---|---|
+| [WEARABLES.md](WEARABLES.md) | Architecture (`libs/wearable`, `cpu_render`, the platform contract), power, builds, the repository workflow, the roadmap |
+| [WEARABLES_PLAN.md](WEARABLES_PLAN.md) | The Apple Watch feature plan, steps 0–18, the rules for every step and the progress table |
+| [WEARABLES_FEATURES.md](WEARABLES_FEATURES.md) | The spec of every feature built: what the user sees, the rules, core and platform code, tests, regression checks |
+| [WEARABLES_REFERENCES.md](WEARABLES_REFERENCES.md) | Where the ideas, rules and formulas come from |
+| [WEARABLES_WEAROS.md](WEARABLES_WEAROS.md) | The Wear OS research, its steps W1–W7 and the parity table |
+| [wearables_research/](wearables_research/README.md) | The research reports and notes (Russian), what each concluded and what was taken |
+| [iphone/Watch/README.md](../iphone/Watch/README.md), [libs/wearable/README.md](../libs/wearable/README.md) | The watchOS app's files, the core's files |
+
+## Branches
+
+- `wearables`: the fork's own master, the state taken as true. Nothing is committed on it directly; every
+  change goes in a `wearables-<platform>-<topic>` branch cut from it and is merged back with `--no-ff`
+  after the checks (see [WEARABLES.md](WEARABLES.md), "Repository workflow (fork)").
+- `wearables-spike-watchos`: where steps 0–12 of the Apple Watch app were developed; merged into
+  `wearables` and kept as it is.
+- `master` mirrors upstream; improvements for upstream are cherry-picked onto a branch from
+  `origin/master` only for the pull request.
+
+## The Apple Watch plan
+
+| Step | | What it gave the user | Spec |
+|---|---|---|---|
+| 0 | done | Specs of what existed; the GPS simulator | [FEATURES](WEARABLES_FEATURES.md) |
+| 1 | done | The workout's route saved in Health | [Workout route](WEARABLES_FEATURES.md#workout-route) |
+| 2 | done | Off-route alerts that can be trusted, the point ahead to rejoin, the rebuild from it | [Off the route](WEARABLES_FEATURES.md#off-the-route), [Rerouting](WEARABLES_FEATURES.md#rerouting) |
+| — | done | The approach to a far start; the position and map turn gliding; frames by the compositor; Always On without the map | [Approach](WEARABLES_FEATURES.md#approach-to-the-start), [Always On](WEARABLES_FEATURES.md#always-on) |
+| 3 | done | Ready to go: the maps a route or track needs, downloaded on the watch | [Ready to go](WEARABLES_FEATURES.md#ready-to-go) |
+| 4 | done | Double Tap, the Ultra's Action button | [Hands-free shortcuts](WEARABLES_FEATURES.md#hands-free-shortcuts) |
+| 5 | done | Metric pages by activity, large type, fields changed by holding | [Metric pages](WEARABLES_FEATURES.md#metric-pages) |
+| 6 | done | Ahead: water, toilets, shelters, huts, viewpoints, peaks, marks, stops on the route | [Ahead](WEARABLES_FEATURES.md#ahead) |
+| 7 | done | The route's time at the user's own pace by grade (climbs tried and dropped) | [Personal time](WEARABLES_FEATURES.md#personal-time-on-the-route) |
+| 8 | done | Spoken turns in the phone's words | [Voice instructions](WEARABLES_FEATURES.md#voice-instructions) |
+| 9 | done | A finish after sunset or in the dark warned of; "Until sunset" field | [Finish after sunset](WEARABLES_FEATURES.md#finish-after-sunset) |
+| 10 | done | Chevrons along the route; banners pass touches | [Route chevrons](WEARABLES_FEATURES.md#route-chevrons) |
+| 11 | done | Auto-pause, laps (a setting, off by default), short workouts, back at the start | [Auto-pause, laps](WEARABLES_FEATURES.md#auto-pause-laps-short-workouts) |
+| 12 | done | Round trips in a direction, distinct variants with their shapes, difficulty as a scale from "Auto" | [Round trip variants](WEARABLES_FEATURES.md#round-trip-variants) |
+| 13 | left | Complications, the Smart Stack, Control Center controls | [Plan](WEARABLES_PLAN.md#step-13-complications-and-the-smart-stack) |
+| 14 | left | Battery in sight: whether the charge lasts to the finish | [Plan](WEARABLES_PLAN.md#step-14-battery-in-sight) |
+| 15 | left | The workout mirrored on the iPhone, a Live Activity | [Plan](WEARABLES_PLAN.md#step-15-the-workout-mirrored-on-the-iphone) |
+| 16 | left | Guidance alongside another workout app | [Plan](WEARABLES_PLAN.md#step-16-alongside-another-workout-app) |
+| 17 | left | Safety without a server | [Plan](WEARABLES_PLAN.md#step-17-safety-without-a-server) |
+| 18 | later | Workout analysis, from the screenshots below | [Plan](WEARABLES_PLAN.md#step-18-workout-analysis) |
+
+### What the steps left open
+
+- Step 2: fewer taps at bends of tracks (the phone's `TrackRouter`, shared code).
+- Step 5: a run preset (no running workout yet); values formatted by the platforms, not by the core.
+- Step 4: the Control Center control waits for step 13's widget extension.
+- Checked only in the simulator, a real watch needed: the route saved in Health (step 1), Double Tap and
+  the Action button (step 4), the large font's two fields, map transfer from the phone and background
+  downloads (roadmap 4), power use.
+- The roadmap's "Left" in [WEARABLES.md](WEARABLES.md): app icon, curved road names, road shields, symbols
+  along lines, labels out of the clock area, drawing while dragging, route labels on trails, the subway
+  layer; an SVG backend with golden images.
+
+### Found in the last steps, not done
+
+- **The rebuild policy is in Swift.** The pauses (10, 30, 60, 120 s), the 50 m before a retry and the
+  give-up live in `Navigator.swift`. The Ferrostar study advised moving them into the C++ core before Wear
+  OS reimplements them (W3 in [WEARABLES_WEAROS.md](WEARABLES_WEAROS.md)). Also Swift-only: the auto-pause
+  ticker (every 2 s), saving the personal pace (each minute, at the end).
+- **The cycling grade fits sportives, not short rides.** British Cycling's score (km × climb in km, bands
+  100/200/300/450) grades a 30 km ride with 670 m of climbing "Easy"; so the round trip difficulty does
+  little by bicycle under about 60 km. Research a scale for shorter rides before changing it.
+- **Round trip shapes look alike on flat ground.** Square loops to one side, each scaled to its cell,
+  look similar even when they share under a quarter of their way; drawing them at one scale or naming a
+  street of each could tell them apart.
+- **The watch's `Stepper` on a stored value went past its bound** (the grade became 6). The two
+  steppers of the round trip screen are clamped; any new stepper on `@AppStorage` needs the same.
+- **The position as Google Maps shows it** (a dot with the beam where the watch looks, also while
+  walking) was decided for both platforms and done on Wear OS; the watchOS app follows when the user
+  says so.
+
+## Decisions and the user's preferences
+
+They hold for the next steps (the reasons are in the specs and the plan):
+
+- Every step: core logic in `libs/wearable` with C++ tests in `libs/wearable/wearable_tests`; its spec
+  in [WEARABLES_FEATURES.md](WEARABLES_FEATURES.md); the progress row in [WEARABLES_PLAN.md](WEARABLES_PLAN.md);
+  the READMEs; a check in the simulator; commit and push when the step is done.
+- Check every watch change on the three sizes: SE 40 mm, Series 46 mm, Ultra 49 mm. Layouts break
+  differently ("10 km" broke into letters only on 40 mm; the turn panel overlapped the Ultra's buttons).
+- Guidance must never regress: study the open navigation engines first, rerun the guidance simulations
+  and the real-map tests after each change.
+- Metrics from published formulas with their sources; our own choices marked as such.
+- No hardcoded strings: watch strings tagged `apple-watch` in `data/strings/strings.txt`, all 60
+  languages, Ukrainian and Belarusian use "мапа"; the regenerated files in a separate `[strings]
+  Regenerated` commit.
+- Ferrostar: ideas only, not its core. No own live location sharing (it needs a server).
+- Taste: a small, quiet screen. Thin one-line banners; no shading of climbs, markers or lists that the
+  chart's grade colors and the terrain already show; small map buttons near the rim; laps off by
+  default; auto-pause off for hikes; controls that change values as steppers with a visible scale.
+
+## How to work on it
+
+- Build and test the core: `cmake --build build-<name> --target wearable_tests`, then run it with
+  `OMIM_ROUTE_MAP` (and `OMIM_LOOP_MAP` for the round trips) set to a downloaded `Austria_Carinthia.mwm`;
+  without them the real-map tests are skipped.
+- Build the watch app: `xcodebuild -workspace xcode/omim.xcworkspace -scheme OMapsWatch -configuration
+  Debug -destination 'id=<simulator>' build`; install on each size with `xcrun simctl install`.
+- Walks in the simulator: `build-<name>/wearable_gps_simulator --noise N --step M lat,lon ...` gives the
+  points for `xcrun simctl location <device> start --speed=… --interval=1 …`; `simctl location set` to
+  stand. The test area is Klagenfurt and Villach (Carinthia).
+- Wear OS: [WEARABLES_WEAROS.md](WEARABLES_WEAROS.md) (emulators, the three round sizes).
+
+## Screenshots kept for later
+
+- In the repository, [wearables_research/screens/](wearables_research/screens/): design boards of the
+  watch app from the simulator (the overview, place card buttons, the compass and marks, heart rate
+  zones).
+- Kept locally, not in the repository (they show the user's own workouts, places and heart rate):
+  `reports/analysis-screens/` in the working copy, from the user's messages:
+  - 2026-12-08, 9 photos: a phone's workout summary (laps, pace, climbing, heart rate, cadence, the
+    map and chart) and a phone planner's route card (weather at the start and the end, surfaces and way
+    types as rings, the elevation profile, a tour type and pace). Asked: what post-workout analytics,
+    charts or metrics could be reused, since every outing is a workout.
+  - 2026-12-14, 20 images: a running analysis app (the route colored by speed and its replay; pace and
+    movement, halves and negative split, VO2max; 1 km splits and segments with heart rate, cadence and
+    power; heart rate and its zones, by activity, effort ratings; power zones, normalized power,
+    intensity and variability; cadence, ground contact, stride, vertical oscillation; muscle load;
+    TRIMP, CTL/ATL fitness and fatigue, decoupling, efficiency factor, heart rate recovery; readiness
+    and ACWR; planned workouts with warm-up, repeats and cool-down) and watch apps (a strength workout's
+    metrics; navigation with a pill of the next turn's distance over the map and a bar of duration,
+    heart rate and distance). Asked: keep them as the last step, after the plan. They became
+    [step 18](WEARABLES_PLAN.md#step-18-workout-analysis).
