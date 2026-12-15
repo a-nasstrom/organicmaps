@@ -233,8 +233,8 @@ regression checks on the three emulator sizes.
 | W1 | [Compass button and map orientation](WEARABLES_FEATURES.md#compass-button-and-map-orientation), the compass's beam | done; outside navigation a dot with the look's beam (the user's choice for both platforms, watchOS to follow later); the Compass setting with the settings |
 | W1 | [Smooth movement](WEARABLES_FEATURES.md#smooth-movement): gliding position and turns, frames moved between composed ones | done |
 | W1 | GPS and compass by the core's power plan (`power_policy`), the note before the location access, no map with the wrist down | done; the rest detector with W3 |
-| W1 | Styles: default and outdoors, light, dark, by the sun; hiking and cycling trails; terrain; subway | |
-| W1 | Settings of the map: 3D buildings, large font, transliteration, units, zoom buttons, bookmark names, auto zoom, compass, GPS mode | |
+| W1 | Styles: default and outdoors, light, dark, by the sun; hiking and cycling trails; terrain; subway | done (the Layers screen); terrain shows once its files come with W2 |
+| W1 | Settings of the map: 3D buildings, large font, transliteration, units, zoom buttons, bookmark names, auto zoom, compass, GPS mode | done: appearance, units, zoom buttons, 3D buildings, compass, large font, transliteration, the version; bookmark names with W5, auto zoom and GPS mode with W3, mobile data with W2 |
 | W1 | A place by a tap or a long tap, its page, a route there, sharing; [map marks](WEARABLES_FEATURES.md#map-marks) | |
 | W2 | Maps downloaded by the watch: catalog, search in 42 languages, WorldCoasts with the first, updates, deletion; terrain blocks; the edge of the maps at every zoom | |
 | W2 | The maps a route needs, Download All, the route built when they arrive | |
@@ -285,9 +285,23 @@ before.
   step with a tick every half level. The map screen has no swipe-to-dismiss, which panning screens may
   leave off (WO-V3); the app is left with the watch's button.
 - **State.** The camera is kept between launches (WO-V5); cached tiles are freed when the screen is hidden.
-- **Views, not Compose, for now.** The map is a `SurfaceView`, the layer Compose's `AndroidExternalSurface`
-  wraps too; Compose for Wear OS comes with the first lists and menus (W2). `minSdk` is 30 (Wear OS 3, the
-  oldest on Play; `RenderNode` needs 29).
+- **Screens.** Compose for Wear OS, Material 3 (`android/wear/.../wear/ui`): `AppScaffold` with the system
+  clock, `SwipeDismissableNavHost` (the map first; the others go back by the system's back gesture or button),
+  the map as an `AndroidView` of its `SurfaceView`, the crown by `onRotaryScrollEvent`. The menu (Layers,
+  Settings; the watchOS menu's other rows come with their steps), the Layers (Outdoors, Terrain, Hiking, Cycling,
+  Subway, the phone's five) and the Settings (appearance and units on screens of their own, the zoom buttons, 3D
+  buildings, the compass with its hint, large font, transliteration, the version), all with the watchOS app's
+  strings and defaults. Lists are `TransformingLazyColumn`s with Material 3's surface transformations, so rows
+  shrink toward the round screen's edges as in the system's lists. The map's buttons are 32 dp circles in 48 dp
+  targets at 45 degrees inside the screen: the menu at the top left, the position at the top right, + and - on
+  the right with the setting. Compose is 1.12 (1.13 asks for compileSdk 37.1); ktlint and detekt take
+  Composable function names. `minSdk` is 30 (Wear OS 3, the oldest on Play; `RenderNode` needs 29).
+- **Text size.** The emulators are all 320 dpi, so text has the same physical size on every watch; the small
+  round one (192 dp) shows less of it. The lists' text is Material 3's type scale, the same as the system's
+  Settings on the same screen (checked side by side), and follows the user's font size. Map labels are the
+  core's at the screen's density, as on watchOS (the 40 mm and 49 mm Apple Watches draw them alike).
+- **Start.** With Compose the debug build opens in about 1 s on the emulator (0.5 s before); baseline and startup
+  profiles come before release.
 - **Checked** on the Wear OS 6 emulators (small round 384 px, large round 454 px, square 360 px) with
   Andorra: the town, its roads, rivers, paths, icons and labels, also along lines, as on the Apple Watch.
   Debug build; speed is for real watches and a release build to tell.
