@@ -103,6 +103,66 @@ internal object WearMapNative {
         measurer: TextMeasurer,
     ): ByteArray
 
+    /** The marks on the map: places saved on the watch and the selection (wearable::UserMark, MarkShape order). */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeSetMarks(
+        map: Long,
+        lats: DoubleArray,
+        lons: DoubleArray,
+        colors: IntArray,
+        names: Array<String>,
+        shapes: IntArray,
+    )
+
+    /** The marks and lines of the user for a frame, see WriteUserFrame in WearMap.cpp. */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeUserFrame(
+        map: Long,
+        lat: Double,
+        lon: Double,
+        zoom: Double,
+        widthPx: Int,
+        heightPx: Int,
+        headingDegrees: Double,
+        centerOffsetPx: Float,
+    ): ByteArray
+
+    /** The named icon or label of the last frame nearest to its point, see WearMap::PlaceAt. */
+    @JvmStatic
+    external fun nativePlaceAt(map: Long, x: Float, y: Float, radiusPx: Float, iconRadiusPx: Float): ByteArray
+
+    /** What the phone's place page tells about the object the last nativePlaceAt found; empty when nothing. */
+    @JvmStatic
+    external fun nativePickedInfo(map: Long, language: String): ByteArray
+
+    /** Meters above the sea from the terrain files, NaN where there are none. */
+    @JvmStatic
+    external fun nativeElevation(map: Long, lat: Double, lon: Double): Double
+
+    /** The point in the phone's place page formats: DMS, decimal degrees, UTM, MGRS. */
+    @JvmStatic
+    external fun nativeFormatCoordinates(lat: Double, lon: Double): Array<String>
+
+    /** Whether it is open now (0 unknown, 1 open, 2 closed, 3 all day) and when that changes, in seconds or 0. */
+    @JvmStatic
+    external fun nativeOpeningHoursStatus(hours: String, nowSeconds: Long): LongArray
+
+    /**
+     * The week from today, Sunday 1: per row the first and the last day, all day (0 or 1), the count of shifts and
+     * their minutes from midnight, from and to; null when the hours cannot be listed so.
+     */
+    @JvmStatic
+    external fun nativeWeekSchedule(hours: String, today: Int): IntArray?
+
+    /** A distance and a height as the phone writes them, in the units of the settings. */
+    @JvmStatic
+    external fun nativeFormatDistance(meters: Double): String
+
+    @JvmStatic
+    external fun nativeFormatAltitude(meters: Double): String
+
     /**
      * The sensors and the frames for what the app does (wearable::GetPowerPlan): location accuracy (0 off,
      * 1 coarse, 2 browse, 3 precise), meters between positions, background location (0 or 1), compass (0 or 1),

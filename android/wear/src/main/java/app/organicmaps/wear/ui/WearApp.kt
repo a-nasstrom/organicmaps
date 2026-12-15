@@ -10,7 +10,7 @@ import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import app.organicmaps.wear.R
 import app.organicmaps.wear.map.Appearance
 
-/** The app's screens: the map first, its menu, the layers and the settings, as in the watchOS app. */
+/** The app's screens: the map first, the place, its menu, the layers and the settings, as in the watchOS app. */
 @Composable
 internal fun WearApp(state: AppState) {
     MaterialTheme {
@@ -25,7 +25,14 @@ internal fun WearApp(state: AppState) {
             }
             val navController = rememberSwipeDismissableNavController()
             SwipeDismissableNavHost(navController = navController, startDestination = Screen.MAP) {
-                composable(Screen.MAP) { MapScreen(state, onMenu = { navController.navigate(Screen.MENU) }) }
+                composable(Screen.MAP) {
+                    MapScreen(
+                        state,
+                        onMenu = { navController.navigate(Screen.MENU) },
+                        onPlace = { navController.navigate(Screen.PLACE) },
+                    )
+                }
+                composable(Screen.PLACE) { state.selection?.let { PlaceScreen(state, it) } }
                 composable(Screen.MENU) {
                     MenuScreen(
                         onLayers = { navController.navigate(Screen.LAYERS) },
@@ -82,6 +89,7 @@ private fun UnitsScreen(state: AppState, onDone: () -> Unit) {
 
 private object Screen {
     const val MAP = "map"
+    const val PLACE = "place"
     const val MENU = "menu"
     const val LAYERS = "layers"
     const val SETTINGS = "settings"

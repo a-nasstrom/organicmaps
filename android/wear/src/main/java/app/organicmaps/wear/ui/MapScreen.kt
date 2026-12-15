@@ -2,6 +2,10 @@ package app.organicmaps.wear.ui
 
 import android.view.HapticFeedbackConstants
 import android.view.ViewConfiguration
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -12,6 +16,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -19,19 +26,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.organicmaps.wear.R
 import app.organicmaps.wear.map.MapSurfaceView
+import app.organicmaps.wear.map.MapTouches
 import kotlin.math.floor
+import kotlin.math.roundToInt
 
 /**
  * The map with its buttons, as the watchOS app's MapScreen: the menu at the top left, the position at the top right,
@@ -39,7 +54,7 @@ import kotlin.math.floor
  * with a tick at every half level.
  */
 @Composable
-internal fun MapScreen(state: AppState, onMenu: () -> Unit) {
+internal fun MapScreen(state: AppState, onMenu: () -> Unit, onPlace: () -> Unit) {
     val view = LocalView.current
     val scrollFactor = ViewConfiguration.get(LocalContext.current).scaledVerticalScrollFactor
     val focus = remember { FocusRequester() }
@@ -59,12 +74,74 @@ internal fun MapScreen(state: AppState, onMenu: () -> Unit) {
                 .focusable(),
     ) {
         AndroidView(
-            factory = { context -> MapSurfaceView(context, state.renderer, state.model) },
+            factory = { context -> MapSurfaceView(context, state.renderer, state.model, MapTouchHandler(state)) },
             modifier = Modifier.fillMaxSize(),
         )
-        if (!state.isAmbient) MapButtons(state, maxWidth, maxHeight, onMenu)
+        if (!state.isAmbient) {
+            MapButtons(state, maxWidth, maxHeight, onMenu)
+            state.longPressAt?.let { LongPressRing(it) }
+            if (state.selection != null) {
+                PlaceCard(
+                    state,
+                    onOpen = onPlace,
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = maxHeight * CARD_BOTTOM_SHARE)
+                            .width(maxWidth * CARD_WIDTH_SHARE),
+                )
+            }
+        }
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
+}
+
+private class MapTouchHandler(private val state: AppState) : MapTouches {
+    override fun onTap(x: Float, y: Float) = state.dropPin(x, y)
+
+    override fun onLongPressRing(x: Float, y: Float, shown: Boolean) {
+        state.longPressAt = if (shown) Offset(x, y) else null
+    }
+
+    override fun onLongPress(x: Float, y: Float) = state.selectNearest(x, y)
+}
+
+// The long tap's progress around the finger, in green, as LongPressRing in MapScreen.swift.
+@Composable
+private fun LongPressRing(at: Offset) {
+    val progress = remember(at) { Animatable(0f) }
+    LaunchedEffect(at) {
+        val millis = (MapSurfaceView.LONG_PRESS_MS - MapSurfaceView.RING_DELAY_MS).toInt()
+        progress.animateTo(1f, tween(millis, easing = LinearEasing))
+    }
+    val size = with(LocalDensity.current) { RING_SIZE.toPx() }
+    Canvas(
+        Modifier
+            .offset { IntOffset((at.x - size / 2).roundToInt(), (at.y - size / 2).roundToInt()) }
+            .size(RING_SIZE),
+    ) {
+        val width = RING_WIDTH.toPx()
+        val inset = width / 2
+        val arcSize = Size(this.size.width - width, this.size.height - width)
+        drawArc(
+            Color.Black.copy(alpha = RING_TRACK_ALPHA),
+            0f,
+            FULL_TURN,
+            false,
+            Offset(inset, inset),
+            arcSize,
+            style = Stroke(width),
+        )
+        drawArc(
+            RING_COLOR,
+            -QUARTER_TURN,
+            FULL_TURN * progress.value,
+            false,
+            Offset(inset, inset),
+            arcSize,
+            style = Stroke(width, cap = StrokeCap.Round),
+        )
+    }
 }
 
 // The shade under the clock and the buttons over the map, not drawn with the wrist down.
@@ -125,6 +202,18 @@ private fun BoxScope.MapButtons(state: AppState, width: Dp, height: Dp, onMenu: 
 private fun Modifier.centeredAt(x: Dp, y: Dp) = offset(x - TARGET / 2, y - TARGET / 2)
 
 private val TARGET = 48.dp
+private val RING_SIZE = 58.dp
+private val RING_WIDTH = 5.dp
+
+// watchOS green on a dark screen.
+private val RING_COLOR = Color(0xFF30D158)
+private const val RING_TRACK_ALPHA = 0.35f
+private const val FULL_TURN = 360f
+private const val QUARTER_TURN = 90f
+
+// The card over the bottom of the round screen: as wide as it fits there.
+private const val CARD_WIDTH_SHARE = 0.74f
+private const val CARD_BOTTOM_SHARE = 0.08f
 private val BUTTON_CIRCLE = 32.dp
 private val RIM = 4.dp
 private val SHADE_HEIGHT = 64.dp

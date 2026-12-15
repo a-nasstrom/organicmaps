@@ -1,5 +1,7 @@
 #include "app/organicmaps/wear/core/WearMap.hpp"
 
+#include "wearable/place_info.hpp"
+
 #include "indexer/map_style_reader.hpp"
 
 #include "coding/reader.hpp"
@@ -9,8 +11,10 @@
 #include "base/logging.hpp"
 #include "base/timer.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <variant>
 
 namespace wear
@@ -52,6 +56,7 @@ public:
     for (float const d : style.m_dashes)
       F32(d);
   }
+  void F64(double v) { Raw(&v, sizeof(v)); }
   void Rect(m2::RectF const & r)
   {
     F32(r.minX());
@@ -107,6 +112,40 @@ std::vector<uint8_t> WriteDisplayList(cpu_render::DisplayList const & list)
       for (uint8_t const b : shade.m_rgba)
         w.U8(b);
     }
+  }
+  return w.Take();
+}
+
+// Areas (rings of points, fill, outline style), lines (style, points), marks (center, radius, outline width, color,
+// outline color, shape: wearable::MarkShape).
+std::vector<uint8_t> WriteUserFrame(wearable::UserFrame const & frame)
+{
+  Writer w;
+  w.I32(static_cast<int32_t>(frame.m_areas.size()));
+  for (auto const & area : frame.m_areas)
+  {
+    w.I32(static_cast<int32_t>(area.m_rings.size()));
+    for (auto const & ring : area.m_rings)
+      w.Points(ring);
+    w.U32(area.m_fillColor);
+    w.Line(area.m_outline);
+  }
+  w.I32(static_cast<int32_t>(frame.m_lines.size()));
+  for (auto const & line : frame.m_lines)
+  {
+    w.Line(line.m_style);
+    w.Points(line.m_points);
+  }
+  w.I32(static_cast<int32_t>(frame.m_marks.size()));
+  for (auto const & mark : frame.m_marks)
+  {
+    w.F32(mark.m_center.x);
+    w.F32(mark.m_center.y);
+    w.F32(mark.m_radius);
+    w.F32(mark.m_outlineWidth);
+    w.U32(mark.m_color);
+    w.U32(mark.m_outlineColor);
+    w.U8(static_cast<uint8_t>(mark.m_shape));
   }
   return w.Take();
 }
@@ -277,7 +316,8 @@ std::vector<uint8_t> WearMap::PlaceOverlays(View const & view, cpu_render::TextM
   else
   {
     auto const tiles = m_framework.GetVisibleTiles(viewport);
-    m_placed = m_framework.PlaceOverlays(viewport, tiles, measurer);
+    // The marks' names first, as the watchOS app places them before the map's labels.
+    m_placed = m_framework.PlaceOverlays(viewport, tiles, measurer, m_framework.GetUserFrame(viewport).m_labels);
     m_placedTime = now;
     m_needsPlacement = false;
     m_hasMovedLabels = false;
@@ -306,5 +346,90 @@ std::vector<uint8_t> WearMap::PlaceOverlays(View const & view, cpu_render::TextM
     w.F32(text.m_angle);
   }
   return w.Take();
+}
+void WearMap::SetMarks(std::vector<wearable::UserMark> && marks)
+{
+  m_framework.GetUserLayer().SetTracksAndBookmarks({}, std::move(marks));
+  m_needsPlacement = true;
+}
+
+std::vector<uint8_t> WearMap::GetUserFrame(View const & view) const
+{
+  return WriteUserFrame(m_framework.GetUserFrame(MakeViewport(view)));
+}
+
+std::vector<uint8_t> WearMap::PlaceAt(float x, float y, float radiusPx, float iconRadiusPx)
+{
+  m2::PointF const point(x, y);
+  cpu_render::PlacedTarget const * nearest = nullptr;
+  float nearestDistance = std::numeric_limits<float>::max();
+  for (auto const & target : m_placed.m_targets)
+  {
+    // A nameless icon tells about its object, as on the phone.
+    if (target.m_name.empty() && !target.m_featureId.IsValid())
+      continue;
+    m2::RectF rect = target.m_rect;
+    rect.Inflate(radiusPx, radiusPx);
+    if (!rect.IsPointInside(point))
+      continue;
+    // Within the fingertip of its icon and label; the nearest by its icon (the anchor), so that a line crossing a
+    // long caption is nearer than the object.
+    float const distance = std::max(static_cast<float>(target.m_anchor.Length(point)) - iconRadiusPx, 0.0f);
+    if (distance < nearestDistance)
+    {
+      nearest = &target;
+      nearestDistance = distance;
+    }
+  }
+  Writer w;
+  if (!nearest)
+  {
+    w.U8(0);
+    return w.Take();
+  }
+  m_picked = nearest->m_featureId;
+  ms::LatLon const latLon = mercator::ToLatLon(m_framework.FromScreen(m_placedViewport, nearest->m_anchor));
+  w.U8(1);
+  w.Str(nearest->m_name);
+  w.F64(latLon.m_lat);
+  w.F64(latLon.m_lon);
+  w.F32(nearestDistance);
+  w.U8(nearest->m_featureId.IsValid() ? 1 : 0);
+  return w.Take();
+}
+
+// Title, secondary title, types, cuisines, opening hours, phones, operator, level, wheelchair, internet
+// (feature::Internet), ATM, elevation, description, Wikipedia HTML.
+std::vector<uint8_t> WearMap::GetPickedInfo(std::string const & language)
+{
+  if (!m_picked.IsValid())
+    return {};
+  auto const info = wearable::GetPlaceInfo(m_framework.GetDataSource(), m_picked, language);
+  if (!info)
+    return {};
+  Writer w;
+  w.Str(info->m_title);
+  w.Str(info->m_secondaryTitle);
+  w.Str(info->m_types);
+  w.Str(info->m_cuisines);
+  w.Str(info->m_openingHours);
+  w.I32(static_cast<int32_t>(info->m_phones.size()));
+  for (auto const & phone : info->m_phones)
+    w.Str(phone);
+  w.Str(info->m_operator);
+  w.Str(info->m_level);
+  w.Str(info->m_wheelchair);
+  w.U8(static_cast<uint8_t>(info->m_internet));
+  w.U8(info->m_hasAtm ? 1 : 0);
+  w.Str(info->m_elevation);
+  w.Str(info->m_description);
+  w.Str(info->m_wikiDescription);
+  return w.Take();
+}
+
+double WearMap::GetElevation(double lat, double lon) const
+{
+  auto const elevation = m_framework.GetElevation(mercator::FromLatLon(lat, lon));
+  return elevation ? *elevation : std::numeric_limits<double>::quiet_NaN();
 }
 }  // namespace wear

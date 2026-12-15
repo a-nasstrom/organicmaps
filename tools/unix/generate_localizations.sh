@@ -114,6 +114,7 @@ GenerateStringResource "strings.txt" qt/translations qt qt "" "-r"
 
 # Generate Android types strings
 GenerateStringResource "types_strings.txt" android/sdk/src/main/res android "" types_strings.xml
+GenerateStringResource "types_strings.txt" android/wear/src/main/res android "" types_strings.xml
 
 # Generate iPhone types strings
 GenerateStringResource "types_strings.txt" iphone/Maps/LocalizedStrings apple "" LocalizableTypes.strings

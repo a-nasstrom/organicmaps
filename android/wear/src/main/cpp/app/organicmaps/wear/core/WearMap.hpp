@@ -65,6 +65,20 @@ public:
   // Tiles drawn again for a change outside the map, as other units of the contour lines.
   void InvalidateTiles();
 
+  // The marks on the map: the places saved on the watch, the selection's halo (wearable::UserLayer).
+  void SetMarks(std::vector<wearable::UserMark> && marks);
+  // The marks, lines and areas of the frame, see WriteUserFrame; drawn under the labels.
+  std::vector<uint8_t> GetUserFrame(View const & view) const;
+
+  // The named icon or label of the last placed labels nearest to a point of their frame, within the radius, as
+  // MWMWatchMap.placeAtPoint: found, name, latitude, longitude, distance in pixels, whether it is a map object.
+  // The object is kept for GetPickedInfo.
+  std::vector<uint8_t> PlaceAt(float x, float y, float radiusPx, float iconRadiusPx);
+  // What the phone's place page tells about the picked object, see WritePlaceInfo; empty when none.
+  std::vector<uint8_t> GetPickedInfo(std::string const & language);
+  // Meters above the sea from the terrain files, NaN where there are none.
+  double GetElevation(double lat, double lon) const;
+
 private:
   wearable::Viewport MakeViewport(View const & view) const;
 
@@ -77,5 +91,6 @@ private:
   bool m_needsPlacement = true;
   // The labels were moved with the map instead of placed for it: place them when it stops.
   bool m_hasMovedLabels = false;
+  FeatureID m_picked;
 };
 }  // namespace wear

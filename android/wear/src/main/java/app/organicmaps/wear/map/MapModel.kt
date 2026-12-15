@@ -120,6 +120,23 @@ internal class MapModel(
 
     private data class ZoomAnimation(val from: Double, val to: Double, val start: Long)
 
+    private data class Slide(
+        val fromLat: Double,
+        val fromLon: Double,
+        val toLat: Double,
+        val toLon: Double,
+        val start: Long,
+    )
+
+    private var slide: Slide? = null
+
+    /** The pin a tap dropped, latitude and longitude; it moves with the map. */
+    var pin: Pair<Double, Double>? = null
+        set(value) {
+            field = value
+            publish()
+        }
+
     private data class PowerPlan(
         val location: Int = LOCATION_OFF,
         val distanceFilterMeters: Double = 0.0,
@@ -206,6 +223,7 @@ internal class MapModel(
         val tileSize = renderer.tileSizePx
         if (tileSize == 0) return
         isDragging = true
+        slide = null
         isFollowing = false
         val moved = camera().dragged(dx, dy, tileSize)
         lat = moved.lat
@@ -268,6 +286,25 @@ internal class MapModel(
         updatePower()
     }
 
+    /** The point of the map under a point of the screen, in pixels; null before the map is shown. */
+    fun coordinateAt(x: Float, y: Float): Pair<Double, Double>? {
+        val tileSize = renderer.tileSizePx
+        if (tileSize == 0 || widthPx == 0) return null
+        val point = camera().fromScreen(x, y, widthPx, heightPx, tileSize)
+        return point[0] to point[1]
+    }
+
+    /** Meters from the user, null without a position. */
+    fun distanceTo(lat: Double, lon: Double): Double? =
+        myLocation?.let { metersBetween(it.latitude, it.longitude, lat, lon) }
+
+    /** The map moves to the point, as MapModel.slide on watchOS: the selected place in the middle. */
+    fun slideTo(lat: Double, lon: Double) {
+        isFollowing = false
+        slide = Slide(this.lat, this.lon, lat, lon, SystemClock.uptimeMillis())
+        startAnimating()
+    }
+
     fun camera(): MapCamera {
         val view = navigationView()
         return MapCamera(lat, lon, zoom, view.first, view.second)
@@ -278,6 +315,7 @@ internal class MapModel(
         val from = camera()
         isFollowing = true
         returning = null
+        slide = null
         val target = shownLat?.let { it to shownLon } ?: myLocation?.let { it.latitude to it.longitude } ?: return
         val minZoom = if (isNavigating) NAVIGATION_ZOOM else MY_POSITION_ZOOM
         if (zoom < minZoom) animateZoom(minZoom)
@@ -371,7 +409,8 @@ internal class MapModel(
         val now = SystemClock.uptimeMillis()
         val glided = stepShown((now - lastStep) / MS_PER_S)
         lastStep = now
-        val zoomed = stepZoom(now)
+        // Both stepped every frame: the zoom and the slide go on together.
+        val zoomedAndSlid = stepZoom(now) and stepSlide(now)
         val returned = (returnProgress() ?: 1.0) >= 1.0
         val shown = shownLat
         if (isFollowing && shown != null) {
@@ -380,7 +419,7 @@ internal class MapModel(
             lon = center.second
         }
         if (returned) returning = null
-        if (glided && returned && zoomed) {
+        if (glided && returned && zoomedAndSlid) {
             isAnimating = false
         } else {
             choreographer.postFrameCallback(animationStep)
@@ -429,6 +468,18 @@ internal class MapModel(
             done = done && arrowDone
         }
         return done && headingDone
+    }
+
+    // Ease out over the pan's time; true once the map is there.
+    private fun stepSlide(now: Long): Boolean {
+        val current = slide ?: return true
+        val time = min((now - current.start) / SLIDE_MS, 1.0)
+        val share = 1 - (1 - time).pow(EASE_POWER)
+        lat = current.fromLat + (current.toLat - current.fromLat) * share
+        lon = current.fromLon + (current.toLon - current.fromLon) * share
+        if (time < 1) return false
+        slide = null
+        return true
     }
 
     private fun animateZoom(target: Double) {
@@ -630,7 +681,9 @@ internal class MapModel(
             onButtonChanged?.invoke()
         }
         val moving = isDragging || isAnimating || SystemClock.uptimeMillis() - lastZoomChange < ZOOM_SETTLE_MS
-        renderer.setScene(MapScene(camera, positionMark(camera), moving, plan.drawsMap, plan.minFrameIntervalSeconds))
+        renderer.setScene(
+            MapScene(camera, positionMark(camera), moving, plan.drawsMap, plan.minFrameIntervalSeconds, pin),
+        )
     }
 
     // Outside navigation with the compass, as Google Maps shows it: a dot with the beam where the watch looks, also
@@ -676,6 +729,7 @@ internal class MapModel(
         const val RETURN_MAX_S = 1.5
         const val MIN_HEADING_CHANGE = 5.0
         const val ZOOM_ANIMATION_MS = 300.0
+        const val SLIDE_MS = 350.0
         const val EASE_POWER = 3.0
 
         // Frames composed while dragging come at most every 1/15 s; the zoom settles after two of them.

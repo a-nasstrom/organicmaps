@@ -11,10 +11,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.wear.ambient.AmbientLifecycleObserver
+import app.organicmaps.wear.core.WearStrings
 import app.organicmaps.wear.map.LocationSource
 import app.organicmaps.wear.map.MapModel
 import app.organicmaps.wear.map.MapRenderer
 import app.organicmaps.wear.map.MapSettings
+import app.organicmaps.wear.map.MyPlaces
 import app.organicmaps.wear.protocol.WearNavigationData
 import app.organicmaps.wear.protocol.WearNavigationMode
 import app.organicmaps.wear.protocol.gms.WearNavigationDataMapCodec
@@ -54,7 +56,10 @@ class MapActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        renderer = MapRenderer(resources.displayMetrics.density, Locale.getDefault().language)
+        WearStrings.init(applicationContext)
+        val density = resources.displayMetrics.density
+        val pin = checkNotNull(getDrawable(R.drawable.ic_dropped_pin))
+        renderer = MapRenderer(density, Locale.getDefault().language, pin)
         val platformGps = intent.getBooleanExtra(EXTRA_PLATFORM_GPS, false)
         model = MapModel(this, renderer, LocationSource.create(this, platformGps))
         lifecycle.addObserver(AmbientLifecycleObserver(this, ambient))
@@ -64,8 +69,11 @@ class MapActivity : ComponentActivity() {
             AppState(
                 model = model,
                 renderer = renderer,
+                myPlaces = MyPlaces(File(filesDir, BOOKMARKS_DIR)),
                 initialSettings = settings,
                 version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty(),
+                // MapModel.tap on watchOS: a fingertip of 22 points around the point, as lines are thin on a watch.
+                fingertipPx = FINGERTIP_DP * density,
                 onSettingsChanged = { changed ->
                     MapSettings.save(this, changed)
                     model.applySettings(changed)
@@ -84,6 +92,7 @@ class MapActivity : ComponentActivity() {
             )
         }
         renderer.start(paths()) { shown -> shown?.let { runOnUiThread { model.showMaps(it) } } }
+        state.updateMarks()
 
         if (hasLocationAccess()) {
             model.setLocationAccess(true)
@@ -197,6 +206,8 @@ class MapActivity : ComponentActivity() {
         const val TAG = "MapActivity"
         const val MAPS_DIR = "maps"
         const val TERRAIN_DIR = "terrain"
+        const val BOOKMARKS_DIR = "bookmarks"
+        const val FINGERTIP_DP = 22f
         const val PREFS = "map"
         const val KEY_LAT = "lat"
         const val KEY_LON = "lon"

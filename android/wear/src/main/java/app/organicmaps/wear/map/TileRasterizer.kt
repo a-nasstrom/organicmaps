@@ -20,7 +20,7 @@ internal class TileRasterizer {
     private val shadePaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val path = Path()
     private val shadeRect = RectF()
-    private val dashEffects = HashMap<List<Float>, DashPathEffect>()
+    private val lineStyles = LineStyleReader()
 
     fun rasterize(bytes: ByteArray): Bitmap {
         val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
@@ -86,7 +86,19 @@ internal class TileRasterizer {
         shade.recycle()
     }
 
-    private fun readLineStyle(buffer: ByteBuffer) {
+    private fun readLineStyle(buffer: ByteBuffer) = lineStyles.read(buffer, stroke)
+
+    private companion object {
+        const val AREA = 0
+        const val LINE = 1
+    }
+}
+
+/** Sets a stroke paint to a cpu_render::LineStyle written by the core: color, width, cap, join, dashes. */
+internal class LineStyleReader {
+    private val dashEffects = HashMap<List<Float>, DashPathEffect>()
+
+    fun read(buffer: ByteBuffer, stroke: Paint) {
         stroke.color = buffer.int
         stroke.strokeWidth = buffer.float
         stroke.strokeCap = CAPS[buffer.get().toInt()]
@@ -102,9 +114,6 @@ internal class TileRasterizer {
     }
 
     private companion object {
-        const val AREA = 0
-        const val LINE = 1
-
         // cpu_render::LineCap and LineJoin order.
         val CAPS = arrayOf(Paint.Cap.BUTT, Paint.Cap.ROUND, Paint.Cap.SQUARE)
         val JOINS = arrayOf(Paint.Join.MITER, Paint.Join.ROUND, Paint.Join.BEVEL)

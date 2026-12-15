@@ -8,8 +8,10 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.RenderNode
+import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.os.SystemClock
 import android.os.Trace
 import android.util.Log
@@ -20,6 +22,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.CountDownLatch
 import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /** What the screen shows now: the camera, the position over the map, whether the map moves, whether it is drawn. */
@@ -32,7 +35,15 @@ internal data class MapScene(
     val drawsMap: Boolean = true,
     /** The least seconds between composed frames, from the core's power plan. */
     val minFrameIntervalSeconds: Double = 0.0,
+    /** The pin a tap dropped, latitude and longitude: drawn over the map at the screen's rate, as the position. */
+    val pin: Pair<Double, Double>? = null,
 )
+
+/** A mark of the user on the map (wearable::UserMark): a saved place, the selection's halo. */
+internal data class MapMark(val lat: Double, val lon: Double, val color: Int, val name: String, val shape: Shape) {
+    /** wearable::MarkShape order. */
+    enum class Shape { DOT, HEART, HALO }
+}
 
 /**
  * Draws the map on a surface from its own thread, as MapModel and MWMWatchMap do on watchOS (see "Smooth movement"
@@ -41,7 +52,7 @@ internal data class MapScene(
  * canvas, moved, turned and scaled to the camera, the position drawn over it. Tiles are rasterized once and cached.
  * Public methods may be called from the UI thread.
  */
-internal class MapRenderer(private val density: Float, private val language: String) {
+internal class MapRenderer(private val density: Float, private val language: String, pin: Drawable) {
     /** Paths end with a slash. Terrain files are kept as on the phone, "<terrain>/<version>/<id>.twm". */
     data class Paths(val apk: String, val writable: String, val tmp: String, val maps: String, val terrain: String)
 
@@ -83,6 +94,9 @@ internal class MapRenderer(private val density: Float, private val language: Str
     private val rasterizer = TileRasterizer()
     private val labels = LabelPainter()
     private val positionPainter = PositionPainter(density)
+    private val userPainter = UserPainter()
+    private val pinPainter = PinPainter(pin, density)
+    private val main = Handler(Looper.getMainLooper())
 
     // Missing tiles of the last composed frame and their distances to its middle.
     private val pendingTiles = ArrayList<Pair<TileKey, Float>>()
@@ -158,6 +172,72 @@ internal class MapRenderer(private val density: Float, private val language: Str
             done.countDown()
         }
         done.await()
+    }
+
+    /** The user's marks; the frame is composed again with them. */
+    fun setMarks(marks: List<MapMark>) {
+        handler.post {
+            WearMapNative.nativeSetMarks(
+                map,
+                DoubleArray(marks.size) { marks[it].lat },
+                DoubleArray(marks.size) { marks[it].lon },
+                IntArray(marks.size) { marks[it].color },
+                Array(marks.size) { marks[it].name },
+                IntArray(marks.size) { marks[it].shape.ordinal },
+            )
+            needsCompose = true
+            requestDisplay()
+        }
+    }
+
+    /**
+     * The named icon or label of the last frame nearest to a point of the map, within a fingertip of `radiusPx`
+     * screen pixels at the camera's `zoom`, as MapModel.tap on watchOS: the labels are those of the frame, in its
+     * pixels. The answer comes on the main thread.
+     */
+    fun pick(lat: Double, lon: Double, radiusPx: Float, zoom: Double, onResult: (MapPlace?) -> Unit) {
+        handler.post {
+            val place =
+                if (hasFrame && map != 0L) {
+                    val point = frameCamera.toScreen(lat, lon, frameWidth, frameHeight, tileSizePx)
+                    val frameRadius = radiusPx * 2.0.pow(frameCamera.zoom - zoom).toFloat()
+                    readPlace(
+                        WearMapNative.nativePlaceAt(map, point[0], point[1], frameRadius, ICON_RADIUS_DP * density),
+                        frameRadius,
+                    )
+                } else {
+                    null
+                }
+            main.post { onResult(place) }
+        }
+    }
+
+    /** What the place page tells about the object the last [pick] found, on the main thread. */
+    fun pickedInfo(onResult: (PlaceInfo?) -> Unit) {
+        handler.post {
+            val info = if (map != 0L) PlaceInfo.read(WearMapNative.nativePickedInfo(map, language)) else null
+            main.post { onResult(info) }
+        }
+    }
+
+    /** Meters above the sea from the terrain files, null where there are none; on the main thread. */
+    fun elevation(lat: Double, lon: Double, onResult: (Double?) -> Unit) {
+        handler.post {
+            val meters = if (map != 0L) WearMapNative.nativeElevation(map, lat, lon).takeUnless { it.isNaN() } else null
+            main.post { onResult(meters) }
+        }
+    }
+
+    private fun readPlace(bytes: ByteArray, radiusPx: Float): MapPlace? {
+        val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        if (buffer.get().toInt() == 0) return null
+        return MapPlace(
+            name = buffer.string(),
+            lat = buffer.double,
+            lon = buffer.double,
+            distanceShare = (buffer.float / radiusPx).toDouble(),
+            isObject = buffer.get().toInt() != 0,
+        )
     }
 
     /** Frees the frame and the cached tiles when the screen is hidden; they are drawn again when it comes back. */
@@ -322,6 +402,7 @@ internal class MapRenderer(private val density: Float, private val language: Str
         try {
             canvas.drawColor(background)
             drawTiles(canvas, camera)
+            drawUserFrame(canvas, camera)
             Trace.beginSection("Labels")
             movedLabels = drawLabels(canvas, camera)
             Trace.endSection()
@@ -361,6 +442,25 @@ internal class MapRenderer(private val density: Float, private val language: Str
                 EARTH_METERS_PER_DEGREE * cos(Math.toRadians(mark.lat)) / MapCamera.pxPerUnit(tileSizePx, camera.zoom)
             positionPainter.draw(canvas, mark, point[0], point[1], (mark.accuracyMeters / metersPerPx).toFloat())
         }
+        current.pin?.let { (lat, lon) ->
+            val point = camera.toScreen(lat, lon, widthPx, heightPx, tileSizePx)
+            pinPainter.draw(canvas, point[0], point[1])
+        }
+    }
+
+    private fun drawUserFrame(canvas: Canvas, camera: MapCamera) {
+        val bytes =
+            WearMapNative.nativeUserFrame(
+                map,
+                camera.lat,
+                camera.lon,
+                camera.zoom,
+                frameWidth,
+                frameHeight,
+                camera.heading,
+                camera.centerOffsetPx,
+            )
+        userPainter.draw(canvas, bytes)
     }
 
     // Tiles go to their north-up square, turned by the heading around the center's point on the frame.
@@ -482,6 +582,9 @@ internal class MapRenderer(private val density: Float, private val language: Str
         const val MS_PER_S = 1000.0
         const val DEFAULT_BACKGROUND = 0xFFEEEEEE.toInt()
         const val EARTH_METERS_PER_DEGREE = 111_320.0
+
+        // MWMWatchMap.placeAtPoint: an icon of the map reaches about 8 points from its center.
+        const val ICON_RADIUS_DP = 8f
 
         // nativeVisibleTiles: the tile space, then each tile.
         const val SPACE_FIELDS = 5
