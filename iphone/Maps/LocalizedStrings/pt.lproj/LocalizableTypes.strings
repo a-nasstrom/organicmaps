@@ -983,7 +983,7 @@
 
 /* A single pole supporting various public utilities, such as lighting or telephony. */
 "type.man_made.utility_pole" = "Poste público";
-"type.psurface" = "psurface";
+"type.psurface" = "Surface";
 "type.psurface.paved_bad" = "superfície pavimentada ruim";
 "type.psurface.paved_good" = "superfície pavimentada boa";
 "type.psurface.unpaved_bad" = "Superfície não pavimentada ruim";

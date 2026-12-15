@@ -485,6 +485,13 @@ wearable::PlaceSearch & WearMap::GetSearch()
   return *m_search;
 }
 
+void WearMap::SetRoute(std::vector<m2::PointD> && points, std::vector<m2::PointD> && approach)
+{
+  m_framework.GetUserLayer().SetRoute(std::move(points));
+  m_framework.GetUserLayer().SetApproach(std::move(approach));
+  m_needsPlacement = true;
+}
+
 void WearMap::UpdateRegions()
 {
   std::vector<std::vector<m2::PointD>> rings;

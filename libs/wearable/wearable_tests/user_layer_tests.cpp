@@ -190,6 +190,8 @@ UNIT_TEST(UserLayer_RoutePoints)
   TEST(frame.m_labels[0].m_position.EqualDxDy({30, 30}, 1e-5f), ());
   TEST_EQUAL(frame.m_labels[0].m_textOffsetX, 0, ());
   TEST_EQUAL(frame.m_labels[0].m_textOffsetY, 0, ());
+  // Not a place of the map under a tap.
+  TEST(!frame.m_labels[0].m_isTarget, ());
   TEST_EQUAL(frame.m_labels[1].m_symbol, "route-point-finish", ());
 }
 

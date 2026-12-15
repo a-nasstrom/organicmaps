@@ -1,5 +1,6 @@
 package app.organicmaps.wear.ui
 
+import android.location.Location
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
@@ -18,6 +19,7 @@ import app.organicmaps.wear.map.MyPlaces
 import app.organicmaps.wear.map.PlaceInfo
 import app.organicmaps.wear.map.SelectedPlace
 import app.organicmaps.wear.maps.Catalog
+import app.organicmaps.wear.route.Navigator
 import java.util.Locale
 
 /** What the screens show and change; the activity keeps it, the map model tells it about the position button. */
@@ -26,6 +28,7 @@ internal class AppState(
     val model: MapModel,
     val renderer: MapRenderer,
     val maps: MapsState,
+    val navigator: Navigator,
     private val myPlaces: MyPlaces,
     initialSettings: MapSettings,
     val version: String,
@@ -116,6 +119,7 @@ internal class AppState(
      */
     fun dropPin(x: Float, y: Float) {
         tap(x, y) { lat, lon, place ->
+            if (selectRoutePoint(x, y, lat, lon)) return@tap
             if (place != null && place.distanceShare <= ON_OBJECT_SHARE) {
                 model.pin = place.lat to place.lon
                 select(place.selected())
@@ -135,6 +139,7 @@ internal class AppState(
                 return@tap
             }
             model.pin = null
+            if (selectRoutePoint(x, y, lat, lon)) return@tap
             if (place == null) {
                 select(null)
                 return@tap
@@ -145,6 +150,29 @@ internal class AppState(
     }
 
     fun clearSelection() = select(null)
+
+    /** The selected route point goes from the route, as the phone's "Remove stop". */
+    fun removeSelectedRoutePoint() {
+        val place = selection ?: return
+        val point = place.routePoint ?: return
+        select(null)
+        when (place.pointKind) {
+            Navigator.PointKind.START -> navigator.setStart(null)
+            Navigator.PointKind.STOP -> navigator.removeStop(point)
+            else -> navigator.removeFinish()
+        }
+    }
+
+    // A point of the planned route under the finger, before any object: to remove it, as the phone's route marks.
+    private fun selectRoutePoint(x: Float, y: Float, lat: Double, lon: Double): Boolean {
+        val edge = model.coordinateAt(x + fingertipPx, y) ?: return false
+        val result = FloatArray(1)
+        Location.distanceBetween(lat, lon, edge.first, edge.second, result)
+        val (point, kind) = navigator.routePoint(lat, lon, result[0].toDouble()) ?: return false
+        model.pin = null
+        select(SelectedPlace(point.name, point.lat, point.lon, routePoint = point, pointKind = kind))
+        return true
+    }
 
     /** A found place on the map with its card, as AppModel.show: from there the route from or to it (W3.2). */
     fun show(found: FoundPlace) {
@@ -163,6 +191,7 @@ internal class AppState(
     /** A map came or went: the hint, the regions' card and the missing map follow. */
     fun mapsChanged(hasMaps: Boolean) {
         this.hasMaps = hasMaps
+        navigator.mapsChanged(maps.countryMaps.map { it.id })
         cameraMoved()
     }
 
@@ -208,9 +237,16 @@ internal class AppState(
             MapMark(it.lat, it.lon, BOOKMARK_COLOR, it.name, MapMark.Shape.HEART)
         }
         val place = selection
-        if (place != null && model.pin == null) {
+        if (place != null && model.pin == null && place.routePoint == null) {
             marks.add(MapMark(place.lat, place.lon, SELECTION_COLOR, "", MapMark.Shape.HALO))
         }
+        // The route's points as the phone's: the stops lettered in their order, a chosen start "A", a finish waiting
+        // for a start "B".
+        navigator.stops.forEachIndexed { index, stop ->
+            marks.add(routeMark(stop, STOP_COLOR, navigator.letter(index)))
+        }
+        navigator.startPoint?.let { marks.add(routeMark(it, START_COLOR, START_LETTER)) }
+        navigator.waitingDestination?.let { marks.add(routeMark(it, FINISH_COLOR, FINISH_LETTER)) }
         renderer.setMarks(marks)
     }
 
@@ -237,6 +273,9 @@ internal class AppState(
         renderer.pick(lat, lon, fingertipPx, model.zoom) { place -> onResult(lat, lon, place) }
     }
 
+    private fun routeMark(point: Navigator.Point, color: Int, letter: String) =
+        MapMark(point.lat, point.lon, color, letter, MapMark.Shape.DOT, isRoutePoint = true)
+
     private fun MapPlace.selected() = SelectedPlace(name.ifEmpty { null }, lat, lon, isObject)
 
     private companion object {
@@ -248,5 +287,12 @@ internal class AppState(
         // The phone's color of new bookmarks (drawn as pink hearts by the core) and its selection red.
         const val BOOKMARK_COLOR = 0xFFE51B23.toInt()
         const val SELECTION_COLOR = 0xFFE53935.toInt()
+
+        // MapModel.setStops on watchOS: the phone's colors of the stops, the start and the finish.
+        const val STOP_COLOR = 0xFFFF9800.toInt()
+        const val START_COLOR = 0xFF1E96F0.toInt()
+        const val FINISH_COLOR = 0xFF4CAF50.toInt()
+        const val START_LETTER = "A"
+        const val FINISH_LETTER = "B"
     }
 }

@@ -1,0 +1,289 @@
+#include "app/organicmaps/wear/core/WearMap.hpp"
+#include "app/organicmaps/wear/core/WearRouter.hpp"
+
+#include "wearable/daylight.hpp"
+#include "wearable/elevation_profile.hpp"
+
+#include "routing/routing_options.hpp"
+#include "routing/routing_settings.hpp"
+
+#include "geometry/mercator.hpp"
+
+#include <jni.h>
+
+#include <cstdint>
+#include <ctime>
+#include <optional>
+#include <string>
+#include <vector>
+
+// The router for the Kotlin side (RouterNative.kt): MWMWatchRouter's planning on watchOS.
+namespace router_jni
+{
+// The results of MWMWatchRouteResult, in its order.
+enum class Result : jint
+{
+  Success,
+  Cancelled,
+  NeedMoreMaps,
+  StartNotFound,
+  EndNotFound,
+  RouteNotFound,
+  Error,
+};
+
+Result ToResult(routing::RouterResultCode code)
+{
+  using routing::RouterResultCode;
+  switch (code)
+  {
+  case RouterResultCode::NoError:
+  case RouterResultCode::HasWarnings: return Result::Success;
+  case RouterResultCode::Cancelled: return Result::Cancelled;
+  case RouterResultCode::NeedMoreMaps:
+  case RouterResultCode::FileTooOld:
+  case RouterResultCode::PointsInDifferentMWM: return Result::NeedMoreMaps;
+  case RouterResultCode::StartPointNotFound:
+  case RouterResultCode::NoCurrentPosition: return Result::StartNotFound;
+  case RouterResultCode::EndPointNotFound:
+  case RouterResultCode::IntermediatePointNotFound: return Result::EndNotFound;
+  case RouterResultCode::RouteNotFound:
+  case RouterResultCode::RouteNotFoundRedressRouteError:
+  case RouterResultCode::TransitRouteNotFoundNoNetwork:
+  case RouterResultCode::TransitRouteNotFoundTooLongPedestrian: return Result::RouteNotFound;
+  case RouterResultCode::InternalError: return Result::Error;
+  }
+  return Result::Error;
+}
+
+// The watch apps' roads to avoid (MWMWatchRoads), as bits in this order.
+routing::RoutingOptions::Road const kRoads[] = {
+    routing::RoutingOptions::Road::Toll,  routing::RoutingOptions::Road::Motorway,
+    routing::RoutingOptions::Road::Ferry, routing::RoutingOptions::Road::Dirty,
+    routing::RoutingOptions::Road::Steps, routing::RoutingOptions::Road::DifficultTrail,
+};
+
+jint ToRoads(routing::RoutingOptions::RoadType mask)
+{
+  jint roads = 0;
+  for (size_t i = 0; i < std::size(kRoads); ++i)
+    if (mask & kRoads[i])
+      roads |= 1 << i;
+  return roads;
+}
+
+wear::WearRouter & Router(jlong handle)
+{
+  return *reinterpret_cast<wear::WearRouter *>(handle);
+}
+
+wear::RouteType Type(jint type)
+{
+  return static_cast<wear::RouteType>(type);
+}
+
+std::string ToStdString(JNIEnv * env, jstring s)
+{
+  char const * chars = env->GetStringUTFChars(s, nullptr);
+  std::string result(chars);
+  env->ReleaseStringUTFChars(s, chars);
+  return result;
+}
+
+std::vector<m2::PointD> ToPoints(JNIEnv * env, jdoubleArray lats, jdoubleArray lons)
+{
+  jsize const count = env->GetArrayLength(lats);
+  std::vector<double> latValues(count), lonValues(count);
+  env->GetDoubleArrayRegion(lats, 0, count, latValues.data());
+  env->GetDoubleArrayRegion(lons, 0, count, lonValues.data());
+  std::vector<m2::PointD> points;
+  points.reserve(count);
+  for (jsize i = 0; i < count; ++i)
+    points.push_back(mercator::FromLatLon(latValues[i], lonValues[i]));
+  return points;
+}
+
+std::vector<m2::PointD> FloatLatLonsToPoints(JNIEnv * env, jfloatArray latLons)
+{
+  jsize const count = env->GetArrayLength(latLons);
+  std::vector<float> values(count);
+  env->GetFloatArrayRegion(latLons, 0, count, values.data());
+  std::vector<m2::PointD> points;
+  points.reserve(count / 2);
+  for (jsize i = 0; i + 1 < count; i += 2)
+    points.push_back(mercator::FromLatLon(values[i], values[i + 1]));
+  return points;
+}
+
+jobjectArray ToJavaStrings(JNIEnv * env, std::vector<std::string> const & strings)
+{
+  jclass const stringClass = env->FindClass("java/lang/String");
+  jobjectArray array = env->NewObjectArray(static_cast<jsize>(strings.size()), stringClass, nullptr);
+  for (size_t i = 0; i < strings.size(); ++i)
+  {
+    jstring const s = env->NewStringUTF(strings[i].c_str());
+    env->SetObjectArrayElement(array, static_cast<jsize>(i), s);
+    env->DeleteLocalRef(s);
+  }
+  env->DeleteLocalRef(stringClass);
+  return array;
+}
+
+std::vector<std::string> FromJavaStrings(JNIEnv * env, jobjectArray strings)
+{
+  std::vector<std::string> result;
+  for (jsize i = 0; i < env->GetArrayLength(strings); ++i)
+  {
+    auto const s = static_cast<jstring>(env->GetObjectArrayElement(strings, i));
+    result.push_back(ToStdString(env, s));
+    env->DeleteLocalRef(s);
+  }
+  return result;
+}
+}  // namespace router_jni
+
+extern "C"
+{
+// On the map's data, read by the router on its own thread.
+JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeCreate(JNIEnv *, jclass, jlong map)
+{
+  return reinterpret_cast<jlong>(new wear::WearRouter(reinterpret_cast<wear::WearMap *>(map)->GetDataSource()));
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeDestroy(JNIEnv *, jclass, jlong handle)
+{
+  delete &router_jni::Router(handle);
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetCountries(JNIEnv * env, jclass,
+                                                                                      jlong handle,
+                                                                                      jobjectArray countries)
+{
+  router_jni::Router(handle).SetCountries(router_jni::FromJavaStrings(env, countries));
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetPaces(JNIEnv * env, jclass, jlong handle,
+                                                                                  jstring foot, jstring bicycle)
+{
+  router_jni::Router(handle).SetPaces(router_jni::ToStdString(env, foot), router_jni::ToStdString(env, bicycle));
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeBuild(JNIEnv * env, jclass, jlong handle,
+                                                                               jint type, jdoubleArray lats,
+                                                                               jdoubleArray lons, jboolean hasUser,
+                                                                               jdouble userLat, jdouble userLon)
+{
+  std::optional<m2::PointD> user;
+  if (hasUser)
+    user = mercator::FromLatLon(userLat, userLon);
+  auto const code =
+      router_jni::Router(handle).Build(router_jni::Type(type), router_jni::ToPoints(env, lats, lons), user);
+  return static_cast<jint>(router_jni::ToResult(code));
+}
+
+// From any thread: the running build returns Cancelled.
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeCancel(JNIEnv *, jclass, jlong handle)
+{
+  router_jni::Router(handle).Cancel();
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeClear(JNIEnv *, jclass, jlong handle)
+{
+  router_jni::Router(handle).Clear();
+}
+
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRouteData(JNIEnv * env, jclass,
+                                                                                         jlong handle)
+{
+  auto const bytes = router_jni::Router(handle).GetRouteData();
+  jbyteArray array = env->NewByteArray(static_cast<jsize>(bytes.size()));
+  env->SetByteArrayRegion(array, 0, static_cast<jsize>(bytes.size()), reinterpret_cast<jbyte const *>(bytes.data()));
+  return array;
+}
+
+JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeMissingMaps(JNIEnv * env, jclass,
+                                                                                             jlong handle,
+                                                                                             jdoubleArray lats,
+                                                                                             jdoubleArray lons)
+{
+  return router_jni::ToJavaStrings(env,
+                                   router_jni::Router(handle).FindMissingMaps(router_jni::ToPoints(env, lats, lons)));
+}
+
+JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeMissingMapsAlongRoute(JNIEnv * env,
+                                                                                                       jclass,
+                                                                                                       jlong handle)
+{
+  return router_jni::ToJavaStrings(env, router_jni::Router(handle).FindMissingMapsAlongRoute());
+}
+
+// The roads the way of travel can avoid, and those it avoids, as the watch apps' bits.
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSupportedRoads(JNIEnv *, jclass, jint type)
+{
+  return router_jni::ToRoads(routing::RoutingOptions::GetSupportedOptions(wear::ToVehicle(router_jni::Type(type))));
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeAvoidedRoads(JNIEnv *, jclass, jint type)
+{
+  return router_jni::ToRoads(
+      routing::RoutingOptions::LoadFromSettings(wear::ToVehicle(router_jni::Type(type))).GetOptions());
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetAvoidedRoads(JNIEnv *, jclass, jint type,
+                                                                                         jint roads)
+{
+  routing::RoutingOptions::RoadType mask = 0;
+  for (size_t i = 0; i < std::size(router_jni::kRoads); ++i)
+    if (roads & (1 << i))
+      mask |= router_jni::kRoads[i];
+  routing::RoutingOptions::SaveToSettings(wear::ToVehicle(router_jni::Type(type)), routing::RoutingOptions(mask));
+}
+
+// Flat and paved ways preferred, as RoutePreferences: 1 flat, 2 paved.
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativePreferences(JNIEnv *, jclass, jint type)
+{
+  auto const preferences = routing::RoutePreferences::LoadFromSettings(wear::ToVehicle(router_jni::Type(type)));
+  return (preferences.m_preferFlat ? 1 : 0) | (preferences.m_preferPaved ? 2 : 0);
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetPreferences(JNIEnv *, jclass, jint type,
+                                                                                        jint preferences)
+{
+  auto const vehicle = wear::ToVehicle(router_jni::Type(type));
+  auto saved = routing::RoutePreferences::LoadFromSettings(vehicle);
+  saved.m_preferFlat = (preferences & 1) != 0;
+  saved.m_preferPaved = (preferences & 2) != 0;
+  routing::RoutePreferences::SaveToSettings(vehicle, saved);
+}
+
+// The light at the arrival (wearable::daylight::Light: 0 day, 1 after the sunset, 2 dark) and the sunset there in
+// seconds since 1970, 0 when the sun does not set.
+JNIEXPORT jlongArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeArrivalLight(JNIEnv * env, jclass,
+                                                                                            jdouble lat, jdouble lon,
+                                                                                            jlong now, jlong arrival)
+{
+  auto const light =
+      wearable::daylight::GetArrivalLight(static_cast<time_t>(now), static_cast<time_t>(arrival), lat, lon);
+  auto const evening = wearable::daylight::GetEvening(static_cast<time_t>(now), lat, lon);
+  jlong const values[] = {static_cast<jlong>(light), evening ? static_cast<jlong>(evening->m_sunset) : 0};
+  jlongArray array = env->NewLongArray(2);
+  env->SetLongArrayRegion(array, 0, 2, values);
+  return array;
+}
+
+// How steep a grade is for the way of travel, 1 flat to 5 steep (wearable::GetHikingSlopeGrade, GetCyclingSlopeGrade).
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSlopeGrade(JNIEnv *, jclass, jboolean cycling,
+                                                                                    jdouble grade)
+{
+  return cycling ? wearable::GetCyclingSlopeGrade(grade) : wearable::GetHikingSlopeGrade(grade);
+}
+
+// The planned route on the map, drawn under the labels; empty arrays clear it.
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetRoute(JNIEnv * env, jclass, jlong map,
+                                                                                   jfloatArray route,
+                                                                                   jfloatArray approach)
+{
+  reinterpret_cast<wear::WearMap *>(map)->SetRoute(router_jni::FloatLatLonsToPoints(env, route),
+                                                   router_jni::FloatLatLonsToPoints(env, approach));
+}
+}  // extern "C"

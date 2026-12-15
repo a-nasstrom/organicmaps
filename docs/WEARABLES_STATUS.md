@@ -1,7 +1,7 @@
 # Wearables: where the work stands and how to continue
 
 The entry point for the next sessions on the watch apps (written 2026-12-15, after steps 0–12 of the
-Apple Watch plan; the Wear OS app's state added the same day, after its step W3.1). It says what is done, what is left, what was decided and why, and where everything
+Apple Watch plan; the Wear OS app's state added the same day, after its step W3.2). It says what is done, what is left, what was decided and why, and where everything
 is. The details are in the documents it links:
 
 | Document | What it holds |
@@ -92,11 +92,12 @@ Steps W1–W7 of [WEARABLES_WEAROS.md](WEARABLES_WEAROS.md), on the same core th
 | W2.1 | done | Maps downloaded by the watch (WorkManager, a dataSync service, Wi-Fi asked for), the catalog, search, deletion |
 | W2.2 | done | Updates, Update All, terrain with every map, terrain in Layers |
 | W3.1 | done | Search by name, address, coordinates and the phone's categories |
-| W3.2–W7 | left | Routes, navigation and guidance, background, voice, trails; workouts; the phone link; glanceables; release |
+| W3.2 | done | Routes on foot, by bicycle, by car, by transit and the ruler, through stops; the overview, roads to avoid, the maps a route needs |
+| W3.3–W7 | left | Navigation and guidance, background, voice, trails; workouts; the phone link; glanceables; release |
 
 Left open there: a really outdated map replaced on update (the servers keep only the current data);
-sharing, which Wear OS has no sheet for, comes through the phone with W5; route buttons of the place come
-with W3.2. The screens are drawn smaller on watches narrower than 227 dp, as watchOS draws its 40 mm
+sharing, which Wear OS has no sheet for, comes through the phone with W5; a planned route has
+no start button until the guidance of W3.3. The screens are drawn smaller on watches narrower than 227 dp, as watchOS draws its 40 mm
 watch, and row titles run along one line, as the watchOS app's `MarqueeText`.
 
 ### Found on 2026-12-15, fixed
@@ -108,6 +109,8 @@ watch, and row titles run along one line, as the watchOS app's `MarqueeText`.
   indicator window inside SwiftUI's update. A first frame without the navigation stack takes the crown
   ([iphone/Watch/README.md](../iphone/Watch/README.md), "Known"). Crown turns from automation reach no app
   in the 27.3 simulator: the crown is to be checked by hand.
+- **A long tap near a route's point chose its letter** on both watches, a place named "A". The letters are
+  no targets of a tap now (`OverlayPlacer_LabelsThatAreNoTargets`).
 - **`run_core_tests.sh` no longer linked**: it compiled a few files of `libs/wearable` chosen when it
   was written. It takes all of them and the watch app's libraries; `cpu_render_tests` and
   `wearable_tests` pass on the watch simulator again.

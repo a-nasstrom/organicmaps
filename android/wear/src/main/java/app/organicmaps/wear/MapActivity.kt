@@ -21,6 +21,7 @@ import app.organicmaps.wear.maps.MapDownloads
 import app.organicmaps.wear.protocol.WearNavigationData
 import app.organicmaps.wear.protocol.WearNavigationMode
 import app.organicmaps.wear.protocol.gms.WearNavigationDataMapCodec
+import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.ui.AppState
 import app.organicmaps.wear.ui.MapsState
 import app.organicmaps.wear.ui.WearApp
@@ -41,6 +42,7 @@ class MapActivity : ComponentActivity() {
     private lateinit var renderer: MapRenderer
     private lateinit var model: MapModel
     private lateinit var state: AppState
+    private lateinit var navigator: Navigator
 
     private val locationAccess =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -68,6 +70,7 @@ class MapActivity : ComponentActivity() {
         val settings = MapSettings.load(this)
         state = createState(settings, density)
         model.onButtonChanged = state::refresh
+        navigator.onPointsChanged = state::updateMarks
         model.onCameraMoved = state::cameraMoved
         model.applySettings(settings)
 
@@ -101,6 +104,7 @@ class MapActivity : ComponentActivity() {
     // The screens' state with the maps on the watch and their downloads.
     private fun createState(settings: MapSettings, density: Float): AppState {
         val downloads = MapDownloads(this).apply { observe(this@MapActivity) }
+        navigator = Navigator(this, renderer, model)
         val maps =
             MapsState(
                 context = this,
@@ -113,6 +117,7 @@ class MapActivity : ComponentActivity() {
             model = model,
             renderer = renderer,
             maps = maps,
+            navigator = navigator,
             myPlaces = MyPlaces(File(filesDir, BOOKMARKS_DIR)),
             initialSettings = settings,
             version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty(),
@@ -143,6 +148,8 @@ class MapActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        // The router reads the map's data: it goes first.
+        navigator.release()
         renderer.release()
         super.onDestroy()
     }

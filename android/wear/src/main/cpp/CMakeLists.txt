@@ -10,6 +10,9 @@ set(SRC
   app/organicmaps/wear/core/WearMapJni.cpp
   app/organicmaps/wear/core/WearPlatform.cpp
   app/organicmaps/wear/core/WearPlatform.hpp
+  app/organicmaps/wear/core/WearRouter.cpp
+  app/organicmaps/wear/core/WearRouter.hpp
+  app/organicmaps/wear/core/WearRouterJni.cpp
   app/organicmaps/wear/core/WearSearchJni.cpp
 )
 

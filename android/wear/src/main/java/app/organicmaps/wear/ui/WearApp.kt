@@ -14,8 +14,11 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
+import androidx.wear.compose.material3.AlertDialog
+import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.Text
 import androidx.wear.compose.navigation.SwipeDismissableNavHost
 import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
@@ -63,8 +66,10 @@ private fun Screens(state: AppState) {
                 mapScreens(state, navController)
                 mapsScreens(state, navController)
                 searchScreens(state, history, navController)
+                routeScreens(state, navController)
                 settingsScreens(state, navController)
             }
+            RouteAlerts(state, navController)
             // A long tap on a region zoomed out opens the maps of its country.
             val country = state.openDownload
             LaunchedEffect(country) {
@@ -82,12 +87,18 @@ private fun NavGraphBuilder.mapScreens(state: AppState, navController: NavHostCo
     composable(Screen.MAP) {
         MapScreen(
             state,
-            onMenu = { navController.navigate(Screen.MENU) },
-            onPlace = { navController.navigate(Screen.PLACE) },
-            onMaps = { navController.navigate(Screen.MAPS) },
+            MapLinks(
+                menu = { navController.navigate(Screen.MENU) },
+                search = { navController.navigate(Screen.SEARCH) },
+                place = { navController.navigate(Screen.PLACE) },
+                maps = { navController.navigate(Screen.MAPS) },
+                routeOverview = { navController.navigate(Screen.ROUTE) },
+            ),
         )
     }
-    composable(Screen.PLACE) { state.selection?.let { PlaceScreen(state, it) } }
+    composable(Screen.PLACE) {
+        state.selection?.let { PlaceScreen(state, it) { navController.popBackStack(Screen.MAP, inclusive = false) } }
+    }
     composable(Screen.MENU) {
         MenuScreen(
             onLayers = { navController.navigate(Screen.LAYERS) },
@@ -129,11 +140,55 @@ private fun NavGraphBuilder.searchScreens(state: AppState, history: SearchHistor
     }
 }
 
+// The planned route's overview, the roads to avoid and the maps a route needs.
+private fun NavGraphBuilder.routeScreens(state: AppState, navController: NavHostController) {
+    composable(Screen.ROUTE) {
+        RouteOverviewScreen(
+            state,
+            onAppend = { navController.popBackStack(Screen.MAP, inclusive = false) },
+            onClose = { navController.popBackStack(Screen.MAP, inclusive = false) },
+        )
+    }
+    composable(Screen.ROUTE_OPTIONS) { RouteOptionsScreen() }
+    composable(Screen.MISSING_MAPS) {
+        MissingMapsScreen(state) { navController.popBackStack(Screen.MAP, inclusive = false) }
+    }
+}
+
+// A build's failure in an alert, as watchOS; the maps a route needs on their screen, opened once.
+@Composable
+private fun RouteAlerts(state: AppState, navController: NavHostController) {
+    val navigator = state.navigator
+    val message = navigator.errorMessage
+    AlertDialog(
+        visible = message != null,
+        onDismissRequest = { navigator.errorMessage = null },
+        title = {
+            // The whole of the reason: a title has three lines by default.
+            Text(
+                message?.let { stringResource(it) }.orEmpty(),
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = Int.MAX_VALUE,
+            )
+        },
+        edgeButton = {
+            AlertDialogDefaults.EdgeButton(onClick = { navigator.errorMessage = null }) {
+                Text(stringResource(R.string.ok))
+            }
+        },
+    )
+    val blocking = navigator.missingMaps?.takeIf { it.blocksRoute }
+    LaunchedEffect(blocking?.ids) {
+        if (blocking != null) navController.navigate(Screen.MISSING_MAPS)
+    }
+}
+
 private fun NavGraphBuilder.settingsScreens(state: AppState, navController: NavHostController) {
     composable(Screen.SETTINGS) {
         SettingsScreen(
             state,
             onMaps = { navController.navigate(Screen.MAPS) },
+            onRouteOptions = { navController.navigate(Screen.ROUTE_OPTIONS) },
             onAppearance = { navController.navigate(Screen.APPEARANCE) },
             onUnits = { navController.navigate(Screen.UNITS) },
         )
@@ -182,6 +237,9 @@ private object Screen {
     const val MAP = "map"
     const val PLACE = "place"
     const val MAPS = "maps"
+    const val ROUTE = "route"
+    const val ROUTE_OPTIONS = "route_options"
+    const val MISSING_MAPS = "missing_maps"
     const val SEARCH = "search"
     const val QUERY = "query"
     const val CATEGORY = "category"

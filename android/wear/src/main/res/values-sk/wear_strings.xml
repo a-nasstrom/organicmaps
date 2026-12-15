@@ -2,6 +2,8 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Button text (should be short) -->
+    <string name="cancel">Zrušiť</string>
     <!-- Button which deletes downloaded country -->
     <string name="delete">Zmazať</string>
     <string name="download_maps">Stiahnuť mapy</string>
@@ -70,6 +72,7 @@
 
     <!-- SECTION: Other translations -->
     <string name="prefs_group_network">Sieť</string>
+    <string name="prefs_group_route">Navigácia</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
     <string name="pref_zoom_title">Tlačidlá „+“ a „-“ na mape</string>
     <!-- Generic «Auto» string -->
@@ -87,6 +90,8 @@
     <string name="downloader_download_map">Stiahnuť mapu</string>
     <!-- Item in context menu. -->
     <string name="downloader_delete_map">Zmazať mapu</string>
+    <!-- Text for routing error dialog -->
+    <string name="routing_requires_all_map">Aby bolo možné naplánovať cestu, je potrebné stiahnuť všetky mapy od vašej pozície po cieľové miesto.</string>
     <string name="save">Uložiť</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Verzia Organic Maps: %s</string>
@@ -101,11 +106,19 @@
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">Zlyhalo</string>
 
+    <!-- SECTION: Routing dialogs strings -->
+    <string name="dialog_routing_unable_locate_route">Trasa sa nedá lokalizovať</string>
+    <string name="dialog_routing_start_not_determined">Trasa nebola vytvorená. Nedá sa lokalizovať východiskový bod.</string>
+    <string name="dialog_routing_end_not_determined">Trasa nebola vytvorená. Nedá sa lokalizovať cieľové miesto.</string>
+    <string name="dialog_routing_system_error">Systémová chyba</string>
+
     <!-- SECTION: Strings for downloading map from search -->
     <string name="categories">Kategórie</string>
     <string name="history">Archív</string>
     <string name="search_not_found">Ľutujeme, ale nič sme nenašli.</string>
     <string name="p2p_your_location">Vaša poloha</string>
+    <string name="p2p_from_here">Cesta z</string>
+    <string name="p2p_to_here">Cesta do</string>
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">Nepretržite (24 hodín)</string>
     <string name="editor_time_open">Otvorené</string>
@@ -119,6 +132,7 @@
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Prevádzkovateľ: %s</string>
     <string name="downloader_no_downloaded_maps_title">Neprevzali ste žiadne mapy</string>
+    <string name="current_location_unknown_error_title">Súčasná pozícia je neznáma.</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">hod</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -126,6 +140,11 @@
     <string name="mobile_data">Mobilný internet</string>
     <string name="big_font">Zväčšiť veľkosť písma na mape</string>
     <string name="transliteration_title">Prepis do latinky</string>
+    <string name="placepage_remove_stop">Odstrániť zastávku</string>
+    <!-- Keep it short: route planner button below the destination, PlacePage button, search field hint and full-screen map point picker title shown while choosing another destination. The picked place becomes the new destination, the previous one becomes a stop. -->
+    <string name="route_add_destination">Pridať cieľ</string>
+    <!-- Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. -->
+    <string name="placepage_add_stop">Pridať zastávku</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_hiking">Turistika</string>
     <!-- Cycling routes layer name in the Styles and Layers dialog -->
@@ -133,10 +152,23 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Metro</string>
     <string name="layers_title">Štýly a vrstvy mapy</string>
+    <string name="driving_options_title">Možnosti trasy</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_tolls">Vyhnúť sa spoplatneným cestám</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_unpaved">Vyhnúť sa nespevneným cestám</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_ferry">Vyhnúť sa prechodom na trajekte</string>
+    <!-- Walking routing option to avoid paths mapped as difficult, expert, or hard to see. -->
+    <string name="avoid_difficult_trails">Vyhnúť sa náročným chodníkom</string>
+    <!-- Routing option to avoid stairs on walking and cycling routes -->
+    <string name="avoid_steps">Vyhnúť sa schodom</string>
+    <string name="avoid_motorways">Vyhnúť sa diaľniciam</string>
     <!-- E.g. "WiFi:Yes" -->
     <string name="yes_available">Áno</string>
     <!-- E.g. "WiFi:No" -->
     <string name="no_available">Nie</string>
+    <string name="ok">Ok</string>
     <!-- Place Page opening hours text -->
     <string name="closed_now">Teraz zatvorené</string>
     <string name="opens_tomorrow_at">Otvoria zajtra o %s</string>
@@ -146,6 +178,10 @@
     <string name="general_settings">Všeobecné nastavenia</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="elevation_profile_ascent">Stúpanie</string>
+    <string name="elevation_profile_descent">Klesanie</string>
+    <string name="elevation_profile_min_elevation">Min. výška</string>
+    <string name="elevation_profile_max_elevation">Max. výška</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">Turistika</string>
     <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
@@ -174,12 +210,54 @@
     <string name="watch_on_watch">V hodinkách</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">Terén</string>
+    <!-- Apple Watch app, routing options for walking and cycling: a soft preference for flatter ways, taken even when a little longer; climbs are not avoided. -->
+    <string name="watch_prefer_flat">Uprednostniť rovnejšie cesty</string>
+    <!-- Apple Watch app, routing options for walking and cycling: a soft preference for paved ways, taken even when a little longer; unpaved ways are not avoided. -->
+    <string name="watch_prefer_paved">Uprednostniť spevnené cesty</string>
+    <!-- Apple Watch app: shown while a route is being planned on the watch. -->
+    <string name="watch_route_calculating">Plánovanie trasy…</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
     <string name="watch_compass">Kompas</string>
     <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
     <string name="watch_compass_hint">Vypnuté: šípka sa otáča len za pohybu, šetrí batériu</string>
+    <!-- Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. -->
+    <string name="watch_to_start">Na štart</string>
+    <!-- Apple Watch app: the title of the screen listing the maps a route needs that are not on the watch. -->
+    <string name="watch_maps_needed">Potrebné mapy</string>
+    <!-- Apple Watch app: under the list of maps a route needs: the route is built by itself once they are downloaded to the watch. -->
+    <string name="watch_route_after_download">Trasa sa vytvorí, keď budú v hodinkách.</string>
+    <!-- Apple Watch app: in the route overview, above the maps a track or a trail crosses that are not on the watch. -->
+    <string name="watch_maps_missing_along">Pre časť cesty nie sú v hodinkách mapy</string>
     <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
     <string name="watch_location_access_title">Vaša poloha</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
     <string name="watch_location_access_text">Pre vaše miesto na mape, trasy z neho a navigáciu; zostáva v hodinkách. Potom sa spýtajú hodinky: povoľte to počas používania aplikácie.</string>
+    <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. -->
+    <string name="watch_arrival_after_sunset">Príchod po západe slnka</string>
+    <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after dark, after the end of civil dusk. Followed by the sunset time. -->
+    <string name="watch_arrival_after_dark">Príchod za tmy</string>
+    <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
+    <string name="watch_sunset">západ slnka</string>
+    <!-- Apple Watch app: the title of the shares of the kinds of ways (roads, streets, tracks, paths) of a planned route. -->
+    <string name="watch_road_types">Typy ciest</string>
+    <!-- Apple Watch app: a surface of a planned route: smooth paved (asphalt, concrete, paving stones). -->
+    <string name="watch_surface_paved_good">Spevnený povrch</string>
+    <!-- Apple Watch app: a surface of a planned route: paved but bumpy or broken (cobblestones, worn asphalt). -->
+    <string name="watch_surface_paved_bad">Rozbitý povrch</string>
+    <!-- Apple Watch app: a surface of a planned route: unpaved but good (gravel, compacted ground). -->
+    <string name="watch_surface_unpaved_good">Štrk a hlina</string>
+    <!-- Apple Watch app: a surface of a planned route: rough unpaved (mud, roots, rocks, grass). -->
+    <string name="watch_surface_unpaved_bad">Hrubý terén</string>
+    <!-- Apple Watch app: in the kinds of ways of a planned route, the rest: ferries and the connections to the roads. -->
+    <string name="watch_way_other">Ostatné</string>
+    <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. -->
+    <string name="watch_stop_earlier">Skôr</string>
+    <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place later in the order of the points. -->
+    <string name="watch_stop_later">Neskôr</string>
+    <!-- Search field hint and full-screen map point picker title shown while choosing the starting point of a route. Kept short because shortcut and voice-search buttons narrow the field -->
+    <string name="choose_start_location">Začiatok</string>
+    <!-- Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field -->
+    <string name="choose_destination">Cieľ</string>
+    <!-- Accessibility label for the button that reverses the complete planned route, including intermediate stops. -->
+    <string name="reverse_route">Otočiť trasu</string>
 </resources>

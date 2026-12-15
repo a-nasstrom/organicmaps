@@ -90,6 +90,11 @@ public:
   // The phone's search over the maps on the watch (wearable::PlaceSearch), made on the first use and told when the
   // maps change.
   wearable::PlaceSearch & GetSearch();
+  // For the router, which reads the maps on its own thread.
+  DataSource & GetDataSource() { return m_framework.GetDataSource(); }
+
+  // The planned route and the approach to its start as latitude and longitude pairs; empty clears them.
+  void SetRoute(std::vector<m2::PointD> && points, std::vector<m2::PointD> && approach);
   // Meters above the sea from the terrain files, NaN where there are none.
   double GetElevation(double lat, double lon) const;
 

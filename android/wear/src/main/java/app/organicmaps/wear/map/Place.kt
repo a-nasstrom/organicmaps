@@ -1,5 +1,6 @@
 package app.organicmaps.wear.map
 
+import app.organicmaps.wear.route.Navigator
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -128,6 +129,9 @@ internal data class SelectedPlace(
     val lat: Double,
     val lon: Double,
     val isObject: Boolean = false,
+    /** A point of the planned route: its card offers to remove it. */
+    val routePoint: Navigator.Point? = null,
+    val pointKind: Navigator.PointKind? = null,
     /** Tells one selection from the next of the same place, so that late answers about the old one are dropped. */
     val id: Long = nextId++,
 ) {

@@ -42,7 +42,15 @@ internal data class MapScene(
 )
 
 /** A mark of the user on the map (wearable::UserMark): a saved place, the selection's halo. */
-internal data class MapMark(val lat: Double, val lon: Double, val color: Int, val name: String, val shape: Shape) {
+internal data class MapMark(
+    val lat: Double,
+    val lon: Double,
+    val color: Int,
+    val name: String,
+    val shape: Shape,
+    /** A point of the route: larger, over it, its letter inside, as the phone's. */
+    val isRoutePoint: Boolean = false,
+) {
     /** wearable::MarkShape order. */
     enum class Shape { DOT, HEART, HALO }
 }
@@ -85,6 +93,11 @@ internal class MapRenderer(private val density: Float, private val language: Str
 
     // Owned by the render thread.
     private var map = 0L
+
+    /** The native map, for the router reading its maps on its own thread; 0 until it starts. */
+    @Volatile
+    var mapHandle = 0L
+        private set
     private var surface: Surface? = null
     private var widthPx = 0
     private var heightPx = 0
@@ -138,6 +151,7 @@ internal class MapRenderer(private val density: Float, private val language: Str
         handler.post {
             WearCore.init(app)
             map = WearMapNative.nativeCreate(density, language)
+            mapHandle = map
             val png = WearMapNative.nativeSymbolsPng(map)
             symbols = BitmapFactory.decodeByteArray(png, 0, png.size)
             WearMapNative.nativeRegisterMaps(map, paths.maps)
@@ -236,6 +250,16 @@ internal class MapRenderer(private val density: Float, private val language: Str
         return HashMap<String, Long>().apply { repeat(buffer.int) { put(buffer.string(), buffer.double.toLong()) } }
     }
 
+    /** The planned route and the approach to its start as latitude and longitude pairs; empty ones clear them. */
+    fun setRoute(route: FloatArray, approach: FloatArray) {
+        handler.post {
+            if (map == 0L) return@post
+            WearMapNative.nativeSetRoute(map, route, approach)
+            needsCompose = true
+            requestDisplay()
+        }
+    }
+
     /** The user's marks; the frame is composed again with them. */
     fun setMarks(marks: List<MapMark>) {
         handler.post {
@@ -246,6 +270,7 @@ internal class MapRenderer(private val density: Float, private val language: Str
                 IntArray(marks.size) { marks[it].color },
                 Array(marks.size) { marks[it].name },
                 IntArray(marks.size) { marks[it].shape.ordinal },
+                BooleanArray(marks.size) { marks[it].isRoutePoint },
             )
             needsCompose = true
             requestDisplay()

@@ -25,6 +25,9 @@ internal object PlaceTexts {
     /** The height above the sea, as on the phone's place page. */
     fun altitude(meters: Double): String = "▲ " + WearMapNative.nativeFormatAltitude(meters)
 
+    /** A height or a climb in the units of the settings. */
+    fun altitudeValue(meters: Double): String = WearMapNative.nativeFormatAltitude(meters)
+
     fun distance(meters: Double): String = WearMapNative.nativeFormatDistance(meters)
 
     /** As the phone's place page shows the hours now; null when they cannot be read now. */

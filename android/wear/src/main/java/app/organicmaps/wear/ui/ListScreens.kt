@@ -119,7 +119,13 @@ internal fun LayersScreen(state: AppState, onMaps: () -> Unit) {
 
 /** The settings that apply to the map now, as SettingsScreen.swift's general and map sections. */
 @Composable
-internal fun SettingsScreen(state: AppState, onMaps: () -> Unit, onAppearance: () -> Unit, onUnits: () -> Unit) {
+internal fun SettingsScreen(
+    state: AppState,
+    onMaps: () -> Unit,
+    onRouteOptions: () -> Unit,
+    onAppearance: () -> Unit,
+    onUnits: () -> Unit,
+) {
     val settings = state.settings
     val appearance =
         stringResource(
@@ -139,6 +145,8 @@ internal fun SettingsScreen(state: AppState, onMaps: () -> Unit, onAppearance: (
     // As the phone's badge of the downloader: maps or terrain to update.
     val updateMaps = stringResource(R.string.downloader_update_maps).takeUnless { state.maps.updates.isEmpty }
     val networkTitle = stringResource(R.string.prefs_group_network)
+    val routeTitle = stringResource(R.string.prefs_group_route)
+    val routeOptions = stringResource(R.string.driving_options_title)
     ListScreen(stringResource(R.string.settings)) {
         // What is set up once, kept out of the menu used on the way.
         row { modifier, transformation ->
@@ -166,6 +174,8 @@ internal fun SettingsScreen(state: AppState, onMaps: () -> Unit, onAppearance: (
         toggle(R.string.transliteration_title, settings.transliteration) {
             state.change(settings.copy(transliteration = it))
         }
+        section(routeTitle)
+        choice(routeOptions, null, onRouteOptions)
         section(networkTitle)
         toggle(R.string.mobile_data, settings.mobileData) { state.change(settings.copy(mobileData = it)) }
         row { modifier, _ ->
@@ -250,14 +260,14 @@ internal fun ListRows.toggle(label: Int, checked: Boolean, hint: Int? = null, on
     }
 }
 
-private fun ListRows.choice(label: String, value: String, onClick: () -> Unit) {
+private fun ListRows.choice(label: String, value: String?, onClick: () -> Unit) {
     row { modifier, transformation ->
         FilledTonalButton(
             onClick = onClick,
             modifier = modifier,
             transformation = transformation,
             label = { Marquee(label) },
-            secondaryLabel = { Text(value) },
+            secondaryLabel = value?.let { { Text(it) } },
         )
     }
 }

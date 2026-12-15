@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -31,6 +32,7 @@ import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
 import app.organicmaps.wear.map.MissingMap
 import app.organicmaps.wear.maps.MapDownloads
+import app.organicmaps.wear.route.Navigator
 
 /**
  * The place selected on the map in a card over it, as the phone's place page preview (PlaceCard in the watchOS app):
@@ -72,21 +74,53 @@ internal fun MissingMapCard(
                 else -> Subtitle(size)
             }
         }
-        if (offered) DownloadButton(onDownload)
+        if (offered) {
+            CardButton(
+                R.drawable.ic_download,
+                stringResource(R.string.downloader_download_map),
+                DOWNLOAD_COLOR,
+                onDownload,
+            )
+        }
+    }
+}
+
+/**
+ * While one end of the route is chosen, the other is asked for, and the next point while they are added from the
+ * route's overview (RoutePointHint in the watchOS app). The point is chosen on the map or found by the search; the
+ * cross ends it.
+ */
+@Composable
+internal fun RoutePointHint(navigator: Navigator, onSearch: () -> Unit, modifier: Modifier = Modifier) {
+    val asksStart = navigator.wantedPoint == Navigator.PointKind.START
+    BottomCard(
+        stringResource(if (asksStart) R.string.choose_start_location else R.string.choose_destination),
+        onClose = navigator::stopAsking,
+        modifier = modifier,
+    ) {
+        Box(Modifier.weight(1f)) {
+            Icon(
+                painterResource(if (asksStart) R.drawable.ic_route_start else R.drawable.ic_route_finish),
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(CARD_ICON),
+            )
+        }
+        CardButton(R.drawable.ic_search, stringResource(R.string.search), Color.White, onSearch)
     }
 }
 
 @Composable
-private fun DownloadButton(onDownload: () -> Unit) {
+private fun CardButton(icon: Int, description: String, tint: Color, onClick: () -> Unit) {
     Box(
-        modifier = Modifier.size(CLOSE_TARGET).clickable(role = Role.Button, onClick = onDownload),
+        modifier = Modifier.size(CLOSE_TARGET).clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painterResource(R.drawable.ic_download),
-            contentDescription = stringResource(R.string.downloader_download_map),
-            tint = DOWNLOAD_COLOR,
-            modifier = Modifier.size(DOWNLOAD_ICON),
+            painterResource(icon),
+            contentDescription = description,
+            tint = tint,
+            modifier = Modifier.size(CARD_ICON),
         )
     }
 }
@@ -120,7 +154,8 @@ private fun BottomCard(
     onOpen: (() -> Unit)? = null,
     details: @Composable RowScope.() -> Unit,
 ) {
-    val open = if (onOpen != null) Modifier.clickable(role = Role.Button, onClick = onOpen) else Modifier
+    val open =
+        if (onOpen != null) Modifier.clickable(role = Role.Button, onClick = onOpen) else Modifier.keepTouches()
     Column(
         modifier =
             modifier
@@ -149,6 +184,9 @@ private fun BottomCard(
         }
     }
 }
+
+// A touch on a panel over the map stays there, rather than reach the map under it.
+internal fun Modifier.keepTouches() = pointerInput(Unit) {}
 
 // A long name runs along its line, rather than cut.
 @Composable
@@ -184,7 +222,7 @@ private const val HINT_ALPHA = 0.75f
 private const val CLOSE_ALPHA = 0.15f
 private val CARD_CORNER = 12.dp
 private val CLOSE_TARGET = 36.dp
-private val DOWNLOAD_ICON = 28.dp
+private val CARD_ICON = 28.dp
 
 // The watchOS green of the download arrow.
 private val DOWNLOAD_COLOR = Color(0xFF30D158)

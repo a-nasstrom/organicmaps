@@ -2,6 +2,8 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Button text (should be short) -->
+    <string name="cancel">Anulo</string>
     <!-- Button which deletes downloaded country -->
     <string name="delete">Fshi</string>
     <string name="download_maps">Shkarko Harta</string>
@@ -70,6 +72,7 @@
 
     <!-- SECTION: Other translations -->
     <string name="prefs_group_network">Rrjeti</string>
+    <string name="prefs_group_route">Lundrimi</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
     <string name="pref_zoom_title">Butonat “+” dhe “-” në hartë</string>
     <!-- Generic «Auto» string -->
@@ -87,6 +90,8 @@
     <string name="downloader_download_map">Shkarko hartën</string>
     <!-- Item in context menu. -->
     <string name="downloader_delete_map">Fshi Hartën</string>
+    <!-- Text for routing error dialog -->
+    <string name="routing_requires_all_map">Për të krijuar një rrugë, duhet të shkarkojmë dhe përditësojmë të gjitha hartat nga vendndodhja juaj deri në destinacion.</string>
     <string name="save">Ruaj</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Versioni Organic Maps: %s</string>
@@ -101,11 +106,19 @@
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">Dështoi</string>
 
+    <!-- SECTION: Routing dialogs strings -->
+    <string name="dialog_routing_unable_locate_route">Nuk mund të gjendet rruga</string>
+    <string name="dialog_routing_start_not_determined">Rruga nuk u krijua. Nuk mund të gjendet pika e nisjes.</string>
+    <string name="dialog_routing_end_not_determined">Rruga nuk u krijua. Nuk mund të gjendet destinacioni.</string>
+    <string name="dialog_routing_system_error">Gabim sistemi</string>
+
     <!-- SECTION: Strings for downloading map from search -->
     <string name="categories">Kategoritë</string>
     <string name="history">Historiku</string>
     <string name="search_not_found">Ups, nuk u gjetën rezultate.</string>
     <string name="p2p_your_location">Vendndodhja Juaj</string>
+    <string name="p2p_from_here">Rruga nga</string>
+    <string name="p2p_to_here">Rruga për</string>
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">Gjithë Ditën (24 orë)</string>
     <string name="editor_time_open">Hapur</string>
@@ -119,6 +132,7 @@
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Operatori: %s</string>
     <string name="downloader_no_downloaded_maps_title">Nuk keni shkarkuar asnjë hartë</string>
+    <string name="current_location_unknown_error_title">Vendndodhja aktuale është e panjohur.</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">orë</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -126,6 +140,11 @@
     <string name="mobile_data">Internet Celular</string>
     <string name="big_font">Rrit madhësinë për etiketat e hartës</string>
     <string name="transliteration_title">Translitero në alfabetin latin</string>
+    <string name="placepage_remove_stop">Hiq Ndalesën</string>
+    <!-- Keep it short: route planner button below the destination, PlacePage button, search field hint and full-screen map point picker title shown while choosing another destination. The picked place becomes the new destination, the previous one becomes a stop. -->
+    <string name="route_add_destination">Shto destinacion</string>
+    <!-- Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. -->
+    <string name="placepage_add_stop">Shto ndalesë</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_hiking">Eisje në natyrë</string>
     <!-- Cycling routes layer name in the Styles and Layers dialog -->
@@ -133,10 +152,23 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Metro</string>
     <string name="layers_title">Stilet e Hartave dhe Shtresat</string>
+    <string name="driving_options_title">Mundësitë e rrugëtimit</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_tolls">Shmang pagesat</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_unpaved">Shmang rrugët e paasfaltuara</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_ferry">Shmang tragetet</string>
+    <!-- Walking routing option to avoid paths mapped as difficult, expert, or hard to see. -->
+    <string name="avoid_difficult_trails">Shmang shtigjet e vështira</string>
+    <!-- Routing option to avoid stairs on walking and cycling routes -->
+    <string name="avoid_steps">Shmang shkallët</string>
+    <string name="avoid_motorways">Shmang autostradat</string>
     <!-- E.g. "WiFi:Yes" -->
     <string name="yes_available">Po</string>
     <!-- E.g. "WiFi:No" -->
     <string name="no_available">Jo</string>
+    <string name="ok">OK</string>
     <!-- Place Page opening hours text -->
     <string name="closed_now">Mbyllur tani</string>
     <string name="opens_tomorrow_at">Hapet nesër në %s</string>
@@ -146,6 +178,10 @@
     <string name="general_settings">Cilësimet e përgjithshme</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="elevation_profile_ascent">Ngjitje</string>
+    <string name="elevation_profile_descent">Zbritje</string>
+    <string name="elevation_profile_min_elevation">Lartësia min.</string>
+    <string name="elevation_profile_max_elevation">Lartësia maks.</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">Në natyrë</string>
     <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
@@ -174,12 +210,54 @@
     <string name="watch_on_watch">Në orë</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">Terren</string>
+    <!-- Apple Watch app, routing options for walking and cycling: a soft preference for flatter ways, taken even when a little longer; climbs are not avoided. -->
+    <string name="watch_prefer_flat">Prefero rrugë më të sheshta</string>
+    <!-- Apple Watch app, routing options for walking and cycling: a soft preference for paved ways, taken even when a little longer; unpaved ways are not avoided. -->
+    <string name="watch_prefer_paved">Prefero rrugë të asfaltuara</string>
+    <!-- Apple Watch app: shown while a route is being planned on the watch. -->
+    <string name="watch_route_calculating">Duke planifikuar rrugën…</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
     <string name="watch_compass">Busulla</string>
     <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
     <string name="watch_compass_hint">Fikur: shigjeta rrotullohet vetëm në lëvizje, kursen baterinë</string>
+    <!-- Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. -->
+    <string name="watch_to_start">Deri në nisje</string>
+    <!-- Apple Watch app: the title of the screen listing the maps a route needs that are not on the watch. -->
+    <string name="watch_maps_needed">Nevojiten harta</string>
+    <!-- Apple Watch app: under the list of maps a route needs: the route is built by itself once they are downloaded to the watch. -->
+    <string name="watch_route_after_download">Rruga do të krijohet sapo të jenë në orë.</string>
+    <!-- Apple Watch app: in the route overview, above the maps a track or a trail crosses that are not on the watch. -->
+    <string name="watch_maps_missing_along">Nuk ka harta në orë për një pjesë të rrugës</string>
     <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
     <string name="watch_location_access_title">Vendndodhja juaj</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
     <string name="watch_location_access_text">Për vendin tuaj në hartë, rrugët prej andej dhe navigimin; mbetet në orë. Pastaj ora do të pyesë: lejojeni gjatë përdorimit të aplikacionit.</string>
+    <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. -->
+    <string name="watch_arrival_after_sunset">Mbërritje pas perëndimit</string>
+    <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after dark, after the end of civil dusk. Followed by the sunset time. -->
+    <string name="watch_arrival_after_dark">Mbërritje në errësirë</string>
+    <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
+    <string name="watch_sunset">perëndimi</string>
+    <!-- Apple Watch app: the title of the shares of the kinds of ways (roads, streets, tracks, paths) of a planned route. -->
+    <string name="watch_road_types">Llojet e rrugëve</string>
+    <!-- Apple Watch app: a surface of a planned route: smooth paved (asphalt, concrete, paving stones). -->
+    <string name="watch_surface_paved_good">Asfalt</string>
+    <!-- Apple Watch app: a surface of a planned route: paved but bumpy or broken (cobblestones, worn asphalt). -->
+    <string name="watch_surface_paved_bad">Asfalt i dëmtuar</string>
+    <!-- Apple Watch app: a surface of a planned route: unpaved but good (gravel, compacted ground). -->
+    <string name="watch_surface_unpaved_good">Zhavorr dhe dhe</string>
+    <!-- Apple Watch app: a surface of a planned route: rough unpaved (mud, roots, rocks, grass). -->
+    <string name="watch_surface_unpaved_bad">Terren i ashpër</string>
+    <!-- Apple Watch app: in the kinds of ways of a planned route, the rest: ferries and the connections to the roads. -->
+    <string name="watch_way_other">Tjetër</string>
+    <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. -->
+    <string name="watch_stop_earlier">Më herët</string>
+    <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place later in the order of the points. -->
+    <string name="watch_stop_later">Më vonë</string>
+    <!-- Search field hint and full-screen map point picker title shown while choosing the starting point of a route. Kept short because shortcut and voice-search buttons narrow the field -->
+    <string name="choose_start_location">Nisja</string>
+    <!-- Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field -->
+    <string name="choose_destination">Destinacioni</string>
+    <!-- Accessibility label for the button that reverses the complete planned route, including intermediate stops. -->
+    <string name="reverse_route">Përmbys rrugën</string>
 </resources>

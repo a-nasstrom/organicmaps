@@ -256,11 +256,14 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIs
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetMarks(JNIEnv * env, jclass, jlong handle,
                                                                                    jdoubleArray lats, jdoubleArray lons,
                                                                                    jintArray colors, jobjectArray names,
-                                                                                   jintArray shapes)
+                                                                                   jintArray shapes,
+                                                                                   jbooleanArray routePoints)
 {
   jsize const count = env->GetArrayLength(lats);
   std::vector<double> latValues(count), lonValues(count);
   std::vector<jint> colorValues(count), shapeValues(count);
+  std::vector<jboolean> routePointValues(count);
+  env->GetBooleanArrayRegion(routePoints, 0, count, routePointValues.data());
   env->GetDoubleArrayRegion(lats, 0, count, latValues.data());
   env->GetDoubleArrayRegion(lons, 0, count, lonValues.data());
   env->GetIntArrayRegion(colors, 0, count, colorValues.data());
@@ -271,7 +274,7 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetMar
   {
     auto const name = static_cast<jstring>(env->GetObjectArrayElement(names, i));
     marks.push_back({mercator::FromLatLon(latValues[i], lonValues[i]), static_cast<uint32_t>(colorValues[i]),
-                     ToString(env, name), false /* routePoint */, static_cast<wearable::MarkShape>(shapeValues[i])});
+                     ToString(env, name), routePointValues[i] != 0, static_cast<wearable::MarkShape>(shapeValues[i])});
     env->DeleteLocalRef(name);
   }
   Map(handle).SetMarks(std::move(marks));

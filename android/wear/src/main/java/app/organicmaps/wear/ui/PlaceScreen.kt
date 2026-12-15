@@ -39,6 +39,7 @@ import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.ChildButton
 import androidx.wear.compose.material3.FilledTonalButton
+import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ListSubHeader
 import androidx.wear.compose.material3.MaterialTheme
@@ -60,7 +61,7 @@ import java.util.Calendar
  * coordinates. Wear OS has no share sheet: sharing comes through the phone (W5).
  */
 @Composable
-internal fun PlaceScreen(state: AppState, place: SelectedPlace) {
+internal fun PlaceScreen(state: AppState, place: SelectedPlace, onRoute: () -> Unit) {
     val context = LocalContext.current
     val info = state.selectionInfo.takeIf { state.selection?.id == place.id }
     val title = state.selectionTitle
@@ -71,23 +72,7 @@ internal fun PlaceScreen(state: AppState, place: SelectedPlace) {
         TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
             val rows = ListRows(this, spec)
             rows.plain { PlaceHeader(state, place, info, title) }
-            rows.row { modifier, transformation ->
-                val isSaved = state.isSaved(place)
-                FilledTonalButton(
-                    onClick = { state.toggleSaved(place, title) },
-                    modifier = modifier,
-                    transformation = transformation,
-                ) {
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Icon(
-                            painterResource(if (isSaved) R.drawable.ic_heart_filled else R.drawable.ic_heart),
-                            contentDescription = stringResource(if (isSaved) R.string.delete else R.string.save),
-                            tint = if (isSaved) SAVED_COLOR else Color.White,
-                            modifier = Modifier.size(ACTION_ICON),
-                        )
-                    }
-                }
-            }
+            rows.plain { PlaceActions(state, place, title, onRoute) }
             rows.row { modifier, transformation ->
                 FilledTonalButton(
                     onClick = { showsDetails = !showsDetails },
@@ -122,6 +107,82 @@ private fun ListRows.details(context: Context, place: SelectedPlace, info: Place
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_coordinates), contentDescription = null) },
             label = { Text(formats.getOrElse(format) { "" }, style = MaterialTheme.typography.bodySmall) },
+        )
+    }
+}
+
+/**
+ * The phone's buttons under its place page (PlaceButtons in the watchOS app): the route from it, a stop or the heart,
+ * the next destination, the route to it; while choosing the next destination, the heart and that only; for a point
+ * of the planned route, its removal. Icons only, as large as they fit.
+ */
+@Composable
+private fun PlaceActions(state: AppState, place: SelectedPlace, title: String, onRoute: () -> Unit) {
+    val navigator = state.navigator
+    val route = { action: () -> Unit ->
+        state.clearSelection()
+        action()
+        onRoute()
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+    ) {
+        if (place.routePoint != null) {
+            ActionButton(R.drawable.ic_route_remove, R.string.placepage_remove_stop) {
+                state.removeSelectedRoutePoint()
+                onRoute()
+            }
+            return@Row
+        }
+        val save = @Composable { SaveButton(state, place, title) }
+        if (navigator.isAppending && navigator.canAppendDestination) {
+            save()
+            ActionButton(R.drawable.ic_route_add_next, R.string.route_add_destination, ROUTE_TO_COLOR) {
+                route { navigator.appendDestination(title, place.lat, place.lon) }
+            }
+            return@Row
+        }
+        ActionButton(R.drawable.ic_route_start, R.string.p2p_from_here) {
+            route { navigator.routeFrom(title, place.lat, place.lon) }
+        }
+        if (navigator.canAddStop) {
+            ActionButton(R.drawable.ic_route_add_stop, R.string.placepage_add_stop) {
+                route { navigator.addStop(title, place.lat, place.lon) }
+            }
+        } else {
+            save()
+        }
+        // A planned route grows by the next point after its finish, as the phone's "Add destination".
+        if (navigator.canAppendDestination) {
+            ActionButton(R.drawable.ic_route_add_next, R.string.route_add_destination) {
+                route { navigator.appendDestination(title, place.lat, place.lon) }
+            }
+        }
+        ActionButton(R.drawable.ic_route_finish, R.string.p2p_to_here, ROUTE_TO_COLOR) {
+            route { navigator.routeTo(title, place.lat, place.lon) }
+        }
+    }
+}
+
+@Composable
+private fun SaveButton(state: AppState, place: SelectedPlace, title: String) {
+    val isSaved = state.isSaved(place)
+    ActionButton(
+        if (isSaved) R.drawable.ic_heart_filled else R.drawable.ic_heart,
+        if (isSaved) R.string.delete else R.string.save,
+        if (isSaved) SAVED_COLOR else Color.White,
+    ) { state.toggleSaved(place, title) }
+}
+
+@Composable
+private fun ActionButton(icon: Int, description: Int, tint: Color = Color.White, onClick: () -> Unit) {
+    FilledTonalIconButton(onClick = onClick, modifier = Modifier.size(ACTION_BUTTON)) {
+        Icon(
+            painterResource(icon),
+            contentDescription = stringResource(description),
+            tint = tint,
+            modifier = Modifier.size(ACTION_ICON),
         )
     }
 }
@@ -325,7 +386,11 @@ private fun start(context: Context, intent: Intent) {
 internal const val SEPARATOR = " • "
 private const val WIKIPEDIA = "Wikipedia"
 private const val COLLAPSED_LINES = 5
-private val ACTION_ICON = 28.dp
+private val ACTION_ICON = 24.dp
+private val ACTION_BUTTON = 44.dp
+
+// The watchOS app's blue of "Route to".
+private val ROUTE_TO_COLOR = Color(0xFF0A84FF)
 private val PROPERTY_ICON = 20.dp
 
 // As the buttons' content, so that text rows line up with them.

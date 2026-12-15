@@ -2,6 +2,8 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Button text (should be short) -->
+    <string name="cancel">Futa</string>
     <!-- Button which deletes downloaded country -->
     <string name="delete">Futa</string>
     <string name="download_maps">Pakua Ramani</string>
@@ -70,6 +72,7 @@
 
     <!-- SECTION: Other translations -->
     <string name="prefs_group_network">Mtandao</string>
+    <string name="prefs_group_route">Uelekezi</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
     <string name="pref_zoom_title">Vifungo vya \"+\" na \"-\" kwenye ramani</string>
     <!-- Generic «Auto» string -->
@@ -87,6 +90,8 @@
     <string name="downloader_download_map">Pakua ramani</string>
     <!-- Item in context menu. -->
     <string name="downloader_delete_map">Futa Ramani</string>
+    <!-- Text for routing error dialog -->
+    <string name="routing_requires_all_map">Ili kuunda njia, tunahitaji kupakua na kusasisha ramani zote kutoka eneo lako hadi eneo lako la mwisho.</string>
     <string name="save">Hifadhi</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Toleo la Organic Maps: %s</string>
@@ -101,11 +106,19 @@
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">Imeshindikana</string>
 
+    <!-- SECTION: Routing dialogs strings -->
+    <string name="dialog_routing_unable_locate_route">Haikuweza kupata njia</string>
+    <string name="dialog_routing_start_not_determined">Njia haikuundwa. Haiwezekani kupata sehemu ya kuanzia.</string>
+    <string name="dialog_routing_end_not_determined">Njia haikuundwa. Haiwezekani kupata eneo la mwisho.</string>
+    <string name="dialog_routing_system_error">Hitilafu ya mfumo</string>
+
     <!-- SECTION: Strings for downloading map from search -->
     <string name="categories">Vipengele</string>
     <string name="history">Historia</string>
     <string name="search_not_found">Lo, hakuna matokeo yaliyopatikana.</string>
     <string name="p2p_your_location">Mahali Pako</string>
+    <string name="p2p_from_here">Njia kutoka</string>
+    <string name="p2p_to_here">Njia ya</string>
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">Siku nzima (masaa 24)</string>
     <string name="editor_time_open">Fungua</string>
@@ -119,6 +132,7 @@
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Mwendeshaji: %s</string>
     <string name="downloader_no_downloaded_maps_title">Haujapakua ramani yoyote</string>
+    <string name="current_location_unknown_error_title">Mahali pa sasa halijulikani.</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">h</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -126,6 +140,11 @@
     <string name="mobile_data">Intaneti ya simu</string>
     <string name="big_font">Ongeza ukubwa wa lebo za ramani</string>
     <string name="transliteration_title">Tafsiri kwa lugha ya Kilatini</string>
+    <string name="placepage_remove_stop">Ondoa eneo la kusimama</string>
+    <!-- Keep it short: route planner button below the destination, PlacePage button, search field hint and full-screen map point picker title shown while choosing another destination. The picked place becomes the new destination, the previous one becomes a stop. -->
+    <string name="route_add_destination">Ongeza marudio</string>
+    <!-- Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. -->
+    <string name="placepage_add_stop">Ongeza kituo</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_hiking">Utengenezaji wa njia za kupanda milima</string>
     <!-- Cycling routes layer name in the Styles and Layers dialog -->
@@ -133,10 +152,23 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Njia ya chini</string>
     <string name="layers_title">Mitindo ya Ramani na Tabaka</string>
+    <string name="driving_options_title">Machaguo ya njia</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_tolls">Epuka barabara za ushuru</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_unpaved">Epuka barabara za vumbi</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_ferry">Epuka vivuko vya feri</string>
+    <!-- Walking routing option to avoid paths mapped as difficult, expert, or hard to see. -->
+    <string name="avoid_difficult_trails">Epuka njia ngumu za kutembea</string>
+    <!-- Routing option to avoid stairs on walking and cycling routes -->
+    <string name="avoid_steps">Epuka ngazi</string>
+    <string name="avoid_motorways">Epuka barabara</string>
     <!-- E.g. "WiFi:Yes" -->
     <string name="yes_available">Ndio</string>
     <!-- E.g. "WiFi:No" -->
     <string name="no_available">Hapana</string>
+    <string name="ok">Sawa</string>
     <!-- Place Page opening hours text -->
     <string name="closed_now">Imefungwa sasa</string>
     <string name="opens_tomorrow_at">Inafunguliwa kesho saa %s</string>
@@ -146,6 +178,10 @@
     <string name="general_settings">Mipangilio ya jumla</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="elevation_profile_ascent">Upandaji</string>
+    <string name="elevation_profile_descent">Ushukaji</string>
+    <string name="elevation_profile_min_elevation">Min. mwinuko</string>
+    <string name="elevation_profile_max_elevation">Max. mwinuko</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">Nje</string>
     <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
@@ -174,12 +210,54 @@
     <string name="watch_on_watch">Kwenye saa</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">Topografia</string>
+    <!-- Apple Watch app, routing options for walking and cycling: a soft preference for flatter ways, taken even when a little longer; climbs are not avoided. -->
+    <string name="watch_prefer_flat">Pendelea njia tambarare</string>
+    <!-- Apple Watch app, routing options for walking and cycling: a soft preference for paved ways, taken even when a little longer; unpaved ways are not avoided. -->
+    <string name="watch_prefer_paved">Pendelea njia za lami</string>
+    <!-- Apple Watch app: shown while a route is being planned on the watch. -->
+    <string name="watch_route_calculating">Inapanga njia…</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
     <string name="watch_compass">Dira</string>
     <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
     <string name="watch_compass_hint">Imezimwa: mshale huzunguka ukisonga tu, huokoa betri</string>
+    <!-- Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. -->
+    <string name="watch_to_start">Hadi mwanzo</string>
+    <!-- Apple Watch app: the title of the screen listing the maps a route needs that are not on the watch. -->
+    <string name="watch_maps_needed">Ramani zinahitajika</string>
+    <!-- Apple Watch app: under the list of maps a route needs: the route is built by itself once they are downloaded to the watch. -->
+    <string name="watch_route_after_download">Njia itaundwa zikishakuwa kwenye saa.</string>
+    <!-- Apple Watch app: in the route overview, above the maps a track or a trail crosses that are not on the watch. -->
+    <string name="watch_maps_missing_along">Hakuna ramani kwenye saa kwa sehemu ya njia</string>
     <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
     <string name="watch_location_access_title">Mahali ulipo</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
     <string name="watch_location_access_text">Kwa mahali ulipo kwenye ramani, njia kutoka hapo na uelekezaji; hubaki kwenye saa. Kisha saa itauliza: ruhusu unapotumia programu.</string>
+    <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. -->
+    <string name="watch_arrival_after_sunset">Kufika baada ya machweo</string>
+    <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after dark, after the end of civil dusk. Followed by the sunset time. -->
+    <string name="watch_arrival_after_dark">Kufika gizani</string>
+    <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
+    <string name="watch_sunset">machweo</string>
+    <!-- Apple Watch app: the title of the shares of the kinds of ways (roads, streets, tracks, paths) of a planned route. -->
+    <string name="watch_road_types">Aina za njia</string>
+    <!-- Apple Watch app: a surface of a planned route: smooth paved (asphalt, concrete, paving stones). -->
+    <string name="watch_surface_paved_good">Lami</string>
+    <!-- Apple Watch app: a surface of a planned route: paved but bumpy or broken (cobblestones, worn asphalt). -->
+    <string name="watch_surface_paved_bad">Lami mbovu</string>
+    <!-- Apple Watch app: a surface of a planned route: unpaved but good (gravel, compacted ground). -->
+    <string name="watch_surface_unpaved_good">Changarawe na udongo</string>
+    <!-- Apple Watch app: a surface of a planned route: rough unpaved (mud, roots, rocks, grass). -->
+    <string name="watch_surface_unpaved_bad">Ardhi mbaya</string>
+    <!-- Apple Watch app: in the kinds of ways of a planned route, the rest: ferries and the connections to the roads. -->
+    <string name="watch_way_other">Nyingine</string>
+    <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. -->
+    <string name="watch_stop_earlier">Mapema</string>
+    <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place later in the order of the points. -->
+    <string name="watch_stop_later">Baadaye</string>
+    <!-- Search field hint and full-screen map point picker title shown while choosing the starting point of a route. Kept short because shortcut and voice-search buttons narrow the field -->
+    <string name="choose_start_location">Kuanzia</string>
+    <!-- Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field -->
+    <string name="choose_destination">Marudio</string>
+    <!-- Accessibility label for the button that reverses the complete planned route, including intermediate stops. -->
+    <string name="reverse_route">Geuza mwelekeo wa njia</string>
 </resources>
