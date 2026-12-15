@@ -49,6 +49,7 @@
     <string name="details">詳細資訊</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">運營方: %s</string>
+    <string name="downloader_no_downloaded_maps_title">您尚未下載任何地圖</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">小時</string>
     <!-- Short label for minutes (time unit), placed after a number -->

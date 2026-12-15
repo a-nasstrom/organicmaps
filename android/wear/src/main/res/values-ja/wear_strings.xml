@@ -49,6 +49,7 @@
     <string name="details">詳細</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">運営者: %s</string>
+    <string name="downloader_no_downloaded_maps_title">マップをダウンロードしていません</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">時間</string>
     <!-- Short label for minutes (time unit), placed after a number -->

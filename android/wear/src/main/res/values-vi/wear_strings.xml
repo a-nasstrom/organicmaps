@@ -49,6 +49,7 @@
     <string name="details">Chi tiết</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Toán tử: %s</string>
+    <string name="downloader_no_downloaded_maps_title">Bạn chưa tải về bất kỳ bản đồ nào</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">giờ</string>
     <!-- Short label for minutes (time unit), placed after a number -->

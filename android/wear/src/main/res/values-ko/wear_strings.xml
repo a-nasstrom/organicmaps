@@ -49,6 +49,7 @@
     <string name="details">세부 정보</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">연산자: %s</string>
+    <string name="downloader_no_downloaded_maps_title">지도를 다운로드하지 않았습니다</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">h</string>
     <!-- Short label for minutes (time unit), placed after a number -->

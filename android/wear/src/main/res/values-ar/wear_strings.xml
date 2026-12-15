@@ -49,6 +49,7 @@
     <string name="details">التفاصيل</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">المشغل: %s</string>
+    <string name="downloader_no_downloaded_maps_title">لم تقم بتنزيل أية خرائط</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">س</string>
     <!-- Short label for minutes (time unit), placed after a number -->

@@ -49,6 +49,7 @@
     <string name="details">Ayrıntılar</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">İşletici: %s</string>
+    <string name="downloader_no_downloaded_maps_title">Hiç harita indirmediniz</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">sa</string>
     <!-- Short label for minutes (time unit), placed after a number -->

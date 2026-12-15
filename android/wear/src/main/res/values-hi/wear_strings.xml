@@ -49,6 +49,7 @@
     <string name="details">विवरण</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">ऑपरेटर: %s</string>
+    <string name="downloader_no_downloaded_maps_title">आपने कोई भी नक्शा डाउनलोड नहीं किया है</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">घंटे</string>
     <!-- Short label for minutes (time unit), placed after a number -->

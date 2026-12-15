@@ -31,6 +31,7 @@
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">O dia todo (24 horas)</string>
     <string name="twentyfour_seven">24/7</string>
+    <string name="downloader_no_downloaded_maps_title">Você não fez o download de nenhum mapa</string>
     <string name="big_font">Aumentar o tamanho dos rótulos dos mapas</string>
     <string name="transliteration_title">Transliterar para alfabeto latino</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
