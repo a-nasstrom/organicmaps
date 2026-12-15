@@ -249,8 +249,13 @@ How every step goes:
 
 **W3. Routes and navigation**
 
-- W3.1 `SearchScreen`, `SearchResultsScreen`: places by a name, an address, coordinates or a category, typed or
-  dictated (`place_search`); a result opens the place (W1.4).
+- W3.1 done: `SearchScreen` and `SearchResultsScreen`: places by a name, an address, coordinates or a category
+  (`place_search`), typed or dictated in the system's input; the last ten queries; the phone's categories with its
+  icons; results ranked around the map's center with their kind, address, distance and "Closed"; a result opens
+  the place on the map with its card and page (W1.4). Found on the way: `PlaceSearch` gave the country info no
+  affiliations, so a query with a region's name, as "Papa" finding the town of Pápa in the World map, crashed the
+  search on both watches (an assertion in Debug, a null pointer in Release); it reads them from `countries.json` now
+  (`PlaceSearch_RegionName`).
 - W3.2 Routes: walking, cycling, driving from the position to a place (`route_builder`), routes through stops
   (`PlanningPanel`), roads to avoid (`RouteOptionsScreen`), `RouteOverviewScreen` with the elevation profile, the
   time at the user's [pace](WEARABLES_FEATURES.md#personal-time-on-the-route) and the
@@ -316,7 +321,7 @@ regression checks on the three emulator sizes.
 | W1 | A place by a tap or a long tap, its page, a route there, sharing; [map marks](WEARABLES_FEATURES.md#map-marks) | done: the pin, the long tap's ring, the card, the page, the heart and its marks; the route buttons with W3, sharing through the phone with W5 |
 | W2 | Maps downloaded by the watch: catalog, search in 42 languages, WorldCoasts with the first, updates, deletion; terrain blocks; the edge of the maps at every zoom | done: the catalog, search, downloads, deletion, the world maps (W2.1), updates and terrain (W2.2), the edge of the maps (W1.5) |
 | W2 | The maps a route needs, Download All, the route built when they arrive | |
-| W3 | Routes on the watch (walk, ride, drive), routes through stops, roads to avoid; search of places | |
+| W3 | Routes on the watch (walk, ride, drive), routes through stops, roads to avoid; search of places | search done (W3.1) |
 | W3 | [Turn notices](WEARABLES_FEATURES.md#turn-notices), ["Then"](WEARABLES_FEATURES.md#then-turn), taps on the wrist, [route chevrons](WEARABLES_FEATURES.md#route-chevrons) | |
 | W3 | [Position on the route](WEARABLES_FEATURES.md#position-on-the-route), [wrong way](WEARABLES_FEATURES.md#wrong-way), [off the route](WEARABLES_FEATURES.md#off-the-route), [rerouting](WEARABLES_FEATURES.md#rerouting) | |
 | W3 | [Arrival, stops and loops](WEARABLES_FEATURES.md#arrival-stops-and-loops), [stops while navigating](WEARABLES_FEATURES.md#stops-while-navigating), [approach to the start](WEARABLES_FEATURES.md#approach-to-the-start) | |
@@ -384,6 +389,15 @@ before.
   Terrain blocks are downloads too ("terrain/N45E012", as on watchOS), checked with their own hash and registered
   by scanning the terrain directory. A newer map is moved over the old file while the app may read it: on Linux the
   open file stays readable until the app forgets it and registers the new one.
+- **Search.** `WearMap` makes `wearable::PlaceSearch` on the first search (the categories, `categories.txt` and
+  `editor.config` come with the app as on watchOS) and tells it when maps change. Results come on the engine's
+  thread: `WearSearchJni.cpp` passes them to the latest search's listener, the screens get them on the main thread.
+  Native threads that call into Java (results, localized type names) are attached until they end.
+- **Size on small watches.** Material 3 for Wear OS keeps its sizes in dp, so that on the 192 dp watch its buttons
+  and text took much more of the screen than on the 227 dp one. The screens are drawn with the density scaled by
+  the screen's width against 227 dp (never above it), so that a small watch shows the same layout smaller, as
+  watchOS draws the 40 mm watch smaller than the 45 mm one. Titles of rows run along one line rather than wrap, as
+  the watchOS app's `MarqueeText` (`Modifier.basicMarquee`).
 - **State.** The camera is kept between launches (WO-V5); cached tiles are freed when the screen is hidden.
 - **Screens.** Compose for Wear OS, Material 3 (`android/wear/.../wear/ui`): `AppScaffold` with the system
   clock, `SwipeDismissableNavHost` (the map first; the others go back by the system's back gesture or button),

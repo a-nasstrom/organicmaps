@@ -51,7 +51,7 @@ internal fun ListScreen(title: String, content: ListRows.() -> Unit) {
 
 /** The map's menu (MenuScreen in ListScreens.swift); its other rows come with their steps. */
 @Composable
-internal fun MenuScreen(onLayers: () -> Unit, onSettings: () -> Unit) {
+internal fun MenuScreen(onLayers: () -> Unit, onSearch: () -> Unit, onSettings: () -> Unit) {
     ListScreen(stringResource(R.string.menu)) {
         row { modifier, transformation ->
             FilledTonalButton(
@@ -59,7 +59,16 @@ internal fun MenuScreen(onLayers: () -> Unit, onSettings: () -> Unit) {
                 modifier = modifier,
                 transformation = transformation,
                 icon = { Icon(painterResource(R.drawable.ic_layers), contentDescription = null) },
-                label = { Text(stringResource(R.string.layers_title)) },
+                label = { Marquee(stringResource(R.string.layers_title)) },
+            )
+        }
+        row { modifier, transformation ->
+            FilledTonalButton(
+                onClick = onSearch,
+                modifier = modifier,
+                transformation = transformation,
+                icon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+                label = { Marquee(stringResource(R.string.search)) },
             )
         }
         row { modifier, transformation ->
@@ -68,7 +77,7 @@ internal fun MenuScreen(onLayers: () -> Unit, onSettings: () -> Unit) {
                 modifier = modifier,
                 transformation = transformation,
                 icon = { Icon(painterResource(R.drawable.ic_settings), contentDescription = null) },
-                label = { Text(stringResource(R.string.settings)) },
+                label = { Marquee(stringResource(R.string.settings)) },
             )
         }
     }
@@ -95,7 +104,7 @@ internal fun LayersScreen(state: AppState, onMaps: () -> Unit) {
                         modifier = modifier,
                         transformation = transformation,
                         icon = { Icon(painterResource(R.drawable.ic_update), contentDescription = null) },
-                        label = { Text(updateMaps) },
+                        label = { Marquee(updateMaps) },
                     )
                 }
             }
@@ -138,7 +147,7 @@ internal fun SettingsScreen(state: AppState, onMaps: () -> Unit, onAppearance: (
                 modifier = modifier,
                 transformation = transformation,
                 icon = { Icon(painterResource(R.drawable.ic_download), contentDescription = null) },
-                label = { Text(mapsTitle) },
+                label = { Marquee(mapsTitle) },
                 secondaryLabel = updateMaps?.let { { Text(it, color = UPDATE_COLOR) } },
             )
         }
@@ -176,7 +185,7 @@ internal fun <T> ChoiceScreen(title: String, options: List<Pair<String, T>>, sel
                     onSelect = { onSelect(value) },
                     modifier = modifier,
                     transformation = transformation,
-                    label = { Text(label) },
+                    label = { Marquee(label) },
                 )
             }
         }
@@ -208,7 +217,7 @@ internal fun AccessNoteScreen(title: String, text: String, onAnswer: (Boolean) -
                 modifier = modifier,
                 transformation = transformation,
                 colors = ButtonDefaults.buttonColors(containerColor = CONTINUE),
-                label = { Text(continueLabel, maxLines = 1) },
+                label = { Marquee(continueLabel) },
             )
         }
         row { modifier, transformation ->
@@ -216,7 +225,7 @@ internal fun AccessNoteScreen(title: String, text: String, onAnswer: (Boolean) -
                 onClick = { onAnswer(false) },
                 modifier = modifier,
                 transformation = transformation,
-                label = { Text(laterLabel, maxLines = 1) },
+                label = { Marquee(laterLabel) },
             )
         }
     }
@@ -235,7 +244,7 @@ internal fun ListRows.toggle(label: Int, checked: Boolean, hint: Int? = null, on
             onCheckedChange = onChange,
             modifier = modifier,
             transformation = transformation,
-            label = { Text(stringResource(label)) },
+            label = { Marquee(stringResource(label)) },
             secondaryLabel = hint?.let { { Text(stringResource(it), maxLines = HINT_LINES) } },
         )
     }
@@ -247,7 +256,7 @@ private fun ListRows.choice(label: String, value: String, onClick: () -> Unit) {
             onClick = onClick,
             modifier = modifier,
             transformation = transformation,
-            label = { Text(label) },
+            label = { Marquee(label) },
             secondaryLabel = { Text(value) },
         )
     }

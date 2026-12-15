@@ -304,6 +304,16 @@ internal class MapModel(
     fun distanceTo(lat: Double, lon: Double): Double? =
         myLocation?.let { metersBetween(it.latitude, it.longitude, lat, lon) }
 
+    /** A found place in the middle, zoomed in to the position's zoom at least, as MapModel.show on watchOS. */
+    fun show(lat: Double, lon: Double) {
+        isFollowing = false
+        slide = null
+        this.lat = lat
+        this.lon = lon
+        zoom = max(zoom, MY_POSITION_ZOOM)
+        publish()
+    }
+
     /** The map moves to the point, as MapModel.slide on watchOS: the selected place in the middle. */
     fun slideTo(lat: Double, lon: Double) {
         isFollowing = false

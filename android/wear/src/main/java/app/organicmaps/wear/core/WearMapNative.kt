@@ -157,6 +157,41 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeMapVersions(map: Long): ByteArray
 
+    /** Keys of the phone's search categories, in its order: their translated names are the queries. */
+    @JvmStatic
+    external fun nativeCategoryKeys(): Array<String>
+
+    /**
+     * The phone's search over the maps on the watch, by a name, an address, coordinates or a category (wearable::
+     * PlaceSearch), around the map's center: cancels the previous one; the listener gets the results so far on the
+     * search's thread, the last time finished.
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeSearch(
+        map: Long,
+        query: String,
+        isCategory: Boolean,
+        hasPosition: Boolean,
+        lat: Double,
+        lon: Double,
+        centerLat: Double,
+        centerLon: Double,
+        listener: SearchListener,
+    )
+
+    @JvmStatic
+    external fun nativeCancelSearch(map: Long)
+
+    /** The found place at the point is picked for nativePickedInfo; false when it is not a map object. */
+    @JvmStatic
+    external fun nativePickFound(map: Long, lat: Double, lon: Double): Boolean
+
+    /** Found places, see WearSearchJni.cpp. */
+    fun interface SearchListener {
+        fun onResults(bytes: ByteArray, finished: Boolean)
+    }
+
     /** The downloadable map covering the point when it is not on the watch, see WearMap::GetMissingMapAt. */
     @JvmStatic
     external fun nativeMissingMapAt(map: Long, lat: Double, lon: Double): ByteArray

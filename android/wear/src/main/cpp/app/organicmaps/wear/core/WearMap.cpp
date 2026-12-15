@@ -173,13 +173,15 @@ void Shift(cpu_render::PlacedOverlays & placed, m2::PointF const & d)
 }  // namespace
 
 WearMap::WearMap(float visualScale, std::string const & language)
-  : m_framework([&]
+  : m_framework(
+        [&]
 {
   wearable::WearableFramework::Params params;
   params.m_visualScale = visualScale;
   params.m_lang = language;
   return params;
 }())
+  , m_language(language)
 {}
 
 size_t WearMap::RegisterMaps(std::string const & dir)
@@ -187,6 +189,8 @@ size_t WearMap::RegisterMaps(std::string const & dir)
   size_t const count = m_framework.RegisterMaps(dir);
   LOG(LINFO, ("Registered", count, "maps in", dir));
   UpdateRegions();
+  if (m_search)
+    m_search->OnMapsChanged();
   m_needsPlacement = true;
   return count;
 }
@@ -195,6 +199,8 @@ bool WearMap::RegisterMap(std::string const & path)
 {
   bool const registered = m_framework.RegisterMap(path);
   UpdateRegions();
+  if (m_search)
+    m_search->OnMapsChanged();
   m_needsPlacement = true;
   return registered;
 }
@@ -203,6 +209,8 @@ bool WearMap::DeregisterMap(std::string const & path)
 {
   bool const deregistered = m_framework.DeregisterMap(path);
   UpdateRegions();
+  if (m_search)
+    m_search->OnMapsChanged();
   m_needsPlacement = true;
   return deregistered;
 }
@@ -470,6 +478,13 @@ double WearMap::GetElevation(double lat, double lon) const
   auto const elevation = m_framework.GetElevation(mercator::FromLatLon(lat, lon));
   return elevation ? *elevation : std::numeric_limits<double>::quiet_NaN();
 }
+wearable::PlaceSearch & WearMap::GetSearch()
+{
+  if (!m_search)
+    m_search = std::make_unique<wearable::PlaceSearch>(m_framework.GetDataSource(), m_language);
+  return *m_search;
+}
+
 void WearMap::UpdateRegions()
 {
   std::vector<std::vector<m2::PointD>> rings;

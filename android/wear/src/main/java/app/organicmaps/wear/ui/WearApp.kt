@@ -2,8 +2,16 @@ package app.organicmaps.wear.ui
 
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Density
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import androidx.wear.compose.material3.AppScaffold
@@ -17,6 +25,27 @@ import app.organicmaps.wear.map.Appearance
 /** The app's screens: the map first, the place, its menu, the layers, the settings and the maps, as on watchOS. */
 @Composable
 internal fun WearApp(state: AppState) {
+    ScaledToWatch {
+        Screens(state)
+    }
+}
+
+/**
+ * The screens drawn in proportion to the watch: on a watch narrower than the 227 dp one everything is smaller by the
+ * same share, text included, as watchOS draws the 40 mm watch smaller than the 45 mm one. Material 3 for Wear OS
+ * keeps its sizes in dp, so that its buttons and text take much more of a small round screen.
+ */
+@Composable
+private fun ScaledToWatch(content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    val scale = (LocalConfiguration.current.screenWidthDp / REFERENCE_WIDTH_DP).coerceAtMost(1f)
+    CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) {
+        content()
+    }
+}
+
+@Composable
+private fun Screens(state: AppState) {
     MaterialTheme {
         AppScaffold {
             if (state.isAskingLocation) {
@@ -28,41 +57,13 @@ internal fun WearApp(state: AppState) {
                 return@AppScaffold
             }
             val navController = rememberSwipeDismissableNavController()
+            val context = LocalContext.current
+            val history = remember { SearchHistory(context) }
             SwipeDismissableNavHost(navController = navController, startDestination = Screen.MAP) {
-                composable(Screen.MAP) {
-                    MapScreen(
-                        state,
-                        onMenu = { navController.navigate(Screen.MENU) },
-                        onPlace = { navController.navigate(Screen.PLACE) },
-                        onMaps = { navController.navigate(Screen.MAPS) },
-                    )
-                }
-                composable(Screen.MAPS) { MapsScreen(state) { navController.navigate(Screen.download(null)) } }
-                composable(
-                    Screen.DOWNLOAD,
-                    arguments = listOf(navArgument(Screen.ID) { type = NavType.StringType }),
-                ) { entry ->
-                    val id = entry.arguments?.getString(Screen.ID)?.takeIf { it != Screen.ROOT }
-                    DownloadScreen(state, id) { navController.navigate(Screen.download(it)) }
-                }
-                composable(Screen.PLACE) { state.selection?.let { PlaceScreen(state, it) } }
-                composable(Screen.MENU) {
-                    MenuScreen(
-                        onLayers = { navController.navigate(Screen.LAYERS) },
-                        onSettings = { navController.navigate(Screen.SETTINGS) },
-                    )
-                }
-                composable(Screen.LAYERS) { LayersScreen(state) { navController.navigate(Screen.MAPS) } }
-                composable(Screen.SETTINGS) {
-                    SettingsScreen(
-                        state,
-                        onMaps = { navController.navigate(Screen.MAPS) },
-                        onAppearance = { navController.navigate(Screen.APPEARANCE) },
-                        onUnits = { navController.navigate(Screen.UNITS) },
-                    )
-                }
-                composable(Screen.APPEARANCE) { AppearanceScreen(state) { navController.popBackStack() } }
-                composable(Screen.UNITS) { UnitsScreen(state) { navController.popBackStack() } }
+                mapScreens(state, navController)
+                mapsScreens(state, navController)
+                searchScreens(state, history, navController)
+                settingsScreens(state, navController)
             }
             // A long tap on a region zoomed out opens the maps of its country.
             val country = state.openDownload
@@ -74,6 +75,71 @@ internal fun WearApp(state: AppState) {
             }
         }
     }
+}
+
+// The map, its place and its menu.
+private fun NavGraphBuilder.mapScreens(state: AppState, navController: NavHostController) {
+    composable(Screen.MAP) {
+        MapScreen(
+            state,
+            onMenu = { navController.navigate(Screen.MENU) },
+            onPlace = { navController.navigate(Screen.PLACE) },
+            onMaps = { navController.navigate(Screen.MAPS) },
+        )
+    }
+    composable(Screen.PLACE) { state.selection?.let { PlaceScreen(state, it) } }
+    composable(Screen.MENU) {
+        MenuScreen(
+            onLayers = { navController.navigate(Screen.LAYERS) },
+            onSearch = { navController.navigate(Screen.SEARCH) },
+            onSettings = { navController.navigate(Screen.SETTINGS) },
+        )
+    }
+    composable(Screen.LAYERS) { LayersScreen(state) { navController.navigate(Screen.MAPS) } }
+}
+
+// The maps on the watch and the catalog.
+private fun NavGraphBuilder.mapsScreens(state: AppState, navController: NavHostController) {
+    composable(Screen.MAPS) { MapsScreen(state) { navController.navigate(Screen.download(null)) } }
+    composable(Screen.DOWNLOAD, arguments = listOf(navArgument(Screen.ID) { type = NavType.StringType })) { entry ->
+        val id = entry.arguments?.getString(Screen.ID)?.takeIf { it != Screen.ROOT }
+        DownloadScreen(state, id) { navController.navigate(Screen.download(it)) }
+    }
+}
+
+// The search and what it finds: a found place is shown on the map.
+private fun NavGraphBuilder.searchScreens(state: AppState, history: SearchHistory, navController: NavHostController) {
+    composable(Screen.SEARCH) {
+        SearchScreen(state, history) { query, isCategory ->
+            navController.navigate(Screen.searchResults(query, isCategory))
+        }
+    }
+    val arguments =
+        listOf(
+            navArgument(Screen.QUERY) { type = NavType.StringType },
+            navArgument(Screen.CATEGORY) { type = NavType.BoolType },
+        )
+    composable(Screen.SEARCH_RESULTS, arguments = arguments) { entry ->
+        val query = entry.arguments?.getString(Screen.QUERY).orEmpty()
+        val isCategory = entry.arguments?.getBoolean(Screen.CATEGORY) ?: false
+        SearchResultsScreen(state, query, isCategory) { found ->
+            state.show(found)
+            navController.popBackStack(Screen.MAP, inclusive = false)
+        }
+    }
+}
+
+private fun NavGraphBuilder.settingsScreens(state: AppState, navController: NavHostController) {
+    composable(Screen.SETTINGS) {
+        SettingsScreen(
+            state,
+            onMaps = { navController.navigate(Screen.MAPS) },
+            onAppearance = { navController.navigate(Screen.APPEARANCE) },
+            onUnits = { navController.navigate(Screen.UNITS) },
+        )
+    }
+    composable(Screen.APPEARANCE) { AppearanceScreen(state) { navController.popBackStack() } }
+    composable(Screen.UNITS) { UnitsScreen(state) { navController.popBackStack() } }
 }
 
 @Composable
@@ -109,10 +175,17 @@ private fun UnitsScreen(state: AppState, onDone: () -> Unit) {
     }
 }
 
+// The large round watch (454 px at 320 dpi), drawn as Material 3 sizes it.
+private const val REFERENCE_WIDTH_DP = 227f
+
 private object Screen {
     const val MAP = "map"
     const val PLACE = "place"
     const val MAPS = "maps"
+    const val SEARCH = "search"
+    const val QUERY = "query"
+    const val CATEGORY = "category"
+    const val SEARCH_RESULTS = "search/{$QUERY}/{$CATEGORY}"
     const val ID = "id"
     const val ROOT = "-"
     const val DOWNLOAD = "download/{$ID}"
@@ -121,6 +194,9 @@ private object Screen {
     const val SETTINGS = "settings"
     const val APPEARANCE = "appearance"
     const val UNITS = "units"
+
+    /** What is found for a query; a category's is its name with a space. */
+    fun searchResults(query: String, isCategory: Boolean) = "search/${Uri.encode(query)}/$isCategory"
 
     /** The download screen of a group of the catalog, of the root for null. */
     fun download(id: String?) = "download/" + Uri.encode(id ?: ROOT)

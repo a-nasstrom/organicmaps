@@ -58,6 +58,33 @@ void WearPlatform::Initialize(std::string const & apkPath, std::string const & w
   InitTransliterationInstanceWithDefaultDirs();
 }
 
+JavaVM * GetJavaVM()
+{
+  return g_vm;
+}
+
+JNIEnv * GetAttachedEnv()
+{
+  JNIEnv * env = nullptr;
+  if (!g_vm)
+    return nullptr;
+  if (g_vm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) == JNI_OK)
+    return env;
+  // Detached when the thread ends: a thread that exits attached aborts the app.
+  thread_local struct Attachment
+  {
+    JNIEnv * m_env = nullptr;
+    ~Attachment()
+    {
+      if (m_env)
+        g_vm->DetachCurrentThread();
+    }
+  } attachment;
+  if (g_vm->AttachCurrentThread(&attachment.m_env, nullptr) != JNI_OK)
+    return nullptr;
+  return attachment.m_env;
+}
+
 bool SetJavaVM(JavaVM * vm, JNIEnv * env)
 {
   g_vm = vm;
@@ -142,9 +169,9 @@ std::unique_ptr<StringCollator> CreateStringCollator(std::string const &)
 // As the phone's Utils.getLocalizedFeatureType: from types_strings.xml, the type itself when there is no name.
 std::string GetLocalizedTypeName(std::string const & type)
 {
-  JNIEnv * env = nullptr;
-  // Called on the app's threads, which are Java threads.
-  if (!wear::g_vm || wear::g_vm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) != JNI_OK)
+  // Also from the search engine's threads, for the types of found places.
+  JNIEnv * env = wear::GetAttachedEnv();
+  if (!env)
     return type;
   jstring const jType = env->NewStringUTF(type.c_str());
   auto const jName =

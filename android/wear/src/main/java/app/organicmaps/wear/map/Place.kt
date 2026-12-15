@@ -78,6 +78,38 @@ internal data class PlaceInfo(
     }
 }
 
+/** A place the search found, as a row of the phone's results (wearable::FoundPlace). */
+internal data class FoundPlace(
+    val name: String,
+    /** Localized, as "Cafe". */
+    val type: String,
+    val address: String,
+    val lat: Double,
+    val lon: Double,
+    /** By its opening hours now; unknown hours are not closed. */
+    val isClosed: Boolean,
+    /** A map object with a page, not coordinates typed as the query. */
+    val isObject: Boolean,
+) {
+    companion object {
+        /** The layout of WearSearchJni.cpp. */
+        fun read(bytes: ByteArray): List<FoundPlace> {
+            val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+            return List(buffer.int) {
+                FoundPlace(
+                    name = buffer.string(),
+                    type = buffer.string(),
+                    address = buffer.string(),
+                    lat = buffer.double,
+                    lon = buffer.double,
+                    isClosed = buffer.get().toInt() != 0,
+                    isObject = buffer.get().toInt() != 0,
+                )
+            }
+        }
+    }
+}
+
 /** A map of the catalog not on the watch, by its file name, with its localized name and size. */
 internal data class MissingMap(val id: String, val name: String, val sizeBytes: Long) {
     companion object {

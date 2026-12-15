@@ -88,6 +88,20 @@ class PlaceTest {
     }
 
     @Test
+    fun foundPlacesReadTheCoreLayout() {
+        fun double(value: Double) = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putDouble(value).array()
+        val bytes =
+            Bytes().int(1).str("Papanico").str("Restaurant").str("Avinguda del Princep Benlloch, 4").array() +
+                double(42.507) + double(1.5212) + Bytes().byte(1).byte(1).array()
+        assertEquals(
+            listOf(
+                FoundPlace("Papanico", "Restaurant", "Avinguda del Princep Benlloch, 4", 42.507, 1.5212, true, true),
+            ),
+            FoundPlace.read(bytes),
+        )
+    }
+
+    @Test
     fun weekRowsWithShifts() {
         // Monday to Friday with a break, Saturday closed, Sunday all day.
         val rows = OpeningHours.readWeek(intArrayOf(2, 6, 0, 2, 540, 780, 840, 1080, 7, 7, 0, 0, 1, 1, 1, 0))

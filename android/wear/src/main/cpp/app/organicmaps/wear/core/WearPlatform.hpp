@@ -27,4 +27,7 @@ private:
 
 // Also finds WearStrings, which names the map's types in the app's language from its resources.
 bool SetJavaVM(JavaVM * vm, JNIEnv * env);
+JavaVM * GetJavaVM();
+// The thread's JNI environment; a native thread, as the search engine's, is attached until it ends.
+JNIEnv * GetAttachedEnv();
 }  // namespace wear
