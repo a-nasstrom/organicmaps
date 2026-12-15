@@ -2,6 +2,8 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Button text (should be short) -->
+    <string name="cancel">Hætta við</string>
     <!-- Button which deletes downloaded country -->
     <string name="delete">Eyða</string>
     <string name="download_maps">Sækja landakort</string>
@@ -70,6 +72,7 @@
 
     <!-- SECTION: Other translations -->
     <string name="prefs_group_network">Netkerfi</string>
+    <string name="prefs_group_route">Leiðsögn</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
     <string name="pref_zoom_title">Hnapparnir „+“ og „-“ á kortinu</string>
     <!-- Generic «Auto» string -->
@@ -87,6 +90,8 @@
     <string name="downloader_download_map">Sækja kort</string>
     <!-- Item in context menu. -->
     <string name="downloader_delete_map">Eyða landakorti</string>
+    <!-- Text for routing error dialog -->
+    <string name="routing_requires_all_map">Til þess að geta útbúið leiðina, þá þarf að sækja og uppfæra öll landakortin frá staðsetningunni þinni og að ákvörðunarstað.</string>
     <string name="save">Vista</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Organic Maps útgáfa: %s</string>
@@ -101,11 +106,19 @@
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">Mistókst</string>
 
+    <!-- SECTION: Routing dialogs strings -->
+    <string name="dialog_routing_unable_locate_route">Tókst ekki að staðsetja leið</string>
+    <string name="dialog_routing_start_not_determined">Leið var ekki útbúin. Tókst ekki að staðsetja upphafsstaðinn.</string>
+    <string name="dialog_routing_end_not_determined">Leið var ekki útbúin. Tókst ekki að staðsetja ákvörðunarstaðinn.</string>
+    <string name="dialog_routing_system_error">Kerfisvilla</string>
+
     <!-- SECTION: Strings for downloading map from search -->
     <string name="categories">Flokkar</string>
     <string name="history">Breytingaferill</string>
     <string name="search_not_found">Úbbs, engar niðurstöður fundust.</string>
     <string name="p2p_your_location">Staðsetning þín</string>
+    <string name="p2p_from_here">Leið frá</string>
+    <string name="p2p_to_here">Leið til</string>
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">Allan sólarhringinn (24 klst)</string>
     <string name="editor_time_open">Opið</string>
@@ -119,6 +132,7 @@
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Rekstraraðili: %s</string>
     <string name="downloader_no_downloaded_maps_title">Þú hefur ekki sótt nein kort</string>
+    <string name="current_location_unknown_error_title">Fyrirliggjandi staðsetning er óþekkt.</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">klst</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -126,6 +140,11 @@
     <string name="mobile_data">Farsímagögn</string>
     <string name="big_font">Auka stærð á skýringum</string>
     <string name="transliteration_title">Umrita yfir í latneskt stafróf</string>
+    <string name="placepage_remove_stop">Fjarlægja stopp</string>
+    <!-- Keep it short: route planner button below the destination, PlacePage button, search field hint and full-screen map point picker title shown while choosing another destination. The picked place becomes the new destination, the previous one becomes a stop. -->
+    <string name="route_add_destination">Bæta við áfangastað</string>
+    <!-- Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. -->
+    <string name="placepage_add_stop">Bæta við stoppi</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_hiking">Gönguleiðir</string>
     <!-- Cycling routes layer name in the Styles and Layers dialog -->
@@ -133,10 +152,23 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Neðanjarðarlest</string>
     <string name="layers_title">Stílar landakorta og þekjur</string>
+    <string name="driving_options_title">Valkostir leiðagerðar</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_tolls">Forðast gjaldskyldu</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_unpaved">Forðast vegi með óbundnu slitlagi</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_ferry">Forðast ferjur</string>
+    <!-- Walking routing option to avoid paths mapped as difficult, expert, or hard to see. -->
+    <string name="avoid_difficult_trails">Forðast erfiða göngustíga</string>
+    <!-- Routing option to avoid stairs on walking and cycling routes -->
+    <string name="avoid_steps">Forðast stiga</string>
+    <string name="avoid_motorways">Forðast hraðbrautir</string>
     <!-- E.g. "WiFi:Yes" -->
     <string name="yes_available">Já</string>
     <!-- E.g. "WiFi:No" -->
     <string name="no_available">Nei</string>
+    <string name="ok">Í lagi</string>
     <!-- Place Page opening hours text -->
     <string name="closed_now">Lokað núna</string>
     <string name="opens_tomorrow_at">Opnar á morgun kl. %s</string>
@@ -146,6 +178,10 @@
     <string name="general_settings">Almennar stillingar</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="elevation_profile_ascent">Hækkun</string>
+    <string name="elevation_profile_descent">Lækkun</string>
+    <string name="elevation_profile_min_elevation">Lágm.hæð</string>
+    <string name="elevation_profile_max_elevation">Hám.hæð</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">Utandyra</string>
     <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
@@ -174,12 +210,52 @@
     <string name="watch_on_watch">Á úrinu</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">Landslag</string>
+    <!-- Apple Watch app, routing options for walking and cycling: a soft preference for flatter ways, taken even when a little longer; climbs are not avoided. -->
+    <string name="watch_prefer_flat">Kjósa sléttari leiðir</string>
+    <!-- Apple Watch app, routing options for walking and cycling: a soft preference for paved ways, taken even when a little longer; unpaved ways are not avoided. -->
+    <string name="watch_prefer_paved">Kjósa malbikaðar leiðir</string>
+    <!-- Apple Watch app: shown while a route is being planned on the watch. -->
+    <string name="watch_route_calculating">Skipuleggur leið…</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
     <string name="watch_compass">Áttaviti</string>
     <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
     <string name="watch_compass_hint">Slökkt: örin snýst aðeins á hreyfingu, sparar rafhlöðu</string>
+    <!-- Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. -->
+    <string name="watch_to_start">Að upphafi</string>
+    <!-- Apple Watch app: the title of the screen listing the maps a route needs that are not on the watch. -->
+    <string name="watch_maps_needed">Kort vantar</string>
+    <!-- Apple Watch app: under the list of maps a route needs: the route is built by itself once they are downloaded to the watch. -->
+    <string name="watch_route_after_download">Leiðin verður búin til þegar þau eru komin á úrið.</string>
+    <!-- Apple Watch app: in the route overview, above the maps a track or a trail crosses that are not on the watch. -->
+    <string name="watch_maps_missing_along">Engin kort á úrinu fyrir hluta leiðarinnar</string>
     <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
     <string name="watch_location_access_title">Staðsetning þín</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
     <string name="watch_location_access_text">Fyrir staðinn þinn á kortinu, leiðir þaðan og leiðsögn; hún helst á úrinu. Næst spyr úrið: leyfðu hana á meðan forritið er notað.</string>
+    <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. -->
+    <string name="watch_arrival_after_sunset">Koma eftir sólarlag</string>
+    <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after dark, after the end of civil dusk. Followed by the sunset time. -->
+    <string name="watch_arrival_after_dark">Koma í myrkri</string>
+    <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
+    <string name="watch_sunset">sólarlag</string>
+    <!-- Apple Watch app: the title of the shares of the kinds of ways (roads, streets, tracks, paths) of a planned route. -->
+    <string name="watch_road_types">Tegundir vega</string>
+    <!-- Apple Watch app: a surface of a planned route: smooth paved (asphalt, concrete, paving stones). -->
+    <string name="watch_surface_paved_good">Malbik</string>
+    <!-- Apple Watch app: a surface of a planned route: paved but bumpy or broken (cobblestones, worn asphalt). -->
+    <string name="watch_surface_paved_bad">Ójafnt malbik</string>
+    <!-- Apple Watch app: a surface of a planned route: unpaved but good (gravel, compacted ground). -->
+    <string name="watch_surface_unpaved_good">Möl og mold</string>
+    <!-- Apple Watch app: a surface of a planned route: rough unpaved (mud, roots, rocks, grass). -->
+    <string name="watch_surface_unpaved_bad">Ójafnt land</string>
+    <!-- Apple Watch app: in the kinds of ways of a planned route, the rest: ferries and the connections to the roads. -->
+    <string name="watch_way_other">Annað</string>
+    <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. -->
+    <string name="watch_stop_earlier">Fyrr</string>
+    <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place later in the order of the points. -->
+    <string name="watch_stop_later">Síðar</string>
+    <!-- Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field -->
+    <string name="choose_destination">Áfangastaður</string>
+    <!-- Accessibility label for the button that reverses the complete planned route, including intermediate stops. -->
+    <string name="reverse_route">Snúa leið við</string>
 </resources>

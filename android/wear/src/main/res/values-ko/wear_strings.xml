@@ -2,6 +2,8 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Button text (should be short) -->
+    <string name="cancel">취소하기</string>
     <!-- Button which deletes downloaded country -->
     <string name="delete">삭제하기</string>
     <string name="download_maps">지도 다운로드받기</string>
@@ -70,6 +72,7 @@
 
     <!-- SECTION: Other translations -->
     <string name="prefs_group_network">네트워크</string>
+    <string name="prefs_group_route">내비게이션</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
     <string name="pref_zoom_title">지도에서 + 및 - 버튼</string>
     <!-- Generic «Auto» string -->
@@ -87,6 +90,8 @@
     <string name="downloader_download_map">지도 다운로드</string>
     <!-- Item in context menu. -->
     <string name="downloader_delete_map">지도 삭제</string>
+    <!-- Text for routing error dialog -->
+    <string name="routing_requires_all_map">경로를 만드는 것은 사용자의 위치에서의 모든 지도를 다운로드되고 업데이트된 대상으로 필요합니다.</string>
     <string name="save">저장</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Organic Maps 버전: %s</string>
@@ -101,11 +106,19 @@
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">실패함</string>
 
+    <!-- SECTION: Routing dialogs strings -->
+    <string name="dialog_routing_unable_locate_route">경로를 찾을 수 없습니다</string>
+    <string name="dialog_routing_start_not_determined">경로가 설정되지 않았습니다. 출발지를 찾을 수 없습니다.</string>
+    <string name="dialog_routing_end_not_determined">경로가 설정되지 않았습니다. 목적지를 찾을 수 없습니다.</string>
+    <string name="dialog_routing_system_error">시스템 오류</string>
+
     <!-- SECTION: Strings for downloading map from search -->
     <string name="categories">범주</string>
     <string name="history">내역</string>
     <string name="search_not_found">죄송합니다. 아무것도 찾지 못했습니다.</string>
     <string name="p2p_your_location">위치</string>
+    <string name="p2p_from_here">출발지</string>
+    <string name="p2p_to_here">목적지</string>
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">종일 영업(24시간)</string>
     <string name="editor_time_open">개점</string>
@@ -119,6 +132,7 @@
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">연산자: %s</string>
     <string name="downloader_no_downloaded_maps_title">지도를 다운로드하지 않았습니다</string>
+    <string name="current_location_unknown_error_title">현재 위치를 알 수 없습니다.</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">h</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -126,6 +140,11 @@
     <string name="mobile_data">모바일 인터넷</string>
     <string name="big_font">지도에서 글꼴 크기 늘리기</string>
     <string name="transliteration_title">라틴어로 음역</string>
+    <string name="placepage_remove_stop">정류장 제거</string>
+    <!-- Keep it short: route planner button below the destination, PlacePage button, search field hint and full-screen map point picker title shown while choosing another destination. The picked place becomes the new destination, the previous one becomes a stop. -->
+    <string name="route_add_destination">목적지 추가</string>
+    <!-- Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. -->
+    <string name="placepage_add_stop">경유지 추가</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_hiking">하이킹</string>
     <!-- Cycling routes layer name in the Styles and Layers dialog -->
@@ -133,10 +152,23 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">지하철</string>
     <string name="layers_title">맵 스타일 및 레이어</string>
+    <string name="driving_options_title">운전 옵션</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_tolls">유료 도로 피하기</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_unpaved">비포장 도로 피하기</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_ferry">여객선 횡단길 피하기</string>
+    <!-- Walking routing option to avoid paths mapped as difficult, expert, or hard to see. -->
+    <string name="avoid_difficult_trails">어려운 등산로 피하기</string>
+    <!-- Routing option to avoid stairs on walking and cycling routes -->
+    <string name="avoid_steps">계단 피하기</string>
+    <string name="avoid_motorways">고속도로 피하기</string>
     <!-- E.g. "WiFi:Yes" -->
     <string name="yes_available">네</string>
     <!-- E.g. "WiFi:No" -->
     <string name="no_available">아니오</string>
+    <string name="ok">확인</string>
     <!-- Place Page opening hours text -->
     <string name="closed_now">지금 닫힘</string>
     <string name="opens_tomorrow_at">내일 %s에 오픈</string>
@@ -146,6 +178,10 @@
     <string name="general_settings">일반 설정</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="elevation_profile_ascent">올라가기</string>
+    <string name="elevation_profile_descent">내려가기</string>
+    <string name="elevation_profile_min_elevation">최소 높이</string>
+    <string name="elevation_profile_max_elevation">최대 높이</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">아웃도어</string>
     <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
@@ -174,12 +210,52 @@
     <string name="watch_on_watch">Watch에 저장됨</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">지형</string>
+    <!-- Apple Watch app, routing options for walking and cycling: a soft preference for flatter ways, taken even when a little longer; climbs are not avoided. -->
+    <string name="watch_prefer_flat">평탄한 길 선호</string>
+    <!-- Apple Watch app, routing options for walking and cycling: a soft preference for paved ways, taken even when a little longer; unpaved ways are not avoided. -->
+    <string name="watch_prefer_paved">포장도로 선호</string>
+    <!-- Apple Watch app: shown while a route is being planned on the watch. -->
+    <string name="watch_route_calculating">경로 계획 중…</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
     <string name="watch_compass">나침반</string>
     <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
     <string name="watch_compass_hint">끔: 이동 중에만 화살표가 회전, 배터리 절약</string>
+    <!-- Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. -->
+    <string name="watch_to_start">출발점까지</string>
+    <!-- Apple Watch app: the title of the screen listing the maps a route needs that are not on the watch. -->
+    <string name="watch_maps_needed">필요한 지도</string>
+    <!-- Apple Watch app: under the list of maps a route needs: the route is built by itself once they are downloaded to the watch. -->
+    <string name="watch_route_after_download">워치에 받으면 경로가 만들어집니다.</string>
+    <!-- Apple Watch app: in the route overview, above the maps a track or a trail crosses that are not on the watch. -->
+    <string name="watch_maps_missing_along">경로 일부의 지도가 워치에 없습니다</string>
     <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
     <string name="watch_location_access_title">내 위치</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
     <string name="watch_location_access_text">지도 위 내 위치, 그곳에서의 경로와 내비게이션에 사용되며 워치에만 남습니다. 다음에 워치가 묻습니다: 앱을 사용하는 동안 허용하세요.</string>
+    <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. -->
+    <string name="watch_arrival_after_sunset">일몰 후 도착</string>
+    <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after dark, after the end of civil dusk. Followed by the sunset time. -->
+    <string name="watch_arrival_after_dark">어두워진 후 도착</string>
+    <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
+    <string name="watch_sunset">일몰</string>
+    <!-- Apple Watch app: the title of the shares of the kinds of ways (roads, streets, tracks, paths) of a planned route. -->
+    <string name="watch_road_types">길 종류</string>
+    <!-- Apple Watch app: a surface of a planned route: smooth paved (asphalt, concrete, paving stones). -->
+    <string name="watch_surface_paved_good">포장</string>
+    <!-- Apple Watch app: a surface of a planned route: paved but bumpy or broken (cobblestones, worn asphalt). -->
+    <string name="watch_surface_paved_bad">울퉁불퉁한 포장</string>
+    <!-- Apple Watch app: a surface of a planned route: unpaved but good (gravel, compacted ground). -->
+    <string name="watch_surface_unpaved_good">자갈과 흙</string>
+    <!-- Apple Watch app: a surface of a planned route: rough unpaved (mud, roots, rocks, grass). -->
+    <string name="watch_surface_unpaved_bad">험한 길</string>
+    <!-- Apple Watch app: in the kinds of ways of a planned route, the rest: ferries and the connections to the roads. -->
+    <string name="watch_way_other">기타</string>
+    <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. -->
+    <string name="watch_stop_earlier">앞으로</string>
+    <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place later in the order of the points. -->
+    <string name="watch_stop_later">뒤로</string>
+    <!-- Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field -->
+    <string name="choose_destination">목적지</string>
+    <!-- Accessibility label for the button that reverses the complete planned route, including intermediate stops. -->
+    <string name="reverse_route">경로를 반대로 설정</string>
 </resources>

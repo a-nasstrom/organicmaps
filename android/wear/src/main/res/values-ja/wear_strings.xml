@@ -2,6 +2,8 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Button text (should be short) -->
+    <string name="cancel">キャンセル</string>
     <!-- Button which deletes downloaded country -->
     <string name="delete">削除</string>
     <string name="download_maps">マップをダウンロード</string>
@@ -70,6 +72,7 @@
 
     <!-- SECTION: Other translations -->
     <string name="prefs_group_network">ネットワーク</string>
+    <string name="prefs_group_route">ナビゲーション</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
     <string name="pref_zoom_title">地図上の「+」と「-」ボタン</string>
     <!-- Generic «Auto» string -->
@@ -87,6 +90,8 @@
     <string name="downloader_download_map">地図をダウンロード</string>
     <!-- Item in context menu. -->
     <string name="downloader_delete_map">地図を削除</string>
+    <!-- Text for routing error dialog -->
+    <string name="routing_requires_all_map">ルートの作成には現在位置から目的地までのすべての地図をダウンロードし、最新のものにする必要があります。</string>
     <string name="save">保存</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Organic Mapsバージョン: %s</string>
@@ -101,11 +106,19 @@
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">失敗</string>
 
+    <!-- SECTION: Routing dialogs strings -->
+    <string name="dialog_routing_unable_locate_route">ルートの位置を確認できません</string>
+    <string name="dialog_routing_start_not_determined">案内ルートを作成できません。出発地が確認できませんでした。</string>
+    <string name="dialog_routing_end_not_determined">案内ルートを作成できません。目的地を確認できませんでした。</string>
+    <string name="dialog_routing_system_error">システムエラー</string>
+
     <!-- SECTION: Strings for downloading map from search -->
     <string name="categories">カテゴリー</string>
     <string name="history">履歴</string>
     <string name="search_not_found">該当するものは見つかりませんでした。</string>
     <string name="p2p_your_location">現在位置</string>
+    <string name="p2p_from_here">出発地</string>
+    <string name="p2p_to_here">目的地</string>
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">終日 (24時間)</string>
     <string name="editor_time_open">営業中</string>
@@ -119,6 +132,7 @@
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">運営者: %s</string>
     <string name="downloader_no_downloaded_maps_title">マップをダウンロードしていません</string>
+    <string name="current_location_unknown_error_title">現在地は不明です。</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">時間</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -126,6 +140,11 @@
     <string name="mobile_data">モバイル通信</string>
     <string name="big_font">地図上のフォントサイズを大きくする</string>
     <string name="transliteration_title">ラテン文字への翻字</string>
+    <string name="placepage_remove_stop">停留所を削除</string>
+    <!-- Keep it short: route planner button below the destination, PlacePage button, search field hint and full-screen map point picker title shown while choosing another destination. The picked place becomes the new destination, the previous one becomes a stop. -->
+    <string name="route_add_destination">目的地を追加</string>
+    <!-- Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. -->
+    <string name="placepage_add_stop">経由地を追加</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_hiking">ハイキング</string>
     <!-- Cycling routes layer name in the Styles and Layers dialog -->
@@ -133,10 +152,23 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">地下鉄</string>
     <string name="layers_title">マップのスタイルとレイヤー</string>
+    <string name="driving_options_title">経路オプション</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_tolls">有料道路を避ける</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_unpaved">未舗装道路を使わない</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_ferry">フェリーを利用しない</string>
+    <!-- Walking routing option to avoid paths mapped as difficult, expert, or hard to see. -->
+    <string name="avoid_difficult_trails">難易度の高い登山道を避ける</string>
+    <!-- Routing option to avoid stairs on walking and cycling routes -->
+    <string name="avoid_steps">階段を利用しない</string>
+    <string name="avoid_motorways">高速道路を避ける</string>
     <!-- E.g. "WiFi:Yes" -->
     <string name="yes_available">はい</string>
     <!-- E.g. "WiFi:No" -->
     <string name="no_available">いいえ</string>
+    <string name="ok">OK</string>
     <!-- Place Page opening hours text -->
     <string name="closed_now">営業時間外</string>
     <string name="opens_tomorrow_at">明日の %s から営業</string>
@@ -146,6 +178,10 @@
     <string name="general_settings">一般設定</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="elevation_profile_ascent">上昇</string>
+    <string name="elevation_profile_descent">下降</string>
+    <string name="elevation_profile_min_elevation">最小標高</string>
+    <string name="elevation_profile_max_elevation">最大標高</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">ハイキング</string>
     <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
@@ -174,12 +210,52 @@
     <string name="watch_on_watch">Apple Watch上</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">地形</string>
+    <!-- Apple Watch app, routing options for walking and cycling: a soft preference for flatter ways, taken even when a little longer; climbs are not avoided. -->
+    <string name="watch_prefer_flat">平坦な道を優先</string>
+    <!-- Apple Watch app, routing options for walking and cycling: a soft preference for paved ways, taken even when a little longer; unpaved ways are not avoided. -->
+    <string name="watch_prefer_paved">舗装路を優先</string>
+    <!-- Apple Watch app: shown while a route is being planned on the watch. -->
+    <string name="watch_route_calculating">ルートを検索中…</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
     <string name="watch_compass">コンパス</string>
     <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
     <string name="watch_compass_hint">オフ：矢印は移動中のみ回転し、バッテリーを節約</string>
+    <!-- Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. -->
+    <string name="watch_to_start">スタートまで</string>
+    <!-- Apple Watch app: the title of the screen listing the maps a route needs that are not on the watch. -->
+    <string name="watch_maps_needed">必要なマップ</string>
+    <!-- Apple Watch app: under the list of maps a route needs: the route is built by itself once they are downloaded to the watch. -->
+    <string name="watch_route_after_download">ウォッチに入るとルートが作成されます。</string>
+    <!-- Apple Watch app: in the route overview, above the maps a track or a trail crosses that are not on the watch. -->
+    <string name="watch_maps_missing_along">一部の区間のマップがウォッチにありません</string>
     <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
     <string name="watch_location_access_title">現在地</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
     <string name="watch_location_access_text">地図上の現在地、そこからのルート、ナビに使います。データはウォッチ内にとどまります。次にウォッチが確認します：Appの使用中は許可してください。</string>
+    <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. -->
+    <string name="watch_arrival_after_sunset">到着は日没後</string>
+    <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after dark, after the end of civil dusk. Followed by the sunset time. -->
+    <string name="watch_arrival_after_dark">到着は暗くなってから</string>
+    <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
+    <string name="watch_sunset">日没</string>
+    <!-- Apple Watch app: the title of the shares of the kinds of ways (roads, streets, tracks, paths) of a planned route. -->
+    <string name="watch_road_types">道の種類</string>
+    <!-- Apple Watch app: a surface of a planned route: smooth paved (asphalt, concrete, paving stones). -->
+    <string name="watch_surface_paved_good">舗装</string>
+    <!-- Apple Watch app: a surface of a planned route: paved but bumpy or broken (cobblestones, worn asphalt). -->
+    <string name="watch_surface_paved_bad">荒れた舗装</string>
+    <!-- Apple Watch app: a surface of a planned route: unpaved but good (gravel, compacted ground). -->
+    <string name="watch_surface_unpaved_good">砂利・土</string>
+    <!-- Apple Watch app: a surface of a planned route: rough unpaved (mud, roots, rocks, grass). -->
+    <string name="watch_surface_unpaved_bad">悪路</string>
+    <!-- Apple Watch app: in the kinds of ways of a planned route, the rest: ferries and the connections to the roads. -->
+    <string name="watch_way_other">その他</string>
+    <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. -->
+    <string name="watch_stop_earlier">前へ</string>
+    <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place later in the order of the points. -->
+    <string name="watch_stop_later">後ろへ</string>
+    <!-- Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field -->
+    <string name="choose_destination">目的地</string>
+    <!-- Accessibility label for the button that reverses the complete planned route, including intermediate stops. -->
+    <string name="reverse_route">ルートを逆にする</string>
 </resources>

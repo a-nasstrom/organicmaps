@@ -2,6 +2,8 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Button text (should be short) -->
+    <string name="cancel">Скасаваць</string>
     <!-- Button which deletes downloaded country -->
     <string name="delete">Выдаліць</string>
     <string name="download_maps">Спампаваць мапы</string>
@@ -70,6 +72,7 @@
 
     <!-- SECTION: Other translations -->
     <string name="prefs_group_network">Сетка</string>
+    <string name="prefs_group_route">Навігацыя</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
     <string name="pref_zoom_title">Кнопкі «+» і «-» на мапе</string>
     <!-- Generic «Auto» string -->
@@ -87,6 +90,8 @@
     <string name="downloader_download_map">Спампаваць мапу</string>
     <!-- Item in context menu. -->
     <string name="downloader_delete_map">Выдаліць мапу</string>
+    <!-- Text for routing error dialog -->
+    <string name="routing_requires_all_map">Каб пракласці маршрут, трэба спампаваць і абнавіць усе мапы на шляху руху.</string>
     <string name="save">Захаваць</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Версія Organic Maps: %s</string>
@@ -101,11 +106,19 @@
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">Не ўдалося</string>
 
+    <!-- SECTION: Routing dialogs strings -->
+    <string name="dialog_routing_unable_locate_route">Не ўдалося знайсці маршрут</string>
+    <string name="dialog_routing_start_not_determined">Маршрут не пракладзены. Не знойдзены пункт адпраўлення.</string>
+    <string name="dialog_routing_end_not_determined">Маршрут не пракладзены. Не знойдзены пункт прызначэння.</string>
+    <string name="dialog_routing_system_error">Памылка сістэмы</string>
+
     <!-- SECTION: Strings for downloading map from search -->
     <string name="categories">Катэгорыі</string>
     <string name="history">Гісторыя</string>
     <string name="search_not_found">Нічога не знойдзена.</string>
     <string name="p2p_your_location">Ваша месцазнаходжанне</string>
+    <string name="p2p_from_here">Адсюль</string>
+    <string name="p2p_to_here">Дасюль</string>
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">Цэлы дзень (24 гадзіны)</string>
     <string name="editor_time_open">Адчынена</string>
@@ -119,6 +132,7 @@
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Аператар: %s</string>
     <string name="downloader_no_downloaded_maps_title">Вы не спампавалі ніводнай мапы</string>
+    <string name="current_location_unknown_error_title">Месцазнаходжанне невядома.</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">г</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -126,6 +140,11 @@
     <string name="mobile_data">Мабільны інтэрнэт</string>
     <string name="big_font">Павялічыць шрыфт мапы</string>
     <string name="transliteration_title">Транслітарацыя лацінкай</string>
+    <string name="placepage_remove_stop">Выдаліць прыпынак</string>
+    <!-- Keep it short: route planner button below the destination, PlacePage button, search field hint and full-screen map point picker title shown while choosing another destination. The picked place becomes the new destination, the previous one becomes a stop. -->
+    <string name="route_add_destination">Дадаць пункт прызначэння</string>
+    <!-- Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. -->
+    <string name="placepage_add_stop">Дадаць прыпынак</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_hiking">Пешыя маршруты</string>
     <!-- Cycling routes layer name in the Styles and Layers dialog -->
@@ -133,10 +152,23 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Метро</string>
     <string name="layers_title">Стылі і слаі мапы</string>
+    <string name="driving_options_title">Налады пракладвання маршрутаў</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_tolls">Пазбягаць платных дарог</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_unpaved">Пазбягаць грунтавых дарог</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_ferry">Пазбягаць паромаў</string>
+    <!-- Walking routing option to avoid paths mapped as difficult, expert, or hard to see. -->
+    <string name="avoid_difficult_trails">Пазбягаць складаных сцежак</string>
+    <!-- Routing option to avoid stairs on walking and cycling routes -->
+    <string name="avoid_steps">Пазбягаць лесвіц</string>
+    <string name="avoid_motorways">Пазбягаць аўтамагістраляў</string>
     <!-- E.g. "WiFi:Yes" -->
     <string name="yes_available">Ёсць</string>
     <!-- E.g. "WiFi:No" -->
     <string name="no_available">Няма</string>
+    <string name="ok">Ок</string>
     <!-- Place Page opening hours text -->
     <string name="closed_now">Зараз закрыта</string>
     <string name="opens_tomorrow_at">Адкрыецца заўтра ў %s</string>
@@ -146,6 +178,10 @@
     <string name="general_settings">Агульныя налады</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="elevation_profile_ascent">Пад\'ём</string>
+    <string name="elevation_profile_descent">Спуск</string>
+    <string name="elevation_profile_min_elevation">Мін. вышыня</string>
+    <string name="elevation_profile_max_elevation">Макс. вышыня</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">Актыўны адпачынак</string>
     <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
@@ -174,12 +210,52 @@
     <string name="watch_on_watch">На гадзінніку</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">Рэльеф</string>
+    <!-- Apple Watch app, routing options for walking and cycling: a soft preference for flatter ways, taken even when a little longer; climbs are not avoided. -->
+    <string name="watch_prefer_flat">Аддаваць перавагу роўным</string>
+    <!-- Apple Watch app, routing options for walking and cycling: a soft preference for paved ways, taken even when a little longer; unpaved ways are not avoided. -->
+    <string name="watch_prefer_paved">Аддаваць перавагу асфальту</string>
+    <!-- Apple Watch app: shown while a route is being planned on the watch. -->
+    <string name="watch_route_calculating">Пракладанне маршруту…</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
     <string name="watch_compass">Компас</string>
     <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
     <string name="watch_compass_hint">Выкл.: стрэлка паварочваецца толькі пры руху, эканомія батарэі</string>
+    <!-- Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. -->
+    <string name="watch_to_start">Да старту</string>
+    <!-- Apple Watch app: the title of the screen listing the maps a route needs that are not on the watch. -->
+    <string name="watch_maps_needed">Патрэбныя мапы</string>
+    <!-- Apple Watch app: under the list of maps a route needs: the route is built by itself once they are downloaded to the watch. -->
+    <string name="watch_route_after_download">Маршрут пабудуецца, калі яны будуць на гадзінніку.</string>
+    <!-- Apple Watch app: in the route overview, above the maps a track or a trail crosses that are not on the watch. -->
+    <string name="watch_maps_missing_along">На гадзінніку няма мап для часткі шляху</string>
     <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
     <string name="watch_location_access_title">Ваша месцазнаходжанне</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
     <string name="watch_location_access_text">Для вашай кропкі на мапе, маршрутаў ад яе і навігацыі; яно застаецца на гадзінніку. Далей спытае гадзіннік: дазвольце падчас карыстання праграмай.</string>
+    <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. -->
+    <string name="watch_arrival_after_sunset">Прыбыццё пасля заходу</string>
+    <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after dark, after the end of civil dusk. Followed by the sunset time. -->
+    <string name="watch_arrival_after_dark">Прыбыццё ў цемры</string>
+    <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
+    <string name="watch_sunset">заход сонца</string>
+    <!-- Apple Watch app: the title of the shares of the kinds of ways (roads, streets, tracks, paths) of a planned route. -->
+    <string name="watch_road_types">Тыпы дарог</string>
+    <!-- Apple Watch app: a surface of a planned route: smooth paved (asphalt, concrete, paving stones). -->
+    <string name="watch_surface_paved_good">Асфальт</string>
+    <!-- Apple Watch app: a surface of a planned route: paved but bumpy or broken (cobblestones, worn asphalt). -->
+    <string name="watch_surface_paved_bad">Разбіты асфальт</string>
+    <!-- Apple Watch app: a surface of a planned route: unpaved but good (gravel, compacted ground). -->
+    <string name="watch_surface_unpaved_good">Грунт і жвір</string>
+    <!-- Apple Watch app: a surface of a planned route: rough unpaved (mud, roots, rocks, grass). -->
+    <string name="watch_surface_unpaved_bad">Бездараж</string>
+    <!-- Apple Watch app: in the kinds of ways of a planned route, the rest: ferries and the connections to the roads. -->
+    <string name="watch_way_other">Іншае</string>
+    <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. -->
+    <string name="watch_stop_earlier">Раней</string>
+    <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place later in the order of the points. -->
+    <string name="watch_stop_later">Пазней</string>
+    <!-- Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field -->
+    <string name="choose_destination">Куды</string>
+    <!-- Accessibility label for the button that reverses the complete planned route, including intermediate stops. -->
+    <string name="reverse_route">Развярнуць маршрут</string>
 </resources>

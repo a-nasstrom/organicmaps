@@ -2,6 +2,8 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Button text (should be short) -->
+    <string name="cancel">Cancelar</string>
     <!-- Button which deletes downloaded country -->
     <string name="delete">Eliminar</string>
     <string name="download_maps">Descarregar mapas</string>
@@ -70,6 +72,7 @@
 
     <!-- SECTION: Other translations -->
     <string name="prefs_group_network">Rede</string>
+    <string name="prefs_group_route">Navegação</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
     <string name="pref_zoom_title">Botões «+» e «-» no mapa</string>
     <!-- Generic «Auto» string -->
@@ -87,6 +90,8 @@
     <string name="downloader_download_map">Descarregar mapa</string>
     <!-- Item in context menu. -->
     <string name="downloader_delete_map">Eliminar mapa</string>
+    <!-- Text for routing error dialog -->
+    <string name="routing_requires_all_map">É necessário descarregar e atualizar todos os mapas entre a sua localização e o destino para criar um trajeto.</string>
     <string name="save">Guardar</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Versão do Organic Maps: %s</string>
@@ -101,11 +106,19 @@
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">Falhou</string>
 
+    <!-- SECTION: Routing dialogs strings -->
+    <string name="dialog_routing_unable_locate_route">Não foi possível encontrar uma rota</string>
+    <string name="dialog_routing_start_not_determined">A rota não foi criada, porque não foi possível localizar o ponto de partida.</string>
+    <string name="dialog_routing_end_not_determined">A rota não foi criada, porque não foi possível localizar o ponto de chegada.</string>
+    <string name="dialog_routing_system_error">Erro de sistema</string>
+
     <!-- SECTION: Strings for downloading map from search -->
     <string name="categories">Categorias</string>
     <string name="history">Histórico</string>
     <string name="search_not_found">Lamento, mas não foram encontrados resultados.</string>
     <string name="p2p_your_location">Localização atual</string>
+    <string name="p2p_from_here">De</string>
+    <string name="p2p_to_here">Itinerário para</string>
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">Todo o dia (24 horas)</string>
     <string name="editor_time_open">Aberto</string>
@@ -119,6 +132,7 @@
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Operador: %s</string>
     <string name="downloader_no_downloaded_maps_title">Não descarregou quaisquer mapas</string>
+    <string name="current_location_unknown_error_title">A localização atual é desconhecida.</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">h</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -126,6 +140,11 @@
     <string name="mobile_data">Dados móveis</string>
     <string name="big_font">Aumentar tamanho da fonte no mapa</string>
     <string name="transliteration_title">Transliteração para o alfabeto latino</string>
+    <string name="placepage_remove_stop">Remover paragem</string>
+    <!-- Keep it short: route planner button below the destination, PlacePage button, search field hint and full-screen map point picker title shown while choosing another destination. The picked place becomes the new destination, the previous one becomes a stop. -->
+    <string name="route_add_destination">Adicionar destino</string>
+    <!-- Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. -->
+    <string name="placepage_add_stop">Adicionar paragem</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_hiking">Caminhada</string>
     <!-- Cycling routes layer name in the Styles and Layers dialog -->
@@ -133,10 +152,23 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Metropolitano</string>
     <string name="layers_title">Estilos e camadas de mapas</string>
+    <string name="driving_options_title">Configurações de direção</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_tolls">Evitar portagens</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_unpaved">Evitar não-pavimentadas</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_ferry">Evitar ferribotes</string>
+    <!-- Walking routing option to avoid paths mapped as difficult, expert, or hard to see. -->
+    <string name="avoid_difficult_trails">Evitar trilhos difíceis</string>
+    <!-- Routing option to avoid stairs on walking and cycling routes -->
+    <string name="avoid_steps">Evitar escadas</string>
+    <string name="avoid_motorways">Evitar autoestradas</string>
     <!-- E.g. "WiFi:Yes" -->
     <string name="yes_available">Sim</string>
     <!-- E.g. "WiFi:No" -->
     <string name="no_available">Não</string>
+    <string name="ok">Ok</string>
     <!-- Place Page opening hours text -->
     <string name="closed_now">Fechado agora</string>
     <string name="opens_tomorrow_at">Abre amanhã às %s</string>
@@ -146,6 +178,10 @@
     <string name="general_settings">Configurações gerais</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="elevation_profile_ascent">Subida</string>
+    <string name="elevation_profile_descent">Descida</string>
+    <string name="elevation_profile_min_elevation">Elevação mín.</string>
+    <string name="elevation_profile_max_elevation">Elevação máx.</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">Caminhadas</string>
     <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
@@ -174,12 +210,52 @@
     <string name="watch_on_watch">No relógio</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">Terreno</string>
+    <!-- Apple Watch app, routing options for walking and cycling: a soft preference for flatter ways, taken even when a little longer; climbs are not avoided. -->
+    <string name="watch_prefer_flat">Preferir caminhos planos</string>
+    <!-- Apple Watch app, routing options for walking and cycling: a soft preference for paved ways, taken even when a little longer; unpaved ways are not avoided. -->
+    <string name="watch_prefer_paved">Preferir caminhos pavimentados</string>
+    <!-- Apple Watch app: shown while a route is being planned on the watch. -->
+    <string name="watch_route_calculating">A planear a rota…</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
     <string name="watch_compass">Bússola</string>
     <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
     <string name="watch_compass_hint">Desligada: a seta só roda em movimento, poupa bateria</string>
+    <!-- Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. -->
+    <string name="watch_to_start">Até ao início</string>
+    <!-- Apple Watch app: the title of the screen listing the maps a route needs that are not on the watch. -->
+    <string name="watch_maps_needed">Mapas necessários</string>
+    <!-- Apple Watch app: under the list of maps a route needs: the route is built by itself once they are downloaded to the watch. -->
+    <string name="watch_route_after_download">A rota será criada assim que estiverem no relógio.</string>
+    <!-- Apple Watch app: in the route overview, above the maps a track or a trail crosses that are not on the watch. -->
+    <string name="watch_maps_missing_along">Faltam mapas no relógio para parte do caminho</string>
     <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
     <string name="watch_location_access_title">A sua localização</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
     <string name="watch_location_access_text">Para o seu lugar no mapa, rotas a partir dele e navegação; fica no relógio. Depois o relógio pergunta: permita durante a utilização da app.</string>
+    <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. -->
+    <string name="watch_arrival_after_sunset">Chegada após o pôr do sol</string>
+    <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after dark, after the end of civil dusk. Followed by the sunset time. -->
+    <string name="watch_arrival_after_dark">Chegada já de noite</string>
+    <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
+    <string name="watch_sunset">pôr do sol</string>
+    <!-- Apple Watch app: the title of the shares of the kinds of ways (roads, streets, tracks, paths) of a planned route. -->
+    <string name="watch_road_types">Tipos de via</string>
+    <!-- Apple Watch app: a surface of a planned route: smooth paved (asphalt, concrete, paving stones). -->
+    <string name="watch_surface_paved_good">Asfalto</string>
+    <!-- Apple Watch app: a surface of a planned route: paved but bumpy or broken (cobblestones, worn asphalt). -->
+    <string name="watch_surface_paved_bad">Asfalto em mau estado</string>
+    <!-- Apple Watch app: a surface of a planned route: unpaved but good (gravel, compacted ground). -->
+    <string name="watch_surface_unpaved_good">Gravilha e terra</string>
+    <!-- Apple Watch app: a surface of a planned route: rough unpaved (mud, roots, rocks, grass). -->
+    <string name="watch_surface_unpaved_bad">Terreno acidentado</string>
+    <!-- Apple Watch app: in the kinds of ways of a planned route, the rest: ferries and the connections to the roads. -->
+    <string name="watch_way_other">Outros</string>
+    <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. -->
+    <string name="watch_stop_earlier">Antes</string>
+    <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place later in the order of the points. -->
+    <string name="watch_stop_later">Depois</string>
+    <!-- Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field -->
+    <string name="choose_destination">Destino</string>
+    <!-- Accessibility label for the button that reverses the complete planned route, including intermediate stops. -->
+    <string name="reverse_route">Inverter percurso</string>
 </resources>

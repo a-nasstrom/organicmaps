@@ -820,7 +820,6 @@
     <string name="type.power.pole">Poste de energia</string>
     <!-- A single pole supporting various public utilities, such as lighting or telephony. -->
     <string name="type.man_made.utility_pole">Poste público</string>
-    <string name="type.psurface">psurface</string>
     <string name="type.psurface.paved_bad">superfície pavimentada ruim</string>
     <string name="type.psurface.paved_good">superfície pavimentada boa</string>
     <string name="type.psurface.unpaved_bad">Superfície não pavimentada ruim</string>

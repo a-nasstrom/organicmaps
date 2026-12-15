@@ -2,6 +2,8 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Button text (should be short) -->
+    <string name="cancel">Kanselleer</string>
     <!-- Button which deletes downloaded country -->
     <string name="delete">Skrap</string>
     <string name="download_maps">Laai kaarte af</string>
@@ -70,6 +72,7 @@
 
     <!-- SECTION: Other translations -->
     <string name="prefs_group_network">Netwerk</string>
+    <string name="prefs_group_route">Navigasie</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
     <string name="pref_zoom_title">Knoppies + en - op die kaart</string>
     <!-- Generic «Auto» string -->
@@ -87,6 +90,8 @@
     <string name="downloader_download_map">Laai kaart af</string>
     <!-- Item in context menu. -->
     <string name="downloader_delete_map">Skrap kaart</string>
+    <!-- Text for routing error dialog -->
+    <string name="routing_requires_all_map">Om ’n roete te skep moet ons al die kaarte van u ligging na u bestemming aflaai en bywerk.</string>
     <string name="save">Bewaar</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Organic Maps weergawe: %s</string>
@@ -101,11 +106,19 @@
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">Misluk</string>
 
+    <!-- SECTION: Routing dialogs strings -->
+    <string name="dialog_routing_unable_locate_route">Kan nie roete opspoor nie</string>
+    <string name="dialog_routing_start_not_determined">Roete is nie bereken nie. Kan nie beginpunt opspoor nie.</string>
+    <string name="dialog_routing_end_not_determined">Roete is nie bereken nie. Kan nie die bestemming ospoor nie.</string>
+    <string name="dialog_routing_system_error">Stelselfout</string>
+
     <!-- SECTION: Strings for downloading map from search -->
     <string name="categories">Kategorieë</string>
     <string name="history">Geskiedenis</string>
     <string name="search_not_found">Oeps, geen resultate gevind.</string>
     <string name="p2p_your_location">U ligging</string>
+    <string name="p2p_from_here">Roete vanaf</string>
+    <string name="p2p_to_here">Roete na</string>
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">Heeldag (24 uur)</string>
     <string name="editor_time_open">Oop</string>
@@ -119,6 +132,7 @@
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Operateur: %s</string>
     <string name="downloader_no_downloaded_maps_title">U het geen kaarte afgelaai nie</string>
+    <string name="current_location_unknown_error_title">Huidige ligging is onbekend.</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">h</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -126,6 +140,11 @@
     <string name="mobile_data">Mobiele internet</string>
     <string name="big_font">Vergroot lettergrootte op kaart</string>
     <string name="transliteration_title">Transliterasie in Latynse alfabet</string>
+    <string name="placepage_remove_stop">Verwyder stop</string>
+    <!-- Keep it short: route planner button below the destination, PlacePage button, search field hint and full-screen map point picker title shown while choosing another destination. The picked place becomes the new destination, the previous one becomes a stop. -->
+    <string name="route_add_destination">Voeg bestemming by</string>
+    <!-- Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. -->
+    <string name="placepage_add_stop">Voeg stop by</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_hiking">Staptoere</string>
     <!-- Cycling routes layer name in the Styles and Layers dialog -->
@@ -133,10 +152,23 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Moltrein</string>
     <string name="layers_title">Kaartstyle en -lae</string>
+    <string name="driving_options_title">Ompadopsies</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_tolls">Vermy tolgelde</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_unpaved">Vermy grondpaaie</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_ferry">Vermy veerbootkruisings</string>
+    <!-- Walking routing option to avoid paths mapped as difficult, expert, or hard to see. -->
+    <string name="avoid_difficult_trails">Vermy moeilike staproetes</string>
+    <!-- Routing option to avoid stairs on walking and cycling routes -->
+    <string name="avoid_steps">Vermy trappe</string>
+    <string name="avoid_motorways">Vermy snelweë</string>
     <!-- E.g. "WiFi:Yes" -->
     <string name="yes_available">Ja</string>
     <!-- E.g. "WiFi:No" -->
     <string name="no_available">Nee</string>
+    <string name="ok">Goed</string>
     <!-- Place Page opening hours text -->
     <string name="closed_now">Nou gesluit</string>
     <string name="opens_tomorrow_at">Open môre om %s</string>
@@ -146,6 +178,10 @@
     <string name="general_settings">Algemene instellings</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="elevation_profile_ascent">Styging</string>
+    <string name="elevation_profile_descent">Daling</string>
+    <string name="elevation_profile_min_elevation">Min. hoogte</string>
+    <string name="elevation_profile_max_elevation">Maks. hoogte</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">Stap</string>
     <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
@@ -174,12 +210,52 @@
     <string name="watch_on_watch">Op horlosie</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">Terrein</string>
+    <!-- Apple Watch app, routing options for walking and cycling: a soft preference for flatter ways, taken even when a little longer; climbs are not avoided. -->
+    <string name="watch_prefer_flat">Verkies platter paaie</string>
+    <!-- Apple Watch app, routing options for walking and cycling: a soft preference for paved ways, taken even when a little longer; unpaved ways are not avoided. -->
+    <string name="watch_prefer_paved">Verkies geplaveide paaie</string>
+    <!-- Apple Watch app: shown while a route is being planned on the watch. -->
+    <string name="watch_route_calculating">Beplan die roete…</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
     <string name="watch_compass">Kompas</string>
     <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
     <string name="watch_compass_hint">Af: die pyl draai net terwyl jy beweeg, spaar battery</string>
+    <!-- Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. -->
+    <string name="watch_to_start">Na die begin</string>
+    <!-- Apple Watch app: the title of the screen listing the maps a route needs that are not on the watch. -->
+    <string name="watch_maps_needed">Kaarte benodig</string>
+    <!-- Apple Watch app: under the list of maps a route needs: the route is built by itself once they are downloaded to the watch. -->
+    <string name="watch_route_after_download">Die roete word gebou sodra hulle op die horlosie is.</string>
+    <!-- Apple Watch app: in the route overview, above the maps a track or a trail crosses that are not on the watch. -->
+    <string name="watch_maps_missing_along">Geen kaarte op die horlosie vir \'n deel van die pad nie</string>
     <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
     <string name="watch_location_access_title">Jou ligging</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
     <string name="watch_location_access_text">Vir jou plek op die kaart, roetes daarvandaan en navigasie; dit bly op die horlosie. Die horlosie vra volgende: laat dit toe terwyl jy die app gebruik.</string>
+    <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. -->
+    <string name="watch_arrival_after_sunset">Aankoms ná sononder</string>
+    <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after dark, after the end of civil dusk. Followed by the sunset time. -->
+    <string name="watch_arrival_after_dark">Aankoms in die donker</string>
+    <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
+    <string name="watch_sunset">sononder</string>
+    <!-- Apple Watch app: the title of the shares of the kinds of ways (roads, streets, tracks, paths) of a planned route. -->
+    <string name="watch_road_types">Paaie</string>
+    <!-- Apple Watch app: a surface of a planned route: smooth paved (asphalt, concrete, paving stones). -->
+    <string name="watch_surface_paved_good">Geplavei</string>
+    <!-- Apple Watch app: a surface of a planned route: paved but bumpy or broken (cobblestones, worn asphalt). -->
+    <string name="watch_surface_paved_bad">Hobbelrige plaveisel</string>
+    <!-- Apple Watch app: a surface of a planned route: unpaved but good (gravel, compacted ground). -->
+    <string name="watch_surface_unpaved_good">Gruis en grond</string>
+    <!-- Apple Watch app: a surface of a planned route: rough unpaved (mud, roots, rocks, grass). -->
+    <string name="watch_surface_unpaved_bad">Rowwe grond</string>
+    <!-- Apple Watch app: in the kinds of ways of a planned route, the rest: ferries and the connections to the roads. -->
+    <string name="watch_way_other">Ander</string>
+    <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. -->
+    <string name="watch_stop_earlier">Vroeër</string>
+    <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place later in the order of the points. -->
+    <string name="watch_stop_later">Later</string>
+    <!-- Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field -->
+    <string name="choose_destination">Bestemming</string>
+    <!-- Accessibility label for the button that reverses the complete planned route, including intermediate stops. -->
+    <string name="reverse_route">Keer roete om</string>
 </resources>

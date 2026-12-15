@@ -983,7 +983,7 @@
 
 /* A single pole supporting various public utilities, such as lighting or telephony. */
 "type.man_made.utility_pole" = "Στύλος υπηρεσιών κοινής ωφέλειας";
-"type.psurface" = "psurface";
+"type.psurface" = "Surface";
 "type.psurface.paved_bad" = "psurface-paved_bad";
 "type.psurface.paved_good" = "psurface-paved_good";
 "type.psurface.unpaved_bad" = "psurface-unpaved_bad";

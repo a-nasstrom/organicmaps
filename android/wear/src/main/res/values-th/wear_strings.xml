@@ -2,6 +2,8 @@
 <resources>
 
     <!-- SECTION: Strings -->
+    <!-- Button text (should be short) -->
+    <string name="cancel">ยกเลิก</string>
     <!-- Button which deletes downloaded country -->
     <string name="delete">ลบ</string>
     <string name="download_maps">ดาวน์โหลดแผนที่</string>
@@ -70,6 +72,7 @@
 
     <!-- SECTION: Other translations -->
     <string name="prefs_group_network">เครือข่าย</string>
+    <string name="prefs_group_route">การนำทาง</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
     <string name="pref_zoom_title">ปุ่ม + และ - บนแผนที่</string>
     <!-- Generic «Auto» string -->
@@ -87,6 +90,8 @@
     <string name="downloader_download_map">ดาวน์โหลดแผนที่</string>
     <!-- Item in context menu. -->
     <string name="downloader_delete_map">ลบแผนที่</string>
+    <!-- Text for routing error dialog -->
+    <string name="routing_requires_all_map">การสร้างเส้นทางจำเป็นต้องใช้แผนที่จากสถานที่ตั้งของคุณไปยังปลายทางที่มีการดาวน์โหลดและอัปเดต</string>
     <string name="save">บันทึก</string>
     <!-- Prints version number in About dialog -->
     <string name="version">เวอร์ชัน Organic Maps: %s</string>
@@ -101,11 +106,19 @@
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">ล้มเหลว</string>
 
+    <!-- SECTION: Routing dialogs strings -->
+    <string name="dialog_routing_unable_locate_route">ไม่สามารถหาเส้นทางได้</string>
+    <string name="dialog_routing_start_not_determined">ไม่มีการสร้างเส้นทาง ไม่สามารถหาจุดเริ่มต้นได้</string>
+    <string name="dialog_routing_end_not_determined">ไม่มีการสร้างเส้นทาง ไม่สามารถหาที่หมายได้</string>
+    <string name="dialog_routing_system_error">ระบบเกิดข้อผิดพลาด</string>
+
     <!-- SECTION: Strings for downloading map from search -->
     <string name="categories">หมวดหมู่</string>
     <string name="history">ประวัติ</string>
     <string name="search_not_found">ขออภัย ฉันไม่พบสิ่งใด</string>
     <string name="p2p_your_location">ตำแหน่งที่ตั้งของคุณ</string>
+    <string name="p2p_from_here">จาก</string>
+    <string name="p2p_to_here">เส้นทางถึง</string>
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">ตลอดวัน (24 ชั่วโมง)</string>
     <string name="editor_time_open">เปิด</string>
@@ -119,6 +132,7 @@
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">ตัวดำเนินการ: %s</string>
     <string name="downloader_no_downloaded_maps_title">คุณยังไม่ได้ดาวน์โหลดแผนที่</string>
+    <string name="current_location_unknown_error_title">ไม่ทราบชื่อของที่ตั้งปัจจุบัน</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">ชม.</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -126,6 +140,11 @@
     <string name="mobile_data">อินเทอร์เน็ตมือถือ</string>
     <string name="big_font">เพิ่มขนาดฟอนต์บนแผนที่</string>
     <string name="transliteration_title">การทับศัพท์เป็นภาษาละติน</string>
+    <string name="placepage_remove_stop">ลบจุดแวะพัก</string>
+    <!-- Keep it short: route planner button below the destination, PlacePage button, search field hint and full-screen map point picker title shown while choosing another destination. The picked place becomes the new destination, the previous one becomes a stop. -->
+    <string name="route_add_destination">เพิ่มจุดหมาย</string>
+    <!-- Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. -->
+    <string name="placepage_add_stop">เพิ่มจุดหยุด</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_hiking">การเดินป่า</string>
     <!-- Cycling routes layer name in the Styles and Layers dialog -->
@@ -133,10 +152,23 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">รถไฟใต้ดิน</string>
     <string name="layers_title">รูปแบบและเลเยอร์ของแผนที่</string>
+    <string name="driving_options_title">ทางเลือกเส้นทางขับขี่</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_tolls">หลีกเลี่ยงถนนที่เก็บค่าผ่านทาง</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_unpaved">เลี่ยงถนนดินทั้งหมด</string>
+    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
+    <string name="avoid_ferry">เลี่ยงการข้ามฟากด้วยเรือ</string>
+    <!-- Walking routing option to avoid paths mapped as difficult, expert, or hard to see. -->
+    <string name="avoid_difficult_trails">หลีกเลี่ยงเส้นทางเดินป่าที่ยาก</string>
+    <!-- Routing option to avoid stairs on walking and cycling routes -->
+    <string name="avoid_steps">เลี่ยงบันได</string>
+    <string name="avoid_motorways">หลีกเลี่ยงมอเตอร์เวย์</string>
     <!-- E.g. "WiFi:Yes" -->
     <string name="yes_available">ใช่</string>
     <!-- E.g. "WiFi:No" -->
     <string name="no_available">ไม่ใช่</string>
+    <string name="ok">โอเค</string>
     <!-- Place Page opening hours text -->
     <string name="closed_now">ปิดตอนนี้</string>
     <string name="opens_tomorrow_at">เปิดพรุ่งนี้ที่ %s</string>
@@ -146,6 +178,10 @@
     <string name="general_settings">การตั้งค่าทั่วไป</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
+    <string name="elevation_profile_ascent">การขึ้น</string>
+    <string name="elevation_profile_descent">การลง</string>
+    <string name="elevation_profile_min_elevation">ต่ำสุด</string>
+    <string name="elevation_profile_max_elevation">สูงสุด</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">การเดินป่า</string>
     <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
@@ -174,12 +210,52 @@
     <string name="watch_on_watch">บนนาฬิกา</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">ภูมิประเทศ</string>
+    <!-- Apple Watch app, routing options for walking and cycling: a soft preference for flatter ways, taken even when a little longer; climbs are not avoided. -->
+    <string name="watch_prefer_flat">เลือกทางที่ราบกว่า</string>
+    <!-- Apple Watch app, routing options for walking and cycling: a soft preference for paved ways, taken even when a little longer; unpaved ways are not avoided. -->
+    <string name="watch_prefer_paved">เลือกทางลาดยาง</string>
+    <!-- Apple Watch app: shown while a route is being planned on the watch. -->
+    <string name="watch_route_calculating">กำลังวางแผนเส้นทาง…</string>
     <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
     <string name="watch_compass">เข็มทิศ</string>
     <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
     <string name="watch_compass_hint">ปิด: ลูกศรหมุนเฉพาะขณะเคลื่อนที่ ประหยัดแบตเตอรี่</string>
+    <!-- Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. -->
+    <string name="watch_to_start">ถึงจุดเริ่มต้น</string>
+    <!-- Apple Watch app: the title of the screen listing the maps a route needs that are not on the watch. -->
+    <string name="watch_maps_needed">ต้องใช้แผนที่</string>
+    <!-- Apple Watch app: under the list of maps a route needs: the route is built by itself once they are downloaded to the watch. -->
+    <string name="watch_route_after_download">จะสร้างเส้นทางเมื่อแผนที่อยู่ในนาฬิกาแล้ว</string>
+    <!-- Apple Watch app: in the route overview, above the maps a track or a trail crosses that are not on the watch. -->
+    <string name="watch_maps_missing_along">ไม่มีแผนที่ในนาฬิกาสำหรับบางช่วงของเส้นทาง</string>
     <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
     <string name="watch_location_access_title">ตำแหน่งของคุณ</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
     <string name="watch_location_access_text">สำหรับตำแหน่งของคุณบนแผนที่ เส้นทางจากตรงนั้น และการนำทาง โดยอยู่ในนาฬิกาเท่านั้น ถัดไปนาฬิกาจะถาม: อนุญาตขณะใช้แอป</string>
+    <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. -->
+    <string name="watch_arrival_after_sunset">ถึงหลังพระอาทิตย์ตก</string>
+    <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after dark, after the end of civil dusk. Followed by the sunset time. -->
+    <string name="watch_arrival_after_dark">ถึงตอนมืด</string>
+    <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
+    <string name="watch_sunset">พระอาทิตย์ตก</string>
+    <!-- Apple Watch app: the title of the shares of the kinds of ways (roads, streets, tracks, paths) of a planned route. -->
+    <string name="watch_road_types">ประเภทเส้นทาง</string>
+    <!-- Apple Watch app: a surface of a planned route: smooth paved (asphalt, concrete, paving stones). -->
+    <string name="watch_surface_paved_good">ลาดยาง</string>
+    <!-- Apple Watch app: a surface of a planned route: paved but bumpy or broken (cobblestones, worn asphalt). -->
+    <string name="watch_surface_paved_bad">ลาดยางขรุขระ</string>
+    <!-- Apple Watch app: a surface of a planned route: unpaved but good (gravel, compacted ground). -->
+    <string name="watch_surface_unpaved_good">กรวดและดิน</string>
+    <!-- Apple Watch app: a surface of a planned route: rough unpaved (mud, roots, rocks, grass). -->
+    <string name="watch_surface_unpaved_bad">ทางวิบาก</string>
+    <!-- Apple Watch app: in the kinds of ways of a planned route, the rest: ferries and the connections to the roads. -->
+    <string name="watch_way_other">อื่นๆ</string>
+    <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. -->
+    <string name="watch_stop_earlier">ก่อน</string>
+    <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place later in the order of the points. -->
+    <string name="watch_stop_later">หลัง</string>
+    <!-- Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field -->
+    <string name="choose_destination">จุดหมาย</string>
+    <!-- Accessibility label for the button that reverses the complete planned route, including intermediate stops. -->
+    <string name="reverse_route">กลับทิศทางเส้นทาง</string>
 </resources>
