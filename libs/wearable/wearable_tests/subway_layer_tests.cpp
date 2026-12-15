@@ -28,7 +28,7 @@ UNIT_TEST(SubwayLayer_NoTransit)
 {
   // The test map has no transit section: the layer adds nothing.
   WearableFramework framework({});
-  TEST(framework.RegisterMap(base::JoinPath(GetPlatform().WritableDir(), "minsk-pass.mwm")), ());
+  TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm")), ());
   auto const center = mercator::FromLatLon(53.9, 27.56);
   auto const key = framework.GetVisibleTiles(Viewport{center, 13, 512, 512}).front().m_key;
   auto const without = framework.RenderTile(key);
