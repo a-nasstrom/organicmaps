@@ -1,7 +1,7 @@
 # Wearables: where the work stands and how to continue
 
 The entry point for the next sessions on the watch apps (written 2026-12-15, after steps 0–12 of the
-Apple Watch plan). It says what is done, what is left, what was decided and why, and where everything
+Apple Watch plan; the Wear OS app's state added the same day, after its step W3.1). It says what is done, what is left, what was decided and why, and where everything
 is. The details are in the documents it links:
 
 | Document | What it holds |
@@ -79,6 +79,39 @@ is. The details are in the documents it links:
   walking) was decided for both platforms and done on Wear OS; the watchOS app follows when the user
   says so.
 
+## The Wear OS app
+
+Steps W1–W7 of [WEARABLES_WEAROS.md](WEARABLES_WEAROS.md), on the same core through JNI
+(`android/wear/src/main/cpp`), checked on the three round emulators (192, 227, 240 dp):
+
+| Step | | What it gave the user |
+|---|---|---|
+| W1.1–W1.3 | done | The map, the position with the look's beam, the compass, smooth movement, the menu, layers, settings |
+| W1.4 | done | A place by a tap or a long tap with its ring, its card and page, the heart of My places |
+| W1.5 | done | The edge of the maps, the missing map's card, the hint without maps |
+| W2.1 | done | Maps downloaded by the watch (WorkManager, a dataSync service, Wi-Fi asked for), the catalog, search, deletion |
+| W2.2 | done | Updates, Update All, terrain with every map, terrain in Layers |
+| W3.1 | done | Search by name, address, coordinates and the phone's categories |
+| W3.2–W7 | left | Routes, navigation and guidance, background, voice, trails; workouts; the phone link; glanceables; release |
+
+Left open there: a really outdated map replaced on update (the servers keep only the current data);
+sharing, which Wear OS has no sheet for, comes through the phone with W5; route buttons of the place come
+with W3.2. The screens are drawn smaller on watches narrower than 227 dp, as watchOS draws its 40 mm
+watch, and row titles run along one line, as the watchOS app's `MarqueeText`.
+
+### Found on 2026-12-15, fixed
+
+- **The place search crashed on a region's name** on both watches ("Papa" finding the town of Pápa in
+  the World map): `PlaceSearch` gave the country info no affiliations. They are read from
+  `countries.json` (`PlaceSearch_RegionName`).
+- **The watchOS app stopped at launch on watchOS 27.3**: the map's Digital Crown made the system's crown
+  indicator window inside SwiftUI's update. A first frame without the navigation stack takes the crown
+  ([iphone/Watch/README.md](../iphone/Watch/README.md), "Known"). Crown turns from automation reach no app
+  in the 27.3 simulator: the crown is to be checked by hand.
+- **`run_core_tests.sh` no longer linked**: it compiled a few files of `libs/wearable` chosen when it
+  was written. It takes all of them and the watch app's libraries; `cpu_render_tests` and
+  `wearable_tests` pass on the watch simulator again.
+
 ## Decisions and the user's preferences
 
 They hold for the next steps (the reasons are in the specs and the plan):
@@ -109,7 +142,10 @@ They hold for the next steps (the reasons are in the specs and the plan):
 - Walks in the simulator: `build-<name>/wearable_gps_simulator --noise N --step M lat,lon ...` gives the
   points for `xcrun simctl location <device> start --speed=… --interval=1 …`; `simctl location set` to
   stand. The test area is Klagenfurt and Villach (Carinthia).
-- Wear OS: [WEARABLES_WEAROS.md](WEARABLES_WEAROS.md) (emulators, the three round sizes).
+- Run the core tests on the watch simulator: `iphone/Watch/scripts/run_core_tests.sh Debug`.
+- Wear OS: [WEARABLES_WEAROS.md](WEARABLES_WEAROS.md) (emulators, the three round sizes); build with
+  `./gradlew :wear:assembleGoogleDebug -Parm64` (`-Parm32` for real watches, which run 32-bit), check with
+  `:wear:ktlintCheck :wear:detektCheck :wear:testGoogleDebugUnitTest :wear:lintGoogleDebug`.
 
 ## Screenshots kept for later
 
