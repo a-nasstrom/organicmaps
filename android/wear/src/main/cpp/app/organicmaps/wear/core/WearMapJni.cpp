@@ -361,6 +361,14 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeW
   return array;
 }
 
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMissingMapAt(JNIEnv * env, jclass,
+                                                                                             jlong handle, jdouble lat,
+                                                                                             jdouble lon)
+{
+  std::vector<uint8_t> const bytes = Map(handle).GetMissingMapAt(lat, lon);
+  return ToBytes(env, bytes.data(), bytes.size());
+}
+
 // As the phone formats a distance and a height in the units of the settings.
 JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFormatDistance(JNIEnv * env, jclass,
                                                                                             jdouble meters)

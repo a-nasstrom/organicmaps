@@ -80,16 +80,20 @@ internal fun MapScreen(state: AppState, onMenu: () -> Unit, onPlace: () -> Unit)
         if (!state.isAmbient) {
             MapButtons(state, maxWidth, maxHeight, onMenu)
             state.longPressAt?.let { LongPressRing(it) }
+            val card =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = maxHeight * CARD_BOTTOM_SHARE)
+                    .width(maxWidth * CARD_WIDTH_SHARE)
+            val missingMap = state.missingMap
             if (state.selection != null) {
-                PlaceCard(
-                    state,
-                    onOpen = onPlace,
-                    modifier =
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = maxHeight * CARD_BOTTOM_SHARE)
-                            .width(maxWidth * CARD_WIDTH_SHARE),
-                )
+                PlaceCard(state, onOpen = onPlace, modifier = card)
+            } else if (missingMap != null) {
+                MissingMapCard(missingMap, onClose = state::declineMissingMap, modifier = card)
+            }
+            // The card offers the map here; without it, where to get maps.
+            if (!state.hasMaps && missingMap == null) {
+                NoMapsHint(Modifier.align(Alignment.Center).padding(horizontal = maxWidth * HINT_SIDE_SHARE))
             }
         }
     }
@@ -215,6 +219,7 @@ private const val QUARTER_TURN = 90f
 // that wide, 13 % above the bottom with the card's height.
 private const val CARD_WIDTH_SHARE = 0.70f
 private const val CARD_BOTTOM_SHARE = 0.13f
+private const val HINT_SIDE_SHARE = 0.12f
 private val BUTTON_CIRCLE = 32.dp
 private val RIM = 4.dp
 private val SHADE_HEIGHT = 64.dp

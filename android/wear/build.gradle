@@ -61,7 +61,8 @@ android {
 
     // Maps are memory-mapped and the symbols image is a PNG: keep them uncompressed in the APK.
     androidResources {
-        noCompress = ['png', 'mwm']
+        // As the phone's: the borders are read in place.
+        noCompress = ['png', 'mwm', 'packed_polygons.bin']
     }
 
     testOptions {

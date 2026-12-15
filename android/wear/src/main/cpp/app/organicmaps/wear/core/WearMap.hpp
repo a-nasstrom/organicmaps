@@ -1,5 +1,6 @@
 #pragma once
 
+#include "wearable/maps_catalog.hpp"
 #include "wearable/wearable_framework.hpp"
 
 #include "cpu_render/display_list.hpp"
@@ -79,10 +80,20 @@ public:
   // Meters above the sea from the terrain files, NaN where there are none.
   double GetElevation(double lat, double lon) const;
 
+  // The downloadable map that covers the point when it is not on the watch, as the phone offers the country seen:
+  // found, id, localized name, size in bytes.
+  std::vector<uint8_t> GetMissingMapAt(double lat, double lon);
+
 private:
   wearable::Viewport MakeViewport(View const & view) const;
+  wearable::MapsCatalog & Catalog();
+  // The regions of the country maps on the watch, drawn zoomed out and outlined at every zoom (W1.5).
+  void UpdateRegions();
 
   wearable::WearableFramework m_framework;
+  std::string m_language;
+  // Read on the first use: its tree, names and borders are needed only for the maps' edge and downloads.
+  std::unique_ptr<wearable::MapsCatalog> m_catalog;
   std::map<std::pair<std::string, float>, m2::PointF> m_textSizes;
 
   cpu_render::PlacedOverlays m_placed;

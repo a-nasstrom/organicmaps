@@ -78,6 +78,18 @@ internal data class PlaceInfo(
     }
 }
 
+/** A map of the catalog not on the watch, by its file name, with its localized name and size. */
+internal data class MissingMap(val id: String, val name: String, val sizeBytes: Long) {
+    companion object {
+        /** The layout of WearMap::GetMissingMapAt. */
+        fun read(bytes: ByteArray): MissingMap? {
+            val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+            if (buffer.get().toInt() == 0) return null
+            return MissingMap(buffer.string(), buffer.string(), buffer.double.toLong())
+        }
+    }
+}
+
 /** A place on the map the screens show: the selected one, with its object when it is one. */
 internal data class SelectedPlace(
     val name: String?,

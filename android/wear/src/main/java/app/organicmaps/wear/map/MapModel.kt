@@ -35,6 +35,9 @@ internal class MapModel(
     /** Tells the position button where the north is and whether the map follows the position. */
     var onButtonChanged: (() -> Unit)? = null
 
+    /** The camera moved, by the finger, the crown or the position. */
+    var onCameraMoved: (() -> Unit)? = null
+
     var lat = 0.0
         private set
     var lon = 0.0
@@ -684,6 +687,7 @@ internal class MapModel(
         renderer.setScene(
             MapScene(camera, positionMark(camera), moving, plan.drawsMap, plan.minFrameIntervalSeconds, pin),
         )
+        onCameraMoved?.invoke()
     }
 
     // Outside navigation with the compass, as Google Maps shows it: a dot with the beam where the watch looks, also

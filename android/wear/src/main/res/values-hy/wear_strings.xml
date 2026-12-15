@@ -49,6 +49,7 @@
     <string name="details">Մանրամասներ</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Օպերատոր՝ %s</string>
+    <string name="downloader_no_downloaded_maps_title">Դուք դեռ քարտեզներ չեք ներբեռնել</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">ժ</string>
     <!-- Short label for minutes (time unit), placed after a number -->

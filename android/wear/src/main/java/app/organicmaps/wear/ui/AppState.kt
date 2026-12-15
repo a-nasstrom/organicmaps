@@ -1,5 +1,7 @@
 package app.organicmaps.wear.ui
 
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -10,6 +12,7 @@ import app.organicmaps.wear.map.MapModel
 import app.organicmaps.wear.map.MapPlace
 import app.organicmaps.wear.map.MapRenderer
 import app.organicmaps.wear.map.MapSettings
+import app.organicmaps.wear.map.MissingMap
 import app.organicmaps.wear.map.MyPlaces
 import app.organicmaps.wear.map.PlaceInfo
 import app.organicmaps.wear.map.SelectedPlace
@@ -55,6 +58,21 @@ internal class AppState(
     /** The object's own height when it has one, the terrain's otherwise. */
     var selectionElevation by mutableStateOf<Double?>(null)
         private set
+
+    /** Country maps are on the watch; without them a hint tells where to get them. */
+    var hasMaps by mutableStateOf(true)
+
+    /**
+     * The map of the region in the middle of the screen when it is not on the watch, as the phone offers to download
+     * the country seen; only zoomed in to where the country maps are drawn.
+     */
+    var missingMap by mutableStateOf<MissingMap?>(null)
+        private set
+
+    // Maps whose card the user closed: not offered again until the app starts anew.
+    private val declinedMaps = HashSet<String>()
+    private val main = Handler(Looper.getMainLooper())
+    private val checkMissingMap = Runnable { updateMissingMap() }
 
     /** Where the ring of a long tap fills, in pixels of the map; null while there is none. */
     var longPressAt by mutableStateOf<Offset?>(null)
@@ -119,6 +137,29 @@ internal class AppState(
 
     fun clearSelection() = select(null)
 
+    /** The camera moved: the map in the middle is looked up once it rests a moment (AppModel's 0.4 s). */
+    fun cameraMoved() {
+        main.removeCallbacks(checkMissingMap)
+        main.postDelayed(checkMissingMap, MISSING_MAP_DELAY_MS)
+    }
+
+    /** The card of the missing map is closed: the map stays usable around it. */
+    fun declineMissingMap() {
+        val map = missingMap ?: return
+        declinedMaps.add(map.id)
+        missingMap = null
+    }
+
+    private fun updateMissingMap() {
+        if (model.zoom < COUNTRY_MAPS_ZOOM) {
+            missingMap = null
+            return
+        }
+        renderer.missingMapAt(model.lat, model.lon) { map ->
+            missingMap = map?.takeUnless { it.id in declinedMaps }
+        }
+    }
+
     fun isSaved(place: SelectedPlace): Boolean = savedPlaces.any { it.isAt(place.lat, place.lon) }
 
     /** The heart: the place goes to My places on the watch, or out of it. */
@@ -173,6 +214,7 @@ internal class AppState(
         // On the icon, not within the fingertip a long tap allows (the watchOS app's choice: about the icon's half).
         const val ON_OBJECT_SHARE = 0.35
         const val COUNTRY_MAPS_ZOOM = 10.0
+        const val MISSING_MAP_DELAY_MS = 400L
 
         // The phone's color of new bookmarks (drawn as pink hearts by the core) and its selection red.
         const val BOOKMARK_COLOR = 0xFFE51B23.toInt()
