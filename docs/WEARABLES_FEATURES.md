@@ -1030,7 +1030,8 @@ Core: `libs/wearable/user_layer.*`: `MarkShape`, `UserFrame::Mark`, the radii.
 
 watchOS: `WatchCanvas.mm` (`DrawUserFrame`, `AddHeart`).
 
-Wear OS: the frame's marks are drawn by the platform canvas the same way.
+Wear OS: `UserPainter.kt` draws the frame's marks on the platform canvas the same way, `PinPainter.kt` the
+dropped pin; the hearts are `MyPlaces.kt`.
 
 Tests: `user_layer_tests.cpp`: `UserLayer_MarkShapes`, `UserLayer_Bookmarks`, `UserLayer_RoutePoints`.
 

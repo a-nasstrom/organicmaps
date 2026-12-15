@@ -219,10 +219,12 @@ How every step goes:
 - W1.1 done: the core on the watch, the map screen (tiles, labels, pan, crown, double tap).
 - W1.2 done: the position, the compass and the map along it, the smooth movement, GPS by the power plan.
 - W1.3 done: the menu, Layers, the map's settings.
-- W1.4 A place: a tap selects an icon or a label, a long tap drops a pin (`MapScreen`'s long press ring);
-  `PlaceCard` at the bottom, `PlaceScreen` with what the phone's place page tells (`wearable::GetPlaceInfo`:
-  type, opening hours and the week, coordinates in the phone's formats, elevation, Wikipedia text), sharing,
-  saving it with the heart (My places, [map marks](WEARABLES_FEATURES.md#map-marks)).
+- W1.4 done: a place. A tap drops a pin, on the object when right on its icon; a long tap, with its ring, selects
+  the nearest object and brings it to the middle (`MapScreen`'s `LongPress`). `PlaceCard` at the bottom,
+  `PlaceScreen` with what the phone's place page tells (`wearable::GetPlaceInfo`: type, opening hours and the week,
+  phones, details, descriptions, coordinates in the phone's formats, elevation), saving it with the heart (My
+  places, [map marks](WEARABLES_FEATURES.md#map-marks)). Wear OS has no share sheet, so sharing waits for the phone
+  link (W5.1); the route buttons come with routes (W3.2).
 - W1.5 The edge of the maps: the regions on the watch outlined when zoomed out, the hint where to get maps when
   there are none, `MissingMapCard` where the map is not on the watch.
 
@@ -275,7 +277,8 @@ How every step goes:
 **W5. The phone link**
 
 - W5.1 Bookmarks and tracks from the phone: `BookmarksScreen`, `CollectionScreen`, `BookmarkScreen`, `TrackScreen`,
-  `PhoneBookmarksScreen`, tracks of GPX and KML files opened there; sharing the position.
+  `PhoneBookmarksScreen`, tracks of GPX and KML files opened there; sharing the position and a place, through the
+  phone (Wear OS has no share sheet); My places of the watch sent to the phone.
 - W5.2 The phone's route and navigation on the watch (`wear-protocol`, the existing navigation screen merged into
   the map's), maps sent from the phone (`PhoneMapsScreen`), the standalone flag on.
 
@@ -300,7 +303,7 @@ regression checks on the three emulator sizes.
 | W1 | GPS and compass by the core's power plan (`power_policy`), the note before the location access, no map with the wrist down | done; the rest detector with W3 |
 | W1 | Styles: default and outdoors, light, dark, by the sun; hiking and cycling trails; terrain; subway | done (the Layers screen); terrain shows once its files come with W2 |
 | W1 | Settings of the map: 3D buildings, large font, transliteration, units, zoom buttons, bookmark names, auto zoom, compass, GPS mode | done: appearance, units, zoom buttons, 3D buildings, compass, large font, transliteration, the version; bookmark names with W5, auto zoom and GPS mode with W3, mobile data with W2 |
-| W1 | A place by a tap or a long tap, its page, a route there, sharing; [map marks](WEARABLES_FEATURES.md#map-marks) | |
+| W1 | A place by a tap or a long tap, its page, a route there, sharing; [map marks](WEARABLES_FEATURES.md#map-marks) | done: the pin, the long tap's ring, the card, the page, the heart and its marks; the route buttons with W3, sharing through the phone with W5 |
 | W2 | Maps downloaded by the watch: catalog, search in 42 languages, WorldCoasts with the first, updates, deletion; terrain blocks; the edge of the maps at every zoom | |
 | W2 | The maps a route needs, Download All, the route built when they arrive | |
 | W3 | Routes on the watch (walk, ride, drive), routes through stops, roads to avoid; search of places | |
@@ -347,8 +350,16 @@ before.
   `AmbientLifecycleObserver`, which also stops the map, as on watchOS). The app's note comes before the system
   asks for the location, with the watchOS app's strings (tagged `android-wear`).
 - **Input.** Dragging moves the map, a double tap zooms in, the crown or bezel zooms by a quarter level per
-  step with a tick every half level. The map screen has no swipe-to-dismiss, which panning screens may
+  step with a tick every half level. A tap drops the pin; a long tap shows a green ring filling around the
+  finger for a second, then selects (as `LongPress` on watchOS: the platform's 0.4 s long press is off). The map screen has no swipe-to-dismiss, which panning screens may
   leave off (WO-V3); the app is left with the watch's button.
+- **A place.** The labels of the last frame answer a tap (`WearMap::PlaceAt`, as `placeAtPoint`, in the frame's
+  pixels), its object's page comes from `wearable::GetPlaceInfo` in one buffer, the hours from the core's
+  `GetOpeningHoursStatus` and `GetWeekSchedule`. Type names (`GetLocalizedTypeName`) come from the app's
+  `types_strings.xml`, generated as the phone SDK's, through a Java call from `WearPlatform` (`WearStrings`).
+  The user's marks (the hearts of My places, the selection's halo) are `wearable::UserLayer`'s frame, drawn on
+  the composed frame under the labels (`UserPainter`, as `DrawUserFrame`); the pin goes over the map at the
+  screen's rate, as the position. My places are a JSON file of the app (`MyPlaces`) until the phone link.
 - **State.** The camera is kept between launches (WO-V5); cached tiles are freed when the screen is hidden.
 - **Screens.** Compose for Wear OS, Material 3 (`android/wear/.../wear/ui`): `AppScaffold` with the system
   clock, `SwipeDismissableNavHost` (the map first; the others go back by the system's back gesture or button),
@@ -367,12 +378,12 @@ before.
   core's at the screen's density, as on watchOS (the 40 mm and 49 mm Apple Watches draw them alike).
 - **Start.** With Compose the debug build opens in about 1 s on the emulator (0.5 s before); baseline and startup
   profiles come before release.
-- **Checked** on the Wear OS 6 emulators (small round 384 px, large round 454 px, square 360 px) with
-  Andorra: the town, its roads, rivers, paths, icons and labels, also along lines, as on the Apple Watch.
+- **Checked** on the Wear OS 6 emulators (round 384, 454 and 480 px: 192, 227 and 240 dp) with Andorra: the
+  town, its roads, rivers, paths, icons and labels, also along lines, as on the Apple Watch; a place by a tap
+  and a long tap, its card and page, saving and removing it.
   Debug build; speed is for real watches and a release build to tell.
 - **Known:** with no camera kept, the map opens at the middle of the maps' header bounds, which for
-  Andorra lies just outside the country (the watchOS app does the same); labels can be cut at the edge of
-  a square screen, as on watchOS.
+  Andorra lies just outside the country (the watchOS app does the same).
 
 Copy maps onto a watch or emulator with
 `android/wear/scripts/copy_maps_to_watch.sh <adb serial> data/World.mwm data/WorldCoasts.mwm <Country>.mwm`;

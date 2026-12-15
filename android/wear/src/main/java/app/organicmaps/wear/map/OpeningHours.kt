@@ -21,16 +21,22 @@ internal object OpeningHours {
     }
 
     /** The week from today; empty when open 24/7; null when the hours cannot be listed so. */
-    fun week(hours: String, today: Int): List<Row>? {
-        val values = WearMapNative.nativeWeekSchedule(hours, today) ?: return null
+    fun week(hours: String, today: Int): List<Row>? = WearMapNative.nativeWeekSchedule(hours, today)?.let(::readWeek)
+
+    /** The rows of nativeWeekSchedule. */
+    fun readWeek(values: IntArray): List<Row> {
         val rows = ArrayList<Row>()
         var i = 0
         while (i < values.size) {
-            val count = values[i + 3]
-            val shifts = List(count) { values[i + 4 + 2 * it] to values[i + 5 + 2 * it] }
+            val count = values[i + SHIFTS]
+            val shifts = List(count) { values[i + ROW_FIELDS + 2 * it] to values[i + ROW_FIELDS + 2 * it + 1] }
             rows.add(Row(values[i], values[i + 1], values[i + 2] != 0, shifts))
-            i += 4 + 2 * count
+            i += ROW_FIELDS + 2 * count
         }
         return rows
     }
+
+    // First day, last day, all day, the count of shifts; the shifts follow.
+    private const val ROW_FIELDS = 4
+    private const val SHIFTS = 3
 }

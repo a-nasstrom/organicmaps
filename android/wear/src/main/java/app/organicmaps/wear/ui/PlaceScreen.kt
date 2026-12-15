@@ -77,7 +77,8 @@ internal fun PlaceCard(state: AppState, onOpen: () -> Unit, modifier: Modifier =
             // A long name runs along its line, rather than cut.
             Text(
                 state.selectionTitle,
-                style = MaterialTheme.typography.labelMedium,
+                // The watchOS footnote, 13 points: a usual name fits the small watch's card.
+                style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
                 modifier = Modifier.basicMarquee(),
             )
@@ -390,7 +391,9 @@ private val CARD_CORNER = 12.dp
 private val CLOSE_TARGET = 40.dp
 private val ACTION_ICON = 28.dp
 private val PROPERTY_ICON = 20.dp
-private val HEADER_PADDING = 12.dp
+
+// As the buttons' content, so that text rows line up with them.
+private val HEADER_PADDING = 14.dp
 private val WEEK_PADDING = 16.dp
 
 // The watchOS system colors on a dark screen: the heart red, open green, closed red.
