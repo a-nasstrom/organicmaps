@@ -30,6 +30,8 @@
     <string name="pref_map_3d_buildings_title">주변 건물 3D</string>
     <!-- Menu button -->
     <string name="menu">메뉴</string>
+    <!-- Update all button text -->
+    <string name="downloader_update_all_button">모두 업데이트</string>
     <string name="downloader_near_me_subtitle">내 근처</string>
     <string name="downloader_download_all_button">모두 다운로드</string>
     <string name="downloader_downloading">다운로드 중:</string>
@@ -46,6 +48,8 @@
     <string name="pref_appearance_light">라이트</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">다크</string>
+    <!-- Status of outdated country in the list -->
+    <string name="downloader_status_outdated">업데이트</string>
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">실패함</string>
 
@@ -60,6 +64,7 @@
     <string name="closes_in">%s로 마감</string>
     <string name="closed">닫음</string>
     <string name="details">세부 정보</string>
+    <string name="downloader_update_maps">지도 업데이트</string>
     <string name="downloader_search_field_hint">지도 찾기</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">연산자: %s</string>

@@ -30,6 +30,8 @@
     <string name="pref_map_3d_buildings_title">Edificis en 3D</string>
     <!-- Menu button -->
     <string name="menu">Menú</string>
+    <!-- Update all button text -->
+    <string name="downloader_update_all_button">Actualitza-ho tot</string>
     <string name="downloader_near_me_subtitle">A prop meu</string>
     <string name="downloader_download_all_button">Baixa-ho tot</string>
     <string name="downloader_downloading">Baixant:</string>
@@ -46,6 +48,8 @@
     <string name="pref_appearance_light">Clar</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Fosc</string>
+    <!-- Status of outdated country in the list -->
+    <string name="downloader_status_outdated">Actualitza</string>
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">Fallit</string>
 
@@ -60,6 +64,7 @@
     <string name="closes_in">Tanca en %s</string>
     <string name="closed">Tancat</string>
     <string name="details">Detalls</string>
+    <string name="downloader_update_maps">Actualitza els mapes</string>
     <string name="downloader_search_field_hint">Troba el mapa</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Operador: %s</string>

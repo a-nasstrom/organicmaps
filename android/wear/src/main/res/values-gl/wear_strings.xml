@@ -30,6 +30,8 @@
     <string name="pref_map_3d_buildings_title">Edificios en 3D</string>
     <!-- Menu button -->
     <string name="menu">Menú</string>
+    <!-- Update all button text -->
+    <string name="downloader_update_all_button">Actualizar todos</string>
     <string name="downloader_near_me_subtitle">Preto de min</string>
     <string name="downloader_download_all_button">Descargar todos</string>
     <string name="downloader_downloading">Descargando:</string>
@@ -46,6 +48,8 @@
     <string name="pref_appearance_light">Claro</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Escuro</string>
+    <!-- Status of outdated country in the list -->
+    <string name="downloader_status_outdated">Actualizar</string>
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">Fallo</string>
 
@@ -60,6 +64,7 @@
     <string name="closes_in">Pecha en %s</string>
     <string name="closed">Pechado</string>
     <string name="details">Detalles</string>
+    <string name="downloader_update_maps">Actualizar mapas</string>
     <string name="downloader_search_field_hint">Buscar o mapa</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Operador: %s</string>

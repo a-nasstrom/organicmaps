@@ -30,6 +30,8 @@
     <string name="pref_map_3d_buildings_title">מבנים בתלת-מימד</string>
     <!-- Menu button -->
     <string name="menu">תפריט</string>
+    <!-- Update all button text -->
+    <string name="downloader_update_all_button">עדכן הכל</string>
     <string name="downloader_near_me_subtitle">קרוב אלי</string>
     <string name="downloader_download_all_button">הורד הכל</string>
     <string name="downloader_downloading">מוריד:</string>
@@ -46,6 +48,8 @@
     <string name="pref_appearance_light">בהיר</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">כהה</string>
+    <!-- Status of outdated country in the list -->
+    <string name="downloader_status_outdated">לעדכן</string>
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">נכשלה</string>
 
@@ -60,6 +64,7 @@
     <string name="closes_in">נסגר עוד %s</string>
     <string name="closed">סגור</string>
     <string name="details">פרטים</string>
+    <string name="downloader_update_maps">עדכן מפות</string>
     <string name="downloader_search_field_hint">חפש מפה</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">מַפעִיל: %s</string>

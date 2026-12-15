@@ -38,12 +38,15 @@
     <string name="pref_appearance_light">Claru</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Escuru</string>
+    <!-- Status of outdated country in the list -->
+    <string name="downloader_status_outdated">Anovar</string>
 
     <!-- SECTION: Strings for downloading map from search -->
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">Tol día (24 hores)</string>
     <string name="twentyfour_seven">24/7</string>
     <string name="details">Detalles</string>
+    <string name="downloader_update_maps">Anovar mapes</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">h</string>
     <!-- Short label for minutes (time unit), placed after a number -->

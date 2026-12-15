@@ -30,6 +30,8 @@
     <string name="pref_map_3d_buildings_title">3D eraikinak</string>
     <!-- Menu button -->
     <string name="menu">Menua</string>
+    <!-- Update all button text -->
+    <string name="downloader_update_all_button">Eguneratu guztiak</string>
     <string name="downloader_near_me_subtitle">Nigandik gertu</string>
     <string name="downloader_download_all_button">Deskargatu guztiak</string>
     <string name="downloader_downloading">Deskargatzen:</string>
@@ -46,6 +48,8 @@
     <string name="pref_appearance_light">Argi</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Iluna</string>
+    <!-- Status of outdated country in the list -->
+    <string name="downloader_status_outdated">Eguneratu</string>
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">Huts eginda</string>
 
@@ -60,6 +64,7 @@
     <string name="closes_in">%s barru itxiko da</string>
     <string name="closed">Itxita</string>
     <string name="details">Xehetasunak</string>
+    <string name="downloader_update_maps">Eguneratu mapak</string>
     <string name="downloader_search_field_hint">Bilatu mapa</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Operadorea: %s</string>

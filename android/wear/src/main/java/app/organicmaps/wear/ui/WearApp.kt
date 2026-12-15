@@ -52,7 +52,7 @@ internal fun WearApp(state: AppState) {
                         onSettings = { navController.navigate(Screen.SETTINGS) },
                     )
                 }
-                composable(Screen.LAYERS) { LayersScreen(state) }
+                composable(Screen.LAYERS) { LayersScreen(state) { navController.navigate(Screen.MAPS) } }
                 composable(Screen.SETTINGS) {
                     SettingsScreen(
                         state,

@@ -87,6 +87,7 @@ class MapActivity : ComponentActivity() {
             }
         }
         state.updateMarks()
+        state.maps.refresh()
 
         if (hasLocationAccess()) {
             model.setLocationAccess(true)

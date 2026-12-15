@@ -30,6 +30,8 @@
     <string name="pref_map_3d_buildings_title">3D-bygninger</string>
     <!-- Menu button -->
     <string name="menu">Menu</string>
+    <!-- Update all button text -->
+    <string name="downloader_update_all_button">Opdatér alle</string>
     <string name="downloader_near_me_subtitle">I nærheden</string>
     <string name="downloader_download_all_button">Download alle</string>
     <string name="downloader_downloading">Downloader:</string>
@@ -46,6 +48,8 @@
     <string name="pref_appearance_light">Lys</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Mørk</string>
+    <!-- Status of outdated country in the list -->
+    <string name="downloader_status_outdated">Opdater</string>
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">Mislykkedes</string>
 
@@ -60,6 +64,7 @@
     <string name="closes_in">Lukker om %s</string>
     <string name="closed">Lukket</string>
     <string name="details">Detaljer</string>
+    <string name="downloader_update_maps">Opdatér kort</string>
     <string name="downloader_search_field_hint">Find kort</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Operatør: %s</string>

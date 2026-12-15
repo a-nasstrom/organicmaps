@@ -30,6 +30,8 @@
     <string name="pref_map_3d_buildings_title">3D ēkas</string>
     <!-- Menu button -->
     <string name="menu">Izvēlne</string>
+    <!-- Update all button text -->
+    <string name="downloader_update_all_button">Atjaunināt visus</string>
     <string name="downloader_near_me_subtitle">Man tuvumā</string>
     <string name="downloader_download_all_button">Lejupielādēt visus</string>
     <string name="downloader_downloading">Lejupielādē:</string>
@@ -46,6 +48,8 @@
     <string name="pref_appearance_light">Gaišs</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Tumšs</string>
+    <!-- Status of outdated country in the list -->
+    <string name="downloader_status_outdated">Atjaunināt</string>
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">Neizdevās</string>
 
@@ -60,6 +64,7 @@
     <string name="closes_in">Slēgts pēc %s</string>
     <string name="closed">Slēgts</string>
     <string name="details">Vairāk</string>
+    <string name="downloader_update_maps">Atjaunināt kartes</string>
     <string name="downloader_search_field_hint">Atrast karti</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Operators: %s</string>

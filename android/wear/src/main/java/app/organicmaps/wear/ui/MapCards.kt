@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -43,9 +44,8 @@ internal fun PlaceCard(state: AppState, onOpen: () -> Unit, modifier: Modifier =
             state.selectionElevation?.let(PlaceTexts::altitude),
             state.model.distanceTo(place.lat, place.lon)?.let(PlaceTexts::distance),
         ).joinToString(SEPARATOR)
-    BottomCard(onClose = state::clearSelection, modifier = modifier, onOpen = onOpen) {
-        CardTitle(state.selectionTitle)
-        Subtitle(facts)
+    BottomCard(state.selectionTitle, onClose = state::clearSelection, modifier = modifier, onOpen = onOpen) {
+        Box(Modifier.weight(1f)) { Subtitle(facts) }
     }
 }
 
@@ -64,17 +64,15 @@ internal fun MissingMapCard(
 ) {
     val size = Formatter.formatShortFileSize(LocalContext.current, map.sizeBytes)
     val offered = download == null || download == MapDownloads.State.Failed
-    BottomCard(
-        onClose = onClose,
-        modifier = modifier,
-        action = { if (offered) DownloadButton(onDownload) },
-    ) {
-        CardTitle(map.name)
-        when (download) {
-            is MapDownloads.State.Downloading -> Progress(download.progress)
-            MapDownloads.State.Checking -> Progress(1f)
-            else -> Subtitle(size)
+    BottomCard(map.name, onClose = onClose, modifier = modifier) {
+        Box(Modifier.weight(1f)) {
+            when (download) {
+                is MapDownloads.State.Downloading -> Progress(download.progress)
+                MapDownloads.State.Checking -> Progress(1f)
+                else -> Subtitle(size)
+            }
         }
+        if (offered) DownloadButton(onDownload)
     }
 }
 
@@ -112,41 +110,42 @@ internal fun NoMapsHint(onMaps: () -> Unit, modifier: Modifier = Modifier) {
     )
 }
 
-// A card over the bottom of the map: a title running along its line rather than cut, a line under it, an action, the
-// cross.
+// A card over the bottom of the map, for the round screen: the title across its width, running along its line rather
+// than cut; under it what it tells, its actions and the cross.
 @Composable
 private fun BottomCard(
+    title: String,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     onOpen: (() -> Unit)? = null,
-    action: @Composable () -> Unit = {},
-    content: @Composable () -> Unit,
+    details: @Composable RowScope.() -> Unit,
 ) {
-    Row(
+    val open = if (onOpen != null) Modifier.clickable(role = Role.Button, onClick = onOpen) else Modifier
+    Column(
         modifier =
             modifier
                 .background(Color.Black.copy(alpha = CARD_ALPHA), RoundedCornerShape(CARD_CORNER))
-                .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                .then(open)
+                .padding(start = 12.dp, end = 4.dp, top = 6.dp),
     ) {
-        val text = if (onOpen != null) Modifier.clickable(role = Role.Button, onClick = onOpen) else Modifier
-        Column(modifier = Modifier.weight(1f).then(text)) { content() }
-        action()
-        Box(
-            modifier = Modifier.size(CLOSE_TARGET).clickable(role = Role.Button, onClick = onClose),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_close),
-                contentDescription = stringResource(R.string.close),
-                tint = Color.White,
-                modifier =
-                    Modifier
-                        .background(Color.White.copy(alpha = CLOSE_ALPHA), CircleShape)
-                        .padding(5.dp)
-                        .size(18.dp),
-            )
+        CardTitle(title)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            details()
+            Box(
+                modifier = Modifier.size(CLOSE_TARGET).clickable(role = Role.Button, onClick = onClose),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_close),
+                    contentDescription = stringResource(R.string.close),
+                    tint = Color.White,
+                    modifier =
+                        Modifier
+                            .background(Color.White.copy(alpha = CLOSE_ALPHA), CircleShape)
+                            .padding(5.dp)
+                            .size(16.dp),
+                )
+            }
         }
     }
 }
@@ -156,10 +155,10 @@ private fun BottomCard(
 private fun CardTitle(text: String) {
     Text(
         text,
-        // The watchOS footnote, 13 points: a usual name fits the small watch's card.
+        // The watchOS footnote, 13 points.
         style = MaterialTheme.typography.labelSmall,
         maxLines = 1,
-        modifier = Modifier.basicMarquee(),
+        modifier = Modifier.padding(end = 8.dp).basicMarquee(),
     )
 }
 
@@ -184,7 +183,7 @@ private const val CARD_ALPHA = 0.8f
 private const val HINT_ALPHA = 0.75f
 private const val CLOSE_ALPHA = 0.15f
 private val CARD_CORNER = 12.dp
-private val CLOSE_TARGET = 40.dp
+private val CLOSE_TARGET = 36.dp
 private val DOWNLOAD_ICON = 28.dp
 
 // The watchOS green of the download arrow.

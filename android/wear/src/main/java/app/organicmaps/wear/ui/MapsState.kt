@@ -4,22 +4,27 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.organicmaps.wear.core.CatalogNative
 import app.organicmaps.wear.core.WearCore
 import app.organicmaps.wear.map.MapRenderer
 import app.organicmaps.wear.maps.Catalog
 import app.organicmaps.wear.maps.LocalMap
 import app.organicmaps.wear.maps.MapDownloadWorker
 import app.organicmaps.wear.maps.MapDownloads
+import app.organicmaps.wear.maps.TerrainBlock
 import java.io.File
 import java.util.concurrent.Executors
 
 /**
  * The maps on the watch and their downloads, as WatchLibrary and AppModel's downloads on watchOS: a downloaded map is
- * registered at once, the world maps come with the first country map, a deleted one is forgotten before its file
- * goes. `onChanged` tells whether country maps are left.
+ * registered at once, the world maps come with the first country map and the terrain with every map, a deleted map
+ * is forgotten before its file goes, with the terrain no other map needs. A map older than the catalog's is outdated,
+ * as on the phone. `onChanged` tells whether country maps are left.
  */
+@Suppress("TooManyFunctions")
 internal class MapsState(
     context: Context,
     private val renderer: MapRenderer,
@@ -27,8 +32,18 @@ internal class MapsState(
     private val allowsMobileData: () -> Boolean,
     private val onChanged: (Boolean) -> Unit,
 ) {
+    /** What the phone's "Update All" downloads: maps older than the catalog's, missing world maps and terrain. */
+    data class Updates(
+        val maps: List<String> = emptyList(),
+        val terrain: List<String> = emptyList(),
+        val sizeBytes: Long = 0,
+    ) {
+        val isEmpty: Boolean get() = maps.isEmpty() && terrain.isEmpty()
+    }
+
     private val app = context.applicationContext
     private val dir = WearCore.mapsDir(app)
+    private val terrainDir = WearCore.terrainDir(app)
     private val catalog = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
@@ -39,13 +54,40 @@ internal class MapsState(
     /** As the phone's downloader lists them: without the world maps. */
     val countryMaps: List<LocalMap> get() = maps.filterNot { it.id in Catalog.WORLD_MAPS }
 
+    /** What there is to update, looked up again when maps, terrain or downloads change. */
+    var updates by mutableStateOf(Updates())
+        private set
+
+    private var versions by mutableStateOf<Map<String, Long>>(emptyMap())
+    private var catalogVersion by mutableLongStateOf(0L)
+
     init {
-        downloads.onDownloaded = { id -> renderer.registerMap(file(id).path, ::changed) }
+        downloads.onDownloaded = { id ->
+            if (id.startsWith(TerrainBlock.TERRAIN_PREFIX)) {
+                renderer.registerTerrain(terrainDir.path + File.separator, ::changed)
+            } else {
+                renderer.registerMap(file(id).path, ::changed)
+            }
+        }
+        downloads.onChanged = ::refreshUpdates
+        withCatalog(Catalog::dataVersion) {
+            catalogVersion = it
+            refreshUpdates()
+        }
     }
 
     fun isOnWatch(id: String) = maps.any { it.id == id }
 
-    /** A map of the catalog, with the world maps when they are missing. */
+    /** The maps' versions from the core, once it has registered them. */
+    fun refresh() = renderer.mapsInfo(::changed)
+
+    /** A map on the watch older than the downloadable one. */
+    fun isOutdated(id: String): Boolean {
+        val version = versions[id] ?: return false
+        return catalogVersion > 0 && version < catalogVersion
+    }
+
+    /** A map of the catalog, with the world maps when they are missing; as the phone, its terrain comes with it. */
     fun download(id: String) {
         if (id !in Catalog.WORLD_MAPS) {
             Catalog.WORLD_MAPS
@@ -53,12 +95,32 @@ internal class MapsState(
                 .forEach { downloads.download(it, allowsMobileData()) }
         }
         downloads.download(id, allowsMobileData())
+        withCatalog({ missingTerrain(listOf(id)) }) { blocks -> blocks.forEach(::downloadIfIdle) }
+    }
+
+    /** A failed map or terrain block, again. */
+    fun retry(id: String) = downloads.download(id, allowsMobileData())
+
+    fun update(updates: Updates) {
+        updates.maps.forEach(::download)
+        updates.terrain.forEach(::downloadIfIdle)
     }
 
     fun delete(map: LocalMap) {
-        renderer.deregisterMap(file(map.id).path) { hasMaps ->
+        val others = maps.map { it.id }.filter { it != map.id }
+        renderer.deregisterMap(file(map.id).path) { info ->
             file(map.id).delete()
-            changed(hasMaps)
+            changed(info)
+        }
+        // Its terrain, unless another map needs the same blocks.
+        withCatalog({
+            val kept = others.flatMap(Catalog::terrainBlocks).map { it.id }.toSet()
+            Catalog.terrainBlocks(map.id).map { it.id }.filterNot { it in kept }
+        }) { blocks ->
+            if (blocks.isEmpty()) return@withCatalog
+            renderer.deregisterTerrain(blocks) { info ->
+                withCatalog({ blocks.forEach { terrainFile(it).delete() } }) { changed(info) }
+            }
         }
     }
 
@@ -71,10 +133,45 @@ internal class MapsState(
         }
     }
 
-    private fun changed(hasMaps: Boolean) {
-        maps = read()
-        onChanged(hasMaps)
+    private fun downloadIfIdle(id: String) {
+        if (downloads.states[id] == null) downloads.download(id, allowsMobileData())
     }
+
+    private fun changed(info: MapRenderer.MapsInfo) {
+        maps = read()
+        versions = info.versions
+        onChanged(info.hasMaps)
+        refreshUpdates()
+    }
+
+    private fun refreshUpdates() {
+        val outdated = maps.map { it.id }.filter { isOutdated(it) && downloads.states[it] == null }
+        val worldMaps =
+            if (countryMaps.isEmpty()) {
+                emptyList()
+            } else {
+                Catalog.WORLD_MAPS.filter { !isOnWatch(it) && downloads.states[it] == null }
+            }
+        val ids = maps.map { it.id }
+        val downloading = downloads.states.keys
+        withCatalog({
+            val mapIds = outdated + worldMaps
+            val terrain = missingTerrainBlocks(ids).filter { it.downloadId !in downloading }
+            Updates(
+                maps = mapIds,
+                terrain = terrain.map { it.downloadId },
+                sizeBytes = mapIds.sumOf { Catalog.node(it)?.sizeBytes ?: 0 } + terrain.sumOf { it.sizeBytes },
+            )
+        }) { updates = it }
+    }
+
+    // The download ids of the blocks of the maps that are not on the watch.
+    private fun missingTerrain(mapIds: List<String>): List<String> = missingTerrainBlocks(mapIds).map { it.downloadId }
+
+    private fun missingTerrainBlocks(mapIds: List<String>): List<TerrainBlock> =
+        mapIds.flatMap(Catalog::terrainBlocks).distinctBy { it.id }.filterNot { terrainFile(it.id).exists() }
+
+    private fun terrainFile(blockId: String) = File(terrainDir, CatalogNative.nativeTerrainLocalPath(blockId))
 
     private fun file(id: String) = File(dir, id + MapDownloadWorker.MAP_EXTENSION)
 

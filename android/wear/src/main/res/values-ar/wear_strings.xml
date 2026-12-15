@@ -30,6 +30,8 @@
     <string name="pref_map_3d_buildings_title">مباني ثلاثية الأبعاد</string>
     <!-- Menu button -->
     <string name="menu">القائمة</string>
+    <!-- Update all button text -->
+    <string name="downloader_update_all_button">تحديث الكل</string>
     <string name="downloader_near_me_subtitle">قريب مني</string>
     <string name="downloader_download_all_button">تنزيل الكل</string>
     <string name="downloader_downloading">يتم التنزيل:</string>
@@ -46,6 +48,8 @@
     <string name="pref_appearance_light">فاتح</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">داكن</string>
+    <!-- Status of outdated country in the list -->
+    <string name="downloader_status_outdated">تحديث</string>
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">فشل</string>
 
@@ -60,6 +64,7 @@
     <string name="closes_in">يغلق في غضون %s</string>
     <string name="closed">مغلق</string>
     <string name="details">التفاصيل</string>
+    <string name="downloader_update_maps">تحديث الخرائط</string>
     <string name="downloader_search_field_hint">ابحث عن خريطة</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">المشغل: %s</string>

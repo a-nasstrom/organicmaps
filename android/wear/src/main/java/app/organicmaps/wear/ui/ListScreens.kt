@@ -31,6 +31,7 @@ import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import app.organicmaps.wear.R
 import app.organicmaps.wear.map.Appearance
+import app.organicmaps.wear.maps.TerrainBlock
 
 /** A screen of rows, as the watchOS app's lists: its title first, then the rows, scrolled by the crown too. */
 @Composable
@@ -75,11 +76,30 @@ internal fun MenuScreen(onLayers: () -> Unit, onSettings: () -> Unit) {
 
 /** The phone's five layers, in its order, as LayersScreen in ListScreens.swift. */
 @Composable
-internal fun LayersScreen(state: AppState) {
+internal fun LayersScreen(state: AppState, onMaps: () -> Unit) {
     val settings = state.settings
+    val maps = state.maps
+    val isTerrain = { id: String -> id.startsWith(TerrainBlock.TERRAIN_PREFIX) }
+    val names = rememberNames(state, maps.downloads.states.keys.filter(isTerrain))
+    val updateMaps = stringResource(R.string.downloader_update_maps)
     ListScreen(stringResource(R.string.layers_title)) {
         toggle(R.string.button_layer_outdoor, settings.outdoors) { state.change(settings.copy(outdoors = it)) }
         toggle(R.string.watch_terrain, settings.terrain) { state.change(settings.copy(terrain = it)) }
+        // The terrain being downloaded with the maps, as on the phone; when some is missing, the maps to update.
+        if (settings.terrain) {
+            downloading(maps, names, title = null, filter = isTerrain)
+            if (maps.downloads.states.keys.none(isTerrain) && maps.updates.terrain.isNotEmpty()) {
+                row { modifier, transformation ->
+                    FilledTonalButton(
+                        onClick = onMaps,
+                        modifier = modifier,
+                        transformation = transformation,
+                        icon = { Icon(painterResource(R.drawable.ic_update), contentDescription = null) },
+                        label = { Text(updateMaps) },
+                    )
+                }
+            }
+        }
         toggle(R.string.button_layer_hiking, settings.hikingTrails) { state.change(settings.copy(hikingTrails = it)) }
         toggle(R.string.button_layer_cycling, settings.cyclingTrails) {
             state.change(settings.copy(cyclingTrails = it))
@@ -107,6 +127,8 @@ internal fun SettingsScreen(state: AppState, onMaps: () -> Unit, onAppearance: (
     val unitsTitle = stringResource(R.string.measurement_units)
     val version = stringResource(R.string.version, state.version)
     val mapsTitle = stringResource(R.string.download_maps)
+    // As the phone's badge of the downloader: maps or terrain to update.
+    val updateMaps = stringResource(R.string.downloader_update_maps).takeUnless { state.maps.updates.isEmpty }
     val networkTitle = stringResource(R.string.prefs_group_network)
     ListScreen(stringResource(R.string.settings)) {
         // What is set up once, kept out of the menu used on the way.
@@ -117,6 +139,7 @@ internal fun SettingsScreen(state: AppState, onMaps: () -> Unit, onAppearance: (
                 transformation = transformation,
                 icon = { Icon(painterResource(R.drawable.ic_download), contentDescription = null) },
                 label = { Text(mapsTitle) },
+                secondaryLabel = updateMaps?.let { { Text(it, color = UPDATE_COLOR) } },
             )
         }
         section(generalTitle)
@@ -248,6 +271,9 @@ private fun LocationIcon() {
 }
 
 private val ICON = 22.dp
+
+// The red of the phone's badge on the downloader.
+private val UPDATE_COLOR = Color(0xFFFF453A)
 private val CONTINUE = Color(0xFF2E7D32)
 private val POSITION_BLUE = Color(0xFF1E96F0)
 private const val HINT_LINES = 3

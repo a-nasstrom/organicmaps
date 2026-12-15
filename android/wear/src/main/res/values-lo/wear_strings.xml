@@ -30,6 +30,8 @@
     <string name="pref_map_3d_buildings_title">ອາຄານ 3D</string>
     <!-- Menu button -->
     <string name="menu">ເມນູ</string>
+    <!-- Update all button text -->
+    <string name="downloader_update_all_button">ອັບເດດທັງໝົດ</string>
     <string name="downloader_near_me_subtitle">ໃກ້ຂ້ອຍ</string>
     <string name="downloader_download_all_button">ດາວໂຫລດທັງໝົດ</string>
     <string name="downloader_downloading">ກຳລັງດາວໂຫລດ:</string>
@@ -46,6 +48,8 @@
     <string name="pref_appearance_light">ແຈ້ງ</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">ມືດ</string>
+    <!-- Status of outdated country in the list -->
+    <string name="downloader_status_outdated">ອັບເດດ</string>
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">ຫຼົ້ມເຫຼວ</string>
 
@@ -60,6 +64,7 @@
     <string name="closes_in">ຈະປິດໃນອີກ %s</string>
     <string name="closed">ປິດ</string>
     <string name="details">ລາຍລະອຽດ</string>
+    <string name="downloader_update_maps">ອັບເດດແຜນທີ່</string>
     <string name="downloader_search_field_hint">ຊອກຫາແຜນທີ່</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">ຜູ້ດຳເນີນການ: %s</string>

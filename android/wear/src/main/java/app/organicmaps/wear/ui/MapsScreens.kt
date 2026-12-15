@@ -36,69 +36,126 @@ import app.organicmaps.wear.maps.Catalog
 import app.organicmaps.wear.maps.CatalogNode
 import app.organicmaps.wear.maps.LocalMap
 import app.organicmaps.wear.maps.MapDownloads
+import app.organicmaps.wear.maps.TerrainBlock
 
 /**
- * The maps on the watch, as MapsScreen in the watchOS app: those being downloaded (a tap cancels, or retries a failed
- * one), those on the watch with their size (a tap offers to delete), and the way to download more. Updates come with
- * W2.2, the phone's maps with W5.
+ * The maps on the watch, as MapsScreen in the watchOS app: "Update All" when maps are older than the catalog's or
+ * terrain is missing, those being downloaded (a tap cancels, or retries a failed one), those on the watch with their
+ * size (a tap updates an outdated one, a long tap offers to delete, as does a tap on the others), and the way to
+ * download more. The phone's maps come with W5.
  */
 @Composable
 internal fun MapsScreen(state: AppState, onDownload: () -> Unit) {
-    val context = LocalContext.current
     val maps = state.maps
     val names = rememberNames(state, maps.downloads.states.keys + maps.countryMaps.map { it.id })
     var deleting by remember { mutableStateOf<LocalMap?>(null) }
-    val downloadingTitle = stringResource(R.string.downloader_downloading)
-    val onWatchTitle = stringResource(R.string.watch_on_watch)
-    val noMaps = stringResource(R.string.downloader_no_downloaded_maps_title)
-    val downloadLabel = stringResource(R.string.download)
+    val labels = MapsLabels()
     ListScreen(stringResource(R.string.watch_maps)) {
-        val downloads = maps.downloads.states
-        if (downloads.isNotEmpty()) {
-            section(downloadingTitle)
-            downloads.keys.sorted().forEach { id ->
-                val download = downloads.getValue(id)
-                row { modifier, transformation ->
-                    FilledTonalButton(
-                        onClick = {
-                            if (download == MapDownloads.State.Failed) maps.download(id) else maps.downloads.cancel(id)
-                        },
-                        modifier = modifier,
-                        transformation = transformation,
-                        label = { Text(names[id] ?: id, maxLines = 2) },
-                        secondaryLabel = { Text(statusText(context, download)) },
-                        icon = { StatusIcon(download, isStored = false) },
-                    )
-                }
-            }
-        }
-        section(onWatchTitle)
-        if (maps.countryMaps.isEmpty()) {
-            plain { PlainText(noMaps) }
-        }
+        if (!maps.updates.isEmpty) updateAll(maps, labels.updateAll)
+        downloading(maps, names, labels.downloading)
+        section(labels.onWatch)
+        if (maps.countryMaps.isEmpty()) plain { PlainText(labels.noMaps) }
         // As the phone's downloader, without the world maps.
-        maps.countryMaps.forEach { map ->
-            row { modifier, transformation ->
-                FilledTonalButton(
-                    onClick = { deleting = map },
-                    modifier = modifier,
-                    transformation = transformation,
-                    label = { Text(names[map.id] ?: map.id, maxLines = 2) },
-                    secondaryLabel = { Text(Formatter.formatShortFileSize(context, map.sizeBytes)) },
-                )
-            }
-        }
+        maps.countryMaps.forEach { map -> localMap(maps, map, names, labels.outdated) { deleting = map } }
         row { modifier, transformation ->
             FilledTonalButton(
                 onClick = onDownload,
                 modifier = modifier,
                 transformation = transformation,
                 icon = { Icon(painterResource(R.drawable.ic_download), contentDescription = null) },
-                label = { Text(downloadLabel) },
+                label = { Text(labels.download) },
             )
         }
     }
     DeleteMapDialog(deleting, names, onDelete = maps::delete, onDismiss = { deleting = null })
+}
+
+private class MapsLabels(
+    val updateAll: String,
+    val downloading: String,
+    val onWatch: String,
+    val noMaps: String,
+    val download: String,
+    val outdated: String,
+)
+
+@Composable
+private fun MapsLabels() = MapsLabels(
+    updateAll = stringResource(R.string.downloader_update_all_button),
+    downloading = stringResource(R.string.downloader_downloading),
+    onWatch = stringResource(R.string.watch_on_watch),
+    noMaps = stringResource(R.string.downloader_no_downloaded_maps_title),
+    download = stringResource(R.string.download),
+    outdated = stringResource(R.string.downloader_status_outdated),
+)
+
+// As the phone's downloader: the outdated maps and the missing terrain at once, with their size.
+private fun ListRows.updateAll(maps: MapsState, label: String) {
+    row { modifier, transformation ->
+        val context = LocalContext.current
+        FilledTonalButton(
+            onClick = { maps.update(maps.updates) },
+            modifier = modifier,
+            transformation = transformation,
+            icon = { Icon(painterResource(R.drawable.ic_update), contentDescription = null, tint = STORED_COLOR) },
+            label = { Text(label) },
+            secondaryLabel = { Text(Formatter.formatShortFileSize(context, maps.updates.sizeBytes)) },
+        )
+    }
+}
+
+/** The maps and terrain being downloaded: a tap cancels one, or retries a failed one. */
+internal fun ListRows.downloading(
+    maps: MapsState,
+    names: Map<String, String>,
+    title: String?,
+    filter: (String) -> Boolean = { true },
+) {
+    val downloads = maps.downloads.states.filterKeys(filter)
+    if (downloads.isEmpty()) return
+    title?.let(::section)
+    downloads.keys.sorted().forEach { id ->
+        val download = downloads.getValue(id)
+        row { modifier, transformation ->
+            val context = LocalContext.current
+            FilledTonalButton(
+                onClick = { if (download == MapDownloads.State.Failed) maps.retry(id) else maps.downloads.cancel(id) },
+                modifier = modifier,
+                transformation = transformation,
+                label = { Text(names[id] ?: id, maxLines = 2) },
+                secondaryLabel = { Text(statusText(context, download)) },
+                icon = { StatusIcon(download, isStored = false) },
+            )
+        }
+    }
+}
+
+private fun ListRows.localMap(
+    maps: MapsState,
+    map: LocalMap,
+    names: Map<String, String>,
+    outdated: String,
+    onDelete: () -> Unit,
+) {
+    row { modifier, transformation ->
+        val context = LocalContext.current
+        val isOutdated = maps.isOutdated(map.id) && maps.downloads.states[map.id] == null
+        val size = Formatter.formatShortFileSize(context, map.sizeBytes)
+        FilledTonalButton(
+            onClick = { if (isOutdated) maps.download(map.id) else onDelete() },
+            onLongClick = onDelete,
+            modifier = modifier,
+            transformation = transformation,
+            label = { Text(names[map.id] ?: map.id, maxLines = 2) },
+            secondaryLabel = { Text(if (isOutdated) "$size • $outdated" else size) },
+            icon =
+                if (isOutdated) {
+                    { Icon(painterResource(R.drawable.ic_update), contentDescription = null) }
+                } else {
+                    null
+                },
+        )
+    }
 }
 
 /**
@@ -303,6 +360,13 @@ private fun DeleteMapDialog(
     )
 }
 
+// A map's localized name; a terrain block's "Terrain N45E012", as WatchLibrary.name(of:).
+private fun name(id: String, terrain: String): String = if (id.startsWith(TerrainBlock.TERRAIN_PREFIX)) {
+    "$terrain ${id.removePrefix(TerrainBlock.TERRAIN_PREFIX)}"
+} else {
+    Catalog.node(id)?.name ?: id
+}
+
 // A note in a list, as the watchOS lists' secondary text.
 @Composable
 private fun PlainText(text: String) {
@@ -317,12 +381,13 @@ private fun PlainText(text: String) {
 
 // The maps' localized names from the catalog, looked up once each.
 @Composable
-private fun rememberNames(state: AppState, ids: Collection<String>): Map<String, String> {
+internal fun rememberNames(state: AppState, ids: Collection<String>): Map<String, String> {
+    val terrain = stringResource(R.string.watch_terrain)
     var names by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val missing = ids.filterNot { it in names }
     LaunchedEffect(missing) {
         if (missing.isNotEmpty()) {
-            state.maps.withCatalog({ missing.associateWith { Catalog.node(it)?.name ?: it } }) { names = names + it }
+            state.maps.withCatalog({ missing.associateWith { name(it, terrain) } }) { names = names + it }
         }
     }
     return names

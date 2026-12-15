@@ -30,6 +30,8 @@
     <string name="pref_map_3d_buildings_title">Bangunan 3D</string>
     <!-- Menu button -->
     <string name="menu">Menu</string>
+    <!-- Update all button text -->
+    <string name="downloader_update_all_button">Perbarui semua</string>
     <string name="downloader_near_me_subtitle">Dekat saya</string>
     <string name="downloader_download_all_button">Unduh semua</string>
     <string name="downloader_downloading">Mengunduh:</string>
@@ -46,6 +48,8 @@
     <string name="pref_appearance_light">Terang</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Gelap</string>
+    <!-- Status of outdated country in the list -->
+    <string name="downloader_status_outdated">Perbarui</string>
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">Gagal</string>
 
@@ -60,6 +64,7 @@
     <string name="closes_in">Ditutup dalam %s</string>
     <string name="closed">Tutup</string>
     <string name="details">Detail</string>
+    <string name="downloader_update_maps">Perbarui peta</string>
     <string name="downloader_search_field_hint">Temukan peta</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Operator: %s</string>

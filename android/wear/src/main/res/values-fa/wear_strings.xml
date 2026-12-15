@@ -30,6 +30,8 @@
     <string name="pref_map_3d_buildings_title">ساختمان‌های سه بعدی</string>
     <!-- Menu button -->
     <string name="menu">منو</string>
+    <!-- Update all button text -->
+    <string name="downloader_update_all_button">به‌روزرسانی همه</string>
     <string name="downloader_near_me_subtitle">نزدیک من</string>
     <string name="downloader_download_all_button">دانلود همه</string>
     <string name="downloader_downloading">درحال دانلود:</string>
@@ -46,6 +48,8 @@
     <string name="pref_appearance_light">روشن</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">تیره</string>
+    <!-- Status of outdated country in the list -->
+    <string name="downloader_status_outdated">به‌روزرسانی</string>
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">ناموفق</string>
 
@@ -60,6 +64,7 @@
     <string name="closes_in">در %s بسته می‌شود</string>
     <string name="closed">تعطیل</string>
     <string name="details">جزئیات</string>
+    <string name="downloader_update_maps">به‌روزرسانی نقشه‌ها</string>
     <string name="downloader_search_field_hint">یافتن نقشه</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">اپراتور: %s</string>

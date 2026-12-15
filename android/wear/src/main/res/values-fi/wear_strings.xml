@@ -30,6 +30,8 @@
     <string name="pref_map_3d_buildings_title">3D-rakennukset</string>
     <!-- Menu button -->
     <string name="menu">Menu</string>
+    <!-- Update all button text -->
+    <string name="downloader_update_all_button">Päivitä kaikki</string>
     <string name="downloader_near_me_subtitle">Lähelläni</string>
     <string name="downloader_download_all_button">Lataa kaikki</string>
     <string name="downloader_downloading">Ladataan:</string>
@@ -46,6 +48,8 @@
     <string name="pref_appearance_light">Vaalea</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Tumma</string>
+    <!-- Status of outdated country in the list -->
+    <string name="downloader_status_outdated">Päivitä</string>
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">Epäonnistunut</string>
 
@@ -60,6 +64,7 @@
     <string name="closes_in">Sulkeutuu %s kuluttua</string>
     <string name="closed">Suljettu</string>
     <string name="details">Lisätiedot</string>
+    <string name="downloader_update_maps">Päivitä kartat</string>
     <string name="downloader_search_field_hint">Etsi kartta</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Operaattori: %s</string>
