@@ -645,8 +645,13 @@ Rules:
 - Pausing a workout (Action and side buttons together) is not offered: the app's workouts have no pause yet
   (step 11).
 
-Core: none. Wear OS maps the same table to its buttons (a hardware button's long press for the recording,
-the stem's press for the main action where the watch allows it).
+Core: none.
+
+Wear OS: the same table by the double pinch (Wear OS 7) and by the press of the watch's first extra button, where it has
+one, while the app is in front: `MainAction.kt` (`rememberMainAction`, `MainActions`), `MapActivity.onKeyDown`. Held,
+that button starts a recording by the last way of travel or, during a workout, marks the place; the second extra
+button's press too (`AppSession.recordOrMark`). Test: `MainActionsTest`; by hand
+`adb shell cmd IWearGestureService gesture DoublePinch`, `adb shell input keyevent [--longpress] KEYCODE_STEM_1`.
 
 watchOS: `WatchIntents.swift` (`WatchWorkoutStyle`, `RecordWorkoutIntent: StartWorkoutIntent`,
 `MarkPlaceIntent`, `View.mainAction`), `AppModel.shared`, `startRecording`, `markPlace`,
