@@ -1,7 +1,14 @@
 package app.organicmaps.wear.route
 
 /** The workout at a moment: the time and the way since its start, what was measured then. */
-internal data class Sample(val seconds: Double, val meters: Double, val altitude: Double?, val heartRate: Double?)
+internal data class Sample(
+    val seconds: Double,
+    val meters: Double,
+    val altitude: Double?,
+    val heartRate: Double?,
+    /** When it was, since 1970; not kept with the workout. */
+    val millis: Long = 0,
+)
 
 /** The samples of a workout, for its live values and its charts, as WorkoutRecorder in the watchOS app. */
 internal class Recorder {

@@ -140,7 +140,7 @@ measurements decide (step W1).
 | Digital Crown zoom | `Modifier.onRotaryScrollEvent` (crown, physical and touch bezel) | |
 | Core Location | `FusedLocationProviderClient` (watch GPS or the phone's), `FEATURE_LOCATION_GPS` check, `onLocationAvailability` | foreground service type `location` while navigating |
 | HKWorkoutSession, metrics, auto-pause, laps | Health Services `ExerciseClient` (`prepareExerciseAsync`, `ExerciseConfig`, `ExerciseUpdate`, `ActiveDurationCheckpoint`, laps, auto-pause) | one exercise at a time across all apps; foreground service `health\|location`; `READ_HEART_RATE` on Wear OS 6 |
-| The workout and its route in Health | Health Connect `ExerciseSessionRecord` with `ExerciseRoute` | documented for phones only: send the workout to the phone app and write it there (to check) |
+| The workout and its route in Health | Health Connect `ExerciseSessionRecord` with `ExerciseRoute` | not given to apps on the watch: the workout is sent to the phone app and written there (W4.3) |
 | Navigation as a workout with the wrist down (Always On) | always-on by default for apps targeting API 36 (Wear OS 6+); Compose `AmbientModeManager`, `AmbientTickEffect` (about once a minute) | 85% black, `--` for stale values, burn-in margins; matches the watchOS Always On screen |
 | Live activity of the navigation | `OngoingActivity` (`CATEGORY_NAVIGATION`/`CATEGORY_WORKOUT`, `Status`) on Wear OS 5-6, Live Updates (`ProgressStyle`, `setShortCriticalText`) on Wear OS 7 | required for long tasks (WO-V4); keeps the app from returning to the watch face |
 | Smart Stack, complications | Tiles (ProtoLayout Material 3) and Wear Widgets (Wear OS 7, Glance), complications (`SuspendingComplicationDataSourceService`, at most every 5 min) | Galaxy Watch shows widgets on Wear OS 7, Pixel Watch tiles |
@@ -189,7 +189,7 @@ always-on screen and taps only at turns; small per-region maps downloaded by the
 ## Open questions
 
 1. Speed of feature reading and Canvas drawing on real watches, in their 32-bit userspace (step W1).
-2. Health Connect on the watch: documented only for phones.
+2. Health Connect on the watch: documented only for phones, and not given to apps on the watch (W4.3).
 3. `DownloadManager` on Wear OS: not documented; plan an HTTP client under WorkManager.
 4. Whether `drape` is needed at all (only if W1 shows Canvas too slow).
 
@@ -342,8 +342,18 @@ How every step goes:
   `WayPreviewBar` and followed from its end nearer to the user. Saving a way as a track comes with the tracks (W5).
   Found on the way: an exercise of Health Services outlives a process that is gone, and the next one went on with its
   steps and calories; ours is ended first now.
-- W4.3 The [workout's route](WEARABLES_FEATURES.md#workout-route) saved to health data (Health Connect, through the
-  phone if the watch has none).
+- W4.3 done: the [workout's route](WEARABLES_FEATURES.md#workout-route) in Health Connect, through the phone. On Wear
+  OS 6 the watch has Health Connect's service and its permission screens, but apps get no `HealthConnectManager` (null,
+  tried on the emulator with the permissions granted). Health Connect in the watch's settings, off by default, opens
+  the system's question on the phone (`HealthLink`, `RemoteActivityHelper`, `HealthAccessActivity`); a refusal turns it
+  off again. A workout on foot or by bicycle is sent as it ends (`WearWorkout`, an item of the Data Layer with an
+  asset), waits for a phone that is away or not allowed yet, and is written there with the app closed
+  (`WatchWorkoutService`, `WatchWorkouts`, `HealthRecords`): the session with its way and pauses, the distance, the
+  ascent, the steps, the calories and the heart rate. The platform's own API, Android 14 and later, no library; the
+  permissions only in the variants with the watch link (Google debug and beta), which the APK's permission check knows.
+  Left: telling that the phone is too old; a workout deleted on the watch stays in Health Connect, as on iOS. Before
+  the release: the data types declared in the Play Console. Found on the way: a workout started after standing lost up
+  to minutes, as its first position was from before the start and the auto-pause counted from it.
 - W4.4 [Ready to go](WEARABLES_FEATURES.md#ready-to-go), [hands-free shortcuts](WEARABLES_FEATURES.md#hands-free-shortcuts)
   (the watch's buttons where the system allows).
 
@@ -387,7 +397,7 @@ regression checks on the three emulator sizes.
 | W3 | Route overview, elevation profiles, [Ahead](WEARABLES_FEATURES.md#ahead), [personal time](WEARABLES_FEATURES.md#personal-time-on-the-route), [finish after sunset](WEARABLES_FEATURES.md#finish-after-sunset) | done: the overview, the profile, the finish after sunset (W3.2); the personal time, learned on the way (W3.4); Ahead (W3.6) |
 | W3 | [Always On](WEARABLES_FEATURES.md#always-on) (Ongoing Activity), [ready to go](WEARABLES_FEATURES.md#ready-to-go), [hands-free shortcuts](WEARABLES_FEATURES.md#hands-free-shortcuts), [voice instructions](WEARABLES_FEATURES.md#voice-instructions) |Always On and the watch face (W3.5), the voice (W3.6) done |
 | W4 | Workouts: [metric pages](WEARABLES_FEATURES.md#metric-pages), [auto-pause, laps, short workouts](WEARABLES_FEATURES.md#auto-pause-laps-short-workouts), energy, summary with charts and splits, the last 30, without a route |done (W4.1, W4.2); the energy is with that at rest |
-| W4 | [Workout route](WEARABLES_FEATURES.md#workout-route) saved to health data | |
+| W4 | [Workout route](WEARABLES_FEATURES.md#workout-route) saved to health data |done (W4.3), in Health Connect on an Android 14 phone |
 | W5 | Phone link: the phone's route and navigation, maps, bookmarks and tracks, a list or GPX sent from the phone | |
 | W6 | Complications and the Smart Stack: a Tile or Widget, complications | |
 | — | [GPS simulator](WEARABLES_FEATURES.md#gps-simulator) for the emulators | done (`simulate_walk.sh`) |

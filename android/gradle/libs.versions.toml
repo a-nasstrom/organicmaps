@@ -34,6 +34,7 @@ androidx-test-runner = "1.7.0"
 androidx-wear = "1.4.0"
 androidx-wear-compose = "1.7.2"
 androidx-wear-input = "1.2.0"
+androidx-wear-remote = "1.2.0"
 androidx-wear-ongoing = "1.1.1"
 androidx-health-services = "1.1.0"
 androidx-activity-compose = "1.13.0"
@@ -109,6 +110,7 @@ androidx-wear-compose-material3 = { module = "androidx.wear.compose:compose-mate
 androidx-wear-compose-foundation = { module = "androidx.wear.compose:compose-foundation", version.ref = "androidx-wear-compose" }
 androidx-wear-compose-navigation = { module = "androidx.wear.compose:compose-navigation", version.ref = "androidx-wear-compose" }
 androidx-wear-input = { module = "androidx.wear:wear-input", version.ref = "androidx-wear-input" }
+androidx-wear-remote = { module = "androidx.wear:wear-remote-interactions", version.ref = "androidx-wear-remote" }
 androidx-wear-ongoing = { module = "androidx.wear:wear-ongoing", version.ref = "androidx-wear-ongoing" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity-compose" }
 androidx-compose-ui = { module = "androidx.compose.ui:ui", version.ref = "androidx-compose" }

@@ -197,6 +197,8 @@
     <string name="elevation_profile_min_elevation">Uchder isaf</string>
     <string name="elevation_profile_max_elevation">Uchder uchaf</string>
     <string name="elevation_profile_difficulty">Anhawster</string>
+    <!-- Displayed on the phone screen. Button to display maps on the phone screen instead of a car -->
+    <string name="car_continue_on_the_phone">Parhewch ar y ffôn</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">Yr awyr agored</string>
     <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
@@ -365,6 +367,8 @@
     <string name="watch_sensors_access_text">Curiad y galon, camau a chalorïau ar gyfer crynodebau ymarfer.</string>
     <!-- Wear OS app: the calories burned since the start of a workout, with those of the body at rest. -->
     <string name="watch_calories">Calorïau</string>
+    <!-- Wear OS app: the paired phone cannot be reached, where the user was to allow something. -->
+    <string name="watch_phone_not_connected">Nid yw\'r ffôn wedi\'i gysylltu.</string>
     <!-- Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. -->
     <string name="watch_stop_navigation_question">Stopio llywio?</string>
     <!-- Apple Watch app: the title of the summary of a navigation stopped before the destination. -->

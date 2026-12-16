@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.organicmaps.wear.core.EventsNative
+import kotlin.math.max
 import kotlin.math.min
 
 /** A lap of a workout: its length and its moving time. */
@@ -57,6 +58,7 @@ internal class WorkoutEvents(private val listener: Listener) {
         }
     private var handle = 0L
     private var hasStart = false
+    private var beganAt = 0L
     private var lastPositionAt = 0L
 
     fun begin(options: Options) {
@@ -65,7 +67,8 @@ internal class WorkoutEvents(private val listener: Listener) {
         countsLaps = options.lapMeters > 0
         handLaps = emptyList()
         hasStart = false
-        lastPositionAt = SystemClock.elapsedRealtime()
+        beganAt = SystemClock.elapsedRealtime()
+        lastPositionAt = beganAt
         if (options.autoPause) main.postDelayed(tick, TICK_MS)
     }
 
@@ -80,7 +83,8 @@ internal class WorkoutEvents(private val listener: Listener) {
 
     fun movement(location: Location) {
         if (handle == 0L) return
-        val at = location.elapsedRealtimeNanos / NANOS_PER_MS
+        // The first one may be from long before the start: the user is not standing since then.
+        val at = max(location.elapsedRealtimeNanos / NANOS_PER_MS, beganAt)
         lastPositionAt = at
         val event =
             EventsNative.nativePosition(

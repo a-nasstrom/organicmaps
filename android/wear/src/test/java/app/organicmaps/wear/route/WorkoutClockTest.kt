@@ -23,6 +23,19 @@ class WorkoutClockTest {
         clock.pause(90_000)
         clock.resume(100_000)
         assertEquals(36.0, clock.seconds(101_000), 0.0)
+        // Since the start, for the health data.
+        assertEquals(listOf(5_000L to 50_000L, 80_000L to 90_000L), clock.pauses)
+    }
+
+    /** By a position from before the start no time is lost after it. */
+    @Test
+    fun aPauseBeginsWithTheWorkoutAtTheEarliest() {
+        val clock = WorkoutClock(startedAt = 100_000)
+        clock.pause(40_000)
+        assertEquals(0.0, clock.seconds(103_000), 0.0)
+        clock.resume(105_000)
+        assertEquals(10.0, clock.seconds(115_000), 0.0)
+        assertEquals(listOf(0L to 5_000L), clock.pauses)
     }
 
     /** The layout of MetricsNative_nativeAnalysis. */
