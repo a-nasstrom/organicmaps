@@ -299,8 +299,14 @@ How every step goes:
   looks every 15 s (`RestDetector`: the significant motion sensor, which needs no permission, and the core's
   `StationaryDetector`). Left: Live Updates of Wear OS 7 (no emulator of it here yet); the rest and the battery on a
   real watch, as the emulators have no motion sensor.
-- W3.6 [Voice instructions](WEARABLES_FEATURES.md#voice-instructions), [Ahead](WEARABLES_FEATURES.md#ahead)
-  (`AheadScreen`).
+- W3.6 done: [voice instructions](WEARABLES_FEATURES.md#voice-instructions) and [Ahead](WEARABLES_FEATURES.md#ahead).
+  `VoiceGuide` says the core's `VoiceNotices` with the system's speech, warmed up as a navigation begins (it takes
+  seconds) and let go a minute after it, other audio ducked meanwhile; a language the watch has no voice for is spoken
+  in English. The voice and the repeat are on `NavigationScreen`, the voice in the settings too. What matters most
+  ahead is on `NavigationScreen`, all of it on `AheadScreen`; a tap shows a place on the map, which comes back after
+  10 s; a place near is told over the map and on the dimmed screen. Found on the way: the core's units and number
+  separators were English in every language on the watch (`WearStrings`); on the Apple Watch "You have arrived" was
+  silenced as the navigation ended, and is said after it now.
 - W3.7 Trails and tracks: `TrailsScreen`, `TrailScreen`, `TrailPreviewCard` (the hiking and cycling routes of the
   map data nearby), following them and tracks, [back to start](WEARABLES_FEATURES.md#back-to-start)
   (`WayPreviewCard`), [round trips](WEARABLES_FEATURES.md#round-trip-variants) (`LoopScreen`).
@@ -354,8 +360,8 @@ regression checks on the three emulator sizes.
 | W3 | [Position on the route](WEARABLES_FEATURES.md#position-on-the-route), [wrong way](WEARABLES_FEATURES.md#wrong-way), [off the route](WEARABLES_FEATURES.md#off-the-route), [rerouting](WEARABLES_FEATURES.md#rerouting) |done (W3.4) |
 | W3 | [Arrival, stops and loops](WEARABLES_FEATURES.md#arrival-stops-and-loops), [stops while navigating](WEARABLES_FEATURES.md#stops-while-navigating), [approach to the start](WEARABLES_FEATURES.md#approach-to-the-start) |done (W3.4) but the loops, with W3.7 |
 | W3 | [Tracks and trails](WEARABLES_FEATURES.md#tracks-and-trails), [back to start](WEARABLES_FEATURES.md#back-to-start), [round trip variants](WEARABLES_FEATURES.md#round-trip-variants) | |
-| W3 | Route overview, elevation profiles, [Ahead](WEARABLES_FEATURES.md#ahead), [personal time](WEARABLES_FEATURES.md#personal-time-on-the-route), [finish after sunset](WEARABLES_FEATURES.md#finish-after-sunset) | done: the overview, the profile, the finish after sunset (W3.2); the personal time, learned on the way (W3.4); Ahead with W3.6 |
-| W3 | [Always On](WEARABLES_FEATURES.md#always-on) (Ongoing Activity), [ready to go](WEARABLES_FEATURES.md#ready-to-go), [hands-free shortcuts](WEARABLES_FEATURES.md#hands-free-shortcuts), [voice instructions](WEARABLES_FEATURES.md#voice-instructions) |Always On and the watch face done (W3.5); the voice with W3.6 |
+| W3 | Route overview, elevation profiles, [Ahead](WEARABLES_FEATURES.md#ahead), [personal time](WEARABLES_FEATURES.md#personal-time-on-the-route), [finish after sunset](WEARABLES_FEATURES.md#finish-after-sunset) | done: the overview, the profile, the finish after sunset (W3.2); the personal time, learned on the way (W3.4); Ahead (W3.6) |
+| W3 | [Always On](WEARABLES_FEATURES.md#always-on) (Ongoing Activity), [ready to go](WEARABLES_FEATURES.md#ready-to-go), [hands-free shortcuts](WEARABLES_FEATURES.md#hands-free-shortcuts), [voice instructions](WEARABLES_FEATURES.md#voice-instructions) |Always On and the watch face (W3.5), the voice (W3.6) done |
 | W4 | Workouts: [metric pages](WEARABLES_FEATURES.md#metric-pages), [auto-pause, laps, short workouts](WEARABLES_FEATURES.md#auto-pause-laps-short-workouts), energy, summary with charts and splits, the last 30, without a route | |
 | W4 | [Workout route](WEARABLES_FEATURES.md#workout-route) saved to health data | |
 | W5 | Phone link: the phone's route and navigation, maps, bookmarks and tracks, a list or GPX sent from the phone | |
