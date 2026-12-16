@@ -540,14 +540,14 @@ Core: `power_policy.*` (`m_drawsMap`; the dimmed map's labels and frame interval
 watchOS: `AlwaysOnScreen` (`NavigationViews.swift`: `interval`, `step`, `summary`), shown by `MapScreen` over
 everything when `isLuminanceReduced`, the map's layer and the bottom bar removed then; `MapModel.updatePower`.
 
-Wear OS: the same screen in ambient mode (`AmbientLifecycleObserver`): no map, light text on black (some 85%
-of the screen black), outlines rather than fills, no animations, the burn-in and low-bit flags followed.
-Ambient updates come with `onUpdateAmbient`, about once a minute: the turn's distance and the guidance's
-states need more often, as AlwaysOnKotlin did with `AlarmManager.setExact` every 10 s, or the navigation's
-Ongoing Activity (`CATEGORY_NAVIGATION`) to keep it on screen (to be checked on Wear OS). Health Services
-batches the exercise's data in ambient, so the guidance needs its own positions from a foreground service.
+Wear OS: `ui/AlwaysOnScreen.kt` in ambient mode (`AmbientLifecycleObserver`), over whatever screen was open: the time,
+the turn's sign large with its distance and street, the minutes and the distance left; without a navigation the time,
+and an arrival not seen yet. It is drawn with the positions of the foreground service, which wake the watch, not by
+`onUpdateAmbient` (about once a minute, for the clock): at once for a state of the guidance, a new turn and within
+200 m of it, else every 10 s (`GlanceContent.isDue`). Off the route but not for sure yet, the last turn stays. On
+screens that need it the content moves a few pixels each minute.
 
-Tests: `power_policy_tests.cpp` (no map with the wrist down, guidance positions kept).
+Tests: `power_policy_tests.cpp` (no map with the wrist down, guidance positions kept); `GlanceTest.kt`.
 
 Regression checks: navigate and lower the wrist (the simulator's lock button): the turn's distance changes
 every 10 s far from it and each second within 200 m; leave the route: off the route, then the new route's
