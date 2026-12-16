@@ -71,6 +71,8 @@
     <string name="category_rv">Objekte për RV</string>
 
     <!-- SECTION: Other translations -->
+    <!-- Length of track in cell that describes route -->
+    <string name="length">Gjatësia</string>
     <string name="prefs_group_network">Rrjeti</string>
     <string name="prefs_group_route">Lundrimi</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
@@ -82,6 +84,7 @@
     <!-- Settings «Route» category: «Tts enabled» title -->
     <string name="pref_tts_enable_title">Udhëzimet Zanore</string>
     <string name="pref_map_auto_zoom">Zmadhim automatik</string>
+    <string name="search_show_on_map">Shiko në hartë</string>
     <!-- Menu button -->
     <string name="menu">Menuja</string>
     <!-- Update all button text -->
@@ -188,6 +191,7 @@
     <string name="elevation_profile_descent">Zbritje</string>
     <string name="elevation_profile_min_elevation">Lartësia min.</string>
     <string name="elevation_profile_max_elevation">Lartësia maks.</string>
+    <string name="elevation_profile_difficulty">Vështirësia</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">Në natyrë</string>
     <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
@@ -216,6 +220,8 @@
     <string name="watch_maps">Hartat</string>
     <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
     <string name="watch_on_watch">Në orë</string>
+    <!-- Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. -->
+    <string name="watch_trails_nearby">Shtigje afër</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">Terren</string>
     <!-- Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. -->
@@ -276,10 +282,6 @@
     <string name="watch_finish">Mbërritja</string>
     <!-- Apple Watch app: an intermediate stop of the route, in the list of what lies ahead. -->
     <string name="watch_stop">Ndalesë</string>
-    <!-- Apple Watch app: the button under the navigation that mutes or unmutes the spoken turn instructions. -->
-    <string name="watch_voice">Zëri</string>
-    <!-- Apple Watch app: the button under the navigation that says the last spoken turn instruction again. -->
-    <string name="watch_voice_repeat">Përsërit</string>
     <!-- Apple Watch app: the workout field of the time left until the sunset where the user is. -->
     <string name="watch_time_to_sunset">Deri në perëndim</string>
     <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. -->
@@ -288,6 +290,28 @@
     <string name="watch_arrival_after_dark">Mbërritje në errësirë</string>
     <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
     <string name="watch_sunset">perëndimi</string>
+    <!-- Apple Watch app: a round trip finder's setting: where the round trip should lie from the start. -->
+    <string name="watch_loop_direction">Drejtimi</string>
+    <!-- Apple Watch app: a round trip finder's choice of the direction: in any direction from the start. -->
+    <string name="watch_direction_any">Çfarëdo</string>
+    <!-- Apple Watch app: a round trip finder's choice of the direction: to the north of the start. -->
+    <string name="watch_direction_n">Veri</string>
+    <!-- Apple Watch app: a round trip finder's choice of the direction: to the northeast of the start. -->
+    <string name="watch_direction_ne">Verilindje</string>
+    <!-- Apple Watch app: a round trip finder's choice of the direction: to the east of the start. -->
+    <string name="watch_direction_e">Lindje</string>
+    <!-- Apple Watch app: a round trip finder's choice of the direction: to the southeast of the start. -->
+    <string name="watch_direction_se">Juglindje</string>
+    <!-- Apple Watch app: a round trip finder's choice of the direction: to the south of the start. -->
+    <string name="watch_direction_s">Jug</string>
+    <!-- Apple Watch app: a round trip finder's choice of the direction: to the southwest of the start. -->
+    <string name="watch_direction_sw">Jugperëndim</string>
+    <!-- Apple Watch app: a round trip finder's choice of the direction: to the west of the start. -->
+    <string name="watch_direction_w">Perëndim</string>
+    <!-- Apple Watch app: a round trip finder's choice of the direction: to the northwest of the start. -->
+    <string name="watch_direction_nw">Veriperëndim</string>
+    <!-- Apple Watch app: a round trip finder's difficulty step before the five grades: any difficulty, the routes chosen by their length alone. -->
+    <string name="watch_loop_grade_auto">Automatike</string>
     <!-- Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. -->
     <string name="watch_stop_navigation_question">Të ndalet lundrimi?</string>
     <!-- Apple Watch app settings: ask before a navigation stops, as the Workout app's End Workout Confirmation. -->
@@ -304,6 +328,32 @@
     <string name="watch_surface_unpaved_bad">Terren i ashpër</string>
     <!-- Apple Watch app: in the kinds of ways of a planned route, the rest: ferries and the connections to the roads. -->
     <string name="watch_way_other">Tjetër</string>
+    <!-- Apple Watch app: a workout control that leads back to where the workout started, as the Compass app's Backtrack. -->
+    <string name="watch_back_to_start">Kthehu te nisja</string>
+    <!-- Apple Watch app: go back to the start along the way recorded since the start. -->
+    <string name="watch_back_same_way">Nga e njëjta rrugë</string>
+    <!-- Apple Watch app: go back to the start by the shortest route on the roads and paths. -->
+    <string name="watch_back_by_route">Rruga më e shkurtër</string>
+    <!-- Apple Watch app: the name of the start of a workout as a destination. -->
+    <string name="watch_start_point">Nisja</string>
+    <!-- Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and difficulty. -->
+    <string name="watch_loop_title">Rrugë rrethore</string>
+    <!-- Apple Watch app: a button that looks for round trips of the chosen length and difficulty. -->
+    <string name="watch_loop_find">Gjej rrugë</string>
+    <!-- Apple Watch app: shown when no round trip of the chosen length could be built around the start. -->
+    <string name="watch_loop_not_found">Këtu nuk ka rrugë rrethore me këtë gjatësi. Provoni një gjatësi ose nisje tjetër.</string>
+    <!-- Apple Watch app: the easiest of five difficulty grades of a route (for walking: the U.S. National Park Service rating; for cycling: British Cycling grading). -->
+    <string name="watch_loop_grade_1">E lehtë</string>
+    <!-- Apple Watch app: the second of five difficulty grades of a route, from the easiest. -->
+    <string name="watch_loop_grade_2">Mjaft e lehtë</string>
+    <!-- Apple Watch app: the middle of five difficulty grades of a route. -->
+    <string name="watch_loop_grade_3">Mesatare</string>
+    <!-- Apple Watch app: the fourth of five difficulty grades of a route, from the easiest. -->
+    <string name="watch_loop_grade_4">E vështirë</string>
+    <!-- Apple Watch app: the hardest of five difficulty grades of a route. -->
+    <string name="watch_loop_grade_5">Shumë e vështirë</string>
+    <!-- Apple Watch app: a main menu item that opens the hiking, walking and cycling routes of the map nearby and the round trip finder. -->
+    <string name="watch_routes">Rrugë</string>
     <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. -->
     <string name="watch_stop_earlier">Më herët</string>
     <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place later in the order of the points. -->
@@ -314,4 +364,6 @@
     <string name="choose_destination">Destinacioni</string>
     <!-- Accessibility label for the button that reverses the complete planned route, including intermediate stops. -->
     <string name="reverse_route">Përmbys rrugën</string>
+    <!-- Start navigation along the selected track. -->
+    <string name="navigate_track">Navigo</string>
 </resources>
