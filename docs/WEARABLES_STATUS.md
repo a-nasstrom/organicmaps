@@ -75,9 +75,6 @@ is. The details are in the documents it links:
   street of each could tell them apart.
 - **The watch's `Stepper` on a stored value went past its bound** (the grade became 6). The two
   steppers of the round trip screen are clamped; any new stepper on `@AppStorage` needs the same.
-- **The position as Google Maps shows it** (a dot with the beam where the watch looks, also while
-  walking) was decided for both platforms and done on Wear OS; the watchOS app follows when the user
-  says so.
 
 ## The Wear OS app
 

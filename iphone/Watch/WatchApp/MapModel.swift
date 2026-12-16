@@ -46,11 +46,11 @@ final class MapLayer: ObservableObject {
   /// The user's position over the map, in points of the screen.
   struct Position: Equatable {
     var point: CGPoint
-    /// The arrow where the user goes, degrees clockwise from the screen's up; nil for a dot.
+    /// The arrow where the user goes, degrees clockwise from the screen's up; nil for a dot, as with the beam.
     var angle: Double?
     var accuracyRadius: CGFloat
-    /// The compass's beam at a dot, where the watch looks, as Google Maps shows it: its middle in degrees
-    /// clockwise from the screen's up and its half width, wider as the compass is less sure.
+    /// The compass's beam at the dot, where the watch looks, as Google Maps shows it, navigating too: its middle in
+    /// degrees clockwise from the screen's up and its half width, wider as the compass is less sure.
     var beam: (angle: Double, halfWidth: Double)?
 
     static func == (lhs: Position, rhs: Position) -> Bool {
@@ -958,10 +958,13 @@ final class MapModel: NSObject, ObservableObject {
 
   // MARK: Smooth movement
 
-  /// What is drawn: the position, the map's heading and the arrow's bearing on their way to the latest ones.
+  /// What is drawn: the position, the map's heading, the arrow's bearing and the beam's direction on their way to
+  /// the latest ones.
   private var shownPosition: CLLocationCoordinate2D?
   private var shownMapHeading = 0.0
   private var shownBearing = -1.0
+  /// Where the beam points, by the compass; nil without it.
+  private var shownLook: CLLocationDirection?
   /// The glides and the return to the position, at the screen's rate while any goes on.
   private var animation: Task<Void, Never>?
 
@@ -995,7 +998,7 @@ final class MapModel: NSObject, ObservableObject {
     powerState.isVisible && !powerState.isAlwaysOn
   }
 
-  /// The drawn position, heading and arrow go to the latest ones: at once, or gliding on a bright screen.
+  /// The drawn position, heading, arrow and beam go to the latest ones: at once, or gliding on a bright screen.
   private func moveShown() {
     let target = shownCoordinate
     let jumps = target.flatMap { target in
@@ -1010,6 +1013,7 @@ final class MapModel: NSObject, ObservableObject {
       shownPosition = target
       shownMapHeading = mapHeading
       shownBearing = bearing
+      shownLook = heading
       if isFollowing, let target {
         center = target
       }
@@ -1073,6 +1077,14 @@ final class MapModel: NSObject, ObservableObject {
       let (arrow, arrowDone) = Self.turn(shownBearing, toward: bearing, share: turn)
       shownBearing = arrow
       done = done && arrowDone
+    }
+    // The compass tells turns of a few degrees: the beam glides between them, following the wrist.
+    if let target = self.heading, let current = shownLook {
+      let (look, lookDone) = Self.turn(current, toward: target, share: turn)
+      shownLook = look
+      done = done && lookDone
+    } else {
+      shownLook = self.heading
     }
     return done && headingDone
   }
@@ -1253,19 +1265,14 @@ final class MapModel: NSObject, ObservableObject {
           (metersPerDegree * max(cos(shown.latitude * .pi / 180), 0.01))
       )
       let edge = screenPointPx(of: east, map: map, camera: camera)
-      // Standing outside navigation, a dot with the compass's beam; moving or navigating, the arrow of the way
-      // with the beam under it: where the watch looks against where the user goes.
-      let looks = isHeadingRunning && heading != nil && movingCourse == nil && !isNavigating && shownBearing >= 0
-      let halfWidth = min(max(headingAccuracy, Constants.beamMinHalfWidth), Constants.beamMaxHalfWidth)
-      let beam: (angle: Double, halfWidth: Double)? = if looks {
-        (shownBearing - camera.heading, halfWidth)
-      } else if isHeadingRunning, let heading {
-        (heading - camera.heading, halfWidth)
-      } else {
-        nil
+      // As Google Maps shows it, navigating too: a dot with the beam where the watch looks (the map turns along the
+      // way, a second direction at the position only confuses). Without the compass, the arrow of the way.
+      let beam = shownLook.map { look in
+        (angle: look - camera.heading,
+         halfWidth: min(max(headingAccuracy, Constants.beamMinHalfWidth), Constants.beamMaxHalfWidth))
       }
       position = MapLayer.Position(point: CGPoint(x: point.x / scale, y: point.y / scale),
-                                   angle: shownBearing < 0 || looks ? nil : shownBearing - camera.heading,
+                                   angle: beam != nil || shownBearing < 0 ? nil : shownBearing - camera.heading,
                                    accuracyRadius: hypot(edge.x - point.x, edge.y - point.y) / scale,
                                    beam: beam)
     }
@@ -1472,6 +1479,7 @@ extension MapModel {
       isHeadingRunning = false
       // An old direction would point wrong: the arrow follows the course, or becomes a dot.
       heading = nil
+      shownLook = nil
     }
 
     if plan.drawsMap, !old.drawsMap || plan.compass != old.compass {

@@ -409,20 +409,21 @@ showing where the north is by the watch's compass, whichever way the map is turn
 
 Rules:
 - The map's heading changes only by 5° or more (fewer frames). A north up map is not turned by the
-  compass; the position's arrow still is.
+  compass; the position's beam still is.
 - Without a compass the needle shows the map's north.
-- The arrow: the GPS course from 0.7 m/s, else the course of the last positions (10 m or the accuracy
-  apart, kept 20 s), else the compass.
-- Standing outside navigation with the compass on: a dot with the compass's beam where the watch looks, as
-  Google Maps shows it (a sector fading out from the dot, 36 points long); its half width is the compass's
-  error between 20° and 50° (our choice). Moving or navigating: the arrow of the way with the same beam under
-  it, by the compass, so the watch's direction is seen against the way (as the user asked: where the wrist
-  points while walking). No beam with the compass off or the screen dimmed (the sensor is off then).
+- The position with the compass on: a dot with the beam where the watch looks, as Google Maps shows it, standing,
+  moving and navigating alike (the user's choice: the watch is held toward the way and the map turns along it, so a
+  second direction at the position only confuses). The beam is a sector fading out from the dot, 36 points long; its
+  half width is the compass's error between 20° and 50° (our choice). It always follows the compass, never the course.
+- Without the compass (the setting off, no sensor, the power saved): the arrow of the way, no beam: the GPS course
+  from 0.7 m/s, else the course of the last positions (10 m or the accuracy apart, kept 20 s); a dot when there is
+  none.
 
 Core: none (the heading is passed to the renderer: `MWMWatchMap.setHeading`).
 
 watchOS: `MapModel.tapPositionButton`, `isHeadingUp`, `isNorthUpNavigating`, `usesCompass`,
-`northOnScreen`, `updateMapHeading`, `bearing`, `headingAccuracy`, `Constants.beamMinHalfWidth`,
+`northOnScreen`, `updateMapHeading`, `bearing`, `shownLook` (the beam gliding between the compass's steps of 5°),
+`updateLayer`, `headingAccuracy`, `Constants.beamMinHalfWidth`,
 `beamMaxHalfWidth`; `MapScreen.locationButton`, `CompassNeedle`, `MyPositionMark`, `CompassBeam`;
 `SettingsScreen` ("watch_compass").
 
@@ -431,20 +432,15 @@ Wear OS: done, the same states and rules: `android/wear/.../map/MapModel.kt` (`t
 location arrow with the compass off), `PositionPainter.kt` (the dot, the arrow, the beam). The heading from the
 sensor manager's rotation vector, turned to the true north by `GeomagneticField`; its estimated accuracy (the
 vector's fifth value) for the beam's width. The Compass setting comes with the settings screen. Checked on the
-three emulator sizes with the emulator's magnetic field turned (`adb emu sensor set magnetic-field`).
-Different from watchOS since 2026-12-15, at the user's choice: outside navigation with the compass the mark is a dot
-with the beam where the watch looks, also walking, as Google Maps shows it (the watch is held toward the way, and a
-second direction from the course looked wrong next to the beam); the arrow of the way is for navigation and for a
-watch without the compass. Decided for both platforms; the watchOS app is to follow, by the user later
-(`MapModel.updateLayer`: the `looks` case and the arrow's angle; `MapScreen.MyPositionMark`). The button is a 32 dp
-circle in its 48 dp.
+three emulator sizes with the emulator's magnetic field turned (`adb emu sensor set magnetic-field`). The dot with the
+beam came here first (2026-12-15), to watchOS on 2026-12-16. The button is a 32 dp circle in its 48 dp.
 
 Tests: none in the core; regression checks.
 
 Regression checks: tap the button off the position, on it, again; walk west (`simctl location start`):
 the map with the way up, the needle's red end to the right; navigating, tap: north up, tap: back. The beam
 on a watch with a compass (the simulator has none: check it with a heading set in code): turns with the
-wrist; walking, under the arrow, turning with the wrist while the arrow keeps the way.
+wrist, standing, walking and navigating, with no arrow; with the Compass setting off the arrow of the way comes.
 
 The switch to north up and back glides as the map's turns along the way do (`MapModel.updateMapHeading` sets
 the heading the map turns to, 0 for north up; it jumped before while navigating).
