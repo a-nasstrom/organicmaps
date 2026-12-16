@@ -11,6 +11,11 @@
 
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
   <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+  <!-- The navigation goes on with the wrist down and behind the watch face (NavigationService), kept awake while a route
+       is built, with a notification that leads back to it. -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <!-- Taps on the wrist before turns. -->
   <uses-permission android:name="android.permission.VIBRATE" />
   <!-- Maps downloaded by the watch: over Wi-Fi asked for while they come, in a foreground service that goes on with
@@ -42,6 +47,7 @@
     <activity
       android:name=".MapActivity"
       android:exported="true"
+      android:launchMode="singleTop"
       android:theme="@style/MapTheme">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
@@ -53,6 +59,11 @@
     <activity
       android:name=".MainActivity"
       android:exported="false" />
+
+    <service
+      android:name=".route.NavigationService"
+      android:exported="false"
+      android:foregroundServiceType="location" />
 
     <service
       android:name="androidx.work.impl.foreground.SystemForegroundService"

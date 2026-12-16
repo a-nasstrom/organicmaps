@@ -1,0 +1,207 @@
+package app.organicmaps.wear.ui
+
+import android.os.SystemClock
+import android.text.format.DateFormat
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.Text
+import app.organicmaps.wear.R
+import app.organicmaps.wear.route.GuidanceStep
+import app.organicmaps.wear.route.NavigationState
+import app.organicmaps.wear.route.Navigator
+import java.util.Date
+import kotlin.math.roundToInt
+
+/**
+ * With the wrist down, as AlwaysOnScreen in the watchOS app: no map, which would light many pixels for a glance, only
+ * what to do next, light on black, by the same guidance as the bright screen, and what is left in minutes. Without a
+ * navigation, the time and an arrival not seen yet. Raising the wrist shows the map.
+ */
+@Composable
+internal fun AlwaysOnScreen(navigator: Navigator, ambient: Ambient) {
+    // A few pixels around the middle, another way each minute.
+    val shift = if (ambient.movesPixels) SHIFTS[ambient.minute % SHIFTS.size] else SHIFTS[0]
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        Box(Modifier.fillMaxSize().offset(shift.first.dp, shift.second.dp)) {
+            if (navigator.phase == Navigator.Phase.NAVIGATING) {
+                Glance(navigator, ambient)
+                return@Box
+            }
+            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                Clock(ambient, MaterialTheme.typography.displayMedium)
+                if (navigator.arrival != null) {
+                    Text(
+                        stringResource(R.string.trip_finished),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = GREEN,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+    }
+}
+
+// Told anew each minute: the time with it.
+@Composable
+private fun Clock(ambient: Ambient, style: TextStyle, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val time = remember(ambient) { DateFormat.getTimeFormat(context).format(Date()) }
+    Text(time, style = style, color = DIM, modifier = modifier)
+}
+
+@Composable
+private fun Glance(navigator: Navigator, ambient: Ambient) {
+    val guide = navigator.guide
+    var shown by remember { mutableStateOf(GlanceContent(guide.step(), guide.state)) }
+    LaunchedEffect(Unit) {
+        var last = SystemClock.elapsedRealtime()
+        snapshotFlow { GlanceContent(guide.step(), guide.state) }.collect { new ->
+            val now = SystemClock.elapsedRealtime()
+            if (new.isDue(shown, now - last)) {
+                shown = new
+                last = now
+            }
+        }
+    }
+    Column(
+        modifier = Modifier.fillMaxSize().padding(vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Clock(ambient, MaterialTheme.typography.labelMedium)
+        shown.step?.let { Step(it) }
+        shown.state?.let { Left(it) }
+    }
+}
+
+// The turn large with its distance and street; a state of the guidance with its sign.
+@Composable
+private fun Step(step: GuidanceStep) {
+    val turn = (step as? GuidanceStep.NextTurn)?.state
+    Column(
+        modifier = Modifier.fillMaxWidth(STEP_WIDTH_SHARE),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box {
+            Icon(
+                painterResource(step.icon),
+                contentDescription = null,
+                modifier = Modifier.size(SIGN),
+                tint = color(step.tone),
+            )
+            if (turn != null && turn.roundaboutExit > 0) {
+                Text(
+                    turn.roundaboutExit.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.align(Alignment.BottomEnd).offset(x = 8.dp),
+                )
+            }
+        }
+        if (turn == null) {
+            Text(
+                step.text(LocalContext.current),
+                style = MaterialTheme.typography.titleMedium,
+                color = color(step.tone),
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            return
+        }
+        Text(
+            PlaceTexts.distance(turn.metersToTurn),
+            style = MaterialTheme.typography.displayMedium,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+        )
+        if (turn.nextStreet.isNotEmpty()) {
+            Text(
+                turn.nextStreet,
+                style = MaterialTheme.typography.bodyMedium,
+                color = DIM,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Left(state: NavigationState) {
+    val minutes = (state.secondsLeft / SECONDS_PER_MINUTE).roundToInt()
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            PlaceTexts.interval(LocalContext.current, minutes),
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+        )
+        Text(
+            PlaceTexts.distance(state.metersLeft),
+            style = MaterialTheme.typography.labelMedium,
+            color = if (state.isOnApproach) GREEN else DIM,
+            maxLines = 1,
+        )
+    }
+}
+
+/** What the dimmed screen tells, and when it is worth lighting it anew (AlwaysOnScreen.interval in the watchOS app). */
+internal data class GlanceContent(val step: GuidanceStep?, val state: NavigationState?) {
+    /** At once for a state of the guidance, a new turn or a turn that is near; else now and then. */
+    fun isDue(shown: GlanceContent, millisSince: Long): Boolean {
+        // Off the route but not for sure yet: the last turn rather than nothing.
+        if (this == shown || step == null) return false
+        if (millisSince >= FAR_MS) return true
+        val turn = (step as? GuidanceStep.NextTurn)?.state ?: return step != shown.step
+        val old = (shown.step as? GuidanceStep.NextTurn)?.state ?: return true
+        return turn.turn != old.turn || turn.nextStreet != old.nextStreet || turn.metersToTurn < NEAR_M
+    }
+
+    private companion object {
+        const val FAR_MS = 10_000L
+        const val NEAR_M = 200.0
+    }
+}
+
+private fun color(tone: GuidanceStep.Tone): Color = when (tone) {
+    GuidanceStep.Tone.TURN, GuidanceStep.Tone.GOOD -> GREEN
+    GuidanceStep.Tone.NOTICE -> ORANGE
+    GuidanceStep.Tone.WARNING -> RED
+}
+
+private val SHIFTS = listOf(0 to 0, 3 to 2, -3 to -2, -2 to 3, 2 to -3)
+private const val SECONDS_PER_MINUTE = 60.0
+private const val STEP_WIDTH_SHARE = 0.8f
+private val SIGN = 48.dp
+private val DIM = Color(0xFFB0B0B0)
+private val GREEN = Color(0xFF30D158)
+private val ORANGE = Color(0xFFFF9F0A)
+private val RED = Color(0xFFFF453A)

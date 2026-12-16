@@ -216,6 +216,18 @@
     <string name="watch_terrain">Relyef</string>
     <!-- Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. -->
     <string name="watch_turn_haptics">Dönüşlərdən əvvəl toxunuşlar</string>
+    <!-- Apple Watch app settings: how exact and how often the positions are while navigating and recording a track (Auto, Maximum, Battery saving). -->
+    <string name="watch_gps_accuracy">GPS dəqiqliyi</string>
+    <!-- Apple Watch app settings, GPS accuracy: every precise position also on rests and in Low Power Mode; the most exact track, the most battery. -->
+    <string name="watch_gps_maximum">Maksimum</string>
+    <!-- Apple Watch app settings, GPS accuracy: fewer and less exact positions while moving, for long hikes. -->
+    <string name="watch_gps_saving">Enerjiyə qənaət</string>
+    <!-- Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. -->
+    <string name="watch_gps_auto_hint">Dayanacaqlarda fasilə</string>
+    <!-- Apple Watch app settings, under the GPS accuracy option Maximum: the most exact track, but the battery drains faster. Keep it very short. -->
+    <string name="watch_gps_maximum_hint">Ən dəqiq, çox enerji</string>
+    <!-- Apple Watch app settings, under the GPS accuracy option Battery saving: fewer positions, for long hikes. Keep it very short. -->
+    <string name="watch_gps_saving_hint">Uzun gəzintilər üçün</string>
     <!-- Apple Watch app, routing options for walking and cycling: a soft preference for flatter ways, taken even when a little longer; climbs are not avoided. -->
     <string name="watch_prefer_flat">Düz yolları üstün tut</string>
     <!-- Apple Watch app, routing options for walking and cycling: a soft preference for paved ways, taken even when a little longer; unpaved ways are not avoided. -->

@@ -36,6 +36,8 @@ internal data class MapSettings(
     val turnTaps: Boolean = true,
     /** "Stop navigation?" before it stops. */
     val stopConfirmation: Boolean = true,
+    /** How exact the positions are while navigating. */
+    val gpsMode: GpsMode = GpsMode.AUTO,
 ) {
     companion object {
         private const val PREFS = "map"
@@ -63,6 +65,8 @@ internal data class MapSettings(
                 autoZoom = prefs.getBoolean(KEY_AUTO_ZOOM, defaults.autoZoom),
                 turnTaps = prefs.getBoolean(KEY_TURN_TAPS, defaults.turnTaps),
                 stopConfirmation = prefs.getBoolean(KEY_STOP_CONFIRMATION, defaults.stopConfirmation),
+                gpsMode =
+                    GpsMode.entries.firstOrNull { it.name == prefs.getString(KEY_GPS_MODE, null) } ?: defaults.gpsMode,
             )
         }
 
@@ -86,6 +90,7 @@ internal data class MapSettings(
                 .putBoolean(KEY_AUTO_ZOOM, settings.autoZoom)
                 .putBoolean(KEY_TURN_TAPS, settings.turnTaps)
                 .putBoolean(KEY_STOP_CONFIRMATION, settings.stopConfirmation)
+                .putString(KEY_GPS_MODE, settings.gpsMode.name)
                 .apply()
         }
 
@@ -109,5 +114,6 @@ internal data class MapSettings(
         private const val KEY_AUTO_ZOOM = "autoZoom"
         private const val KEY_TURN_TAPS = "turnTaps"
         private const val KEY_STOP_CONFIRMATION = "stopConfirmation"
+        private const val KEY_GPS_MODE = "gpsMode"
     }
 }

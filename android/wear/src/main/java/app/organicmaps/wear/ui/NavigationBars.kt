@@ -33,7 +33,7 @@ import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
-import app.organicmaps.wear.route.Guide
+import app.organicmaps.wear.route.GuidanceStep
 import app.organicmaps.wear.route.NavigationState
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.Turn
@@ -45,51 +45,35 @@ import app.organicmaps.wear.route.Turn
  */
 @Composable
 internal fun GuidancePanel(state: AppState, modifier: Modifier = Modifier) {
-    val navigator = state.navigator
-    val guide = navigator.guide
-    val now = guide.state
-    val passing = guide.passing
-    when {
-        guide.isRerouting -> StatusPanel(stringResource(R.string.watch_rerouting), null, ORANGE, modifier)
+    when (val step = state.navigator.guide.step()) {
+        null -> Unit
 
-        passing == Guide.Passing.ROUTE_START ->
-            StatusPanel(stringResource(R.string.watch_route_start), R.drawable.ic_route_start, GOOD_GREEN, modifier)
+        is GuidanceStep.NextTurn -> TurnPanel(step.state, modifier)
 
-        passing == Guide.Passing.STOP_REACHED ->
-            StatusPanel(stringResource(R.string.watch_stop_reached), R.drawable.ic_check, GOOD_GREEN, modifier)
-
-        now == null -> Unit
-
-        now.isWrongWay ->
-            StatusPanel(stringResource(R.string.watch_turn_around), R.drawable.ic_turn_u_left, ORANGE, modifier)
-
-        // The next turn is not the one to take: an arrow to the point of the route ahead to rejoin it at, turning
-        // as the compass's north does.
-        now.isOffRoute -> {
-            val text = stringResource(R.string.watch_off_route) + SEPARATOR + PlaceTexts.distance(now.rejoinMeters)
-            val hasCourse = now.rejoinCourse >= 0
+        else -> {
+            // An arrow to the point of the route ahead to rejoin it at, turning as the compass's north does.
+            val course = (step as? GuidanceStep.OffRoute)?.course?.takeIf { it >= 0 }
             StatusPanel(
-                text,
-                if (hasCourse) R.drawable.ic_way_arrow else R.drawable.ic_error,
-                RED,
-                modifier,
-                rotation = if (hasCourse) now.rejoinCourse.toFloat() + state.north else 0f,
+                text = step.text(LocalContext.current),
+                icon =
+                    when {
+                        step == GuidanceStep.Rerouting -> null
+                        course != null -> R.drawable.ic_way_arrow
+                        else -> step.icon
+                    },
+                color = panelColor(step.tone),
+                modifier = modifier,
+                rotation = course?.let { it.toFloat() + state.north } ?: 0f,
             )
         }
-
-        // Never over a turn that is close.
-        passing == Guide.Passing.DAYLIGHT && now.metersToTurn > CLOSE_TURN_M ->
-            navigator.daylight?.let {
-                StatusPanel(
-                    daylightText(LocalContext.current, it),
-                    R.drawable.ic_operating_hours,
-                    if (it.isDark) RED else ORANGE,
-                    modifier,
-                )
-            }
-
-        now.onRoute -> TurnPanel(now, modifier)
     }
+}
+
+private fun panelColor(tone: GuidanceStep.Tone): Color = when (tone) {
+    GuidanceStep.Tone.TURN -> TURN_GREEN
+    GuidanceStep.Tone.GOOD -> GOOD_GREEN
+    GuidanceStep.Tone.NOTICE -> ORANGE
+    GuidanceStep.Tone.WARNING -> RED
 }
 
 /** The turn, its distance, the street running in the rest of the line, the turn after it small at the end. */
@@ -201,7 +185,6 @@ private fun DrawScope.drawProgress(share: Float) {
     if (share > 0) drawArc(GREEN, start, -ARC_SWEEP * share, false, topLeft, Size(side, side), style = stroke)
 }
 
-private const val CLOSE_TURN_M = 150.0
 private val PANEL_HEIGHT = 32.dp
 private val TURN_ICON = 22.dp
 private val THEN_ICON = 16.dp

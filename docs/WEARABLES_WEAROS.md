@@ -289,9 +289,16 @@ How every step goes:
   the router's own line. Loops come with W3.7. Found on the way: a route built from a region whose map is not on the
   watch stopped the app (an assertion in Debug, undefined in Release) on both watches, as the router took the phone's
   full list of maps for granted; it asks for the maps now (`RouteBuilder_StartWithoutItsMap`).
-- W3.5 In the background and with the wrist down: a foreground service for location, the Ongoing Activity (Live
-  Updates on Wear OS 7), `AlwaysOnScreen` ([Always On](WEARABLES_FEATURES.md#always-on)), the power plan while
-  active with the rest detector.
+- W3.5 done: the navigation goes on with the wrist down and behind the watch face. `AppSession` keeps the map, its
+  state and the navigation in the process, not in the activity: one made anew (the system's choice, another text
+  size) shows the same navigation. `NavigationService` (a foreground service of the location type) keeps the positions
+  coming, the router's thread keeps the watch awake only while it works. The Ongoing Activity has the next turn's sign
+  on the watch face and leads back to the map; the notification it needs is asked for once, as the first navigation
+  starts. [`AlwaysOnScreen`](WEARABLES_FEATURES.md#always-on) is over every screen with the wrist down. The power plan
+  knows the navigation, a list over the map and the GPS accuracy of the settings; on a rest with the wrist down the GPS
+  looks every 15 s (`RestDetector`: the significant motion sensor, which needs no permission, and the core's
+  `StationaryDetector`). Left: Live Updates of Wear OS 7 (no emulator of it here yet); the rest and the battery on a
+  real watch, as the emulators have no motion sensor.
 - W3.6 [Voice instructions](WEARABLES_FEATURES.md#voice-instructions), [Ahead](WEARABLES_FEATURES.md#ahead)
   (`AheadScreen`).
 - W3.7 Trails and tracks: `TrailsScreen`, `TrailScreen`, `TrailPreviewCard` (the hiking and cycling routes of the
@@ -336,9 +343,9 @@ regression checks on the three emulator sizes.
 | W1 | The position: dot and arrow, the map following it, back to the position | done |
 | W1 | [Compass button and map orientation](WEARABLES_FEATURES.md#compass-button-and-map-orientation), the compass's beam | done; a dot with the look's beam, navigating too (the user's choice for both platforms); the Compass setting with the settings |
 | W1 | [Smooth movement](WEARABLES_FEATURES.md#smooth-movement): gliding position and turns, frames moved between composed ones | done |
-| W1 | GPS and compass by the core's power plan (`power_policy`), the note before the location access, no map with the wrist down | done; the rest detector with W3 |
+| W1 | GPS and compass by the core's power plan (`power_policy`), the note before the location access, no map with the wrist down | done; the rest detector (W3.5) |
 | W1 | Styles: default and outdoors, light, dark, by the sun; hiking and cycling trails; terrain; subway | done (the Layers screen); terrain shows once its files come with W2 |
-| W1 | Settings of the map: 3D buildings, large font, transliteration, units, zoom buttons, bookmark names, auto zoom, compass, GPS mode | done: appearance, units, zoom buttons, 3D buildings, compass, large font, transliteration, the version; auto zoom (W3.3), mobile data (W2); bookmark names with W5, GPS mode with W3.5 |
+| W1 | Settings of the map: 3D buildings, large font, transliteration, units, zoom buttons, bookmark names, auto zoom, compass, GPS mode | done: appearance, units, zoom buttons, 3D buildings, compass, large font, transliteration, the version; auto zoom (W3.3), mobile data (W2); bookmark names with W5, GPS mode (W3.5) |
 | W1 | A place by a tap or a long tap, its page, a route there, sharing; [map marks](WEARABLES_FEATURES.md#map-marks) | done: the pin, the long tap's ring, the card, the page, the heart and its marks, the route buttons (W3.2); sharing through the phone with W5 |
 | W2 | Maps downloaded by the watch: catalog, search in 42 languages, WorldCoasts with the first, updates, deletion; terrain blocks; the edge of the maps at every zoom | done: the catalog, search, downloads, deletion, the world maps (W2.1), updates and terrain (W2.2), the edge of the maps (W1.5) |
 | W2 | The maps a route needs, Download All, the route built when they arrive | |
@@ -348,7 +355,7 @@ regression checks on the three emulator sizes.
 | W3 | [Arrival, stops and loops](WEARABLES_FEATURES.md#arrival-stops-and-loops), [stops while navigating](WEARABLES_FEATURES.md#stops-while-navigating), [approach to the start](WEARABLES_FEATURES.md#approach-to-the-start) |done (W3.4) but the loops, with W3.7 |
 | W3 | [Tracks and trails](WEARABLES_FEATURES.md#tracks-and-trails), [back to start](WEARABLES_FEATURES.md#back-to-start), [round trip variants](WEARABLES_FEATURES.md#round-trip-variants) | |
 | W3 | Route overview, elevation profiles, [Ahead](WEARABLES_FEATURES.md#ahead), [personal time](WEARABLES_FEATURES.md#personal-time-on-the-route), [finish after sunset](WEARABLES_FEATURES.md#finish-after-sunset) | done: the overview, the profile, the finish after sunset (W3.2); the personal time, learned on the way (W3.4); Ahead with W3.6 |
-| W3 | [Always On](WEARABLES_FEATURES.md#always-on) (Ongoing Activity), [ready to go](WEARABLES_FEATURES.md#ready-to-go), [hands-free shortcuts](WEARABLES_FEATURES.md#hands-free-shortcuts), [voice instructions](WEARABLES_FEATURES.md#voice-instructions) | |
+| W3 | [Always On](WEARABLES_FEATURES.md#always-on) (Ongoing Activity), [ready to go](WEARABLES_FEATURES.md#ready-to-go), [hands-free shortcuts](WEARABLES_FEATURES.md#hands-free-shortcuts), [voice instructions](WEARABLES_FEATURES.md#voice-instructions) |Always On and the watch face done (W3.5); the voice with W3.6 |
 | W4 | Workouts: [metric pages](WEARABLES_FEATURES.md#metric-pages), [auto-pause, laps, short workouts](WEARABLES_FEATURES.md#auto-pause-laps-short-workouts), energy, summary with charts and splits, the last 30, without a route | |
 | W4 | [Workout route](WEARABLES_FEATURES.md#workout-route) saved to health data | |
 | W5 | Phone link: the phone's route and navigation, maps, bookmarks and tracks, a list or GPX sent from the phone | |

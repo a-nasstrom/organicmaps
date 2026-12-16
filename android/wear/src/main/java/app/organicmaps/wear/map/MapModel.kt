@@ -104,10 +104,9 @@ internal class MapModel(
     private var lastStep = 0L
     private var zoomAnimation: ZoomAnimation? = null
 
-    private var isVisible = false
-    private var isAlwaysOn = false
+    private var power = PowerState()
     private var plan = PowerPlan()
-    private var isLocationRunning = false
+    private val rest = RestDetector(context) { updatePower() }
     private var isCompassRunning = false
     private var hasLocationAccess = false
 
@@ -150,15 +149,6 @@ internal class MapModel(
             publish()
         }
 
-    private data class PowerPlan(
-        val location: Int = LOCATION_OFF,
-        val distanceFilterMeters: Double = 0.0,
-        val compass: Boolean = false,
-        val headingFilterDegrees: Double = 0.0,
-        val drawsMap: Boolean = true,
-        val minFrameIntervalSeconds: Double = 0.0,
-    )
-
     /** The map is dark now, by the appearance setting or the sun: the buttons over it follow. */
     var isDarkMap = false
         private set
@@ -182,6 +172,10 @@ internal class MapModel(
             usesCompass = newSettings.compass
             // Without the compass the map is not turned along it.
             if (!usesCompass) isHeadingUp = false
+            updatePower()
+        }
+        if (power.gpsMode != newSettings.gpsMode) {
+            power = power.copy(gpsMode = newSettings.gpsMode)
             updatePower()
         }
         applyStyle()
@@ -291,6 +285,7 @@ internal class MapModel(
     fun setNavigating(navigating: Boolean) {
         if (isNavigating == navigating) return
         isNavigating = navigating
+        power = power.copy(isActive = navigating)
         isNorthUpNavigating = false
         handler.removeCallbacks(returnToPosition)
         updatePower()
@@ -318,11 +313,17 @@ internal class MapModel(
 
     /** The screen is bright, dimmed with the wrist down (Always On), or the app is in the background. */
     fun setScreen(visible: Boolean, alwaysOn: Boolean) {
-        if (isVisible == visible && isAlwaysOn == alwaysOn) return
-        isVisible = visible
-        isAlwaysOn = alwaysOn
+        if (power.isVisible == visible && power.isAlwaysOn == alwaysOn) return
+        power = power.copy(isVisible = visible, isAlwaysOn = alwaysOn)
         // Gliding only on a bright screen: dimmed, the latest at once.
         moveShown()
+        updatePower()
+    }
+
+    /** The map is on the screen, not a list over it: the compass and the frames wait otherwise. */
+    fun setMapShown(isShown: Boolean) {
+        if (power.isMapShown == isShown) return
+        power = power.copy(isMapShown = isShown)
         updatePower()
     }
 
@@ -452,7 +453,7 @@ internal class MapModel(
         return 1 - (1 - time).pow(EASE_POWER)
     }
 
-    private fun smoothsMovement(): Boolean = isVisible && !isAlwaysOn
+    private fun smoothsMovement(): Boolean = power.isVisible
 
     // The drawn position, heading and arrow go to the latest ones: at once, or gliding on a bright screen.
     private fun moveShown() {
@@ -610,6 +611,9 @@ internal class MapModel(
     }
 
     private fun didUpdate(location: Location) {
+        rest.onPosition(location)
+        // On a rest the positions only tell when the user leaves: drifting, they would move the guidance off the way.
+        if (isResting) return
         val isFirst = myLocation == null
         motion.update(location)
         myLocation = location
@@ -661,41 +665,32 @@ internal class MapModel(
     // The sensors follow what the user sees and does: no positions or compass with the wrist down unless guiding
     // or recording, no compass off the map, no map in Always On.
     private fun updatePower() {
-        val power = context.getSystemService(PowerManager::class.java)
-        val values =
-            WearMapNative.nativePowerPlan(
-                isVisible = isVisible,
-                isAlwaysOn = isAlwaysOn,
-                isMapShown = true,
-                isActive = isNavigating,
-                isStationary = false,
-                isLowPower = power?.isPowerSaveMode == true,
-                thermal = thermal(power),
-                gpsMode = 0,
-            )
-        plan =
-            PowerPlan(
-                location = values[0].toInt(),
-                distanceFilterMeters = values[1],
-                compass = values[3] != 0.0,
-                headingFilterDegrees = values[4],
-                drawsMap = values[5] != 0.0,
-                minFrameIntervalSeconds = values[6],
-            )
+        rest.setRunning(power.isActive && power.gpsMode != GpsMode.MAXIMUM)
+        power = power.copy(isStationary = isResting)
+        plan = PowerPlan.of(power, context.getSystemService(PowerManager::class.java))
         updateLocation()
         updateCompass()
         publish()
     }
 
+    // Not with the map looked at: raising the wrist after a rest, the user wants to see the first steps.
+    private val isResting: Boolean get() = rest.isResting && !power.isVisible
+
     private fun updateLocation() {
-        if (plan.location == LOCATION_OFF || !hasLocationAccess) {
-            if (isLocationRunning) locationSource.stop()
-            isLocationRunning = false
+        if (plan.location == LocationAccuracy.OFF || !hasLocationAccess) {
+            locationSource.stop()
             return
         }
-        // Ten meters for a map looked at, the best for guidance; hundreds of meters to tell a rest is over.
-        locationSource.start(plan.location != LOCATION_COARSE, plan.distanceFilterMeters.toFloat(), ::didUpdate)
-        isLocationRunning = true
+        // Ten meters for a map looked at, the best for guidance. On a rest the core asks for coarse ones; here the GPS
+        // looks now and then instead, not to miss the user leaving.
+        locationSource.start(
+            LocationSource.Request(
+                isFine = isResting || plan.location != LocationAccuracy.COARSE,
+                distanceMeters = plan.distanceFilterMeters.toFloat(),
+                intervalMs = if (isResting) REST_INTERVAL_MS else INTERVAL_MS,
+            ),
+            ::didUpdate,
+        )
     }
 
     private fun updateCompass() {
@@ -709,16 +704,6 @@ internal class MapModel(
             // An old direction would point wrong: the arrow follows the course, or becomes a dot.
             heading = null
         }
-    }
-
-    private fun thermal(power: PowerManager?): Int = when (
-        power?.currentThermalStatus
-            ?: PowerManager.THERMAL_STATUS_NONE
-    ) {
-        PowerManager.THERMAL_STATUS_NONE, PowerManager.THERMAL_STATUS_LIGHT -> THERMAL_NOMINAL
-        PowerManager.THERMAL_STATUS_MODERATE -> THERMAL_FAIR
-        PowerManager.THERMAL_STATUS_SEVERE -> THERMAL_SERIOUS
-        else -> THERMAL_CRITICAL
     }
 
     // The scene of the camera now: the position over the map and the needle's north, as updateLayer.
@@ -796,13 +781,9 @@ internal class MapModel(
         // How often the automatic appearance checks the sun.
         const val APPEARANCE_CHECK_MS = 60_000L
 
-        // wearable::LocationAccuracy and wearable::Thermal.
-        const val LOCATION_OFF = 0
-        const val LOCATION_COARSE = 1
-        const val THERMAL_NOMINAL = 0
-        const val THERMAL_FAIR = 1
-        const val THERMAL_SERIOUS = 2
-        const val THERMAL_CRITICAL = 3
+        // Between positions; on a rest seldom (our choice: the user is back on the guidance some steps after it).
+        const val INTERVAL_MS = 1000L
+        const val REST_INTERVAL_MS = 15_000L
 
         const val MATRIX_SIZE = 9
         const val ORIENTATION_SIZE = 3

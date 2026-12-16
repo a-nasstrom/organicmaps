@@ -1,0 +1,130 @@
+package app.organicmaps.wear
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import app.organicmaps.wear.core.WearCore
+import app.organicmaps.wear.map.LocationSource
+import app.organicmaps.wear.map.MapModel
+import app.organicmaps.wear.map.MapRenderer
+import app.organicmaps.wear.map.MapSettings
+import app.organicmaps.wear.map.MyPlaces
+import app.organicmaps.wear.maps.MapDownloads
+import app.organicmaps.wear.route.NavigationTask
+import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.TurnTaps
+import app.organicmaps.wear.ui.AppState
+import app.organicmaps.wear.ui.MapsState
+import java.io.File
+import java.util.Locale
+
+/**
+ * The map with its state and the navigation, kept by the process rather than by the screen: a navigation goes on with
+ * the app behind the watch face and through a screen made anew. Released with the screen when nothing is navigated.
+ * Main thread.
+ */
+internal class AppSession private constructor(app: Context, platformGps: Boolean) {
+    val renderer: MapRenderer
+    val model: MapModel
+    val navigator: Navigator
+    val downloads = MapDownloads(app)
+    val task: NavigationTask
+    val state: AppState
+
+    /** The screen in front asks the system for the location. */
+    var askLocation: (() -> Unit)? = null
+
+    /** A navigation began: the screen asks for the notification that leads back to it. */
+    var onNavigationStarted: (() -> Unit)? = null
+
+    init {
+        val density = app.resources.displayMetrics.density
+        val settings = MapSettings.load(app)
+        val main = Handler(Looper.getMainLooper())
+        renderer =
+            MapRenderer(density, Locale.getDefault().language, checkNotNull(app.getDrawable(R.drawable.ic_dropped_pin)))
+        model = MapModel(app, renderer, LocationSource.create(app, platformGps))
+        navigator = Navigator(app, renderer, model, TurnTaps(app) { state.settings.turnTaps })
+        val maps =
+            MapsState(
+                context = app,
+                renderer = renderer,
+                downloads = downloads,
+                allowsMobileData = { state.settings.mobileData },
+                onChanged = { hasMaps -> state.mapsChanged(hasMaps) },
+            )
+        state =
+            AppState(
+                model = model,
+                renderer = renderer,
+                maps = maps,
+                navigator = navigator,
+                myPlaces = MyPlaces(File(app.filesDir, BOOKMARKS_DIR)),
+                initialSettings = settings,
+                version = app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty(),
+                // MapModel.tap on watchOS: a fingertip of 22 points around the point, as lines are thin on a watch.
+                fingertipPx = FINGERTIP_DP * density,
+                onSettingsChanged = { changed ->
+                    MapSettings.save(app, changed)
+                    model.applySettings(changed)
+                },
+                onLocationAnswer = { allow -> if (allow) askLocation?.invoke() },
+            )
+        model.onButtonChanged = state::refresh
+        model.onCameraMoved = state::cameraMoved
+        navigator.onPointsChanged = state::updateMarks
+        task = NavigationTask(app, navigator)
+        navigator.onActiveChanged = { isActive ->
+            if (isActive) {
+                task.start()
+                onNavigationStarted?.invoke()
+            } else {
+                task.stop()
+            }
+        }
+        navigator.guide.onProgress = task::update
+        model.applySettings(settings)
+        val paths =
+            MapRenderer.Paths(
+                maps = WearCore.mapsDir(app).absolutePath + File.separator,
+                terrain = WearCore.terrainDir(app).absolutePath + File.separator,
+            )
+        renderer.start(app, paths) { shown ->
+            main.post {
+                state.hasMaps = shown != null
+                shown?.let(model::showMaps)
+                state.cameraMoved()
+            }
+        }
+        state.updateMarks()
+        maps.refresh()
+    }
+
+    private fun release() {
+        // The router reads the map's data: it goes first.
+        navigator.release()
+        renderer.release()
+    }
+
+    companion object {
+        private const val BOOKMARKS_DIR = "bookmarks"
+        private const val FINGERTIP_DP = 22f
+
+        /** Null before the first screen and after the last one. */
+        var current: AppSession? = null
+            private set
+
+        fun get(context: Context, platformGps: Boolean): AppSession =
+            current ?: AppSession(context.applicationContext, platformGps).also { current = it }
+
+        /** The screen is gone: the session too, unless it navigates. */
+        fun releaseIfIdle() {
+            val session = current ?: return
+            session.askLocation = null
+            session.onNavigationStarted = null
+            if (session.navigator.isActive) return
+            current = null
+            session.release()
+        }
+    }
+}

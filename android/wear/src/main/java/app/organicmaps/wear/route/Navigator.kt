@@ -41,7 +41,7 @@ internal class Navigator(
     enum class PointKind { START, STOP, FINISH }
 
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    private val router = RouterThread(renderer, prefs)
+    private val router = RouterThread(context.applicationContext, renderer, prefs)
 
     /** The guidance along the route once it is started. */
     val guide = Guide(this, router, model, taps)
@@ -95,6 +95,15 @@ internal class Navigator(
     /** Places chosen now become the next destination after the finish (the overview's "Add destination"). */
     var isAppending by mutableStateOf(false)
 
+    /** A navigation began or ended: it goes on in the background while it runs. */
+    var onActiveChanged: ((Boolean) -> Unit)? = null
+    var isActive = false
+        private set(value) {
+            if (field == value) return
+            field = value
+            onActiveChanged?.invoke(value)
+        }
+
     /** The marks of the route's points and the route changed: the map's marks follow. */
     var onPointsChanged: (() -> Unit)? = null
 
@@ -131,6 +140,7 @@ internal class Navigator(
         phase = Phase.NAVIGATING
         onPointsChanged?.invoke()
         model.setNavigating(true)
+        isActive = true
         guide.start()
     }
 
@@ -263,6 +273,7 @@ internal class Navigator(
 
     fun cancel() {
         dropRoute()
+        isActive = false
         missingMaps = null
         startPoint = null
         waitingDestination = null
@@ -365,6 +376,7 @@ internal class Navigator(
         val data = result.route
         if (result.code != RouteResult.SUCCESS || data == null) {
             phase = Phase.IDLE
+            isActive = false
             destination = null
             if (result.code == RouteResult.NEED_MORE_MAPS && result.missing.isNotEmpty()) {
                 missingMaps = MissingMaps(result.missing, blocksRoute = true)
