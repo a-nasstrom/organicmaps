@@ -79,6 +79,8 @@
     <string name="auto">स्वचालित</string>
     <!-- Settings «Map» category: «3D buildings» title -->
     <string name="pref_map_3d_buildings_title">3डी इमारतें</string>
+    <!-- Settings «Route» category: «Tts enabled» title -->
+    <string name="pref_tts_enable_title">ध्वनि निर्देश</string>
     <string name="pref_map_auto_zoom">ऑटो ज़ूम</string>
     <!-- Menu button -->
     <string name="menu">मेन्यू</string>
@@ -196,6 +198,8 @@
     <string name="map">नक्शा</string>
 
     <!-- SECTION: Uncategorized -->
+    <!-- Default bookmark list name -->
+    <string name="core_my_places">मेरे स्थान</string>
     <!-- Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! -->
     <string name="category_wifi">वाईफ़ाई</string>
     <!-- abbreviation for meters -->
@@ -266,6 +270,16 @@
     <string name="watch_time_left">शेष समय</string>
     <!-- Apple Watch app: a workout metric while navigating: the time of day of the arrival at the finish. -->
     <string name="watch_arrival">पहुँचना</string>
+    <!-- Apple Watch app: the title of the list of what lies ahead on the route while navigating: water, huts, peaks, the stops, the finish. -->
+    <string name="watch_ahead">आगे</string>
+    <!-- Apple Watch app: the finish of the route, in the list of what lies ahead. -->
+    <string name="watch_finish">समाप्ति</string>
+    <!-- Apple Watch app: an intermediate stop of the route, in the list of what lies ahead. -->
+    <string name="watch_stop">पड़ाव</string>
+    <!-- Apple Watch app: the button under the navigation that mutes or unmutes the spoken turn instructions. -->
+    <string name="watch_voice">आवाज़</string>
+    <!-- Apple Watch app: the button under the navigation that says the last spoken turn instruction again. -->
+    <string name="watch_voice_repeat">दोहराएँ</string>
     <!-- Apple Watch app: the workout field of the time left until the sunset where the user is. -->
     <string name="watch_time_to_sunset">सूर्यास्त तक</string>
     <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. -->

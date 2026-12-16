@@ -79,6 +79,8 @@
     <string name="auto">אוטומטי</string>
     <!-- Settings «Map» category: «3D buildings» title -->
     <string name="pref_map_3d_buildings_title">מבנים בתלת-מימד</string>
+    <!-- Settings «Route» category: «Tts enabled» title -->
+    <string name="pref_tts_enable_title">הנחיות קוליות</string>
     <string name="pref_map_auto_zoom">זום אוטומטי</string>
     <!-- Menu button -->
     <string name="menu">תפריט</string>
@@ -196,6 +198,8 @@
     <string name="map">מפה</string>
 
     <!-- SECTION: Uncategorized -->
+    <!-- Default bookmark list name -->
+    <string name="core_my_places">המקומות שלי</string>
     <!-- Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! -->
     <string name="category_wifi">WiFi</string>
     <!-- abbreviation for meters -->
@@ -266,6 +270,16 @@
     <string name="watch_time_left">זמן שנותר</string>
     <!-- Apple Watch app: a workout metric while navigating: the time of day of the arrival at the finish. -->
     <string name="watch_arrival">הגעה</string>
+    <!-- Apple Watch app: the title of the list of what lies ahead on the route while navigating: water, huts, peaks, the stops, the finish. -->
+    <string name="watch_ahead">לפניך</string>
+    <!-- Apple Watch app: the finish of the route, in the list of what lies ahead. -->
+    <string name="watch_finish">סיום</string>
+    <!-- Apple Watch app: an intermediate stop of the route, in the list of what lies ahead. -->
+    <string name="watch_stop">עצירה</string>
+    <!-- Apple Watch app: the button under the navigation that mutes or unmutes the spoken turn instructions. -->
+    <string name="watch_voice">קול</string>
+    <!-- Apple Watch app: the button under the navigation that says the last spoken turn instruction again. -->
+    <string name="watch_voice_repeat">חזרה</string>
     <!-- Apple Watch app: the workout field of the time left until the sunset where the user is. -->
     <string name="watch_time_to_sunset">עד השקיעה</string>
     <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. -->

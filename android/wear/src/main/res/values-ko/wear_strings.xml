@@ -79,6 +79,8 @@
     <string name="auto">자동</string>
     <!-- Settings «Map» category: «3D buildings» title -->
     <string name="pref_map_3d_buildings_title">주변 건물 3D</string>
+    <!-- Settings «Route» category: «Tts enabled» title -->
+    <string name="pref_tts_enable_title">음성 지침</string>
     <string name="pref_map_auto_zoom">자동 줌</string>
     <!-- Menu button -->
     <string name="menu">메뉴</string>
@@ -196,6 +198,8 @@
     <string name="map">지도</string>
 
     <!-- SECTION: Uncategorized -->
+    <!-- Default bookmark list name -->
+    <string name="core_my_places">내 장소</string>
     <!-- Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! -->
     <string name="category_wifi">WiFi 인터넷</string>
     <!-- abbreviation for meters -->
@@ -266,6 +270,16 @@
     <string name="watch_time_left">남은 시간</string>
     <!-- Apple Watch app: a workout metric while navigating: the time of day of the arrival at the finish. -->
     <string name="watch_arrival">도착</string>
+    <!-- Apple Watch app: the title of the list of what lies ahead on the route while navigating: water, huts, peaks, the stops, the finish. -->
+    <string name="watch_ahead">앞으로</string>
+    <!-- Apple Watch app: the finish of the route, in the list of what lies ahead. -->
+    <string name="watch_finish">도착지</string>
+    <!-- Apple Watch app: an intermediate stop of the route, in the list of what lies ahead. -->
+    <string name="watch_stop">경유지</string>
+    <!-- Apple Watch app: the button under the navigation that mutes or unmutes the spoken turn instructions. -->
+    <string name="watch_voice">음성</string>
+    <!-- Apple Watch app: the button under the navigation that says the last spoken turn instruction again. -->
+    <string name="watch_voice_repeat">다시 듣기</string>
     <!-- Apple Watch app: the workout field of the time left until the sunset where the user is. -->
     <string name="watch_time_to_sunset">일몰까지</string>
     <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. -->
