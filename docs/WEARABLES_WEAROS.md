@@ -277,7 +277,7 @@ How every step goes:
   along the rim beside it. Behind it `NavigationScreen` has the distance, the time, the arrival, the time to the
   sunset, the stop (asked about first, by the setting) and the heights with the position; Back leads there, not out
   of the app. `TurnTaps` tells the side of a turn by its rhythm: left two pairs of taps, right a steady row. The user
-  is a dot with the beam where the watch looks, navigating too (the user's choice; the watchOS app has an arrow); the
+  is a dot with the beam where the watch looks, navigating too (the user's choice, for both platforms); the
   arrow only without the compass. The surfaces and the ways of a route are one colored bar each, as on watchOS.
 - W3.4 done: the guidance. `Guide` sends each position to the core's `Guidance` on the router's thread: the position
   [on the route](WEARABLES_FEATURES.md#position-on-the-route), the [wrong way](WEARABLES_FEATURES.md#wrong-way),
@@ -334,7 +334,7 @@ regression checks on the three emulator sizes.
 |---|---|---|
 | W1 | The map: tiles, labels, icons, pan, crown zoom, double tap, coarser tiles until new ones | done |
 | W1 | The position: dot and arrow, the map following it, back to the position | done |
-| W1 | [Compass button and map orientation](WEARABLES_FEATURES.md#compass-button-and-map-orientation), the compass's beam | done; outside navigation a dot with the look's beam (the user's choice for both platforms, watchOS to follow later); the Compass setting with the settings |
+| W1 | [Compass button and map orientation](WEARABLES_FEATURES.md#compass-button-and-map-orientation), the compass's beam | done; a dot with the look's beam, navigating too (the user's choice for both platforms); the Compass setting with the settings |
 | W1 | [Smooth movement](WEARABLES_FEATURES.md#smooth-movement): gliding position and turns, frames moved between composed ones | done |
 | W1 | GPS and compass by the core's power plan (`power_policy`), the note before the location access, no map with the wrist down | done; the rest detector with W3 |
 | W1 | Styles: default and outdoors, light, dark, by the sun; hiking and cycling trails; terrain; subway | done (the Layers screen); terrain shows once its files come with W2 |
