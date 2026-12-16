@@ -84,6 +84,7 @@
     <!-- Settings «Route» category: «Tts enabled» title -->
     <string name="pref_tts_enable_title">Голосові інструкції</string>
     <string name="pref_map_auto_zoom">Автозум</string>
+    <string name="placepage_distance">Відстань</string>
     <string name="search_show_on_map">Подивитись на мапі</string>
     <!-- Menu button -->
     <string name="menu">Меню</string>
@@ -140,6 +141,10 @@
     <string name="operator">Оператор: %s</string>
     <string name="downloader_no_downloaded_maps_title">Ви не маєте завантажених мап</string>
     <string name="current_location_unknown_error_title">Місцезнаходження не знайдено.</string>
+    <!-- abbreviation for kilometers per hour -->
+    <string name="kilometers_per_hour">км/год</string>
+    <!-- Short label for miles per hour (1 mile = 1609.344 m), placed after a number; e.g. mph or mi/h -->
+    <string name="miles_per_hour">ми/год</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">год</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -198,6 +203,10 @@
     <string name="zoom_in">Збільшити</string>
     <!-- Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
     <string name="zoom_out">Зменшити</string>
+    <!-- Prompt to start recording a track. -->
+    <string name="start_track_recording">Записати трек</string>
+    <!-- Prompt for stopping a track recording. -->
+    <string name="stop_track_recording">Зупинити запис треку</string>
     <!-- Main screen title "Map" displayed in the navigation back button's menu. -->
     <string name="map">Мапа</string>
 
@@ -270,12 +279,22 @@
     <string name="watch_location_access_title">Ваше місцезнаходження</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
     <string name="watch_location_access_text">Для вашої точки на мапі, маршрутів від неї та навігації; воно залишається на годиннику. Далі спитає годинник: дозвольте під час використання застосунку.</string>
+    <!-- Apple Watch app: a workout metric: the current pace, minutes per kilometer or mile over the last half minute. -->
+    <string name="watch_pace">Темп</string>
+    <!-- Apple Watch app: a workout metric: the zone 1 to 5 the heart rate is in now. -->
+    <string name="watch_heart_rate_zone">Зона пульсу</string>
     <!-- Apple Watch app: a workout metric while navigating: the distance left to the finish. -->
     <string name="watch_distance_left">Залишок шляху</string>
     <!-- Apple Watch app: a workout metric while navigating: the time left to the finish. -->
     <string name="watch_time_left">Залишилося часу</string>
     <!-- Apple Watch app: a workout metric while navigating: the time of day of the arrival at the finish. -->
     <string name="watch_arrival">Прибуття</string>
+    <!-- Apple Watch app: a workout metric: the time of day now. -->
+    <string name="watch_time_now">Поточний час</string>
+    <!-- Apple Watch app: the title of the list of metrics to show in a field the user held. -->
+    <string name="watch_show_here">Показувати тут</string>
+    <!-- Apple Watch app: under the workout controls: how to change what a field of the metric pages shows. -->
+    <string name="watch_metrics_hint">Утримуйте поле, щоб змінити його.</string>
     <!-- Apple Watch app: the title of the list of what lies ahead on the route while navigating: water, huts, peaks, the stops, the finish. -->
     <string name="watch_ahead">Попереду</string>
     <!-- Apple Watch app: the finish of the route, in the list of what lies ahead. -->
@@ -312,10 +331,28 @@
     <string name="watch_direction_nw">Північний захід</string>
     <!-- Apple Watch app: a round trip finder's difficulty step before the five grades: any difficulty, the routes chosen by their length alone. -->
     <string name="watch_loop_grade_auto">Авто</string>
+    <!-- Apple Watch app: the time since the start of a navigation, as a workout shows it. -->
+    <string name="watch_elapsed_time">Час</string>
+    <!-- Apple Watch app: the current heart rate during a navigation, measured by the watch's workout. -->
+    <string name="watch_heart_rate">Пульс</string>
+    <!-- Apple Watch app: the steps taken since the start of a navigation. -->
+    <string name="watch_steps">Кроки</string>
+    <!-- Apple Watch app: the average speed since the start of a navigation. -->
+    <string name="watch_average_speed">Середня швидкість</string>
+    <!-- Apple Watch app: the title of the short note shown before the system asks for Health access. -->
+    <string name="watch_health_access_title">Дані про здоров\'я</string>
+    <!-- Wear OS app: the short note before the system asks for the access to the heart rate and the activity: what the data is for. -->
+    <string name="watch_sensors_access_text">Пульс, кроки й калорії для підсумків тренувань.</string>
+    <!-- Wear OS app: the calories burned since the start of a workout, with those of the body at rest. -->
+    <string name="watch_calories">Калорії</string>
     <!-- Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. -->
     <string name="watch_stop_navigation_question">Зупинити навігацію?</string>
     <!-- Apple Watch app settings: ask before a navigation stops, as the Workout app's End Workout Confirmation. -->
     <string name="watch_stop_confirmation">Підтверджувати зупинку</string>
+    <!-- Apple Watch app: the name of a navigation without a destination name in the list of workouts. -->
+    <string name="watch_workout">Тренування</string>
+    <!-- Apple Watch app: the average time per kilometer or mile of a walk, in a navigation's summary. -->
+    <string name="watch_average_pace">Середній темп</string>
     <!-- Apple Watch app: the title of the shares of the kinds of ways (roads, streets, tracks, paths) of a planned route. -->
     <string name="watch_road_types">Типи доріг</string>
     <!-- Apple Watch app: a surface of a planned route: smooth paved (asphalt, concrete, paving stones). -->
@@ -328,6 +365,14 @@
     <string name="watch_surface_unpaved_bad">Бездоріжжя</string>
     <!-- Apple Watch app: in the kinds of ways of a planned route, the rest: ferries and the connections to the roads. -->
     <string name="watch_way_other">Інше</string>
+    <!-- Apple Watch app settings: the maximum heart rate the heart rate zones count from. -->
+    <string name="watch_max_heart_rate">Максимальний пульс</string>
+    <!-- Apple Watch app: the title of the speed chart in a navigation's summary. -->
+    <string name="watch_speed">Швидкість</string>
+    <!-- Apple Watch app: the title of the elevation chart of the way done in a navigation's summary. -->
+    <string name="watch_elevation">Висота</string>
+    <!-- Apple Watch app: under the buttons that start a workout without a route. -->
+    <string name="watch_start_workout_hint">Шлях записується, а годинник може привести вас назад до старту.</string>
     <!-- Apple Watch app: a workout control that leads back to where the workout started, as the Compass app's Backtrack. -->
     <string name="watch_back_to_start">Назад до старту</string>
     <!-- Apple Watch app: go back to the start along the way recorded since the start. -->
