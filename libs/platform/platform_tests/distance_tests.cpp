@@ -1,26 +1,37 @@
 #include "testing/testing.hpp"
 
 #include "platform/distance.hpp"
+#include "platform/locale.hpp"
 #include "platform/measurement_utils.hpp"
 #include "platform/settings.hpp"
 
 #include <algorithm>
+#include <string>
+#include <string_view>
 
 namespace platform
 {
-std::string MakeDistanceStr(std::string value, Distance::Units unit)
+// Distances are formatted for the current region: |value|, written in the US format, is brought to it.
+std::string ToCurrentLocale(std::string_view value)
 {
   static Locale const loc = GetCurrentLocale();
 
-  constexpr char kHardCodedGroupingSeparator = ',';
-  if (auto found = value.find(kHardCodedGroupingSeparator); found != std::string::npos)
-    value.replace(found, 1, loc.m_groupingSeparator);
+  std::string res;
+  for (char const c : value)
+  {
+    switch (c)
+    {
+    case ',': res += loc.m_groupingSeparator; break;
+    case '.': res += loc.m_decimalSeparator; break;
+    default: res += c;
+    }
+  }
+  return res;
+}
 
-  constexpr char kHardCodedDecimalSeparator = '.';
-  if (auto found = value.find(kHardCodedDecimalSeparator); found != std::string::npos)
-    value.replace(found, 1, loc.m_decimalSeparator);
-
-  return value.append(kNarrowNonBreakingSpace).append(DebugPrint(unit));
+std::string MakeDistanceStr(std::string_view value, Distance::Units unit)
+{
+  return ToCurrentLocale(value) + kNarrowNonBreakingSpace + DebugPrint(unit);
 }
 
 struct ScopedSettings
@@ -214,7 +225,7 @@ UNIT_TEST(Distance_ToPlatformUnitsFormatted)
 
     TEST_EQUAL(newDistance.GetUnits(), Miles, (d.ToString()));
     TEST_ALMOST_EQUAL_ULPS(newDistance.GetDistance(), 6.8, (d.ToString()));
-    TEST_EQUAL(newDistance.GetDistanceString(), "6.8", (d.ToString()));
+    TEST_EQUAL(newDistance.GetDistanceString(), ToCurrentLocale("6.8"), (d.ToString()));
     TEST_EQUAL(newDistance.ToString(), MakeDistanceStr("6.8", Miles), (d.ToString()));
   }
 }
