@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,6 +32,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.AlertDialog
@@ -437,8 +440,7 @@ internal fun ElevationChart(elevation: Elevation, type: RouteType, passedMeters:
                 drawCircle(Color.White, MARK_RADIUS.toPx(), Offset(size.width * passed / length, y))
             }
         }
-        ElevationValue(R.string.elevation_profile_min_elevation, elevation.minAltitude)
-        ElevationValue(R.string.elevation_profile_max_elevation, elevation.maxAltitude)
+        AltitudeRange(elevation)
     }
 }
 
@@ -457,18 +459,21 @@ internal fun DifficultyDot(elevation: Elevation, type: RouteType) {
 /** Of a grade from 1 easy to 5. */
 internal fun gradeColor(grade: Int): Color = SLOPE_COLORS[grade.coerceIn(1, SLOPE_COLORS.size) - 1]
 
+// The lowest and the highest points in one short line: the round screen is narrow under the chart.
 @Composable
-private fun ElevationValue(label: Int, altitude: Int) {
-    Row(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            stringResource(label),
-            style = MaterialTheme.typography.bodyExtraSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f).marquee(),
-            maxLines = 1,
-        )
-        Text(PlaceTexts.altitudeValue(altitude.toDouble()), style = MaterialTheme.typography.bodyExtraSmall)
-    }
+private fun ColumnScope.AltitudeRange(elevation: Elevation) {
+    val low = PlaceTexts.altitudeValue(elevation.minAltitude.toDouble())
+    val high = PlaceTexts.altitudeValue(elevation.maxAltitude.toDouble())
+    val description =
+        stringResource(R.string.elevation_profile_min_elevation) + " " + low + ", " +
+            stringResource(R.string.elevation_profile_max_elevation) + " " + high
+    Text(
+        "$low – $high",
+        style = MaterialTheme.typography.bodyExtraSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.align(Alignment.CenterHorizontally).semantics { contentDescription = description },
+        maxLines = 1,
+    )
 }
 
 // Each point's color by the grade over a stretch around it (a 1/80 of the route, 50 m at least), as watchOS.
