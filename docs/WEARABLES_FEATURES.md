@@ -1069,8 +1069,10 @@ watchOS: `MWMWatchWorkoutRoute` (`MWMWatchRouter.h`); `Navigator.update` (the di
 passed on), `WorkoutSession` (`HKWorkoutRouteBuilder.insertRouteData`, `finishRoute(with:)` after
 `finishWorkout`, `HKSeriesType.workoutRoute()` in the shared types).
 
-Wear OS: the same filter through JNI; the route as the exercise route of Health Services / Health
-Connect.
+Wear OS: the same filter through JNI (`WayDone`); saved to Health Connect by the phone when the user turns it on in
+the watch's settings (`HealthLink`, `WearWorkout`; on the phone `sdk/wear/gms`: `WatchWorkoutService`,
+`HealthRecords`). Walking, hiking along a trail or a track, biking; driving is not saved. Tests:
+`WearWorkoutDataMapCodecTest`, `HealthRecordsTest`, `WorkoutClockTest`.
 
 Tests: `workout_route_tests.cpp`: `WorkoutRoute_SteadyWalk`, `WorkoutRoute_InaccurateAndLatePositions`,
 `WorkoutRoute_OutlierDropped`, `WorkoutRoute_ConfirmedJump`, `WorkoutRoute_SpeedByWayOfTravel`,
