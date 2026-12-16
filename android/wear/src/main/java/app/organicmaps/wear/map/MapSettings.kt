@@ -42,7 +42,14 @@ internal data class MapSettings(
     val gpsMode: GpsMode = GpsMode.AUTO,
     /** Beats a minute, for the heart rate's zones; 0 when the user has not told it. */
     val maxHeartRate: Int = 0,
+    /** A workout's time stands while the user does. */
+    val autoPause: Boolean = true,
+    val laps: Boolean = false,
 ) {
+    /** A kilometer or a mile, as the splits of a workout. */
+    val splitMeters: Double get() = if (imperialUnits) METERS_PER_MILE else METERS_PER_KM
+    val lapMeters: Double? get() = splitMeters.takeIf { laps }
+
     companion object {
         private const val PREFS = "map"
 
@@ -73,6 +80,8 @@ internal data class MapSettings(
                 gpsMode =
                     GpsMode.entries.firstOrNull { it.name == prefs.getString(KEY_GPS_MODE, null) } ?: defaults.gpsMode,
                 maxHeartRate = prefs.getInt(KEY_MAX_HEART_RATE, defaults.maxHeartRate),
+                autoPause = prefs.getBoolean(KEY_AUTO_PAUSE, defaults.autoPause),
+                laps = prefs.getBoolean(KEY_LAPS, defaults.laps),
             )
         }
 
@@ -99,6 +108,8 @@ internal data class MapSettings(
                 .putBoolean(KEY_VOICE, settings.voice)
                 .putString(KEY_GPS_MODE, settings.gpsMode.name)
                 .putInt(KEY_MAX_HEART_RATE, settings.maxHeartRate)
+                .putBoolean(KEY_AUTO_PAUSE, settings.autoPause)
+                .putBoolean(KEY_LAPS, settings.laps)
                 .apply()
         }
 
@@ -125,5 +136,9 @@ internal data class MapSettings(
         private const val KEY_VOICE = "voice"
         private const val KEY_GPS_MODE = "gpsMode"
         private const val KEY_MAX_HEART_RATE = "maxHeartRate"
+        private const val KEY_AUTO_PAUSE = "autoPause"
+        private const val KEY_LAPS = "laps"
+        private const val METERS_PER_KM = 1000.0
+        private const val METERS_PER_MILE = 1609.344
     }
 }

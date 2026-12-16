@@ -1,0 +1,387 @@
+package app.organicmaps.wear.ui
+
+import android.content.Context
+import android.text.format.DateUtils
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.wear.compose.material3.AlertDialog
+import androidx.wear.compose.material3.AlertDialogDefaults
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.CircularProgressIndicator
+import androidx.wear.compose.material3.FilledTonalButton
+import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.Text
+import app.organicmaps.wear.R
+import app.organicmaps.wear.core.WearStrings
+import app.organicmaps.wear.route.Composition
+import app.organicmaps.wear.route.Lap
+import app.organicmaps.wear.route.Metric
+import app.organicmaps.wear.route.RouteType
+import app.organicmaps.wear.route.WorkoutAnalysis
+import app.organicmaps.wear.route.WorkoutSummary
+import java.text.NumberFormat
+import java.util.Locale
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/** The last workouts, as NavigationsScreen in the watchOS app: the shape of the way, the name, when and how far. */
+@Composable
+internal fun WorkoutsScreen(state: AppState, onOpen: (WorkoutSummary) -> Unit) {
+    val history = state.navigator.workout.history
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { history.load() }
+    ListScreen(stringResource(R.string.watch_workouts)) {
+        val items = history.items
+        if (items == null) plain { CircularProgressIndicator(modifier = Modifier.size(SPINNER)) }
+        if (items?.isEmpty() == true) {
+            plain { Text(stringResource(R.string.search_not_found), style = MaterialTheme.typography.bodySmall) }
+        }
+        items.orEmpty().forEach { summary ->
+            row { modifier, transformation ->
+                FilledTonalButton(
+                    onClick = { onOpen(summary) },
+                    modifier = modifier,
+                    transformation = transformation,
+                    icon = {
+                        if (summary.track.isShown) {
+                            Outline(listOf(summary.track.latLons), summary.type.color, Modifier.size(THUMBNAIL))
+                        } else {
+                            Icon(painterResource(summary.type.icon), contentDescription = null)
+                        }
+                    },
+                    label = { Marquee(summary.name.ifEmpty { stringResource(R.string.watch_workout) }) },
+                    secondaryLabel = { Marquee(facts(context, summary)) },
+                )
+            }
+        }
+    }
+}
+
+private fun facts(context: Context, summary: WorkoutSummary): String = listOfNotNull(
+    PlaceTexts.distance(summary.meters),
+    PlaceTexts.interval(context, minutes(summary.seconds)),
+    whenStarted(context, summary),
+    summary.readings.averageHeartRate?.let { "♥ ${it.roundToInt()}" },
+).joinToString(SEPARATOR)
+
+private fun whenStarted(context: Context, summary: WorkoutSummary): String =
+    DateUtils.formatDateTime(context, summary.startMillis, DATE_AND_TIME)
+
+private fun minutes(seconds: Double) = (seconds / WorkoutTexts.SECONDS_PER_MINUTE).roundToInt()
+
+/** What the summary of a workout does besides telling it. */
+internal class SummaryActions(val onMap: () -> Unit, val onDelete: () -> Unit)
+
+/**
+ * What a workout did, as WorkoutSummaryScreen in the watchOS app: its totals, the charts, the zones, the surfaces, the
+ * laps and the splits; the way on the map, and its deletion, offered first for a short one just ended.
+ */
+@Composable
+internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, actions: SummaryActions) {
+    val settings = state.settings
+    val maxHeartRate = settings.maxHeartRate
+    val analysis = remember(summary, settings) { summary.analysis(settings.splitMeters, maxHeartRate) }
+    var isDeleting by remember { mutableStateOf(false) }
+    var composition by remember { mutableStateOf<Composition?>(null) }
+    LaunchedEffect(summary.id) { state.navigator.compositionOf(summary) { composition = it } }
+    val isJustEnded = state.navigator.arrival?.id == summary.id
+    val surfaces = WearStrings.localizedType("psurface")
+    ListScreen(stringResource(title(summary))) {
+        plain { Header(summary) }
+        if (isJustEnded && summary.isShort) {
+            plain { Hint(R.string.watch_short_workout) }
+            deleteRow { actions.onDelete() }
+        }
+        plain { Totals(summary, analysis, settings.imperialUnits) }
+        charts(summary, analysis, maxHeartRate, settings.imperialUnits)
+        composition?.let { if (surfaces.isNotEmpty()) plain { CompositionView(it) } }
+        if (summary.laps.isNotEmpty()) plain { LapsTable(summary.laps) }
+        if (analysis.splits.isNotEmpty()) {
+            plain { SplitsTable(analysis.splits, summary.type, settings.splitMeters, maxHeartRate) }
+        }
+        if (summary.track.isShown) {
+            row { modifier, transformation ->
+                FilledTonalButton(
+                    onClick = actions.onMap,
+                    modifier = modifier,
+                    transformation = transformation,
+                    label = { Marquee(stringResource(R.string.search_show_on_map)) },
+                )
+            }
+        }
+        if (!isJustEnded || !summary.isShort) deleteRow { isDeleting = true }
+    }
+    AlertDialog(
+        visible = isDeleting,
+        onDismissRequest = { isDeleting = false },
+        title = {
+            Text(
+                stringResource(R.string.placepage_delete_track_confirmation_alert_message),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+            )
+        },
+        confirmButton = {
+            AlertDialogDefaults.ConfirmButton(onClick = {
+                isDeleting = false
+                actions.onDelete()
+            })
+        },
+        dismissButton = { AlertDialogDefaults.DismissButton(onClick = { isDeleting = false }) },
+    )
+}
+
+private fun title(summary: WorkoutSummary) = when {
+    summary.isReached -> R.string.trip_finished
+    summary.isFree -> R.string.watch_workout
+    else -> R.string.watch_navigation_stopped
+}
+
+@Composable
+private fun Header(summary: WorkoutSummary) {
+    val context = LocalContext.current
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (summary.name.isNotEmpty()) Marquee(summary.name, style = MaterialTheme.typography.labelMedium)
+        Marquee(
+            whenStarted(context, summary),
+            style = MaterialTheme.typography.bodyExtraSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun Hint(text: Int) {
+    Text(
+        stringResource(text),
+        modifier = Modifier.fillMaxWidth(HINT_WIDTH_SHARE),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+    )
+}
+
+private fun ListRows.deleteRow(onClick: () -> Unit) {
+    row { modifier, transformation ->
+        FilledTonalButton(
+            onClick = onClick,
+            modifier = modifier,
+            transformation = transformation,
+            icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
+            label = { Marquee(stringResource(R.string.delete)) },
+            colors = ButtonDefaults.filledTonalButtonColors(contentColor = DELETE_RED, iconColor = DELETE_RED),
+        )
+    }
+}
+
+// What is not known is left out, rather than dashes.
+@Composable
+private fun Totals(summary: WorkoutSummary, analysis: WorkoutAnalysis, imperial: Boolean) {
+    val context = LocalContext.current
+    val number = NumberFormat.getIntegerInstance()
+    val readings = summary.readings
+    val isRide = summary.type == RouteType.BICYCLE || summary.type == RouteType.CAR
+    val average = summary.meters / max(summary.seconds, 1.0)
+    val pace = { speed: Double -> WorkoutTexts.pace(context, speed, imperial) }
+    val speed = { value: Double -> WorkoutTexts.speed(context, value, imperial) }
+    val altitude = { value: Double? -> value?.let(PlaceTexts::altitudeValue) }
+    val way = { meters: Double -> meters.takeIf { it > 0 }?.let(PlaceTexts::distance) }
+    val fastest = analysis.maxSpeed.takeIf { it > 0 }
+    val tiles =
+        listOf(
+            Triple(R.string.watch_elapsed_time, Metric.Tone.TIME, WorkoutTexts.elapsed(summary.seconds)),
+            Triple(R.string.placepage_distance, Metric.Tone.DISTANCE, PlaceTexts.distance(summary.meters)),
+            if (isRide) {
+                Triple(R.string.watch_average_speed, Metric.Tone.SPEED, speed(average))
+            } else {
+                Triple(R.string.watch_average_pace, Metric.Tone.SPEED, pace(average))
+            },
+            if (isRide) {
+                Triple(R.string.watch_max_speed, Metric.Tone.SPEED, fastest?.let(speed))
+            } else {
+                Triple(R.string.watch_best_pace, Metric.Tone.SPEED, fastest?.let(pace))
+            },
+            Triple(R.string.watch_heart_rate, Metric.Tone.HEART, readings.averageHeartRate?.let(number::format)),
+            Triple(R.string.watch_calories, Metric.Tone.ENERGY, readings.kcal?.let(number::format)),
+            Triple(R.string.watch_steps, Metric.Tone.HEIGHT, readings.steps?.let(number::format)),
+            Triple(R.string.watch_cadence, Metric.Tone.HEIGHT, summary.cadence?.let(number::format)),
+            Triple(R.string.elevation_profile_ascent, Metric.Tone.HEIGHT, altitude(summary.ascent)),
+            Triple(R.string.elevation_profile_descent, Metric.Tone.HEIGHT, altitude(summary.descent)),
+            Triple(R.string.watch_uphill, Metric.Tone.HEIGHT, way(analysis.uphillMeters)),
+            Triple(R.string.watch_downhill, Metric.Tone.HEIGHT, way(analysis.downhillMeters)),
+        ).filter { it.third != null }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        tiles.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                row.forEach { (title, tone, value) ->
+                    ValueTile(TitledValue(title, tone.color, value.orEmpty()), Modifier.weight(1f))
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+private fun ListRows.charts(summary: WorkoutSummary, analysis: WorkoutAnalysis, maxHeartRate: Int, imperial: Boolean) {
+    val samples = summary.samples
+    val readings = summary.readings
+    if (samples.count { it.heartRate != null } > 1) {
+        plain { HeartRateChart(samples, readings.averageHeartRate, readings.maxHeartRate, maxHeartRate) }
+        // Why the zones are missing, and where to set them.
+        if (maxHeartRate <= 0) plain { Hint(R.string.watch_heart_zones_hint) }
+    }
+    if (analysis.zoneSeconds.any { it > 0 }) plain { Zones(analysis.zoneSeconds, maxHeartRate) }
+    if (analysis.maxSpeed > 0) plain { SpeedChart(samples, analysis.maxSpeed, imperial) }
+    if (samples.count { it.altitude != null } > 1) plain { AltitudeChart(samples) }
+}
+
+// The zones the workout was in, the hardest on top: the beats, a bar of its share and its time.
+@Composable
+private fun Zones(seconds: List<Double>, maxHeartRate: Int) {
+    val longest = max(seconds.max(), 1.0)
+    Table(R.string.watch_heart_rate_zones) {
+        for (zone in seconds.indices.reversed().filter { seconds[it] > 0 }) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                // The zones meet: each up to a beat below the next one's start.
+                val from = (zoneStart(zone) * maxHeartRate).roundToInt()
+                val to = (zoneStart(zone + 1) * maxHeartRate).roundToInt() - if (zone < seconds.lastIndex) 1 else 0
+                Cell("$from–$to", Modifier.width(ZONE_WIDTH), MaterialTheme.colorScheme.onSurfaceVariant)
+                Box(Modifier.weight(1f)) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth((seconds[zone] / longest).toFloat().coerceAtLeast(MIN_BAR))
+                            .height(BAR_HEIGHT)
+                            .background(ZONE_COLORS[zone], CircleShape),
+                    )
+                }
+                Cell(WorkoutTexts.elapsed(seconds[zone]))
+            }
+        }
+    }
+}
+
+// Edwards' zones (workout_analysis::kZoneBounds): from a half of the maximum, a tenth each.
+private fun zoneStart(zone: Int) = 0.5 + zone / 10.0
+
+@Composable
+private fun LapsTable(laps: List<Lap>) {
+    Table(R.string.watch_laps) {
+        laps.forEachIndexed { index, lap ->
+            Row {
+                Cell("${index + 1}", Modifier.width(NUMBER_WIDTH), Metric.Tone.TIME.color)
+                Cell(PlaceTexts.distance(lap.meters), Modifier.weight(1f))
+                Cell(WorkoutTexts.elapsed(lap.seconds))
+            }
+        }
+    }
+}
+
+// Each kilometer or mile, the rest by its share of one, with its pace or speed and heart rate; the fastest in orange.
+@Composable
+private fun SplitsTable(splits: List<WorkoutAnalysis.Split>, type: RouteType, unitMeters: Double, maxHeartRate: Int) {
+    val isRide = type == RouteType.BICYCLE || type == RouteType.CAR
+    Table(R.string.watch_splits) {
+        splits.forEachIndexed { index, split ->
+            val color = if (split.isFastest) FASTEST else Color.White
+            Row {
+                Cell(
+                    splitNumber(split, index, unitMeters),
+                    Modifier.width(NUMBER_WIDTH),
+                    if (split.isFastest) FASTEST else MUTED,
+                )
+                Cell(splitPace(split, isRide, unitMeters), Modifier.weight(1f), color)
+                split.heartRate?.let { Cell("♥ ${it.roundToInt()}", color = heartColor(it, maxHeartRate)) }
+            }
+        }
+    }
+}
+
+private fun splitNumber(split: WorkoutAnalysis.Split, index: Int, unitMeters: Double): String =
+    if (split.meters < unitMeters * WHOLE) {
+        String.format(Locale.getDefault(), "%.2f", split.meters / unitMeters)
+    } else {
+        "${index + 1}"
+    }
+
+// The speed of a ride, else the time a whole unit takes, of the rest too.
+private fun splitPace(split: WorkoutAnalysis.Split, isRide: Boolean, unitMeters: Double): String = when {
+    split.meters <= 0 || split.seconds <= 0 -> WorkoutTexts.NOTHING
+    isRide -> String.format(Locale.getDefault(), "%.1f", split.meters / split.seconds * SECONDS_PER_HOUR / unitMeters)
+    else -> WorkoutTexts.elapsed(split.seconds / split.meters * unitMeters)
+}
+
+@Composable
+private fun Table(title: Int, rows: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Marquee(stringResource(title), style = MaterialTheme.typography.labelSmall)
+        rows()
+    }
+}
+
+@Composable
+private fun Cell(text: String, modifier: Modifier = Modifier, color: Color = Color.White) {
+    Text(text, modifier = modifier, style = MaterialTheme.typography.bodySmall, color = color, maxLines = 1)
+}
+
+/** Of the workouts in the list and on the map, as the watchOS app colors them by the way of travel. */
+internal val RouteType.color: Color
+    get() =
+        when (this) {
+            RouteType.BICYCLE -> Color(0xFFBF5AF2)
+            RouteType.CAR -> Color(0xFF0A84FF)
+            RouteType.TRANSIT -> Color(0xFFFF9F0A)
+            else -> Color(0xFF30D158)
+        }
+
+private const val DATE_AND_TIME =
+    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH or
+        DateUtils.FORMAT_NO_YEAR
+private const val HINT_WIDTH_SHARE = 0.85f
+private const val MIN_BAR = 0.04f
+private const val WHOLE = 0.999
+private const val SECONDS_PER_HOUR = 3600
+private val SPINNER = 24.dp
+private val THUMBNAIL = 30.dp
+private val ZONE_WIDTH = 52.dp
+private val NUMBER_WIDTH = 34.dp
+private val BAR_HEIGHT = 6.dp
+private val DELETE_RED = Color(0xFFFF453A)
+private val FASTEST = Color(0xFFFF9F0A)
+private val MUTED = Color.White.copy(alpha = 0.7f)

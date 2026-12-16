@@ -63,7 +63,7 @@ internal fun AlwaysOnScreen(navigator: Navigator, ambient: Ambient) {
             }
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                 Clock(ambient, MaterialTheme.typography.displayMedium)
-                if (navigator.arrival != null) {
+                if (navigator.arrival?.isReached == true) {
                     Text(
                         stringResource(R.string.trip_finished),
                         style = MaterialTheme.typography.titleMedium,
@@ -105,6 +105,7 @@ private fun WorkoutGlance(workout: Workout, ambient: Ambient) {
     ) {
         Clock(ambient, MaterialTheme.typography.labelMedium)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (workout.isPaused) PausedSign()
             Text(minutes, style = MaterialTheme.typography.displaySmall, color = Metric.Tone.TIME.color)
             Text(way, style = MaterialTheme.typography.titleLarge, color = DIM)
         }

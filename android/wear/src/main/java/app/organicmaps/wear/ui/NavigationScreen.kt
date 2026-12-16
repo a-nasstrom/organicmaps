@@ -1,7 +1,6 @@
 package app.organicmaps.wear.ui
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -9,10 +8,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -28,7 +25,6 @@ import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.Navigator
-import kotlin.math.roundToInt
 
 /**
  * The navigation or the workout behind the map, as NavigationStatsScreen in the watchOS app, in one list rather than
@@ -57,6 +53,7 @@ internal fun NavigationScreen(state: AppState, onAhead: () -> Unit, onField: (Me
             )
         }
         if (navigator.canGoBackToStart) backToStartRow { isAskingBack = true }
+        if (navigator.workout.events.countsLaps) lapRow(navigator)
         aheadPart(state, onAhead, onMap)
         if (fields.size > MAIN_FIELDS) plain { MetricTiles(state, fields.drop(MAIN_FIELDS), onField) }
         navigator.route?.elevation?.let { elevation ->
@@ -65,6 +62,7 @@ internal fun NavigationScreen(state: AppState, onAhead: () -> Unit, onField: (Me
                 ElevationChart(elevation, navigator.type, passedMeters = left?.let { elevation.length - it })
             }
         }
+        liveCharts(state)
         sensorsRow(state)
         plain {
             Text(
@@ -98,6 +96,32 @@ private fun StopDialog(visible: Boolean, isNavigating: Boolean, onDismiss: () ->
         confirmButton = { AlertDialogDefaults.ConfirmButton(onClick = onStop) },
         dismissButton = { AlertDialogDefaults.DismissButton(onClick = onDismiss) },
     )
+}
+
+private fun ListRows.lapRow(navigator: Navigator) {
+    row { modifier, transformation ->
+        FilledTonalButton(
+            onClick = navigator.workout::markLap,
+            modifier = modifier,
+            transformation = transformation,
+            icon = { Icon(painterResource(R.drawable.ic_lap), contentDescription = null) },
+            label = { Marquee(stringResource(R.string.watch_lap)) },
+            colors = ButtonDefaults.filledTonalButtonColors(iconColor = Metric.Tone.TIME.color),
+        )
+    }
+}
+
+// The heights done without a route's, and the heart rate so far; drawn anew when a sample comes.
+private fun ListRows.liveCharts(state: AppState) {
+    val workout = state.navigator.workout
+    val samples = workout.samples
+    if (state.navigator.route == null && samples.count { it.altitude != null } > 1) plain { AltitudeChart(samples) }
+    if (samples.count { it.heartRate != null } > 1) {
+        plain {
+            val readings = workout.readings
+            HeartRateChart(samples, readings.averageHeartRate, readings.maxHeartRate, state.settings.maxHeartRate)
+        }
+    }
 }
 
 // Not measured for want of access: asked for again.
@@ -167,38 +191,6 @@ private fun ListRows.aheadPart(state: AppState, onAhead: () -> Unit, onMap: () -
     highlights.forEach { aheadRow(state, it, onMap) }
 }
 
-/** "You have arrived!", or the workout stopped on the way, with the way done; its summary comes with W4.2. */
-@Composable
-internal fun ArrivalDialog(navigator: Navigator) {
-    val context = LocalContext.current
-    val arrival = navigator.arrival
-    AlertDialog(
-        visible = arrival != null,
-        onDismissRequest = { navigator.arrival = null },
-        icon = { Icon(painterResource(R.drawable.ic_route_finish), contentDescription = null) },
-        title = {
-            val title = if (arrival?.isReached != false) R.string.trip_finished else R.string.watch_workout
-            Marquee(stringResource(title), style = MaterialTheme.typography.titleSmall)
-        },
-        text = {
-            arrival?.let {
-                val way =
-                    PlaceTexts.distance(it.meters) + SEPARATOR +
-                        PlaceTexts.interval(context, (it.seconds / SECONDS_PER_MINUTE).roundToInt())
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    listOf(it.name, way).filter(String::isNotEmpty).forEach { line -> Marquee(line) }
-                }
-            }
-        },
-        edgeButton = {
-            AlertDialogDefaults.EdgeButton(onClick = { navigator.arrival = null }) {
-                Text(stringResource(R.string.ok))
-            }
-        },
-    )
-}
-
-private const val SECONDS_PER_MINUTE = 60.0
 private const val HINT_WIDTH_SHARE = 0.85f
 
 // At a glance on the first screen, as the first page of the watchOS app.

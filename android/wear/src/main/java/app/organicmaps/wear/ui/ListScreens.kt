@@ -51,63 +51,22 @@ internal fun ListScreen(title: String, content: ListRows.() -> Unit) {
     }
 }
 
+internal class MenuItem(val icon: Int, val title: Int, val onClick: () -> Unit)
+
 /** The map's menu (MenuScreen in ListScreens.swift); its other rows come with their steps. */
 @Composable
-internal fun MenuScreen(
-    onLayers: () -> Unit,
-    onSearch: () -> Unit,
-    onTrails: () -> Unit,
-    /** Null while a workout runs. */
-    onWorkout: (() -> Unit)?,
-    onSettings: () -> Unit,
-) {
+internal fun MenuScreen(items: List<MenuItem>) {
     ListScreen(stringResource(R.string.menu)) {
-        row { modifier, transformation ->
-            FilledTonalButton(
-                onClick = onLayers,
-                modifier = modifier,
-                transformation = transformation,
-                icon = { Icon(painterResource(R.drawable.ic_layers), contentDescription = null) },
-                label = { Marquee(stringResource(R.string.layers_title)) },
-            )
-        }
-        row { modifier, transformation ->
-            FilledTonalButton(
-                onClick = onSearch,
-                modifier = modifier,
-                transformation = transformation,
-                icon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
-                label = { Marquee(stringResource(R.string.search)) },
-            )
-        }
-        row { modifier, transformation ->
-            FilledTonalButton(
-                onClick = onTrails,
-                modifier = modifier,
-                transformation = transformation,
-                icon = { Icon(painterResource(R.drawable.ic_hiking), contentDescription = null) },
-                label = { Marquee(stringResource(R.string.watch_routes)) },
-            )
-        }
-        if (onWorkout != null) {
+        items.forEach { item ->
             row { modifier, transformation ->
                 FilledTonalButton(
-                    onClick = onWorkout,
+                    onClick = item.onClick,
                     modifier = modifier,
                     transformation = transformation,
-                    icon = { Icon(painterResource(R.drawable.ic_record), contentDescription = null) },
-                    label = { Marquee(stringResource(R.string.start_track_recording)) },
+                    icon = { Icon(painterResource(item.icon), contentDescription = null) },
+                    label = { Marquee(stringResource(item.title)) },
                 )
             }
-        }
-        row { modifier, transformation ->
-            FilledTonalButton(
-                onClick = onSettings,
-                modifier = modifier,
-                transformation = transformation,
-                icon = { Icon(painterResource(R.drawable.ic_settings), contentDescription = null) },
-                label = { Marquee(stringResource(R.string.settings)) },
-            )
         }
     }
 }
@@ -220,6 +179,8 @@ private fun ListRows.navigationSettings(state: AppState, links: SettingsLinks) {
     toggle(R.string.watch_stop_confirmation, settings.stopConfirmation) {
         state.change(settings.copy(stopConfirmation = it))
     }
+    toggle(R.string.watch_auto_pause, settings.autoPause) { state.change(settings.copy(autoPause = it)) }
+    toggle(R.string.watch_laps, settings.laps) { state.change(settings.copy(laps = it)) }
     choice(R.string.watch_gps_accuracy, links.gpsMode) { stringResource(settings.gpsMode.title) }
     choice(R.string.driving_options_title, links.routeOptions)
     choice(R.string.watch_max_heart_rate, links.maxHeartRate) { heartRateText(settings.maxHeartRate) }

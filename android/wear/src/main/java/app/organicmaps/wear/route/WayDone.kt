@@ -45,6 +45,9 @@ internal class WayDone {
         }
     }
 
+    /** Latitude and longitude pairs from the start. */
+    fun latLons() = FloatArray(lats.size * 2) { (if (it % 2 == 0) lats[it / 2] else lons[it / 2]).toFloat() }
+
     /** Back the same way, from the position among the last ones nearest to the user; null without a way. */
     fun back(user: Location): FloatArray? = wayBack(lats, lons) { lat, lon ->
         val result = FloatArray(1)

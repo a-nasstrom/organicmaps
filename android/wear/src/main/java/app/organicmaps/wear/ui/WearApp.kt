@@ -3,6 +3,7 @@ package app.organicmaps.wear.ui
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
@@ -88,11 +89,18 @@ private fun Screens(state: AppState) {
             searchScreens(state, history, navController)
             trailScreens(state, navController)
             routeScreens(state, navController)
+            workoutScreens(state, navController)
             settingsScreens(state, navController)
         }
         RouteAlerts(state, navController)
+        if (state.ambient == null) BackAtStartDialog(state.navigator)
         // Dimmed, the arrival is told by the screen with the wrist down (AlwaysOnScreen).
-        if (state.ambient == null) ArrivalDialog(state.navigator)
+        val ended = state.navigator.arrival?.id?.takeIf { state.ambient == null }
+        LaunchedEffect(ended) {
+            if (ended == null) return@LaunchedEffect
+            navController.popBackStack(Screen.MAP, inclusive = false)
+            navController.navigate(Screen.summary(ended))
+        }
         // A long tap on a region zoomed out opens the maps of its country.
         val country = state.openDownload
         LaunchedEffect(country) {
@@ -119,9 +127,10 @@ private fun NavGraphBuilder.mapScreens(state: AppState, navController: NavHostCo
                     val hasPlan = phase == Navigator.Phase.BUILDING || phase == Navigator.Phase.PREVIEW
                     navController.navigate(if (hasPlan) Screen.ROUTE else Screen.NAVIGATION)
                 },
-                trail = {
+                shownWay = {
+                    val way = state.trails.way
                     state.openTrail = state.trails.preview?.trail
-                    navController.navigate(Screen.TRAIL)
+                    navController.navigate(if (way != null) Screen.summary(way.id) else Screen.TRAIL)
                 },
             ),
         )
@@ -130,14 +139,18 @@ private fun NavGraphBuilder.mapScreens(state: AppState, navController: NavHostCo
         state.selection?.let { PlaceScreen(state, it) { navController.popBackStack(Screen.MAP, inclusive = false) } }
     }
     composable(Screen.MENU) {
+        val go = { screen: String -> { navController.navigate(screen) } }
         MenuScreen(
-            onLayers = { navController.navigate(Screen.LAYERS) },
-            onSearch = { navController.navigate(Screen.SEARCH) },
-            onTrails = { navController.navigate(Screen.TRAILS) },
-            // One at a time.
-            onWorkout =
-                { navController.navigate(Screen.START_WORKOUT) }.takeUnless { state.navigator.workout.isRunning },
-            onSettings = { navController.navigate(Screen.SETTINGS) },
+            listOfNotNull(
+                MenuItem(R.drawable.ic_layers, R.string.layers_title, go(Screen.LAYERS)),
+                MenuItem(R.drawable.ic_search, R.string.search, go(Screen.SEARCH)),
+                MenuItem(R.drawable.ic_hiking, R.string.watch_routes, go(Screen.TRAILS)),
+                // One at a time.
+                MenuItem(R.drawable.ic_record, R.string.start_track_recording, go(Screen.START_WORKOUT))
+                    .takeUnless { state.navigator.workout.isRunning },
+                MenuItem(R.drawable.ic_history, R.string.watch_workouts, go(Screen.WORKOUTS)),
+                MenuItem(R.drawable.ic_settings, R.string.settings, go(Screen.SETTINGS)),
+            ),
         )
     }
     composable(Screen.LAYERS) { LayersScreen(state) { navController.navigate(Screen.MAPS) } }
@@ -225,6 +238,34 @@ private fun NavGraphBuilder.routeScreens(state: AppState, navController: NavHost
     composable(Screen.ROUTE_OPTIONS) { RouteOptionsScreen() }
     composable(Screen.MISSING_MAPS) {
         MissingMapsScreen(state) { navController.popBackStack(Screen.MAP, inclusive = false) }
+    }
+}
+
+// The last workouts and one of them, also as it ends.
+private fun NavGraphBuilder.workoutScreens(state: AppState, navController: NavHostController) {
+    composable(Screen.WORKOUTS) {
+        WorkoutsScreen(state) { navController.navigate(Screen.summary(it.id)) }
+    }
+    composable(Screen.SUMMARY, arguments = listOf(navArgument(Screen.ID) { type = NavType.LongType })) { entry ->
+        val history = state.navigator.workout.history
+        val summary = history.find(entry.arguments?.getLong(Screen.ID) ?: 0) ?: return@composable
+        // Seen: it is not told again.
+        DisposableEffect(summary.id) { onDispose { state.navigator.arrival = null } }
+        WorkoutSummaryScreen(
+            state,
+            summary,
+            SummaryActions(
+                onMap = {
+                    state.trails.show(summary)
+                    navController.popBackStack(Screen.MAP, inclusive = false)
+                },
+                onDelete = {
+                    if (state.trails.way?.id == summary.id) state.trails.show(null)
+                    navController.popBackStack()
+                    history.delete(summary)
+                },
+            ),
+        )
     }
 }
 
@@ -320,6 +361,7 @@ private object Screen {
     const val NAVIGATION = "navigation"
     const val AHEAD = "ahead"
     const val START_WORKOUT = "start_workout"
+    const val WORKOUTS = "workouts"
     const val TRAILS = "trails"
     const val TRAIL = "trail"
     const val LOOP = "loop"
@@ -333,6 +375,7 @@ private object Screen {
     const val ROOT = "-"
     const val DOWNLOAD = "download/{$ID}"
     const val FIELD = "field/{$ID}"
+    const val SUMMARY = "summary/{$ID}"
     const val MENU = "menu"
     const val LAYERS = "layers"
     const val SETTINGS = "settings"
@@ -343,6 +386,8 @@ private object Screen {
 
     /** What is found for a query; a category's is its name with a space. */
     fun searchResults(query: String, isCategory: Boolean) = "search/${Uri.encode(query)}/$isCategory"
+
+    fun summary(id: Long) = "summary/$id"
 
     /** What a field of the workout, a Metric's ordinal, shows instead. */
     fun field(metric: Int) = "field/$metric"

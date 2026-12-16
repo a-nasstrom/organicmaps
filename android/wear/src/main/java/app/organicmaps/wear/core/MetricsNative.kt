@@ -21,6 +21,18 @@ internal object MetricsNative {
     @JvmStatic
     external fun nativeClimbs(altitudes: DoubleArray): DoubleArray?
 
+    /** The summary of the samples, whose unknown values are NaN; see WorkoutAnalysis.read for the layout. */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeAnalysis(
+        times: DoubleArray,
+        distances: DoubleArray,
+        altitudes: DoubleArray,
+        heartRates: DoubleArray,
+        unitMeters: Double,
+        maxHeartRate: Double,
+    ): DoubleArray
+
     /** 1 to 5, 0 below the first. */
     @JvmStatic
     external fun nativeZone(heartRate: Double, maxHeartRate: Double): Int

@@ -15,7 +15,14 @@ internal enum class WorkoutKind { WALK, HIKE, RIDE, DRIVE }
  * its way by the positions and what the sensors measure. It goes on through routes taken on it until it is stopped or
  * the finish is reached. Main thread.
  */
-internal class Workout(private val sensors: WorkoutSensors) {
+internal class Workout(
+    private val sensors: WorkoutSensors,
+    private val taps: TurnTaps,
+    val history: WorkoutHistory,
+    /** The settings as the workout begins; null for no laps. */
+    private val autoPauses: () -> Boolean,
+    private val lapMeters: () -> Double?,
+) {
     /** What the positions tell so far; changed with them. */
     data class Values(
         val meters: Double = 0.0,
@@ -27,7 +34,21 @@ internal class Workout(private val sensors: WorkoutSensors) {
 
     val way = WayDone()
     private var recorder = Recorder()
-    private var startedAt = 0L
+    private var clock = WorkoutClock(0)
+    private var startMillis = 0L
+    val events =
+        WorkoutEvents(
+            object : WorkoutEvents.Listener {
+                override fun onPaused(paused: Boolean, at: Long) = setPaused(paused, at)
+
+                override fun onLap() = taps.told()
+
+                override fun onBackAtStart() {
+                    taps.told()
+                    isBackAtStart = true
+                }
+            },
+        )
 
     var isRunning by mutableStateOf(false)
         private set
@@ -43,6 +64,16 @@ internal class Workout(private val sensors: WorkoutSensors) {
     var waitsForRoute = false
         private set
 
+    /** The user stands: the time does too. */
+    var isPaused by mutableStateOf(false)
+        private set
+
+    /** Without a route and at its start again: its end is offered. */
+    var isBackAtStart by mutableStateOf(false)
+
+    // Along a trail or a track the stops to look around are a part of it.
+    private var isOnTrack = false
+
     var values by mutableStateOf(Values())
         private set
 
@@ -50,9 +81,10 @@ internal class Workout(private val sensors: WorkoutSensors) {
     val samples: List<Sample> get() = recorder.samples
 
     val seconds: Double
-        get() = if (isRunning) (SystemClock.elapsedRealtime() - startedAt) / MS_PER_S else 0.0
+        get() = if (isRunning) clock.seconds(SystemClock.elapsedRealtime()) else 0.0
 
-    fun begin(type: RouteType, isFree: Boolean, waitsForRoute: Boolean, at: Location?) {
+    fun begin(type: RouteType, isFree: Boolean, isOnTrack: Boolean, waitsForRoute: Boolean, at: Location?) {
+        this.isOnTrack = isOnTrack
         this.type = type
         this.isFree = isFree
         this.waitsForRoute = waitsForRoute
@@ -75,30 +107,80 @@ internal class Workout(private val sensors: WorkoutSensors) {
     fun end() {
         isRunning = false
         waitsForRoute = false
+        isPaused = false
+        isBackAtStart = false
+        events.end()
         way.end()
         sensors.stop()
     }
 
     /** A position, with the route's height there for a GPS that does not know its own well. */
-    fun add(location: Location, routeAltitude: () -> Double?) {
+    fun add(location: Location, isGuided: Boolean, routeAltitude: () -> Double?) {
         if (!isRunning) return
         way.add(location)
         if (waitsForRoute) return
-        val altitude = if (knowsAltitude(location)) location.altitude else routeAltitude()
+        events.movement(location)
+        record(if (knowsAltitude(location)) location.altitude else routeAltitude())
+        if (!isPaused) events.progress(way.meters, seconds)
+        val start = way.start
+        if (isFree && !isGuided && start != null) events.checkStart(start, location, seconds)
+    }
+
+    private fun record(altitude: Double?) {
         val meters = way.meters
-        if (recorder.add(Sample(seconds, meters, altitude, readings.heartRate))) {
-            val recent = recorder.recent()
-            val speed =
-                MetricsNative.nativeCurrentSpeed(
-                    DoubleArray(recent.size) { recent[it].seconds },
-                    DoubleArray(recent.size) { recent[it].meters },
-                )
-            val all = samples
-            val climbs = MetricsNative.nativeClimbs(DoubleArray(all.size) { all[it].altitude ?: Double.NaN })
-            values = Values(meters, speed.takeIf { it >= 0 }, altitude, climbs?.get(0))
-        } else {
+        if (!recorder.add(Sample(seconds, meters, altitude, readings.heartRate))) {
             values = values.copy(meters = meters)
+            return
         }
+        val recent = recorder.recent()
+        val speed =
+            MetricsNative.nativeCurrentSpeed(
+                DoubleArray(recent.size) { recent[it].seconds },
+                DoubleArray(recent.size) { recent[it].meters },
+            )
+        values = Values(meters, speed.takeIf { it >= 0 }, altitude, climbs()?.get(0))
+    }
+
+    // The ascent and the descent along the heights so far.
+    private fun climbs(): DoubleArray? =
+        MetricsNative.nativeClimbs(DoubleArray(samples.size) { samples[it].altitude ?: Double.NaN })
+
+    fun markLap() = events.markLap(way.meters, seconds)
+
+    /** What was done, at the end; null when nothing was. Without heights of its own, the route's ascent. */
+    fun summary(isReached: Boolean, name: String, routeMeters: Double?, routeAscent: Double?): WorkoutSummary? {
+        val meters = way.meters.takeIf { it > 0 } ?: routeMeters ?: return null
+        if (!isRunning || waitsForRoute) return null
+        val climbs = climbs()
+        val rates = samples.mapNotNull { it.heartRate }
+        return WorkoutSummary(
+            isReached = isReached,
+            isFree = isFree,
+            name = name,
+            type = type,
+            startMillis = startMillis,
+            endMillis = System.currentTimeMillis(),
+            seconds = seconds,
+            meters = meters,
+            ascent = climbs?.get(0) ?: routeAscent,
+            descent = climbs?.get(1),
+            readings =
+                readings.copy(
+                    averageHeartRate = readings.averageHeartRate ?: rates.takeIf { it.isNotEmpty() }?.average(),
+                    maxHeartRate = readings.maxHeartRate ?: rates.maxOrNull(),
+                ),
+            samples = samples + Sample(seconds, meters, values.altitude, readings.heartRate),
+            track = WorkoutSummary.Track(way.latLons()),
+            laps = events.handLaps,
+        )
+    }
+
+    private fun setPaused(paused: Boolean, at: Long) {
+        if (paused == isPaused) return
+        isPaused = paused
+        if (paused) clock.pause(at) else clock.resume(at)
+        sensors.setPaused(paused)
+        taps.paused(paused)
     }
 
     /** On foot along a trail or a track, or with the outdoors map, it is a hike. */
@@ -109,19 +191,29 @@ internal class Workout(private val sensors: WorkoutSensors) {
     }
 
     private fun restart(at: Location?) {
-        startedAt = SystemClock.elapsedRealtime()
+        clock = WorkoutClock(SystemClock.elapsedRealtime())
+        startMillis = System.currentTimeMillis()
+        isPaused = false
+        isBackAtStart = false
+        val pauses = type == RouteType.BICYCLE || (type == RouteType.PEDESTRIAN && !isOnTrack)
+        events.begin(
+            WorkoutEvents.Options(
+                autoPause = pauses && autoPauses(),
+                isBicycle = type == RouteType.BICYCLE,
+                lapMeters = lapMeters()?.takeIf { type != RouteType.CAR } ?: 0.0,
+            ),
+        )
         recorder = Recorder()
         values = Values()
         way.begin(type)
         startSensors()
-        at?.let { location -> add(location) { null } }
+        at?.let { location -> add(location, isGuided = true) { null } }
     }
 
     private fun knowsAltitude(location: Location) = location.hasAltitude() && location.hasVerticalAccuracy() &&
         location.verticalAccuracyMeters <= MAX_VERTICAL_ACCURACY_M
 
     private companion object {
-        const val MS_PER_S = 1000.0
         const val MAX_VERTICAL_ACCURACY_M = 20f
     }
 }

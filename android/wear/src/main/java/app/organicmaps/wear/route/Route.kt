@@ -123,7 +123,15 @@ internal data class Elevation(
 }
 
 /** The surfaces and the kinds of ways of a route, in meters (wearable::RouteComposition's orders). */
-internal data class Composition(val surfaceMeters: List<Double>, val wayMeters: List<Double>)
+internal data class Composition(val surfaceMeters: List<Double>, val wayMeters: List<Double>) {
+    companion object {
+        /** The layout of WriteComposition in WearRouter.cpp; null off the roads. */
+        fun read(buffer: ByteBuffer): Composition? {
+            if (buffer.get().toInt() == 0) return null
+            return Composition(List(buffer.int) { buffer.double }, List(buffer.int) { buffer.double })
+        }
+    }
+}
 
 /** The way from the user to a chosen start, guided before the route; empty when the route starts at the user. */
 internal class Approach(
@@ -154,13 +162,7 @@ internal class RouteData(
             val time = buffer.double
             val approach = Approach(buffer.latLons(), distanceMeters = buffer.double, timeSeconds = buffer.double)
             val elevation = Elevation.read(buffer)
-            val composition =
-                if (buffer.get().toInt() != 0) {
-                    Composition(List(buffer.int) { buffer.double }, List(buffer.int) { buffer.double })
-                } else {
-                    null
-                }
-            return RouteData(line, distance, time, approach, elevation, composition)
+            return RouteData(line, distance, time, approach, elevation, Composition.read(buffer))
         }
     }
 }

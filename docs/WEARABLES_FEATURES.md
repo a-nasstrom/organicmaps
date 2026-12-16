@@ -957,7 +957,9 @@ workout; `NavigationControls` (Lap); the banners and the dialog in `MapScreen`; 
 `watch_auto_pause`, `watch_paused`, `watch_lap`, `watch_laps` (also the setting), `watch_short_workout`,
 `watch_back_at_start`; `Navigator.lapsKey`, `countsLaps`.
 
-Wear OS: the same core through JNI; Health Services' own auto-pause may be used instead where offered.
+Wear OS: the same core through JNI (`EventsNative`, `WorkoutEvents`, `WorkoutClock`), not Health Services' own
+auto-pause, so that both watches pause alike; a stop found late, as the watch slept, counts from some 15 s after the
+last position. `WorkoutSummary`, `WorkoutHistory`, `SummaryScreens.kt`; `WorkoutClockTest.kt`, `WorkoutHistoryTest.kt`.
 
 Tests: `workout_events_tests.cpp` (a stop with the GPS drifting and a walk off, a slow walk and a short wait not
 paused, a traffic light by bicycle, no speed from the GPS, the GPS silent while standing then coarse positions,

@@ -2,7 +2,7 @@ package app.organicmaps.wear.ui
 
 /**
  * Where the map leads: the menu, the search, the selected place, the maps on the watch, the planned route's overview or
- * what is left of the one being followed, the trail shown.
+ * what is left of the one being followed, the trail or the way of a workout shown.
  */
 internal class MapLinks(
     val menu: () -> Unit,
@@ -10,5 +10,5 @@ internal class MapLinks(
     val place: () -> Unit,
     val maps: () -> Unit,
     val route: () -> Unit,
-    val trail: () -> Unit,
+    val shownWay: () -> Unit,
 )

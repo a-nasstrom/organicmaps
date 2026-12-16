@@ -69,6 +69,10 @@ internal object RouterNative {
     @JvmStatic
     external fun nativeMissingMapsAlong(router: Long, line: FloatArray): Array<String>
 
+    /** The surfaces and the ways under a recorded track, see WearRouter::GetTrackComposition. */
+    @JvmStatic
+    external fun nativeTrackComposition(router: Long, track: FloatArray): ByteArray
+
     /** The trails near a point, the nearest first, see WearRouter::FindTrails. */
     @JvmStatic
     external fun nativeFindTrails(router: Long, lat: Double, lon: Double, radiusMeters: Double): ByteArray

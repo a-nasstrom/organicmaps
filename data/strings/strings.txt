@@ -39975,7 +39975,7 @@ zh-Hant = 停止軌跡記錄
 
 [track_recording_title]
 comment = Subtitle of the place page of the track being recorded, and the name and title of the home screen widget.
-tags = android-app,apple-watch
+tags = android-app,android-wear,apple-watch
 en = Track Recording
 af = Spooropname
 ar = تسجيل المسار
@@ -41146,7 +41146,7 @@ zh-Hant = 刪除軌跡
 
 [placepage_delete_track_confirmation_alert_message]
 comment = The track deletion confirmaion alert message.
-tags = apple-maps,apple-watch
+tags = android-wear,apple-maps,apple-watch
 en = Are you sure you want to delete this track?
 af = Is jy seker jy wil hierdie snit uitvee?
 ar = هل أنت متأكد من رغبتك في حذف هذا المسار؟
@@ -48872,7 +48872,7 @@ zh-Hant = 日落
 
 [watch_auto_pause]
 comment = Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail, nor drives).
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Auto-pause
 af = Outo-pouse
 ar = إيقاف مؤقت تلقائي
@@ -48936,7 +48936,7 @@ zh-Hant = 自動暫停
 
 [watch_paused]
 comment = Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Paused
 af = Gepouseer
 ar = متوقف مؤقتًا
@@ -49000,7 +49000,7 @@ zh-Hant = 已暫停
 
 [watch_lap]
 comment = Apple Watch app: a lap of a workout: the button that marks one by hand and the banner "Lap 3 · 5:12" when one ends.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Lap
 af = Rondte
 ar = لفة
@@ -49064,7 +49064,7 @@ zh-Hant = 圈
 
 [watch_laps]
 comment = Apple Watch app: the section of the workout summary listing the laps marked by hand.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Laps
 af = Rondtes
 ar = اللفات
@@ -49128,7 +49128,7 @@ zh-Hant = 圈
 
 [watch_short_workout]
 comment = Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = A short workout: keep it or delete it.
 af = 'n Kort oefensessie: hou of skrap dit.
 ar = تمرين قصير: احتفظ به أو احذفه.
@@ -49192,7 +49192,7 @@ zh-Hant = 短時訓練：保留或刪除。
 
 [watch_back_at_start]
 comment = Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Back at the start. End the workout?
 af = Terug by die begin. Beëindig die oefensessie?
 ar = عدت إلى البداية. إنهاء التمرين؟
@@ -51048,7 +51048,7 @@ zh-Hant = 停止導航？
 
 [watch_navigation_stopped]
 comment = Apple Watch app: the title of the summary of a navigation stopped before the destination.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Navigation stopped
 af = Navigasie gestop
 ar = توقفت الملاحة
@@ -51178,7 +51178,7 @@ zh-Hant = 確認停止
 
 [watch_workouts]
 comment = Apple Watch app menu: the navigations done on the watch, each with its summary and charts, as the Fitness app lists workouts.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Workouts
 af = Oefensessies
 ar = التمارين
@@ -51754,7 +51754,7 @@ zh-Hant = 其他
 
 [watch_heart_rate_zones]
 comment = Apple Watch app: the title of the time spent in the five heart rate zones in a workout's summary.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Heart rate zones
 af = Hartklopsones
 ar = مناطق نبض القلب
@@ -52010,7 +52010,7 @@ zh-Hant = 健康中沒有年齡
 
 [watch_heart_zones_hint]
 comment = Apple Watch app, under the heart rate chart of a workout without zones: where to set the max heart rate.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Set your max heart rate in the settings to see the zones.
 af = Stel jou maksimum hartklop in die instellings om die sones te sien.
 ar = اضبط أقصى معدل لضربات القلب في الإعدادات لرؤية المناطق.
@@ -52074,7 +52074,7 @@ zh-Hant = 在設定中設定最大心率以查看心率區間。
 
 [watch_uphill]
 comment = Apple Watch app: in a workout's summary, the distance of the way that went uphill.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Uphill
 af = Opdraand
 ar = صعودًا
@@ -52138,7 +52138,7 @@ zh-Hant = 上坡
 
 [watch_downhill]
 comment = Apple Watch app: in a workout's summary, the distance of the way that went downhill.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Downhill
 af = Afdraand
 ar = نزولًا
@@ -52202,7 +52202,7 @@ zh-Hant = 下坡
 
 [watch_cadence]
 comment = Apple Watch app: in a workout's summary, the average number of steps a minute.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Steps per minute
 af = Treë per minuut
 ar = خطوات في الدقيقة
@@ -52266,7 +52266,7 @@ zh-Hant = 每分鐘步數
 
 [watch_max_speed]
 comment = Apple Watch app: in a workout's summary, the fastest speed over half a minute.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Max. speed
 af = Maks. spoed
 ar = أقصى سرعة
@@ -52330,7 +52330,7 @@ zh-Hant = 最高速度
 
 [watch_best_pace]
 comment = Apple Watch app: in a walk's summary, the fastest pace (time per kilometer or mile) over half a minute.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Best pace
 af = Beste tempo
 ar = أفضل وتيرة
@@ -52586,7 +52586,7 @@ zh-Hant = 高度
 
 [watch_splits]
 comment = Apple Watch app: the time of each kilometer or mile in a navigation's summary, as the Fitness app calls them.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Splits
 af = Tussentye
 ar = الأجزاء
@@ -52650,7 +52650,7 @@ zh-Hant = 分段
 
 [watch_average]
 comment = Apple Watch app: short, before the average heart rate over the heart rate chart, as "Avg. 120".
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Avg.
 af = Gem.
 ar = متوسط
@@ -52714,7 +52714,7 @@ zh-Hant = 平均
 
 [watch_maximum]
 comment = Apple Watch app: short, before the highest heart rate over the heart rate chart, as "Max. 160".
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Max.
 af = Maks.
 ar = أقصى

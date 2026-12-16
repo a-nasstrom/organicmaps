@@ -100,6 +100,9 @@ public:
     return m_builder.FindMissingMapsAlong(line);
   }
 
+  // The surfaces and the ways a recorded track went along, see Composition.read in Kotlin.
+  std::vector<uint8_t> GetTrackComposition(std::vector<m2::PointD> const & track) const;
+
   // See Trail.readAll and TrailShape.read in Kotlin for the layouts.
   std::vector<uint8_t> FindTrails(m2::PointD const & center, double radiusMeters);
   std::vector<uint8_t> GetTrail(std::string const & map, uint32_t relation, std::optional<m2::PointD> const & entry);

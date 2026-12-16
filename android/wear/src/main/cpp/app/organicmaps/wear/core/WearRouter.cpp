@@ -1,6 +1,7 @@
 #include "app/organicmaps/wear/core/WearRouter.hpp"
 
 #include "wearable/elevation_profile.hpp"
+#include "wearable/map_matching.hpp"
 #include "wearable/place_search.hpp"
 #include "wearable/route_composition.hpp"
 #include "wearable/route_generator.hpp"
@@ -181,6 +182,23 @@ routing::RouterResultCode WearRouter::Build(RouteType type, std::vector<m2::Poin
 
 namespace
 {
+void WriteComposition(RouteWriter & w, wearable::RouteComposition const & composition)
+{
+  double const total = composition.GetTotalMeters();
+  double const other = composition.m_wayMeters[static_cast<size_t>(wearable::RouteComposition::Way::Other)];
+  // A track's or the ruler's lines go along no roads the maps know.
+  bool const hasComposition = total > 0 && other <= total * 0.9;
+  w.Raw(static_cast<uint8_t>(hasComposition ? 1 : 0));
+  if (!hasComposition)
+    return;
+  w.Raw(static_cast<int32_t>(composition.m_surfaceMeters.size()));
+  for (double const meters : composition.m_surfaceMeters)
+    w.Raw(meters);
+  w.Raw(static_cast<int32_t>(composition.m_wayMeters.size()));
+  for (double const meters : composition.m_wayMeters)
+    w.Raw(meters);
+}
+
 void WriteElevation(RouteWriter & w, wearable::ElevationProfile const & profile)
 {
   w.Raw(static_cast<int32_t>(profile.m_altitudes.size()));
@@ -492,20 +510,14 @@ std::vector<uint8_t> WearRouter::GetRouteData() const
   WriteElevation(w, profile);
 
   auto const composition = m_builder.GetComposition(route);
-  double const compositionTotal = composition.GetTotalMeters();
-  double const other = composition.m_wayMeters[static_cast<size_t>(wearable::RouteComposition::Way::Other)];
-  // A track's or the ruler's lines go along no roads the maps know.
-  bool const hasComposition = compositionTotal > 0 && other <= compositionTotal * 0.9;
-  w.Raw(static_cast<uint8_t>(hasComposition ? 1 : 0));
-  if (hasComposition)
-  {
-    w.Raw(static_cast<int32_t>(composition.m_surfaceMeters.size()));
-    for (double const meters : composition.m_surfaceMeters)
-      w.Raw(meters);
-    w.Raw(static_cast<int32_t>(composition.m_wayMeters.size()));
-    for (double const meters : composition.m_wayMeters)
-      w.Raw(meters);
-  }
+  WriteComposition(w, composition);
+  return w.Take();
+}
+
+std::vector<uint8_t> WearRouter::GetTrackComposition(std::vector<m2::PointD> const & track) const
+{
+  RouteWriter w;
+  WriteComposition(w, wearable::GetTrackComposition(track, m_dataSource));
   return w.Take();
 }
 }  // namespace wear

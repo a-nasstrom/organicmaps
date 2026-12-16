@@ -69,7 +69,8 @@ internal fun MetricTiles(state: AppState, fields: List<Metric>, onHold: (Metric)
         fields.chunked(columns).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 row.forEach { metric ->
-                    Tile(metric, metricValue(context, state, metric, now), columns == 1, Modifier.weight(1f)) {
+                    val value = metricValue(context, state, metric, now)
+                    Tile(TitledValue(metric.title, metric.tone.color, value), Modifier.weight(1f), columns == 1) {
                         onHold(metric)
                     }
                 }
@@ -81,24 +82,31 @@ internal fun MetricTiles(state: AppState, fields: List<Metric>, onHold: (Metric)
 }
 
 @Composable
-private fun Tile(metric: Metric, value: String, isLarge: Boolean, modifier: Modifier, onHold: () -> Unit) {
+private fun Tile(value: TitledValue, modifier: Modifier, isLarge: Boolean, onHold: (() -> Unit)?) {
     Column(
         modifier =
             modifier
                 .clip(RoundedCornerShape(TILE_CORNER))
                 .background(Color.White.copy(alpha = TILE_ALPHA))
-                .combinedClickable(onLongClick = onHold, onClick = {})
+                .combinedClickable(onLongClick = onHold, onClick = {}, enabled = onHold != null)
                 .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
         val typography = MaterialTheme.typography
         Marquee(
-            stringResource(metric.title),
+            stringResource(value.title),
             style = if (isLarge) typography.bodySmall else typography.bodyExtraSmall,
-            color = metric.tone.color,
+            color = value.color,
         )
-        Marquee(value, style = if (isLarge) typography.titleLarge else typography.labelMedium, color = Color.White)
+        Marquee(value.text, style = if (isLarge) typography.titleLarge else typography.labelMedium, color = Color.White)
     }
 }
+
+/** A value of a workout that is over. */
+@Composable
+internal fun ValueTile(value: TitledValue, modifier: Modifier) = Tile(value, modifier, isLarge = false, onHold = null)
+
+/** A value under its title in its color. */
+internal class TitledValue(val title: Int, val color: Color, val text: String)
 
 /** A field's value as it is shown; a dash when it is not known. */
 internal fun metricValue(context: Context, state: AppState, metric: Metric, now: Long): String {
