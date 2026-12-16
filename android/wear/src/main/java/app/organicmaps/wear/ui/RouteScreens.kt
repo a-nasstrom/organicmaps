@@ -436,7 +436,7 @@ internal fun ElevationChart(elevation: Elevation, type: RouteType, passedMeters:
             }
             passedMeters?.let {
                 val passed = it.toFloat().coerceIn(0f, length)
-                val y = size.height * (1 - (altitudeAt(elevation, passed) - low) / span)
+                val y = size.height * (1 - (elevation.altitudeAt(passed) - low) / span)
                 drawCircle(Color.White, MARK_RADIUS.toPx(), Offset(size.width * passed / length, y))
             }
         }
@@ -485,20 +485,11 @@ private fun slopeColors(elevation: Elevation, type: RouteType): List<Color> {
         val distance = elevation.distances[i]
         val from = max(distance - half, 0f)
         val to = min(distance + half, total)
-        val rise = altitudeAt(elevation, to) - altitudeAt(elevation, from)
+        val rise = elevation.altitudeAt(to) - elevation.altitudeAt(from)
         val grade = if (to > from) rise / (to - from) else 0f
         val slope = RouterNative.nativeSlopeGrade(type == RouteType.BICYCLE, grade.toDouble())
         SLOPE_COLORS[slope.coerceIn(1, SLOPE_COLORS.size) - 1]
     }
-}
-
-private fun altitudeAt(elevation: Elevation, distance: Float): Float {
-    val index = elevation.distances.indexOfFirst { it >= distance }
-    if (index <= 0) return elevation.altitudes[max(index, 0)]
-    val d0 = elevation.distances[index - 1]
-    val d1 = elevation.distances[index]
-    val share = if (d1 > d0) (distance - d0) / (d1 - d0) else 0f
-    return elevation.altitudes[index - 1] + (elevation.altitudes[index] - elevation.altitudes[index - 1]) * share
 }
 
 /**

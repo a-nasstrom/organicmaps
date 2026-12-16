@@ -35,8 +35,10 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
 import app.organicmaps.wear.route.GuidanceStep
+import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.NavigationState
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.Workout
 import java.util.Date
 import kotlin.math.roundToInt
 
@@ -53,6 +55,10 @@ internal fun AlwaysOnScreen(navigator: Navigator, ambient: Ambient) {
         Box(Modifier.fillMaxSize().offset(shift.first.dp, shift.second.dp)) {
             if (navigator.phase == Navigator.Phase.NAVIGATING) {
                 Glance(navigator, ambient)
+                return@Box
+            }
+            if (navigator.workout.isRunning) {
+                WorkoutGlance(navigator.workout, ambient)
                 return@Box
             }
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -78,6 +84,32 @@ private fun Clock(ambient: Ambient, style: TextStyle, modifier: Modifier = Modif
     val context = LocalContext.current
     val time = remember(ambient) { DateFormat.getTimeFormat(context).format(Date()) }
     Text(time, style = style, color = DIM, modifier = modifier)
+}
+
+// The minutes and the way, told anew each minute: the positions between would light the screen for nothing.
+@Composable
+private fun WorkoutGlance(workout: Workout, ambient: Ambient) {
+    val context = LocalContext.current
+    val (minutes, way, heartRate) =
+        remember(ambient) {
+            Triple(
+                PlaceTexts.interval(context, (workout.seconds / WorkoutTexts.SECONDS_PER_MINUTE).toInt()),
+                PlaceTexts.distance(workout.values.meters),
+                workout.readings.heartRate,
+            )
+        }
+    Column(
+        modifier = Modifier.fillMaxSize().padding(vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Clock(ambient, MaterialTheme.typography.labelMedium)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(minutes, style = MaterialTheme.typography.displaySmall, color = Metric.Tone.TIME.color)
+            Text(way, style = MaterialTheme.typography.titleLarge, color = DIM)
+        }
+        Text(heartRate?.let { "♥ ${it.roundToInt()}" }.orEmpty(), style = MaterialTheme.typography.labelMedium)
+    }
 }
 
 @Composable

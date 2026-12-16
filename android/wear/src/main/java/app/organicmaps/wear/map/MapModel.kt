@@ -73,6 +73,7 @@ internal class MapModel(
 
     // While navigating the map turns with the user and comes back to the position by itself.
     private var isNavigating = false
+    private var isTracking = false
 
     // Navigating with the map north up, as asked by the position button; until the next navigation.
     private var isNorthUpNavigating = false
@@ -289,12 +290,19 @@ internal class MapModel(
     fun setNavigating(navigating: Boolean) {
         if (isNavigating == navigating) return
         isNavigating = navigating
-        power = power.copy(isActive = navigating)
+        power = power.copy(isActive = navigating || isTracking)
         isNorthUpNavigating = false
         handler.removeCallbacks(returnToPosition)
         updatePower()
         updateMapHeading(force = true)
         if (navigating) showMyPosition() else moveShown()
+    }
+
+    /** A workout runs: its way needs the precise positions with the wrist down too. */
+    fun setTracking(tracking: Boolean) {
+        isTracking = tracking
+        power = power.copy(isActive = isNavigating || tracking)
+        updatePower()
     }
 
     /** The last position on the route's line, as the guidance matched it; null off the route. */

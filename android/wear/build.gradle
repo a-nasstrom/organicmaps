@@ -86,6 +86,7 @@ dependencies {
     implementation libs.google.gms.wearable
     implementation libs.google.gms.location
     implementation libs.androidx.wear
+    implementation libs.androidx.health.services
     implementation libs.androidx.compose.ui
     implementation libs.androidx.compose.foundation
     implementation libs.androidx.activity.compose

@@ -87,7 +87,7 @@ internal fun MapScreen(state: AppState, links: MapLinks) {
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
     // Back closes the card first; navigating, it leads to what is left and the stop, not out of the app.
-    val isNavigating = state.navigator.phase == Navigator.Phase.NAVIGATING
+    val isNavigating = state.navigator.workout.isRunning
     val hasTrail = state.trails.preview != null
     BackHandler(enabled = state.selection != null || hasTrail || isNavigating) {
         when {
@@ -132,6 +132,8 @@ private fun BoxScope.MapCards(state: AppState, maxWidth: Dp, maxHeight: Dp, link
         RoutePreviewBar(navigator, minOf(maxWidth, maxHeight), onOverview = links.route)
     } else if (navigator.phase == Navigator.Phase.NAVIGATING) {
         RemainingBar(navigator, onOpen = links.route, modifier = Modifier.align(Alignment.BottomCenter))
+    } else if (navigator.phase == Navigator.Phase.IDLE && navigator.workout.isRunning) {
+        WorkoutBar(state, onOpen = links.route, modifier = Modifier.align(Alignment.BottomCenter))
     } else if (missingMap != null) {
         MissingMapCard(
             missingMap,

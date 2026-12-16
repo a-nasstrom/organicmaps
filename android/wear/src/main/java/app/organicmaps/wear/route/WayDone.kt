@@ -12,19 +12,14 @@ internal class WayDone {
     private val lats = ArrayList<Double>()
     private val lons = ArrayList<Double>()
 
-    var startMillis = 0L
-        private set
-
     /** Null before the first good position. */
     val start: Pair<Double, Double>? get() = if (lats.isEmpty()) null else lats[0] to lons[0]
     val meters: Double get() = if (filter == 0L) 0.0 else WayNative.nativeMeters(filter)
-    val isRunning: Boolean get() = filter != 0L
 
     /** From here on, what was before forgotten. */
     fun begin(type: RouteType) {
         end()
         filter = WayNative.nativeCreate(type.ordinal)
-        startMillis = System.currentTimeMillis()
     }
 
     fun end() {

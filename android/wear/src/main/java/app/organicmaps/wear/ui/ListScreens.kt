@@ -53,7 +53,14 @@ internal fun ListScreen(title: String, content: ListRows.() -> Unit) {
 
 /** The map's menu (MenuScreen in ListScreens.swift); its other rows come with their steps. */
 @Composable
-internal fun MenuScreen(onLayers: () -> Unit, onSearch: () -> Unit, onTrails: () -> Unit, onSettings: () -> Unit) {
+internal fun MenuScreen(
+    onLayers: () -> Unit,
+    onSearch: () -> Unit,
+    onTrails: () -> Unit,
+    /** Null while a workout runs. */
+    onWorkout: (() -> Unit)?,
+    onSettings: () -> Unit,
+) {
     ListScreen(stringResource(R.string.menu)) {
         row { modifier, transformation ->
             FilledTonalButton(
@@ -81,6 +88,17 @@ internal fun MenuScreen(onLayers: () -> Unit, onSearch: () -> Unit, onTrails: ()
                 icon = { Icon(painterResource(R.drawable.ic_hiking), contentDescription = null) },
                 label = { Marquee(stringResource(R.string.watch_routes)) },
             )
+        }
+        if (onWorkout != null) {
+            row { modifier, transformation ->
+                FilledTonalButton(
+                    onClick = onWorkout,
+                    modifier = modifier,
+                    transformation = transformation,
+                    icon = { Icon(painterResource(R.drawable.ic_record), contentDescription = null) },
+                    label = { Marquee(stringResource(R.string.start_track_recording)) },
+                )
+            }
         }
         row { modifier, transformation ->
             FilledTonalButton(
@@ -133,6 +151,7 @@ internal class SettingsLinks(
     val maps: () -> Unit,
     val routeOptions: () -> Unit,
     val gpsMode: () -> Unit,
+    val maxHeartRate: () -> Unit,
     val appearance: () -> Unit,
     val units: () -> Unit,
 )
@@ -152,17 +171,12 @@ internal fun SettingsScreen(state: AppState, links: SettingsLinks) {
     val units = stringResource(if (settings.imperialUnits) R.string.miles else R.string.kilometres)
     val generalTitle = stringResource(R.string.general_settings)
     val mapTitle = stringResource(R.string.map)
-    val appearanceTitle = stringResource(R.string.pref_appearance_title)
-    val unitsTitle = stringResource(R.string.measurement_units)
     val version = stringResource(R.string.version, state.version)
     val mapsTitle = stringResource(R.string.download_maps)
     // As the phone's badge of the downloader: maps or terrain to update.
     val updateMaps = stringResource(R.string.downloader_update_maps).takeUnless { state.maps.updates.isEmpty }
     val networkTitle = stringResource(R.string.prefs_group_network)
     val routeTitle = stringResource(R.string.prefs_group_route)
-    val navigationLabels =
-        listOf(settings.gpsMode.title, R.string.watch_gps_accuracy, R.string.driving_options_title)
-            .map { stringResource(it) }
     ListScreen(stringResource(R.string.settings)) {
         // What is set up once, kept out of the menu used on the way.
         row { modifier, transformation ->
@@ -176,8 +190,8 @@ internal fun SettingsScreen(state: AppState, links: SettingsLinks) {
             )
         }
         section(generalTitle)
-        choice(appearanceTitle, appearance, links.appearance)
-        choice(unitsTitle, units, links.units)
+        choice(R.string.pref_appearance_title, links.appearance) { appearance }
+        choice(R.string.measurement_units, links.units) { units }
         section(mapTitle)
         toggle(R.string.pref_zoom_title, settings.zoomButtons) { state.change(settings.copy(zoomButtons = it)) }
         toggle(R.string.pref_map_3d_buildings_title, settings.buildings3d) {
@@ -191,14 +205,14 @@ internal fun SettingsScreen(state: AppState, links: SettingsLinks) {
             state.change(settings.copy(transliteration = it))
         }
         section(routeTitle)
-        navigationSettings(state, links, navigationLabels)
+        navigationSettings(state, links)
         section(networkTitle)
         toggle(R.string.mobile_data, settings.mobileData) { state.change(settings.copy(mobileData = it)) }
         versionRow(version)
     }
 }
 
-private fun ListRows.navigationSettings(state: AppState, links: SettingsLinks, labels: List<String>) {
+private fun ListRows.navigationSettings(state: AppState, links: SettingsLinks) {
     val settings = state.settings
     toggle(R.string.pref_map_auto_zoom, settings.autoZoom) { state.change(settings.copy(autoZoom = it)) }
     toggle(R.string.watch_turn_haptics, settings.turnTaps) { state.change(settings.copy(turnTaps = it)) }
@@ -206,9 +220,9 @@ private fun ListRows.navigationSettings(state: AppState, links: SettingsLinks, l
     toggle(R.string.watch_stop_confirmation, settings.stopConfirmation) {
         state.change(settings.copy(stopConfirmation = it))
     }
-    val (gpsMode, gpsTitle, routeOptions) = labels
-    choice(gpsTitle, gpsMode, links.gpsMode)
-    choice(routeOptions, null, links.routeOptions)
+    choice(R.string.watch_gps_accuracy, links.gpsMode) { stringResource(settings.gpsMode.title) }
+    choice(R.string.driving_options_title, links.routeOptions)
+    choice(R.string.watch_max_heart_rate, links.maxHeartRate) { heartRateText(settings.maxHeartRate) }
 }
 
 private fun ListRows.versionRow(version: String) {
@@ -262,6 +276,21 @@ internal fun GpsModeScreen(state: AppState, onDone: () -> Unit) {
     }
 }
 
+/** What the heart rate's zones count from: the watch does not tell the user's age. */
+@Composable
+internal fun MaxHeartRateScreen(state: AppState, onDone: () -> Unit) {
+    ChoiceScreen(
+        title = stringResource(R.string.watch_max_heart_rate),
+        options = (listOf(0) + (MIN_HEART_RATE..MAX_HEART_RATE step HEART_RATE_STEP)).map { heartRateText(it) to it },
+        selected = state.settings.maxHeartRate,
+    ) { rate ->
+        state.change(state.settings.copy(maxHeartRate = rate))
+        onDone()
+    }
+}
+
+private fun heartRateText(rate: Int) = if (rate > 0) rate.toString() else WorkoutTexts.NOTHING
+
 private val GpsMode.title: Int
     get() =
         when (this) {
@@ -283,11 +312,17 @@ private val GpsMode.hint: Int
  * next, then Continue and Later. Without the access the app goes on without what it gives.
  */
 @Composable
-internal fun AccessNoteScreen(title: String, text: String, onAnswer: (Boolean) -> Unit) {
+internal fun AccessNoteScreen(title: String, text: String, icon: Int? = null, onAnswer: (Boolean) -> Unit) {
     val continueLabel = stringResource(R.string.continue_button)
     val laterLabel = stringResource(R.string.later)
     ListScreen(title) {
-        row { _, _ -> LocationIcon() }
+        row { _, _ ->
+            if (icon == null) {
+                LocationIcon()
+            } else {
+                Icon(painterResource(icon), contentDescription = null, tint = UPDATE_COLOR)
+            }
+        }
         row { modifier, _ ->
             Text(
                 text,
@@ -302,7 +337,7 @@ internal fun AccessNoteScreen(title: String, text: String, onAnswer: (Boolean) -
                 onClick = { onAnswer(true) },
                 modifier = modifier,
                 transformation = transformation,
-                colors = ButtonDefaults.buttonColors(containerColor = CONTINUE),
+                colors = ButtonDefaults.buttonColors(containerColor = CONTINUE, contentColor = Color.White),
                 label = { Marquee(continueLabel) },
             )
         }
@@ -336,14 +371,14 @@ internal fun ListRows.toggle(label: Int, checked: Boolean, hint: Int? = null, on
     }
 }
 
-private fun ListRows.choice(label: String, value: String?, onClick: () -> Unit) {
+private fun ListRows.choice(label: Int, onClick: () -> Unit, value: (@Composable () -> String)? = null) {
     row { modifier, transformation ->
         FilledTonalButton(
             onClick = onClick,
             modifier = modifier,
             transformation = transformation,
-            label = { Marquee(label) },
-            secondaryLabel = value?.let { { Marquee(it) } },
+            label = { Marquee(stringResource(label)) },
+            secondaryLabel = value?.let { { Marquee(it()) } },
         )
     }
 }
@@ -366,6 +401,11 @@ private fun LocationIcon() {
 }
 
 private val ICON = 22.dp
+
+// Of anyone from a long retired to a child.
+private const val MIN_HEART_RATE = 130
+private const val MAX_HEART_RATE = 220
+private const val HEART_RATE_STEP = 5
 
 // The red of the phone's badge on the downloader.
 private val UPDATE_COLOR = Color(0xFFFF453A)
