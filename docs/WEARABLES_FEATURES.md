@@ -415,6 +415,8 @@ Rules:
   moving and navigating alike (the user's choice: the watch is held toward the way and the map turns along it, so a
   second direction at the position only confuses). The beam is a sector fading out from the dot, 36 points long; its
   half width is the compass's error between 20° and 50° (our choice). It always follows the compass, never the course.
+  Planned: a small arrow of the way at the dot's rim while moving
+  ([step 19](WEARABLES_PLAN.md#step-19-where-the-user-looks-and-where-the-user-goes)).
 - Without the compass (the setting off, no sensor, the power saved): the arrow of the way, no beam: the GPS course
   from 0.7 m/s, else the course of the last positions (10 m or the accuracy apart, kept 20 s); a dot when there is
   none.

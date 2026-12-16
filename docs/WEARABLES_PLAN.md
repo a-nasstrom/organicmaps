@@ -218,6 +218,51 @@ gets its formula's source before it is built, and our own choices are marked.
   shows the same; the platforms only read the samples.
 - **Tests:** each formula against published examples.
 
+## The position's mark
+
+### Step 19. Where the user looks and where the user goes
+
+The user's wish (2026-12-16), for the Apple Watch, Wear OS, the iPhone and Android: the position as the other map
+apps show it, the look and the way told apart.
+
+![A dot with a beam and a small arrow at its rim](wearables_research/screens/position_look_and_way.png)
+
+| Part | What it tells | From |
+|---|---|---|
+| The dot | where the user is | GPS, moved onto the route as now |
+| The beam | where the watch or phone looks | the compass, always |
+| The small arrow at the dot's rim | where the user goes | the GPS course, only while moving |
+
+- **Now.** Both watches: the dot and the beam, the arrow of the way only without the compass. The phones: one 3D
+  arrow for both, along the GPS course from 0.7 m/s and along the compass when standing
+  (`MyPositionController::OnLocationUpdate`, `OnCompassUpdate`), a dot without a direction.
+- **Changes a decision.** On 2026-12-15 the arrow of the way was taken off the dot, as a second direction there
+  confused. That was a large arrow in place of the dot; this one is small, at the rim, and gone when standing. Try it
+  on the watches first and keep it only if it reads at a glance.
+- **On the screenshot** the arrow and the beam point the same way (some 28° and 26°), so it does not show by itself
+  that the arrow is the way; that meaning is the user's. Measured there: the beam some 20° to each side, 7–8 radii of
+  the dot long (ours 6), its far end fading; the arrow white, about half the dot's size, just off the white rim.
+- **Others.** OsmAnd keeps the two apart (`PointLocationLayer`: the bearing only while moving or on the route, the
+  heading's sector on its own, shown standing, moving, both or never). Google Maps' beam is where the phone looks,
+  wider when the compass is less sure; nothing found says what its small arrow means. Study both on a device, and
+  MapLibre's and Mapbox's marks, before the design.
+- **Rules to start from.** The arrow from 0.7 m/s with a known course, with a hysteresis so that it does not blink at
+  stops; on the route, along it, as [now](WEARABLES_FEATURES.md#position-on-the-route); never from the compass. The
+  beam never from the course. Without the compass: the dot with the arrow, no beam. Both glide
+  ([Smooth movement](WEARABLES_FEATURES.md#smooth-movement)).
+- **Core:** which of the two to show and their angles in `libs/wearable`, now written twice, in `MapModel.swift` and
+  `MapModel.kt`.
+- **watchOS, Wear OS:** `MyPositionMark` and `PositionPainter` draw the arrow at the rim, both the same.
+- **Phones:** shared code, `libs/drape_frontend` (`my_position_controller.*`, `my_position.*`): the course and the
+  look kept apart instead of one `m_drawDirection`, the beam and the arrow as new shapes; desktop gets them too. In a
+  `wearables-om-…` branch of its own after the watches; a candidate for upstream.
+- **To decide with the user:** whether the phones keep the 3D arrow while navigating, above all by car and on
+  CarPlay and Android Auto, where the phone lies in a holder and its look tells nothing (suggested: keep it there).
+- **Tests:** standing, starting, stopping, walking with the watch turned aside, no compass, no course, on and off the
+  route; `my_position_controller_tests.cpp` for the phones.
+- **Check:** the three watch sizes of each platform, light and dark, north up and along the way; the arrow seen over
+  the beam and over the route's line; a walk on a real watch, the simulator having no compass.
+
 ## Progress
 
 | Step | State |
@@ -239,3 +284,4 @@ gets its formula's source before it is built, and our own choices are marked.
 | 12 | done: round trips in a general direction (any, or one of eight) with distinct variants (not along the same or a neighbouring way), each with its real length, climbing and shape; the difficulty a stepper with a rising scale from "Auto"; checked on 40, 46 and 49 mm |
 | 13–17 | planned |
 | 18 | later: workout analysis, after the whole plan |
+| 19 | planned: the position with the look and the way told apart, on the watches, then on the phones; its place in the order not chosen yet |
