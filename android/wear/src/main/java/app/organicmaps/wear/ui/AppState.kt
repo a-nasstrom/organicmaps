@@ -51,6 +51,15 @@ internal class AppState(
     /** The app's note before the system asks for the location. */
     var isAskingLocation by mutableStateOf(false)
 
+    /** What the watch's extra button does on the screen now. */
+    val mainActions = MainActions()
+
+    /** Something at the bottom of the map has the main action, not the position button. */
+    val hasBottomAction: Boolean
+        get() =
+            selection != null || trails.preview != null || trails.way != null || navigator.workout.isRunning ||
+                navigator.phase != Navigator.Phase.IDLE
+
     /** The app's note before the system asks for the sensors. */
     var isAskingSensors by mutableStateOf(false)
     var onSensorsAnswer: ((Boolean) -> Unit)? = null
@@ -298,6 +307,16 @@ internal class AppState(
         }
         savedPlaces = myPlaces.places
         updateMarks()
+    }
+
+    /** The user's position among the saved places, as a waypoint of the way; false without one. */
+    fun markPosition(name: String): Boolean {
+        val (lat, lon) = model.myPosition() ?: return false
+        // Pressed twice at one place, it is one mark.
+        if (!myPlaces.isSaved(lat, lon)) myPlaces.save(name, lat, lon)
+        savedPlaces = myPlaces.places
+        updateMarks()
+        return true
     }
 
     /** The saved places as hearts and the selection's halo, unless the pin marks it. */

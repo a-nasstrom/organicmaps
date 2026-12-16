@@ -3,6 +3,7 @@ package app.organicmaps.wear
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.text.format.DateUtils
 import app.organicmaps.wear.core.WearCore
 import app.organicmaps.wear.map.LocationSource
 import app.organicmaps.wear.map.MapModel
@@ -13,6 +14,7 @@ import app.organicmaps.wear.maps.MapDownloads
 import app.organicmaps.wear.route.MetricPages
 import app.organicmaps.wear.route.NavigationTask
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.TurnTaps
 import app.organicmaps.wear.route.VoiceGuide
 import app.organicmaps.wear.route.Workout
@@ -29,12 +31,13 @@ import java.util.Locale
  * the app behind the watch face and through a screen made anew. Released with the screen when nothing is navigated.
  * Main thread.
  */
-internal class AppSession private constructor(app: Context, platformGps: Boolean) {
+internal class AppSession private constructor(private val app: Context, platformGps: Boolean) {
     val renderer: MapRenderer
     val model: MapModel
     val navigator: Navigator
     val downloads = MapDownloads(app)
     val sensors = WorkoutSensors(app)
+    private val taps = TurnTaps(app) { state.settings.turnTaps }
     private val health = HealthLink(app, onRefused = ::refuseHealthConnect)
     val task: NavigationTask
     val state: AppState
@@ -53,7 +56,6 @@ internal class AppSession private constructor(app: Context, platformGps: Boolean
             MapRenderer(density, Locale.getDefault().language, checkNotNull(app.getDrawable(R.drawable.ic_dropped_pin)))
         model = MapModel(app, renderer, LocationSource.create(app, platformGps))
         val voice = VoiceGuide(app) { state.settings.voice }
-        val taps = TurnTaps(app) { state.settings.turnTaps }
         val history = WorkoutHistory(File(app.filesDir, WORKOUTS_DIR))
         val workout = Workout(sensors, taps, history, { state.settings.autoPause }, { state.settings.lapMeters })
         navigator =
@@ -139,6 +141,17 @@ internal class AppSession private constructor(app: Context, platformGps: Boolean
         navigator.workout.startSensors()
     }
 
+    /** A recording by the last way of travel; during any workout the place is marked, named by its time. */
+    fun recordOrMark() {
+        if (navigator.workout.isRunning) {
+            val name = DateUtils.formatDateTime(app, System.currentTimeMillis(), MARK_NAME)
+            if (state.markPosition(name)) taps.told()
+        } else {
+            state.clearSelection()
+            navigator.startWorkout(navigator.type.takeIf { it in RouteType.RECORDED } ?: RouteType.PEDESTRIAN)
+        }
+    }
+
     private fun changeHealthConnect(isOn: Boolean) {
         if (!isOn) {
             health.forget()
@@ -166,6 +179,9 @@ internal class AppSession private constructor(app: Context, platformGps: Boolean
     companion object {
         private const val BOOKMARKS_DIR = "bookmarks"
         private const val WORKOUTS_DIR = "workouts"
+        private const val MARK_NAME =
+            DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH or
+                DateUtils.FORMAT_NO_YEAR
         private const val FINGERTIP_DP = 22f
 
         /** Null before the first screen and after the last one. */

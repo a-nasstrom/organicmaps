@@ -40,7 +40,11 @@ internal fun ListScreen(title: String, content: ListRows.() -> Unit) {
     val listState = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
     ScreenScaffold(scrollState = listState) { contentPadding ->
-        TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
+        TransformingLazyColumn(
+            state = listState,
+            contentPadding = contentPadding,
+            modifier = Modifier.scrolledByGesture(listState),
+        ) {
             val rows = ListRows(this, spec)
             rows.row { modifier, transformation ->
                 ListHeader(modifier = modifier, transformation = transformation) { Marquee(title) }

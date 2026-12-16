@@ -198,6 +198,7 @@ internal fun RemainingBar(navigator: Navigator, onOpen: () -> Unit, modifier: Mo
             drawContent()
             drawProgress(now.completion.toFloat().coerceIn(0f, 1f))
         },
+        isMain = true,
     ) {
         if (now.isOnApproach) {
             Text(

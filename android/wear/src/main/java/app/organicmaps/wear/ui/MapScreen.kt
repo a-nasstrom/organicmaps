@@ -236,14 +236,18 @@ private fun BoxScope.MapButtons(state: AppState, width: Dp, height: Dp, onMenu: 
         modifier = Modifier.centeredAt(width / 2 - diagonal, height / 2 - diagonal),
         onClick = onMenu,
     )
+    val positionLabel = if (state.settings.compass) R.string.watch_compass else R.string.p2p_your_location
+    val main =
+        if (state.hasBottomAction) null else rememberMainAction(positionLabel, state.model::tapPositionButton)
     MapButton(
-        description =
-            stringResource(if (state.settings.compass) R.string.watch_compass else R.string.p2p_your_location),
+        description = stringResource(positionLabel),
         isDarkMap = state.isDarkMap,
-        modifier = Modifier.centeredAt(width / 2 + diagonal, height / 2 - diagonal),
+        modifier =
+            Modifier.centeredAt(width / 2 + diagonal, height / 2 - diagonal).then(main?.modifier ?: Modifier),
         onClick = state.model::tapPositionButton,
     ) {
-        PositionButtonFace(state.north, state.settings.compass, state.isFollowing)
+        val face = @Composable { PositionButtonFace(state.north, state.settings.compass, state.isFollowing) }
+        if (main == null) face() else main.Hint(face)
     }
     if (state.settings.zoomButtons) {
         // Their 48 dp targets one under the other, on the right edge.

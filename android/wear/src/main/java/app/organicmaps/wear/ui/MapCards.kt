@@ -45,7 +45,20 @@ internal fun PlaceCard(state: AppState, onOpen: () -> Unit, modifier: Modifier =
             state.selectionElevation?.let(PlaceTexts::altitude),
             state.model.distanceTo(place.lat, place.lon)?.let(PlaceTexts::distance),
         ).joinToString(SEPARATOR)
-    BottomCard(state.selectionTitle, onClose = state::clearSelection, modifier = modifier, onOpen = onOpen) {
+    // As its page's button, without opening it.
+    val navigator = state.navigator
+    val canRoute = place.routePoint == null && navigator.canChangeRoute && !navigator.isAppending
+    val title = state.selectionTitle
+    val main =
+        if (canRoute) {
+            rememberMainAction(R.string.p2p_to_here) {
+                state.clearSelection()
+                navigator.routeTo(title, place.lat, place.lon)
+            }.modifier
+        } else {
+            Modifier
+        }
+    BottomCard(title, onClose = state::clearSelection, modifier = modifier.then(main), onOpen = onOpen) {
         Box(Modifier.weight(1f)) { Subtitle(facts) }
     }
 }
