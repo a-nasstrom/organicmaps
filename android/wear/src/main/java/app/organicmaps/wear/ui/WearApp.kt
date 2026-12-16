@@ -94,6 +94,7 @@ private fun Screens(state: AppState) {
         }
         RouteAlerts(state, navController)
         if (state.ambient == null) BackAtStartDialog(state.navigator)
+        MessageDialog(state.phoneMessage) { state.phoneMessage = null }
         // Dimmed, the arrival is told by the screen with the wrist down (AlwaysOnScreen).
         val ended = state.navigator.arrival?.id?.takeIf { state.ambient == null }
         LaunchedEffect(ended) {
@@ -273,10 +274,18 @@ private fun NavGraphBuilder.workoutScreens(state: AppState, navController: NavHo
 @Composable
 private fun RouteAlerts(state: AppState, navController: NavHostController) {
     val navigator = state.navigator
-    val message = navigator.errorMessage
+    MessageDialog(navigator.errorMessage) { navigator.errorMessage = null }
+    val blocking = navigator.missingMaps?.takeIf { it.blocksRoute }
+    LaunchedEffect(blocking?.ids) {
+        if (blocking != null) navController.navigate(Screen.MISSING_MAPS)
+    }
+}
+
+@Composable
+private fun MessageDialog(message: Int?, onDismiss: () -> Unit) {
     AlertDialog(
         visible = message != null,
-        onDismissRequest = { navigator.errorMessage = null },
+        onDismissRequest = onDismiss,
         title = {
             // The whole of the reason: a title has three lines by default.
             Text(
@@ -286,15 +295,11 @@ private fun RouteAlerts(state: AppState, navController: NavHostController) {
             )
         },
         edgeButton = {
-            AlertDialogDefaults.EdgeButton(onClick = { navigator.errorMessage = null }) {
+            AlertDialogDefaults.EdgeButton(onClick = onDismiss) {
                 Text(stringResource(R.string.ok))
             }
         },
     )
-    val blocking = navigator.missingMaps?.takeIf { it.blocksRoute }
-    LaunchedEffect(blocking?.ids) {
-        if (blocking != null) navController.navigate(Screen.MISSING_MAPS)
-    }
 }
 
 private fun NavGraphBuilder.settingsScreens(state: AppState, navController: NavHostController) {

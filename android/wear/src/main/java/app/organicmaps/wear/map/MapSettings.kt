@@ -45,6 +45,8 @@ internal data class MapSettings(
     /** A workout's time stands while the user does. */
     val autoPause: Boolean = true,
     val laps: Boolean = false,
+    /** The workouts are written to the phone's Health Connect. */
+    val healthConnect: Boolean = false,
 ) {
     /** A kilometer or a mile, as the splits of a workout. */
     val splitMeters: Double get() = if (imperialUnits) METERS_PER_MILE else METERS_PER_KM
@@ -82,6 +84,7 @@ internal data class MapSettings(
                 maxHeartRate = prefs.getInt(KEY_MAX_HEART_RATE, defaults.maxHeartRate),
                 autoPause = prefs.getBoolean(KEY_AUTO_PAUSE, defaults.autoPause),
                 laps = prefs.getBoolean(KEY_LAPS, defaults.laps),
+                healthConnect = prefs.getBoolean(KEY_HEALTH_CONNECT, defaults.healthConnect),
             )
         }
 
@@ -110,6 +113,7 @@ internal data class MapSettings(
                 .putInt(KEY_MAX_HEART_RATE, settings.maxHeartRate)
                 .putBoolean(KEY_AUTO_PAUSE, settings.autoPause)
                 .putBoolean(KEY_LAPS, settings.laps)
+                .putBoolean(KEY_HEALTH_CONNECT, settings.healthConnect)
                 .apply()
         }
 
@@ -138,6 +142,7 @@ internal data class MapSettings(
         private const val KEY_MAX_HEART_RATE = "maxHeartRate"
         private const val KEY_AUTO_PAUSE = "autoPause"
         private const val KEY_LAPS = "laps"
+        private const val KEY_HEALTH_CONNECT = "healthConnect"
         private const val METERS_PER_KM = 1000.0
         private const val METERS_PER_MILE = 1609.344
     }

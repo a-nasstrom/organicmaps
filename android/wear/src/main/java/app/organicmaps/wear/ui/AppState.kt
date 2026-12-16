@@ -130,6 +130,17 @@ internal class AppState(
         onSensorsAnswer?.invoke(allow)
     }
 
+    /** Told after the user turned Health Connect on: to go on on the phone, or that it is away; a string resource. */
+    var phoneMessage by mutableStateOf<Int?>(null)
+
+    /** Asks on the phone, or forgets what waits there. */
+    var onHealthConnect: ((Boolean) -> Unit)? = null
+
+    fun setHealthConnect(on: Boolean) {
+        change(settings.copy(healthConnect = on))
+        onHealthConnect?.invoke(on)
+    }
+
     /** The model's position button and map changed. */
     fun refresh() {
         north = model.northOnScreen.toFloat()

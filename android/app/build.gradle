@@ -313,7 +313,12 @@ def allowedPermissions = [
     // app.organicmaps.web.(debug|beta|profileable)
     ~/name='app\.organicmaps(\.web)?(\.debug|\.beta|\.profileable)?\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'/
 ]
-registerCheckApkPermissionsTasks(project, allowedPermissions)
+// The watch's workouts are written to Health Connect by the variants with the link to the watch (:sdk:wear:gms).
+def healthPermissions = [
+    'EXERCISE', 'EXERCISE_ROUTE', 'DISTANCE', 'ELEVATION_GAINED', 'HEART_RATE', 'STEPS', 'TOTAL_CALORIES_BURNED'
+].collect { "name='android.permission.health.WRITE_${it}'".toString() }
+registerCheckApkPermissionsTasks(project, allowedPermissions,
+    [googleDebug: healthPermissions, googleBeta: healthPermissions])
 
 
 androidComponents {

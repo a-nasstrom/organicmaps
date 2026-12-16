@@ -2,10 +2,14 @@ package app.organicmaps.wear.route
 
 import android.location.Location
 import android.os.SystemClock
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.organicmaps.wear.core.MetricsNative
+import app.organicmaps.wear.protocol.WearActivity
+import app.organicmaps.wear.protocol.WearWorkout
+import kotlin.math.roundToInt
 
 /** The kinds of workout the metric pages are set for (wearable::WorkoutKind, in its order). */
 internal enum class WorkoutKind { WALK, HIKE, RIDE, DRIVE }
@@ -117,10 +121,11 @@ internal class Workout(
     /** A position, with the route's height there for a GPS that does not know its own well. */
     fun add(location: Location, isGuided: Boolean, routeAltitude: () -> Double?) {
         if (!isRunning) return
-        way.add(location)
+        val altitude = location.altitude.takeIf { knowsAltitude(location) }
+        way.add(location, altitude)
         if (waitsForRoute) return
         events.movement(location)
-        record(if (knowsAltitude(location)) location.altitude else routeAltitude())
+        record(altitude ?: routeAltitude())
         if (!isPaused) events.progress(way.meters, seconds)
         val start = way.start
         if (isFree && !isGuided && start != null) events.checkStart(start, location, seconds)
@@ -128,7 +133,7 @@ internal class Workout(
 
     private fun record(altitude: Double?) {
         val meters = way.meters
-        if (!recorder.add(Sample(seconds, meters, altitude, readings.heartRate))) {
+        if (!recorder.add(Sample(seconds, meters, altitude, readings.heartRate, System.currentTimeMillis()))) {
             values = values.copy(meters = meters)
             return
         }
@@ -175,9 +180,35 @@ internal class Workout(
         )
     }
 
+    /** The ended workout for the phone's health data; null for driving, which is no exercise. */
+    fun forHealth(summary: WorkoutSummary): WearWorkout? {
+        val activity =
+            when (kind(isOnTrack, isOutdoors = false)) {
+                WorkoutKind.WALK -> WearActivity.WALKING
+                WorkoutKind.HIKE -> WearActivity.HIKING
+                WorkoutKind.RIDE -> WearActivity.BIKING
+                WorkoutKind.DRIVE -> return null
+            }
+        return WearWorkout(
+            startMillis = summary.startMillis,
+            endMillis = summary.endMillis,
+            activity = activity,
+            title = summary.name,
+            meters = summary.meters,
+            ascent = summary.ascent,
+            kcal = summary.readings.kcal,
+            steps = summary.readings.steps,
+            route = way.positions(),
+            heartRates =
+                samples.mapNotNull { s -> s.heartRate?.let { WearWorkout.HeartRate(s.millis, it.roundToInt()) } },
+            pauses = clock.pauses.map { (from, to) -> startMillis + from to startMillis + to },
+        )
+    }
+
     private fun setPaused(paused: Boolean, at: Long) {
         if (paused == isPaused) return
         isPaused = paused
+        Log.i(TAG, "${if (paused) "Paused" else "Resumed"} ${SystemClock.elapsedRealtime() - at} ms ago")
         if (paused) clock.pause(at) else clock.resume(at)
         sensors.setPaused(paused)
         taps.paused(paused)
@@ -214,6 +245,7 @@ internal class Workout(
         location.verticalAccuracyMeters <= MAX_VERTICAL_ACCURACY_M
 
     private companion object {
+        const val TAG = "Workout"
         const val MAX_VERTICAL_ACCURACY_M = 20f
     }
 }

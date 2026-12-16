@@ -10,6 +10,7 @@ import app.organicmaps.wear.core.RouterNative
 import app.organicmaps.wear.map.MapModel
 import app.organicmaps.wear.map.MapRenderer
 import app.organicmaps.wear.map.MyPlaces
+import app.organicmaps.wear.protocol.WearWorkout
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.UUID
@@ -141,6 +142,9 @@ internal class Navigator(
             onActiveChanged?.invoke(value)
         }
 
+    /** A workout ended with something done. */
+    var onWorkoutDone: ((WearWorkout) -> Unit)? = null
+
     /** The marks of the route's points and the route changed: the map's marks follow. */
     var onPointsChanged: (() -> Unit)? = null
 
@@ -235,6 +239,7 @@ internal class Navigator(
         if (summary != null) {
             workout.history.save(summary)
             arrival = summary
+            workout.forHealth(summary)?.let { onWorkoutDone?.invoke(it) }
         }
         workout.end()
         cancel()

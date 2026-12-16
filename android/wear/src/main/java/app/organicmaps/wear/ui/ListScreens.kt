@@ -165,6 +165,7 @@ internal fun SettingsScreen(state: AppState, links: SettingsLinks) {
         }
         section(routeTitle)
         navigationSettings(state, links)
+        healthConnectRow(state)
         section(networkTitle)
         toggle(R.string.mobile_data, settings.mobileData) { state.change(settings.copy(mobileData = it)) }
         versionRow(version)
@@ -184,6 +185,19 @@ private fun ListRows.navigationSettings(state: AppState, links: SettingsLinks) {
     choice(R.string.watch_gps_accuracy, links.gpsMode) { stringResource(settings.gpsMode.title) }
     choice(R.string.driving_options_title, links.routeOptions)
     choice(R.string.watch_max_heart_rate, links.maxHeartRate) { heartRateText(settings.maxHeartRate) }
+}
+
+// Its own name in every language.
+private fun ListRows.healthConnectRow(state: AppState) {
+    row { modifier, transformation ->
+        SwitchButton(
+            checked = state.settings.healthConnect,
+            onCheckedChange = state::setHealthConnect,
+            modifier = modifier,
+            transformation = transformation,
+            label = { Marquee(HEALTH_CONNECT) },
+        )
+    }
 }
 
 private fun ListRows.versionRow(version: String) {
@@ -361,6 +375,7 @@ private fun LocationIcon() {
     }
 }
 
+private const val HEALTH_CONNECT = "Health Connect"
 private val ICON = 22.dp
 
 // Of anyone from a long retired to a child.

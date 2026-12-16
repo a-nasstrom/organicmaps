@@ -1,5 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+  <!-- The watch's workouts written to Health Connect, when the user turns it on there (HealthRecords). -->
+  <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
+  <uses-permission android:name="android.permission.health.WRITE_EXERCISE_ROUTE" />
+  <uses-permission android:name="android.permission.health.WRITE_DISTANCE" />
+  <uses-permission android:name="android.permission.health.WRITE_ELEVATION_GAINED" />
+  <uses-permission android:name="android.permission.health.WRITE_HEART_RATE" />
+  <uses-permission android:name="android.permission.health.WRITE_STEPS" />
+  <uses-permission android:name="android.permission.health.WRITE_TOTAL_CALORIES_BURNED" />
+
   <!--
     Registers the Google Wear Data Layer publisher at process startup. This module is consumed by
     Google debug and beta only, so the merger adds this provider to those two variants; every other
@@ -12,6 +21,48 @@
       android:name="app.organicmaps.sdk.wear.gms.WearBridgeInitProvider"
       android:authorities="${applicationId}.wear-bridge-init"
       android:exported="false" />
+
+    <!-- Wakes for a workout only, from Play services, which the base class checks. -->
+    <service
+      android:name="app.organicmaps.sdk.wear.gms.WatchWorkoutService"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+        <data
+          android:scheme="wear"
+          android:host="*"
+          android:pathPrefix="/organicmaps/workouts" />
+      </intent-filter>
+    </service>
+
+    <!-- Opened by the watch (WearHealthData.ASK_URI): only asks the system's question. -->
+    <activity
+      android:name="app.organicmaps.sdk.wear.gms.HealthAccessActivity"
+      android:excludeFromRecents="true"
+      android:exported="true"
+      android:taskAffinity=""
+      android:theme="@android:style/Theme.Translucent.NoTitleBar">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data
+          android:scheme="organicmaps-wear"
+          android:host="health" />
+      </intent-filter>
+    </activity>
+
+    <!-- Health Connect asks nothing for an app without its privacy policy. -->
+    <activity-alias
+      android:name="app.organicmaps.sdk.wear.gms.HealthPrivacyActivity"
+      android:exported="true"
+      android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+      android:targetActivity="app.organicmaps.sdk.wear.gms.HealthAccessActivity">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+        <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+      </intent-filter>
+    </activity-alias>
   </application>
 
 </manifest>

@@ -35,6 +35,7 @@ internal class AppSession private constructor(app: Context, platformGps: Boolean
     val navigator: Navigator
     val downloads = MapDownloads(app)
     val sensors = WorkoutSensors(app)
+    private val health = HealthLink(app, onRefused = ::refuseHealthConnect)
     val task: NavigationTask
     val state: AppState
 
@@ -85,6 +86,9 @@ internal class AppSession private constructor(app: Context, platformGps: Boolean
                 },
                 onLocationAnswer = { allow -> if (allow) askLocation?.invoke() },
             )
+        state.onHealthConnect = ::changeHealthConnect
+        navigator.onWorkoutDone = { if (state.settings.healthConnect) health.send(it) }
+        health.start()
         model.onButtonChanged = state::refresh
         model.onCameraMoved = state::cameraMoved
         navigator.onPointsChanged = {
@@ -135,7 +139,25 @@ internal class AppSession private constructor(app: Context, platformGps: Boolean
         navigator.workout.startSensors()
     }
 
+    private fun changeHealthConnect(isOn: Boolean) {
+        if (!isOn) {
+            health.forget()
+            return
+        }
+        health.ask { isAsked ->
+            state.phoneMessage =
+                if (isAsked) R.string.car_continue_on_the_phone else R.string.watch_phone_not_connected
+            if (!isAsked) refuseHealthConnect()
+        }
+    }
+
+    // Refused on the phone, or it is not there to ask.
+    private fun refuseHealthConnect() {
+        if (state.settings.healthConnect) state.change(state.settings.copy(healthConnect = false))
+    }
+
     private fun release() {
+        health.stop()
         // The router reads the map's data: it goes first.
         navigator.release()
         renderer.release()
