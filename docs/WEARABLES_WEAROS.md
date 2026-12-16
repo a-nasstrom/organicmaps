@@ -333,9 +333,15 @@ How every step goes:
   energy of watchOS. `WorkoutBar` is the lens at the bottom of the map; the
   [metric pages](WEARABLES_FEATURES.md#metric-pages) are one list on `NavigationScreen`, with the first page on top and
   the stop right under it. Found on the way: a command of Health Services answers null when it is done.
-- W4.2 [Auto-pause, laps, short workouts](WEARABLES_FEATURES.md#auto-pause-laps-short-workouts), back at the start;
-  `WorkoutSummaryScreen` (charts, splits, heart rate zones, energy), `NavigationsScreen` and
-  `NavigationSummaryScreen` (the last 30 with their shapes).
+- W4.2 done: [auto-pause, laps, short workouts](WEARABLES_FEATURES.md#auto-pause-laps-short-workouts), back at the
+  start, the summaries. `WorkoutEvents` has the core's rules (`EventsNative`), `WorkoutClock` the moving time. A workout
+  ends with its `WorkoutSummaryScreen`: totals (only those known), the heart rate in the zones' colors, speed and
+  heights (`WorkoutCharts`, drawn on a Canvas: no chart library), the zones, the surfaces and ways matched to the roads
+  (`WearRouter::GetTrackComposition`), laps and splits. `WorkoutHistory` keeps the last 30, a JSON file each;
+  `WorkoutsScreen` (Menu, Workouts) lists them with their shapes, and the way of one is shown on the map with
+  `WayPreviewBar` and followed from its end nearer to the user. Saving a way as a track comes with the tracks (W5).
+  Found on the way: an exercise of Health Services outlives a process that is gone, and the next one went on with its
+  steps and calories; ours is ended first now.
 - W4.3 The [workout's route](WEARABLES_FEATURES.md#workout-route) saved to health data (Health Connect, through the
   phone if the watch has none).
 - W4.4 [Ready to go](WEARABLES_FEATURES.md#ready-to-go), [hands-free shortcuts](WEARABLES_FEATURES.md#hands-free-shortcuts)
@@ -380,7 +386,7 @@ regression checks on the three emulator sizes.
 | W3 | [Tracks and trails](WEARABLES_FEATURES.md#tracks-and-trails), [back to start](WEARABLES_FEATURES.md#back-to-start), [round trip variants](WEARABLES_FEATURES.md#round-trip-variants) |done (W3.7); the phone's tracks with W5 |
 | W3 | Route overview, elevation profiles, [Ahead](WEARABLES_FEATURES.md#ahead), [personal time](WEARABLES_FEATURES.md#personal-time-on-the-route), [finish after sunset](WEARABLES_FEATURES.md#finish-after-sunset) | done: the overview, the profile, the finish after sunset (W3.2); the personal time, learned on the way (W3.4); Ahead (W3.6) |
 | W3 | [Always On](WEARABLES_FEATURES.md#always-on) (Ongoing Activity), [ready to go](WEARABLES_FEATURES.md#ready-to-go), [hands-free shortcuts](WEARABLES_FEATURES.md#hands-free-shortcuts), [voice instructions](WEARABLES_FEATURES.md#voice-instructions) |Always On and the watch face (W3.5), the voice (W3.6) done |
-| W4 | Workouts: [metric pages](WEARABLES_FEATURES.md#metric-pages), [auto-pause, laps, short workouts](WEARABLES_FEATURES.md#auto-pause-laps-short-workouts), energy, summary with charts and splits, the last 30, without a route |recording, metric fields, the sensors done (W4.1); the rest with W4.2 |
+| W4 | Workouts: [metric pages](WEARABLES_FEATURES.md#metric-pages), [auto-pause, laps, short workouts](WEARABLES_FEATURES.md#auto-pause-laps-short-workouts), energy, summary with charts and splits, the last 30, without a route |done (W4.1, W4.2); the energy is with that at rest |
 | W4 | [Workout route](WEARABLES_FEATURES.md#workout-route) saved to health data | |
 | W5 | Phone link: the phone's route and navigation, maps, bookmarks and tracks, a list or GPX sent from the phone | |
 | W6 | Complications and the Smart Stack: a Tile or Widget, complications | |
