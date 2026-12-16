@@ -7,7 +7,7 @@ is. The details are in the documents it links:
 | Document | What it holds |
 |---|---|
 | [WEARABLES.md](WEARABLES.md) | Architecture (`libs/wearable`, `cpu_render`, the platform contract), power, builds, the repository workflow, the roadmap |
-| [WEARABLES_PLAN.md](WEARABLES_PLAN.md) | The Apple Watch feature plan, steps 0–18, the rules for every step and the progress table |
+| [WEARABLES_PLAN.md](WEARABLES_PLAN.md) | The Apple Watch feature plan, steps 0–19, the rules for every step and the progress table |
 | [WEARABLES_FEATURES.md](WEARABLES_FEATURES.md) | The spec of every feature built: what the user sees, the rules, core and platform code, tests, regression checks |
 | [WEARABLES_REFERENCES.md](WEARABLES_REFERENCES.md) | Where the ideas, rules and formulas come from |
 | [WEARABLES_WEAROS.md](WEARABLES_WEAROS.md) | The Wear OS research, its steps W1–W7 and the parity table |
@@ -48,6 +48,7 @@ is. The details are in the documents it links:
 | 16 | left | Guidance alongside another workout app | [Plan](WEARABLES_PLAN.md#step-16-alongside-another-workout-app) |
 | 17 | left | Safety without a server | [Plan](WEARABLES_PLAN.md#step-17-safety-without-a-server) |
 | 18 | later | Workout analysis, from the screenshots below | [Plan](WEARABLES_PLAN.md#step-18-workout-analysis) |
+| 19 | left | The position: a beam where the user looks, a small arrow where the user goes; both watches, then both phones | [Plan](WEARABLES_PLAN.md#step-19-where-the-user-looks-and-where-the-user-goes) |
 
 ### What the steps left open
 
@@ -171,7 +172,7 @@ They hold for the next steps (the reasons are in the specs and the plan):
 
 - In the repository, [wearables_research/screens/](wearables_research/screens/): design boards of the
   watch app from the simulator (the overview, place card buttons, the compass and marks, heart rate
-  zones).
+  zones); the user's example of the position's mark for step 19.
 - Kept locally, not in the repository (they show the user's own workouts, places and heart rate):
   `reports/analysis-screens/` in the working copy, from the user's messages:
   - 2026-12-08, 9 photos: a phone's workout summary (laps, pace, climbing, heart rate, cadence, the

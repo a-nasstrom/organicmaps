@@ -409,6 +409,7 @@ regression checks on the three emulator sizes.
 | W4 | [Workout route](WEARABLES_FEATURES.md#workout-route) saved to health data |done (W4.3), in Health Connect on an Android 14 phone |
 | W5 | Phone link: the phone's route and navigation, maps, bookmarks and tracks, a list or GPX sent from the phone | |
 | W6 | Complications and the Smart Stack: a Tile or Widget, complications | |
+| — | [Where the user looks and goes](WEARABLES_PLAN.md#step-19-where-the-user-looks-and-where-the-user-goes): the small arrow of the way beside the beam | with the Apple Watch, in one step |
 | — | [GPS simulator](WEARABLES_FEATURES.md#gps-simulator) for the emulators | done (`simulate_walk.sh`) |
 
 ## The map on the watch

@@ -21,4 +21,5 @@ the specs of what was built in [WEARABLES_FEATURES.md](../WEARABLES_FEATURES.md)
 | — | `notes/always_on/` | How navigators behave in Always On and ambient mode | Always On without the map (after step 2) |
 
 `screens/`: design boards of the watch app made in the simulator (December 2026): the app's overview,
-variants of the place card's buttons, the compass button and map marks, heart rate zones.
+variants of the place card's buttons, the compass button and map marks, heart rate zones. Also
+`position_look_and_way.png`, the user's example of a map app's position mark, for step 19 of the plan.
