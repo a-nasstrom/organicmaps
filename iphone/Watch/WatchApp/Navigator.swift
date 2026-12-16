@@ -1131,11 +1131,13 @@ final class Navigator: ObservableObject {
 
   private func didUpdate(_ state: WatchNavigationState, location: CLLocation) {
     if state.finished {
-      voice.say(router?.arrivedVoiceText ?? "")
+      let arrivedText = router?.arrivedVoiceText ?? ""
       WKInterfaceDevice.current().play(Tap.arrival)
       arrival = summary(reached: true)
       endActivity()
       cancel()
+      // After the navigation is over, which silences what was being said on the way.
+      voice.say(arrivedText)
       return
     }
     if state.stopReached, !stops.isEmpty {
