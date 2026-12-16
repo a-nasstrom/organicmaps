@@ -708,8 +708,10 @@ sample comes; `Navigator.workoutKind`, `currentSpeed`,
 `watch_pace`, `watch_heart_rate_zone`, `watch_distance_left`, `watch_time_left`, `watch_arrival`,
 `watch_time_now`, `watch_show_here`, `watch_metrics_hint`.
 
-Wear OS: the same catalog and presets through JNI; pages in a vertical pager (Compose `VerticalPager`),
-the rotary input turning them.
+Wear OS: the same catalog and presets through JNI (`MetricsNative`, `MetricPages`), in one list instead of pages
+(`MetricTiles` on `NavigationScreen`): the four fields of the first page, the stop and the way back under them, then
+what lies ahead and the other fields. The zones count from the Max heart rate of the settings, as the watch does not
+tell the age; the calories are with those at rest (`Workout`, `WorkoutSensors`, `WorkoutTest.kt`).
 
 Tests: `workout_metrics_tests.cpp` (the presets of every kind, the choices, large type, the kept pages and
 broken ones, the current speed over the window, the zones, the climbing over noise).

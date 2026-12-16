@@ -1,7 +1,7 @@
 # Wearables: where the work stands and how to continue
 
 The entry point for the next sessions on the watch apps (written 2026-12-15, after steps 0–12 of the
-Apple Watch plan; the Wear OS app's state added the same day, after its step W3.7 on 2026-12-16). It says what is done, what is left, what was decided and why, and where everything
+Apple Watch plan; the Wear OS app's state added the same day, after its step W4.1 on 2026-12-16). It says what is done, what is left, what was decided and why, and where everything
 is. The details are in the documents it links:
 
 | Document | What it holds |
@@ -95,7 +95,8 @@ Steps W1–W7 of [WEARABLES_WEAROS.md](WEARABLES_WEAROS.md), on the same core th
 | W3.5 | done | Navigation with the wrist down and behind the watch face, its sign there, GPS accuracy, rests |
 | W3.6 | done | The turns spoken in the phone's words, or not (a setting); what lies ahead on the route |
 | W3.7 | done | Trails around and on the map, followed; round trips; back to the start |
-| W4–W7 | left | workouts; the phone link; glanceables; release |
+| W4.1 | done | Recording without a route, each navigation a workout; heart rate, steps and calories; the fields to choose |
+| W4.2–W7 | left | auto-pause, laps, summaries; health data; the phone link; glanceables; release |
 
 Left open there: a really outdated map replaced on update (the servers keep only the current data);
 sharing, which Wear OS has no sheet for, comes through the phone with W5; a navigation
