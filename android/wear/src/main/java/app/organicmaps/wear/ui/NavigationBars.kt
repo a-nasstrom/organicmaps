@@ -55,21 +55,26 @@ internal fun GuidancePanel(state: AppState, modifier: Modifier = Modifier) {
             val course = (step as? GuidanceStep.OffRoute)?.course?.takeIf { it >= 0 }
             StatusPanel(
                 text = step.text(LocalContext.current),
-                icon =
-                    when {
-                        step == GuidanceStep.Rerouting -> null
-                        course != null -> R.drawable.ic_way_arrow
-                        else -> step.icon
-                    },
+                sign =
+                    Sign(
+                        icon =
+                            when {
+                                step == GuidanceStep.Rerouting -> null
+                                course != null -> R.drawable.ic_way_arrow
+                                else -> step.icon
+                            },
+                        color = (step as? GuidanceStep.Near)?.let { aheadColor(it.point.kind) } ?: Color.White,
+                        rotation = course?.let { it.toFloat() + state.north } ?: 0f,
+                    ),
                 color = panelColor(step.tone),
                 modifier = modifier,
-                rotation = course?.let { it.toFloat() + state.north } ?: 0f,
             )
         }
     }
 }
 
 private fun panelColor(tone: GuidanceStep.Tone): Color = when (tone) {
+    GuidanceStep.Tone.PLACE -> PLACE_DARK
     GuidanceStep.Tone.TURN -> TURN_GREEN
     GuidanceStep.Tone.GOOD -> GOOD_GREEN
     GuidanceStep.Tone.NOTICE -> ORANGE
@@ -109,17 +114,21 @@ private fun TurnPanel(now: NavigationState, modifier: Modifier) {
     }
 }
 
-// A state of the navigation instead of the next turn; a spinner without an icon.
+// A spinner without an icon; turned by degrees.
+private class Sign(val icon: Int?, val color: Color, val rotation: Float)
+
+// A state of the navigation instead of the next turn.
 @Composable
-private fun StatusPanel(text: String, icon: Int?, color: Color, modifier: Modifier, rotation: Float = 0f) {
+private fun StatusPanel(text: String, sign: Sign, color: Color, modifier: Modifier) {
     PanelRow(color, modifier) {
-        if (icon == null) {
+        if (sign.icon == null) {
             CircularProgressIndicator(modifier = Modifier.size(STATUS_ICON), strokeWidth = 2.dp)
         } else {
             Icon(
-                painterResource(icon),
+                painterResource(sign.icon),
                 contentDescription = null,
-                modifier = Modifier.size(STATUS_ICON).rotate(rotation),
+                tint = sign.color,
+                modifier = Modifier.size(STATUS_ICON).rotate(sign.rotation),
             )
         }
         Text(
@@ -199,6 +208,7 @@ private val TRACK = Color.White.copy(alpha = 0.25f)
 // Color.navigationPanel in the watchOS app and its system colors.
 private val TURN_GREEN = Color(0xFF1F733D)
 private val GREEN = Color(0xFF30D158)
+private val PLACE_DARK = Color(0xE6202124)
 private val GOOD_GREEN = Color(0xFF248A3D)
 private val ORANGE = Color(0xFFD97800)
 private val RED = Color(0xFFD6332B)

@@ -194,6 +194,7 @@ private fun ListRows.navigationSettings(state: AppState, links: SettingsLinks, l
     val settings = state.settings
     toggle(R.string.pref_map_auto_zoom, settings.autoZoom) { state.change(settings.copy(autoZoom = it)) }
     toggle(R.string.watch_turn_haptics, settings.turnTaps) { state.change(settings.copy(turnTaps = it)) }
+    toggle(R.string.pref_tts_enable_title, settings.voice) { state.change(settings.copy(voice = it)) }
     toggle(R.string.watch_stop_confirmation, settings.stopConfirmation) {
         state.change(settings.copy(stopConfirmation = it))
     }

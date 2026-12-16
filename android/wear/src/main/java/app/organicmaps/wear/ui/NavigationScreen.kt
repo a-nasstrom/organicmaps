@@ -2,6 +2,7 @@ package app.organicmaps.wear.ui
 
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,12 +20,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.AlertDialog
 import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.CompactButton
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.ListSubHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
@@ -36,14 +40,14 @@ import kotlin.math.roundToInt
 
 /**
  * The navigation behind the map, as NavigationStatsScreen in the watchOS app without the workout's metrics (W4): what
- * is left of the route, the arrival and the time to the sunset, the stop of the navigation, the heights with the
- * position on them. Closed when the navigation ends.
+ * is left of the route, the arrival and the time to the sunset, the stop of the navigation, the voice, what matters
+ * most ahead, the heights with the position on them. Closed when the navigation ends.
  */
 @Composable
-internal fun NavigationScreen(state: AppState, onClose: () -> Unit) {
+internal fun NavigationScreen(state: AppState, onAhead: () -> Unit, onMap: () -> Unit) {
     val navigator = state.navigator
     var isAsking by remember { mutableStateOf(false) }
-    LaunchedEffect(navigator.phase) { if (navigator.phase == Navigator.Phase.IDLE) onClose() }
+    LaunchedEffect(navigator.phase) { if (navigator.phase == Navigator.Phase.IDLE) onMap() }
     ListScreen(navigator.destination?.name.orEmpty()) {
         navigator.guide.state?.let { now -> plain { Tiles(state, now) } }
         row { modifier, transformation ->
@@ -56,6 +60,8 @@ internal fun NavigationScreen(state: AppState, onClose: () -> Unit) {
                 colors = ButtonDefaults.filledTonalButtonColors(contentColor = STOP_RED, iconColor = STOP_RED),
             )
         }
+        voiceControls(state)
+        aheadPart(state, onAhead, onMap)
         navigator.route?.elevation?.let { elevation ->
             plain {
                 val left = navigator.guide.state?.takeIf { !it.isOnApproach }?.metersLeft
@@ -75,6 +81,55 @@ internal fun NavigationScreen(state: AppState, onClose: () -> Unit) {
         },
         dismissButton = { AlertDialogDefaults.DismissButton(onClick = { isAsking = false }) },
     )
+}
+
+// The voice on or off and the last instruction again, as the phone's navigation offers.
+private fun ListRows.voiceControls(state: AppState) {
+    row { modifier, _ ->
+        val voice = state.navigator.guide.voice
+        val isOn = state.settings.voice
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            CompactButton(
+                onClick = { state.change(state.settings.copy(voice = !isOn)) },
+                modifier = Modifier.weight(1f),
+                icon = {
+                    Icon(
+                        painterResource(if (isOn) R.drawable.ic_volume_up else R.drawable.ic_volume_off),
+                        contentDescription = null,
+                    )
+                },
+                label = { Marquee(stringResource(R.string.watch_voice)) },
+                colors = voiceColors(if (isOn) VOICE_BLUE else MUTED),
+            )
+            CompactButton(
+                onClick = voice::repeatLast,
+                enabled = voice.lastText != null,
+                modifier = Modifier.weight(1f),
+                icon = { Icon(painterResource(R.drawable.ic_replay), contentDescription = null) },
+                label = { Marquee(stringResource(R.string.watch_voice_repeat)) },
+                colors = voiceColors(VOICE_BLUE),
+            )
+        }
+    }
+}
+
+@Composable
+private fun voiceColors(icon: Color) = ButtonDefaults.filledTonalButtonColors(iconColor = icon)
+
+// What matters most on the way; the title opens it all.
+private fun ListRows.aheadPart(state: AppState, onAhead: () -> Unit, onMap: () -> Unit) {
+    val guide = state.navigator.guide
+    val highlights = guide.ahead.highlights(guide.passedMeters ?: 0.0)
+    if (highlights.isEmpty()) return
+    row { modifier, transformation ->
+        ListSubHeader(
+            modifier = modifier.clickable(role = Role.Button, onClick = onAhead),
+            transformation = transformation,
+        ) {
+            Text(stringResource(R.string.watch_ahead) + "  ›", color = AHEAD_GREEN)
+        }
+    }
+    highlights.forEach { aheadRow(state, it, onMap) }
 }
 
 @Composable
@@ -158,3 +213,5 @@ private const val TILE_ALPHA = 0.12f
 private val TILE_CORNER = 16.dp
 private val MUTED = Color.White.copy(alpha = 0.7f)
 private val STOP_RED = Color(0xFFFF453A)
+private val VOICE_BLUE = Color(0xFF0A84FF)
+private val AHEAD_GREEN = Color(0xFF30D158)

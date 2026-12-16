@@ -1,10 +1,13 @@
 #include "app/organicmaps/wear/core/WearRouter.hpp"
 
 #include "wearable/elevation_profile.hpp"
-#include "wearable/route_ahead.hpp"
 #include "wearable/route_composition.hpp"
 
 #include "routing/route.hpp"
+
+#include "platform/measurement_utils.hpp"
+
+#include "coding/string_utf8_multilang.hpp"
 
 #include "geometry/mercator.hpp"
 
@@ -132,7 +135,14 @@ routing::VehicleType ToVehicle(RouteType type)
   return routing::VehicleType::Pedestrian;
 }
 
-WearRouter::WearRouter(DataSource & dataSource) : m_builder(dataSource) {}
+WearRouter::WearRouter(DataSource & dataSource) : m_dataSource(dataSource), m_builder(dataSource) {}
+
+void WearRouter::Clear()
+{
+  std::lock_guard lock(m_guidanceMutex);
+  m_guidance.reset();
+  m_positions.Clear();
+}
 
 void WearRouter::SetPaces(std::string const & foot, std::string const & bicycle)
 {
@@ -163,6 +173,7 @@ routing::RouterResultCode WearRouter::BuildApproach(m2::PointD const & user)
   std::shared_ptr<routing::Route> approach;
   auto const code =
       m_builder.BuildApproach(ToVehicle(m_type), user, m_guidance->GetRoute().GetPoly().GetPoints().front(), approach);
+  std::lock_guard lock(m_guidanceMutex);
   m_guidance->SetApproach(std::move(approach));
   return code;
 }
@@ -173,11 +184,13 @@ std::vector<uint8_t> WearRouter::Update(location::GpsInfo const & info)
   if (!m_guidance)
     return w.Take();
   m_positions.PushNextPoint(mercator::FromLatLon(info.m_latitude, info.m_longitude));
+  std::unique_lock lock(m_guidanceMutex);
   auto const state = m_guidance->Update(info);
   // The pace learned is kept for the next routes of the way of travel.
   if (auto const * pace = m_guidance->GetPace())
     if (auto * bands = GetPaceBands(m_type))
       *bands = pace->GetBands();
+  lock.unlock();
 
   bool const onFoot = m_type != RouteType::Bicycle && m_type != RouteType::Car;
   bool const flags[] = {state.m_onRoute, state.m_finished, state.m_stopReached, state.m_wrongWay,
@@ -201,7 +214,40 @@ std::vector<uint8_t> WearRouter::Update(location::GpsInfo const & info)
   w.Raw(state.m_rejoinDistanceMeters);
   w.Raw(state.m_rejoinBearing);
   w.String(state.m_nextStreet);
+  m_voice.SetUnits(measurement_utils::GetMeasurementUnits());
+  // Tracks, which are followed and not rebuilt, come with W3.7.
+  w.String(m_voice.GetText(state, false /* followsTrack */));
   return w.Take();
+}
+
+std::vector<uint8_t> WearRouter::FindAhead(std::vector<wearable::AheadMark> const & marks,
+                                           std::vector<m2::PointD> const & stops, std::string const & language)
+{
+  RouteWriter w;
+  if (!m_guidance)
+    return w.Take();
+  int8_t lang = StringUtf8Multilang::GetLangIndex(language);
+  if (lang == StringUtf8Multilang::kUnsupportedLanguageCode)
+    lang = StringUtf8Multilang::kDefaultCode;
+  auto const points =
+      wearable::route_ahead::FindAhead(m_dataSource, m_guidance->GetRoute().GetPoly().GetPoints(), marks, stops, lang);
+  w.Raw(static_cast<int32_t>(points.size()));
+  for (auto const & point : points)
+  {
+    w.Raw(static_cast<int32_t>(point.m_kind));
+    w.String(point.m_name);
+    auto const latLon = mercator::ToLatLon(point.m_point);
+    w.Raw(latLon.m_lat);
+    w.Raw(latLon.m_lon);
+    w.Raw(point.m_routeMeters);
+  }
+  return w.Take();
+}
+
+double WearRouter::GetSeconds(double fromMeters, double toMeters) const
+{
+  std::lock_guard lock(m_guidanceMutex);
+  return m_guidance ? m_guidance->GetSeconds(fromMeters, toMeters) : 0;
 }
 
 wearable::PersonalPace::Bands * WearRouter::GetPaceBands(RouteType type)
@@ -236,6 +282,7 @@ void WearRouter::KeepRoute(std::shared_ptr<routing::Route> route, RouteType type
       pace->SetBands(*bands);
     }
   }
+  std::lock_guard lock(m_guidanceMutex);
   m_guidance.emplace(std::move(route), ToVehicle(type));
   if (pace)
     m_guidance->SetPace(std::move(*pace));

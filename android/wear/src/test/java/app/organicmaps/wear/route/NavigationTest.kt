@@ -29,6 +29,7 @@ class NavigationTest {
         )
         assertEquals(NavigationState.Snap(42.5, 1.5, 90.0), state.snap)
         assertEquals("Carrer de la Cúria", state.nextStreet)
+        assertEquals("Turn left.", state.voiceText)
     }
 
     @Test
@@ -90,19 +91,22 @@ class NavigationTest {
     private fun state(flags: Int, street: String = ""): ByteArray {
         val text = street.toByteArray()
         return ByteBuffer
-            .allocate(Int.SIZE_BYTES * INTS + Double.SIZE_BYTES * DOUBLES + text.size)
+            .allocate(Int.SIZE_BYTES * INTS + Double.SIZE_BYTES * DOUBLES + text.size + VOICE.size)
             .order(ByteOrder.LITTLE_ENDIAN)
             .apply {
                 listOf(flags, Notice.TURN.ordinal, Turn.LEFT.ordinal, Turn.SHARP_RIGHT.ordinal, 2).forEach(::putInt)
                 listOf(120.0, 900.0, 700.0, 0.25, 42.5, 1.5, 90.0, 60.0, 270.0).forEach(::putDouble)
                 putInt(text.size)
                 put(text)
+                putInt(VOICE.size)
+                put(VOICE)
             }.array()
     }
 
     private companion object {
-        const val INTS = 6
+        const val INTS = 7
         const val DOUBLES = 9
+        val VOICE = "Turn left.".toByteArray()
         const val ON_ROUTE = 1
         const val WRONG_WAY = 1 shl 3
         const val SNAPPED = 1 shl 4

@@ -9,8 +9,8 @@ import app.organicmaps.wear.ui.daylightText
  * What to do now while navigating, told in the same words over the map, on the dimmed screen and on the watch face.
  */
 internal sealed class GuidanceStep(val icon: Int, val tone: Tone) {
-    /** How it is colored: to go on, something good, to look at, wrong. */
-    enum class Tone { TURN, GOOD, NOTICE, WARNING }
+    /** How it is colored: to go on, something good, to look at, wrong, a place by its kind. */
+    enum class Tone { TURN, GOOD, NOTICE, WARNING, PLACE }
 
     data object Rerouting : GuidanceStep(R.drawable.ic_turn_roundabout, Tone.NOTICE)
 
@@ -26,6 +26,9 @@ internal sealed class GuidanceStep(val icon: Int, val tone: Tone) {
     data class Daylight(val daylight: Navigator.Daylight) :
         GuidanceStep(R.drawable.ic_operating_hours, if (daylight.isDark) Tone.WARNING else Tone.NOTICE)
 
+    /** A place ahead came near. */
+    data class Near(val point: AheadPoint) : GuidanceStep(point.kind.icon, Tone.PLACE)
+
     data class NextTurn(val state: NavigationState) : GuidanceStep(state.turn.icon, Tone.TURN)
 
     fun text(context: Context): String = when (this) {
@@ -40,6 +43,8 @@ internal sealed class GuidanceStep(val icon: Int, val tone: Tone) {
         is OffRoute -> context.getString(R.string.watch_off_route) + SEPARATOR + PlaceTexts.distance(meters)
 
         is Daylight -> daylightText(context, daylight)
+
+        is Near -> point.title(context)
 
         is NextTurn ->
             listOf(PlaceTexts.distance(state.metersToTurn), state.nextStreet)

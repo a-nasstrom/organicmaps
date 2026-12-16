@@ -20,6 +20,8 @@ namespace
 JavaVM * g_vm = nullptr;
 jclass g_stringsClass = nullptr;
 jmethodID g_localizedTypeMethod = nullptr;
+jmethodID g_localizedStringMethod = nullptr;
+jmethodID g_numberSeparatorsMethod = nullptr;
 
 void LogToLogcat(base::LogLevel level, base::SrcPoint const & src, std::string const & message)
 {
@@ -95,7 +97,11 @@ bool SetJavaVM(JavaVM * vm, JNIEnv * env)
   env->DeleteLocalRef(strings);
   g_localizedTypeMethod =
       env->GetStaticMethodID(g_stringsClass, "localizedType", "(Ljava/lang/String;)Ljava/lang/String;");
-  return g_localizedTypeMethod != nullptr;
+  g_localizedStringMethod =
+      env->GetStaticMethodID(g_stringsClass, "localizedString", "(Ljava/lang/String;)Ljava/lang/String;");
+  g_numberSeparatorsMethod =
+      env->GetStaticMethodID(g_stringsClass, "numberSeparators", "(Ljava/lang/String;)Ljava/lang/String;");
+  return g_localizedTypeMethod && g_localizedStringMethod && g_numberSeparatorsMethod;
 }
 }  // namespace wear
 
@@ -149,11 +155,35 @@ std::string GetAndroidSystemLanguage()
   return wear::WearPlatform::Instance().Language();
 }
 
+namespace wear
+{
+// Of WearStrings.kt, also from the search engine's threads; the argument itself without a VM.
+std::string GetJavaString(jmethodID method, std::string const & argument)
+{
+  JNIEnv * env = GetAttachedEnv();
+  if (!env)
+    return argument;
+  jstring const jArgument = env->NewStringUTF(argument.c_str());
+  auto const jResult = static_cast<jstring>(env->CallStaticObjectMethod(g_stringsClass, method, jArgument));
+  env->DeleteLocalRef(jArgument);
+  if (!jResult)
+    return argument;
+  char const * chars = env->GetStringUTFChars(jResult, nullptr);
+  std::string result(chars);
+  env->ReleaseStringUTFChars(jResult, chars);
+  env->DeleteLocalRef(jResult);
+  return result;
+}
+}  // namespace wear
+
 namespace platform
 {
 Locale GetCurrentLocale()
 {
-  return {wear::WearPlatform::Instance().Language(), "", "", ".", ","};
+  auto const & language = wear::WearPlatform::Instance().Language();
+  // The decimal one, then the grouping one, which may be a space of several bytes.
+  std::string const separators = wear::GetJavaString(wear::g_numberSeparatorsMethod, language);
+  return {language, "", "", separators.substr(0, 1), separators.substr(1)};
 }
 
 std::unique_ptr<StringCollator> CreateStringCollator(std::string const &)
@@ -165,25 +195,10 @@ std::unique_ptr<StringCollator> CreateStringCollator(std::string const &)
   return std::make_unique<ByteCollator>();
 }
 
-// Place pages and search come later; until then the core's keys are shown as they are.
 // As the phone's Utils.getLocalizedFeatureType: from types_strings.xml, the type itself when there is no name.
 std::string GetLocalizedTypeName(std::string const & type)
 {
-  // Also from the search engine's threads, for the types of found places.
-  JNIEnv * env = wear::GetAttachedEnv();
-  if (!env)
-    return type;
-  jstring const jType = env->NewStringUTF(type.c_str());
-  auto const jName =
-      static_cast<jstring>(env->CallStaticObjectMethod(wear::g_stringsClass, wear::g_localizedTypeMethod, jType));
-  env->DeleteLocalRef(jType);
-  if (!jName)
-    return type;
-  char const * chars = env->GetStringUTFChars(jName, nullptr);
-  std::string name(chars);
-  env->ReleaseStringUTFChars(jName, chars);
-  env->DeleteLocalRef(jName);
-  return name;
+  return wear::GetJavaString(wear::g_localizedTypeMethod, type);
 }
 
 std::string GetLocalizedBrandName(std::string const & brand)
@@ -193,7 +208,7 @@ std::string GetLocalizedBrandName(std::string const & brand)
 
 std::string GetLocalizedString(std::string const & key)
 {
-  return key;
+  return wear::GetJavaString(wear::g_localizedStringMethod, key);
 }
 
 // The core's GUI thread serves downloads only (step W2).

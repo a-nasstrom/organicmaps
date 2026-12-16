@@ -65,6 +65,8 @@ internal data class NavigationState(
     val rejoinMeters: Double,
     val rejoinCourse: Double,
     val nextStreet: String,
+    /** What to say now; empty for nothing. */
+    val voiceText: String,
 ) {
     data class Snap(val lat: Double, val lon: Double, val course: Double)
 
@@ -98,9 +100,12 @@ internal data class NavigationState(
                         .takeIf { flag(SNAPPED) },
                 rejoinMeters = buffer.double,
                 rejoinCourse = buffer.double,
-                nextStreet = ByteArray(buffer.int).also(buffer::get).decodeToString(),
+                nextStreet = buffer.string(),
+                voiceText = buffer.string(),
             )
         }
+
+        private fun ByteBuffer.string() = ByteArray(int).also(::get).decodeToString()
 
         private const val ON_ROUTE = 0
         private const val FINISHED = 1

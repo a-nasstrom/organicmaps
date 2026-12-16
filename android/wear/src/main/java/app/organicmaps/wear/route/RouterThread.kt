@@ -57,6 +57,17 @@ internal class RouterThread(
 
     fun clear() = thread.execute { if (router != 0L) RouterNative.nativeClear(router) }
 
+    fun setVoiceLocale(locale: String) = run({ RouterNative.nativeSetVoiceLocale(it, locale) }) {}
+
+    val recalculatingText: String
+        get() = router.takeIf { it != 0L }?.let(RouterNative::nativeRecalculatingText).orEmpty()
+    val arrivedText: String
+        get() = router.takeIf { it != 0L }?.let(RouterNative::nativeArrivedText).orEmpty()
+
+    /** At the user's pace between two distances of the kept route. */
+    fun seconds(fromMeters: Double, toMeters: Double): Double =
+        if (router == 0L) 0.0 else RouterNative.nativeSeconds(router, fromMeters, toMeters)
+
     /** The paces learned on foot and by bicycle are kept for the next start of the app. */
     fun savePaces() = thread.execute {
         if (router == 0L) return@execute

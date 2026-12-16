@@ -31,6 +31,10 @@
     <intent>
       <action android:name="android.intent.action.DIAL" />
     </intent>
+    <!-- The spoken instructions. -->
+    <intent>
+      <action android:name="android.intent.action.TTS_SERVICE" />
+    </intent>
   </queries>
 
   <application

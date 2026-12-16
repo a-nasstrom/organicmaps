@@ -211,6 +211,61 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeU
   return array;
 }
 
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetVoiceLocale(JNIEnv * env, jclass,
+                                                                                        jlong handle, jstring locale)
+{
+  router_jni::Router(handle).SetVoiceLocale(router_jni::ToStdString(env, locale));
+}
+
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRecalculatingText(JNIEnv * env, jclass,
+                                                                                              jlong handle)
+{
+  return env->NewStringUTF(router_jni::Router(handle).GetRecalculatingText().c_str());
+}
+
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeArrivedText(JNIEnv * env, jclass,
+                                                                                        jlong handle)
+{
+  return env->NewStringUTF(router_jni::Router(handle).GetArrivedText().c_str());
+}
+
+// What lies ahead on the kept route: the map's places, the user's marks near it, the stops and the finish.
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFindAhead(
+    JNIEnv * env, jclass, jlong handle, jdoubleArray markLats, jdoubleArray markLons, jobjectArray markNames,
+    jdoubleArray stopLats, jdoubleArray stopLons, jstring language)
+{
+  auto const points = router_jni::ToPoints(env, markLats, markLons);
+  auto const names = router_jni::FromJavaStrings(env, markNames);
+  std::vector<wearable::AheadMark> marks;
+  for (size_t i = 0; i < points.size(); ++i)
+    marks.push_back({points[i], names[i]});
+  auto const bytes = router_jni::Router(handle).FindAhead(marks, router_jni::ToPoints(env, stopLats, stopLons),
+                                                          router_jni::ToStdString(env, language));
+  jbyteArray array = env->NewByteArray(static_cast<jsize>(bytes.size()));
+  env->SetByteArrayRegion(array, 0, static_cast<jsize>(bytes.size()), reinterpret_cast<jbyte const *>(bytes.data()));
+  return array;
+}
+
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSeconds(JNIEnv *, jclass, jlong handle,
+                                                                                    jdouble fromMeters,
+                                                                                    jdouble toMeters)
+{
+  return router_jni::Router(handle).GetSeconds(fromMeters, toMeters);
+}
+
+// The climbing between two distances of an elevation profile.
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeAscent(JNIEnv * env, jclass,
+                                                                                   jfloatArray distances,
+                                                                                   jfloatArray altitudes, jdouble from,
+                                                                                   jdouble to)
+{
+  jsize const count = env->GetArrayLength(distances);
+  std::vector<float> d(count), a(count);
+  env->GetFloatArrayRegion(distances, 0, count, d.data());
+  env->GetFloatArrayRegion(altitudes, 0, count, a.data());
+  return wearable::route_ahead::GetAscentBetween({d.begin(), d.end()}, {a.begin(), a.end()}, from, to);
+}
+
 // The pace learned on foot or by bicycle, to keep for the next start of the app.
 JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_RouterNative_nativePace(JNIEnv * env, jclass, jlong handle,
                                                                                  jboolean bicycle)
