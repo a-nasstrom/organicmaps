@@ -5,6 +5,7 @@ set(SRC
   app/organicmaps/wear/core/WearCatalog.cpp
   app/organicmaps/wear/core/WearCatalog.hpp
   app/organicmaps/wear/core/WearCatalogJni.cpp
+  app/organicmaps/wear/core/WearEventsJni.cpp
   app/organicmaps/wear/core/WearMap.cpp
   app/organicmaps/wear/core/WearMap.hpp
   app/organicmaps/wear/core/WearMapJni.cpp

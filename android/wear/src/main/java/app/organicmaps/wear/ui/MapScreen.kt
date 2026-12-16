@@ -88,7 +88,7 @@ internal fun MapScreen(state: AppState, links: MapLinks) {
     LaunchedEffect(Unit) { focus.requestFocus() }
     // Back closes the card first; navigating, it leads to what is left and the stop, not out of the app.
     val isNavigating = state.navigator.workout.isRunning
-    val hasTrail = state.trails.preview != null
+    val hasTrail = state.trails.preview != null || state.trails.way != null
     BackHandler(enabled = state.selection != null || hasTrail || isNavigating) {
         when {
             state.selection != null -> state.clearSelection()
@@ -109,23 +109,11 @@ private fun BoxScope.MapCards(state: AppState, maxWidth: Dp, maxHeight: Dp, link
     val navigator = state.navigator
     // As AppModel.updateMissingMap: a map to download is offered with no route on the way.
     val missingMap = state.missingMap.takeIf { navigator.phase == Navigator.Phase.IDLE }
-    if (navigator.phase == Navigator.Phase.NAVIGATING) {
-        TurnSign(state, Modifier.align(Alignment.TopCenter).padding(top = maxHeight * SIGN_TOP_SHARE))
-        GuidancePanel(
-            state,
-            Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = maxHeight * GUIDANCE_TOP_SHARE)
-                .width(maxWidth * GUIDANCE_WIDTH_SHARE),
-        )
-    }
-    if (navigator.phase == Navigator.Phase.BUILDING) {
-        PlanningPanel(navigator, Modifier.align(Alignment.Center))
-    }
+    TopPanels(state, maxWidth, maxHeight)
     if (state.selection != null) {
         PlaceCard(state, onOpen = links.place, modifier = card)
     } else if (state.trails.preview != null && navigator.phase == Navigator.Phase.IDLE) {
-        TrailPreviewBar(state, minOf(maxWidth, maxHeight), links.trail)
+        TrailPreviewBar(state, minOf(maxWidth, maxHeight), links.shownWay)
     } else if (navigator.wantedPoint != null) {
         RoutePointHint(navigator, onSearch = links.search, modifier = card)
     } else if (navigator.phase == Navigator.Phase.PREVIEW) {
@@ -134,6 +122,8 @@ private fun BoxScope.MapCards(state: AppState, maxWidth: Dp, maxHeight: Dp, link
         RemainingBar(navigator, onOpen = links.route, modifier = Modifier.align(Alignment.BottomCenter))
     } else if (navigator.phase == Navigator.Phase.IDLE && navigator.workout.isRunning) {
         WorkoutBar(state, onOpen = links.route, modifier = Modifier.align(Alignment.BottomCenter))
+    } else if (state.trails.way != null && navigator.phase == Navigator.Phase.IDLE) {
+        WayPreviewBar(state, minOf(maxWidth, maxHeight), links.shownWay)
     } else if (missingMap != null) {
         MissingMapCard(
             missingMap,
@@ -149,6 +139,26 @@ private fun BoxScope.MapCards(state: AppState, maxWidth: Dp, maxHeight: Dp, link
             links.maps,
             Modifier.align(Alignment.Center).padding(horizontal = maxWidth * HINT_SIDE_SHARE),
         )
+    }
+}
+
+// Over the map's top the lap that just ended, or the guidance; the planning in its middle.
+@Composable
+private fun BoxScope.TopPanels(state: AppState, maxWidth: Dp, maxHeight: Dp) {
+    val guidance =
+        Modifier
+            .align(Alignment.TopCenter)
+            .padding(top = maxHeight * GUIDANCE_TOP_SHARE)
+            .width(maxWidth * GUIDANCE_WIDTH_SHARE)
+    val lap = state.shownLap
+    if (lap != null) {
+        LapPanel(lap.first, lap.second, guidance)
+    } else if (state.navigator.phase == Navigator.Phase.NAVIGATING) {
+        TurnSign(state, Modifier.align(Alignment.TopCenter).padding(top = maxHeight * SIGN_TOP_SHARE))
+        GuidancePanel(state, guidance)
+    }
+    if (state.navigator.phase == Navigator.Phase.BUILDING) {
+        PlanningPanel(state.navigator, Modifier.align(Alignment.Center))
     }
 }
 

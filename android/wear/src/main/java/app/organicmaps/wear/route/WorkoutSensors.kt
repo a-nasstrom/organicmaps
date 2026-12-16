@@ -92,11 +92,18 @@ internal class WorkoutSensors(private val context: Context) {
                 Log.i(TAG, "Another app measures an exercise: it goes on")
                 return@then
             }
-            client.getCapabilitiesAsync().then { capabilities ->
-                if (number == session && exercise in capabilities.supportedExerciseTypes) {
-                    begin(exercise, capabilities.getExerciseTypeCapabilities(exercise).supportedDataTypes)
-                }
+            // One of ours left by a process that is gone: the new one would go on with its steps and calories.
+            if (info.exerciseTrackedStatus == ExerciseTrackedStatus.OWNED_EXERCISE_IN_PROGRESS) {
+                client.endExerciseAsync().whenDone { if (number == session) prepare(exercise, number) }
+            } else {
+                prepare(exercise, number)
             }
+        }
+    }
+
+    private fun prepare(exercise: ExerciseType, number: Int) = client.getCapabilitiesAsync().then { capabilities ->
+        if (number == session && exercise in capabilities.supportedExerciseTypes) {
+            begin(exercise, capabilities.getExerciseTypeCapabilities(exercise).supportedDataTypes)
         }
     }
 
@@ -104,8 +111,14 @@ internal class WorkoutSensors(private val context: Context) {
         ++session
         if (!isRunning) return
         isRunning = false
-        client.endExerciseAsync().logFailure()
-        client.clearUpdateCallbackAsync(callback).logFailure()
+        client.endExerciseAsync().whenDone()
+        client.clearUpdateCallbackAsync(callback).whenDone()
+    }
+
+    /** The exercise's time stands with the workout's. */
+    fun setPaused(paused: Boolean) {
+        if (!isRunning) return
+        (if (paused) client.pauseExerciseAsync() else client.resumeExerciseAsync()).whenDone()
     }
 
     private fun begin(exercise: ExerciseType, supported: Set<DataType<*, *>>) {
@@ -125,7 +138,7 @@ internal class WorkoutSensors(private val context: Context) {
         client
             .startExerciseAsync(
                 ExerciseConfig(exercise, types, isAutoPauseAndResumeEnabled = false, isGpsEnabled = false),
-            ).logFailure()
+            ).whenDone()
     }
 
     private fun didUpdate(update: ExerciseUpdate) {
@@ -166,7 +179,7 @@ internal class WorkoutSensors(private val context: Context) {
     }
 
     // A command without a result: null when it is done.
-    private fun ListenableFuture<Void>.logFailure() {
+    private fun ListenableFuture<Void>.whenDone(action: () -> Unit = {}) {
         addListener({
             try {
                 get()
@@ -175,6 +188,7 @@ internal class WorkoutSensors(private val context: Context) {
             } catch (e: CancellationException) {
                 Log.w(TAG, "Health Services", e)
             }
+            action()
         }, executor)
     }
 

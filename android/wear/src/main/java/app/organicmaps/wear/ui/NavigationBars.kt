@@ -33,6 +33,7 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
 import app.organicmaps.wear.route.GuidanceStep
+import app.organicmaps.wear.route.Lap
 import app.organicmaps.wear.route.NavigationState
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.Turn
@@ -143,7 +144,7 @@ private fun TurnPanel(now: NavigationState, modifier: Modifier) {
 }
 
 // A spinner without an icon; turned by degrees.
-private class Sign(val icon: Int?, val color: Color, val rotation: Float)
+private class Sign(val icon: Int?, val color: Color = Color.White, val rotation: Float = 0f)
 
 // A state of the navigation instead of the next turn.
 @Composable
@@ -207,8 +208,23 @@ internal fun RemainingBar(navigator: Navigator, onOpen: () -> Unit, modifier: Mo
                 modifier = Modifier.weight(1f, fill = false).marquee(),
             )
         }
+        if (navigator.workout.isPaused) PausedSign()
         LensDistance(now.metersLeft, ascent)
     }
+}
+
+/** A lap just ended, with its number and moving time; not over a turn that is close nor what is wrong. */
+internal val AppState.shownLap: Pair<Int, Lap>?
+    get() {
+        val step = if (navigator.phase == Navigator.Phase.NAVIGATING) navigator.guide.step() else null
+        val isFree = step == null || (step is GuidanceStep.NextTurn && !navigator.guide.isTurnClose)
+        return navigator.workout.events.lapNotice.takeIf { isFree }
+    }
+
+@Composable
+internal fun LapPanel(number: Int, lap: Lap, modifier: Modifier) {
+    val text = stringResource(R.string.watch_lap) + " $number • " + WorkoutTexts.elapsed(lap.seconds)
+    StatusPanel(text, Sign(R.drawable.ic_lap), LAP_COLOR, modifier)
 }
 
 // The way done along the rim, from the left to the right.
@@ -223,6 +239,7 @@ private fun DrawScope.drawProgress(share: Float) {
 }
 
 private val PANEL_HEIGHT = 32.dp
+private val LAP_COLOR = Color(0xFF8A6D00)
 private val SIGN_HEIGHT = 26.dp
 private val SIGN_ICON = 18.dp
 private val TURN_ICON = 22.dp

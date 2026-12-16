@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -18,7 +19,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.wear.compose.material3.AlertDialog
+import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.RadioButton
@@ -88,15 +92,16 @@ internal fun MetricChoicesScreen(state: AppState, metric: Metric, onDone: () -> 
     }
 }
 
-/** A workout without a route at the bottom of the map: its time and way, the heart rate under them. */
+/** A workout without a route at the bottom of the map: its time, or that it stands, and way; the heart rate under. */
 @Composable
 internal fun WorkoutBar(state: AppState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val workout = state.navigator.workout
     // Read for the seconds to pass.
     rememberSecond()
     BottomLens(onOpen, modifier, below = workout.readings.heartRate?.let { "♥ ${it.roundToInt()}" }) {
+        if (workout.isPaused) PausedSign()
         Text(
-            WorkoutTexts.elapsed(workout.seconds),
+            if (workout.isPaused) stringResource(R.string.watch_paused) else WorkoutTexts.elapsed(workout.seconds),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             color = Metric.Tone.TIME.color,
@@ -106,6 +111,60 @@ internal fun WorkoutBar(state: AppState, onOpen: () -> Unit, modifier: Modifier 
     }
 }
 
+@Composable
+internal fun PausedSign() {
+    Icon(
+        painterResource(R.drawable.ic_pause),
+        contentDescription = stringResource(R.string.watch_paused),
+        tint = Metric.Tone.TIME.color,
+        modifier = Modifier.size(PAUSE_ICON),
+    )
+}
+
+/** The way of an earlier workout on the map, as WayPreviewCard in the watchOS app: hidden, opened or followed. */
+@Composable
+internal fun BoxScope.WayPreviewBar(state: AppState, screen: Dp, onOpen: () -> Unit) {
+    val way = state.trails.way ?: return
+    val name = way.name.ifEmpty { stringResource(R.string.watch_workout) }
+    val below = PlaceTexts.distance(way.meters) + way.ascent?.let { "  ↗ " + PlaceTexts.altitudeValue(it) }.orEmpty()
+    BottomLens(onOpen, Modifier.align(Alignment.BottomCenter), below = below) {
+        Icon(
+            painterResource(way.type.icon),
+            contentDescription = null,
+            tint = way.type.color,
+            modifier = Modifier.size(KIND_ICON),
+        )
+        Marquee(name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium)
+    }
+    RimButtons(
+        screen,
+        onClose = { state.trails.show(null) },
+        startIcon = way.type.icon,
+        onStart = { state.trails.followWay(name) },
+    )
+}
+
+/** A recording came back to where it began: its end is offered. */
+@Composable
+internal fun BackAtStartDialog(navigator: Navigator) {
+    val workout = navigator.workout
+    AlertDialog(
+        visible = workout.isBackAtStart,
+        onDismissRequest = { workout.isBackAtStart = false },
+        title = {
+            Text(
+                stringResource(R.string.watch_back_at_start),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+            )
+        },
+        confirmButton = { AlertDialogDefaults.ConfirmButton(onClick = navigator::stop) },
+        dismissButton = { AlertDialogDefaults.DismissButton(onClick = { workout.isBackAtStart = false }) },
+    )
+}
+
+private val PAUSE_ICON = 14.dp
+private val KIND_ICON = 16.dp
 private val TYPE_BUTTON = 52.dp
 private val TYPE_ICON = 26.dp
 private const val HINT_WIDTH_SHARE = 0.85f

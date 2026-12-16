@@ -10,6 +10,8 @@ import app.organicmaps.wear.core.RouterNative
 import app.organicmaps.wear.map.MapModel
 import app.organicmaps.wear.map.MapRenderer
 import app.organicmaps.wear.map.MyPlaces
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.UUID
 
 /**
@@ -38,9 +40,6 @@ internal class Navigator(
 
     /** Arriving after the sunset or in the dark, and when the sun sets there. */
     data class Daylight(val isDark: Boolean, val sunsetMillis: Long)
-
-    /** The way done when the finish is reached, or the workout is stopped. */
-    data class Arrival(val isReached: Boolean, val name: String, val meters: Double, val seconds: Double)
 
     enum class PointKind { START, STOP, FINISH }
 
@@ -86,7 +85,7 @@ internal class Navigator(
 
     init {
         model.onLocation = { location ->
-            workout.add(location) {
+            workout.add(location, isGuided = phase != Phase.IDLE) {
                 val passed = guide.passedMeters
                 val elevation = route?.elevation
                 if (passed == null || elevation == null) null else elevation.altitudeAt(passed.toFloat()).toDouble()
@@ -124,7 +123,8 @@ internal class Navigator(
     var daylight by mutableStateOf<Daylight?>(null)
         private set
 
-    var arrival by mutableStateOf<Arrival?>(null)
+    /** The workout that just ended, until its summary is seen. */
+    var arrival by mutableStateOf<WorkoutSummary?>(null)
 
     /** The message of a build that failed, a string resource. */
     var errorMessage by mutableStateOf<Int?>(null)
@@ -197,7 +197,7 @@ internal class Navigator(
         // A route taken on the way goes on with it. With an approach, the workout begins at the route's start.
         if (!workout.isRunning) {
             val hasApproach = data.approach.distanceMeters > 0
-            workout.begin(type, isFree = false, waitsForRoute = hasApproach, at = model.lastLocation)
+            workout.begin(type, isFree = false, isFollowingTrack, hasApproach, model.lastLocation)
         }
         phase = Phase.NAVIGATING
         onPointsChanged?.invoke()
@@ -211,7 +211,7 @@ internal class Navigator(
         if (workout.isRunning) return
         cancel()
         keepType(type)
-        workout.begin(type, isFree = true, waitsForRoute = false, at = model.lastLocation)
+        workout.begin(type, isFree = true, isOnTrack = false, waitsForRoute = false, at = model.lastLocation)
         updateActive()
         model.showMyPosition()
     }
@@ -219,21 +219,23 @@ internal class Navigator(
     /** The finish is reached: told with the way done, the route gone. */
     fun didArrive() {
         // Measured along the positions; a short way between two of them by the route.
-        val meters = workout.way.meters.takeIf { it > 0 } ?: startMeters
-        arrival = Arrival(true, destination?.name.orEmpty(), meters, workout.seconds)
-        endWorkout()
+        endWorkout(isReached = true, routeMeters = startMeters, routeAscent = route?.elevation?.ascent)
     }
 
     /** The user ends the navigation or the workout on the way: told what was done, if anything. */
     fun stop() {
-        val meters = workout.way.meters
-        if (workout.isRunning && !workout.waitsForRoute && meters > 0) {
-            arrival = Arrival(false, destination?.name.orEmpty(), meters, workout.seconds)
-        }
-        endWorkout()
+        val left = guide.state?.takeIf { !it.isOnApproach }?.metersLeft
+        val elevation = route?.elevation
+        val ascent = if (left == null || elevation == null) null else elevation.ascent - elevation.ascentLeft(left)
+        endWorkout(isReached = false, routeMeters = null, routeAscent = ascent?.coerceAtLeast(0.0))
     }
 
-    private fun endWorkout() {
+    private fun endWorkout(isReached: Boolean, routeMeters: Double?, routeAscent: Double?) {
+        val summary = workout.summary(isReached, destination?.name.orEmpty(), routeMeters, routeAscent)
+        if (summary != null) {
+            workout.history.save(summary)
+            arrival = summary
+        }
         workout.end()
         cancel()
     }
@@ -307,6 +309,28 @@ internal class Navigator(
                 Point(pointName, loop.points[i * 2].toDouble(), loop.points[i * 2 + 1].toDouble())
             }
         build(Point(name, request.lat, request.lon), via)
+    }
+
+    /** The surfaces and the ways an earlier workout went along; nothing off the roads. */
+    fun compositionOf(way: WorkoutSummary, onResult: (Composition?) -> Unit) {
+        if (!way.track.isShown) return
+        router.run({ handle ->
+            val bytes = RouterNative.nativeTrackComposition(handle, way.track.latLons)
+            Composition.read(ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN))
+        }, onResult)
+    }
+
+    /** Along the way of an earlier workout, from its end nearer to the user. */
+    fun follow(way: WorkoutSummary, name: String) {
+        val user = model.myPosition()
+        if (!canChangeRoute || !way.track.isShown) return
+        val line = way.track.latLons
+        fun metersTo(i: Int) =
+            user?.let { metersBetween(it.first, it.second, line[i].toDouble(), line[i + 1].toDouble()) } ?: 0.0
+        startPoint = null
+        keepType(way.type)
+        val isReversed = metersTo(line.size - 2) < metersTo(0)
+        build(Point(name, 0.0, 0.0), emptyList(), Course.OfTrack(if (isReversed) reversed(line) else line))
     }
 
     /** Back to where the navigation began: the same way or by the shortest route; followed at once. */

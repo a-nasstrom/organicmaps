@@ -40,8 +40,18 @@ internal class TurnTaps(context: Context, private val isEnabled: () -> Boolean) 
     /** Something to look at that is not a turn. */
     fun attention() = play(APPROACHING)
 
+    /** A workout stands or goes on; told, as the rest of it, also without the taps of the turns. */
+    fun paused(isPaused: Boolean) = vibrate(if (isPaused) PAUSED else RESUMED)
+
+    /** A lap done, the start again. */
+    fun told() = vibrate(GOOD)
+
     private fun play(pattern: LongArray) {
-        if (isEnabled()) vibrator?.vibrate(VibrationEffect.createWaveform(pattern, NO_REPEAT))
+        if (isEnabled()) vibrate(pattern)
+    }
+
+    private fun vibrate(pattern: LongArray) {
+        vibrator?.vibrate(VibrationEffect.createWaveform(pattern, NO_REPEAT))
     }
 
     // Pauses and vibrations in turn, milliseconds, the first a pause.
@@ -54,6 +64,8 @@ internal class TurnTaps(context: Context, private val isEnabled: () -> Boolean) 
         val TURN_AROUND = longArrayOf(0, 250, 120, 250)
         val OFF_ROUTE = longArrayOf(0, 500)
         val GOOD = longArrayOf(0, 60, 80, 160)
+        val PAUSED = longArrayOf(0, 300)
+        val RESUMED = longArrayOf(0, 80, 80, 80)
         val ARRIVAL = longArrayOf(0, 60, 80, 60, 80, 400)
     }
 }

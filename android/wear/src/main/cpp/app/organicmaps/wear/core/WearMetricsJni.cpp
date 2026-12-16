@@ -1,8 +1,10 @@
+#include "wearable/workout_analysis.hpp"
 #include "wearable/workout_metrics.hpp"
 
 #include <jni.h>
 
 #include <cmath>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -86,5 +88,51 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_MetricsNative_nativeZone(J
                                                                                jdouble maxHeartRate)
 {
   return static_cast<jint>(wearable::workout_metrics::GetZone(heartRate, maxHeartRate).value_or(0));
+}
+
+// The summary of the samples: the seconds in each zone, the meters up and down, the fastest speed, the index of the
+// fastest split (-1 for none), then the splits: the meters, the seconds and the average heart rate of each, NaN when it
+// is not known.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_MetricsNative_nativeAnalysis(
+    JNIEnv * env, jclass, jdoubleArray times, jdoubleArray distances, jdoubleArray altitudes, jdoubleArray heartRates,
+    jdouble unitMeters, jdouble maxHeartRate)
+{
+  using namespace wearable;
+  auto const seconds = metrics_jni::Doubles(env, times);
+  auto const meters = metrics_jni::Doubles(env, distances);
+  auto const heights = metrics_jni::Doubles(env, altitudes);
+  auto const rates = metrics_jni::Doubles(env, heartRates);
+  std::vector<WorkoutPoint> points(seconds.size());
+  for (size_t i = 0; i < points.size(); ++i)
+  {
+    points[i].m_time = seconds[i];
+    points[i].m_distance = meters[i];
+    if (!std::isnan(heights[i]))
+      points[i].m_altitude = heights[i];
+    if (!std::isnan(rates[i]))
+      points[i].m_heartRate = rates[i];
+  }
+
+  double constexpr kUnknown = std::numeric_limits<double>::quiet_NaN();
+  std::vector<jdouble> values;
+  for (double const zone : workout_analysis::GetZoneSeconds(points, maxHeartRate))
+    values.push_back(zone);
+  auto const terrain = workout_analysis::GetTerrain(points);
+  values.push_back(terrain.m_uphillMeters);
+  values.push_back(terrain.m_downhillMeters);
+  values.push_back(workout_analysis::GetMaxSpeed(points));
+  auto const splits = workout_analysis::GetSplits(points, unitMeters);
+  auto const fastest = workout_analysis::GetFastestSplit(splits, unitMeters);
+  values.push_back(fastest ? static_cast<jdouble>(*fastest) : -1.0);
+  for (auto const & split : splits)
+  {
+    values.push_back(split.m_meters);
+    values.push_back(split.m_seconds);
+    values.push_back(split.m_averageHeartRate.value_or(kUnknown));
+  }
+  auto const size = static_cast<jsize>(values.size());
+  auto const result = env->NewDoubleArray(size);
+  env->SetDoubleArrayRegion(result, 0, size, values.data());
+  return result;
 }
 }  // extern "C"

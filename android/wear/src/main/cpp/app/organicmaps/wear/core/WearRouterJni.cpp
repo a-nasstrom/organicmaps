@@ -223,6 +223,14 @@ JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativ
       env, router_jni::Router(handle).FindMissingMapsAlong(router_jni::FloatLatLonsToPoints(env, line)));
 }
 
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeTrackComposition(JNIEnv * env, jclass,
+                                                                                                jlong handle,
+                                                                                                jfloatArray track)
+{
+  return router_jni::ToJavaBytes(
+      env, router_jni::Router(handle).GetTrackComposition(router_jni::FloatLatLonsToPoints(env, track)));
+}
+
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFindTrails(JNIEnv * env, jclass,
                                                                                           jlong handle, jdouble lat,
                                                                                           jdouble lon,

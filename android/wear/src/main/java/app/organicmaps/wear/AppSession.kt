@@ -16,6 +16,7 @@ import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.TurnTaps
 import app.organicmaps.wear.route.VoiceGuide
 import app.organicmaps.wear.route.Workout
+import app.organicmaps.wear.route.WorkoutHistory
 import app.organicmaps.wear.route.WorkoutSensors
 import app.organicmaps.wear.ui.AppState
 import app.organicmaps.wear.ui.MapsState
@@ -51,8 +52,11 @@ internal class AppSession private constructor(app: Context, platformGps: Boolean
             MapRenderer(density, Locale.getDefault().language, checkNotNull(app.getDrawable(R.drawable.ic_dropped_pin)))
         model = MapModel(app, renderer, LocationSource.create(app, platformGps))
         val voice = VoiceGuide(app) { state.settings.voice }
+        val taps = TurnTaps(app) { state.settings.turnTaps }
+        val history = WorkoutHistory(File(app.filesDir, WORKOUTS_DIR))
+        val workout = Workout(sensors, taps, history, { state.settings.autoPause }, { state.settings.lapMeters })
         navigator =
-            Navigator(app, renderer, model, TurnTaps(app) { state.settings.turnTaps }, voice, Workout(sensors))
+            Navigator(app, renderer, model, taps, voice, workout)
         val maps =
             MapsState(
                 context = app,
@@ -139,6 +143,7 @@ internal class AppSession private constructor(app: Context, platformGps: Boolean
 
     companion object {
         private const val BOOKMARKS_DIR = "bookmarks"
+        private const val WORKOUTS_DIR = "workouts"
         private const val FINGERTIP_DP = 22f
 
         /** Null before the first screen and after the last one. */

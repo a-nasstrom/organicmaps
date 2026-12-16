@@ -14,6 +14,7 @@ import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.RouterThread
 import app.organicmaps.wear.route.Trail
 import app.organicmaps.wear.route.TrailShape
+import app.organicmaps.wear.route.WorkoutSummary
 
 /**
  * The hiking and cycling routes of the map data around, the one shown on the map and the round trips looked for, as
@@ -52,7 +53,11 @@ internal class TrailsState(
 
     // Told "View on map": stays until another is shown or a tap on the map.
     private var shown: Trail? = null
-    private var highlighted: Trail? = null
+    private var highlighted: Any? = null
+
+    /** The way of an earlier workout, shown until a tap on the map. */
+    var way by mutableStateOf<WorkoutSummary?>(null)
+        private set
 
     /** The round trips found; null before a search. */
     var loops by mutableStateOf<List<Loop>?>(null)
@@ -103,10 +108,25 @@ internal class TrailsState(
     fun show(newPreview: Preview?) {
         preview = newPreview
         previewShape = null
+        way = null
         if (newPreview == null) shown = null
         updateHighlight()
         val trail = newPreview?.trail ?: return
         readShape(trail, newPreview.entry) { if (trail.isSame(preview?.trail)) previewShape = it }
+    }
+
+    fun show(workout: WorkoutSummary) {
+        show(null)
+        way = workout
+        updateHighlight()
+        model.showAll(workout.track.latLons)
+    }
+
+    /** Guidance along the way shown. */
+    fun followWay(name: String) {
+        val workout = way ?: return
+        navigator.follow(workout, name)
+        if (navigator.phase == Navigator.Phase.BUILDING) show(null)
     }
 
     fun open(trail: Trail) {
@@ -208,8 +228,13 @@ internal class TrailsState(
 
     private fun updateHighlight() {
         val trail = preview?.trail ?: opened ?: planned ?: shown
-        if (trail == highlighted) return
-        highlighted = trail
+        val line = way.takeIf { trail == null }
+        if ((trail ?: line) == highlighted) return
+        highlighted = trail ?: line
+        if (line != null) {
+            renderer.setHighlight(listOf(line.track.latLons), WAY_COLOR)
+            return
+        }
         if (trail == null) {
             renderer.setHighlight(emptyList(), 0)
             return
@@ -223,5 +248,8 @@ internal class TrailsState(
     private companion object {
         const val NEARBY_M = 5000.0
         const val ANY_BEARING = -1.0
+
+        // The orange of the watchOS app's shown ways.
+        const val WAY_COLOR = 0xFFFF9800.toInt()
     }
 }

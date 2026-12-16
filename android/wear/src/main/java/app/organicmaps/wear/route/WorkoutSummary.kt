@@ -1,0 +1,103 @@
+package app.organicmaps.wear.route
+
+import app.organicmaps.wear.core.MetricsNative
+
+/**
+ * What a workout did, as WorkoutSummary in the watchOS app: its totals, the samples for its charts and the way. Known
+ * by its start.
+ */
+internal data class WorkoutSummary(
+    /** The finish was reached, not the workout stopped on the way. */
+    val isReached: Boolean,
+    /** Recorded without a route. */
+    val isFree: Boolean,
+    val name: String,
+    val type: RouteType,
+    val startMillis: Long,
+    val endMillis: Long,
+    /** The moving time. */
+    val seconds: Double,
+    val meters: Double,
+    val ascent: Double?,
+    val descent: Double?,
+    val readings: WorkoutSensors.Readings,
+    val samples: List<Sample>,
+    /** The way done. */
+    val track: Track,
+    /** Those marked by hand. */
+    val laps: List<Lap>,
+) {
+    val id: Long get() = startMillis
+    val isShort: Boolean get() = meters < SHORT_METERS
+
+    /** Steps a minute over the whole workout, as the fitness apps' average cadence. */
+    val cadence: Double?
+        get() = readings.steps?.takeIf { it > 0 && seconds > SECONDS_PER_MINUTE }?.let {
+            it / seconds *
+                SECONDS_PER_MINUTE
+        }
+
+    /** Latitude and longitude pairs. */
+    class Track(val latLons: FloatArray) {
+        val isShown: Boolean get() = latLons.size > 2
+
+        override fun equals(other: Any?) = other is Track && latLons.contentEquals(other.latLons)
+
+        override fun hashCode() = latLons.contentHashCode()
+    }
+
+    fun analysis(unitMeters: Double, maxHeartRate: Int): WorkoutAnalysis = WorkoutAnalysis.read(
+        MetricsNative.nativeAnalysis(
+            DoubleArray(samples.size) { samples[it].seconds },
+            DoubleArray(samples.size) { samples[it].meters },
+            DoubleArray(samples.size) { samples[it].altitude ?: Double.NaN },
+            DoubleArray(samples.size) { samples[it].heartRate ?: Double.NaN },
+            unitMeters,
+            maxHeartRate.toDouble(),
+        ),
+    )
+
+    private companion object {
+        // wearable::workout_events::kShortWorkoutMeters.
+        const val SHORT_METERS = 400.0
+        const val SECONDS_PER_MINUTE = 60.0
+    }
+}
+
+/** What the core counts of the samples (wearable::workout_analysis). */
+internal class WorkoutAnalysis(
+    /** In each of the five zones, the easiest first. */
+    val zoneSeconds: List<Double>,
+    val uphillMeters: Double,
+    val downhillMeters: Double,
+    /** Over any half minute, meters per second. */
+    val maxSpeed: Double,
+    val splits: List<Split>,
+) {
+    data class Split(val meters: Double, val seconds: Double, val heartRate: Double?, val isFastest: Boolean)
+
+    companion object {
+        private const val ZONES = 5
+        private const val SPLITS = ZONES + 4
+        private const val SPLIT_SIZE = 3
+
+        /** The layout of MetricsNative_nativeAnalysis in WearMetricsJni.cpp. */
+        fun read(values: DoubleArray): WorkoutAnalysis {
+            var at = ZONES
+            return WorkoutAnalysis(
+                zoneSeconds = values.take(ZONES),
+                uphillMeters = values[at++],
+                downhillMeters = values[at++],
+                maxSpeed = values[at++],
+                splits = splits(values, fastest = values[at].toInt()),
+            )
+        }
+
+        private fun splits(values: DoubleArray, fastest: Int) = List((values.size - SPLITS) / SPLIT_SIZE) { i ->
+            val at = SPLITS + i * SPLIT_SIZE
+            Split(values[at], values[at + 1], values[at + 2].known, i == fastest)
+        }
+
+        private val Double.known: Double? get() = takeUnless { it.isNaN() }
+    }
+}
