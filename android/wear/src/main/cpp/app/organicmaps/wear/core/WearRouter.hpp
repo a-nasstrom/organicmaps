@@ -2,7 +2,9 @@
 
 #include "wearable/guidance.hpp"
 #include "wearable/personal_pace.hpp"
+#include "wearable/route_ahead.hpp"
 #include "wearable/route_builder.hpp"
+#include "wearable/voice_notices.hpp"
 
 #include "routing/position_accumulator.hpp"
 #include "routing/routing_callbacks.hpp"
@@ -37,7 +39,8 @@ routing::VehicleType ToVehicle(RouteType type);
 
 // What MWMWatchRouter does on watchOS: builds a route through the points with wearable::RouteBuilder, the
 // approach to its start from the user, keeps it in a wearable::Guidance with the user's pace for its time and
-// guides along it. Not thread-safe: one thread builds and updates (the app's router thread); Cancel from any.
+// guides along it. One thread builds and updates (the app's router thread); Cancel, GetSeconds and the voice's fixed
+// texts from any.
 class WearRouter
 {
 public:
@@ -59,14 +62,21 @@ public:
   void Cancel() { m_builder.Cancel(); }
   // A new approach from where the user is, the route kept.
   routing::RouterResultCode BuildApproach(m2::PointD const & user);
-  void Clear()
-  {
-    m_guidance.reset();
-    m_positions.Clear();
-  }
+  void Clear();
 
   // The guidance at a position, see NavigationState.read in Kotlin for the layout; empty without a route.
   std::vector<uint8_t> Update(location::GpsInfo const & info);
+
+  // A locale of data/sound-strings.
+  void SetVoiceLocale(std::string const & locale) { m_voice.SetLocale(locale); }
+  std::string GetRecalculatingText() const { return m_voice.GetRecalculatingText(); }
+  std::string GetArrivedText() const { return m_voice.GetArrivedText(); }
+
+  // What lies ahead on the route, see AheadPoint.readAll in Kotlin; `language` names the objects.
+  std::vector<uint8_t> FindAhead(std::vector<wearable::AheadMark> const & marks, std::vector<m2::PointD> const & stops,
+                                 std::string const & language);
+  // At the user's pace between two distances of the route.
+  double GetSeconds(double fromMeters, double toMeters) const;
 
   // The route kept by the last build, see WriteRoute in WearRouterJni.cpp; empty without one.
   std::vector<uint8_t> GetRouteData() const;
@@ -81,8 +91,12 @@ private:
   void KeepRoute(std::shared_ptr<routing::Route> route, RouteType type);
   wearable::PersonalPace::Bands * GetPaceBands(RouteType type);
 
+  DataSource & m_dataSource;
   wearable::RouteBuilder m_builder;
+  // The guidance's pace is read from the main thread while the router's one learns it.
+  mutable std::mutex m_guidanceMutex;
   std::optional<wearable::Guidance> m_guidance;
+  wearable::VoiceNotices m_voice;
   // The last positions while following, for the direction a rebuilt route starts in, as the phone's.
   routing::PositionAccumulator m_positions;
   RouteType m_type = RouteType::Pedestrian;

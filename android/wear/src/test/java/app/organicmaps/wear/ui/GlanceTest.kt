@@ -74,6 +74,7 @@ class GlanceTest {
                 rejoinMeters = 0.0,
                 rejoinCourse = -1.0,
                 nextStreet = street,
+                voiceText = "",
             )
         return GlanceContent(GuidanceStep.NextTurn(state), state)
     }

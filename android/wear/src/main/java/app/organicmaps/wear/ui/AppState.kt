@@ -19,6 +19,7 @@ import app.organicmaps.wear.map.MyPlaces
 import app.organicmaps.wear.map.PlaceInfo
 import app.organicmaps.wear.map.SelectedPlace
 import app.organicmaps.wear.maps.Catalog
+import app.organicmaps.wear.route.AheadPoint
 import app.organicmaps.wear.route.Navigator
 import java.util.Locale
 
@@ -86,7 +87,8 @@ internal class AppState(
     /** Where the ring of a long tap fills, in pixels of the map; null while there is none. */
     var longPressAt by mutableStateOf<Offset?>(null)
 
-    private var savedPlaces by mutableStateOf(myPlaces.places)
+    var savedPlaces by mutableStateOf(myPlaces.places)
+        private set
 
     /** What the selected place is called: its name, its kind, or its coordinates. */
     val selectionTitle: String
@@ -180,6 +182,13 @@ internal class AppState(
         model.show(found.lat, found.lon)
         if (found.isObject) renderer.pickFound(found)
         select(SelectedPlace(found.name.ifEmpty { null }, found.lat, found.lon, found.isObject))
+    }
+
+    /** A place ahead on the route, on the map with its card. */
+    fun show(point: AheadPoint, title: String) {
+        model.pin = null
+        model.show(point.lat, point.lon)
+        select(SelectedPlace(title, point.lat, point.lon))
     }
 
     /** The camera moved: the map in the middle is looked up once it rests a moment (AppModel's 0.4 s). */

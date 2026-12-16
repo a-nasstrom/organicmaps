@@ -116,7 +116,7 @@ private fun Step(step: GuidanceStep) {
                 painterResource(step.icon),
                 contentDescription = null,
                 modifier = Modifier.size(SIGN),
-                tint = color(step.tone),
+                tint = color(step),
             )
             if (turn != null && turn.roundaboutExit > 0) {
                 Text(
@@ -130,7 +130,7 @@ private fun Step(step: GuidanceStep) {
             Text(
                 step.text(LocalContext.current),
                 style = MaterialTheme.typography.titleMedium,
-                color = color(step.tone),
+                color = color(step),
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -191,7 +191,8 @@ internal data class GlanceContent(val step: GuidanceStep?, val state: Navigation
     }
 }
 
-private fun color(tone: GuidanceStep.Tone): Color = when (tone) {
+private fun color(step: GuidanceStep): Color = when (step.tone) {
+    GuidanceStep.Tone.PLACE -> (step as? GuidanceStep.Near)?.let { aheadColor(it.point.kind) } ?: DIM
     GuidanceStep.Tone.TURN, GuidanceStep.Tone.GOOD -> GREEN
     GuidanceStep.Tone.NOTICE -> ORANGE
     GuidanceStep.Tone.WARNING -> RED

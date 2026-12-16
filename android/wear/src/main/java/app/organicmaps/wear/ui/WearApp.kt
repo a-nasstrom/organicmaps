@@ -161,7 +161,13 @@ private fun NavGraphBuilder.routeScreens(state: AppState, navController: NavHost
         )
     }
     composable(Screen.NAVIGATION) {
-        NavigationScreen(state) { navController.popBackStack(Screen.MAP, inclusive = false) }
+        NavigationScreen(state, onAhead = { navController.navigate(Screen.AHEAD) }) {
+            navController.popBackStack(Screen.MAP, inclusive = false)
+        }
+    }
+    composable(Screen.AHEAD) {
+        val toMap: () -> Unit = { navController.popBackStack(Screen.MAP, inclusive = false) }
+        AheadScreen(state, onShow = toMap, onClose = toMap)
     }
     composable(Screen.ROUTE_OPTIONS) { RouteOptionsScreen() }
     composable(Screen.MISSING_MAPS) {
@@ -257,6 +263,7 @@ private object Screen {
     const val MAPS = "maps"
     const val ROUTE = "route"
     const val NAVIGATION = "navigation"
+    const val AHEAD = "ahead"
     const val ROUTE_OPTIONS = "route_options"
     const val MISSING_MAPS = "missing_maps"
     const val SEARCH = "search"

@@ -13,6 +13,7 @@ import app.organicmaps.wear.maps.MapDownloads
 import app.organicmaps.wear.route.NavigationTask
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.TurnTaps
+import app.organicmaps.wear.route.VoiceGuide
 import app.organicmaps.wear.ui.AppState
 import app.organicmaps.wear.ui.MapsState
 import java.io.File
@@ -44,7 +45,8 @@ internal class AppSession private constructor(app: Context, platformGps: Boolean
         renderer =
             MapRenderer(density, Locale.getDefault().language, checkNotNull(app.getDrawable(R.drawable.ic_dropped_pin)))
         model = MapModel(app, renderer, LocationSource.create(app, platformGps))
-        navigator = Navigator(app, renderer, model, TurnTaps(app) { state.settings.turnTaps })
+        val voice = VoiceGuide(app) { state.settings.voice }
+        navigator = Navigator(app, renderer, model, TurnTaps(app) { state.settings.turnTaps }, voice)
         val maps =
             MapsState(
                 context = app,
@@ -66,6 +68,7 @@ internal class AppSession private constructor(app: Context, platformGps: Boolean
                 fingertipPx = FINGERTIP_DP * density,
                 onSettingsChanged = { changed ->
                     MapSettings.save(app, changed)
+                    if (!changed.voice) voice.silence()
                     model.applySettings(changed)
                 },
                 onLocationAnswer = { allow -> if (allow) askLocation?.invoke() },
@@ -73,6 +76,7 @@ internal class AppSession private constructor(app: Context, platformGps: Boolean
         model.onButtonChanged = state::refresh
         model.onCameraMoved = state::cameraMoved
         navigator.onPointsChanged = state::updateMarks
+        navigator.aheadMarks = { state.savedPlaces }
         task = NavigationTask(app, navigator)
         navigator.onActiveChanged = { isActive ->
             if (isActive) {

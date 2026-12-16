@@ -7426,7 +7426,7 @@ zh-Hant = 自訂圖磚來源由您自行提供。請僅使用您有權存取的�
 
 [pref_tts_enable_title]
 comment = Settings «Route» category: «Tts enabled» title
-tags = android-app,apple-maps,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch
 en = Voice Instructions
 af = Steminstruksies
 ar = تعليمات صوتية
@@ -42911,7 +42911,7 @@ zh-Hant = 我的位置
 
 [core_my_places]
 comment = Default bookmark list name
-tags = android-sdk,apple-maps,qt,apple-watch
+tags = android-sdk,android-wear,apple-maps,qt,apple-watch
 en = My Places
 af = My plekke
 ar = أماكني
@@ -48232,7 +48232,7 @@ zh-Hant = 按住一個項目即可更改。
 
 [watch_ahead]
 comment = Apple Watch app: the title of the list of what lies ahead on the route while navigating: water, huts, peaks, the stops, the finish.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Ahead
 af = Voor
 ar = في الطريق
@@ -48296,7 +48296,7 @@ zh-Hant = 前方
 
 [watch_finish]
 comment = Apple Watch app: the finish of the route, in the list of what lies ahead.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Finish
 af = Einde
 ar = النهاية
@@ -48360,7 +48360,7 @@ zh-Hant = 終點
 
 [watch_stop]
 comment = Apple Watch app: an intermediate stop of the route, in the list of what lies ahead.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Stop
 af = Tussenstop
 ar = نقطة توقف
@@ -48488,7 +48488,7 @@ zh-Hant = 取消路線
 
 [watch_voice]
 comment = Apple Watch app: the button under the navigation that mutes or unmutes the spoken turn instructions.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Voice
 af = Stem
 ar = الصوت
@@ -48552,7 +48552,7 @@ zh-Hant = 語音
 
 [watch_voice_repeat]
 comment = Apple Watch app: the button under the navigation that says the last spoken turn instruction again.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Repeat
 af = Herhaal
 ar = تكرار

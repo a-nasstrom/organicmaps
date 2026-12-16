@@ -9,6 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.organicmaps.wear.core.RouterNative
 import app.organicmaps.wear.map.MapModel
+import java.util.Locale
+import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -21,9 +23,10 @@ internal class Guide(
     private val router: RouterThread,
     private val model: MapModel,
     private val taps: TurnTaps,
+    val voice: VoiceGuide,
 ) {
     /** What is told for a few seconds over the next turn. */
-    enum class Passing { ROUTE_START, STOP_REACHED, DAYLIGHT }
+    enum class Passing { ROUTE_START, STOP_REACHED, DAYLIGHT, AHEAD }
 
     /** The guidance at the last position; null until the first one. */
     var state by mutableStateOf<NavigationState?>(null)
@@ -32,6 +35,30 @@ internal class Guide(
         private set
     var passing by mutableStateOf<Passing?>(null)
         private set
+
+    /** What lies ahead on the route, found once it is followed or built again. */
+    var ahead by mutableStateOf(Ahead())
+        private set
+    private var nearPoint: AheadPoint? = null
+
+    /** Meters of the route done; null on the approach and before the first position. */
+    val passedMeters: Double?
+        get() {
+            val now = state?.takeIf { !it.isOnApproach } ?: return null
+            return navigator.route?.let { it.distanceMeters - now.metersLeft }
+        }
+
+    /** The way from the user to a place ahead: at the user's pace, with its climbing. */
+    data class Way(val meters: Double, val seconds: Double, val ascent: Double)
+
+    fun wayTo(point: AheadPoint): Way? {
+        val passed = passedMeters ?: return null
+        val ascent =
+            navigator.route?.elevation?.let {
+                RouterNative.nativeAscent(it.distances, it.altitudes, passed, point.routeMeters)
+            } ?: 0.0
+        return Way(max(point.routeMeters - passed, 0.0), router.seconds(passed, point.routeMeters), ascent)
+    }
 
     /** When the guidance started, milliseconds since 1970. */
     var startMillis = 0L
@@ -43,13 +70,11 @@ internal class Guide(
     /** What to do now: the guidance's state, else the next turn. Null before the first position. */
     fun step(): GuidanceStep? {
         val now = state
-        val told = passing
+        val told = passingStep()
         return when {
             isRerouting -> GuidanceStep.Rerouting
 
-            told == Passing.ROUTE_START -> GuidanceStep.RouteStart
-
-            told == Passing.STOP_REACHED -> GuidanceStep.StopReached
+            told == GuidanceStep.RouteStart || told == GuidanceStep.StopReached -> told
 
             now == null -> null
 
@@ -58,13 +83,20 @@ internal class Guide(
             now.isOffRoute -> GuidanceStep.OffRoute(now.rejoinMeters, now.rejoinCourse)
 
             // Never over a turn that is close.
-            told == Passing.DAYLIGHT && now.metersToTurn > CLOSE_TURN_M ->
-                navigator.daylight?.let { GuidanceStep.Daylight(it) } ?: GuidanceStep.NextTurn(now)
+            told != null && now.metersToTurn > CLOSE_TURN_M -> told
 
             now.onRoute -> GuidanceStep.NextTurn(now)
 
             else -> null
         }
+    }
+
+    private fun passingStep(): GuidanceStep? = when (passing) {
+        Passing.ROUTE_START -> GuidanceStep.RouteStart
+        Passing.STOP_REACHED -> GuidanceStep.StopReached
+        Passing.DAYLIGHT -> navigator.daylight?.let { GuidanceStep.Daylight(it) }
+        Passing.AHEAD -> nearPoint?.let { GuidanceStep.Near(it) }
+        null -> null
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -90,6 +122,8 @@ internal class Guide(
         reset()
         startMillis = System.currentTimeMillis()
         lastMinute = SystemClock.elapsedRealtime()
+        voice.warmUp()
+        findAhead()
         tellDaylight()
         // The first instruction right away, not at the next position.
         model.lastLocation?.let(::update)
@@ -108,6 +142,9 @@ internal class Guide(
         lastRebuildLocation = null
         toldDark = false
         toldSunset = false
+        ahead = Ahead()
+        nearPoint = null
+        voice.reset()
         model.setRouteSnap(null)
     }
 
@@ -136,7 +173,10 @@ internal class Guide(
     private fun didUpdate(newState: NavigationState, location: Location) {
         if (newState.isFinished) {
             taps.arrival()
+            val text = router.arrivedText
             navigator.didArrive()
+            // After the navigation is over, which silences what was being said on the way.
+            voice.say(text)
             return
         }
         if (newState.isStopReached && navigator.passStop()) {
@@ -150,7 +190,11 @@ internal class Guide(
         state = newState
         model.setRouteSnap(newState.snap)
         taps.play(newState.notice, newState.turn)
-        if (!newState.isOnApproach) checkEachMinute(newState)
+        voice.say(newState.voiceText)
+        if (!newState.isOnApproach) {
+            checkEachMinute(newState)
+            tellNearAhead()
+        }
         // Off it for sure (the core's rule: some 10 s and some way off, not drift), as the phone rebuilds.
         if (newState.isOffRoute && !isRerouting && canRebuildNow(location)) rebuild(newState.isOnApproach, location)
         onProgress?.invoke()
@@ -168,6 +212,7 @@ internal class Guide(
     private fun rebuild(onlyApproach: Boolean, location: Location) {
         val finish = navigator.destination ?: return
         isRerouting = true
+        voice.say(router.recalculatingText)
         val number = session
         val start = location.latitude to location.longitude
         val points = listOf(start) + navigator.stops.map { it.lat to it.lon } + (finish.lat to finish.lon)
@@ -191,6 +236,7 @@ internal class Guide(
             }
             rebuildFailures = 0
             navigator.didRebuild(route)
+            if (!onlyApproach) findAhead()
             update(location)
         }
     }
@@ -203,6 +249,32 @@ internal class Guide(
         router.savePaces()
         navigator.checkDaylight(newState.secondsLeft)
         tellDaylight()
+    }
+
+    private fun findAhead() {
+        val marks = navigator.aheadMarks()
+        val stops = navigator.stops
+        val language = Locale.getDefault().language
+        val number = session
+        router.run({ handle ->
+            AheadPoint.readAll(
+                RouterNative.nativeFindAhead(
+                    handle,
+                    DoubleArray(marks.size) { marks[it].lat },
+                    DoubleArray(marks.size) { marks[it].lon },
+                    Array(marks.size) { marks[it].name },
+                    DoubleArray(stops.size) { stops[it].lat },
+                    DoubleArray(stops.size) { stops[it].lon },
+                    language,
+                ),
+            )
+        }) { points -> if (number == session) ahead = Ahead(points.orEmpty()) }
+    }
+
+    private fun tellNearAhead() {
+        nearPoint = ahead.cameNear(passedMeters ?: return) ?: return
+        taps.attention()
+        show(Passing.AHEAD, AHEAD_MS)
     }
 
     private fun tellDaylight() {
@@ -230,6 +302,7 @@ internal class Guide(
         // "Stop reached" and "Route start" stay over the next turn this long, the daylight longer.
         const val PASSING_MS = 4000L
         const val DAYLIGHT_MS = 8000L
+        const val AHEAD_MS = 6000L
         val REBUILD_PAUSES_MS = longArrayOf(10_000, 30_000, 60_000, 120_000)
     }
 }

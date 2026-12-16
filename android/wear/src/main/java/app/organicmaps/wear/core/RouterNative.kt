@@ -58,6 +58,38 @@ internal object RouterNative {
         course: Double,
     ): ByteArray
 
+    /** The language of the spoken instructions, one of data/sound-strings; English without it. */
+    @JvmStatic
+    external fun nativeSetVoiceLocale(router: Long, locale: String)
+
+    /** The spoken "Recalculating the route" and "You have arrived". */
+    @JvmStatic
+    external fun nativeRecalculatingText(router: Long): String
+
+    @JvmStatic
+    external fun nativeArrivedText(router: Long): String
+
+    /** What lies ahead on the kept route, see WearRouter::FindAhead; empty without one. */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeFindAhead(
+        router: Long,
+        markLats: DoubleArray,
+        markLons: DoubleArray,
+        markNames: Array<String>,
+        stopLats: DoubleArray,
+        stopLons: DoubleArray,
+        language: String,
+    ): ByteArray
+
+    /** At the user's pace between two distances of the kept route; from any thread. */
+    @JvmStatic
+    external fun nativeSeconds(router: Long, fromMeters: Double, toMeters: Double): Double
+
+    /** The climbing between two distances of an elevation profile. */
+    @JvmStatic
+    external fun nativeAscent(distances: FloatArray, altitudes: FloatArray, from: Double, to: Double): Double
+
     /** The pace learned (wearable::PersonalPace::ToString). */
     @JvmStatic
     external fun nativePace(router: Long, bicycle: Boolean): String

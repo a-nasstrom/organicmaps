@@ -241,7 +241,11 @@ internal class MapModel(
     fun endDrag() {
         isDragging = false
         publish()
-        // While navigating the map comes back, as the phone's after 20 s; sooner on a watch, glanced at.
+        returnLater()
+    }
+
+    // While navigating the map comes back, as the phone's after 20 s; sooner on a watch, glanced at.
+    private fun returnLater() {
         handler.removeCallbacks(returnToPosition)
         if (isNavigating) handler.postDelayed(returnToPosition, RETURN_DELAY_MS)
     }
@@ -350,6 +354,7 @@ internal class MapModel(
         this.lon = lon
         zoom = max(zoom, MY_POSITION_ZOOM)
         publish()
+        returnLater()
     }
 
     /**

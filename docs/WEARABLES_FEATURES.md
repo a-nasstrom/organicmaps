@@ -754,8 +754,9 @@ watchOS: `MWMWatchAheadPoint`, `MWMWatchRouter.ahead(markLatLons:markNames:stops
 `AheadScreen`, `Screen.ahead`, the page in `NavigationStatsScreen`; the banner in `MapScreen`; strings
 `watch_ahead`, `watch_finish`, `watch_stop`, the kinds by the map's type names (`LocalizableTypes`).
 
-Wear OS: the same core through JNI; the page in the vertical pager with rows of a fixed height, the list a
-`ScalingLazyColumn`.
+Wear OS: `route/Ahead.kt` (`AheadKind`, `AheadPoint`, `Ahead`: what is near, upcoming and most important),
+`WearRouter::FindAhead`, `Guide.ahead`, `wayTo`; the highlights are rows of `NavigationScreen` under "Ahead ›", which
+opens `AheadScreen`; the place near is a `GuidanceStep.Near`, also on the dimmed screen. Tests: `AheadTest.kt`.
 
 Tests: `route_ahead_tests.cpp` (marks beside the route and beyond the corridor, the stops and the finish in
 their order; the climbing between two distances; on the real map a walk over the Kreuzbergl: the map's places
@@ -838,7 +839,9 @@ with voice prompts, ducking others; `WatchVoice` in UserDefaults; logged under t
 `Navigator.voice`; `NavigationControls`; `SettingsScreen`; data/sound-strings bundled; strings `watch_voice`,
 `watch_voice_repeat`, `pref_tts_enable_title`.
 
-Wear OS: the same core through JNI; Android's TextToSpeech with audio focus ducking.
+Wear OS: `route/VoiceGuide.kt` (`TextToSpeech`, warmed up at the start, audio focus that ducks others; English when the
+watch has no voice for the language; logged with the tag `VoiceGuide`), `WearRouter::Update`'s text,
+`RouterThread.arrivedText`, `recalculatingText`; the controls on `NavigationScreen`, the setting.
 
 Tests: `voice_notices_tests.cpp` (the distances said in meters and feet, English texts of each notice and of the
 turn after it, on foot in feet, other languages and an unknown one in English).

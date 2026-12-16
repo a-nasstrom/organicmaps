@@ -9,6 +9,7 @@ import app.organicmaps.wear.R
 import app.organicmaps.wear.core.RouterNative
 import app.organicmaps.wear.map.MapModel
 import app.organicmaps.wear.map.MapRenderer
+import app.organicmaps.wear.map.MyPlaces
 import java.util.UUID
 
 /**
@@ -23,6 +24,7 @@ internal class Navigator(
     private val renderer: MapRenderer,
     private val model: MapModel,
     taps: TurnTaps,
+    voice: VoiceGuide,
 ) {
     enum class Phase { IDLE, BUILDING, PREVIEW, NAVIGATING }
 
@@ -44,7 +46,10 @@ internal class Navigator(
     private val router = RouterThread(context.applicationContext, renderer, prefs)
 
     /** The guidance along the route once it is started. */
-    val guide = Guide(this, router, model, taps)
+    val guide = Guide(this, router, model, taps, voice)
+
+    /** The user's places, told as the route passes them. */
+    var aheadMarks: () -> List<MyPlaces.Place> = { emptyList() }
 
     // Tells the latest build's result from an earlier one's.
     private var buildNumber = 0
@@ -58,6 +63,7 @@ internal class Navigator(
 
     init {
         model.onLocation = guide::update
+        voice.onLocale = router::setVoiceLocale
     }
 
     var phase by mutableStateOf(Phase.IDLE)
