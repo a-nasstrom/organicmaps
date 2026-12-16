@@ -42,7 +42,7 @@ internal fun StartWorkoutScreen(onStart: (RouteType) -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             ) {
-                listOf(RouteType.PEDESTRIAN, RouteType.BICYCLE, RouteType.CAR).forEach { type ->
+                RouteType.RECORDED.forEach { type ->
                     Box(
                         modifier =
                             Modifier
@@ -98,7 +98,8 @@ internal fun WorkoutBar(state: AppState, onOpen: () -> Unit, modifier: Modifier 
     val workout = state.navigator.workout
     // Read for the seconds to pass.
     rememberSecond()
-    BottomLens(onOpen, modifier, below = workout.readings.heartRate?.let { "♥ ${it.roundToInt()}" }) {
+    val heartRate = workout.readings.heartRate?.let { "♥ ${it.roundToInt()}" }
+    BottomLens(onOpen, modifier, below = heartRate, isMain = true) {
         if (workout.isPaused) PausedSign()
         Text(
             if (workout.isPaused) stringResource(R.string.watch_paused) else WorkoutTexts.elapsed(workout.seconds),

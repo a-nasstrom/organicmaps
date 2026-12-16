@@ -163,9 +163,9 @@ private fun PlaceActions(state: AppState, place: SelectedPlace, title: String, o
                 route { navigator.appendDestination(title, place.lat, place.lon) }
             }
         }
-        ActionButton(R.drawable.ic_route_finish, R.string.p2p_to_here, ROUTE_TO_COLOR) {
-            route { navigator.routeTo(title, place.lat, place.lon) }
-        }
+        val routeTo = { route { navigator.routeTo(title, place.lat, place.lon) } }
+        val main = rememberMainAction(R.string.p2p_to_here, routeTo)
+        ActionButton(R.drawable.ic_route_finish, R.string.p2p_to_here, ROUTE_TO_COLOR, main, routeTo)
     }
 }
 
@@ -180,14 +180,27 @@ private fun SaveButton(state: AppState, place: SelectedPlace, title: String) {
 }
 
 @Composable
-private fun ActionButton(icon: Int, description: Int, tint: Color = Color.White, onClick: () -> Unit) {
-    FilledTonalIconButton(onClick = onClick, modifier = Modifier.size(ACTION_BUTTON)) {
-        Icon(
-            painterResource(icon),
-            contentDescription = stringResource(description),
-            tint = tint,
-            modifier = Modifier.size(ACTION_ICON),
-        )
+private fun ActionButton(
+    icon: Int,
+    description: Int,
+    tint: Color = Color.White,
+    main: MainAction? = null,
+    onClick: () -> Unit,
+) {
+    FilledTonalIconButton(
+        onClick = onClick,
+        modifier = Modifier.size(ACTION_BUTTON).then(main?.modifier ?: Modifier),
+    ) {
+        val face =
+            @Composable {
+                Icon(
+                    painterResource(icon),
+                    contentDescription = stringResource(description),
+                    tint = tint,
+                    modifier = Modifier.size(ACTION_ICON),
+                )
+            }
+        if (main == null) face() else main.Hint(face)
     }
 }
 

@@ -33,7 +33,7 @@ import app.organicmaps.wear.route.Navigator
 internal fun WearApp(state: AppState) {
     ScaledToWatch {
         MaterialTheme {
-            Screens(state)
+            CompositionLocalProvider(LocalMainActions provides state.mainActions) { Screens(state) }
             // Over whatever screen was open: raising the wrist shows it again.
             state.ambient?.let { AlwaysOnScreen(state.navigator, it) }
         }

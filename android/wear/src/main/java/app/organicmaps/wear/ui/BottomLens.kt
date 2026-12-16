@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import app.organicmaps.wear.R
 
 /**
  * The bar of the round screen: a lens along its very bottom, so that nothing is left empty under it and the map over it
@@ -36,11 +37,15 @@ internal fun BottomLens(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     below: String? = null,
+    /** The screen's main action is to open it. */
+    isMain: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
+    val main = if (isMain) rememberMainAction(R.string.details, onClick).modifier else Modifier
     Box(
         modifier =
             modifier
+                .then(main)
                 .fillMaxWidth()
                 .fillMaxHeight(HEIGHT_SHARE)
                 .clip(LENS)

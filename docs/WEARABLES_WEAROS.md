@@ -297,7 +297,7 @@ How every step goes:
   starts. [`AlwaysOnScreen`](WEARABLES_FEATURES.md#always-on) is over every screen with the wrist down. The power plan
   knows the navigation, a list over the map and the GPS accuracy of the settings; on a rest with the wrist down the GPS
   looks every 15 s (`RestDetector`: the significant motion sensor, which needs no permission, and the core's
-  `StationaryDetector`). Left: Live Updates of Wear OS 7 (no emulator of it here yet); the rest and the battery on a
+  `StationaryDetector`). Left: Live Updates of Wear OS 7; the rest and the battery on a
   real watch, as the emulators have no motion sensor.
 - W3.6 done: [voice instructions](WEARABLES_FEATURES.md#voice-instructions) and [Ahead](WEARABLES_FEATURES.md#ahead).
   `VoiceGuide` says the core's `VoiceNotices` with the system's speech, warmed up as a navigation begins (it takes
@@ -354,8 +354,17 @@ How every step goes:
   Left: telling that the phone is too old; a workout deleted on the watch stays in Health Connect, as on iOS. Before
   the release: the data types declared in the Play Console. Found on the way: a workout started after standing lost up
   to minutes, as its first position was from before the start and the auto-pause counted from it.
-- W4.4 [Ready to go](WEARABLES_FEATURES.md#ready-to-go), [hands-free shortcuts](WEARABLES_FEATURES.md#hands-free-shortcuts)
-  (the watch's buttons where the system allows).
+- W4.4 done: [hands-free shortcuts](WEARABLES_FEATURES.md#hands-free-shortcuts), and
+  [ready to go](WEARABLES_FEATURES.md#ready-to-go) checked as a whole: its parts came with W1.5 (the edge of the maps),
+  W3.2 (the maps a route needs) and the accesses' notes (no note for rests: the significant motion sensor needs no
+  access). `rememberMainAction` gives the screen's main action to the double pinch of Wear OS 7 (Compose's one-handed
+  gestures, with the system's hint on the button) and to the watch's first extra button (`KEYCODE_STEM_1`, where it has
+  one, the app in front); a list without one is scrolled by the pinch. That button held, or the second one, records the
+  way, and during any workout marks the place. Voice is left out: Wear OS supports apps' voice actions only in China.
+  Wear OS 7.1 has an emulator now (`OM_Wear_7`), where the pinch is sent by
+  `adb shell cmd IWearGestureService gesture DoublePinch`; found there: the hint asked for where no icon holds it ended
+  the app. Its Live Updates can be tried now (left from W3.5). Starting a recording with the app closed comes with the
+  Tile (W6).
 
 **W5. The phone link**
 
@@ -388,14 +397,14 @@ regression checks on the three emulator sizes.
 | W1 | Settings of the map: 3D buildings, large font, transliteration, units, zoom buttons, bookmark names, auto zoom, compass, GPS mode | done: appearance, units, zoom buttons, 3D buildings, compass, large font, transliteration, the version; auto zoom (W3.3), mobile data (W2); bookmark names with W5, GPS mode (W3.5) |
 | W1 | A place by a tap or a long tap, its page, a route there, sharing; [map marks](WEARABLES_FEATURES.md#map-marks) | done: the pin, the long tap's ring, the card, the page, the heart and its marks, the route buttons (W3.2); sharing through the phone with W5 |
 | W2 | Maps downloaded by the watch: catalog, search in 42 languages, WorldCoasts with the first, updates, deletion; terrain blocks; the edge of the maps at every zoom | done: the catalog, search, downloads, deletion, the world maps (W2.1), updates and terrain (W2.2), the edge of the maps (W1.5) |
-| W2 | The maps a route needs, Download All, the route built when they arrive | |
+| W2 | The maps a route needs, Download All, the route built when they arrive |done (W3.2) |
 | W3 | Routes on the watch (walk, ride, drive), routes through stops, roads to avoid; search of places | done: search (W3.1), routes (W3.2) |
 | W3 | [Turn notices](WEARABLES_FEATURES.md#turn-notices), ["Then"](WEARABLES_FEATURES.md#then-turn), taps on the wrist, [route chevrons](WEARABLES_FEATURES.md#route-chevrons) |done (W3.3) |
 | W3 | [Position on the route](WEARABLES_FEATURES.md#position-on-the-route), [wrong way](WEARABLES_FEATURES.md#wrong-way), [off the route](WEARABLES_FEATURES.md#off-the-route), [rerouting](WEARABLES_FEATURES.md#rerouting) |done (W3.4) |
 | W3 | [Arrival, stops and loops](WEARABLES_FEATURES.md#arrival-stops-and-loops), [stops while navigating](WEARABLES_FEATURES.md#stops-while-navigating), [approach to the start](WEARABLES_FEATURES.md#approach-to-the-start) |done (W3.4, the loops W3.7) |
 | W3 | [Tracks and trails](WEARABLES_FEATURES.md#tracks-and-trails), [back to start](WEARABLES_FEATURES.md#back-to-start), [round trip variants](WEARABLES_FEATURES.md#round-trip-variants) |done (W3.7); the phone's tracks with W5 |
 | W3 | Route overview, elevation profiles, [Ahead](WEARABLES_FEATURES.md#ahead), [personal time](WEARABLES_FEATURES.md#personal-time-on-the-route), [finish after sunset](WEARABLES_FEATURES.md#finish-after-sunset) | done: the overview, the profile, the finish after sunset (W3.2); the personal time, learned on the way (W3.4); Ahead (W3.6) |
-| W3 | [Always On](WEARABLES_FEATURES.md#always-on) (Ongoing Activity), [ready to go](WEARABLES_FEATURES.md#ready-to-go), [hands-free shortcuts](WEARABLES_FEATURES.md#hands-free-shortcuts), [voice instructions](WEARABLES_FEATURES.md#voice-instructions) |Always On and the watch face (W3.5), the voice (W3.6) done |
+| W3 | [Always On](WEARABLES_FEATURES.md#always-on) (Ongoing Activity), [ready to go](WEARABLES_FEATURES.md#ready-to-go), [hands-free shortcuts](WEARABLES_FEATURES.md#hands-free-shortcuts), [voice instructions](WEARABLES_FEATURES.md#voice-instructions) |done (W3.5, W3.6, W4.4) |
 | W4 | Workouts: [metric pages](WEARABLES_FEATURES.md#metric-pages), [auto-pause, laps, short workouts](WEARABLES_FEATURES.md#auto-pause-laps-short-workouts), energy, summary with charts and splits, the last 30, without a route |done (W4.1, W4.2); the energy is with that at rest |
 | W4 | [Workout route](WEARABLES_FEATURES.md#workout-route) saved to health data |done (W4.3), in Health Connect on an Android 14 phone |
 | W5 | Phone link: the phone's route and navigation, maps, bookmarks and tracks, a list or GPX sent from the phone | |

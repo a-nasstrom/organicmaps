@@ -99,37 +99,47 @@ internal fun BoxScope.RimButtons(screen: Dp, onClose: () -> Unit, startIcon: Int
     RoundButton(
         R.drawable.ic_close,
         R.string.cancel,
-        Color.Black.copy(alpha = PANEL_ALPHA),
         Modifier.align(Alignment.Center).offset(-x, y),
         onClose,
     )
     if (startIcon != null) {
+        val main = rememberMainAction(R.string.p2p_start, onStart)
         RoundButton(
             startIcon,
             R.string.p2p_start,
-            START_GREEN,
-            Modifier.align(Alignment.Center).offset(x, y),
+            Modifier.align(Alignment.Center).offset(x, y).then(main.modifier),
             onStart,
+            main,
         )
     }
 }
 
 @Composable
-private fun RoundButton(icon: Int, description: Int, color: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun RoundButton(
+    icon: Int,
+    description: Int,
+    modifier: Modifier,
+    onClick: () -> Unit,
+    main: MainAction? = null,
+) {
     Box(
         modifier =
             modifier
                 .size(BUTTON)
-                .background(color, CircleShape)
+                .background(if (main != null) START_GREEN else Color.Black.copy(alpha = PANEL_ALPHA), CircleShape)
                 .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            painterResource(icon),
-            contentDescription = stringResource(description),
-            tint = Color.White,
-            modifier = Modifier.size(ICON),
-        )
+        val face =
+            @Composable {
+                Icon(
+                    painterResource(icon),
+                    contentDescription = stringResource(description),
+                    tint = Color.White,
+                    modifier = Modifier.size(ICON),
+                )
+            }
+        if (main == null) face() else main.Hint(face)
     }
 }
 

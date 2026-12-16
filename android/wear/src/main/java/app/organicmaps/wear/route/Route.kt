@@ -36,6 +36,9 @@ internal enum class RouteType(val icon: Int) {
     val isNavigable: Boolean get() = this != RULER
 
     companion object {
+        /** Without a route. */
+        val RECORDED = listOf(PEDESTRIAN, BICYCLE, CAR)
+
         /** The watchOS picker's order. */
         val PICKER_ORDER = listOf(CAR, PEDESTRIAN, TRANSIT, BICYCLE, RULER)
     }

@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -89,6 +90,32 @@ class MapActivity : ComponentActivity() {
         }
         setContent { WearApp(session.state) }
         if (savedInstanceState == null) showPhoneNavigationIfActive()
+    }
+
+    // The watch's extra buttons, where it has them, while the app is in front (the watchOS app's Double Tap and Action
+    // button): the first does the screen's main action, held it records the way or marks the place, as the second does.
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode != KeyEvent.KEYCODE_STEM_1 && keyCode != KeyEvent.KEYCODE_STEM_2) {
+            return super.onKeyDown(keyCode, event)
+        }
+        event.startTracking()
+        return true
+    }
+
+    override fun onKeyLongPress(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode != KeyEvent.KEYCODE_STEM_1) return super.onKeyLongPress(keyCode, event)
+        session.recordOrMark()
+        return true
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        val isPress = event.isTracking && !event.isCanceled
+        when (keyCode) {
+            KeyEvent.KEYCODE_STEM_1 -> if (isPress) session.state.mainActions.perform()
+            KeyEvent.KEYCODE_STEM_2 -> if (isPress) session.recordOrMark()
+            else -> return super.onKeyUp(keyCode, event)
+        }
+        return true
     }
 
     override fun onResume() {

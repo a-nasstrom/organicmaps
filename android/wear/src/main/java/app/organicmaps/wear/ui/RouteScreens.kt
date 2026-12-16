@@ -129,11 +129,12 @@ private fun ListRows.appendRow(navigator: Navigator, onAppend: () -> Unit) {
 // The main action, green as on the phone.
 private fun ListRows.startButton(navigator: Navigator) {
     row { modifier, transformation ->
+        val main = rememberMainAction(R.string.p2p_start, navigator::start)
         FilledTonalButton(
             onClick = navigator::start,
-            modifier = modifier,
+            modifier = modifier.then(main.modifier),
             transformation = transformation,
-            icon = { Icon(painterResource(navigator.type.icon), contentDescription = null) },
+            icon = { main.Hint { Icon(painterResource(navigator.type.icon), contentDescription = null) } },
             label = { Marquee(stringResource(R.string.p2p_start)) },
             colors =
                 ButtonDefaults.filledTonalButtonColors(
