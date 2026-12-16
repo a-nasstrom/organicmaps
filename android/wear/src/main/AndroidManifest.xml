@@ -16,6 +16,14 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- A workout's heart rate (an access of its own since Wear OS 6), steps and calories, measured with the wrist down
+       too. -->
+  <uses-permission
+    android:name="android.permission.BODY_SENSORS"
+    android:maxSdkVersion="35" />
+  <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+  <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
   <!-- Taps on the wrist before turns. -->
   <uses-permission android:name="android.permission.VIBRATE" />
   <!-- Maps downloaded by the watch: over Wi-Fi asked for while they come, in a foreground service that goes on with
@@ -67,7 +75,7 @@
     <service
       android:name=".route.NavigationService"
       android:exported="false"
-      android:foregroundServiceType="location" />
+      android:foregroundServiceType="location|health" />
 
     <service
       android:name="androidx.work.impl.foreground.SystemForegroundService"

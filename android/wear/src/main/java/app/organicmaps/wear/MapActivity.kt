@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -30,12 +31,20 @@ import com.google.android.gms.wearable.Wearable
  */
 class MapActivity : ComponentActivity() {
     private lateinit var session: AppSession
+    private var hasAnsweredSensors = false
 
     private val locationAccess =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             // Asked by the system: as on watchOS, a refusal is not asked about again by the app's note.
             prefs().edit().putBoolean(KEY_LOCATION_ANSWERED, true).apply()
             session.model.setLocationAccess(hasLocationAccess())
+        }
+
+    private val sensorsAccess =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            prefs().edit().putBoolean(KEY_SENSORS_ANSWERED, true).apply()
+            session.didAllowSensors()
+            askNotifications()
         }
 
     // Granted or not, the navigation goes on; without it the watch face does not lead back to it.
@@ -63,7 +72,12 @@ class MapActivity : ComponentActivity() {
         val isNew = AppSession.current == null
         session = AppSession.get(this, intent.getBooleanExtra(EXTRA_PLATFORM_GPS, false))
         session.askLocation = ::askLocation
-        session.onNavigationStarted = ::askNotifications
+        session.onNavigationStarted = ::workoutStarted
+        session.state.askSensors = ::askSensors
+        session.state.onSensorsAnswer = { allow ->
+            hasAnsweredSensors = true
+            if (allow) sensorsAccess.launch(session.sensors.missingAccess.toTypedArray()) else askNotifications()
+        }
         session.downloads.observe(this)
         lifecycle.addObserver(AmbientLifecycleObserver(this, ambient))
         if (isNew) restoreCamera()
@@ -79,6 +93,7 @@ class MapActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (session.state.lacksSensors && session.sensors.missingAccess.isEmpty()) session.didAllowSensors()
         session.model.setScreen(visible = true, alwaysOn = false)
     }
 
@@ -109,6 +124,29 @@ class MapActivity : ComponentActivity() {
         locationAccess.launch(
             arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
         )
+    }
+
+    // The app's note first, as on watchOS; after "Later" not again until the app starts anew.
+    private fun workoutStarted() {
+        val isAsked = hasAnsweredSensors || prefs().getBoolean(KEY_SENSORS_ANSWERED, false)
+        if (isAsked || !session.navigator.workout.type.isMeasured || session.sensors.missingAccess.isEmpty()) {
+            askNotifications()
+        } else {
+            session.state.isAskingSensors = true
+        }
+    }
+
+    // Refused twice, the system does not ask any more: the access is given in the app's settings.
+    private fun askSensors() {
+        val isRefused = prefs().getBoolean(KEY_SENSORS_ANSWERED, false) &&
+            session.sensors.missingAccess.none(::shouldShowRequestPermissionRationale)
+        if (isRefused) {
+            startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
+            )
+        } else {
+            session.state.isAskingSensors = true
+        }
     }
 
     // Once, as the first navigation starts: then it is seen what for.
@@ -193,6 +231,7 @@ class MapActivity : ComponentActivity() {
         const val KEY_ZOOM = "zoom"
         const val KEY_LOCATION_ANSWERED = "locationAnswered"
         const val KEY_NOTIFICATIONS_ANSWERED = "notificationsAnswered"
+        const val KEY_SENSORS_ANSWERED = "sensorsAnswered"
         const val EXTRA_PLATFORM_GPS = "platformGps"
     }
 }

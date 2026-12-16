@@ -84,6 +84,7 @@
     <!-- Settings «Route» category: «Tts enabled» title -->
     <string name="pref_tts_enable_title">음성 지침</string>
     <string name="pref_map_auto_zoom">자동 줌</string>
+    <string name="placepage_distance">거리</string>
     <string name="search_show_on_map">지도 보기</string>
     <!-- Menu button -->
     <string name="menu">메뉴</string>
@@ -140,6 +141,10 @@
     <string name="operator">연산자: %s</string>
     <string name="downloader_no_downloaded_maps_title">지도를 다운로드하지 않았습니다</string>
     <string name="current_location_unknown_error_title">현재 위치를 알 수 없습니다.</string>
+    <!-- abbreviation for kilometers per hour -->
+    <string name="kilometers_per_hour">km/h</string>
+    <!-- Short label for miles per hour (1 mile = 1609.344 m), placed after a number; e.g. mph or mi/h -->
+    <string name="miles_per_hour">mph</string>
     <!-- Short label for hours (time unit), placed after a number -->
     <string name="hour">h</string>
     <!-- Short label for minutes (time unit), placed after a number -->
@@ -198,6 +203,10 @@
     <string name="zoom_in">확대</string>
     <!-- Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
     <string name="zoom_out">축소</string>
+    <!-- Prompt to start recording a track. -->
+    <string name="start_track_recording">트랙 기록</string>
+    <!-- Prompt for stopping a track recording. -->
+    <string name="stop_track_recording">트랙 기록 중지</string>
     <!-- Main screen title "Map" displayed in the navigation back button's menu. -->
     <string name="map">지도</string>
 
@@ -270,12 +279,22 @@
     <string name="watch_location_access_title">내 위치</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
     <string name="watch_location_access_text">지도 위 내 위치, 그곳에서의 경로와 내비게이션에 사용되며 워치에만 남습니다. 다음에 워치가 묻습니다: 앱을 사용하는 동안 허용하세요.</string>
+    <!-- Apple Watch app: a workout metric: the current pace, minutes per kilometer or mile over the last half minute. -->
+    <string name="watch_pace">페이스</string>
+    <!-- Apple Watch app: a workout metric: the zone 1 to 5 the heart rate is in now. -->
+    <string name="watch_heart_rate_zone">심박수 영역</string>
     <!-- Apple Watch app: a workout metric while navigating: the distance left to the finish. -->
     <string name="watch_distance_left">남은 거리</string>
     <!-- Apple Watch app: a workout metric while navigating: the time left to the finish. -->
     <string name="watch_time_left">남은 시간</string>
     <!-- Apple Watch app: a workout metric while navigating: the time of day of the arrival at the finish. -->
     <string name="watch_arrival">도착</string>
+    <!-- Apple Watch app: a workout metric: the time of day now. -->
+    <string name="watch_time_now">현재 시각</string>
+    <!-- Apple Watch app: the title of the list of metrics to show in a field the user held. -->
+    <string name="watch_show_here">여기에 표시</string>
+    <!-- Apple Watch app: under the workout controls: how to change what a field of the metric pages shows. -->
+    <string name="watch_metrics_hint">항목을 길게 눌러 변경하세요.</string>
     <!-- Apple Watch app: the title of the list of what lies ahead on the route while navigating: water, huts, peaks, the stops, the finish. -->
     <string name="watch_ahead">앞으로</string>
     <!-- Apple Watch app: the finish of the route, in the list of what lies ahead. -->
@@ -312,10 +331,28 @@
     <string name="watch_direction_nw">북서쪽</string>
     <!-- Apple Watch app: a round trip finder's difficulty step before the five grades: any difficulty, the routes chosen by their length alone. -->
     <string name="watch_loop_grade_auto">자동</string>
+    <!-- Apple Watch app: the time since the start of a navigation, as a workout shows it. -->
+    <string name="watch_elapsed_time">시간</string>
+    <!-- Apple Watch app: the current heart rate during a navigation, measured by the watch's workout. -->
+    <string name="watch_heart_rate">심박수</string>
+    <!-- Apple Watch app: the steps taken since the start of a navigation. -->
+    <string name="watch_steps">걸음</string>
+    <!-- Apple Watch app: the average speed since the start of a navigation. -->
+    <string name="watch_average_speed">평균 속도</string>
+    <!-- Apple Watch app: the title of the short note shown before the system asks for Health access. -->
+    <string name="watch_health_access_title">건강 데이터</string>
+    <!-- Wear OS app: the short note before the system asks for the access to the heart rate and the activity: what the data is for. -->
+    <string name="watch_sensors_access_text">운동 요약에 심박수, 걸음 수, 칼로리를 사용합니다.</string>
+    <!-- Wear OS app: the calories burned since the start of a workout, with those of the body at rest. -->
+    <string name="watch_calories">칼로리</string>
     <!-- Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. -->
     <string name="watch_stop_navigation_question">내비게이션을 중지할까요?</string>
     <!-- Apple Watch app settings: ask before a navigation stops, as the Workout app's End Workout Confirmation. -->
     <string name="watch_stop_confirmation">중지 확인</string>
+    <!-- Apple Watch app: the name of a navigation without a destination name in the list of workouts. -->
+    <string name="watch_workout">운동</string>
+    <!-- Apple Watch app: the average time per kilometer or mile of a walk, in a navigation's summary. -->
+    <string name="watch_average_pace">평균 페이스</string>
     <!-- Apple Watch app: the title of the shares of the kinds of ways (roads, streets, tracks, paths) of a planned route. -->
     <string name="watch_road_types">길 종류</string>
     <!-- Apple Watch app: a surface of a planned route: smooth paved (asphalt, concrete, paving stones). -->
@@ -328,6 +365,14 @@
     <string name="watch_surface_unpaved_bad">험한 길</string>
     <!-- Apple Watch app: in the kinds of ways of a planned route, the rest: ferries and the connections to the roads. -->
     <string name="watch_way_other">기타</string>
+    <!-- Apple Watch app settings: the maximum heart rate the heart rate zones count from. -->
+    <string name="watch_max_heart_rate">최대 심박수</string>
+    <!-- Apple Watch app: the title of the speed chart in a navigation's summary. -->
+    <string name="watch_speed">속도</string>
+    <!-- Apple Watch app: the title of the elevation chart of the way done in a navigation's summary. -->
+    <string name="watch_elevation">높이</string>
+    <!-- Apple Watch app: under the buttons that start a workout without a route. -->
+    <string name="watch_start_workout_hint">이동 경로가 기록되며, 시계가 출발지로 다시 안내할 수 있습니다.</string>
     <!-- Apple Watch app: a workout control that leads back to where the workout started, as the Compass app's Backtrack. -->
     <string name="watch_back_to_start">출발지로 돌아가기</string>
     <!-- Apple Watch app: go back to the start along the way recorded since the start. -->

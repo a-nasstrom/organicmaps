@@ -54,6 +54,12 @@ internal class NavigationTask(private val context: Context, private val navigato
     private fun content(): Content {
         val guide = navigator.guide
         val now = guide.state
+        val workout = navigator.workout
+        if (navigator.phase != Navigator.Phase.NAVIGATING && workout.isRunning) {
+            val done = PlaceTexts.interval(context, (workout.seconds / SECONDS_PER_MINUTE).toInt()) + SEPARATOR +
+                PlaceTexts.distance(workout.values.meters)
+            return Content(workout.type.icon, context.getString(R.string.watch_workout), done)
+        }
         val left =
             now?.let {
                 PlaceTexts.interval(context, (it.secondsLeft / SECONDS_PER_MINUTE).roundToInt()) + SEPARATOR +

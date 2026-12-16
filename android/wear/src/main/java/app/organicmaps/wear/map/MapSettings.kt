@@ -40,6 +40,8 @@ internal data class MapSettings(
     val voice: Boolean = true,
     /** How exact the positions are while navigating. */
     val gpsMode: GpsMode = GpsMode.AUTO,
+    /** Beats a minute, for the heart rate's zones; 0 when the user has not told it. */
+    val maxHeartRate: Int = 0,
 ) {
     companion object {
         private const val PREFS = "map"
@@ -70,6 +72,7 @@ internal data class MapSettings(
                 voice = prefs.getBoolean(KEY_VOICE, defaults.voice),
                 gpsMode =
                     GpsMode.entries.firstOrNull { it.name == prefs.getString(KEY_GPS_MODE, null) } ?: defaults.gpsMode,
+                maxHeartRate = prefs.getInt(KEY_MAX_HEART_RATE, defaults.maxHeartRate),
             )
         }
 
@@ -95,6 +98,7 @@ internal data class MapSettings(
                 .putBoolean(KEY_STOP_CONFIRMATION, settings.stopConfirmation)
                 .putBoolean(KEY_VOICE, settings.voice)
                 .putString(KEY_GPS_MODE, settings.gpsMode.name)
+                .putInt(KEY_MAX_HEART_RATE, settings.maxHeartRate)
                 .apply()
         }
 
@@ -120,5 +124,6 @@ internal data class MapSettings(
         private const val KEY_STOP_CONFIRMATION = "stopConfirmation"
         private const val KEY_VOICE = "voice"
         private const val KEY_GPS_MODE = "gpsMode"
+        private const val KEY_MAX_HEART_RATE = "maxHeartRate"
     }
 }

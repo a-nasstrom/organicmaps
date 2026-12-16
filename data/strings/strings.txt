@@ -7966,7 +7966,7 @@ zh-Hans = 自动缩放
 zh-Hant = 自動縮放
 
 [placepage_distance]
-tags = android-app,apple-maps,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch
 en = Distance
 af = Afstand
 ar = المسافة
@@ -20423,7 +20423,7 @@ zh-Hant = 目前位置未知。
 
 [kilometers_per_hour]
 comment = abbreviation for kilometers per hour
-tags = android-app,apple-maps,qt
+tags = android-app,android-wear,apple-maps,qt
 en = km/h
 af = km/h
 ar = كم/ساعة
@@ -20480,7 +20480,7 @@ zh-Hant = 公里每小時
 
 [miles_per_hour]
 comment = Short label for miles per hour (1 mile = 1609.344 m), placed after a number; e.g. mph or mi/h
-tags = android-app,apple-maps,qt
+tags = android-app,android-wear,apple-maps,qt
 en = mph
 af = mph
 ar = ميل/ساعة
@@ -39858,7 +39858,7 @@ zh-Hant = 為避免螢幕關閉時軌跡記錄中斷，請將 Organic Maps 排�
 
 [start_track_recording]
 comment = Prompt to start recording a track.
-tags = android-app,apple-maps,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch
 en = Record Track
 af = Registreer roete
 ar = تسجيل المسار
@@ -39916,7 +39916,7 @@ zh-Hant = 錄製軌跡
 
 [stop_track_recording]
 comment = Prompt for stopping a track recording.
-tags = android-app,apple-maps,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch
 en = Stop Track Recording
 af = Stop roete-opname
 ar = إيقاف تسجيل المسار
@@ -47720,7 +47720,7 @@ zh-Hant = 標記此處
 
 [watch_pace]
 comment = Apple Watch app: a workout metric: the current pace, minutes per kilometer or mile over the last half minute.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Pace
 af = Pas
 ar = الوتيرة
@@ -47784,7 +47784,7 @@ zh-Hant = 配速
 
 [watch_heart_rate_zone]
 comment = Apple Watch app: a workout metric: the zone 1 to 5 the heart rate is in now.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Heart rate zone
 af = Hartklopsone
 ar = منطقة نبض القلب
@@ -48040,7 +48040,7 @@ zh-Hant = 抵達
 
 [watch_time_now]
 comment = Apple Watch app: a workout metric: the time of day now.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Time now
 af = Tyd nou
 ar = الوقت الآن
@@ -48104,7 +48104,7 @@ zh-Hant = 目前時間
 
 [watch_show_here]
 comment = Apple Watch app: the title of the list of metrics to show in a field the user held.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Show here
 af = Wys hier
 ar = اعرض هنا
@@ -48168,7 +48168,7 @@ zh-Hant = 在此顯示
 
 [watch_metrics_hint]
 comment = Apple Watch app: under the workout controls: how to change what a field of the metric pages shows.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Hold a field to change it.
 af = Hou 'n veld vas om dit te verander.
 ar = اضغط مطولًا على حقل لتغييره.
@@ -50280,7 +50280,7 @@ zh-Hant = 已傳送到 Apple Watch
 
 [watch_elapsed_time]
 comment = Apple Watch app: the time since the start of a navigation, as a workout shows it.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Time
 af = Tyd
 ar = الوقت
@@ -50344,7 +50344,7 @@ zh-Hant = 時間
 
 [watch_heart_rate]
 comment = Apple Watch app: the current heart rate during a navigation, measured by the watch's workout.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Heart rate
 af = Hartklop
 ar = معدل نبض القلب
@@ -50408,7 +50408,7 @@ zh-Hant = 心率
 
 [watch_steps]
 comment = Apple Watch app: the steps taken since the start of a navigation.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Steps
 af = Treë
 ar = الخطوات
@@ -50536,7 +50536,7 @@ zh-Hant = 動態能量
 
 [watch_average_speed]
 comment = Apple Watch app: the average speed since the start of a navigation.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Average speed
 af = Gemiddelde spoed
 ar = متوسط السرعة
@@ -50728,7 +50728,7 @@ zh-Hant = 要查看心率、步數和能量：在 iPhone 上打開「健康」�
 
 [watch_health_access_title]
 comment = Apple Watch app: the title of the short note shown before the system asks for Health access.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Health data
 af = Gesondheidsdata
 ar = بيانات الصحة
@@ -50853,6 +50853,134 @@ uk = Пульс, кроки й калорії для підсумків трен
 vi = Nhịp tim, bước chân và calo cho bản tóm tắt bài tập. Tiếp theo Sức khỏe sẽ xin quyền: hãy cho phép để xem.
 zh-Hans = 心率、步数和卡路里用于训练总结。接下来健康将请求访问：允许即可查看。
 zh-Hant = 心率、步數和卡路里用於體能訓練摘要。接下來健康將請求存取：允許即可查看。
+
+[watch_sensors_access_text]
+comment = Wear OS app: the short note before the system asks for the access to the heart rate and the activity: what the data is for.
+tags = android-wear
+en = Heart rate, steps and calories for your workout summaries.
+af = Hartklop, treë en kalorieë vir jou oefeningopsommings.
+ar = معدل ضربات القلب والخطوات والسعرات لملخصات التمرين.
+ast = Pulsu, pasos y calories pa los resúmenes d'entrenamientu.
+az = Məşq xülasələri üçün nəbz, addımlar və kalorilər.
+be = Пульс, крокі і калорыі для вынікаў трэніровак.
+bg = Пулс, стъпки и калории за обобщенията на тренировките.
+bn = ওয়ার্কআউট সারাংশের জন্য হৃদস্পন্দন, পদক্ষেপ ও ক্যালরি।
+ca = Pols, passos i calories per als resums d'entrenament.
+cs = Tep, kroky a kalorie pro souhrny tréninků.
+cy = Curiad y galon, camau a chalorïau ar gyfer crynodebau ymarfer.
+da = Puls, skridt og kalorier til dine træningsoversigter.
+de = Puls, Schritte und Kalorien für die Trainingsübersichten.
+el = Καρδιακοί παλμοί, βήματα και θερμίδες για τις συνόψεις προπόνησης.
+es = Pulso, pasos y calorías para los resúmenes de entrenamiento.
+es-MX = Pulso, pasos y calorías para los resúmenes de entrenamiento.
+et = Pulss, sammud ja kalorid treeningu kokkuvõteteks.
+eu = Pultsua, urratsak eta kaloriak entrenamenduen laburpenetarako.
+fa = ضربان قلب، گام‌ها و کالری برای خلاصه‌های تمرین.
+fi = Syke, askeleet ja kalorit harjoitusten yhteenvetoihin.
+fr = Fréquence cardiaque, pas et calories pour les résumés d'entraînement.
+gl = Pulso, pasos e calorías para os resumos de adestramento.
+he = דופק, צעדים וקלוריות לסיכומי האימונים.
+hi = वर्कआउट सारांश के लिए हृदय गति, कदम और कैलोरी।
+hr = Puls, koraci i kalorije za sažetke treninga.
+hu = Pulzus, lépések és kalóriák az edzésösszesítőkhöz.
+hy = Զարկերակ, քայլեր և կալորիաներ մարզումների ամփոփման համար։
+id = Detak jantung, langkah, dan kalori untuk ringkasan latihan.
+is = Púls, skref og hitaeiningar fyrir æfingayfirlit.
+it = Battito, passi e calorie per i riepiloghi degli allenamenti.
+ja = ワークアウトのまとめに心拍数・歩数・カロリーを使います。
+ko = 운동 요약에 심박수, 걸음 수, 칼로리를 사용합니다.
+lo = ອັດຕາການເຕັ້ນຫົວໃຈ, ກ້າວ ແລະ ແຄລໍຣີ ສຳລັບສະຫຼຸບການອອກກຳລັງກາຍ.
+lt = Pulsas, žingsniai ir kalorijos treniruočių suvestinėms.
+lv = Pulss, soļi un kalorijas treniņu kopsavilkumiem.
+ml = വർക്കൗട്ട് സംഗ്രഹത്തിനായി ഹൃദയമിടിപ്പ്, ചുവടുകൾ, കലോറി.
+mr = वर्कआउट सारांशासाठी हृदयगती, पावले आणि कॅलरी.
+mt = Il-polz, il-passi u l-kaloriji għas-sommarji tat-taħriġ.
+nb = Puls, skritt og kalorier for treningsoversiktene.
+nl = Hartslag, stappen en calorieën voor je trainingsoverzichten.
+oc = Pols, passes e calorias pels resums d'entrainament.
+pa = ਵਰਕਆਊਟ ਸਾਰਾਂਸ਼ ਲਈ ਦਿਲ ਦੀ ਧੜਕਣ, ਕਦਮ ਅਤੇ ਕੈਲੋਰੀ।
+pl = Tętno, kroki i kalorie do podsumowań treningów.
+pt = Ritmo cardíaco, passos e calorias para os resumos de treino.
+pt-BR = Batimentos, passos e calorias para os resumos de treino.
+ro = Puls, pași și calorii pentru rezumatele antrenamentelor.
+ru = Пульс, шаги и калории для итогов тренировок.
+sk = Tep, kroky a kalórie pre súhrny tréningov.
+sl = Utrip, koraki in kalorije za povzetke vadb.
+sq = Rrahjet e zemrës, hapat dhe kaloritë për përmbledhjet e stërvitjes.
+sr = Пулс, кораци и калорије за прегледе тренинга.
+sv = Puls, steg och kalorier till dina träningsöversikter.
+sw = Mapigo ya moyo, hatua na kalori kwa muhtasari wa mazoezi.
+te = వర్కౌట్ సారాంశాల కోసం గుండె వేగం, అడుగులు, కేలరీలు.
+th = อัตราการเต้นหัวใจ ก้าว และแคลอรีสำหรับสรุปการออกกำลังกาย
+tr = Antrenman özetleri için nabız, adım ve kalori.
+uk = Пульс, кроки й калорії для підсумків тренувань.
+vi = Nhịp tim, bước chân và calo cho bản tóm tắt bài tập.
+zh-Hans = 心率、步数和卡路里用于训练总结。
+zh-Hant = 心率、步數和卡路里用於體能訓練摘要。
+
+[watch_calories]
+comment = Wear OS app: the calories burned since the start of a workout, with those of the body at rest.
+tags = android-wear
+en = Calories
+af = Kalorieë
+ar = السعرات الحرارية
+ast = Calories
+az = Kalori
+be = Калорыі
+bg = Калории
+bn = ক্যালরি
+ca = Calories
+cs = Kalorie
+cy = Calorïau
+da = Kalorier
+de = Kalorien
+el = Θερμίδες
+es = Calorías
+es-MX = Calorías
+et = Kalorid
+eu = Kaloriak
+fa = کالری
+fi = Kalorit
+fr = Calories
+gl = Calorías
+he = קלוריות
+hi = कैलोरी
+hr = Kalorije
+hu = Kalória
+hy = Կալորիաներ
+id = Kalori
+is = Hitaeiningar
+it = Calorie
+ja = カロリー
+ko = 칼로리
+lo = ແຄລໍຣີ
+lt = Kalorijos
+lv = Kalorijas
+ml = കലോറി
+mr = कॅलरी
+mt = Kaloriji
+nb = Kalorier
+nl = Calorieën
+oc = Calorias
+pa = ਕੈਲੋਰੀ
+pl = Kalorie
+pt = Calorias
+pt-BR = Calorias
+ro = Calorii
+ru = Калории
+sk = Kalórie
+sl = Kalorije
+sq = Kalori
+sr = Калорије
+sv = Kalorier
+sw = Kalori
+te = కేలరీలు
+th = แคลอรี
+tr = Kalori
+uk = Калорії
+vi = Calo
+zh-Hans = 卡路里
+zh-Hant = 卡路里
 
 [watch_stop_navigation_question]
 comment = Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends.
@@ -51114,7 +51242,7 @@ zh-Hant = 體能訓練
 
 [watch_workout]
 comment = Apple Watch app: the name of a navigation without a destination name in the list of workouts.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Workout
 af = Oefensessie
 ar = تمرين
@@ -51178,7 +51306,7 @@ zh-Hant = 體能訓練
 
 [watch_average_pace]
 comment = Apple Watch app: the average time per kilometer or mile of a walk, in a navigation's summary.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Average pace
 af = Gemiddelde tempo
 ar = متوسط الوتيرة
@@ -51690,7 +51818,7 @@ zh-Hant = 心率區間
 
 [watch_max_heart_rate]
 comment = Apple Watch app settings: the maximum heart rate the heart rate zones count from.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Max heart rate
 af = Maksimum hartklop
 ar = أقصى معدل لضربات القلب
@@ -52330,7 +52458,7 @@ zh-Hant = 最大攝氧量
 
 [watch_speed]
 comment = Apple Watch app: the title of the speed chart in a navigation's summary.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Speed
 af = Spoed
 ar = السرعة
@@ -52394,7 +52522,7 @@ zh-Hant = 速度
 
 [watch_elevation]
 comment = Apple Watch app: the title of the elevation chart of the way done in a navigation's summary.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Elevation
 af = Hoogte
 ar = الارتفاع
@@ -52714,7 +52842,7 @@ zh-Hant = 開始體能訓練
 
 [watch_start_workout_hint]
 comment = Apple Watch app: under the buttons that start a workout without a route.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = The way is recorded, and the watch can lead you back to the start.
 af = Die pad word opgeneem en die horlosie kan jou terug na die begin lei.
 ar = يُسجَّل الطريق، ويمكن للساعة أن ترشدك إلى نقطة البداية.

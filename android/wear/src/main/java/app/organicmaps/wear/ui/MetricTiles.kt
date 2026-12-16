@@ -1,0 +1,230 @@
+package app.organicmaps.wear.ui
+
+import android.content.Context
+import android.text.format.DateFormat
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.wear.compose.material3.MaterialTheme
+import app.organicmaps.wear.R
+import app.organicmaps.wear.core.MetricsNative
+import app.organicmaps.wear.core.RouterNative
+import app.organicmaps.wear.route.Metric
+import app.organicmaps.wear.route.WorkoutKind
+import java.text.NumberFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+
+/** What the workout is now: a hike with the outdoors map or along a trail. */
+internal val AppState.workoutKind: WorkoutKind
+    get() = navigator.workout.kind(navigator.isFollowingTrack, settings.outdoors)
+
+/** The time now, told anew each second while it is on the screen. */
+@Composable
+internal fun rememberSecond(): Long {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(SECOND_MS)
+            now = System.currentTimeMillis()
+        }
+    }
+    return now
+}
+
+/**
+ * The fields of the workout, two in a row and one with the large font, as MetricTiles in the watchOS app: each its
+ * title in its color over a large value. Holding one changes it.
+ */
+@Composable
+internal fun MetricTiles(state: AppState, fields: List<Metric>, onHold: (Metric) -> Unit) {
+    val now = rememberSecond()
+    val context = LocalContext.current
+    val columns = if (state.settings.largeFont) 1 else 2
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        fields.chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                row.forEach { metric ->
+                    Tile(metric, metricValue(context, state, metric, now), columns == 1, Modifier.weight(1f)) {
+                        onHold(metric)
+                    }
+                }
+                // A last one alone keeps its width.
+                if (row.size < columns) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Tile(metric: Metric, value: String, isLarge: Boolean, modifier: Modifier, onHold: () -> Unit) {
+    Column(
+        modifier =
+            modifier
+                .clip(RoundedCornerShape(TILE_CORNER))
+                .background(Color.White.copy(alpha = TILE_ALPHA))
+                .combinedClickable(onLongClick = onHold, onClick = {})
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+    ) {
+        val typography = MaterialTheme.typography
+        Marquee(
+            stringResource(metric.title),
+            style = if (isLarge) typography.bodySmall else typography.bodyExtraSmall,
+            color = metric.tone.color,
+        )
+        Marquee(value, style = if (isLarge) typography.titleLarge else typography.labelMedium, color = Color.White)
+    }
+}
+
+/** A field's value as it is shown; a dash when it is not known. */
+internal fun metricValue(context: Context, state: AppState, metric: Metric, now: Long): String {
+    val workout = state.navigator.workout
+    val values = workout.values
+    return when (metric) {
+        Metric.ELAPSED_TIME -> WorkoutTexts.elapsed(workout.seconds)
+        Metric.DISTANCE -> PlaceTexts.distance(values.meters)
+        Metric.ASCENT -> values.ascent?.let(PlaceTexts::altitudeValue)
+        Metric.ALTITUDE -> values.altitude?.let(PlaceTexts::altitudeValue)
+        Metric.CLOCK_TIME -> DateFormat.getTimeFormat(context).format(Date(now))
+        Metric.TIME_TO_SUNSET -> sunsetIn(context, state, now)
+        in MEASURED -> measured(state, metric)
+        in REMAINING -> remaining(context, state, metric, now)
+        else -> speed(context, state, metric)
+    } ?: WorkoutTexts.NOTHING
+}
+
+private fun speed(context: Context, state: AppState, metric: Metric): String? {
+    val workout = state.navigator.workout
+    val imperial = state.settings.imperialUnits
+    val isCurrent = metric == Metric.CURRENT_PACE || metric == Metric.CURRENT_SPEED
+    val seconds = workout.seconds
+    val speed = (if (isCurrent) workout.values.speed else workout.values.meters / max(seconds, 1.0)) ?: return null
+    return when (metric) {
+        Metric.CURRENT_PACE, Metric.AVERAGE_PACE -> WorkoutTexts.pace(context, speed, imperial)
+        else -> WorkoutTexts.speed(context, speed, imperial)
+    }
+}
+
+private fun measured(state: AppState, metric: Metric): String? {
+    val readings = state.navigator.workout.readings
+    val value: Number? =
+        when (metric) {
+            Metric.HEART_RATE -> readings.heartRate?.roundToInt()
+
+            Metric.HEART_RATE_ZONE -> {
+                val maximum = state.settings.maxHeartRate
+                val zone =
+                    readings.heartRate?.takeIf { maximum > 0 }?.let { MetricsNative.nativeZone(it, maximum.toDouble()) }
+                return zone?.takeIf { it > 0 }?.let { "Z$it" }
+            }
+
+            Metric.ENERGY -> readings.kcal?.roundToInt()
+
+            else -> readings.steps
+        }
+    return value?.let { NumberFormat.getIntegerInstance().format(it) }
+}
+
+private fun remaining(context: Context, state: AppState, metric: Metric, now: Long): String? {
+    val left = state.navigator.guide.state ?: return null
+    return when (metric) {
+        Metric.REMAINING_DISTANCE -> PlaceTexts.distance(left.metersLeft)
+
+        Metric.REMAINING_TIME ->
+            PlaceTexts.interval(context, (left.secondsLeft / WorkoutTexts.SECONDS_PER_MINUTE).roundToInt())
+
+        else -> DateFormat.getTimeFormat(context).format(Date(now + (left.secondsLeft * MS_PER_S).toLong()))
+    }
+}
+
+// The time to the sunset where the user is; nothing when the sun is down or does not set.
+private fun sunsetIn(context: Context, state: AppState, millis: Long): String? {
+    val (lat, lon) = state.model.myPosition() ?: return null
+    val now = millis / MS_PER_S.toLong()
+    val sunset = RouterNative.nativeArrivalLight(lat, lon, now, now)[1]
+    if (sunset <= now) return null
+    return PlaceTexts.interval(context, ((sunset - now) / WorkoutTexts.SECONDS_PER_MINUTE).roundToInt())
+}
+
+/** The texts of a workout, as the watchOS app writes them. */
+internal object WorkoutTexts {
+    const val NOTHING = "–"
+    const val SECONDS_PER_MINUTE = 60.0
+    private const val MINUTE = 60
+    private const val HOUR = 3600
+    private const val METERS_PER_KM = 1000.0
+    private const val METERS_PER_MILE = 1609.344
+
+    // Slower is standing.
+    private const val MAX_PACE_SECONDS = 100 * MINUTE
+
+    /** "5:07", "1:05:07". */
+    fun elapsed(seconds: Double): String {
+        val total = seconds.toInt()
+        val rest = String.format(Locale.US, "%02d", total % MINUTE)
+        if (total < HOUR) return "${total / MINUTE}:$rest"
+        return "${total / HOUR}:${String.format(Locale.US, "%02d", total % HOUR / MINUTE)}:$rest"
+    }
+
+    /** The minutes and seconds of a kilometer or a mile at a speed in meters per second: "12:05 /km". */
+    fun pace(context: Context, speed: Double, imperial: Boolean): String? {
+        val seconds = paceSeconds(speed, imperial) ?: return null
+        return elapsed(seconds.toDouble()) + " /" + context.getString(if (imperial) R.string.mi else R.string.km)
+    }
+
+    fun paceSeconds(speed: Double, imperial: Boolean): Int? {
+        if (speed <= 0) return null
+        val seconds = (if (imperial) METERS_PER_MILE else METERS_PER_KM) / speed
+        return if (seconds < MAX_PACE_SECONDS) seconds.roundToInt() else null
+    }
+
+    fun speed(context: Context, speed: Double, imperial: Boolean): String {
+        val value = speed * HOUR / if (imperial) METERS_PER_MILE else METERS_PER_KM
+        val unit = context.getString(if (imperial) R.string.miles_per_hour else R.string.kilometers_per_hour)
+        return String.format(Locale.getDefault(), "%.1f ", value) + unit
+    }
+}
+
+/** As the watchOS app colors the fields. */
+internal val Metric.Tone.color: Color
+    get() =
+        when (this) {
+            Metric.Tone.WAY -> Color.White.copy(alpha = 0.7f)
+            Metric.Tone.TIME -> Color(0xFFFFD60A)
+            Metric.Tone.DISTANCE -> Color(0xFF30D158)
+            Metric.Tone.SPEED -> Color(0xFF64D2FF)
+            Metric.Tone.HEART -> Color(0xFFFF453A)
+            Metric.Tone.HEIGHT -> Color(0xFFFF9F0A)
+            Metric.Tone.ENERGY -> Color(0xFFFF6482)
+        }
+
+private val MEASURED = setOf(Metric.HEART_RATE, Metric.HEART_RATE_ZONE, Metric.ENERGY, Metric.STEPS)
+private val REMAINING = setOf(Metric.REMAINING_DISTANCE, Metric.REMAINING_TIME, Metric.ARRIVAL)
+private const val SECOND_MS = 1000L
+private const val MS_PER_S = 1000.0
+private const val TILE_ALPHA = 0.12f
+private val TILE_CORNER = 16.dp

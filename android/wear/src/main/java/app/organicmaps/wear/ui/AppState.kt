@@ -20,6 +20,7 @@ import app.organicmaps.wear.map.PlaceInfo
 import app.organicmaps.wear.map.SelectedPlace
 import app.organicmaps.wear.maps.Catalog
 import app.organicmaps.wear.route.AheadPoint
+import app.organicmaps.wear.route.MetricPages
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.Trail
 import java.util.Locale
@@ -33,6 +34,7 @@ internal class AppState(
     val navigator: Navigator,
     val trails: TrailsState,
     private val myPlaces: MyPlaces,
+    val pages: MetricPages,
     initialSettings: MapSettings,
     val version: String,
     /** A fingertip around a tap, in pixels. */
@@ -48,6 +50,16 @@ internal class AppState(
 
     /** The app's note before the system asks for the location. */
     var isAskingLocation by mutableStateOf(false)
+
+    /** The app's note before the system asks for the sensors. */
+    var isAskingSensors by mutableStateOf(false)
+    var onSensorsAnswer: ((Boolean) -> Unit)? = null
+
+    /** The heart rate, the steps or the calories are not measured for want of access: asked for again. */
+    var askSensors: (() -> Unit)? = null
+
+    /** Something of the workout is not measured for want of access; told by the session. */
+    var lacksSensors by mutableStateOf(false)
 
     var north by mutableFloatStateOf(0f)
         private set
@@ -111,6 +123,11 @@ internal class AppState(
     fun answerLocation(allow: Boolean) {
         isAskingLocation = false
         onLocationAnswer(allow)
+    }
+
+    fun answerSensors(allow: Boolean) {
+        isAskingSensors = false
+        onSensorsAnswer?.invoke(allow)
     }
 
     /** The model's position button and map changed. */

@@ -10,10 +10,13 @@ import app.organicmaps.wear.map.MapRenderer
 import app.organicmaps.wear.map.MapSettings
 import app.organicmaps.wear.map.MyPlaces
 import app.organicmaps.wear.maps.MapDownloads
+import app.organicmaps.wear.route.MetricPages
 import app.organicmaps.wear.route.NavigationTask
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.TurnTaps
 import app.organicmaps.wear.route.VoiceGuide
+import app.organicmaps.wear.route.Workout
+import app.organicmaps.wear.route.WorkoutSensors
 import app.organicmaps.wear.ui.AppState
 import app.organicmaps.wear.ui.MapsState
 import app.organicmaps.wear.ui.TrailsState
@@ -30,13 +33,14 @@ internal class AppSession private constructor(app: Context, platformGps: Boolean
     val model: MapModel
     val navigator: Navigator
     val downloads = MapDownloads(app)
+    val sensors = WorkoutSensors(app)
     val task: NavigationTask
     val state: AppState
 
     /** The screen in front asks the system for the location. */
     var askLocation: (() -> Unit)? = null
 
-    /** A navigation began: the screen asks for the notification that leads back to it. */
+    /** A navigation or a workout began: the screen asks for the sensors and the notification that leads back to it. */
     var onNavigationStarted: (() -> Unit)? = null
 
     init {
@@ -47,7 +51,8 @@ internal class AppSession private constructor(app: Context, platformGps: Boolean
             MapRenderer(density, Locale.getDefault().language, checkNotNull(app.getDrawable(R.drawable.ic_dropped_pin)))
         model = MapModel(app, renderer, LocationSource.create(app, platformGps))
         val voice = VoiceGuide(app) { state.settings.voice }
-        navigator = Navigator(app, renderer, model, TurnTaps(app) { state.settings.turnTaps }, voice)
+        navigator =
+            Navigator(app, renderer, model, TurnTaps(app) { state.settings.turnTaps }, voice, Workout(sensors))
         val maps =
             MapsState(
                 context = app,
@@ -64,6 +69,7 @@ internal class AppSession private constructor(app: Context, platformGps: Boolean
                 navigator = navigator,
                 trails = TrailsState(navigator, navigator.router, model, renderer),
                 myPlaces = MyPlaces(File(app.filesDir, BOOKMARKS_DIR)),
+                pages = MetricPages(app),
                 initialSettings = settings,
                 version = app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty(),
                 // MapModel.tap on watchOS: a fingertip of 22 points around the point, as lines are thin on a watch.
@@ -84,6 +90,8 @@ internal class AppSession private constructor(app: Context, platformGps: Boolean
         navigator.aheadMarks = { state.savedPlaces }
         task = NavigationTask(app, navigator)
         navigator.onActiveChanged = { isActive ->
+            model.setTracking(isActive)
+            checkSensors()
             if (isActive) {
                 task.start()
                 onNavigationStarted?.invoke()
@@ -109,6 +117,20 @@ internal class AppSession private constructor(app: Context, platformGps: Boolean
         maps.refresh()
     }
 
+    /** Also as the app comes to the front: the access may be given in the settings. */
+    fun checkSensors() {
+        state.lacksSensors = navigator.workout.type.isMeasured && sensors.missingAccess.isNotEmpty()
+    }
+
+    /** The access to the sensors was given while a workout runs: it is measured from now on. */
+    fun didAllowSensors() {
+        checkSensors()
+        if (!navigator.isActive) return
+        // The service tells the system that it measures too.
+        task.start()
+        navigator.workout.startSensors()
+    }
+
     private fun release() {
         // The router reads the map's data: it goes first.
         navigator.release()
@@ -131,6 +153,8 @@ internal class AppSession private constructor(app: Context, platformGps: Boolean
             val session = current ?: return
             session.askLocation = null
             session.onNavigationStarted = null
+            session.state.askSensors = null
+            session.state.onSensorsAnswer = null
             if (session.navigator.isActive) return
             current = null
             session.release()

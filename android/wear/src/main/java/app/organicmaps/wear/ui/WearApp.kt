@@ -24,6 +24,7 @@ import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import app.organicmaps.wear.R
 import app.organicmaps.wear.map.Appearance
+import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.Navigator
 
 /** The app's screens: the map first, the place, its menu, the layers, the settings and the maps, as on watchOS. */
@@ -60,6 +61,15 @@ private fun Screens(state: AppState) {
                 title = stringResource(R.string.watch_location_access_title),
                 text = stringResource(R.string.watch_location_access_text),
                 onAnswer = state::answerLocation,
+            )
+            return@AppScaffold
+        }
+        if (state.isAskingSensors) {
+            AccessNoteScreen(
+                title = stringResource(R.string.watch_health_access_title),
+                text = stringResource(R.string.watch_sensors_access_text),
+                icon = R.drawable.ic_heart_filled,
+                onAnswer = state::answerSensors,
             )
             return@AppScaffold
         }
@@ -105,8 +115,9 @@ private fun NavGraphBuilder.mapScreens(state: AppState, navController: NavHostCo
                 place = { navController.navigate(Screen.PLACE) },
                 maps = { navController.navigate(Screen.MAPS) },
                 route = {
-                    val isNavigating = state.navigator.phase == Navigator.Phase.NAVIGATING
-                    navController.navigate(if (isNavigating) Screen.NAVIGATION else Screen.ROUTE)
+                    val phase = state.navigator.phase
+                    val hasPlan = phase == Navigator.Phase.BUILDING || phase == Navigator.Phase.PREVIEW
+                    navController.navigate(if (hasPlan) Screen.ROUTE else Screen.NAVIGATION)
                 },
                 trail = {
                     state.openTrail = state.trails.preview?.trail
@@ -123,6 +134,9 @@ private fun NavGraphBuilder.mapScreens(state: AppState, navController: NavHostCo
             onLayers = { navController.navigate(Screen.LAYERS) },
             onSearch = { navController.navigate(Screen.SEARCH) },
             onTrails = { navController.navigate(Screen.TRAILS) },
+            // One at a time.
+            onWorkout =
+                { navController.navigate(Screen.START_WORKOUT) }.takeUnless { state.navigator.workout.isRunning },
             onSettings = { navController.navigate(Screen.SETTINGS) },
         )
     }
@@ -188,9 +202,21 @@ private fun NavGraphBuilder.routeScreens(state: AppState, navController: NavHost
         )
     }
     composable(Screen.NAVIGATION) {
-        NavigationScreen(state, onAhead = { navController.navigate(Screen.AHEAD) }) {
+        NavigationScreen(
+            state,
+            onAhead = { navController.navigate(Screen.AHEAD) },
+            onField = { navController.navigate(Screen.field(it.ordinal)) },
+        ) { navController.popBackStack(Screen.MAP, inclusive = false) }
+    }
+    composable(Screen.START_WORKOUT) {
+        StartWorkoutScreen { type ->
+            state.navigator.startWorkout(type)
             navController.popBackStack(Screen.MAP, inclusive = false)
         }
+    }
+    composable(Screen.FIELD, arguments = listOf(navArgument(Screen.ID) { type = NavType.IntType })) { entry ->
+        val metric = Metric.entries[entry.arguments?.getInt(Screen.ID) ?: 0]
+        MetricChoicesScreen(state, metric) { navController.popBackStack() }
     }
     composable(Screen.AHEAD) {
         val toMap: () -> Unit = { navController.popBackStack(Screen.MAP, inclusive = false) }
@@ -238,12 +264,14 @@ private fun NavGraphBuilder.settingsScreens(state: AppState, navController: NavH
                 maps = { navController.navigate(Screen.MAPS) },
                 routeOptions = { navController.navigate(Screen.ROUTE_OPTIONS) },
                 gpsMode = { navController.navigate(Screen.GPS_MODE) },
+                maxHeartRate = { navController.navigate(Screen.MAX_HEART_RATE) },
                 appearance = { navController.navigate(Screen.APPEARANCE) },
                 units = { navController.navigate(Screen.UNITS) },
             ),
         )
     }
     composable(Screen.GPS_MODE) { GpsModeScreen(state) { navController.popBackStack() } }
+    composable(Screen.MAX_HEART_RATE) { MaxHeartRateScreen(state) { navController.popBackStack() } }
     composable(Screen.APPEARANCE) { AppearanceScreen(state) { navController.popBackStack() } }
     composable(Screen.UNITS) { UnitsScreen(state) { navController.popBackStack() } }
 }
@@ -291,6 +319,7 @@ private object Screen {
     const val ROUTE = "route"
     const val NAVIGATION = "navigation"
     const val AHEAD = "ahead"
+    const val START_WORKOUT = "start_workout"
     const val TRAILS = "trails"
     const val TRAIL = "trail"
     const val LOOP = "loop"
@@ -303,15 +332,20 @@ private object Screen {
     const val ID = "id"
     const val ROOT = "-"
     const val DOWNLOAD = "download/{$ID}"
+    const val FIELD = "field/{$ID}"
     const val MENU = "menu"
     const val LAYERS = "layers"
     const val SETTINGS = "settings"
     const val APPEARANCE = "appearance"
     const val GPS_MODE = "gps_mode"
+    const val MAX_HEART_RATE = "max_heart_rate"
     const val UNITS = "units"
 
     /** What is found for a query; a category's is its name with a space. */
     fun searchResults(query: String, isCategory: Boolean) = "search/${Uri.encode(query)}/$isCategory"
+
+    /** What a field of the workout, a Metric's ordinal, shows instead. */
+    fun field(metric: Int) = "field/$metric"
 
     /** The download screen of a group of the catalog, of the root for null. */
     fun download(id: String?) = "download/" + Uri.encode(id ?: ROOT)

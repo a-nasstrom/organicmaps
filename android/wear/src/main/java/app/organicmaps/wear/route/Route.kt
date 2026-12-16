@@ -29,6 +29,9 @@ internal enum class RouteType(val icon: Int) {
                 else -> 60.0
             }
 
+    /** The heart rate, the steps and the calories are measured on it: driving is no exercise. */
+    val isMeasured: Boolean get() = this != CAR && this != RULER
+
     /** Guidance follows it; the ruler only measures. */
     val isNavigable: Boolean get() = this != RULER
 
@@ -76,6 +79,15 @@ internal data class Elevation(
             }
         }
         return climbed.toDouble()
+    }
+
+    fun altitudeAt(distance: Float): Float {
+        val index = distances.indexOfFirst { it >= distance }
+        if (index < 0) return altitudes.last()
+        if (index == 0) return altitudes[0]
+        val step = distances[index] - distances[index - 1]
+        val share = if (step > 0) (distance - distances[index - 1]) / step else 0f
+        return altitudes[index - 1] + (altitudes[index] - altitudes[index - 1]) * share
     }
 
     override fun equals(other: Any?): Boolean = other is Elevation &&
