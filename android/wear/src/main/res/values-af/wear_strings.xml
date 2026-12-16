@@ -197,6 +197,8 @@
     <string name="elevation_profile_min_elevation">Min. hoogte</string>
     <string name="elevation_profile_max_elevation">Maks. hoogte</string>
     <string name="elevation_profile_difficulty">Moeilikheid</string>
+    <!-- Displayed on the phone screen. Button to display maps on the phone screen instead of a car -->
+    <string name="car_continue_on_the_phone">Gaan voort op die foon</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">Stap</string>
     <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
@@ -361,6 +363,8 @@
     <string name="watch_sensors_access_text">Hartklop, treë en kalorieë vir jou oefeningopsommings.</string>
     <!-- Wear OS app: the calories burned since the start of a workout, with those of the body at rest. -->
     <string name="watch_calories">Kalorieë</string>
+    <!-- Wear OS app: the paired phone cannot be reached, where the user was to allow something. -->
+    <string name="watch_phone_not_connected">Die foon is nie gekoppel nie.</string>
     <!-- Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. -->
     <string name="watch_stop_navigation_question">Stop navigasie?</string>
     <!-- Apple Watch app: the title of the summary of a navigation stopped before the destination. -->

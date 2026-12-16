@@ -197,6 +197,8 @@
     <string name="elevation_profile_min_elevation">Lágm.hæð</string>
     <string name="elevation_profile_max_elevation">Hám.hæð</string>
     <string name="elevation_profile_difficulty">Erfiðleikastig</string>
+    <!-- Displayed on the phone screen. Button to display maps on the phone screen instead of a car -->
+    <string name="car_continue_on_the_phone">Halda áfram í símanum</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">Utandyra</string>
     <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
@@ -361,6 +363,8 @@
     <string name="watch_sensors_access_text">Púls, skref og hitaeiningar fyrir æfingayfirlit.</string>
     <!-- Wear OS app: the calories burned since the start of a workout, with those of the body at rest. -->
     <string name="watch_calories">Hitaeiningar</string>
+    <!-- Wear OS app: the paired phone cannot be reached, where the user was to allow something. -->
+    <string name="watch_phone_not_connected">Síminn er ekki tengdur.</string>
     <!-- Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. -->
     <string name="watch_stop_navigation_question">Stöðva leiðsögn?</string>
     <!-- Apple Watch app: the title of the summary of a navigation stopped before the destination. -->

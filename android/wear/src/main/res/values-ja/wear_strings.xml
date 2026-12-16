@@ -197,6 +197,8 @@
     <string name="elevation_profile_min_elevation">最小標高</string>
     <string name="elevation_profile_max_elevation">最大標高</string>
     <string name="elevation_profile_difficulty">難易度</string>
+    <!-- Displayed on the phone screen. Button to display maps on the phone screen instead of a car -->
+    <string name="car_continue_on_the_phone">電話で続ける</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">ハイキング</string>
     <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
@@ -361,6 +363,8 @@
     <string name="watch_sensors_access_text">ワークアウトのまとめに心拍数・歩数・カロリーを使います。</string>
     <!-- Wear OS app: the calories burned since the start of a workout, with those of the body at rest. -->
     <string name="watch_calories">カロリー</string>
+    <!-- Wear OS app: the paired phone cannot be reached, where the user was to allow something. -->
+    <string name="watch_phone_not_connected">スマートフォンが接続されていません。</string>
     <!-- Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. -->
     <string name="watch_stop_navigation_question">ナビゲーションを停止しますか？</string>
     <!-- Apple Watch app: the title of the summary of a navigation stopped before the destination. -->

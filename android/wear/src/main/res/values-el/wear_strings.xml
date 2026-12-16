@@ -197,6 +197,8 @@
     <string name="elevation_profile_min_elevation">Ελάχ. υψόμετρο</string>
     <string name="elevation_profile_max_elevation">Μέγ. υψόμετρο</string>
     <string name="elevation_profile_difficulty">Δυσκολία</string>
+    <!-- Displayed on the phone screen. Button to display maps on the phone screen instead of a car -->
+    <string name="car_continue_on_the_phone">Συνέχεια στο κινητό</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">Πεζοπορία</string>
     <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
@@ -361,6 +363,8 @@
     <string name="watch_sensors_access_text">Καρδιακοί παλμοί, βήματα και θερμίδες για τις συνόψεις προπόνησης.</string>
     <!-- Wear OS app: the calories burned since the start of a workout, with those of the body at rest. -->
     <string name="watch_calories">Θερμίδες</string>
+    <!-- Wear OS app: the paired phone cannot be reached, where the user was to allow something. -->
+    <string name="watch_phone_not_connected">Το τηλέφωνο δεν είναι συνδεδεμένο.</string>
     <!-- Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. -->
     <string name="watch_stop_navigation_question">Τερματισμός πλοήγησης;</string>
     <!-- Apple Watch app: the title of the summary of a navigation stopped before the destination. -->

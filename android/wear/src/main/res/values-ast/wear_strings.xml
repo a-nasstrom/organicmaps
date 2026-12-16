@@ -115,6 +115,8 @@
     <string name="elevation_profile_min_elevation">Elevación mín.</string>
     <string name="elevation_profile_max_elevation">Elevación máx.</string>
     <string name="elevation_profile_difficulty">Dificultá</string>
+    <!-- Displayed on the phone screen. Button to display maps on the phone screen instead of a car -->
+    <string name="car_continue_on_the_phone">Siguir nel móvil</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">Al aire llibre</string>
     <!-- Prompt to start recording a track. -->
@@ -265,6 +267,8 @@
     <string name="watch_sensors_access_text">Pulsu, pasos y calories pa los resúmenes d\'entrenamientu.</string>
     <!-- Wear OS app: the calories burned since the start of a workout, with those of the body at rest. -->
     <string name="watch_calories">Calories</string>
+    <!-- Wear OS app: the paired phone cannot be reached, where the user was to allow something. -->
+    <string name="watch_phone_not_connected">El teléfonu nun ta conectáu.</string>
     <!-- Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. -->
     <string name="watch_stop_navigation_question">¿Detener la navegación?</string>
     <!-- Apple Watch app: the title of the summary of a navigation stopped before the destination. -->
