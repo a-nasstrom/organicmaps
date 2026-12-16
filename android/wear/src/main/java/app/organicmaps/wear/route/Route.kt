@@ -17,6 +17,18 @@ internal enum class RouteType(val icon: Int) {
     RULER(R.drawable.ic_route_ruler),
     ;
 
+    /**
+     * The next turn is told in full, with its street, from this near on: some half a minute before it (our choice);
+     * farther its small sign is enough, the map is what is looked at.
+     */
+    val closeTurnMeters: Double
+        get() =
+            when (this) {
+                CAR -> 400.0
+                BICYCLE -> 150.0
+                else -> 60.0
+            }
+
     /** Guidance follows it; the ruler only measures. */
     val isNavigable: Boolean get() = this != RULER
 
@@ -72,8 +84,29 @@ internal data class Elevation(
 
     override fun hashCode(): Int = distances.contentHashCode() * 31 + altitudes.contentHashCode()
 
-    private companion object {
-        const val NOISE_METERS = 5f
+    companion object {
+        private const val NOISE_METERS = 5f
+
+        /** The layout of WriteElevation in WearRouter.cpp; null without heights. */
+        fun read(buffer: ByteBuffer): Elevation? {
+            val count = buffer.int
+            val distances = FloatArray(count)
+            val altitudes = FloatArray(count)
+            for (i in 0 until count) {
+                distances[i] = buffer.float
+                altitudes[i] = buffer.float
+            }
+            return Elevation(
+                distances,
+                altitudes,
+                ascent = buffer.double,
+                descent = buffer.double,
+                minAltitude = buffer.int,
+                maxAltitude = buffer.int,
+                hikingGrade = buffer.int,
+                cyclingGrade = buffer.int,
+            ).takeIf { count > 0 }
+        }
     }
 }
 
@@ -108,24 +141,7 @@ internal class RouteData(
             val distance = buffer.double
             val time = buffer.double
             val approach = Approach(buffer.latLons(), distanceMeters = buffer.double, timeSeconds = buffer.double)
-            val count = buffer.int
-            val distances = FloatArray(count)
-            val altitudes = FloatArray(count)
-            for (i in 0 until count) {
-                distances[i] = buffer.float
-                altitudes[i] = buffer.float
-            }
-            val elevation =
-                Elevation(
-                    distances,
-                    altitudes,
-                    ascent = buffer.double,
-                    descent = buffer.double,
-                    minAltitude = buffer.int,
-                    maxAltitude = buffer.int,
-                    hikingGrade = buffer.int,
-                    cyclingGrade = buffer.int,
-                ).takeIf { count > 0 }
+            val elevation = Elevation.read(buffer)
             val composition =
                 if (buffer.get().toInt() != 0) {
                     Composition(List(buffer.int) { buffer.double }, List(buffer.int) { buffer.double })
@@ -134,7 +150,11 @@ internal class RouteData(
                 }
             return RouteData(line, distance, time, approach, elevation, composition)
         }
-
-        private fun ByteBuffer.latLons(): FloatArray = FloatArray(int * 2) { float }
     }
 }
+
+/** Its count, then latitude and longitude pairs. */
+internal fun ByteBuffer.latLons(): FloatArray = FloatArray(int * 2) { float }
+
+/** Its length in UTF-8, then the bytes. */
+internal fun ByteBuffer.text(): String = ByteArray(int).also(::get).decodeToString()

@@ -1,7 +1,6 @@
 package app.organicmaps.wear.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,14 +47,14 @@ internal fun PlanningPanel(navigator: Navigator, modifier: Modifier = Modifier) 
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         CircularProgressIndicator(modifier = Modifier.size(PROGRESS))
-        Text(stringResource(R.string.watch_route_calculating), style = MaterialTheme.typography.labelSmall)
+        Marquee(stringResource(R.string.watch_route_calculating), style = MaterialTheme.typography.labelSmall)
         navigator.destination?.name?.takeIf { it.isNotEmpty() }?.let {
             Text(
                 it,
                 style = MaterialTheme.typography.bodyExtraSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
-                modifier = Modifier.basicMarquee(),
+                modifier = Modifier.marquee(),
             )
         }
         Text(
@@ -83,6 +82,17 @@ internal fun BoxScope.RoutePreviewBar(navigator: Navigator, screen: Dp, onOvervi
     BottomLens(onOverview, Modifier.align(Alignment.BottomCenter), below = time) {
         LensDistance(route.distanceMeters, route.elevation?.ascent)
     }
+    RimButtons(
+        screen,
+        onClose = navigator::cancel,
+        startIcon = navigator.type.icon.takeIf { navigator.canStart },
+        onStart = navigator::start,
+    )
+}
+
+/** The cross and, with an icon, the green start at the ends of the lens along the rim. */
+@Composable
+internal fun BoxScope.RimButtons(screen: Dp, onClose: () -> Unit, startIcon: Int?, onStart: () -> Unit) {
     val radius = screen / 2 - BUTTON / 2 - RIM
     val x = radius * BUTTON_SIN
     val y = radius * BUTTON_COS
@@ -91,15 +101,15 @@ internal fun BoxScope.RoutePreviewBar(navigator: Navigator, screen: Dp, onOvervi
         R.string.cancel,
         Color.Black.copy(alpha = PANEL_ALPHA),
         Modifier.align(Alignment.Center).offset(-x, y),
-        navigator::cancel,
+        onClose,
     )
-    if (navigator.canStart) {
+    if (startIcon != null) {
         RoundButton(
-            navigator.type.icon,
+            startIcon,
             R.string.p2p_start,
             START_GREEN,
             Modifier.align(Alignment.Center).offset(x, y),
-            navigator::start,
+            onStart,
         )
     }
 }

@@ -319,7 +319,7 @@ Core: `RouteBuilder::BuildTrack`, `BuildTrackWithApproach`, `BuildTrailRoute` (w
 
 watchOS: `Navigator.follow(track:...)`, trail previews in `MapScreen`.
 
-Wear OS: the same core calls.
+Wear OS: `TrailsState`, `TrailScreens.kt`, `Navigator.follow` (`Course`), `WearRouter::FollowTrail`, `FollowTrack`.
 
 Tests: `RouteFollower_Track`, `trails_tests.cpp`, `route_builder_tests.cpp`: `RouteBuilder_TrackApproachRealMap`.
 
@@ -389,7 +389,7 @@ Core: `RouteBuilder::BuildTrack` (the same way) or `Build` (the shortest).
 
 watchOS: `Navigator.backToStart(sameWay:)`, `canGoBackToStart`.
 
-Wear OS: the same; the recorded positions kept by the app.
+Wear OS: `Navigator.backToStart`, `WayDone` (its positions by the core's `WorkoutRouteFilter`), `TrailTest.kt`.
 
 Tests: the core calls are covered by the track and route tests; regression checks for the choice.
 
@@ -841,7 +841,8 @@ with voice prompts, ducking others; `WatchVoice` in UserDefaults; logged under t
 
 Wear OS: `route/VoiceGuide.kt` (`TextToSpeech`, warmed up at the start, audio focus that ducks others; English when the
 watch has no voice for the language; logged with the tag `VoiceGuide`), `WearRouter::Update`'s text,
-`RouterThread.arrivedText`, `recalculatingText`; the controls on `NavigationScreen`, the setting.
+`RouterThread.arrivedText`, `recalculatingText`; only the setting turns it on and off, with no controls on
+`NavigationScreen`: the user found Voice and Repeat there unclear and needless.
 
 Tests: `voice_notices_tests.cpp` (the distances said in meters and feet, English texts of each notice and of the
 turn after it, on foot in feet, other languages and an unknown one in English).
@@ -998,7 +999,7 @@ steppers kept within their bounds, as the watch's stepper on a stored value let 
 `watch_loop_direction`, `watch_direction_any`, `watch_direction_n` … `watch_direction_nw`,
 `watch_loop_grade_auto`.
 
-Wear OS: the same core through JNI; the shape drawn on a Canvas.
+Wear OS: `LoopScreen.kt`, `LoopSettings.kt`, `WearRouter::FindLoops`; the shape is `Outline` of `TrailScreens.kt`.
 
 Tests: `route_generator_tests.cpp`: `LoopGenerator_NearShare` (a street alongside is the same way, 200 m off
 another), `LoopGenerator_Bearing` (a square's direction,

@@ -1,6 +1,5 @@
 package app.organicmaps.wear.ui
 
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
@@ -56,7 +55,7 @@ internal fun ListRows.aheadRow(state: AppState, point: AheadPoint, onShow: () ->
                                 PlaceTexts.interval(context, (it.seconds / SECONDS_PER_MINUTE).roundToInt()),
                                 it.ascent.takeIf { ascent -> ascent >= 1 }?.let { "↗ " + PlaceTexts.altitudeValue(it) },
                             )
-                        Text(parts.joinToString("  "), maxLines = 1, modifier = Modifier.basicMarquee())
+                        Text(parts.joinToString("  "), maxLines = 1, modifier = Modifier.marquee())
                     }
                 },
             colors = ButtonDefaults.filledTonalButtonColors(iconColor = aheadColor(point.kind)),

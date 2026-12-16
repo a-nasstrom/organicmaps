@@ -138,7 +138,7 @@ private fun ListRows.foundRow(state: AppState, found: FoundPlace, closed: String
                 if (details.isEmpty() && !found.isClosed) {
                     null
                 } else {
-                    { Text(detailsText(details, closed.takeIf { found.isClosed }), maxLines = 2) }
+                    { Marquee(detailsText(details, closed.takeIf { found.isClosed })) }
                 },
         )
     }

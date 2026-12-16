@@ -10,9 +10,6 @@ import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import java.util.Locale
 
 /**
@@ -21,10 +18,6 @@ import java.util.Locale
  * warmed up as a navigation begins and kept a while after it. Main thread.
  */
 internal class VoiceGuide(private val context: Context, private val isEnabled: () -> Boolean) {
-    /** The last instruction said, to hear it again; also with the voice off. */
-    var lastText by mutableStateOf<String?>(null)
-        private set
-
     /** The language of the words is settled: the app's, or English when the watch has no voice for it. */
     var onLocale: ((String) -> Unit)? = null
 
@@ -61,13 +54,8 @@ internal class VoiceGuide(private val context: Context, private val isEnabled: (
 
     fun say(text: String) {
         if (text.isEmpty()) return
-        lastText = text
         Log.i(TAG, "Voice (${if (isEnabled()) "on" else "off"}): $text")
         if (isEnabled()) speak(text)
-    }
-
-    fun repeatLast() {
-        lastText?.let(::speak)
     }
 
     /** Muted: at once. */
@@ -77,11 +65,10 @@ internal class VoiceGuide(private val context: Context, private val isEnabled: (
         audio?.abandonAudioFocusRequest(focus)
     }
 
-    /** The navigation ended: nothing to repeat; the speech goes in a while, not at each planning anew. */
+    /** The navigation ended: the speech goes in a while, not at each planning anew. */
     fun reset() {
-        if (speech == null && lastText == null) return
+        if (speech == null) return
         silence()
-        lastText = null
         main.removeCallbacks(release)
         main.postDelayed(release, KEPT_MS)
     }

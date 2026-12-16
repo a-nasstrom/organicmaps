@@ -42,8 +42,23 @@ internal class Navigator(
 
     enum class PointKind { START, STOP, FINISH }
 
+    /** What a route goes by: the roads between its points, a trail of the map data, or a track. */
+    sealed interface Course {
+        data object Roads : Course
+
+        data class OfTrail(
+            val trail: Trail,
+            /** The tapped point of it, latitude and longitude. */
+            val entry: Pair<Double, Double>?,
+            val isReversed: Boolean = false,
+        ) : Course
+
+        /** Latitude and longitude pairs in the direction to go. */
+        class OfTrack(val latLons: FloatArray) : Course
+    }
+
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    private val router = RouterThread(context.applicationContext, renderer, prefs)
+    val router = RouterThread(context.applicationContext, renderer, prefs)
 
     /** The guidance along the route once it is started. */
     val guide = Guide(this, router, model, taps, voice)
@@ -61,8 +76,20 @@ internal class Navigator(
     // The route's length at the start, rebuilt or not.
     private var startMeters = 0.0
 
+    var course: Course = Course.Roads
+        private set
+
+    /** Along a trail or a track: no stops, and off it the way back to it rather than another route. */
+    val isFollowingTrack: Boolean get() = course != Course.Roads
+
+    /** What was done since the navigation began, also through a route back to its start. */
+    val way = WayDone()
+
     init {
-        model.onLocation = guide::update
+        model.onLocation = { location ->
+            if (phase == Phase.NAVIGATING) way.add(location)
+            guide.update(location)
+        }
         voice.onLocale = router::setVoiceLocale
     }
 
@@ -123,13 +150,33 @@ internal class Navigator(
                 else -> null
             }
 
-    val canAddStop: Boolean get() = phase == Phase.PREVIEW && destination != null
+    val canAddStop: Boolean get() = phase == Phase.PREVIEW && destination != null && !isFollowingTrack
     val canAppendDestination: Boolean get() = canAddStop
 
     /** A place does not change the route being followed: only its stops can be taken out, to skip them. */
     val canChangeRoute: Boolean get() = phase != Phase.NAVIGATING
     val canStart: Boolean get() = phase == Phase.PREVIEW && type.isNavigable
-    val canSwap: Boolean get() = startPoint != null && destination != null && phase == Phase.PREVIEW
+    val canSwap: Boolean
+        get() = startPoint != null && destination != null && phase == Phase.PREVIEW && !isFollowingTrack
+
+    /** A trail, a track or a round trip can go the other way. */
+    val canReverse: Boolean get() = phase == Phase.PREVIEW && (isFollowingTrack || isLoop)
+
+    // The finish where it starts, through stops.
+    private val isLoop: Boolean
+        get() {
+            val finish = destination ?: return false
+            val start = planningStart ?: return false
+            return stops.size > 1 && metersBetween(start.first, start.second, finish.lat, finish.lon) < SAME_START_M
+        }
+
+    /** Far enough from where the navigation began to go back there. */
+    val canGoBackToStart: Boolean
+        get() {
+            val (startLat, startLon) = way.start ?: return false
+            val (lat, lon) = model.myPosition() ?: return false
+            return phase == Phase.NAVIGATING && metersBetween(startLat, startLon, lat, lon) > BACK_FROM_M
+        }
 
     /** A start chosen by the user, or the user's position. */
     private val planningStart: Pair<Double, Double>?
@@ -143,6 +190,11 @@ internal class Navigator(
         isAppending = false
         missingMaps = null
         startMeters = data.distanceMeters
+        // A route taken on the way goes on with it.
+        if (!way.isRunning) {
+            way.begin(type)
+            model.lastLocation?.let(way::add)
+        }
         phase = Phase.NAVIGATING
         onPointsChanged?.invoke()
         model.setNavigating(true)
@@ -152,8 +204,10 @@ internal class Navigator(
 
     /** The finish is reached: told with the way done, the route gone. */
     fun didArrive() {
-        val seconds = (System.currentTimeMillis() - guide.startMillis) / MS_PER_S
-        arrival = Arrival(destination?.name.orEmpty(), startMeters, seconds)
+        val seconds = (System.currentTimeMillis() - way.startMillis) / MS_PER_S
+        // Measured along the positions; a short way between two of them by the route.
+        val meters = way.meters.takeIf { it > 0 } ?: startMeters
+        arrival = Arrival(destination?.name.orEmpty(), meters, seconds)
         cancel()
     }
 
@@ -167,6 +221,9 @@ internal class Navigator(
 
     /** The approach is done: the route begins. */
     fun didReachRouteStart() {
+        // The way to the route's start is not its part (as watchOS without "approach in workout").
+        way.begin(type)
+        model.lastLocation?.let(way::add)
         route?.let { renderer.setRoute(it.line, FloatArray(0)) }
     }
 
@@ -199,6 +256,56 @@ internal class Navigator(
         build(finish, if (canAddStop) stops else emptyList())
     }
 
+    /** Guidance along a trail, from the tapped point of it or from its end nearer to the user. */
+    fun follow(trail: Trail, type: RouteType, entry: Pair<Double, Double>?) {
+        if (!canChangeRoute) return
+        startPoint = null
+        keepType(type)
+        // The finish is known once the route is built.
+        build(Point(trail.name, 0.0, 0.0), emptyList(), Course.OfTrail(trail, entry))
+    }
+
+    /** A round trip through its points back to the start: the user's position, or the point it was looked for from. */
+    fun follow(loop: Loop, request: LoopRequest, name: String) {
+        if (!canChangeRoute) return
+        val user = model.myPosition()
+        val isFromUser = user != null && metersBetween(user.first, user.second, request.lat, request.lon) < SAME_START_M
+        startPoint = if (isFromUser) null else Point(name, request.lat, request.lon)
+        keepType(request.type)
+        val via =
+            loop.names.mapIndexed { i, pointName ->
+                Point(pointName, loop.points[i * 2].toDouble(), loop.points[i * 2 + 1].toDouble())
+            }
+        build(Point(name, request.lat, request.lon), via)
+    }
+
+    /** Back to where the navigation began: the same way or by the shortest route; followed at once. */
+    fun backToStart(isSameWay: Boolean, name: String) {
+        val (lat, lon) = way.start ?: return
+        val user = model.lastLocation ?: return
+        val back = if (isSameWay) way.back(user) else null
+        build(Point(name, lat, lon), emptyList(), back?.let { Course.OfTrack(it) } ?: Course.Roads)
+    }
+
+    /** The trail, the track or the round trip the other way. */
+    fun reverse() {
+        val finish = destination ?: return
+        if (!canReverse) return
+        when (val current = course) {
+            is Course.OfTrail -> build(finish, emptyList(), current.copy(isReversed = !current.isReversed))
+            is Course.OfTrack -> build(finish, emptyList(), Course.OfTrack(reversed(current.latLons)))
+            Course.Roads -> build(finish, stops.reversed())
+        }
+    }
+
+    private fun reversed(latLons: FloatArray) =
+        FloatArray(latLons.size) { i -> latLons[latLons.size - 2 - i / 2 * 2 + i % 2] }
+
+    private fun keepType(newType: RouteType) {
+        type = newType
+        prefs.edit().putInt(KEY_TYPE, newType.ordinal).apply()
+    }
+
     /** "Route from": the place becomes the start; the finish waiting for it is built to. */
     fun routeFrom(name: String, lat: Double, lon: Double) = setStart(Point(name, lat, lon))
 
@@ -214,7 +321,7 @@ internal class Navigator(
                 build(waiting, emptyList())
             }
 
-            current != null && phase != Phase.IDLE -> build(current, stops)
+            current != null && phase != Phase.IDLE && !isFollowingTrack -> build(current, stops)
 
             else -> onPointsChanged?.invoke()
         }
@@ -262,10 +369,9 @@ internal class Navigator(
 
     fun changeType(newType: RouteType) {
         if (newType == type) return
-        type = newType
-        prefs.edit().putInt(KEY_TYPE, newType.ordinal).apply()
+        keepType(newType)
         val finish = destination ?: return
-        if (phase != Phase.IDLE) build(finish, stops)
+        if (phase != Phase.IDLE) build(finish, stops, course)
     }
 
     /** The chosen start and the finish change places, the stops reversed. */
@@ -280,6 +386,7 @@ internal class Navigator(
     fun cancel() {
         dropRoute()
         isActive = false
+        way.end()
         missingMaps = null
         startPoint = null
         waitingDestination = null
@@ -299,6 +406,7 @@ internal class Navigator(
 
     /** The route's point nearest to a point of the map within the radius: to remove it, as the phone's marks. */
     fun routePoint(lat: Double, lon: Double, radiusMeters: Double): Pair<Point, PointKind>? {
+        if (isFollowingTrack) return null
         val candidates =
             buildList {
                 stops.forEach { add(it to PointKind.STOP) }
@@ -320,25 +428,31 @@ internal class Navigator(
         router.release()
     }
 
-    private fun build(finish: Point, via: List<Point>) {
+    private fun build(finish: Point, via: List<Point>, by: Course = Course.Roads) {
         val start = planningStart
         if (start == null) {
             errorMessage = R.string.current_location_unknown_error_title
             return
         }
-        retryBuild = { build(finish, via) }
+        retryBuild = { build(finish, via, by) }
         val wasNavigating = phase == Phase.NAVIGATING
         dropRoute()
         startsWhenBuilt = wasNavigating
         destination = finish
         stops = via
+        course = by
         phase = Phase.BUILDING
         onPointsChanged?.invoke()
         val number = ++buildNumber
         val buildType = type
         val points = listOf(start) + via.map { it.lat to it.lon } + (finish.lat to finish.lon)
         val user = if (startPoint != null) model.myPosition() else null
-        router.run({ buildOnThread(it, buildType, points, user) }) { result ->
+        router.run({ router ->
+            when (by) {
+                Course.Roads -> buildOnThread(router, buildType, points, user)
+                else -> followOnThread(router, buildType, by, start)
+            }
+        }) { result ->
             if (number == buildNumber && phase == Phase.BUILDING) {
                 didBuild(result ?: BuildResult(RouteResult.ERROR, null, emptyList()))
             }
@@ -375,6 +489,40 @@ internal class Navigator(
                 )
 
             else -> BuildResult(code, null, emptyList())
+        }
+    }
+
+    private fun followOnThread(router: Long, type: RouteType, by: Course, user: Pair<Double, Double>): BuildResult {
+        val code =
+            when (by) {
+                is Course.OfTrail ->
+                    RouterNative.nativeFollowTrail(
+                        router,
+                        type.ordinal,
+                        by.trail.map,
+                        by.trail.relation,
+                        user.first,
+                        user.second,
+                        by.entry != null,
+                        by.entry?.first ?: 0.0,
+                        by.entry?.second ?: 0.0,
+                        by.isReversed,
+                    )
+
+                is Course.OfTrack ->
+                    RouterNative.nativeFollowTrack(router, type.ordinal, by.latLons, user.first, user.second)
+
+                Course.Roads -> RouteResult.ERROR.ordinal
+            }
+        return when (val result = RouteResult.entries[code]) {
+            RouteResult.SUCCESS ->
+                BuildResult(
+                    result,
+                    RouteData.read(RouterNative.nativeRouteData(router)),
+                    RouterNative.nativeMissingMapsAlongRoute(router).toList(),
+                )
+
+            else -> BuildResult(result, null, emptyList())
         }
     }
 
@@ -438,6 +586,7 @@ internal class Navigator(
         daylight = null
         destination = null
         stops = emptyList()
+        course = Course.Roads
         phase = Phase.IDLE
     }
 
@@ -450,6 +599,8 @@ internal class Navigator(
     private companion object {
         const val PREFS = "route"
         const val KEY_TYPE = "type"
+        const val SAME_START_M = 30.0
+        const val BACK_FROM_M = 50.0
         const val STOP_LETTERS = "BCDEFGHIJKLMNOPQRSTUVWXYZ"
         const val MS_PER_S = 1000.0
         const val MS_PER_S_LONG = 1000L

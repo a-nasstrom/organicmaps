@@ -1,14 +1,14 @@
 package app.organicmaps.wear.ui
 
 /**
- * Where the map leads: the menu, the search, the selected place, the maps on the watch, the route's overview, what is
- * left while navigating.
+ * Where the map leads: the menu, the search, the selected place, the maps on the watch, the planned route's overview or
+ * what is left of the one being followed, the trail shown.
  */
 internal class MapLinks(
     val menu: () -> Unit,
     val search: () -> Unit,
     val place: () -> Unit,
     val maps: () -> Unit,
-    val routeOverview: () -> Unit,
-    val navigation: () -> Unit,
+    val route: () -> Unit,
+    val trail: () -> Unit,
 )

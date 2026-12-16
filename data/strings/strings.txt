@@ -6155,7 +6155,7 @@ zh-Hant = 軌跡
 
 [length]
 comment = Length of track in cell that describes route
-tags = android-app,apple-maps,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch
 en = Length
 af = Lengte
 ar = الطول
@@ -8022,7 +8022,7 @@ zh-Hans = 距离
 zh-Hant = 距離
 
 [search_show_on_map]
-tags = android-app,apple-maps,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch
 en = View on map
 af = Bekyk op kaart
 ar = مشاهدة على الخريطة
@@ -36624,7 +36624,7 @@ zh-Hans = 最高高度
 zh-Hant = 最高高度
 
 [elevation_profile_difficulty]
-tags = android-app,apple-watch
+tags = android-app,android-wear,apple-watch
 en = Difficulty
 af = Moeilikheid
 ar = درجة الصعوبة
@@ -45800,7 +45800,7 @@ zh-Hant = 來自 iPhone 的路線
 
 [watch_trails_nearby]
 comment = Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Trails nearby
 af = Staproetes naby
 ar = مسارات قريبة
@@ -48488,7 +48488,7 @@ zh-Hant = 取消路線
 
 [watch_voice]
 comment = Apple Watch app: the button under the navigation that mutes or unmutes the spoken turn instructions.
-tags = android-wear,apple-watch
+tags = apple-watch
 en = Voice
 af = Stem
 ar = الصوت
@@ -48552,7 +48552,7 @@ zh-Hant = 語音
 
 [watch_voice_repeat]
 comment = Apple Watch app: the button under the navigation that says the last spoken turn instruction again.
-tags = android-wear,apple-watch
+tags = apple-watch
 en = Repeat
 af = Herhaal
 ar = تكرار
@@ -49256,7 +49256,7 @@ zh-Hant = 已回到起點。結束訓練嗎？
 
 [watch_loop_direction]
 comment = Apple Watch app: a round trip finder's setting: where the round trip should lie from the start.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Direction
 af = Rigting
 ar = الاتجاه
@@ -49320,7 +49320,7 @@ zh-Hant = 方向
 
 [watch_direction_any]
 comment = Apple Watch app: a round trip finder's choice of the direction: in any direction from the start.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Any
 af = Enige
 ar = أي اتجاه
@@ -49384,7 +49384,7 @@ zh-Hant = 任意
 
 [watch_direction_n]
 comment = Apple Watch app: a round trip finder's choice of the direction: to the north of the start.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = North
 af = Noord
 ar = الشمال
@@ -49448,7 +49448,7 @@ zh-Hant = 北
 
 [watch_direction_ne]
 comment = Apple Watch app: a round trip finder's choice of the direction: to the northeast of the start.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Northeast
 af = Noordoos
 ar = الشمال الشرقي
@@ -49512,7 +49512,7 @@ zh-Hant = 東北
 
 [watch_direction_e]
 comment = Apple Watch app: a round trip finder's choice of the direction: to the east of the start.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = East
 af = Oos
 ar = الشرق
@@ -49576,7 +49576,7 @@ zh-Hant = 東
 
 [watch_direction_se]
 comment = Apple Watch app: a round trip finder's choice of the direction: to the southeast of the start.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Southeast
 af = Suidoos
 ar = الجنوب الشرقي
@@ -49640,7 +49640,7 @@ zh-Hant = 東南
 
 [watch_direction_s]
 comment = Apple Watch app: a round trip finder's choice of the direction: to the south of the start.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = South
 af = Suid
 ar = الجنوب
@@ -49704,7 +49704,7 @@ zh-Hant = 南
 
 [watch_direction_sw]
 comment = Apple Watch app: a round trip finder's choice of the direction: to the southwest of the start.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Southwest
 af = Suidwes
 ar = الجنوب الغربي
@@ -49768,7 +49768,7 @@ zh-Hant = 西南
 
 [watch_direction_w]
 comment = Apple Watch app: a round trip finder's choice of the direction: to the west of the start.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = West
 af = Wes
 ar = الغرب
@@ -49832,7 +49832,7 @@ zh-Hant = 西
 
 [watch_direction_nw]
 comment = Apple Watch app: a round trip finder's choice of the direction: to the northwest of the start.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Northwest
 af = Noordwes
 ar = الشمال الغربي
@@ -49896,7 +49896,7 @@ zh-Hant = 西北
 
 [watch_loop_grade_auto]
 comment = Apple Watch app: a round trip finder's difficulty step before the five grades: any difficulty, the routes chosen by their length alone.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Auto
 af = Outo
 ar = تلقائي
@@ -52778,7 +52778,7 @@ zh-Hant = 會記錄走過的路，手錶可帶你返回起點。
 
 [watch_back_to_start]
 comment = Apple Watch app: a workout control that leads back to where the workout started, as the Compass app's Backtrack.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Back to start
 af = Terug na begin
 ar = العودة إلى البداية
@@ -52842,7 +52842,7 @@ zh-Hant = 返回起點
 
 [watch_back_same_way]
 comment = Apple Watch app: go back to the start along the way recorded since the start.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = The way I came
 af = Dieselfde pad terug
 ar = الطريق الذي جئت منه
@@ -52906,7 +52906,7 @@ zh-Hant = 原路返回
 
 [watch_back_by_route]
 comment = Apple Watch app: go back to the start by the shortest route on the roads and paths.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Shortest route
 af = Kortste roete
 ar = أقصر مسار
@@ -52970,7 +52970,7 @@ zh-Hant = 最短路線
 
 [watch_start_point]
 comment = Apple Watch app: the name of the start of a workout as a destination.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Start
 af = Beginpunt
 ar = البداية
@@ -53034,7 +53034,7 @@ zh-Hant = 起點
 
 [watch_loop_title]
 comment = Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and difficulty.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Round trip
 af = Rondroete
 ar = مسار دائري
@@ -53098,7 +53098,7 @@ zh-Hant = 環形路線
 
 [watch_loop_find]
 comment = Apple Watch app: a button that looks for round trips of the chosen length and difficulty.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Find routes
 af = Soek roetes
 ar = ابحث عن مسارات
@@ -53162,7 +53162,7 @@ zh-Hant = 尋找路線
 
 [watch_loop_not_found]
 comment = Apple Watch app: shown when no round trip of the chosen length could be built around the start.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = No round trip of this length here. Try another length or start.
 af = Geen rondroete van hierdie lengte hier nie. Probeer 'n ander lengte of beginpunt.
 ar = لا يوجد مسار دائري بهذا الطول هنا. جرّب طولًا آخر أو نقطة بداية أخرى.
@@ -53226,7 +53226,7 @@ zh-Hant = 這裡沒有這個長度的環形路線。請嘗試其他長度或起�
 
 [watch_loop_grade_1]
 comment = Apple Watch app: the easiest of five difficulty grades of a route (for walking: the U.S. National Park Service rating; for cycling: British Cycling grading).
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Easy
 af = Maklik
 ar = سهل
@@ -53290,7 +53290,7 @@ zh-Hant = 簡單
 
 [watch_loop_grade_2]
 comment = Apple Watch app: the second of five difficulty grades of a route, from the easiest.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Fairly easy
 af = Redelik maklik
 ar = سهل نسبيًا
@@ -53354,7 +53354,7 @@ zh-Hant = 較簡單
 
 [watch_loop_grade_3]
 comment = Apple Watch app: the middle of five difficulty grades of a route.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Moderate
 af = Matig
 ar = متوسط
@@ -53418,7 +53418,7 @@ zh-Hant = 中等
 
 [watch_loop_grade_4]
 comment = Apple Watch app: the fourth of five difficulty grades of a route, from the easiest.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Hard
 af = Moeilik
 ar = صعب
@@ -53482,7 +53482,7 @@ zh-Hant = 困難
 
 [watch_loop_grade_5]
 comment = Apple Watch app: the hardest of five difficulty grades of a route.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Very hard
 af = Baie moeilik
 ar = صعب جدًا
@@ -53546,7 +53546,7 @@ zh-Hant = 非常困難
 
 [watch_routes]
 comment = Apple Watch app: a main menu item that opens the hiking, walking and cycling routes of the map nearby and the round trip finder.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Routes
 af = Roetes
 ar = مسارات
@@ -55164,7 +55164,7 @@ zh-Hant = 樓層（一樓為0）
 
 [navigate_track]
 comment = Start navigation along the selected track.
-tags = android-app,apple-maps,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch
 en = Navigate
 af = Navigeer
 ar = الملاحة

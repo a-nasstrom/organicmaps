@@ -260,6 +260,23 @@ internal class MapRenderer(private val density: Float, private val language: Str
         }
     }
 
+    /** A trail shown over the map in its color, as one selected on the phone; no lines clear it. */
+    fun setHighlight(lines: List<FloatArray>, argb: Int) {
+        val latLons = FloatArray(lines.sumOf { it.size })
+        var at = 0
+        for (line in lines) {
+            line.copyInto(latLons, at)
+            at += line.size
+        }
+        val counts = IntArray(lines.size) { lines[it].size / 2 }
+        handler.post {
+            if (map == 0L) return@post
+            WearMapNative.nativeSetHighlight(map, latLons, counts, argb)
+            needsCompose = true
+            requestDisplay()
+        }
+    }
+
     /** The user's marks; the frame is composed again with them. */
     fun setMarks(marks: List<MapMark>) {
         handler.post {

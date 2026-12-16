@@ -123,7 +123,7 @@ internal fun ListRows.downloading(
                 modifier = modifier,
                 transformation = transformation,
                 label = { Marquee(names[id] ?: id) },
-                secondaryLabel = { Text(statusText(context, download)) },
+                secondaryLabel = { Marquee(statusText(context, download)) },
                 icon = { StatusIcon(download, isStored = false) },
             )
         }
@@ -147,7 +147,7 @@ private fun ListRows.localMap(
             modifier = modifier,
             transformation = transformation,
             label = { Marquee(names[map.id] ?: map.id) },
-            secondaryLabel = { Text(if (isOutdated) "$size • $outdated" else size) },
+            secondaryLabel = { Marquee(if (isOutdated) "$size • $outdated" else size) },
             icon =
                 if (isOutdated) {
                     { Icon(painterResource(R.drawable.ic_update), contentDescription = null) }
@@ -348,7 +348,7 @@ private fun DeleteMapDialog(
     AlertDialog(
         visible = map != null,
         onDismissRequest = onDismiss,
-        title = { Text(map?.let { names[it.id] ?: it.id }.orEmpty()) },
+        title = { Marquee(map?.let { names[it.id] ?: it.id }.orEmpty()) },
         text = { Text(stringResource(R.string.downloader_delete_map)) },
         confirmButton = {
             AlertDialogDefaults.ConfirmButton(onClick = {

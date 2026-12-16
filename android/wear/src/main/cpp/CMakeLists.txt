@@ -15,6 +15,7 @@ set(SRC
   app/organicmaps/wear/core/WearRouter.hpp
   app/organicmaps/wear/core/WearRouterJni.cpp
   app/organicmaps/wear/core/WearSearchJni.cpp
+  app/organicmaps/wear/core/WearWayJni.cpp
 )
 
 omim_add_library(${PROJECT_NAME} SHARED ${SRC})

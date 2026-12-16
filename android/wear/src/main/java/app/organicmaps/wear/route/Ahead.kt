@@ -56,7 +56,7 @@ internal data class AheadPoint(
             return List(buffer.int) {
                 AheadPoint(
                     kind = AheadKind.entries[buffer.int],
-                    name = ByteArray(buffer.int).also(buffer::get).decodeToString(),
+                    name = buffer.text(),
                     lat = buffer.double,
                     lon = buffer.double,
                     routeMeters = buffer.double,

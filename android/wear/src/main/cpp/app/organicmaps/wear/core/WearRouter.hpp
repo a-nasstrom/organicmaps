@@ -12,9 +12,12 @@
 
 #include "platform/location.hpp"
 
+#include "indexer/feature_decl.hpp"
+
 #include "geometry/point2d.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -36,6 +39,8 @@ enum class RouteType : int32_t
 };
 
 routing::VehicleType ToVehicle(RouteType type);
+// Trails and tracks are walked by public transport too, as on watchOS.
+routing::VehicleType ToTrackVehicle(RouteType type);
 
 // What MWMWatchRouter does on watchOS: builds a route through the points with wearable::RouteBuilder, the
 // approach to its start from the user, keeps it in a wearable::Guidance with the user's pace for its time and
@@ -59,6 +64,12 @@ public:
   // route kept before stays when none is built: the guidance goes on along it.
   routing::RouterResultCode Build(RouteType type, std::vector<m2::PointD> checkpoints,
                                   std::optional<m2::PointD> const & user);
+  // Along a trail of the map data (its map's name and the relation's number there), from the tapped entry when given,
+  // in its direction or reversed; along a track from its first point. Both with the approach from the user.
+  routing::RouterResultCode FollowTrail(RouteType type, std::string const & map, uint32_t relation,
+                                        m2::PointD const & user, std::optional<m2::PointD> const & entry,
+                                        bool isReversed);
+  routing::RouterResultCode FollowTrack(RouteType type, std::vector<m2::PointD> const & track, m2::PointD const & user);
   void Cancel() { m_builder.Cancel(); }
   // A new approach from where the user is, the route kept.
   routing::RouterResultCode BuildApproach(m2::PointD const & user);
@@ -84,11 +95,26 @@ public:
   {
     return m_builder.FindMissingMaps(checkpoints);
   }
+  std::vector<std::string> FindMissingMapsAlong(std::vector<m2::PointD> const & line)
+  {
+    return m_builder.FindMissingMapsAlong(line);
+  }
+
+  // See Trail.readAll and TrailShape.read in Kotlin for the layouts.
+  std::vector<uint8_t> FindTrails(m2::PointD const & center, double radiusMeters);
+  std::vector<uint8_t> GetTrail(std::string const & map, uint32_t relation, std::optional<m2::PointD> const & entry);
+  // See Loop.readAll in Kotlin; `grade` 0 for any, the bearing in degrees, negative for any.
+  std::vector<uint8_t> FindLoops(RouteType type, m2::PointD const & start, double lengthMeters, int grade,
+                                 double bearing, std::function<void(double)> const & onProgress);
+
   // Under the approach and the route.
   std::vector<std::string> FindMissingMapsAlongRoute();
 
 private:
   void KeepRoute(std::shared_ptr<routing::Route> route, RouteType type);
+  // A track or a trail is followed, not built again off it.
+  void KeepTrack(std::shared_ptr<routing::Route> route, std::shared_ptr<routing::Route> approach, RouteType type);
+  std::optional<FeatureID> GetRelation(std::string const & map, uint32_t relation) const;
   wearable::PersonalPace::Bands * GetPaceBands(RouteType type);
 
   DataSource & m_dataSource;
@@ -100,6 +126,7 @@ private:
   // The last positions while following, for the direction a rebuilt route starts in, as the phone's.
   routing::PositionAccumulator m_positions;
   RouteType m_type = RouteType::Pedestrian;
+  bool m_followsTrack = false;
   wearable::PersonalPace::Bands m_footPace;
   wearable::PersonalPace::Bands m_bicyclePace;
 };

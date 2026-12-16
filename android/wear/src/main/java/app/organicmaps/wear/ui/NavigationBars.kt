@@ -1,7 +1,6 @@
 package app.organicmaps.wear.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -48,7 +47,8 @@ internal fun GuidancePanel(state: AppState, modifier: Modifier = Modifier) {
     when (val step = state.navigator.guide.step()) {
         null -> Unit
 
-        is GuidanceStep.NextTurn -> TurnPanel(step.state, modifier)
+        // Far from the turn its sign is enough (TurnSign).
+        is GuidanceStep.NextTurn -> if (state.navigator.guide.isTurnClose) TurnPanel(step.state, modifier)
 
         else -> {
             // An arrow to the point of the route ahead to rejoin it at, turning as the compass's north does.
@@ -81,6 +81,34 @@ private fun panelColor(tone: GuidanceStep.Tone): Color = when (tone) {
     GuidanceStep.Tone.WARNING -> RED
 }
 
+/**
+ * The next turn while it is far: its sign and distance in a small pill between the buttons, under the clock, so that
+ * the map is seen; nothing once the panel tells it in full, or something else.
+ */
+@Composable
+internal fun TurnSign(state: AppState, modifier: Modifier = Modifier) {
+    val guide = state.navigator.guide
+    val turn = (guide.step() as? GuidanceStep.NextTurn)?.state ?: return
+    if (guide.isTurnClose) return
+    Row(
+        modifier =
+            modifier
+                .height(SIGN_HEIGHT)
+                .background(TURN_GREEN, RoundedCornerShape(SIGN_HEIGHT / 2))
+                .padding(horizontal = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(painterResource(turn.turn.icon), contentDescription = null, modifier = Modifier.size(SIGN_ICON))
+        Text(
+            PlaceTexts.distance(turn.metersToTurn),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
+    }
+}
+
 /** The turn, its distance, the street running in the rest of the line, the turn after it small at the end. */
 @Composable
 private fun TurnPanel(now: NavigationState, modifier: Modifier) {
@@ -106,7 +134,7 @@ private fun TurnPanel(now: NavigationState, modifier: Modifier) {
             now.nextStreet,
             style = MaterialTheme.typography.bodySmall,
             maxLines = 1,
-            modifier = Modifier.weight(1f).basicMarquee(),
+            modifier = Modifier.weight(1f).marquee(),
         )
         if (now.thenTurn != Turn.NONE) {
             Icon(painterResource(now.thenTurn.icon), contentDescription = null, modifier = Modifier.size(THEN_ICON))
@@ -135,7 +163,7 @@ private fun StatusPanel(text: String, sign: Sign, color: Color, modifier: Modifi
             text,
             style = MaterialTheme.typography.labelMedium,
             maxLines = 1,
-            modifier = Modifier.weight(1f).basicMarquee(),
+            modifier = Modifier.weight(1f).marquee(),
         )
     }
 }
@@ -176,7 +204,7 @@ internal fun RemainingBar(navigator: Navigator, onOpen: () -> Unit, modifier: Mo
                 style = MaterialTheme.typography.bodyExtraSmall,
                 color = GREEN,
                 maxLines = 1,
-                modifier = Modifier.weight(1f, fill = false).basicMarquee(),
+                modifier = Modifier.weight(1f, fill = false).marquee(),
             )
         }
         LensDistance(now.metersLeft, ascent)
@@ -195,6 +223,8 @@ private fun DrawScope.drawProgress(share: Float) {
 }
 
 private val PANEL_HEIGHT = 32.dp
+private val SIGN_HEIGHT = 26.dp
+private val SIGN_ICON = 18.dp
 private val TURN_ICON = 22.dp
 private val THEN_ICON = 16.dp
 private val STATUS_ICON = 18.dp

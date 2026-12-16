@@ -395,7 +395,23 @@ std::vector<uint8_t> WearMap::PlaceOverlays(View const & view, cpu_render::TextM
 }
 void WearMap::SetMarks(std::vector<wearable::UserMark> && marks)
 {
-  m_framework.GetUserLayer().SetTracksAndBookmarks({}, std::move(marks));
+  m_marks = std::move(marks);
+  UpdateUserLayer();
+}
+
+void WearMap::SetHighlight(std::vector<std::vector<m2::PointD>> && lines, uint32_t argb)
+{
+  m_highlight.clear();
+  for (auto & line : lines)
+    m_highlight.push_back({std::move(line), argb, true /* selected */});
+  UpdateUserLayer();
+}
+
+void WearMap::UpdateUserLayer()
+{
+  auto lines = m_highlight;
+  auto marks = m_marks;
+  m_framework.GetUserLayer().SetTracksAndBookmarks(std::move(lines), std::move(marks));
   m_needsPlacement = true;
 }
 

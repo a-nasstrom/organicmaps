@@ -302,14 +302,24 @@ How every step goes:
 - W3.6 done: [voice instructions](WEARABLES_FEATURES.md#voice-instructions) and [Ahead](WEARABLES_FEATURES.md#ahead).
   `VoiceGuide` says the core's `VoiceNotices` with the system's speech, warmed up as a navigation begins (it takes
   seconds) and let go a minute after it, other audio ducked meanwhile; a language the watch has no voice for is spoken
-  in English. The voice and the repeat are on `NavigationScreen`, the voice in the settings too. What matters most
+  in English. The voice is turned on and off in the settings only. What matters most
   ahead is on `NavigationScreen`, all of it on `AheadScreen`; a tap shows a place on the map, which comes back after
   10 s; a place near is told over the map and on the dimmed screen. Found on the way: the core's units and number
   separators were English in every language on the watch (`WearStrings`); on the Apple Watch "You have arrived" was
   silenced as the navigation ended, and is said after it now.
-- W3.7 Trails and tracks: `TrailsScreen`, `TrailScreen`, `TrailPreviewCard` (the hiking and cycling routes of the
-  map data nearby), following them and tracks, [back to start](WEARABLES_FEATURES.md#back-to-start)
-  (`WayPreviewCard`), [round trips](WEARABLES_FEATURES.md#round-trip-variants) (`LoopScreen`).
+- W3.7 done: trails, round trips and the way back. `TrailsScreen` (Menu, Routes) has the trails around with their
+  shape, length, difficulty and distance, `TrailScreen` one of them with its heights; a long tap on a trail drawn on
+  the map shows it in its color with `TrailPreviewBar` along the rim, others under the finger flipped through, and
+  follows it from the tapped point. [Round trips](WEARABLES_FEATURES.md#round-trip-variants) are looked for on
+  `LoopScreen`. `Navigator.Course` tells what a route goes by: the roads, a trail or a track; the latter are followed,
+  not built again, with the way back to them. Navigating farther than 50 m from its beginning,
+  [back to start](WEARABLES_FEATURES.md#back-to-start) the way done (`WayDone`, the core's `WorkoutRouteFilter`) or by
+  the shortest route; the arrival tells the way measured. Tracks of the phone come with W5, a workout's way
+  (`WayPreviewCard`) with W4.
+- After W3.7, as the user asked: the next turn is told in full only shortly before it (60 m on foot, 150 m by bicycle,
+  400 m by car: some half a minute) and for 8 s with the voice; farther `TurnSign` has its sign and distance between
+  the buttons under the clock, so that the map is seen. Labels and titles never wrap: they run along their line as
+  long as they are seen (`Modifier.marquee()`; Compose's own stops after three rounds).
 
 **W4. Workouts**
 
@@ -358,8 +368,8 @@ regression checks on the three emulator sizes.
 | W3 | Routes on the watch (walk, ride, drive), routes through stops, roads to avoid; search of places | done: search (W3.1), routes (W3.2) |
 | W3 | [Turn notices](WEARABLES_FEATURES.md#turn-notices), ["Then"](WEARABLES_FEATURES.md#then-turn), taps on the wrist, [route chevrons](WEARABLES_FEATURES.md#route-chevrons) |done (W3.3) |
 | W3 | [Position on the route](WEARABLES_FEATURES.md#position-on-the-route), [wrong way](WEARABLES_FEATURES.md#wrong-way), [off the route](WEARABLES_FEATURES.md#off-the-route), [rerouting](WEARABLES_FEATURES.md#rerouting) |done (W3.4) |
-| W3 | [Arrival, stops and loops](WEARABLES_FEATURES.md#arrival-stops-and-loops), [stops while navigating](WEARABLES_FEATURES.md#stops-while-navigating), [approach to the start](WEARABLES_FEATURES.md#approach-to-the-start) |done (W3.4) but the loops, with W3.7 |
-| W3 | [Tracks and trails](WEARABLES_FEATURES.md#tracks-and-trails), [back to start](WEARABLES_FEATURES.md#back-to-start), [round trip variants](WEARABLES_FEATURES.md#round-trip-variants) | |
+| W3 | [Arrival, stops and loops](WEARABLES_FEATURES.md#arrival-stops-and-loops), [stops while navigating](WEARABLES_FEATURES.md#stops-while-navigating), [approach to the start](WEARABLES_FEATURES.md#approach-to-the-start) |done (W3.4, the loops W3.7) |
+| W3 | [Tracks and trails](WEARABLES_FEATURES.md#tracks-and-trails), [back to start](WEARABLES_FEATURES.md#back-to-start), [round trip variants](WEARABLES_FEATURES.md#round-trip-variants) |done (W3.7); the phone's tracks with W5 |
 | W3 | Route overview, elevation profiles, [Ahead](WEARABLES_FEATURES.md#ahead), [personal time](WEARABLES_FEATURES.md#personal-time-on-the-route), [finish after sunset](WEARABLES_FEATURES.md#finish-after-sunset) | done: the overview, the profile, the finish after sunset (W3.2); the personal time, learned on the way (W3.4); Ahead (W3.6) |
 | W3 | [Always On](WEARABLES_FEATURES.md#always-on) (Ongoing Activity), [ready to go](WEARABLES_FEATURES.md#ready-to-go), [hands-free shortcuts](WEARABLES_FEATURES.md#hands-free-shortcuts), [voice instructions](WEARABLES_FEATURES.md#voice-instructions) |Always On and the watch face (W3.5), the voice (W3.6) done |
 | W4 | Workouts: [metric pages](WEARABLES_FEATURES.md#metric-pages), [auto-pause, laps, short workouts](WEARABLES_FEATURES.md#auto-pause-laps-short-workouts), energy, summary with charts and splits, the last 30, without a route | |

@@ -71,6 +71,8 @@
     <string name="category_rv">Для автобудинків</string>
 
     <!-- SECTION: Other translations -->
+    <!-- Length of track in cell that describes route -->
+    <string name="length">Довжина</string>
     <string name="prefs_group_network">Мережа</string>
     <string name="prefs_group_route">Навігація</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
@@ -82,6 +84,7 @@
     <!-- Settings «Route» category: «Tts enabled» title -->
     <string name="pref_tts_enable_title">Голосові інструкції</string>
     <string name="pref_map_auto_zoom">Автозум</string>
+    <string name="search_show_on_map">Подивитись на мапі</string>
     <!-- Menu button -->
     <string name="menu">Меню</string>
     <!-- Update all button text -->
@@ -188,6 +191,7 @@
     <string name="elevation_profile_descent">Спуск</string>
     <string name="elevation_profile_min_elevation">Мін. висота</string>
     <string name="elevation_profile_max_elevation">Макс. висота</string>
+    <string name="elevation_profile_difficulty">Складність</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">Активний відпочинок</string>
     <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
@@ -216,6 +220,8 @@
     <string name="watch_maps">Мапи</string>
     <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
     <string name="watch_on_watch">На годиннику</string>
+    <!-- Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. -->
+    <string name="watch_trails_nearby">Маршрути поблизу</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">Рельєф</string>
     <!-- Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. -->
@@ -276,10 +282,6 @@
     <string name="watch_finish">Фініш</string>
     <!-- Apple Watch app: an intermediate stop of the route, in the list of what lies ahead. -->
     <string name="watch_stop">Зупинка</string>
-    <!-- Apple Watch app: the button under the navigation that mutes or unmutes the spoken turn instructions. -->
-    <string name="watch_voice">Голос</string>
-    <!-- Apple Watch app: the button under the navigation that says the last spoken turn instruction again. -->
-    <string name="watch_voice_repeat">Повторити</string>
     <!-- Apple Watch app: the workout field of the time left until the sunset where the user is. -->
     <string name="watch_time_to_sunset">До заходу сонця</string>
     <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. -->
@@ -288,6 +290,28 @@
     <string name="watch_arrival_after_dark">Прибуття в темряві</string>
     <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
     <string name="watch_sunset">захід сонця</string>
+    <!-- Apple Watch app: a round trip finder's setting: where the round trip should lie from the start. -->
+    <string name="watch_loop_direction">Напрямок</string>
+    <!-- Apple Watch app: a round trip finder's choice of the direction: in any direction from the start. -->
+    <string name="watch_direction_any">Будь-який</string>
+    <!-- Apple Watch app: a round trip finder's choice of the direction: to the north of the start. -->
+    <string name="watch_direction_n">Північ</string>
+    <!-- Apple Watch app: a round trip finder's choice of the direction: to the northeast of the start. -->
+    <string name="watch_direction_ne">Північний схід</string>
+    <!-- Apple Watch app: a round trip finder's choice of the direction: to the east of the start. -->
+    <string name="watch_direction_e">Схід</string>
+    <!-- Apple Watch app: a round trip finder's choice of the direction: to the southeast of the start. -->
+    <string name="watch_direction_se">Південний схід</string>
+    <!-- Apple Watch app: a round trip finder's choice of the direction: to the south of the start. -->
+    <string name="watch_direction_s">Південь</string>
+    <!-- Apple Watch app: a round trip finder's choice of the direction: to the southwest of the start. -->
+    <string name="watch_direction_sw">Південний захід</string>
+    <!-- Apple Watch app: a round trip finder's choice of the direction: to the west of the start. -->
+    <string name="watch_direction_w">Захід</string>
+    <!-- Apple Watch app: a round trip finder's choice of the direction: to the northwest of the start. -->
+    <string name="watch_direction_nw">Північний захід</string>
+    <!-- Apple Watch app: a round trip finder's difficulty step before the five grades: any difficulty, the routes chosen by their length alone. -->
+    <string name="watch_loop_grade_auto">Авто</string>
     <!-- Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. -->
     <string name="watch_stop_navigation_question">Зупинити навігацію?</string>
     <!-- Apple Watch app settings: ask before a navigation stops, as the Workout app's End Workout Confirmation. -->
@@ -304,6 +328,32 @@
     <string name="watch_surface_unpaved_bad">Бездоріжжя</string>
     <!-- Apple Watch app: in the kinds of ways of a planned route, the rest: ferries and the connections to the roads. -->
     <string name="watch_way_other">Інше</string>
+    <!-- Apple Watch app: a workout control that leads back to where the workout started, as the Compass app's Backtrack. -->
+    <string name="watch_back_to_start">Назад до старту</string>
+    <!-- Apple Watch app: go back to the start along the way recorded since the start. -->
+    <string name="watch_back_same_way">Тим самим шляхом</string>
+    <!-- Apple Watch app: go back to the start by the shortest route on the roads and paths. -->
+    <string name="watch_back_by_route">Найкоротший маршрут</string>
+    <!-- Apple Watch app: the name of the start of a workout as a destination. -->
+    <string name="watch_start_point">Старт</string>
+    <!-- Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and difficulty. -->
+    <string name="watch_loop_title">Кільцевий маршрут</string>
+    <!-- Apple Watch app: a button that looks for round trips of the chosen length and difficulty. -->
+    <string name="watch_loop_find">Підібрати маршрути</string>
+    <!-- Apple Watch app: shown when no round trip of the chosen length could be built around the start. -->
+    <string name="watch_loop_not_found">Кільцевого маршруту такої довжини тут не знайшлося. Спробуйте іншу довжину або старт.</string>
+    <!-- Apple Watch app: the easiest of five difficulty grades of a route (for walking: the U.S. National Park Service rating; for cycling: British Cycling grading). -->
+    <string name="watch_loop_grade_1">Легкий</string>
+    <!-- Apple Watch app: the second of five difficulty grades of a route, from the easiest. -->
+    <string name="watch_loop_grade_2">Нескладний</string>
+    <!-- Apple Watch app: the middle of five difficulty grades of a route. -->
+    <string name="watch_loop_grade_3">Середній</string>
+    <!-- Apple Watch app: the fourth of five difficulty grades of a route, from the easiest. -->
+    <string name="watch_loop_grade_4">Складний</string>
+    <!-- Apple Watch app: the hardest of five difficulty grades of a route. -->
+    <string name="watch_loop_grade_5">Дуже складний</string>
+    <!-- Apple Watch app: a main menu item that opens the hiking, walking and cycling routes of the map nearby and the round trip finder. -->
+    <string name="watch_routes">Маршрути</string>
     <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. -->
     <string name="watch_stop_earlier">Раніше</string>
     <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place later in the order of the points. -->
@@ -314,4 +364,6 @@
     <string name="choose_destination">Куди</string>
     <!-- Accessibility label for the button that reverses the complete planned route, including intermediate stops. -->
     <string name="reverse_route">Розвернути маршрут</string>
+    <!-- Start navigation along the selected track. -->
+    <string name="navigate_track">Навігація</string>
 </resources>
