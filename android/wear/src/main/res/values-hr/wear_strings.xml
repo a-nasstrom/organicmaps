@@ -207,6 +207,10 @@
     <string name="start_track_recording">Snimanje staze</string>
     <!-- Prompt for stopping a track recording. -->
     <string name="stop_track_recording">Zaustavi snimanje staze</string>
+    <!-- Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. -->
+    <string name="track_recording_title">Snimanje staze</string>
+    <!-- The track deletion confirmaion alert message. -->
+    <string name="placepage_delete_track_confirmation_alert_message">Jeste li sigurni da želite izbrisati ovu stazu?</string>
     <!-- Main screen title "Map" displayed in the navigation back button's menu. -->
     <string name="map">Karta</string>
 
@@ -309,6 +313,18 @@
     <string name="watch_arrival_after_dark">Dolazak po mraku</string>
     <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
     <string name="watch_sunset">zalazak sunca</string>
+    <!-- Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail, nor drives). -->
+    <string name="watch_auto_pause">Automatska pauza</string>
+    <!-- Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. -->
+    <string name="watch_paused">Pauzirano</string>
+    <!-- Apple Watch app: a lap of a workout: the button that marks one by hand and the banner "Lap 3 · 5:12" when one ends. -->
+    <string name="watch_lap">Krug</string>
+    <!-- Apple Watch app: the section of the workout summary listing the laps marked by hand. -->
+    <string name="watch_laps">Krugovi</string>
+    <!-- Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. -->
+    <string name="watch_short_workout">Kratak trening: zadržite ga ili izbrišite.</string>
+    <!-- Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. -->
+    <string name="watch_back_at_start">Natrag na startu. Završiti trening?</string>
     <!-- Apple Watch app: a round trip finder's setting: where the round trip should lie from the start. -->
     <string name="watch_loop_direction">Smjer</string>
     <!-- Apple Watch app: a round trip finder's choice of the direction: in any direction from the start. -->
@@ -347,8 +363,12 @@
     <string name="watch_calories">Kalorije</string>
     <!-- Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. -->
     <string name="watch_stop_navigation_question">Zaustaviti navigaciju?</string>
+    <!-- Apple Watch app: the title of the summary of a navigation stopped before the destination. -->
+    <string name="watch_navigation_stopped">Navigacija zaustavljena</string>
     <!-- Apple Watch app settings: ask before a navigation stops, as the Workout app's End Workout Confirmation. -->
     <string name="watch_stop_confirmation">Potvrda zaustavljanja</string>
+    <!-- Apple Watch app menu: the navigations done on the watch, each with its summary and charts, as the Fitness app lists workouts. -->
+    <string name="watch_workouts">Vježbanja</string>
     <!-- Apple Watch app: the name of a navigation without a destination name in the list of workouts. -->
     <string name="watch_workout">Vježbanje</string>
     <!-- Apple Watch app: the average time per kilometer or mile of a walk, in a navigation's summary. -->
@@ -365,12 +385,32 @@
     <string name="watch_surface_unpaved_bad">Neravan teren</string>
     <!-- Apple Watch app: in the kinds of ways of a planned route, the rest: ferries and the connections to the roads. -->
     <string name="watch_way_other">Ostalo</string>
+    <!-- Apple Watch app: the title of the time spent in the five heart rate zones in a workout's summary. -->
+    <string name="watch_heart_rate_zones">Zone otkucaja srca</string>
     <!-- Apple Watch app settings: the maximum heart rate the heart rate zones count from. -->
     <string name="watch_max_heart_rate">Najveći puls</string>
+    <!-- Apple Watch app, under the heart rate chart of a workout without zones: where to set the max heart rate. -->
+    <string name="watch_heart_zones_hint">Postavite najveći puls u postavkama da biste vidjeli zone.</string>
+    <!-- Apple Watch app: in a workout's summary, the distance of the way that went uphill. -->
+    <string name="watch_uphill">Uzbrdo</string>
+    <!-- Apple Watch app: in a workout's summary, the distance of the way that went downhill. -->
+    <string name="watch_downhill">Nizbrdo</string>
+    <!-- Apple Watch app: in a workout's summary, the average number of steps a minute. -->
+    <string name="watch_cadence">Koraka u minuti</string>
+    <!-- Apple Watch app: in a workout's summary, the fastest speed over half a minute. -->
+    <string name="watch_max_speed">Maks. brzina</string>
+    <!-- Apple Watch app: in a walk's summary, the fastest pace (time per kilometer or mile) over half a minute. -->
+    <string name="watch_best_pace">Najbolji tempo</string>
     <!-- Apple Watch app: the title of the speed chart in a navigation's summary. -->
     <string name="watch_speed">Brzina</string>
     <!-- Apple Watch app: the title of the elevation chart of the way done in a navigation's summary. -->
     <string name="watch_elevation">Visina</string>
+    <!-- Apple Watch app: the time of each kilometer or mile in a navigation's summary, as the Fitness app calls them. -->
+    <string name="watch_splits">Međuvremena</string>
+    <!-- Apple Watch app: short, before the average heart rate over the heart rate chart, as "Avg. 120". -->
+    <string name="watch_average">Prosj.</string>
+    <!-- Apple Watch app: short, before the highest heart rate over the heart rate chart, as "Max. 160". -->
+    <string name="watch_maximum">Maks.</string>
     <!-- Apple Watch app: under the buttons that start a workout without a route. -->
     <string name="watch_start_workout_hint">Put se snima, a sat vas može vratiti do početka.</string>
     <!-- Apple Watch app: a workout control that leads back to where the workout started, as the Compass app's Backtrack. -->
