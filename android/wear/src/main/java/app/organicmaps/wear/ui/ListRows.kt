@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
+import androidx.wear.compose.material3.LocalTextStyle
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.TransformationSpec
@@ -29,13 +31,27 @@ internal class ListRows(private val column: TransformingLazyColumnScope, private
     }
 }
 
-/** A row's title in one line running along it rather than cut or wrapped, as MarqueeText in the watchOS app. */
+/**
+ * A line that runs along when it does not fit, as Marquee in the watchOS app: still for a moment, then round to its
+ * start again, as long as it is seen. Without this the line would stop after a few rounds, cut.
+ */
+internal fun Modifier.marquee() =
+    basicMarquee(iterations = Int.MAX_VALUE, repeatDelayMillis = PAUSE_MS, initialDelayMillis = PAUSE_MS)
+
+private const val PAUSE_MS = 2000
+
+/** A label in one line running along it rather than cut or wrapped. */
 @Composable
-internal fun Marquee(text: String) {
-    Text(text, maxLines = 1, modifier = Modifier.basicMarquee())
+internal fun Marquee(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = LocalTextStyle.current,
+    color: Color = Color.Unspecified,
+) {
+    Text(text, modifier = modifier.marquee(), style = style, color = color, maxLines = 1)
 }
 
 @Composable
-internal fun MarqueeLine(text: String, style: TextStyle, color: Color) {
-    Text(text, style = style, color = color, maxLines = 1, modifier = Modifier.basicMarquee())
+internal fun Marquee(text: AnnotatedString) {
+    Text(text, maxLines = 1, modifier = Modifier.marquee())
 }

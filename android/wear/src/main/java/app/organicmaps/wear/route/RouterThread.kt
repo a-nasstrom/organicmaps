@@ -50,6 +50,10 @@ internal class RouterThread(
         }
     }
 
+    fun onMain(action: () -> Unit) {
+        main.post(action)
+    }
+
     /** The running build ends at once. */
     fun cancel() {
         if (router != 0L) RouterNative.nativeCancel(router)

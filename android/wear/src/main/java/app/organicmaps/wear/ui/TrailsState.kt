@@ -1,0 +1,227 @@
+package app.organicmaps.wear.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.organicmaps.wear.core.RouterNative
+import app.organicmaps.wear.map.MapModel
+import app.organicmaps.wear.map.MapRenderer
+import app.organicmaps.wear.route.Loop
+import app.organicmaps.wear.route.LoopRequest
+import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.RouteType
+import app.organicmaps.wear.route.RouterThread
+import app.organicmaps.wear.route.Trail
+import app.organicmaps.wear.route.TrailShape
+
+/**
+ * The hiking and cycling routes of the map data around, the one shown on the map and the round trips looked for, as
+ * AppModel's on watchOS. Main thread; the core reads them on the router's.
+ */
+internal class TrailsState(
+    private val navigator: Navigator,
+    private val router: RouterThread,
+    private val model: MapModel,
+    private val renderer: MapRenderer,
+) {
+    /** The trails under a finger on the map, the shown one among them, and where it was tapped. */
+    data class Preview(val trails: List<Trail>, val index: Int, val entry: Pair<Double, Double>) {
+        val trail: Trail get() = trails[index]
+
+        fun flipped(by: Int) = copy(index = (index + by).mod(trails.size))
+    }
+
+    /** Around the user, else the map's middle, the nearest first; null while they are looked for. */
+    var nearby by mutableStateOf<List<Trail>?>(null)
+        private set
+
+    /** Of the trails seen on the screens, as they are read; one that cannot be read stays without. */
+    private val shapes = mutableStateMapOf<String, TrailShape>()
+
+    var preview by mutableStateOf<Preview?>(null)
+        private set
+
+    /** The shape of the previewed trail, with the tapped point on its heights. */
+    var previewShape by mutableStateOf<TrailShape?>(null)
+        private set
+
+    /** The trail whose screen is open, and the one whose route is being planned: on the map in their color. */
+    private var opened: Trail? = null
+    private var planned: Trail? = null
+
+    // Told "View on map": stays until another is shown or a tap on the map.
+    private var shown: Trail? = null
+    private var highlighted: Trail? = null
+
+    /** The round trips found; null before a search. */
+    var loops by mutableStateOf<List<Loop>?>(null)
+        private set
+
+    /** The share of the search done; null when none goes on. */
+    var loopProgress by mutableStateOf<Double?>(null)
+        private set
+    var loopRequest: LoopRequest? = null
+        private set
+    private var search = 0
+
+    fun find() {
+        nearby = null
+        val (lat, lon) = model.myPosition() ?: (model.lat to model.lon)
+        router.run({ Trail.readAll(RouterNative.nativeFindTrails(it, lat, lon, NEARBY_M)) }) {
+            nearby = it.orEmpty()
+        }
+    }
+
+    fun shapeOf(trail: Trail): TrailShape? = shapes[key(trail)]
+
+    /** Reads the trail's lines and heights, once. */
+    fun loadShape(trail: Trail, onLoaded: (TrailShape) -> Unit = {}) {
+        shapes[key(trail)]?.let {
+            onLoaded(it)
+            return
+        }
+        readShape(trail, entry = null) { shape ->
+            shapes[key(trail)] = shape
+            onLoaded(shape)
+        }
+    }
+
+    /** The trails drawn under the finger, the nearest first. */
+    fun at(
+        lat: Double,
+        lon: Double,
+        radiusMeters: Double,
+        isShown: (Trail) -> Boolean,
+        onFound: (List<Trail>) -> Unit,
+    ) {
+        router.run({ Trail.readAll(RouterNative.nativeFindTrails(it, lat, lon, radiusMeters)) }) { found ->
+            onFound(found.orEmpty().filter(isShown))
+        }
+    }
+
+    fun show(newPreview: Preview?) {
+        preview = newPreview
+        previewShape = null
+        if (newPreview == null) shown = null
+        updateHighlight()
+        val trail = newPreview?.trail ?: return
+        readShape(trail, newPreview.entry) { if (trail.isSame(preview?.trail)) previewShape = it }
+    }
+
+    fun open(trail: Trail) {
+        opened = trail
+        updateHighlight()
+    }
+
+    fun close(trail: Trail) {
+        if (trail.isSame(opened)) opened = null
+        updateHighlight()
+    }
+
+    /** The whole trail on the map. */
+    fun showOnMap(trail: Trail) = loadShape(trail) { shape ->
+        shown = trail
+        updateHighlight()
+        val size = shape.lines.sumOf { it.size }
+        if (size == 0) return@loadShape
+        val all = FloatArray(size)
+        var at = 0
+        for (line in shape.lines) {
+            line.copyInto(all, at)
+            at += line.size
+        }
+        model.showAll(all)
+    }
+
+    /** Guidance along the trail, from the tapped point when it was picked on the map. */
+    fun follow(trail: Trail, type: RouteType) {
+        val entry = preview?.takeIf { trail.isSame(it.trail) }?.entry
+        navigator.follow(trail, type, entry)
+        // Without a position the planning fails at once: the trail stays shown.
+        if (navigator.phase == Navigator.Phase.BUILDING) {
+            planned = trail
+            preview = null
+            shown = null
+            updateHighlight()
+        }
+    }
+
+    /** The planned route is drawn, or gone: its trail is not highlighted any more. */
+    fun routeChanged() {
+        if (planned == null || navigator.phase == Navigator.Phase.BUILDING) return
+        planned = null
+        updateHighlight()
+    }
+
+    fun findLoops(request: LoopRequest) {
+        val number = ++search
+        loops = null
+        loopRequest = request
+        loopProgress = 0.0
+        router.run({ handle ->
+            Loop.readAll(
+                RouterNative.nativeFindLoops(
+                    handle,
+                    request.type.ordinal,
+                    request.lat,
+                    request.lon,
+                    request.meters,
+                    request.grade,
+                    request.bearing ?: ANY_BEARING,
+                    object : RouterNative.Progress {
+                        override fun onProgress(share: Double) = router.onMain {
+                            if (number == search && loopProgress != null) loopProgress = share
+                        }
+                    },
+                ),
+            )
+        }) { found ->
+            if (number != search) return@run
+            loopProgress = null
+            loops = found.orEmpty()
+        }
+    }
+
+    fun forgetLoops() {
+        loops = null
+    }
+
+    fun cancelLoops() {
+        if (loopProgress != null) router.cancel()
+    }
+
+    private fun readShape(trail: Trail, entry: Pair<Double, Double>?, onRead: (TrailShape) -> Unit) {
+        router.run({
+            TrailShape.read(
+                RouterNative.nativeTrail(
+                    it,
+                    trail.map,
+                    trail.relation,
+                    entry != null,
+                    entry?.first ?: 0.0,
+                    entry?.second ?: 0.0,
+                ),
+            )
+        }) { shape -> shape?.let(onRead) }
+    }
+
+    private fun updateHighlight() {
+        val trail = preview?.trail ?: opened ?: planned ?: shown
+        if (trail == highlighted) return
+        highlighted = trail
+        if (trail == null) {
+            renderer.setHighlight(emptyList(), 0)
+            return
+        }
+        // Another one may be highlighted once it is read.
+        loadShape(trail) { if (trail == highlighted) renderer.setHighlight(it.lines, trail.argb) }
+    }
+
+    private fun key(trail: Trail) = "${trail.map}/${trail.relation}"
+
+    private companion object {
+        const val NEARBY_M = 5000.0
+        const val ANY_BEARING = -1.0
+    }
+}

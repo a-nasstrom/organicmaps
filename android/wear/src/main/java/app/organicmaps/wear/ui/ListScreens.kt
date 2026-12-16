@@ -43,7 +43,7 @@ internal fun ListScreen(title: String, content: ListRows.() -> Unit) {
         TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
             val rows = ListRows(this, spec)
             rows.row { modifier, transformation ->
-                ListHeader(modifier = modifier, transformation = transformation) { Text(title) }
+                ListHeader(modifier = modifier, transformation = transformation) { Marquee(title) }
             }
             rows.content()
         }
@@ -52,7 +52,7 @@ internal fun ListScreen(title: String, content: ListRows.() -> Unit) {
 
 /** The map's menu (MenuScreen in ListScreens.swift); its other rows come with their steps. */
 @Composable
-internal fun MenuScreen(onLayers: () -> Unit, onSearch: () -> Unit, onSettings: () -> Unit) {
+internal fun MenuScreen(onLayers: () -> Unit, onSearch: () -> Unit, onTrails: () -> Unit, onSettings: () -> Unit) {
     ListScreen(stringResource(R.string.menu)) {
         row { modifier, transformation ->
             FilledTonalButton(
@@ -70,6 +70,15 @@ internal fun MenuScreen(onLayers: () -> Unit, onSearch: () -> Unit, onSettings: 
                 transformation = transformation,
                 icon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
                 label = { Marquee(stringResource(R.string.search)) },
+            )
+        }
+        row { modifier, transformation ->
+            FilledTonalButton(
+                onClick = onTrails,
+                modifier = modifier,
+                transformation = transformation,
+                icon = { Icon(painterResource(R.drawable.ic_hiking), contentDescription = null) },
+                label = { Marquee(stringResource(R.string.watch_routes)) },
             )
         }
         row { modifier, transformation ->
@@ -162,7 +171,7 @@ internal fun SettingsScreen(state: AppState, links: SettingsLinks) {
                 transformation = transformation,
                 icon = { Icon(painterResource(R.drawable.ic_download), contentDescription = null) },
                 label = { Marquee(mapsTitle) },
-                secondaryLabel = updateMaps?.let { { Text(it, color = UPDATE_COLOR) } },
+                secondaryLabel = updateMaps?.let { { Marquee(it, color = UPDATE_COLOR) } },
             )
         }
         section(generalTitle)
@@ -184,9 +193,7 @@ internal fun SettingsScreen(state: AppState, links: SettingsLinks) {
         navigationSettings(state, links, navigationLabels)
         section(networkTitle)
         toggle(R.string.mobile_data, settings.mobileData) { state.change(settings.copy(mobileData = it)) }
-        row { modifier, _ ->
-            Text(version, modifier = modifier, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
-        }
+        versionRow(version)
     }
 }
 
@@ -201,6 +208,18 @@ private fun ListRows.navigationSettings(state: AppState, links: SettingsLinks, l
     val (gpsMode, gpsTitle, routeOptions) = labels
     choice(gpsTitle, gpsMode, links.gpsMode)
     choice(routeOptions, null, links.routeOptions)
+}
+
+private fun ListRows.versionRow(version: String) {
+    row { modifier, _ ->
+        Text(
+            version,
+            modifier = modifier.marquee(),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 1,
+        )
+    }
 }
 
 /** One of a few options, as the watchOS app's pickers: a tap chooses it and goes back. */
@@ -221,7 +240,7 @@ internal fun <T> ChoiceScreen(
                     modifier = modifier,
                     transformation = transformation,
                     label = { Marquee(label) },
-                    secondaryLabel = hint(value)?.let { { Text(stringResource(it), maxLines = HINT_LINES) } },
+                    secondaryLabel = hint(value)?.let { { Marquee(stringResource(it)) } },
                 )
             }
         }
@@ -299,7 +318,7 @@ internal fun AccessNoteScreen(title: String, text: String, onAnswer: (Boolean) -
 
 internal fun ListRows.section(title: String) {
     row { modifier, transformation ->
-        ListSubHeader(modifier = modifier, transformation = transformation) { Text(title) }
+        ListSubHeader(modifier = modifier, transformation = transformation) { Marquee(title) }
     }
 }
 
@@ -311,7 +330,7 @@ internal fun ListRows.toggle(label: Int, checked: Boolean, hint: Int? = null, on
             modifier = modifier,
             transformation = transformation,
             label = { Marquee(stringResource(label)) },
-            secondaryLabel = hint?.let { { Text(stringResource(it), maxLines = HINT_LINES) } },
+            secondaryLabel = hint?.let { { Marquee(stringResource(it)) } },
         )
     }
 }
@@ -323,7 +342,7 @@ private fun ListRows.choice(label: String, value: String?, onClick: () -> Unit) 
             modifier = modifier,
             transformation = transformation,
             label = { Marquee(label) },
-            secondaryLabel = value?.let { { Text(it) } },
+            secondaryLabel = value?.let { { Marquee(it) } },
         )
     }
 }
@@ -351,7 +370,6 @@ private val ICON = 22.dp
 private val UPDATE_COLOR = Color(0xFFFF453A)
 private val CONTINUE = Color(0xFF2E7D32)
 private val POSITION_BLUE = Color(0xFF1E96F0)
-private const val HINT_LINES = 3
 private const val ARROW_BACK_Y = 0.9f
 private const val ARROW_NOTCH_X = 0.95f
 private const val ARROW_NOTCH_Y = 1.05f

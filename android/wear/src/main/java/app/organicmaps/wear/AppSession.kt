@@ -16,6 +16,7 @@ import app.organicmaps.wear.route.TurnTaps
 import app.organicmaps.wear.route.VoiceGuide
 import app.organicmaps.wear.ui.AppState
 import app.organicmaps.wear.ui.MapsState
+import app.organicmaps.wear.ui.TrailsState
 import java.io.File
 import java.util.Locale
 
@@ -61,6 +62,7 @@ internal class AppSession private constructor(app: Context, platformGps: Boolean
                 renderer = renderer,
                 maps = maps,
                 navigator = navigator,
+                trails = TrailsState(navigator, navigator.router, model, renderer),
                 myPlaces = MyPlaces(File(app.filesDir, BOOKMARKS_DIR)),
                 initialSettings = settings,
                 version = app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty(),
@@ -75,7 +77,10 @@ internal class AppSession private constructor(app: Context, platformGps: Boolean
             )
         model.onButtonChanged = state::refresh
         model.onCameraMoved = state::cameraMoved
-        navigator.onPointsChanged = state::updateMarks
+        navigator.onPointsChanged = {
+            state.updateMarks()
+            state.trails.routeChanged()
+        }
         navigator.aheadMarks = { state.savedPlaces }
         task = NavigationTask(app, navigator)
         navigator.onActiveChanged = { isActive ->

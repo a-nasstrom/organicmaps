@@ -64,7 +64,7 @@ private fun Shares(
 ) {
     if (shares.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(title, style = MaterialTheme.typography.labelSmall)
+        Marquee(title, style = MaterialTheme.typography.labelSmall)
         Row(
             modifier = Modifier.fillMaxWidth().height(BAR_HEIGHT).clip(CircleShape),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -84,6 +84,8 @@ private fun Shares(
                         "${name(index)} ${(share * PERCENT).roundToInt()}%",
                         style = MaterialTheme.typography.bodyExtraSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.marquee(),
+                        maxLines = 1,
                     )
                 }
             }

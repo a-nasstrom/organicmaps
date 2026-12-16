@@ -75,6 +75,8 @@ public:
 
   // The marks on the map: the places saved on the watch, the selection's halo (wearable::UserLayer).
   void SetMarks(std::vector<wearable::UserMark> && marks);
+  // Lines over the map, as a trail selected on the phone.
+  void SetHighlight(std::vector<std::vector<m2::PointD>> && lines, uint32_t argb);
   // The marks, lines and areas of the frame, see WriteUserFrame; drawn under the labels.
   std::vector<uint8_t> GetUserFrame(View const & view) const;
 
@@ -103,6 +105,7 @@ public:
   std::vector<uint8_t> GetMissingMapAt(double lat, double lon);
 
 private:
+  void UpdateUserLayer();
   wearable::Viewport MakeViewport(View const & view) const;
   // The regions of the country maps on the watch, drawn zoomed out and outlined at every zoom (W1.5).
   void UpdateRegions();
@@ -114,6 +117,8 @@ private:
   wearable::Viewport m_placedViewport;
   double m_placedTime = 0;
   bool m_needsPlacement = true;
+  std::vector<wearable::UserLine> m_highlight;
+  std::vector<wearable::UserMark> m_marks;
   // The labels were moved with the map instead of placed for it: place them when it stops.
   bool m_hasMovedLabels = false;
   FeatureID m_picked;

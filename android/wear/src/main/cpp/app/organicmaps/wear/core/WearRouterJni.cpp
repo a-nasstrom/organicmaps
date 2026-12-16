@@ -115,6 +115,13 @@ std::vector<m2::PointD> FloatLatLonsToPoints(JNIEnv * env, jfloatArray latLons)
   return points;
 }
 
+jbyteArray ToJavaBytes(JNIEnv * env, std::vector<uint8_t> const & bytes)
+{
+  jbyteArray array = env->NewByteArray(static_cast<jsize>(bytes.size()));
+  env->SetByteArrayRegion(array, 0, static_cast<jsize>(bytes.size()), reinterpret_cast<jbyte const *>(bytes.data()));
+  return array;
+}
+
 jobjectArray ToJavaStrings(JNIEnv * env, std::vector<std::string> const & strings)
 {
   jclass const stringClass = env->FindClass("java/lang/String");
@@ -188,6 +195,67 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeBuildAp
       router_jni::ToResult(router_jni::Router(handle).BuildApproach(mercator::FromLatLon(lat, lon))));
 }
 
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFollowTrail(
+    JNIEnv * env, jclass, jlong handle, jint type, jstring map, jint relation, jdouble userLat, jdouble userLon,
+    jboolean hasEntry, jdouble entryLat, jdouble entryLon, jboolean isReversed)
+{
+  std::optional<m2::PointD> entry;
+  if (hasEntry)
+    entry = mercator::FromLatLon(entryLat, entryLon);
+  return static_cast<jint>(router_jni::ToResult(router_jni::Router(handle).FollowTrail(
+      router_jni::Type(type), router_jni::ToStdString(env, map), static_cast<uint32_t>(relation),
+      mercator::FromLatLon(userLat, userLon), entry, isReversed)));
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFollowTrack(JNIEnv * env, jclass, jlong handle,
+                                                                                     jint type, jfloatArray track,
+                                                                                     jdouble userLat, jdouble userLon)
+{
+  return static_cast<jint>(router_jni::ToResult(router_jni::Router(handle).FollowTrack(
+      router_jni::Type(type), router_jni::FloatLatLonsToPoints(env, track), mercator::FromLatLon(userLat, userLon))));
+}
+
+JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeMissingMapsAlong(JNIEnv * env, jclass,
+                                                                                                  jlong handle,
+                                                                                                  jfloatArray line)
+{
+  return router_jni::ToJavaStrings(
+      env, router_jni::Router(handle).FindMissingMapsAlong(router_jni::FloatLatLonsToPoints(env, line)));
+}
+
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFindTrails(JNIEnv * env, jclass,
+                                                                                          jlong handle, jdouble lat,
+                                                                                          jdouble lon,
+                                                                                          jdouble radiusMeters)
+{
+  return router_jni::ToJavaBytes(env,
+                                 router_jni::Router(handle).FindTrails(mercator::FromLatLon(lat, lon), radiusMeters));
+}
+
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeTrail(JNIEnv * env, jclass, jlong handle,
+                                                                                     jstring map, jint relation,
+                                                                                     jboolean hasEntry, jdouble lat,
+                                                                                     jdouble lon)
+{
+  std::optional<m2::PointD> entry;
+  if (hasEntry)
+    entry = mercator::FromLatLon(lat, lon);
+  return router_jni::ToJavaBytes(env, router_jni::Router(handle).GetTrail(router_jni::ToStdString(env, map),
+                                                                          static_cast<uint32_t>(relation), entry));
+}
+
+// `progress` is told the share done, on the same thread.
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFindLoops(
+    JNIEnv * env, jclass, jlong handle, jint type, jdouble lat, jdouble lon, jdouble lengthMeters, jint grade,
+    jdouble bearing, jobject progress)
+{
+  jmethodID const onProgress = env->GetMethodID(env->GetObjectClass(progress), "onProgress", "(D)V");
+  return router_jni::ToJavaBytes(
+      env, router_jni::Router(handle).FindLoops(router_jni::Type(type), mercator::FromLatLon(lat, lon), lengthMeters,
+                                                grade, bearing, [env, progress, onProgress](double share)
+  { env->CallVoidMethod(progress, onProgress, share); }));
+}
+
 // A position while following the route; the speed and the course negative when not known.
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeUpdate(JNIEnv * env, jclass,
                                                                                       jlong handle, jdouble timestamp,
@@ -205,10 +273,7 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeU
     info.m_speed = speed;
   if (course >= 0)
     info.m_bearing = course;
-  auto const bytes = router_jni::Router(handle).Update(info);
-  jbyteArray array = env->NewByteArray(static_cast<jsize>(bytes.size()));
-  env->SetByteArrayRegion(array, 0, static_cast<jsize>(bytes.size()), reinterpret_cast<jbyte const *>(bytes.data()));
-  return array;
+  return router_jni::ToJavaBytes(env, router_jni::Router(handle).Update(info));
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetVoiceLocale(JNIEnv * env, jclass,
@@ -239,11 +304,9 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeF
   std::vector<wearable::AheadMark> marks;
   for (size_t i = 0; i < points.size(); ++i)
     marks.push_back({points[i], names[i]});
-  auto const bytes = router_jni::Router(handle).FindAhead(marks, router_jni::ToPoints(env, stopLats, stopLons),
-                                                          router_jni::ToStdString(env, language));
-  jbyteArray array = env->NewByteArray(static_cast<jsize>(bytes.size()));
-  env->SetByteArrayRegion(array, 0, static_cast<jsize>(bytes.size()), reinterpret_cast<jbyte const *>(bytes.data()));
-  return array;
+  return router_jni::ToJavaBytes(
+      env, router_jni::Router(handle).FindAhead(marks, router_jni::ToPoints(env, stopLats, stopLons),
+                                                router_jni::ToStdString(env, language)));
 }
 
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSeconds(JNIEnv *, jclass, jlong handle,
@@ -287,10 +350,7 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeClear(J
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRouteData(JNIEnv * env, jclass,
                                                                                          jlong handle)
 {
-  auto const bytes = router_jni::Router(handle).GetRouteData();
-  jbyteArray array = env->NewByteArray(static_cast<jsize>(bytes.size()));
-  env->SetByteArrayRegion(array, 0, static_cast<jsize>(bytes.size()), reinterpret_cast<jbyte const *>(bytes.data()));
-  return array;
+  return router_jni::ToJavaBytes(env, router_jni::Router(handle).GetRouteData());
 }
 
 JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeMissingMaps(JNIEnv * env, jclass,
@@ -368,6 +428,24 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSlopeGr
                                                                                     jdouble grade)
 {
   return cycling ? wearable::GetCyclingSlopeGrade(grade) : wearable::GetHikingSlopeGrade(grade);
+}
+
+// Lines over the map, one after another in `latLons` with the points of each in `counts`; none to clear them.
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetHighlight(JNIEnv * env, jclass, jlong map,
+                                                                                       jfloatArray latLons,
+                                                                                       jintArray counts, jint argb)
+{
+  auto const points = router_jni::FloatLatLonsToPoints(env, latLons);
+  std::vector<jint> sizes(env->GetArrayLength(counts));
+  env->GetIntArrayRegion(counts, 0, static_cast<jsize>(sizes.size()), sizes.data());
+  std::vector<std::vector<m2::PointD>> lines;
+  auto it = points.begin();
+  for (jint const size : sizes)
+  {
+    lines.emplace_back(it, it + size);
+    it += size;
+  }
+  reinterpret_cast<wear::WearMap *>(map)->SetHighlight(std::move(lines), static_cast<uint32_t>(argb));
 }
 
 // The planned route on the map, drawn under the labels; empty arrays clear it.

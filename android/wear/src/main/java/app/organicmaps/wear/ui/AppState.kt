@@ -21,6 +21,7 @@ import app.organicmaps.wear.map.SelectedPlace
 import app.organicmaps.wear.maps.Catalog
 import app.organicmaps.wear.route.AheadPoint
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.Trail
 import java.util.Locale
 
 /** What the screens show and change; the activity keeps it, the map model tells it about the position button. */
@@ -30,6 +31,7 @@ internal class AppState(
     val renderer: MapRenderer,
     val maps: MapsState,
     val navigator: Navigator,
+    val trails: TrailsState,
     private val myPlaces: MyPlaces,
     initialSettings: MapSettings,
     val version: String,
@@ -81,6 +83,9 @@ internal class AppState(
     private val main = Handler(Looper.getMainLooper())
     private val checkMissingMap = Runnable { updateMissingMap() }
 
+    /** The trail its screen shows. */
+    var openTrail by mutableStateOf<Trail?>(null)
+
     /** A country whose maps a long tap on its region asked for: the download screen opens it. */
     var openDownload by mutableStateOf<String?>(null)
 
@@ -121,6 +126,7 @@ internal class AppState(
      */
     fun dropPin(x: Float, y: Float) {
         tap(x, y) { lat, lon, place ->
+            trails.show(null)
             if (selectRoutePoint(x, y, lat, lon)) return@tap
             if (place != null && place.distanceShare <= ON_OBJECT_SHARE) {
                 model.pin = place.lat to place.lon
@@ -141,15 +147,36 @@ internal class AppState(
                 return@tap
             }
             model.pin = null
-            if (selectRoutePoint(x, y, lat, lon)) return@tap
-            if (place == null) {
-                select(null)
+            if (selectRoutePoint(x, y, lat, lon)) {
+                trails.show(null)
                 return@tap
             }
-            select(place.selected())
-            model.slideTo(place.lat, place.lon)
+            selectPlaceOrTrail(lat, lon, radiusMeters(x, y, lat, lon), place)
         }
     }
+
+    // What is nearer to the finger: a trail drawn under it rather than a label beside it.
+    private fun selectPlaceOrTrail(lat: Double, lon: Double, radiusMeters: Double, place: MapPlace?) {
+        trails.at(lat, lon, radiusMeters, ::isShown) { found ->
+            val nearest = found.firstOrNull()
+            if (place != null && (nearest == null || place.distanceShare * radiusMeters <= nearest.distanceMeters)) {
+                trails.show(null)
+                select(place.selected())
+                model.slideTo(place.lat, place.lon)
+                return@at
+            }
+            select(null)
+            // While navigating, a trail does not change the route being followed.
+            if (nearest == null || !navigator.canChangeRoute) {
+                trails.show(null)
+            } else {
+                trails.show(TrailsState.Preview(found, 0, lat to lon))
+                model.slideTo(lat, lon)
+            }
+        }
+    }
+
+    private fun isShown(trail: Trail) = if (trail.kind.isCycling) settings.cyclingTrails else settings.hikingTrails
 
     fun clearSelection() = select(null)
 
@@ -165,12 +192,17 @@ internal class AppState(
         }
     }
 
-    // A point of the planned route under the finger, before any object: to remove it, as the phone's route marks.
-    private fun selectRoutePoint(x: Float, y: Float, lat: Double, lon: Double): Boolean {
-        val edge = model.coordinateAt(x + fingertipPx, y) ?: return false
+    // The fingertip's radius on the map; nothing is within it before the map is there.
+    private fun radiusMeters(x: Float, y: Float, lat: Double, lon: Double): Double {
+        val edge = model.coordinateAt(x + fingertipPx, y) ?: return -1.0
         val result = FloatArray(1)
         Location.distanceBetween(lat, lon, edge.first, edge.second, result)
-        val (point, kind) = navigator.routePoint(lat, lon, result[0].toDouble()) ?: return false
+        return result[0].toDouble()
+    }
+
+    // A point of the planned route under the finger, before any object: to remove it, as the phone's route marks.
+    private fun selectRoutePoint(x: Float, y: Float, lat: Double, lon: Double): Boolean {
+        val (point, kind) = navigator.routePoint(lat, lon, radiusMeters(x, y, lat, lon)) ?: return false
         model.pin = null
         select(SelectedPlace(point.name, point.lat, point.lon, routePoint = point, pointKind = kind))
         return true

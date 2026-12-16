@@ -63,6 +63,8 @@ internal fun AlwaysOnScreen(navigator: Navigator, ambient: Ambient) {
                         style = MaterialTheme.typography.titleMedium,
                         color = GREEN,
                         textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

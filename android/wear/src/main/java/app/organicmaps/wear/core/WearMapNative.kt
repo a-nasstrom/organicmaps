@@ -196,6 +196,10 @@ internal object WearMapNative {
         fun onResults(bytes: ByteArray, finished: Boolean)
     }
 
+    /** Lines over the map, one after another in `latLons` with the points of each in `counts`; none to clear them. */
+    @JvmStatic
+    external fun nativeSetHighlight(map: Long, latLons: FloatArray, counts: IntArray, argb: Int)
+
     /** The planned route and the approach to its start, latitude and longitude pairs; empty clears them. */
     @JvmStatic
     external fun nativeSetRoute(map: Long, route: FloatArray, approach: FloatArray)

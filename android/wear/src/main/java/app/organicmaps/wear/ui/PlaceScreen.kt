@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -106,7 +105,7 @@ private fun ListRows.details(context: Context, place: SelectedPlace, info: Place
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_coordinates), contentDescription = null) },
-            label = { Text(formats.getOrElse(format) { "" }, style = MaterialTheme.typography.bodySmall) },
+            label = { Marquee(formats.getOrElse(format) { "" }, style = MaterialTheme.typography.bodySmall) },
         )
     }
 }
@@ -213,7 +212,7 @@ private fun PlaceHeader(state: AppState, place: SelectedPlace, info: PlaceInfo?,
             style = MaterialTheme.typography.titleMedium,
             maxLines = 1,
             textAlign = TextAlign.Center,
-            modifier = Modifier.basicMarquee(),
+            modifier = Modifier.marquee(),
         )
         if (info != null && info.secondaryTitle.isNotEmpty()) {
             Text(
@@ -231,7 +230,7 @@ private fun PlaceHeader(state: AppState, place: SelectedPlace, info: PlaceInfo?,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.basicMarquee(),
+                modifier = Modifier.marquee(),
             )
         }
         if (info != null && info.openingHours.isNotEmpty()) {
@@ -240,8 +239,9 @@ private fun PlaceHeader(state: AppState, place: SelectedPlace, info: PlaceInfo?,
                     status.state + (status.details?.let { SEPARATOR + it } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (status.isOpen) OPEN_COLOR else CLOSED_COLOR,
-                    maxLines = 2,
+                    maxLines = 1,
                     textAlign = TextAlign.Center,
+                    modifier = Modifier.marquee(),
                 )
             }
         }
@@ -265,7 +265,7 @@ private fun ListRows.openingHours(hours: String) {
             Spacer(Modifier.width(8.dp))
             Column {
                 if (status != null) {
-                    Text(status.state, color = if (status.isOpen) OPEN_COLOR else CLOSED_COLOR)
+                    Marquee(status.state, color = if (status.isOpen) OPEN_COLOR else CLOSED_COLOR)
                     status.details?.let {
                         Text(
                             it,
@@ -275,7 +275,7 @@ private fun ListRows.openingHours(hours: String) {
                     }
                 } else {
                     // Hours that cannot be read now are shown as written, as on the phone.
-                    Text(hours, style = MaterialTheme.typography.bodySmall)
+                    Marquee(hours, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -335,7 +335,7 @@ private fun ListRows.property(icon: Int, text: String, onClick: (() -> Unit)? = 
                 icon = {
                     Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(PROPERTY_ICON))
                 },
-                label = { Text(text, style = MaterialTheme.typography.bodySmall, maxLines = 3) },
+                label = { Marquee(text, style = MaterialTheme.typography.bodySmall) },
             )
         }
         return

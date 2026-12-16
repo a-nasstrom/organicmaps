@@ -100,12 +100,10 @@ internal data class NavigationState(
                         .takeIf { flag(SNAPPED) },
                 rejoinMeters = buffer.double,
                 rejoinCourse = buffer.double,
-                nextStreet = buffer.string(),
-                voiceText = buffer.string(),
+                nextStreet = buffer.text(),
+                voiceText = buffer.text(),
             )
         }
-
-        private fun ByteBuffer.string() = ByteArray(int).also(::get).decodeToString()
 
         private const val ON_ROUTE = 0
         private const val FINISHED = 1

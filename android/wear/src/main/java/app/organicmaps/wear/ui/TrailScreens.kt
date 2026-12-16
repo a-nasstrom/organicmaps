@@ -1,0 +1,267 @@
+package app.organicmaps.wear.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.wear.compose.material3.CircularProgressIndicator
+import androidx.wear.compose.material3.FilledTonalButton
+import androidx.wear.compose.material3.FilledTonalIconButton
+import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.Text
+import app.organicmaps.wear.R
+import app.organicmaps.wear.route.RouteType
+import app.organicmaps.wear.route.Trail
+import app.organicmaps.wear.route.TrailShape
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Where to go, as TrailsScreen in the watchOS app: the layers of the hiking and cycling routes, a round trip, and the
+ * trails around, each with its shape, its length with how hard it is, and how far it is.
+ */
+@Composable
+internal fun TrailsScreen(state: AppState, onLoop: () -> Unit, onTrail: (Trail) -> Unit) {
+    val trails = state.trails
+    val settings = state.settings
+    val nearbyTitle = stringResource(R.string.watch_trails_nearby)
+    LaunchedEffect(Unit) { trails.find() }
+    ListScreen(stringResource(R.string.watch_routes)) {
+        toggle(R.string.button_layer_hiking, settings.hikingTrails) { state.change(settings.copy(hikingTrails = it)) }
+        toggle(R.string.button_layer_cycling, settings.cyclingTrails) {
+            state.change(settings.copy(cyclingTrails = it))
+        }
+        // Where no trail fits: one of the length and difficulty asked.
+        row { modifier, transformation ->
+            FilledTonalButton(
+                onClick = onLoop,
+                modifier = modifier,
+                transformation = transformation,
+                icon = { Icon(painterResource(R.drawable.ic_loop), contentDescription = null) },
+                label = { Marquee(stringResource(R.string.watch_loop_title)) },
+            )
+        }
+        section(nearbyTitle)
+        val nearby = trails.nearby
+        if (nearby == null) {
+            plain { CircularProgressIndicator(modifier = Modifier.size(SPINNER)) }
+            return@ListScreen
+        }
+        // Of the layers turned on, all of them when none is.
+        val isAll = !settings.hikingTrails && !settings.cyclingTrails
+        val seen = nearby.filter { isAll || if (it.kind.isCycling) settings.cyclingTrails else settings.hikingTrails }
+        if (seen.isEmpty()) {
+            plain { Text(stringResource(R.string.search_not_found), style = MaterialTheme.typography.bodySmall) }
+        }
+        seen.forEach { trailRow(trails, it, onTrail) }
+    }
+}
+
+private fun ListRows.trailRow(trails: TrailsState, trail: Trail, onTrail: (Trail) -> Unit) {
+    row { modifier, transformation ->
+        // Read when the row shows.
+        LaunchedEffect(trail) { trails.loadShape(trail) }
+        val shape = trails.shapeOf(trail)
+        FilledTonalButton(
+            onClick = { onTrail(trail) },
+            modifier = modifier,
+            transformation = transformation,
+            icon = {
+                if (shape == null) {
+                    Icon(painterResource(trail.kind.icon), contentDescription = null, tint = trailColor(trail))
+                } else {
+                    Outline(shape.lines, trailColor(trail), Modifier.size(THUMBNAIL))
+                }
+            },
+            label = { Marquee(trail.name) },
+            secondaryLabel = { TrailFacts(trail, shape) },
+        )
+    }
+}
+
+// Its length after a dot of how hard it is, and the way to it.
+@Composable
+private fun TrailFacts(trail: Trail, shape: TrailShape?) {
+    Row(
+        modifier = Modifier.marquee(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        val elevation = shape?.elevation
+        if (elevation != null) {
+            DifficultyDot(elevation, trail.kind.routeType)
+            Text(PlaceTexts.distance(elevation.length.toDouble()), maxLines = 1)
+        }
+        Icon(painterResource(R.drawable.ic_way_arrow), contentDescription = null, modifier = Modifier.size(TO_ICON))
+        Text(PlaceTexts.distance(trail.distanceMeters), maxLines = 1)
+    }
+}
+
+/** A trail: on the map, followed by a way of travel, its heights. Highlighted on the map while open. */
+@Composable
+internal fun TrailScreen(state: AppState, trail: Trail, onMap: () -> Unit) {
+    val trails = state.trails
+    DisposableEffect(trail) {
+        trails.open(trail)
+        onDispose { trails.close(trail) }
+    }
+    val followTitle = stringResource(R.string.navigate_track)
+    ListScreen(trail.name) {
+        row { modifier, transformation ->
+            FilledTonalButton(
+                onClick = {
+                    trails.showOnMap(trail)
+                    onMap()
+                },
+                modifier = modifier,
+                transformation = transformation,
+                label = { Marquee(stringResource(R.string.search_show_on_map)) },
+            )
+        }
+        section(followTitle)
+        plain {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                // The trail's own way of travel first.
+                val types = listOf(RouteType.PEDESTRIAN, RouteType.BICYCLE, RouteType.CAR)
+                types.sortedByDescending { it == trail.kind.routeType }.forEach { type ->
+                    FilledTonalIconButton(
+                        onClick = {
+                            trails.follow(trail, type)
+                            onMap()
+                        },
+                    ) { Icon(painterResource(type.icon), contentDescription = null) }
+                }
+            }
+        }
+        val previewed = trails.previewShape.takeIf { trail.isSame(trails.preview?.trail) }
+        val shape = previewed ?: trails.shapeOf(trail)
+        shape?.elevation?.let { plain { ElevationChart(it, trail.kind.routeType, passedMeters = shape.entryMeters) } }
+    }
+}
+
+/**
+ * A trail tapped on the map, as TrailPreviewCard in the watchOS app: its name, length and climbing at the bottom, a tap
+ * opens it, the other trails under the finger are flipped through; on the sides the cross, and following it from the
+ * tapped point.
+ */
+@Composable
+internal fun BoxScope.TrailPreviewBar(state: AppState, screen: Dp, onOpen: () -> Unit) {
+    val trails = state.trails
+    val preview = trails.preview ?: return
+    val trail = preview.trail
+    val elevation = trails.previewShape?.elevation
+    val below =
+        elevation?.let {
+            PlaceTexts.distance(it.length.toDouble()) + "  ↗ " + PlaceTexts.altitudeValue(it.ascent)
+        }
+    BottomLens(onOpen, Modifier.align(Alignment.BottomCenter), below = below) {
+        val hasOthers = preview.trails.size > 1
+        if (hasOthers) FlipButton(R.drawable.ic_chevron_left) { trails.show(preview.flipped(-1)) }
+        Icon(
+            painterResource(trail.kind.icon),
+            contentDescription = null,
+            tint = trailColor(trail),
+            modifier = Modifier.size(KIND_ICON),
+        )
+        Text(
+            trail.name,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            modifier = Modifier.weight(1f, fill = false).marquee(),
+        )
+        if (hasOthers) FlipButton(R.drawable.ic_chevron_right) { trails.show(preview.flipped(1)) }
+    }
+    RimButtons(
+        screen,
+        onClose = { trails.show(null) },
+        startIcon = trail.kind.routeType.icon,
+        onStart = { trails.follow(trail, trail.kind.routeType) },
+    )
+}
+
+// Its color on the map, lighter when it is too dark for the screens.
+private fun trailColor(trail: Trail): Color {
+    val color = Color(trail.argb)
+    return if (color.luminance() < DARK) lerp(color, Color.White, LIGHTER) else color
+}
+
+@Composable
+private fun FlipButton(icon: Int, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.size(FLIP).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(FLIP_ICON)) }
+}
+
+/** A way's shape, the north up, each line of latitude and longitude pairs; `start` marks where it begins. */
+@Composable
+internal fun Outline(lines: List<FloatArray>, color: Color, modifier: Modifier, hasStart: Boolean = false) {
+    Canvas(modifier) {
+        val first = lines.firstOrNull { it.size > 2 } ?: return@Canvas
+        // Near enough to the map's projection for a few kilometers: the east scaled by the latitude.
+        val east = cos(Math.toRadians(first[0].toDouble())).toFloat()
+        var left = Float.MAX_VALUE
+        var right = -Float.MAX_VALUE
+        var bottom = Float.MAX_VALUE
+        var top = -Float.MAX_VALUE
+        for (line in lines) {
+            for (i in line.indices step 2) {
+                bottom = min(bottom, line[i])
+                top = max(top, line[i])
+                left = min(left, line[i + 1] * east)
+                right = max(right, line[i + 1] * east)
+            }
+        }
+        val inset = OUTLINE_INSET.toPx()
+        val scale = (size.minDimension - inset * 2) / max(max(right - left, top - bottom), MIN_SPAN)
+        val dx = (size.width - (right - left) * scale) / 2
+        val dy = (size.height - (top - bottom) * scale) / 2
+        fun place(line: FloatArray, i: Int) =
+            Offset(dx + (line[i + 1] * east - left) * scale, dy + (top - line[i]) * scale)
+        val path = Path()
+        for (line in lines) {
+            for (i in line.indices step 2) {
+                val point = place(line, i)
+                if (i == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
+            }
+        }
+        drawPath(path, color, style = Stroke(OUTLINE_WIDTH.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        if (hasStart) drawCircle(Color.White, START_RADIUS.toPx(), place(first, 0))
+    }
+}
+
+private const val MIN_SPAN = 1e-6f
+private const val DARK = 0.15f
+private const val LIGHTER = 0.4f
+private val SPINNER = 24.dp
+private val THUMBNAIL = 30.dp
+private val TO_ICON = 10.dp
+private val KIND_ICON = 16.dp
+private val FLIP = 26.dp
+private val FLIP_ICON = 18.dp
+private val OUTLINE_INSET = 3.dp
+private val OUTLINE_WIDTH = 2.dp
+private val START_RADIUS = 3.dp

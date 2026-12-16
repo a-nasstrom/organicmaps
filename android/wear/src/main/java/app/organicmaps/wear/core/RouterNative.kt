@@ -43,6 +43,68 @@ internal object RouterNative {
     external fun nativeBuildApproach(router: Long, lat: Double, lon: Double): Int
 
     /**
+     * Along a trail of the map data, from the tapped entry when there is one, in its direction or reversed, with the
+     * approach from the user. A RouteResult ordinal.
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeFollowTrail(
+        router: Long,
+        type: Int,
+        map: String,
+        relation: Int,
+        userLat: Double,
+        userLon: Double,
+        hasEntry: Boolean,
+        entryLat: Double,
+        entryLon: Double,
+        isReversed: Boolean,
+    ): Int
+
+    /** Along a track of latitude and longitude pairs from its first point, with the approach to it. */
+    @JvmStatic
+    external fun nativeFollowTrack(router: Long, type: Int, track: FloatArray, userLat: Double, userLon: Double): Int
+
+    /** The maps under a line that are not on the watch. */
+    @JvmStatic
+    external fun nativeMissingMapsAlong(router: Long, line: FloatArray): Array<String>
+
+    /** The trails near a point, the nearest first, see WearRouter::FindTrails. */
+    @JvmStatic
+    external fun nativeFindTrails(router: Long, lat: Double, lon: Double, radiusMeters: Double): ByteArray
+
+    /** A trail's lines and heights, with the entry on them, see WearRouter::GetTrail. */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeTrail(
+        router: Long,
+        map: String,
+        relation: Int,
+        hasEntry: Boolean,
+        lat: Double,
+        lon: Double,
+    ): ByteArray
+
+    /** Told the share done while round trips are looked for, on the router's thread. */
+    interface Progress {
+        fun onProgress(share: Double)
+    }
+
+    /** Round trips from a point back to it, see WearRouter::FindLoops; `bearing` negative for any direction. */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeFindLoops(
+        router: Long,
+        type: Int,
+        lat: Double,
+        lon: Double,
+        lengthMeters: Double,
+        grade: Int,
+        bearing: Double,
+        progress: Progress,
+    ): ByteArray
+
+    /**
      * The guidance at a position, see WearRouter::Update; empty without a route. The time in seconds since 1970, the
      * speed in meters per second and the course negative when not known.
      */

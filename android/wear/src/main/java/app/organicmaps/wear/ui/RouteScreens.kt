@@ -76,27 +76,15 @@ internal fun RouteOverviewScreen(state: AppState, onAppend: () -> Unit, onClose:
         approach(navigator)
         missingAlong(state, missingTitle)
         if (navigator.canStart) startButton(navigator)
-        points(navigator) { choosing = it }
-        row { modifier, transformation ->
-            FilledTonalButton(
-                onClick = {
-                    navigator.isAppending = true
-                    onAppend()
-                },
-                modifier = modifier,
-                transformation = transformation,
-                icon = {
-                    Icon(painterResource(R.drawable.ic_route_add_next), contentDescription = null, tint = ROUTE_BLUE)
-                },
-                label = { Marquee(stringResource(R.string.route_add_destination)) },
-            )
-        }
+        // Along a trail or a track there is nothing to move or remove.
+        if (!navigator.isFollowingTrack) points(navigator) { choosing = it }
+        if (navigator.canAppendDestination) appendRow(navigator, onAppend)
         navigator.route?.elevation?.let { elevation -> plain { ElevationChart(elevation, navigator.type) } }
         navigator.route?.composition?.let { composition -> plain { CompositionView(composition) } }
-        if (navigator.canSwap) {
+        if (navigator.canSwap || navigator.canReverse) {
             row { modifier, transformation ->
                 FilledTonalButton(
-                    onClick = navigator::swapStartAndFinish,
+                    onClick = if (navigator.canReverse) navigator::reverse else navigator::swapStartAndFinish,
                     modifier = modifier,
                     transformation = transformation,
                     icon = { Icon(painterResource(R.drawable.ic_swap_vert), contentDescription = null) },
@@ -115,6 +103,24 @@ internal fun RouteOverviewScreen(state: AppState, onAppend: () -> Unit, onClose:
         }
     }
     PointDialog(navigator, choosing) { choosing = null }
+}
+
+// The points chosen next go after the finish.
+private fun ListRows.appendRow(navigator: Navigator, onAppend: () -> Unit) {
+    row { modifier, transformation ->
+        FilledTonalButton(
+            onClick = {
+                navigator.isAppending = true
+                onAppend()
+            },
+            modifier = modifier,
+            transformation = transformation,
+            icon = {
+                Icon(painterResource(R.drawable.ic_route_add_next), contentDescription = null, tint = ROUTE_BLUE)
+            },
+            label = { Marquee(stringResource(R.string.route_add_destination)) },
+        )
+    }
 }
 
 // The main action, green as on the phone.
@@ -185,7 +191,7 @@ private fun Summary(navigator: Navigator) {
         when {
             navigator.phase == Navigator.Phase.BUILDING -> {
                 CircularProgressIndicator(modifier = Modifier.size(SPINNER))
-                Text(stringResource(R.string.watch_route_calculating), style = MaterialTheme.typography.bodySmall)
+                Marquee(stringResource(R.string.watch_route_calculating), style = MaterialTheme.typography.bodySmall)
             }
 
             route == null -> Text(
@@ -202,6 +208,8 @@ private fun Summary(navigator: Navigator) {
                     PlaceTexts.interval(context, minutes) + SEPARATOR + PlaceTexts.distance(route.distanceMeters),
                     style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center,
+                    modifier = Modifier.marquee(),
+                    maxLines = 1,
                 )
                 val arrival =
                     System.currentTimeMillis() + ((route.timeSeconds + route.approach.timeSeconds) * MS_PER_S).toLong()
@@ -216,6 +224,8 @@ private fun Summary(navigator: Navigator) {
                         style = MaterialTheme.typography.bodySmall,
                         color = if (it.isDark) CLOSED_RED else SUNSET_ORANGE,
                         textAlign = TextAlign.Center,
+                        modifier = Modifier.marquee(),
+                        maxLines = 1,
                     )
                 }
             }
@@ -240,11 +250,13 @@ private fun ListRows.approach(navigator: Navigator) {
         val context = LocalContext.current
         val minutes = (route.approach.timeSeconds / SECONDS_PER_MINUTE).roundToInt()
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
-            Text(stringResource(R.string.watch_to_start), style = MaterialTheme.typography.labelSmall)
+            Marquee(stringResource(R.string.watch_to_start), style = MaterialTheme.typography.labelSmall)
             Text(
                 PlaceTexts.distance(route.approach.distanceMeters) + SEPARATOR + PlaceTexts.interval(context, minutes),
                 style = MaterialTheme.typography.bodySmall,
                 color = APPROACH_GREEN,
+                modifier = Modifier.marquee(),
+                maxLines = 1,
             )
         }
     }
@@ -281,7 +293,7 @@ internal fun ListRows.missingMapRows(state: AppState, ids: List<String>) {
                 icon = { StatusIcon(download, isStored = false) },
                 label = { Marquee(name) },
                 secondaryLabel = {
-                    Text(download?.let { statusText(context, it) } ?: Formatter.formatShortFileSize(context, size))
+                    Marquee(download?.let { statusText(context, it) } ?: Formatter.formatShortFileSize(context, size))
                 },
             )
         }
@@ -343,7 +355,7 @@ private fun PointDialog(
     AlertDialog(
         visible = choosing != null,
         onDismissRequest = onDismiss,
-        title = { Text(point?.name.orEmpty()) },
+        title = { Marquee(point?.name.orEmpty()) },
         edgeButton = {
             AlertDialogDefaults.EdgeButton(onClick = {
                 when (kind) {
@@ -353,7 +365,7 @@ private fun PointDialog(
                     null -> Unit
                 }
                 onDismiss()
-            }) { Text(stringResource(R.string.placepage_remove_stop)) }
+            }) { Marquee(stringResource(R.string.placepage_remove_stop)) }
         },
     ) {
         if (kind == Navigator.PointKind.STOP && point != null) {
@@ -389,22 +401,15 @@ private fun PointDialog(
 @Composable
 internal fun ElevationChart(elevation: Elevation, type: RouteType, passedMeters: Double? = null) {
     val colors = remember(elevation, type) { slopeColors(elevation, type) }
-    val grade = if (type == RouteType.BICYCLE) elevation.cyclingGrade else elevation.hikingGrade
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (grade >
-                0
-            ) {
-                Box(
-                    Modifier.size(
-                        GRADE_DOT,
-                    ).background(SLOPE_COLORS[min(grade, SLOPE_COLORS.size) - 1], CircleShape),
-                )
-            }
+            DifficultyDot(elevation, type)
             Text(
                 PlaceTexts.distance(elevation.length.toDouble()) + "  ↗ " + PlaceTexts.altitudeValue(elevation.ascent) +
                     "  ↘ " + PlaceTexts.altitudeValue(elevation.descent),
                 style = MaterialTheme.typography.bodyExtraSmall,
+                modifier = Modifier.marquee(),
+                maxLines = 1,
             )
         }
         Canvas(modifier = Modifier.fillMaxWidth().height(CHART_HEIGHT).padding(vertical = 4.dp)) {
@@ -437,6 +442,21 @@ internal fun ElevationChart(elevation: Elevation, type: RouteType, passedMeters:
     }
 }
 
+/** How hard a way with these heights is to walk or ride, from green through yellow to red; nothing by car. */
+@Composable
+internal fun DifficultyDot(elevation: Elevation, type: RouteType) {
+    val grade =
+        when (type) {
+            RouteType.BICYCLE -> elevation.cyclingGrade
+            RouteType.CAR, RouteType.TRANSIT -> 0
+            else -> elevation.hikingGrade
+        }
+    if (grade > 0) Box(Modifier.size(GRADE_DOT).background(gradeColor(grade), CircleShape))
+}
+
+/** Of a grade from 1 easy to 5. */
+internal fun gradeColor(grade: Int): Color = SLOPE_COLORS[grade.coerceIn(1, SLOPE_COLORS.size) - 1]
+
 @Composable
 private fun ElevationValue(label: Int, altitude: Int) {
     Row(modifier = Modifier.fillMaxWidth()) {
@@ -444,7 +464,8 @@ private fun ElevationValue(label: Int, altitude: Int) {
             stringResource(label),
             style = MaterialTheme.typography.bodyExtraSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).marquee(),
+            maxLines = 1,
         )
         Text(PlaceTexts.altitudeValue(altitude.toDouble()), style = MaterialTheme.typography.bodyExtraSmall)
     }

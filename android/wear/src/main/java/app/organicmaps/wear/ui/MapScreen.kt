@@ -88,8 +88,13 @@ internal fun MapScreen(state: AppState, links: MapLinks) {
     LaunchedEffect(Unit) { focus.requestFocus() }
     // Back closes the card first; navigating, it leads to what is left and the stop, not out of the app.
     val isNavigating = state.navigator.phase == Navigator.Phase.NAVIGATING
-    BackHandler(enabled = state.selection != null || isNavigating) {
-        if (state.selection != null) state.clearSelection() else links.navigation()
+    val hasTrail = state.trails.preview != null
+    BackHandler(enabled = state.selection != null || hasTrail || isNavigating) {
+        when {
+            state.selection != null -> state.clearSelection()
+            hasTrail -> state.trails.show(null)
+            else -> links.route()
+        }
     }
 }
 
@@ -105,6 +110,7 @@ private fun BoxScope.MapCards(state: AppState, maxWidth: Dp, maxHeight: Dp, link
     // As AppModel.updateMissingMap: a map to download is offered with no route on the way.
     val missingMap = state.missingMap.takeIf { navigator.phase == Navigator.Phase.IDLE }
     if (navigator.phase == Navigator.Phase.NAVIGATING) {
+        TurnSign(state, Modifier.align(Alignment.TopCenter).padding(top = maxHeight * SIGN_TOP_SHARE))
         GuidancePanel(
             state,
             Modifier
@@ -118,12 +124,14 @@ private fun BoxScope.MapCards(state: AppState, maxWidth: Dp, maxHeight: Dp, link
     }
     if (state.selection != null) {
         PlaceCard(state, onOpen = links.place, modifier = card)
+    } else if (state.trails.preview != null && navigator.phase == Navigator.Phase.IDLE) {
+        TrailPreviewBar(state, minOf(maxWidth, maxHeight), links.trail)
     } else if (navigator.wantedPoint != null) {
         RoutePointHint(navigator, onSearch = links.search, modifier = card)
     } else if (navigator.phase == Navigator.Phase.PREVIEW) {
-        RoutePreviewBar(navigator, minOf(maxWidth, maxHeight), onOverview = links.routeOverview)
+        RoutePreviewBar(navigator, minOf(maxWidth, maxHeight), onOverview = links.route)
     } else if (navigator.phase == Navigator.Phase.NAVIGATING) {
-        RemainingBar(navigator, onOpen = links.navigation, modifier = Modifier.align(Alignment.BottomCenter))
+        RemainingBar(navigator, onOpen = links.route, modifier = Modifier.align(Alignment.BottomCenter))
     } else if (missingMap != null) {
         MissingMapCard(
             missingMap,
@@ -265,6 +273,9 @@ private const val CARD_BOTTOM_SHARE = 0.15f
 // The next turn right under the clock and the buttons, where the round screen is nearly its full width.
 private const val GUIDANCE_TOP_SHARE = 0.28f
 private const val GUIDANCE_WIDTH_SHARE = 0.86f
+
+// Right under the clock, between the menu and the compass.
+private const val SIGN_TOP_SHARE = 0.125f
 private const val HINT_SIDE_SHARE = 0.12f
 private val BUTTON_CIRCLE = 32.dp
 private val RIM = 4.dp

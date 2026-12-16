@@ -24,6 +24,7 @@ import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import app.organicmaps.wear.R
 import app.organicmaps.wear.map.Appearance
+import app.organicmaps.wear.route.Navigator
 
 /** The app's screens: the map first, the place, its menu, the layers, the settings and the maps, as on watchOS. */
 @Composable
@@ -75,6 +76,7 @@ private fun Screens(state: AppState) {
             mapScreens(state, navController)
             mapsScreens(state, navController)
             searchScreens(state, history, navController)
+            trailScreens(state, navController)
             routeScreens(state, navController)
             settingsScreens(state, navController)
         }
@@ -102,8 +104,14 @@ private fun NavGraphBuilder.mapScreens(state: AppState, navController: NavHostCo
                 search = { navController.navigate(Screen.SEARCH) },
                 place = { navController.navigate(Screen.PLACE) },
                 maps = { navController.navigate(Screen.MAPS) },
-                routeOverview = { navController.navigate(Screen.ROUTE) },
-                navigation = { navController.navigate(Screen.NAVIGATION) },
+                route = {
+                    val isNavigating = state.navigator.phase == Navigator.Phase.NAVIGATING
+                    navController.navigate(if (isNavigating) Screen.NAVIGATION else Screen.ROUTE)
+                },
+                trail = {
+                    state.openTrail = state.trails.preview?.trail
+                    navController.navigate(Screen.TRAIL)
+                },
             ),
         )
     }
@@ -114,6 +122,7 @@ private fun NavGraphBuilder.mapScreens(state: AppState, navController: NavHostCo
         MenuScreen(
             onLayers = { navController.navigate(Screen.LAYERS) },
             onSearch = { navController.navigate(Screen.SEARCH) },
+            onTrails = { navController.navigate(Screen.TRAILS) },
             onSettings = { navController.navigate(Screen.SETTINGS) },
         )
     }
@@ -147,6 +156,24 @@ private fun NavGraphBuilder.searchScreens(state: AppState, history: SearchHistor
         SearchResultsScreen(state, query, isCategory) { found ->
             state.show(found)
             navController.popBackStack(Screen.MAP, inclusive = false)
+        }
+    }
+}
+
+// The trails around and a round trip.
+private fun NavGraphBuilder.trailScreens(state: AppState, navController: NavHostController) {
+    val toMap: () -> Unit = { navController.popBackStack(Screen.MAP, inclusive = false) }
+    composable(Screen.TRAILS) {
+        TrailsScreen(state, onLoop = { navController.navigate(Screen.LOOP) }) { trail ->
+            state.openTrail = trail
+            navController.navigate(Screen.TRAIL)
+        }
+    }
+    composable(Screen.TRAIL) { state.openTrail?.let { TrailScreen(state, it, toMap) } }
+    composable(Screen.LOOP) {
+        LoopScreen(state) {
+            toMap()
+            navController.navigate(Screen.ROUTE)
         }
     }
 }
@@ -264,6 +291,9 @@ private object Screen {
     const val ROUTE = "route"
     const val NAVIGATION = "navigation"
     const val AHEAD = "ahead"
+    const val TRAILS = "trails"
+    const val TRAIL = "trail"
+    const val LOOP = "loop"
     const val ROUTE_OPTIONS = "route_options"
     const val MISSING_MAPS = "missing_maps"
     const val SEARCH = "search"

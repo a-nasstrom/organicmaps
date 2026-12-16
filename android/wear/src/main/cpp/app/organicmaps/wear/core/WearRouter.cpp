@@ -1,16 +1,24 @@
 #include "app/organicmaps/wear/core/WearRouter.hpp"
 
 #include "wearable/elevation_profile.hpp"
+#include "wearable/place_search.hpp"
 #include "wearable/route_composition.hpp"
+#include "wearable/route_generator.hpp"
 
 #include "routing/route.hpp"
 
 #include "platform/measurement_utils.hpp"
 
+#include "indexer/data_source.hpp"
+
 #include "coding/string_utf8_multilang.hpp"
 
 #include "geometry/mercator.hpp"
+#include "geometry/point_with_altitude.hpp"
 
+#include "base/math.hpp"
+
+#include <algorithm>
 #include <cstring>
 
 namespace wear
@@ -135,6 +143,11 @@ routing::VehicleType ToVehicle(RouteType type)
   return routing::VehicleType::Pedestrian;
 }
 
+routing::VehicleType ToTrackVehicle(RouteType type)
+{
+  return type == RouteType::Transit ? routing::VehicleType::Pedestrian : ToVehicle(type);
+}
+
 WearRouter::WearRouter(DataSource & dataSource) : m_dataSource(dataSource), m_builder(dataSource) {}
 
 void WearRouter::Clear()
@@ -166,13 +179,167 @@ routing::RouterResultCode WearRouter::Build(RouteType type, std::vector<m2::Poin
   return code;
 }
 
+namespace
+{
+void WriteElevation(RouteWriter & w, wearable::ElevationProfile const & profile)
+{
+  w.Raw(static_cast<int32_t>(profile.m_altitudes.size()));
+  for (size_t i = 0; i < profile.m_altitudes.size(); ++i)
+  {
+    w.Raw(static_cast<float>(profile.m_distancesMeters[i]));
+    w.Raw(static_cast<float>(profile.m_altitudes[i]));
+  }
+  double const length = profile.m_distancesMeters.empty() ? 0 : profile.m_distancesMeters.back();
+  w.Raw(static_cast<double>(profile.m_ascentMeters));
+  w.Raw(static_cast<double>(profile.m_descentMeters));
+  w.Raw(static_cast<int32_t>(profile.m_minAltitude));
+  w.Raw(static_cast<int32_t>(profile.m_maxAltitude));
+  w.Raw(static_cast<int32_t>(wearable::GetHikingGrade(length, profile.m_ascentMeters)));
+  w.Raw(static_cast<int32_t>(wearable::GetCyclingGrade(length, profile.m_ascentMeters)));
+}
+
+// WatchTrailKind of the watch apps: on foot, hiking, by bicycle, by mountain bike.
+int32_t ToTrailKind(feature::RouteRelationBase::Type type)
+{
+  using Type = feature::RouteRelationBase::Type;
+  switch (type)
+  {
+  case Type::Foot: return 0;
+  case Type::Bicycle: return 2;
+  case Type::MTB: return 3;
+  default: return 1;
+  }
+}
+}  // namespace
+
+std::optional<FeatureID> WearRouter::GetRelation(std::string const & map, uint32_t relation) const
+{
+  auto const id = m_dataSource.GetMwmIdByCountryFile(platform::CountryFile(map));
+  if (!id.IsAlive())
+    return {};
+  return FeatureID(id, relation);
+}
+
+void WearRouter::KeepTrack(std::shared_ptr<routing::Route> route, std::shared_ptr<routing::Route> approach,
+                           RouteType type)
+{
+  if (!route)
+    return;
+  KeepRoute(std::move(route), type);
+  m_followsTrack = true;
+  std::lock_guard lock(m_guidanceMutex);
+  m_guidance->SetApproach(std::move(approach));
+}
+
+routing::RouterResultCode WearRouter::FollowTrail(RouteType type, std::string const & map, uint32_t relation,
+                                                  m2::PointD const & user, std::optional<m2::PointD> const & entry,
+                                                  bool isReversed)
+{
+  auto const id = GetRelation(map, relation);
+  if (!id)
+    return routing::RouterResultCode::RouteNotFound;
+  std::shared_ptr<routing::Route> route, approach;
+  auto const code = m_builder.BuildTrailRoute(ToTrackVehicle(type), user, *id, entry, isReversed, route, &approach);
+  KeepTrack(std::move(route), std::move(approach), type);
+  return code;
+}
+
+routing::RouterResultCode WearRouter::FollowTrack(RouteType type, std::vector<m2::PointD> const & track,
+                                                  m2::PointD const & user)
+{
+  kml::TrackGeometry line;
+  line.reserve(track.size());
+  for (auto const & point : track)
+    line.emplace_back(point, geometry::kInvalidAltitude);
+  std::shared_ptr<routing::Route> route, approach;
+  auto const code = m_builder.BuildTrackWithApproach(ToTrackVehicle(type), user, line, route, approach);
+  KeepTrack(std::move(route), std::move(approach), type);
+  return code;
+}
+
+std::vector<uint8_t> WearRouter::FindTrails(m2::PointD const & center, double radiusMeters)
+{
+  // A list to scroll on a watch.
+  size_t constexpr kMaxTrails = 30;
+  RouteWriter w;
+  auto const trails = m_builder.FindTrails(center, radiusMeters, kMaxTrails);
+  w.Raw(static_cast<int32_t>(trails.size()));
+  for (auto const & trail : trails)
+  {
+    w.String(trail.m_relation.GetMwmName());
+    w.Raw(static_cast<int32_t>(trail.m_relation.m_index));
+    w.String(trail.m_name);
+    w.Raw(ToTrailKind(trail.m_type));
+    w.Raw(trail.m_color);
+    w.Raw(trail.m_distanceMeters);
+  }
+  return w.Take();
+}
+
+std::vector<uint8_t> WearRouter::GetTrail(std::string const & map, uint32_t relation,
+                                          std::optional<m2::PointD> const & entry)
+{
+  RouteWriter w;
+  auto const id = GetRelation(map, relation);
+  if (!id)
+    return w.Take();
+  auto const lines = m_builder.BuildTrail(*id);
+  w.Raw(static_cast<int32_t>(lines.size()));
+  for (auto const & line : lines)
+  {
+    std::vector<m2::PointD> points;
+    points.reserve(line.size());
+    for (auto const & point : line)
+      points.push_back(point.GetPoint());
+    w.LatLons(points);
+  }
+  // The heights are of the longest line, as it is followed without an entry.
+  auto const longest =
+      std::max_element(lines.begin(), lines.end(), [](auto const & l, auto const & r) { return l.size() < r.size(); });
+  WriteElevation(w, longest == lines.end() ? wearable::ElevationProfile()
+                                           : wearable::MakeElevationProfile(*longest, kRouteChartPoints));
+  w.Raw(entry && longest != lines.end() ? wearable::GetDistanceAlong(*longest, *entry) : -1.0);
+  return w.Take();
+}
+
+std::vector<uint8_t> WearRouter::FindLoops(RouteType type, m2::PointD const & start, double lengthMeters, int grade,
+                                           double bearing, std::function<void(double)> const & onProgress)
+{
+  size_t constexpr kMaxLoops = 3;
+  wearable::LoopRequest request;
+  request.m_type = ToVehicle(type);
+  request.m_start = start;
+  request.m_lengthMeters = lengthMeters;
+  request.m_grade = grade;
+  if (bearing >= 0)
+    request.m_bearing = math::DegToRad(bearing);
+  auto const loops = wearable::LoopGenerator(m_builder).Generate(request, kMaxLoops, onProgress);
+  RouteWriter w;
+  w.Raw(static_cast<int32_t>(loops.size()));
+  for (auto const & loop : loops)
+  {
+    w.LatLons(loop.m_waypoints);
+    for (size_t i = 0; i < loop.m_waypoints.size(); ++i)
+    {
+      // The road taken there, or what is around the point.
+      auto const & name = loop.m_waypointNames[i];
+      w.String(name.empty() ? wearable::GetNameNear(m_dataSource, loop.m_waypoints[i]) : name);
+    }
+    w.Raw(loop.m_lengthMeters);
+    w.Raw(static_cast<double>(loop.m_ascentMeters));
+    w.Raw(static_cast<int32_t>(loop.m_grade));
+    w.LatLons(loop.m_outline);
+  }
+  return w.Take();
+}
+
 routing::RouterResultCode WearRouter::BuildApproach(m2::PointD const & user)
 {
   if (!m_guidance)
     return routing::RouterResultCode::InternalError;
   std::shared_ptr<routing::Route> approach;
-  auto const code =
-      m_builder.BuildApproach(ToVehicle(m_type), user, m_guidance->GetRoute().GetPoly().GetPoints().front(), approach);
+  auto const code = m_builder.BuildApproach(m_followsTrack ? ToTrackVehicle(m_type) : ToVehicle(m_type), user,
+                                            m_guidance->GetRoute().GetPoly().GetPoints().front(), approach);
   std::lock_guard lock(m_guidanceMutex);
   m_guidance->SetApproach(std::move(approach));
   return code;
@@ -215,8 +382,7 @@ std::vector<uint8_t> WearRouter::Update(location::GpsInfo const & info)
   w.Raw(state.m_rejoinBearing);
   w.String(state.m_nextStreet);
   m_voice.SetUnits(measurement_utils::GetMeasurementUnits());
-  // Tracks, which are followed and not rebuilt, come with W3.7.
-  w.String(m_voice.GetText(state, false /* followsTrack */));
+  w.String(m_voice.GetText(state, m_followsTrack));
   return w.Take();
 }
 
@@ -287,6 +453,7 @@ void WearRouter::KeepRoute(std::shared_ptr<routing::Route> route, RouteType type
   if (pace)
     m_guidance->SetPace(std::move(*pace));
   m_type = type;
+  m_followsTrack = false;
 }
 
 std::vector<std::string> WearRouter::FindMissingMapsAlongRoute()
@@ -322,19 +489,7 @@ std::vector<uint8_t> WearRouter::GetRouteData() const
 
   // Straight over bridges and through tunnels, not along the terrain under or over them.
   auto const profile = wearable::MakeElevationProfile(route, kRouteChartPoints, m_builder.GetBridgesAndTunnels(route));
-  w.Raw(static_cast<int32_t>(profile.m_altitudes.size()));
-  for (size_t i = 0; i < profile.m_altitudes.size(); ++i)
-  {
-    w.Raw(static_cast<float>(profile.m_distancesMeters[i]));
-    w.Raw(static_cast<float>(profile.m_altitudes[i]));
-  }
-  double const length = profile.m_distancesMeters.empty() ? 0 : profile.m_distancesMeters.back();
-  w.Raw(static_cast<double>(profile.m_ascentMeters));
-  w.Raw(static_cast<double>(profile.m_descentMeters));
-  w.Raw(static_cast<int32_t>(profile.m_minAltitude));
-  w.Raw(static_cast<int32_t>(profile.m_maxAltitude));
-  w.Raw(static_cast<int32_t>(wearable::GetHikingGrade(length, profile.m_ascentMeters)));
-  w.Raw(static_cast<int32_t>(wearable::GetCyclingGrade(length, profile.m_ascentMeters)));
+  WriteElevation(w, profile);
 
   auto const composition = m_builder.GetComposition(route);
   double const compositionTotal = composition.GetTotalMeters();

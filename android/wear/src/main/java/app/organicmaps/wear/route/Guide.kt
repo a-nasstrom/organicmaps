@@ -36,6 +36,14 @@ internal class Guide(
     var passing by mutableStateOf<Passing?>(null)
         private set
 
+    /** The turn was just told, by the voice and a tap: shown in full a few seconds however far it is. */
+    private var isTurnTold by mutableStateOf(false)
+    private val endTurnTold = Runnable { isTurnTold = false }
+
+    /** The next turn in full, not only its sign. */
+    val isTurnClose: Boolean
+        get() = isTurnTold || (state?.metersToTurn ?: 0.0) <= navigator.type.closeTurnMeters
+
     /** What lies ahead on the route, found once it is followed or built again. */
     var ahead by mutableStateOf(Ahead())
         private set
@@ -59,10 +67,6 @@ internal class Guide(
             } ?: 0.0
         return Way(max(point.routeMeters - passed, 0.0), router.seconds(passed, point.routeMeters), ascent)
     }
-
-    /** When the guidance started, milliseconds since 1970. */
-    var startMillis = 0L
-        private set
 
     /** The state, the next turn or the way changed: for what shows the navigation outside the app. */
     var onProgress: (() -> Unit)? = null
@@ -120,7 +124,6 @@ internal class Guide(
 
     fun start() {
         reset()
-        startMillis = System.currentTimeMillis()
         lastMinute = SystemClock.elapsedRealtime()
         voice.warmUp()
         findAhead()
@@ -137,6 +140,8 @@ internal class Guide(
         isRerouting = false
         passing = null
         main.removeCallbacks(endPassing)
+        isTurnTold = false
+        main.removeCallbacks(endTurnTold)
         rebuildFailures = 0
         lastRebuild = 0
         lastRebuildLocation = null
@@ -187,16 +192,23 @@ internal class Guide(
             navigator.didReachRouteStart()
             show(Passing.ROUTE_START, PASSING_MS)
         }
+        val isFirst = state == null
         state = newState
         model.setRouteSnap(newState.snap)
         taps.play(newState.notice, newState.turn)
         voice.say(newState.voiceText)
+        // Also the first instruction, right after the start.
+        if (isFirst || newState.notice == Notice.APPROACHING) tellTurn()
         if (!newState.isOnApproach) {
             checkEachMinute(newState)
             tellNearAhead()
         }
         // Off it for sure (the core's rule: some 10 s and some way off, not drift), as the phone rebuilds.
-        if (newState.isOffRoute && !isRerouting && canRebuildNow(location)) rebuild(newState.isOnApproach, location)
+        // A trail or a track is followed, not built again: the panel leads back to it.
+        val isRebuilt = newState.isOffRoute && (newState.isOnApproach || !navigator.isFollowingTrack)
+        if (isRebuilt && !isRerouting && canRebuildNow(location)) {
+            rebuild(newState.isOnApproach, location)
+        }
         onProgress?.invoke()
     }
 
@@ -286,6 +298,12 @@ internal class Guide(
         show(Passing.DAYLIGHT, DAYLIGHT_MS)
     }
 
+    private fun tellTurn() {
+        isTurnTold = true
+        main.removeCallbacks(endTurnTold)
+        main.postDelayed(endTurnTold, TURN_TOLD_MS)
+    }
+
     private fun show(what: Passing, millis: Long) {
         passing = what
         main.removeCallbacks(endPassing)
@@ -303,6 +321,7 @@ internal class Guide(
         const val PASSING_MS = 4000L
         const val DAYLIGHT_MS = 8000L
         const val AHEAD_MS = 6000L
+        const val TURN_TOLD_MS = 8000L
         val REBUILD_PAUSES_MS = longArrayOf(10_000, 30_000, 60_000, 120_000)
     }
 }
