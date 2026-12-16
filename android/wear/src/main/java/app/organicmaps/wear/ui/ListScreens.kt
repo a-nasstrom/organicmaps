@@ -46,6 +46,7 @@ internal fun ListScreen(title: String, content: ListRows.() -> Unit) {
                 ListHeader(modifier = modifier, transformation = transformation) { Marquee(title) }
             }
             rows.content()
+            rows.end()
         }
     }
 }

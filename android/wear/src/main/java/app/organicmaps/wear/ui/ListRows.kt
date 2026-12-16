@@ -1,12 +1,16 @@
 package app.organicmaps.wear.ui
 
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.material3.LocalTextStyle
 import androidx.wear.compose.material3.SurfaceTransformation
@@ -19,7 +23,10 @@ import androidx.wear.compose.material3.lazy.transformedHeight
  * lists do (Material 3's surface transformations), so that a small screen shows whole rows rather than cut ones.
  */
 internal class ListRows(private val column: TransformingLazyColumnScope, private val spec: TransformationSpec) {
+    private var endsPlain = false
+
     fun row(content: @Composable (Modifier, SurfaceTransformation) -> Unit) {
+        endsPlain = false
         column.item {
             content(Modifier.fillMaxWidth().transformedHeight(this, spec), SurfaceTransformation(spec))
         }
@@ -27,7 +34,20 @@ internal class ListRows(private val column: TransformingLazyColumnScope, private
 
     /** Text without a surface: it keeps its size, as the watchOS app's list text. */
     fun plain(content: @Composable () -> Unit) {
+        endsPlain = true
         column.item { content() }
+    }
+
+    /** What does not narrow toward the rim must scroll up from it to be seen whole: room under it. */
+    fun end() {
+        if (!endsPlain) return
+        column.item {
+            Spacer(Modifier.height((LocalConfiguration.current.screenHeightDp * END_SHARE).dp))
+        }
+    }
+
+    private companion object {
+        const val END_SHARE = 0.07f
     }
 }
 
