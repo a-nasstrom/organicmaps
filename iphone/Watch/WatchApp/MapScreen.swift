@@ -587,8 +587,8 @@ private struct MapLayerView: View {
   }
 }
 
-/// The user's position as on the phone: an arrow where the user goes or looks, a dot when neither is known,
-/// over the circle of the accuracy.
+/// The user's position, over the circle of the accuracy: a dot with the beam where the watch looks, as Google Maps
+/// shows it; without the compass the phone's arrow where the user goes, or a dot when that is not known either.
 private struct MyPositionMark: View {
   private static let color = Color(red: 0x1E / 255.0, green: 0x96 / 255.0, blue: 0xF0 / 255.0)
   private static let radius: CGFloat = 6
