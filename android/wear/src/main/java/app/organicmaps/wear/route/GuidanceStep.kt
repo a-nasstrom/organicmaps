@@ -1,0 +1,53 @@
+package app.organicmaps.wear.route
+
+import android.content.Context
+import app.organicmaps.wear.R
+import app.organicmaps.wear.ui.PlaceTexts
+import app.organicmaps.wear.ui.daylightText
+
+/**
+ * What to do now while navigating, told in the same words over the map, on the dimmed screen and on the watch face.
+ */
+internal sealed class GuidanceStep(val icon: Int, val tone: Tone) {
+    /** How it is colored: to go on, something good, to look at, wrong. */
+    enum class Tone { TURN, GOOD, NOTICE, WARNING }
+
+    data object Rerouting : GuidanceStep(R.drawable.ic_turn_roundabout, Tone.NOTICE)
+
+    data object RouteStart : GuidanceStep(R.drawable.ic_route_start, Tone.GOOD)
+
+    data object StopReached : GuidanceStep(R.drawable.ic_check, Tone.GOOD)
+
+    data object WrongWay : GuidanceStep(R.drawable.ic_turn_u_left, Tone.NOTICE)
+
+    /** The way back to the route ahead: how far, and which way from the north, negative when not known. */
+    data class OffRoute(val meters: Double, val course: Double) : GuidanceStep(R.drawable.ic_error, Tone.WARNING)
+
+    data class Daylight(val daylight: Navigator.Daylight) :
+        GuidanceStep(R.drawable.ic_operating_hours, if (daylight.isDark) Tone.WARNING else Tone.NOTICE)
+
+    data class NextTurn(val state: NavigationState) : GuidanceStep(state.turn.icon, Tone.TURN)
+
+    fun text(context: Context): String = when (this) {
+        Rerouting -> context.getString(R.string.watch_rerouting)
+
+        RouteStart -> context.getString(R.string.watch_route_start)
+
+        StopReached -> context.getString(R.string.watch_stop_reached)
+
+        WrongWay -> context.getString(R.string.watch_turn_around)
+
+        is OffRoute -> context.getString(R.string.watch_off_route) + SEPARATOR + PlaceTexts.distance(meters)
+
+        is Daylight -> daylightText(context, daylight)
+
+        is NextTurn ->
+            listOf(PlaceTexts.distance(state.metersToTurn), state.nextStreet)
+                .filter(String::isNotEmpty)
+                .joinToString(SEPARATOR)
+    }
+
+    private companion object {
+        const val SEPARATOR = " • "
+    }
+}

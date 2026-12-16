@@ -5,34 +5,23 @@ import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.wear.ambient.AmbientLifecycleObserver
-import app.organicmaps.wear.core.WearCore
-import app.organicmaps.wear.map.LocationSource
-import app.organicmaps.wear.map.MapModel
-import app.organicmaps.wear.map.MapRenderer
-import app.organicmaps.wear.map.MapSettings
-import app.organicmaps.wear.map.MyPlaces
-import app.organicmaps.wear.maps.MapDownloads
 import app.organicmaps.wear.protocol.WearNavigationData
 import app.organicmaps.wear.protocol.WearNavigationMode
 import app.organicmaps.wear.protocol.gms.WearNavigationDataMapCodec
-import app.organicmaps.wear.route.Navigator
-import app.organicmaps.wear.route.TurnTaps
-import app.organicmaps.wear.ui.AppState
-import app.organicmaps.wear.ui.MapsState
+import app.organicmaps.wear.ui.Ambient
 import app.organicmaps.wear.ui.WearApp
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.PutDataRequest
 import com.google.android.gms.wearable.Wearable
-import java.io.File
-import java.util.Locale
 
 /**
  * The watch's own map, drawn by the watch's core from the maps on the watch, with the user's position, its menu, layers
@@ -40,125 +29,80 @@ import java.util.Locale
  * the map existed.
  */
 class MapActivity : ComponentActivity() {
-    private lateinit var renderer: MapRenderer
-    private lateinit var model: MapModel
-    private lateinit var state: AppState
-    private lateinit var navigator: Navigator
+    private lateinit var session: AppSession
 
     private val locationAccess =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             // Asked by the system: as on watchOS, a refusal is not asked about again by the app's note.
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_LOCATION_ANSWERED, true).apply()
-            model.setLocationAccess(hasLocationAccess())
+            prefs().edit().putBoolean(KEY_LOCATION_ANSWERED, true).apply()
+            session.model.setLocationAccess(hasLocationAccess())
         }
+
+    // Granted or not, the navigation goes on; without it the watch face does not lead back to it.
+    private val notificationAccess = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     private val ambient =
         object : AmbientLifecycleObserver.AmbientLifecycleCallback {
-            override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) = setAmbient(true)
+            override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) {
+                session.state.ambient = Ambient(movesPixels = ambientDetails.burnInProtectionRequired)
+                session.model.setScreen(visible = false, alwaysOn = true)
+            }
 
-            override fun onExitAmbient() = setAmbient(false)
+            override fun onUpdateAmbient() {
+                session.state.ambient = session.state.ambient?.next()
+            }
+
+            override fun onExitAmbient() {
+                session.state.ambient = null
+                session.model.setScreen(visible = true, alwaysOn = false)
+            }
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val density = resources.displayMetrics.density
-        val pin = checkNotNull(getDrawable(R.drawable.ic_dropped_pin))
-        renderer = MapRenderer(density, Locale.getDefault().language, pin)
-        val platformGps = intent.getBooleanExtra(EXTRA_PLATFORM_GPS, false)
-        model = MapModel(this, renderer, LocationSource.create(this, platformGps))
+        val isNew = AppSession.current == null
+        session = AppSession.get(this, intent.getBooleanExtra(EXTRA_PLATFORM_GPS, false))
+        session.askLocation = ::askLocation
+        session.onNavigationStarted = ::askNotifications
+        session.downloads.observe(this)
         lifecycle.addObserver(AmbientLifecycleObserver(this, ambient))
-
-        val settings = MapSettings.load(this)
-        state = createState(settings, density)
-        model.onButtonChanged = state::refresh
-        navigator.onPointsChanged = state::updateMarks
-        model.onCameraMoved = state::cameraMoved
-        model.applySettings(settings)
-
-        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        if (prefs.contains(KEY_ZOOM)) {
-            model.restore(
-                prefs.getFloat(KEY_LAT, 0f).toDouble(),
-                prefs.getFloat(KEY_LON, 0f).toDouble(),
-                prefs.getFloat(KEY_ZOOM, 0f).toDouble(),
-            )
-        }
-        renderer.start(this, paths()) { shown ->
-            runOnUiThread {
-                state.hasMaps = shown != null
-                shown?.let(model::showMaps)
-                state.cameraMoved()
-            }
-        }
-        state.updateMarks()
-        state.maps.refresh()
+        if (isNew) restoreCamera()
 
         if (hasLocationAccess()) {
-            model.setLocationAccess(true)
-        } else if (!prefs.getBoolean(KEY_LOCATION_ANSWERED, false)) {
-            state.isAskingLocation = true
+            session.model.setLocationAccess(true)
+        } else if (!prefs().getBoolean(KEY_LOCATION_ANSWERED, false)) {
+            session.state.isAskingLocation = true
         }
-        setContent { WearApp(state) }
+        setContent { WearApp(session.state) }
         if (savedInstanceState == null) showPhoneNavigationIfActive()
-    }
-
-    // The screens' state with the maps on the watch and their downloads.
-    private fun createState(settings: MapSettings, density: Float): AppState {
-        val downloads = MapDownloads(this).apply { observe(this@MapActivity) }
-        navigator = Navigator(this, renderer, model, TurnTaps(this) { state.settings.turnTaps })
-        val maps =
-            MapsState(
-                context = this,
-                renderer = renderer,
-                downloads = downloads,
-                allowsMobileData = { state.settings.mobileData },
-                onChanged = { hasMaps -> state.mapsChanged(hasMaps) },
-            )
-        return AppState(
-            model = model,
-            renderer = renderer,
-            maps = maps,
-            navigator = navigator,
-            myPlaces = MyPlaces(File(filesDir, BOOKMARKS_DIR)),
-            initialSettings = settings,
-            version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty(),
-            // MapModel.tap on watchOS: a fingertip of 22 points around the point, as lines are thin on a watch.
-            fingertipPx = FINGERTIP_DP * density,
-            onSettingsChanged = { changed ->
-                MapSettings.save(this, changed)
-                model.applySettings(changed)
-            },
-            onLocationAnswer = { allow -> if (allow) askLocation() },
-        )
     }
 
     override fun onResume() {
         super.onResume()
-        model.setScreen(visible = true, alwaysOn = false)
+        session.model.setScreen(visible = true, alwaysOn = false)
     }
 
     override fun onPause() {
-        model.setScreen(visible = false, alwaysOn = false)
+        // Dimmed, the app may be paused too and is still looked at.
+        session.model.setScreen(visible = false, alwaysOn = session.state.ambient != null)
         saveCamera()
         super.onPause()
     }
 
+    override fun onStop() {
+        session.model.setScreen(visible = false, alwaysOn = false)
+        super.onStop()
+    }
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) renderer.trimMemory()
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) session.renderer.trimMemory()
     }
 
     override fun onDestroy() {
-        // The router reads the map's data: it goes first.
-        navigator.release()
-        renderer.release()
+        session.state.ambient = null
+        AppSession.releaseIfIdle()
         super.onDestroy()
-    }
-
-    // With the wrist down the map is not drawn, as on watchOS: the buttons go too.
-    private fun setAmbient(isAmbient: Boolean) {
-        state.isAmbient = isAmbient
-        model.setScreen(visible = true, alwaysOn = isAmbient)
     }
 
     private fun askLocation() {
@@ -167,25 +111,42 @@ class MapActivity : ComponentActivity() {
         )
     }
 
+    // Once, as the first navigation starts: then it is seen what for.
+    private fun askNotifications() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val access = Manifest.permission.POST_NOTIFICATIONS
+        if (checkSelfPermission(access) == PackageManager.PERMISSION_GRANTED) return
+        if (prefs().getBoolean(KEY_NOTIFICATIONS_ANSWERED, false)) return
+        prefs().edit().putBoolean(KEY_NOTIFICATIONS_ANSWERED, true).apply()
+        notificationAccess.launch(access)
+    }
+
     private fun hasLocationAccess() = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
         PackageManager.PERMISSION_GRANTED ||
         checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
+    private fun prefs() = getSharedPreferences(PREFS, MODE_PRIVATE)
+
+    private fun restoreCamera() {
+        val prefs = prefs()
+        if (!prefs.contains(KEY_ZOOM)) return
+        session.model.restore(
+            prefs.getFloat(KEY_LAT, 0f).toDouble(),
+            prefs.getFloat(KEY_LON, 0f).toDouble(),
+            prefs.getFloat(KEY_ZOOM, 0f).toDouble(),
+        )
+    }
+
     private fun saveCamera() {
-        if (renderer.tileSizePx == 0) return
-        val camera = model.camera()
-        getSharedPreferences(PREFS, MODE_PRIVATE)
+        if (session.renderer.tileSizePx == 0) return
+        val camera = session.model.camera()
+        prefs()
             .edit()
             .putFloat(KEY_LAT, camera.lat.toFloat())
             .putFloat(KEY_LON, camera.lon.toFloat())
             .putFloat(KEY_ZOOM, camera.zoom.toFloat())
             .apply()
     }
-
-    private fun paths(): MapRenderer.Paths = MapRenderer.Paths(
-        maps = WearCore.mapsDir(this).absolutePath + File.separator,
-        terrain = WearCore.terrainDir(this).absolutePath + File.separator,
-    )
 
     private fun showPhoneNavigationIfActive() {
         Wearable
@@ -226,13 +187,12 @@ class MapActivity : ComponentActivity() {
 
     private companion object {
         const val TAG = "MapActivity"
-        const val BOOKMARKS_DIR = "bookmarks"
-        const val FINGERTIP_DP = 22f
         const val PREFS = "map"
         const val KEY_LAT = "lat"
         const val KEY_LON = "lon"
         const val KEY_ZOOM = "zoom"
         const val KEY_LOCATION_ANSWERED = "locationAnswered"
+        const val KEY_NOTIFICATIONS_ANSWERED = "notificationsAnswered"
         const val EXTRA_PLATFORM_GPS = "platformGps"
     }
 }

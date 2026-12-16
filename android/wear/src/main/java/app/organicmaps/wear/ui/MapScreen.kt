@@ -79,7 +79,7 @@ internal fun MapScreen(state: AppState, links: MapLinks) {
             factory = { context -> MapSurfaceView(context, state.renderer, state.model, MapTouchHandler(state)) },
             modifier = Modifier.fillMaxSize(),
         )
-        if (!state.isAmbient) {
+        if (state.ambient == null) {
             MapButtons(state, maxWidth, maxHeight, links.menu)
             state.longPressAt?.let { LongPressRing(it) }
             MapCards(state, maxWidth, maxHeight, links)

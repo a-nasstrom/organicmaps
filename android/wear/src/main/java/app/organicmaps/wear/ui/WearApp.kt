@@ -29,7 +29,11 @@ import app.organicmaps.wear.map.Appearance
 @Composable
 internal fun WearApp(state: AppState) {
     ScaledToWatch {
-        Screens(state)
+        MaterialTheme {
+            Screens(state)
+            // Over whatever screen was open: raising the wrist shows it again.
+            state.ambient?.let { AlwaysOnScreen(state.navigator, it) }
+        }
     }
 }
 
@@ -49,35 +53,40 @@ private fun ScaledToWatch(content: @Composable () -> Unit) {
 
 @Composable
 private fun Screens(state: AppState) {
-    MaterialTheme {
-        AppScaffold {
-            if (state.isAskingLocation) {
-                AccessNoteScreen(
-                    title = stringResource(R.string.watch_location_access_title),
-                    text = stringResource(R.string.watch_location_access_text),
-                    onAnswer = state::answerLocation,
-                )
-                return@AppScaffold
+    AppScaffold {
+        if (state.isAskingLocation) {
+            AccessNoteScreen(
+                title = stringResource(R.string.watch_location_access_title),
+                text = stringResource(R.string.watch_location_access_text),
+                onAnswer = state::answerLocation,
+            )
+            return@AppScaffold
+        }
+        val navController = rememberSwipeDismissableNavController()
+        // The compass and the frames wait while a list is over the map.
+        LaunchedEffect(navController) {
+            navController.currentBackStackEntryFlow.collect {
+                state.model.setMapShown(it.destination.route == Screen.MAP)
             }
-            val navController = rememberSwipeDismissableNavController()
-            val context = LocalContext.current
-            val history = remember { SearchHistory(context) }
-            SwipeDismissableNavHost(navController = navController, startDestination = Screen.MAP) {
-                mapScreens(state, navController)
-                mapsScreens(state, navController)
-                searchScreens(state, history, navController)
-                routeScreens(state, navController)
-                settingsScreens(state, navController)
-            }
-            RouteAlerts(state, navController)
-            ArrivalDialog(state.navigator)
-            // A long tap on a region zoomed out opens the maps of its country.
-            val country = state.openDownload
-            LaunchedEffect(country) {
-                if (country != null) {
-                    state.openDownload = null
-                    navController.navigate(Screen.download(country))
-                }
+        }
+        val context = LocalContext.current
+        val history = remember { SearchHistory(context) }
+        SwipeDismissableNavHost(navController = navController, startDestination = Screen.MAP) {
+            mapScreens(state, navController)
+            mapsScreens(state, navController)
+            searchScreens(state, history, navController)
+            routeScreens(state, navController)
+            settingsScreens(state, navController)
+        }
+        RouteAlerts(state, navController)
+        // Dimmed, the arrival is told by the screen with the wrist down (AlwaysOnScreen).
+        if (state.ambient == null) ArrivalDialog(state.navigator)
+        // A long tap on a region zoomed out opens the maps of its country.
+        val country = state.openDownload
+        LaunchedEffect(country) {
+            if (country != null) {
+                state.openDownload = null
+                navController.navigate(Screen.download(country))
             }
         }
     }
@@ -192,12 +201,16 @@ private fun NavGraphBuilder.settingsScreens(state: AppState, navController: NavH
     composable(Screen.SETTINGS) {
         SettingsScreen(
             state,
-            onMaps = { navController.navigate(Screen.MAPS) },
-            onRouteOptions = { navController.navigate(Screen.ROUTE_OPTIONS) },
-            onAppearance = { navController.navigate(Screen.APPEARANCE) },
-            onUnits = { navController.navigate(Screen.UNITS) },
+            SettingsLinks(
+                maps = { navController.navigate(Screen.MAPS) },
+                routeOptions = { navController.navigate(Screen.ROUTE_OPTIONS) },
+                gpsMode = { navController.navigate(Screen.GPS_MODE) },
+                appearance = { navController.navigate(Screen.APPEARANCE) },
+                units = { navController.navigate(Screen.UNITS) },
+            ),
         )
     }
+    composable(Screen.GPS_MODE) { GpsModeScreen(state) { navController.popBackStack() } }
     composable(Screen.APPEARANCE) { AppearanceScreen(state) { navController.popBackStack() } }
     composable(Screen.UNITS) { UnitsScreen(state) { navController.popBackStack() } }
 }
@@ -257,6 +270,7 @@ private object Screen {
     const val LAYERS = "layers"
     const val SETTINGS = "settings"
     const val APPEARANCE = "appearance"
+    const val GPS_MODE = "gps_mode"
     const val UNITS = "units"
 
     /** What is found for a query; a category's is its name with a space. */

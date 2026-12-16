@@ -18,8 +18,14 @@ import com.google.android.gms.location.Priority
 
 /** Where the positions come from; asked from the UI thread, they come on it. */
 internal interface LocationSource {
-    /** `fine`: ten meters or better, by the GPS; else hundreds of meters. At most one position per `distanceMeters`. */
-    fun start(fine: Boolean, distanceMeters: Float, onLocation: (Location) -> Unit)
+    /**
+     * `isFine`: ten meters or better, by the GPS; else hundreds of meters. At most one position per `distanceMeters`
+     * and interval.
+     */
+    data class Request(val isFine: Boolean, val distanceMeters: Float, val intervalMs: Long)
+
+    /** Nothing happens for the request that runs already. */
+    fun start(request: Request, onLocation: (Location) -> Unit)
 
     fun stop()
 
@@ -45,15 +51,19 @@ internal interface LocationSource {
 private class Fused(context: Context) : LocationSource {
     private val client = LocationServices.getFusedLocationProviderClient(context)
     private var callback: LocationCallback? = null
+    private var running: LocationSource.Request? = null
 
     @SuppressLint("MissingPermission")
-    override fun start(fine: Boolean, distanceMeters: Float, onLocation: (Location) -> Unit) {
+    override fun start(request: LocationSource.Request, onLocation: (Location) -> Unit) {
+        if (request == running) return
         stop()
-        val priority = if (fine) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY
-        val request =
+        running = request
+        val priority =
+            if (request.isFine) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY
+        val locationRequest =
             LocationRequest
-                .Builder(priority, INTERVAL_MS)
-                .setMinUpdateDistanceMeters(distanceMeters)
+                .Builder(priority, request.intervalMs)
+                .setMinUpdateDistanceMeters(request.distanceMeters)
                 .build()
         val newCallback =
             object : LocationCallback() {
@@ -63,36 +73,46 @@ private class Fused(context: Context) : LocationSource {
             }
         callback = newCallback
         client
-            .requestLocationUpdates(request, newCallback, Looper.getMainLooper())
+            .requestLocationUpdates(locationRequest, newCallback, Looper.getMainLooper())
             .addOnFailureListener { Log.w(TAG, "No positions", it) }
     }
 
     override fun stop() {
         callback?.let { client.removeLocationUpdates(it) }
         callback = null
+        running = null
     }
 }
 
 private class PlatformGps(context: Context) : LocationSource {
     private val manager = context.getSystemService(LocationManager::class.java)
     private var listener: LocationListener? = null
+    private var running: LocationSource.Request? = null
 
     @SuppressLint("MissingPermission")
-    override fun start(fine: Boolean, distanceMeters: Float, onLocation: (Location) -> Unit) {
+    override fun start(request: LocationSource.Request, onLocation: (Location) -> Unit) {
+        if (request == running) return
         stop()
-        val provider = if (fine) LocationManager.GPS_PROVIDER else LocationManager.FUSED_PROVIDER
+        running = request
+        val provider = if (request.isFine) LocationManager.GPS_PROVIDER else LocationManager.FUSED_PROVIDER
         val available = manager?.allProviders?.contains(provider) == true
         val chosen = if (available) provider else LocationManager.GPS_PROVIDER
         val newListener = LocationListener { onLocation(it) }
         listener = newListener
-        manager?.requestLocationUpdates(chosen, INTERVAL_MS, distanceMeters, newListener, Looper.getMainLooper())
+        manager?.requestLocationUpdates(
+            chosen,
+            request.intervalMs,
+            request.distanceMeters,
+            newListener,
+            Looper.getMainLooper(),
+        )
     }
 
     override fun stop() {
         listener?.let { manager?.removeUpdates(it) }
         listener = null
+        running = null
     }
 }
 
 private const val TAG = "LocationSource"
-private const val INTERVAL_MS = 1000L

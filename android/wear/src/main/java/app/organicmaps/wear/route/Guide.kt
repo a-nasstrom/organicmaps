@@ -37,8 +37,42 @@ internal class Guide(
     var startMillis = 0L
         private set
 
+    /** The state, the next turn or the way changed: for what shows the navigation outside the app. */
+    var onProgress: (() -> Unit)? = null
+
+    /** What to do now: the guidance's state, else the next turn. Null before the first position. */
+    fun step(): GuidanceStep? {
+        val now = state
+        val told = passing
+        return when {
+            isRerouting -> GuidanceStep.Rerouting
+
+            told == Passing.ROUTE_START -> GuidanceStep.RouteStart
+
+            told == Passing.STOP_REACHED -> GuidanceStep.StopReached
+
+            now == null -> null
+
+            now.isWrongWay -> GuidanceStep.WrongWay
+
+            now.isOffRoute -> GuidanceStep.OffRoute(now.rejoinMeters, now.rejoinCourse)
+
+            // Never over a turn that is close.
+            told == Passing.DAYLIGHT && now.metersToTurn > CLOSE_TURN_M ->
+                navigator.daylight?.let { GuidanceStep.Daylight(it) } ?: GuidanceStep.NextTurn(now)
+
+            now.onRoute -> GuidanceStep.NextTurn(now)
+
+            else -> null
+        }
+    }
+
     private val main = Handler(Looper.getMainLooper())
-    private val endPassing = Runnable { passing = null }
+    private val endPassing =
+        Runnable {
+            passing = null
+            onProgress?.invoke()
+        }
 
     // Tells this guidance's results from an earlier one's.
     private var session = 0
@@ -119,6 +153,7 @@ internal class Guide(
         if (!newState.isOnApproach) checkEachMinute(newState)
         // Off it for sure (the core's rule: some 10 s and some way off, not drift), as the phone rebuilds.
         if (newState.isOffRoute && !isRerouting && canRebuildNow(location)) rebuild(newState.isOnApproach, location)
+        onProgress?.invoke()
     }
 
     // Whether the pause after the last rebuild is over, after failures longer and after some way: where there is no
@@ -187,6 +222,7 @@ internal class Guide(
 
     private companion object {
         const val UNKNOWN = -1.0
+        const val CLOSE_TURN_M = 150.0
         const val MS_PER_S = 1000.0
         const val MINUTE_MS = 60_000L
         const val RETRY_METERS = 50f

@@ -31,6 +31,7 @@ import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import app.organicmaps.wear.R
 import app.organicmaps.wear.map.Appearance
+import app.organicmaps.wear.map.GpsMode
 import app.organicmaps.wear.maps.TerrainBlock
 
 /** A screen of rows, as the watchOS app's lists: its title first, then the rows, scrolled by the crown too. */
@@ -117,15 +118,18 @@ internal fun LayersScreen(state: AppState, onMaps: () -> Unit) {
     }
 }
 
-/** The settings that apply to the map now, as SettingsScreen.swift's general and map sections. */
+/** Where the settings lead. */
+internal class SettingsLinks(
+    val maps: () -> Unit,
+    val routeOptions: () -> Unit,
+    val gpsMode: () -> Unit,
+    val appearance: () -> Unit,
+    val units: () -> Unit,
+)
+
+/** The settings that apply to the map and the navigation now, as SettingsScreen.swift's sections. */
 @Composable
-internal fun SettingsScreen(
-    state: AppState,
-    onMaps: () -> Unit,
-    onRouteOptions: () -> Unit,
-    onAppearance: () -> Unit,
-    onUnits: () -> Unit,
-) {
+internal fun SettingsScreen(state: AppState, links: SettingsLinks) {
     val settings = state.settings
     val appearance =
         stringResource(
@@ -146,12 +150,14 @@ internal fun SettingsScreen(
     val updateMaps = stringResource(R.string.downloader_update_maps).takeUnless { state.maps.updates.isEmpty }
     val networkTitle = stringResource(R.string.prefs_group_network)
     val routeTitle = stringResource(R.string.prefs_group_route)
-    val routeOptions = stringResource(R.string.driving_options_title)
+    val navigationLabels =
+        listOf(settings.gpsMode.title, R.string.watch_gps_accuracy, R.string.driving_options_title)
+            .map { stringResource(it) }
     ListScreen(stringResource(R.string.settings)) {
         // What is set up once, kept out of the menu used on the way.
         row { modifier, transformation ->
             FilledTonalButton(
-                onClick = onMaps,
+                onClick = links.maps,
                 modifier = modifier,
                 transformation = transformation,
                 icon = { Icon(painterResource(R.drawable.ic_download), contentDescription = null) },
@@ -160,8 +166,8 @@ internal fun SettingsScreen(
             )
         }
         section(generalTitle)
-        choice(appearanceTitle, appearance, onAppearance)
-        choice(unitsTitle, units, onUnits)
+        choice(appearanceTitle, appearance, links.appearance)
+        choice(unitsTitle, units, links.units)
         section(mapTitle)
         toggle(R.string.pref_zoom_title, settings.zoomButtons) { state.change(settings.copy(zoomButtons = it)) }
         toggle(R.string.pref_map_3d_buildings_title, settings.buildings3d) {
@@ -175,8 +181,7 @@ internal fun SettingsScreen(
             state.change(settings.copy(transliteration = it))
         }
         section(routeTitle)
-        navigationSettings(state)
-        choice(routeOptions, null, onRouteOptions)
+        navigationSettings(state, links, navigationLabels)
         section(networkTitle)
         toggle(R.string.mobile_data, settings.mobileData) { state.change(settings.copy(mobileData = it)) }
         row { modifier, _ ->
@@ -185,18 +190,27 @@ internal fun SettingsScreen(
     }
 }
 
-private fun ListRows.navigationSettings(state: AppState) {
+private fun ListRows.navigationSettings(state: AppState, links: SettingsLinks, labels: List<String>) {
     val settings = state.settings
     toggle(R.string.pref_map_auto_zoom, settings.autoZoom) { state.change(settings.copy(autoZoom = it)) }
     toggle(R.string.watch_turn_haptics, settings.turnTaps) { state.change(settings.copy(turnTaps = it)) }
     toggle(R.string.watch_stop_confirmation, settings.stopConfirmation) {
         state.change(settings.copy(stopConfirmation = it))
     }
+    val (gpsMode, gpsTitle, routeOptions) = labels
+    choice(gpsTitle, gpsMode, links.gpsMode)
+    choice(routeOptions, null, links.routeOptions)
 }
 
 /** One of a few options, as the watchOS app's pickers: a tap chooses it and goes back. */
 @Composable
-internal fun <T> ChoiceScreen(title: String, options: List<Pair<String, T>>, selected: T, onSelect: (T) -> Unit) {
+internal fun <T> ChoiceScreen(
+    title: String,
+    options: List<Pair<String, T>>,
+    selected: T,
+    hint: (T) -> Int? = { null },
+    onSelect: (T) -> Unit,
+) {
     ListScreen(title) {
         options.forEach { (label, value) ->
             row { modifier, transformation ->
@@ -206,11 +220,42 @@ internal fun <T> ChoiceScreen(title: String, options: List<Pair<String, T>>, sel
                     modifier = modifier,
                     transformation = transformation,
                     label = { Marquee(label) },
+                    secondaryLabel = hint(value)?.let { { Text(stringResource(it), maxLines = HINT_LINES) } },
                 )
             }
         }
     }
 }
+
+/** How exact the positions are while navigating; each choice tells what it costs. */
+@Composable
+internal fun GpsModeScreen(state: AppState, onDone: () -> Unit) {
+    ChoiceScreen(
+        title = stringResource(R.string.watch_gps_accuracy),
+        options = GpsMode.entries.map { stringResource(it.title) to it },
+        selected = state.settings.gpsMode,
+        hint = { it.hint },
+    ) { mode ->
+        state.change(state.settings.copy(gpsMode = mode))
+        onDone()
+    }
+}
+
+private val GpsMode.title: Int
+    get() =
+        when (this) {
+            GpsMode.AUTO -> R.string.auto
+            GpsMode.MAXIMUM -> R.string.watch_gps_maximum
+            GpsMode.SAVING -> R.string.watch_gps_saving
+        }
+
+private val GpsMode.hint: Int
+    get() =
+        when (this) {
+            GpsMode.AUTO -> R.string.watch_gps_auto_hint
+            GpsMode.MAXIMUM -> R.string.watch_gps_maximum_hint
+            GpsMode.SAVING -> R.string.watch_gps_saving_hint
+        }
 
 /**
  * The app's note before the system asks for an access, as the watchOS app's AccessNote: what it is for and what comes

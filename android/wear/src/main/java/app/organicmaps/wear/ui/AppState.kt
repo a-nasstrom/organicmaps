@@ -41,7 +41,7 @@ internal class AppState(
         private set
 
     /** With the wrist down (Always On) the map and its buttons are not drawn, as on watchOS. */
-    var isAmbient by mutableStateOf(false)
+    var ambient by mutableStateOf<Ambient?>(null)
 
     /** The app's note before the system asks for the location. */
     var isAskingLocation by mutableStateOf(false)
@@ -295,4 +295,13 @@ internal class AppState(
         const val START_LETTER = "A"
         const val FINISH_LETTER = "B"
     }
+}
+
+/** The screen dimmed with the wrist down; each minute it is told anew. */
+internal data class Ambient(
+    /** Still pixels wear this screen out: what is shown moves a little each minute. */
+    val movesPixels: Boolean,
+    val minute: Int = 0,
+) {
+    fun next() = copy(minute = minute + 1)
 }

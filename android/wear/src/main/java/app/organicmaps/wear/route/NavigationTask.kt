@@ -1,0 +1,115 @@
+package app.organicmaps.wear.route
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.SystemClock
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import androidx.wear.ongoing.OngoingActivity
+import androidx.wear.ongoing.Status
+import app.organicmaps.wear.MapActivity
+import app.organicmaps.wear.R
+import app.organicmaps.wear.ui.PlaceTexts
+import kotlin.math.roundToInt
+
+/**
+ * The navigation as a task of the system, going on with the app behind the watch face: its foreground service keeps
+ * the positions coming, and its Ongoing Activity shows the next turn on the watch face and among the recent apps and
+ * leads back to the map, as a workout session does on watchOS.
+ */
+internal class NavigationTask(private val context: Context, private val navigator: Navigator) {
+    private val manager = context.getSystemService(NotificationManager::class.java)
+    private var shown: Content? = null
+    private var lastUpdate = 0L
+
+    private data class Content(val icon: Int, val step: String, val left: String)
+
+    fun start() {
+        shown = null
+        ContextCompat.startForegroundService(context, Intent(context, NavigationService::class.java))
+    }
+
+    fun stop() {
+        context.stopService(Intent(context, NavigationService::class.java))
+    }
+
+    /** A new turn or state shows at once, the distances every few seconds: the watch face is only glanced at. */
+    fun update() {
+        val content = content()
+        val old = shown
+        if (content == old) return
+        val now = SystemClock.elapsedRealtime()
+        if (old != null && content.icon == old.icon && now - lastUpdate < UPDATE_MS) return
+        lastUpdate = now
+        manager?.notify(NOTIFICATION_ID, build(context, content))
+        shown = content
+    }
+
+    fun notification(): Notification = build(context, content().also { shown = it })
+
+    private fun content(): Content {
+        val guide = navigator.guide
+        val now = guide.state
+        val left =
+            now?.let {
+                PlaceTexts.interval(context, (it.secondsLeft / SECONDS_PER_MINUTE).roundToInt()) + SEPARATOR +
+                    PlaceTexts.distance(it.metersLeft)
+            }
+        val step = guide.step()
+        return Content(
+            step?.icon ?: navigator.type.icon,
+            step?.text(context) ?: context.getString(R.string.map),
+            left.orEmpty(),
+        )
+    }
+
+    companion object {
+        const val NOTIFICATION_ID = 1
+        private const val CHANNEL = "navigation"
+        private const val SEPARATOR = " • "
+        private const val SECONDS_PER_MINUTE = 60.0
+        private const val UPDATE_MS = 5000L
+
+        /** For a service the system starts after the navigation is gone: it must show something before it ends. */
+        fun emptyNotification(context: Context): Notification =
+            build(context, Content(R.drawable.ic_turn_straight, context.getString(R.string.map), ""))
+
+        private fun build(context: Context, content: Content): Notification {
+            val title = context.getString(R.string.prefs_group_route)
+            context
+                .getSystemService(NotificationManager::class.java)
+                .createNotificationChannel(NotificationChannel(CHANNEL, title, NotificationManager.IMPORTANCE_LOW))
+            val open =
+                PendingIntent.getActivity(
+                    context,
+                    0,
+                    Intent(context, MapActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+            val builder =
+                NotificationCompat
+                    .Builder(context, CHANNEL)
+                    .setSmallIcon(content.icon)
+                    .setContentTitle(content.step)
+                    .setContentText(content.left)
+                    .setContentIntent(open)
+                    .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .setOngoing(true)
+                    .setSilent(true)
+            OngoingActivity
+                .Builder(context, NOTIFICATION_ID, builder)
+                .setStaticIcon(content.icon)
+                .setTouchIntent(open)
+                .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
+                .setStatus(Status.Builder().addTemplate(content.step).build())
+                .build()
+                .apply(context)
+            return builder.build()
+        }
+    }
+}

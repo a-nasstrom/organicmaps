@@ -1,17 +1,31 @@
 package app.organicmaps.wear.route
 
+import android.content.Context
 import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import app.organicmaps.wear.core.RouterNative
 import app.organicmaps.wear.map.MapRenderer
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /** The native router on its own thread, one work at a time; made with the first one, on the map's data. */
-internal class RouterThread(private val renderer: MapRenderer, private val prefs: SharedPreferences) {
+internal class RouterThread(
+    context: Context,
+    private val renderer: MapRenderer,
+    private val prefs: SharedPreferences,
+) {
     private val thread = Executors.newSingleThreadExecutor { Thread(it, "MapRouter") }
     private val main = Handler(Looper.getMainLooper())
+
+    // With the wrist down the watch sleeps between positions: kept awake until the result is told.
+    private val awake =
+        context
+            .getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "app.organicmaps.wear:router")
+            .apply { setReferenceCounted(false) }
+    private var runningCount = 0
 
     // Made on the router's thread; cancelled from the main one.
     @Volatile
@@ -24,10 +38,15 @@ internal class RouterThread(private val renderer: MapRenderer, private val prefs
 
     /** The work on the router's thread, its result on the main one; null before the map is there. */
     fun <T> run(work: (router: Long) -> T, onResult: (T?) -> Unit) {
+        ++runningCount
+        awake.acquire(LONGEST_WORK_MS)
         thread.execute {
             val router = prepare()
             val result = if (router == 0L) null else work(router)
-            main.post { onResult(result) }
+            main.post {
+                onResult(result)
+                if (--runningCount == 0 && awake.isHeld) awake.release()
+            }
         }
     }
 
@@ -80,6 +99,9 @@ internal class RouterThread(private val renderer: MapRenderer, private val prefs
         const val KEY_FOOT_PACE = "pace.foot"
         const val KEY_BICYCLE_PACE = "pace.bicycle"
         const val RELEASE_WAIT_S = 2L
+
+        // Past the core's limit for a route.
+        const val LONGEST_WORK_MS = 60_000L
     }
 }
 
