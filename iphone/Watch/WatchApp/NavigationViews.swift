@@ -1639,30 +1639,18 @@ extension WatchMetric {
 struct NavigationControls: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
-  @EnvironmentObject private var voice: VoiceGuide
   @State private var isAskingWayBack = false
 
   var body: some View {
     VStack(spacing: 10) {
       buttons
-      // Two in a row, as narrow watches fit: a lap by hand during a workout; the voice muted or not and the
-      // last instruction again while navigating, as the phone's navigation offers.
+      // A lap by hand during a workout. The voice is in the settings only, as on Wear OS (the user's choice).
       LazyVGrid(columns: [GridItem(.flexible(), alignment: .top), GridItem(.flexible(), alignment: .top)],
                 spacing: 10) {
         if navigator.startTime != nil, navigator.countsLaps {
           control(L("watch_lap"), "flag.2.crossed.fill", .yellow) {
             navigator.markLap()
           }
-        }
-        if navigator.phase == .navigating {
-          control(L("watch_voice"), voice.isEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill",
-                  voice.isEnabled ? .blue : .gray) {
-            voice.isEnabled.toggle()
-          }
-          control(L("watch_voice_repeat"), "arrow.counterclockwise", .blue) {
-            voice.repeatLast()
-          }
-          .disabled(voice.lastText == nil)
         }
       }
     }
