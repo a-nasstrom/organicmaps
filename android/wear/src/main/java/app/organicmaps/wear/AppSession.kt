@@ -41,6 +41,7 @@ internal class AppSession private constructor(private val app: Context, platform
     private val taps = TurnTaps(app) { state.settings.turnTaps }
     private val health = HealthLink(app, onRefused = ::refuseHealthConnect)
     private val phoneLists: PhoneLists
+    val phoneRoute = PhoneRoute(app)
     val task: NavigationTask
     val state: AppState
 
@@ -86,6 +87,7 @@ internal class AppSession private constructor(private val app: Context, platform
                 trails = TrailsState(navigator, navigator.router, model, renderer),
                 library = library,
                 phone = phoneLists,
+                phoneRoute = phoneRoute,
                 pages = MetricPages(app),
                 initialSettings = settings,
                 version = app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty(),
@@ -105,7 +107,9 @@ internal class AppSession private constructor(private val app: Context, platform
         state.library.onChanged = state::updateMarks
         model.onButtonChanged = state::refresh
         model.onCameraMoved = state::cameraMoved
+        phoneRoute.onChanged = state::phoneRouteChanged
         navigator.onPointsChanged = {
+            state.phoneRouteChanged()
             state.updateMarks()
             state.trails.routeChanged()
         }

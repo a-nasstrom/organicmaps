@@ -45872,20 +45872,6 @@ vi = Lưới
 zh-Hans = 网格
 zh-Hant = 網格
 
-[wear_no_navigation_message]
-comment = Displayed in the Wear OS app when no navigation is active on the phone.
-tags = android-wear
-en = Open Organic Maps on your phone to start navigation.
-cy = Agorwch Organic Maps ar eich ffôn i ddechrau llywio.
-sv = Öppna Organic Maps på telefonen för att starta navigeringen.
-
-[wear_navigation_active_message]
-comment = Displayed in the Wear OS app when navigation is active on the phone.
-tags = android-wear
-en = Navigation is running on your phone.
-cy = Mae llywio yn rhedeg ar eich ffôn.
-sv = Navigeringen pågår på telefonen.
-
 [watch_maps]
 comment = Apple Watch app: a menu item and a screen title for the maps stored on the watch.
 tags = android-wear,apple-watch
@@ -46461,6 +46447,70 @@ uk = Маршрут з iPhone
 vi = Tuyến đường từ iPhone
 zh-Hans = 来自 iPhone 的路线
 zh-Hant = 來自 iPhone 的路線
+
+[watch_route_from_phone]
+comment = Wear OS app: the route planned or followed on the phone, shown on the watch's map from the menu; also the name of that route when the watch follows it.
+tags = android-wear
+en = Route from phone
+af = Roete van foon
+ar = المسار من الهاتف
+ast = Ruta del teléfonu
+az = Telefondan marşrut
+be = Маршрут з тэлефона
+bg = Маршрут от телефона
+bn = ফোন থেকে রুট
+ca = Ruta del telèfon
+cs = Trasa z telefonu
+cy = Llwybr o’r ffôn
+da = Rute fra telefonen
+de = Route vom Smartphone
+el = Διαδρομή από το τηλέφωνο
+es = Ruta desde el teléfono
+es-MX = Ruta desde el celular
+et = Marsruut telefonist
+eu = Telefonoko ibilbidea
+fa = مسیر از گوشی
+fi = Reitti puhelimesta
+fr = Itinéraire du téléphone
+gl = Ruta do teléfono
+he = מסלול מהטלפון
+hi = फ़ोन से मार्ग
+hr = Ruta s telefona
+hu = Útvonal a telefonról
+hy = Երթուղի հեռախոսից
+id = Rute dari ponsel
+is = Leið úr símanum
+it = Percorso dal telefono
+ja = スマートフォンのルート
+ko = 휴대전화의 경로
+lo = ເສັ້ນທາງຈາກໂທລະສັບ
+lt = Maršrutas iš telefono
+lv = Maršruts no tālruņa
+ml = ഫോണിൽ നിന്നുള്ള റൂട്ട്
+mr = फोनवरील मार्ग
+mt = Rotta mill-mowbajl
+nb = Rute fra telefonen
+nl = Route van telefoon
+oc = Trajècte del telefòn
+pa = ਫ਼ੋਨ ਤੋਂ ਰੂਟ
+pl = Trasa z telefonu
+pt = Rota do telemóvel
+pt-BR = Rota do celular
+ro = Traseu de pe telefon
+ru = Маршрут с телефона
+sk = Trasa z telefónu
+sl = Pot iz telefona
+sq = Rruga nga telefoni
+sr = Рута са телефона
+sv = Rutt från telefonen
+sw = Njia kutoka simu
+te = ఫోన్ నుండి మార్గం
+th = เส้นทางจากโทรศัพท์
+tr = Telefondaki rota
+uk = Маршрут з телефона
+vi = Tuyến đường từ điện thoại
+zh-Hans = 来自手机的路线
+zh-Hant = 來自手機的路線
 
 [watch_trails_nearby]
 comment = Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user.

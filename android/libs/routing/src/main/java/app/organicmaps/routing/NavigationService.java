@@ -33,6 +33,7 @@ import app.organicmaps.sdk.OrganicMaps;
 import app.organicmaps.sdk.location.LocationHelper;
 import app.organicmaps.sdk.location.LocationListener;
 import app.organicmaps.sdk.location.LocationUtils;
+import app.organicmaps.sdk.routing.CarDirection;
 import app.organicmaps.sdk.routing.RoutingController;
 import app.organicmaps.sdk.routing.RoutingInfo;
 import app.organicmaps.sdk.sound.MediaPlayerWrapper;
@@ -297,6 +298,36 @@ public class NavigationService extends Service implements LocationListener
   }
 
   @Nullable
+  // The car's turns, in the core's order, which the watch shows; walking has fewer of them.
+  private static int wearTurn(@NonNull RoutingInfo info)
+  {
+    if (info.carDirection != CarDirection.NoTurn)
+      return info.carDirection.ordinal();
+    return switch (info.pedestrianDirection)
+    {
+      case GoStraight -> CarDirection.GoStraight.ordinal();
+      case TurnRight -> CarDirection.TurnRight.ordinal();
+      case TurnLeft -> CarDirection.TurnLeft.ordinal();
+      case ReachedYourDestination -> CarDirection.ReachedYourDestination.ordinal();
+      default -> CarDirection.NoTurn.ordinal();
+    };
+  }
+
+  @Nullable
+  private static Double toMeters(@NonNull Distance distance)
+  {
+    if (!distance.isValid())
+      return null;
+    final double factor = switch (distance.mUnits)
+    {
+      case Kilometers -> 1000;
+      case Feet -> 0.3048;
+      case Miles -> 1609.344;
+      default -> 1;
+    };
+    return distance.mDistance * factor;
+  }
+
   private static WearDistance toWearDistance(@NonNull Distance distance)
   {
     if (!distance.isValid() || distance.mDistanceStr.isEmpty())
@@ -366,9 +397,10 @@ public class NavigationService extends Service implements LocationListener
       return;
     }
 
-    WearBridge.publishDetails(new WearNavigationDetails(toWearDistance(routingInfo.distToTurn), routingInfo.nextStreet,
-                                                        toWearDistance(routingInfo.distToTarget),
-                                                        routingInfo.totalTimeInSeconds));
+    WearBridge.publishDetails(new WearNavigationDetails(
+        toWearDistance(routingInfo.distToTurn), routingInfo.nextStreet, toWearDistance(routingInfo.distToTarget),
+        routingInfo.totalTimeInSeconds, wearTurn(routingInfo), routingInfo.exitNum > 0 ? routingInfo.exitNum : null,
+        toMeters(routingInfo.distToTurn), toMeters(routingInfo.distToTarget), routingInfo.completionPercent / 100));
 
     if (routingInfo.shouldPlayWarningSignal())
       mPlayer.playback(R.raw.speed_cams_beep);

@@ -181,4 +181,29 @@ class WearNavigationDetailsDataMapCodecTest {
     private fun versionedDataMap() = DataMap().apply {
         putInt(WearNavigationData.KEY_VERSION, WearNavigationData.VERSION)
     }
+
+    @Test
+    fun theTurnAndMetersAsTheWatchShowsThem() {
+        val details =
+            WearNavigationDetails(
+                turn = 5,
+                roundaboutExit = 2,
+                metersToTurn = 130.5,
+                metersLeft = 1_204.0,
+                completion = 0.25,
+            )
+        val dataMap = DataMap()
+        WearNavigationDetailsDataMapCodec.encode(dataMap, details)
+
+        assertEquals(details, WearNavigationDetailsDataMapCodec.decode(dataMap))
+        // An older phone sends none of them.
+        assertEquals(
+            WearNavigationDetails(),
+            WearNavigationDetailsDataMapCodec.decode(
+                DataMap().apply {
+                    putInt("version", 1)
+                },
+            ),
+        )
+    }
 }

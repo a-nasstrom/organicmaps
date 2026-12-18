@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import app.organicmaps.wear.PhoneRoute
 import app.organicmaps.wear.R
 import app.organicmaps.wear.map.MapSurfaceView
 import app.organicmaps.wear.map.MapTouches
@@ -124,6 +125,8 @@ private fun BoxScope.MapCards(state: AppState, maxWidth: Dp, maxHeight: Dp, link
         WorkoutBar(state, onOpen = links.route, modifier = Modifier.align(Alignment.BottomCenter))
     } else if (state.trails.way != null && navigator.phase == Navigator.Phase.IDLE) {
         WayPreviewBar(state, minOf(maxWidth, maxHeight), links.shownWay)
+    } else if (state.isShowingPhoneRoute && navigator.phase == Navigator.Phase.IDLE) {
+        PhoneRouteBar(state, minOf(maxWidth, maxHeight))
     } else if (missingMap != null) {
         MissingMapCard(
             missingMap,
@@ -156,6 +159,14 @@ private fun BoxScope.TopPanels(state: AppState, maxWidth: Dp, maxHeight: Dp) {
     } else if (state.navigator.phase == Navigator.Phase.NAVIGATING) {
         TurnSign(state, Modifier.align(Alignment.TopCenter).padding(top = maxHeight * SIGN_TOP_SHARE))
         GuidancePanel(state, guidance)
+    } else if (state.navigator.phase == Navigator.Phase.IDLE) {
+        state.phoneTurn?.let { turn ->
+            // Close as the watch's own turns are, by the phone's way of travel.
+            val type = state.phoneRoute.route?.router?.let(PhoneRoute::type)
+            val isClose = turn.metersToTurn <= (type?.closeTurnMeters ?: 0.0)
+            TurnSign(turn, isClose, Modifier.align(Alignment.TopCenter).padding(top = maxHeight * SIGN_TOP_SHARE))
+            if (isClose) TurnPanel(turn, guidance)
+        }
     }
     if (state.navigator.phase == Navigator.Phase.BUILDING) {
         PlanningPanel(state.navigator, Modifier.align(Alignment.Center))

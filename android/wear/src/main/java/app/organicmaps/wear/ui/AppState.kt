@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import app.organicmaps.wear.PhoneRoute
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.LibraryNative
 import app.organicmaps.wear.library.Library
@@ -39,6 +40,8 @@ internal class AppState(
     val library: Library,
     /** The phone's lists and its share sheet. */
     val phone: PhoneLists,
+    /** The phone's route and its navigation. */
+    val phoneRoute: PhoneRoute,
     val pages: MetricPages,
     initialSettings: MapSettings,
     val version: String,
@@ -218,6 +221,66 @@ internal class AppState(
     private fun isShown(trail: Trail) = if (trail.kind.isCycling) settings.cyclingTrails else settings.hikingTrails
 
     fun clearSelection() = select(null)
+
+    /**
+     * The phone's route on the map, as the user took it from the menu (AppModel.isShowingPhoneRoute): the watch and the
+     * phone plan their routes apart. Opening the app while the phone navigates shows it too, as the old screen of the
+     * phone's navigation did.
+     */
+    var isShowingPhoneRoute by mutableStateOf(false)
+        private set
+    private var showsWhenNavigating = false
+    private var drawnPhoneRoute: FloatArray? = null
+
+    fun showPhoneRoute() {
+        val route = phoneRoute.route ?: return
+        isShowingPhoneRoute = true
+        clearSelection()
+        drawPhoneRoute()
+        model.showAll(route.latLons)
+    }
+
+    /** Hidden on the watch only: the phone keeps it. */
+    fun hidePhoneRoute() {
+        isShowingPhoneRoute = false
+        drawPhoneRoute()
+    }
+
+    /** The phone's route as the watch's own, guided by the watch, as a track is followed. */
+    fun followPhoneRoute(name: String) {
+        val route = phoneRoute.route ?: return
+        hidePhoneRoute()
+        navigator.follow(route.latLons, PhoneRoute.type(route.router), name)
+    }
+
+    /** The next time the phone navigates, its route is shown: once, as the app opens. */
+    fun showPhoneRouteWhenNavigating() {
+        showsWhenNavigating = true
+        phoneRouteChanged()
+    }
+
+    /** The phone's route came, changed or went; or the watch's route did. */
+    fun phoneRouteChanged() {
+        if (phoneRoute.route == null) isShowingPhoneRoute = false
+        if (showsWhenNavigating && phoneRoute.isNavigating && navigator.route == null) {
+            showsWhenNavigating = false
+            showPhoneRoute()
+        } else {
+            drawPhoneRoute()
+        }
+    }
+
+    // The watch's own route is drawn instead, by the navigator; back to the phone's when it ends.
+    private fun drawPhoneRoute() {
+        if (navigator.route != null) {
+            drawnPhoneRoute = null
+            return
+        }
+        val line = phoneRoute.route?.latLons?.takeIf { isShowingPhoneRoute }
+        if (line?.contentEquals(drawnPhoneRoute) == true || (line == null && drawnPhoneRoute == null)) return
+        drawnPhoneRoute = line
+        renderer.setRoute(line ?: FloatArray(0), FloatArray(0))
+    }
 
     /** A place's link as the phone shares it, through the phone's share sheet: Wear OS has none. */
     fun share(lat: Double, lon: Double, name: String, message: String) {

@@ -150,6 +150,11 @@ private fun NavGraphBuilder.mapScreens(state: AppState, navController: NavHostCo
                 MenuItem(R.drawable.ic_search, R.string.search, go(Screen.SEARCH)),
                 MenuItem(R.drawable.ic_hiking, R.string.watch_routes, go(Screen.TRAILS)),
                 MenuItem(R.drawable.ic_bookmarks, R.string.bookmarks_and_tracks, go(Screen.BOOKMARKS)),
+                // As the watchOS menu: the phone's route while the watch has none of its own.
+                MenuItem(R.drawable.ic_phone, R.string.watch_route_from_phone) {
+                    state.showPhoneRoute()
+                    navController.popBackStack(Screen.MAP, inclusive = false)
+                }.takeIf { state.phoneRoute.route != null && state.navigator.route == null },
                 // One at a time.
                 MenuItem(R.drawable.ic_record, R.string.start_track_recording, go(Screen.START_WORKOUT))
                     .takeUnless { state.navigator.workout.isRunning },

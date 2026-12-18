@@ -90,7 +90,13 @@ private fun panelColor(tone: GuidanceStep.Tone): Color = when (tone) {
 internal fun TurnSign(state: AppState, modifier: Modifier = Modifier) {
     val guide = state.navigator.guide
     val turn = (guide.step() as? GuidanceStep.NextTurn)?.state ?: return
-    if (guide.isTurnClose) return
+    TurnSign(turn, guide.isTurnClose, modifier)
+}
+
+/** The sign of a turn that is not close yet; the phone's too. */
+@Composable
+internal fun TurnSign(turn: NavigationState, isClose: Boolean, modifier: Modifier = Modifier) {
+    if (isClose) return
     Row(
         modifier =
             modifier
@@ -112,7 +118,7 @@ internal fun TurnSign(state: AppState, modifier: Modifier = Modifier) {
 
 /** The turn, its distance, the street running in the rest of the line, the turn after it small at the end. */
 @Composable
-private fun TurnPanel(now: NavigationState, modifier: Modifier) {
+internal fun TurnPanel(now: NavigationState, modifier: Modifier) {
     PanelRow(TURN_GREEN, modifier) {
         Box {
             Icon(painterResource(now.turn.icon), contentDescription = null, modifier = Modifier.size(TURN_ICON))

@@ -2,6 +2,8 @@ package app.organicmaps.wear.protocol.gms
 
 import app.organicmaps.wear.protocol.WearNavigationData
 import app.organicmaps.wear.protocol.WearNavigationMode
+import app.organicmaps.wear.protocol.WearRoute
+import app.organicmaps.wear.protocol.WearRouter
 import com.google.android.gms.wearable.DataMap
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -76,5 +78,29 @@ class WearNavigationDataMapCodecTest {
     private fun dataMap(version: Int, mode: String) = DataMap().apply {
         putInt(WearNavigationData.KEY_VERSION, version)
         putString(WearNavigationData.KEY_MODE, mode)
+    }
+
+    @Test
+    fun theRouteRidesOnTheStateItem() {
+        val route = WearRoute(floatArrayOf(42.5f, 1.5f, 42.51f, 1.53f), WearRouter.PEDESTRIAN)
+        val dataMap = DataMap()
+        WearNavigationDataMapCodec.encode(dataMap, WearNavigationMode.NAVIGATION, route)
+
+        assertEquals(WearNavigationMode.NAVIGATION, WearNavigationDataMapCodec.decode(dataMap))
+        assertEquals(route, WearNavigationDataMapCodec.decodeRoute(dataMap))
+    }
+
+    @Test
+    fun noRouteWithoutOneOrWithOnePoint() {
+        val dataMap = DataMap()
+        WearNavigationDataMapCodec.encode(dataMap, WearNavigationMode.NORMAL)
+        assertNull(WearNavigationDataMapCodec.decodeRoute(dataMap))
+
+        WearNavigationDataMapCodec.encode(
+            dataMap,
+            WearNavigationMode.NORMAL,
+            WearRoute(floatArrayOf(1f, 2f), WearRouter.RULER),
+        )
+        assertNull(WearNavigationDataMapCodec.decodeRoute(dataMap))
     }
 }

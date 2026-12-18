@@ -67,11 +67,6 @@
       </intent-filter>
     </activity>
 
-    <!-- The phone's navigation, opened from the map while the phone navigates. -->
-    <activity
-      android:name=".MainActivity"
-      android:exported="false" />
-
     <service
       android:name=".route.NavigationService"
       android:exported="false"

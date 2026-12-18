@@ -9,6 +9,7 @@ import app.organicmaps.sdk.wear.WearNavigationPublisher
 import app.organicmaps.wear.protocol.WearNavigationData
 import app.organicmaps.wear.protocol.WearNavigationDetails
 import app.organicmaps.wear.protocol.WearNavigationMode
+import app.organicmaps.wear.protocol.WearRoute
 import app.organicmaps.wear.protocol.gms.WearNavigationDataMapCodec
 import app.organicmaps.wear.protocol.gms.WearNavigationDetailsDataMapCodec
 import com.google.android.gms.common.api.ApiException
@@ -44,6 +45,10 @@ internal class GmsWearNavigationPublisher(
     private val listenerRegistrationRetryRunnable = Runnable { registerConsumerListener() }
     private var consumerListenerRegistered = false
     private var consumerListenerRegistrationPending = false
+
+    // The state item holds both: each publish writes the other's last value too.
+    private var mode = WearNavigationMode.NORMAL
+    private var route: WearRoute? = null
 
     private val heartbeatRunnable =
         Runnable {
@@ -109,13 +114,26 @@ internal class GmsWearNavigationPublisher(
             discoverActiveWatches()
         }
 
+        this.mode = mode
+        putState()
+    }
+
+    override fun publish(route: WearRoute?) {
+        requireMainThread()
+        if (route == this.route) return
+        this.route = route
+        putState()
+    }
+
+    private fun putState() {
         val dataMapRequest = PutDataMapRequest.create(WearNavigationData.PATH_NAVIGATION_STATE)
-        WearNavigationDataMapCodec.encode(dataMapRequest.dataMap, mode)
+        WearNavigationDataMapCodec.encode(dataMapRequest.dataMap, mode, route)
         val request = dataMapRequest.asPutDataRequest()
         request.setUrgent()
+        val points = (route?.latLons?.size ?: 0) / 2
         dataClient
             .putDataItem(request)
-            .addOnSuccessListener { Log.d(TAG, "Published Wear navigation mode: $mode") }
+            .addOnSuccessListener { Log.d(TAG, "Published Wear navigation mode: $mode, route of $points points") }
             .addOnFailureListener { exception -> logFailure("navigation mode", exception) }
     }
 

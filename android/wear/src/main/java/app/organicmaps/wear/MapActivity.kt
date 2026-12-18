@@ -15,15 +15,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.wear.ambient.AmbientLifecycleObserver
 import app.organicmaps.wear.protocol.WearNavigationData
-import app.organicmaps.wear.protocol.WearNavigationMode
-import app.organicmaps.wear.protocol.gms.WearNavigationDataMapCodec
 import app.organicmaps.wear.ui.Ambient
 import app.organicmaps.wear.ui.WearApp
-import com.google.android.gms.wearable.CapabilityClient
-import com.google.android.gms.wearable.DataClient
-import com.google.android.gms.wearable.DataMapItem
-import com.google.android.gms.wearable.PutDataRequest
-import com.google.android.gms.wearable.Wearable
 
 /**
  * The watch's own map, drawn by the watch's core from the maps on the watch, with the user's position, its menu, layers
@@ -89,7 +82,8 @@ class MapActivity : ComponentActivity() {
             session.state.isAskingLocation = true
         }
         setContent { WearApp(session.state) }
-        if (savedInstanceState == null) showPhoneNavigationIfActive()
+        // Opened while the phone navigates, the app shows its route, as the phone's navigation screen came first.
+        if (savedInstanceState == null) session.state.showPhoneRouteWhenNavigating()
     }
 
     // The watch's extra buttons, where it has them, while the app is in front (the watchOS app's Double Tap and Action
@@ -131,7 +125,13 @@ class MapActivity : ComponentActivity() {
         super.onPause()
     }
 
+    override fun onStart() {
+        super.onStart()
+        session.phoneRoute.resume()
+    }
+
     override fun onStop() {
+        session.phoneRoute.pause()
         session.model.setScreen(visible = false, alwaysOn = false)
         super.onStop()
     }
@@ -211,43 +211,6 @@ class MapActivity : ComponentActivity() {
             .putFloat(KEY_LON, camera.lon.toFloat())
             .putFloat(KEY_ZOOM, camera.zoom.toFloat())
             .apply()
-    }
-
-    private fun showPhoneNavigationIfActive() {
-        Wearable
-            .getCapabilityClient(this)
-            .getCapability(WearNavigationData.CAPABILITY_PHONE_APP, CapabilityClient.FILTER_REACHABLE)
-            .addOnSuccessListener { capability ->
-                val phone = NavigationStateSource.selectCompanion(capability.nodes) ?: return@addOnSuccessListener
-                val uri =
-                    Uri
-                        .Builder()
-                        .scheme(PutDataRequest.WEAR_URI_SCHEME)
-                        .authority(phone.id)
-                        .path(WearNavigationData.PATH_NAVIGATION_STATE)
-                        .build()
-                Wearable
-                    .getDataClient(this)
-                    .getDataItems(uri, DataClient.FILTER_LITERAL)
-                    .addOnSuccessListener { items ->
-                        val mode =
-                            try {
-                                if (items.count == 1) {
-                                    WearNavigationDataMapCodec.decode(DataMapItem.fromDataItem(items[0]).dataMap)
-                                } else {
-                                    null
-                                }
-                            } catch (e: IllegalStateException) {
-                                Log.w(TAG, "Cannot read the phone's navigation", e)
-                                null
-                            } finally {
-                                items.release()
-                            }
-                        if (mode != null && mode != WearNavigationMode.NORMAL && !isFinishing) {
-                            startActivity(Intent(this, MainActivity::class.java))
-                        }
-                    }
-            }.addOnFailureListener { e -> Log.i(TAG, "No phone to ask about navigation", e) }
     }
 
     private companion object {
