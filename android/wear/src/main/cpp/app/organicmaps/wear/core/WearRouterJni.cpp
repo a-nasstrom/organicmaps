@@ -464,4 +464,29 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetRou
   reinterpret_cast<wear::WearMap *>(map)->SetRoute(router_jni::FloatLatLonsToPoints(env, route),
                                                    router_jni::FloatLatLonsToPoints(env, approach));
 }
+// The lists' tracks: latitude and longitude pairs, the points of each line, its color.
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetTracks(JNIEnv * env, jclass, jlong map,
+                                                                                    jfloatArray latLons,
+                                                                                    jintArray counts, jintArray colors)
+{
+  auto const points = router_jni::FloatLatLonsToPoints(env, latLons);
+  std::vector<jint> sizes(env->GetArrayLength(counts)), argb(sizes.size());
+  env->GetIntArrayRegion(counts, 0, static_cast<jsize>(sizes.size()), sizes.data());
+  env->GetIntArrayRegion(colors, 0, static_cast<jsize>(argb.size()), argb.data());
+  std::vector<wearable::UserLine> tracks;
+  auto it = points.begin();
+  for (size_t i = 0; i < sizes.size(); ++i)
+  {
+    tracks.push_back({std::vector<m2::PointD>(it, it + sizes[i]), static_cast<uint32_t>(argb[i]), false});
+    it += sizes[i];
+  }
+  reinterpret_cast<wear::WearMap *>(map)->SetTracks(std::move(tracks));
+}
+
+// wearable::UserLayer::NamePlacement: 0 under the mark, 1 to its right, 2 none.
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetNamePlacement(JNIEnv *, jclass, jlong map,
+                                                                                           jint placement)
+{
+  reinterpret_cast<wear::WearMap *>(map)->SetNamePlacement(static_cast<wearable::UserLayer::NamePlacement>(placement));
+}
 }  // extern "C"

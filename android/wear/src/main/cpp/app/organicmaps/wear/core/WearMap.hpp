@@ -77,6 +77,9 @@ public:
   void SetMarks(std::vector<wearable::UserMark> && marks);
   // Lines over the map, as a trail selected on the phone.
   void SetHighlight(std::vector<std::vector<m2::PointD>> && lines, uint32_t argb);
+  // The tracks of the lists shown, under the highlight.
+  void SetTracks(std::vector<wearable::UserLine> && tracks);
+  void SetNamePlacement(wearable::UserLayer::NamePlacement placement);
   // The marks, lines and areas of the frame, see WriteUserFrame; drawn under the labels.
   std::vector<uint8_t> GetUserFrame(View const & view) const;
 
@@ -118,6 +121,7 @@ private:
   double m_placedTime = 0;
   bool m_needsPlacement = true;
   std::vector<wearable::UserLine> m_highlight;
+  std::vector<wearable::UserLine> m_tracks;
   std::vector<wearable::UserMark> m_marks;
   // The labels were moved with the map instead of placed for it: place them when it stops.
   bool m_hasMovedLabels = false;

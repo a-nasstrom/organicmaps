@@ -208,6 +208,7 @@ internal class MapModel(
                 buildings3d = settings.buildings3d,
                 transliteration = settings.transliteration,
                 imperialUnits = settings.imperialUnits,
+                namePlacement = settings.namePlacement.ordinal,
             ),
         )
     }

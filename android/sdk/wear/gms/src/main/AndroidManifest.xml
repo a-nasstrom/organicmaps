@@ -35,6 +35,36 @@
       </intent-filter>
     </service>
 
+    <!-- Answers the watch's requests for the phone's lists (WearBookmarks), from Play services. -->
+    <service
+      android:name="app.organicmaps.sdk.wear.gms.WatchRequestService"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="com.google.android.gms.wearable.REQUEST_RECEIVED" />
+        <data
+          android:scheme="wear"
+          android:host="*"
+          android:pathPrefix="/organicmaps/bookmarks" />
+      </intent-filter>
+    </service>
+
+    <!-- Opened by the watch (WearBookmarks.SHARE_URI): only shows the share sheet. -->
+    <activity
+      android:name="app.organicmaps.sdk.wear.gms.ShareActivity"
+      android:excludeFromRecents="true"
+      android:exported="true"
+      android:taskAffinity=""
+      android:theme="@android:style/Theme.Translucent.NoTitleBar">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data
+          android:scheme="organicmaps-wear"
+          android:host="share" />
+      </intent-filter>
+    </activity>
+
     <!-- Opened by the watch (WearHealthData.ASK_URI): only asks the system's question. -->
     <activity
       android:name="app.organicmaps.sdk.wear.gms.HealthAccessActivity"

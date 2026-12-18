@@ -19,6 +19,10 @@
     <string name="download">Télécharger</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Continuer</string>
+    <!-- Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. -->
+    <string name="bookmarks">Signets</string>
+    <!-- "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. -->
+    <string name="bookmarks_and_tracks">Signets et parcours</string>
     <!-- Settings button in system menu -->
     <string name="settings">Paramètres</string>
     <!-- Measurement units title in settings activity -->
@@ -71,8 +75,19 @@
     <string name="category_rv">Aménagements pour camping-car</string>
 
     <!-- SECTION: Other translations -->
+    <!-- Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. -->
+    <string name="share">Partager</string>
+    <!-- Text shown before a shared "my position" link, and the email subject when sharing the current location. -->
+    <string name="share_my_position">Je suis ici sur Organic Maps</string>
+    <!-- Email subject when sharing a place. %1$@ is the place name or address. -->
+    <string name="share_place_subject">%1$s sur Organic Maps</string>
+    <!-- Email subject when sharing a place that has no name or address. -->
+    <string name="share_place_subject_default">Un lieu sur Organic Maps</string>
+    <!-- Title for tracks category in bookmarks manager -->
+    <string name="tracks_title">Parcours</string>
     <!-- Length of track in cell that describes route -->
     <string name="length">Longueur</string>
+    <string name="share_my_location">Partager ma position</string>
     <string name="prefs_group_network">Réseau</string>
     <string name="prefs_group_route">Navigation</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
@@ -95,6 +110,8 @@
     <string name="downloader_downloading">Téléchargement en cours :</string>
     <!-- Context menu item for downloader. -->
     <string name="downloader_download_map">Télécharger la carte</string>
+    <!-- Item status in downloader. -->
+    <string name="downloader_retry">Réessayer</string>
     <!-- Item in context menu. -->
     <string name="downloader_delete_map">Supprimer carte</string>
     <!-- Text for routing error dialog -->
@@ -120,6 +137,10 @@
     <string name="dialog_routing_system_error">Erreur système</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <!-- «Show» context menu -->
+    <string name="show">Afficher</string>
+    <!-- «Hide» context menu -->
+    <string name="hide">Masquer</string>
     <string name="categories">Catégories</string>
     <string name="history">Historique</string>
     <string name="search_not_found">Oups, aucun résultat trouvé.</string>
@@ -158,6 +179,12 @@
     <string name="route_add_destination">Ajouter une destination</string>
     <!-- Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. -->
     <string name="placepage_add_stop">Ajouter un arrêt</string>
+    <string name="bookmark_lists">Listes</string>
+    <!-- Do not display all bookmark lists on the map -->
+    <string name="bookmark_lists_hide_all">Tout masquer</string>
+    <string name="bookmark_lists_show_all">Tout afficher</string>
+    <!-- Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files -->
+    <string name="bookmarks_import">Importer des signets et des parcours</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_hiking">Itinéraires de randonnée</string>
     <!-- Cycling routes layer name in the Styles and Layers dialog -->
@@ -165,6 +192,11 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Métro</string>
     <string name="layers_title">Styles et couches de cartes</string>
+    <string name="delete_list">Supprimer la liste</string>
+    <!-- Settings/Bookmark Text Placement -->
+    <string name="bookmarks_text_placement_title">Marquer les noms sur la carte</string>
+    <string name="show_to_the_right">Afficher à droite</string>
+    <string name="show_at_the_bottom">Afficher en bas</string>
     <string name="driving_options_title">Paramètres des itinéraires</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_tolls">Éviter les routes à péage</string>
@@ -217,6 +249,8 @@
     <string name="map">Carte</string>
 
     <!-- SECTION: Uncategorized -->
+    <!-- A text for current gps location point/arrow selected on the map -->
+    <string name="core_my_position">Ma position</string>
     <!-- Default bookmark list name -->
     <string name="core_my_places">Mes lieux</string>
     <!-- Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! -->
@@ -235,6 +269,10 @@
     <string name="watch_maps">Cartes</string>
     <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
     <string name="watch_on_watch">Sur la montre</string>
+    <!-- Wear OS app: under the phone's bookmark lists, how to get the tracks of GPX and KML files to the watch. -->
+    <string name="watch_import_hint_android">Ouvrez un fichier GPX ou KML dans Organic Maps sur le téléphone, puis choisissez sa liste ici.</string>
+    <!-- Wear OS app: shown when the phone does not answer the watch. -->
+    <string name="watch_phone_not_reachable">Ouvrez Organic Maps sur votre téléphone et gardez-le à proximité.</string>
     <!-- Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. -->
     <string name="watch_trails_nearby">Itinéraires à proximité</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->

@@ -10,6 +10,7 @@ import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -44,6 +45,7 @@ import app.organicmaps.sdk.bookmarks.data.SortedBlock;
 import app.organicmaps.sdk.bookmarks.data.Track;
 import app.organicmaps.sdk.search.BookmarkSearchListener;
 import app.organicmaps.sdk.search.SearchEngine;
+import app.organicmaps.sdk.wear.WearBridge;
 import app.organicmaps.util.SharingUtils;
 import app.organicmaps.util.UiUtils;
 import app.organicmaps.util.Utils;
@@ -60,6 +62,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
+import kotlin.Unit;
 
 public class BookmarksListFragment extends BaseMwmRecyclerFragment<BookmarkListAdapter>
     implements BookmarkManager.BookmarksSortingListener, BookmarkManager.BookmarksLoadingListener,
@@ -1425,11 +1428,23 @@ public class BookmarksListFragment extends BaseMwmRecyclerFragment<BookmarkListA
         items.add(new MenuBottomSheetItem(R.string.sort, R.drawable.ic_sort, this::onSortOptionSelected));
       items.addAll(
           ExportMenuItems.create(mCategoryDataSource.getData().getAreasCount() > 0, this::onShareOptionSelected));
+      if (WearBridge.getCanSendToWatch())
+        items.add(new MenuBottomSheetItem(R.string.watch_send_list_android, R.drawable.ic_watch, this::onSendToWatchSelected));
     }
     items.add(new MenuBottomSheetItem(R.string.edit, R.drawable.ic_settings, this::onSettingsOptionSelected));
     if (!isLastOwnedCategory())
       items.add(new MenuBottomSheetItem(R.string.delete_list, R.drawable.ic_delete, this::onDeleteOptionSelected));
     return items;
+  }
+
+  // As on the iPhone, a toast once it is on its way; the watch imports it then or when it opens next.
+  private void onSendToWatchSelected()
+  {
+    WearBridge.sendToWatch(mCategoryDataSource.getData().getId(), isSent -> {
+      if (isSent && isAdded())
+        Toast.makeText(requireContext(), R.string.watch_list_sent_android, Toast.LENGTH_SHORT).show();
+      return Unit.INSTANCE;
+    });
   }
 
   private ArrayList<MenuBottomSheetItem> getBookmarkMenuItems()

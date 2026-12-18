@@ -19,6 +19,10 @@
     <string name="download">डाउनलोड करा</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">चालू ठेवा</string>
+    <!-- Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. -->
+    <string name="bookmarks">खूणपत्रे</string>
+    <!-- "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. -->
+    <string name="bookmarks_and_tracks">खूणपत्रे आणि ट्रॅक</string>
     <!-- Settings button in system menu -->
     <string name="settings">सेटिंग</string>
     <!-- Measurement units title in settings activity -->
@@ -71,8 +75,19 @@
     <string name="category_rv">कँपिंग वाहन सोयी</string>
 
     <!-- SECTION: Other translations -->
+    <!-- Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. -->
+    <string name="share">सामायिक</string>
+    <!-- Text shown before a shared "my position" link, and the email subject when sharing the current location. -->
+    <string name="share_my_position">मी Organic Maps वर येथे आहे</string>
+    <!-- Email subject when sharing a place. %1$@ is the place name or address. -->
+    <string name="share_place_subject">%1$s Organic Maps वर</string>
+    <!-- Email subject when sharing a place that has no name or address. -->
+    <string name="share_place_subject_default">Organic Maps वरील ठिकाण</string>
+    <!-- Title for tracks category in bookmarks manager -->
+    <string name="tracks_title">ट्रॅक</string>
     <!-- Length of track in cell that describes route -->
     <string name="length">लांबी</string>
+    <string name="share_my_location">माझे स्थान सामायिक करा</string>
     <string name="prefs_group_network">नेटवर्क</string>
     <string name="prefs_group_route">मार्गनिर्देशन</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
@@ -95,6 +110,8 @@
     <string name="downloader_downloading">डाउनलोड करत आहे:</string>
     <!-- Context menu item for downloader. -->
     <string name="downloader_download_map">नकाशा डाउनलोड करा</string>
+    <!-- Item status in downloader. -->
+    <string name="downloader_retry">पुनर्प्रयत्न</string>
     <!-- Item in context menu. -->
     <string name="downloader_delete_map">नकाशा काढून टाका</string>
     <!-- Text for routing error dialog -->
@@ -120,6 +137,10 @@
     <string name="dialog_routing_system_error">सिस्टम त्रुटी</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <!-- «Show» context menu -->
+    <string name="show">दाखवा</string>
+    <!-- «Hide» context menu -->
+    <string name="hide">लपवा</string>
     <string name="categories">प्रवर्ग</string>
     <string name="history">इतिहास</string>
     <string name="search_not_found">अरेच्चा, काहीच सापडले नाही.</string>
@@ -158,6 +179,12 @@
     <string name="route_add_destination">गंतव्य जोडा</string>
     <!-- Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. -->
     <string name="placepage_add_stop">थांबा जोडा</string>
+    <string name="bookmark_lists">याद्या</string>
+    <!-- Do not display all bookmark lists on the map -->
+    <string name="bookmark_lists_hide_all">सर्व लपवा</string>
+    <string name="bookmark_lists_show_all">सर्व दाखवा</string>
+    <!-- Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files -->
+    <string name="bookmarks_import">बुकमार्क आणि ट्रॅक आयात करा</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_hiking">हायकिंग</string>
     <!-- Cycling routes layer name in the Styles and Layers dialog -->
@@ -165,6 +192,11 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">मेट्रो/भुयारी मार्ग</string>
     <string name="layers_title">नकाशा शैली आणि स्तर</string>
+    <string name="delete_list">यादी मिटवा</string>
+    <!-- Settings/Bookmark Text Placement -->
+    <string name="bookmarks_text_placement_title">नकाशावरील बुकमार्क नावे</string>
+    <string name="show_to_the_right">उजवीकडे दाखवा</string>
+    <string name="show_at_the_bottom">तळाशी दाखवा</string>
     <string name="driving_options_title">मार्गशोधी पर्याय</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_tolls">टोल रस्ते टाळा</string>
@@ -217,6 +249,8 @@
     <string name="map">नकाशा</string>
 
     <!-- SECTION: Uncategorized -->
+    <!-- A text for current gps location point/arrow selected on the map -->
+    <string name="core_my_position">माझे स्थान</string>
     <!-- Default bookmark list name -->
     <string name="core_my_places">माझी ठिकाणे</string>
     <!-- Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! -->
@@ -235,6 +269,10 @@
     <string name="watch_maps">नकाशे</string>
     <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
     <string name="watch_on_watch">घड्याळावर</string>
+    <!-- Wear OS app: under the phone's bookmark lists, how to get the tracks of GPX and KML files to the watch. -->
+    <string name="watch_import_hint_android">फोनवरील Organic Maps मध्ये GPX किंवा KML फाइल उघडा, नंतर तिची यादी येथे निवडा.</string>
+    <!-- Wear OS app: shown when the phone does not answer the watch. -->
+    <string name="watch_phone_not_reachable">तुमच्या फोनवर Organic Maps उघडा आणि तो जवळ ठेवा.</string>
     <!-- Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. -->
     <string name="watch_trails_nearby">जवळच्या पायवाटा</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->

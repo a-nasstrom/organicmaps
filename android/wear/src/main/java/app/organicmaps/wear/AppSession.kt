@@ -5,11 +5,12 @@ import android.os.Handler
 import android.os.Looper
 import android.text.format.DateUtils
 import app.organicmaps.wear.core.WearCore
+import app.organicmaps.wear.library.Library
+import app.organicmaps.wear.library.PhoneLists
 import app.organicmaps.wear.map.LocationSource
 import app.organicmaps.wear.map.MapModel
 import app.organicmaps.wear.map.MapRenderer
 import app.organicmaps.wear.map.MapSettings
-import app.organicmaps.wear.map.MyPlaces
 import app.organicmaps.wear.maps.MapDownloads
 import app.organicmaps.wear.route.MetricPages
 import app.organicmaps.wear.route.NavigationTask
@@ -39,6 +40,7 @@ internal class AppSession private constructor(private val app: Context, platform
     val sensors = WorkoutSensors(app)
     private val taps = TurnTaps(app) { state.settings.turnTaps }
     private val health = HealthLink(app, onRefused = ::refuseHealthConnect)
+    private val phoneLists: PhoneLists
     val task: NavigationTask
     val state: AppState
 
@@ -68,6 +70,13 @@ internal class AppSession private constructor(private val app: Context, platform
                 allowsMobileData = { state.settings.mobileData },
                 onChanged = { hasMaps -> state.mapsChanged(hasMaps) },
             )
+        val library =
+            Library(
+                File(app.filesDir, BOOKMARKS_DIR),
+                app.getSharedPreferences(LISTS, Context.MODE_PRIVATE),
+                app.getString(R.string.core_my_places),
+            )
+        phoneLists = PhoneLists(app, library)
         state =
             AppState(
                 model = model,
@@ -75,7 +84,8 @@ internal class AppSession private constructor(private val app: Context, platform
                 maps = maps,
                 navigator = navigator,
                 trails = TrailsState(navigator, navigator.router, model, renderer),
-                myPlaces = MyPlaces(File(app.filesDir, BOOKMARKS_DIR)),
+                library = library,
+                phone = phoneLists,
                 pages = MetricPages(app),
                 initialSettings = settings,
                 version = app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty(),
@@ -91,13 +101,15 @@ internal class AppSession private constructor(private val app: Context, platform
         state.onHealthConnect = ::changeHealthConnect
         navigator.onWorkoutDone = { if (state.settings.healthConnect) health.send(it) }
         health.start()
+        phoneLists.start()
+        state.library.onChanged = state::updateMarks
         model.onButtonChanged = state::refresh
         model.onCameraMoved = state::cameraMoved
         navigator.onPointsChanged = {
             state.updateMarks()
             state.trails.routeChanged()
         }
-        navigator.aheadMarks = { state.savedPlaces }
+        navigator.aheadMarks = { state.library.shownBookmarks }
         task = NavigationTask(app, navigator)
         navigator.onActiveChanged = { isActive ->
             model.setTracking(isActive)
@@ -171,6 +183,7 @@ internal class AppSession private constructor(private val app: Context, platform
 
     private fun release() {
         health.stop()
+        phoneLists.stop()
         // The router reads the map's data: it goes first.
         navigator.release()
         renderer.release()
@@ -178,6 +191,7 @@ internal class AppSession private constructor(private val app: Context, platform
 
     companion object {
         private const val BOOKMARKS_DIR = "bookmarks"
+        private const val LISTS = "lists"
         private const val WORKOUTS_DIR = "workouts"
         private const val MARK_NAME =
             DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH or

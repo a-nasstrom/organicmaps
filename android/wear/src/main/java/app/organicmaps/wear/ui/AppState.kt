@@ -8,6 +8,10 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import app.organicmaps.wear.R
+import app.organicmaps.wear.core.LibraryNative
+import app.organicmaps.wear.library.Library
+import app.organicmaps.wear.library.PhoneLists
 import app.organicmaps.wear.map.FoundPlace
 import app.organicmaps.wear.map.MapMark
 import app.organicmaps.wear.map.MapModel
@@ -15,7 +19,6 @@ import app.organicmaps.wear.map.MapPlace
 import app.organicmaps.wear.map.MapRenderer
 import app.organicmaps.wear.map.MapSettings
 import app.organicmaps.wear.map.MissingMap
-import app.organicmaps.wear.map.MyPlaces
 import app.organicmaps.wear.map.PlaceInfo
 import app.organicmaps.wear.map.SelectedPlace
 import app.organicmaps.wear.maps.Catalog
@@ -33,7 +36,9 @@ internal class AppState(
     val maps: MapsState,
     val navigator: Navigator,
     val trails: TrailsState,
-    private val myPlaces: MyPlaces,
+    val library: Library,
+    /** The phone's lists and its share sheet. */
+    val phone: PhoneLists,
     val pages: MetricPages,
     initialSettings: MapSettings,
     val version: String,
@@ -112,9 +117,6 @@ internal class AppState(
 
     /** Where the ring of a long tap fills, in pixels of the map; null while there is none. */
     var longPressAt by mutableStateOf<Offset?>(null)
-
-    var savedPlaces by mutableStateOf(myPlaces.places)
-        private set
 
     /** What the selected place is called: its name, its kind, or its coordinates. */
     val selectionTitle: String
@@ -217,6 +219,14 @@ internal class AppState(
 
     fun clearSelection() = select(null)
 
+    /** A place's link as the phone shares it, through the phone's share sheet: Wear OS has none. */
+    fun share(lat: Double, lon: Double, name: String, message: String) {
+        val url = LibraryNative.nativeShareUrl(lat, lon, model.camera().zoom, name)
+        phone.share("$message\n$url") { isOpen ->
+            phoneMessage = if (isOpen) R.string.car_continue_on_the_phone else R.string.watch_phone_not_connected
+        }
+    }
+
     /** The selected route point goes from the route, as the phone's "Remove stop". */
     fun removeSelectedRoutePoint() {
         val place = selection ?: return
@@ -296,34 +306,35 @@ internal class AppState(
         }
     }
 
-    fun isSaved(place: SelectedPlace): Boolean = savedPlaces.any { it.isAt(place.lat, place.lon) }
+    fun isSaved(place: SelectedPlace): Boolean = library.isSaved(place.lat, place.lon)
 
     /** The heart: the place goes to My places on the watch, or out of it. */
     fun toggleSaved(place: SelectedPlace, title: String) {
-        if (myPlaces.isSaved(place.lat, place.lon)) {
-            myPlaces.unsave(place.lat, place.lon)
+        if (library.isSaved(place.lat, place.lon)) {
+            library.unsave(place.lat, place.lon)
         } else {
-            myPlaces.save(title, place.lat, place.lon)
+            library.save(title, place.lat, place.lon)
         }
-        savedPlaces = myPlaces.places
-        updateMarks()
     }
 
     /** The user's position among the saved places, as a waypoint of the way; false without one. */
     fun markPosition(name: String): Boolean {
         val (lat, lon) = model.myPosition() ?: return false
         // Pressed twice at one place, it is one mark.
-        if (!myPlaces.isSaved(lat, lon)) myPlaces.save(name, lat, lon)
-        savedPlaces = myPlaces.places
-        updateMarks()
+        library.save(name, lat, lon)
         return true
     }
 
-    /** The saved places as hearts and the selection's halo, unless the pin marks it. */
+    /** The lists' bookmarks and tracks, the hearts of My places, and the selection's halo, unless the pin marks it. */
     fun updateMarks() {
-        val marks = savedPlaces.mapTo(ArrayList()) {
-            MapMark(it.lat, it.lon, BOOKMARK_COLOR, it.name, MapMark.Shape.HEART)
-        }
+        // The watch's own places as hearts, those of the phone's lists as dots in their colors.
+        val shown = library.entries.filter { it.isVisible }.map { it.collection }
+        val marks =
+            shown.flatMapTo(ArrayList()) { list ->
+                val shape = if (list.id == Library.MY_PLACES_ID) MapMark.Shape.HEART else MapMark.Shape.DOT
+                list.bookmarks.map { MapMark(it.lat, it.lon, it.color, it.name, shape) }
+            }
+        renderer.setTracks(shown.flatMap { list -> list.tracks.map { it.parts to it.color } })
         val place = selection
         if (place != null && model.pin == null && place.routePoint == null) {
             marks.add(MapMark(place.lat, place.lon, SELECTION_COLOR, "", MapMark.Shape.HALO))
@@ -372,8 +383,7 @@ internal class AppState(
         const val COUNTRY_MAPS_ZOOM = 10.0
         const val MISSING_MAP_DELAY_MS = 400L
 
-        // The phone's color of new bookmarks (drawn as pink hearts by the core) and its selection red.
-        const val BOOKMARK_COLOR = 0xFFE51B23.toInt()
+        // The phone's selection red.
         const val SELECTION_COLOR = 0xFFE53935.toInt()
 
         // MapModel.setStops on watchOS: the phone's colors of the stops, the start and the finish.

@@ -19,6 +19,10 @@
     <string name="download">Yüklə</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Davam et</string>
+    <!-- Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. -->
+    <string name="bookmarks">Əlfəcinlər</string>
+    <!-- "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. -->
+    <string name="bookmarks_and_tracks">Əlfəcinlər və Qeydlər</string>
     <!-- Settings button in system menu -->
     <string name="settings">Parametrlər</string>
     <!-- Measurement units title in settings activity -->
@@ -71,8 +75,19 @@
     <string name="category_rv">Karvan qurğuları</string>
 
     <!-- SECTION: Other translations -->
+    <!-- Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. -->
+    <string name="share">Paylaşın</string>
+    <!-- Text shown before a shared "my position" link, and the email subject when sharing the current location. -->
+    <string name="share_my_position">Mən Organic Maps-də buradayam</string>
+    <!-- Email subject when sharing a place. %1$@ is the place name or address. -->
+    <string name="share_place_subject">%1$s Organic Maps-də</string>
+    <!-- Email subject when sharing a place that has no name or address. -->
+    <string name="share_place_subject_default">Organic Maps-də məkan</string>
+    <!-- Title for tracks category in bookmarks manager -->
+    <string name="tracks_title">Marşrutlari</string>
     <!-- Length of track in cell that describes route -->
     <string name="length">Uzunluq</string>
+    <string name="share_my_location">Məkanımı Paylaşın</string>
     <string name="prefs_group_network">Şəbəkə</string>
     <string name="prefs_group_route">Naviqasiya</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
@@ -95,6 +110,8 @@
     <string name="downloader_downloading">Endirilir:</string>
     <!-- Context menu item for downloader. -->
     <string name="downloader_download_map">Xəritəni yükləyin</string>
+    <!-- Item status in downloader. -->
+    <string name="downloader_retry">Yenidən cəhd et</string>
     <!-- Item in context menu. -->
     <string name="downloader_delete_map">Xəritəni silin</string>
     <!-- Text for routing error dialog -->
@@ -120,6 +137,10 @@
     <string name="dialog_routing_system_error">Sistem xətası</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <!-- «Show» context menu -->
+    <string name="show">Göstər</string>
+    <!-- «Hide» context menu -->
+    <string name="hide">Gizlət</string>
     <string name="categories">Kateqoriyalar</string>
     <string name="history">Keçmiş</string>
     <string name="search_not_found">Üzr istəyirik, heç bir nəticə tapılmadı.</string>
@@ -158,6 +179,12 @@
     <string name="route_add_destination">Təyinat əlavə et</string>
     <!-- Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. -->
     <string name="placepage_add_stop">Dayanacaq əlavə et</string>
+    <string name="bookmark_lists">Siyahılar</string>
+    <!-- Do not display all bookmark lists on the map -->
+    <string name="bookmark_lists_hide_all">Hamısını gizlət</string>
+    <string name="bookmark_lists_show_all">Hamısını göstər</string>
+    <!-- Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files -->
+    <string name="bookmarks_import">Əlfəcinləri və fraqmentləri idxal edin</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_hiking">Piyada gəzinti</string>
     <!-- Cycling routes layer name in the Styles and Layers dialog -->
@@ -165,6 +192,11 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Metro</string>
     <string name="layers_title">Xəritə Üslubları və Qatları</string>
+    <string name="delete_list">Siyahını silin</string>
+    <!-- Settings/Bookmark Text Placement -->
+    <string name="bookmarks_text_placement_title">Xəritədə nişan adları</string>
+    <string name="show_to_the_right">Sağda göstər</string>
+    <string name="show_at_the_bottom">Aşağıda göstər</string>
     <string name="driving_options_title">Marşrutlaşdırma seçimləri</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_tolls">Rüsumlardan çəkinin</string>
@@ -217,6 +249,8 @@
     <string name="map">Xəritə</string>
 
     <!-- SECTION: Uncategorized -->
+    <!-- A text for current gps location point/arrow selected on the map -->
+    <string name="core_my_position">Ünvanım</string>
     <!-- Default bookmark list name -->
     <string name="core_my_places">Yerlərim</string>
     <!-- Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! -->
@@ -235,6 +269,10 @@
     <string name="watch_maps">Xəritələr</string>
     <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
     <string name="watch_on_watch">Saatda</string>
+    <!-- Wear OS app: under the phone's bookmark lists, how to get the tracks of GPX and KML files to the watch. -->
+    <string name="watch_import_hint_android">Telefonda Organic Maps-də GPX və ya KML faylını açın, sonra onun siyahısını burada seçin.</string>
+    <!-- Wear OS app: shown when the phone does not answer the watch. -->
+    <string name="watch_phone_not_reachable">Organic Maps-i telefonunuzda açın və onu yaxında saxlayın.</string>
     <!-- Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. -->
     <string name="watch_trails_nearby">Yaxınlıqdakı cığırlar</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->

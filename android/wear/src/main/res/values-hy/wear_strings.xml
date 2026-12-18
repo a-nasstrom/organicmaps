@@ -19,6 +19,10 @@
     <string name="download">Ներբեռնել</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Շարունակել</string>
+    <!-- Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. -->
+    <string name="bookmarks">Էջանիշներ</string>
+    <!-- "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. -->
+    <string name="bookmarks_and_tracks">Էջանիշներ և հետագծեր</string>
     <!-- Settings button in system menu -->
     <string name="settings">Կարգավորումներ</string>
     <!-- Measurement units title in settings activity -->
@@ -71,8 +75,19 @@
     <string name="category_rv">Քեմփինգներ</string>
 
     <!-- SECTION: Other translations -->
+    <!-- Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. -->
+    <string name="share">Կիսվել</string>
+    <!-- Text shown before a shared "my position" link, and the email subject when sharing the current location. -->
+    <string name="share_my_position">Ես այստեղ եմ Organic Maps-ում</string>
+    <!-- Email subject when sharing a place. %1$@ is the place name or address. -->
+    <string name="share_place_subject">%1$s Organic Maps-ում</string>
+    <!-- Email subject when sharing a place that has no name or address. -->
+    <string name="share_place_subject_default">Վայր Organic Maps-ում</string>
+    <!-- Title for tracks category in bookmarks manager -->
+    <string name="tracks_title">Հետագծեր</string>
     <!-- Length of track in cell that describes route -->
     <string name="length">Երկարություն</string>
+    <string name="share_my_location">Կիսվել իմ տեղադիրքով</string>
     <string name="prefs_group_network">Ցանց</string>
     <string name="prefs_group_route">Նավիգացիա</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
@@ -95,6 +110,8 @@
     <string name="downloader_downloading">Ներբեռնվում է՝</string>
     <!-- Context menu item for downloader. -->
     <string name="downloader_download_map">Ներբեռնել քարտեզը</string>
+    <!-- Item status in downloader. -->
+    <string name="downloader_retry">Կրկնել</string>
     <!-- Item in context menu. -->
     <string name="downloader_delete_map">Ջնջել քարտեզը</string>
     <!-- Text for routing error dialog -->
@@ -120,6 +137,10 @@
     <string name="dialog_routing_system_error">Համակարգային սխալ</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <!-- «Show» context menu -->
+    <string name="show">Ցուցադրել</string>
+    <!-- «Hide» context menu -->
+    <string name="hide">Թաքցնել</string>
     <string name="categories">Կատեգորիաներ</string>
     <string name="history">Պատմություն</string>
     <string name="search_not_found">Ոչինչ չգտնվեց:</string>
@@ -158,6 +179,12 @@
     <string name="route_add_destination">Ավելացնել նպատակակետ</string>
     <!-- Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. -->
     <string name="placepage_add_stop">Ավելացնել կանգառ</string>
+    <string name="bookmark_lists">Ցուցակներ</string>
+    <!-- Do not display all bookmark lists on the map -->
+    <string name="bookmark_lists_hide_all">Թաքցնել բոլորը</string>
+    <string name="bookmark_lists_show_all">Ցուցադրել բոլորը</string>
+    <!-- Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files -->
+    <string name="bookmarks_import">Ներմուծել էջանիշներ և հետագծեր</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_hiking">Արշավային</string>
     <!-- Cycling routes layer name in the Styles and Layers dialog -->
@@ -165,6 +192,11 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Մետրո</string>
     <string name="layers_title">Քարտեզի ոճեր և շերտեր</string>
+    <string name="delete_list">Ջնջել ցուցակը</string>
+    <!-- Settings/Bookmark Text Placement -->
+    <string name="bookmarks_text_placement_title">Էջանիշների անունները քարտեզի վրա</string>
+    <string name="show_to_the_right">Ցուցադրել աջ կողմում</string>
+    <string name="show_at_the_bottom">Ցուցադրել ներքևում</string>
     <string name="driving_options_title">Երթուղու ընտրանքներ</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_tolls">Խուսափել վճարովի ճանապարհներից</string>
@@ -217,6 +249,8 @@
     <string name="map">Քարտեզ</string>
 
     <!-- SECTION: Uncategorized -->
+    <!-- A text for current gps location point/arrow selected on the map -->
+    <string name="core_my_position">Իմ դիրքը</string>
     <!-- Default bookmark list name -->
     <string name="core_my_places">Իմ վայրերը</string>
     <!-- Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! -->
@@ -235,6 +269,10 @@
     <string name="watch_maps">Քարտեզներ</string>
     <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
     <string name="watch_on_watch">Ժամացույցում</string>
+    <!-- Wear OS app: under the phone's bookmark lists, how to get the tracks of GPX and KML files to the watch. -->
+    <string name="watch_import_hint_android">Բացեք GPX կամ KML ֆայլ Organic Maps-ում հեռախոսի վրա, ապա այստեղ ընտրեք դրա ցուցակը։</string>
+    <!-- Wear OS app: shown when the phone does not answer the watch. -->
+    <string name="watch_phone_not_reachable">Բացեք Organic Maps-ը ձեր հեռախոսում և պահեք այն մոտակայքում։</string>
     <!-- Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. -->
     <string name="watch_trails_nearby">Մոտակա արահետներ</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->

@@ -223,8 +223,8 @@ How every step goes:
   the nearest object and brings it to the middle (`MapScreen`'s `LongPress`). `PlaceCard` at the bottom,
   `PlaceScreen` with what the phone's place page tells (`wearable::GetPlaceInfo`: type, opening hours and the week,
   phones, details, descriptions, coordinates in the phone's formats, elevation), saving it with the heart (My
-  places, [map marks](WEARABLES_FEATURES.md#map-marks)). Wear OS has no share sheet, so sharing waits for the phone
-  link (W5.1); the route buttons came with routes (W3.2).
+  places, [map marks](WEARABLES_FEATURES.md#map-marks)). Wear OS has no share sheet: sharing came through the
+  phone with W5.1; the route buttons came with routes (W3.2).
 - W1.5 done: the edge of the maps. The regions of the country maps on the watch filled zoomed out and their outer
   edge dashed at every zoom (`MapsCatalog::GetBorders` into `UserLayer::SetRegions`), "You haven't downloaded any
   maps" without them, `MissingMapCard` with the name and size of the map in the middle of the screen from zoom 10
@@ -368,9 +368,15 @@ How every step goes:
 
 **W5. The phone link**
 
-- W5.1 Bookmarks and tracks from the phone: `BookmarksScreen`, `CollectionScreen`, `BookmarkScreen`, `TrackScreen`,
-  `PhoneBookmarksScreen`, tracks of GPX and KML files opened there; sharing the position and a place, through the
-  phone (Wear OS has no share sheet); My places of the watch sent to the phone.
+- W5.1 done: bookmarks and tracks from the phone, as [bookmark lists](WEARABLES_FEATURES.md#bookmark-lists)
+  tells. `BookmarksScreen`, `CollectionScreen`, `BookmarkScreen`, `TrackScreen`, `PhoneBookmarksScreen`; the phone
+  gives a list as the KML its Share writes, the watch reads it with the core (`kml` linked into the wear library),
+  so GPX and KML files opened on the phone come as their lists. My places hold the hearts (the old `my_places.json`
+  moved into them) and a free recording saved from its summary. The lists' bookmarks and tracks on the map, the
+  names' placement as the phone's setting, the shown lists' bookmarks ahead on a route. Sharing the position and a
+  place opens the phone's share sheet (Wear OS has none) with the phone's link (`ge0`). The phone's list menu has
+  "Send to watch" in the variants with the link (`WearBridge.canSendToWatch`). The watch sends nothing of its own
+  to the phone, as the watchOS app does not either.
 - W5.2 The phone's route and navigation on the watch (`wear-protocol`, the existing navigation screen merged into
   the map's), maps sent from the phone (`PhoneMapsScreen`), the standalone flag on.
 

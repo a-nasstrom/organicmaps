@@ -19,6 +19,10 @@
     <string name="download">Baxar</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Siguir</string>
+    <!-- Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. -->
+    <string name="bookmarks">Marcadores</string>
+    <!-- "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. -->
+    <string name="bookmarks_and_tracks">Marcadores y trayeutos</string>
     <!-- Settings button in system menu -->
     <string name="settings">Configuración</string>
     <!-- Measurement units title in settings activity -->
@@ -47,8 +51,17 @@
     <string name="category_recycling">Reciclaxe</string>
 
     <!-- SECTION: Other translations -->
+    <!-- Text shown before a shared "my position" link, and the email subject when sharing the current location. -->
+    <string name="share_my_position">Toi equí en Organic Maps</string>
+    <!-- Email subject when sharing a place. %1$@ is the place name or address. -->
+    <string name="share_place_subject">%1$s n’Organic Maps</string>
+    <!-- Email subject when sharing a place that has no name or address. -->
+    <string name="share_place_subject_default">Un llugar n’Organic Maps</string>
+    <!-- Title for tracks category in bookmarks manager -->
+    <string name="tracks_title">Trayeutos</string>
     <!-- Length of track in cell that describes route -->
     <string name="length">Llonxitú</string>
+    <string name="share_my_location">Compartir el mio allugamientu</string>
     <string name="prefs_group_network">Rede</string>
     <!-- Settings «Map» category: «3D buildings» title -->
     <string name="pref_map_3d_buildings_title">Edificaciones 3D</string>
@@ -72,6 +85,10 @@
     <string name="downloader_status_outdated">Anovar</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <!-- «Show» context menu -->
+    <string name="show">Amosar</string>
+    <!-- «Hide» context menu -->
+    <string name="hide">Anubrir</string>
     <string name="categories">Categoríes</string>
     <string name="p2p_start">Entamar</string>
     <!-- Text for allday switch. -->
@@ -93,6 +110,9 @@
     <string name="route_add_destination">Amestar destín</string>
     <!-- Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. -->
     <string name="placepage_add_stop">Amestar parada</string>
+    <string name="bookmark_lists">Llistes</string>
+    <!-- Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files -->
+    <string name="bookmarks_import">Importar marcadores y trayeutos</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_hiking">Senderismu</string>
     <!-- Cycling routes layer name in the Styles and Layers dialog -->
@@ -100,6 +120,7 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Metro</string>
     <string name="layers_title">Estilos y capes del mapa</string>
+    <string name="delete_list">Desaniciar llista</string>
     <string name="driving_options_title">Opciones d’encaminamientu</string>
     <!-- Walking routing option to avoid paths mapped as difficult, expert, or hard to see. -->
     <string name="avoid_difficult_trails">Evitar les siendes difíciles</string>
@@ -127,6 +148,8 @@
     <string name="map">Mapa</string>
 
     <!-- SECTION: Uncategorized -->
+    <!-- A text for current gps location point/arrow selected on the map -->
+    <string name="core_my_position">La mio posición</string>
     <!-- Default bookmark list name -->
     <string name="core_my_places">Los mios llugares</string>
     <!-- abbreviation for meters -->
@@ -139,6 +162,10 @@
     <string name="watch_maps">Mapes</string>
     <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
     <string name="watch_on_watch">Nel reló</string>
+    <!-- Wear OS app: under the phone's bookmark lists, how to get the tracks of GPX and KML files to the watch. -->
+    <string name="watch_import_hint_android">Abri un ficheru GPX o KML n’Organic Maps nel teléfonu y depués escueyi la so llista equí.</string>
+    <!-- Wear OS app: shown when the phone does not answer the watch. -->
+    <string name="watch_phone_not_reachable">Abri Organic Maps nel teléfonu y tenlu cerca.</string>
     <!-- Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. -->
     <string name="watch_trails_nearby">Siendes cercanes</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->

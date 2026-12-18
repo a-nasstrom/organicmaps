@@ -12,6 +12,10 @@
     <!-- View and button titles for accessibility. Also used in iPhone home screen quick actions. -->
     <string name="search">Buscar</string>
     <string name="download">Baixar</string>
+    <!-- Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. -->
+    <string name="bookmarks">Marcadores</string>
+    <!-- "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. -->
+    <string name="bookmarks_and_tracks">Favoritos e trilhas</string>
     <!-- Measurement units title in settings activity -->
     <string name="measurement_units">Unidades de medidas</string>
 
@@ -34,6 +38,13 @@
     <string name="category_rv">Instalações para trailers</string>
 
     <!-- SECTION: Other translations -->
+    <!-- Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. -->
+    <string name="share">Compartilhar</string>
+    <!-- Email subject when sharing a place that has no name or address. -->
+    <string name="share_place_subject_default">Um lugar no Organic Maps</string>
+    <!-- Title for tracks category in bookmarks manager -->
+    <string name="tracks_title">Trilhas</string>
+    <string name="share_my_location">Compartilhar a minha localização</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
     <string name="pref_zoom_title">Botões \"+\" e \"-\" no mapa</string>
     <!-- Generic «Auto» string -->
@@ -47,6 +58,8 @@
     <string name="downloader_downloading">Baixando:</string>
     <!-- Context menu item for downloader. -->
     <string name="downloader_download_map">Baixar o mapa</string>
+    <!-- Item status in downloader. -->
+    <string name="downloader_retry">Tentar novamente</string>
     <!-- Item in context menu. -->
     <string name="downloader_delete_map">Apagar mapa</string>
     <!-- Text for routing error dialog -->
@@ -70,6 +83,8 @@
     <string name="dialog_routing_system_error">Erro do sistema</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <!-- «Hide» context menu -->
+    <string name="hide">Esconder</string>
     <string name="history">História</string>
     <string name="search_not_found">Sinto muito, nenhum resultado foi encontrado.</string>
     <string name="p2p_your_location">Sua localização</string>
@@ -90,10 +105,14 @@
     <string name="route_add_destination">Adicionar destino</string>
     <!-- Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. -->
     <string name="placepage_add_stop">Adicionar parada</string>
+    <string name="bookmark_lists_show_all">Exibir tudo</string>
+    <!-- Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files -->
+    <string name="bookmarks_import">Importar favoritos e trilhas</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_hiking">Caminhadas</string>
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Metrô</string>
+    <string name="delete_list">Deletar lista</string>
     <string name="driving_options_title">Opções de trajeto</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_tolls">Evitar pedágios</string>
@@ -135,6 +154,8 @@
     <string name="placepage_delete_track_confirmation_alert_message">Você tem certeza de que deseja excluir essa trilha?</string>
 
     <!-- SECTION: Uncategorized -->
+    <!-- A text for current gps location point/arrow selected on the map -->
+    <string name="core_my_position">Minha posição</string>
     <!-- Default bookmark list name -->
     <string name="core_my_places">Meus locais</string>
     <!-- abbreviation for kilometers -->
@@ -145,6 +166,10 @@
     <string name="watch_maps">Mapas</string>
     <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
     <string name="watch_on_watch">No relógio</string>
+    <!-- Wear OS app: under the phone's bookmark lists, how to get the tracks of GPX and KML files to the watch. -->
+    <string name="watch_import_hint_android">Abra um arquivo GPX ou KML no Organic Maps no celular e escolha a lista dele aqui.</string>
+    <!-- Wear OS app: shown when the phone does not answer the watch. -->
+    <string name="watch_phone_not_reachable">Abra o Organic Maps no celular e mantenha-o por perto.</string>
     <!-- Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. -->
     <string name="watch_trails_nearby">Trilhas próximas</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->

@@ -7,9 +7,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.RouterNative
+import app.organicmaps.wear.library.Bookmark
 import app.organicmaps.wear.map.MapModel
 import app.organicmaps.wear.map.MapRenderer
-import app.organicmaps.wear.map.MyPlaces
 import app.organicmaps.wear.protocol.WearWorkout
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -66,7 +66,7 @@ internal class Navigator(
     val guide = Guide(this, router, model, taps, voice)
 
     /** The user's places, told as the route passes them. */
-    var aheadMarks: () -> List<MyPlaces.Place> = { emptyList() }
+    var aheadMarks: () -> List<Bookmark> = { emptyList() }
 
     // Tells the latest build's result from an earlier one's.
     private var buildNumber = 0
@@ -327,13 +327,17 @@ internal class Navigator(
 
     /** Along the way of an earlier workout, from its end nearer to the user. */
     fun follow(way: WorkoutSummary, name: String) {
+        if (way.track.isShown) follow(way.track.latLons, way.type, name)
+    }
+
+    /** Along a line of latitude and longitude pairs, a track, from its end nearer to the user. */
+    fun follow(line: FloatArray, type: RouteType, name: String) {
         val user = model.myPosition()
-        if (!canChangeRoute || !way.track.isShown) return
-        val line = way.track.latLons
+        if (!canChangeRoute || line.size < 4) return
         fun metersTo(i: Int) =
             user?.let { metersBetween(it.first, it.second, line[i].toDouble(), line[i + 1].toDouble()) } ?: 0.0
         startPoint = null
-        keepType(way.type)
+        keepType(type)
         val isReversed = metersTo(line.size - 2) < metersTo(0)
         build(Point(name, 0.0, 0.0), emptyList(), Course.OfTrack(if (isReversed) reversed(line) else line))
     }

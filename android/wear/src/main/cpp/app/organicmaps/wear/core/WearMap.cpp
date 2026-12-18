@@ -407,9 +407,22 @@ void WearMap::SetHighlight(std::vector<std::vector<m2::PointD>> && lines, uint32
   UpdateUserLayer();
 }
 
+void WearMap::SetTracks(std::vector<wearable::UserLine> && tracks)
+{
+  m_tracks = std::move(tracks);
+  UpdateUserLayer();
+}
+
+void WearMap::SetNamePlacement(wearable::UserLayer::NamePlacement placement)
+{
+  m_framework.GetUserLayer().SetNamePlacement(placement);
+  m_needsPlacement = true;
+}
+
 void WearMap::UpdateUserLayer()
 {
-  auto lines = m_highlight;
+  auto lines = m_tracks;
+  lines.insert(lines.end(), m_highlight.begin(), m_highlight.end());
   auto marks = m_marks;
   m_framework.GetUserLayer().SetTracksAndBookmarks(std::move(lines), std::move(marks));
   m_needsPlacement = true;

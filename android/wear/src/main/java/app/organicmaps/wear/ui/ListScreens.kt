@@ -32,6 +32,7 @@ import androidx.wear.compose.material3.lazy.transformedHeight
 import app.organicmaps.wear.R
 import app.organicmaps.wear.map.Appearance
 import app.organicmaps.wear.map.GpsMode
+import app.organicmaps.wear.map.NamePlacement
 import app.organicmaps.wear.maps.TerrainBlock
 
 /** A screen of rows, as the watchOS app's lists: its title first, then the rows, scrolled by the crown too. */
@@ -109,15 +110,13 @@ internal fun LayersScreen(state: AppState, onMaps: () -> Unit) {
     }
 }
 
+/** The settings chosen on a screen of their own. */
+internal enum class SettingChoice { ROUTE_OPTIONS, GPS_MODE, MAX_HEART_RATE, NAMES, APPEARANCE, UNITS }
+
 /** Where the settings lead. */
-internal class SettingsLinks(
-    val maps: () -> Unit,
-    val routeOptions: () -> Unit,
-    val gpsMode: () -> Unit,
-    val maxHeartRate: () -> Unit,
-    val appearance: () -> Unit,
-    val units: () -> Unit,
-)
+internal class SettingsLinks(val maps: () -> Unit, private val open: (SettingChoice) -> Unit) {
+    fun to(choice: SettingChoice): () -> Unit = { open(choice) }
+}
 
 /** The settings that apply to the map and the navigation now, as SettingsScreen.swift's sections. */
 @Composable
@@ -153,8 +152,8 @@ internal fun SettingsScreen(state: AppState, links: SettingsLinks) {
             )
         }
         section(generalTitle)
-        choice(R.string.pref_appearance_title, links.appearance) { appearance }
-        choice(R.string.measurement_units, links.units) { units }
+        choice(R.string.pref_appearance_title, links.to(SettingChoice.APPEARANCE)) { appearance }
+        choice(R.string.measurement_units, links.to(SettingChoice.UNITS)) { units }
         section(mapTitle)
         toggle(R.string.pref_zoom_title, settings.zoomButtons) { state.change(settings.copy(zoomButtons = it)) }
         toggle(R.string.pref_map_3d_buildings_title, settings.buildings3d) {
@@ -162,6 +161,9 @@ internal fun SettingsScreen(state: AppState, links: SettingsLinks) {
         }
         toggle(R.string.watch_compass, settings.compass, R.string.watch_compass_hint) {
             state.change(settings.copy(compass = it))
+        }
+        choice(R.string.bookmarks_text_placement_title, links.to(SettingChoice.NAMES)) {
+            stringResource(settings.namePlacement.title)
         }
         toggle(R.string.big_font, settings.largeFont) { state.change(settings.copy(largeFont = it)) }
         toggle(R.string.transliteration_title, settings.transliteration) {
@@ -186,9 +188,11 @@ private fun ListRows.navigationSettings(state: AppState, links: SettingsLinks) {
     }
     toggle(R.string.watch_auto_pause, settings.autoPause) { state.change(settings.copy(autoPause = it)) }
     toggle(R.string.watch_laps, settings.laps) { state.change(settings.copy(laps = it)) }
-    choice(R.string.watch_gps_accuracy, links.gpsMode) { stringResource(settings.gpsMode.title) }
-    choice(R.string.driving_options_title, links.routeOptions)
-    choice(R.string.watch_max_heart_rate, links.maxHeartRate) { heartRateText(settings.maxHeartRate) }
+    choice(R.string.watch_gps_accuracy, links.to(SettingChoice.GPS_MODE)) { stringResource(settings.gpsMode.title) }
+    choice(R.string.driving_options_title, links.to(SettingChoice.ROUTE_OPTIONS))
+    choice(R.string.watch_max_heart_rate, links.to(SettingChoice.MAX_HEART_RATE)) {
+        heartRateText(settings.maxHeartRate)
+    }
 }
 
 // Its own name in every language.
@@ -267,6 +271,27 @@ internal fun MaxHeartRateScreen(state: AppState, onDone: () -> Unit) {
         onDone()
     }
 }
+
+/** Where the bookmarks' names go, as the phone's setting. */
+@Composable
+internal fun NamePlacementScreen(state: AppState, onDone: () -> Unit) {
+    ChoiceScreen(
+        title = stringResource(R.string.bookmarks_text_placement_title),
+        options = NamePlacement.entries.map { stringResource(it.title) to it },
+        selected = state.settings.namePlacement,
+    ) { placement ->
+        state.change(state.settings.copy(namePlacement = placement))
+        onDone()
+    }
+}
+
+private val NamePlacement.title: Int
+    get() =
+        when (this) {
+            NamePlacement.BOTTOM -> R.string.show_at_the_bottom
+            NamePlacement.RIGHT -> R.string.show_to_the_right
+            NamePlacement.HIDDEN -> R.string.hide
+        }
 
 private fun heartRateText(rate: Int) = if (rate > 0) rate.toString() else WorkoutTexts.NOTHING
 

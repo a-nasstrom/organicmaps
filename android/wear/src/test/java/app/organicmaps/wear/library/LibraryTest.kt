@@ -1,0 +1,102 @@
+package app.organicmaps.wear.library
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class LibraryTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val prefs = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("lists", 0)
+
+    private fun library() = Library(folder.root, prefs, "My places")
+
+    private val hike =
+        Collection(
+            0,
+            "Hike",
+            listOf(Bookmark("Hut", 42.5, 1.5, 0xFF0000FF.toInt()), Bookmark("", -1.0, 2.0, 0)),
+            listOf(
+                Track(
+                    "Up",
+                    0xFFFF9800.toInt(),
+                    listOf(floatArrayOf(42f, 1f, 42.01f, 1f), floatArrayOf(43f, 1f, 43f, 1.01f)),
+                ),
+            ),
+        )
+
+    @Test
+    fun aListIsReadAsItWasWritten() {
+        assertEquals(hike.copy(id = 7), Collection.read(7, hike.write()))
+        assertNull(Collection.read(7, ByteArray(0)))
+    }
+
+    @Test
+    fun aTrackIsMeasuredAlongItsPartsNotAcrossTheGap() {
+        val meters = hike.tracks.single().meters
+        // About 1.11 km up and 0.82 km across, not the 110 km between the parts.
+        assertEquals(1112.0 + 814.0, meters, 15.0)
+        assertEquals(0.0, hike.tracks.single().metersFrom(43.0, 1.01)!!, 1.0)
+    }
+
+    @Test
+    fun aListSentAgainReplacesTheOneOfItsNameAndListsAreKept() {
+        val library = library()
+        library.add(hike)
+        val id = library.named("Hike")!!.id
+        library.add(hike.copy(bookmarks = emptyList()))
+        assertEquals(id, library.named("Hike")!!.id)
+        assertTrue(library.named("Hike")!!.bookmarks.isEmpty())
+        library.setVisible(id, false)
+        // Read again, as the app's next start.
+        val again = library()
+        assertEquals(hike.copy(id = id, bookmarks = emptyList()), again.find(id)!!.collection)
+        assertFalse(again.find(id)!!.isVisible)
+        again.remove(id)
+        assertNull(library().find(id))
+    }
+
+    @Test
+    fun myPlacesHoldTheHeartsAndRecordingsAndComeFirst() {
+        val library = library()
+        library.add(hike.copy(name = "A list"))
+        library.save("Spring", 1.0, 2.0)
+        library.save("Spring again", 1.0, 2.0)
+        library.saveTrack(floatArrayOf(1f, 2f, 1.1f, 2f), "Walk")
+        val places = library.entries.first().collection
+        assertEquals(Library.MY_PLACES_ID, places.id)
+        assertEquals(listOf("Spring"), places.bookmarks.map { it.name })
+        assertEquals(listOf("Walk"), places.tracks.map { it.name })
+        assertNull(library.named("My places"))
+        assertEquals("Мои метки", Library(folder.root, prefs, "Мои метки").myPlaces.name)
+        // About a centimeter away it is the same place.
+        assertTrue(library.isSaved(1.0 + 1e-7, 2.0))
+        library.unsave(1.0, 2.0)
+        assertFalse(library.isSaved(1.0, 2.0))
+        // Only the shown lists' bookmarks are ahead.
+        library.setVisible(library.named("A list")!!.id, false)
+        assertTrue(library.shownBookmarks.isEmpty())
+    }
+
+    @Test
+    fun theOldHeartsBecomeMyPlaces() {
+        File(folder.root, "my_places.json").writeText("""[{"name":"Peak","lat":42.6,"lon":1.6}]""")
+        val library = library()
+        assertTrue(library.isSaved(42.6, 1.6))
+        assertFalse(File(folder.root, "my_places.json").exists())
+        assertEquals(1, library().myPlaces.bookmarks.size)
+    }
+}

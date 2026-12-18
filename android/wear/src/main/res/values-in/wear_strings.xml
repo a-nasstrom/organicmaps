@@ -19,6 +19,10 @@
     <string name="download">Unduh</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Lanjutkan</string>
+    <!-- Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. -->
+    <string name="bookmarks">Penanda</string>
+    <!-- "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. -->
+    <string name="bookmarks_and_tracks">Penanda dan jalur</string>
     <!-- Settings button in system menu -->
     <string name="settings">Pengaturan</string>
     <!-- Measurement units title in settings activity -->
@@ -71,8 +75,19 @@
     <string name="category_rv">Untuk RV</string>
 
     <!-- SECTION: Other translations -->
+    <!-- Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. -->
+    <string name="share">Bagikan</string>
+    <!-- Text shown before a shared "my position" link, and the email subject when sharing the current location. -->
+    <string name="share_my_position">Saya di sini di Organic Maps</string>
+    <!-- Email subject when sharing a place. %1$@ is the place name or address. -->
+    <string name="share_place_subject">%1$s di Organic Maps</string>
+    <!-- Email subject when sharing a place that has no name or address. -->
+    <string name="share_place_subject_default">Tempat di Organic Maps</string>
+    <!-- Title for tracks category in bookmarks manager -->
+    <string name="tracks_title">Jalur</string>
     <!-- Length of track in cell that describes route -->
     <string name="length">Panjang</string>
+    <string name="share_my_location">Bagikan Lokasi Saya</string>
     <string name="prefs_group_network">Jaringan</string>
     <string name="prefs_group_route">Navigasi</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
@@ -95,6 +110,8 @@
     <string name="downloader_downloading">Mengunduh:</string>
     <!-- Context menu item for downloader. -->
     <string name="downloader_download_map">Unduh peta</string>
+    <!-- Item status in downloader. -->
+    <string name="downloader_retry">Ulangi</string>
     <!-- Item in context menu. -->
     <string name="downloader_delete_map">Hapus Peta</string>
     <!-- Text for routing error dialog -->
@@ -120,6 +137,10 @@
     <string name="dialog_routing_system_error">Kesalahan sistem</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <!-- «Show» context menu -->
+    <string name="show">Tampilkan</string>
+    <!-- «Hide» context menu -->
+    <string name="hide">Sembunyikan</string>
     <string name="categories">Kategori</string>
     <string name="history">Riwayat</string>
     <string name="search_not_found">Maaf, saya tidak menemukan apa pun.</string>
@@ -158,6 +179,12 @@
     <string name="route_add_destination">Tambah tujuan</string>
     <!-- Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. -->
     <string name="placepage_add_stop">Tambah perhentian</string>
+    <string name="bookmark_lists">Daftar</string>
+    <!-- Do not display all bookmark lists on the map -->
+    <string name="bookmark_lists_hide_all">Sembunyikan semua</string>
+    <string name="bookmark_lists_show_all">Perlihatkan semua</string>
+    <!-- Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files -->
+    <string name="bookmarks_import">Impor penanda dan trek</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_hiking">Pendakian</string>
     <!-- Cycling routes layer name in the Styles and Layers dialog -->
@@ -165,6 +192,11 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Kereta bawah tanah</string>
     <string name="layers_title">Gaya dan Lapisan Peta</string>
+    <string name="delete_list">Hapus Daftar</string>
+    <!-- Settings/Bookmark Text Placement -->
+    <string name="bookmarks_text_placement_title">Menandai nama di peta</string>
+    <string name="show_to_the_right">Tampilkan di sebelah kanan</string>
+    <string name="show_at_the_bottom">Tampilkan di bagian bawah</string>
     <string name="driving_options_title">Pilihan berkendara</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_tolls">Hindari jalan tol</string>
@@ -217,6 +249,8 @@
     <string name="map">Peta</string>
 
     <!-- SECTION: Uncategorized -->
+    <!-- A text for current gps location point/arrow selected on the map -->
+    <string name="core_my_position">Posisi Saya</string>
     <!-- Default bookmark list name -->
     <string name="core_my_places">Tempat-tempat Saya</string>
     <!-- Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! -->
@@ -235,6 +269,10 @@
     <string name="watch_maps">Peta</string>
     <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
     <string name="watch_on_watch">Di jam</string>
+    <!-- Wear OS app: under the phone's bookmark lists, how to get the tracks of GPX and KML files to the watch. -->
+    <string name="watch_import_hint_android">Buka file GPX atau KML di Organic Maps pada ponsel, lalu pilih daftarnya di sini.</string>
+    <!-- Wear OS app: shown when the phone does not answer the watch. -->
+    <string name="watch_phone_not_reachable">Buka Organic Maps di ponsel Anda dan letakkan di dekat Anda.</string>
     <!-- Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. -->
     <string name="watch_trails_nearby">Jalur terdekat</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
