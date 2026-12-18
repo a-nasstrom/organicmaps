@@ -28,7 +28,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Ahead](#ahead), [Personal time on the route](#personal-time-on-the-route), [Voice instructions](#voice-instructions),
 [Finish after sunset](#finish-after-sunset), [Route chevrons](#route-chevrons),
 [Auto-pause, laps, short workouts](#auto-pause-laps-short-workouts), [Round trip variants](#round-trip-variants),
-[Map marks](#map-marks),
+[Map marks](#map-marks), [Bookmark lists](#bookmark-lists),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
 ## Turn notices
@@ -1042,11 +1042,53 @@ Core: `libs/wearable/user_layer.*`: `MarkShape`, `UserFrame::Mark`, the radii.
 watchOS: `WatchCanvas.mm` (`DrawUserFrame`, `AddHeart`).
 
 Wear OS: `UserPainter.kt` draws the frame's marks on the platform canvas the same way, `PinPainter.kt` the
-dropped pin; the hearts are `MyPlaces.kt`.
+dropped pin; the hearts are My places of `library/Library.kt`.
 
 Tests: `user_layer_tests.cpp`: `UserLayer_MarkShapes`, `UserLayer_Bookmarks`, `UserLayer_RoutePoints`.
 
 History: d89e94a, 90ab2c8, fd5f02b.
+
+## Bookmark lists
+
+What the user sees: Menu > Bookmarks and Tracks lists the lists on the watch, My places first, each shown on the
+map or hidden by its eye, "Hide all" or "Show all" above them, "Import Bookmarks and Tracks" below. Import lists the
+phone's lists with how many bookmarks and tracks each has: a tap brings one, marked with a check once it is on the
+watch; with the phone away, a hint and Retry. A list shows its bookmarks (a dot in its color) and tracks (their
+shape and length); a bookmark is shown on the map, added as a stop or routed to; a track is followed on foot, by
+bicycle or by car from its nearer end. The phone's list menu has "Send to watch". The names of the bookmarks go
+under them, to their right or nowhere, as the phone's setting. Sharing the position (Menu) or a place (its details)
+opens the phone's share sheet with the phone's link.
+
+Rules: a list sent again replaces the one of its name, which the phone keeps unique, and keeps its place and
+visibility (`WatchLibrary` matches by name too); the watch's own list, My places, has a fixed id
+(0x4F4D_5741_5443_4800, as watchOS) and is named in the language of the day. Tracks come simplified to 1 m (the
+phone's `SimplifyDP` for the Apple Watch); bookmark colors as the phone draws them (`ColorFromPredefinedColor`, a
+custom one kept). A free recording is saved from its summary as a track of My places named by its start, orange
+(0xFF9800) as the phone's recordings; new hearts red (0xE51B23). The phone's answers wait 15 s at most: a phone the
+watch wakes starts the app's core and loads its bookmarks first.
+
+Core: `libs/kml` (`DeserializerKml`), `ge0::GenerateHttpShowMapUrl`, `libs/wearable/user_layer.*`
+(`SetTracksAndBookmarks`, `NamePlacement`).
+
+watchOS: `WatchLibrary.swift`, `PhoneLink.swift`, `ListScreens.swift`; the iPhone's `WatchService.swift` and
+`MWMWatchDataSource.mm`.
+
+Wear OS: the watch's `library/` (`Collection`, `Library`, `PhoneLists`), `PhoneLink.kt`, `ui/BookmarkScreens.kt`,
+`WearLibraryJni.cpp` (`nativeReadKml`, `nativeShareUrl`); the protocol `WearBookmarks` with `WearBookmarksCodec`:
+requests `/organicmaps/bookmarks/lists` and `/send` by `MessageClient.sendRequest`, the list as an item
+`/organicmaps/bookmarks/item/<id>` with its KML as an asset, imported and deleted by the watch. On the phone
+`WatchRequestService`, `WatchBookmarks` and `ShareActivity` (`organicmaps-wear://share?text=`) in `sdk/wear/gms`,
+the lists read by the app's `WatchBookmarksSource` through `WearBridge`.
+
+Tests: `LibraryTest.kt`, `PhoneListsCodecTest.kt`.
+
+Regression checks: with the phone and the watch paired and the phone app closed, open Import: the phone's lists
+come; take one: a check, the list in Bookmarks and Tracks, its track and bookmarks on the map. Send it again from
+the phone's list menu: still one list. Hide it by its eye: its marks leave the map. On a watch without its phone:
+the hint and Retry after 15 s. Share My Location: the phone's share sheet with "I am here on Organic Maps" and
+the link.
+
+History: W5.1.
 
 ## Workout route
 
