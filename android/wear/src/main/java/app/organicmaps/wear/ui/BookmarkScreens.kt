@@ -191,11 +191,12 @@ private fun ListRows.trackRows(tracks: List<Track>, onOpen: (Int) -> Unit) {
 
 /** A bookmark: on the map, a stop of the route planned, a route there by a way of travel. */
 @Composable
-internal fun BookmarkScreen(state: AppState, id: Long, index: Int, onMap: () -> Unit) {
+internal fun BookmarkScreen(state: AppState, id: Long, index: Int, onMap: () -> Unit, onBack: () -> Unit) {
     val library = state.library
     val bookmark: Bookmark = library.find(id)?.collection?.bookmarks?.getOrNull(index) ?: return
     val navigator = state.navigator
     val toTitle = stringResource(R.string.p2p_to_here)
+    var isDeleting by remember { mutableStateOf(false) }
     ListScreen(bookmark.name.ifEmpty { "–" }) {
         showOnMapRow {
             library.setVisible(id, true)
@@ -206,6 +207,7 @@ internal fun BookmarkScreen(state: AppState, id: Long, index: Int, onMap: () -> 
             row { modifier, transformation ->
                 FilledTonalButton(
                     onClick = {
+                        library.setVisible(id, true)
                         navigator.addStop(bookmark.name, bookmark.lat, bookmark.lon)
                         onMap()
                     },
@@ -227,16 +229,23 @@ internal fun BookmarkScreen(state: AppState, id: Long, index: Int, onMap: () -> 
                 }
             }
         }
+        deleteRow { isDeleting = true }
+    }
+    DeleteDialog(isDeleting, bookmark.name, { isDeleting = false }) {
+        isDeleting = false
+        onBack()
+        library.removeBookmark(id, index)
     }
 }
 
 /** A track to follow, its main use on the watch: its shape, length and how far it is, as the phone's place page. */
 @Composable
-internal fun TrackScreen(state: AppState, id: Long, index: Int, onMap: () -> Unit) {
+internal fun TrackScreen(state: AppState, id: Long, index: Int, onMap: () -> Unit, onBack: () -> Unit) {
     val library = state.library
     val track: Track = library.find(id)?.collection?.tracks?.getOrNull(index) ?: return
     val navigator = state.navigator
     val followTitle = stringResource(R.string.navigate_track)
+    var isDeleting by remember { mutableStateOf(false) }
     ListScreen(track.name.ifEmpty { "–" }) {
         plain {
             Row(
@@ -271,7 +280,39 @@ internal fun TrackScreen(state: AppState, id: Long, index: Int, onMap: () -> Uni
             state.model.showAll(track.latLons())
             onMap()
         }
+        deleteRow { isDeleting = true }
     }
+    DeleteDialog(isDeleting, track.name, { isDeleting = false }) {
+        isDeleting = false
+        onBack()
+        library.removeTrack(id, index)
+    }
+}
+
+// As the watchOS lists' swipe to delete: one bookmark or track, asked first.
+private fun ListRows.deleteRow(onClick: () -> Unit) {
+    row { modifier, transformation ->
+        FilledTonalButton(
+            onClick = onClick,
+            modifier = modifier,
+            transformation = transformation,
+            icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
+            label = { Marquee(stringResource(R.string.delete)) },
+            colors = ButtonDefaults.filledTonalButtonColors(contentColor = DELETE_RED, iconColor = DELETE_RED),
+        )
+    }
+}
+
+@Composable
+private fun DeleteDialog(visible: Boolean, name: String, onDismiss: () -> Unit, onDelete: () -> Unit) {
+    AlertDialog(
+        visible = visible,
+        onDismissRequest = onDismiss,
+        title = { Marquee(name.ifEmpty { "–" }, style = MaterialTheme.typography.titleSmall) },
+        text = { Text(stringResource(R.string.delete), textAlign = TextAlign.Center) },
+        confirmButton = { AlertDialogDefaults.ConfirmButton(onClick = onDelete) },
+        dismissButton = { AlertDialogDefaults.DismissButton(onClick = onDismiss) },
+    )
 }
 
 private fun ListRows.showOnMapRow(onClick: () -> Unit) {
@@ -362,7 +403,7 @@ private fun ListRows.phoneRow(list: WearBookmarkList, isStored: Boolean, isAsked
 }
 
 // The phone is away: what to do, and trying again.
-private fun ListRows.awayRows(onRetry: () -> Unit) {
+internal fun ListRows.awayRows(onRetry: () -> Unit) {
     plain {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(painterResource(R.drawable.ic_phone), contentDescription = null)
@@ -385,7 +426,7 @@ private fun ListRows.awayRows(onRetry: () -> Unit) {
 }
 
 @Composable
-private fun Progress() {
+internal fun Progress() {
     // As tall as a list's row, which takes its place: the rows above do not move when the lists come.
     Box(Modifier.fillMaxWidth().height(ROW), contentAlignment = Alignment.Center) {
         CircularProgressIndicator(Modifier.size(ICON))
@@ -393,7 +434,7 @@ private fun Progress() {
 }
 
 @Composable
-private fun Hint(text: String) {
+internal fun Hint(text: String) {
     Text(
         text,
         textAlign = TextAlign.Center,

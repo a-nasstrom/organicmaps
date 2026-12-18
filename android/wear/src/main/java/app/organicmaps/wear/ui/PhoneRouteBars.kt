@@ -1,0 +1,85 @@
+package app.organicmaps.wear.ui
+
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
+import androidx.wear.compose.material3.MaterialTheme
+import app.organicmaps.wear.PhoneRoute
+import app.organicmaps.wear.R
+import app.organicmaps.wear.protocol.WearNavigationDetails
+import app.organicmaps.wear.route.NavigationState
+import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.Notice
+import app.organicmaps.wear.route.Turn
+import kotlin.math.roundToInt
+
+/**
+ * The phone's route taken to the watch, as PhoneRouteButtons in the watchOS app: the cross hides it on the watch only,
+ * what is left when the phone navigates, and the green way of travel guides it on the watch.
+ */
+@Composable
+internal fun BoxScope.PhoneRouteBar(state: AppState, screen: Dp) {
+    val route = state.phoneRoute.route ?: return
+    val details = state.phoneRoute.details
+    val name = stringResource(R.string.watch_route_from_phone)
+    val minutes = details?.remainingTimeSeconds?.let { (it / SECONDS_PER_MINUTE).roundToInt() }
+    val time = minutes?.let { PlaceTexts.interval(LocalContext.current, it) }
+    BottomLens({ state.model.showAll(route.latLons) }, Modifier.align(Alignment.BottomCenter), below = time) {
+        val meters = details?.metersLeft
+        if (meters != null) {
+            LensDistance(meters, null)
+        } else {
+            Marquee(name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium)
+        }
+    }
+    RimButtons(
+        screen,
+        onClose = state::hidePhoneRoute,
+        startIcon = PhoneRoute.type(route.router).icon,
+        onStart = { state.followPhoneRoute(name) },
+    )
+}
+
+/** The phone's route is shown and the watch has none of its own going. */
+internal val AppState.showsPhoneRouteBar: Boolean
+    get() = isShowingPhoneRoute && navigator.phase == Navigator.Phase.IDLE
+
+/** The phone's guidance while it navigates and its route is shown, the watch's own route aside. */
+internal val AppState.phoneTurn: NavigationState?
+    get() {
+        val details = phoneRoute.details ?: return null
+        val isShown = isShowingPhoneRoute && navigator.route == null && phoneRoute.isNavigating
+        return if (isShown) details.asState() else null
+    }
+
+/** The phone's details as the watch's own navigation state, for the same sign and panel. */
+internal fun WearNavigationDetails.asState(): NavigationState? {
+    val meters = metersToTurn ?: return null
+    return NavigationState(
+        onRoute = true,
+        isFinished = false,
+        isStopReached = false,
+        isWrongWay = false,
+        isOffRoute = false,
+        isOnApproach = false,
+        notice = Notice.NONE,
+        turn = Turn.entries.getOrElse(turn ?: 0) { Turn.NONE },
+        thenTurn = Turn.NONE,
+        roundaboutExit = roundaboutExit ?: 0,
+        metersToTurn = meters,
+        metersLeft = metersLeft ?: 0.0,
+        secondsLeft = remainingTimeSeconds?.toDouble() ?: 0.0,
+        completion = completion ?: 0.0,
+        snap = null,
+        rejoinMeters = -1.0,
+        rejoinCourse = -1.0,
+        nextStreet = nextStreet.orEmpty(),
+        voiceText = "",
+    )
+}
+
+private const val SECONDS_PER_MINUTE = 60.0

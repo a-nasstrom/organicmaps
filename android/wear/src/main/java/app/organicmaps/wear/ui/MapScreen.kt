@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import app.organicmaps.wear.PhoneRoute
 import app.organicmaps.wear.R
 import app.organicmaps.wear.map.MapSurfaceView
 import app.organicmaps.wear.map.MapTouches
@@ -110,8 +111,18 @@ private fun BoxScope.MapCards(state: AppState, maxWidth: Dp, maxHeight: Dp, link
     // As AppModel.updateMissingMap: a map to download is offered with no route on the way.
     val missingMap = state.missingMap.takeIf { navigator.phase == Navigator.Phase.IDLE }
     TopPanels(state, maxWidth, maxHeight)
-    if (state.selection != null) {
-        PlaceCard(state, onOpen = links.place, modifier = card)
+    if (state.showsPlaceCard) {
+        // Over the place's buttons along the rim, as the watchOS card over its bar.
+        PlaceCard(
+            state,
+            onOpen = links.place,
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = placeCardBottom(state, minOf(maxWidth, maxHeight)))
+                    .width(maxWidth * CARD_WIDTH_SHARE),
+        )
+        PlaceRimButtons(state, minOf(maxWidth, maxHeight))
     } else if (state.trails.preview != null && navigator.phase == Navigator.Phase.IDLE) {
         TrailPreviewBar(state, minOf(maxWidth, maxHeight), links.shownWay)
     } else if (navigator.wantedPoint != null) {
@@ -124,6 +135,8 @@ private fun BoxScope.MapCards(state: AppState, maxWidth: Dp, maxHeight: Dp, link
         WorkoutBar(state, onOpen = links.route, modifier = Modifier.align(Alignment.BottomCenter))
     } else if (state.trails.way != null && navigator.phase == Navigator.Phase.IDLE) {
         WayPreviewBar(state, minOf(maxWidth, maxHeight), links.shownWay)
+    } else if (state.showsPhoneRouteBar) {
+        PhoneRouteBar(state, minOf(maxWidth, maxHeight))
     } else if (missingMap != null) {
         MissingMapCard(
             missingMap,
@@ -134,12 +147,13 @@ private fun BoxScope.MapCards(state: AppState, maxWidth: Dp, maxHeight: Dp, link
         )
     }
     // The card offers the map here; without it, where to get maps.
-    if (!state.hasMaps && missingMap == null) {
-        NoMapsHint(
-            links.maps,
-            Modifier.align(Alignment.Center).padding(horizontal = maxWidth * HINT_SIDE_SHARE),
-        )
-    }
+    if (missingMap == null) NoMapsOverlay(state, maxWidth, links.maps)
+}
+
+@Composable
+private fun BoxScope.NoMapsOverlay(state: AppState, maxWidth: Dp, onMaps: () -> Unit) {
+    if (state.hasMaps) return
+    NoMapsHint(onMaps, Modifier.align(Alignment.Center).padding(horizontal = maxWidth * HINT_SIDE_SHARE))
 }
 
 // Over the map's top the lap that just ended, or the guidance; the planning in its middle.
@@ -156,6 +170,14 @@ private fun BoxScope.TopPanels(state: AppState, maxWidth: Dp, maxHeight: Dp) {
     } else if (state.navigator.phase == Navigator.Phase.NAVIGATING) {
         TurnSign(state, Modifier.align(Alignment.TopCenter).padding(top = maxHeight * SIGN_TOP_SHARE))
         GuidancePanel(state, guidance)
+    } else if (state.navigator.phase == Navigator.Phase.IDLE) {
+        state.phoneTurn?.let { turn ->
+            // Close as the watch's own turns are, by the phone's way of travel.
+            val type = state.phoneRoute.route?.router?.let(PhoneRoute::type)
+            val isClose = turn.metersToTurn <= (type?.closeTurnMeters ?: 0.0)
+            TurnSign(turn, isClose, Modifier.align(Alignment.TopCenter).padding(top = maxHeight * SIGN_TOP_SHARE))
+            if (isClose) TurnPanel(turn, guidance)
+        }
     }
     if (state.navigator.phase == Navigator.Phase.BUILDING) {
         PlanningPanel(state.navigator, Modifier.align(Alignment.Center))

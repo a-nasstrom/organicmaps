@@ -22,8 +22,10 @@ import androidx.preference.PreferenceManager;
 import app.organicmaps.background.OsmUploadWork;
 import app.organicmaps.bookmarks.WatchBookmarksSource;
 import app.organicmaps.downloader.DownloaderNotifier;
+import app.organicmaps.downloader.WatchMapsSource;
 import app.organicmaps.location.TrackRecordingService;
 import app.organicmaps.routing.NavigationService;
+import app.organicmaps.routing.WatchRoute;
 import app.organicmaps.sdk.Map;
 import app.organicmaps.sdk.MapsReadiness;
 import app.organicmaps.sdk.OrganicMaps;
@@ -149,8 +151,12 @@ public class MwmApplication extends Application implements Application.ActivityL
     // bridge is present; the initial publish corrects stale state left by a force-killed session.
     RoutingController.get().addNavigationStateListener(WearBridge::publishNavigating);
     WearBridge.publishNavigating(RoutingController.get().isNavigating());
+    // The route on the watch's map when asked for there, as on the iPhone; also the one restored at start.
+    RoutingController.get().addRouteListener(WatchRoute.INSTANCE::publish);
+    WatchRoute.INSTANCE.publish();
     // The lists the watch may import; also read when only the watch woke the app.
     WearBridge.INSTANCE.register(new WatchBookmarksSource(this));
+    WearBridge.INSTANCE.register(new WatchMapsSource(this));
     // The service outlives phone/car UI handoffs and stops when navigation ends, including in the background.
     RoutingController.get().addNavigationStateListener(navigating -> {
       if (navigating)

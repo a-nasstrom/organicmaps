@@ -121,6 +121,8 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_MetricsNative_nati
   values.push_back(terrain.m_uphillMeters);
   values.push_back(terrain.m_downhillMeters);
   values.push_back(workout_analysis::GetMaxSpeed(points));
+  values.push_back(terrain.m_minAltitude.value_or(kUnknown));
+  values.push_back(terrain.m_maxAltitude.value_or(kUnknown));
   auto const splits = workout_analysis::GetSplits(points, unitMeters);
   auto const fastest = workout_analysis::GetFastestSplit(splits, unitMeters);
   values.push_back(fastest ? static_cast<jdouble>(*fastest) : -1.0);

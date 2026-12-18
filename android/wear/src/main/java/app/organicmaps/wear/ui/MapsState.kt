@@ -3,6 +3,7 @@ package app.organicmaps.wear.ui
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +15,7 @@ import app.organicmaps.wear.maps.Catalog
 import app.organicmaps.wear.maps.LocalMap
 import app.organicmaps.wear.maps.MapDownloadWorker
 import app.organicmaps.wear.maps.MapDownloads
+import app.organicmaps.wear.maps.PhoneMaps
 import app.organicmaps.wear.maps.TerrainBlock
 import java.io.File
 import java.util.concurrent.Executors
@@ -58,10 +60,14 @@ internal class MapsState(
     var updates by mutableStateOf(Updates())
         private set
 
+    /** The phone's maps, sent to the watch when asked for. */
+    val phone: PhoneMaps = PhoneMaps(app) { id, file -> install(id, file) { phone.installed(id) } }
+
     private var versions by mutableStateOf<Map<String, Long>>(emptyMap())
     private var catalogVersion by mutableLongStateOf(0L)
 
     init {
+        phone.start()
         downloads.onDownloaded = { id ->
             if (id.startsWith(TerrainBlock.TERRAIN_PREFIX)) {
                 renderer.registerTerrain(terrainDir.path + File.separator, ::changed)
@@ -104,6 +110,32 @@ internal class MapsState(
     fun update(updates: Updates) {
         updates.maps.forEach(::download)
         updates.terrain.forEach(::downloadIfIdle)
+    }
+
+    /**
+     * A map's file the phone sent, as AppModel's installMap on watchOS: in place of the one on the watch, registered at
+     * once; the world maps and its terrain come from the servers, as with a map downloaded here.
+     */
+    fun install(id: String, received: File, onDone: () -> Unit) {
+        val target = file(id)
+        renderer.deregisterMap(target.path) {
+            if (!received.renameTo(target)) {
+                Log.w(TAG, "Cannot keep the map $id")
+                received.delete()
+                onDone()
+                return@deregisterMap
+            }
+            renderer.registerMap(target.path) { info ->
+                changed(info)
+                onDone()
+            }
+        }
+        if (id !in Catalog.WORLD_MAPS) {
+            Catalog.WORLD_MAPS
+                .filter { !isOnWatch(it) && downloads.states[it] == null }
+                .forEach { downloads.download(it, allowsMobileData()) }
+            withCatalog({ missingTerrain(listOf(id)) }) { blocks -> blocks.forEach(::downloadIfIdle) }
+        }
     }
 
     fun delete(map: LocalMap) {
@@ -180,4 +212,8 @@ internal class MapsState(
         .orEmpty()
         .map { LocalMap(it.name.removeSuffix(MapDownloadWorker.MAP_EXTENSION), it.length()) }
         .sortedBy { it.id }
+
+    private companion object {
+        const val TAG = "MapsState"
+    }
 }

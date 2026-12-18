@@ -37,6 +37,7 @@ import app.organicmaps.wear.route.Lap
 import app.organicmaps.wear.route.NavigationState
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.Turn
+import kotlin.math.roundToInt
 
 /**
  * What to do now, in one thin row under the clock, as the top of the watchOS app's map while navigating: the route
@@ -90,7 +91,13 @@ private fun panelColor(tone: GuidanceStep.Tone): Color = when (tone) {
 internal fun TurnSign(state: AppState, modifier: Modifier = Modifier) {
     val guide = state.navigator.guide
     val turn = (guide.step() as? GuidanceStep.NextTurn)?.state ?: return
-    if (guide.isTurnClose) return
+    TurnSign(turn, guide.isTurnClose, modifier)
+}
+
+/** The sign of a turn that is not close yet; the phone's too. */
+@Composable
+internal fun TurnSign(turn: NavigationState, isClose: Boolean, modifier: Modifier = Modifier) {
+    if (isClose) return
     Row(
         modifier =
             modifier
@@ -112,7 +119,7 @@ internal fun TurnSign(state: AppState, modifier: Modifier = Modifier) {
 
 /** The turn, its distance, the street running in the rest of the line, the turn after it small at the end. */
 @Composable
-private fun TurnPanel(now: NavigationState, modifier: Modifier) {
+internal fun TurnPanel(now: NavigationState, modifier: Modifier) {
     PanelRow(TURN_GREEN, modifier) {
         Box {
             Icon(painterResource(now.turn.icon), contentDescription = null, modifier = Modifier.size(TURN_ICON))
@@ -192,12 +199,15 @@ private fun PanelRow(color: Color, modifier: Modifier, content: @Composable RowS
 internal fun RemainingBar(navigator: Navigator, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val now = navigator.guide.state ?: return
     val ascent = navigator.route?.elevation?.takeIf { !now.isOnApproach }?.ascentLeft(now.metersLeft)
+    // As the watchOS bar and the workout's: the heart rate when the sensors give it.
+    val heartRate = navigator.workout.readings.heartRate?.let { "♥ ${it.roundToInt()}" }
     BottomLens(
         onOpen,
         modifier.drawWithContent {
             drawContent()
             drawProgress(now.completion.toFloat().coerceIn(0f, 1f))
         },
+        below = heartRate,
         isMain = true,
     ) {
         if (now.isOnApproach) {

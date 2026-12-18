@@ -72,13 +72,15 @@ internal class WorkoutAnalysis(
     val downhillMeters: Double,
     /** Over any half minute, meters per second. */
     val maxSpeed: Double,
+    /** The lowest and the highest height of the way; null without heights. */
+    val altitudes: Pair<Double, Double>?,
     val splits: List<Split>,
 ) {
     data class Split(val meters: Double, val seconds: Double, val heartRate: Double?, val isFastest: Boolean)
 
     companion object {
         private const val ZONES = 5
-        private const val SPLITS = ZONES + 4
+        private const val SPLITS = ZONES + 6
         private const val SPLIT_SIZE = 3
 
         /** The layout of MetricsNative_nativeAnalysis in WearMetricsJni.cpp. */
@@ -89,6 +91,7 @@ internal class WorkoutAnalysis(
                 uphillMeters = values[at++],
                 downhillMeters = values[at++],
                 maxSpeed = values[at++],
+                altitudes = altitudes(values[at++].known, values[at++].known),
                 splits = splits(values, fastest = values[at].toInt()),
             )
         }
@@ -99,5 +102,7 @@ internal class WorkoutAnalysis(
         }
 
         private val Double.known: Double? get() = takeUnless { it.isNaN() }
+
+        private fun altitudes(min: Double?, max: Double?) = if (min != null && max != null) min to max else null
     }
 }

@@ -51,9 +51,10 @@
     android:roundIcon="@mipmap/ic_launcher_round"
     android:theme="@style/WearTheme">
 
+    <!-- The watch downloads its maps, plans, navigates and records alone; the phone only adds to it (W5). -->
     <meta-data
       android:name="com.google.android.wearable.standalone"
-      android:value="false" />
+      android:value="true" />
 
     <!-- The watch's own map; panning screens may leave swipe-to-dismiss off (Wear app quality, WO-V3). -->
     <activity
@@ -66,11 +67,6 @@
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
     </activity>
-
-    <!-- The phone's navigation, opened from the map while the phone navigates. -->
-    <activity
-      android:name=".MainActivity"
-      android:exported="false" />
 
     <service
       android:name=".route.NavigationService"

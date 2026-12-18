@@ -111,7 +111,7 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
     LaunchedEffect(summary.id) { state.navigator.compositionOf(summary) { composition = it } }
     val isJustEnded = state.navigator.arrival?.id == summary.id
     val surfaces = WearStrings.localizedType("psurface")
-    ListScreen(stringResource(title(summary))) {
+    ListScreen(stringResource(title(summary, isJustEnded))) {
         plain { Header(summary) }
         if (isJustEnded && summary.isShort) {
             plain { Hint(R.string.watch_short_workout) }
@@ -124,8 +124,6 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
         if (analysis.splits.isNotEmpty()) {
             plain { SplitsTable(analysis.splits, summary.type, settings.splitMeters, maxHeartRate) }
         }
-        // As the phone asks when its recording stops.
-        if (isJustEnded && summary.isFree && summary.track.isShown) saveRow(state, summary)
         if (summary.track.isShown) {
             row { modifier, transformation ->
                 FilledTonalButton(
@@ -136,6 +134,8 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
                 )
             }
         }
+        // As the phone asks when its recording stops; after the map, as on watchOS.
+        if (summary.offersSaving(isJustEnded)) saveRow(state, summary)
         if (!isJustEnded || !summary.isShort) deleteRow { isDeleting = true }
     }
     AlertDialog(
@@ -181,11 +181,15 @@ private fun ListRows.saveRow(state: AppState, summary: WorkoutSummary) {
     }
 }
 
-private fun title(summary: WorkoutSummary) = when {
+// As the watchOS summary: a recording that just ended is one, an earlier free workout a workout.
+private fun title(summary: WorkoutSummary, isJustEnded: Boolean) = when {
     summary.isReached -> R.string.trip_finished
+    summary.offersSaving(isJustEnded) -> R.string.track_recording_title
     summary.isFree -> R.string.watch_workout
     else -> R.string.watch_navigation_stopped
 }
+
+private fun WorkoutSummary.offersSaving(isJustEnded: Boolean) = isJustEnded && isFree && track.isShown
 
 @Composable
 private fun Header(summary: WorkoutSummary) {
@@ -260,6 +264,8 @@ private fun Totals(summary: WorkoutSummary, analysis: WorkoutAnalysis, imperial:
             Triple(R.string.watch_cadence, Metric.Tone.HEIGHT, summary.cadence?.let(number::format)),
             Triple(R.string.elevation_profile_ascent, Metric.Tone.HEIGHT, altitude(summary.ascent)),
             Triple(R.string.elevation_profile_descent, Metric.Tone.HEIGHT, altitude(summary.descent)),
+            Triple(R.string.elevation_profile_min_elevation, Metric.Tone.HEIGHT, altitude(analysis.altitudes?.first)),
+            Triple(R.string.elevation_profile_max_elevation, Metric.Tone.HEIGHT, altitude(analysis.altitudes?.second)),
             Triple(R.string.watch_uphill, Metric.Tone.HEIGHT, way(analysis.uphillMeters)),
             Triple(R.string.watch_downhill, Metric.Tone.HEIGHT, way(analysis.downhillMeters)),
         ).filter { it.third != null }

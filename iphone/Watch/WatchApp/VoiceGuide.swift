@@ -18,9 +18,6 @@ final class VoiceGuide: NSObject, ObservableObject, AVSpeechSynthesizerDelegate 
     }
   }
 
-  /// The last instruction said, to repeat it.
-  @Published private(set) var lastText: String?
-
   private let synthesizer = AVSpeechSynthesizer()
   private let logger = Logger(subsystem: "app.organicmaps.watch", category: "voice")
   private var language: String
@@ -53,20 +50,13 @@ final class VoiceGuide: NSObject, ObservableObject, AVSpeechSynthesizerDelegate 
 
   func say(_ text: String) {
     guard !text.isEmpty else { return }
-    lastText = text
     logger.info("Voice (\(self.isEnabled ? "on" : "off", privacy: .public)): \(text, privacy: .public)")
     guard isEnabled else { return }
     speak(text)
   }
 
-  func repeatLast() {
-    guard let lastText else { return }
-    speak(lastText)
-  }
-
   func reset() {
     synthesizer.stopSpeaking(at: .immediate)
-    lastText = nil
   }
 
   private func speak(_ text: String) {

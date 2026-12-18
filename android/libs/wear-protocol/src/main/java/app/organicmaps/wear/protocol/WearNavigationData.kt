@@ -27,4 +27,15 @@ object WearNavigationData {
     const val KEY_REMAINING_DISTANCE_VALUE = "remaining_distance_value"
     const val KEY_REMAINING_DISTANCE_UNIT = "remaining_distance_unit"
     const val KEY_REMAINING_TIME_SECONDS = "remaining_time_seconds"
+
+    // The route on the state item, as the Apple Watch's WatchRouteState: none when there is none.
+    const val KEY_ROUTE = "route"
+    const val KEY_ROUTER = "router"
+
+    // The details as the watch's own guidance shows them.
+    const val KEY_TURN = "turn"
+    const val KEY_ROUNDABOUT_EXIT = "roundabout_exit"
+    const val KEY_METERS_TO_TURN = "meters_to_turn"
+    const val KEY_METERS_LEFT = "meters_left"
+    const val KEY_COMPLETION = "completion"
 }

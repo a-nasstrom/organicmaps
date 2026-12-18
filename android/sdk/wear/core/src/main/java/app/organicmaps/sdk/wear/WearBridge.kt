@@ -3,6 +3,7 @@ package app.organicmaps.sdk.wear
 import app.organicmaps.wear.protocol.WearBookmarkList
 import app.organicmaps.wear.protocol.WearNavigationDetails
 import app.organicmaps.wear.protocol.WearNavigationMode
+import app.organicmaps.wear.protocol.WearRoute
 
 /**
  * Routes navigation to Google Wear when its publisher is registered by the GMS variant.
@@ -16,6 +17,8 @@ object WearBridge {
             override fun publish(details: WearNavigationDetails) = Unit
 
             override fun invalidateDetails() = Unit
+
+            override fun publish(route: WearRoute?) = Unit
         }
 
     @Volatile private var publisher: WearNavigationPublisher = NO_OP
@@ -26,6 +29,15 @@ object WearBridge {
         private set
 
     @Volatile private var sender: WearBookmarksSender? = null
+
+    /** The phone's maps, registered by the app; null in a process without it. */
+    @Volatile
+    var maps: WearMapsSource? = null
+        private set
+
+    fun register(source: WearMapsSource) {
+        maps = source
+    }
 
     /** The app's side: what the watch may import. */
     fun register(source: WearBookmarksSource) {
@@ -65,5 +77,10 @@ object WearBridge {
     @JvmStatic
     fun invalidateDetails() {
         publisher.invalidateDetails()
+    }
+
+    @JvmStatic
+    fun publishRoute(route: WearRoute?) {
+        publisher.publish(route)
     }
 }

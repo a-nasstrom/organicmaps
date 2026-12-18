@@ -485,12 +485,6 @@
 /* Apple Watch app: the menu's item that drops a built route before it is started (while navigating it is "Stop"). */
 "watch_cancel_route" = "Cancelar a ruta";
 
-/* Apple Watch app: the button under the navigation that mutes or unmutes the spoken turn instructions. */
-"watch_voice" = "Voz";
-
-/* Apple Watch app: the button under the navigation that says the last spoken turn instruction again. */
-"watch_voice_repeat" = "Repetir";
-
 /* Apple Watch app: the workout field of the time left until the sunset where the user is. */
 "watch_time_to_sunset" = "Ata o solpor";
 

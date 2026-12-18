@@ -131,6 +131,15 @@ public class RoutingController
     void onNavigationStateChanged(boolean active);
   }
 
+  /**
+   * Told when a route is built, rebuilt, being built again or gone, with the UI host detached too; reads the route
+   * itself.
+   */
+  public interface RouteListener
+  {
+    void onRouteChanged();
+  }
+
   private static final RoutingController sInstance = new RoutingController();
 
   @Nullable
@@ -141,6 +150,8 @@ public class RoutingController
 
   @NonNull
   private final ObserverList<NavigationStateListener> mNavigationStateListeners = new ObserverList<>();
+  @NonNull
+  private final ObserverList<RouteListener> mRouteListeners = new ObserverList<>();
 
   private BuildState mBuildState = BuildState.NONE;
   private State mState = State.NONE;
@@ -338,6 +349,17 @@ public class RoutingController
     mNavigationStateListeners.removeObserver(listener);
   }
 
+  /** Registers a process-wide route observer; it does not replay the current route. */
+  public void addRouteListener(@NonNull RouteListener listener)
+  {
+    mRouteListeners.addObserver(listener);
+  }
+
+  public void removeRouteListener(@NonNull RouteListener listener)
+  {
+    mRouteListeners.removeObserver(listener);
+  }
+
   private void setBuildState(BuildState newState)
   {
     Logger.d(TAG, "[B] State: " + mState + ", BuildState: " + mBuildState + " -> " + newState);
@@ -353,6 +375,8 @@ public class RoutingController
 
     if (mContainer != null)
       mContainer.updateMenu();
+    for (final RouteListener listener : mRouteListeners)
+      listener.onRouteChanged();
   }
 
   private void updateProgress()

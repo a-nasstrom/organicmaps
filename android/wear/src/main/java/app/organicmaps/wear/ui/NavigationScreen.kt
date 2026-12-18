@@ -87,7 +87,7 @@ internal fun NavigationScreen(state: AppState, onAhead: () -> Unit, onField: (Me
 }
 
 @Composable
-private fun StopDialog(visible: Boolean, isNavigating: Boolean, onDismiss: () -> Unit, onStop: () -> Unit) {
+internal fun StopDialog(visible: Boolean, isNavigating: Boolean, onDismiss: () -> Unit, onStop: () -> Unit) {
     val title = if (isNavigating) R.string.watch_stop_navigation_question else R.string.stop_track_recording
     AlertDialog(
         visible = visible,
@@ -195,5 +195,5 @@ private const val HINT_WIDTH_SHARE = 0.85f
 
 // At a glance on the first screen, as the first page of the watchOS app.
 private const val MAIN_FIELDS = 4
-private val STOP_RED = Color(0xFFFF453A)
+internal val STOP_RED = Color(0xFFFF453A)
 private val AHEAD_GREEN = Color(0xFF30D158)

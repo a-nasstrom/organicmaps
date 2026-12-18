@@ -32,6 +32,12 @@ object WearNavigationDetailsDataMapCodec {
         details.remainingTimeSeconds
             ?.takeIf { it >= 0 }
             ?.let { dataMap.putInt(WearNavigationData.KEY_REMAINING_TIME_SECONDS, it) }
+
+        details.turn?.let { dataMap.putInt(WearNavigationData.KEY_TURN, it) }
+        details.roundaboutExit?.let { dataMap.putInt(WearNavigationData.KEY_ROUNDABOUT_EXIT, it) }
+        details.metersToTurn?.let { dataMap.putDouble(WearNavigationData.KEY_METERS_TO_TURN, it) }
+        details.metersLeft?.let { dataMap.putDouble(WearNavigationData.KEY_METERS_LEFT, it) }
+        details.completion?.let { dataMap.putDouble(WearNavigationData.KEY_COMPLETION, it) }
     }
 
     fun decode(dataMap: DataMap): WearNavigationDetails? {
@@ -60,8 +66,17 @@ object WearNavigationDetailsDataMapCodec {
                 dataMap
                     .getInt(WearNavigationData.KEY_REMAINING_TIME_SECONDS, -1)
                     .takeIf { it >= 0 },
+            turn = dataMap.intOrNull(WearNavigationData.KEY_TURN),
+            roundaboutExit = dataMap.intOrNull(WearNavigationData.KEY_ROUNDABOUT_EXIT),
+            metersToTurn = dataMap.doubleOrNull(WearNavigationData.KEY_METERS_TO_TURN),
+            metersLeft = dataMap.doubleOrNull(WearNavigationData.KEY_METERS_LEFT),
+            completion = dataMap.doubleOrNull(WearNavigationData.KEY_COMPLETION),
         )
     }
+
+    private fun DataMap.intOrNull(key: String): Int? = if (containsKey(key)) getInt(key) else null
+
+    private fun DataMap.doubleOrNull(key: String): Double? = if (containsKey(key)) getDouble(key) else null
 
     private fun decodeDistance(dataMap: DataMap, valueKey: String, unitKey: String): WearDistance? {
         val value = dataMap.getString(valueKey)?.takeIf { it.isNotEmpty() } ?: return null

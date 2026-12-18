@@ -43,7 +43,7 @@ class WorkoutClockTest {
     fun readsTheAnalysis() {
         val unknown = Double.NaN
         val values =
-            doubleArrayOf(1.0, 2.0, 3.0, 4.0, 5.0, 600.0, 200.0, 2.5, 1.0) +
+            doubleArrayOf(1.0, 2.0, 3.0, 4.0, 5.0, 600.0, 200.0, 2.5, 1012.0, 1067.0, 1.0) +
                 doubleArrayOf(1000.0, 700.0, 110.0) + doubleArrayOf(1000.0, 650.0, unknown) +
                 doubleArrayOf(300.0, 220.0, 120.0)
         val analysis = WorkoutAnalysis.read(values)
@@ -51,11 +51,25 @@ class WorkoutClockTest {
         assertEquals(600.0, analysis.uphillMeters, 0.0)
         assertEquals(200.0, analysis.downhillMeters, 0.0)
         assertEquals(2.5, analysis.maxSpeed, 0.0)
+        assertEquals(1012.0 to 1067.0, analysis.altitudes)
         assertEquals(3, analysis.splits.size)
         assertFalse(analysis.splits[0].isFastest)
         assertTrue(analysis.splits[1].isFastest)
         assertNull(analysis.splits[1].heartRate)
         assertEquals(WorkoutAnalysis.Split(300.0, 220.0, 120.0, isFastest = false), analysis.splits[2])
-        assertTrue(WorkoutAnalysis.read(DoubleArray(9) { if (it == 8) -1.0 else 0.0 }).splits.isEmpty())
+        // Without heights, none; without splits, none.
+        val bare = WorkoutAnalysis.read(
+            DoubleArray(11) {
+                if (it == 10) {
+                    -1.0
+                } else if (it in 8..9) {
+                    unknown
+                } else {
+                    0.0
+                }
+            },
+        )
+        assertTrue(bare.splits.isEmpty())
+        assertNull(bare.altitudes)
     }
 }

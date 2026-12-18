@@ -38,14 +38,7 @@ internal class WatchBookmarksSource(private val app: MwmApplication) : WearBookm
 
     // Runs the action, its result given at once unless it is WAITING; null when the core cannot start.
     private fun <T> whenLoaded(onResult: (T?) -> Unit, action: (BookmarkManager) -> Any?) {
-        if (!app.organicMaps.arePlatformAndCoreInitialized()) {
-            try {
-                app.initOrganicMaps()
-            } catch (e: IOException) {
-                Log.e(TAG, "The core is not started for the watch", e)
-                return onResult(null)
-            }
-        }
+        if (!startCoreForWatch(app)) return onResult(null)
         val manager = BookmarkManager.INSTANCE
         val run = {
             val result = action(manager)
@@ -65,7 +58,18 @@ internal class WatchBookmarksSource(private val app: MwmApplication) : WearBookm
     }
 
     private companion object {
-        const val TAG = "WatchBookmarksSource"
         val WAITING = Any()
+    }
+}
+
+/** The core, started as for Android Auto when only the watch woke the app; false when it cannot start. */
+internal fun startCoreForWatch(app: MwmApplication): Boolean {
+    if (app.organicMaps.arePlatformAndCoreInitialized()) return true
+    return try {
+        app.initOrganicMaps()
+        true
+    } catch (e: IOException) {
+        Log.e("WatchSource", "The core is not started for the watch", e)
+        false
     }
 }

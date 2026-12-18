@@ -14,3 +14,11 @@ interface WearBookmarksSource {
 fun interface WearBookmarksSender {
     fun send(id: Long, onDone: (Boolean) -> Unit)
 }
+
+/** A map file of the phone to send. */
+class WearMapFile(val map: app.organicmaps.wear.protocol.WearPhoneMap, val path: String)
+
+/** The phone's downloaded maps for the watch. Called on the main thread, answers there; null when they cannot be read. */
+fun interface WearMapsSource {
+    fun maps(onMaps: (List<WearMapFile>?) -> Unit)
+}

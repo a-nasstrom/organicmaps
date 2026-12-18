@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,21 +46,33 @@ internal fun PlaceCard(state: AppState, onOpen: () -> Unit, modifier: Modifier =
             state.selectionElevation?.let(PlaceTexts::altitude),
             state.model.distanceTo(place.lat, place.lon)?.let(PlaceTexts::distance),
         ).joinToString(SEPARATOR)
-    // As its page's button, without opening it.
-    val navigator = state.navigator
-    val canRoute = place.routePoint == null && navigator.canChangeRoute && !navigator.isAppending
     val title = state.selectionTitle
-    val main =
-        if (canRoute) {
-            rememberMainAction(R.string.p2p_to_here) {
-                state.clearSelection()
-                navigator.routeTo(title, place.lat, place.lon)
-            }.modifier
-        } else {
-            Modifier
+    BottomCard(title, onClose = state::clearSelection, modifier = modifier, onOpen = onOpen) {
+        // A point of the route with its mark, as on the map: the start's A, a stop's letter, the finish's flag.
+        place.pointKind?.let { kind ->
+            val index = place.routePoint?.let(state.navigator.stops::indexOf) ?: -1
+            PointMark(kind, if (index >= 0) state.navigator.letter(index) else "")
         }
-    BottomCard(title, onClose = state::clearSelection, modifier = modifier.then(main), onOpen = onOpen) {
         Box(Modifier.weight(1f)) { Subtitle(facts) }
+    }
+}
+
+@Composable
+private fun PointMark(kind: Navigator.PointKind, letter: String) {
+    if (kind == Navigator.PointKind.FINISH) {
+        Icon(painterResource(R.drawable.ic_route_finish), contentDescription = null, modifier = Modifier.size(MARK))
+        return
+    }
+    val isStart = kind == Navigator.PointKind.START
+    Box(
+        Modifier.size(MARK).background(Color(if (isStart) AppState.START_COLOR else AppState.STOP_COLOR), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            if (isStart) "A" else letter,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 
@@ -233,6 +246,7 @@ private const val CARD_ALPHA = 0.8f
 private const val HINT_ALPHA = 0.75f
 private const val CLOSE_ALPHA = 0.15f
 private val CARD_CORNER = 12.dp
+private val MARK = 18.dp
 private val CLOSE_TARGET = 36.dp
 private val CARD_ICON = 28.dp
 

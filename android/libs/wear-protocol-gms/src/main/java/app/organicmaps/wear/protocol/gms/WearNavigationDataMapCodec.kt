@@ -2,13 +2,29 @@ package app.organicmaps.wear.protocol.gms
 
 import app.organicmaps.wear.protocol.WearNavigationData
 import app.organicmaps.wear.protocol.WearNavigationMode
+import app.organicmaps.wear.protocol.WearRoute
+import app.organicmaps.wear.protocol.WearRouter
 import com.google.android.gms.wearable.DataMap
 
 /** Encodes and decodes the persistent Wear navigation mode using the DataMap format. */
 object WearNavigationDataMapCodec {
-    fun encode(dataMap: DataMap, mode: WearNavigationMode) {
+    fun encode(dataMap: DataMap, mode: WearNavigationMode, route: WearRoute? = null) {
         dataMap.putInt(WearNavigationData.KEY_VERSION, WearNavigationData.VERSION)
         dataMap.putString(WearNavigationData.KEY_MODE, mode.name)
+        if (route != null) {
+            dataMap.putFloatArray(WearNavigationData.KEY_ROUTE, route.latLons)
+            dataMap.putString(WearNavigationData.KEY_ROUTER, route.router.name)
+        }
+    }
+
+    /** The phone's route on the state item; null without one or from another version. */
+    fun decodeRoute(dataMap: DataMap): WearRoute? {
+        if (dataMap.getInt(WearNavigationData.KEY_VERSION, -1) != WearNavigationData.VERSION) return null
+        val latLons = dataMap.getFloatArray(WearNavigationData.KEY_ROUTE)?.takeIf { it.size >= 4 } ?: return null
+        val router =
+            WearRouter.entries.find { it.name == dataMap.getString(WearNavigationData.KEY_ROUTER) }
+                ?: WearRouter.VEHICLE
+        return WearRoute(latLons, router)
     }
 
     /**

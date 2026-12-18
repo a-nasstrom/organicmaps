@@ -429,7 +429,7 @@ private val ACTION_ICON = 24.dp
 private val ACTION_BUTTON = 44.dp
 
 // The watchOS app's blue of "Route to".
-private val ROUTE_TO_COLOR = Color(0xFF0A84FF)
+internal val ROUTE_TO_COLOR = Color(0xFF0A84FF)
 private val PROPERTY_ICON = 20.dp
 
 // As the buttons' content, so that text rows line up with them.
@@ -437,6 +437,6 @@ private val HEADER_PADDING = 14.dp
 private val WEEK_PADDING = 16.dp
 
 // The watchOS system colors on a dark screen: the heart red, open green, closed red.
-private val SAVED_COLOR = Color(0xFFFF453A)
+internal val SAVED_COLOR = Color(0xFFFF453A)
 private val OPEN_COLOR = Color(0xFF30D158)
 private val CLOSED_COLOR = Color(0xFFFF453A)
