@@ -37,6 +37,7 @@ import app.organicmaps.wear.route.Lap
 import app.organicmaps.wear.route.NavigationState
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.Turn
+import kotlin.math.roundToInt
 
 /**
  * What to do now, in one thin row under the clock, as the top of the watchOS app's map while navigating: the route
@@ -198,12 +199,15 @@ private fun PanelRow(color: Color, modifier: Modifier, content: @Composable RowS
 internal fun RemainingBar(navigator: Navigator, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val now = navigator.guide.state ?: return
     val ascent = navigator.route?.elevation?.takeIf { !now.isOnApproach }?.ascentLeft(now.metersLeft)
+    // As the watchOS bar and the workout's: the heart rate when the sensors give it.
+    val heartRate = navigator.workout.readings.heartRate?.let { "♥ ${it.roundToInt()}" }
     BottomLens(
         onOpen,
         modifier.drawWithContent {
             drawContent()
             drawProgress(now.completion.toFloat().coerceIn(0f, 1f))
         },
+        below = heartRate,
         isMain = true,
     ) {
         if (now.isOnApproach) {

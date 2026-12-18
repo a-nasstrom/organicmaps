@@ -5,7 +5,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -144,32 +147,81 @@ private fun NavGraphBuilder.mapScreens(state: AppState, navController: NavHostCo
         val myPosition = stringResource(R.string.core_my_position)
         val iAmHere = stringResource(R.string.share_my_position)
         val go = { screen: String -> { navController.navigate(screen) } }
+        val toMap: () -> Unit = { navController.popBackStack(Screen.MAP, inclusive = false) }
+        var isAskingStop by remember { mutableStateOf(false) }
         MenuScreen(
             listOfNotNull(
-                MenuItem(R.drawable.ic_layers, R.string.layers_title, go(Screen.LAYERS)),
-                MenuItem(R.drawable.ic_search, R.string.search, go(Screen.SEARCH)),
-                MenuItem(R.drawable.ic_hiking, R.string.watch_routes, go(Screen.TRAILS)),
-                MenuItem(R.drawable.ic_bookmarks, R.string.bookmarks_and_tracks, go(Screen.BOOKMARKS)),
-                // As the watchOS menu: the phone's route while the watch has none of its own.
-                MenuItem(R.drawable.ic_phone, R.string.watch_route_from_phone) {
-                    state.showPhoneRoute()
-                    navController.popBackStack(Screen.MAP, inclusive = false)
-                }.takeIf { state.phoneRoute.route != null && state.navigator.route == null },
+                firstMenuItem(state, toMap) { isAskingStop = true },
+                MenuItem(R.drawable.ic_layers, R.string.layers_title, onClick = go(Screen.LAYERS)),
+                MenuItem(R.drawable.ic_search, R.string.search, onClick = go(Screen.SEARCH)),
+                MenuItem(R.drawable.ic_hiking, R.string.watch_routes, onClick = go(Screen.TRAILS)),
+                MenuItem(R.drawable.ic_bookmarks, R.string.bookmarks_and_tracks, onClick = go(Screen.BOOKMARKS)),
                 // One at a time.
-                MenuItem(R.drawable.ic_record, R.string.start_track_recording, go(Screen.START_WORKOUT))
+                MenuItem(R.drawable.ic_record, R.string.start_track_recording, onClick = go(Screen.START_WORKOUT))
                     .takeUnless { state.navigator.workout.isRunning },
-                MenuItem(R.drawable.ic_history, R.string.watch_workouts, go(Screen.WORKOUTS)),
+                MenuItem(R.drawable.ic_history, R.string.watch_workouts, onClick = go(Screen.WORKOUTS)),
                 // As the phone's, through its share sheet.
                 state.model.myPosition()?.let { (lat, lon) ->
                     MenuItem(R.drawable.ic_share, R.string.share_my_location) {
                         state.share(lat, lon, myPosition, iAmHere)
                     }
                 },
-                MenuItem(R.drawable.ic_settings, R.string.settings, go(Screen.SETTINGS)),
+                MenuItem(R.drawable.ic_settings, R.string.settings, onClick = go(Screen.SETTINGS)),
             ),
         )
+        StopDialog(isAskingStop, state.navigator.phase == Navigator.Phase.NAVIGATING, { isAskingStop = false }) {
+            isAskingStop = false
+            state.navigator.stop()
+            toMap()
+        }
     }
     composable(Screen.LAYERS) { LayersScreen(state) { navController.navigate(Screen.MAPS) } }
+}
+
+/**
+ * The menu's first row, as the watchOS menu's: stopping what goes on, with where it leads (a route not started yet is
+ * only dropped); else the phone's route, with what is left of it.
+ */
+@Composable
+private fun firstMenuItem(state: AppState, toMap: () -> Unit, askStop: () -> Unit): MenuItem? {
+    val navigator = state.navigator
+    val isRunning = navigator.workout.isRunning
+    val destination = navigator.destination?.name?.ifEmpty { null }
+    return when {
+        navigator.phase != Navigator.Phase.IDLE || isRunning -> {
+            val title =
+                when {
+                    navigator.phase == Navigator.Phase.IDLE -> R.string.stop_track_recording
+                    !isRunning -> R.string.watch_cancel_route
+                    else -> R.string.navigation_stop_button
+                }
+            MenuItem(R.drawable.ic_close, title, destination, isStop = true) {
+                when {
+                    !isRunning -> {
+                        navigator.cancel()
+                        toMap()
+                    }
+
+                    state.settings.stopConfirmation -> askStop()
+
+                    else -> {
+                        navigator.stop()
+                        toMap()
+                    }
+                }
+            }
+        }
+
+        state.phoneRoute.route != null -> {
+            val left = state.phoneRoute.details?.metersLeft?.let(PlaceTexts::distance)
+            MenuItem(R.drawable.ic_phone, R.string.watch_route_from_phone, left) {
+                state.showPhoneRoute()
+                toMap()
+            }
+        }
+
+        else -> null
+    }
 }
 
 // The maps on the watch and the catalog.
@@ -283,11 +335,15 @@ private fun NavGraphBuilder.bookmarkScreens(state: AppState, navController: NavH
     }
     composable(Screen.BOOKMARK, arguments = item) { entry ->
         val arguments = entry.arguments
-        BookmarkScreen(state, arguments?.getLong(Screen.ID) ?: 0, arguments?.getInt(Screen.INDEX) ?: 0, toMap)
+        BookmarkScreen(state, arguments?.getLong(Screen.ID) ?: 0, arguments?.getInt(Screen.INDEX) ?: 0, toMap) {
+            navController.popBackStack()
+        }
     }
     composable(Screen.TRACK, arguments = item) { entry ->
         val arguments = entry.arguments
-        TrackScreen(state, arguments?.getLong(Screen.ID) ?: 0, arguments?.getInt(Screen.INDEX) ?: 0, toMap)
+        TrackScreen(state, arguments?.getLong(Screen.ID) ?: 0, arguments?.getInt(Screen.INDEX) ?: 0, toMap) {
+            navController.popBackStack()
+        }
     }
     composable(Screen.PHONE_BOOKMARKS) { PhoneBookmarksScreen(state) }
 }

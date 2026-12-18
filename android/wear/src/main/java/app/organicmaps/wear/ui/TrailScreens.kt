@@ -111,10 +111,10 @@ private fun TrailFacts(trail: Trail, shape: TrailShape?) {
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         val elevation = shape?.elevation
-        if (elevation != null) {
-            DifficultyDot(elevation, trail.kind.routeType)
-            Text(PlaceTexts.distance(elevation.length.toDouble()), maxLines = 1)
-        }
+        if (elevation != null) DifficultyDot(elevation, trail.kind.routeType)
+        // Of its chart when there are heights, else along its lines, as on watchOS.
+        val length = elevation?.length?.toDouble() ?: shape?.lines?.sumOf(::lineMeters)?.takeIf { it > 0 }
+        if (length != null) Text(PlaceTexts.distance(length), maxLines = 1)
         Icon(painterResource(R.drawable.ic_way_arrow), contentDescription = null, modifier = Modifier.size(TO_ICON))
         Text(PlaceTexts.distance(trail.distanceMeters), maxLines = 1)
     }
@@ -265,3 +265,17 @@ private val FLIP_ICON = 18.dp
 private val OUTLINE_INSET = 3.dp
 private val OUTLINE_WIDTH = 2.dp
 private val START_RADIUS = 3.dp
+
+private fun lineMeters(line: FloatArray): Double {
+    val result = FloatArray(1)
+    return (2 until line.size step 2).sumOf { i ->
+        android.location.Location.distanceBetween(
+            line[i - 2].toDouble(),
+            line[i - 1].toDouble(),
+            line[i].toDouble(),
+            line[i + 1].toDouble(),
+            result,
+        )
+        result[0].toDouble()
+    }
+}

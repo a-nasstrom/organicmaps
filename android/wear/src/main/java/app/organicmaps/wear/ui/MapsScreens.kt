@@ -309,7 +309,9 @@ private fun ListRows.catalogRow(state: AppState, node: CatalogNode, onOpen: (Str
         val context = LocalContext.current
         val maps = state.maps
         val download = maps.downloads.states[node.id]
-        val isStored = maps.isOnWatch(node.id)
+        // An outdated map is offered again, as on watchOS: its update.
+        val isOutdated = maps.isOutdated(node.id)
+        val isStored = maps.isOnWatch(node.id) && !isOutdated
         FilledTonalButton(
             onClick = { if (node.isMap) maps.download(node.id) else onOpen(node.id) },
             enabled = !node.isMap || (!isStored && (download == null || download == MapDownloads.State.Failed)),
@@ -317,14 +319,14 @@ private fun ListRows.catalogRow(state: AppState, node: CatalogNode, onOpen: (Str
             transformation = transformation,
             label = { Marquee(node.name) },
             secondaryLabel = { Text(Formatter.formatShortFileSize(context, node.sizeBytes)) },
-            icon = if (node.isMap) ({ StatusIcon(download, isStored) }) else null,
+            icon = if (node.isMap) ({ StatusIcon(download, isStored, isOutdated) }) else null,
         )
     }
 }
 
 // As the watchOS rows' icons: the progress, the check of a stored map, a failure, or the download arrow.
 @Composable
-internal fun StatusIcon(download: MapDownloads.State?, isStored: Boolean) {
+internal fun StatusIcon(download: MapDownloads.State?, isStored: Boolean, isOutdated: Boolean = false) {
     when (download) {
         is MapDownloads.State.Downloading ->
             CircularProgressIndicator(progress = { download.progress }, modifier = Modifier.size(ICON))
@@ -337,6 +339,8 @@ internal fun StatusIcon(download: MapDownloads.State?, isStored: Boolean) {
         null ->
             if (isStored) {
                 Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = STORED_COLOR)
+            } else if (isOutdated) {
+                Icon(painterResource(R.drawable.ic_update), contentDescription = null)
             } else {
                 Icon(painterResource(R.drawable.ic_download), contentDescription = null)
             }

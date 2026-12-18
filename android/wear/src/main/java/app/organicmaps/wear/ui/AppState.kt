@@ -66,7 +66,7 @@ internal class AppState(
     val hasBottomAction: Boolean
         get() =
             selection != null || trails.preview != null || trails.way != null || navigator.workout.isRunning ||
-                navigator.phase != Navigator.Phase.IDLE
+                navigator.phase != Navigator.Phase.IDLE || showsPhoneRouteBar
 
     /** The app's note before the system asks for the sensors. */
     var isAskingSensors by mutableStateOf(false)
@@ -204,7 +204,8 @@ internal class AppState(
             if (place != null && (nearest == null || place.distanceShare * radiusMeters <= nearest.distanceMeters)) {
                 trails.show(null)
                 select(place.selected())
-                model.slideTo(place.lat, place.lon)
+                // Over its card and buttons at the bottom of the round screen.
+                model.slideAbove(place.lat, place.lon, PLACE_ABOVE_SHARE)
                 return@at
             }
             select(null)
@@ -440,7 +441,9 @@ internal class AppState(
 
     private fun MapPlace.selected() = SelectedPlace(name.ifEmpty { null }, lat, lon, isObject)
 
-    private companion object {
+    internal companion object {
+        private const val PLACE_ABOVE_SHARE = 0.18f
+
         // On the icon, not within the fingertip a long tap allows (the watchOS app's choice: about the icon's half).
         const val ON_OBJECT_SHARE = 0.35
         const val COUNTRY_MAPS_ZOOM = 10.0

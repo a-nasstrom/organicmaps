@@ -56,12 +56,20 @@ internal fun ListScreen(title: String, content: ListRows.() -> Unit) {
     }
 }
 
-internal class MenuItem(val icon: Int, val title: Int, val onClick: () -> Unit)
+internal class MenuItem(
+    val icon: Int,
+    val title: Int,
+    val subtitle: String? = null,
+    /** Red, as the watchOS menu's destructive stop. */
+    val isStop: Boolean = false,
+    val onClick: () -> Unit,
+)
 
 /** The map's menu (MenuScreen in ListScreens.swift); its other rows come with their steps. */
 @Composable
 internal fun MenuScreen(items: List<MenuItem>) {
-    ListScreen(stringResource(R.string.menu)) {
+    // As the watchOS menu: the app's name, not translated.
+    ListScreen(stringResource(R.string.app_name)) {
         items.forEach { item ->
             row { modifier, transformation ->
                 FilledTonalButton(
@@ -70,6 +78,13 @@ internal fun MenuScreen(items: List<MenuItem>) {
                     transformation = transformation,
                     icon = { Icon(painterResource(item.icon), contentDescription = null) },
                     label = { Marquee(stringResource(item.title)) },
+                    secondaryLabel = item.subtitle?.let { { Marquee(it) } },
+                    colors =
+                        if (item.isStop) {
+                            ButtonDefaults.filledTonalButtonColors(contentColor = STOP_RED, iconColor = STOP_RED)
+                        } else {
+                            ButtonDefaults.filledTonalButtonColors()
+                        },
                 )
             }
         }
@@ -159,11 +174,11 @@ internal fun SettingsScreen(state: AppState, links: SettingsLinks) {
         toggle(R.string.pref_map_3d_buildings_title, settings.buildings3d) {
             state.change(settings.copy(buildings3d = it))
         }
-        toggle(R.string.watch_compass, settings.compass, R.string.watch_compass_hint) {
-            state.change(settings.copy(compass = it))
-        }
         choice(R.string.bookmarks_text_placement_title, links.to(SettingChoice.NAMES)) {
             stringResource(settings.namePlacement.title)
+        }
+        toggle(R.string.watch_compass, settings.compass, R.string.watch_compass_hint) {
+            state.change(settings.copy(compass = it))
         }
         toggle(R.string.big_font, settings.largeFont) { state.change(settings.copy(largeFont = it)) }
         toggle(R.string.transliteration_title, settings.transliteration) {
@@ -188,10 +203,10 @@ private fun ListRows.navigationSettings(state: AppState, links: SettingsLinks) {
     }
     toggle(R.string.watch_auto_pause, settings.autoPause) { state.change(settings.copy(autoPause = it)) }
     toggle(R.string.watch_laps, settings.laps) { state.change(settings.copy(laps = it)) }
-    choice(R.string.watch_gps_accuracy, links.to(SettingChoice.GPS_MODE)) { stringResource(settings.gpsMode.title) }
     choice(R.string.driving_options_title, links.to(SettingChoice.ROUTE_OPTIONS))
+    choice(R.string.watch_gps_accuracy, links.to(SettingChoice.GPS_MODE)) { stringResource(settings.gpsMode.title) }
     choice(R.string.watch_max_heart_rate, links.to(SettingChoice.MAX_HEART_RATE)) {
-        heartRateText(settings.maxHeartRate)
+        heartRateText(settings.maxHeartRate) ?: stringResource(R.string.auto)
     }
 }
 
@@ -264,7 +279,9 @@ internal fun GpsModeScreen(state: AppState, onDone: () -> Unit) {
 internal fun MaxHeartRateScreen(state: AppState, onDone: () -> Unit) {
     ChoiceScreen(
         title = stringResource(R.string.watch_max_heart_rate),
-        options = (listOf(0) + (MIN_HEART_RATE..MAX_HEART_RATE step HEART_RATE_STEP)).map { heartRateText(it) to it },
+        options =
+            listOf(stringResource(R.string.auto) to 0) +
+                (MIN_HEART_RATE..MAX_HEART_RATE step HEART_RATE_STEP).map { it.toString() to it },
         selected = state.settings.maxHeartRate,
     ) { rate ->
         state.change(state.settings.copy(maxHeartRate = rate))
@@ -277,7 +294,11 @@ internal fun MaxHeartRateScreen(state: AppState, onDone: () -> Unit) {
 internal fun NamePlacementScreen(state: AppState, onDone: () -> Unit) {
     ChoiceScreen(
         title = stringResource(R.string.bookmarks_text_placement_title),
-        options = NamePlacement.entries.map { stringResource(it.title) to it },
+        // The phone's order; the enum's is the core's.
+        options = listOf(NamePlacement.RIGHT, NamePlacement.BOTTOM, NamePlacement.HIDDEN).map {
+            stringResource(it.title) to
+                it
+        },
         selected = state.settings.namePlacement,
     ) { placement ->
         state.change(state.settings.copy(namePlacement = placement))
@@ -293,7 +314,8 @@ private val NamePlacement.title: Int
             NamePlacement.HIDDEN -> R.string.hide
         }
 
-private fun heartRateText(rate: Int) = if (rate > 0) rate.toString() else WorkoutTexts.NOTHING
+// "Auto" as on watchOS, where it is the age's; a watch without the age shows no zones.
+private fun heartRateText(rate: Int) = if (rate > 0) rate.toString() else null
 
 private val GpsMode.title: Int
     get() =
@@ -408,7 +430,7 @@ private const val HEALTH_CONNECT = "Health Connect"
 private val ICON = 22.dp
 
 // Of anyone from a long retired to a child.
-private const val MIN_HEART_RATE = 130
+private const val MIN_HEART_RATE = 120
 private const val MAX_HEART_RATE = 220
 private const val HEART_RATE_STEP = 5
 

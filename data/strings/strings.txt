@@ -49202,7 +49202,7 @@ zh-Hant = 途經點
 
 [watch_cancel_route]
 comment = Apple Watch app: the menu's item that drops a built route before it is started (while navigating it is "Stop").
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Cancel route
 af = Kanselleer roete
 ar = إلغاء المسار
@@ -50610,7 +50610,7 @@ zh-Hant = 自動
 
 [watch_approach_in_workout]
 comment = Apple Watch app: a switch in the route overview: whether the workout is measured from the user's start, the way to the route's start included.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Approach in the workout
 af = Aanloop in die oefensessie
 ar = الطريق إلى البداية ضمن التمرين
@@ -50674,7 +50674,7 @@ zh-Hant = 前往起點計入體能訓練
 
 [watch_approach_in_workout_hint]
 comment = Apple Watch app: a short hint under the switch "Approach in the workout": what turning it off does.
-tags = apple-watch
+tags = android-wear,apple-watch
 en = Off: the workout begins at the route's start
 af = Af: die oefensessie begin by die roete se begin
 ar = عند الإيقاف: يبدأ التمرين من بداية المسار

@@ -93,7 +93,7 @@ internal fun BoxScope.RoutePreviewBar(navigator: Navigator, screen: Dp, onOvervi
 /** The cross and, with an icon, the green start at the ends of the lens along the rim. */
 @Composable
 internal fun BoxScope.RimButtons(screen: Dp, onClose: () -> Unit, startIcon: Int?, onStart: () -> Unit) {
-    val radius = screen / 2 - BUTTON / 2 - RIM
+    val radius = screen / 2 - RIM_BUTTON / 2 - RIM_GAP
     val x = radius * BUTTON_SIN
     val y = radius * BUTTON_COS
     RoundButton(
@@ -109,24 +109,25 @@ internal fun BoxScope.RimButtons(screen: Dp, onClose: () -> Unit, startIcon: Int
             R.string.p2p_start,
             Modifier.align(Alignment.Center).offset(x, y).then(main.modifier),
             onStart,
-            main,
+            RoundLook(main),
         )
     }
 }
 
 @Composable
-private fun RoundButton(
+internal fun RoundButton(
     icon: Int,
     description: Int,
     modifier: Modifier,
     onClick: () -> Unit,
-    main: MainAction? = null,
+    look: RoundLook = RoundLook(),
 ) {
+    val main = look.main
     Box(
         modifier =
             modifier
-                .size(BUTTON)
-                .background(if (main != null) START_GREEN else Color.Black.copy(alpha = PANEL_ALPHA), CircleShape)
+                .size(RIM_BUTTON)
+                .background(if (look.isGreen) START_GREEN else Color.Black.copy(alpha = PANEL_ALPHA), CircleShape)
                 .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -135,7 +136,7 @@ private fun RoundButton(
                 Icon(
                     painterResource(icon),
                     contentDescription = stringResource(description),
-                    tint = Color.White,
+                    tint = look.tint,
                     modifier = Modifier.size(ICON),
                 )
             }
@@ -143,13 +144,20 @@ private fun RoundButton(
     }
 }
 
+/** With the main action a start, green; the place's buttons are alike, their icons colored. */
+internal class RoundLook(
+    val main: MainAction? = null,
+    val isGreen: Boolean = main != null,
+    val tint: Color = Color.White,
+)
+
 private const val PANEL_ALPHA = 0.8f
 private const val SECONDS_PER_MINUTE = 60.0
 private val PANEL_CORNER = 18.dp
 private val PROGRESS = 24.dp
-private val BUTTON = 42.dp
+internal val RIM_BUTTON = 42.dp
 private val ICON = 22.dp
-private val RIM = 4.dp
+internal val RIM_GAP = 4.dp
 
 // The buttons' centers 58 degrees from the bottom along the rim, over the lens's ends.
 private const val BUTTON_SIN = 0.848f

@@ -111,8 +111,18 @@ private fun BoxScope.MapCards(state: AppState, maxWidth: Dp, maxHeight: Dp, link
     // As AppModel.updateMissingMap: a map to download is offered with no route on the way.
     val missingMap = state.missingMap.takeIf { navigator.phase == Navigator.Phase.IDLE }
     TopPanels(state, maxWidth, maxHeight)
-    if (state.selection != null) {
-        PlaceCard(state, onOpen = links.place, modifier = card)
+    if (state.showsPlaceCard) {
+        // Over the place's buttons along the rim, as the watchOS card over its bar.
+        PlaceCard(
+            state,
+            onOpen = links.place,
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = placeCardBottom(state, minOf(maxWidth, maxHeight)))
+                    .width(maxWidth * CARD_WIDTH_SHARE),
+        )
+        PlaceRimButtons(state, minOf(maxWidth, maxHeight))
     } else if (state.trails.preview != null && navigator.phase == Navigator.Phase.IDLE) {
         TrailPreviewBar(state, minOf(maxWidth, maxHeight), links.shownWay)
     } else if (navigator.wantedPoint != null) {

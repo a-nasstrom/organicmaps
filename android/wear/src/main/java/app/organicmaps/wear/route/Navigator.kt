@@ -104,6 +104,15 @@ internal class Navigator(
     var type by mutableStateOf(RouteType.entries.getOrElse(prefs.getInt(KEY_TYPE, 0)) { RouteType.PEDESTRIAN })
         private set
 
+    /** The way to a far start is in the workout too, as the watchOS setting of the route's overview. */
+    var includesApproachInWorkout by mutableStateOf(prefs.getBoolean(KEY_APPROACH_IN_WORKOUT, false))
+        private set
+
+    fun includeApproachInWorkout(isIncluded: Boolean) {
+        includesApproachInWorkout = isIncluded
+        prefs.edit().putBoolean(KEY_APPROACH_IN_WORKOUT, isIncluded).apply()
+    }
+
     var destination by mutableStateOf<Point?>(null)
         private set
     var stops by mutableStateOf<List<Point>>(emptyList())
@@ -198,10 +207,11 @@ internal class Navigator(
         isAppending = false
         missingMaps = null
         startMeters = data.distanceMeters
-        // A route taken on the way goes on with it. With an approach, the workout begins at the route's start.
+        // A route taken on the way goes on with it. With an approach, the workout begins at the route's start unless
+        // the user takes the approach in.
         if (!workout.isRunning) {
-            val hasApproach = data.approach.distanceMeters > 0
-            workout.begin(type, isFree = false, isFollowingTrack, hasApproach, model.lastLocation)
+            val waitsForRoute = data.approach.distanceMeters > 0 && !includesApproachInWorkout
+            workout.begin(type, isFree = false, isFollowingTrack, waitsForRoute, model.lastLocation)
         }
         phase = Phase.NAVIGATING
         onPointsChanged?.invoke()
@@ -664,6 +674,7 @@ internal class Navigator(
     private companion object {
         const val PREFS = "route"
         const val KEY_TYPE = "type"
+        const val KEY_APPROACH_IN_WORKOUT = "approachInWorkout"
         const val SAME_START_M = 30.0
         const val BACK_FROM_M = 50.0
         const val STOP_LETTERS = "BCDEFGHIJKLMNOPQRSTUVWXYZ"

@@ -51,6 +51,7 @@ import app.organicmaps.wear.maps.Catalog
 import app.organicmaps.wear.maps.MapDownloads
 import app.organicmaps.wear.route.Elevation
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.RouteData
 import app.organicmaps.wear.route.RouteType
 import java.util.Date
 import kotlin.math.max
@@ -79,8 +80,8 @@ internal fun RouteOverviewScreen(state: AppState, onAppend: () -> Unit, onClose:
         approach(navigator)
         missingAlong(state, missingTitle)
         if (navigator.canStart) startButton(navigator)
-        // Along a trail or a track there is nothing to move or remove.
-        if (!navigator.isFollowingTrack) points(navigator) { choosing = it }
+        // Along a trail or a track there is nothing to move or remove; the empty finish is chosen on the map.
+        points(navigator, onChooseFinish = onClose) { if (!navigator.isFollowingTrack) choosing = it }
         if (navigator.canAppendDestination) appendRow(navigator, onAppend)
         navigator.route?.elevation?.let { elevation -> plain { ElevationChart(elevation, navigator.type) } }
         navigator.route?.composition?.let { composition -> plain { CompositionView(composition) } }
@@ -250,6 +251,20 @@ internal fun daylightText(context: Context, daylight: Navigator.Daylight): Strin
 private fun ListRows.approach(navigator: Navigator) {
     val route = navigator.route ?: return
     if (route.approach.distanceMeters <= 0) return
+    approachRow(route)
+    // Before the start: whether the workout takes it in.
+    if (navigator.phase == Navigator.Phase.PREVIEW) {
+        toggle(
+            R.string.watch_approach_in_workout,
+            navigator.includesApproachInWorkout,
+            R.string.watch_approach_in_workout_hint,
+        ) {
+            navigator.includeApproachInWorkout(it)
+        }
+    }
+}
+
+private fun ListRows.approachRow(route: RouteData) {
     plain {
         val context = LocalContext.current
         val minutes = (route.approach.timeSeconds / SECONDS_PER_MINUTE).roundToInt()
@@ -305,14 +320,25 @@ internal fun ListRows.missingMapRows(state: AppState, ids: List<String>) {
 }
 
 // The start, the stops lettered, the finish; a tap offers to move or remove one.
-private fun ListRows.points(navigator: Navigator, onChoose: (Pair<Navigator.Point, Navigator.PointKind>) -> Unit) {
+private fun ListRows.points(
+    navigator: Navigator,
+    onChooseFinish: () -> Unit,
+    onChoose: (Pair<Navigator.Point, Navigator.PointKind>) -> Unit,
+) {
     val start = navigator.startPoint
     row { modifier, transformation ->
         FilledTonalButton(
             onClick = { start?.let { onChoose(it to Navigator.PointKind.START) } },
             modifier = modifier,
             transformation = transformation,
-            icon = { Letter("A", START_BLUE) },
+            // The user's position, or the A of a chosen start, as on watchOS.
+            icon = {
+                if (start == null) {
+                    Icon(painterResource(R.drawable.ic_my_location), contentDescription = null, tint = START_BLUE)
+                } else {
+                    Letter("A", START_BLUE)
+                }
+            },
             label = { Marquee(start?.name?.takeIf { it.isNotEmpty() } ?: stringResource(R.string.p2p_your_location)) },
         )
     }
@@ -330,7 +356,7 @@ private fun ListRows.points(navigator: Navigator, onChoose: (Pair<Navigator.Poin
     val finish = navigator.destination
     row { modifier, transformation ->
         FilledTonalButton(
-            onClick = { finish?.let { onChoose(it to Navigator.PointKind.FINISH) } },
+            onClick = { if (finish == null) onChooseFinish() else onChoose(finish to Navigator.PointKind.FINISH) },
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_route_finish), contentDescription = null) },

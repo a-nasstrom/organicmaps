@@ -407,6 +407,14 @@ internal class MapModel(
         startAnimating()
     }
 
+    /** As [slideTo], the point a share of the screen's height above the middle: over a card at the bottom. */
+    fun slideAbove(lat: Double, lon: Double, share: Float) {
+        val tileSize = renderer.tileSizePx
+        if (tileSize == 0 || heightPx == 0) return slideTo(lat, lon)
+        val center = MapCamera(lat, lon, zoom).fromScreen(0f, heightPx * share, 0, 0, tileSize)
+        slideTo(center[0], center[1])
+    }
+
     fun camera(): MapCamera {
         val view = navigationView()
         return MapCamera(lat, lon, zoom, view.first, view.second)
