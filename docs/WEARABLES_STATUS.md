@@ -101,10 +101,11 @@ Steps W1–W7 of [WEARABLES_WEAROS.md](WEARABLES_WEAROS.md), on the same core th
 | W4.3 | done | Workouts with their ways saved to Health Connect on the phone, when turned on |
 | W4.4 | done | The main action by the double pinch (Wear OS 7) or an extra button, which also records and marks places |
 | W5.1 | done | The phone's bookmark lists on the watch, its share sheet for the position and places, a recording saved as a track |
-| W5.2–W7 | left | the phone's route and maps; glanceables; release |
+| W5.2 | done | The phone's route and its guidance on the watch's map, followed on the watch; maps sent from the phone; standalone |
+| W6–W7 | left | glanceables (not on the Apple Watch either); release |
 
 Left open there: a really outdated map replaced on update (the servers keep only the current data);
-the phone's route on the watch and maps sent from the phone come with W5.2. To check
+the phone's guidance reaches a watch only while its app is in front, as on watchOS. To check
 on a real watch: the taps before turns, the pause of the GPS on a rest and the battery with the wrist down, the
 heart rate, the steps and the auto-pause. The screens are drawn smaller on watches narrower than 227 dp, as watchOS draws its 40 mm
 watch, and row titles run along one line, as the watchOS app's `MarqueeText`.

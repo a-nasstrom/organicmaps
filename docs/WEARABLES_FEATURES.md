@@ -28,7 +28,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Ahead](#ahead), [Personal time on the route](#personal-time-on-the-route), [Voice instructions](#voice-instructions),
 [Finish after sunset](#finish-after-sunset), [Route chevrons](#route-chevrons),
 [Auto-pause, laps, short workouts](#auto-pause-laps-short-workouts), [Round trip variants](#round-trip-variants),
-[Map marks](#map-marks), [Bookmark lists](#bookmark-lists),
+[Map marks](#map-marks), [Bookmark lists](#bookmark-lists), [The phone's route](#the-phones-route),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
 ## Turn notices
@@ -1089,6 +1089,39 @@ the hint and Retry after 15 s. Share My Location: the phone's share sheet with "
 the link.
 
 History: W5.1.
+
+## The phone's route
+
+What the user sees: while the phone has a route, planned or followed, the watch's menu has "Route from phone": its
+route on the watch's map, the cross that hides it on the watch only, and the green way of travel that follows it
+with the watch's own guidance. While the phone navigates, its next turn comes as the watch's own does (the sign far,
+the panel close) and what is left at the bottom. Opened while the phone navigates, the app shows it at once. Maps
+> From phone lists the maps downloaded on the phone with their sizes: a tap brings one, marked on its way, then on
+the watch.
+
+Rules: the route is the phone's only when taken from the menu (AppModel.isShowingPhoneRoute): the watch and the
+phone plan apart; it goes when the phone drops it; a route of the watch's own is drawn instead, the phone's back
+when it ends. The line is simplified to 1 m (MWMWatchDataSource). The phone's ruler is followed on foot. A turn is
+close as the watch's own (60 m on foot, 150 m by bicycle, 400 m by car). The phone's guidance is old after 5 s
+without news. A map from the phone replaces the watch's; its world maps and terrain come from the servers.
+
+Core: none of its own: the phone's routing (`RoutingManager`), the watch's `wearable::UserLayer` route line.
+
+watchOS: `PhoneLink.swift` (routeState, details, listMaps, sendMaps), `OrganicMapsWatchApp.swift`
+(`showPhoneRoute`, `followPhoneRoute`), `PhoneRouteButtons`, `PhoneMapsScreen`; the iPhone's `WatchService.swift`.
+
+Wear OS: `PhoneRoute.kt`, `ui/PhoneRouteBars.kt`, `maps/PhoneMaps.kt`, `PhoneMapsScreen`; the protocol's
+`WearRoute`, the details' `turn` and meters, `WearMaps` with `WearMapsCodec`. On the phone the SDK's
+`RoutingController.RouteListener`, the app's `WatchRoute` and `WatchMapsSource`, `WatchMaps` in `sdk/wear/gms`.
+
+Tests: `PhoneRouteTest.kt`, `PhoneListsCodecTest.kt`, `WatchRouteTest.kt`, `WearNavigationDataMapCodecTest.kt`,
+`WearNavigationDetailsDataMapCodecTest.kt`, `WearBridgeTest.kt`.
+
+Regression checks: plan a route on the paired phone: Menu > Route from phone shows it, hidden by the cross. Start
+the navigation on the phone and move it: the turn's sign and what is left come on the watch. The green button
+follows it on the watch. Remove a map on the watch, then Maps > From phone: it comes and is checked.
+
+History: W5.2.
 
 ## Workout route
 

@@ -25,8 +25,8 @@ December 2026.
 
 ## What exists on Android today
 
-- `android/wear`: a non-standalone watch app (`com.google.android.wearable.standalone=false`) that
-  shows the phone's navigation as text: the distance to the next turn, the street, the distance and
+- (Before this plan, replaced by W1–W5.) `android/wear`: a non-standalone watch app that
+  showed the phone's navigation as text: the distance to the next turn, the street, the distance and
   time left. It does not open when navigation starts on the phone, has no turn arrow, no map and no
   haptics.
 - `android/sdk/wear` (`core`, `gms`) and `android/libs/wear-protocol(-gms)`: the phone publishes its
@@ -377,8 +377,14 @@ How every step goes:
   place opens the phone's share sheet (Wear OS has none) with the phone's link (`ge0`). The phone's list menu has
   "Send to watch" in the variants with the link (`WearBridge.canSendToWatch`). The watch sends nothing of its own
   to the phone, as the watchOS app does not either.
-- W5.2 The phone's route and navigation on the watch (`wear-protocol`, the existing navigation screen merged into
-  the map's), maps sent from the phone (`PhoneMapsScreen`), the standalone flag on.
+- W5.2 done: the phone's route and navigation on the watch's map and maps sent from the phone, as
+  [the phone's route](WEARABLES_FEATURES.md#the-phones-route) tells. The phone's state item carries its route
+  (simplified to 1 m, from `nativeGetRouteJunctionPoints`), told by a process-wide `RoutingController.RouteListener`
+  of the SDK; its details the next turn in the core's order and meters, so the watch shows them with its own sign
+  and panel. `PhoneRoute` listens while the app is in front (the old `MainActivity` and its text are gone);
+  `PhoneMapsScreen` lists the phone's maps (`WearMaps` requests), the phone sends each file over a `ChannelClient`
+  channel, the watch registers it as one downloaded, its world maps and terrain from the servers. The app is
+  standalone now (`com.google.android.wearable.standalone=true`).
 
 **W6. Glanceables**: a Tile (a Widget on Wear OS 7) with the next turn and what is left, complications.
 
@@ -420,9 +426,9 @@ regression checks on the three emulator sizes.
 
 ## The map on the watch
 
-`MapActivity` is the app's start screen: the watch's maps drawn by the watch's core, as on watchOS. When
-the phone navigates as the app opens, the phone's navigation screen (`MainActivity`) comes first, as
-before.
+`MapActivity` is the app's only screen: the watch's maps drawn by the watch's core, as on watchOS. When
+the phone navigates as the app opens, the phone's route is shown on the map, as its separate navigation
+screen came first before W5.2.
 
 - **Native.** `android/wear/src/main/cpp`: `WearMap` keeps what `MWMWatchMap` keeps on watchOS (the
   framework, the labels of the last frame and their move with the map for 150 ms before they are placed
