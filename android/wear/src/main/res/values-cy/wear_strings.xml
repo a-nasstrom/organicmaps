@@ -265,10 +265,6 @@
     <string name="ft">tr</string>
 
     <!-- SECTION: gps strings -->
-    <!-- Displayed in the Wear OS app when no navigation is active on the phone. -->
-    <string name="wear_no_navigation_message">Agorwch Organic Maps ar eich ffôn i ddechrau llywio.</string>
-    <!-- Displayed in the Wear OS app when navigation is active on the phone. -->
-    <string name="wear_navigation_active_message">Mae llywio yn rhedeg ar eich ffôn.</string>
     <!-- Apple Watch app: a menu item and a screen title for the maps stored on the watch. -->
     <string name="watch_maps">Mapiau</string>
     <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
@@ -277,6 +273,8 @@
     <string name="watch_import_hint_android">Agorwch ffeil GPX neu KML yn Organic Maps ar y ffôn, yna dewiswch ei rhestr yma.</string>
     <!-- Wear OS app: shown when the phone does not answer the watch. -->
     <string name="watch_phone_not_reachable">Agorwch Organic Maps ar eich ffôn a’i gadw gerllaw.</string>
+    <!-- Wear OS app: the route planned or followed on the phone, shown on the watch's map from the menu; also the name of that route when the watch follows it. -->
+    <string name="watch_route_from_phone">Llwybr o’r ffôn</string>
     <!-- Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. -->
     <string name="watch_trails_nearby">Llwybrau gerllaw</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->

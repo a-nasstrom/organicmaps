@@ -273,6 +273,8 @@
     <string name="watch_import_hint_android">Otvorite GPX ili KML datoteku u Organic Maps na telefonu, a zatim ovdje odaberite njezin popis.</string>
     <!-- Wear OS app: shown when the phone does not answer the watch. -->
     <string name="watch_phone_not_reachable">Otvorite Organic Maps na telefonu i držite ga u blizini.</string>
+    <!-- Wear OS app: the route planned or followed on the phone, shown on the watch's map from the menu; also the name of that route when the watch follows it. -->
+    <string name="watch_route_from_phone">Ruta s telefona</string>
     <!-- Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. -->
     <string name="watch_trails_nearby">Staze u blizini</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->

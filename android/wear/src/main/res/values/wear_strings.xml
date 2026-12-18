@@ -265,10 +265,6 @@
     <string name="ft">ft</string>
 
     <!-- SECTION: gps strings -->
-    <!-- Displayed in the Wear OS app when no navigation is active on the phone. -->
-    <string name="wear_no_navigation_message">Open Organic Maps on your phone to start navigation.</string>
-    <!-- Displayed in the Wear OS app when navigation is active on the phone. -->
-    <string name="wear_navigation_active_message">Navigation is running on your phone.</string>
     <!-- Apple Watch app: a menu item and a screen title for the maps stored on the watch. -->
     <string name="watch_maps">Maps</string>
     <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
@@ -277,6 +273,8 @@
     <string name="watch_import_hint_android">Open a GPX or KML file in Organic Maps on the phone, then pick its list here.</string>
     <!-- Wear OS app: shown when the phone does not answer the watch. -->
     <string name="watch_phone_not_reachable">Open Organic Maps on your phone and keep it nearby.</string>
+    <!-- Wear OS app: the route planned or followed on the phone, shown on the watch's map from the menu; also the name of that route when the watch follows it. -->
+    <string name="watch_route_from_phone">Route from phone</string>
     <!-- Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. -->
     <string name="watch_trails_nearby">Trails nearby</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->

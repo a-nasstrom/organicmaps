@@ -273,6 +273,8 @@
     <string name="watch_import_hint_android">फोनवरील Organic Maps मध्ये GPX किंवा KML फाइल उघडा, नंतर तिची यादी येथे निवडा.</string>
     <!-- Wear OS app: shown when the phone does not answer the watch. -->
     <string name="watch_phone_not_reachable">तुमच्या फोनवर Organic Maps उघडा आणि तो जवळ ठेवा.</string>
+    <!-- Wear OS app: the route planned or followed on the phone, shown on the watch's map from the menu; also the name of that route when the watch follows it. -->
+    <string name="watch_route_from_phone">फोनवरील मार्ग</string>
     <!-- Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. -->
     <string name="watch_trails_nearby">जवळच्या पायवाटा</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->

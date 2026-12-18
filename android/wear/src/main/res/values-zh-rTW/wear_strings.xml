@@ -273,6 +273,8 @@
     <string name="watch_import_hint_android">在手機上的 Organic Maps 中開啟 GPX 或 KML 檔案，然後在此處選擇其清單。</string>
     <!-- Wear OS app: shown when the phone does not answer the watch. -->
     <string name="watch_phone_not_reachable">請在手機上開啟 Organic Maps 並將其放在附近。</string>
+    <!-- Wear OS app: the route planned or followed on the phone, shown on the watch's map from the menu; also the name of that route when the watch follows it. -->
+    <string name="watch_route_from_phone">來自手機的路線</string>
     <!-- Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. -->
     <string name="watch_trails_nearby">附近步道</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->

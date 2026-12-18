@@ -273,6 +273,8 @@
     <string name="watch_import_hint_android">יש לפתוח קובץ GPX או KML ב-Organic Maps בטלפון, ואז לבחור כאן את הרשימה שלו.</string>
     <!-- Wear OS app: shown when the phone does not answer the watch. -->
     <string name="watch_phone_not_reachable">יש לפתוח את Organic Maps בטלפון ולהשאיר אותו בקרבת מקום.</string>
+    <!-- Wear OS app: the route planned or followed on the phone, shown on the watch's map from the menu; also the name of that route when the watch follows it. -->
+    <string name="watch_route_from_phone">מסלול מהטלפון</string>
     <!-- Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. -->
     <string name="watch_trails_nearby">שבילים בסביבה</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
