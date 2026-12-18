@@ -267,6 +267,8 @@
     <!-- SECTION: gps strings -->
     <!-- Apple Watch app: a menu item and a screen title for the maps stored on the watch. -->
     <string name="watch_maps">Haritalar</string>
+    <!-- Wear OS app: in Maps, leads to the maps downloaded on the phone, to send them to the watch. -->
+    <string name="watch_from_phone">Telefondan</string>
     <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
     <string name="watch_on_watch">Saatte</string>
     <!-- Wear OS app: under the phone's bookmark lists, how to get the tracks of GPX and KML files to the watch. -->
