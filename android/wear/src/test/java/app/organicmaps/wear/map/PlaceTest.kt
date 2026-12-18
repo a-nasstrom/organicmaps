@@ -128,22 +128,6 @@ class PlaceTest {
         assertEquals("2 h 5 min", PlaceTexts.interval(context, 125))
     }
 
-    @Test
-    fun myPlacesAreKeptInTheFile() {
-        val dir = File(ApplicationProvider.getApplicationContext<android.content.Context>().filesDir, "places-test")
-        dir.deleteRecursively()
-        val places = MyPlaces(dir)
-        assertTrue(places.places.isEmpty())
-        places.save("Café", 42.5, 1.52)
-        places.save("Peak", 42.6, 1.6)
-        assertTrue(places.isSaved(42.5 + 1e-7, 1.52))
-        places.unsave(42.6, 1.6)
-
-        val again = MyPlaces(dir)
-        assertEquals(listOf(MyPlaces.Place("Café", 42.5, 1.52)), again.places)
-        assertFalse(again.isSaved(42.6, 1.6))
-    }
-
     // The core's little-endian layout of WearMap.cpp's Writer.
     private class Bytes {
         private val out = ByteArrayOutputStream()

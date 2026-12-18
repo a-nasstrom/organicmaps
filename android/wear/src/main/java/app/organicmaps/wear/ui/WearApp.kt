@@ -90,6 +90,7 @@ private fun Screens(state: AppState) {
             trailScreens(state, navController)
             routeScreens(state, navController)
             workoutScreens(state, navController)
+            bookmarkScreens(state, navController)
             settingsScreens(state, navController)
         }
         RouteAlerts(state, navController)
@@ -140,16 +141,25 @@ private fun NavGraphBuilder.mapScreens(state: AppState, navController: NavHostCo
         state.selection?.let { PlaceScreen(state, it) { navController.popBackStack(Screen.MAP, inclusive = false) } }
     }
     composable(Screen.MENU) {
+        val myPosition = stringResource(R.string.core_my_position)
+        val iAmHere = stringResource(R.string.share_my_position)
         val go = { screen: String -> { navController.navigate(screen) } }
         MenuScreen(
             listOfNotNull(
                 MenuItem(R.drawable.ic_layers, R.string.layers_title, go(Screen.LAYERS)),
                 MenuItem(R.drawable.ic_search, R.string.search, go(Screen.SEARCH)),
                 MenuItem(R.drawable.ic_hiking, R.string.watch_routes, go(Screen.TRAILS)),
+                MenuItem(R.drawable.ic_bookmarks, R.string.bookmarks_and_tracks, go(Screen.BOOKMARKS)),
                 // One at a time.
                 MenuItem(R.drawable.ic_record, R.string.start_track_recording, go(Screen.START_WORKOUT))
                     .takeUnless { state.navigator.workout.isRunning },
                 MenuItem(R.drawable.ic_history, R.string.watch_workouts, go(Screen.WORKOUTS)),
+                // As the phone's, through its share sheet.
+                state.model.myPosition()?.let { (lat, lon) ->
+                    MenuItem(R.drawable.ic_share, R.string.share_my_location) {
+                        state.share(lat, lon, myPosition, iAmHere)
+                    }
+                },
                 MenuItem(R.drawable.ic_settings, R.string.settings, go(Screen.SETTINGS)),
             ),
         )
@@ -242,6 +252,34 @@ private fun NavGraphBuilder.routeScreens(state: AppState, navController: NavHost
     }
 }
 
+// The lists, a list, a bookmark and a track.
+private fun NavGraphBuilder.bookmarkScreens(state: AppState, navController: NavHostController) {
+    val toMap: () -> Unit = { navController.popBackStack(Screen.MAP, inclusive = false) }
+    val links =
+        BookmarkLinks(
+            collection = { navController.navigate(Screen.collection(it)) },
+            bookmark = { id, index -> navController.navigate(Screen.bookmark(id, index)) },
+            track = { id, index -> navController.navigate(Screen.track(id, index)) },
+            phone = { navController.navigate(Screen.PHONE_BOOKMARKS) },
+            map = toMap,
+        )
+    val list = listOf(navArgument(Screen.ID) { type = NavType.LongType })
+    val item = list + navArgument(Screen.INDEX) { type = NavType.IntType }
+    composable(Screen.BOOKMARKS) { BookmarksScreen(state, links) }
+    composable(Screen.COLLECTION, arguments = list) { entry ->
+        CollectionScreen(state, entry.arguments?.getLong(Screen.ID) ?: 0, links)
+    }
+    composable(Screen.BOOKMARK, arguments = item) { entry ->
+        val arguments = entry.arguments
+        BookmarkScreen(state, arguments?.getLong(Screen.ID) ?: 0, arguments?.getInt(Screen.INDEX) ?: 0, toMap)
+    }
+    composable(Screen.TRACK, arguments = item) { entry ->
+        val arguments = entry.arguments
+        TrackScreen(state, arguments?.getLong(Screen.ID) ?: 0, arguments?.getInt(Screen.INDEX) ?: 0, toMap)
+    }
+    composable(Screen.PHONE_BOOKMARKS) { PhoneBookmarksScreen(state) }
+}
+
 // The last workouts and one of them, also as it ends.
 private fun NavGraphBuilder.workoutScreens(state: AppState, navController: NavHostController) {
     composable(Screen.WORKOUTS) {
@@ -306,17 +344,22 @@ private fun NavGraphBuilder.settingsScreens(state: AppState, navController: NavH
     composable(Screen.SETTINGS) {
         SettingsScreen(
             state,
-            SettingsLinks(
-                maps = { navController.navigate(Screen.MAPS) },
-                routeOptions = { navController.navigate(Screen.ROUTE_OPTIONS) },
-                gpsMode = { navController.navigate(Screen.GPS_MODE) },
-                maxHeartRate = { navController.navigate(Screen.MAX_HEART_RATE) },
-                appearance = { navController.navigate(Screen.APPEARANCE) },
-                units = { navController.navigate(Screen.UNITS) },
-            ),
+            SettingsLinks(maps = { navController.navigate(Screen.MAPS) }) { choice ->
+                navController.navigate(
+                    when (choice) {
+                        SettingChoice.ROUTE_OPTIONS -> Screen.ROUTE_OPTIONS
+                        SettingChoice.GPS_MODE -> Screen.GPS_MODE
+                        SettingChoice.MAX_HEART_RATE -> Screen.MAX_HEART_RATE
+                        SettingChoice.NAMES -> Screen.NAMES
+                        SettingChoice.APPEARANCE -> Screen.APPEARANCE
+                        SettingChoice.UNITS -> Screen.UNITS
+                    },
+                )
+            },
         )
     }
     composable(Screen.GPS_MODE) { GpsModeScreen(state) { navController.popBackStack() } }
+    composable(Screen.NAMES) { NamePlacementScreen(state) { navController.popBackStack() } }
     composable(Screen.MAX_HEART_RATE) { MaxHeartRateScreen(state) { navController.popBackStack() } }
     composable(Screen.APPEARANCE) { AppearanceScreen(state) { navController.popBackStack() } }
     composable(Screen.UNITS) { UnitsScreen(state) { navController.popBackStack() } }
@@ -367,6 +410,8 @@ private object Screen {
     const val AHEAD = "ahead"
     const val START_WORKOUT = "start_workout"
     const val WORKOUTS = "workouts"
+    const val BOOKMARKS = "bookmarks"
+    const val PHONE_BOOKMARKS = "phone_bookmarks"
     const val TRAILS = "trails"
     const val TRAIL = "trail"
     const val LOOP = "loop"
@@ -377,6 +422,10 @@ private object Screen {
     const val CATEGORY = "category"
     const val SEARCH_RESULTS = "search/{$QUERY}/{$CATEGORY}"
     const val ID = "id"
+    const val INDEX = "index"
+    const val COLLECTION = "collection/{$ID}"
+    const val BOOKMARK = "bookmark/{$ID}/{$INDEX}"
+    const val TRACK = "track/{$ID}/{$INDEX}"
     const val ROOT = "-"
     const val DOWNLOAD = "download/{$ID}"
     const val FIELD = "field/{$ID}"
@@ -387,12 +436,19 @@ private object Screen {
     const val APPEARANCE = "appearance"
     const val GPS_MODE = "gps_mode"
     const val MAX_HEART_RATE = "max_heart_rate"
+    const val NAMES = "names"
     const val UNITS = "units"
 
     /** What is found for a query; a category's is its name with a space. */
     fun searchResults(query: String, isCategory: Boolean) = "search/${Uri.encode(query)}/$isCategory"
 
     fun summary(id: Long) = "summary/$id"
+
+    fun collection(id: Long) = "collection/$id"
+
+    fun bookmark(id: Long, index: Int) = "bookmark/$id/$index"
+
+    fun track(id: Long, index: Int) = "track/$id/$index"
 
     /** What a field of the workout, a Metric's ordinal, shows instead. */
     fun field(metric: Int) = "field/$metric"

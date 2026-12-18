@@ -2296,7 +2296,7 @@ zh-Hant = 書籤列表名稱
 
 [bookmarks]
 comment = Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied.
-tags = android-app,android-libs-car,apple-maps,qt,apple-watch
+tags = android-app,android-libs-car,android-wear,apple-maps,apple-watch,qt
 en = Bookmarks
 af = Boekmerke
 ar = الإشارات المرجعية
@@ -2355,7 +2355,7 @@ zh-Hant = 書籤
 
 [bookmarks_and_tracks]
 comment = "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions.
-tags = android-app,apple-infoplist,apple-maps,qt,apple-watch
+tags = android-app,android-wear,apple-infoplist,apple-maps,apple-watch,qt
 en = Bookmarks and Tracks
 af = Boekmerke en paaie
 ar = الإشارات المرجعية والمسارات
@@ -5395,7 +5395,7 @@ zh-Hant = 地圖下載進行中。
 
 [share]
 comment = Share button text which opens menu with more buttons, like Message, EMail, Facebook etc.
-tags = android-app,qt,apple-watch
+tags = android-app,android-wear,apple-watch,qt
 en = Share
 af = Deel
 ar = مشاركة
@@ -5452,7 +5452,7 @@ zh-Hant = 分享
 
 [share_my_position]
 comment = Text shown before a shared "my position" link, and the email subject when sharing the current location.
-tags = android-sdk,apple-maps,qt,apple-watch
+tags = android-sdk,android-wear,apple-maps,apple-watch,qt
 en = I am here on Organic Maps
 af = Ek is hier op Organic Maps
 ar = أنا هنا على Organic Maps
@@ -5511,7 +5511,7 @@ zh-Hant = 我在 Organic Maps 上的位置
 
 [share_place_subject]
 comment = Email subject when sharing a place. %1$@ is the place name or address.
-tags = android-app,apple-maps,qt,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch,qt
 en = %1$@ on Organic Maps
 af = %1$@ op Organic Maps
 ar = %1$@ على Organic Maps
@@ -5570,7 +5570,7 @@ zh-Hant = %1$@ - Organic Maps
 
 [share_place_subject_default]
 comment = Email subject when sharing a place that has no name or address.
-tags = android-app,apple-maps,qt,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch,qt
 en = A place on Organic Maps
 af = 'n Plek op Organic Maps
 ar = مكان على Organic Maps
@@ -6096,7 +6096,7 @@ zh-Hant = 您確定要登出您的 OpenStreetMap 帳戶嗎？
 
 [tracks_title]
 comment = Title for tracks category in bookmarks manager
-tags = android-app,apple-maps,qt,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch,qt
 en = Tracks
 af = Paaie
 ar = المسارات
@@ -6331,7 +6331,7 @@ zh-Hans = 长度
 zh-Hant = 長度
 
 [share_my_location]
-tags = android-app,apple-maps,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch
 en = Share My Location
 af = Deel my ligging
 ar = مشاركة موقعي
@@ -9806,7 +9806,7 @@ zh-Hant = 下載地圖
 
 [downloader_retry]
 comment = Item status in downloader.
-tags = android-app,android-libs-car,apple-maps,qt,apple-watch
+tags = android-app,android-libs-car,android-wear,apple-maps,apple-watch,qt
 en = Retry
 af = Probeer weer
 ar = المحاولة مجدداً
@@ -14114,7 +14114,7 @@ zh-Hant = 選擇地圖
 
 [show]
 comment = «Show» context menu
-tags = android-app,apple-maps,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch
 en = Show
 af = Toon
 ar = عرض
@@ -14171,7 +14171,7 @@ zh-Hant = 顯示
 
 [hide]
 comment = «Hide» context menu
-tags = android-app,apple-maps,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch
 en = Hide
 af = Versteek
 ar = إخفاء
@@ -24058,7 +24058,7 @@ zh-Hans = 请输入正确的名称
 zh-Hant = 請輸入正確的名稱
 
 [bookmark_lists]
-tags = android-app,apple-maps,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch
 en = Lists
 af = Lyste
 ar = قوائم
@@ -24115,7 +24115,7 @@ zh-Hant = 列表
 
 [bookmark_lists_hide_all]
 comment = Do not display all bookmark lists on the map
-tags = android-app,apple-maps,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch
 en = Hide all
 af = Versteek alles
 ar = إخفاء الكل
@@ -24170,7 +24170,7 @@ zh-Hans = 全部隐藏
 zh-Hant = 全部隱藏
 
 [bookmark_lists_show_all]
-tags = android-app,apple-maps,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch
 en = Show all
 af = Toon alles
 ar = إظهار الكل
@@ -24435,7 +24435,7 @@ zh-Hant = 創建新的列表
 
 [bookmarks_import]
 comment = Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files
-tags = android-app,apple-maps,qt,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch,qt
 en = Import Bookmarks and Tracks
 af = Voer leidrade en snitte in
 ar = استيراد الإشارات المرجعية والمسارات
@@ -26623,7 +26623,7 @@ zh-Hans = 导出为 GeoJSON
 zh-Hant = 導出為 GeoJSON
 
 [delete_list]
-tags = android-app,apple-maps,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch
 en = Delete list
 af = Skrap lys
 ar = حذف القائمة
@@ -27314,7 +27314,7 @@ zh-Hant = 最大程度省電
 
 [bookmarks_text_placement_title]
 comment = Settings/Bookmark Text Placement
-tags = android-app,apple-maps,qt,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch,qt
 en = Bookmark names on the map
 af = Boekmerkname op die kaart
 ar = أسماء الإشارات المرجعية على الخريطة
@@ -27426,7 +27426,7 @@ zh-Hans = 如果书签太多，在地图上显示其名称可能会降低应用�
 zh-Hant = 如果有太多書籤，將這些名稱顯示在地圖上將拖慢 app 的速度。
 
 [show_to_the_right]
-tags = android-app,apple-maps,qt,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch,qt
 en = Show to the right
 af = Wys aan die regterkant
 ar = عرض إلى اليمين
@@ -27481,7 +27481,7 @@ zh-Hans = 右侧显示
 zh-Hant = 顯示在右側
 
 [show_at_the_bottom]
-tags = android-app,apple-maps,qt,apple-watch
+tags = android-app,android-wear,apple-maps,apple-watch,qt
 en = Show at the bottom
 af = Wys onderaan
 ar = اعرض في الأسفل
@@ -43322,7 +43322,7 @@ zh-Hant = GB
 
 [core_my_position]
 comment = A text for current gps location point/arrow selected on the map
-tags = android-sdk,apple-maps,qt,apple-watch
+tags = android-sdk,android-wear,apple-maps,apple-watch,qt
 en = My Position
 af = My posisie
 ar = موقعي
@@ -43382,7 +43382,7 @@ zh-Hant = 我的位置
 
 [core_my_places]
 comment = Default bookmark list name
-tags = android-sdk,android-wear,apple-maps,qt,apple-watch
+tags = android-sdk,android-wear,apple-maps,apple-watch,qt
 en = My Places
 af = My plekke
 ar = أماكني
@@ -46141,6 +46141,262 @@ uk = Відкрийте Organic Maps на iPhone і тримайте його п
 vi = Mở Organic Maps trên iPhone và để iPhone ở gần.
 zh-Hans = 请在 iPhone 上打开 Organic Maps 并将其放在附近。
 zh-Hant = 請在 iPhone 上開啟 Organic Maps 並將其放在附近。
+
+[watch_send_list_android]
+comment = A menu item of a bookmarks list in the Android app: sends its bookmarks and tracks to the Wear OS watch app.
+tags = android-app
+en = Send to watch
+af = Stuur na horlosie
+ar = إرسال إلى الساعة
+ast = Unviar al reló
+az = Saata göndər
+be = Адправіць на гадзіннік
+bg = Изпрати към часовника
+bn = ঘড়িতে পাঠান
+ca = Envia al rellotge
+cs = Odeslat do hodinek
+cy = Anfon i’r oriawr
+da = Send til uret
+de = An die Uhr senden
+el = Αποστολή στο ρολόι
+es = Enviar al reloj
+es-MX = Enviar al reloj
+et = Saada kella
+eu = Bidali erlojura
+fa = ارسال به ساعت
+fi = Lähetä kelloon
+fr = Envoyer sur la montre
+gl = Enviar ao reloxo
+he = שליחה לשעון
+hi = वॉच पर भेजें
+hr = Pošalji na sat
+hu = Küldés az órára
+hy = Ուղարկել ժամացույցին
+id = Kirim ke jam tangan
+is = Senda í úrið
+it = Invia all'orologio
+ja = スマートウォッチに送信
+ko = 워치로 보내기
+lo = ສົ່ງໄປໂມງ
+lt = Siųsti į laikrodį
+lv = Sūtīt uz pulksteni
+ml = വാച്ചിലേക്ക് അയയ്ക്കുക
+mr = घड्याळावर पाठवा
+mt = Ibgħat lill-arloġġ
+nb = Send til klokken
+nl = Stuur naar horloge
+oc = Mandar a la mòstra
+pa = ਘੜੀ ਉੱਤੇ ਭੇਜੋ
+pl = Wyślij na zegarek
+pt = Enviar para o relógio
+pt-BR = Enviar para o relógio
+ro = Trimite pe ceas
+ru = Отправить на часы
+sk = Odoslať do hodiniek
+sl = Pošlji na uro
+sq = Dërgo në orë
+sr = Пошаљи на сат
+sv = Skicka till klockan
+sw = Tuma kwa saa
+te = వాచ్‌కు పంపు
+th = ส่งไปยังนาฬิกา
+tr = Saate gönder
+uk = Надіслати на годинник
+vi = Gửi tới đồng hồ
+zh-Hans = 发送到手表
+zh-Hant = 傳送到手錶
+
+[watch_list_sent_android]
+comment = Shown in the Android app after a bookmarks list is sent to the watch: it appears in the watch app now or when it opens next.
+tags = android-app
+en = Sent to watch
+af = Na horlosie gestuur
+ar = تم الإرسال إلى الساعة
+ast = Unvióse al reló
+az = Saata göndərildi
+be = Адпраўлена на гадзіннік
+bg = Изпратено към часовника
+bn = ঘড়িতে পাঠানো হয়েছে
+ca = S’ha enviat al rellotge
+cs = Odesláno do hodinek
+cy = Wedi’i anfon i’r oriawr
+da = Sendt til uret
+de = An die Uhr gesendet
+el = Στάλθηκε στο ρολόι
+es = Enviado al reloj
+es-MX = Enviado al reloj
+et = Saadetud kella
+eu = Erlojura bidalita
+fa = به ساعت ارسال شد
+fi = Lähetetty kelloon
+fr = Envoyé sur la montre
+gl = Enviado ao reloxo
+he = נשלח לשעון
+hi = वॉच पर भेजा गया
+hr = Poslano na sat
+hu = Elküldve az órára
+hy = Ուղարկվեց ժամացույցին
+id = Terkirim ke jam tangan
+is = Sent í úrið
+it = Inviato all'orologio
+ja = スマートウォッチに送信しました
+ko = 워치로 보냈습니다
+lo = ສົ່ງໄປໂມງແລ້ວ
+lt = Išsiųsta į laikrodį
+lv = Nosūtīts uz pulksteni
+ml = വാച്ചിലേക്ക് അയച്ചു
+mr = घड्याळावर पाठवले
+mt = Intbagħat lill-arloġġ
+nb = Sendt til klokken
+nl = Naar horloge gestuurd
+oc = Mandat a la mòstra
+pa = ਘੜੀ ਉੱਤੇ ਭੇਜਿਆ ਗਿਆ
+pl = Wysłano na zegarek
+pt = Enviado para o relógio
+pt-BR = Enviado para o relógio
+ro = Trimis pe ceas
+ru = Отправлено на часы
+sk = Odoslané do hodiniek
+sl = Poslano na uro
+sq = U dërgua në orë
+sr = Послато на сат
+sv = Skickad till klockan
+sw = Imetumwa kwa saa
+te = వాచ్‌కు పంపబడింది
+th = ส่งไปยังนาฬิกาแล้ว
+tr = Saate gönderildi
+uk = Надіслано на годинник
+vi = Đã gửi tới đồng hồ
+zh-Hans = 已发送到手表
+zh-Hant = 已傳送到手錶
+
+[watch_import_hint_android]
+comment = Wear OS app: under the phone's bookmark lists, how to get the tracks of GPX and KML files to the watch.
+tags = android-wear
+en = Open a GPX or KML file in Organic Maps on the phone, then pick its list here.
+af = Open ’n GPX- of KML-lêer in Organic Maps op die foon en kies dan sy lys hier.
+ar = افتح ملف GPX أو KML في Organic Maps على الهاتف، ثم اختر قائمته هنا.
+ast = Abri un ficheru GPX o KML n’Organic Maps nel teléfonu y depués escueyi la so llista equí.
+az = Telefonda Organic Maps-də GPX və ya KML faylını açın, sonra onun siyahısını burada seçin.
+be = Адкрыйце файл GPX або KML у Organic Maps на тэлефоне, потым выберыце яго спіс тут.
+bg = Отворете GPX или KML файл в Organic Maps на телефона, след което изберете списъка му тук.
+bn = ফোনে Organic Maps-এ একটি GPX বা KML ফাইল খুলুন, তারপর এখানে এর তালিকা বেছে নিন।
+ca = Obriu un fitxer GPX o KML a Organic Maps al telèfon i després trieu-ne la llista aquí.
+cs = Otevřete soubor GPX nebo KML v Organic Maps v telefonu a pak zde vyberte jeho seznam.
+cy = Agorwch ffeil GPX neu KML yn Organic Maps ar y ffôn, yna dewiswch ei rhestr yma.
+da = Åbn en GPX- eller KML-fil i Organic Maps på telefonen, og vælg derefter dens liste her.
+de = Öffne eine GPX- oder KML-Datei in Organic Maps auf dem Smartphone und wähle dann hier ihre Liste aus.
+el = Ανοίξτε ένα αρχείο GPX ή KML στο Organic Maps στο τηλέφωνο και, στη συνέχεια, επιλέξτε εδώ τη λίστα του.
+es = Abra un archivo GPX o KML en Organic Maps en el teléfono y luego elija aquí su lista.
+es-MX = Abre un archivo GPX o KML en Organic Maps en el celular y luego elige aquí su lista.
+et = Ava GPX- või KML-fail telefonis Organic Mapsis ja vali siis siit selle loend.
+eu = Ireki GPX edo KML fitxategi bat telefonoko Organic Maps-en, eta ondoren aukeratu haren zerrenda hemen.
+fa = یک فایل GPX یا KML را در Organic Maps روی گوشی باز کنید، سپس فهرست آن را اینجا انتخاب کنید.
+fi = Avaa GPX- tai KML-tiedosto Organic Mapsissa puhelimessa ja valitse sitten sen luettelo täältä.
+fr = Ouvrez un fichier GPX ou KML dans Organic Maps sur le téléphone, puis choisissez sa liste ici.
+gl = Abra un ficheiro GPX ou KML en Organic Maps no teléfono e despois escolla a súa lista aquí.
+he = יש לפתוח קובץ GPX או KML ב-Organic Maps בטלפון, ואז לבחור כאן את הרשימה שלו.
+hi = फ़ोन पर Organic Maps में GPX या KML फ़ाइल खोलें, फिर उसकी सूची यहाँ चुनें।
+hr = Otvorite GPX ili KML datoteku u Organic Maps na telefonu, a zatim ovdje odaberite njezin popis.
+hu = Nyisson meg egy GPX vagy KML fájlt az Organic Maps alkalmazásban a telefonon, majd itt válassza ki a listáját.
+hy = Բացեք GPX կամ KML ֆայլ Organic Maps-ում հեռախոսի վրա, ապա այստեղ ընտրեք դրա ցուցակը։
+id = Buka file GPX atau KML di Organic Maps pada ponsel, lalu pilih daftarnya di sini.
+is = Opnaðu GPX- eða KML-skrá í Organic Maps í símanum og veldu svo lista hennar hér.
+it = Apri un file GPX o KML in Organic Maps sul telefono, poi scegli qui la sua lista.
+ja = スマートフォンのOrganic MapsでGPXまたはKMLファイルを開き、ここでそのリストを選択してください。
+ko = 휴대전화의 Organic Maps에서 GPX 또는 KML 파일을 연 다음, 여기에서 해당 목록을 선택하세요.
+lo = ເປີດໄຟລ໌ GPX ຫຼື KML ໃນ Organic Maps ເທິງໂທລະສັບ, ຈາກນັ້ນເລືອກລາຍການຂອງມັນຢູ່ບ່ອນນີ້.
+lt = Atidarykite GPX arba KML failą Organic Maps programoje telefone, tada pasirinkite jo sąrašą čia.
+lv = Atveriet GPX vai KML failu Organic Maps lietotnē tālrunī, pēc tam izvēlieties tā sarakstu šeit.
+ml = ഫോണിലെ Organic Maps-ൽ ഒരു GPX അല്ലെങ്കിൽ KML ഫയൽ തുറക്കുക, തുടർന്ന് അതിന്റെ ലിസ്റ്റ് ഇവിടെ തിരഞ്ഞെടുക്കുക.
+mr = फोनवरील Organic Maps मध्ये GPX किंवा KML फाइल उघडा, नंतर तिची यादी येथे निवडा.
+mt = Iftaħ fajl GPX jew KML f'Organic Maps fuq il-mowbajl, imbagħad agħżel il-lista tiegħu hawn.
+nb = Åpne en GPX- eller KML-fil i Organic Maps på telefonen, og velg listen her.
+nl = Open een GPX- of KML-bestand in Organic Maps op de telefoon en kies daarna hier de lijst.
+oc = Dobrissètz un fichièr GPX o KML dins Organic Maps sul telefòn, puèi causissètz sa lista aquí.
+pa = ਫ਼ੋਨ ਉੱਤੇ Organic Maps ਵਿੱਚ GPX ਜਾਂ KML ਫ਼ਾਈਲ ਖੋਲ੍ਹੋ, ਫਿਰ ਇੱਥੇ ਉਸਦੀ ਸੂਚੀ ਚੁਣੋ।
+pl = Otwórz plik GPX lub KML w Organic Maps na telefonie, a następnie wybierz tutaj jego listę.
+pt = Abra um ficheiro GPX ou KML no Organic Maps no telemóvel e escolha aqui a respetiva lista.
+pt-BR = Abra um arquivo GPX ou KML no Organic Maps no celular e escolha a lista dele aqui.
+ro = Deschide un fișier GPX sau KML în Organic Maps pe telefon, apoi alege aici lista lui.
+ru = Откройте файл GPX или KML в Organic Maps на телефоне, затем выберите здесь его список.
+sk = Otvorte súbor GPX alebo KML v Organic Maps v telefóne a potom tu vyberte jeho zoznam.
+sl = Odprite datoteko GPX ali KML v Organic Maps v telefonu, nato tukaj izberite njen seznam.
+sq = Hapni një skedar GPX ose KML në Organic Maps në telefon, pastaj zgjidhni listën e tij këtu.
+sr = Отворите GPX или KML датотеку у Organic Maps на телефону, а затим овде изаберите њену листу.
+sv = Öppna en GPX- eller KML-fil i Organic Maps på telefonen och välj sedan dess lista här.
+sw = Fungua faili ya GPX au KML katika Organic Maps kwenye simu, kisha uchague orodha yake hapa.
+te = ఫోన్‌లోని Organic Mapsలో GPX లేదా KML ఫైల్‌ను తెరిచి, ఆపై దాని జాబితాను ఇక్కడ ఎంచుకోండి.
+th = เปิดไฟล์ GPX หรือ KML ใน Organic Maps บนโทรศัพท์ แล้วเลือกรายการของไฟล์นั้นที่นี่
+tr = Telefondaki Organic Maps'te bir GPX veya KML dosyası açın, ardından listesini burada seçin.
+uk = Відкрийте файл GPX або KML в Organic Maps на телефоні, а потім виберіть його список тут.
+vi = Mở tệp GPX hoặc KML trong Organic Maps trên điện thoại, rồi chọn danh sách của tệp đó ở đây.
+zh-Hans = 在手机上的 Organic Maps 中打开 GPX 或 KML 文件，然后在此处选择其列表。
+zh-Hant = 在手機上的 Organic Maps 中開啟 GPX 或 KML 檔案，然後在此處選擇其清單。
+
+[watch_phone_not_reachable]
+comment = Wear OS app: shown when the phone does not answer the watch.
+tags = android-wear
+en = Open Organic Maps on your phone and keep it nearby.
+af = Open Organic Maps op jou foon en hou dit naby.
+ar = افتح Organic Maps على هاتفك وأبقِه بالقرب منك.
+ast = Abri Organic Maps nel teléfonu y tenlu cerca.
+az = Organic Maps-i telefonunuzda açın və onu yaxında saxlayın.
+be = Адкрыйце Organic Maps на тэлефоне і трымайце яго побач.
+bg = Отворете Organic Maps на телефона си и го дръжте наблизо.
+bn = আপনার ফোনে Organic Maps খুলুন এবং এটি কাছে রাখুন।
+ca = Obriu Organic Maps al telèfon i tingueu-lo a prop.
+cs = Otevřete Organic Maps v telefonu a mějte ho poblíž.
+cy = Agorwch Organic Maps ar eich ffôn a’i gadw gerllaw.
+da = Åbn Organic Maps på din telefon, og hold den i nærheden.
+de = Öffne Organic Maps auf deinem Smartphone und halte es in der Nähe.
+el = Ανοίξτε το Organic Maps στο τηλέφωνό σας και κρατήστε το κοντά σας.
+es = Abra Organic Maps en su teléfono y manténgalo cerca.
+es-MX = Abre Organic Maps en tu celular y mantenlo cerca.
+et = Ava Organic Maps oma telefonis ja hoia seda läheduses.
+eu = Ireki Organic Maps zure telefonoan eta eduki ezazu gertu.
+fa = Organic Maps را در گوشی خود باز کنید و آن را نزدیک نگه دارید.
+fi = Avaa Organic Maps puhelimessa ja pidä se lähellä.
+fr = Ouvrez Organic Maps sur votre téléphone et gardez-le à proximité.
+gl = Abra Organic Maps no seu teléfono e manteñao preto.
+he = יש לפתוח את Organic Maps בטלפון ולהשאיר אותו בקרבת מקום.
+hi = अपने फ़ोन पर Organic Maps खोलें और उसे पास रखें।
+hr = Otvorite Organic Maps na telefonu i držite ga u blizini.
+hu = Nyissa meg az Organic Maps alkalmazást a telefonján, és tartsa a közelben.
+hy = Բացեք Organic Maps-ը ձեր հեռախոսում և պահեք այն մոտակայքում։
+id = Buka Organic Maps di ponsel Anda dan letakkan di dekat Anda.
+is = Opnaðu Organic Maps í símanum og hafðu hann nálægt.
+it = Apri Organic Maps sul telefono e tienilo vicino.
+ja = スマートフォンでOrganic Mapsを開き、近くに置いてください。
+ko = 휴대전화에서 Organic Maps를 열고 가까이 두세요.
+lo = ເປີດ Organic Maps ໃນໂທລະສັບຂອງທ່ານ ແລະ ວາງໄວ້ໃກ້ໆ.
+lt = Atidarykite Organic Maps savo telefone ir laikykite jį netoliese.
+lv = Atveriet Organic Maps savā tālrunī un turiet to tuvumā.
+ml = നിങ്ങളുടെ ഫോണിൽ Organic Maps തുറന്ന് അത് അടുത്ത് വെക്കുക.
+mr = तुमच्या फोनवर Organic Maps उघडा आणि तो जवळ ठेवा.
+mt = Iftaħ Organic Maps fuq il-mowbajl tiegħek u żommu viċin.
+nb = Åpne Organic Maps på telefonen og ha den i nærheten.
+nl = Open Organic Maps op je telefoon en houd hem in de buurt.
+oc = Dobrissètz Organic Maps sul telefòn e gardatz-lo a man.
+pa = ਆਪਣੇ ਫ਼ੋਨ ਉੱਤੇ Organic Maps ਖੋਲ੍ਹੋ ਅਤੇ ਇਸਨੂੰ ਨੇੜੇ ਰੱਖੋ।
+pl = Otwórz Organic Maps na telefonie i trzymaj go w pobliżu.
+pt = Abra o Organic Maps no telemóvel e mantenha-o por perto.
+pt-BR = Abra o Organic Maps no celular e mantenha-o por perto.
+ro = Deschide Organic Maps pe telefon și ține-l în apropiere.
+ru = Откройте Organic Maps на телефоне и держите его рядом.
+sk = Otvorte Organic Maps v telefóne a majte ho nablízku.
+sl = Odprite Organic Maps v telefonu in ga imejte v bližini.
+sq = Hapni Organic Maps në telefon dhe mbajeni pranë.
+sr = Отворите Organic Maps на телефону и држите га у близини.
+sv = Öppna Organic Maps på din telefon och håll den nära.
+sw = Fungua Organic Maps kwenye simu yako na uiweke karibu.
+te = మీ ఫోన్‌లో Organic Mapsని తెరిచి, దాన్ని దగ్గరగా ఉంచండి.
+th = เปิด Organic Maps บนโทรศัพท์ และวางไว้ใกล้ๆ
+tr = Telefonunuzda Organic Maps'i açın ve yakınınızda tutun.
+uk = Відкрийте Organic Maps на телефоні і тримайте його поруч.
+vi = Mở Organic Maps trên điện thoại và để điện thoại ở gần.
+zh-Hans = 请在手机上打开 Organic Maps 并将其放在附近。
+zh-Hant = 請在手機上開啟 Organic Maps 並將其放在附近。
 
 [watch_route_from_iphone]
 comment = Apple Watch app: a menu item that shows the route planned on the iPhone.

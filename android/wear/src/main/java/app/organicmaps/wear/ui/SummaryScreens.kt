@@ -124,6 +124,8 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
         if (analysis.splits.isNotEmpty()) {
             plain { SplitsTable(analysis.splits, summary.type, settings.splitMeters, maxHeartRate) }
         }
+        // As the phone asks when its recording stops.
+        if (isJustEnded && summary.isFree && summary.track.isShown) saveRow(state, summary)
         if (summary.track.isShown) {
             row { modifier, transformation ->
                 FilledTonalButton(
@@ -154,6 +156,29 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
         },
         dismissButton = { AlertDialogDefaults.DismissButton(onClick = { isDeleting = false }) },
     )
+}
+
+private fun ListRows.saveRow(state: AppState, summary: WorkoutSummary) {
+    row { modifier, transformation ->
+        val context = LocalContext.current
+        val name = DateUtils.formatDateTime(context, summary.startMillis, TRACK_NAME)
+        val isSaved = state.library.myPlaces.tracks.any { it.name == name }
+        FilledTonalButton(
+            onClick = { state.library.saveTrack(summary.track.latLons, name) },
+            enabled = !isSaved,
+            modifier = modifier,
+            transformation = transformation,
+            icon = {
+                Icon(
+                    painterResource(if (isSaved) R.drawable.ic_check else R.drawable.ic_bookmarks),
+                    contentDescription = null,
+                )
+            },
+            label = { Marquee(stringResource(R.string.save)) },
+            secondaryLabel = { Marquee(stringResource(R.string.core_my_places)) },
+            colors = ButtonDefaults.filledTonalButtonColors(iconColor = Metric.Tone.DISTANCE.color),
+        )
+    }
 }
 
 private fun title(summary: WorkoutSummary) = when {
@@ -374,6 +399,10 @@ private const val DATE_AND_TIME =
     DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH or
         DateUtils.FORMAT_NO_YEAR
 private const val HINT_WIDTH_SHARE = 0.85f
+
+// The phone's name of a recorded track: when it was recorded.
+private const val TRACK_NAME =
+    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR
 private const val MIN_BAR = 0.04f
 private const val WHOLE = 0.999
 private const val SECONDS_PER_HOUR = 3600

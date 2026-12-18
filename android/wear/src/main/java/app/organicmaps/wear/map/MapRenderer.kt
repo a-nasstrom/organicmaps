@@ -78,6 +78,8 @@ internal class MapRenderer(private val density: Float, private val language: Str
         val buildings3d: Boolean = false,
         val transliteration: Boolean = false,
         val imperialUnits: Boolean = false,
+        /** wearable::UserLayer::NamePlacement. */
+        val namePlacement: Int = 0,
     )
 
     private val thread = HandlerThread("MapRender").apply { start() }
@@ -277,6 +279,28 @@ internal class MapRenderer(private val density: Float, private val language: Str
         }
     }
 
+    /** The tracks of the lists shown, each its lines of latitude and longitude pairs and its color. */
+    fun setTracks(tracks: List<Pair<List<FloatArray>, Int>>) {
+        val lines = tracks.flatMap { (parts, color) -> parts.map { it to color } }
+        val latLons = FloatArray(lines.sumOf { it.first.size })
+        var at = 0
+        for ((line, _) in lines) {
+            line.copyInto(latLons, at)
+            at += line.size
+        }
+        handler.post {
+            if (map == 0L) return@post
+            WearMapNative.nativeSetTracks(
+                map,
+                latLons,
+                IntArray(lines.size) { lines[it].first.size / 2 },
+                IntArray(lines.size) { lines[it].second },
+            )
+            needsCompose = true
+            requestDisplay()
+        }
+    }
+
     /** The user's marks; the frame is composed again with them. */
     fun setMarks(marks: List<MapMark>) {
         handler.post {
@@ -452,6 +476,9 @@ internal class MapRenderer(private val density: Float, private val language: Str
                 (old.terrain != new.terrain) to { WearMapNative.nativeSetTerrain(map, new.terrain) },
                 (old.largeFont != new.largeFont) to { WearMapNative.nativeSetLargeFont(map, new.largeFont) },
                 (old.buildings3d != new.buildings3d) to { WearMapNative.nativeSet3dBuildings(map, new.buildings3d) },
+                (old.namePlacement != new.namePlacement) to {
+                    WearMapNative.nativeSetNamePlacement(map, new.namePlacement)
+                },
                 (old.transliteration != new.transliteration || old.imperialUnits != new.imperialUnits) to {
                     WearMapNative.nativeSetTransliteration(new.transliteration)
                     // The contour lines' heights and what the core formats.

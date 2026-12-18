@@ -4,6 +4,9 @@ import android.content.Context
 import android.icu.util.LocaleData
 import android.icu.util.ULocale
 
+/** Where the bookmarks' names go, as the phone's setting (wearable::UserLayer::NamePlacement order). */
+internal enum class NamePlacement { BOTTOM, RIGHT, HIDDEN }
+
 /** Light or dark map, as the phone's appearance setting; automatic follows the sun at the user's place. */
 internal enum class Appearance {
     AUTO,
@@ -47,6 +50,7 @@ internal data class MapSettings(
     val laps: Boolean = false,
     /** The workouts are written to the phone's Health Connect. */
     val healthConnect: Boolean = false,
+    val namePlacement: NamePlacement = NamePlacement.BOTTOM,
 ) {
     /** A kilometer or a mile, as the splits of a workout. */
     val splitMeters: Double get() = if (imperialUnits) METERS_PER_MILE else METERS_PER_KM
@@ -85,6 +89,9 @@ internal data class MapSettings(
                 autoPause = prefs.getBoolean(KEY_AUTO_PAUSE, defaults.autoPause),
                 laps = prefs.getBoolean(KEY_LAPS, defaults.laps),
                 healthConnect = prefs.getBoolean(KEY_HEALTH_CONNECT, defaults.healthConnect),
+                namePlacement =
+                    NamePlacement.entries.firstOrNull { it.name == prefs.getString(KEY_NAME_PLACEMENT, null) }
+                        ?: defaults.namePlacement,
             )
         }
 
@@ -114,6 +121,7 @@ internal data class MapSettings(
                 .putBoolean(KEY_AUTO_PAUSE, settings.autoPause)
                 .putBoolean(KEY_LAPS, settings.laps)
                 .putBoolean(KEY_HEALTH_CONNECT, settings.healthConnect)
+                .putString(KEY_NAME_PLACEMENT, settings.namePlacement.name)
                 .apply()
         }
 
@@ -143,6 +151,7 @@ internal data class MapSettings(
         private const val KEY_AUTO_PAUSE = "autoPause"
         private const val KEY_LAPS = "laps"
         private const val KEY_HEALTH_CONNECT = "healthConnect"
+        private const val KEY_NAME_PLACEMENT = "namePlacement"
         private const val METERS_PER_KM = 1000.0
         private const val METERS_PER_MILE = 1609.344
     }

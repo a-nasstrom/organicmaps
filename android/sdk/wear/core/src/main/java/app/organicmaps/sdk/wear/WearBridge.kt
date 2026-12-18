@@ -1,5 +1,6 @@
 package app.organicmaps.sdk.wear
 
+import app.organicmaps.wear.protocol.WearBookmarkList
 import app.organicmaps.wear.protocol.WearNavigationDetails
 import app.organicmaps.wear.protocol.WearNavigationMode
 
@@ -18,6 +19,33 @@ object WearBridge {
         }
 
     @Volatile private var publisher: WearNavigationPublisher = NO_OP
+
+    /** The phone's lists, registered by the app; null in a process without it. */
+    @Volatile
+    var bookmarks: WearBookmarksSource? = null
+        private set
+
+    @Volatile private var sender: WearBookmarksSender? = null
+
+    /** The app's side: what the watch may import. */
+    fun register(source: WearBookmarksSource) {
+        bookmarks = source
+    }
+
+    /** The Google Wear module's side: sending a list to the watch. */
+    fun register(implementation: WearBookmarksSender) {
+        sender = implementation
+    }
+
+    /** Whether this variant has the link to the watch, to show "Send to watch". */
+    @JvmStatic
+    val canSendToWatch: Boolean get() = sender != null
+
+    /** Told on the main thread whether the list is on its way. */
+    @JvmStatic
+    fun sendToWatch(id: Long, onDone: (Boolean) -> Unit) {
+        sender?.send(id, onDone) ?: onDone(false)
+    }
 
     /** Called once at process startup from the Google Wear module. */
     fun register(implementation: WearNavigationPublisher) {

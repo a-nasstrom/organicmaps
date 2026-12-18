@@ -57,13 +57,19 @@ import java.util.Calendar
  * A place selected on the map, as the phone's place page without editing (PlaceScreen in the watchOS app). At once:
  * its name, kind, distance, height and whether it is open now, and the heart that saves it; the route buttons come
  * with routes (W3.2). "Details" shows the rest: the week, its phone and other details, its descriptions and its
- * coordinates. Wear OS has no share sheet: sharing comes through the phone (W5).
+ * coordinates, and sharing it through the phone.
  */
 @Composable
 internal fun PlaceScreen(state: AppState, place: SelectedPlace, onRoute: () -> Unit) {
     val context = LocalContext.current
     val info = state.selectionInfo.takeIf { state.selection?.id == place.id }
     val title = state.selectionTitle
+    val subject =
+        if (title.isEmpty()) {
+            stringResource(R.string.share_place_subject_default)
+        } else {
+            stringResource(R.string.share_place_subject, title)
+        }
     var showsDetails by remember { mutableStateOf(false) }
     val listState = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
@@ -85,7 +91,10 @@ internal fun PlaceScreen(state: AppState, place: SelectedPlace, onRoute: () -> U
                     )
                 }
             }
-            if (showsDetails) rows.details(context, place, info)
+            if (showsDetails) {
+                rows.details(context, place, info)
+                rows.shareRow { state.share(place.lat, place.lon, title, subject) }
+            }
         }
     }
 }
@@ -106,6 +115,18 @@ private fun ListRows.details(context: Context, place: SelectedPlace, info: Place
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_coordinates), contentDescription = null) },
             label = { Marquee(formats.getOrElse(format) { "" }, style = MaterialTheme.typography.bodySmall) },
+        )
+    }
+}
+
+internal fun ListRows.shareRow(onShare: () -> Unit) {
+    row { modifier, transformation ->
+        FilledTonalButton(
+            onClick = onShare,
+            modifier = modifier,
+            transformation = transformation,
+            icon = { Icon(painterResource(R.drawable.ic_share), contentDescription = null) },
+            label = { Marquee(stringResource(R.string.share)) },
         )
     }
 }

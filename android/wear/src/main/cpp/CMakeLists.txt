@@ -6,6 +6,7 @@ set(SRC
   app/organicmaps/wear/core/WearCatalog.hpp
   app/organicmaps/wear/core/WearCatalogJni.cpp
   app/organicmaps/wear/core/WearEventsJni.cpp
+  app/organicmaps/wear/core/WearLibraryJni.cpp
   app/organicmaps/wear/core/WearMap.cpp
   app/organicmaps/wear/core/WearMap.hpp
   app/organicmaps/wear/core/WearMapJni.cpp
@@ -25,5 +26,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(${PROJECT_NAME}
   PRIVATE
     wearable
+    kml
+    ge0
     log
 )

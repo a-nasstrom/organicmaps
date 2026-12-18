@@ -208,6 +208,14 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeMissingMapAt(map: Long, lat: Double, lon: Double): ByteArray
 
+    /** The lists' tracks: latitude and longitude pairs, the points of each line and its color. */
+    @JvmStatic
+    external fun nativeSetTracks(map: Long, latLons: FloatArray, counts: IntArray, colors: IntArray)
+
+    /** 0 under the mark, 1 to its right, 2 none (wearable::UserLayer::NamePlacement). */
+    @JvmStatic
+    external fun nativeSetNamePlacement(map: Long, placement: Int)
+
     /** The point in the phone's place page formats: DMS, decimal degrees, UTM, MGRS. */
     @JvmStatic
     external fun nativeFormatCoordinates(lat: Double, lon: Double): Array<String>
