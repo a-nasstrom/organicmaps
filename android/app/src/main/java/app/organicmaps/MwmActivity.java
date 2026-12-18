@@ -121,6 +121,7 @@ import app.organicmaps.util.Utils;
 import app.organicmaps.util.WindowInsetUtils.BaselinePaddingInsetsListener;
 import app.organicmaps.util.bottomsheet.MenuBottomSheetFragment;
 import app.organicmaps.util.bottomsheet.MenuBottomSheetItem;
+import app.organicmaps.widget.menu.NavMenu;
 import app.organicmaps.widget.placepage.PlacePageController;
 import app.organicmaps.widget.placepage.PlacePageViewModel;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
@@ -132,7 +133,8 @@ public class MwmActivity extends BaseMwmFragmentActivity
     implements PlacePageActivationListener, MapRenderingListener, RoutingController.Container, LocationListener,
                SensorListener, LocationState.ModeChangeListener, BookmarkManager.BookmarksLoadingListener,
                MenuBottomSheetFragment.MenuBottomSheetInterfaceWithHeader, PlacePageController.PlacePageListener,
-               MapButtonsController.MapButtonClickListener, DisplayChangedListener, RoutingPlanController
+               MapButtonsController.MapButtonClickListener, DisplayChangedListener, RoutingPlanController,
+               NavMenu.NavMenuListener
 {
   private static final String TAG = MwmActivity.class.getSimpleName();
 
@@ -140,6 +142,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
   public static final String EXTRA_CATEGORY_ID = "category_id";
   public static final String EXTRA_BOOKMARK_ID = "bookmark_id";
   public static final String EXTRA_TRACK_ID = "track_id";
+  public static final String EXTRA_AREA_ID = "area_id";
   public static final String EXTRA_UPDATE_THEME = "update_theme";
   public static final String EXTRA_START_TRACK_RECORDING = "start_track_recording";
   public static final String EXTRA_FINISH_TRACK_RECORDING = "finish_track_recording";
@@ -292,6 +295,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
     final long categoryId = intent.getLongExtra(EXTRA_CATEGORY_ID, -1);
     final long bookmarkId = intent.getLongExtra(EXTRA_BOOKMARK_ID, -1);
     final long trackId = intent.getLongExtra(EXTRA_TRACK_ID, -1);
+    final long areaId = intent.getLongExtra(EXTRA_AREA_ID, -1);
     if (bookmarkId != -1)
     {
       Objects.requireNonNull(BookmarkManager.INSTANCE.getBookmarkInfo(bookmarkId));
@@ -302,6 +306,11 @@ public class MwmActivity extends BaseMwmFragmentActivity
     {
       Objects.requireNonNull(BookmarkManager.INSTANCE.getTrack(trackId));
       Framework.nativeShowTrackRect(trackId);
+      return;
+    }
+    else if (areaId != -1)
+    {
+      Framework.nativeShowAreaRect(areaId);
       return;
     }
     else if (categoryId != -1)
@@ -656,8 +665,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
 
     initNavigationButtons();
 
-    mNavigationController = new NavigationController(
-        this, v -> onSettingsOptionSelected(), v -> openVoiceInstructionsSettings(), this::updateBottomWidgetsOffset);
+    mNavigationController = new NavigationController(this, this, this::updateBottomWidgetsOffset);
     // TrafficManager.INSTANCE.attach(mNavigationController);
     initOnmapDownloader();
     initPositionChooser();
@@ -1058,7 +1066,14 @@ public class MwmActivity extends BaseMwmFragmentActivity
     super.onResumeFragments();
     final RoutingController routing = RoutingController.get();
     routing.restore();
-    if (routing.isPlanning() || routing.isNavigating())
+    if (routing.isPlanning())
+    {
+      // Navigation can return to planning while this activity is detached.
+      if (mMapButtonsViewModel.getLayoutMode().getValue() == MapButtonsController.LayoutMode.navigation)
+        onResetToPlanningState();
+      return;
+    }
+    if (routing.isNavigating())
       return;
 
     // Routing can end while this activity is detached, e.g. when its track is deleted from Bookmarks or Stop is tapped
@@ -1440,6 +1455,12 @@ public class MwmActivity extends BaseMwmFragmentActivity
   }
 
   @Override
+  public void onNavigationStartFailed()
+  {
+    Toast.makeText(this, R.string.navigation_start_error, Toast.LENGTH_LONG).show();
+  }
+
+  @Override
   public void onPlanningStarted()
   {
     closeFloatingToolbarsAndPanels();
@@ -1460,6 +1481,7 @@ public class MwmActivity extends BaseMwmFragmentActivity
       mMapButtonsViewModel.setSearchOption(null);
     mMapButtonsViewModel.setLayoutMode(MapButtonsController.LayoutMode.planning);
     refreshLightStatusBar();
+    Utils.keepScreenOn(Config.isKeepScreenOnEnabled(), getWindow());
   }
 
   @Override
@@ -2176,6 +2198,32 @@ public class MwmActivity extends BaseMwmFragmentActivity
       toggleTrackRecordingPP();
     else
       startTrackRecording();
+  }
+
+  @Override
+  public void onStopClicked()
+  {
+    RoutingController.get().cancel();
+  }
+
+  @Override
+  public void onSettingsClicked()
+  {
+    onSettingsOptionSelected();
+  }
+
+  @Override
+  public void onTtsVoiceSettingsClicked()
+  {
+    openVoiceInstructionsSettings();
+  }
+
+  @Override
+  public void onTrackRecordingClicked()
+  {
+    if (TrackRecorder.nativeIsTrackRecordingEnabled())
+      mNavigationController.collapseNavMenu();
+    onTrackRecordingOptionSelected();
   }
 
   private void toggleTrackRecordingPP()
