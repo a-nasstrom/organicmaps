@@ -824,9 +824,9 @@ What the user sees (hears): while navigating, the turns spoken in the phone's wo
 on the wrist: "In two hundred meters Turn right." some hundreds of meters before a turn, "Turn right. Then Turn
 left." at it, "Make a u-turn." going the wrong way, "You have left the track." off a followed track,
 "Recalculating the route" when the route is rebuilt, "You have arrived." at the finish. Through headphones, or
-the watch's speaker without them; music ducked, a podcast paused meanwhile. Under the navigation's controls
-(the last metrics page): Voice on or off and Repeat, the last instruction again; Voice Instructions in the
-settings too. On by default.
+the watch's speaker without them; music ducked, a podcast paused meanwhile. On or off with Voice Instructions in
+the settings only (the user's choice, 2026-12-16: a Voice and a Repeat button under the navigation were unclear,
+gone on both watches). On by default.
 
 Rules:
 - The moments are the watch's notices (see Turn notices), so that voice and taps come together; the words are

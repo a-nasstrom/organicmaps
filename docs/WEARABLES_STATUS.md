@@ -110,6 +110,22 @@ on a real watch: the taps before turns, the pause of the GPS on a rest and the b
 heart rate, the steps and the auto-pause. The screens are drawn smaller on watches narrower than 227 dp, as watchOS draws its 40 mm
 watch, and row titles run along one line, as the watchOS app's `MarqueeText`.
 
+### Parity check on 2026-12-18
+
+The Apple Watch app (SE 40 mm, Series 12 46 mm, Ultra 49 mm) against the Wear OS app (192, 227 and 240 dp, Wear
+OS 6 and 7.1, English and Russian), each screen through, and their code side by side. Brought into line on Wear
+OS: the place's buttons along the rim under its card on the map (the place lifted over them), the mark of a
+route point on its card, no card while a route is built, the menu's first row (stop or cancel with where it
+leads, or the phone's route with what is left) and its title, the settings' order, the maximum heart rate from
+120 with Auto, the names' placement in the phone's order, deleting a bookmark or a track, a list shown when one
+of its bookmarks becomes a stop, a trail's length without heights, an outdated map updated from the catalog,
+the approach taken into the workout or not, the route's points along a track, the empty finish chosen on the
+map, the user's position as the start's icon, the heart rate under the navigation, the lowest and highest heights
+in the summary, a recording's summary titled as one with Show on map before Save. On the Apple Watch: Voice and
+Repeat under the navigation gone, as on Wear OS. Left apart on purpose: Wear OS shares through the phone, asks
+for its sensors rather than Health, has Health Connect and the gesture hints, and shows the phone's route when it
+opens while the phone navigates, as its old navigation screen did.
+
 ### Found on 2026-12-16, fixed
 
 - **The Apple Watch did not say "You have arrived"** to its end: the navigation's end silenced it. It is said after
