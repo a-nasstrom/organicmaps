@@ -19,6 +19,10 @@
     <string name="download">تنزيل</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">استمرار</string>
+    <!-- Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. -->
+    <string name="bookmarks">الإشارات المرجعية</string>
+    <!-- "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. -->
+    <string name="bookmarks_and_tracks">الإشارات المرجعية والمسارات</string>
     <!-- Settings button in system menu -->
     <string name="settings">الإعدادات</string>
     <!-- Measurement units title in settings activity -->
@@ -71,8 +75,19 @@
     <string name="category_rv">منشآت للمنازل المتنقلة</string>
 
     <!-- SECTION: Other translations -->
+    <!-- Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. -->
+    <string name="share">مشاركة</string>
+    <!-- Text shown before a shared "my position" link, and the email subject when sharing the current location. -->
+    <string name="share_my_position">أنا هنا على Organic Maps</string>
+    <!-- Email subject when sharing a place. %1$@ is the place name or address. -->
+    <string name="share_place_subject">%1$s على Organic Maps</string>
+    <!-- Email subject when sharing a place that has no name or address. -->
+    <string name="share_place_subject_default">مكان على Organic Maps</string>
+    <!-- Title for tracks category in bookmarks manager -->
+    <string name="tracks_title">المسارات</string>
     <!-- Length of track in cell that describes route -->
     <string name="length">الطول</string>
+    <string name="share_my_location">مشاركة موقعي</string>
     <string name="prefs_group_network">الشبكة</string>
     <string name="prefs_group_route">الملاحة</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
@@ -95,6 +110,8 @@
     <string name="downloader_downloading">يتم التنزيل:</string>
     <!-- Context menu item for downloader. -->
     <string name="downloader_download_map">تنزيل الخريطة</string>
+    <!-- Item status in downloader. -->
+    <string name="downloader_retry">المحاولة مجدداً</string>
     <!-- Item in context menu. -->
     <string name="downloader_delete_map">حذف الخريطة</string>
     <!-- Text for routing error dialog -->
@@ -120,6 +137,10 @@
     <string name="dialog_routing_system_error">خطأ في النظام</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <!-- «Show» context menu -->
+    <string name="show">عرض</string>
+    <!-- «Hide» context menu -->
+    <string name="hide">إخفاء</string>
     <string name="categories">التصنيفات</string>
     <string name="history">سجل البحث</string>
     <string name="search_not_found">المعذرة، لم أعثر على أية نتائج.</string>
@@ -158,6 +179,12 @@
     <string name="route_add_destination">إضافة وجهة</string>
     <!-- Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. -->
     <string name="placepage_add_stop">إضافة نقطة توقف</string>
+    <string name="bookmark_lists">قوائم</string>
+    <!-- Do not display all bookmark lists on the map -->
+    <string name="bookmark_lists_hide_all">إخفاء الكل</string>
+    <string name="bookmark_lists_show_all">إظهار الكل</string>
+    <!-- Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files -->
+    <string name="bookmarks_import">استيراد الإشارات المرجعية والمسارات</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_hiking">تضاريس</string>
     <!-- Cycling routes layer name in the Styles and Layers dialog -->
@@ -165,6 +192,11 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">مترو الانفاق</string>
     <string name="layers_title">أنماط الخريطة وطبقاتها</string>
+    <string name="delete_list">حذف القائمة</string>
+    <!-- Settings/Bookmark Text Placement -->
+    <string name="bookmarks_text_placement_title">أسماء الإشارات المرجعية على الخريطة</string>
+    <string name="show_to_the_right">عرض إلى اليمين</string>
+    <string name="show_at_the_bottom">اعرض في الأسفل</string>
     <string name="driving_options_title">خيارات رسم المسار</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_tolls">تجنب الطرق ذات الرسوم</string>
@@ -217,6 +249,8 @@
     <string name="map">الخريطة</string>
 
     <!-- SECTION: Uncategorized -->
+    <!-- A text for current gps location point/arrow selected on the map -->
+    <string name="core_my_position">موقعي</string>
     <!-- Default bookmark list name -->
     <string name="core_my_places">أماكني</string>
     <!-- Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! -->
@@ -235,6 +269,10 @@
     <string name="watch_maps">الخرائط</string>
     <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
     <string name="watch_on_watch">على الساعة</string>
+    <!-- Wear OS app: under the phone's bookmark lists, how to get the tracks of GPX and KML files to the watch. -->
+    <string name="watch_import_hint_android">افتح ملف GPX أو KML في Organic Maps على الهاتف، ثم اختر قائمته هنا.</string>
+    <!-- Wear OS app: shown when the phone does not answer the watch. -->
+    <string name="watch_phone_not_reachable">افتح Organic Maps على هاتفك وأبقِه بالقرب منك.</string>
     <!-- Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. -->
     <string name="watch_trails_nearby">مسارات قريبة</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->

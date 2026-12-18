@@ -917,6 +917,10 @@
     <string name="color_picker_hex_label">sRGB हेक्स रंग #</string>
     <!-- Tab label for the grid color picker mode -->
     <string name="color_picker_grid">ग्रिड</string>
+    <!-- A menu item of a bookmarks list in the Android app: sends its bookmarks and tracks to the Wear OS watch app. -->
+    <string name="watch_send_list_android">घड्याळावर पाठवा</string>
+    <!-- Shown in the Android app after a bookmarks list is sent to the watch: it appears in the watch app now or when it opens next. -->
+    <string name="watch_list_sent_android">घड्याळावर पाठवले</string>
     <!-- Accessibility label for the voice-search mic button in the search bar -->
     <string name="voice_search">व्हॉइस सर्च</string>
     <!-- Accessibility label of the icon-only button beside the search field, shown while choosing or replacing a route point; it opens a full-screen map picker with a crosshair -->

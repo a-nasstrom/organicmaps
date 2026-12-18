@@ -19,6 +19,10 @@
     <string name="download">Shkarko</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Vazhdo</string>
+    <!-- Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. -->
+    <string name="bookmarks">Faqeshënuesit</string>
+    <!-- "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. -->
+    <string name="bookmarks_and_tracks">Faqeshënuesit dhe Gjurmët</string>
     <!-- Settings button in system menu -->
     <string name="settings">Cilësimet</string>
     <!-- Measurement units title in settings activity -->
@@ -71,8 +75,19 @@
     <string name="category_rv">Objekte për RV</string>
 
     <!-- SECTION: Other translations -->
+    <!-- Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. -->
+    <string name="share">Ndaj</string>
+    <!-- Text shown before a shared "my position" link, and the email subject when sharing the current location. -->
+    <string name="share_my_position">Jam këtu në Organic Maps</string>
+    <!-- Email subject when sharing a place. %1$@ is the place name or address. -->
+    <string name="share_place_subject">%1$s në Organic Maps</string>
+    <!-- Email subject when sharing a place that has no name or address. -->
+    <string name="share_place_subject_default">Një vend në Organic Maps</string>
+    <!-- Title for tracks category in bookmarks manager -->
+    <string name="tracks_title">Gjurmët</string>
     <!-- Length of track in cell that describes route -->
     <string name="length">Gjatësia</string>
+    <string name="share_my_location">Ndaj Vendndodhjen Time</string>
     <string name="prefs_group_network">Rrjeti</string>
     <string name="prefs_group_route">Lundrimi</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
@@ -95,6 +110,8 @@
     <string name="downloader_downloading">Duke shkarkuar:</string>
     <!-- Context menu item for downloader. -->
     <string name="downloader_download_map">Shkarko hartën</string>
+    <!-- Item status in downloader. -->
+    <string name="downloader_retry">Riprovo</string>
     <!-- Item in context menu. -->
     <string name="downloader_delete_map">Fshi Hartën</string>
     <!-- Text for routing error dialog -->
@@ -120,6 +137,10 @@
     <string name="dialog_routing_system_error">Gabim sistemi</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <!-- «Show» context menu -->
+    <string name="show">Shfaq</string>
+    <!-- «Hide» context menu -->
+    <string name="hide">Fshih</string>
     <string name="categories">Kategoritë</string>
     <string name="history">Historiku</string>
     <string name="search_not_found">Ups, nuk u gjetën rezultate.</string>
@@ -158,6 +179,12 @@
     <string name="route_add_destination">Shto destinacion</string>
     <!-- Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. -->
     <string name="placepage_add_stop">Shto ndalesë</string>
+    <string name="bookmark_lists">Listat</string>
+    <!-- Do not display all bookmark lists on the map -->
+    <string name="bookmark_lists_hide_all">Fshih të gjitha</string>
+    <string name="bookmark_lists_show_all">Shfaq të gjitha</string>
+    <!-- Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files -->
+    <string name="bookmarks_import">Importo Faqeshënues dhe Gjurmë</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_hiking">Eisje në natyrë</string>
     <!-- Cycling routes layer name in the Styles and Layers dialog -->
@@ -165,6 +192,11 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Metro</string>
     <string name="layers_title">Stilet e Hartave dhe Shtresat</string>
+    <string name="delete_list">Fshi listen</string>
+    <!-- Settings/Bookmark Text Placement -->
+    <string name="bookmarks_text_placement_title">Emrat e faqeshënuesve në hartë</string>
+    <string name="show_to_the_right">Shfaq në të djathtë</string>
+    <string name="show_at_the_bottom">Shfaq në fund</string>
     <string name="driving_options_title">Mundësitë e rrugëtimit</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_tolls">Shmang pagesat</string>
@@ -217,6 +249,8 @@
     <string name="map">Harta</string>
 
     <!-- SECTION: Uncategorized -->
+    <!-- A text for current gps location point/arrow selected on the map -->
+    <string name="core_my_position">Pozicioni Im</string>
     <!-- Default bookmark list name -->
     <string name="core_my_places">Vendet e Mia</string>
     <!-- Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! -->
@@ -235,6 +269,10 @@
     <string name="watch_maps">Hartat</string>
     <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
     <string name="watch_on_watch">Në orë</string>
+    <!-- Wear OS app: under the phone's bookmark lists, how to get the tracks of GPX and KML files to the watch. -->
+    <string name="watch_import_hint_android">Hapni një skedar GPX ose KML në Organic Maps në telefon, pastaj zgjidhni listën e tij këtu.</string>
+    <!-- Wear OS app: shown when the phone does not answer the watch. -->
+    <string name="watch_phone_not_reachable">Hapni Organic Maps në telefon dhe mbajeni pranë.</string>
     <!-- Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. -->
     <string name="watch_trails_nearby">Shtigje afër</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->

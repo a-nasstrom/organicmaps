@@ -19,6 +19,10 @@
     <string name="download">Letöltés</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Folytatás</string>
+    <!-- Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. -->
+    <string name="bookmarks">Könyvjelzők</string>
+    <!-- "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. -->
+    <string name="bookmarks_and_tracks">Könyvjelzők és nyomvonalak</string>
     <!-- Settings button in system menu -->
     <string name="settings">Beállítások</string>
     <!-- Measurement units title in settings activity -->
@@ -71,8 +75,19 @@
     <string name="category_rv">Lakókocsis létesítmények</string>
 
     <!-- SECTION: Other translations -->
+    <!-- Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. -->
+    <string name="share">Megosztás</string>
+    <!-- Text shown before a shared "my position" link, and the email subject when sharing the current location. -->
+    <string name="share_my_position">Itt vagyok az Organic Mapsben</string>
+    <!-- Email subject when sharing a place. %1$@ is the place name or address. -->
+    <string name="share_place_subject">%1$s az Organic Mapsben</string>
+    <!-- Email subject when sharing a place that has no name or address. -->
+    <string name="share_place_subject_default">Egy hely az Organic Mapsben</string>
+    <!-- Title for tracks category in bookmarks manager -->
+    <string name="tracks_title">Nyomvonalak</string>
     <!-- Length of track in cell that describes route -->
     <string name="length">Hossz</string>
+    <string name="share_my_location">Saját tartózkodási hely megosztása</string>
     <string name="prefs_group_network">Hálózat</string>
     <string name="prefs_group_route">Navigáció</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
@@ -95,6 +110,8 @@
     <string name="downloader_downloading">Letöltés:</string>
     <!-- Context menu item for downloader. -->
     <string name="downloader_download_map">Térkép letöltése</string>
+    <!-- Item status in downloader. -->
+    <string name="downloader_retry">Újra</string>
     <!-- Item in context menu. -->
     <string name="downloader_delete_map">Térkép törlése</string>
     <!-- Text for routing error dialog -->
@@ -120,6 +137,10 @@
     <string name="dialog_routing_system_error">Rendszerhiba</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <!-- «Show» context menu -->
+    <string name="show">Megjelenítés</string>
+    <!-- «Hide» context menu -->
+    <string name="hide">Elrejtés</string>
     <string name="categories">Kategóriák</string>
     <string name="history">Előzmények</string>
     <string name="search_not_found">Nincs eredmény.</string>
@@ -158,6 +179,12 @@
     <string name="route_add_destination">Úticél hozzáadása</string>
     <!-- Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. -->
     <string name="placepage_add_stop">Új megálló</string>
+    <string name="bookmark_lists">Listák</string>
+    <!-- Do not display all bookmark lists on the map -->
+    <string name="bookmark_lists_hide_all">Összes elrejtése</string>
+    <string name="bookmark_lists_show_all">Összes megjelenítése</string>
+    <!-- Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files -->
+    <string name="bookmarks_import">Könyvjelzők és nyomvonalak importálása</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_hiking">Túrázás</string>
     <!-- Cycling routes layer name in the Styles and Layers dialog -->
@@ -165,6 +192,11 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Metró</string>
     <string name="layers_title">Térképstílusok és rétegek</string>
+    <string name="delete_list">Lista törlése</string>
+    <!-- Settings/Bookmark Text Placement -->
+    <string name="bookmarks_text_placement_title">Nevek könyvjelzőzése a térképen</string>
+    <string name="show_to_the_right">Megjelenítés jobb oldalon</string>
+    <string name="show_at_the_bottom">Megjelenítés alul</string>
     <string name="driving_options_title">Útvonaltervezési beállítások</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_tolls">Díjköteles utak elkerülése</string>
@@ -217,6 +249,8 @@
     <string name="map">Térkép</string>
 
     <!-- SECTION: Uncategorized -->
+    <!-- A text for current gps location point/arrow selected on the map -->
+    <string name="core_my_position">Saját pozícióm</string>
     <!-- Default bookmark list name -->
     <string name="core_my_places">Saját helyeim</string>
     <!-- Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! -->
@@ -235,6 +269,10 @@
     <string name="watch_maps">Térképek</string>
     <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
     <string name="watch_on_watch">Az órán</string>
+    <!-- Wear OS app: under the phone's bookmark lists, how to get the tracks of GPX and KML files to the watch. -->
+    <string name="watch_import_hint_android">Nyisson meg egy GPX vagy KML fájlt az Organic Maps alkalmazásban a telefonon, majd itt válassza ki a listáját.</string>
+    <!-- Wear OS app: shown when the phone does not answer the watch. -->
+    <string name="watch_phone_not_reachable">Nyissa meg az Organic Maps alkalmazást a telefonján, és tartsa a közelben.</string>
     <!-- Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. -->
     <string name="watch_trails_nearby">Közeli túraútvonalak</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->

@@ -19,6 +19,10 @@
     <string name="download">Descarcă</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Continuă</string>
+    <!-- Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. -->
+    <string name="bookmarks">Locuri preferate</string>
+    <!-- "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. -->
+    <string name="bookmarks_and_tracks">Locuri preferate și trasee</string>
     <!-- Settings button in system menu -->
     <string name="settings">Setări</string>
     <!-- Measurement units title in settings activity -->
@@ -71,8 +75,19 @@
     <string name="category_rv">Pentru rulote</string>
 
     <!-- SECTION: Other translations -->
+    <!-- Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. -->
+    <string name="share">Trimite</string>
+    <!-- Text shown before a shared "my position" link, and the email subject when sharing the current location. -->
+    <string name="share_my_position">Sunt aici pe Organic Maps</string>
+    <!-- Email subject when sharing a place. %1$@ is the place name or address. -->
+    <string name="share_place_subject">%1$s pe Organic Maps</string>
+    <!-- Email subject when sharing a place that has no name or address. -->
+    <string name="share_place_subject_default">Un loc pe Organic Maps</string>
+    <!-- Title for tracks category in bookmarks manager -->
+    <string name="tracks_title">Trasee</string>
     <!-- Length of track in cell that describes route -->
     <string name="length">Lungime</string>
+    <string name="share_my_location">Trimite poziția mea</string>
     <string name="prefs_group_network">Rețea</string>
     <string name="prefs_group_route">Navigare</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
@@ -95,6 +110,8 @@
     <string name="downloader_downloading">Se descarcă:</string>
     <!-- Context menu item for downloader. -->
     <string name="downloader_download_map">Descarcă harta</string>
+    <!-- Item status in downloader. -->
+    <string name="downloader_retry">Mai încearcă</string>
     <!-- Item in context menu. -->
     <string name="downloader_delete_map">Șterge harta</string>
     <!-- Text for routing error dialog -->
@@ -120,6 +137,10 @@
     <string name="dialog_routing_system_error">Eroare de sistem</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <!-- «Show» context menu -->
+    <string name="show">Arată</string>
+    <!-- «Hide» context menu -->
+    <string name="hide">Ascunde</string>
     <string name="categories">Categorii</string>
     <string name="history">Cronologie</string>
     <string name="search_not_found">Nu s-a găsit nimic.</string>
@@ -158,6 +179,12 @@
     <string name="route_add_destination">Adaugă destinație</string>
     <!-- Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. -->
     <string name="placepage_add_stop">Adaugă oprire</string>
+    <string name="bookmark_lists">Liste</string>
+    <!-- Do not display all bookmark lists on the map -->
+    <string name="bookmark_lists_hide_all">Ascunde tot</string>
+    <string name="bookmark_lists_show_all">Arată tot</string>
+    <!-- Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files -->
+    <string name="bookmarks_import">Importați marcaje și piese</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_hiking">Drumeții</string>
     <!-- Cycling routes layer name in the Styles and Layers dialog -->
@@ -165,6 +192,11 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">Metrou</string>
     <string name="layers_title">Stiluri și straturi de hartă</string>
+    <string name="delete_list">Șterge lista</string>
+    <!-- Settings/Bookmark Text Placement -->
+    <string name="bookmarks_text_placement_title">Nume de marcaje pe hartă</string>
+    <string name="show_to_the_right">Afișează în partea dreaptă</string>
+    <string name="show_at_the_bottom">Afișează în partea de jos</string>
     <string name="driving_options_title">Opțiuni de ocolire</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_tolls">Evitați drumurile cu taxă</string>
@@ -217,6 +249,8 @@
     <string name="map">Hartă</string>
 
     <!-- SECTION: Uncategorized -->
+    <!-- A text for current gps location point/arrow selected on the map -->
+    <string name="core_my_position">Poziția mea</string>
     <!-- Default bookmark list name -->
     <string name="core_my_places">Locurile mele</string>
     <!-- Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! -->
@@ -235,6 +269,10 @@
     <string name="watch_maps">Hărți</string>
     <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
     <string name="watch_on_watch">Pe ceas</string>
+    <!-- Wear OS app: under the phone's bookmark lists, how to get the tracks of GPX and KML files to the watch. -->
+    <string name="watch_import_hint_android">Deschide un fișier GPX sau KML în Organic Maps pe telefon, apoi alege aici lista lui.</string>
+    <!-- Wear OS app: shown when the phone does not answer the watch. -->
+    <string name="watch_phone_not_reachable">Deschide Organic Maps pe telefon și ține-l în apropiere.</string>
     <!-- Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. -->
     <string name="watch_trails_nearby">Trasee în apropiere</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->

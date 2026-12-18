@@ -19,6 +19,10 @@
     <string name="download">下载</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">继续</string>
+    <!-- Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. -->
+    <string name="bookmarks">书签</string>
+    <!-- "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. -->
+    <string name="bookmarks_and_tracks">书签和轨迹</string>
     <!-- Settings button in system menu -->
     <string name="settings">设置</string>
     <!-- Measurement units title in settings activity -->
@@ -71,8 +75,19 @@
     <string name="category_rv">房车设施</string>
 
     <!-- SECTION: Other translations -->
+    <!-- Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. -->
+    <string name="share">分享</string>
+    <!-- Text shown before a shared "my position" link, and the email subject when sharing the current location. -->
+    <string name="share_my_position">我在 Organic Maps 上的位置</string>
+    <!-- Email subject when sharing a place. %1$@ is the place name or address. -->
+    <string name="share_place_subject">%1$s - Organic Maps</string>
+    <!-- Email subject when sharing a place that has no name or address. -->
+    <string name="share_place_subject_default">Organic Maps 上的地点</string>
+    <!-- Title for tracks category in bookmarks manager -->
+    <string name="tracks_title">轨迹</string>
     <!-- Length of track in cell that describes route -->
     <string name="length">长度</string>
+    <string name="share_my_location">分享我的位置</string>
     <string name="prefs_group_network">网络</string>
     <string name="prefs_group_route">导航</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
@@ -95,6 +110,8 @@
     <string name="downloader_downloading">正在下载：</string>
     <!-- Context menu item for downloader. -->
     <string name="downloader_download_map">下载地图</string>
+    <!-- Item status in downloader. -->
+    <string name="downloader_retry">重新下载</string>
     <!-- Item in context menu. -->
     <string name="downloader_delete_map">删除地图</string>
     <!-- Text for routing error dialog -->
@@ -120,6 +137,10 @@
     <string name="dialog_routing_system_error">系统错误</string>
 
     <!-- SECTION: Strings for downloading map from search -->
+    <!-- «Show» context menu -->
+    <string name="show">显示</string>
+    <!-- «Hide» context menu -->
+    <string name="hide">隐藏</string>
     <string name="categories">类别</string>
     <string name="history">历史</string>
     <string name="search_not_found">很抱歉，没有搜到任何地点。</string>
@@ -158,6 +179,12 @@
     <string name="route_add_destination">添加目的地</string>
     <!-- Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. -->
     <string name="placepage_add_stop">添加途经点</string>
+    <string name="bookmark_lists">列表</string>
+    <!-- Do not display all bookmark lists on the map -->
+    <string name="bookmark_lists_hide_all">全部隐藏</string>
+    <string name="bookmark_lists_show_all">全部显示</string>
+    <!-- Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files -->
+    <string name="bookmarks_import">导入书签和轨迹</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_hiking">徒步</string>
     <!-- Cycling routes layer name in the Styles and Layers dialog -->
@@ -165,6 +192,11 @@
     <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
     <string name="button_layer_subway">地铁</string>
     <string name="layers_title">地图样式和图层</string>
+    <string name="delete_list">删除列表</string>
+    <!-- Settings/Bookmark Text Placement -->
+    <string name="bookmarks_text_placement_title">地图上的书签名称</string>
+    <string name="show_to_the_right">右侧显示</string>
+    <string name="show_at_the_bottom">底部显示</string>
     <string name="driving_options_title">绕行设置</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_tolls">避开收费公路</string>
@@ -217,6 +249,8 @@
     <string name="map">地图</string>
 
     <!-- SECTION: Uncategorized -->
+    <!-- A text for current gps location point/arrow selected on the map -->
+    <string name="core_my_position">我的位置</string>
     <!-- Default bookmark list name -->
     <string name="core_my_places">我的地点</string>
     <!-- Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! -->
@@ -235,6 +269,10 @@
     <string name="watch_maps">地图</string>
     <!-- Apple Watch app: a section title for maps and bookmarks that are stored on the watch. -->
     <string name="watch_on_watch">手表上</string>
+    <!-- Wear OS app: under the phone's bookmark lists, how to get the tracks of GPX and KML files to the watch. -->
+    <string name="watch_import_hint_android">在手机上的 Organic Maps 中打开 GPX 或 KML 文件，然后在此处选择其列表。</string>
+    <!-- Wear OS app: shown when the phone does not answer the watch. -->
+    <string name="watch_phone_not_reachable">请在手机上打开 Organic Maps 并将其放在附近。</string>
     <!-- Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. -->
     <string name="watch_trails_nearby">附近步道</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
