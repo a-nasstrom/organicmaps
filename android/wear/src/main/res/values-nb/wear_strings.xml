@@ -349,6 +349,8 @@
     <string name="watch_finish">Mål</string>
     <!-- Apple Watch app: an intermediate stop of the route, in the list of what lies ahead. -->
     <string name="watch_stop">Stopp</string>
+    <!-- Apple Watch app: the menu's item that drops a built route before it is started (while navigating it is "Stop"). -->
+    <string name="watch_cancel_route">Avbryt rute</string>
     <!-- Apple Watch app: the workout field of the time left until the sunset where the user is. -->
     <string name="watch_time_to_sunset">Til solnedgang</string>
     <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. -->
@@ -391,6 +393,10 @@
     <string name="watch_direction_nw">Nordvest</string>
     <!-- Apple Watch app: a round trip finder's difficulty step before the five grades: any difficulty, the routes chosen by their length alone. -->
     <string name="watch_loop_grade_auto">Automatisk</string>
+    <!-- Apple Watch app: a switch in the route overview: whether the workout is measured from the user's start, the way to the route's start included. -->
+    <string name="watch_approach_in_workout">Veien til start i treningen</string>
+    <!-- Apple Watch app: a short hint under the switch "Approach in the workout": what turning it off does. -->
+    <string name="watch_approach_in_workout_hint">Av: treningen begynner ved rutens start</string>
     <!-- Apple Watch app: the time since the start of a navigation, as a workout shows it. -->
     <string name="watch_elapsed_time">Tid</string>
     <!-- Apple Watch app: the current heart rate during a navigation, measured by the watch's workout. -->
