@@ -22,6 +22,7 @@ import androidx.preference.PreferenceManager;
 import app.organicmaps.background.OsmUploadWork;
 import app.organicmaps.bookmarks.WatchBookmarksSource;
 import app.organicmaps.downloader.DownloaderNotifier;
+import app.organicmaps.downloader.WatchMapsSource;
 import app.organicmaps.location.TrackRecordingService;
 import app.organicmaps.routing.NavigationService;
 import app.organicmaps.routing.WatchRoute;
@@ -155,6 +156,7 @@ public class MwmApplication extends Application implements Application.ActivityL
     WatchRoute.INSTANCE.publish();
     // The lists the watch may import; also read when only the watch woke the app.
     WearBridge.INSTANCE.register(new WatchBookmarksSource(this));
+    WearBridge.INSTANCE.register(new WatchMapsSource(this));
     // The service outlives phone/car UI handoffs and stops when navigation ends, including in the background.
     RoutingController.get().addNavigationStateListener(navigating -> {
       if (navigating)

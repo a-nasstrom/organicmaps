@@ -30,6 +30,15 @@ object WearBridge {
 
     @Volatile private var sender: WearBookmarksSender? = null
 
+    /** The phone's maps, registered by the app; null in a process without it. */
+    @Volatile
+    var maps: WearMapsSource? = null
+        private set
+
+    fun register(source: WearMapsSource) {
+        maps = source
+    }
+
     /** The app's side: what the watch may import. */
     fun register(source: WearBookmarksSource) {
         bookmarks = source

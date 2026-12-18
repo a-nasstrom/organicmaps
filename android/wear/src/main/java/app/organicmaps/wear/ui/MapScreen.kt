@@ -125,7 +125,7 @@ private fun BoxScope.MapCards(state: AppState, maxWidth: Dp, maxHeight: Dp, link
         WorkoutBar(state, onOpen = links.route, modifier = Modifier.align(Alignment.BottomCenter))
     } else if (state.trails.way != null && navigator.phase == Navigator.Phase.IDLE) {
         WayPreviewBar(state, minOf(maxWidth, maxHeight), links.shownWay)
-    } else if (state.isShowingPhoneRoute && navigator.phase == Navigator.Phase.IDLE) {
+    } else if (state.showsPhoneRouteBar) {
         PhoneRouteBar(state, minOf(maxWidth, maxHeight))
     } else if (missingMap != null) {
         MissingMapCard(
@@ -137,12 +137,13 @@ private fun BoxScope.MapCards(state: AppState, maxWidth: Dp, maxHeight: Dp, link
         )
     }
     // The card offers the map here; without it, where to get maps.
-    if (!state.hasMaps && missingMap == null) {
-        NoMapsHint(
-            links.maps,
-            Modifier.align(Alignment.Center).padding(horizontal = maxWidth * HINT_SIDE_SHARE),
-        )
-    }
+    if (missingMap == null) NoMapsOverlay(state, maxWidth, links.maps)
+}
+
+@Composable
+private fun BoxScope.NoMapsOverlay(state: AppState, maxWidth: Dp, onMaps: () -> Unit) {
+    if (state.hasMaps) return
+    NoMapsHint(onMaps, Modifier.align(Alignment.Center).padding(horizontal = maxWidth * HINT_SIDE_SHARE))
 }
 
 // Over the map's top the lap that just ended, or the guidance; the planning in its middle.

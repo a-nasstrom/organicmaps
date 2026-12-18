@@ -188,6 +188,7 @@ internal class AppSession private constructor(private val app: Context, platform
     private fun release() {
         health.stop()
         phoneLists.stop()
+        state.maps.phone.stop()
         // The router reads the map's data: it goes first.
         navigator.release()
         renderer.release()

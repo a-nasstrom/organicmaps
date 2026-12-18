@@ -37,6 +37,7 @@ import app.organicmaps.wear.maps.CatalogNode
 import app.organicmaps.wear.maps.LocalMap
 import app.organicmaps.wear.maps.MapDownloads
 import app.organicmaps.wear.maps.TerrainBlock
+import app.organicmaps.wear.protocol.WearPhoneMap
 
 /**
  * The maps on the watch, as MapsScreen in the watchOS app: "Update All" when maps are older than the catalog's or
@@ -45,7 +46,7 @@ import app.organicmaps.wear.maps.TerrainBlock
  * download more. The phone's maps come with W5.
  */
 @Composable
-internal fun MapsScreen(state: AppState, onDownload: () -> Unit) {
+internal fun MapsScreen(state: AppState, onDownload: () -> Unit, onPhone: () -> Unit) {
     val maps = state.maps
     val names = rememberNames(state, maps.downloads.states.keys + maps.countryMaps.map { it.id })
     var deleting by remember { mutableStateOf<LocalMap?>(null) }
@@ -64,6 +65,16 @@ internal fun MapsScreen(state: AppState, onDownload: () -> Unit) {
                 transformation = transformation,
                 icon = { Icon(painterResource(R.drawable.ic_download), contentDescription = null) },
                 label = { Marquee(labels.download) },
+            )
+        }
+        // As the watchOS app's Maps: those downloaded on the phone, sent over.
+        row { modifier, transformation ->
+            FilledTonalButton(
+                onClick = onPhone,
+                modifier = modifier,
+                transformation = transformation,
+                icon = { Icon(painterResource(R.drawable.ic_phone), contentDescription = null) },
+                label = { Marquee(stringResource(R.string.watch_from_phone)) },
             )
         }
     }
@@ -415,3 +426,54 @@ private val ICON = 24.dp
 private val PROGRESS = 32.dp
 private val STORED_COLOR = Color(0xFF30D158)
 private val FAILED_COLOR = Color(0xFFFF453A)
+
+/**
+ * The maps downloaded on the phone, as the watchOS app's PhoneMapsScreen: a tap sends one over, marked on its way, then
+ * on the watch when it has the phone's size.
+ */
+@Composable
+internal fun PhoneMapsScreen(state: AppState) {
+    val maps = state.maps
+    var found by remember { mutableStateOf<List<WearPhoneMap>?>(null) }
+    var isAway by remember { mutableStateOf(false) }
+    val load = {
+        isAway = false
+        found = null
+        maps.phone.list { list -> if (list == null) isAway = true else found = list }
+    }
+    LaunchedEffect(Unit) { load() }
+    val context = LocalContext.current
+    ListScreen(stringResource(R.string.watch_from_phone)) {
+        val list = found
+        when {
+            list != null -> list.forEach { map ->
+                val isPending = map.id in maps.phone.pending
+                val isStored = maps.maps.any { it.id == map.id && it.sizeBytes == map.sizeBytes }
+                row { modifier, transformation ->
+                    FilledTonalButton(
+                        onClick = { maps.phone.ask(listOf(map.id)) },
+                        enabled = !isPending,
+                        modifier = modifier,
+                        transformation = transformation,
+                        label = { Marquee(map.name) },
+                        secondaryLabel = { Marquee(Formatter.formatShortFileSize(context, map.sizeBytes)) },
+                        icon = {
+                            when {
+                                isPending -> CircularProgressIndicator(Modifier.size(STATUS_ICON))
+                                isStored -> Icon(painterResource(R.drawable.ic_check), null, tint = STORED_GREEN)
+                                else -> Icon(painterResource(R.drawable.ic_download), contentDescription = null)
+                            }
+                        },
+                    )
+                }
+            }
+
+            isAway -> awayRows(load)
+
+            else -> plain { Progress() }
+        }
+    }
+}
+
+private val STATUS_ICON = 24.dp
+private val STORED_GREEN = Color(0xFF30D158)

@@ -174,7 +174,14 @@ private fun NavGraphBuilder.mapScreens(state: AppState, navController: NavHostCo
 
 // The maps on the watch and the catalog.
 private fun NavGraphBuilder.mapsScreens(state: AppState, navController: NavHostController) {
-    composable(Screen.MAPS) { MapsScreen(state) { navController.navigate(Screen.download(null)) } }
+    composable(Screen.MAPS) {
+        MapsScreen(
+            state,
+            onDownload = { navController.navigate(Screen.download(null)) },
+            onPhone = { navController.navigate(Screen.PHONE_MAPS) },
+        )
+    }
+    composable(Screen.PHONE_MAPS) { PhoneMapsScreen(state) }
     composable(Screen.DOWNLOAD, arguments = listOf(navArgument(Screen.ID) { type = NavType.StringType })) { entry ->
         val id = entry.arguments?.getString(Screen.ID)?.takeIf { it != Screen.ROOT }
         DownloadScreen(state, id) { navController.navigate(Screen.download(it)) }
@@ -417,6 +424,7 @@ private object Screen {
     const val WORKOUTS = "workouts"
     const val BOOKMARKS = "bookmarks"
     const val PHONE_BOOKMARKS = "phone_bookmarks"
+    const val PHONE_MAPS = "phone_maps"
     const val TRAILS = "trails"
     const val TRAIL = "trail"
     const val LOOP = "loop"

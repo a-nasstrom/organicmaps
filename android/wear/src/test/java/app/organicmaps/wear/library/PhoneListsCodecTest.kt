@@ -1,7 +1,9 @@
 package app.organicmaps.wear.library
 
 import app.organicmaps.wear.protocol.WearBookmarkList
+import app.organicmaps.wear.protocol.WearPhoneMap
 import app.organicmaps.wear.protocol.gms.WearBookmarksCodec
+import app.organicmaps.wear.protocol.gms.WearMapsCodec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -37,5 +39,17 @@ class PhoneListsCodecTest {
         assertNull(WearBookmarksCodec.decodeSend(ByteArray(0)))
         assertNull(WearBookmarksCodec.decodeLists(WearBookmarksCodec.encodeSent(true)))
         assertFalse(WearBookmarksCodec.decodeSent(ByteArray(0)))
+    }
+
+    @Test
+    fun thePhonesMapsAndTheRequestForThem() {
+        val maps = listOf(WearPhoneMap("Andorra", "Andorra", 3_649_672, 261_110), WearPhoneMap("World", "", 0, 0))
+        assertEquals(maps, WearMapsCodec.decodeList(WearMapsCodec.encodeList(maps)))
+        assertEquals(
+            listOf("Andorra", "Liechtenstein"),
+            WearMapsCodec.decodeSend(WearMapsCodec.encodeSend(listOf("Andorra", "Liechtenstein"))),
+        )
+        assertTrue(WearMapsCodec.decodeSent(WearMapsCodec.encodeSent(true)))
+        assertNull(WearMapsCodec.decodeList(WearBookmarksCodec.encodeSent(true)))
     }
 }

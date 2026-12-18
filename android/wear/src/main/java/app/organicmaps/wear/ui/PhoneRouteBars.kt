@@ -12,6 +12,7 @@ import app.organicmaps.wear.PhoneRoute
 import app.organicmaps.wear.R
 import app.organicmaps.wear.protocol.WearNavigationDetails
 import app.organicmaps.wear.route.NavigationState
+import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.Notice
 import app.organicmaps.wear.route.Turn
 import kotlin.math.roundToInt
@@ -42,6 +43,10 @@ internal fun BoxScope.PhoneRouteBar(state: AppState, screen: Dp) {
         onStart = { state.followPhoneRoute(name) },
     )
 }
+
+/** The phone's route is shown and the watch has none of its own going. */
+internal val AppState.showsPhoneRouteBar: Boolean
+    get() = isShowingPhoneRoute && navigator.phase == Navigator.Phase.IDLE
 
 /** The phone's guidance while it navigates and its route is shown, the watch's own route aside. */
 internal val AppState.phoneTurn: NavigationState?

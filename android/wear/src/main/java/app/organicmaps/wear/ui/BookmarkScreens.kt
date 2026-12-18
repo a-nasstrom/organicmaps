@@ -362,7 +362,7 @@ private fun ListRows.phoneRow(list: WearBookmarkList, isStored: Boolean, isAsked
 }
 
 // The phone is away: what to do, and trying again.
-private fun ListRows.awayRows(onRetry: () -> Unit) {
+internal fun ListRows.awayRows(onRetry: () -> Unit) {
     plain {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(painterResource(R.drawable.ic_phone), contentDescription = null)
@@ -385,7 +385,7 @@ private fun ListRows.awayRows(onRetry: () -> Unit) {
 }
 
 @Composable
-private fun Progress() {
+internal fun Progress() {
     // As tall as a list's row, which takes its place: the rows above do not move when the lists come.
     Box(Modifier.fillMaxWidth().height(ROW), contentAlignment = Alignment.Center) {
         CircularProgressIndicator(Modifier.size(ICON))
@@ -393,7 +393,7 @@ private fun Progress() {
 }
 
 @Composable
-private fun Hint(text: String) {
+internal fun Hint(text: String) {
     Text(
         text,
         textAlign = TextAlign.Center,
