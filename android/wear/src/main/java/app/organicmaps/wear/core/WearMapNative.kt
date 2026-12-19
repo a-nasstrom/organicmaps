@@ -256,4 +256,20 @@ internal object WearMapNative {
         thermal: Int,
         gpsMode: Int,
     ): DoubleArray
+
+    /** Whether the user moves now, with a hysteresis (wearable::IsMoving): the arrow of the way does not blink. */
+    @JvmStatic
+    external fun nativeIsMoving(speed: Double, wasMoving: Boolean): Boolean
+
+    /** Whether the arrow of the way shows in place of the dot: only navigating and moving (wearable::ShowsWayArrow). */
+    @JvmStatic
+    external fun nativeShowsWayArrow(isMoving: Boolean, isNavigating: Boolean): Boolean
+
+    /** Without a new position for this long the user has stopped (wearable::GetStoppedAfterSeconds). */
+    @JvmStatic
+    external fun nativeStoppedAfterSeconds(distanceFilterMeters: Double): Double
+
+    /** Where the user goes: along the route while on it, else the course (wearable::GetWayCourse). */
+    @JvmStatic
+    external fun nativeWayCourse(course: Double, routeCourse: Double): Double
 }

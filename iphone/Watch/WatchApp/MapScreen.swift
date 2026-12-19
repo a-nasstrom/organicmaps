@@ -587,8 +587,9 @@ private struct MapLayerView: View {
   }
 }
 
-/// The user's position, over the circle of the accuracy: a dot with the beam where the watch looks, as Google Maps
-/// shows it; without the compass the phone's arrow where the user goes, or a dot when that is not known either.
+/// The user's position, over the circle of the accuracy, as Google Maps shows it: off navigation the dot in its white rim
+/// and the beam where the watch looks by the compass; navigating while moving the phone's arrow where the user goes, in
+/// place of the dot (plan step 19).
 private struct MyPositionMark: View {
   private static let color = Color(red: 0x1E / 255.0, green: 0x96 / 255.0, blue: 0xF0 / 255.0)
   private static let radius: CGFloat = 6
@@ -604,13 +605,6 @@ private struct MyPositionMark: View {
           .fill(Self.color.opacity(0x26 / 255.0))
           .frame(width: 2 * position.accuracyRadius, height: 2 * position.accuracyRadius)
       }
-      if let beam = position.beam {
-        CompassBeam(halfWidth: beam.halfWidth)
-          .fill(RadialGradient(colors: [Self.color.opacity(0.85), Self.color.opacity(0)], center: .center,
-                               startRadius: Self.radius, endRadius: Self.beamLength))
-          .frame(width: 2 * Self.beamLength, height: 2 * Self.beamLength)
-          .rotationEffect(.degrees(beam.angle))
-      }
       if let angle = position.angle {
         PositionArrow(size: Self.radius * 1.5)
           .stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
@@ -618,6 +612,13 @@ private struct MyPositionMark: View {
           .frame(width: 4 * Self.radius, height: 4 * Self.radius)
           .rotationEffect(.degrees(angle))
       } else {
+        if let beam = position.beam {
+          CompassBeam(halfWidth: beam.halfWidth)
+            .fill(RadialGradient(colors: [Self.color.opacity(0.85), Self.color.opacity(0)], center: .center,
+                                 startRadius: Self.radius, endRadius: Self.beamLength))
+            .frame(width: 2 * Self.beamLength, height: 2 * Self.beamLength)
+            .rotationEffect(.degrees(beam.angle))
+        }
         Circle()
           .fill(.white)
           .frame(width: 2 * Self.radius + 4, height: 2 * Self.radius + 4)

@@ -1,13 +1,18 @@
 package app.organicmaps.wear.map
 
 import android.location.Location
+import app.organicmaps.wear.core.WearMapNative
 import kotlin.math.max
 
 /**
  * The course and the speed the user moves with: the watch's own, or from the last positions when it gives none, as
- * positions from the phone or of ten meters often come: the arrow then points the way walked.
+ * positions from the phone or of ten meters often come: the arrow of the way then points the way walked.
  */
 internal class Motion {
+    /** Moving now, with the core's hysteresis (wearable::IsMoving): the course is used only then. */
+    var isMoving = false
+        private set
+
     private var derivedCourse: Double? = null
     private var derivedSpeed = UNKNOWN
     private var derivedTime = 0L
@@ -15,10 +20,8 @@ internal class Motion {
 
     /** Degrees clockwise from the north while moving: courses are noisy when standing still. */
     fun course(location: Location?): Double? {
-        if (location == null) return null
-        if (location.hasBearing() && location.hasSpeed() && location.speed >= MIN_SPEED) {
-            return location.bearing.toDouble()
-        }
+        if (location == null || !isMoving) return null
+        if (location.hasBearing() && location.hasSpeed()) return location.bearing.toDouble()
         return derivedCourse.takeIf { isFresh(location) }
     }
 
@@ -30,6 +33,16 @@ internal class Motion {
     }
 
     fun update(location: Location) {
+        updateDerived(location)
+        isMoving = WearMapNative.nativeIsMoving(speed(location), isMoving)
+    }
+
+    /** No position came for long: standing, the GPS tells nothing within its distance filter. */
+    fun stop() {
+        isMoving = false
+    }
+
+    private fun updateDerived(location: Location) {
         if (location.hasBearing() && location.hasSpeed()) {
             derivedCourse = null
             anchor = location
@@ -47,14 +60,10 @@ internal class Motion {
             if (seconds * MS_PER_S > LIFETIME_MS) anchor = location
             return
         }
-        val speed = meters / seconds
-        if (speed >= MIN_SPEED) {
-            derivedCourse = from.bearingTo(location).toDouble().mod(FULL_TURN)
-            derivedSpeed = speed
-            derivedTime = location.millis()
-        } else {
-            derivedCourse = null
-        }
+        // Slow ones too: whether the user moves is told by the core's hysteresis.
+        derivedCourse = from.bearingTo(location).toDouble().mod(FULL_TURN)
+        derivedSpeed = meters / seconds
+        derivedTime = location.millis()
         anchor = location
     }
 
@@ -64,7 +73,6 @@ internal class Motion {
 
     private companion object {
         const val UNKNOWN = -1.0
-        const val MIN_SPEED = 0.7f
         const val MIN_METERS = 10.0
         const val LIFETIME_MS = 20_000L
         const val MS_PER_S = 1000.0

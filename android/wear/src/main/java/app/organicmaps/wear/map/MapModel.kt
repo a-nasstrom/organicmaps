@@ -63,7 +63,7 @@ internal class MapModel(
     var isHeadingUp = false
         private set
 
-    /** The compass turns the position's arrow and, when asked, the map (the Compass setting). */
+    /** The compass turns the beam at the position and, when asked, the map (the Compass setting). */
     var usesCompass = true
         private set
 
@@ -127,6 +127,12 @@ internal class MapModel(
     private val animationStep = Choreographer.FrameCallback { step() }
     private val settle = Runnable { publish() }
     private val returnToPosition = Runnable { if (isNavigating && !isFollowing) showMyPosition() }
+    private val stopMoving =
+        Runnable {
+            motion.stop()
+            updateMapHeading()
+            moveShown()
+        }
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
     private data class Returning(val from: MapCamera, val start: Long, val millis: Long)
@@ -623,13 +629,11 @@ internal class MapModel(
         if (force || abs(MapCamera.angleDifference(mapHeading, target)) >= MIN_HEADING_CHANGE) mapHeading = target
     }
 
-    // Where the arrow points, as on the phone: the course when moving, the compass otherwise; negative if neither.
-    // On the route, along it, as the phone's arrow: the course's noise does not turn it; not when going across or
-    // against it (within a quarter turn, as on watchOS).
+    // Where the map turns along the way: the way while moving, the compass otherwise; negative if neither. On the
+    // route, along it, as the phone's arrow.
     private fun bearing(): Double {
         val moving = motion.course(myLocation) ?: return heading ?: -1.0
-        val course = routeSnap?.course ?: return moving
-        return if (course >= 0 && abs(MapCamera.angleDifference(moving, course)) < QUARTER_TURN) course else moving
+        return WearMapNative.nativeWayCourse(moving, routeSnap?.course ?: -1.0)
     }
 
     private fun didUpdate(location: Location) {
@@ -638,6 +642,11 @@ internal class MapModel(
         if (isResting) return
         val isFirst = myLocation == null
         motion.update(location)
+        handler.removeCallbacks(stopMoving)
+        if (motion.isMoving) {
+            val seconds = WearMapNative.nativeStoppedAfterSeconds(plan.distanceFilterMeters)
+            handler.postDelayed(stopMoving, (seconds * MS_PER_S).toLong())
+        }
         myLocation = location
         updateMapHeading()
         onLocation?.invoke(location)
@@ -723,7 +732,7 @@ internal class MapModel(
         } else if (!wants && isCompassRunning) {
             sensors?.unregisterListener(compassListener)
             isCompassRunning = false
-            // An old direction would point wrong: the arrow follows the course, or becomes a dot.
+            // An old direction would point wrong: the beam goes, the dot stays.
             heading = null
         }
     }
@@ -744,19 +753,19 @@ internal class MapModel(
         onCameraMoved?.invoke()
     }
 
-    // As Google Maps shows it, navigating too: a dot with the beam where the watch looks by the compass (the user's
-    // choice: the map turns along the way, so a second direction at the position only confuses). Without the compass,
-    // the arrow of the way.
+    // As Google Maps shows it: off navigation the dot and the beam where the watch looks by the compass; navigating
+    // while moving the arrow where the user goes, in place of the dot, without the compass too (plan step 19).
     private fun positionMark(camera: MapCamera): PositionMark? {
         val location = myLocation ?: return null
         val shown = shownLat?.let { it to shownLon } ?: shownCoordinate() ?: return null
         val compass = heading.takeIf { isCompassRunning }
-        val dot = compass != null || shownBearing < 0
+        val moving =
+            WearMapNative.nativeShowsWayArrow(motion.course(location) != null, isNavigating) && shownBearing >= 0
         return PositionMark(
             lat = shown.first,
             lon = shown.second,
             accuracyMeters = location.accuracy.toDouble(),
-            arrowAngle = if (dot) null else (shownBearing - camera.heading).toFloat(),
+            wayAngle = if (moving) (shownBearing - camera.heading).toFloat() else null,
             beamAngle = compass?.let { (it - camera.heading).toFloat() },
             beamHalfWidth = headingAccuracy.coerceIn(BEAM_MIN_HALF_WIDTH, BEAM_MAX_HALF_WIDTH).toFloat(),
         )
@@ -783,7 +792,6 @@ internal class MapModel(
         const val RETURN_MIN_S = 0.35
         const val RETURN_MAX_S = 1.5
         const val MIN_HEADING_CHANGE = 5.0
-        const val QUARTER_TURN = 90.0
         const val RETURN_DELAY_MS = 10_000L
         const val ZOOM_ANIMATION_MS = 300.0
         const val SLIDE_MS = 350.0
