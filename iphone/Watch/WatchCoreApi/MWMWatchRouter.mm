@@ -674,7 +674,7 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   std::shared_ptr<routing::Route> approach;
   auto const code = _builder->BuildApproach(ToVehicle(_type), mercator::FromLatLon(user.latitude, user.longitude),
                                             _guidance->GetRoute().GetPoly().GetPoints().front(), approach);
-  _guidance->SetApproach(std::move(approach));
+  _guidance->OnApproachBuilt(code, std::move(approach));
   return ToResult(code);
 }
 
