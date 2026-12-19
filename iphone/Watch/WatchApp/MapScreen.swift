@@ -223,6 +223,9 @@ struct MapScreen: View {
       Group {
         if navigator.isRerouting {
           StatusPanel(text: L("watch_rerouting"), systemImage: nil, color: .orange)
+        } else if navigator.isPositionLost, navigationDetails != nil {
+          // The turn and its distance are the last position's: not told as current.
+          StatusPanel(text: L("watch_waiting_for_gps"), systemImage: nil, color: .orange)
         } else if navigator.isRouteStarted {
           StatusPanel(text: L("watch_route_start"), systemImage: "flag.fill", color: .green)
         } else if navigator.isStopReached {
@@ -361,7 +364,7 @@ struct MapScreen: View {
         } label: {
           RemainingView(details: details, heartRate: workout.metrics.heartRate,
                         heartColor: workout.metrics.heartRate.map(workout.color(ofHeartRate:)) ?? .red,
-                        isPaused: navigator.isPaused)
+                        isPaused: navigator.isPaused, isPositionLost: navigator.isPositionLost)
         }
         .buttonStyle(.plain)
         .mainAction(app.path.isEmpty)

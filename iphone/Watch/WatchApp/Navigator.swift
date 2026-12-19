@@ -597,6 +597,9 @@ final class Navigator: ObservableObject {
   /// Laps counted in this workout: the Lap button shows.
   @Published private(set) var countsLaps = false
   @Published private(set) var isPaused = false
+  /// No position for a while (wearable::PositionQuality): the distances are the last ones known, and a stop may be
+  /// the GPS's, not the user's (V-17).
+  @Published private(set) var isPositionLost = false
   /// A lap just ended: shown a few seconds over the map, with a tap.
   @Published private(set) var lapNotice: WatchLap?
   private var lapNoticeTask: Task<Void, Never>?
@@ -619,6 +622,7 @@ final class Navigator: ObservableObject {
   private func startCore(type: WatchRouteType, isFree: Bool, name: String) {
     stopCore()
     isPaused = false
+    isPositionLost = false
     lapNotice = nil
     isOfferingEndAtStart = false
     let autoPause = (UserDefaults.standard.object(forKey: Self.autoPauseKey) as? Bool ?? true)
@@ -638,6 +642,7 @@ final class Navigator: ObservableObject {
     coreTicker?.cancel()
     coreTicker = nil
     core = nil
+    isPositionLost = false
     wayLatLons = []
     samples = []
     lastSampleCount = -1
@@ -648,7 +653,8 @@ final class Navigator: ObservableObject {
     try? FileManager.default.removeItem(at: Self.journalURL)
   }
 
-  /// At the next check of a stop, at least each half minute to keep the journal on the disk.
+  /// At the next change without a position (a stop by the silence, the speed gone, the position lost), at least each
+  /// half minute to keep the journal on the disk.
   private func startCoreTicker() {
     coreTicker?.cancel()
     coreTicker = Task { [weak self] in
@@ -686,6 +692,7 @@ final class Navigator: ObservableObject {
     if snapshot.state != .ended {
       changePaused(snapshot.state != .running)
     }
+    isPositionLost = snapshot.positionLost
     traveledMeters = snapshot.meters
     currentSpeed = snapshot.currentSpeed?.doubleValue
     currentAltitude = snapshot.altitude?.doubleValue
