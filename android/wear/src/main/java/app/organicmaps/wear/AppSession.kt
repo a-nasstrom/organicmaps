@@ -114,7 +114,19 @@ internal class AppSession private constructor(private val app: Context, platform
             )
         navigator.onLocationNeeded = state::needLocation
         state.onHealthConnect = ::changeHealthConnect
-        navigator.onWorkoutDone = { if (state.settings.healthConnect) health.send(it) }
+        // To the phone's health data only once the user kept it, deleted there when deleted here (review 2 P1-9).
+        val healthHold = HealthHold(File(app.filesDir, HEALTH_HOLD_DIR))
+        navigator.onWorkoutDone = { if (state.settings.healthConnect) healthHold.hold(it) }
+        navigator.onSummaryLeft = { id, isDeleted ->
+            val held = healthHold.take(id)
+            if (!isDeleted && held != null) {
+                health.send(held)
+            } else if (isDeleted && held == null && state.settings.healthConnect) {
+                health.delete(id)
+            }
+        }
+        // Left by a process killed with the summary open: kept unless deleted.
+        healthHold.takeAll().forEach { if (history.contains(it.startMillis)) health.send(it) }
         health.start()
         phoneLists.start()
         state.library.onChanged = state::updateMarks
@@ -212,6 +224,7 @@ internal class AppSession private constructor(private val app: Context, platform
         private const val BOOKMARKS_DIR = "bookmarks"
         private const val LISTS = "lists"
         private const val WORKOUTS_DIR = "workouts"
+        private const val HEALTH_HOLD_DIR = "health_hold"
 
         // The running workout's inputs, wearable::activity_journal: its presence at a launch is a workout to recover.
         private const val JOURNAL = "workout.journal"

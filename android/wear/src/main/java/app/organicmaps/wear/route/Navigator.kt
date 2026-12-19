@@ -146,9 +146,6 @@ internal class Navigator(
     /** The workout that just ended, until its summary is seen. */
     var arrival by mutableStateOf<WorkoutSummary?>(null)
 
-    // A short workout goes to the phone's health data only once kept: its summary left without deleting it (F30).
-    private var heldForHealth: Pair<Long, WearWorkout>? = null
-
     /** A workout the killed app left, paused until the user resumes it, saves it or deletes it. */
     var recovered by mutableStateOf<Workout.Recovered?>(null)
         private set
@@ -171,8 +168,11 @@ internal class Navigator(
             onActiveChanged?.invoke(value)
         }
 
-    /** A workout ended with something done. */
+    /** A workout ended with something done: held for the health data until its summary is left. */
     var onWorkoutDone: ((WearWorkout) -> Unit)? = null
+
+    /** A workout's summary is left, kept or deleted. */
+    var onSummaryLeft: ((id: Long, isDeleted: Boolean) -> Unit)? = null
 
     /** The marks of the route's points and the route changed: the map's marks follow. */
     var onPointsChanged: (() -> Unit)? = null
@@ -277,20 +277,16 @@ internal class Navigator(
         if (summary != null) {
             workout.history.save(summary)
             arrival = summary
-            workout.forHealth(summary)?.let {
-                if (summary.isShort) heldForHealth = summary.id to it else onWorkoutDone?.invoke(it)
-            }
+            workout.forHealth(summary)?.let { onWorkoutDone?.invoke(it) }
         }
         workout.end()
         cancel()
         followedFile.delete()
     }
 
-    /** The summary of a workout is left, deleted or kept: a short one held back goes to the health data if kept. */
+    /** The summary of a workout is left, kept or deleted: its health data goes or is deleted (F30). */
     fun summaryLeft(id: Long, isDeleted: Boolean) {
-        val held = heldForHealth?.takeIf { it.first == id } ?: return
-        heldForHealth = null
-        if (!isDeleted) onWorkoutDone?.invoke(held.second)
+        onSummaryLeft?.invoke(id, isDeleted)
     }
 
     /** At the launch: a workout the killed app left is asked about; one killed while it was saved is saved. */

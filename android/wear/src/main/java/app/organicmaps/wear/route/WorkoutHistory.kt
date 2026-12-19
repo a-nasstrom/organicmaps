@@ -55,6 +55,9 @@ internal class WorkoutHistory(private val dir: File) {
 
     fun find(id: Long): WorkoutSummary? = items?.firstOrNull { it.id == id }
 
+    /** Kept on the watch, read or not yet. */
+    fun contains(id: Long): Boolean = find(id) != null || File(dir, "$id$EXTENSION").exists()
+
     // Called by their starts: the newest first.
     private fun files(): List<File> =
         dir.listFiles { file -> file.name.endsWith(EXTENSION) }.orEmpty().sortedByDescending {

@@ -1,6 +1,7 @@
 package app.organicmaps.sdk.wear.gms
 
 import android.health.connect.HealthPermissions
+import android.health.connect.RecordIdFilter
 import android.health.connect.datatypes.Device
 import android.health.connect.datatypes.DistanceRecord
 import android.health.connect.datatypes.ElevationGainedRecord
@@ -42,6 +43,21 @@ internal object HealthRecords {
     private const val CALORIES_PER_KCAL = 1000.0
     private val HEART_RATES = 1..300
 
+    /** All a workout may have written, by its start: deleted when the user deletes it on the watch. */
+    fun idFilters(startMillis: Long): List<RecordIdFilter> = listOf(
+        RecordIdFilter.fromClientRecordId(ExerciseSessionRecord::class.java, clientRecordId(startMillis, "session")),
+        RecordIdFilter.fromClientRecordId(DistanceRecord::class.java, clientRecordId(startMillis, "distance")),
+        RecordIdFilter.fromClientRecordId(ElevationGainedRecord::class.java, clientRecordId(startMillis, "ascent")),
+        RecordIdFilter.fromClientRecordId(
+            TotalCaloriesBurnedRecord::class.java,
+            clientRecordId(startMillis, "calories"),
+        ),
+        RecordIdFilter.fromClientRecordId(StepsRecord::class.java, clientRecordId(startMillis, "steps")),
+        RecordIdFilter.fromClientRecordId(HeartRateRecord::class.java, clientRecordId(startMillis, "heart")),
+    )
+
+    private fun clientRecordId(startMillis: Long, kind: String) = "organicmaps-watch-$startMillis-$kind"
+
     fun of(workout: WearWorkout, isAllowed: (String) -> Boolean): List<Record> {
         val start = Instant.ofEpochMilli(workout.startMillis)
         val end = Instant.ofEpochMilli(workout.endMillis)
@@ -49,7 +65,7 @@ internal object HealthRecords {
         // The same workout sent twice is written once.
         fun metadata(kind: String) = Metadata
             .Builder()
-            .setClientRecordId("organicmaps-watch-${workout.startMillis}-$kind")
+            .setClientRecordId(clientRecordId(workout.startMillis, kind))
             .setRecordingMethod(Metadata.RECORDING_METHOD_ACTIVELY_RECORDED)
             .setDevice(Device.Builder().setType(Device.DEVICE_TYPE_WATCH).build())
             .build()
