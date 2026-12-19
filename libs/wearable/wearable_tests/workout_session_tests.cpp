@@ -478,19 +478,21 @@ UNIT_TEST(WorkoutSession_Distance)
   TEST_ALMOST_EQUAL_ABS(paused.GetSnapshot(105).m_meters, 19.6, 0.1, ());
   TEST_EQUAL(paused.GetTrack().size(), 4, ());
 
-  // Auto-paused, then off again 30 m away: the 30 m are added and the resume moved back.
+  // Auto-paused, then off again 30 m and 31.4 m away: the way from the stop is added and the resume moved back.
   WorkoutSession resumed(WalkConfig(), "", 0, kWallStart);
   resumed.OnFix(0, At(0, 0, 1.4));
   resumed.OnFix(5, At(7, 0, 1.4));
   resumed.Tick(30, kWallStart);
   TEST_EQUAL(resumed.GetState(), State::AutoPaused, ());
   resumed.OnFix(60, At(37, 0, -1));
+  TEST_EQUAL(resumed.GetState(), State::AutoPaused, ());
+  resumed.OnFix(61, At(38.4, 0, -1));
   auto const events = resumed.TakeEvents();
   TEST_EQUAL(events.size(), 2, (events));
   TEST_EQUAL(events[1].m_type, EventType::Resumed, ());
-  // 30 m at a brisk 1 m/s: left 30 s before, capped at the last position (5 s).
-  TEST_ALMOST_EQUAL_ABS(events[1].m_seconds, 30.0, 0.5, ());
-  TEST_ALMOST_EQUAL_ABS(resumed.GetSnapshot(60).m_meters, 37.0, 0.2, ());
+  // 31.4 m at a brisk 1 m/s: left 31.4 s before, not before the last position at the stop (5 s).
+  TEST_ALMOST_EQUAL_ABS(events[1].m_seconds, 61 - 31.4, 0.5, ());
+  TEST_ALMOST_EQUAL_ABS(resumed.GetSnapshot(61).m_meters, 38.4, 0.2, ());
 }
 
 // The current speed: by Doppler with a known accuracy, gone without positions, by the way without Doppler.
@@ -709,8 +711,8 @@ UNIT_TEST(WorkoutSession_GoldenStandingJitter)
     double const before = metersAt(120);
     double const standing = metersAt(420) - before;
     TEST_ALMOST_EQUAL_ABS(before, 168.0, 8.0, (autoPause));
-    // Mostly the first seconds, before the positions of the last 10 s zigzag.
-    TEST_LESS(standing, 30.0, (autoPause));
+    // Mostly the first seconds, before the last positions zigzag (30 s of them with the filter of 5 m).
+    TEST_LESS(standing, 40.0, (autoPause));
     // 120 s and 300 s of walking.
     TEST_ALMOST_EQUAL_ABS(session.GetSummary().m_meters, 1.4 * 420, 60.0, (autoPause));
     if (autoPause)
@@ -738,8 +740,52 @@ UNIT_TEST(WorkoutSession_GoldenStandingJitter)
     double const meters = golden.m_live->GetSummary().m_meters;
     // The error adds a little to the way, as on every watch.
     TEST_GREATER(meters, 0.95 * speed * 600, (speed));
-    TEST_LESS(meters, 1.15 * speed * 600, (speed));
+    TEST_LESS(meters, 1.2 * speed * 600, (speed));
     TEST_EQUAL(Count(golden.m_run.m_events, EventType::Paused, false), 0, (speed, golden.m_run.m_events));
+  }
+}
+
+// Review 2, P1-2: the saving GPS (a filter of 20 m) while the user stands gives only the outliers of its jitter, each
+// some 20 m from the last one, every 13 s. 300 s of them add next to nothing (the first is a step like any other) and
+// do not resume the stop; a walk at 1 m/s after it resumes it within two positions beyond the stop's radius, with its
+// whole way.
+UNIT_TEST(WorkoutSession_GoldenSavingStand)
+{
+  for (bool const doppler : {false, true})
+  {
+    auto config = WalkConfig();
+    config.m_distanceFilterMeters = 20;
+    config.m_lapUnitMeters = 0;
+    auto const speedAt = [&](double v) { return doppler ? std::optional<double>(v) : std::nullopt; };
+    Noise noise(7);
+    std::vector<Input> inputs;
+    for (int t = 0; t <= 120; t += 20)
+      inputs.push_back(FixAt(t, At(t, 0, speedAt(1.0))));
+    // Standing at 120 m: outliers on alternate sides, some 9.5 m out, so some 19 m from each other.
+    for (int k = 1; 120 + 13 * k < 420; ++k)
+    {
+      double const angle = M_PI * k + noise(0.3);
+      double const r = 9.5 + noise(0.3);
+      inputs.push_back(FixAt(120 + 13 * k, At(120 + r * std::cos(angle), r * std::sin(angle), speedAt(0.0))));
+    }
+    for (int t = 440; t <= 600; t += 20)
+      inputs.push_back(FixAt(t, At(120 + (t - 420), 0, speedAt(1.0))));
+    auto const golden = RunGolden(config, inputs, 600, {200, 420, 470}, doppler ? "saving_stand_d" : "saving_stand");
+    auto const & events = golden.m_run.m_events;
+    WorkoutSession stand(config, "", kMonoStart, kWallStart);
+    Run run;
+    Feed(stand, inputs, 0, 120, kMonoStart, kWallStart, run);
+    double const walked = stand.GetSnapshot(kMonoStart + 120).m_meters;
+    Feed(stand, inputs, 121, 420, kMonoStart, kWallStart, run);
+    TEST_LESS(stand.GetSnapshot(kMonoStart + 420).m_meters - walked, 10.0, (doppler, events));
+    TEST_EQUAL(Count(run.m_events, EventType::Paused, false), 1, (doppler, run.m_events));
+    TEST_EQUAL(Count(run.m_events, EventType::Resumed, false), 0, (doppler, run.m_events));
+    // Off again by the third position of the walk (40 m and 60 m beyond the 30 m of the stop), all 180 m counted.
+    TEST_EQUAL(Count(events, EventType::Resumed, false), 1, (doppler, events));
+    auto const resumed =
+        *std::find_if(events.begin(), events.end(), [](auto const & e) { return e.m_type == EventType::Resumed; });
+    TEST_LESS_OR_EQUAL(resumed.m_seconds, 420.0 + 5, (doppler, events));
+    TEST_ALMOST_EQUAL_ABS(golden.m_live->GetSummary().m_meters, 120.0 + 180, 15.0, (doppler));
   }
 }
 

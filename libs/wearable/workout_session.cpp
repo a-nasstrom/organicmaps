@@ -62,7 +62,7 @@ WorkoutSession::WorkoutSession(Header const & header)
   , m_wallMs(header.m_wallStartMs)
   , m_anchors({{0, header.m_wallStartMs}})
   , m_distanceFilterMeters(header.m_distanceFilterMeters)
-  , m_route(header.m_vehicle)
+  , m_route(header.m_vehicle, header.m_distanceFilterMeters)
   , m_laps(header.m_lapUnitMeters)
   , m_quality(header.m_vehicle, header.m_distanceFilterMeters)
 {
@@ -276,6 +276,7 @@ void WorkoutSession::Apply(Record const & record)
       m_distanceFilterMeters = data.m_distanceFilterMeters;
       m_isGpsResting = data.m_isResting;
       m_quality.SetPlan(m_distanceFilterMeters, m_isGpsResting, seconds);
+      m_route.SetDistanceFilter(m_distanceFilterMeters);
       if (m_autoPause)
         m_autoPause->SetDistanceFilter(m_distanceFilterMeters, seconds);
     }
@@ -314,7 +315,8 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
   m_quality.OnFix(seconds, fix.m_speed, fix.m_speedAccuracy, m_route.GetDistanceMeters());
   if (m_autoPause && m_state != State::ManuallyPaused)
   {
-    auto const result = m_autoPause->Update(point, seconds, m_quality.GetMotionSpeed(), info.m_horizontalAccuracy);
+    auto const result = m_autoPause->Update(point, seconds, m_quality.GetMotionSpeed(), m_quality.GetTrustedDoppler(),
+                                            info.m_horizontalAccuracy);
     if (result.m_event == workout_events::AutoPause::Event::Paused && m_state == State::Running)
     {
       BeginPause(result.m_time);

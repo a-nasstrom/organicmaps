@@ -24,10 +24,12 @@ double GetSilentSeconds(bool bicycle, double distanceFilterMeters);
 
 // Stopped and moving again: a workout's time stops while the user stands, as Apple's and Garmin's auto-pause.
 // Our choices: on foot slower than 0.5 m/s for 8 s, by bicycle slower than 1.5 m/s for 4 s (a traffic light);
-// moving again faster than twice that for 2 positions in a row, or 15 m (or 1.5 times the accuracy, up to 50 m)
-// away from where it stopped (the mean of the slow positions before the stop and of those since, weighted by their
-// accuracy, so that the jitter of the GPS standing does not resume it). The watches' GPS gives no position while the
-// user stands (a distance filter of 5 m, then 20 m): no position for GetSilentSeconds is a stop as well.
+// moving again by the GPS's own speed faster than twice that for 2 positions in a row, or by 2 positions in a row
+// going away from where it stopped (the mean of the slow positions before the stop and of those since, weighted by
+// their accuracy), both beyond 15 m, 1.5 times the accuracy (up to 50 m) and 1.5 times the distance filter: with a
+// filter of 20 m the GPS gives only its jitter's outliers while the user stands, each some 20 m from the last one, so
+// a single one must not resume it. The watches' GPS gives no position while the user stands (a distance filter of
+// 5 m, then 20 m): no position for GetSilentSeconds is a stop as well.
 class AutoPause
 {
 public:
@@ -51,8 +53,10 @@ public:
   explicit AutoPause(bool bicycle, double distanceFilterMeters = 0);
 
   // A position in mercator at a time; accuracy in meters. The speed in m/s, negative when unknown: the GPS's own,
-  // or the way of the last seconds, not the step from the last position, which is the GPS's jitter standing.
-  Result Update(m2::PointD const & point, double timestampSeconds, double speedMps, double accuracyMeters);
+  // or the way of the last seconds, not the step from the last position, which is the GPS's jitter standing. The
+  // GPS's own speed alone, when it is trusted, for moving off; negative otherwise.
+  Result Update(m2::PointD const & point, double timestampSeconds, double speedMps, double dopplerMps,
+                double accuracyMeters);
   // The time now without a new position: a stop when there has been none for a while.
   Result Tick(double nowSeconds);
   // The power plan changed the GPS's distance filter: the wait for a position starts anew.
@@ -70,6 +74,7 @@ private:
   bool const m_bicycle;
   double const m_stopSpeed;
   double const m_stopSeconds;
+  double m_distanceFilterMeters;
   double m_silentSeconds;
   bool m_paused = false;
   std::optional<double> m_slowSince;
@@ -82,6 +87,10 @@ private:
   m2::PointD m_anchorSum;
   double m_anchorWeight = 0;
   int m_fastInARow = 0;
+  // Paused: how far the last position went beyond the radius of the stop, none inside it; when the last one well
+  // inside it came (in half the radius), the earliest the user left.
+  std::optional<double> m_beyondMeters;
+  double m_insideTime = 0;
 };
 
 std::string DebugPrint(AutoPause::Event event);

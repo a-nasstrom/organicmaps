@@ -45,6 +45,7 @@ void PositionQuality::OnFix(double seconds, std::optional<double> speed, std::op
     m_dopplerSeconds = seconds;
   }
   m_lastFixHasDoppler = hasDoppler;
+  m_lastDoppler = hasDoppler ? *speed : -1;
   m_lastFixSeconds = seconds;
 
   m_way.emplace_back(seconds, wayMeters);

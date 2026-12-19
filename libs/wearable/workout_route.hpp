@@ -16,13 +16,19 @@ namespace wearable
 // Health Connect on Wear OS) and the distance done. A position is kept when it is accurate enough, later than the
 // last kept one, far enough from it not to be the GPS's jitter (max(3 m, half the accuracy), V-10) and not a jump
 // faster than the way of travel allows; after a jump that the next positions confirm, the way goes on from there,
-// the jump not counted. Standing, the GPS's jitter makes steps longer than that gate: while the positions of the last
-// 10 s zigzag (got less than 0.4 of their path away from where they were), no step is kept; once they go somewhere
-// again, the way from the last kept position is.
+// the jump not counted. Standing, the GPS's jitter makes steps longer than that gate: while the last positions zigzag
+// (got less than 0.4 of their path away from where they were), no step is kept; once they go somewhere again, the way
+// from the last kept position is. The last positions are those of max(10 s, 3 * filter / stop speed), at least 4:
+// with a distance filter of 20 m the GPS gives only a few outliers of its jitter standing, far apart in time; the
+// last 3 alone are judged too, so that a straight way before the stop does not hide them. The first outlier after a
+// stop is a step like any other: up to about half the filter is counted.
 class WorkoutRouteFilter
 {
 public:
-  explicit WorkoutRouteFilter(routing::VehicleType type);
+  explicit WorkoutRouteFilter(routing::VehicleType type, double distanceFilterMeters = 0);
+
+  // The power plan's distance filter now: the jitter is judged over more time when positions come rarer.
+  void SetDistanceFilter(double meters) { m_distanceFilterMeters = meters; }
 
   // True when the position is kept for the way. While paused nothing is kept or added.
   bool Add(location::GpsInfo const & info, bool paused = false);
@@ -48,6 +54,8 @@ private:
   void ClearRecent();
 
   double m_maxSpeedMps;
+  double const m_stopSpeedMps;
+  double m_distanceFilterMeters;
   std::optional<Fix> m_last;
   // Positions after a jump, each reachable from the one before: once enough, the way goes on from them.
   std::optional<Fix> m_jump;

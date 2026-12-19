@@ -34,6 +34,8 @@ public:
   std::optional<double> GetCurrentSpeed(double seconds, double wayMeters) const;
   // At the last position, for a stop and moving off; negative when not known.
   double GetMotionSpeed() const { return m_motionSpeed; }
+  // The GPS's own speed of the last position when it is trusted; negative otherwise.
+  double GetTrustedDoppler() const { return m_lastFixHasDoppler ? m_lastDoppler : -1; }
   bool IsLost(double seconds) const;
   double GetLostSeconds() const;
   // The next time, after `seconds`, when the current speed goes or the position is lost without a new position.
@@ -54,6 +56,7 @@ private:
   std::optional<double> m_dopplerSpeed;
   double m_dopplerSeconds = 0;
   bool m_lastFixHasDoppler = false;
+  double m_lastDoppler = -1;
   double m_motionSpeed = -1;
   // (seconds, meters) of the last half minute and one before it.
   std::vector<std::pair<double, double>> m_way;
