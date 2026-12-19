@@ -78,6 +78,10 @@ internal class Workout(
     var isPaused by mutableStateOf(false)
         private set
 
+    /** No position came for a while: the distances are not current, a stop may be the GPS's (V-17). */
+    var isPositionLost by mutableStateOf(false)
+        private set
+
     /** Without a route and at its start again: its end is offered. */
     var isBackAtStart by mutableStateOf(false)
 
@@ -140,6 +144,7 @@ internal class Workout(
         isRunning = false
         waitsForRoute = false
         isPaused = false
+        isPositionLost = false
         isBackAtStart = false
         closeSession()
         events.end()
@@ -300,6 +305,7 @@ internal class Workout(
     private fun restart(at: Location?) {
         closeSession()
         isPaused = false
+        isPositionLost = false
         isBackAtStart = false
         values = Values()
         samples = emptyList()
@@ -364,6 +370,7 @@ internal class Workout(
         val snapshot = SessionNative.nativeSnapshot(handle, now())
         val state = snapshot[SessionNative.Snapshot.STATE].toInt()
         if (state != SessionNative.ENDED) changePaused(state != SessionNative.RUNNING)
+        isPositionLost = snapshot[SessionNative.Snapshot.POSITION_LOST] != 0.0
         values =
             Values(
                 meters = snapshot[SessionNative.Snapshot.METERS],
@@ -390,11 +397,12 @@ internal class Workout(
         schedule(handle)
     }
 
-    // At the next check of a stop by the GPS's silence, and at least each half minute to keep the journal on the disk.
+    // At the next change without a position (a stop by the GPS's silence, the speed gone, the position lost), and at
+    // least each half minute to keep the journal on the disk.
     private fun schedule(handle: Long) {
         main.removeCallbacks(tick)
         if (!isRunning) return
-        val deadline = SessionNative.nativeNextDeadline(handle)
+        val deadline = SessionNative.nativeNextDeadline(handle, now())
         val seconds = if (deadline.isNaN()) FLUSH_S else min(max(deadline - now(), 0.0) + TICK_SLACK_S, FLUSH_S)
         main.postDelayed(tick, (seconds * MS_PER_S).toLong())
     }

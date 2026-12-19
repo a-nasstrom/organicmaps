@@ -76,13 +76,16 @@ UNIT_TEST(WorkoutEvents_AutoPauseTrafficLight)
   TEST_EQUAL(pause.Update(At(east + 9, 0), 51, 5, 5).m_event, Event::Resumed, ());
 }
 
-// Without the GPS's speed, the way between the positions.
+// The speed of the way of the last seconds, none standing; once paused, without a speed only the way from the stop
+// resumes, measured from the mean of the positions standing.
 UNIT_TEST(WorkoutEvents_AutoPauseWithoutSpeed)
 {
   AutoPause pause(false);
   for (int t = 0; t < 20; ++t)
-    pause.Update(At(0, 0), t, -1, 5);
+    pause.Update(At(t % 2 == 0 ? 6 : -6, 0), t, t == 0 ? -1 : 0, 5);
   TEST(pause.IsPaused(), ());
+  // 14 m from the last position but 8 m from where the user stands.
+  TEST_EQUAL(pause.Update(At(8, 0), 20, -1, 5).m_event, Event::None, ());
   // 20 m away: moving again.
   TEST_EQUAL(pause.Update(At(20, 0), 21, -1, 5).m_event, Event::Resumed, ());
 }

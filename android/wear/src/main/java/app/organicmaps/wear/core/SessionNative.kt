@@ -32,6 +32,9 @@ internal object SessionNative {
         const val DESCENT = 8
         const val HEART_RATE = 9
         const val LAP_COUNT = 10
+
+        /** 1 when no position came for a while (wearable::PositionQuality::IsLost), 0 otherwise. */
+        const val POSITION_LOST = 11
     }
 
     /**
@@ -120,8 +123,9 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeTick(session: Long, mono: Double, wallMs: Long)
 
+    /** The next change without an input after [mono]: a stop by the silence, the speed gone, the position lost. */
     @JvmStatic
-    external fun nativeNextDeadline(session: Long): Double
+    external fun nativeNextDeadline(session: Long, mono: Double): Double
 
     @JvmStatic
     external fun nativeSnapshot(session: Long, mono: Double): DoubleArray

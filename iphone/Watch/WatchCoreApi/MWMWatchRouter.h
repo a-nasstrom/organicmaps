@@ -526,6 +526,8 @@ NS_SWIFT_NAME(WatchWorkoutSnapshot)
 @property(nonatomic, readonly) double meters;
 /// Meters per second now, smoothed; nil when not known (no recent position).
 @property(nonatomic, readonly, nullable) NSNumber * currentSpeed;
+/// No position for a while: the values and the guidance are not current; a stop may be the GPS's, not the user's.
+@property(nonatomic, readonly) BOOL positionLost;
 @property(nonatomic, readonly, nullable) NSNumber * altitude;
 @property(nonatomic, readonly, nullable) NSNumber * ascent;
 @property(nonatomic, readonly, nullable) NSNumber * descent;
@@ -574,7 +576,8 @@ NS_SWIFT_NAME(WatchWorkout)
 - (void)end;
 /// The GPS silent: a stop is told by the time. Each second with the screen on, or at `nextCheck`.
 - (void)tick;
-/// When the next stop is checked; nil when none is due.
+/// When the next change comes without a position (a stop by the silence, the speed gone, the position lost), for a
+/// tick and a new snapshot; nil when none is due.
 @property(nonatomic, readonly, nullable) NSDate * nextCheck;
 - (MWMWatchWorkoutSnapshot *)snapshotAt:(NSDate *)date NS_SWIFT_NAME(snapshot(at:));
 - (NSArray<MWMWatchWorkoutEvent *> *)takeEvents;

@@ -1231,6 +1231,7 @@ NSDate * ToDate(int64_t wallMs)
     _totalSeconds = snapshot.m_totalSeconds;
     _meters = snapshot.m_meters;
     _currentSpeed = ToNumber(snapshot.m_currentSpeed);
+    _positionLost = snapshot.m_positionLost;
     _altitude = ToNumber(snapshot.m_altitude);
     _ascent = ToNumber(snapshot.m_ascent);
     _descent = ToNumber(snapshot.m_descent);
@@ -1364,8 +1365,9 @@ NSDate * ToDate(int64_t wallMs)
 
 - (nullable NSDate *)nextCheck
 {
-  auto const deadline = _session->GetNextDeadline();
-  return deadline ? [NSDate dateWithTimeIntervalSinceNow:*deadline - MonoNow()] : nil;
+  double const now = MonoNow();
+  auto const deadline = _session->GetNextDeadline(now);
+  return deadline ? [NSDate dateWithTimeIntervalSinceNow:*deadline - now] : nil;
 }
 
 - (MWMWatchWorkoutSnapshot *)snapshotAt:(NSDate *)date

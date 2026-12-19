@@ -7,6 +7,7 @@
 #include "geometry/point2d.hpp"
 
 #include <cstdint>
+#include <deque>
 #include <optional>
 
 namespace wearable
@@ -15,7 +16,9 @@ namespace wearable
 // Health Connect on Wear OS) and the distance done. A position is kept when it is accurate enough, later than the
 // last kept one, far enough from it not to be the GPS's jitter (max(3 m, half the accuracy), V-10) and not a jump
 // faster than the way of travel allows; after a jump that the next positions confirm, the way goes on from there,
-// the jump not counted.
+// the jump not counted. Standing, the GPS's jitter makes steps longer than that gate: while the positions of the last
+// 10 s zigzag (got less than 0.4 of their path away from where they were), no step is kept; once they go somewhere
+// again, the way from the last kept position is.
 class WorkoutRouteFilter
 {
 public:
@@ -40,12 +43,18 @@ private:
   };
 
   bool IsReachable(Fix const & from, Fix const & to) const;
+  // The positions of the last seconds zigzag: the GPS's jitter, not a way.
+  bool IsJitter() const;
+  void ClearRecent();
 
   double m_maxSpeedMps;
   std::optional<Fix> m_last;
   // Positions after a jump, each reachable from the one before: once enough, the way goes on from them.
   std::optional<Fix> m_jump;
   uint32_t m_jumpCount = 0;
+  // The reachable positions of the last seconds and one before them, kept or not, with the path along them.
+  std::deque<Fix> m_recent;
+  double m_recentPath = 0;
   double m_distanceMeters = 0;
   double m_lastAddedMeters = 0;
 };

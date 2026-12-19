@@ -1,0 +1,125 @@
+#include "wearable/position_quality.hpp"
+
+#include "wearable/workout_events.hpp"
+#include "wearable/workout_metrics.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace wearable
+{
+namespace
+{
+// The Doppler speed counts when its accuracy is known and this good; smoothed over this time constant.
+double constexpr kMaxSpeedAccuracy = 1;
+double constexpr kSpeedTauOnFoot = 5;
+double constexpr kSpeedTauOnWheels = 3;
+// Without a position for max(this, 2 * filter / speed) the current speed is not known.
+double constexpr kMinStaleSeconds = 3;
+// The way over this time is the speed of a stop without Doppler: long enough for the steps of 3 m of a slow walk
+// (0.7 m/s with a wandering error of 1.5 m was never paused in simulations, at 10 s it was), short enough to tell a
+// stop in about 20 s.
+double constexpr kMotionWindowSeconds = 20;
+// The position is lost after this many times the silence of a stop, and not before this.
+double constexpr kLostSilenceFactor = 2;
+double constexpr kMinLostSeconds = 30;
+}  // namespace
+
+PositionQuality::PositionQuality(routing::VehicleType vehicle, double distanceFilterMeters)
+  : m_bicycle(vehicle == routing::VehicleType::Bicycle)
+  , m_tau(vehicle == routing::VehicleType::Pedestrian ? kSpeedTauOnFoot : kSpeedTauOnWheels)
+  , m_distanceFilterMeters(distanceFilterMeters)
+{}
+
+void PositionQuality::OnFix(double seconds, std::optional<double> speed, std::optional<double> speedAccuracy,
+                            double wayMeters)
+{
+  bool const hasDoppler = speed && speedAccuracy && *speedAccuracy <= kMaxSpeedAccuracy;
+  if (hasDoppler)
+  {
+    if (!m_dopplerSpeed || !m_lastFixHasDoppler)
+      m_dopplerSpeed = *speed;
+    else
+      *m_dopplerSpeed +=
+          (1 - std::exp(-std::max(seconds - m_dopplerSeconds, 0.0) / m_tau)) * (*speed - *m_dopplerSpeed);
+    m_dopplerSeconds = seconds;
+  }
+  m_lastFixHasDoppler = hasDoppler;
+  m_lastFixSeconds = seconds;
+
+  m_way.emplace_back(seconds, wayMeters);
+  while (m_way.size() > 2 && m_way[1].first <= seconds - workout_metrics::kCurrentWindowSeconds)
+    m_way.erase(m_way.begin());
+
+  if (hasDoppler)
+    m_motionSpeed = *speed;
+  else
+    m_motionSpeed = GetWaySpeed(seconds, kMotionWindowSeconds, wayMeters).value_or(-1);
+}
+
+void PositionQuality::Restart(double seconds)
+{
+  m_dopplerSpeed.reset();
+  m_lastFixHasDoppler = false;
+  m_motionSpeed = -1;
+  m_armedAt = std::max(m_armedAt, seconds);
+}
+
+std::optional<double> PositionQuality::GetWaySpeed(double seconds, double windowSeconds, double wayMeters) const
+{
+  double const from = seconds - windowSeconds;
+  auto const after = std::find_if(m_way.begin(), m_way.end(), [&](auto const & p) { return p.first > from; });
+  if (after == m_way.begin())
+    return {};
+  auto const & before = *std::prev(after);
+  double metersThen = before.second;
+  if (after != m_way.end() && after->first > before.first)
+    metersThen += (after->second - before.second) * (from - before.first) / (after->first - before.first);
+  return std::max(wayMeters - metersThen, 0.0) / windowSeconds;
+}
+
+std::optional<double> PositionQuality::GetStaleAt() const
+{
+  if (!m_lastFixSeconds)
+    return {};
+  double speed = workout_events::GetStopSpeed(m_bicycle);
+  if (m_lastFixHasDoppler && m_dopplerSpeed)
+    speed = std::max(speed, *m_dopplerSpeed);
+  else if (m_motionSpeed > 0)
+    speed = std::max(speed, m_motionSpeed);
+  return *m_lastFixSeconds + std::max(kMinStaleSeconds, 2 * m_distanceFilterMeters / speed);
+}
+
+std::optional<double> PositionQuality::GetCurrentSpeed(double seconds, double wayMeters) const
+{
+  auto const staleAt = GetStaleAt();
+  if (!staleAt || seconds > *staleAt)
+    return {};
+  if (m_lastFixHasDoppler && m_dopplerSpeed)
+    return *m_dopplerSpeed;
+  // The way over the last half minute at the time now: it decays standing.
+  return GetWaySpeed(seconds, workout_metrics::kCurrentWindowSeconds, wayMeters);
+}
+
+double PositionQuality::GetLostSeconds() const
+{
+  return std::max(kMinLostSeconds,
+                  kLostSilenceFactor * workout_events::GetSilentSeconds(m_bicycle, m_distanceFilterMeters));
+}
+
+bool PositionQuality::IsLost(double seconds) const
+{
+  return seconds >= std::max(m_lastFixSeconds.value_or(0), m_armedAt) + GetLostSeconds();
+}
+
+std::optional<double> PositionQuality::GetNextChange(double seconds) const
+{
+  std::optional<double> next;
+  if (auto const staleAt = GetStaleAt(); staleAt && *staleAt > seconds)
+    next = *staleAt;
+  double const lostAt = std::max(m_lastFixSeconds.value_or(0), m_armedAt) + GetLostSeconds();
+  if (lostAt > seconds)
+    next = std::min(next.value_or(lostAt), lostAt);
+  return next;
+}
+}  // namespace wearable

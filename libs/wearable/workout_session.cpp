@@ -22,15 +22,6 @@ double constexpr kSampleMeters = 25;
 size_t constexpr kMaxSamples = 2000;
 // The GPS's height when it measures it this well, otherwise the map's.
 double constexpr kMaxVerticalAccuracy = 20;
-// The Doppler speed counts when its accuracy is known and this good; smoothed over this time constant (V-12).
-double constexpr kMaxSpeedAccuracy = 1;
-double constexpr kSpeedTauOnFoot = 5;
-double constexpr kSpeedTauOnWheels = 3;
-// Without a position for max(this, 2 * filter / speed) the current speed is not known.
-double constexpr kMinStaleSeconds = 3;
-// The speeds of a stop, as AutoPause takes them.
-double constexpr kStopSpeedOnFoot = 0.5;
-double constexpr kStopSpeedBicycle = 1.5;
 // The average speed once the workout moved this long.
 double constexpr kMinAverageSeconds = 1;
 
@@ -73,6 +64,7 @@ WorkoutSession::WorkoutSession(Header const & header)
   , m_distanceFilterMeters(header.m_distanceFilterMeters)
   , m_route(header.m_vehicle)
   , m_laps(header.m_lapUnitMeters)
+  , m_quality(header.m_vehicle, header.m_distanceFilterMeters)
 {
   ResetAutoPause(0);
 }
@@ -280,6 +272,7 @@ void WorkoutSession::Apply(Record const & record)
     else if constexpr (std::is_same_v<T, Plan>)
     {
       m_distanceFilterMeters = data.m_distanceFilterMeters;
+      m_quality.SetDistanceFilter(m_distanceFilterMeters);
       if (m_autoPause)
         m_autoPause->SetDistanceFilter(m_distanceFilterMeters, seconds);
     }
@@ -313,11 +306,12 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
   info.m_timestamp = seconds;
   info.m_horizontalAccuracy = fix.m_horizontalAccuracy.value_or(-1);
 
-  bool kept = false;
-  bool resumed = false;
+  // The way first: a stop is told by the speed along it, which the GPS's jitter standing does not make.
+  bool kept = m_route.Add(info, m_state != State::Running);
+  m_quality.OnFix(seconds, fix.m_speed, fix.m_speedAccuracy, m_route.GetDistanceMeters());
   if (m_autoPause && m_state != State::ManuallyPaused)
   {
-    auto const result = m_autoPause->Update(point, seconds, fix.m_speed.value_or(-1), info.m_horizontalAccuracy);
+    auto const result = m_autoPause->Update(point, seconds, m_quality.GetMotionSpeed(), info.m_horizontalAccuracy);
     if (result.m_event == workout_events::AutoPause::Event::Paused && m_state == State::Running)
     {
       BeginPause(result.m_time);
@@ -329,12 +323,9 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
       EndPause(result.m_time);
       m_state = State::Running;
       kept = m_route.Resume(info, result.m_awayMeters);
-      resumed = true;
       m_events.push_back({Event::Type::Resumed, m_pauses.back().second, false, {}});
     }
   }
-  if (!resumed)
-    kept = m_route.Add(info, m_state != State::Running);
   m_lastFixSeconds = seconds;
   m_altitude = GetAltitude(fix);
   if (kept)
@@ -344,29 +335,9 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
       m_backAtStart.emplace(point);
   }
 
-  bool const hasDoppler = fix.m_speed && fix.m_speedAccuracy && *fix.m_speedAccuracy <= kMaxSpeedAccuracy;
-  if (hasDoppler)
-  {
-    if (!m_dopplerSpeed || !m_lastFixHasDoppler)
-    {
-      m_dopplerSpeed = *fix.m_speed;
-    }
-    else
-    {
-      double const tau = m_header.m_vehicle == routing::VehicleType::Pedestrian ? kSpeedTauOnFoot : kSpeedTauOnWheels;
-      double const share = 1 - std::exp(-std::max(seconds - m_dopplerSeconds, 0.0) / tau);
-      *m_dopplerSpeed += share * (*fix.m_speed - *m_dopplerSpeed);
-    }
-    m_dopplerSeconds = seconds;
-  }
-  m_lastFixHasDoppler = hasDoppler;
-  double const meters = m_route.GetDistanceMeters();
-  m_wayWindow.emplace_back(seconds, meters);
-  while (m_wayWindow.size() > 2 && m_wayWindow[1].first <= seconds - workout_metrics::kCurrentWindowSeconds)
-    m_wayWindow.erase(m_wayWindow.begin());
-
   if (m_state != State::Running)
     return;
+  double const meters = m_route.GetDistanceMeters();
   double const moving = GetMovingSeconds(seconds);
   if (m_header.m_lapUnitMeters > 0)
     while (auto const lap = m_laps.Update(meters, moving))
@@ -398,8 +369,7 @@ void WorkoutSession::ApplyUser(double seconds, UserAction action)
     // As from a new start: the stop told again, the way going on from the next position, a new speed.
     ResetAutoPause(seconds);
     m_route.Restart();
-    m_dopplerSpeed.reset();
-    m_lastFixHasDoppler = false;
+    m_quality.Restart(seconds);
     m_events.push_back({Event::Type::Resumed, seconds, true, {}});
     return;
   case UserAction::Lap:
@@ -495,31 +465,6 @@ void WorkoutSession::Sample(double seconds, bool force)
   m_samples = std::move(thinned);
 }
 
-std::optional<double> WorkoutSession::GetCurrentSpeed(double seconds) const
-{
-  if (!m_lastFixSeconds)
-    return {};
-  if (m_lastFixHasDoppler && m_dopplerSpeed)
-  {
-    double const stopSpeed = IsBicycle(m_header) ? kStopSpeedBicycle : kStopSpeedOnFoot;
-    double const stale = std::max(kMinStaleSeconds, 2 * m_distanceFilterMeters / std::max(*m_dopplerSpeed, stopSpeed));
-    if (seconds - *m_lastFixSeconds > stale)
-      return {};
-    return *m_dopplerSpeed;
-  }
-  // The way over the last half minute at the time now: it decays to nothing standing.
-  double const from = seconds - workout_metrics::kCurrentWindowSeconds;
-  auto const after =
-      std::find_if(m_wayWindow.begin(), m_wayWindow.end(), [&](auto const & p) { return p.first > from; });
-  if (after == m_wayWindow.begin())
-    return {};
-  auto const & before = *std::prev(after);
-  double metersThen = before.second;
-  if (after != m_wayWindow.end() && after->first > before.first)
-    metersThen += (after->second - before.second) * (from - before.first) / (after->first - before.first);
-  return std::max(m_route.GetDistanceMeters() - metersThen, 0.0) / workout_metrics::kCurrentWindowSeconds;
-}
-
 WorkoutSession::Snapshot WorkoutSession::GetSnapshot(double monoNow) const
 {
   double seconds = std::max(ToSessionSeconds(monoNow), m_lastTimeMs / 1000.0);
@@ -538,7 +483,10 @@ WorkoutSession::Snapshot WorkoutSession::GetSnapshot(double monoNow) const
   }
   snapshot.m_meters = m_route.GetDistanceMeters();
   if (snapshot.m_state == State::Running || snapshot.m_state == State::AutoPaused)
-    snapshot.m_currentSpeed = GetCurrentSpeed(seconds);
+  {
+    snapshot.m_currentSpeed = m_quality.GetCurrentSpeed(seconds, snapshot.m_meters);
+    snapshot.m_positionLost = m_quality.IsLost(seconds);
+  }
   if (snapshot.m_movingSeconds >= kMinAverageSeconds)
     snapshot.m_averageSpeed = snapshot.m_meters / snapshot.m_movingSeconds;
   snapshot.m_altitude = m_altitude;
@@ -557,9 +505,15 @@ std::vector<WorkoutSession::Event> WorkoutSession::TakeEvents()
   return std::move(m_events);
 }
 
-std::optional<double> WorkoutSession::GetNextDeadline() const
+std::optional<double> WorkoutSession::GetNextDeadline(double monoNow) const
 {
-  auto const deadline = GetSilentDeadlineSeconds();
+  auto deadline = GetSilentDeadlineSeconds();
+  if (m_state == State::Running || m_state == State::AutoPaused)
+  {
+    double const seconds = std::max(ToSessionSeconds(monoNow), m_lastTimeMs / 1000.0);
+    if (auto const change = m_quality.GetNextChange(seconds))
+      deadline = std::min(deadline.value_or(*change), *change);
+  }
   if (!deadline)
     return {};
   return *deadline + m_monoOffset;

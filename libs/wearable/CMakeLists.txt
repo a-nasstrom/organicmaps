@@ -17,6 +17,8 @@ set(SRC
   place_search.hpp
   personal_pace.cpp
   personal_pace.hpp
+  position_quality.cpp
+  position_quality.hpp
   power_policy.cpp
   power_policy.hpp
   route_ahead.cpp

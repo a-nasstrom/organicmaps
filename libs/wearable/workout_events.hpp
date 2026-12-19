@@ -16,12 +16,18 @@ namespace workout_events
 // of a track; the Workout app keeps every workout).
 double constexpr kShortWorkoutMeters = 400;
 
+// The speed below which the user stands: 0.5 m/s on foot, 1.5 m/s by bicycle.
+double GetStopSpeed(bool bicycle);
+// The GPS silent this long is a stop: 15 s on foot, 10 s by bicycle, longer when the distance filter makes positions
+// rarer at the stop speed, max(base, 1.5 * filter / stop speed) (V-05).
+double GetSilentSeconds(bool bicycle, double distanceFilterMeters);
+
 // Stopped and moving again: a workout's time stops while the user stands, as Apple's and Garmin's auto-pause.
 // Our choices: on foot slower than 0.5 m/s for 8 s, by bicycle slower than 1.5 m/s for 4 s (a traffic light);
 // moving again faster than twice that for 2 positions in a row, or 15 m (or 1.5 times the accuracy, up to 50 m)
-// away from where it stopped, so that the drift of the GPS standing does not resume it. The watches' GPS gives no
-// position while the user stands (a distance filter of 5 m, then 20 m): no position for a while is a stop as well,
-// 15 s on foot, 10 s by bicycle, longer when the filter makes positions rarer at the stop speed (V-05).
+// away from where it stopped (the mean of the slow positions before the stop and of those since, weighted by their
+// accuracy, so that the jitter of the GPS standing does not resume it). The watches' GPS gives no position while the
+// user stands (a distance filter of 5 m, then 20 m): no position for GetSilentSeconds is a stop as well.
 class AutoPause
 {
 public:
@@ -44,7 +50,8 @@ public:
 
   explicit AutoPause(bool bicycle, double distanceFilterMeters = 0);
 
-  // A position in mercator at a time; speed in m/s, negative when unknown; accuracy in meters.
+  // A position in mercator at a time; accuracy in meters. The speed in m/s, negative when unknown: the GPS's own,
+  // or the way of the last seconds, not the step from the last position, which is the GPS's jitter standing.
   Result Update(m2::PointD const & point, double timestampSeconds, double speedMps, double accuracyMeters);
   // The time now without a new position: a stop when there has been none for a while.
   Result Tick(double nowSeconds);
@@ -55,19 +62,25 @@ public:
   bool IsPaused() const { return m_paused; }
 
 private:
-  Result Pause(m2::PointD const & anchor, double time);
+  Result Pause(double time);
+  void ResetAnchor();
+  void AddToAnchor(m2::PointD const & point, double accuracy);
+  m2::PointD GetAnchor() const { return m_anchorSum / m_anchorWeight; }
 
+  bool const m_bicycle;
   double const m_stopSpeed;
   double const m_stopSeconds;
-  double const m_baseSilentSeconds;
   double m_silentSeconds;
   bool m_paused = false;
   std::optional<double> m_slowSince;
   std::optional<m2::PointD> m_lastPoint;
+  double m_lastAccuracy = -1;
   std::optional<double> m_lastTime;
   // The wait for a position counts from here: the last position or the last change of the plan.
   double m_armedAt = 0;
-  m2::PointD m_anchor;
+  // The mean of the positions slow or paused, each weighted by 1 / accuracy^2.
+  m2::PointD m_anchorSum;
+  double m_anchorWeight = 0;
   int m_fastInARow = 0;
 };
 

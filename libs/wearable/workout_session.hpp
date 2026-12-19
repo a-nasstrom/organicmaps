@@ -1,6 +1,7 @@
 #pragma once
 
 #include "wearable/activity_journal.hpp"
+#include "wearable/position_quality.hpp"
 #include "wearable/power_policy.hpp"
 #include "wearable/workout_analysis.hpp"
 #include "wearable/workout_events.hpp"
@@ -83,6 +84,9 @@ public:
     double m_meters = 0;
     // m/s; the pace is 1000 / v on the platform's label, none below workout_metrics::kMinPaceSpeed.
     std::optional<double> m_currentSpeed;
+    // No position for PositionQuality::GetLostSeconds while running or auto-paused: the values and the guidance are
+    // not current, and the stop may be the GPS's, not the user's (V-17).
+    bool m_positionLost = false;
     std::optional<double> m_averageSpeed;
     std::optional<double> m_altitude;
     std::optional<double> m_ascent;
@@ -153,8 +157,9 @@ public:
 
   Snapshot GetSnapshot(double monoNow) const;
   std::vector<Event> TakeEvents();
-  // Monotonic seconds of the next silent-pause check; none when no check is due.
-  std::optional<double> GetNextDeadline() const;
+  // Monotonic seconds of the next change without an input, for a Tick and a new snapshot: a stop by the silence (due
+  // until told), the current speed going, the position lost. None when nothing changes.
+  std::optional<double> GetNextDeadline(double monoNow) const;
   Summary GetSummary() const;
   // So far, for the live charts and the energy estimate.
   std::vector<WorkoutPoint> const & GetSamples() const { return m_samples; }
@@ -189,7 +194,6 @@ private:
   void ResetAutoPause(double seconds);
 
   void Sample(double seconds, bool force);
-  std::optional<double> GetCurrentSpeed(double seconds) const;
 
   activity_journal::Header m_header;
   std::unique_ptr<activity_journal::Writer> m_writer;
@@ -225,12 +229,7 @@ private:
   std::optional<double> m_maxHeartRate;
   std::optional<double> m_pressure;
 
-  // Current speed: the Doppler speed smoothed by time, or the way over the last half minute.
-  std::optional<double> m_dopplerSpeed;
-  double m_dopplerSeconds = 0;
-  bool m_lastFixHasDoppler = false;
-  // (session seconds, meters) of the last half minute and one before it.
-  std::vector<std::pair<double, double>> m_wayWindow;
+  PositionQuality m_quality;
 
   std::vector<WorkoutPoint> m_samples;
   workout_metrics::ClimbCounter m_climbs;
