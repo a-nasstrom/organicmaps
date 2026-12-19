@@ -265,6 +265,15 @@
 "bookmarks_text_placement_title" = "Marquer les noms sur la carte";
 "show_to_the_right" = "Afficher à droite";
 "show_at_the_bottom" = "Afficher en bas";
+
+/* Driving profile in routing options settings. */
+"routing_options_driving" = "En voiture";
+
+/* Cycling profile in routing options settings. */
+"routing_options_cycling" = "À vélo";
+
+/* Walking profile in routing options settings; also the label of a walking leg in transit route details. */
+"routing_options_walking" = "À pied";
 "driving_options_title" = "Paramètres des itinéraires";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
@@ -314,6 +323,12 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Plein air";
 
+/* Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_in" = "Zoom avant";
+
+/* Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_out" = "Zoom arrière";
+
 /* Prompt to start recording a track. */
 "start_track_recording" = "Enregistrer le trajet";
 
@@ -341,6 +356,14 @@
 
 /* Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! */
 "category_wifi" = "WiFi";
+
+
+/********** Qt UI strings **********/
+
+
+/* Public transport routing profile, including subway and trains. */
+"public_transport" = "Transports en commun";
+"ruler" = "Règle";
 
 
 /********** gps strings **********/

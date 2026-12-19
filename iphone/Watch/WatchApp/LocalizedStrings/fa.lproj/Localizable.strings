@@ -265,6 +265,15 @@
 "bookmarks_text_placement_title" = "نام‌ها را روی نقشه نشانه‌گذاری کنید";
 "show_to_the_right" = "در سمت راست نمایش دهید";
 "show_at_the_bottom" = "در پایین نمایش دهید";
+
+/* Driving profile in routing options settings. */
+"routing_options_driving" = "رانندگی";
+
+/* Cycling profile in routing options settings. */
+"routing_options_cycling" = "دوچرخه‌سواری";
+
+/* Walking profile in routing options settings; also the label of a walking leg in transit route details. */
+"routing_options_walking" = "پیاده‌روی";
 "driving_options_title" = "گزینه‌های رانندگی";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
@@ -314,6 +323,12 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "پیاده روی";
 
+/* Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_in" = "بزرگنمایی";
+
+/* Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_out" = "کوچک نمایی";
+
 /* Prompt to start recording a track. */
 "start_track_recording" = "ضبط مسیر";
 
@@ -341,6 +356,14 @@
 
 /* Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! */
 "category_wifi" = "وای فای";
+
+
+/********** Qt UI strings **********/
+
+
+/* Public transport routing profile, including subway and trains. */
+"public_transport" = "حمل‌ونقل عمومی";
+"ruler" = "خط‌کش";
 
 
 /********** gps strings **********/

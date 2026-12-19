@@ -265,6 +265,15 @@
 "bookmarks_text_placement_title" = "Imena zabilješki na karti";
 "show_to_the_right" = "Prikaži desno";
 "show_at_the_bottom" = "Prikaži dolje";
+
+/* Driving profile in routing options settings. */
+"routing_options_driving" = "Automobilom";
+
+/* Cycling profile in routing options settings. */
+"routing_options_cycling" = "Biciklom";
+
+/* Walking profile in routing options settings; also the label of a walking leg in transit route details. */
+"routing_options_walking" = "Pješice";
 "driving_options_title" = "Opcije za određivanje rute";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
@@ -314,6 +323,12 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Na otvorenom";
 
+/* Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_in" = "Uvećaj";
+
+/* Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_out" = "Umanji";
+
 /* Prompt to start recording a track. */
 "start_track_recording" = "Snimanje staze";
 
@@ -341,6 +356,14 @@
 
 /* Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! */
 "category_wifi" = "WiFi";
+
+
+/********** Qt UI strings **********/
+
+
+/* Public transport routing profile, including subway and trains. */
+"public_transport" = "Javni prijevoz";
+"ruler" = "Ravnalo";
 
 
 /********** gps strings **********/

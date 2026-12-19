@@ -265,6 +265,15 @@
 "bookmarks_text_placement_title" = "Názvy záložek na mapě";
 "show_to_the_right" = "Zobrazit napravo";
 "show_at_the_bottom" = "Zobrazit dole";
+
+/* Driving profile in routing options settings. */
+"routing_options_driving" = "Autem";
+
+/* Cycling profile in routing options settings. */
+"routing_options_cycling" = "Na kole";
+
+/* Walking profile in routing options settings; also the label of a walking leg in transit route details. */
+"routing_options_walking" = "Pěšky";
 "driving_options_title" = "Možnosti trasy";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
@@ -314,6 +323,12 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Pěší turistika";
 
+/* Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_in" = "Přiblížení";
+
+/* Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_out" = "Oddálení";
+
 /* Prompt to start recording a track. */
 "start_track_recording" = "Zaznamenat trasu";
 
@@ -341,6 +356,14 @@
 
 /* Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! */
 "category_wifi" = "Wi-Fi";
+
+
+/********** Qt UI strings **********/
+
+
+/* Public transport routing profile, including subway and trains. */
+"public_transport" = "Veřejná doprava";
+"ruler" = "Pravítko";
 
 
 /********** gps strings **********/

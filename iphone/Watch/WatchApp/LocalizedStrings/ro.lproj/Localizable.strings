@@ -265,6 +265,15 @@
 "bookmarks_text_placement_title" = "Nume de marcaje pe hartă";
 "show_to_the_right" = "Afișează în partea dreaptă";
 "show_at_the_bottom" = "Afișează în partea de jos";
+
+/* Driving profile in routing options settings. */
+"routing_options_driving" = "Cu mașina";
+
+/* Cycling profile in routing options settings. */
+"routing_options_cycling" = "Cu bicicleta";
+
+/* Walking profile in routing options settings; also the label of a walking leg in transit route details. */
+"routing_options_walking" = "Pe jos";
 "driving_options_title" = "Opțiuni de ocolire";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
@@ -314,6 +323,12 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Drumeție";
 
+/* Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_in" = "Mărire";
+
+/* Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_out" = "Micșorare";
+
 /* Prompt to start recording a track. */
 "start_track_recording" = "Înregistrați traseul";
 
@@ -341,6 +356,14 @@
 
 /* Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! */
 "category_wifi" = "Wi-Fi";
+
+
+/********** Qt UI strings **********/
+
+
+/* Public transport routing profile, including subway and trains. */
+"public_transport" = "Transport public";
+"ruler" = "Riglă";
 
 
 /********** gps strings **********/

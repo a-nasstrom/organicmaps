@@ -265,6 +265,15 @@
 "bookmarks_text_placement_title" = "नक्शे पर बुकमार्क के नाम";
 "show_to_the_right" = "दाईं ओर दिखाएँ";
 "show_at_the_bottom" = "नीचे दिखाएँ";
+
+/* Driving profile in routing options settings. */
+"routing_options_driving" = "ड्राइविंग";
+
+/* Cycling profile in routing options settings. */
+"routing_options_cycling" = "साइकिलिंग";
+
+/* Walking profile in routing options settings; also the label of a walking leg in transit route details. */
+"routing_options_walking" = "पैदल";
 "driving_options_title" = "रूटिंग विकल्प";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
@@ -314,6 +323,12 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "लंबी पैदल यात्रा";
 
+/* Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_in" = "ज़ूम इन";
+
+/* Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_out" = "ज़ूम आउट";
+
 /* Prompt to start recording a track. */
 "start_track_recording" = "ट्रैक रिकॉर्ड करें";
 
@@ -341,6 +356,14 @@
 
 /* Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! */
 "category_wifi" = "वाईफ़ाई";
+
+
+/********** Qt UI strings **********/
+
+
+/* Public transport routing profile, including subway and trains. */
+"public_transport" = "सार्वजनिक परिवहन";
+"ruler" = "रूलर";
 
 
 /********** gps strings **********/

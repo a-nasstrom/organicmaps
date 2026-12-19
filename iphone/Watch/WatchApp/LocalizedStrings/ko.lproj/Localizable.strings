@@ -265,6 +265,15 @@
 "bookmarks_text_placement_title" = "지도에 북마크 이름 표시";
 "show_to_the_right" = "오른쪽에 표시";
 "show_at_the_bottom" = "하단에 표시";
+
+/* Driving profile in routing options settings. */
+"routing_options_driving" = "자동차";
+
+/* Cycling profile in routing options settings. */
+"routing_options_cycling" = "자전거";
+
+/* Walking profile in routing options settings; also the label of a walking leg in transit route details. */
+"routing_options_walking" = "도보";
 "driving_options_title" = "운전 옵션";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
@@ -314,6 +323,12 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "아웃도어";
 
+/* Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_in" = "확대";
+
+/* Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_out" = "축소";
+
 /* Prompt to start recording a track. */
 "start_track_recording" = "트랙 기록";
 
@@ -341,6 +356,14 @@
 
 /* Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! */
 "category_wifi" = "WiFi 인터넷";
+
+
+/********** Qt UI strings **********/
+
+
+/* Public transport routing profile, including subway and trains. */
+"public_transport" = "대중교통";
+"ruler" = "자";
 
 
 /********** gps strings **********/

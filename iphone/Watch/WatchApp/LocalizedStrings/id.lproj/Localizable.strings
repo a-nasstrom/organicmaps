@@ -265,6 +265,15 @@
 "bookmarks_text_placement_title" = "Menandai nama di peta";
 "show_to_the_right" = "Tampilkan di sebelah kanan";
 "show_at_the_bottom" = "Tampilkan di bagian bawah";
+
+/* Driving profile in routing options settings. */
+"routing_options_driving" = "Mengemudi";
+
+/* Cycling profile in routing options settings. */
+"routing_options_cycling" = "Bersepeda";
+
+/* Walking profile in routing options settings; also the label of a walking leg in transit route details. */
+"routing_options_walking" = "Berjalan kaki";
 "driving_options_title" = "Pilihan berkendara";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
@@ -314,6 +323,12 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Pendakian";
 
+/* Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_in" = "Perbesar";
+
+/* Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_out" = "Perkecil";
+
 /* Prompt to start recording a track. */
 "start_track_recording" = "Merekam jalur";
 
@@ -341,6 +356,14 @@
 
 /* Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! */
 "category_wifi" = "WiFi";
+
+
+/********** Qt UI strings **********/
+
+
+/* Public transport routing profile, including subway and trains. */
+"public_transport" = "Transportasi umum";
+"ruler" = "Penggaris";
 
 
 /********** gps strings **********/

@@ -265,6 +265,15 @@
 "bookmarks_text_placement_title" = "Nevek könyvjelzőzése a térképen";
 "show_to_the_right" = "Megjelenítés jobb oldalon";
 "show_at_the_bottom" = "Megjelenítés alul";
+
+/* Driving profile in routing options settings. */
+"routing_options_driving" = "Autóval";
+
+/* Cycling profile in routing options settings. */
+"routing_options_cycling" = "Kerékpárral";
+
+/* Walking profile in routing options settings; also the label of a walking leg in transit route details. */
+"routing_options_walking" = "Gyalog";
 "driving_options_title" = "Útvonaltervezési beállítások";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
@@ -314,6 +323,12 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Kültéri";
 
+/* Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_in" = "Nagyítás";
+
+/* Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_out" = "Kicsinyítés";
+
 /* Prompt to start recording a track. */
 "start_track_recording" = "Nyomvonal rögzítése";
 
@@ -341,6 +356,14 @@
 
 /* Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! */
 "category_wifi" = "Wi-Fi";
+
+
+/********** Qt UI strings **********/
+
+
+/* Public transport routing profile, including subway and trains. */
+"public_transport" = "Tömegközlekedés";
+"ruler" = "Vonalzó";
 
 
 /********** gps strings **********/
