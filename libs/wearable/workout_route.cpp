@@ -20,6 +20,9 @@ double constexpr kMaxSpeedDrivingMps = 70;
 uint32_t constexpr kJumpConfirmations = 3;
 // Positions closer in time count as a second apart, as fixes come once a second at most.
 double constexpr kMinIntervalSeconds = 1;
+// A step shorter than this, or than half the accuracy, may be the GPS's jitter standing (V-10).
+double constexpr kMinStepMeters = 3;
+double constexpr kMinStepAccuracyShare = 0.5;
 
 double GetMaxSpeed(routing::VehicleType type)
 {
@@ -43,10 +46,10 @@ bool WorkoutRouteFilter::IsReachable(Fix const & from, Fix const & to) const
   return mercator::DistanceOnEarth(from.m_point, to.m_point) <= m_maxSpeedMps * seconds;
 }
 
-bool WorkoutRouteFilter::Add(location::GpsInfo const & info)
+bool WorkoutRouteFilter::Add(location::GpsInfo const & info, bool paused)
 {
   m_lastAddedMeters = 0;
-  if (info.m_horizontalAccuracy < 0 || info.m_horizontalAccuracy > kMaxAccuracyMeters)
+  if (paused || info.m_horizontalAccuracy < 0 || info.m_horizontalAccuracy > kMaxAccuracyMeters)
     return false;
   Fix const fix{mercator::FromLatLon(info.m_latitude, info.m_longitude), info.m_timestamp};
   if (!m_last)
@@ -59,7 +62,10 @@ bool WorkoutRouteFilter::Add(location::GpsInfo const & info)
     return false;
   if (IsReachable(*m_last, fix))
   {
-    m_lastAddedMeters = mercator::DistanceOnEarth(m_last->m_point, fix.m_point);
+    double const meters = mercator::DistanceOnEarth(m_last->m_point, fix.m_point);
+    if (meters < std::max(kMinStepMeters, kMinStepAccuracyShare * info.m_horizontalAccuracy))
+      return false;
+    m_lastAddedMeters = meters;
     m_distanceMeters += m_lastAddedMeters;
     m_last = fix;
     m_jump.reset();
@@ -75,5 +81,28 @@ bool WorkoutRouteFilter::Add(location::GpsInfo const & info)
   m_jump.reset();
   m_jumpCount = 0;
   return true;
+}
+
+bool WorkoutRouteFilter::Resume(location::GpsInfo const & info, double awayMeters)
+{
+  m_jump.reset();
+  m_jumpCount = 0;
+  m_lastAddedMeters = awayMeters;
+  m_distanceMeters += awayMeters;
+  if (info.m_horizontalAccuracy < 0 || info.m_horizontalAccuracy > kMaxAccuracyMeters)
+  {
+    m_last.reset();
+    return false;
+  }
+  m_last = Fix{mercator::FromLatLon(info.m_latitude, info.m_longitude), info.m_timestamp};
+  return true;
+}
+
+void WorkoutRouteFilter::Restart()
+{
+  m_last.reset();
+  m_jump.reset();
+  m_jumpCount = 0;
+  m_lastAddedMeters = 0;
 }
 }  // namespace wearable

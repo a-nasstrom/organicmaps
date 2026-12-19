@@ -12,16 +12,21 @@
 namespace wearable
 {
 // Which positions of a workout make its way: the route saved with the workout (to Health on watchOS, to
-// Health Connect on Wear OS) and the distance done when the watch does not measure it. A position is kept
-// when it is accurate enough, later than the last kept one and not a jump faster than the way of travel
-// allows; after a jump that the next positions confirm, the way goes on from there, the jump not counted.
+// Health Connect on Wear OS) and the distance done. A position is kept when it is accurate enough, later than the
+// last kept one, far enough from it not to be the GPS's jitter (max(3 m, half the accuracy), V-10) and not a jump
+// faster than the way of travel allows; after a jump that the next positions confirm, the way goes on from there,
+// the jump not counted.
 class WorkoutRouteFilter
 {
 public:
   explicit WorkoutRouteFilter(routing::VehicleType type);
 
-  // True when the position is kept for the way.
-  bool Add(location::GpsInfo const & info);
+  // True when the position is kept for the way. While paused nothing is kept or added.
+  bool Add(location::GpsInfo const & info, bool paused = false);
+  // Moving again after an auto-pause: the way from the stop added, the position kept when accurate enough (true).
+  bool Resume(location::GpsInfo const & info, double awayMeters);
+  // Going on after the user's pause: the next position starts a new stretch, the gap not counted.
+  void Restart();
   // Along the kept positions.
   double GetDistanceMeters() const { return m_distanceMeters; }
   // By the last position kept, 0 for the first one and after a confirmed jump.

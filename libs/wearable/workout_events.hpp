@@ -20,8 +20,8 @@ double constexpr kShortWorkoutMeters = 400;
 // Our choices: on foot slower than 0.5 m/s for 8 s, by bicycle slower than 1.5 m/s for 4 s (a traffic light);
 // moving again faster than twice that for 2 positions in a row, or 15 m (or 1.5 times the accuracy, up to 50 m)
 // away from where it stopped, so that the drift of the GPS standing does not resume it. The watches' GPS gives no
-// position while the user stands (a distance filter of 5 m, then 20 m): no position for 15 s on foot, 10 s by
-// bicycle, is a stop as well.
+// position while the user stands (a distance filter of 5 m, then 20 m): no position for a while is a stop as well,
+// 15 s on foot, 10 s by bicycle, longer when the filter makes positions rarer at the stop speed (V-05).
 class AutoPause
 {
 public:
@@ -32,22 +32,41 @@ public:
     Resumed,
   };
 
-  explicit AutoPause(bool bicycle);
+  struct Result
+  {
+    Event m_event = Event::None;
+    // When it happened, not when it was noticed: the start of the slow stretch, the last position before the
+    // silence, the time the user left the stop by the way done since.
+    double m_time = 0;
+    // On a resume: meters from where it stopped, to be added to the way.
+    double m_awayMeters = 0;
+  };
+
+  explicit AutoPause(bool bicycle, double distanceFilterMeters = 0);
 
   // A position in mercator at a time; speed in m/s, negative when unknown; accuracy in meters.
-  Event Update(m2::PointD const & point, double timestampSeconds, double speedMps, double accuracyMeters);
+  Result Update(m2::PointD const & point, double timestampSeconds, double speedMps, double accuracyMeters);
   // The time now without a new position: a stop when there has been none for a while.
-  Event Tick(double nowSeconds);
+  Result Tick(double nowSeconds);
+  // The power plan changed the GPS's distance filter: the wait for a position starts anew.
+  void SetDistanceFilter(double meters, double nowSeconds);
+  // When Tick would tell a stop; none while paused or before the first position.
+  std::optional<double> GetSilentDeadline() const;
   bool IsPaused() const { return m_paused; }
 
 private:
+  Result Pause(m2::PointD const & anchor, double time);
+
   double const m_stopSpeed;
   double const m_stopSeconds;
-  double const m_silentSeconds;
+  double const m_baseSilentSeconds;
+  double m_silentSeconds;
   bool m_paused = false;
   std::optional<double> m_slowSince;
   std::optional<m2::PointD> m_lastPoint;
   std::optional<double> m_lastTime;
+  // The wait for a position counts from here: the last position or the last change of the plan.
+  double m_armedAt = 0;
   m2::PointD m_anchor;
   int m_fastInARow = 0;
 };

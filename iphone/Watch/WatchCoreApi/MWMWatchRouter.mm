@@ -1143,12 +1143,13 @@ wearable::WorkoutKind ToKind(MWMWatchWorkoutKind kind)
 {
   auto const point = mercator::FromLatLon(location.coordinate.latitude, location.coordinate.longitude);
   return static_cast<MWMWatchPauseEvent>(
-      _pause->Update(point, location.timestamp.timeIntervalSince1970, location.speed, location.horizontalAccuracy));
+      _pause->Update(point, location.timestamp.timeIntervalSince1970, location.speed, location.horizontalAccuracy)
+          .m_event);
 }
 
 - (MWMWatchPauseEvent)tickAt:(NSDate *)date
 {
-  return static_cast<MWMWatchPauseEvent>(_pause->Tick(date.timeIntervalSince1970));
+  return static_cast<MWMWatchPauseEvent>(_pause->Tick(date.timeIntervalSince1970).m_event);
 }
 
 @end

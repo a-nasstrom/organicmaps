@@ -58,14 +58,16 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_EventsNative_nativePositio
                                                                                   jdouble accuracy)
 {
   auto & autoPause = events_jni::Get(handle).m_autoPause;
-  return autoPause ? static_cast<jint>(autoPause->Update(mercator::FromLatLon(lat, lon), seconds, speed, accuracy)) : 0;
+  return autoPause
+             ? static_cast<jint>(autoPause->Update(mercator::FromLatLon(lat, lon), seconds, speed, accuracy).m_event)
+             : 0;
 }
 
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_EventsNative_nativeTick(JNIEnv *, jclass, jlong handle,
                                                                               jdouble seconds)
 {
   auto & autoPause = events_jni::Get(handle).m_autoPause;
-  return autoPause ? static_cast<jint>(autoPause->Tick(seconds)) : 0;
+  return autoPause ? static_cast<jint>(autoPause->Tick(seconds).m_event) : 0;
 }
 
 // The number, the meters and the seconds of a lap that ended; null when none did.
