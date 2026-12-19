@@ -27594,7 +27594,7 @@ zh-Hant = 暫時啟用此選項，以便使用“報告問題”功能在幫助�
 
 [routing_options_driving]
 comment = Driving profile in routing options settings.
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,apple-watch,qt
 en = Driving
 af = Bestuur
 ar = القيادة
@@ -27652,7 +27652,7 @@ zh-Hant = 開車
 
 [routing_options_cycling]
 comment = Cycling profile in routing options settings.
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,apple-watch,qt
 en = Cycling
 af = Fietsry
 ar = ركوب الدراجة
@@ -27710,7 +27710,7 @@ zh-Hant = 騎單車
 
 [routing_options_walking]
 comment = Walking profile in routing options settings; also the label of a walking leg in transit route details.
-tags = android-app,apple-maps,qt
+tags = android-app,apple-maps,apple-watch,qt
 en = Walking
 af = Stap
 ar = المشي
@@ -39461,7 +39461,7 @@ zh-Hant = 清除搜尋
 
 [zoom_in]
 comment = Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short.
-tags = android-app,android-wear,apple-maps,qt
+tags = android-app,android-wear,apple-maps,apple-watch,qt
 en = Zoom in
 af = Zoem in
 ar = تكبير
@@ -39519,7 +39519,7 @@ zh-Hant = 放大
 
 [zoom_out]
 comment = Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short.
-tags = android-app,android-wear,apple-maps,qt
+tags = android-app,android-wear,apple-maps,apple-watch,qt
 en = Zoom out
 af = Zoem uit
 ar = تصغير
@@ -44508,8 +44508,67 @@ en = Looking for position…
 
 [public_transport]
 comment = Public transport routing profile, including subway and trains.
-tags = qt
+tags = apple-watch,qt
 en = Public transport
+af = Openbare vervoer
+ar = النقل العام
+ast = Tresporte públicu
+az = İctimai nəqliyyat
+be = Грамадскі транспарт
+bg = Обществен транспорт
+bn = গণপরিবহন
+ca = Transport públic
+cs = Veřejná doprava
+cy = Trafnidiaeth gyhoeddus
+da = Offentlig transport
+de = Öffentliche Verkehrsmittel
+el = Μέσα μαζικής μεταφοράς
+es = Transporte público
+es-MX = Transporte público
+et = Ühistransport
+eu = Garraio publikoa
+fa = حمل‌ونقل عمومی
+fi = Joukkoliikenne
+fr = Transports en commun
+gl = Transporte público
+he = תחבורה ציבורית
+hi = सार्वजनिक परिवहन
+hr = Javni prijevoz
+hu = Tömegközlekedés
+hy = Հասարակական տրանսպորտ
+id = Transportasi umum
+is = Almenningssamgöngur
+it = Trasporto pubblico
+ja = 公共交通機関
+ko = 대중교통
+lo = ການຂົນສົ່ງສາທາລະນະ
+lt = Viešasis transportas
+lv = Sabiedriskais transports
+ml = പൊതുഗതാഗതം
+mr = सार्वजनिक वाहतूक
+mt = Trasport pubbliku
+nb = Kollektivtransport
+nl = Openbaar vervoer
+oc = Transpòrt public
+pa = ਜਨਤਕ ਆਵਾਜਾਈ
+pl = Transport publiczny
+pt = Transportes públicos
+pt-BR = Transporte público
+ro = Transport public
+ru = Общественный транспорт
+sk = Verejná doprava
+sl = Javni prevoz
+sq = Transporti publik
+sr = Јавни превоз
+sv = Kollektivtrafik
+sw = Usafiri wa umma
+te = ప్రజా రవాణా
+th = ขนส่งสาธารณะ
+tr = Toplu taşıma
+uk = Громадський транспорт
+vi = Phương tiện công cộng
+zh-Hans = 公共交通
+zh-Hant = 大眾運輸
 
 [bookmarks_mouse_shortcuts_tooltip]
 tags = qt
@@ -44572,8 +44631,67 @@ tags = qt
 en = Select mode and use RMB to define selection box
 
 [ruler]
-tags = qt
+tags = apple-watch,qt
 en = Ruler
+af = Liniaal
+ar = المسطرة
+ast = Regla
+az = Xətkeş
+be = Лінейка
+bg = Линийка
+bn = রুলার
+ca = Regle
+cs = Pravítko
+cy = Pren mesur
+da = Lineal
+de = Lineal
+el = Χάρακας
+es = Regla
+es-MX = Regla
+et = Joonlaud
+eu = Erregela
+fa = خط‌کش
+fi = Viivain
+fr = Règle
+gl = Regra
+he = סרגל
+hi = रूलर
+hr = Ravnalo
+hu = Vonalzó
+hy = Քանոն
+id = Penggaris
+is = Reglustika
+it = Righello
+ja = 定規
+ko = 자
+lo = ໄມ້ບັນທັດ
+lt = Liniuotė
+lv = Lineāls
+ml = റൂളർ
+mr = पट्टी
+mt = Riga
+nb = Linjal
+nl = Liniaal
+oc = Règla
+pa = ਰੂਲਰ
+pl = Linijka
+pt = Régua
+pt-BR = Régua
+ro = Riglă
+ru = Линейка
+sk = Pravítko
+sl = Ravnilo
+sq = Vizore
+sr = Лењир
+sv = Linjal
+sw = Rula
+te = రూలర్
+th = ไม้บรรทัด
+tr = Cetvel
+uk = Лінійка
+vi = Thước đo
+zh-Hans = 标尺
+zh-Hant = 尺規
 
 [ruler_mouse_shortcuts_tooltip]
 tags = qt
