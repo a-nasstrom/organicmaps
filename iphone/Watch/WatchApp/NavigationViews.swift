@@ -792,6 +792,8 @@ struct TypePicker: View {
             .background(type == selected ? Color.white.opacity(0.2) : Color.clear, in: Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(type.title)
+        .accessibilityAddTraits(type == selected ? .isSelected : [])
       }
     }
     .padding(3)
@@ -1706,10 +1708,13 @@ struct NavigationControls: View {
           .background(color.opacity(0.25), in: Capsule())
       }
       .buttonStyle(.plain)
+      // The title under it, not the symbol's name ("Undo" for back to the start).
+      .accessibilityLabel(title)
       Text(title)
         .font(.footnote)
         .lineLimit(1)
         .minimumScaleFactor(0.7)
+        .accessibilityHidden(true)
     }
   }
 }

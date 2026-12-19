@@ -159,6 +159,17 @@ extension WatchRouteType {
     }
   }
 
+  /// Its name for VoiceOver, not the symbol's ("Wagon" for transit).
+  var title: String {
+    switch self {
+    case .bicycle: L("routing_options_cycling")
+    case .car: L("routing_options_driving")
+    case .transit: L("public_transport")
+    case .ruler: L("ruler")
+    default: L("routing_options_walking")
+    }
+  }
+
   /// Of its workouts in the lists, as the Fitness app colors them by activity.
   var color: Color {
     switch self {
