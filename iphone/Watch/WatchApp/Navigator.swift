@@ -732,10 +732,8 @@ final class Navigator: ObservableObject {
       record(lastLocation, force: true)
     }
     // The session keeps the guidance going with the wrist down; the measuring waits for the route's start.
-    // Without one (driving, the ruler) the background location keeps it going.
-    if let kind = healthWorkoutKind(outdoors: MapModel.isOutdoorsSaved) {
-      workout.start(for: kind, collecting: !waitsForRoute)
-    }
+    // Driving and the ruler: a session that measures and saves nothing.
+    workout.start(for: healthWorkoutKind(outdoors: MapModel.isOutdoorsSaved), collecting: !waitsForRoute)
   }
 
   private func endActivity() {

@@ -90,25 +90,31 @@ final class WorkoutSession: NSObject, ObservableObject {
   @Published private(set) var isEndedBySystem = false
   /// The session runs, the workout is not measured yet: on the approach to a route's start.
   private var waitsToCollect = false
+  /// The workout is measured and saved to Health; otherwise the session only keeps the app running.
+  private var savesToHealth = false
 
   /// With `collecting` false the session only keeps the app running, as on the approach to a route's start:
   /// the workout is measured from `beginCollecting()`.
-  /// Driving is no exercise: no session, nothing saved to Health.
-  func start(for kind: WatchWorkoutKind, collecting: Bool = true) {
+  /// Without a kind (driving is no exercise, nor the ruler's straight lines) it only keeps the guidance going
+  /// with the wrist down: no builder, so nothing reaches Health, and Health is not asked.
+  func start(for kind: WatchWorkoutKind?, collecting: Bool = true) {
     isEndedBySystem = false
-    guard session == nil, let activityType = Self.activityType(of: kind), HKHealthStore.isHealthDataAvailable()
-    else { return }
+    guard session == nil, HKHealthStore.isHealthDataAvailable() else { return }
+    let activityType = kind.flatMap(Self.activityType(of:))
     let configuration = HKWorkoutConfiguration()
-    configuration.activityType = activityType
+    configuration.activityType = activityType ?? .other
     configuration.locationType = .outdoor
     do {
       let session = try HKWorkoutSession(healthStore: store, configuration: configuration)
       session.delegate = self
       self.session = session
+      savesToHealth = activityType != nil
       waitsToCollect = !collecting
+      canAskHealth = false
       let start = Date()
       metrics = WorkoutMetrics(start: start)
       session.startActivity(with: start)
+      guard savesToHealth else { return }
       // The session alone keeps the app running; the workout is measured only when Health allows it.
       store.getRequestStatusForAuthorization(toShare: Self.shareTypes, read: Self.readTypes) { status, _ in
         Task { @MainActor in
@@ -157,14 +163,14 @@ final class WorkoutSession: NSObject, ObservableObject {
 
   /// Asks for Health again, by the app's note and the system's request, while the workout runs.
   func askHealth() {
-    guard canAskHealth, let session, !isAskingHealth else { return }
+    guard canAskHealth, savesToHealth, let session, !isAskingHealth else { return }
     pendingCollection = (session, Date())
     isAskingHealth = true
   }
 
   /// The workout measured from now on, after the approach to the route's start.
   func beginCollecting() {
-    guard waitsToCollect, let session else { return }
+    guard waitsToCollect, savesToHealth, let session else { return }
     waitsToCollect = false
     let start = Date()
     metrics = WorkoutMetrics(start: start)
@@ -177,7 +183,7 @@ final class WorkoutSession: NSObject, ObservableObject {
   }
 
   private func beginCollection(session: HKWorkoutSession, start: Date) {
-    guard self.session === session,
+    guard self.session === session, savesToHealth,
           store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized else { return }
     let builder = session.associatedWorkoutBuilder()
     let dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: session.workoutConfiguration)
