@@ -1222,7 +1222,7 @@ struct NavigationStatsScreen: View {
 
   /// Not measured (a drive never is): asked again while the system can ask, else where the access is changed.
   @ViewBuilder private var healthAccess: some View {
-    if !workout.isMeasuring, !workout.isEndedBySystem, navigator.healthWorkoutKind(outdoors: model.isOutdoors) != nil {
+    if !workout.isMeasuring, !workout.isEndedBySystem, navigator.healthWorkoutKind != nil {
       if workout.canAskHealth {
         Button(action: workout.askHealth) {
           MarqueeLabel(L("watch_health_allow"), systemImage: "heart.fill")

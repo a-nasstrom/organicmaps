@@ -809,7 +809,7 @@ final class Navigator: ObservableObject {
     }
     // The session keeps the guidance going with the wrist down; the measuring waits for the route's start.
     // Driving and the ruler: a session that measures and saves nothing.
-    workout.start(for: healthWorkoutKind(outdoors: MapModel.isOutdoorsSaved), collecting: !waitsForRoute)
+    workout.start(for: healthWorkoutKind, collecting: !waitsForRoute)
   }
 
   private func endActivity() {
@@ -911,7 +911,7 @@ final class Navigator: ObservableObject {
     recovered = nil
     countsLaps = UserDefaults.standard.bool(forKey: Self.lapsKey) && type != .car
     core.setPaused(false)
-    workout.continueRecovered(kind: healthWorkoutKind(outdoors: MapModel.isOutdoorsSaved))
+    workout.continueRecovered(kind: healthWorkoutKind)
     startCoreTicker()
     refreshWorkout()
     pendingRoute = FollowedRoute.load(from: Self.followedURL).flatMap { $0.type.isNavigable ? $0 : nil }
@@ -1128,9 +1128,10 @@ final class Navigator: ObservableObject {
     }
   }
 
-  /// The kind saved to Health as a workout: none when driving nor along a ruler's straight lines, as on Wear OS.
-  func healthWorkoutKind(outdoors: Bool) -> WatchWorkoutKind? {
-    let kind = workoutKind(outdoors: outdoors)
+  /// The kind saved to Health as a workout: none when driving nor along a ruler's straight lines, as on Wear OS. A
+  /// hike only along a trail or a track, never by the map's style (F9).
+  var healthWorkoutKind: WatchWorkoutKind? {
+    let kind = workoutKind(outdoors: false)
     return kind == .drive || (activity?.type ?? destination?.type) == .ruler ? nil : kind
   }
 
