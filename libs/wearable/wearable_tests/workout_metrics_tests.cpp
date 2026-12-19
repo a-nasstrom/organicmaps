@@ -94,21 +94,6 @@ UNIT_TEST(WorkoutMetrics_KeptPages)
   TEST(!FromString(ToString(GetDefaultPages(WorkoutKind::Hike, false)), WorkoutKind::Hike, true), ());
 }
 
-UNIT_TEST(WorkoutMetrics_CurrentSpeed)
-{
-  std::vector<WorkoutPoint> points;
-  TEST(!GetCurrentSpeed(points), ());
-  // 1.5 m/s for a minute, then 3 m/s: the current speed follows the last half minute.
-  for (int t = 0; t <= 60; t += 5)
-    points.push_back({static_cast<double>(t), 1.5 * t, {}, {}});
-  TEST_ALMOST_EQUAL_ABS(*GetCurrentSpeed(points), 1.5, 1e-9, ());
-  for (int t = 65; t <= 90; t += 5)
-    points.push_back({static_cast<double>(t), 90 + 3.0 * (t - 60), {}, {}});
-  TEST_ALMOST_EQUAL_ABS(*GetCurrentSpeed(points), 3.0, 1e-9, ());
-  // Under the window from the start: not yet.
-  TEST(!GetCurrentSpeed({{0, 0, {}, {}}, {20, 30, {}, {}}}), ());
-}
-
 UNIT_TEST(WorkoutMetrics_Zone)
 {
   TEST(!GetZone(80, 200), ("Below 50 %"));

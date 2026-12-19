@@ -176,20 +176,6 @@ std::optional<MetricPages> FromString(std::string const & text, WorkoutKind kind
   return pages;
 }
 
-std::optional<double> GetCurrentSpeed(std::vector<WorkoutPoint> const & points)
-{
-  if (points.size() < 2)
-    return {};
-  auto const & last = points.back();
-  // The last point at least the window before the end.
-  auto it = std::find_if(points.rbegin(), points.rend(),
-                         [&](WorkoutPoint const & p) { return last.m_time - p.m_time >= kCurrentWindowSeconds; });
-  if (it == points.rend())
-    return {};
-  double const seconds = last.m_time - it->m_time;
-  return (last.m_distance - it->m_distance) / seconds;
-}
-
 std::optional<size_t> GetZone(double heartRate, double maxHeartRate)
 {
   using workout_analysis::kZoneBounds;

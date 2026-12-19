@@ -55,7 +55,7 @@ namespace workout_metrics
 // As the Workout app's metrics: four to a page, the first the largest; two in large type.
 size_t constexpr kFieldsPerPage = 4;
 size_t constexpr kLargeFieldsPerPage = 2;
-// The current pace is over this last stretch of time, as the sports watches smooth the GPS (our choice).
+// Without the GPS's speed, the current speed is the way over this last stretch of time (our choice).
 double constexpr kCurrentWindowSeconds = 30;
 
 // The pages a kind of workout starts with; navigating, the way ahead first (the distance left, the arrival).
@@ -74,8 +74,6 @@ std::optional<MetricPages> FromString(std::string const & text, WorkoutKind kind
 // Slower than this the pace is not shown: minutes per kilometer grow without bound (V-12).
 double constexpr kMinPaceSpeed = 0.3;
 
-// Meters per second over the last kCurrentWindowSeconds; none until the workout is that long or standing.
-std::optional<double> GetCurrentSpeed(std::vector<WorkoutPoint> const & points);
 // The zone of the heart rate, 1 to 5 (workout_analysis::kZoneBounds); none below the first.
 std::optional<size_t> GetZone(double heartRate, double maxHeartRate);
 
