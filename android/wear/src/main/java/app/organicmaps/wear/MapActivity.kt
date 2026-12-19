@@ -223,8 +223,10 @@ class MapActivity : ComponentActivity() {
         )
     }
 
+    // Not the default spot before any position: kept, it would stop the map going to the first one (F11), as when the
+    // location's system dialog pauses the first start.
     private fun saveCamera() {
-        if (session.renderer.tileSizePx == 0) return
+        if (session.renderer.tileSizePx == 0 || !session.model.isCameraPlaced) return
         val camera = session.model.camera()
         prefs()
             .edit()

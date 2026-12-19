@@ -89,6 +89,9 @@ internal class MapModel(
 
     private var myLocation: Location? = null
 
+    /** A position or a saved camera placed the map: before, its default spot is not worth keeping (F11). */
+    val isCameraPlaced: Boolean get() = hasSavedCenter || myLocation != null
+
     /** The user's last position. */
     val lastLocation: Location? get() = myLocation
     private var heading: Double? = null
