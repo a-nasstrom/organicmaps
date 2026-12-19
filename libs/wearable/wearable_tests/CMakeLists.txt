@@ -1,6 +1,7 @@
 project(wearable_tests)
 
 set(SRC
+  activity_journal_tests.cpp
   daylight_tests.cpp
   elevation_profile_tests.cpp
   maps_catalog_tests.cpp

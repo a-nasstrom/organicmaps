@@ -1,6 +1,8 @@
 project(wearable)
 
 set(SRC
+  activity_journal.cpp
+  activity_journal.hpp
   daylight.cpp
   daylight.hpp
   elevation_profile.cpp
