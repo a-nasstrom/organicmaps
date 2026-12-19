@@ -221,8 +221,6 @@
     <string name="opens_dayoftheweek_at">Mở %1$s tại %2$s</string>
     <string name="opens_at">Mở tại %s</string>
     <string name="closes_at">Đóng cửa lúc %s</string>
-    <string name="location_services_disabled_header">Chức năng nhận biết địa điểm bị tắt</string>
-    <string name="location_services_disabled_message">Bật truy cập định vị địa lý trong thiết lập thiết bị</string>
     <string name="general_settings">Thiết lập chung</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
@@ -297,6 +295,10 @@
     <string name="watch_no_workouts">Chưa có buổi tập nào. Các tuyến đường và bản ghi đường đi sẽ hiện ở đây.</string>
     <!-- Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. -->
     <string name="watch_stop_recording_question">Dừng ghi đường đi?</string>
+    <!-- Apple Watch app: the note when the user refused the app location access and the system asks no more. -->
+    <string name="watch_location_off_title">Quyền truy cập vị trí đang tắt</string>
+    <!-- Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. -->
+    <string name="watch_location_off_text">Cho phép Organic Maps truy cập vị trí trong cài đặt.</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. -->
     <string name="watch_gps_auto_hint">Tạm dừng khi nghỉ</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Maximum: the most exact track, but the battery drains faster. Keep it very short. -->

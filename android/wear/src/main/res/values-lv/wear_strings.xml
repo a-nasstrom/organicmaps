@@ -221,8 +221,6 @@
     <string name="opens_dayoftheweek_at">Atveras %1$s plkst. %2$s</string>
     <string name="opens_at">Atveras plkst. %s</string>
     <string name="closes_at">Slēgts no plkst. %s</string>
-    <string name="location_services_disabled_header">Vietas noteikšanas servisi ir izslēgti</string>
-    <string name="location_services_disabled_message">Ierīces iestatījumos ieslēdziet pieeju ģeolokācijai.</string>
     <string name="general_settings">Pamata iestatījumi</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
@@ -297,6 +295,10 @@
     <string name="watch_no_workouts">Treniņu vēl nav. Šeit parādās maršruti un pēdojumu ieraksti.</string>
     <!-- Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. -->
     <string name="watch_stop_recording_question">Apturēt pēdojuma ierakstīšanu?</string>
+    <!-- Apple Watch app: the note when the user refused the app location access and the system asks no more. -->
+    <string name="watch_location_off_title">Piekļuve atrašanās vietai ir izslēgta</string>
+    <!-- Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. -->
+    <string name="watch_location_off_text">Iestatījumos atļaujiet Organic Maps atrašanās vietu.</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. -->
     <string name="watch_gps_auto_hint">Pauze atpūtā</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Maximum: the most exact track, but the battery drains faster. Keep it very short. -->

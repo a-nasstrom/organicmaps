@@ -306,8 +306,6 @@
 "opens_dayoftheweek_at" = "Åbner %1$@ kl. %2$@";
 "opens_at" = "Åbner kl. %@";
 "closes_at" = "Lukker kl. %@";
-"location_services_disabled_header" = "Placeringsservices er slået fra";
-"location_services_disabled_message" = "Slå adgang til geoposition til i enhedens indstillinger";
 "general_settings" = "Generelle indstillinger";
 "then_turn" = "Derefter";
 
@@ -410,6 +408,12 @@
 
 /* Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. */
 "watch_stop_recording_question" = "Stop optagelse af spor?";
+
+/* Apple Watch app: the note when the user refused the app location access and the system asks no more. */
+"watch_location_off_title" = "Adgang til placering er slået fra";
+
+/* Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. */
+"watch_location_off_text" = "Tillad placering for Organic Maps i indstillingerne.";
 
 /* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
 "watch_gps_auto_hint" = "Pause ved hvil";

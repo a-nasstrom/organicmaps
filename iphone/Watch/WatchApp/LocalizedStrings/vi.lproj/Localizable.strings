@@ -306,8 +306,6 @@
 "opens_dayoftheweek_at" = "Mở %1$@ tại %2$@";
 "opens_at" = "Mở tại %@";
 "closes_at" = "Đóng cửa lúc %@";
-"location_services_disabled_header" = "Chức năng nhận biết địa điểm bị tắt";
-"location_services_disabled_message" = "Bật truy cập định vị địa lý trong thiết lập thiết bị";
 "general_settings" = "Thiết lập chung";
 "then_turn" = "Sau đó";
 
@@ -410,6 +408,12 @@
 
 /* Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. */
 "watch_stop_recording_question" = "Dừng ghi đường đi?";
+
+/* Apple Watch app: the note when the user refused the app location access and the system asks no more. */
+"watch_location_off_title" = "Quyền truy cập vị trí đang tắt";
+
+/* Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. */
+"watch_location_off_text" = "Cho phép Organic Maps truy cập vị trí trong cài đặt.";
 
 /* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
 "watch_gps_auto_hint" = "Tạm dừng khi nghỉ";

@@ -306,8 +306,6 @@
 "opens_dayoftheweek_at" = "يفتح %1$@ في %2$@";
 "opens_at" = "يفتح في %@";
 "closes_at" = "يغلق في %@";
-"location_services_disabled_header" = "تم تعطيل خدمات تحديد الموقع الجغرافي";
-"location_services_disabled_message" = "قم بإعطاء التطبيق السماحية بالوصول إلى الموقع الجغرافي في إعدادات الجهاز";
 "general_settings" = "الإعدادات العامة";
 "then_turn" = "ثم";
 
@@ -410,6 +408,12 @@
 
 /* Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. */
 "watch_stop_recording_question" = "إيقاف تسجيل المسار؟";
+
+/* Apple Watch app: the note when the user refused the app location access and the system asks no more. */
+"watch_location_off_title" = "الوصول إلى الموقع متوقف";
+
+/* Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. */
+"watch_location_off_text" = "اسمح لـ Organic Maps بالوصول إلى الموقع في الإعدادات.";
 
 /* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
 "watch_gps_auto_hint" = "يتوقف أثناء الاستراحة";

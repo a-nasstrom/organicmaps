@@ -221,8 +221,6 @@
     <string name="opens_dayoftheweek_at">Aukeaa %1$s kello %2$s</string>
     <string name="opens_at">Aukeaa kello %s</string>
     <string name="closes_at">Sulkeutuu kello %s</string>
-    <string name="location_services_disabled_header">Sijaintipalvelut on poistettu käytöstä</string>
-    <string name="location_services_disabled_message">Salli sijaintipalveluiden käyttö laitteen asetuksissa</string>
     <string name="general_settings">Yleiset asetukset</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
@@ -297,6 +295,10 @@
     <string name="watch_no_workouts">Ei vielä treenejä. Reitit ja reittitallennukset näkyvät täällä.</string>
     <!-- Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. -->
     <string name="watch_stop_recording_question">Lopetetaanko reitin tallennus?</string>
+    <!-- Apple Watch app: the note when the user refused the app location access and the system asks no more. -->
+    <string name="watch_location_off_title">Sijainnin käyttö on pois päältä</string>
+    <!-- Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. -->
+    <string name="watch_location_off_text">Salli sijainti Organic Mapsille asetuksissa.</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. -->
     <string name="watch_gps_auto_hint">Tauko levätessä</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Maximum: the most exact track, but the battery drains faster. Keep it very short. -->

@@ -306,8 +306,6 @@
 "opens_dayoftheweek_at" = "%2$@에서 %1$@을(를) 엽니다.";
 "opens_at" = "%@에 열림";
 "closes_at" = "%@에서 닫힘";
-"location_services_disabled_header" = "위치 식별 사용할 수 없음";
-"location_services_disabled_message" = "장치 설정에서 위치 정보에 액세스할 수 있음";
 "general_settings" = "일반 설정";
 "then_turn" = "그 다음";
 
@@ -410,6 +408,12 @@
 
 /* Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. */
 "watch_stop_recording_question" = "트랙 기록을 중지할까요?";
+
+/* Apple Watch app: the note when the user refused the app location access and the system asks no more. */
+"watch_location_off_title" = "위치 접근이 꺼져 있습니다";
+
+/* Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. */
+"watch_location_off_text" = "설정에서 Organic Maps의 위치 접근을 허용하세요.";
 
 /* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
 "watch_gps_auto_hint" = "휴식 중 일시정지";

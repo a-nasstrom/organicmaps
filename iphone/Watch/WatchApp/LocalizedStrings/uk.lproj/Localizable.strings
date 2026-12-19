@@ -306,8 +306,6 @@
 "opens_dayoftheweek_at" = "Відчиняється в %1$@ о %2$@";
 "opens_at" = "Відкриття о %@";
 "closes_at" = "Зачиняється о %@";
-"location_services_disabled_header" = "Ідентифікацію місцезнаходження відключено";
-"location_services_disabled_message" = "Дозвольте доступ до геолокації в параметрах пристрою";
 "general_settings" = "Загальні налаштування";
 "then_turn" = "Далі";
 
@@ -410,6 +408,12 @@
 
 /* Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. */
 "watch_stop_recording_question" = "Зупинити запис треку?";
+
+/* Apple Watch app: the note when the user refused the app location access and the system asks no more. */
+"watch_location_off_title" = "Доступ до геопозиції вимкнено";
+
+/* Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. */
+"watch_location_off_text" = "Дозвольте Organic Maps доступ до геопозиції в налаштуваннях.";
 
 /* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
 "watch_gps_auto_hint" = "Пауза на зупинках";

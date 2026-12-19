@@ -306,8 +306,6 @@
 "opens_dayoftheweek_at" = "ຈະເປີດວັນ%1$@ ເວລາ %2$@";
 "opens_at" = "ຈະເປີດເວລາ %@";
 "closes_at" = "ຈະປິດເວລາ %@";
-"location_services_disabled_header" = "ບໍລິການຕຳແໜ່ງຖືກປິດຢູ່";
-"location_services_disabled_message" = "ເປີດໃຊ້ການເຂົ້າເຖິງຕຳແໜ່ງໃນການຕັ້ງຄ່າອຸປະກອນ";
 "general_settings" = "ການຕັ້ງຄ່າທົ່ວໄປ";
 "then_turn" = "ຈາກນັ້ນ";
 
@@ -410,6 +408,12 @@
 
 /* Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. */
 "watch_stop_recording_question" = "ຢຸດການບັນທຶກເສັ້ນທາງບໍ?";
+
+/* Apple Watch app: the note when the user refused the app location access and the system asks no more. */
+"watch_location_off_title" = "ການເຂົ້າເຖິງສະຖານທີ່ຖືກປິດ";
+
+/* Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. */
+"watch_location_off_text" = "ອະນຸຍາດສະຖານທີ່ໃຫ້ Organic Maps ໃນການຕັ້ງຄ່າ.";
 
 /* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
 "watch_gps_auto_hint" = "ຢຸດເມື່ອພັກ";

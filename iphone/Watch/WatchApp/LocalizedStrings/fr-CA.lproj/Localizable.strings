@@ -306,8 +306,6 @@
 "opens_dayoftheweek_at" = "Ouvre le %1$@ à %2$@";
 "opens_at" = "Ouvre à %@";
 "closes_at" = "Ferme à %@";
-"location_services_disabled_header" = "L'identification de la localisation est désactivée";
-"location_services_disabled_message" = "Permettre l'accès à la géolocalisation dans les paramètres de l'appareil";
 "general_settings" = "Paramètres généraux";
 "then_turn" = "Ensuite";
 
@@ -410,6 +408,12 @@
 
 /* Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. */
 "watch_stop_recording_question" = "Arrêter l'enregistrement de la trace ?";
+
+/* Apple Watch app: the note when the user refused the app location access and the system asks no more. */
+"watch_location_off_title" = "L'accès à la position est désactivé";
+
+/* Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. */
+"watch_location_off_text" = "Autorisez la position pour Organic Maps dans les réglages.";
 
 /* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
 "watch_gps_auto_hint" = "Pause aux arrêts";

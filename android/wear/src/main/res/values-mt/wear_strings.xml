@@ -221,8 +221,6 @@
     <string name="opens_dayoftheweek_at">Jiftaħ %1$s fl-%2$s</string>
     <string name="opens_at">Jiftaħ f \' %s</string>
     <string name="closes_at">Jagħlaq f ’ %s</string>
-    <string name="location_services_disabled_header">Is-servizzi tal-lokazzjoni huma diżattivati</string>
-    <string name="location_services_disabled_message">Ippermetti l-aċċess għall-ġeolokazzjoni fl-issettjarijiet tal-apparat</string>
     <string name="general_settings">Is-settings ġenerali</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
@@ -297,6 +295,10 @@
     <string name="watch_no_workouts">Għad m\'hemm l-ebda taħriġ. Ir-rotot u r-reġistrazzjonijiet tal-korsa jidhru hawn.</string>
     <!-- Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. -->
     <string name="watch_stop_recording_question">Twaqqaf ir-reġistrazzjoni tal-korsa?</string>
+    <!-- Apple Watch app: the note when the user refused the app location access and the system asks no more. -->
+    <string name="watch_location_off_title">L-aċċess għall-post huwa mitfi</string>
+    <!-- Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. -->
+    <string name="watch_location_off_text">Ippermetti l-post għal Organic Maps fis-settings.</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. -->
     <string name="watch_gps_auto_hint">Pawża waqt il-mistrieħ</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Maximum: the most exact track, but the battery drains faster. Keep it very short. -->

@@ -221,8 +221,6 @@
     <string name="opens_dayoftheweek_at">%1$s को %2$s पर खोलता है</string>
     <string name="opens_at">%s बजे खुलता है</string>
     <string name="closes_at">%s बजे बंद हो जाता है</string>
-    <string name="location_services_disabled_header">स्थान सेवाएँ अक्षम हैं</string>
-    <string name="location_services_disabled_message">डिवाइस सेटिंग्स में भू-स्थानिक जानकारी तक पहुँच सक्षम करें</string>
     <string name="general_settings">सामान्य सेटिंग्स</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
@@ -297,6 +295,10 @@
     <string name="watch_no_workouts">अभी कोई वर्कआउट नहीं। रूट और ट्रैक रिकॉर्डिंग यहाँ दिखेंगे।</string>
     <!-- Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. -->
     <string name="watch_stop_recording_question">ट्रैक रिकॉर्डिंग रोकें?</string>
+    <!-- Apple Watch app: the note when the user refused the app location access and the system asks no more. -->
+    <string name="watch_location_off_title">लोकेशन एक्सेस बंद है</string>
+    <!-- Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. -->
+    <string name="watch_location_off_text">सेटिंग्स में Organic Maps के लिए लोकेशन की अनुमति दें।</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. -->
     <string name="watch_gps_auto_hint">विश्राम में रुकता है</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Maximum: the most exact track, but the battery drains faster. Keep it very short. -->

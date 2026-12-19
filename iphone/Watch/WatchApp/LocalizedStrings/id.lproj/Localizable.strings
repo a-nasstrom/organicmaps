@@ -306,8 +306,6 @@
 "opens_dayoftheweek_at" = "Membuka %1$@ di %2$@";
 "opens_at" = "Dibuka di %@";
 "closes_at" = "Ditutup pada %@";
-"location_services_disabled_header" = "Identifikasi lokasi dinonaktifkan";
-"location_services_disabled_message" = "Izinkan akses ke geolokasi pada pengaturan perangkat";
 "general_settings" = "Setelan umum";
 "then_turn" = "Lalu";
 
@@ -410,6 +408,12 @@
 
 /* Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. */
 "watch_stop_recording_question" = "Hentikan perekaman jalur?";
+
+/* Apple Watch app: the note when the user refused the app location access and the system asks no more. */
+"watch_location_off_title" = "Akses lokasi nonaktif";
+
+/* Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. */
+"watch_location_off_text" = "Izinkan lokasi untuk Organic Maps di pengaturan.";
 
 /* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
 "watch_gps_auto_hint" = "Jeda saat istirahat";

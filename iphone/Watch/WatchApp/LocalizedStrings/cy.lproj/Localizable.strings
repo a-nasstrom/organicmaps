@@ -306,8 +306,6 @@
 "opens_dayoftheweek_at" = "Yn agor %1$@ am %2$@";
 "opens_at" = "Yn agor am %@";
 "closes_at" = "Yn cau am %@";
-"location_services_disabled_header" = "Mae gwasanaethau lleoliad wedi'u hanalluogi";
-"location_services_disabled_message" = "Galluogwch fynediad at geoleoliad yng ngosodiadau'r ddyfais";
 "general_settings" = "Gosodiadau cyffredinol";
 "then_turn" = "Wedyn";
 
@@ -410,6 +408,12 @@
 
 /* Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. */
 "watch_stop_recording_question" = "Stopio recordio'r trac?";
+
+/* Apple Watch app: the note when the user refused the app location access and the system asks no more. */
+"watch_location_off_title" = "Mae mynediad at leoliad i ffwrdd";
+
+/* Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. */
+"watch_location_off_text" = "Caniatewch leoliad ar gyfer Organic Maps yn y gosodiadau.";
 
 /* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
 "watch_gps_auto_hint" = "Oedi wrth orffwys";

@@ -175,8 +175,6 @@
     <string name="opens_dayoftheweek_at">ຈະເປີດວັນ%1$s ເວລາ %2$s</string>
     <string name="opens_at">ຈະເປີດເວລາ %s</string>
     <string name="closes_at">ຈະປິດເວລາ %s</string>
-    <string name="location_services_disabled_header">ບໍລິການຕຳແໜ່ງຖືກປິດຢູ່</string>
-    <string name="location_services_disabled_message">ເປີດໃຊ້ການເຂົ້າເຖິງຕຳແໜ່ງໃນການຕັ້ງຄ່າອຸປະກອນ</string>
     <string name="general_settings">ການຕັ້ງຄ່າທົ່ວໄປ</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
@@ -251,6 +249,10 @@
     <string name="watch_no_workouts">ຍັງບໍ່ມີການອອກກຳລັງ. ເສັ້ນທາງ ແລະ ການບັນທຶກເສັ້ນທາງຈະສະແດງຢູ່ບ່ອນນີ້.</string>
     <!-- Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. -->
     <string name="watch_stop_recording_question">ຢຸດການບັນທຶກເສັ້ນທາງບໍ?</string>
+    <!-- Apple Watch app: the note when the user refused the app location access and the system asks no more. -->
+    <string name="watch_location_off_title">ການເຂົ້າເຖິງສະຖານທີ່ຖືກປິດ</string>
+    <!-- Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. -->
+    <string name="watch_location_off_text">ອະນຸຍາດສະຖານທີ່ໃຫ້ Organic Maps ໃນການຕັ້ງຄ່າ.</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. -->
     <string name="watch_gps_auto_hint">ຢຸດເມື່ອພັກ</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Maximum: the most exact track, but the battery drains faster. Keep it very short. -->

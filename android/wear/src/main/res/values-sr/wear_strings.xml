@@ -221,8 +221,6 @@
     <string name="opens_dayoftheweek_at">Отвара се %1$s у %2$s</string>
     <string name="opens_at">Отвара се у %s</string>
     <string name="closes_at">Затвара се у %s</string>
-    <string name="location_services_disabled_header">Локацијски сервиси су искључени</string>
-    <string name="location_services_disabled_message">Омогућите приступ геолокацији у подешавањима вашег уређаја</string>
     <string name="general_settings">Општа подешавања</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
@@ -297,6 +295,10 @@
     <string name="watch_no_workouts">Још нема тренинга. Руте и снимци путања појављују се овде.</string>
     <!-- Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. -->
     <string name="watch_stop_recording_question">Зауставити снимање путање?</string>
+    <!-- Apple Watch app: the note when the user refused the app location access and the system asks no more. -->
+    <string name="watch_location_off_title">Приступ локацији је искључен</string>
+    <!-- Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. -->
+    <string name="watch_location_off_text">Дозволите локацију за Organic Maps у подешавањима.</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. -->
     <string name="watch_gps_auto_hint">Пауза на одмору</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Maximum: the most exact track, but the battery drains faster. Keep it very short. -->

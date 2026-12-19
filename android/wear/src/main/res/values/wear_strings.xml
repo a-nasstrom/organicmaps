@@ -221,8 +221,6 @@
     <string name="opens_dayoftheweek_at">Opens %1$s at %2$s</string>
     <string name="opens_at">Opens at %s</string>
     <string name="closes_at">Closes at %s</string>
-    <string name="location_services_disabled_header">Location services are disabled</string>
-    <string name="location_services_disabled_message">Enable access to geolocation in the device settings</string>
     <string name="general_settings">General settings</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
@@ -297,6 +295,10 @@
     <string name="watch_no_workouts">No workouts yet. Routes and track recordings appear here.</string>
     <!-- Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. -->
     <string name="watch_stop_recording_question">Stop track recording?</string>
+    <!-- Apple Watch app: the note when the user refused the app location access and the system asks no more. -->
+    <string name="watch_location_off_title">Location access is off</string>
+    <!-- Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. -->
+    <string name="watch_location_off_text">Allow location for Organic Maps in the settings.</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. -->
     <string name="watch_gps_auto_hint">Pauses on rests</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Maximum: the most exact track, but the battery drains faster. Keep it very short. -->

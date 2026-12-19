@@ -221,8 +221,6 @@
     <string name="opens_dayoftheweek_at">Open %1$s om %2$s</string>
     <string name="opens_at">Open om %s</string>
     <string name="closes_at">Sluit om %s</string>
-    <string name="location_services_disabled_header">Liggingsdienste is gedeaktiveer</string>
-    <string name="location_services_disabled_message">Aktiveer toegang tot geoligging in die toestelinstellings</string>
     <string name="general_settings">Algemene instellings</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
@@ -297,6 +295,10 @@
     <string name="watch_no_workouts">Nog geen oefensessies nie. Roetes en roete-opnames verskyn hier.</string>
     <!-- Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. -->
     <string name="watch_stop_recording_question">Stop roete-opname?</string>
+    <!-- Apple Watch app: the note when the user refused the app location access and the system asks no more. -->
+    <string name="watch_location_off_title">Liggingstoegang is af</string>
+    <!-- Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. -->
+    <string name="watch_location_off_text">Laat ligging vir Organic Maps toe in die instellings.</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. -->
     <string name="watch_gps_auto_hint">Wag tydens rus</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Maximum: the most exact track, but the battery drains faster. Keep it very short. -->

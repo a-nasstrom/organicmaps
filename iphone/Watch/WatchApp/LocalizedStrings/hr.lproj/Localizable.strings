@@ -306,8 +306,6 @@
 "opens_dayoftheweek_at" = "Otvara %1$@ u %2$@";
 "opens_at" = "Otvara se u %@";
 "closes_at" = "Zatvara se u %@";
-"location_services_disabled_header" = "Usluge lokacije su onemogućene";
-"location_services_disabled_message" = "Omogućite pristup geolokaciji u postavkama uređaja";
 "general_settings" = "Opće postavke";
 "then_turn" = "Zatim";
 
@@ -410,6 +408,12 @@
 
 /* Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. */
 "watch_stop_recording_question" = "Zaustaviti snimanje staze?";
+
+/* Apple Watch app: the note when the user refused the app location access and the system asks no more. */
+"watch_location_off_title" = "Pristup lokaciji je isključen";
+
+/* Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. */
+"watch_location_off_text" = "Dopustite lokaciju za Organic Maps u postavkama.";
 
 /* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
 "watch_gps_auto_hint" = "Pauza na odmoru";

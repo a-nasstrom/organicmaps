@@ -221,8 +221,6 @@
     <string name="opens_dayoftheweek_at">Բացվում է %1$s՝ %2$s</string>
     <string name="opens_at">Բացվում է %s</string>
     <string name="closes_at">Փակվում է %s</string>
-    <string name="location_services_disabled_header">Տեղորոշման ծառայություններն անջատված են</string>
-    <string name="location_services_disabled_message">Միացրեք աշխարհագրական տեղորոշման հասանելիությունը սարքի կարգավորումներում</string>
     <string name="general_settings">Ընդհանուր կարգավորումներ</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
@@ -297,6 +295,10 @@
     <string name="watch_no_workouts">Մարզումներ դեռ չկան։ Երթուղիներն ու հետագծի գրանցումները հայտնվում են այստեղ։</string>
     <!-- Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. -->
     <string name="watch_stop_recording_question">Կանգնեցնե՞լ հետագծի գրանցումը։</string>
+    <!-- Apple Watch app: the note when the user refused the app location access and the system asks no more. -->
+    <string name="watch_location_off_title">Տեղադրության հասանելիությունն անջատված է</string>
+    <!-- Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. -->
+    <string name="watch_location_off_text">Կարգավորումներում թույլատրեք Organic Maps-ին տեղադրությունը։</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. -->
     <string name="watch_gps_auto_hint">Դադար հանգստի ժամանակ</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Maximum: the most exact track, but the battery drains faster. Keep it very short. -->
