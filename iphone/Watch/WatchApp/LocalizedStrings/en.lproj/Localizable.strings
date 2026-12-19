@@ -377,6 +377,9 @@
 /* Apple Watch app settings, GPS accuracy: fewer and less exact positions while moving, for long hikes. */
 "watch_gps_saving" = "Battery saving";
 
+/* Apple Watch app, in place of the next turn and next to the workout's time: no position came from the GPS for a while (tunnel, lost signal); the distances shown are not current. Keep it very short. */
+"watch_waiting_for_gps" = "Waiting for GPS…";
+
 /* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
 "watch_gps_auto_hint" = "Pauses on rests";
 

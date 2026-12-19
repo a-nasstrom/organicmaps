@@ -289,6 +289,8 @@
     <string name="watch_gps_maximum">Máxima</string>
     <!-- Apple Watch app settings, GPS accuracy: fewer and less exact positions while moving, for long hikes. -->
     <string name="watch_gps_saving">Aforro de batería</string>
+    <!-- Apple Watch app, in place of the next turn and next to the workout's time: no position came from the GPS for a while (tunnel, lost signal); the distances shown are not current. Keep it very short. -->
+    <string name="watch_waiting_for_gps">Agardando polo GPS…</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. -->
     <string name="watch_gps_auto_hint">Pausa nos descansos</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Maximum: the most exact track, but the battery drains faster. Keep it very short. -->
