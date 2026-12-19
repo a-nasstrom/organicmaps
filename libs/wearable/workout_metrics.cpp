@@ -202,33 +202,37 @@ std::optional<size_t> GetZone(double heartRate, double maxHeartRate)
   return {};
 }
 
-std::optional<Climbs> GetClimbs(std::vector<WorkoutPoint> const & points)
+void ClimbCounter::Add(double altitude)
 {
-  std::optional<double> reference;
-  size_t count = 0;
-  Climbs climbs;
-  for (auto const & point : points)
+  ++m_count;
+  if (!m_reference)
   {
-    if (!point.m_altitude)
-      continue;
-    ++count;
-    double const altitude = *point.m_altitude;
-    if (!reference)
-    {
-      reference = altitude;
-      continue;
-    }
-    if (std::abs(altitude - *reference) <= workout_analysis::kClimbThreshold)
-      continue;
-    if (altitude > *reference)
-      climbs.m_ascent += altitude - *reference;
-    else
-      climbs.m_descent += *reference - altitude;
-    reference = altitude;
+    m_reference = altitude;
+    return;
   }
-  if (count < 2)
+  if (std::abs(altitude - *m_reference) <= m_deadBand)
+    return;
+  if (altitude > *m_reference)
+    m_climbs.m_ascent += altitude - *m_reference;
+  else
+    m_climbs.m_descent += *m_reference - altitude;
+  m_reference = altitude;
+}
+
+std::optional<Climbs> ClimbCounter::Get() const
+{
+  if (m_count < 2)
     return {};
-  return climbs;
+  return m_climbs;
+}
+
+std::optional<Climbs> GetClimbs(std::vector<WorkoutPoint> const & points, double deadBand)
+{
+  ClimbCounter counter(deadBand);
+  for (auto const & point : points)
+    if (point.m_altitude)
+      counter.Add(*point.m_altitude);
+  return counter.Get();
 }
 }  // namespace workout_metrics
 }  // namespace wearable

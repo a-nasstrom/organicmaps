@@ -71,6 +71,9 @@ MetricPages ToLargeType(MetricPages const & pages);
 std::string ToString(MetricPages const & pages);
 std::optional<MetricPages> FromString(std::string const & text, WorkoutKind kind, bool navigating);
 
+// Slower than this the pace is not shown: minutes per kilometer grow without bound (V-12).
+double constexpr kMinPaceSpeed = 0.3;
+
 // Meters per second over the last kCurrentWindowSeconds; none until the workout is that long or standing.
 std::optional<double> GetCurrentSpeed(std::vector<WorkoutPoint> const & points);
 // The zone of the heart rate, 1 to 5 (workout_analysis::kZoneBounds); none below the first.
@@ -82,8 +85,25 @@ struct Climbs
   double m_descent = 0;
 };
 
-// The climbing and descending of the heights, changes under workout_analysis::kClimbThreshold being noise,
-// as the phone counts them; none without two heights.
-std::optional<Climbs> GetClimbs(std::vector<WorkoutPoint> const & points);
+// The climbing and descending of the heights as they come, changes under the dead band being noise, as the phone
+// counts them: 5 m (workout_analysis::kClimbThreshold) for heights of the GPS or the map.
+class ClimbCounter
+{
+public:
+  explicit ClimbCounter(double deadBand = workout_analysis::kClimbThreshold) : m_deadBand(deadBand) {}
+
+  void Add(double altitude);
+  // None without two heights.
+  std::optional<Climbs> Get() const;
+
+private:
+  double m_deadBand;
+  std::optional<double> m_reference;
+  size_t m_count = 0;
+  Climbs m_climbs;
+};
+
+std::optional<Climbs> GetClimbs(std::vector<WorkoutPoint> const & points,
+                                double deadBand = workout_analysis::kClimbThreshold);
 }  // namespace workout_metrics
 }  // namespace wearable

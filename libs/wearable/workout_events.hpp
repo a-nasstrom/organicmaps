@@ -80,7 +80,11 @@ struct Lap
   int m_number = 0;
   double m_meters = 0;
   double m_seconds = 0;
+
+  bool operator==(Lap const &) const = default;
 };
+
+std::string DebugPrint(Lap const & lap);
 
 class Laps
 {

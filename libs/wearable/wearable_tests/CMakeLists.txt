@@ -28,6 +28,7 @@ set(SRC
   workout_energy_tests.cpp
   workout_events_tests.cpp
   workout_route_tests.cpp
+  workout_session_tests.cpp
 )
 
 omim_add_test(${PROJECT_NAME} ${SRC})

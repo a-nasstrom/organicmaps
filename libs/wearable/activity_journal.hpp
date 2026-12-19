@@ -100,9 +100,11 @@ struct Anchor
 
 struct Record
 {
+  using Data = std::variant<Fix, HeartRate, Pressure, UserAction, Plan, Anchor>;
+
   // Milliseconds since the workout's start on the monotonic clock.
   uint32_t m_timeMs = 0;
-  std::variant<Fix, HeartRate, Pressure, UserAction, Plan, Anchor> m_data;
+  Data m_data;
 
   bool operator==(Record const &) const = default;
 };
@@ -141,6 +143,8 @@ public:
   // A user's action or an anchor, or kFlushIntervalMs of record time since the last flush: the buffer is due on
   // the disk after this record. The caller writes an Anchor before a periodic flush.
   bool IsFlushDue(Record const & record) const;
+  // Records wait in the buffer for kFlushIntervalMs at the time.
+  bool IsIntervalDue(uint32_t timeMs) const;
   // One write of the buffer, then a sync to the disk.
   void Flush();
 

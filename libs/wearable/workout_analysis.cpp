@@ -3,6 +3,14 @@
 #include <algorithm>
 #include <cmath>
 
+namespace wearable
+{
+std::string DebugPrint(WorkoutPoint const & point)
+{
+  return "WorkoutPoint(" + std::to_string(point.m_time) + " s, " + std::to_string(point.m_distance) + " m)";
+}
+}  // namespace wearable
+
 namespace wearable::workout_analysis
 {
 double GetMaxHeartRate(double ageYears)

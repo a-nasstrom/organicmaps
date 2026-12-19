@@ -468,6 +468,11 @@ bool Writer::IsFlushDue(Record const & record) const
   return record.m_timeMs >= m_lastFlushMs + kFlushIntervalMs;
 }
 
+bool Writer::IsIntervalDue(uint32_t timeMs) const
+{
+  return !m_buffer.empty() && timeMs >= m_lastFlushMs + kFlushIntervalMs;
+}
+
 void Writer::Flush()
 {
   if (m_buffer.empty())

@@ -45,6 +45,8 @@ set(SRC
   workout_events.hpp
   workout_route.cpp
   workout_route.hpp
+  workout_session.cpp
+  workout_session.hpp
   workout_analysis.cpp
   workout_analysis.hpp
   workout_metrics.cpp

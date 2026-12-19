@@ -111,6 +111,12 @@ std::string DebugPrint(AutoPause::Event event)
   UNREACHABLE();
 }
 
+std::string DebugPrint(Lap const & lap)
+{
+  return "Lap(" + std::to_string(lap.m_number) + ", " + std::to_string(lap.m_meters) + " m, " +
+         std::to_string(lap.m_seconds) + " s)";
+}
+
 Lap Laps::Close(double meters, double seconds)
 {
   Lap const lap{++m_count, meters - m_startMeters, seconds - m_startSeconds};
