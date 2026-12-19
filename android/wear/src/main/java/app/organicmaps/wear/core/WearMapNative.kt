@@ -257,17 +257,38 @@ internal object WearMapNative {
         gpsMode: Int,
     ): DoubleArray
 
-    /** Whether the user moves now, with a hysteresis (wearable::IsMoving): the arrow of the way does not blink. */
+    /** Moving and lost for the position's mark by the workout's own stop (wearable::PositionTracker); never freed. */
     @JvmStatic
-    external fun nativeIsMoving(speed: Double, wasMoving: Boolean): Boolean
+    external fun nativeTrackerCreate(): Long
 
-    /** Whether the arrow of the way shows in place of the dot: only navigating and moving (wearable::ShowsWayArrow). */
+    @JvmStatic
+    external fun nativeTrackerBicycle(tracker: Long, bicycle: Boolean)
+
+    @JvmStatic
+    external fun nativeTrackerPlan(tracker: Long, meters: Double, resting: Boolean, seconds: Double)
+
+    @JvmStatic
+    external fun nativeTrackerMotion(tracker: Long, isStill: Boolean)
+
+    /** NaN for an unknown accuracy, speed or speed accuracy. */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeTrackerFix(
+        tracker: Long,
+        lat: Double,
+        lon: Double,
+        seconds: Double,
+        accuracy: Double,
+        speed: Double,
+        speedAccuracy: Double,
+    )
+
+    /** At the time: 1 moving, 1 lost, the next change's seconds (NaN for none). */
+    @JvmStatic
+    external fun nativeTrackerState(tracker: Long, seconds: Double): DoubleArray
+
     @JvmStatic
     external fun nativeShowsWayArrow(isMoving: Boolean, isNavigating: Boolean): Boolean
-
-    /** Without a new position for this long the user has stopped (wearable::GetStoppedAfterSeconds). */
-    @JvmStatic
-    external fun nativeStoppedAfterSeconds(distanceFilterMeters: Double): Double
 
     /** Where the user goes: along the route while on it, else the course (wearable::GetWayCourse). */
     @JvmStatic

@@ -289,6 +289,16 @@
     <string name="watch_gps_maximum">最高</string>
     <!-- Apple Watch app settings, GPS accuracy: fewer and less exact positions while moving, for long hikes. -->
     <string name="watch_gps_saving">省電</string>
+    <!-- Apple Watch app, in place of the next turn and next to the workout's time: no position came from the GPS for a while (tunnel, lost signal); the distances shown are not current. Keep it very short. -->
+    <string name="watch_waiting_for_gps">正在等待 GPS…</string>
+    <!-- Apple Watch app: the list of past workouts when there is none yet; tells where they come from. -->
+    <string name="watch_no_workouts">還沒有訓練。路線和軌跡記錄會顯示在這裡。</string>
+    <!-- Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. -->
+    <string name="watch_stop_recording_question">停止軌跡記錄？</string>
+    <!-- Apple Watch app: the note when the user refused the app location access and the system asks no more. -->
+    <string name="watch_location_off_title">位置存取已關閉</string>
+    <!-- Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. -->
+    <string name="watch_location_off_text">請在設定中允許 Organic Maps 存取位置。</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. -->
     <string name="watch_gps_auto_hint">休息時暫停</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Maximum: the most exact track, but the battery drains faster. Keep it very short. -->
@@ -367,6 +377,8 @@
     <string name="watch_lap">圈</string>
     <!-- Apple Watch app: the section of the workout summary listing the laps marked by hand. -->
     <string name="watch_laps">圈</string>
+    <!-- Apple Watch app: at a launch after the app was closed during a workout, asked over three buttons: Continue, Save and Delete. -->
+    <string name="watch_workout_interrupted">應用程式關閉時訓練已停止。繼續、按原樣儲存還是刪除？</string>
     <!-- Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. -->
     <string name="watch_short_workout">短時訓練：保留或刪除。</string>
     <!-- Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. -->

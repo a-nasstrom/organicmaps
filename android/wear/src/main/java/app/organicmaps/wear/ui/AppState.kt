@@ -59,6 +59,12 @@ internal class AppState(
     /** The app's note before the system asks for the location. */
     var isAskingLocation by mutableStateOf(false)
 
+    /** Refused for good, the system asks no more: the note leads to the app's settings instead (F8). */
+    var isLocationRefused by mutableStateOf(false)
+
+    // What asked for the location, done once it is given (F12).
+    private var afterLocation: (() -> Unit)? = null
+
     /** What the watch's extra button does on the screen now. */
     val mainActions = MainActions()
 
@@ -136,7 +142,26 @@ internal class AppState(
 
     fun answerLocation(allow: Boolean) {
         isAskingLocation = false
+        if (!allow) afterLocation = null
         onLocationAnswer(allow)
+    }
+
+    /** Something needs the location: the note asks for it, and the action is done again once it is given. */
+    fun needLocation(retry: () -> Unit) {
+        afterLocation = retry
+        isAskingLocation = true
+    }
+
+    /** The access was answered: what asked for it goes on when it is given. */
+    fun locationAnswered(granted: Boolean) {
+        val action = afterLocation
+        afterLocation = null
+        if (granted) action?.invoke()
+    }
+
+    /** The position button; without the location access it asks for it first. */
+    fun tapPosition() {
+        if (model.hasLocationAccess) model.tapPositionButton() else needLocation(model::tapPositionButton)
     }
 
     fun answerSensors(allow: Boolean) {

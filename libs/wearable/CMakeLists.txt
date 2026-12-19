@@ -1,6 +1,8 @@
 project(wearable)
 
 set(SRC
+  activity_journal.cpp
+  activity_journal.hpp
   daylight.cpp
   daylight.hpp
   elevation_profile.cpp
@@ -17,6 +19,8 @@ set(SRC
   position_mark.hpp
   personal_pace.cpp
   personal_pace.hpp
+  position_quality.cpp
+  position_quality.hpp
   power_policy.cpp
   power_policy.hpp
   route_ahead.cpp
@@ -45,6 +49,8 @@ set(SRC
   workout_events.hpp
   workout_route.cpp
   workout_route.hpp
+  workout_session.cpp
+  workout_session.hpp
   workout_analysis.cpp
   workout_analysis.hpp
   workout_metrics.cpp

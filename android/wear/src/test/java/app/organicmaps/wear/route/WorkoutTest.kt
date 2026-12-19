@@ -1,30 +1,17 @@
 package app.organicmaps.wear.route
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WorkoutTest {
+    /** The journal's header keeps what the workout was: a recovery takes it again, a name with ';' too. */
     @Test
-    fun samplesComeEachFewSecondsOrMeters() {
-        val recorder = Recorder()
-        assertTrue(recorder.add(sample(0.0, 0.0)))
-        assertFalse(recorder.add(sample(2.0, 3.0)))
-        assertTrue(recorder.add(sample(5.0, 7.0)))
-        // By car farther in less time.
-        assertTrue(recorder.add(sample(6.0, 40.0)))
-        assertEquals(listOf(0.0, 5.0, 6.0), recorder.samples.map { it.seconds })
-    }
-
-    @Test
-    fun ofALongWorkoutEveryOtherSampleIsKeptWithTheLast() {
-        val recorder = Recorder()
-        for (i in 0..Recorder.MAX_COUNT) recorder.add(sample(i * 5.0, i * 7.0))
-        assertEquals(Recorder.MAX_COUNT / 2 + 1, recorder.samples.size)
-        assertEquals(0.0, recorder.samples.first().seconds, 0.0)
-        assertEquals(Recorder.MAX_COUNT * 5.0, recorder.samples.last().seconds, 0.0)
-        assertEquals(20, recorder.recent().size)
+    fun routeIdIsReadBack() {
+        val id = Workout.RouteId(RouteType.BICYCLE, isFree = false, isOnTrack = true, name = "Ridge; north")
+        assertEquals(id, Workout.RouteId.read(id.write()))
+        assertEquals(Workout.RouteId(RouteType.PEDESTRIAN, false, false, ""), Workout.RouteId.read(""))
+        assertTrue(Workout.RouteId.read("1;1;0;").isFree)
     }
 
     /** The numbers are wearable::Metric's: a field moved in one of the enums would show another's value. */
@@ -51,6 +38,4 @@ class WorkoutTest {
         // Past the end, by a position a little beyond the finish.
         assertEquals(20f, elevation.altitudeAt(310f), 0f)
     }
-
-    private fun sample(seconds: Double, meters: Double) = Sample(seconds, meters, null, null)
 }

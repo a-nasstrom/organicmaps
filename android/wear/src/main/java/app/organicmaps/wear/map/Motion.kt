@@ -1,7 +1,6 @@
 package app.organicmaps.wear.map
 
 import android.location.Location
-import app.organicmaps.wear.core.WearMapNative
 import kotlin.math.max
 
 /**
@@ -9,9 +8,8 @@ import kotlin.math.max
  * positions from the phone or of ten meters often come: the arrow of the way then points the way walked.
  */
 internal class Motion {
-    /** Moving now, with the core's hysteresis (wearable::IsMoving): the course is used only then. */
+    /** Moving now, by the workout's own stop (wearable::PositionTracker): the course is used only then. */
     var isMoving = false
-        private set
 
     private var derivedCourse: Double? = null
     private var derivedSpeed = UNKNOWN
@@ -34,12 +32,6 @@ internal class Motion {
 
     fun update(location: Location) {
         updateDerived(location)
-        isMoving = WearMapNative.nativeIsMoving(speed(location), isMoving)
-    }
-
-    /** No position came for long: standing, the GPS tells nothing within its distance filter. */
-    fun stop() {
-        isMoving = false
     }
 
     private fun updateDerived(location: Location) {

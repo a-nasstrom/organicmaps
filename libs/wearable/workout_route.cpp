@@ -1,5 +1,8 @@
 #include "wearable/workout_route.hpp"
 
+#include "wearable/workout_events.hpp"
+
+#include "geometry/distance_on_sphere.hpp"
 #include "geometry/mercator.hpp"
 
 #include <algorithm>
@@ -20,6 +23,18 @@ double constexpr kMaxSpeedDrivingMps = 70;
 uint32_t constexpr kJumpConfirmations = 3;
 // Positions closer in time count as a second apart, as fixes come once a second at most.
 double constexpr kMinIntervalSeconds = 1;
+// A step shorter than this, or than half the accuracy, may be the GPS's jitter standing (V-10).
+double constexpr kMinStepMeters = 3;
+double constexpr kMinStepAccuracyShare = 0.5;
+// Over this time or these positions, whichever holds more, the positions of a way get at least this share of their
+// path away; the jitter standing does not (our choices: a slow walk with a 1 m error and a jitter of 4 m both counted
+// right in simulations). The time grows with the filter: 3 positions at the stop speed.
+double constexpr kZigzagSeconds = 10;
+size_t constexpr kZigzagPositions = 4;
+// The last positions judged alone as well.
+size_t constexpr kZigzagTail = 3;
+double constexpr kZigzagFilterFactor = 3;
+double constexpr kMinStraightness = 0.4;
 
 double GetMaxSpeed(routing::VehicleType type)
 {
@@ -35,7 +50,47 @@ double GetMaxSpeed(routing::VehicleType type)
 }
 }  // namespace
 
-WorkoutRouteFilter::WorkoutRouteFilter(routing::VehicleType type) : m_maxSpeedMps(GetMaxSpeed(type)) {}
+size_t GetResumeIndex(std::vector<ms::LatLon> const & line, double passedMeters, ms::LatLon const & user)
+{
+  // The window's least length (our choice: some 10 min of a walk after the kill).
+  double constexpr kMinWindowMeters = 1000;
+  if (line.size() < 2)
+    return 0;
+  size_t from = 0;
+  double fromMeters = 0;
+  double meters = 0;
+  for (size_t i = 1; i < line.size() && meters < passedMeters; ++i)
+  {
+    meters += ms::DistanceOnEarth(line[i - 1], line[i]);
+    if (meters <= passedMeters)
+    {
+      from = i;
+      fromMeters = meters;
+    }
+  }
+  double const window = std::max(kMinWindowMeters, 2 * ms::DistanceOnEarth(line[from], user));
+  size_t best = from;
+  double bestDistance = ms::DistanceOnEarth(line[from], user);
+  meters = fromMeters;
+  for (size_t i = from + 1; i < line.size(); ++i)
+  {
+    meters += ms::DistanceOnEarth(line[i - 1], line[i]);
+    if (meters > fromMeters + window)
+      break;
+    if (double const distance = ms::DistanceOnEarth(line[i], user); distance < bestDistance)
+    {
+      best = i;
+      bestDistance = distance;
+    }
+  }
+  return std::min(best, line.size() - 2);
+}
+
+WorkoutRouteFilter::WorkoutRouteFilter(routing::VehicleType type, double distanceFilterMeters)
+  : m_maxSpeedMps(GetMaxSpeed(type))
+  , m_stopSpeedMps(workout_events::GetStopSpeed(type == routing::VehicleType::Bicycle))
+  , m_distanceFilterMeters(distanceFilterMeters)
+{}
 
 bool WorkoutRouteFilter::IsReachable(Fix const & from, Fix const & to) const
 {
@@ -43,23 +98,60 @@ bool WorkoutRouteFilter::IsReachable(Fix const & from, Fix const & to) const
   return mercator::DistanceOnEarth(from.m_point, to.m_point) <= m_maxSpeedMps * seconds;
 }
 
-bool WorkoutRouteFilter::Add(location::GpsInfo const & info)
+void WorkoutRouteFilter::ClearRecent()
+{
+  m_recent.clear();
+  m_recentPath = 0;
+}
+
+bool WorkoutRouteFilter::IsJitter() const
+{
+  if (m_recent.size() < 3)
+    return false;
+  double const away = mercator::DistanceOnEarth(m_recent.front().m_point, m_recent.back().m_point);
+  if (away < kMinStraightness * m_recentPath)
+    return true;
+  // The last positions alone too: a long straight way before a stop would hide its jitter over the whole window.
+  if (m_recent.size() <= kZigzagTail)
+    return false;
+  size_t const first = m_recent.size() - kZigzagTail;
+  double path = 0;
+  for (size_t i = first; i + 1 < m_recent.size(); ++i)
+    path += mercator::DistanceOnEarth(m_recent[i].m_point, m_recent[i + 1].m_point);
+  return mercator::DistanceOnEarth(m_recent[first].m_point, m_recent.back().m_point) < kMinStraightness * path;
+}
+
+bool WorkoutRouteFilter::Add(location::GpsInfo const & info, bool paused)
 {
   m_lastAddedMeters = 0;
-  if (info.m_horizontalAccuracy < 0 || info.m_horizontalAccuracy > kMaxAccuracyMeters)
+  if (paused || info.m_horizontalAccuracy < 0 || info.m_horizontalAccuracy > kMaxAccuracyMeters)
     return false;
   Fix const fix{mercator::FromLatLon(info.m_latitude, info.m_longitude), info.m_timestamp};
   if (!m_last)
   {
     m_last = fix;
+    ClearRecent();
+    m_recent.push_back(fix);
     return true;
   }
   // A repeated or late position.
-  if (fix.m_time <= m_last->m_time)
+  if (fix.m_time <= m_last->m_time || (!m_recent.empty() && fix.m_time <= m_recent.back().m_time))
     return false;
   if (IsReachable(*m_last, fix))
   {
-    m_lastAddedMeters = mercator::DistanceOnEarth(m_last->m_point, fix.m_point);
+    if (!m_recent.empty())
+      m_recentPath += mercator::DistanceOnEarth(m_recent.back().m_point, fix.m_point);
+    m_recent.push_back(fix);
+    double const window = std::max(kZigzagSeconds, kZigzagFilterFactor * m_distanceFilterMeters / m_stopSpeedMps);
+    while (m_recent.size() > kZigzagPositions && m_recent[1].m_time <= fix.m_time - window)
+    {
+      m_recentPath -= mercator::DistanceOnEarth(m_recent[0].m_point, m_recent[1].m_point);
+      m_recent.pop_front();
+    }
+    double const meters = mercator::DistanceOnEarth(m_last->m_point, fix.m_point);
+    if (meters < std::max(kMinStepMeters, kMinStepAccuracyShare * info.m_horizontalAccuracy) || IsJitter())
+      return false;
+    m_lastAddedMeters = meters;
     m_distanceMeters += m_lastAddedMeters;
     m_last = fix;
     m_jump.reset();
@@ -74,6 +166,34 @@ bool WorkoutRouteFilter::Add(location::GpsInfo const & info)
   m_last = fix;
   m_jump.reset();
   m_jumpCount = 0;
+  ClearRecent();
+  m_recent.push_back(fix);
   return true;
+}
+
+bool WorkoutRouteFilter::Resume(location::GpsInfo const & info, double awayMeters)
+{
+  m_jump.reset();
+  m_jumpCount = 0;
+  m_lastAddedMeters = awayMeters;
+  m_distanceMeters += awayMeters;
+  ClearRecent();
+  if (info.m_horizontalAccuracy < 0 || info.m_horizontalAccuracy > kMaxAccuracyMeters)
+  {
+    m_last.reset();
+    return false;
+  }
+  m_last = Fix{mercator::FromLatLon(info.m_latitude, info.m_longitude), info.m_timestamp};
+  m_recent.push_back(*m_last);
+  return true;
+}
+
+void WorkoutRouteFilter::Restart()
+{
+  m_last.reset();
+  ClearRecent();
+  m_jump.reset();
+  m_jumpCount = 0;
+  m_lastAddedMeters = 0;
 }
 }  // namespace wearable

@@ -105,7 +105,7 @@ private fun WorkoutGlance(workout: Workout, ambient: Ambient) {
     ) {
         Clock(ambient, MaterialTheme.typography.labelMedium)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            if (workout.isPaused) PausedSign()
+            StopSign(workout)
             Text(minutes, style = MaterialTheme.typography.displaySmall, color = Metric.Tone.TIME.color)
             Text(way, style = MaterialTheme.typography.titleLarge, color = DIM)
         }
@@ -133,7 +133,18 @@ private fun Glance(navigator: Navigator, ambient: Ambient) {
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Clock(ambient, MaterialTheme.typography.labelMedium)
-        shown.step?.let { Step(it) }
+        // The turn is the last position's: the GPS's state instead (V-17).
+        if (navigator.workout.isPositionLost) {
+            Text(
+                stringResource(R.string.watch_waiting_for_gps),
+                style = MaterialTheme.typography.titleMedium,
+                color = ORANGE,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(STEP_WIDTH_SHARE),
+            )
+        } else {
+            shown.step?.let { Step(it) }
+        }
         shown.state?.let { Left(it) }
     }
 }

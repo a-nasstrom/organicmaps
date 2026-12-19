@@ -265,6 +265,15 @@
 "bookmarks_text_placement_title" = "Bokmärk namn på kartan";
 "show_to_the_right" = "Visa till höger";
 "show_at_the_bottom" = "Visa längst ner";
+
+/* Driving profile in routing options settings. */
+"routing_options_driving" = "Bil";
+
+/* Cycling profile in routing options settings. */
+"routing_options_cycling" = "Cykel";
+
+/* Walking profile in routing options settings; also the label of a walking leg in transit route details. */
+"routing_options_walking" = "Till fots";
 "driving_options_title" = "Ruttinställningar";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
@@ -312,6 +321,12 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Vandring";
 
+/* Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_in" = "Zooma in";
+
+/* Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_out" = "Zooma ut";
+
 /* Prompt to start recording a track. */
 "start_track_recording" = "Spela in spår";
 
@@ -339,6 +354,14 @@
 
 /* Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! */
 "category_wifi" = "WiFi";
+
+
+/********** Qt UI strings **********/
+
+
+/* Public transport routing profile, including subway and trains. */
+"public_transport" = "Kollektivtrafik";
+"ruler" = "Linjal";
 
 
 /********** gps strings **********/
@@ -376,6 +399,21 @@
 
 /* Apple Watch app settings, GPS accuracy: fewer and less exact positions while moving, for long hikes. */
 "watch_gps_saving" = "Batterisparläge";
+
+/* Apple Watch app, in place of the next turn and next to the workout's time: no position came from the GPS for a while (tunnel, lost signal); the distances shown are not current. Keep it very short. */
+"watch_waiting_for_gps" = "Väntar på GPS…";
+
+/* Apple Watch app: the list of past workouts when there is none yet; tells where they come from. */
+"watch_no_workouts" = "Inga träningspass ännu. Rutter och spårinspelningar visas här.";
+
+/* Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. */
+"watch_stop_recording_question" = "Stoppa inspelning av spår?";
+
+/* Apple Watch app: the note when the user refused the app location access and the system asks no more. */
+"watch_location_off_title" = "Platsåtkomst är av";
+
+/* Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. */
+"watch_location_off_text" = "Tillåt plats för Organic Maps i inställningarna.";
 
 /* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
 "watch_gps_auto_hint" = "Paus vid vila";
@@ -508,6 +546,9 @@
 
 /* Apple Watch app: the section of the workout summary listing the laps marked by hand. */
 "watch_laps" = "Varv";
+
+/* Apple Watch app: at a launch after the app was closed during a workout, asked over three buttons: Continue, Save and Delete. */
+"watch_workout_interrupted" = "Träningspasset stoppades när appen stängdes. Vill du fortsätta, spara det som det var eller radera det?";
 
 /* Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. */
 "watch_short_workout" = "Ett kort träningspass: behåll eller radera det.";

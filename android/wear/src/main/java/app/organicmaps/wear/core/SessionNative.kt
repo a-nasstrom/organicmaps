@@ -1,0 +1,170 @@
+package app.organicmaps.wear.core
+
+/**
+ * A workout's state from its journaled inputs (wearable::WorkoutSession): its time moving and paused, its way, laps,
+ * samples and live values; a journal left by a killed app is recovered by replaying it. Times are seconds of
+ * SystemClock.elapsedRealtime, wall times milliseconds since 1970; unknown values are NaN both ways.
+ */
+@Suppress("TooManyFunctions")
+internal object SessionNative {
+    // wearable::WorkoutSession::State.
+    const val RUNNING = 0
+    const val AUTO_PAUSED = 1
+    const val MANUALLY_PAUSED = 2
+    const val ENDED = 3
+
+    // wearable::WorkoutSession::Event::Type.
+    const val EVENT_PAUSED = 0
+    const val EVENT_RESUMED = 1
+    const val EVENT_LAP = 2
+    const val EVENT_BACK_AT_START = 3
+
+    /** The layout of [nativeSnapshot]. */
+    object Snapshot {
+        const val STATE = 0
+        const val MOVING_SECONDS = 1
+        const val TOTAL_SECONDS = 2
+        const val METERS = 3
+        const val CURRENT_SPEED = 4
+        const val AVERAGE_SPEED = 5
+        const val ALTITUDE = 6
+        const val ASCENT = 7
+        const val DESCENT = 8
+        const val HEART_RATE = 9
+        const val LAP_COUNT = 10
+
+        /** 1 when no position came for a while (wearable::PositionQuality::IsLost), 0 otherwise. */
+        const val POSITION_LOST = 11
+    }
+
+    /**
+     * The layout of [nativeSummary]: these, then the number of pauses and their (from, to) wall times, then the number
+     * of laps by hand and their (meters, seconds).
+     */
+    object Summary {
+        const val WALL_START = 0
+        const val WALL_END = 1
+        const val MOVING_SECONDS = 2
+        const val TOTAL_SECONDS = 3
+        const val METERS = 4
+        const val ASCENT = 5
+        const val DESCENT = 6
+        const val AVERAGE_HEART_RATE = 7
+        const val MAX_HEART_RATE = 8
+        const val PAUSE_COUNT = 9
+    }
+
+    const val EVENT_SIZE = 6
+    const val SAMPLE_SIZE = 5
+    const val TRACK_SIZE = 4
+
+    init {
+        System.loadLibrary("organicmaps_wear")
+    }
+
+    /** The kind is wearable::WorkoutKind's ordinal, the type the RouteType's. */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeCreate(
+        kind: Int,
+        type: Int,
+        autoPause: Boolean,
+        isFree: Boolean,
+        lapMeters: Double,
+        distanceFilterMeters: Double,
+        routeId: String,
+        path: String,
+        mono: Double,
+        wallMs: Long,
+    ): Long
+
+    /** 0 without a usable journal. */
+    @JvmStatic
+    external fun nativeRecover(path: String, mono: Double, wallMs: Long): Long
+
+    @JvmStatic
+    external fun nativeDestroy(session: Long)
+
+    @JvmStatic
+    external fun nativeRouteId(session: Long): String
+
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeFix(
+        session: Long,
+        mono: Double,
+        lat: Double,
+        lon: Double,
+        altitude: Double,
+        accuracy: Double,
+        verticalAccuracy: Double,
+        speed: Double,
+        speedAccuracy: Double,
+        course: Double,
+        demAltitude: Double,
+    )
+
+    @JvmStatic
+    external fun nativeHeartRate(session: Long, mono: Double, bpm: Double)
+
+    /** Meters along the followed route's line, 0 for a new line: a recovered navigation goes on from there. */
+    @JvmStatic
+    external fun nativeProgress(session: Long, mono: Double, meters: Double)
+
+    /** The progress journaled last; NaN for none. */
+    @JvmStatic
+    external fun nativePassedMeters(session: Long): Double
+
+    /** Where a recovered navigation goes on along the line of lat, lon pairs (wearable::GetResumeIndex). */
+    @JvmStatic
+    external fun nativeResumeIndex(latLons: FloatArray, passedMeters: Double, userLat: Double, userLon: Double): Int
+
+    /** The significant motion sensor: still, or moving (a GPS silent while moving is lost, while still a stop). */
+    @JvmStatic
+    external fun nativeMotion(session: Long, mono: Double, isStill: Boolean)
+
+    /** The GPS's distance filter, and whether it rests (coarse positions, none passed on, the user standing). */
+    @JvmStatic
+    external fun nativePowerPlan(session: Long, mono: Double, meters: Double, resting: Boolean)
+
+    @JvmStatic
+    external fun nativeSetPaused(session: Long, mono: Double, paused: Boolean)
+
+    /** The number, the meters and the moving seconds of the lap. */
+    @JvmStatic
+    external fun nativeMarkLap(session: Long, mono: Double): DoubleArray
+
+    @JvmStatic
+    external fun nativeEnd(session: Long, mono: Double, wallMs: Long)
+
+    @JvmStatic
+    external fun nativeTick(session: Long, mono: Double, wallMs: Long)
+
+    /** The next change without an input after [mono]: a stop by the silence, the speed gone, the position lost. */
+    @JvmStatic
+    external fun nativeNextDeadline(session: Long, mono: Double): Double
+
+    @JvmStatic
+    external fun nativeSnapshot(session: Long, mono: Double): DoubleArray
+
+    /** [EVENT_SIZE] values each: the type, the seconds, 1 by the user, the lap's number, meters and seconds. */
+    @JvmStatic
+    external fun nativeTakeEvents(session: Long): DoubleArray
+
+    @JvmStatic
+    external fun nativeSampleCount(session: Long): Int
+
+    /** [SAMPLE_SIZE] values each: the moving seconds, the meters, the height, the heart rate and the wall time. */
+    @JvmStatic
+    external fun nativeSamples(session: Long): DoubleArray
+
+    @JvmStatic
+    external fun nativeTrackCount(session: Long): Int
+
+    /** From the position `from` on, [TRACK_SIZE] values each: latitude, longitude, height and the wall time. */
+    @JvmStatic
+    external fun nativeTrack(session: Long, from: Int): DoubleArray
+
+    @JvmStatic
+    external fun nativeSummary(session: Long): DoubleArray
+}

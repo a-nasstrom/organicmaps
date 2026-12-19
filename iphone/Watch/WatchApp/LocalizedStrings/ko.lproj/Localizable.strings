@@ -265,6 +265,15 @@
 "bookmarks_text_placement_title" = "지도에 북마크 이름 표시";
 "show_to_the_right" = "오른쪽에 표시";
 "show_at_the_bottom" = "하단에 표시";
+
+/* Driving profile in routing options settings. */
+"routing_options_driving" = "자동차";
+
+/* Cycling profile in routing options settings. */
+"routing_options_cycling" = "자전거";
+
+/* Walking profile in routing options settings; also the label of a walking leg in transit route details. */
+"routing_options_walking" = "도보";
 "driving_options_title" = "운전 옵션";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
@@ -312,6 +321,12 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "아웃도어";
 
+/* Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_in" = "확대";
+
+/* Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_out" = "축소";
+
 /* Prompt to start recording a track. */
 "start_track_recording" = "트랙 기록";
 
@@ -339,6 +354,14 @@
 
 /* Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! */
 "category_wifi" = "WiFi 인터넷";
+
+
+/********** Qt UI strings **********/
+
+
+/* Public transport routing profile, including subway and trains. */
+"public_transport" = "대중교통";
+"ruler" = "자";
 
 
 /********** gps strings **********/
@@ -376,6 +399,21 @@
 
 /* Apple Watch app settings, GPS accuracy: fewer and less exact positions while moving, for long hikes. */
 "watch_gps_saving" = "배터리 절약";
+
+/* Apple Watch app, in place of the next turn and next to the workout's time: no position came from the GPS for a while (tunnel, lost signal); the distances shown are not current. Keep it very short. */
+"watch_waiting_for_gps" = "GPS 대기 중…";
+
+/* Apple Watch app: the list of past workouts when there is none yet; tells where they come from. */
+"watch_no_workouts" = "아직 운동 기록이 없습니다. 경로와 트랙 기록이 여기에 표시됩니다.";
+
+/* Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. */
+"watch_stop_recording_question" = "트랙 기록을 중지할까요?";
+
+/* Apple Watch app: the note when the user refused the app location access and the system asks no more. */
+"watch_location_off_title" = "위치 접근이 꺼져 있습니다";
+
+/* Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. */
+"watch_location_off_text" = "설정에서 Organic Maps의 위치 접근을 허용하세요.";
 
 /* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
 "watch_gps_auto_hint" = "휴식 중 일시정지";
@@ -508,6 +546,9 @@
 
 /* Apple Watch app: the section of the workout summary listing the laps marked by hand. */
 "watch_laps" = "랩";
+
+/* Apple Watch app: at a launch after the app was closed during a workout, asked over three buttons: Continue, Save and Delete. */
+"watch_workout_interrupted" = "앱이 닫히면서 운동이 멈췄습니다. 계속하거나, 그대로 저장하거나, 삭제할까요?";
 
 /* Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. */
 "watch_short_workout" = "짧은 운동: 유지하거나 삭제하세요.";

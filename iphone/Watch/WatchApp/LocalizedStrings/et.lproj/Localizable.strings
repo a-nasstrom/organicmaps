@@ -265,6 +265,15 @@
 "bookmarks_text_placement_title" = "Kaardil leiduvate järjehoidjate nimed";
 "show_to_the_right" = "Näita paremal";
 "show_at_the_bottom" = "Näita all";
+
+/* Driving profile in routing options settings. */
+"routing_options_driving" = "Autoga";
+
+/* Cycling profile in routing options settings. */
+"routing_options_cycling" = "Jalgrattaga";
+
+/* Walking profile in routing options settings; also the label of a walking leg in transit route details. */
+"routing_options_walking" = "Jalgsi";
 "driving_options_title" = "Tee juhatamise valikud";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
@@ -312,6 +321,12 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Matkamine ja seiklemine";
 
+/* Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_in" = "Suumi sisse";
+
+/* Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_out" = "Suumi välja";
+
 /* Prompt to start recording a track. */
 "start_track_recording" = "Salvesta rada";
 
@@ -339,6 +354,14 @@
 
 /* Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! */
 "category_wifi" = "WiFi";
+
+
+/********** Qt UI strings **********/
+
+
+/* Public transport routing profile, including subway and trains. */
+"public_transport" = "Ühistransport";
+"ruler" = "Joonlaud";
 
 
 /********** gps strings **********/
@@ -376,6 +399,21 @@
 
 /* Apple Watch app settings, GPS accuracy: fewer and less exact positions while moving, for long hikes. */
 "watch_gps_saving" = "Akusäästja";
+
+/* Apple Watch app, in place of the next turn and next to the workout's time: no position came from the GPS for a while (tunnel, lost signal); the distances shown are not current. Keep it very short. */
+"watch_waiting_for_gps" = "GPSi ootamine…";
+
+/* Apple Watch app: the list of past workouts when there is none yet; tells where they come from. */
+"watch_no_workouts" = "Treeninguid veel pole. Siia ilmuvad marsruudid ja rajasalvestused.";
+
+/* Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. */
+"watch_stop_recording_question" = "Kas peatada raja salvestamine?";
+
+/* Apple Watch app: the note when the user refused the app location access and the system asks no more. */
+"watch_location_off_title" = "Asukohale juurdepääs on välja lülitatud";
+
+/* Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. */
+"watch_location_off_text" = "Luba seadetes Organic Mapsile asukoht.";
 
 /* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
 "watch_gps_auto_hint" = "Paus puhkepausidel";
@@ -508,6 +546,9 @@
 
 /* Apple Watch app: the section of the workout summary listing the laps marked by hand. */
 "watch_laps" = "Ringid";
+
+/* Apple Watch app: at a launch after the app was closed during a workout, asked over three buttons: Continue, Save and Delete. */
+"watch_workout_interrupted" = "Treening peatus, kui rakendus suleti. Kas jätkata, salvestada nii, nagu oli, või kustutada?";
 
 /* Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. */
 "watch_short_workout" = "Lühike treening: jäta alles või kustuta.";

@@ -2,30 +2,68 @@
 
 #include "wearable/position_mark.hpp"
 
+#include <optional>
+
 namespace position_mark_tests
 {
 using namespace wearable;
 
-UNIT_TEST(PositionMark_MovingWithHysteresis)
+// A position each second of a walk at the GPS's speed, east of the start by the meters.
+void Walk(PositionTracker & tracker, double fromSeconds, double toSeconds, double startMeters, double speed,
+          std::optional<double> doppler)
 {
-  // Standing, or the speed not known: no arrow of the way.
-  TEST(!IsMoving(-1, false), ());
-  TEST(!IsMoving(-1, true), ());
-  TEST(!IsMoving(0, false), ());
-  TEST(!IsMoving(0.6, false), ());
+  for (double t = fromSeconds; t <= toSeconds; t += 1)
+  {
+    double const east = startMeters + speed * (t - fromSeconds);
+    tracker.OnFix(46.62, 14.30 + east / 76'480.0, t, 5, doppler, doppler ? std::optional<double>(0.3) : std::nullopt);
+  }
+}
 
-  // Starting: from the phone's speed for a course.
-  TEST(IsMoving(kMovingSpeed, false), ());
-  TEST(IsMoving(1.4, false), ());
+// Moving and stopped by the workout's own stop (review 2 P1-10): on foot below 0.5 m/s for 8 s or a silence of
+// GetSilentSeconds, by bicycle below 1.5 m/s; moving again faster than that, without blinking at the stop's speed.
+UNIT_TEST(PositionMark_MovingByTheWorkoutsStop)
+{
+  PositionTracker foot;
+  foot.SetPlan(5, false, 0);
+  TEST(!foot.IsMoving(0), ("Before any position"));
+  Walk(foot, 0, 30, 0, 1.4, 1.4);
+  TEST(foot.IsMoving(30), ());
+  // Slower than a stop for 8 s: stopped, dated at its start.
+  Walk(foot, 31, 45, 42, 0.2, 0.2);
+  TEST(!foot.IsMoving(45), ());
+  // Off again: two positions faster than twice the stop's speed.
+  Walk(foot, 46, 50, 45, 1.4, 1.4);
+  TEST(foot.IsMoving(50), ());
+  // The GPS silent with the filter of 5 m: stopped after 15 s, not lost while the motion says still.
+  foot.SetMotion(true);
+  TEST(foot.IsMoving(64), ());
+  TEST_LESS_OR_EQUAL(*foot.GetNextChange(50), 65.0, ("The speed going, then the stop"));
+  TEST_ALMOST_EQUAL_ABS(*foot.GetNextChange(61), 65.0, 1e-9, ());
+  foot.Tick(65);
+  TEST(!foot.IsMoving(65), ());
+  TEST(!foot.IsLost(200), ());
 
-  // Slowing down at a stop: the arrow stays until clearly stopped, not to blink.
-  TEST(IsMoving(0.6, true), ());
-  TEST(IsMoving(kStoppedSpeed, true), ());
-  TEST(!IsMoving(0.3, true), ());
+  // 1.2 m/s by bicycle is a stop after 4 s (until 15 m from it), on foot a walk.
+  PositionTracker bike(true);
+  Walk(bike, 0, 8, 0, 1.2, 1.2);
+  TEST(!bike.IsMoving(8), ());
+  bike.SetBicycle(false);
+  Walk(bike, 31, 60, 10, 1.2, 1.2);
+  TEST(bike.IsMoving(60), ());
 
-  // Driving.
-  TEST(IsMoving(30, false), ());
-  TEST(IsMoving(30, true), ());
+  // Without the GPS's speed, by the way of the last seconds; an unknown speed does not stop it at once.
+  PositionTracker plain;
+  Walk(plain, 0, 40, 0, 1.4, std::nullopt);
+  TEST(plain.IsMoving(40), ());
+
+  // Lost while moving: no arrow.
+  PositionTracker lost;
+  lost.SetMotion(false);
+  Walk(lost, 0, 30, 0, 1.4, 1.4);
+  TEST(lost.IsMoving(30), ());
+  lost.Tick(60);
+  TEST(lost.IsLost(60), ());
+  TEST(!lost.IsMoving(60), ());
 }
 
 UNIT_TEST(PositionMark_WayArrowOnlyNavigating)
@@ -35,19 +73,6 @@ UNIT_TEST(PositionMark_WayArrowOnlyNavigating)
   TEST(!ShowsWayArrow(true, false), ());
   TEST(!ShowsWayArrow(false, true), ());
   TEST(ShowsWayArrow(true, true), ());
-}
-
-UNIT_TEST(PositionMark_StoppedWithoutPositions)
-{
-  // Each position: only a GPS falling silent tells a stop.
-  TEST_EQUAL(GetStoppedAfterSeconds(0), kMinStoppedAfterSeconds, ());
-  // A position each 5, 10 or 20 m: longer than a walk, even a slow one, takes to pass the filter.
-  for (double const filter : {5.0, 10.0, 20.0})
-  {
-    TEST_GREATER(GetStoppedAfterSeconds(filter), filter / kMovingSpeed, (filter));
-    TEST_GREATER_OR_EQUAL(GetStoppedAfterSeconds(filter), filter / kStoppedSpeed, (filter));
-  }
-  TEST_LESS(GetStoppedAfterSeconds(5), 15, ("Not long after a stop while guiding"));
 }
 
 UNIT_TEST(PositionMark_WayCourse)

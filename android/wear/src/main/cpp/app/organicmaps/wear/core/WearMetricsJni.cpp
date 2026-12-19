@@ -50,39 +50,6 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_MetricsNative_nativeC
   return result;
 }
 
-// Meters per second over the last half minute; negative when not known.
-JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_MetricsNative_nativeCurrentSpeed(JNIEnv * env, jclass,
-                                                                                          jdoubleArray times,
-                                                                                          jdoubleArray distances)
-{
-  auto const seconds = metrics_jni::Doubles(env, times);
-  auto const meters = metrics_jni::Doubles(env, distances);
-  std::vector<wearable::WorkoutPoint> points(seconds.size());
-  for (size_t i = 0; i < points.size(); ++i)
-  {
-    points[i].m_time = seconds[i];
-    points[i].m_distance = meters[i];
-  }
-  return wearable::workout_metrics::GetCurrentSpeed(points).value_or(-1.0);
-}
-
-// The climbing and the descending of the heights, NaN where not known; null without two heights.
-JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_MetricsNative_nativeClimbs(JNIEnv * env, jclass,
-                                                                                         jdoubleArray altitudes)
-{
-  std::vector<wearable::WorkoutPoint> points;
-  for (auto const altitude : metrics_jni::Doubles(env, altitudes))
-    if (!std::isnan(altitude))
-      points.emplace_back().m_altitude = altitude;
-  auto const climbs = wearable::workout_metrics::GetClimbs(points);
-  if (!climbs)
-    return nullptr;
-  jdouble const values[] = {climbs->m_ascent, climbs->m_descent};
-  auto const result = env->NewDoubleArray(2);
-  env->SetDoubleArrayRegion(result, 0, 2, values);
-  return result;
-}
-
 // From 1 to 5; 0 below the first.
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_MetricsNative_nativeZone(JNIEnv *, jclass, jdouble heartRate,
                                                                                jdouble maxHeartRate)

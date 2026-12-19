@@ -21,6 +21,7 @@
 #include "wearable/workout_energy.hpp"
 #include "wearable/workout_metrics.hpp"
 #include "wearable/workout_route.hpp"
+#include "wearable/workout_session.hpp"
 
 #include "routing/position_accumulator.hpp"
 #include "routing/routing_options.hpp"
@@ -36,6 +37,8 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+
+#include <time.h>
 #include <vector>
 
 namespace
@@ -888,36 +891,6 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
 
 @end
 
-@implementation MWMWatchWorkoutRoute
-{
-  std::optional<wearable::WorkoutRouteFilter> _filter;
-}
-
-- (instancetype)initWithType:(MWMWatchRouteType)type
-{
-  self = [super init];
-  if (self)
-    _filter.emplace(ToTrackVehicle(type));
-  return self;
-}
-
-- (BOOL)addLocation:(CLLocation *)location
-{
-  location::GpsInfo info;
-  info.m_timestamp = location.timestamp.timeIntervalSince1970;
-  info.m_latitude = location.coordinate.latitude;
-  info.m_longitude = location.coordinate.longitude;
-  info.m_horizontalAccuracy = location.horizontalAccuracy;
-  return _filter->Add(info);
-}
-
-- (double)distanceMeters
-{
-  return _filter->GetDistanceMeters();
-}
-
-@end
-
 @implementation MWMWatchEnergy
 
 + (nullable NSNumber *)activeKcalForType:(MWMWatchRouteType)type
@@ -1111,48 +1084,6 @@ wearable::WorkoutKind ToKind(MWMWatchWorkoutKind kind)
 
 @end
 
-@implementation MWMWatchClimbs
-
-- (instancetype)initWithClimbs:(wearable::workout_metrics::Climbs const &)climbs
-{
-  self = [super init];
-  if (self)
-  {
-    _ascent = climbs.m_ascent;
-    _descent = climbs.m_descent;
-  }
-  return self;
-}
-
-@end
-
-@implementation MWMWatchAutoPause
-{
-  std::unique_ptr<wearable::workout_events::AutoPause> _pause;
-}
-
-- (instancetype)initForBicycle:(BOOL)bicycle
-{
-  self = [super init];
-  if (self)
-    _pause = std::make_unique<wearable::workout_events::AutoPause>(bicycle);
-  return self;
-}
-
-- (MWMWatchPauseEvent)updateWithLocation:(CLLocation *)location
-{
-  auto const point = mercator::FromLatLon(location.coordinate.latitude, location.coordinate.longitude);
-  return static_cast<MWMWatchPauseEvent>(
-      _pause->Update(point, location.timestamp.timeIntervalSince1970, location.speed, location.horizontalAccuracy));
-}
-
-- (MWMWatchPauseEvent)tickAt:(NSDate *)date
-{
-  return static_cast<MWMWatchPauseEvent>(_pause->Tick(date.timeIntervalSince1970));
-}
-
-@end
-
 @interface MWMWatchLap ()
 - (instancetype)initWithLap:(wearable::workout_events::Lap const &)lap;
 @end
@@ -1169,58 +1100,6 @@ wearable::WorkoutKind ToKind(MWMWatchWorkoutKind kind)
     _seconds = lap.m_seconds;
   }
   return self;
-}
-
-@end
-
-@implementation MWMWatchLaps
-{
-  std::unique_ptr<wearable::workout_events::Laps> _laps;
-}
-
-- (instancetype)initWithUnitMeters:(double)unitMeters
-{
-  self = [super init];
-  if (self)
-    _laps = std::make_unique<wearable::workout_events::Laps>(unitMeters);
-  return self;
-}
-
-- (MWMWatchLap *)updateMeters:(double)meters seconds:(double)seconds
-{
-  auto const lap = _laps->Update(meters, seconds);
-  return lap ? [[MWMWatchLap alloc] initWithLap:*lap] : nil;
-}
-
-- (MWMWatchLap *)markMeters:(double)meters seconds:(double)seconds
-{
-  return [[MWMWatchLap alloc] initWithLap:_laps->Mark(meters, seconds)];
-}
-
-@end
-
-@implementation MWMWatchBackAtStart
-{
-  std::unique_ptr<wearable::workout_events::BackAtStart> _back;
-}
-
-+ (double)shortWorkoutMeters
-{
-  return wearable::workout_events::kShortWorkoutMeters;
-}
-
-- (instancetype)initWithStart:(CLLocationCoordinate2D)start
-{
-  self = [super init];
-  if (self)
-    _back =
-        std::make_unique<wearable::workout_events::BackAtStart>(mercator::FromLatLon(start.latitude, start.longitude));
-  return self;
-}
-
-- (BOOL)updateAt:(CLLocationCoordinate2D)coordinate seconds:(double)seconds
-{
-  return _back->Update(mercator::FromLatLon(coordinate.latitude, coordinate.longitude), seconds);
 }
 
 @end
@@ -1280,15 +1159,9 @@ wearable::WorkoutKind ToKind(MWMWatchWorkoutKind kind)
   return pages ? ToNumbers(*pages) : nil;
 }
 
-+ (NSNumber *)currentSpeedWithTimes:(NSArray<NSNumber *> *)times distances:(NSArray<NSNumber *> *)distances
++ (double)shortWorkoutMeters
 {
-  std::vector<wearable::WorkoutPoint> points;
-  NSUInteger const count = std::min(times.count, distances.count);
-  points.reserve(count);
-  for (NSUInteger i = 0; i < count; ++i)
-    points.push_back({times[i].doubleValue, distances[i].doubleValue, {}, {}});
-  auto const speed = wearable::workout_metrics::GetCurrentSpeed(points);
-  return speed ? @(*speed) : nil;
+  return wearable::workout_events::kShortWorkoutMeters;
 }
 
 + (NSInteger)zoneOfHeartRate:(double)heartRate maxHeartRate:(double)maxHeartRate
@@ -1296,18 +1169,327 @@ wearable::WorkoutKind ToKind(MWMWatchWorkoutKind kind)
   return static_cast<NSInteger>(wearable::workout_metrics::GetZone(heartRate, maxHeartRate).value_or(0));
 }
 
-+ (MWMWatchClimbs *)climbsWithAltitudes:(NSArray<NSNumber *> *)altitudes
+@end
+
+namespace
 {
-  std::vector<wearable::WorkoutPoint> points;
-  points.reserve(altitudes.count);
-  for (NSNumber * altitude in altitudes)
+// The monotonic clock that counts in sleep: the session's times, which a time sync does not move.
+double MonoNow()
+{
+  return clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1e9;
+}
+
+// A position's time on that clock: CLLocation has only a wall time, its age is taken from it (up to a few seconds).
+double MonoOf(NSDate * date)
+{
+  double constexpr kMaxAgeSeconds = 5;
+  return MonoNow() - std::clamp(-date.timeIntervalSinceNow, 0.0, kMaxAgeSeconds);
+}
+
+int64_t WallMsNow()
+{
+  return static_cast<int64_t>(std::llround(NSDate.date.timeIntervalSince1970 * 1000));
+}
+
+NSNumber * _Nullable ToNumber(std::optional<double> const & value)
+{
+  return value ? @(*value) : nil;
+}
+
+NSDate * ToDate(int64_t wallMs)
+{
+  return [NSDate dateWithTimeIntervalSince1970:wallMs / 1000.0];
+}
+}  // namespace
+
+@implementation MWMWatchWorkoutEvent
+
+- (instancetype)initWithEvent:(wearable::WorkoutSession::Event const &)event
+{
+  self = [super init];
+  if (self)
   {
-    auto & point = points.emplace_back();
-    if (!std::isnan(altitude.doubleValue))
-      point.m_altitude = altitude.doubleValue;
+    _type = static_cast<MWMWatchWorkoutEventType>(event.m_type);
+    _byUser = event.m_byUser;
+    if (event.m_type == wearable::WorkoutSession::Event::Type::Lap)
+      _lap = [[MWMWatchLap alloc] initWithLap:event.m_lap];
   }
-  auto const climbs = wearable::workout_metrics::GetClimbs(points);
-  return climbs ? [[MWMWatchClimbs alloc] initWithClimbs:*climbs] : nil;
+  return self;
+}
+
+@end
+
+@implementation MWMWatchWorkoutSnapshot
+
+- (instancetype)initWithSnapshot:(wearable::WorkoutSession::Snapshot const &)snapshot
+{
+  self = [super init];
+  if (self)
+  {
+    _state = static_cast<MWMWatchWorkoutState>(snapshot.m_state);
+    _movingSeconds = snapshot.m_movingSeconds;
+    _totalSeconds = snapshot.m_totalSeconds;
+    _meters = snapshot.m_meters;
+    _currentSpeed = ToNumber(snapshot.m_currentSpeed);
+    _positionLost = snapshot.m_positionLost;
+    _altitude = ToNumber(snapshot.m_altitude);
+    _ascent = ToNumber(snapshot.m_ascent);
+    _descent = ToNumber(snapshot.m_descent);
+  }
+  return self;
+}
+
+@end
+
+@implementation MWMWatchWorkoutSample
+
+- (instancetype)initWithPoint:(wearable::WorkoutPoint const &)point
+{
+  self = [super init];
+  if (self)
+  {
+    _time = point.m_time;
+    _distance = point.m_distance;
+    _altitude = ToNumber(point.m_altitude);
+    _heartRate = ToNumber(point.m_heartRate);
+  }
+  return self;
+}
+
+@end
+
+@implementation MWMWatchWorkout
+{
+  std::unique_ptr<wearable::WorkoutSession> _session;
+}
+
+- (instancetype)initWithSession:(std::unique_ptr<wearable::WorkoutSession>)session
+{
+  self = [super init];
+  if (self)
+    _session = std::move(session);
+  return self;
+}
+
+- (instancetype)initWithKind:(MWMWatchWorkoutKind)kind
+                        type:(MWMWatchRouteType)type
+                   autoPause:(BOOL)autoPause
+                      isFree:(BOOL)isFree
+                   lapMeters:(double)lapMeters
+        distanceFilterMeters:(double)distanceFilterMeters
+                     routeId:(NSString *)routeId
+                 journalPath:(NSString *)journalPath
+{
+  wearable::WorkoutSession::Config config;
+  config.m_kind = static_cast<wearable::WorkoutKind>(kind);
+  config.m_vehicle = ToTrackVehicle(type);
+  config.m_autoPause = autoPause;
+  config.m_isFree = isFree;
+  config.m_lapUnitMeters = lapMeters;
+  config.m_distanceFilterMeters = distanceFilterMeters;
+  config.m_routeId = routeId.UTF8String;
+  return [self initWithSession:std::make_unique<wearable::WorkoutSession>(config, journalPath.UTF8String, MonoNow(),
+                                                                          WallMsNow())];
+}
+
++ (nullable instancetype)recoverFromJournal:(NSString *)journalPath
+{
+  auto session = wearable::WorkoutSession::Recover(journalPath.UTF8String, MonoNow(), WallMsNow());
+  return session ? [[self alloc] initWithSession:std::move(session)] : nil;
+}
+
+- (NSString *)routeId
+{
+  return @(_session->GetHeader().m_routeId.c_str());
+}
+
+- (MWMWatchWorkoutState)state
+{
+  return static_cast<MWMWatchWorkoutState>(_session->GetState());
+}
+
+- (void)addLocation:(CLLocation *)location demAltitude:(double)demAltitude
+{
+  wearable::activity_journal::Fix fix;
+  fix.m_lat = location.coordinate.latitude;
+  fix.m_lon = location.coordinate.longitude;
+  if (location.verticalAccuracy > 0)
+  {
+    fix.m_altitude = location.altitude;
+    fix.m_verticalAccuracy = location.verticalAccuracy;
+  }
+  if (location.horizontalAccuracy >= 0)
+    fix.m_horizontalAccuracy = location.horizontalAccuracy;
+  if (location.speed >= 0)
+    fix.m_speed = location.speed;
+  if (location.speedAccuracy >= 0)
+    fix.m_speedAccuracy = location.speedAccuracy;
+  if (location.course >= 0)
+    fix.m_course = location.course;
+  if (!std::isnan(demAltitude))
+    fix.m_demAltitude = demAltitude;
+  _session->OnFix(MonoOf(location.timestamp), fix);
+}
+
+- (void)addHeartRate:(double)bpm
+{
+  _session->OnHeartRate(MonoNow(), bpm);
+}
+
+- (void)setMotionStill:(BOOL)isStill
+{
+  _session->OnMotion(MonoNow(), isStill);
+}
+
+- (void)setProgress:(double)passedMeters
+{
+  _session->OnProgress(MonoNow(), passedMeters);
+}
+
+- (nullable NSNumber *)passedMeters
+{
+  return ToNumber(_session->GetPassedMeters());
+}
+
++ (NSInteger)resumeIndexOfLine:(NSArray<NSNumber *> *)latLons
+                  passedMeters:(double)passedMeters
+                          user:(CLLocationCoordinate2D)user
+{
+  std::vector<ms::LatLon> line;
+  line.reserve(latLons.count / 2);
+  for (NSUInteger i = 0; i + 1 < latLons.count; i += 2)
+    line.emplace_back(latLons[i].doubleValue, latLons[i + 1].doubleValue);
+  return static_cast<NSInteger>(
+      wearable::GetResumeIndex(line, passedMeters, ms::LatLon(user.latitude, user.longitude)));
+}
+
+- (void)setDistanceFilter:(double)meters resting:(BOOL)resting
+{
+  wearable::PowerPlan plan;
+  plan.m_distanceFilterMeters = meters;
+  plan.m_location = resting ? wearable::LocationAccuracy::Coarse : wearable::LocationAccuracy::Precise;
+  _session->OnPowerPlan(MonoNow(), plan);
+}
+
+- (void)setPaused:(BOOL)paused
+{
+  _session->SetPaused(MonoNow(), paused);
+}
+
+- (MWMWatchLap *)markLap
+{
+  return [[MWMWatchLap alloc] initWithLap:_session->MarkLap(MonoNow())];
+}
+
+- (void)end
+{
+  _session->End(MonoNow(), WallMsNow());
+}
+
+- (void)tick
+{
+  _session->Tick(MonoNow(), WallMsNow());
+}
+
+- (nullable NSDate *)nextCheck
+{
+  double const now = MonoNow();
+  auto const deadline = _session->GetNextDeadline(now);
+  return deadline ? [NSDate dateWithTimeIntervalSinceNow:*deadline - now] : nil;
+}
+
+- (MWMWatchWorkoutSnapshot *)snapshotAt:(NSDate *)date
+{
+  return
+      [[MWMWatchWorkoutSnapshot alloc] initWithSnapshot:_session->GetSnapshot(MonoNow() + date.timeIntervalSinceNow)];
+}
+
+- (NSArray<MWMWatchWorkoutEvent *> *)takeEvents
+{
+  NSMutableArray<MWMWatchWorkoutEvent *> * events = [NSMutableArray array];
+  for (auto const & event : _session->TakeEvents())
+    [events addObject:[[MWMWatchWorkoutEvent alloc] initWithEvent:event]];
+  return events;
+}
+
+- (NSInteger)sampleCount
+{
+  return static_cast<NSInteger>(_session->GetSamples().size());
+}
+
+- (NSArray<MWMWatchWorkoutSample *> *)samples
+{
+  NSMutableArray<MWMWatchWorkoutSample *> * samples = [NSMutableArray array];
+  for (auto const & point : _session->GetSamples())
+    [samples addObject:[[MWMWatchWorkoutSample alloc] initWithPoint:point]];
+  return samples;
+}
+
+- (NSInteger)trackCount
+{
+  return static_cast<NSInteger>(_session->GetTrack().size());
+}
+
+- (NSArray<CLLocation *> *)trackFrom:(NSInteger)index
+{
+  // Kept positions were within 30 m (WorkoutRouteFilter): told as such to Health.
+  double constexpr kKeptAccuracyMeters = 30;
+  auto const & track = _session->GetTrack();
+  NSMutableArray<CLLocation *> * locations = [NSMutableArray array];
+  for (size_t i = static_cast<size_t>(std::max<NSInteger>(index, 0)); i < track.size(); ++i)
+  {
+    auto const & p = track[i];
+    [locations addObject:[[CLLocation alloc] initWithCoordinate:CLLocationCoordinate2DMake(p.m_lat, p.m_lon)
+                                                       altitude:p.m_altitude.value_or(0)
+                                             horizontalAccuracy:kKeptAccuracyMeters
+                                               verticalAccuracy:p.m_altitude ? kKeptAccuracyMeters : -1
+                                                      timestamp:ToDate(_session->ToWallMs(p.m_seconds))]];
+  }
+  return locations;
+}
+
+- (NSDate *)startDate
+{
+  return ToDate(_session->GetHeader().m_wallStartMs);
+}
+
+- (NSDate *)endDate
+{
+  return ToDate(_session->GetSummary().m_wallEndMs);
+}
+
+- (double)pausedSeconds
+{
+  auto const summary = _session->GetSummary();
+  return summary.m_totalSeconds - summary.m_movingSeconds;
+}
+
+- (nullable NSNumber *)ascent
+{
+  return ToNumber(_session->GetSummary().m_ascent);
+}
+
+- (nullable NSNumber *)descent
+{
+  return ToNumber(_session->GetSummary().m_descent);
+}
+
+- (nullable NSNumber *)averageHeartRate
+{
+  return ToNumber(_session->GetSummary().m_averageHeartRate);
+}
+
+- (nullable NSNumber *)maxHeartRate
+{
+  return ToNumber(_session->GetSummary().m_maxHeartRate);
+}
+
+- (NSArray<MWMWatchLap *> *)handLaps
+{
+  NSMutableArray<MWMWatchLap *> * laps = [NSMutableArray array];
+  for (auto const & lap : _session->GetSummary().m_handLaps)
+    [laps addObject:[[MWMWatchLap alloc] initWithLap:lap]];
+  return laps;
 }
 
 @end

@@ -53,9 +53,12 @@ final class MapLayer: ObservableObject {
     /// The compass's beam at the dot, where the watch looks, as Google Maps shows it, navigating too: its middle in
     /// degrees clockwise from the screen's up and its half width, wider as the compass is less sure.
     var beam: (angle: Double, halfWidth: Double)?
+    /// The position lost: the dot dimmed, as the last one known.
+    var isDimmed = false
 
     static func == (lhs: Position, rhs: Position) -> Bool {
       lhs.point == rhs.point && lhs.angle == rhs.angle && lhs.accuracyRadius == rhs.accuracyRadius
+        && lhs.isDimmed == rhs.isDimmed
         && lhs.beam?.angle == rhs.beam?.angle && lhs.beam?.halfWidth == rhs.beam?.halfWidth
     }
   }
@@ -339,7 +342,8 @@ final class MapModel: NSObject, ObservableObject {
   private var headingAccuracy: CLLocationDirection = 0
   private var derivedMotion: (course: Double, speed: Double, time: Date)?
   private var motionAnchor: CLLocation?
-  /// Moving, with the core's hysteresis: the course is used for the arrow of the way and the map.
+  /// Moving by the workout's own stop (wearable::PositionTracker): the course is used for the arrow of the way and the
+  /// map.
   private var isMoving = false {
     didSet {
       if isMoving != oldValue {
@@ -348,8 +352,12 @@ final class MapModel: NSObject, ObservableObject {
     }
   }
 
-  /// Ends the movement when no position comes: standing, the GPS tells nothing within its distance filter.
-  private var stopping: Task<Void, Never>?
+  /// No position for a while while the user probably moves: the dot dimmed, no arrow.
+  private var isPositionLost = false
+  /// Moving and lost for the mark, by the same stop and lost GPS as the workout's.
+  private let positionTracker = WatchPosition(bicycle: false)
+  /// The next change of moving or lost without a position.
+  private var trackerCheck: Task<Void, Never>?
   /// The style the core map has: outdoors and dark.
   private var appliedStyle: (outdoors: Bool, dark: Bool)?
   /// The map is drawn in its dark style now: the controls over it follow.
@@ -369,11 +377,22 @@ final class MapModel: NSObject, ObservableObject {
                                                isStationary: false, isLowPower: false, thermal: .nominal,
                                                gpsMode: .auto)
   fileprivate var powerPlan = WatchPowerPlan()
+  /// The GPS's distance filter of the power plan now, 0 for none.
+  var distanceFilterMeters: Double { powerPlan.distanceFilterMeters }
+  /// On a rest only coarse positions are asked for, and none is passed on: no position is no lost GPS.
+  var isGpsResting: Bool { powerPlan.location == .coarse }
+  /// The power plan changed.
+  var onPowerPlan: (() -> Void)?
+  /// The motion coprocessor tells still or moving (wearable::WorkoutSession::OnMotion).
+  var onMotion: ((Bool) -> Void)?
   fileprivate var isLocationRunning = false
   fileprivate var isHeadingRunning = false
   fileprivate var isMotionRunning = false
   /// The app's notes before the system asks for the position and the motion (AccessNote).
   @Published fileprivate(set) var isAskingLocation = false
+  /// Location access refused or restricted: a navigation or a recording is told why it shows no position.
+  @Published fileprivate(set) var isLocationDenied = false
+  @Published var isTellingLocationOff = false
   @Published fileprivate(set) var isAskingMotion = false
   fileprivate var hasAnsweredMotion = false
   fileprivate var isMotionDeclined = false
@@ -419,6 +438,7 @@ final class MapModel: NSObject, ObservableObject {
     locationManager.activityType = .fitness
     // The system asks after the app's note (RootScreen).
     isAskingLocation = locationManager.authorizationStatus == .notDetermined
+    isLocationDenied = Self.isDenied(locationManager.authorizationStatus)
     for name in [Notification.Name.NSProcessInfoPowerStateDidChange, ProcessInfo.thermalStateDidChangeNotification] {
       NotificationCenter.default.publisher(for: name)
         .receive(on: DispatchQueue.main)
@@ -658,6 +678,7 @@ final class MapModel: NSObject, ObservableObject {
     queue.async { core.map?.setRouteLatLons(latLons) }
     let startsNavigation = state.isNavigating && !isNavigating
     isNavigating = state.isNavigating
+    positionTracker.setBicycle(state.routerType == .bicycle)
     updateMapHeading(force: true)
     moveShown()
     if startsNavigation {
@@ -1137,14 +1158,21 @@ final class MapModel: NSObject, ObservableObject {
     return WatchPosition.wayCourse(moving, routeCourse: routeSnap?.course ?? -1)
   }
 
-  private func scheduleStop() {
-    stopping?.cancel()
-    guard isMoving else { return }
-    let seconds = WatchPosition.stoppedAfterSeconds(distanceFilter: powerPlan.distanceFilterMeters)
-    stopping = Task { @MainActor [weak self] in
-      try? await Task.sleep(for: .seconds(seconds))
+  /// Moving and lost now, and checked again when they change without a position.
+  private func updateTracker() {
+    positionTracker.tick()
+    let wasLost = isPositionLost
+    isMoving = positionTracker.isMoving
+    isPositionLost = positionTracker.isLost
+    if isPositionLost != wasLost {
+      moveShown()
+    }
+    trackerCheck?.cancel()
+    guard let next = positionTracker.nextChange else { return }
+    trackerCheck = Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .seconds(max(next.timeIntervalSinceNow, 0) + 0.05))
       guard let self, !Task.isCancelled else { return }
-      isMoving = false
+      updateTracker()
       moveShown()
     }
   }
@@ -1294,7 +1322,7 @@ final class MapModel: NSObject, ObservableObject {
                                                                       isNavigating: isNavigating) && shownBearing >= 0
                                      ? shownBearing - camera.heading : nil,
                                    accuracyRadius: hypot(edge.x - point.x, edge.y - point.y) / scale,
-                                   beam: beam)
+                                   beam: beam, isDimmed: isPositionLost)
     }
     if position != layer.position {
       layer.position = position
@@ -1399,8 +1427,8 @@ final class MapModel: NSObject, ObservableObject {
     let isFirst = myLocation == nil
     updateDerivedMotion(location)
     myLocation = location
-    isMoving = WatchPosition.isMoving(speed: speed, wasMoving: isMoving)
-    scheduleStop()
+    positionTracker.add(location)
+    updateTracker()
     updateMapHeading()
     onLocation?(location)
     if appearance == .auto, Date.now.timeIntervalSince(lastAppearanceCheck) > Constants.appearanceCheckInterval {
@@ -1434,6 +1462,8 @@ extension MapModel {
     guard powerState.isVisible != isVisible || powerState.isAlwaysOn != isAlwaysOn else { return }
     powerState.isVisible = isVisible
     powerState.isAlwaysOn = isAlwaysOn
+    // A check missed while the app slept is made now.
+    updateTracker()
     // Gliding only on a bright screen: dimmed, the latest at once.
     moveShown()
     updatePower()
@@ -1507,6 +1537,11 @@ extension MapModel {
     if plan.drawsMap, !old.drawsMap || plan.compass != old.compass {
       requestRender()
     }
+    if plan.location != old.location || plan.distanceFilterMeters != old.distanceFilterMeters {
+      positionTracker.setPlan(distanceFilter: plan.distanceFilterMeters, resting: isGpsResting)
+      updateTracker()
+      onPowerPlan?()
+    }
   }
 
   /// The motion coprocessor tells a rest cheaply; only while guiding or recording.
@@ -1526,6 +1561,9 @@ extension MapModel {
         guard let self, let activity, activity.confidence != .low else { return }
         let isMoving = activity.walking || activity.running || activity.cycling || activity.automotive
         power.motion(isStill: activity.stationary && !isMoving, time: ProcessInfo.processInfo.systemUptime)
+        positionTracker.setMotion(still: activity.stationary && !isMoving)
+        updateTracker()
+        onMotion?(activity.stationary && !isMoving)
         checkRest()
       }
       // Positions stop coming to a user standing still: the time goes on without them.
@@ -1557,6 +1595,29 @@ extension MapModel {
 // MARK: - Access notes
 
 extension MapModel {
+  fileprivate static func isDenied(_ status: CLAuthorizationStatus) -> Bool {
+    status == .denied || status == .restricted
+  }
+
+  private func didChangeAuthorization(_ status: CLAuthorizationStatus) {
+    isLocationDenied = Self.isDenied(status)
+    if isLocationDenied {
+      return
+    }
+    isTellingLocationOff = false
+    // Asked before the access was given: asked again, so that the positions come now.
+    if isLocationRunning {
+      locationManager.startUpdatingLocation()
+    }
+  }
+
+  /// A navigation or a recording starts: without location access it would show nothing, the note tells why.
+  func tellLocationOffIfDenied() {
+    if isLocationDenied {
+      isTellingLocationOff = true
+    }
+  }
+
   /// The note was read: the system asks for the position when allowed, else the map goes on without it.
   func answerLocation(allow: Bool) {
     isAskingLocation = false
@@ -1576,6 +1637,12 @@ extension MapModel {
 }
 
 extension MapModel: CLLocationManagerDelegate {
+  /// Access given or taken in the Settings while the app runs (F3).
+  nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+    let status = manager.authorizationStatus
+    Task { @MainActor in self.didChangeAuthorization(status) }
+  }
+
   nonisolated func locationManager(_: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
     guard let location = locations.last, location.horizontalAccuracy >= 0 else { return }
     Task { @MainActor in self.didUpdate(location) }

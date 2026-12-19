@@ -61,9 +61,11 @@ private fun ScaledToWatch(content: @Composable () -> Unit) {
 private fun Screens(state: AppState) {
     AppScaffold {
         if (state.isAskingLocation) {
+            // Refused for good, Continue opens the app's settings.
+            val isRefused = state.isLocationRefused
             AccessNoteScreen(
-                title = stringResource(R.string.watch_location_access_title),
-                text = stringResource(R.string.watch_location_access_text),
+                title = stringResource(if (isRefused) R.string.watch_location_off_title else LOCATION_TITLE),
+                text = stringResource(if (isRefused) R.string.watch_location_off_text else LOCATION_TEXT),
                 onAnswer = state::answerLocation,
             )
             return@AppScaffold
@@ -78,16 +80,18 @@ private fun Screens(state: AppState) {
             return@AppScaffold
         }
         val navController = rememberSwipeDismissableNavController()
+        var isMapOnTop by remember { mutableStateOf(true) }
         // The compass and the frames wait while a list is over the map.
         LaunchedEffect(navController) {
             navController.currentBackStackEntryFlow.collect {
-                state.model.setMapShown(it.destination.route == Screen.MAP)
+                isMapOnTop = it.destination.route == Screen.MAP
+                state.model.setMapShown(isMapOnTop)
             }
         }
         val context = LocalContext.current
         val history = remember { SearchHistory(context) }
         SwipeDismissableNavHost(navController = navController, startDestination = Screen.MAP) {
-            mapScreens(state, navController)
+            mapScreens(state, navController) { isMapOnTop }
             mapsScreens(state, navController)
             searchScreens(state, history, navController)
             trailScreens(state, navController)
@@ -98,6 +102,7 @@ private fun Screens(state: AppState) {
         }
         RouteAlerts(state, navController)
         if (state.ambient == null) BackAtStartDialog(state.navigator)
+        RecoveryDialog(state.navigator)
         MessageDialog(state.phoneMessage) { state.phoneMessage = null }
         // Dimmed, the arrival is told by the screen with the wrist down (AlwaysOnScreen).
         val ended = state.navigator.arrival?.id?.takeIf { state.ambient == null }
@@ -118,10 +123,11 @@ private fun Screens(state: AppState) {
 }
 
 // The map, its place and its menu.
-private fun NavGraphBuilder.mapScreens(state: AppState, navController: NavHostController) {
+private fun NavGraphBuilder.mapScreens(state: AppState, navController: NavHostController, isMapOnTop: () -> Boolean) {
     composable(Screen.MAP) {
         MapScreen(
             state,
+            isOnTop = isMapOnTop(),
             MapLinks(
                 menu = { navController.navigate(Screen.MENU) },
                 search = { navController.navigate(Screen.SEARCH) },
@@ -356,8 +362,13 @@ private fun NavGraphBuilder.workoutScreens(state: AppState, navController: NavHo
     composable(Screen.SUMMARY, arguments = listOf(navArgument(Screen.ID) { type = NavType.LongType })) { entry ->
         val history = state.navigator.workout.history
         val summary = history.find(entry.arguments?.getLong(Screen.ID) ?: 0) ?: return@composable
-        // Seen: it is not told again.
-        DisposableEffect(summary.id) { onDispose { state.navigator.arrival = null } }
+        // Seen: it is not told again; a short one kept goes to the health data now.
+        DisposableEffect(summary.id) {
+            onDispose {
+                state.navigator.arrival = null
+                state.navigator.summaryLeft(summary.id, isDeleted = false)
+            }
+        }
         WorkoutSummaryScreen(
             state,
             summary,
@@ -367,6 +378,7 @@ private fun NavGraphBuilder.workoutScreens(state: AppState, navController: NavHo
                     navController.popBackStack(Screen.MAP, inclusive = false)
                 },
                 onDelete = {
+                    state.navigator.summaryLeft(summary.id, isDeleted = true)
                     if (state.trails.way?.id == summary.id) state.trails.show(null)
                     navController.popBackStack()
                     history.delete(summary)
@@ -525,3 +537,6 @@ private object Screen {
     /** The download screen of a group of the catalog, of the root for null. */
     fun download(id: String?) = "download/" + Uri.encode(id ?: ROOT)
 }
+
+private val LOCATION_TITLE = R.string.watch_location_access_title
+private val LOCATION_TEXT = R.string.watch_location_access_text

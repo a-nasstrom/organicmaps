@@ -1,0 +1,68 @@
+package app.organicmaps.wear.route
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class FollowedRouteTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    @Test
+    fun isReadBackAsWritten() {
+        val file = folder.newFile("workout.route")
+        val line = floatArrayOf(46.62f, 14.30f, 46.63f, 14.31f, 46.64f, 14.32f)
+        FollowedRoute(RouteType.BICYCLE, "Ridge", line).write(file)
+        val read = FollowedRoute.read(file)
+        assertEquals(RouteType.BICYCLE, read?.type)
+        assertEquals("Ridge", read?.name)
+        assertArrayEquals(line, read?.latLons, 0f)
+    }
+
+    @Test
+    fun noneWithoutAFileOrALine() {
+        assertNull(FollowedRoute.read(folder.root.resolve("none")))
+        val broken = folder.newFile("broken")
+        broken.writeBytes(byteArrayOf(1, 2, 3))
+        assertNull(FollowedRoute.read(broken))
+        val point = folder.newFile("point")
+        FollowedRoute(RouteType.PEDESTRIAN, "", floatArrayOf(1f, 2f)).write(point)
+        assertNull(FollowedRoute.read(point))
+    }
+
+    /** The stops left are kept with the line, to be told again after a recovery (review 2 P1-6). */
+    @Test
+    fun keepsTheStopsLeft() {
+        val file = folder.newFile("stops.route")
+        val line = floatArrayOf(46.62f, 14.30f, 46.63f, 14.31f, 46.64f, 14.32f)
+        val stops = listOf(Navigator.Point("Hut", 46.63, 14.31), Navigator.Point("", 46.635, 14.315))
+        FollowedRoute(RouteType.PEDESTRIAN, "Loop", line, stops).write(file)
+        val read = FollowedRoute.read(file)
+        assertEquals(
+            listOf("Hut" to (46.63 to 14.31), "" to (46.635 to 14.315)),
+            read?.stops?.map {
+                it.name to
+                    (it.lat to it.lon)
+            },
+        )
+    }
+
+    /** A file of the first version, without stops, is still read. */
+    @Test
+    fun readsTheFirstVersion() {
+        val file = folder.newFile("v1.route")
+        java.io.DataOutputStream(file.outputStream()).use { out ->
+            out.writeInt(1)
+            out.writeInt(RouteType.BICYCLE.ordinal)
+            out.writeUTF("Ridge")
+            out.writeInt(4)
+            floatArrayOf(1f, 2f, 3f, 4f).forEach(out::writeFloat)
+        }
+        val read = FollowedRoute.read(file)
+        assertEquals(RouteType.BICYCLE, read?.type)
+        assertEquals(emptyList<Navigator.Point>(), read?.stops)
+    }
+}

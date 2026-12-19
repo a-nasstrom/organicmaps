@@ -45,8 +45,13 @@ internal object WatchWorkouts {
         trying("The watch's workouts are not read") {
             val items = Tasks.await(client.getDataItems(uri, DataClient.FILTER_PREFIX))
             try {
-                // One that is not written keeps none of the others.
-                for (item in items) trying("A workout is not written") { save(context, client, item) }
+                // One that is not written keeps none of the others. Deletions share the prefix: after the writes.
+                val (deletions, workouts) = items.partition {
+                    it.uri.path?.startsWith(WearHealthData.PATH_DELETED) ==
+                        true
+                }
+                for (item in workouts) trying("A workout is not written") { save(context, client, item) }
+                for (item in deletions) trying("A workout is not deleted") { delete(context, client, item) }
             } finally {
                 items.release()
             }
@@ -71,6 +76,31 @@ internal object WatchWorkouts {
         insert(context, workout)
         Tasks.await(client.deleteDataItems(item.uri))
         Log.i(TAG, "A workout of the watch is written")
+    }
+
+    // Deleted on the watch: what was written of it goes, what was not is not found, either is done.
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private fun delete(context: Context, client: DataClient, item: DataItem) {
+        val start = DataMapItem.fromDataItem(item).dataMap.getLong(WearHealthData.KEY_START, -1)
+        if (start >= 0) {
+            val done = CompletableFuture<Unit>()
+            context.getSystemService(HealthConnectManager::class.java).deleteRecords(
+                HealthRecords.idFilters(start),
+                Runnable::run,
+                object : OutcomeReceiver<Void, HealthConnectException> {
+                    override fun onResult(result: Void?) {
+                        done.complete(Unit)
+                    }
+
+                    override fun onError(error: HealthConnectException) {
+                        done.completeExceptionally(error)
+                    }
+                },
+            )
+            done.get()
+        }
+        Tasks.await(client.deleteDataItems(item.uri))
+        Log.i(TAG, "A workout deleted on the watch is deleted")
     }
 
     private inline fun trying(failure: String, action: () -> Unit) {

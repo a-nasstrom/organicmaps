@@ -864,7 +864,7 @@
 "editor_detailed_description" = "Your suggested map changes will be sent to the OpenStreetMap community. Please describe any additional details that cannot be edited in Organic Maps.";
 "current_location_unknown_error_message" = "An error occurred while determining your location. Check that your device is working properly and try again later.";
 "location_services_disabled_header" = "Los servicios d’ubicación tán desactivaos";
-"location_services_disabled_message" = "Enable access to geolocation in the device settings";
+"location_services_disabled_message" = "Activa l'accesu a la xeollocalización nos axustes del preséu";
 "location_services_disabled_1" = "1. Open Settings";
 "location_services_disabled_2" = "2. Tap Location";
 

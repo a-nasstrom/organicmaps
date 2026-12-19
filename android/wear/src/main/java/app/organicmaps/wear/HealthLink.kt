@@ -58,6 +58,17 @@ internal class HealthLink(private val context: Context, private val onRefused: (
             .addOnFailureListener { Log.w(TAG, "The workout is not sent", it) }
     }
 
+    /** Deleted on the watch: not written if it still waits, deleted from the health data if it was written. */
+    fun delete(startMillis: Long) {
+        client.deleteDataItems(uri("${WearHealthData.PATH_WORKOUTS}/$startMillis"))
+        val request = PutDataMapRequest.create("${WearHealthData.PATH_DELETED}/$startMillis")
+        request.dataMap.putInt(WearHealthData.KEY_VERSION, WearHealthData.VERSION)
+        request.dataMap.putLong(WearHealthData.KEY_START, startMillis)
+        client
+            .putDataItem(request.asPutDataRequest().setUrgent())
+            .addOnFailureListener { Log.w(TAG, "The deletion is not sent", it) }
+    }
+
     /** Turned off: what the phone has not written yet is not written. */
     fun forget() {
         client.deleteDataItems(uri(WearHealthData.PATH_WORKOUTS), DataClient.FILTER_PREFIX)
