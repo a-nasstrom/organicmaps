@@ -26,7 +26,6 @@ import app.organicmaps.wear.maps.Catalog
 import app.organicmaps.wear.route.AheadPoint
 import app.organicmaps.wear.route.MetricPages
 import app.organicmaps.wear.route.Navigator
-import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.Trail
 import java.util.Locale
 
@@ -50,7 +49,6 @@ internal class AppState(
     private val fingertipPx: Float,
     private val onSettingsChanged: (MapSettings) -> Unit,
     private val onLocationAnswer: (Boolean) -> Unit,
-    private val hasLocationAccess: () -> Boolean,
 ) {
     var settings by mutableStateOf(initialSettings)
         private set
@@ -134,11 +132,6 @@ internal class AppState(
     fun change(newSettings: MapSettings) {
         settings = newSettings
         onSettingsChanged(newSettings)
-    }
-
-    /** Without the location access a workout does not start: the app's note asks for it first. */
-    fun startWorkout(type: RouteType) {
-        if (hasLocationAccess()) navigator.startWorkout(type) else isAskingLocation = true
     }
 
     fun answerLocation(allow: Boolean) {

@@ -13,7 +13,6 @@ import app.organicmaps.wear.map.MapRenderer
 import app.organicmaps.wear.map.MapSettings
 import app.organicmaps.wear.maps.MapDownloads
 import app.organicmaps.wear.route.MetricPages
-import app.organicmaps.wear.route.NavigationService
 import app.organicmaps.wear.route.NavigationTask
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.RouteType
@@ -100,8 +99,8 @@ internal class AppSession private constructor(private val app: Context, platform
                     model.applySettings(changed)
                 },
                 onLocationAnswer = { allow -> if (allow) askLocation?.invoke() },
-                hasLocationAccess = { NavigationService.hasLocationAccess(app) },
             )
+        navigator.onLocationNeeded = { state.isAskingLocation = true }
         state.onHealthConnect = ::changeHealthConnect
         navigator.onWorkoutDone = { if (state.settings.healthConnect) health.send(it) }
         health.start()
@@ -166,7 +165,7 @@ internal class AppSession private constructor(private val app: Context, platform
             if (state.markPosition(name)) taps.told()
         } else {
             state.clearSelection()
-            state.startWorkout(navigator.type.takeIf { it in RouteType.RECORDED } ?: RouteType.PEDESTRIAN)
+            navigator.startWorkout(navigator.type.takeIf { it in RouteType.RECORDED } ?: RouteType.PEDESTRIAN)
         }
     }
 

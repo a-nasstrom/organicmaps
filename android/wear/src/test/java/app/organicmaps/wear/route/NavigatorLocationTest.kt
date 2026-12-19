@@ -1,0 +1,47 @@
+package app.organicmaps.wear.route
+
+import android.Manifest
+import android.app.Application
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import app.organicmaps.wear.map.MapModel
+import app.organicmaps.wear.map.MapRenderer
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.mockingDetails
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class NavigatorLocationTest {
+    private val workout = mock(Workout::class.java)
+    private var asked = 0
+    private val navigator =
+        Navigator(
+            ApplicationProvider.getApplicationContext<Context>(),
+            mock(MapRenderer::class.java),
+            mock(MapModel::class.java),
+            mock(TurnTaps::class.java),
+            mock(VoiceGuide::class.java),
+            workout,
+        ).apply { onLocationNeeded = { ++asked } }
+
+    private fun begun() = mockingDetails(workout).invocations.count { it.method.name == "begin" }
+
+    @Test
+    fun workoutWaitsForTheLocationAccess() {
+        navigator.startWorkout(RouteType.PEDESTRIAN)
+        assertEquals(1, asked)
+        assertEquals(0, begun())
+
+        shadowOf(ApplicationProvider.getApplicationContext<Application>())
+            .grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        navigator.startWorkout(RouteType.PEDESTRIAN)
+        assertEquals(1, asked)
+        assertEquals(1, begun())
+    }
+}
