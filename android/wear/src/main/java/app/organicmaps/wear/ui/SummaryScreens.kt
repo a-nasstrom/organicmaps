@@ -59,7 +59,7 @@ internal fun WorkoutsScreen(state: AppState, onOpen: (WorkoutSummary) -> Unit) {
         val items = history.items
         if (items == null) plain { CircularProgressIndicator(modifier = Modifier.size(SPINNER)) }
         if (items?.isEmpty() == true) {
-            plain { Text(stringResource(R.string.search_not_found), style = MaterialTheme.typography.bodySmall) }
+            plain { Text(stringResource(R.string.watch_no_workouts), style = MaterialTheme.typography.bodySmall) }
         }
         items.orEmpty().forEach { summary ->
             row { modifier, transformation ->
