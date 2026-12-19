@@ -21,8 +21,8 @@ namespace wearable
 //   positions, which is the GPS's jitter standing;
 // - stopped and moving again (workout_events::AutoPause), whether the workout pauses by it or not;
 // - the position lost (V-17): none for twice the time that makes a stop of the silence (GetSilentSeconds), at
-//   least 30 s, while the user is probably still moving: the motion coprocessor does not say still (or says
-//   nothing), or the last position had a trusted Doppler speed of a vehicle or a fast bike, which cannot stop within
+//   least 30 s, while the user is probably still moving: the motion coprocessor says moving (without it, a stop),
+//   or the last position had a trusted Doppler speed of a vehicle or a fast bike, which cannot stop within
 //   the distance filter without slower positions first. Otherwise the silence is a stop: with the distance filter a
 //   user standing gets no positions either. Never after a stop told by slow positions, until one moves it again, nor
 //   while the app rests the precise GPS itself: the wait counts from the end of the rest.

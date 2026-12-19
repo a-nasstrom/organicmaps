@@ -162,8 +162,8 @@ bool PositionQuality::IsLost(double seconds) const
     return false;
   if (seconds < std::max(m_lastFixSeconds.value_or(0), m_armedAt) + GetLostSeconds())
     return false;
-  // Without motion data the silence may be either: told lost, as the GPS's state matters more than a stop's look.
-  return GetTrustedDoppler() >= kSurelyMovingSpeed || !m_isStill.value_or(false);
+  // Without motion data (no sensor, no access) the silence is a stop, as a stop is far more often its cause.
+  return GetTrustedDoppler() >= kSurelyMovingSpeed || (m_isStill && !*m_isStill);
 }
 
 std::optional<double> PositionQuality::GetNextChange(double seconds) const

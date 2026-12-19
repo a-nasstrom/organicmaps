@@ -945,15 +945,18 @@ UNIT_TEST(WorkoutSession_GoldenGpsLost)
   ride.SetPaused(kMonoStart + 187, true);
   TEST(!ride.GetSnapshot(kMonoStart + 400).m_positionLost, ());
 
-  // A walk with the saving GPS: 2 * 60 s.
+  // A walk with the saving GPS, the motion moving: 2 * 60 s.
   auto walk = WalkConfig();
   walk.m_distanceFilterMeters = 20;
   WorkoutSession saving(walk, "", kMonoStart, kWallStart);
+  saving.OnMotion(kMonoStart, false);
   saving.OnFix(kMonoStart, At(0, 0, 1.0));
   TEST(!saving.GetSnapshot(kMonoStart + 119).m_positionLost, ());
   TEST(saving.GetSnapshot(kMonoStart + 120).m_positionLost, ());
-  // None before the first position either.
+  // None before the first position either; without the motion's word the silence is a stop.
   WorkoutSession none(walk, "", kMonoStart, kWallStart);
+  TEST(!none.GetSnapshot(kMonoStart + 120).m_positionLost, ());
+  none.OnMotion(kMonoStart + 120, false);
   TEST(none.GetSnapshot(kMonoStart + 120).m_positionLost, ());
 
   // A rest of the precise GPS (the user stands still, the app passes no position on) is no lost GPS, however long;
@@ -961,6 +964,7 @@ UNIT_TEST(WorkoutSession_GoldenGpsLost)
   auto rest = WalkConfig();
   rest.m_autoPause = false;
   std::vector<Input> resting;
+  resting.push_back({0, Input::Kind::Motion, {}, 0});
   for (int t = 0; t <= 60; ++t)
     resting.push_back(FixAt(t, At(1.4 * t, 0, 1.4)));
   resting.push_back({90, Input::Kind::RestPlan, {}, 20});
