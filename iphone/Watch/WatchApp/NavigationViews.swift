@@ -1736,7 +1736,7 @@ struct StopNavigationButton<Label: View>: View {
         stop()
       }
     }
-    .confirmationDialog(L(isRecording ? "stop_track_recording" : "watch_stop_navigation_question"),
+    .confirmationDialog(L(isRecording ? "watch_stop_recording_question" : "watch_stop_navigation_question"),
                         isPresented: $isAsking, titleVisibility: .visible) {
       Button(L("navigation_stop_button"), role: .destructive, action: stop)
       Button(L("cancel"), role: .cancel) {}

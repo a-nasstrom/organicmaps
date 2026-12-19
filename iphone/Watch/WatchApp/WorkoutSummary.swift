@@ -236,7 +236,7 @@ struct NavigationsScreen: View {
     List {
       if let history = navigator.history {
         if history.isEmpty {
-          Text(L("search_not_found"))
+          Text(L("watch_no_workouts"))
             .foregroundStyle(.secondary)
         }
         ForEach(history) { summary in
