@@ -587,18 +587,14 @@ private struct MapLayerView: View {
   }
 }
 
-/// The user's position, over the circle of the accuracy, as Google Maps shows it: always the dot with a light blue glow,
-/// the beam where the watch looks by the compass, and navigating while moving a small arrow at the dot's rim where the
-/// user goes (plan step 19).
+/// The user's position, over the circle of the accuracy, as Google Maps shows it: off navigation the dot in its white rim
+/// and the beam where the watch looks by the compass; navigating while moving the phone's arrow where the user goes, in
+/// place of the dot (plan step 19).
 private struct MyPositionMark: View {
   private static let color = Color(red: 0x1E / 255.0, green: 0x96 / 255.0, blue: 0xF0 / 255.0)
   private static let radius: CGFloat = 6
-  private static let rim: CGFloat = 2
   /// As Google Maps' beam: some six times the dot (our choice).
   private static let beamLength: CGFloat = 36
-  /// The arrow of the way: about half the dot, just off its white rim, as on the user's example.
-  private static let arrowFrom = radius + rim + 1
-  private static let arrowLength: CGFloat = 5.5
 
   let position: MapLayer.Position
 
@@ -609,28 +605,26 @@ private struct MyPositionMark: View {
           .fill(Self.color.opacity(0x26 / 255.0))
           .frame(width: 2 * position.accuracyRadius, height: 2 * position.accuracyRadius)
       }
-      if let beam = position.beam {
-        CompassBeam(halfWidth: beam.halfWidth)
-          .fill(RadialGradient(colors: [Self.color.opacity(0.85), Self.color.opacity(0)], center: .center,
-                               startRadius: Self.radius, endRadius: Self.beamLength))
-          .frame(width: 2 * Self.beamLength, height: 2 * Self.beamLength)
-          .rotationEffect(.degrees(beam.angle))
-      }
-      Circle()
-        .fill(.white)
-        .frame(width: 2 * (Self.radius + Self.rim), height: 2 * (Self.radius + Self.rim))
-        // A light blue glow around the rim, as on the user's example.
-        .shadow(color: Self.color.opacity(0.6), radius: 2)
-      Circle()
-        .fill(Self.color)
-        .frame(width: 2 * Self.radius, height: 2 * Self.radius)
       if let angle = position.angle {
-        WayArrow(from: Self.arrowFrom, length: Self.arrowLength)
-          .fill(.white)
-          // A blue blur under it, as on the user's example: seen on a light map without the beam too.
-          .shadow(color: Self.color, radius: 1.5)
-          .frame(width: 2 * (Self.arrowFrom + Self.arrowLength), height: 2 * (Self.arrowFrom + Self.arrowLength))
+        PositionArrow(size: Self.radius * 1.5)
+          .stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
+          .background(PositionArrow(size: Self.radius * 1.5).fill(Self.color))
+          .frame(width: 4 * Self.radius, height: 4 * Self.radius)
           .rotationEffect(.degrees(angle))
+      } else {
+        if let beam = position.beam {
+          CompassBeam(halfWidth: beam.halfWidth)
+            .fill(RadialGradient(colors: [Self.color.opacity(0.85), Self.color.opacity(0)], center: .center,
+                                 startRadius: Self.radius, endRadius: Self.beamLength))
+            .frame(width: 2 * Self.beamLength, height: 2 * Self.beamLength)
+            .rotationEffect(.degrees(beam.angle))
+        }
+        Circle()
+          .fill(.white)
+          .frame(width: 2 * Self.radius + 4, height: 2 * Self.radius + 4)
+        Circle()
+          .fill(Self.color)
+          .frame(width: 2 * Self.radius, height: 2 * Self.radius)
       }
     }
     .allowsHitTesting(false)
@@ -653,17 +647,17 @@ private struct CompassBeam: Shape {
   }
 }
 
-/// A small triangle pointing up, from a distance above the middle of its frame.
-private struct WayArrow: Shape {
-  let from: CGFloat
-  let length: CGFloat
+/// The phone's arrow of the position, pointing up, around the middle of its frame.
+private struct PositionArrow: Shape {
+  let size: CGFloat
 
   func path(in rect: CGRect) -> Path {
     let x = rect.midX, y = rect.midY
     var path = Path()
-    path.move(to: CGPoint(x: x, y: y - from - length))
-    path.addLine(to: CGPoint(x: x + length * 0.7, y: y - from))
-    path.addLine(to: CGPoint(x: x - length * 0.7, y: y - from))
+    path.move(to: CGPoint(x: x, y: y - size))
+    path.addLine(to: CGPoint(x: x + size * 0.75, y: y + size * 0.8))
+    path.addLine(to: CGPoint(x: x, y: y + size * 0.35))
+    path.addLine(to: CGPoint(x: x - size * 0.75, y: y + size * 0.8))
     path.closeSubpath()
     return path
   }

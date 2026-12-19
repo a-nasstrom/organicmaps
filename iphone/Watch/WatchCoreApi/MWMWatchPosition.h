@@ -2,16 +2,16 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// The user's position on the watch map, as in libs/wearable/position_mark.hpp: always the dot, the compass's beam,
-/// and navigating the small arrow at the dot's rim where the user goes, only while moving. Speeds in meters per second,
-/// angles in degrees clockwise from the north, negative when not known.
+/// The user's position on the watch map, as in libs/wearable/position_mark.hpp: off navigation the dot and the compass's
+/// beam, navigating while moving the arrow where the user goes in place of the dot. Speeds in meters per second, angles
+/// in degrees clockwise from the north, negative when not known.
 NS_SWIFT_NAME(WatchPosition)
 @interface MWMWatchPosition : NSObject
 
 /// Whether the user moves now, with a hysteresis: the arrow of the way does not blink at stops.
 + (BOOL)isMovingAtSpeed:(double)speed wasMoving:(BOOL)wasMoving NS_SWIFT_NAME(isMoving(speed:wasMoving:));
 
-/// Whether the small arrow of the way shows at the dot: only navigating and moving.
+/// Whether the arrow of the way shows in place of the dot: only navigating and moving.
 + (BOOL)showsWayArrowWhenMoving:(BOOL)isMoving
                      navigating:(BOOL)isNavigating NS_SWIFT_NAME(showsWayArrow(isMoving:isNavigating:));
 

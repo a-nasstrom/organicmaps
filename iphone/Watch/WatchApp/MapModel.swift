@@ -46,9 +46,8 @@ final class MapLayer: ObservableObject {
   /// The user's position over the map, in points of the screen.
   struct Position: Equatable {
     var point: CGPoint
-    /// Navigating, the small arrow at the dot's rim where the user goes, degrees clockwise from the screen's up; nil
-    /// when standing or not navigating.
-    /// Never an arrow in place of the dot (libs/wearable/position_mark.hpp).
+    /// Navigating while moving, the arrow where the user goes in place of the dot, degrees clockwise from the screen's
+    /// up; nil for the dot (libs/wearable/position_mark.hpp).
     var angle: Double?
     var accuracyRadius: CGFloat
     /// The compass's beam at the dot, where the watch looks, as Google Maps shows it, navigating too: its middle in
@@ -1284,8 +1283,8 @@ final class MapModel: NSObject, ObservableObject {
           (metersPerDegree * max(cos(shown.latitude * .pi / 180), 0.01))
       )
       let edge = screenPointPx(of: east, map: map, camera: camera)
-      // As Google Maps shows it, in every mode: the dot, the beam where the watch looks by the compass, and navigating
-      // while moving the small arrow at the rim where the user goes, without the compass too (plan step 19).
+      // As Google Maps shows it: off navigation the dot and the beam where the watch looks by the compass; navigating
+      // while moving the arrow where the user goes, in place of the dot, without the compass too (plan step 19).
       let beam = shownLook.map { look in
         (angle: look - camera.heading,
          halfWidth: min(max(headingAccuracy, Constants.beamMinHalfWidth), Constants.beamMaxHalfWidth))
