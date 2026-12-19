@@ -58,7 +58,6 @@ Fix MakeFix(double lat, double lon)
   fix.m_speedAccuracy = 0.42;
   fix.m_course = 271.25;
   fix.m_demAltitude = 409;
-  fix.m_demSlope = 12;
   return fix;
 }
 
@@ -71,7 +70,6 @@ std::vector<Record> AllTypes()
   saturated.m_horizontalAccuracy = 1e6;
   saturated.m_speed = 1e4;
   saturated.m_demAltitude = -1e6;
-  saturated.m_demSlope = 1000;
   return {
       {0, MakeFix(53.9045398, 27.5615244)},
       {1000, unknown},
@@ -122,19 +120,17 @@ UNIT_TEST(ActivityJournal_RoundTrip)
   TEST_ALMOST_EQUAL_ABS(*fix.m_horizontalAccuracy, 4.3, 0.05, ());
   TEST_ALMOST_EQUAL_ABS(*fix.m_speed, 1.37, 0.005, ());
   TEST_ALMOST_EQUAL_ABS(*fix.m_course, 271.25, 0.005, ());
-  TEST_EQUAL(*fix.m_demSlope, 12, ());
 
   auto const & unknown = std::get<Fix>(written[1].m_data);
   TEST(!unknown.m_altitude && !unknown.m_horizontalAccuracy && !unknown.m_verticalAccuracy, ());
   TEST(!unknown.m_speed && !unknown.m_speedAccuracy && !unknown.m_course, ());
-  TEST(!unknown.m_demAltitude && !unknown.m_demSlope, ());
+  TEST(!unknown.m_demAltitude, ());
 
   // Saturated one below the unknown value: still a value.
   auto const & saturated = std::get<Fix>(written[2].m_data);
   TEST_ALMOST_EQUAL_ABS(*saturated.m_horizontalAccuracy, 6553.4, 1e-9, ());
   TEST_ALMOST_EQUAL_ABS(*saturated.m_speed, 655.34, 1e-9, ());
   TEST_EQUAL(*saturated.m_demAltitude, -32767, ());
-  TEST_EQUAL(*saturated.m_demSlope, 254, ());
   TEST_ALMOST_EQUAL_ABS(saturated.m_lat, 89.9999999, 1e-7, ());
 
   TEST_ALMOST_EQUAL_ABS(std::get<HeartRate>(written[3].m_data).m_bpm, 142.3, 1e-9, ());
@@ -152,7 +148,7 @@ UNIT_TEST(ActivityJournal_RecordSizes)
   auto const headerBytes = Bytes(path).size();
   // The header is on the disk at once.
   TEST_EQUAL(headerBytes, 26 + MakeHeader().m_routeId.size(), ());
-  std::vector<size_t> const sizes = {31, 31, 31, 8, 10, 7, 7, 7, 9, 9, 7, 15, 15, 7};
+  std::vector<size_t> const sizes = {30, 30, 30, 8, 10, 7, 7, 7, 9, 9, 7, 15, 15, 7};
   auto const records = AllTypes();
   size_t expected = headerBytes;
   for (size_t i = 0; i < records.size(); ++i)

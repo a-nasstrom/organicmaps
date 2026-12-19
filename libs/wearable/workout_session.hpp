@@ -25,7 +25,7 @@ bool constexpr kRelaunchGapIsPause = true;
 // 3. After a reboot, with no Health session to recover, the outing is saved to the app's history only.
 // 4. A finished journal is deleted when its summary is saved.
 // 5. After a relaunch the user is always asked: Resume, Save or Discard.
-// (2-5 are the platforms': WorkoutSessionChoices in Navigator.swift and RecoveryChoices in AppSession.kt.)
+// (2-5 are the platforms': Navigator.swift and Navigator.kt with their recovery notes.)
 
 // A workout's state from its inputs: the time moving and paused, the way, the laps, the samples for the charts and
 // the live values. Every input becomes a journal record first, quantized as the file keeps it, and only that record

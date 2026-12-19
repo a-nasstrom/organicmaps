@@ -57,8 +57,6 @@ struct Fix
   // Degrees from the north.
   std::optional<double> m_course;
   std::optional<double> m_demAltitude;
-  // Percent.
-  std::optional<double> m_demSlope;
 
   bool operator==(Fix const &) const = default;
 };

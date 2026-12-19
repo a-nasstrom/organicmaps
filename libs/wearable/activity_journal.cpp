@@ -40,7 +40,8 @@ enum class Type : uint8_t
   Progress,
 };
 
-size_t constexpr kFixSize = 25;
+// The first journals had one byte more, the map's slope that nothing filled nor read: read past, not written.
+size_t constexpr kFixSize = 24;
 size_t constexpr kHeartRateSize = 2;
 size_t constexpr kPressureSize = 4;
 size_t constexpr kUserSize = 1;
@@ -52,7 +53,6 @@ size_t constexpr kProgressSize = 4;
 uint16_t constexpr kUnknownU16 = 0xFFFF;
 uint32_t constexpr kUnknownU32 = 0xFFFFFFFF;
 int16_t constexpr kUnknownI16 = std::numeric_limits<int16_t>::min();
-uint8_t constexpr kUnknownU8 = 0xFF;
 
 // Values in units of `scale`, saturated one below the unknown value; negative ones are 0.
 template <typename T>
@@ -204,7 +204,6 @@ void EncodeRecord(Record const & record, std::vector<uint8_t> & bytes)
         course = std::fmod(std::fmod(*course, 360.0) + 360.0, 360.0);
       e.Put(ToUnsigned<uint16_t>(course, 100, kUnknownU16));
       e.Put(ToI16(data.m_demAltitude));
-      e.Put(ToUnsigned<uint8_t>(data.m_demSlope, 1, kUnknownU8));
     }
     else if constexpr (std::is_same_v<T, HeartRate>)
     {
@@ -273,7 +272,6 @@ std::optional<Record> DecodeRecord(Type type, uint32_t timeMs, uint8_t const * p
     auto const dem = d.Get<int16_t>();
     if (dem != kUnknownI16)
       fix.m_demAltitude = dem;
-    fix.m_demSlope = FromUnsigned(d.Get<uint8_t>(), 1, kUnknownU8);
     record.m_data = fix;
     return record;
   }
