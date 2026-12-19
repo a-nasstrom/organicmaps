@@ -233,9 +233,10 @@ apps show it, the look and the way told apart.
 | The beam | where the watch or phone looks | the compass, always |
 | The small arrow at the dot's rim | where the user goes | the GPS course, only while moving |
 
-- **Done on the watches (2026-12-19).** Always the dot, in every mode; the beam from the compass; the small arrow at
-  the rim while moving (0.7 m/s on, 0.4 m/s off), along the route on it; `libs/wearable/position_mark.hpp` decides it
-  for both. The cause of the user's report: without a compass heading (the simulators, the setting off, the power
+- **Done on the watches (2026-12-19).** Always the dot with a light blue glow, in every mode; the beam from the
+  compass; navigating, the small arrow at the rim while moving (0.7 m/s on, 0.4 m/s off), along the route on it; off a
+  route no arrow, so that the modes look apart (the user's choice); `libs/wearable/position_mark.hpp` decides it for
+  both. The cause of the user's report: without a compass heading (the simulators, the setting off, the power
   saved, the heat) the moving position became the phone's large arrow in place of the dot. Left: a walk on a real
   watch with its compass, the check that the arrow reads at a glance, the phones.
 - **Before.** Both watches: the dot and the beam, the arrow of the way only without the compass. The phones: one 3D
