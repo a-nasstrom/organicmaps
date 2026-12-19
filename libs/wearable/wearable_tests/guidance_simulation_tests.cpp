@@ -327,6 +327,28 @@ UNIT_TEST(GuidanceSimulation_FailedApproachRebuildKeepsTheApproach)
   TEST(guidance.IsOnApproach(), ());
   TEST_EQUAL(guidance.GetApproach(), approach.get(), ());
 
+  // Away from the kept approach, the user is told so, and is never taken as on the route or past its start.
+  GpsSimulation simulation;
+  auto const fixes = Simulate(std::vector<m2::PointD>{Offset(-100, -400), Offset(-100, -600)}, 1.4, simulation);
+  bool toldOff = false;
+  for (auto const & fix : fixes)
+  {
+    auto const state = guidance.Update(fix);
+    TEST(state.m_onApproach, ());
+    TEST(!state.m_onRoute, ());
+    TEST_EQUAL(state.m_completion, 0, ());
+    TEST_NOT_EQUAL(state.m_notice, RouteFollower::Notice::RouteStart, ());
+    // Once told, the banner stays while the user is still away.
+    TEST(!toldOff || state.m_offRoute, ());
+    toldOff |= state.m_offRoute;
+  }
+  TEST(toldOff, ());
+  TEST(guidance.IsOnApproach(), ());
+
+  // A build stopped (by Cancel or its deadline) keeps the approach as well.
+  guidance.OnApproachBuilt(RouterResultCode::Cancelled, nullptr);
+  TEST_EQUAL(guidance.GetApproach(), approach.get(), ());
+
   auto const rebuilt = MakeTrack({Offset(-200, -200), Offset(-200, 0), kWalkStart});
   guidance.OnApproachBuilt(RouterResultCode::NoError, rebuilt);
   TEST_EQUAL(guidance.GetApproach(), rebuilt.get(), ());
