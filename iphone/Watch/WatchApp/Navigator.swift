@@ -732,7 +732,10 @@ final class Navigator: ObservableObject {
       record(lastLocation, force: true)
     }
     // The session keeps the guidance going with the wrist down; the measuring waits for the route's start.
-    workout.start(for: type, collecting: !waitsForRoute)
+    // Without one (driving, the ruler) the background location keeps it going.
+    if let kind = healthWorkoutKind(outdoors: MapModel.isOutdoorsSaved) {
+      workout.start(for: kind, collecting: !waitsForRoute)
+    }
   }
 
   private func endActivity() {
@@ -964,6 +967,12 @@ final class Navigator: ObservableObject {
     case .car: .drive
     default: isFollowingTrack || outdoors ? .hike : .walk
     }
+  }
+
+  /// The kind saved to Health as a workout: none when driving nor along a ruler's straight lines, as on Wear OS.
+  func healthWorkoutKind(outdoors: Bool) -> WatchWorkoutKind? {
+    let kind = workoutKind(outdoors: outdoors)
+    return kind == .drive || (activity?.type ?? destination?.type) == .ruler ? nil : kind
   }
 
   private var liveSamplesCount = 0

@@ -90,14 +90,12 @@ final class WorkoutSession: NSObject, ObservableObject {
 
   /// With `collecting` false the session only keeps the app running, as on the approach to a route's start:
   /// the workout is measured from `beginCollecting()`.
-  func start(for type: WatchRouteType, collecting: Bool = true) {
-    guard session == nil, HKHealthStore.isHealthDataAvailable() else { return }
+  /// Driving is no exercise: no session, nothing saved to Health.
+  func start(for kind: WatchWorkoutKind, collecting: Bool = true) {
+    guard session == nil, let activityType = Self.activityType(of: kind), HKHealthStore.isHealthDataAvailable()
+    else { return }
     let configuration = HKWorkoutConfiguration()
-    configuration.activityType = switch type {
-    case .pedestrian: .hiking
-    case .bicycle: .cycling
-    default: .other
-    }
+    configuration.activityType = activityType
     configuration.locationType = .outdoor
     do {
       let session = try HKWorkoutSession(healthStore: store, configuration: configuration)
@@ -122,6 +120,16 @@ final class WorkoutSession: NSObject, ObservableObject {
       }
     } catch {
       logger.error("Cannot start a workout: \(error.localizedDescription)")
+    }
+  }
+
+  static func activityType(of kind: WatchWorkoutKind) -> HKWorkoutActivityType? {
+    switch kind {
+    case .walk: .walking
+    case .hike: .hiking
+    case .ride: .cycling
+    case .drive: nil
+    @unknown default: nil
     }
   }
 

@@ -802,6 +802,11 @@ final class MapModel: NSObject, ObservableObject {
     requestRender()
   }
 
+  /// The outdoors style as last set, for where the map is not at hand.
+  static var isOutdoorsSaved: Bool {
+    UserDefaults.standard.bool(forKey: Constants.outdoorsKey)
+  }
+
   private func styleDidChange() {
     let defaults = UserDefaults.standard
     defaults.set(isOutdoors, forKey: Constants.outdoorsKey)
