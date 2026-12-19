@@ -157,4 +157,48 @@ UNIT_TEST(WorkoutRoute_PausedResumeRestart)
   TEST(filter.Add(Fix(East(310), 404)), ());
   TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 95.0, 0.05, ());
 }
+// Review 2 P1-6: a recovered navigation goes on forward from the journal's progress, never at a loop's finish near its
+// start nor on an out-and-back's way back.
+UNIT_TEST(WorkoutRoute_ResumeIndex)
+{
+  double constexpr kLat = 46.62;
+  double constexpr kLon = 14.30;
+  auto const at = [&](double east, double north)
+  { return ms::LatLon(kLat + north / 111'320.0, kLon + east / (111'320.0 * std::cos(kLat * M_PI / 180))); };
+  // A square loop of 4 km, a point each 100 m.
+  std::vector<ms::LatLon> loop;
+  for (int i = 0; i <= 40; ++i)
+  {
+    int const side = i / 10;
+    double const d = (i % 10) * 100.0;
+    if (side == 0)
+      loop.push_back(at(d, 0));
+    else if (side == 1)
+      loop.push_back(at(1000, d));
+    else if (side == 2)
+      loop.push_back(at(1000 - d, 1000));
+    else
+      loop.push_back(at(0, 1000 - d));
+  }
+  // Killed 100 m in, the user still at the start: there, not at the finish 4 km on.
+  TEST_EQUAL(GetResumeIndex(loop, 100, at(5, 0)), 1, ());
+  // Killed 3.9 km in, at the start again: the finish's point before it.
+  TEST_EQUAL(GetResumeIndex(loop, 3900, at(0, 5)), 39, ());
+
+  // Out 1 km and back by the same street: 300 m out, the user there, is on the way out, not 1.7 km in.
+  std::vector<ms::LatLon> outAndBack;
+  for (int i = 0; i <= 10; ++i)
+    outAndBack.push_back(at(i * 100.0, 0));
+  for (int i = 9; i >= 0; --i)
+    outAndBack.push_back(at(i * 100.0, 0));
+  TEST_EQUAL(GetResumeIndex(outAndBack, 300, at(300, 2)), 3, ());
+  // Walked on while the app was gone to 800 m: on the same street both ways, the way out first (it comes first).
+  TEST_EQUAL(GetResumeIndex(outAndBack, 300, at(800, 2)), 8, ());
+  // Turned back already, journaled 1.1 km in: on the way back.
+  TEST_EQUAL(GetResumeIndex(outAndBack, 1100, at(800, 2)), 12, ());
+  // Without progress journaled (an older journal), from the start forward.
+  TEST_EQUAL(GetResumeIndex(outAndBack, 0, at(200, 2)), 2, ());
+  // A line of one point is none.
+  TEST_EQUAL(GetResumeIndex({at(0, 0), at(100, 0)}, 0, at(500, 0)), 0, ());
+}
 }  // namespace workout_route_tests

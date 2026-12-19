@@ -175,6 +175,17 @@ internal class Workout(
         update()
     }
 
+    /** How far along the followed route's line, 0 for a new line: journaled for a recovered navigation. */
+    fun progress(meters: Double) {
+        val handle = session
+        if (!isRunning || handle == 0L) return
+        SessionNative.nativeProgress(handle, now(), meters)
+    }
+
+    /** The progress journaled last along the followed line; null for none. */
+    val passedMeters: Double?
+        get() = session.takeIf { it != 0L }?.let { SessionNative.nativePassedMeters(it) }?.takeIf { !it.isNaN() }
+
     // The motion sensor's last word, for a session begun after it.
     private var isStill: Boolean? = null
 

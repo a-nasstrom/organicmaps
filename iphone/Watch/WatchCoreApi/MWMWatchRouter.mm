@@ -1341,6 +1341,28 @@ NSDate * ToDate(int64_t wallMs)
   _session->OnMotion(MonoNow(), isStill);
 }
 
+- (void)setProgress:(double)passedMeters
+{
+  _session->OnProgress(MonoNow(), passedMeters);
+}
+
+- (nullable NSNumber *)passedMeters
+{
+  return ToNumber(_session->GetPassedMeters());
+}
+
++ (NSInteger)resumeIndexOfLine:(NSArray<NSNumber *> *)latLons
+                  passedMeters:(double)passedMeters
+                          user:(CLLocationCoordinate2D)user
+{
+  std::vector<ms::LatLon> line;
+  line.reserve(latLons.count / 2);
+  for (NSUInteger i = 0; i + 1 < latLons.count; i += 2)
+    line.emplace_back(latLons[i].doubleValue, latLons[i + 1].doubleValue);
+  return static_cast<NSInteger>(
+      wearable::GetResumeIndex(line, passedMeters, ms::LatLon(user.latitude, user.longitude)));
+}
+
 - (void)setDistanceFilter:(double)meters resting:(BOOL)resting
 {
   wearable::PowerPlan plan;

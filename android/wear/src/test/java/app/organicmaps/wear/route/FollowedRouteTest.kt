@@ -1,6 +1,5 @@
 package app.organicmaps.wear.route
 
-import kotlin.math.abs
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -34,15 +33,36 @@ class FollowedRouteTest {
         assertNull(FollowedRoute.read(point))
     }
 
-    /** Taken again mid-way: from the point nearest to the user, not back to the start; at the finish its last step. */
+    /** The stops left are kept with the line, to be told again after a recovery (review 2 P1-6). */
     @Test
-    fun goesOnFromTheNearestPoint() {
-        val line = floatArrayOf(0f, 0f, 0f, 1f, 0f, 2f, 0f, 3f)
-        val route = FollowedRoute(RouteType.PEDESTRIAN, "", line)
+    fun keepsTheStopsLeft() {
+        val file = folder.newFile("stops.route")
+        val line = floatArrayOf(46.62f, 14.30f, 46.63f, 14.31f, 46.64f, 14.32f)
+        val stops = listOf(Navigator.Point("Hut", 46.63, 14.31), Navigator.Point("", 46.635, 14.315))
+        FollowedRoute(RouteType.PEDESTRIAN, "Loop", line, stops).write(file)
+        val read = FollowedRoute.read(file)
+        assertEquals(
+            listOf("Hut" to (46.63 to 14.31), "" to (46.635 to 14.315)),
+            read?.stops?.map {
+                it.name to
+                    (it.lat to it.lon)
+            },
+        )
+    }
 
-        fun from(lon: Double) = route.fromNearest { _, pointLon -> abs(pointLon - lon).toFloat() }
-        assertArrayEquals(floatArrayOf(0f, 2f, 0f, 3f), from(2.1), 0f)
-        assertArrayEquals(line, from(-5.0), 0f)
-        assertArrayEquals(floatArrayOf(0f, 2f, 0f, 3f), from(9.0), 0f)
+    /** A file of the first version, without stops, is still read. */
+    @Test
+    fun readsTheFirstVersion() {
+        val file = folder.newFile("v1.route")
+        java.io.DataOutputStream(file.outputStream()).use { out ->
+            out.writeInt(1)
+            out.writeInt(RouteType.BICYCLE.ordinal)
+            out.writeUTF("Ridge")
+            out.writeInt(4)
+            floatArrayOf(1f, 2f, 3f, 4f).forEach(out::writeFloat)
+        }
+        val read = FollowedRoute.read(file)
+        assertEquals(RouteType.BICYCLE, read?.type)
+        assertEquals(emptyList<Navigator.Point>(), read?.stops)
     }
 }

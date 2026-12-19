@@ -22,6 +22,8 @@ double constexpr kSampleMeters = 25;
 size_t constexpr kMaxSamples = 2000;
 // The GPS's height when it measures it this well, otherwise the map's.
 double constexpr kMaxVerticalAccuracy = 20;
+// The progress along a followed line is journaled each this many meters.
+double constexpr kProgressStepMeters = 25;
 // The average speed once the workout moved this long.
 double constexpr kMinAverageSeconds = 1;
 
@@ -190,6 +192,15 @@ void WorkoutSession::OnMotion(double mono, bool isStill)
     Input(ToTimeMs(mono), Motion{isStill});
 }
 
+void WorkoutSession::OnProgress(double mono, double passedMeters)
+{
+  if (m_state == State::Ended)
+    return;
+  if (m_passedMeters && passedMeters >= *m_passedMeters && passedMeters < *m_passedMeters + kProgressStepMeters)
+    return;
+  Input(ToTimeMs(mono), Progress{passedMeters});
+}
+
 void WorkoutSession::SetPaused(double mono, bool paused)
 {
   if (paused && (m_state == State::Running || m_state == State::AutoPaused))
@@ -281,6 +292,10 @@ void WorkoutSession::Apply(Record const & record)
     {
       m_isStill = data.m_isStill;
       m_quality.SetMotion(data.m_isStill);
+    }
+    else if constexpr (std::is_same_v<T, Progress>)
+    {
+      m_passedMeters = data.m_passedMeters;
     }
     else
     {

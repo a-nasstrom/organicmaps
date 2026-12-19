@@ -107,6 +107,18 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeHeartRate(session: Long, mono: Double, bpm: Double)
 
+    /** Meters along the followed route's line, 0 for a new line: a recovered navigation goes on from there. */
+    @JvmStatic
+    external fun nativeProgress(session: Long, mono: Double, meters: Double)
+
+    /** The progress journaled last; NaN for none. */
+    @JvmStatic
+    external fun nativePassedMeters(session: Long): Double
+
+    /** Where a recovered navigation goes on along the line of lat, lon pairs (wearable::GetResumeIndex). */
+    @JvmStatic
+    external fun nativeResumeIndex(latLons: FloatArray, passedMeters: Double, userLat: Double, userLon: Double): Int
+
     /** The significant motion sensor: still, or moving (a GPS silent while moving is lost, while still a stop). */
     @JvmStatic
     external fun nativeMotion(session: Long, mono: Double, isStill: Boolean)

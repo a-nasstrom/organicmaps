@@ -100,6 +100,15 @@ struct Motion
   bool operator==(Motion const &) const = default;
 };
 
+// How far along the followed route's line the user has come, in meters from its start: a recovered navigation goes on
+// from there, never back nor to a loop's finish near its start. Zero when a new line is followed. Older readers skip
+// this record type.
+struct Progress
+{
+  double m_passedMeters = 0;
+  bool operator==(Progress const &) const = default;
+};
+
 // The wall time at a record time: written with each periodic flush and at a relaunch.
 struct Anchor
 {
@@ -110,7 +119,7 @@ struct Anchor
 
 struct Record
 {
-  using Data = std::variant<Fix, HeartRate, Pressure, UserAction, Plan, Anchor, Motion>;
+  using Data = std::variant<Fix, HeartRate, Pressure, UserAction, Plan, Anchor, Motion, Progress>;
 
   // Milliseconds since the workout's start on the monotonic clock.
   uint32_t m_timeMs = 0;

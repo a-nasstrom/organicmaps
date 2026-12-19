@@ -1,5 +1,6 @@
 package app.organicmaps.wear.route
 
+import app.organicmaps.wear.core.SessionNative
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
@@ -10,14 +11,19 @@ import java.io.IOException
  * killed takes it again from where the user is. The built line itself, so that roads, a trail, a track or a round trip
  * come back the same.
  */
-internal class FollowedRoute(val type: RouteType, val name: String, val latLons: FloatArray) {
-    /** From the point of the line nearest to the user on, so that the guidance does not lead back to its start. */
-    fun fromNearest(distance: (Double, Double) -> Float): FloatArray {
-        val count = latLons.size / 2
-        val nearest =
-            (0 until count).minByOrNull { distance(latLons[it * 2].toDouble(), latLons[it * 2 + 1].toDouble()) }
-        // The finish itself: a line of one point is none.
-        val from = minOf(nearest ?: 0, count - 2).coerceAtLeast(0)
+internal class FollowedRoute(
+    val type: RouteType,
+    val name: String,
+    val latLons: FloatArray,
+    /** The stops not passed yet: told again on the way. */
+    val stops: List<Navigator.Point> = emptyList(),
+) {
+    /**
+     * From where the user is on, searched only forward from the journal's progress (wearable::GetResumeIndex): a loop
+     * or an out-and-back killed near its start does not snap to its finish or its way back.
+     */
+    fun fromProgress(passedMeters: Double, userLat: Double, userLon: Double): FloatArray {
+        val from = SessionNative.nativeResumeIndex(latLons, passedMeters, userLat, userLon)
         return latLons.copyOfRange(from * 2, latLons.size)
     }
 
@@ -29,6 +35,12 @@ internal class FollowedRoute(val type: RouteType, val name: String, val latLons:
                 out.writeUTF(name)
                 out.writeInt(latLons.size)
                 latLons.forEach(out::writeFloat)
+                out.writeInt(stops.size)
+                stops.forEach { stop ->
+                    out.writeUTF(stop.name)
+                    out.writeDouble(stop.lat)
+                    out.writeDouble(stop.lon)
+                }
             }
         } catch (e: IOException) {
             // The workout is recovered without its route.
@@ -37,18 +49,28 @@ internal class FollowedRoute(val type: RouteType, val name: String, val latLons:
     }
 
     companion object {
-        private const val VERSION = 1
+        private const val VERSION = 2
 
         /** Null without a file or with one of another version. */
         fun read(file: File): FollowedRoute? {
             if (!file.exists()) return null
             return try {
                 DataInputStream(file.inputStream().buffered()).use { input ->
-                    if (input.readInt() != VERSION) return null
+                    val version = input.readInt()
+                    if (version !in 1..VERSION) return null
                     val type = RouteType.entries.getOrNull(input.readInt()) ?: return null
                     val name = input.readUTF()
                     val latLons = FloatArray(input.readInt()) { input.readFloat() }
-                    FollowedRoute(type, name, latLons).takeIf { latLons.size >= 4 }
+                    // Version 1 kept no stops.
+                    val stops =
+                        if (version < 2) {
+                            emptyList()
+                        } else {
+                            List(input.readInt()) {
+                                Navigator.Point(input.readUTF(), input.readDouble(), input.readDouble())
+                            }
+                        }
+                    FollowedRoute(type, name, latLons, stops).takeIf { latLons.size >= 4 }
                 }
             } catch (e: IOException) {
                 null

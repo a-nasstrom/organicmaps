@@ -2,6 +2,7 @@
 
 #include "wearable/workout_events.hpp"
 
+#include "geometry/distance_on_sphere.hpp"
 #include "geometry/mercator.hpp"
 
 #include <algorithm>
@@ -48,6 +49,42 @@ double GetMaxSpeed(routing::VehicleType type)
   return kMaxSpeedOnFootMps;
 }
 }  // namespace
+
+size_t GetResumeIndex(std::vector<ms::LatLon> const & line, double passedMeters, ms::LatLon const & user)
+{
+  // The window's least length (our choice: some 10 min of a walk after the kill).
+  double constexpr kMinWindowMeters = 1000;
+  if (line.size() < 2)
+    return 0;
+  size_t from = 0;
+  double fromMeters = 0;
+  double meters = 0;
+  for (size_t i = 1; i < line.size() && meters < passedMeters; ++i)
+  {
+    meters += ms::DistanceOnEarth(line[i - 1], line[i]);
+    if (meters <= passedMeters)
+    {
+      from = i;
+      fromMeters = meters;
+    }
+  }
+  double const window = std::max(kMinWindowMeters, 2 * ms::DistanceOnEarth(line[from], user));
+  size_t best = from;
+  double bestDistance = ms::DistanceOnEarth(line[from], user);
+  meters = fromMeters;
+  for (size_t i = from + 1; i < line.size(); ++i)
+  {
+    meters += ms::DistanceOnEarth(line[i - 1], line[i]);
+    if (meters > fromMeters + window)
+      break;
+    if (double const distance = ms::DistanceOnEarth(line[i], user); distance < bestDistance)
+    {
+      best = i;
+      bestDistance = distance;
+    }
+  }
+  return std::min(best, line.size() - 2);
+}
 
 WorkoutRouteFilter::WorkoutRouteFilter(routing::VehicleType type, double distanceFilterMeters)
   : m_maxSpeedMps(GetMaxSpeed(type))

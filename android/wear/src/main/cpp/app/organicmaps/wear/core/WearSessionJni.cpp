@@ -1,3 +1,4 @@
+#include "wearable/workout_route.hpp"
 #include "wearable/workout_session.hpp"
 
 #include "app/organicmaps/wear/core/WearRouter.hpp"
@@ -112,6 +113,35 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeHeartR
                                                                                     jdouble mono, jdouble bpm)
 {
   session_jni::Get(handle).OnHeartRate(mono, bpm);
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeProgress(JNIEnv *, jclass, jlong handle,
+                                                                                   jdouble mono, jdouble meters)
+{
+  session_jni::Get(handle).OnProgress(mono, meters);
+}
+
+// Meters along the followed line journaled last; NaN for none.
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativePassedMeters(JNIEnv *, jclass,
+                                                                                          jlong handle)
+{
+  return session_jni::ToJava(session_jni::Get(handle).GetPassedMeters());
+}
+
+// lat, lon pairs of the followed line: where a recovered navigation goes on (wearable::GetResumeIndex).
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeResumeIndex(JNIEnv * env, jclass,
+                                                                                      jfloatArray latLons,
+                                                                                      jdouble passedMeters,
+                                                                                      jdouble userLat, jdouble userLon)
+{
+  jsize const size = env->GetArrayLength(latLons);
+  std::vector<float> values(static_cast<size_t>(size));
+  env->GetFloatArrayRegion(latLons, 0, size, values.data());
+  std::vector<ms::LatLon> line;
+  line.reserve(values.size() / 2);
+  for (size_t i = 0; i + 1 < values.size(); i += 2)
+    line.emplace_back(values[i], values[i + 1]);
+  return static_cast<jint>(wearable::GetResumeIndex(line, passedMeters, ms::LatLon(userLat, userLon)));
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeMotion(JNIEnv *, jclass, jlong handle,

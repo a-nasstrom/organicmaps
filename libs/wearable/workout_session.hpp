@@ -154,6 +154,11 @@ public:
   // The motion coprocessor's still or moving, when it changes: a GPS silent while the user moves is lost, while the
   // user stands it is a stop.
   void OnMotion(double mono, bool isStill);
+  // How far along the followed route's line, in meters from its start; zero for a new line. Journaled when it comes
+  // on by 25 m or goes back: a recovered navigation goes on from there (review 2 P1-6).
+  void OnProgress(double mono, double passedMeters);
+  // The last progress journaled; none without a route followed.
+  std::optional<double> GetPassedMeters() const { return m_passedMeters; }
   // By the user.
   void SetPaused(double mono, bool paused);
   workout_events::Lap MarkLap(double mono);
@@ -223,6 +228,7 @@ private:
   double m_distanceFilterMeters = 0;
   bool m_isGpsResting = false;
   std::optional<bool> m_isStill;
+  std::optional<double> m_passedMeters;
   WorkoutRouteFilter m_route;
   workout_events::Laps m_laps;
   std::optional<workout_events::BackAtStart> m_backAtStart;

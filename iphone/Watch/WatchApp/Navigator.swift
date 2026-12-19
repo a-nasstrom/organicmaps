@@ -191,6 +191,8 @@ final class Navigator: ObservableObject {
   var isGpsResting = false
   /// The motion coprocessor's last word, for a workout begun after it.
   private var isMotionStill: Bool?
+  /// The followed line's length, for the progress along it journaled.
+  private var followedLength: Double?
   /// A workout the killed app left, paused until the user continues it, saves it or deletes it.
   @Published private(set) var recovered: RecoveredWorkout?
   /// The recovered workout's route, taken again once the user's position is known.
@@ -788,9 +790,7 @@ final class Navigator: ObservableObject {
       beginActivity(type: destination.type, routeDistance: distanceMeters,
                     waitsForRoute: approach != nil && !includesApproachInWorkout)
     }
-    if let route {
-      FollowedRoute(type: destination.type, name: destination.name, line: route).save(to: Self.followedURL)
-    }
+    keepFollowed()
     // The first instruction right away, not at the next position.
     if let lastLocation {
       update(lastLocation)
@@ -964,11 +964,35 @@ final class Navigator: ObservableObject {
     try? FileManager.default.removeItem(at: Self.followedURL)
   }
 
+  /// Forward from the journal's progress, with the stops not passed yet (review 2 P1-6). Still as a track: a road
+  /// route is not built anew, so off it the way back is only the arrow.
   private func resume(route: FollowedRoute) {
     pendingRoute = nil
     guard let lastLocation else { return }
-    follow(track: [route.line(fromNearestTo: lastLocation)], name: route.name, type: route.type, from: lastLocation)
+    let passed = core?.passedMeters?.doubleValue ?? 0
+    follow(track: [route.line(fromProgress: passed, user: lastLocation)], name: route.name, type: route.type,
+           from: lastLocation)
+    if phase == .building {
+      stops = (route.stops ?? []).map {
+        Stop(name: $0.name, coordinate: CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude))
+      }
+    }
     startsWhenBuilt = phase == .building
+  }
+
+  /// The line followed now, its length and its stops left, for a recovered navigation; a new line's progress starts
+  /// at 0.
+  private func keepFollowed(resetsProgress: Bool = true) {
+    guard phase == .navigating, let route, let destination else { return }
+    let stops = stops.map {
+      FollowedRoute.Stop(name: $0.name, latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude)
+    }
+    FollowedRoute(type: destination.type, name: destination.name, line: route, stops: stops).save(to: Self.followedURL)
+    guard resetsProgress else { return }
+    followedLength = zip(route.latLons, route.latLons.dropFirst()).reduce(0) {
+      $0 + CLLocation(latitude: $1.0.0, longitude: $1.0.1).distance(from: CLLocation(latitude: $1.1.0, longitude: $1.1.1))
+    }
+    core?.setProgress(0)
   }
 
   /// Asked before the navigation stops, as the Workout app's "End Workout Confirmation".
@@ -1172,6 +1196,9 @@ final class Navigator: ObservableObject {
   private func addToCore(_ location: CLLocation?) {
     guard let location, let core else { return }
     core.setPowerPlan(distanceFilter: distanceFilterMeters, resting: isGpsResting)
+    if phase == .navigating, let followedLength {
+      core.setProgress(max(followedLength - distanceMeters, 0))
+    }
     let kept = core.trackCount
     core.add(location, demAltitude: passedMeters.flatMap { routeAltitude(at: $0) } ?? .nan)
     // A position kept for the way: the route saved with the workout too.
@@ -1326,6 +1353,7 @@ final class Navigator: ObservableObject {
     }
     if state.stopReached, !stops.isEmpty {
       stops.removeFirst()
+      keepFollowed(resetsProgress: false)
       WKInterfaceDevice.current().play(Tap.arrival)
       isStopReached = true
       stopReachedTask?.cancel()
@@ -1541,6 +1569,7 @@ final class Navigator: ObservableObject {
         }
         self.rebuildFailures = 0
         self.route = WatchPolyline(coordinates: latLons)
+        self.keepFollowed()
         self.findAhead()
         self.elevation = route.elevation
         self.composition = route.composition
@@ -1590,14 +1619,23 @@ struct WorkoutRouteId {
 /// killed takes it again from where the user is. The built line itself, so that roads, a trail, a track or a round
 /// trip come back the same.
 struct FollowedRoute: Codable {
+  struct Stop: Codable {
+    var name: String
+    var latitude: Double
+    var longitude: Double
+  }
+
   var routeType: Int
   var name: String
   var line: WatchPolyline
+  /// The stops not passed yet; none in files from before they were kept.
+  var stops: [Stop]?
 
-  init(type: WatchRouteType, name: String, line: WatchPolyline) {
+  init(type: WatchRouteType, name: String, line: WatchPolyline, stops: [Stop]) {
     routeType = type.rawValue
     self.name = name
     self.line = line
+    self.stops = stops
   }
 
   var type: WatchRouteType { WatchRouteType(rawValue: routeType) ?? .pedestrian }
@@ -1613,13 +1651,12 @@ struct FollowedRoute: Codable {
     try? JSONEncoder().encode(self).write(to: url, options: .atomic)
   }
 
-  /// From the point nearest to the user on, so that the guidance does not lead back to the start.
-  func line(fromNearestTo location: CLLocation) -> WatchPolyline {
+  /// From where the user is on, searched only forward from the journal's progress (wearable::GetResumeIndex), so that
+  /// a loop or an out-and-back killed near its start does not snap to its finish or its way back.
+  func line(fromProgress passedMeters: Double, user location: CLLocation) -> WatchPolyline {
     let latLons = line.latLons
-    let nearest = latLons.indices.min {
-      location.distance(from: CLLocation(latitude: latLons[$0].0, longitude: latLons[$0].1))
-        < location.distance(from: CLLocation(latitude: latLons[$1].0, longitude: latLons[$1].1))
-    } ?? 0
-    return WatchPolyline(latLons: Array(latLons[min(nearest, latLons.count - 2)...]))
+    let flat = latLons.flatMap { [NSNumber(value: $0.0), NSNumber(value: $0.1)] }
+    let from = WatchWorkout.resumeIndex(line: flat, passedMeters: passedMeters, user: location.coordinate)
+    return WatchPolyline(latLons: Array(latLons[min(from, latLons.count - 2)...]))
   }
 }

@@ -101,6 +101,7 @@ internal class Navigator(
                 if (passed == null || elevation == null) null else elevation.altitudeAt(passed.toFloat()).toDouble()
             }
             guide.update(location)
+            if (phase == Phase.NAVIGATING) guide.passedMeters?.let(workout::progress)
             if (workout.isRunning && phase != Phase.NAVIGATING) guide.onProgress?.invoke()
         }
         voice.onLocale = router::setVoiceLocale
@@ -331,17 +332,22 @@ internal class Navigator(
         val user = model.myPosition() ?: return
         keepType(route.type)
         startPoint = null
-        val line = route.fromNearest { lat, lon -> metersBetween(user.first, user.second, lat, lon).toFloat() }
+        // Forward from the journal's progress, with the stops not passed yet (review 2 P1-6). Still as a track: a road
+        // route is not built anew, so off it the way back is only the arrow.
+        val line = route.fromProgress(workout.passedMeters ?: 0.0, user.first, user.second)
         build(
             Point(route.name, line[line.size - 2].toDouble(), line[line.size - 1].toDouble()),
-            emptyList(),
+            route.stops,
             Course.OfTrack(line),
         )
         startsWhenBuilt = phase == Phase.BUILDING
     }
 
+    // The line followed now and its stops left, for a recovered navigation; its progress starts anew with it.
     private fun keepFollowed(data: RouteData) {
-        if (phase == Phase.NAVIGATING) FollowedRoute(type, destination?.name.orEmpty(), data.line).write(followedFile)
+        if (phase != Phase.NAVIGATING) return
+        FollowedRoute(type, destination?.name.orEmpty(), data.line, stops).write(followedFile)
+        workout.progress(0.0)
     }
 
     // Without the user's positions neither guidance nor a workout's way can go on, and without the location access
@@ -361,6 +367,8 @@ internal class Navigator(
         if (stops.isEmpty()) return false
         stops = stops.drop(1)
         onPointsChanged?.invoke()
+        // Not told again after a recovery; the progress along the line stays.
+        route?.let { FollowedRoute(type, destination?.name.orEmpty(), it.line, stops).write(followedFile) }
         return true
     }
 

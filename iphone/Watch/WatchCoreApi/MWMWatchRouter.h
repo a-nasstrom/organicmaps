@@ -571,6 +571,15 @@ NS_SWIFT_NAME(WatchWorkout)
 /// The motion coprocessor: still, or walking, running, riding or driving (a GPS silent while moving is lost, while
 /// still it is a stop).
 - (void)setMotionStill:(BOOL)isStill NS_SWIFT_NAME(setMotion(still:));
+/// Meters along the followed route's line, 0 for a new line: a recovered navigation goes on from there.
+- (void)setProgress:(double)passedMeters NS_SWIFT_NAME(setProgress(_:));
+/// The progress journaled last; nil for none.
+@property(nonatomic, readonly, nullable) NSNumber * passedMeters;
+/// Where a recovered navigation goes on along the line (lat, lon pairs): the point nearest to the user searched only
+/// forward from the progress, so that a loop or an out-and-back does not snap to its finish (wearable::GetResumeIndex).
++ (NSInteger)resumeIndexOfLine:(NSArray<NSNumber *> *)latLons
+                  passedMeters:(double)passedMeters
+                          user:(CLLocationCoordinate2D)user NS_SWIFT_NAME(resumeIndex(line:passedMeters:user:));
 /// The power plan's distance filter now, and whether the precise GPS rests (coarse positions, none passed on): with
 /// each position and whenever the plan changes.
 - (void)setDistanceFilter:(double)meters resting:(BOOL)resting NS_SWIFT_NAME(setPowerPlan(distanceFilter:resting:));

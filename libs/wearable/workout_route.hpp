@@ -4,14 +4,22 @@
 
 #include "platform/location.hpp"
 
+#include "geometry/latlon.hpp"
 #include "geometry/point2d.hpp"
 
 #include <cstdint>
 #include <deque>
 #include <optional>
+#include <vector>
 
 namespace wearable
 {
+// Where a recovered navigation goes on along its followed line (review 2 P1-6): the point nearest to the user, searched
+// only forward from where the journal's progress left it (passedMeters from the line's start), within max(1 km, twice
+// the way from there to the user), so that a loop or an out-and-back killed near its start does not snap to the
+// finish or the way back. An index from 0 up to the line's size - 2: a line of one point is none.
+size_t GetResumeIndex(std::vector<ms::LatLon> const & line, double passedMeters, ms::LatLon const & user);
+
 // Which positions of a workout make its way: the route saved with the workout (to Health on watchOS, to
 // Health Connect on Wear OS) and the distance done. A position is kept when it is accurate enough, later than the
 // last kept one, far enough from it not to be the GPS's jitter (max(3 m, half the accuracy), V-10) and not a jump
