@@ -85,19 +85,21 @@ final class WorkoutSession: NSObject, ObservableObject {
   ]
 
   var isRunning: Bool { session != nil }
+  /// The system ended the workout (another app's began, or it failed): what was measured is saved to Health,
+  /// the navigation goes on, its metrics along the GPS as without Health.
+  @Published private(set) var isEndedBySystem = false
   /// The session runs, the workout is not measured yet: on the approach to a route's start.
   private var waitsToCollect = false
 
   /// With `collecting` false the session only keeps the app running, as on the approach to a route's start:
   /// the workout is measured from `beginCollecting()`.
-  func start(for type: WatchRouteType, collecting: Bool = true) {
-    guard session == nil, HKHealthStore.isHealthDataAvailable() else { return }
+  /// Driving is no exercise: no session, nothing saved to Health.
+  func start(for kind: WatchWorkoutKind, collecting: Bool = true) {
+    isEndedBySystem = false
+    guard session == nil, let activityType = Self.activityType(of: kind), HKHealthStore.isHealthDataAvailable()
+    else { return }
     let configuration = HKWorkoutConfiguration()
-    configuration.activityType = switch type {
-    case .pedestrian: .hiking
-    case .bicycle: .cycling
-    default: .other
-    }
+    configuration.activityType = activityType
     configuration.locationType = .outdoor
     do {
       let session = try HKWorkoutSession(healthStore: store, configuration: configuration)
@@ -122,6 +124,16 @@ final class WorkoutSession: NSObject, ObservableObject {
       }
     } catch {
       logger.error("Cannot start a workout: \(error.localizedDescription)")
+    }
+  }
+
+  static func activityType(of kind: WatchWorkoutKind) -> HKWorkoutActivityType? {
+    switch kind {
+    case .walk: .walking
+    case .hike: .hiking
+    case .ride: .cycling
+    case .drive: nil
+    @unknown default: nil
     }
   }
 
@@ -205,6 +217,10 @@ final class WorkoutSession: NSObject, ObservableObject {
 
   func stop() {
     guard let session else { return }
+    finish(session, at: Date())
+  }
+
+  private func finish(_ session: HKWorkoutSession, at end: Date) {
     if pendingCollection != nil {
       pendingCollection = nil
       isAskingHealth = false
@@ -216,8 +232,10 @@ final class WorkoutSession: NSObject, ObservableObject {
     self.builder = nil
     self.routeBuilder = nil
     isMeasuring = false
-    session.end()
-    builder?.endCollection(withEnd: Date()) { [logger] _, _ in
+    if session.state != .ended {
+      session.end()
+    }
+    builder?.endCollection(withEnd: end) { [logger] _, _ in
       builder?.finishWorkout { workout, error in
         if let error {
           logger.warning("Workout not saved: \(error.localizedDescription)")
@@ -271,6 +289,21 @@ final class WorkoutSession: NSObject, ObservableObject {
     store.execute(vo2Max)
   }
 
+  /// Ended or failed without `stop()`: let go of, or `start()` would do nothing until the app starts again.
+  private func systemEnded(_ session: HKWorkoutSession, at date: Date, error: Error?) {
+    // Already let go of by `stop()`.
+    guard session === self.session else { return }
+    if let error {
+      logger.error("Workout failed: \(error.localizedDescription)")
+    } else {
+      logger.warning("Workout ended by the system")
+    }
+    finish(session, at: date)
+    // No longer measured: Health's values would stand still while the navigation goes on.
+    metrics = WorkoutMetrics(start: metrics.start)
+    isEndedBySystem = true
+  }
+
   private func update(from builder: HKLiveWorkoutBuilder, types: Set<HKSampleType>) {
     guard builder === self.builder else { return }
     for case let type as HKQuantityType in types {
@@ -295,12 +328,14 @@ final class WorkoutSession: NSObject, ObservableObject {
 }
 
 extension WorkoutSession: HKWorkoutSessionDelegate {
-  nonisolated func workoutSession(_: HKWorkoutSession, didChangeTo _: HKWorkoutSessionState,
-                                  from _: HKWorkoutSessionState, date _: Date) {}
+  nonisolated func workoutSession(_ session: HKWorkoutSession, didChangeTo state: HKWorkoutSessionState,
+                                  from _: HKWorkoutSessionState, date: Date) {
+    guard state == .stopped || state == .ended else { return }
+    Task { @MainActor in self.systemEnded(session, at: date, error: nil) }
+  }
 
-  nonisolated func workoutSession(_: HKWorkoutSession, didFailWithError error: Error) {
-    Logger(subsystem: "app.organicmaps.watch", category: "workout")
-      .error("Workout failed: \(error.localizedDescription)")
+  nonisolated func workoutSession(_ session: HKWorkoutSession, didFailWithError error: Error) {
+    Task { @MainActor in self.systemEnded(session, at: Date(), error: error) }
   }
 }
 
