@@ -87,8 +87,9 @@ final class WorkoutSession: NSObject, ObservableObject {
   var isRunning: Bool { session != nil }
   /// Each heart rate measured, beats per minute: the app's workout journals it.
   var onHeartRate: ((Double) -> Void)?
-  /// The way of a recovered workout so far, for the route of Health's session taken back.
-  var recoveredRoute: (() -> [CLLocation])?
+  /// The way of a recovered workout so far, for the route of Health's session taken back: copied as the recovery
+  /// begins, as the app's workout may be gone (saved at once) before Health answers.
+  private var recoveredRoute: [CLLocation] = []
   /// Health's session a killed app left is asked for once.
   private var hasRecovered = false
   /// Asked for, the answer not come yet.
@@ -278,9 +279,10 @@ final class WorkoutSession: NSObject, ObservableObject {
   /// Health's session the killed app left (HKHealthStore.recoverActiveWorkoutSession), taken back paused, with its
   /// builder collecting again: the app's workout is recovered from its journal meanwhile. After a reboot there is
   /// none. From the launch and from WKApplicationDelegate.handleActiveWorkoutRecovery, once.
-  func recoverHealth() {
+  func recoverHealth(route: [CLLocation]) {
     guard !hasRecovered, HKHealthStore.isHealthDataAvailable() else { return }
     hasRecovered = true
+    recoveredRoute = route
     isRecovering = true
     store.recoverActiveWorkoutSession { session, error in
       Task { @MainActor in
@@ -319,8 +321,8 @@ final class WorkoutSession: NSObject, ObservableObject {
       if store.authorizationStatus(for: HKSeriesType.workoutRoute()) == .sharingAuthorized {
         let routeBuilder = HKWorkoutRouteBuilder(healthStore: store, device: nil)
         self.routeBuilder = routeBuilder
-        if let way = recoveredRoute?(), !way.isEmpty {
-          routeBuilder.insertRouteData(way) { [logger] _, error in
+        if !recoveredRoute.isEmpty {
+          routeBuilder.insertRouteData(recoveredRoute) { [logger] _, error in
             if let error {
               logger.warning("Recovered route not added: \(error.localizedDescription)")
             }
@@ -337,6 +339,20 @@ final class WorkoutSession: NSObject, ObservableObject {
       // Until the user answers, as the app's workout.
       if session.state == .running {
         session.pause()
+      }
+    }
+  }
+
+  /// Health's session a killed app left without a journal to recover (a route's approach not counted, a journal not
+  /// readable): ended unsaved, so that the next workout does not run on it, paused and of the wrong kind.
+  func endOrphanedSession() {
+    guard !hasRecovered, HKHealthStore.isHealthDataAvailable() else { return }
+    hasRecovered = true
+    store.recoverActiveWorkoutSession { session, _ in
+      Task { @MainActor in
+        guard let session, session !== self.session else { return }
+        self.logger.info("Workout session of a killed app without a journal ended")
+        session.end()
       }
     }
   }

@@ -201,7 +201,6 @@ final class Navigator: ObservableObject {
 
   init() {
     workout.onHeartRate = { [weak self] bpm in self?.core?.add(heartRate: bpm) }
-    workout.recoveredRoute = { [weak self] in self?.core?.track(from: 0) ?? [] }
     Task {
       let history = await Task.detached(priority: .utility) { WorkoutSummary.loadAll() }.value
       self.history = history + (self.history ?? []).filter { new in !history.contains { $0.id == new.id } }
@@ -896,6 +895,7 @@ final class Navigator: ObservableObject {
     guard let core = WatchWorkout.recover(journalPath: Self.journalURL.path) else {
       logger.warning("The journal of a workout is not readable")
       try? FileManager.default.removeItem(at: Self.journalURL)
+      workout.endOrphanedSession()
       return
     }
     let id = WorkoutRouteId(text: core.routeId)
@@ -909,7 +909,7 @@ final class Navigator: ObservableObject {
     // Told by the question, not by a tap.
     isPaused = core.state != .running
     refreshWorkout()
-    workout.recoverHealth()
+    workout.recoverHealth(route: core.track(from: 0))
     if core.state == .ended {
       saveRecovered()
     } else {
@@ -930,6 +930,19 @@ final class Navigator: ObservableObject {
     pendingRoute = FollowedRoute.load(from: Self.followedURL).flatMap { $0.type.isNavigable ? $0 : nil }
     if let pendingRoute, lastLocation != nil {
       resume(route: pendingRoute)
+    }
+  }
+
+  /// The system relaunched the app killed during a workout (WKApplicationDelegate.handleActiveWorkoutRecovery): Health's
+  /// session is taken back only with the app's workout recovered from its journal, else ended unsaved (review 2 P1-4).
+  func handleHealthRecovery() {
+    if core == nil, activity == nil, FileManager.default.fileExists(atPath: Self.journalURL.path) {
+      checkRecovery()
+    }
+    if let core, recovered != nil || activity != nil {
+      workout.recoverHealth(route: core.track(from: 0))
+    } else {
+      workout.endOrphanedSession()
     }
   }
 

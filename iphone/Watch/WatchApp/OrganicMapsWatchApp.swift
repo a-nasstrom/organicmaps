@@ -30,7 +30,7 @@ struct OrganicMapsWatchApp: App {
 final class WatchAppDelegate: NSObject, WKApplicationDelegate {
   /// The system relaunched the app killed during a workout: Health's session is taken back.
   func handleActiveWorkoutRecovery() {
-    Task { @MainActor in AppModel.shared.navigator.workout.recoverHealth() }
+    Task { @MainActor in AppModel.shared.navigator.handleHealthRecovery() }
   }
 
   func handle(_ backgroundTasks: Set<WKRefreshBackgroundTask>) {
