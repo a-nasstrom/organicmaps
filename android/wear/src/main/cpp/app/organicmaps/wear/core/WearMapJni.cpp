@@ -13,7 +13,9 @@
 
 #include "base/sunrise_sunset.hpp"
 
+#include <cmath>
 #include <ctime>
+#include <optional>
 
 #include <jni.h>
 
@@ -445,11 +447,57 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nati
   return array;
 }
 
-// The user's position on the map (wearable/position_mark.hpp): always the dot, the arrow of the way navigating.
-JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsMoving(JNIEnv *, jclass, jdouble speed,
-                                                                                       jboolean wasMoving)
+// The user's position on the map (wearable/position_mark.hpp): the dot off navigation, the arrow navigating while
+// moving, dimmed when lost; moving and lost by the workout's own stop (wearable::PositionTracker).
+JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeTrackerCreate(JNIEnv *, jclass)
 {
-  return wearable::IsMoving(speed, wasMoving);
+  return reinterpret_cast<jlong>(new wearable::PositionTracker());
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeTrackerBicycle(JNIEnv *, jclass,
+                                                                                         jlong tracker,
+                                                                                         jboolean bicycle)
+{
+  reinterpret_cast<wearable::PositionTracker *>(tracker)->SetBicycle(bicycle);
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeTrackerPlan(JNIEnv *, jclass, jlong tracker,
+                                                                                      jdouble meters, jboolean resting,
+                                                                                      jdouble seconds)
+{
+  reinterpret_cast<wearable::PositionTracker *>(tracker)->SetPlan(meters, resting, seconds);
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeTrackerMotion(JNIEnv *, jclass, jlong tracker,
+                                                                                        jboolean isStill)
+{
+  reinterpret_cast<wearable::PositionTracker *>(tracker)->SetMotion(isStill);
+}
+
+// NaN for an unknown speed or accuracy.
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeTrackerFix(JNIEnv *, jclass, jlong tracker,
+                                                                                     jdouble lat, jdouble lon,
+                                                                                     jdouble seconds, jdouble accuracy,
+                                                                                     jdouble speed,
+                                                                                     jdouble speedAccuracy)
+{
+  auto const known = [](double value) { return std::isnan(value) ? std::nullopt : std::optional<double>(value); };
+  reinterpret_cast<wearable::PositionTracker *>(tracker)->OnFix(lat, lon, seconds, std::isnan(accuracy) ? -1 : accuracy,
+                                                                known(speed), known(speedAccuracy));
+}
+
+// At the time, after a stop by the silence due: 1 moving, 1 lost, the next change's seconds (NaN for none).
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeTrackerState(JNIEnv * env, jclass,
+                                                                                               jlong tracker,
+                                                                                               jdouble seconds)
+{
+  auto & t = *reinterpret_cast<wearable::PositionTracker *>(tracker);
+  t.Tick(seconds);
+  double const values[] = {t.IsMoving(seconds) ? 1.0 : 0.0, t.IsLost(seconds) ? 1.0 : 0.0,
+                           t.GetNextChange(seconds).value_or(std::nan(""))};
+  jdoubleArray array = env->NewDoubleArray(3);
+  env->SetDoubleArrayRegion(array, 0, 3, values);
+  return array;
 }
 
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeShowsWayArrow(JNIEnv *, jclass,
@@ -457,12 +505,6 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSh
                                                                                             jboolean isNavigating)
 {
   return wearable::ShowsWayArrow(isMoving, isNavigating);
-}
-
-JNIEXPORT jdouble JNICALL
-Java_app_organicmaps_wear_core_WearMapNative_nativeStoppedAfterSeconds(JNIEnv *, jclass, jdouble distanceFilterMeters)
-{
-  return wearable::GetStoppedAfterSeconds(distanceFilterMeters);
 }
 
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeWayCourse(JNIEnv *, jclass, jdouble course,

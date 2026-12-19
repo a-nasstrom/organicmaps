@@ -119,9 +119,15 @@ internal class MapModel(
 
     /** The power plan changed. */
     var onPlanChanged: (() -> Unit)? = null
+
     /** The motion sensor tells still or moving (wearable::WorkoutSession::OnMotion). */
     var onMotion: ((isStill: Boolean) -> Unit)? = null
-    private val rest = RestDetector(context, onMotion = { onMotion?.invoke(it) }) { updatePower() }
+    private val rest =
+        RestDetector(context, onMotion = { isStill ->
+            WearMapNative.nativeTrackerMotion(tracker, isStill)
+            updateTracker()
+            onMotion?.invoke(isStill)
+        }) { updatePower() }
     private var isCompassRunning = false
     var hasLocationAccess = false
         private set
@@ -142,10 +148,13 @@ internal class MapModel(
     private val animationStep = Choreographer.FrameCallback { step() }
     private val settle = Runnable { publish() }
     private val returnToPosition = Runnable { if (isNavigating && !isFollowing) showMyPosition() }
-    private val stopMoving =
+
+    // Moving and lost for the position's mark, by the workout's own stop (wearable::PositionTracker).
+    private val tracker = WearMapNative.nativeTrackerCreate()
+    private var isPositionLost = false
+    private val trackerCheck =
         Runnable {
-            motion.stop()
-            updateMapHeading()
+            updateTracker()
             moveShown()
         }
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -309,7 +318,8 @@ internal class MapModel(
     }
 
     /** The guidance starts or ends: the precise positions, the map along the way and the position low while it goes. */
-    fun setNavigating(navigating: Boolean) {
+    fun setNavigating(navigating: Boolean, isBicycle: Boolean = false) {
+        WearMapNative.nativeTrackerBicycle(tracker, isBicycle)
         if (isNavigating == navigating) return
         isNavigating = navigating
         power = power.copy(isActive = navigating || isTracking)
@@ -349,6 +359,8 @@ internal class MapModel(
     fun setScreen(visible: Boolean, alwaysOn: Boolean) {
         if (power.isVisible == visible && power.isAlwaysOn == alwaysOn) return
         power = power.copy(isVisible = visible, isAlwaysOn = alwaysOn)
+        // A check missed while the watch slept is made now.
+        updateTracker()
         // Gliding only on a bright screen: dimmed, the latest at once.
         moveShown()
         updatePower()
@@ -657,12 +669,17 @@ internal class MapModel(
         if (isResting) return
         val isFirst = myLocation == null
         motion.update(location)
-        handler.removeCallbacks(stopMoving)
-        if (motion.isMoving) {
-            val seconds = WearMapNative.nativeStoppedAfterSeconds(plan.distanceFilterMeters)
-            handler.postDelayed(stopMoving, (seconds * MS_PER_S).toLong())
-        }
+        WearMapNative.nativeTrackerFix(
+            tracker,
+            location.latitude,
+            location.longitude,
+            location.elapsedRealtimeNanos / NS_PER_S,
+            if (location.hasAccuracy()) location.accuracy.toDouble() else Double.NaN,
+            if (location.hasSpeed()) location.speed.toDouble() else Double.NaN,
+            if (location.hasSpeedAccuracy()) location.speedAccuracyMetersPerSecond.toDouble() else Double.NaN,
+        )
         myLocation = location
+        updateTracker()
         updateMapHeading()
         onLocation?.invoke(location)
         val now = SystemClock.uptimeMillis()
@@ -718,7 +735,11 @@ internal class MapModel(
         updateLocation()
         updateCompass()
         publish()
-        if (plan != old) onPlanChanged?.invoke()
+        if (plan != old) {
+            WearMapNative.nativeTrackerPlan(tracker, plan.distanceFilterMeters, isGpsResting, trackerNow())
+            updateTracker()
+            onPlanChanged?.invoke()
+        }
     }
 
     // Not with the map looked at: raising the wrist after a rest, the user wants to see the first steps.
@@ -785,8 +806,26 @@ internal class MapModel(
             wayAngle = if (moving) (shownBearing - camera.heading).toFloat() else null,
             beamAngle = compass?.let { (it - camera.heading).toFloat() },
             beamHalfWidth = headingAccuracy.coerceIn(BEAM_MIN_HALF_WIDTH, BEAM_MAX_HALF_WIDTH).toFloat(),
+            isDimmed = isPositionLost,
         )
     }
+
+    // Moving and lost now, by the core; checked again when they change without a position. Times of the clock that
+    // counts in sleep, as the positions'.
+    private fun updateTracker() {
+        val state = WearMapNative.nativeTrackerState(tracker, trackerNow())
+        val wasMoving = motion.isMoving
+        motion.isMoving = state[0] != 0.0
+        isPositionLost = state[1] != 0.0
+        if (motion.isMoving != wasMoving) updateMapHeading()
+        handler.removeCallbacks(trackerCheck)
+        val next = state[2]
+        if (!next.isNaN()) {
+            handler.postDelayed(trackerCheck, ((next - trackerNow()).coerceAtLeast(0.0) * MS_PER_S).toLong() + 50)
+        }
+    }
+
+    private fun trackerNow(): Double = SystemClock.elapsedRealtimeNanos() / NS_PER_S
 
     private companion object {
         // MapModel.swift, Constants.
@@ -823,6 +862,7 @@ internal class MapModel(
         // Frames composed while dragging come at most every 1/15 s; the zoom settles after two of them.
         const val ZOOM_SETTLE_MS = 2 * 1000L / 15
         const val MS_PER_S = 1000.0
+        const val NS_PER_S = 1e9
         const val FULL_TURN = 360.0
 
         // How often the automatic appearance checks the sun.

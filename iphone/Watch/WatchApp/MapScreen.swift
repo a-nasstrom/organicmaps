@@ -646,6 +646,8 @@ private struct MyPositionMark: View {
           .frame(width: 2 * Self.radius, height: 2 * Self.radius)
       }
     }
+    // Lost, the last position known: dimmed.
+    .opacity(position.isDimmed ? 0.4 : 1)
     .allowsHitTesting(false)
     .accessibilityHidden(true)
   }

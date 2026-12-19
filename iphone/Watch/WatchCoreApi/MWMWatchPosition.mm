@@ -2,21 +2,84 @@
 
 #include "wearable/position_mark.hpp"
 
-@implementation MWMWatchPosition
+#include <algorithm>
+#include <optional>
 
-+ (BOOL)isMovingAtSpeed:(double)speed wasMoving:(BOOL)wasMoving
+namespace
 {
-  return wearable::IsMoving(speed, wasMoving);
+double Now()
+{
+  return NSProcessInfo.processInfo.systemUptime;
+}
+}  // namespace
+
+@implementation MWMWatchPosition
+{
+  wearable::PositionTracker _tracker;
+}
+
+- (instancetype)initWithBicycle:(BOOL)bicycle
+{
+  self = [super init];
+  if (self)
+    _tracker.SetBicycle(bicycle);
+  return self;
+}
+
+- (void)setBicycle:(BOOL)bicycle
+{
+  _tracker.SetBicycle(bicycle);
+}
+
+- (void)setDistanceFilter:(double)meters resting:(BOOL)resting
+{
+  _tracker.SetPlan(meters, resting, Now());
+}
+
+- (void)setMotionStill:(BOOL)isStill
+{
+  _tracker.SetMotion(isStill);
+}
+
+- (void)addLocation:(CLLocation *)location
+{
+  // Its time on the uptime's clock: the location's age before now, never after the last one.
+  double const seconds = Now() - std::max(-location.timestamp.timeIntervalSinceNow, 0.0);
+  std::optional<double> speed;
+  std::optional<double> speedAccuracy;
+  if (location.speed >= 0)
+    speed = location.speed;
+  if (location.speedAccuracy >= 0)
+    speedAccuracy = location.speedAccuracy;
+  _tracker.OnFix(location.coordinate.latitude, location.coordinate.longitude, seconds, location.horizontalAccuracy,
+                 speed, speedAccuracy);
+}
+
+- (void)tick
+{
+  _tracker.Tick(Now());
+}
+
+- (BOOL)isMoving
+{
+  return _tracker.IsMoving(Now());
+}
+
+- (BOOL)isLost
+{
+  return _tracker.IsLost(Now());
+}
+
+- (nullable NSDate *)nextChange
+{
+  double const now = Now();
+  auto const next = _tracker.GetNextChange(now);
+  return next ? [NSDate dateWithTimeIntervalSinceNow:*next - now] : nil;
 }
 
 + (BOOL)showsWayArrowWhenMoving:(BOOL)isMoving navigating:(BOOL)isNavigating
 {
   return wearable::ShowsWayArrow(isMoving, isNavigating);
-}
-
-+ (NSTimeInterval)stoppedAfterSecondsWithDistanceFilter:(double)meters
-{
-  return wearable::GetStoppedAfterSeconds(meters);
 }
 
 + (double)wayCourse:(double)course routeCourse:(double)routeCourse

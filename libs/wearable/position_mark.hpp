@@ -1,31 +1,57 @@
 #pragma once
 
+#include "wearable/position_quality.hpp"
+#include "wearable/workout_route.hpp"
+
+#include <optional>
+
 namespace wearable
 {
 // The user's position on the watch maps (docs/WEARABLES_PLAN.md, step 19), as Google Maps shows it. Off navigation,
 // standing or moving, the dot in its white rim and the beam where the watch looks, from the compass only.
-// Navigating while moving, the phone's arrow where the user goes in place of the dot, from the GPS course: the two
-// modes look apart at a glance (the user's choice, 2026-12-19).
+// Navigating while moving, the phone's arrow where the user goes in place of the dot, from the GPS course; stopped,
+// the dot again: the two modes look apart at a glance (the user's choice, 2026-12-19). The position lost, the dot
+// dimmed and no arrow.
 //
-// Speeds are in meters per second and angles in degrees clockwise from the north, negative when not known.
+// Angles are in degrees clockwise from the north, negative when not known.
 
-// Moving from the phone's speed for a course (MyPositionController's 0.7 m/s); stopped below a slower one, so that
-// the arrow does not blink at a stop or a slow step around it (our choice).
-double constexpr kMovingSpeed = 0.7;
-double constexpr kStoppedSpeed = 0.4;
+// Moving and lost for the mark by the same stop and the same lost GPS as a workout's auto-pause and "Waiting for GPS"
+// (PositionQuality, review 2 P1-10): one stop speed per way of travel, one silence by the distance filter, the motion
+// coprocessor. Fed the map's own positions, also without a workout (on the way to a route's start). Times in seconds
+// of one monotonic clock.
+class PositionTracker
+{
+public:
+  explicit PositionTracker(bool bicycle = false);
 
-// At least this long without a new position before the user counts as stopped (our choice: a GPS falling silent).
-double constexpr kMinStoppedAfterSeconds = 5;
+  // By bicycle the stop is faster than on foot: told anew.
+  void SetBicycle(bool bicycle);
+  void SetPlan(double distanceFilterMeters, bool isResting, double seconds);
+  void SetMotion(bool isStill);
+  // Accuracy in meters, negative when unknown; the GPS's speed and its accuracy when it has them.
+  void OnFix(double lat, double lon, double seconds, double accuracy, std::optional<double> speed,
+             std::optional<double> speedAccuracy);
+  // The time now without a position: a stop by the silence when due.
+  void Tick(double seconds);
 
-// Whether the user moves now, for the arrow of the way and the course of the map along it.
-bool IsMoving(double speed, bool wasMoving);
+  bool IsMoving(double seconds) const { return m_quality->IsMoving(seconds); }
+  bool IsLost(double seconds) const { return m_quality->IsLost(seconds); }
+  // When IsMoving or IsLost change next without a position, after the time; none when nothing changes.
+  std::optional<double> GetNextChange(double seconds) const { return m_quality->GetNextChange(seconds); }
+
+private:
+  void Reset();
+
+  bool m_bicycle;
+  double m_distanceFilterMeters = 0;
+  bool m_isResting = false;
+  std::optional<bool> m_isStill;
+  std::optional<WorkoutRouteFilter> m_route;
+  std::optional<PositionQuality> m_quality;
+};
 
 // Whether the arrow of the way shows in place of the dot: only navigating and moving.
 bool ShowsWayArrow(bool isMoving, bool isNavigating);
-
-// Without a new position for this long the user has stopped: with a distance filter the GPS tells nothing while
-// standing, and slower than kStoppedSpeed it takes longer to pass the filter.
-double GetStoppedAfterSeconds(double distanceFilterMeters);
 
 // Where the user goes: on the route along it, as the phone's arrow, so that the course's noise does not turn it; not
 // when going across or against it (within a quarter turn). Negative without a course.

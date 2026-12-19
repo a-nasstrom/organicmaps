@@ -22,6 +22,8 @@ internal data class PositionMark(
     /** Degrees clockwise on the screen and the half width in degrees, null for none. */
     val beamAngle: Float?,
     val beamHalfWidth: Float,
+    /** The position lost: dimmed, as the last one known. */
+    val isDimmed: Boolean = false,
 )
 
 /** Draws a [PositionMark] at screen pixels. Render thread only: paints and paths are reused. */
@@ -64,7 +66,11 @@ internal class PositionPainter(private val density: Float) {
         }
 
     fun draw(canvas: Canvas, mark: PositionMark, x: Float, y: Float, accuracyRadiusPx: Float) {
-        canvas.save()
+        if (mark.isDimmed) {
+            canvas.saveLayerAlpha(null, DIMMED_ALPHA)
+        } else {
+            canvas.save()
+        }
         canvas.translate(x, y)
         if (accuracyRadiusPx > radius) canvas.drawCircle(0f, 0f, accuracyRadiusPx, accuracy)
         val wayAngle = mark.wayAngle
@@ -97,5 +103,6 @@ internal class PositionPainter(private val density: Float) {
         const val BEAM_LENGTH_DP = 36f
         const val ARROW_SIZE = 1.5f
         const val ARROW_OUTLINE_DP = 2.5f
+        const val DIMMED_ALPHA = 102
     }
 }

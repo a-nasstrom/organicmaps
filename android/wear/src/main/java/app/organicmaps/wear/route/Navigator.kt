@@ -242,7 +242,7 @@ internal class Navigator(
         phase = Phase.NAVIGATING
         keepFollowed(data)
         onPointsChanged?.invoke()
-        model.setNavigating(true)
+        model.setNavigating(true, isBicycle = type == RouteType.BICYCLE)
         updateActive()
         guide.start()
     }
