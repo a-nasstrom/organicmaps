@@ -9,16 +9,16 @@ import android.graphics.RectF
 import android.graphics.Shader
 
 /**
- * The user's position as on the phone and the watchOS app (MapScreen.swift, MyPositionMark): an arrow where the
- * user goes or looks, a dot when neither is known, over the circle of the accuracy; a beam of the compass where the
- * watch looks.
+ * The user's position as on the watchOS app (MapScreen.swift, MyPositionMark), over the circle of the accuracy, as
+ * Google Maps shows it: always the dot, the beam where the watch looks by the compass, and while moving a small arrow
+ * at the dot's rim where the user goes (plan step 19).
  */
 internal data class PositionMark(
     val lat: Double,
     val lon: Double,
     val accuracyMeters: Double,
-    /** Degrees clockwise on the screen, null for a dot. */
-    val arrowAngle: Float?,
+    /** The small arrow at the dot's rim, degrees clockwise on the screen; null when standing. */
+    val wayAngle: Float?,
     /** Degrees clockwise on the screen and the half width in degrees, null for none. */
     val beamAngle: Float?,
     val beamHalfWidth: Float,
@@ -31,12 +31,11 @@ internal class PositionPainter(private val density: Float) {
     private val accuracy = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ACCURACY_COLOR }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = POSITION_COLOR }
     private val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-    private val outline =
+    private val wayPaint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            style = Paint.Style.STROKE
-            strokeWidth = ARROW_OUTLINE_DP * density
-            strokeJoin = Paint.Join.ROUND
+            // Seen on a light map without the beam too.
+            setShadowLayer(density, 0f, 0f, ARROW_SHADOW_COLOR)
         }
     private val beam =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -52,14 +51,14 @@ internal class PositionPainter(private val density: Float) {
                 )
         }
     private val beamRect = RectF(-beamLength, -beamLength, beamLength, beamLength)
-    private val arrow =
+    private val wayArrow =
         Path().apply {
-            // The phone's arrow, pointing up around its middle (PositionArrow).
-            val size = radius * ARROW_SIZE
-            moveTo(0f, -size)
-            lineTo(size * 0.75f, size * 0.8f)
-            lineTo(0f, size * 0.35f)
-            lineTo(-size * 0.75f, size * 0.8f)
+            // A small triangle pointing up, just off the dot's white rim (WayArrow).
+            val from = radius + (DOT_RIM_DP + ARROW_GAP_DP) * density
+            val length = ARROW_LENGTH_DP * density
+            moveTo(0f, -from - length)
+            lineTo(length * ARROW_HALF_BASE, -from)
+            lineTo(-length * ARROW_HALF_BASE, -from)
             close()
         }
 
@@ -74,28 +73,26 @@ internal class PositionPainter(private val density: Float) {
             canvas.drawArc(beamRect, -90f - mark.beamHalfWidth, 2 * mark.beamHalfWidth, true, beam)
             canvas.restore()
         }
-        val angle = mark.arrowAngle
-        if (angle != null) {
+        canvas.drawCircle(0f, 0f, radius + DOT_RIM_DP * density, white)
+        canvas.drawCircle(0f, 0f, radius, fill)
+        mark.wayAngle?.let { angle ->
             canvas.rotate(angle)
-            // The white outline over the fill, as PositionArrow's stroke over its background.
-            canvas.drawPath(arrow, fill)
-            canvas.drawPath(arrow, outline)
-        } else {
-            canvas.drawCircle(0f, 0f, radius + DOT_RIM_DP * density, white)
-            canvas.drawCircle(0f, 0f, radius, fill)
+            canvas.drawPath(wayArrow, wayPaint)
         }
         canvas.restore()
     }
 
     private companion object {
-        // MyPositionMark: the color, the dot's radius, the beam some six times the dot, the arrow 1.5 times it.
+        // MyPositionMark: the color, the dot's radius and rim, the beam some six times the dot, the arrow of the way.
         const val POSITION_COLOR = 0xFF1E96F0.toInt()
         const val ACCURACY_COLOR = 0x261E96F0
         const val BEAM_COLOR = 0xD91E96F0.toInt()
         const val RADIUS_DP = 6f
         const val DOT_RIM_DP = 2f
         const val BEAM_LENGTH_DP = 36f
-        const val ARROW_SIZE = 1.5f
-        const val ARROW_OUTLINE_DP = 2.5f
+        const val ARROW_GAP_DP = 1f
+        const val ARROW_LENGTH_DP = 5.5f
+        const val ARROW_HALF_BASE = 0.7f
+        const val ARROW_SHADOW_COLOR = 0x73000000
     }
 }

@@ -1,6 +1,7 @@
 #include "app/organicmaps/wear/core/WearMap.hpp"
 #include "app/organicmaps/wear/core/WearPlatform.hpp"
 
+#include "wearable/position_mark.hpp"
 #include "wearable/power_policy.hpp"
 #include "wearable/wearable_framework.hpp"
 
@@ -442,5 +443,18 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nati
   jdoubleArray array = env->NewDoubleArray(std::size(values));
   env->SetDoubleArrayRegion(array, 0, std::size(values), values);
   return array;
+}
+
+// The user's position on the map (wearable/position_mark.hpp): always the dot, the small arrow of the way while moving.
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsMoving(JNIEnv *, jclass, jdouble speed,
+                                                                                       jboolean wasMoving)
+{
+  return wearable::IsMoving(speed, wasMoving);
+}
+
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeWayCourse(JNIEnv *, jclass, jdouble course,
+                                                                                       jdouble routeCourse)
+{
+  return wearable::GetWayCourse(course, routeCourse);
 }
 }  // extern "C"
