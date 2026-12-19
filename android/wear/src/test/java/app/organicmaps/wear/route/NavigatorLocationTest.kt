@@ -62,4 +62,17 @@ class NavigatorLocationTest {
         assertEquals(1, asked)
         assertEquals(1, begun())
     }
+
+    // Review 2: Continue of a recovered workout without the location access asks for it, and goes on once given.
+    @Test
+    fun recoveredWorkoutWaitsForTheLocationAccess() {
+        fun resumed() = mockingDetails(workout).invocations.count { it.method.name == "resume" }
+        navigator.resumeRecovered()
+        assertEquals(1, asked)
+        assertEquals(0, resumed())
+        shadowOf(ApplicationProvider.getApplicationContext<Application>())
+            .grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        checkNotNull(retry).invoke()
+        assertEquals(1, resumed())
+    }
 }

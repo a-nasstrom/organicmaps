@@ -302,6 +302,8 @@ internal class Navigator(
 
     /** The recovered workout goes on, with its route from where the user is. */
     fun resumeRecovered() {
+        // Without the location access the positions would never come: asked first, then going on.
+        if (!canLocate(::resumeRecovered)) return
         recovered = null
         workout.resume()
         updateActive()

@@ -28,6 +28,9 @@ class MapActivity : ComponentActivity() {
     private lateinit var session: AppSession
     private var hasAnsweredSensors = false
 
+    // The app's settings were opened for the location access.
+    private var isInLocationSettings = false
+
     private val locationAccess =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             // Asked by the system: as on watchOS, a refusal is not asked about again by the app's note.
@@ -155,6 +158,7 @@ class MapActivity : ComponentActivity() {
     // Refused for good, the system does not ask any more: the access is given in the app's settings, as the sensors'.
     private fun askLocation() {
         if (isLocationRefused()) {
+            isInLocationSettings = true
             startActivity(
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
             )
@@ -171,6 +175,9 @@ class MapActivity : ComponentActivity() {
     private fun updateLocationAccess() {
         val granted = hasLocationAccess()
         session.state.isLocationRefused = isLocationRefused()
+        // Back from the settings without the access: what asked for it does not start by itself hours later.
+        if (isInLocationSettings && !granted) session.state.locationAnswered(false)
+        isInLocationSettings = false
         if (granted == session.model.hasLocationAccess) return
         session.model.setLocationAccess(granted)
         session.state.locationAnswered(granted)
