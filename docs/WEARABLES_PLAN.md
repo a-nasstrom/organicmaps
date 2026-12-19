@@ -233,12 +233,12 @@ apps show it, the look and the way told apart.
 | The beam | where the watch or phone looks | the compass, always |
 | The small arrow at the dot's rim | where the user goes | the GPS course, only while moving |
 
-- **Done on the watches (2026-12-19).** Always the dot with a light blue glow, in every mode; the beam from the
-  compass; navigating, the small arrow at the rim while moving (0.7 m/s on, 0.4 m/s off), along the route on it; off a
-  route no arrow, so that the modes look apart (the user's choice); `libs/wearable/position_mark.hpp` decides it for
-  both. The cause of the user's report: without a compass heading (the simulators, the setting off, the power
-  saved, the heat) the moving position became the phone's large arrow in place of the dot. Left: a walk on a real
-  watch with its compass, the check that the arrow reads at a glance, the phones.
+- **Done on the watches (2026-12-19).** The user's choice after trying the small arrow at the rim and a blue glow:
+  off navigation the dot in its white rim and the compass's beam, standing or moving; navigating (started) and
+  moving (0.7 m/s on, 0.4 m/s off), the phone's arrow in place of the dot, along the route on it, as Google Maps
+  tells the two modes apart; `libs/wearable/position_mark.hpp` decides it for both. The cause of the user's report:
+  without a compass heading (the simulators, the setting off, the power saved, the heat) the moving position became
+  the arrow off navigation too. Left: a walk on a real watch with its compass, the phones.
 - **Before.** Both watches: the dot and the beam, the arrow of the way only without the compass. The phones: one 3D
   arrow for both, along the GPS course from 0.7 m/s and along the compass when standing
   (`MyPositionController::OnLocationUpdate`, `OnCompassUpdate`), a dot without a direction.
@@ -290,4 +290,4 @@ apps show it, the look and the way told apart.
 | 12 | done: round trips in a general direction (any, or one of eight) with distinct variants (not along the same or a neighbouring way), each with its real length, climbing and shape; the difficulty a stepper with a rising scale from "Auto"; checked on 40, 46 and 49 mm |
 | 13–17 | planned |
 | 18 | later: workout analysis, after the whole plan |
-| 19 | watches done (2026-12-19): always the dot, the beam from the compass, the small arrow at the rim while moving, decided in `libs/wearable/position_mark.hpp`; left: a walk on a real watch, the phones |
+| 19 | watches done (2026-12-19): off navigation the dot and the compass's beam, navigating and moving the arrow in its place, decided in `libs/wearable/position_mark.hpp`; left: a walk on a real watch, the phones |
