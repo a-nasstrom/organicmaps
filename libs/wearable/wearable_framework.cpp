@@ -115,7 +115,8 @@ bool WearableFramework::RegisterMap(std::string const & path)
   base::GetNameWithoutExt(name);
   if (name != WORLD_FILE_NAME && name != WORLD_COASTS_FILE_NAME)
   {
-    m2::RectD const bounds = m_dataSource->GetMwmHandleById(id).GetValue()->GetHeader().GetBounds();
+    // The header's bounds, read in the guarded registration: opening the map's value here could throw past it.
+    m2::RectD const bounds = id.GetInfo()->m_bordersRect;
     m_countries[name] = bounds;
     m_countryBounds.Add(bounds);
   }
