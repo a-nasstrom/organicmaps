@@ -166,6 +166,25 @@ UNIT_TEST(ActivityJournal_RecordSizes)
 }
 
 // Cut at every byte of the last two records: the whole ones come back, never a throw.
+// Review 2 P2: each record is in the file at once, before any sync: a killed process loses none.
+UNIT_TEST(ActivityJournal_WrittenAtOnce)
+{
+  auto const path = TempPath("at_once");
+  auto writer = Writer::Create(path, MakeHeader());
+  auto const records = AllTypes();
+  std::vector<Record> written;
+  for (auto const & record : records)
+  {
+    written.push_back(writer->Append(record));
+    auto const contents = Read(path);
+    TEST(contents, ());
+    TEST_EQUAL(contents->m_records, written, ());
+  }
+  TEST(!writer->HasFailed(), ());
+  writer.reset();
+  std::filesystem::remove(path);
+}
+
 UNIT_TEST(ActivityJournal_TornTail)
 {
   auto const path = TempPath("torn");
@@ -311,11 +330,14 @@ UNIT_TEST(ActivityJournal_FlushDue)
   TEST(!writer->IsFlushDue({2 * kFlushIntervalMs - 1, MakeFix(53.9, 27.5)}), ());
   TEST(writer->IsFlushDue({2 * kFlushIntervalMs, MakeFix(53.9, 27.5)}), ());
 
-  // Buffered records are not on the disk before the flush.
+  // Records are in the file at once; the flush only syncs them, and is due again after the interval.
   auto const before = Bytes(path).size();
   writer->Append({kFlushIntervalMs + 1000, HeartRate{120}});
-  TEST_EQUAL(Bytes(path).size(), before, ());
-  writer->Flush();
+  TEST_EQUAL(Bytes(path).size(), before + 8, ());
+  TEST(!writer->IsIntervalDue(2 * kFlushIntervalMs - 1), ());
+  TEST(writer->IsIntervalDue(2 * kFlushIntervalMs), ());
+  writer->Flush(true /* waits */);
+  TEST(!writer->IsIntervalDue(3 * kFlushIntervalMs), ());
   TEST_EQUAL(Bytes(path).size(), before + 8, ());
   std::filesystem::remove(path);
 }

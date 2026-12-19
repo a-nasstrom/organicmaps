@@ -141,14 +141,14 @@ internal class Workout(
         if (isRunning && !waitsForRoute) sensors.start(type, endsOther = isFree)
     }
 
-    /** The workout is over, saved or not: its journal goes. */
-    fun end() {
+    /** The workout is over, saved or not: its journal goes, or once the summary is saved when it [keepsJournal]. */
+    fun end(keepsJournal: Boolean = false) {
         isRunning = false
         waitsForRoute = false
         isPaused = false
         isPositionLost = false
         isBackAtStart = false
-        closeSession()
+        closeSession(keepsJournal)
         events.end()
         sensors.stop()
     }
@@ -365,13 +365,19 @@ internal class Workout(
         update()
     }
 
-    private fun closeSession() {
+    private fun closeSession(keepsJournal: Boolean = false) {
         main.removeCallbacks(tick)
         if (session != 0L) SessionNative.nativeDestroy(session)
         session = 0L
         sampleCount = -1
         way.clear()
         // Saved or dropped: the workout is no longer one to recover (owner's choice 4: journals are not kept).
+        if (!keepsJournal && journal.exists() && !journal.delete()) Log.w(TAG, "The journal of a workout stays")
+    }
+
+    /** The ended workout's summary is on the disk: its journal goes, unless a workout began since. */
+    fun deleteJournal() {
+        if (session != 0L || isRunning) return
         if (journal.exists() && !journal.delete()) Log.w(TAG, "The journal of a workout stays")
     }
 

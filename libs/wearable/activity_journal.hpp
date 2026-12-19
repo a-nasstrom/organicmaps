@@ -157,21 +157,27 @@ public:
 
   ~Writer();
 
-  // Buffers the record in memory and returns it as a reader will decode it.
+  // Writes the record at once (the page cache outlives a killed process) and returns it as a reader will decode it.
+  // A write that fails or is partial is cut back to the record's start and journaling stops: the file stays whole.
   Record Append(Record const & record);
-  // A user's action or an anchor, or kFlushIntervalMs of record time since the last flush: the buffer is due on
-  // the disk after this record. The caller writes an Anchor before a periodic flush.
+  // A user's action or an anchor, or kFlushIntervalMs of record time since the last sync: the file is due on the
+  // disk after this record. The caller writes an Anchor before a periodic sync.
   bool IsFlushDue(Record const & record) const;
-  // Records wait in the buffer for kFlushIntervalMs at the time.
+  // Records wait for a sync for kFlushIntervalMs at the time.
   bool IsIntervalDue(uint32_t timeMs) const;
-  // One write of the buffer, then a sync to the disk.
-  void Flush();
+  // Syncs what was written to the disk (only a power loss needs it): on a thread of its own, not to hold up the
+  // caller's, unless waiting for it.
+  void Flush(bool waits = false);
+  bool HasFailed() const { return m_hasFailed; }
 
 private:
-  explicit Writer(int fd);
+  Writer(int fd, uint64_t size);
 
   int m_fd;
-  std::vector<uint8_t> m_buffer;
+  // The file's size: a failed write is cut back to it.
+  uint64_t m_size;
+  bool m_hasFailed = false;
+  bool m_isSynced = true;
   uint32_t m_lastAppendMs = 0;
   uint32_t m_lastFlushMs = 0;
 };

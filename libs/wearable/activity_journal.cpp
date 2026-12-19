@@ -11,6 +11,7 @@
 #include <iterator>
 #include <limits>
 #include <sstream>
+#include <thread>
 
 #include <fcntl.h>
 #include <unistd.h>
@@ -442,11 +443,11 @@ Record Quantize(Record const & record)
   return *decoded;
 }
 
-Writer::Writer(int fd) : m_fd(fd) {}
+Writer::Writer(int fd, uint64_t size) : m_fd(fd), m_size(size) {}
 
 Writer::~Writer()
 {
-  Flush();
+  Flush(true /* waits */);
   ::close(m_fd);
 }
 
@@ -465,7 +466,7 @@ std::unique_ptr<Writer> Writer::Create(std::string const & path, Header const & 
     ::close(fd);
     return nullptr;
   }
-  return std::unique_ptr<Writer>(new Writer(fd));
+  return std::unique_ptr<Writer>(new Writer(fd, bytes.size()));
 }
 
 std::unique_ptr<Writer> Writer::Reopen(std::string const & path, uint64_t validBytes)
@@ -482,17 +483,30 @@ std::unique_ptr<Writer> Writer::Reopen(std::string const & path, uint64_t validB
     ::close(fd);
     return nullptr;
   }
-  return std::unique_ptr<Writer>(new Writer(fd));
+  return std::unique_ptr<Writer>(new Writer(fd, validBytes));
 }
 
 Record Writer::Append(Record const & record)
 {
-  size_t const start = m_buffer.size();
-  EncodeRecord(record, m_buffer);
-  auto decoded = DecodeRecord(static_cast<Type>(m_buffer[start + 1]), record.m_timeMs,
-                              m_buffer.data() + start + kRecordPrefixSize, m_buffer.size() - start - kRecordPrefixSize);
+  std::vector<uint8_t> bytes;
+  EncodeRecord(record, bytes);
+  auto decoded = DecodeRecord(static_cast<Type>(bytes[1]), record.m_timeMs, bytes.data() + kRecordPrefixSize,
+                              bytes.size() - kRecordPrefixSize);
   CHECK(decoded, (DebugPrint(record)));
   m_lastAppendMs = std::max(m_lastAppendMs, record.m_timeMs);
+  if (m_hasFailed)
+    return *decoded;
+  if (!WriteAll(m_fd, bytes.data(), bytes.size()))
+  {
+    // A half record would make the next ones garbage to a reader: the file ends before it, and is not written on.
+    LOG(LWARNING, ("Cannot write the journal", errno));
+    if (::ftruncate(m_fd, static_cast<off_t>(m_size)) != 0)
+      LOG(LWARNING, ("Cannot cut the journal back", errno));
+    m_hasFailed = true;
+    return *decoded;
+  }
+  m_size += bytes.size();
+  m_isSynced = false;
   return *decoded;
 }
 
@@ -505,17 +519,32 @@ bool Writer::IsFlushDue(Record const & record) const
 
 bool Writer::IsIntervalDue(uint32_t timeMs) const
 {
-  return !m_buffer.empty() && timeMs >= m_lastFlushMs + kFlushIntervalMs;
+  return !m_isSynced && timeMs >= m_lastFlushMs + kFlushIntervalMs;
 }
 
-void Writer::Flush()
+void Writer::Flush(bool waits)
 {
-  if (m_buffer.empty())
-    return;
-  if (!WriteAll(m_fd, m_buffer.data(), m_buffer.size()) || !Sync(m_fd))
-    LOG(LWARNING, ("Cannot write the journal", errno));
   m_lastFlushMs = m_lastAppendMs;
-  m_buffer.clear();
+  // Waiting, also for a sync on its thread still under way.
+  if (m_hasFailed || (m_isSynced && !waits))
+    return;
+  m_isSynced = true;
+  if (waits)
+  {
+    if (!Sync(m_fd))
+      LOG(LWARNING, ("Cannot sync the journal", errno));
+    return;
+  }
+  // A descriptor of its own: the writer may close its one meanwhile.
+  int const fd = ::dup(m_fd);
+  if (fd < 0)
+    return;
+  std::thread([fd]
+  {
+    if (!Sync(fd))
+      LOG(LWARNING, ("Cannot sync the journal", errno));
+    ::close(fd);
+  }).detach();
 }
 
 std::string DebugPrint(Header const & header)

@@ -226,8 +226,9 @@ void WorkoutSession::End(double mono, int64_t wallNowMs)
   m_wallMs = wallNowMs;
   Input(timeMs, Anchor{wallNowMs, false});
   Input(timeMs, UserAction::End);
+  // The summary is saved from it next: on the disk before.
   if (m_writer)
-    m_writer->Flush();
+    m_writer->Flush(true /* waits */);
 }
 
 void WorkoutSession::Tick(double monoNow, int64_t wallNowMs)

@@ -275,11 +275,12 @@ internal class Navigator(
     private fun endWorkout(isReached: Boolean, routeMeters: Double?, routeAscent: Double?) {
         val summary = workout.summary(isReached, destination?.name.orEmpty(), routeMeters, routeAscent)
         if (summary != null) {
-            workout.history.save(summary)
+            // Its journal goes once the summary is on the disk: a kill before saves it again at the next launch.
+            workout.history.save(summary, workout::deleteJournal)
             arrival = summary
             workout.forHealth(summary)?.let { onWorkoutDone?.invoke(it) }
         }
-        workout.end()
+        workout.end(keepsJournal = summary != null)
         cancel()
         followedFile.delete()
     }

@@ -35,13 +35,15 @@ internal class WorkoutHistory(private val dir: File) {
         }
     }
 
-    fun save(summary: WorkoutSummary) {
+    /** On the disk on its thread; [onSaved] on the main thread once it is there. */
+    fun save(summary: WorkoutSummary, onSaved: () -> Unit = {}) {
         items = listOf(summary) + items.orEmpty().take(MAX_COUNT - 1)
         thread.execute {
             try {
                 dir.mkdirs()
                 File(dir, "${summary.id}$EXTENSION").writeText(write(thinned(summary)))
                 files().drop(MAX_COUNT).forEach(File::delete)
+                main.post(onSaved)
             } catch (e: IOException) {
                 Log.e(TAG, "The workout is not kept", e)
             }
