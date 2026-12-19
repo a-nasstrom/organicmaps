@@ -15,6 +15,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.wear.ambient.AmbientLifecycleObserver
 import app.organicmaps.wear.protocol.WearNavigationData
+import app.organicmaps.wear.route.NavigationService
 import app.organicmaps.wear.ui.Ambient
 import app.organicmaps.wear.ui.WearApp
 
@@ -186,9 +187,7 @@ class MapActivity : ComponentActivity() {
         notificationAccess.launch(access)
     }
 
-    private fun hasLocationAccess() = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
-        PackageManager.PERMISSION_GRANTED ||
-        checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    private fun hasLocationAccess() = NavigationService.hasLocationAccess(this)
 
     private fun prefs() = getSharedPreferences(PREFS, MODE_PRIVATE)
 
