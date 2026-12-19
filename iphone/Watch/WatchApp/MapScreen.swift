@@ -7,6 +7,7 @@ func L(_ key: String) -> String {
 struct RootScreen: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var workout: WorkoutSession
+  @EnvironmentObject private var navigator: Navigator
   @EnvironmentObject private var model: MapModel
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
@@ -68,6 +69,10 @@ struct RootScreen: View {
     })) {
       AccessNote(image: "heart.fill", color: .red, title: L("watch_health_access_title"),
                  text: L("watch_health_access_text"), answer: workout.answerHealth)
+    }
+    // A workout the killed app left: only an answer ends the question, the workout paused until then.
+    .sheet(isPresented: Binding(get: { navigator.recovered != nil }, set: { _ in })) {
+      RecoveryNote(navigator: navigator)
     }
     .sheet(isPresented: Binding(get: { model.isAskingLocation }, set: {
       if !$0 {
@@ -793,5 +798,37 @@ struct CompassNeedle: View {
       path.closeSubpath()
       return path
     }
+  }
+}
+
+/// A workout the killed app left: going on with it, saving it as it was or deleting it (owner's choice 5: always
+/// asked).
+private struct RecoveryNote: View {
+  @ObservedObject var navigator: Navigator
+
+  var body: some View {
+    ScrollView {
+      VStack(spacing: 8) {
+        Image(systemName: "figure.walk.motion")
+          .font(.title2)
+          .foregroundStyle(.green)
+        Text(L("watch_workout_interrupted"))
+          .font(.footnote)
+          .multilineTextAlignment(.center)
+        Button { navigator.continueRecovered() } label: { answer(L("continue_button")) }
+          .tint(.green)
+        Button { navigator.saveRecovered() } label: { answer(L("save")) }
+        Button(role: .destructive) { navigator.deleteRecovered() } label: { answer(L("delete")) }
+      }
+    }
+    .toolbar(.hidden, for: .navigationBar)
+    .interactiveDismissDisabled()
+  }
+
+  private func answer(_ title: String) -> some View {
+    Text(title)
+      .lineLimit(1)
+      .minimumScaleFactor(0.7)
+      .frame(maxWidth: .infinity)
   }
 }

@@ -85,6 +85,17 @@ final class WorkoutSession: NSObject, ObservableObject {
   ]
 
   var isRunning: Bool { session != nil }
+  /// Each heart rate measured, beats per minute: the app's workout journals it.
+  var onHeartRate: ((Double) -> Void)?
+  /// The way of a recovered workout so far, for the route of Health's session taken back.
+  var recoveredRoute: (() -> [CLLocation])?
+  /// Health's session a killed app left is asked for once.
+  private var hasRecovered = false
+  /// Asked for, the answer not come yet.
+  private var isRecovering = false
+  /// What the user chose for the recovered workout before Health's session came back: done to it then.
+  private enum RecoveredOutcome { case save, discard }
+  private var recoveredOutcome: RecoveredOutcome?
   /// The system ended the workout (another app's began, or it failed): what was measured is saved to Health,
   /// the navigation goes on, its metrics along the GPS as without Health.
   @Published private(set) var isEndedBySystem = false
@@ -203,7 +214,7 @@ final class WorkoutSession: NSObject, ObservableObject {
     }
   }
 
-  /// A position of the way (one kept by WatchWorkoutRoute), for the route saved with the workout.
+  /// A position of the way (one kept by the core's WorkoutRouteFilter), for the route saved with the workout.
   func addRoute(_ location: CLLocation) {
     routeBuilder?.insertRouteData([location]) { [logger] _, error in
       if let error {
@@ -222,7 +233,13 @@ final class WorkoutSession: NSObject, ObservableObject {
   }
 
   func stop() {
-    guard let session else { return }
+    guard let session else {
+      // A recovered workout saved before Health's session came back: saved when it comes.
+      if isRecovering {
+        recoveredOutcome = .save
+      }
+      return
+    }
     finish(session, at: Date())
   }
 
@@ -254,6 +271,102 @@ final class WorkoutSession: NSObject, ObservableObject {
         }
       }
     }
+  }
+
+  // MARK: Recovery after a kill
+
+  /// Health's session the killed app left (HKHealthStore.recoverActiveWorkoutSession), taken back paused, with its
+  /// builder collecting again: the app's workout is recovered from its journal meanwhile. After a reboot there is
+  /// none. From the launch and from WKApplicationDelegate.handleActiveWorkoutRecovery, once.
+  func recoverHealth() {
+    guard !hasRecovered, HKHealthStore.isHealthDataAvailable() else { return }
+    hasRecovered = true
+    isRecovering = true
+    store.recoverActiveWorkoutSession { session, error in
+      Task { @MainActor in
+        self.isRecovering = false
+        defer { self.recoveredOutcome = nil }
+        if let error {
+          self.logger.warning("No workout to recover: \(error.localizedDescription)")
+        }
+        guard let session else { return }
+        self.adopt(session)
+      }
+    }
+  }
+
+  private func adopt(_ session: HKWorkoutSession) {
+    // A new one began before the answer came: the old one only ends.
+    guard self.session == nil else {
+      session.end()
+      return
+    }
+    logger.info("Workout session recovered")
+    session.delegate = self
+    self.session = session
+    savesToHealth = session.workoutConfiguration.activityType != .other
+    waitsToCollect = false
+    metrics = WorkoutMetrics(start: session.startDate)
+    if savesToHealth, store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized {
+      let builder = session.associatedWorkoutBuilder()
+      let dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: session.workoutConfiguration)
+      dataSource.enableCollection(for: HKQuantityType(.stepCount), predicate: nil)
+      builder.dataSource = dataSource
+      builder.delegate = self
+      self.builder = builder
+      isMeasuring = true
+      // The route of the killed process is gone with it: anew from the journal's positions.
+      if store.authorizationStatus(for: HKSeriesType.workoutRoute()) == .sharingAuthorized {
+        let routeBuilder = HKWorkoutRouteBuilder(healthStore: store, device: nil)
+        self.routeBuilder = routeBuilder
+        if let way = recoveredRoute?(), !way.isEmpty {
+          routeBuilder.insertRouteData(way) { [logger] _, error in
+            if let error {
+              logger.warning("Recovered route not added: \(error.localizedDescription)")
+            }
+          }
+        }
+      }
+    }
+    switch recoveredOutcome {
+    case .save:
+      finish(session, at: Date())
+    case .discard:
+      discard()
+    case nil:
+      // Until the user answers, as the app's workout.
+      if session.state == .running {
+        session.pause()
+      }
+    }
+  }
+
+  /// The recovered workout goes on: Health's session taken back, or a new one after a reboot.
+  func continueRecovered(kind: WatchWorkoutKind?) {
+    if let session {
+      session.resume()
+    } else {
+      start(for: kind)
+    }
+  }
+
+  /// The recovered workout is deleted: Health's session ends without saving.
+  func discard() {
+    guard let session else {
+      if isRecovering {
+        recoveredOutcome = .discard
+      }
+      return
+    }
+    let builder = builder
+    self.session = nil
+    self.builder = nil
+    routeBuilder = nil
+    isMeasuring = false
+    if session.state != .ended {
+      session.end()
+    }
+    builder?.discardWorkout()
   }
 
   /// What Health allows to read of the user's body.
@@ -324,6 +437,9 @@ final class WorkoutSession: NSObject, ObservableObject {
       case HKQuantityType(.heartRate):
         let bpm = HKUnit.count().unitDivided(by: .minute())
         metrics.heartRate = statistics.mostRecentQuantity()?.doubleValue(for: bpm)
+        if let heartRate = metrics.heartRate {
+          onHeartRate?(heartRate)
+        }
         metrics.averageHeartRate = statistics.averageQuantity()?.doubleValue(for: bpm)
         metrics.maxHeartRate = statistics.maximumQuantity()?.doubleValue(for: bpm)
       case HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling):

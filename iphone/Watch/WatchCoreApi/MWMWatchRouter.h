@@ -328,18 +328,6 @@ NS_SWIFT_NAME(WatchEnergy)
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
-/// The positions of a workout that make its way (wearable::WorkoutRouteFilter): accurate, in order and not
-/// jumps faster than the way of travel; for the route saved with the workout and the distance done.
-NS_SWIFT_NAME(WatchWorkoutRoute)
-@interface MWMWatchWorkoutRoute : NSObject
-- (instancetype)initWithType:(MWMWatchRouteType)type NS_DESIGNATED_INITIALIZER;
-- (instancetype)init NS_UNAVAILABLE;
-/// Whether the position is kept for the way.
-- (BOOL)addLocation:(CLLocation *)location NS_SWIFT_NAME(add(_:));
-/// Along the kept positions.
-@property(nonatomic, readonly) double distanceMeters;
-@end
-
 /// A kilometer or a mile of a workout, or the rest of it.
 /// The surfaces and kinds of ways of a route in meters (wearable::RouteComposition), in the order of its
 /// enums: paved good and bad, unpaved good and bad; roads, streets, footways, cycleways, tracks, paths, other.
@@ -413,23 +401,6 @@ typedef NS_ENUM(NSInteger, MWMWatchMetric) {
   MWMWatchMetricTimeToSunset,
 } NS_SWIFT_NAME(WatchMetric);
 
-/// What a workout notices on its own (wearable::workout_events).
-typedef NS_ENUM(NSInteger, MWMWatchPauseEvent) {
-  MWMWatchPauseEventNone,
-  MWMWatchPauseEventPaused,
-  MWMWatchPauseEventResumed,
-} NS_SWIFT_NAME(WatchPauseEvent);
-
-/// Stopped and moving again (wearable::workout_events::AutoPause).
-NS_SWIFT_NAME(WatchAutoPause)
-@interface MWMWatchAutoPause : NSObject
-- (instancetype)initForBicycle:(BOOL)bicycle NS_SWIFT_NAME(init(bicycle:));
-- (MWMWatchPauseEvent)updateWithLocation:(CLLocation *)location NS_SWIFT_NAME(update(with:));
-/// The time now without a new position: the GPS gives none while the user stands.
-- (MWMWatchPauseEvent)tickAt:(NSDate *)date NS_SWIFT_NAME(tick(at:));
-- (instancetype)init NS_UNAVAILABLE;
-@end
-
 /// A lap: its number, length and moving time.
 NS_SWIFT_NAME(WatchLap)
 NS_SWIFT_SENDABLE
@@ -437,25 +408,6 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) NSInteger number;
 @property(nonatomic, readonly) double meters;
 @property(nonatomic, readonly) double seconds;
-- (instancetype)init NS_UNAVAILABLE;
-@end
-
-/// Laps of a distance and by hand (wearable::workout_events::Laps).
-NS_SWIFT_NAME(WatchLaps)
-@interface MWMWatchLaps : NSObject
-- (instancetype)initWithUnitMeters:(double)unitMeters NS_SWIFT_NAME(init(unitMeters:));
-/// The distance and moving time so far: a lap when a unit is passed.
-- (nullable MWMWatchLap *)updateMeters:(double)meters seconds:(double)seconds NS_SWIFT_NAME(update(meters:seconds:));
-- (MWMWatchLap *)markMeters:(double)meters seconds:(double)seconds NS_SWIFT_NAME(mark(meters:seconds:));
-- (instancetype)init NS_UNAVAILABLE;
-@end
-
-/// Back at the start of a free workout (wearable::workout_events::BackAtStart).
-NS_SWIFT_NAME(WatchBackAtStart)
-@interface MWMWatchBackAtStart : NSObject
-@property(class, nonatomic, readonly) double shortWorkoutMeters;
-- (instancetype)initWithStart:(CLLocationCoordinate2D)start NS_SWIFT_NAME(init(start:));
-- (BOOL)updateAt:(CLLocationCoordinate2D)coordinate seconds:(double)seconds NS_SWIFT_NAME(update(at:seconds:));
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
@@ -517,16 +469,8 @@ NS_SWIFT_SENDABLE
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
-/// The climbing and descending of a workout's heights.
-NS_SWIFT_NAME(WatchClimbs)
-@interface MWMWatchClimbs : NSObject
-@property(nonatomic, readonly) double ascent;
-@property(nonatomic, readonly) double descent;
-- (instancetype)init NS_UNAVAILABLE;
-@end
-
 /// The metric pages of a workout (wearable::workout_metrics): the presets by kind, the choices of a field,
-/// large type, the pages kept as text, and the live values the core computes. Pages are arrays of metrics
+/// large type, the pages kept as text and the heart rate's zones. Pages are arrays of metrics
 /// (MWMWatchMetric as numbers).
 NS_SWIFT_NAME(WatchMetrics)
 @interface MWMWatchMetrics : NSObject
@@ -540,15 +484,116 @@ NS_SWIFT_NAME(WatchMetrics)
                                                         kind:(MWMWatchWorkoutKind)kind
                                                   navigating:(BOOL)navigating
     NS_SWIFT_NAME(pages(from:kind:navigating:));
-/// Meters per second over the last half minute of the samples; nil before.
-+ (nullable NSNumber *)currentSpeedWithTimes:(NSArray<NSNumber *> *)times
-                                   distances:(NSArray<NSNumber *> *)distances
-    NS_SWIFT_NAME(currentSpeed(times:distances:));
 /// The heart rate's zone, 1 to 5; 0 below the first or without a maximum.
 + (NSInteger)zoneOfHeartRate:(double)heartRate
                 maxHeartRate:(double)maxHeartRate NS_SWIFT_NAME(zone(heartRate:maxHeartRate:));
-/// From the heights (NaN where unknown), changes under 5 m being noise; nil without two heights.
-+ (nullable MWMWatchClimbs *)climbsWithAltitudes:(NSArray<NSNumber *> *)altitudes NS_SWIFT_NAME(climbs(altitudes:));
+/// Shorter than this a workout is offered to be deleted (wearable::workout_events::kShortWorkoutMeters).
+@property(class, nonatomic, readonly) double shortWorkoutMeters;
+@end
+
+/// The state of a workout (wearable::WorkoutSession::State).
+typedef NS_ENUM(NSInteger, MWMWatchWorkoutState) {
+  MWMWatchWorkoutStateRunning,
+  MWMWatchWorkoutStateAutoPaused,
+  MWMWatchWorkoutStateManuallyPaused,
+  MWMWatchWorkoutStateEnded,
+} NS_SWIFT_NAME(WatchWorkoutState);
+
+/// What a workout told: a stop, moving off, a lap, the start again (wearable::WorkoutSession::Event).
+typedef NS_ENUM(NSInteger, MWMWatchWorkoutEventType) {
+  MWMWatchWorkoutEventTypePaused,
+  MWMWatchWorkoutEventTypeResumed,
+  MWMWatchWorkoutEventTypeLap,
+  MWMWatchWorkoutEventTypeBackAtStart,
+} NS_SWIFT_NAME(WatchWorkoutEventType);
+
+NS_SWIFT_NAME(WatchWorkoutEvent)
+@interface MWMWatchWorkoutEvent : NSObject
+@property(nonatomic, readonly) MWMWatchWorkoutEventType type;
+/// By the user: a pause or a lap by hand.
+@property(nonatomic, readonly) BOOL byUser;
+/// The lap that ended; nil for the other events.
+@property(nonatomic, readonly, nullable) MWMWatchLap * lap;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+/// A workout at a moment: its state, times and values, unknown ones nil.
+NS_SWIFT_NAME(WatchWorkoutSnapshot)
+@interface MWMWatchWorkoutSnapshot : NSObject
+@property(nonatomic, readonly) MWMWatchWorkoutState state;
+@property(nonatomic, readonly) double movingSeconds;
+@property(nonatomic, readonly) double totalSeconds;
+@property(nonatomic, readonly) double meters;
+/// Meters per second now, smoothed; nil when not known (no recent position).
+@property(nonatomic, readonly, nullable) NSNumber * currentSpeed;
+@property(nonatomic, readonly, nullable) NSNumber * altitude;
+@property(nonatomic, readonly, nullable) NSNumber * ascent;
+@property(nonatomic, readonly, nullable) NSNumber * descent;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+/// A sample of a workout for its charts: the moving time, the way, the height and the heart rate.
+NS_SWIFT_NAME(WatchWorkoutSample)
+@interface MWMWatchWorkoutSample : NSObject
+@property(nonatomic, readonly) double time;
+@property(nonatomic, readonly) double distance;
+@property(nonatomic, readonly, nullable) NSNumber * altitude;
+@property(nonatomic, readonly, nullable) NSNumber * heartRate;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+/// A workout's state from its inputs (wearable::WorkoutSession): the moving time with auto-pauses, the way,
+/// the laps, back at the start, the samples and the live values. Every input is journaled to a file first: a
+/// file left by a killed app is the workout to recover, replayed to the state it had. Its times are those of
+/// the monotonic clock, which a time sync from the phone does not move. Main thread.
+NS_SWIFT_NAME(WatchWorkout)
+@interface MWMWatchWorkout : NSObject
+/// A new workout writing its journal to `journalPath`; `routeId` tells the app what it followed.
+- (instancetype)initWithKind:(MWMWatchWorkoutKind)kind
+                        type:(MWMWatchRouteType)type
+                   autoPause:(BOOL)autoPause
+                      isFree:(BOOL)isFree
+                   lapMeters:(double)lapMeters
+        distanceFilterMeters:(double)distanceFilterMeters
+                     routeId:(NSString *)routeId
+                 journalPath:(NSString *)journalPath NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+/// The workout a killed app left, paused since its last record unless it had ended; nil without a usable journal.
++ (nullable instancetype)recoverFromJournal:(NSString *)journalPath NS_SWIFT_NAME(recover(journalPath:));
+
+@property(nonatomic, readonly) NSString * routeId;
+@property(nonatomic, readonly) MWMWatchWorkoutState state;
+/// The position with the map's height there for a GPS that does not know its own well (NaN when unknown).
+- (void)addLocation:(CLLocation *)location demAltitude:(double)demAltitude NS_SWIFT_NAME(add(_:demAltitude:));
+- (void)addHeartRate:(double)bpm NS_SWIFT_NAME(add(heartRate:));
+/// The power plan's distance filter now.
+- (void)setDistanceFilter:(double)meters NS_SWIFT_NAME(setDistanceFilter(_:));
+/// By the user.
+- (void)setPaused:(BOOL)paused NS_SWIFT_NAME(setPaused(_:));
+- (MWMWatchLap *)markLap;
+- (void)end;
+/// The GPS silent: a stop is told by the time. Each second with the screen on, or at `nextCheck`.
+- (void)tick;
+/// When the next stop is checked; nil when none is due.
+@property(nonatomic, readonly, nullable) NSDate * nextCheck;
+- (MWMWatchWorkoutSnapshot *)snapshotAt:(NSDate *)date NS_SWIFT_NAME(snapshot(at:));
+- (NSArray<MWMWatchWorkoutEvent *> *)takeEvents;
+
+@property(nonatomic, readonly) NSInteger sampleCount;
+@property(nonatomic, readonly) NSArray<MWMWatchWorkoutSample *> * samples;
+@property(nonatomic, readonly) NSInteger trackCount;
+/// The positions kept for the way from `index` on, with their heights and times, for Health's route.
+- (NSArray<CLLocation *> *)trackFrom:(NSInteger)index NS_SWIFT_NAME(track(from:));
+
+/// The summary's figures: the start and end, the moving seconds, the meters, the climbs, the heart rate.
+@property(nonatomic, readonly) NSDate * startDate;
+@property(nonatomic, readonly) NSDate * endDate;
+@property(nonatomic, readonly) double pausedSeconds;
+@property(nonatomic, readonly, nullable) NSNumber * ascent;
+@property(nonatomic, readonly, nullable) NSNumber * descent;
+@property(nonatomic, readonly, nullable) NSNumber * averageHeartRate;
+@property(nonatomic, readonly, nullable) NSNumber * maxHeartRate;
+@property(nonatomic, readonly) NSArray<MWMWatchLap *> * handLaps;
 @end
 
 NS_ASSUME_NONNULL_END

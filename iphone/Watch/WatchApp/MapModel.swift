@@ -359,6 +359,8 @@ final class MapModel: NSObject, ObservableObject {
                                                isStationary: false, isLowPower: false, thermal: .nominal,
                                                gpsMode: .auto)
   fileprivate var powerPlan = WatchPowerPlan()
+  /// The GPS's distance filter of the power plan now, 0 for none.
+  var distanceFilterMeters: Double { powerPlan.distanceFilterMeters }
   fileprivate var isLocationRunning = false
   fileprivate var isHeadingRunning = false
   fileprivate var isMotionRunning = false
