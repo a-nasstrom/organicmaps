@@ -956,6 +956,9 @@ final class Navigator: ObservableObject {
   /// Not kept: nor its journal, its route or Health's session.
   func deleteRecovered() {
     recovered = nil
+    // Not the next free walk's name, kind or auto-pause.
+    recoveredName = ""
+    isFollowingTrack = false
     workout.discard()
     activity = nil
     stopCore()
@@ -1231,6 +1234,8 @@ final class Navigator: ObservableObject {
 
   private func dropRoute() {
     try? FileManager.default.removeItem(at: Self.followedURL)
+    // A walk after a trail is no hike (F9).
+    isFollowingTrack = false
     voice.reset()
     daylightWarning = nil
     daylightNotice = nil
