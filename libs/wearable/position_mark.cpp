@@ -1,5 +1,6 @@
 #include "wearable/position_mark.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace wearable
@@ -7,6 +8,16 @@ namespace wearable
 bool IsMoving(double speed, bool wasMoving)
 {
   return speed >= (wasMoving ? kStoppedSpeed : kMovingSpeed);
+}
+
+bool ShowsWayArrow(bool isMoving, bool isNavigating)
+{
+  return isMoving && isNavigating;
+}
+
+double GetStoppedAfterSeconds(double distanceFilterMeters)
+{
+  return std::max(kMinStoppedAfterSeconds, distanceFilterMeters / kStoppedSpeed);
 }
 
 double GetWayCourse(double course, double routeCourse)

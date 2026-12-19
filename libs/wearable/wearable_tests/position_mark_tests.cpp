@@ -28,6 +28,28 @@ UNIT_TEST(PositionMark_MovingWithHysteresis)
   TEST(IsMoving(30, true), ());
 }
 
+UNIT_TEST(PositionMark_WayArrowOnlyNavigating)
+{
+  // Off a route the dot with its glow and beam, moving too; navigating the small arrow while moving.
+  TEST(!ShowsWayArrow(false, false), ());
+  TEST(!ShowsWayArrow(true, false), ());
+  TEST(!ShowsWayArrow(false, true), ());
+  TEST(ShowsWayArrow(true, true), ());
+}
+
+UNIT_TEST(PositionMark_StoppedWithoutPositions)
+{
+  // Each position: only a GPS falling silent tells a stop.
+  TEST_EQUAL(GetStoppedAfterSeconds(0), kMinStoppedAfterSeconds, ());
+  // A position each 5, 10 or 20 m: longer than a walk, even a slow one, takes to pass the filter.
+  for (double const filter : {5.0, 10.0, 20.0})
+  {
+    TEST_GREATER(GetStoppedAfterSeconds(filter), filter / kMovingSpeed, (filter));
+    TEST_GREATER_OR_EQUAL(GetStoppedAfterSeconds(filter), filter / kStoppedSpeed, (filter));
+  }
+  TEST_LESS(GetStoppedAfterSeconds(5), 15, ("Not long after a stop while guiding"));
+}
+
 UNIT_TEST(PositionMark_WayCourse)
 {
   // Off the route, or without a course.
