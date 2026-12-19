@@ -452,6 +452,19 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIs
   return wearable::IsMoving(speed, wasMoving);
 }
 
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeShowsWayArrow(JNIEnv *, jclass,
+                                                                                            jboolean isMoving,
+                                                                                            jboolean isNavigating)
+{
+  return wearable::ShowsWayArrow(isMoving, isNavigating);
+}
+
+JNIEXPORT jdouble JNICALL
+Java_app_organicmaps_wear_core_WearMapNative_nativeStoppedAfterSeconds(JNIEnv *, jclass, jdouble distanceFilterMeters)
+{
+  return wearable::GetStoppedAfterSeconds(distanceFilterMeters);
+}
+
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeWayCourse(JNIEnv *, jclass, jdouble course,
                                                                                        jdouble routeCourse)
 {

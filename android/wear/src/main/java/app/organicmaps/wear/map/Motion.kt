@@ -37,6 +37,11 @@ internal class Motion {
         isMoving = WearMapNative.nativeIsMoving(speed(location), isMoving)
     }
 
+    /** No position came for long: standing, the GPS tells nothing within its distance filter. */
+    fun stop() {
+        isMoving = false
+    }
+
     private fun updateDerived(location: Location) {
         if (location.hasBearing() && location.hasSpeed()) {
             derivedCourse = null

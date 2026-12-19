@@ -127,6 +127,12 @@ internal class MapModel(
     private val animationStep = Choreographer.FrameCallback { step() }
     private val settle = Runnable { publish() }
     private val returnToPosition = Runnable { if (isNavigating && !isFollowing) showMyPosition() }
+    private val stopMoving =
+        Runnable {
+            motion.stop()
+            updateMapHeading()
+            moveShown()
+        }
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
     private data class Returning(val from: MapCamera, val start: Long, val millis: Long)
@@ -636,6 +642,11 @@ internal class MapModel(
         if (isResting) return
         val isFirst = myLocation == null
         motion.update(location)
+        handler.removeCallbacks(stopMoving)
+        if (motion.isMoving) {
+            val seconds = WearMapNative.nativeStoppedAfterSeconds(plan.distanceFilterMeters)
+            handler.postDelayed(stopMoving, (seconds * MS_PER_S).toLong())
+        }
         myLocation = location
         updateMapHeading()
         onLocation?.invoke(location)
@@ -742,13 +753,14 @@ internal class MapModel(
         onCameraMoved?.invoke()
     }
 
-    // As Google Maps shows it, in every mode: the dot, the beam where the watch looks by the compass, and while moving
-    // the small arrow at the rim where the user goes, without the compass too (plan step 19).
+    // As Google Maps shows it, in every mode: the dot, the beam where the watch looks by the compass, and navigating
+    // while moving the small arrow at the rim where the user goes, without the compass too (plan step 19).
     private fun positionMark(camera: MapCamera): PositionMark? {
         val location = myLocation ?: return null
         val shown = shownLat?.let { it to shownLon } ?: shownCoordinate() ?: return null
         val compass = heading.takeIf { isCompassRunning }
-        val moving = motion.course(location) != null && shownBearing >= 0
+        val moving =
+            WearMapNative.nativeShowsWayArrow(motion.course(location) != null, isNavigating) && shownBearing >= 0
         return PositionMark(
             lat = shown.first,
             lon = shown.second,

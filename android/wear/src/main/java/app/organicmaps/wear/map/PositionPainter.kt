@@ -10,14 +10,14 @@ import android.graphics.Shader
 
 /**
  * The user's position as on the watchOS app (MapScreen.swift, MyPositionMark), over the circle of the accuracy, as
- * Google Maps shows it: always the dot, the beam where the watch looks by the compass, and while moving a small arrow
- * at the dot's rim where the user goes (plan step 19).
+ * Google Maps shows it: always the dot with a light blue glow, the beam where the watch looks by the compass, and
+ * navigating while moving a small arrow at the dot's rim where the user goes (plan step 19).
  */
 internal data class PositionMark(
     val lat: Double,
     val lon: Double,
     val accuracyMeters: Double,
-    /** The small arrow at the dot's rim, degrees clockwise on the screen; null when standing. */
+    /** Navigating, the small arrow at the dot's rim, degrees clockwise on the screen; null when standing or not. */
     val wayAngle: Float?,
     /** Degrees clockwise on the screen and the half width in degrees, null for none. */
     val beamAngle: Float?,
@@ -30,12 +30,17 @@ internal class PositionPainter(private val density: Float) {
     private val beamLength = BEAM_LENGTH_DP * density
     private val accuracy = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ACCURACY_COLOR }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = POSITION_COLOR }
-    private val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    private val rim =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            // A light blue glow around the rim, as on the user's example.
+            setShadowLayer(RIM_GLOW_DP * density, 0f, 0f, RIM_GLOW_COLOR)
+        }
     private val wayPaint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            // Seen on a light map without the beam too.
-            setShadowLayer(density, 0f, 0f, ARROW_SHADOW_COLOR)
+            // A blue blur under it, as on the user's example: seen on a light map without the beam too.
+            setShadowLayer(ARROW_BLUR_DP * density, 0f, 0f, POSITION_COLOR)
         }
     private val beam =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -73,7 +78,7 @@ internal class PositionPainter(private val density: Float) {
             canvas.drawArc(beamRect, -90f - mark.beamHalfWidth, 2 * mark.beamHalfWidth, true, beam)
             canvas.restore()
         }
-        canvas.drawCircle(0f, 0f, radius + DOT_RIM_DP * density, white)
+        canvas.drawCircle(0f, 0f, radius + DOT_RIM_DP * density, rim)
         canvas.drawCircle(0f, 0f, radius, fill)
         mark.wayAngle?.let { angle ->
             canvas.rotate(angle)
@@ -93,6 +98,8 @@ internal class PositionPainter(private val density: Float) {
         const val ARROW_GAP_DP = 1f
         const val ARROW_LENGTH_DP = 5.5f
         const val ARROW_HALF_BASE = 0.7f
-        const val ARROW_SHADOW_COLOR = 0x73000000
+        const val ARROW_BLUR_DP = 1.5f
+        const val RIM_GLOW_DP = 2f
+        const val RIM_GLOW_COLOR = 0x991E96F0.toInt()
     }
 }
