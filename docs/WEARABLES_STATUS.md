@@ -48,7 +48,7 @@ is. The details are in the documents it links:
 | 16 | left | Guidance alongside another workout app | [Plan](WEARABLES_PLAN.md#step-16-alongside-another-workout-app) |
 | 17 | left | Safety without a server | [Plan](WEARABLES_PLAN.md#step-17-safety-without-a-server) |
 | 18 | later | Workout analysis, from the screenshots below | [Plan](WEARABLES_PLAN.md#step-18-workout-analysis) |
-| 19 | left | The position: a beam where the user looks, a small arrow where the user goes; both watches, then both phones | [Plan](WEARABLES_PLAN.md#step-19-where-the-user-looks-and-where-the-user-goes) |
+| 19 | watches done | Off navigation the dot with a beam where the user looks; navigating and moving the arrow where the user goes; left: a real watch's walk, both phones | [Plan](WEARABLES_PLAN.md#step-19-where-the-user-looks-and-where-the-user-goes) |
 
 ### What the steps left open
 

@@ -15,6 +15,8 @@ set(SRC
   place_info.hpp
   place_search.cpp
   place_search.hpp
+  position_mark.cpp
+  position_mark.hpp
   personal_pace.cpp
   personal_pace.hpp
   position_quality.cpp

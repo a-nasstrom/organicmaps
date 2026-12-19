@@ -9,16 +9,16 @@ import android.graphics.RectF
 import android.graphics.Shader
 
 /**
- * The user's position as on the phone and the watchOS app (MapScreen.swift, MyPositionMark): an arrow where the
- * user goes or looks, a dot when neither is known, over the circle of the accuracy; a beam of the compass where the
- * watch looks.
+ * The user's position as on the watchOS app (MapScreen.swift, MyPositionMark), over the circle of the accuracy, as
+ * Google Maps shows it: off navigation the dot in its white rim and the beam where the watch looks by the compass;
+ * navigating while moving the phone's arrow where the user goes, in place of the dot (plan step 19).
  */
 internal data class PositionMark(
     val lat: Double,
     val lon: Double,
     val accuracyMeters: Double,
-    /** Degrees clockwise on the screen, null for a dot. */
-    val arrowAngle: Float?,
+    /** Navigating while moving, the arrow in place of the dot, degrees clockwise on the screen; null for the dot. */
+    val wayAngle: Float?,
     /** Degrees clockwise on the screen and the half width in degrees, null for none. */
     val beamAngle: Float?,
     val beamHalfWidth: Float,
@@ -67,20 +67,20 @@ internal class PositionPainter(private val density: Float) {
         canvas.save()
         canvas.translate(x, y)
         if (accuracyRadiusPx > radius) canvas.drawCircle(0f, 0f, accuracyRadiusPx, accuracy)
-        mark.beamAngle?.let { angle ->
-            // A sector pointing up, turned to the angle.
-            canvas.save()
-            canvas.rotate(angle)
-            canvas.drawArc(beamRect, -90f - mark.beamHalfWidth, 2 * mark.beamHalfWidth, true, beam)
-            canvas.restore()
-        }
-        val angle = mark.arrowAngle
-        if (angle != null) {
-            canvas.rotate(angle)
+        val wayAngle = mark.wayAngle
+        if (wayAngle != null) {
+            canvas.rotate(wayAngle)
             // The white outline over the fill, as PositionArrow's stroke over its background.
             canvas.drawPath(arrow, fill)
             canvas.drawPath(arrow, outline)
         } else {
+            mark.beamAngle?.let { angle ->
+                // A sector pointing up, turned to the angle.
+                canvas.save()
+                canvas.rotate(angle)
+                canvas.drawArc(beamRect, -90f - mark.beamHalfWidth, 2 * mark.beamHalfWidth, true, beam)
+                canvas.restore()
+            }
             canvas.drawCircle(0f, 0f, radius + DOT_RIM_DP * density, white)
             canvas.drawCircle(0f, 0f, radius, fill)
         }
