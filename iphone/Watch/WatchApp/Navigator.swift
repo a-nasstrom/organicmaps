@@ -186,7 +186,6 @@ final class Navigator: ObservableObject {
   private let logger = Logger(subsystem: "app.organicmaps.watch", category: "route")
 
   init() {
-    workout.onSystemEnd = { [weak self] in self?.stop() }
     Task {
       let history = await Task.detached(priority: .utility) { WorkoutSummary.loadAll() }.value
       self.history = history + (self.history ?? []).filter { new in !history.contains { $0.id == new.id } }

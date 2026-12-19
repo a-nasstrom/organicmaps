@@ -85,9 +85,9 @@ final class WorkoutSession: NSObject, ObservableObject {
   ]
 
   var isRunning: Bool { session != nil }
-  /// The system ended the workout (another app's began, or it failed): what was measured is saved, and the
-  /// navigation ends with its summary, as a workout of the Workout app does.
-  var onSystemEnd: (() -> Void)?
+  /// The system ended the workout (another app's began, or it failed): what was measured is saved to Health,
+  /// the navigation goes on, its metrics along the GPS as without Health.
+  @Published private(set) var isEndedBySystem = false
   /// The session runs, the workout is not measured yet: on the approach to a route's start.
   private var waitsToCollect = false
 
@@ -95,6 +95,7 @@ final class WorkoutSession: NSObject, ObservableObject {
   /// the workout is measured from `beginCollecting()`.
   /// Driving is no exercise: no session, nothing saved to Health.
   func start(for kind: WatchWorkoutKind, collecting: Bool = true) {
+    isEndedBySystem = false
     guard session == nil, let activityType = Self.activityType(of: kind), HKHealthStore.isHealthDataAvailable()
     else { return }
     let configuration = HKWorkoutConfiguration()
@@ -298,7 +299,9 @@ final class WorkoutSession: NSObject, ObservableObject {
       logger.warning("Workout ended by the system")
     }
     finish(session, at: date)
-    onSystemEnd?()
+    // No longer measured: Health's values would stand still while the navigation goes on.
+    metrics = WorkoutMetrics(start: metrics.start)
+    isEndedBySystem = true
   }
 
   private func update(from builder: HKLiveWorkoutBuilder, types: Set<HKSampleType>) {
