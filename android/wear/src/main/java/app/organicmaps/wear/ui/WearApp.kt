@@ -362,8 +362,13 @@ private fun NavGraphBuilder.workoutScreens(state: AppState, navController: NavHo
     composable(Screen.SUMMARY, arguments = listOf(navArgument(Screen.ID) { type = NavType.LongType })) { entry ->
         val history = state.navigator.workout.history
         val summary = history.find(entry.arguments?.getLong(Screen.ID) ?: 0) ?: return@composable
-        // Seen: it is not told again.
-        DisposableEffect(summary.id) { onDispose { state.navigator.arrival = null } }
+        // Seen: it is not told again; a short one kept goes to the health data now.
+        DisposableEffect(summary.id) {
+            onDispose {
+                state.navigator.arrival = null
+                state.navigator.summaryLeft(summary.id, isDeleted = false)
+            }
+        }
         WorkoutSummaryScreen(
             state,
             summary,
@@ -373,6 +378,7 @@ private fun NavGraphBuilder.workoutScreens(state: AppState, navController: NavHo
                     navController.popBackStack(Screen.MAP, inclusive = false)
                 },
                 onDelete = {
+                    state.navigator.summaryLeft(summary.id, isDeleted = true)
                     if (state.trails.way?.id == summary.id) state.trails.show(null)
                     navController.popBackStack()
                     history.delete(summary)
