@@ -367,6 +367,8 @@
     <string name="watch_lap">फेरी</string>
     <!-- Apple Watch app: the section of the workout summary listing the laps marked by hand. -->
     <string name="watch_laps">फेऱ्या</string>
+    <!-- Apple Watch app: at a launch after the app was closed during a workout, asked over three buttons: Continue, Save and Delete. -->
+    <string name="watch_workout_interrupted">अ‍ॅप बंद झाल्यावर व्यायाम थांबला. तो सुरू ठेवायचा, आहे तसा जतन करायचा की हटवायचा?</string>
     <!-- Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. -->
     <string name="watch_short_workout">छोटा व्यायाम: ठेवा किंवा हटवा.</string>
     <!-- Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. -->

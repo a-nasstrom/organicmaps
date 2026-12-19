@@ -367,6 +367,8 @@
     <string name="watch_lap">Varv</string>
     <!-- Apple Watch app: the section of the workout summary listing the laps marked by hand. -->
     <string name="watch_laps">Varv</string>
+    <!-- Apple Watch app: at a launch after the app was closed during a workout, asked over three buttons: Continue, Save and Delete. -->
+    <string name="watch_workout_interrupted">Träningspasset stoppades när appen stängdes. Vill du fortsätta, spara det som det var eller radera det?</string>
     <!-- Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. -->
     <string name="watch_short_workout">Ett kort träningspass: behåll eller radera det.</string>
     <!-- Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. -->

@@ -510,7 +510,7 @@
 "watch_laps" = "Runden";
 
 /* Apple Watch app: at a launch after the app was closed during a workout, asked over three buttons: Continue, Save and Delete. */
-"watch_workout_interrupted" = "The workout stopped when the app was closed. Continue it, save it as it was or delete it?";
+"watch_workout_interrupted" = "Das Training wurde beim Schließen der App angehalten. Fortsetzen, so speichern oder löschen?";
 
 /* Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. */
 "watch_short_workout" = "Kurzes Training: behalten oder löschen.";
