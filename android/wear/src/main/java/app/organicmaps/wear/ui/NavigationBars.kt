@@ -46,6 +46,11 @@ import kotlin.math.roundToInt
  */
 @Composable
 internal fun GuidancePanel(state: AppState, modifier: Modifier = Modifier) {
+    // The turn and its distance are the last position's: not told as current (V-17).
+    if (state.navigator.workout.isPositionLost && state.navigator.guide.step() != null) {
+        StatusPanel(stringResource(R.string.watch_waiting_for_gps), Sign(icon = null), ORANGE, modifier)
+        return
+    }
     when (val step = state.navigator.guide.step()) {
         null -> Unit
 
@@ -90,6 +95,7 @@ private fun panelColor(tone: GuidanceStep.Tone): Color = when (tone) {
 @Composable
 internal fun TurnSign(state: AppState, modifier: Modifier = Modifier) {
     val guide = state.navigator.guide
+    if (state.navigator.workout.isPositionLost) return
     val turn = (guide.step() as? GuidanceStep.NextTurn)?.state ?: return
     TurnSign(turn, guide.isTurnClose, modifier)
 }
@@ -219,8 +225,8 @@ internal fun RemainingBar(navigator: Navigator, onOpen: () -> Unit, modifier: Mo
                 modifier = Modifier.weight(1f, fill = false).marquee(),
             )
         }
-        if (navigator.workout.isPaused) PausedSign()
-        LensDistance(now.metersLeft, ascent)
+        StopSign(navigator.workout)
+        LensDistance(now.metersLeft, ascent, isCurrent = !navigator.workout.isPositionLost)
     }
 }
 

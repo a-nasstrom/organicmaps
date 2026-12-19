@@ -69,15 +69,23 @@ internal fun BottomLens(
 
 /** A distance and, smaller, the climbing on it. */
 @Composable
-internal fun LensDistance(meters: Double, ascent: Double?) {
+internal fun LensDistance(meters: Double, ascent: Double?, isCurrent: Boolean = true) {
+    // Without a position for a while the distance is the last one known: dimmed.
+    val color = if (isCurrent) Color.Unspecified else STALE
     Text(
         PlaceTexts.distance(meters),
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
+        color = color,
         maxLines = 1,
     )
     if (ascent != null && ascent > 0) {
-        Text("↗ " + PlaceTexts.altitudeValue(ascent), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+        Text(
+            "↗ " + PlaceTexts.altitudeValue(ascent),
+            style = MaterialTheme.typography.bodySmall,
+            color = color,
+            maxLines = 1,
+        )
     }
 }
 
@@ -98,3 +106,4 @@ private const val TEXT_WIDTH_SHARE = 0.56f
 private const val ALPHA = 0.8f
 private val TEXT_TOP = 7.dp
 private val MUTED = Color.White.copy(alpha = 0.75f)
+private val STALE = Color.White.copy(alpha = 0.45f)
