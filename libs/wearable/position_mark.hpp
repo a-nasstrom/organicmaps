@@ -2,10 +2,10 @@
 
 namespace wearable
 {
-// The user's position on the watch maps (docs/WEARABLES_PLAN.md, step 19), as Google Maps shows it: always the dot
-// with a light blue glow, never a large arrow in its place, in every mode. The beam at the dot is where the watch
-// looks, from the compass only. Navigating, a small arrow at the dot's rim is where the user goes, from the GPS course
-// only, while moving: the two modes look apart at a glance (the user's choice, 2026-12-19).
+// The user's position on the watch maps (docs/WEARABLES_PLAN.md, step 19), as Google Maps shows it. Off navigation,
+// standing or moving, the dot in its white rim and the beam where the watch looks, from the compass only.
+// Navigating while moving, the phone's arrow where the user goes in place of the dot, from the GPS course: the two
+// modes look apart at a glance (the user's choice, 2026-12-19).
 //
 // Speeds are in meters per second and angles in degrees clockwise from the north, negative when not known.
 
@@ -20,7 +20,7 @@ double constexpr kMinStoppedAfterSeconds = 5;
 // Whether the user moves now, for the arrow of the way and the course of the map along it.
 bool IsMoving(double speed, bool wasMoving);
 
-// Whether the small arrow of the way shows at the dot: only navigating and moving.
+// Whether the arrow of the way shows in place of the dot: only navigating and moving.
 bool ShowsWayArrow(bool isMoving, bool isNavigating);
 
 // Without a new position for this long the user has stopped: with a distance filter the GPS tells nothing while
