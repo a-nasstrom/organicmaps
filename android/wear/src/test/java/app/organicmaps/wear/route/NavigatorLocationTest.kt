@@ -20,6 +20,7 @@ import org.robolectric.annotation.Config
 class NavigatorLocationTest {
     private val workout = mock(Workout::class.java)
     private var asked = 0
+    private var retry: (() -> Unit)? = null
     private val navigator =
         Navigator(
             ApplicationProvider.getApplicationContext<Context>(),
@@ -28,7 +29,12 @@ class NavigatorLocationTest {
             mock(TurnTaps::class.java),
             mock(VoiceGuide::class.java),
             workout,
-        ).apply { onLocationNeeded = { ++asked } }
+        ).apply {
+            onLocationNeeded = {
+                ++asked
+                retry = it
+            }
+        }
 
     private fun begun() = mockingDetails(workout).invocations.count { it.method.name == "begin" }
 
@@ -41,6 +47,18 @@ class NavigatorLocationTest {
         shadowOf(ApplicationProvider.getApplicationContext<Application>())
             .grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
         navigator.startWorkout(RouteType.PEDESTRIAN)
+        assertEquals(1, asked)
+        assertEquals(1, begun())
+    }
+
+    // F12: given the access, what asked for it goes on without a second press.
+    @Test
+    fun workoutStartsOnceTheAccessIsGiven() {
+        navigator.startWorkout(RouteType.BICYCLE)
+        assertEquals(0, begun())
+        shadowOf(ApplicationProvider.getApplicationContext<Application>())
+            .grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        checkNotNull(retry).invoke()
         assertEquals(1, asked)
         assertEquals(1, begun())
     }

@@ -111,7 +111,7 @@ internal class AppSession private constructor(private val app: Context, platform
                 },
                 onLocationAnswer = { allow -> if (allow) askLocation?.invoke() },
             )
-        navigator.onLocationNeeded = { state.isAskingLocation = true }
+        navigator.onLocationNeeded = state::needLocation
         state.onHealthConnect = ::changeHealthConnect
         navigator.onWorkoutDone = { if (state.settings.healthConnect) health.send(it) }
         health.start()

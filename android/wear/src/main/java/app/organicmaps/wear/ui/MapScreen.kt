@@ -262,13 +262,13 @@ private fun BoxScope.MapButtons(state: AppState, width: Dp, height: Dp, onMenu: 
     )
     val positionLabel = if (state.settings.compass) R.string.watch_compass else R.string.p2p_your_location
     val main =
-        if (state.hasBottomAction) null else rememberMainAction(positionLabel, state.model::tapPositionButton)
+        if (state.hasBottomAction) null else rememberMainAction(positionLabel, state::tapPosition)
     MapButton(
         description = stringResource(positionLabel),
         isDarkMap = state.isDarkMap,
         modifier =
             Modifier.centeredAt(width / 2 + diagonal, height / 2 - diagonal).then(main?.modifier ?: Modifier),
-        onClick = state.model::tapPositionButton,
+        onClick = state::tapPosition,
     ) {
         val face = @Composable { PositionButtonFace(state.north, state.settings.compass, state.isFollowing) }
         if (main == null) face() else main.Hint(face)

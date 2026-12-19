@@ -158,8 +158,8 @@ internal class Navigator(
     /** A workout began or ended, a navigation's or its own: it goes on in the background while it runs. */
     var onActiveChanged: ((Boolean) -> Unit)? = null
 
-    /** A navigation or a workout waits for the location access: the app's note asks for it. */
-    var onLocationNeeded: (() -> Unit)? = null
+    /** A navigation or a workout waits for the location access: the app's note asks for it, then it is tried again. */
+    var onLocationNeeded: ((retry: () -> Unit) -> Unit)? = null
     var isActive = false
         private set(value) {
             if (field == value) return
@@ -218,7 +218,7 @@ internal class Navigator(
     /** The guidance begins, from the user: to a start chosen on the map by the approach. */
     fun start() {
         val data = route
-        if (!canStart || data == null || !canLocate()) return
+        if (!canStart || data == null || !canLocate(::start)) return
         startPoint = null
         isAppending = false
         missingMaps = null
@@ -246,7 +246,7 @@ internal class Navigator(
 
     /** A walk, a ride or a drive without a route; its start is kept to go back there. */
     fun startWorkout(type: RouteType) {
-        if (workout.isRunning || !canLocate()) return
+        if (workout.isRunning || !canLocate { startWorkout(type) }) return
         cancel()
         keepType(type)
         workout.begin(type, isFree = true, isOnTrack = false, waitsForRoute = false, at = model.lastLocation, name = "")
@@ -334,9 +334,9 @@ internal class Navigator(
 
     // Without the user's positions neither guidance nor a workout's way can go on, and without the location access
     // the foreground service would make the system throw from API 34.
-    private fun canLocate(): Boolean {
+    private fun canLocate(retry: () -> Unit): Boolean {
         if (NavigationService.hasLocationAccess(app)) return true
-        onLocationNeeded?.invoke()
+        onLocationNeeded?.invoke(retry)
         return false
     }
 

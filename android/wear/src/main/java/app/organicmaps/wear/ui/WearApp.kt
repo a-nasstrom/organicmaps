@@ -61,9 +61,11 @@ private fun ScaledToWatch(content: @Composable () -> Unit) {
 private fun Screens(state: AppState) {
     AppScaffold {
         if (state.isAskingLocation) {
+            // Refused for good, Continue opens the app's settings.
+            val isRefused = state.isLocationRefused
             AccessNoteScreen(
-                title = stringResource(R.string.watch_location_access_title),
-                text = stringResource(R.string.watch_location_access_text),
+                title = stringResource(if (isRefused) R.string.location_services_disabled_header else LOCATION_TITLE),
+                text = stringResource(if (isRefused) R.string.location_services_disabled_message else LOCATION_TEXT),
                 onAnswer = state::answerLocation,
             )
             return@AppScaffold
@@ -529,3 +531,6 @@ private object Screen {
     /** The download screen of a group of the catalog, of the root for null. */
     fun download(id: String?) = "download/" + Uri.encode(id ?: ROOT)
 }
+
+private val LOCATION_TITLE = R.string.watch_location_access_title
+private val LOCATION_TEXT = R.string.watch_location_access_text

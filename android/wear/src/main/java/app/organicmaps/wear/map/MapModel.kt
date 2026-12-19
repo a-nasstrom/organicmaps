@@ -118,7 +118,8 @@ internal class MapModel(
     var onPlanChanged: (() -> Unit)? = null
     private val rest = RestDetector(context) { updatePower() }
     private var isCompassRunning = false
-    private var hasLocationAccess = false
+    var hasLocationAccess = false
+        private set
 
     private val choreographer = Choreographer.getInstance()
     private val sensors = context.getSystemService(SensorManager::class.java)
