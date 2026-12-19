@@ -111,8 +111,10 @@ internal fun WorkoutBar(state: AppState, onOpen: () -> Unit, modifier: Modifier 
             },
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
-            color = Metric.Tone.TIME.color,
+            color = if (workout.isPositionLost) NO_POSITION_COLOR else Metric.Tone.TIME.color,
             maxLines = 1,
+            // The wait for the GPS runs along, the distance kept in sight.
+            modifier = Modifier.weight(1f, fill = false).marquee(),
         )
         LensDistance(workout.values.meters, ascent = null, isCurrent = !workout.isPositionLost)
     }

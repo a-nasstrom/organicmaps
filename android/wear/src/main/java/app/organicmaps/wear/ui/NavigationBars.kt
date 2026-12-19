@@ -46,12 +46,13 @@ import kotlin.math.roundToInt
  */
 @Composable
 internal fun GuidancePanel(state: AppState, modifier: Modifier = Modifier) {
-    // The turn and its distance are the last position's: not told as current (V-17).
-    if (state.navigator.workout.isPositionLost && state.navigator.guide.step() != null) {
+    // The turn and its distance are the last position's: not told as current (V-17). A new route is still told.
+    val step = state.navigator.guide.step()
+    if (state.navigator.workout.isPositionLost && step != null && step != GuidanceStep.Rerouting) {
         StatusPanel(stringResource(R.string.watch_waiting_for_gps), Sign(icon = null), ORANGE, modifier)
         return
     }
-    when (val step = state.navigator.guide.step()) {
+    when (step) {
         null -> Unit
 
         // Far from the turn its sign is enough (TurnSign).
