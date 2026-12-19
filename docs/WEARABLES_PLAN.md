@@ -233,7 +233,12 @@ apps show it, the look and the way told apart.
 | The beam | where the watch or phone looks | the compass, always |
 | The small arrow at the dot's rim | where the user goes | the GPS course, only while moving |
 
-- **Now.** Both watches: the dot and the beam, the arrow of the way only without the compass. The phones: one 3D
+- **Done on the watches (2026-12-19).** Always the dot, in every mode; the beam from the compass; the small arrow at
+  the rim while moving (0.7 m/s on, 0.4 m/s off), along the route on it; `libs/wearable/position_mark.hpp` decides it
+  for both. The cause of the user's report: without a compass heading (the simulators, the setting off, the power
+  saved, the heat) the moving position became the phone's large arrow in place of the dot. Left: a walk on a real
+  watch with its compass, the check that the arrow reads at a glance, the phones.
+- **Before.** Both watches: the dot and the beam, the arrow of the way only without the compass. The phones: one 3D
   arrow for both, along the GPS course from 0.7 m/s and along the compass when standing
   (`MyPositionController::OnLocationUpdate`, `OnCompassUpdate`), a dot without a direction.
 - **Changes a decision.** On 2026-12-15 the arrow of the way was taken off the dot, as a second direction there
@@ -284,4 +289,4 @@ apps show it, the look and the way told apart.
 | 12 | done: round trips in a general direction (any, or one of eight) with distinct variants (not along the same or a neighbouring way), each with its real length, climbing and shape; the difficulty a stepper with a rising scale from "Auto"; checked on 40, 46 and 49 mm |
 | 13–17 | planned |
 | 18 | later: workout analysis, after the whole plan |
-| 19 | planned: the position with the look and the way told apart, on the watches, then on the phones; its place in the order not chosen yet |
+| 19 | watches done (2026-12-19): always the dot, the beam from the compass, the small arrow at the rim while moving, decided in `libs/wearable/position_mark.hpp`; left: a walk on a real watch, the phones |

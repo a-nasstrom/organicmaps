@@ -411,38 +411,46 @@ Rules:
 - The map's heading changes only by 5° or more (fewer frames). A north up map is not turned by the
   compass; the position's beam still is.
 - Without a compass the needle shows the map's north.
-- The position with the compass on: a dot with the beam where the watch looks, as Google Maps shows it, standing,
-  moving and navigating alike (the user's choice: the watch is held toward the way and the map turns along it, so a
-  second direction at the position only confuses). The beam is a sector fading out from the dot, 36 points long; its
-  half width is the compass's error between 20° and 50° (our choice). It always follows the compass, never the course.
-  Planned: a small arrow of the way at the dot's rim while moving
-  ([step 19](WEARABLES_PLAN.md#step-19-where-the-user-looks-and-where-the-user-goes)).
-- Without the compass (the setting off, no sensor, the power saved): the arrow of the way, no beam: the GPS course
-  from 0.7 m/s, else the course of the last positions (10 m or the accuracy apart, kept 20 s); a dot when there is
-  none.
+- The position is always the dot, as Google Maps shows it, in every mode: standing, moving, the approach, each
+  navigation, a recording, with the compass or without it; never the large arrow in its place
+  ([step 19](WEARABLES_PLAN.md#step-19-where-the-user-looks-and-where-the-user-goes), 2026-12-19).
+- The beam at the dot is where the watch looks: the compass only, never the course. A sector fading out from the
+  dot, 36 points long; its half width is the compass's error between 20° and 50° (our choice).
+- While moving, a small white arrow just off the dot's white rim is where the user goes (5.5 points, with a faint
+  shadow to be seen on a light map): the GPS course, else the course of the last positions (10 m or the accuracy
+  apart, kept 20 s); on the route along it, as [the position on the route](#position-on-the-route). Moving from
+  0.7 m/s, stopped below 0.4 m/s, so that it does not blink at stops (our choice). With the compass, the beam and the
+  arrow together; without it (the setting off, no sensor, the power saved, the simulators), the dot and the arrow;
+  standing without it, the dot alone.
+- Before 2026-12-19 the arrow of the way without the compass was the phone's large arrow in place of the dot: on the
+  simulators, with the setting off or the power saved the user saw it whenever moving.
 
-Core: none (the heading is passed to the renderer: `MWMWatchMap.setHeading`).
+Core: `position_mark.hpp`: `IsMoving` (the hysteresis), `GetWayCourse` (along the route); the heading is passed to
+the renderer: `MWMWatchMap.setHeading`.
 
 watchOS: `MapModel.tapPositionButton`, `isHeadingUp`, `isNorthUpNavigating`, `usesCompass`,
 `northOnScreen`, `updateMapHeading`, `bearing`, `shownLook` (the beam gliding between the compass's steps of 5°),
-`updateLayer`, `headingAccuracy`, `Constants.beamMinHalfWidth`,
-`beamMaxHalfWidth`; `MapScreen.locationButton`, `CompassNeedle`, `MyPositionMark`, `CompassBeam`;
+`updateLayer`, `headingAccuracy`, `isMoving`, `movingCourse`, `Constants.beamMinHalfWidth`,
+`beamMaxHalfWidth`; `MWMWatchPosition`; `MapScreen.locationButton`, `CompassNeedle`, `MyPositionMark`, `CompassBeam`,
+`WayArrow`;
 `SettingsScreen` ("watch_compass").
 
 Wear OS: done, the same states and rules: `android/wear/.../map/MapModel.kt` (`tapPositionButton`,
-`isHeadingUp`, `updateMapHeading`, `bearing`, `movingCourse`, `positionMark`), `PositionButton.kt` (the needle, the
-location arrow with the compass off), `PositionPainter.kt` (the dot, the arrow, the beam). The heading from the
+`isHeadingUp`, `updateMapHeading`, `bearing`, `positionMark`), `Motion.kt` (`isMoving`, the course),
+`WearMapNative.nativeIsMoving`, `nativeWayCourse`, `PositionButton.kt` (the needle, the location arrow with the
+compass off), `PositionPainter.kt` (the dot, the arrow of the way, the beam). The heading from the
 sensor manager's rotation vector, turned to the true north by `GeomagneticField`; its estimated accuracy (the
 vector's fifth value) for the beam's width. The Compass setting comes with the settings screen. Checked on the
 three emulator sizes with the emulator's magnetic field turned (`adb emu sensor set magnetic-field`). The dot with the
 beam came here first (2026-12-15), to watchOS on 2026-12-16. The button is a 32 dp circle in its 48 dp.
 
-Tests: none in the core; regression checks.
+Tests: `PositionMark_MovingWithHysteresis`, `PositionMark_WayCourse`; regression checks.
 
 Regression checks: tap the button off the position, on it, again; walk west (`simctl location start`):
 the map with the way up, the needle's red end to the right; navigating, tap: north up, tap: back. The beam
 on a watch with a compass (the simulator has none: check it with a heading set in code): turns with the
-wrist, standing, walking and navigating, with no arrow; with the Compass setting off the arrow of the way comes.
+wrist, standing, walking and navigating; walking, driving and navigating the dot with the small arrow at its rim
+(the simulators and the emulators: no beam); standing the dot alone; never the large arrow.
 
 The switch to north up and back glides as the map's turns along the way do (`MapModel.updateMapHeading` sets
 the heading the map turns to, 0 for north up; it jumped before while navigating).
@@ -492,7 +500,7 @@ watchOS: `MapLayer` (the frame with its `MapCamera`, its `Placement`, the `Posit
 `shownPosition`, `shownMapHeading`, `shownBearing`, `moveShown`, `startAnimating`, `stepShown`, `turn`;
 `showMyPosition`, `Returning`, `followedCenter`; `Constants.positionSmoothingSeconds`, `turnSmoothingSeconds`,
 `animationStep`, `frameMarginPoints`, `returnScreensPerSecond`, `returnMinSeconds`, `returnMaxSeconds`,
-`smoothingMaxJumpMeters`), `MapScreen` (`MapLayerView`, `MyPositionMark`, `PositionArrow`). Taps select from the
+`smoothingMaxJumpMeters`), `MapScreen` (`MapLayerView`, `MyPositionMark`, `WayArrow`). Taps select from the
 labels of the last frame, the point taken to its pixels.
 
 Wear OS: done, the same rules and constants: the frame of the CPU renderer, 48 dp bigger on each side, is recorded
