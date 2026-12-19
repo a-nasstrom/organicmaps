@@ -23,4 +23,8 @@ add_subdirectory(timezone)
 add_subdirectory(tracking)
 add_subdirectory(traffic)
 add_subdirectory(transit)
-add_subdirectory(wearable)
+# The watches' core (the watchOS and Wear OS apps build it themselves); its workout journal uses POSIX files, and
+# nothing on Windows needs it: only its tests and tools are built on the desktop.
+if (NOT PLATFORM_WIN)
+  add_subdirectory(wearable)
+endif()
