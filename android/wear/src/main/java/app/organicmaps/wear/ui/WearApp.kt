@@ -64,8 +64,8 @@ private fun Screens(state: AppState) {
             // Refused for good, Continue opens the app's settings.
             val isRefused = state.isLocationRefused
             AccessNoteScreen(
-                title = stringResource(if (isRefused) R.string.location_services_disabled_header else LOCATION_TITLE),
-                text = stringResource(if (isRefused) R.string.location_services_disabled_message else LOCATION_TEXT),
+                title = stringResource(if (isRefused) R.string.watch_location_off_title else LOCATION_TITLE),
+                text = stringResource(if (isRefused) R.string.watch_location_off_text else LOCATION_TEXT),
                 onAnswer = state::answerLocation,
             )
             return@AppScaffold
