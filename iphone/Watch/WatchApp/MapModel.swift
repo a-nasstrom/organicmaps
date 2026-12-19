@@ -46,7 +46,8 @@ final class MapLayer: ObservableObject {
   /// The user's position over the map, in points of the screen.
   struct Position: Equatable {
     var point: CGPoint
-    /// The arrow where the user goes, degrees clockwise from the screen's up; nil for a dot, as with the beam.
+    /// The small arrow at the dot's rim where the user goes, degrees clockwise from the screen's up; nil when standing.
+    /// Never an arrow in place of the dot (libs/wearable/position_mark.hpp).
     var angle: Double?
     var accuracyRadius: CGFloat
     /// The compass's beam at the dot, where the watch looks, as Google Maps shows it, navigating too: its middle in
@@ -92,8 +93,6 @@ final class MapModel: NSObject, ObservableObject {
     static let autoZoomMax = 17.0
     static let autoZoomMin = 14.0
     static let autoZoomBaseSpeed = 2.5
-    /// Courses are noisy at walking pace when standing still.
-    static let minCourseSpeed = 0.7
     /// A course from the positions tells nothing after this long without a new one.
     static let derivedMotionLifetime: TimeInterval = 20
     /// On a bright screen the position, the map's turn and the arrow glide to their new values rather than jump:
@@ -153,8 +152,8 @@ final class MapModel: NSObject, ObservableObject {
   /// the navigation turns it by itself. Moving the map ends it.
   @Published private(set) var isHeadingUp = false
 
-  /// The compass turns the arrow of the position and, when asked, the map. Off, the arrow follows the movement
-  /// only: the compass and the frames of the wrist's turns are spared.
+  /// The compass turns the beam at the position and, when asked, the map. Off, no beam: the compass and the frames of
+  /// the wrist's turns are spared.
   @Published var usesCompass: Bool {
     didSet {
       UserDefaults.standard.set(usesCompass, forKey: Constants.compassKey)
@@ -340,6 +339,8 @@ final class MapModel: NSObject, ObservableObject {
   private var headingAccuracy: CLLocationDirection = 0
   private var derivedMotion: (course: Double, speed: Double, time: Date)?
   private var motionAnchor: CLLocation?
+  /// Moving, with the core's hysteresis: the course is used for the arrow of the way and the map.
+  private var isMoving = false
   /// The style the core map has: outdoors and dark.
   private var appliedStyle: (outdoors: Bool, dark: Bool)?
   /// The map is drawn in its dark style now: the controls over it follow.
@@ -1120,28 +1121,20 @@ final class MapModel: NSObject, ObservableObject {
     }
   }
 
-  /// Where the arrow of the position points, as on the phone: the course when moving, the compass
-  /// otherwise; negative when neither is known.
+  /// Where the map turns along the way: the way while moving, the compass otherwise; negative when neither is known.
   private var bearing: Double {
     guard let moving = movingCourse else { return heading ?? -1 }
-    // On the route, along it, as the phone's arrow: the course's noise does not turn it. Not when going
-    // across or against it (our choice: within a quarter turn).
-    if let snap = routeSnap, snap.course >= 0 {
-      let difference = abs((moving - snap.course + 540).truncatingRemainder(dividingBy: 360) - 180)
-      if difference < 90 {
-        return snap.course
-      }
-    }
-    return moving
+    // On the route, along it, as the phone's arrow.
+    return WatchPosition.wayCourse(moving, routeCourse: routeSnap?.course ?? -1)
   }
 
   /// The course while moving: the watch's, or from the last positions.
   private var movingCourse: Double? {
-    if let location = myLocation, location.course >= 0, location.speed >= Constants.minCourseSpeed {
+    guard isMoving, let location = myLocation else { return nil }
+    if location.course >= 0, location.speed >= 0 {
       return location.course
     }
-    if let derived = derivedMotion, let location = myLocation,
-       location.timestamp.timeIntervalSince(derived.time) < Constants.derivedMotionLifetime {
+    if let derived = derivedMotion, location.timestamp.timeIntervalSince(derived.time) < Constants.derivedMotionLifetime {
       return derived.course
     }
     return nil
@@ -1160,7 +1153,7 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   /// The course and speed from the last positions when the watch gives none, as positions from the phone
-  /// or of ten meters often come: the arrow points the way walked rather than becoming a dot.
+  /// or of ten meters often come: the arrow of the way points the way walked.
   private func updateDerivedMotion(_ location: CLLocation) {
     guard location.course < 0 || location.speed < 0 else {
       derivedMotion = nil
@@ -1180,10 +1173,9 @@ final class MapModel: NSObject, ObservableObject {
       }
       return
     }
-    let speed = meters / seconds
-    derivedMotion = speed >= Constants.minCourseSpeed
-      ? (course: Self.course(from: anchor.coordinate, to: location.coordinate), speed: speed, time: location.timestamp)
-      : nil
+    // Slow ones too: whether the user moves is told by the core's hysteresis.
+    derivedMotion = (course: Self.course(from: anchor.coordinate, to: location.coordinate),
+                     speed: meters / seconds, time: location.timestamp)
     motionAnchor = location
   }
 
@@ -1270,14 +1262,14 @@ final class MapModel: NSObject, ObservableObject {
           (metersPerDegree * max(cos(shown.latitude * .pi / 180), 0.01))
       )
       let edge = screenPointPx(of: east, map: map, camera: camera)
-      // As Google Maps shows it, navigating too: a dot with the beam where the watch looks (the map turns along the
-      // way, a second direction at the position only confuses). Without the compass, the arrow of the way.
+      // As Google Maps shows it, in every mode: the dot, the beam where the watch looks by the compass, and while
+      // moving the small arrow at the rim where the user goes, without the compass too (plan step 19).
       let beam = shownLook.map { look in
         (angle: look - camera.heading,
          halfWidth: min(max(headingAccuracy, Constants.beamMinHalfWidth), Constants.beamMaxHalfWidth))
       }
       position = MapLayer.Position(point: CGPoint(x: point.x / scale, y: point.y / scale),
-                                   angle: beam != nil || shownBearing < 0 ? nil : shownBearing - camera.heading,
+                                   angle: movingCourse == nil || shownBearing < 0 ? nil : shownBearing - camera.heading,
                                    accuracyRadius: hypot(edge.x - point.x, edge.y - point.y) / scale,
                                    beam: beam)
     }
@@ -1384,6 +1376,7 @@ final class MapModel: NSObject, ObservableObject {
     let isFirst = myLocation == nil
     updateDerivedMotion(location)
     myLocation = location
+    isMoving = WatchPosition.isMoving(speed: speed, wasMoving: isMoving)
     updateMapHeading()
     onLocation?(location)
     if appearance == .auto, Date.now.timeIntervalSince(lastAppearanceCheck) > Constants.appearanceCheckInterval {
@@ -1482,7 +1475,7 @@ extension MapModel {
     } else if isHeadingRunning {
       locationManager.stopUpdatingHeading()
       isHeadingRunning = false
-      // An old direction would point wrong: the arrow follows the course, or becomes a dot.
+      // An old direction would point wrong: the beam goes, the dot stays.
       heading = nil
       shownLook = nil
     }

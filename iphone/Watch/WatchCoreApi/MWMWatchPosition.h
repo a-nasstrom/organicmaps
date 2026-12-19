@@ -1,0 +1,19 @@
+#import <Foundation/Foundation.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+/// The user's position on the watch map, as in libs/wearable/position_mark.hpp: always the dot, the compass's beam,
+/// and the small arrow at the dot's rim where the user goes, only while moving. Speeds in meters per second, angles in
+/// degrees clockwise from the north, negative when not known.
+NS_SWIFT_NAME(WatchPosition)
+@interface MWMWatchPosition : NSObject
+
+/// Whether the user moves now, with a hysteresis: the arrow of the way does not blink at stops.
++ (BOOL)isMovingAtSpeed:(double)speed wasMoving:(BOOL)wasMoving NS_SWIFT_NAME(isMoving(speed:wasMoving:));
+
+/// Where the user goes: along the route while on it, else the course.
++ (double)wayCourse:(double)course routeCourse:(double)routeCourse NS_SWIFT_NAME(wayCourse(_:routeCourse:));
+
+@end
+
+NS_ASSUME_NONNULL_END

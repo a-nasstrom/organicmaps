@@ -587,13 +587,17 @@ private struct MapLayerView: View {
   }
 }
 
-/// The user's position, over the circle of the accuracy: a dot with the beam where the watch looks, as Google Maps
-/// shows it; without the compass the phone's arrow where the user goes, or a dot when that is not known either.
+/// The user's position, over the circle of the accuracy, as Google Maps shows it: always the dot, the beam where the
+/// watch looks by the compass, and while moving a small arrow at the dot's rim where the user goes (plan step 19).
 private struct MyPositionMark: View {
   private static let color = Color(red: 0x1E / 255.0, green: 0x96 / 255.0, blue: 0xF0 / 255.0)
   private static let radius: CGFloat = 6
+  private static let rim: CGFloat = 2
   /// As Google Maps' beam: some six times the dot (our choice).
   private static let beamLength: CGFloat = 36
+  /// The arrow of the way: about half the dot, just off its white rim, as on the user's example.
+  private static let arrowFrom = radius + rim + 1
+  private static let arrowLength: CGFloat = 5.5
 
   let position: MapLayer.Position
 
@@ -611,19 +615,19 @@ private struct MyPositionMark: View {
           .frame(width: 2 * Self.beamLength, height: 2 * Self.beamLength)
           .rotationEffect(.degrees(beam.angle))
       }
+      Circle()
+        .fill(.white)
+        .frame(width: 2 * (Self.radius + Self.rim), height: 2 * (Self.radius + Self.rim))
+      Circle()
+        .fill(Self.color)
+        .frame(width: 2 * Self.radius, height: 2 * Self.radius)
       if let angle = position.angle {
-        PositionArrow(size: Self.radius * 1.5)
-          .stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
-          .background(PositionArrow(size: Self.radius * 1.5).fill(Self.color))
-          .frame(width: 4 * Self.radius, height: 4 * Self.radius)
-          .rotationEffect(.degrees(angle))
-      } else {
-        Circle()
+        WayArrow(from: Self.arrowFrom, length: Self.arrowLength)
           .fill(.white)
-          .frame(width: 2 * Self.radius + 4, height: 2 * Self.radius + 4)
-        Circle()
-          .fill(Self.color)
-          .frame(width: 2 * Self.radius, height: 2 * Self.radius)
+          // Seen on a light map without the beam too.
+          .shadow(color: .black.opacity(0.45), radius: 1)
+          .frame(width: 2 * (Self.arrowFrom + Self.arrowLength), height: 2 * (Self.arrowFrom + Self.arrowLength))
+          .rotationEffect(.degrees(angle))
       }
     }
     .allowsHitTesting(false)
@@ -646,17 +650,17 @@ private struct CompassBeam: Shape {
   }
 }
 
-/// The phone's arrow of the position, pointing up, around the middle of its frame.
-private struct PositionArrow: Shape {
-  let size: CGFloat
+/// A small triangle pointing up, from a distance above the middle of its frame.
+private struct WayArrow: Shape {
+  let from: CGFloat
+  let length: CGFloat
 
   func path(in rect: CGRect) -> Path {
     let x = rect.midX, y = rect.midY
     var path = Path()
-    path.move(to: CGPoint(x: x, y: y - size))
-    path.addLine(to: CGPoint(x: x + size * 0.75, y: y + size * 0.8))
-    path.addLine(to: CGPoint(x: x, y: y + size * 0.35))
-    path.addLine(to: CGPoint(x: x - size * 0.75, y: y + size * 0.8))
+    path.move(to: CGPoint(x: x, y: y - from - length))
+    path.addLine(to: CGPoint(x: x + length * 0.7, y: y - from))
+    path.addLine(to: CGPoint(x: x - length * 0.7, y: y - from))
     path.closeSubpath()
     return path
   }
