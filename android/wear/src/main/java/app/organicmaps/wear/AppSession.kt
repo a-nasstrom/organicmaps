@@ -191,9 +191,8 @@ internal class AppSession private constructor(private val app: Context, platform
         health.stop()
         phoneLists.stop()
         state.maps.phone.stop()
-        // The router reads the map's data: it goes first.
-        navigator.release()
-        renderer.release()
+        // The router reads the map's data: the map goes only after the router is gone.
+        navigator.release(renderer::release)
     }
 
     companion object {

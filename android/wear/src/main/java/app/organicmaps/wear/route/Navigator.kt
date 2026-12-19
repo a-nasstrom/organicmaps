@@ -344,6 +344,7 @@ internal class Navigator(
     fun follow(line: FloatArray, type: RouteType, name: String) {
         val user = model.myPosition()
         if (!canChangeRoute || line.size < 4) return
+
         fun metersTo(i: Int) =
             user?.let { metersBetween(it.first, it.second, line[i].toDouble(), line[i + 1].toDouble()) } ?: 0.0
         startPoint = null
@@ -498,9 +499,10 @@ internal class Navigator(
     /** A stop's letter as the phone's route marks: B, C… after the start's A, then numbers. */
     fun letter(stopIndex: Int): String = STOP_LETTERS.getOrNull(stopIndex)?.toString() ?: (stopIndex + 2).toString()
 
-    fun release() {
+    /** [onRouterGone] runs once the router no longer reads the map's data, on its thread. */
+    fun release(onRouterGone: () -> Unit) {
         dropRoute()
-        router.release()
+        router.release(onRouterGone)
     }
 
     private fun build(finish: Point, via: List<Point>, by: Course = Course.Roads) {
