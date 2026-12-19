@@ -44,6 +44,9 @@ internal class WorkoutSensors(private val context: Context) {
     var readings by mutableStateOf(Readings())
         private set
 
+    /** Each heart rate measured, beats per minute: the workout journals it. */
+    var onHeartRate: ((Double) -> Unit)? = null
+
     private val client: ExerciseClient by lazy { HealthServices.getClient(context).exerciseClient }
     private val executor = context.mainExecutor
 
@@ -78,8 +81,13 @@ internal class WorkoutSensors(private val context: Context) {
     val hasAccess: Boolean get() = ACCESS.any(::isAllowed)
 
     // The status's values are documented for apps; only their annotation is the library's own.
+
+    /**
+     * Measures the workout. An exercise of ours left by a killed process is ended, unless [adopts]: then the recovered
+     * workout goes on with it, its steps and calories counted since its start.
+     */
     @SuppressLint("RestrictedApi")
-    fun start(type: RouteType, endsOther: Boolean) {
+    fun start(type: RouteType, endsOther: Boolean, adopts: Boolean = false) {
         stop()
         readings = Readings()
         val exercise = type.exercise ?: return
@@ -92,8 +100,15 @@ internal class WorkoutSensors(private val context: Context) {
                 Log.i(TAG, "Another app measures an exercise: it goes on")
                 return@then
             }
+            val isOurs = info.exerciseTrackedStatus == ExerciseTrackedStatus.OWNED_EXERCISE_IN_PROGRESS
+            if (isOurs && adopts) {
+                Log.i(TAG, "Goes on with the exercise of the workout recovered")
+                isRunning = true
+                client.setUpdateCallback(executor, callback)
+                return@then
+            }
             // One of ours left by a process that is gone: the new one would go on with its steps and calories.
-            if (info.exerciseTrackedStatus == ExerciseTrackedStatus.OWNED_EXERCISE_IN_PROGRESS) {
+            if (isOurs) {
                 client.endExerciseAsync().whenDone { if (number == session) prepare(exercise, number) }
             } else {
                 prepare(exercise, number)
@@ -113,6 +128,19 @@ internal class WorkoutSensors(private val context: Context) {
         isRunning = false
         client.endExerciseAsync().whenDone()
         client.clearUpdateCallbackAsync(callback).whenDone()
+    }
+
+    /** A workout a killed process left is saved or deleted without going on: its exercise ends too. */
+    @SuppressLint("RestrictedApi")
+    fun endLeftOver() {
+        stop()
+        if (!hasAccess) return
+        val number = session
+        client.getCurrentExerciseInfoAsync().then { info ->
+            if (number == session && info.exerciseTrackedStatus == ExerciseTrackedStatus.OWNED_EXERCISE_IN_PROGRESS) {
+                client.endExerciseAsync().whenDone()
+            }
+        }
     }
 
     /** The exercise's time stands with the workout's. */
@@ -151,11 +179,11 @@ internal class WorkoutSensors(private val context: Context) {
         }
         val metrics = update.latestMetrics
         val heart = metrics.getData(DataType.HEART_RATE_BPM_STATS)
+        val heartRate = metrics.getData(DataType.HEART_RATE_BPM).lastOrNull()?.value?.takeIf { it > 0 }
+        heartRate?.let { onHeartRate?.invoke(it) }
         readings =
             readings.copy(
-                heartRate =
-                    metrics.getData(DataType.HEART_RATE_BPM).lastOrNull()?.value?.takeIf { it > 0 }
-                        ?: readings.heartRate,
+                heartRate = heartRate ?: readings.heartRate,
                 averageHeartRate = heart?.average ?: readings.averageHeartRate,
                 maxHeartRate = heart?.max ?: readings.maxHeartRate,
                 steps = metrics.getData(DataType.STEPS_TOTAL)?.total ?: readings.steps,

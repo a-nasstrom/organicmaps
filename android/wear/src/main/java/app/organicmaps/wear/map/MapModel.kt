@@ -107,6 +107,9 @@ internal class MapModel(
 
     private var power = PowerState()
     private var plan = PowerPlan()
+
+    /** The GPS's distance filter of the power plan now: the workout's stop waits longer for rarer positions. */
+    val distanceFilterMeters: Double get() = plan.distanceFilterMeters
     private val rest = RestDetector(context) { updatePower() }
     private var isCompassRunning = false
     private var hasLocationAccess = false

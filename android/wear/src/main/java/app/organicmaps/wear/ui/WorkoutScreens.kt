@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.AlertDialog
 import androidx.wear.compose.material3.AlertDialogDefaults
+import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.RadioButton
@@ -162,6 +163,44 @@ internal fun BackAtStartDialog(navigator: Navigator) {
         confirmButton = { AlertDialogDefaults.ConfirmButton(onClick = navigator::stop) },
         dismissButton = { AlertDialogDefaults.DismissButton(onClick = { workout.isBackAtStart = false }) },
     )
+}
+
+/** A workout the killed app left: going on with it, saving it as it was or deleting it (owner's choice 5: always asked). */
+@Composable
+internal fun RecoveryDialog(navigator: Navigator) {
+    AlertDialog(
+        visible = navigator.recovered != null,
+        // Only an answer ends it: the workout stays paused until then.
+        onDismissRequest = {},
+        title = {
+            Text(
+                stringResource(R.string.watch_workout_interrupted),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                maxLines = Int.MAX_VALUE,
+            )
+        },
+        edgeButton = {
+            AlertDialogDefaults.EdgeButton(onClick = navigator::resumeRecovered) {
+                Text(stringResource(R.string.continue_button))
+            }
+        },
+    ) {
+        item {
+            FilledTonalButton(
+                onClick = navigator::saveRecovered,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.save)) },
+            )
+        }
+        item {
+            FilledTonalButton(
+                onClick = navigator::deleteRecovered,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.delete)) },
+            )
+        }
+    }
 }
 
 private val PAUSE_ICON = 14.dp

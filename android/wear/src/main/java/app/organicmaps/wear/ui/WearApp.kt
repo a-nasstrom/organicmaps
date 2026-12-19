@@ -98,6 +98,7 @@ private fun Screens(state: AppState) {
         }
         RouteAlerts(state, navController)
         if (state.ambient == null) BackAtStartDialog(state.navigator)
+        RecoveryDialog(state.navigator)
         MessageDialog(state.phoneMessage) { state.phoneMessage = null }
         // Dimmed, the arrival is told by the screen with the wrist down (AlwaysOnScreen).
         val ended = state.navigator.arrival?.id?.takeIf { state.ambient == null }

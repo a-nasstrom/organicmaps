@@ -60,7 +60,16 @@ internal class AppSession private constructor(private val app: Context, platform
         model = MapModel(app, renderer, LocationSource.create(app, platformGps))
         val voice = VoiceGuide(app) { state.settings.voice }
         val history = WorkoutHistory(File(app.filesDir, WORKOUTS_DIR))
-        val workout = Workout(sensors, taps, history, { state.settings.autoPause }, { state.settings.lapMeters })
+        val workout =
+            Workout(
+                sensors = sensors,
+                taps = taps,
+                history = history,
+                journal = File(app.filesDir, JOURNAL),
+                autoPauses = { state.settings.autoPause },
+                lapMeters = { state.settings.lapMeters },
+                distanceFilter = { model.distanceFilterMeters },
+            )
         navigator =
             Navigator(app, renderer, model, taps, voice, workout)
         val maps =
@@ -142,6 +151,8 @@ internal class AppSession private constructor(private val app: Context, platform
         }
         state.updateMarks()
         maps.refresh()
+        // A workout the killed app left: asked about once the screen shows (RecoveryDialog).
+        navigator.checkRecovery()
     }
 
     /** Also as the app comes to the front: the access may be given in the settings. */
@@ -198,6 +209,9 @@ internal class AppSession private constructor(private val app: Context, platform
         private const val BOOKMARKS_DIR = "bookmarks"
         private const val LISTS = "lists"
         private const val WORKOUTS_DIR = "workouts"
+
+        // The running workout's inputs, wearable::activity_journal: its presence at a launch is a workout to recover.
+        private const val JOURNAL = "workout.journal"
         private const val MARK_NAME =
             DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH or
                 DateUtils.FORMAT_NO_YEAR

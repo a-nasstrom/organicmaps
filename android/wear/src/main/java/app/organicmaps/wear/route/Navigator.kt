@@ -11,6 +11,7 @@ import app.organicmaps.wear.library.Bookmark
 import app.organicmaps.wear.map.MapModel
 import app.organicmaps.wear.map.MapRenderer
 import app.organicmaps.wear.protocol.WearWorkout
+import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.UUID
@@ -85,8 +86,15 @@ internal class Navigator(
     /** Along a trail or a track: no stops, and off it the way back to it rather than another route. */
     val isFollowingTrack: Boolean get() = course != Course.Roads
 
+    // The route followed, for a workout recovered after a kill (FollowedRoute).
+    private val followedFile = File(app.filesDir, FOLLOWED_FILE)
+
+    // The route of a recovered workout, taken again once the user's position is known.
+    private var pendingRoute: FollowedRoute? = null
+
     init {
         model.onLocation = { location ->
+            pendingRoute?.let { resumeRoute(it) }
             workout.add(location, isGuided = phase != Phase.IDLE) {
                 val passed = guide.passedMeters
                 val elevation = route?.elevation
@@ -136,6 +144,10 @@ internal class Navigator(
 
     /** The workout that just ended, until its summary is seen. */
     var arrival by mutableStateOf<WorkoutSummary?>(null)
+
+    /** A workout the killed app left, paused until the user resumes it, saves it or deletes it. */
+    var recovered by mutableStateOf<Workout.Recovered?>(null)
+        private set
 
     /** The message of a build that failed, a string resource. */
     var errorMessage by mutableStateOf<Int?>(null)
@@ -215,9 +227,17 @@ internal class Navigator(
         // the user takes the approach in.
         if (!workout.isRunning) {
             val waitsForRoute = data.approach.distanceMeters > 0 && !includesApproachInWorkout
-            workout.begin(type, isFree = false, isFollowingTrack, waitsForRoute, model.lastLocation)
+            workout.begin(
+                type,
+                isFree = false,
+                isFollowingTrack,
+                waitsForRoute,
+                model.lastLocation,
+                destination?.name.orEmpty(),
+            )
         }
         phase = Phase.NAVIGATING
+        keepFollowed(data)
         onPointsChanged?.invoke()
         model.setNavigating(true)
         updateActive()
@@ -229,7 +249,7 @@ internal class Navigator(
         if (workout.isRunning || !canLocate()) return
         cancel()
         keepType(type)
-        workout.begin(type, isFree = true, isOnTrack = false, waitsForRoute = false, at = model.lastLocation)
+        workout.begin(type, isFree = true, isOnTrack = false, waitsForRoute = false, at = model.lastLocation, name = "")
         updateActive()
         model.showMyPosition()
     }
@@ -257,6 +277,59 @@ internal class Navigator(
         }
         workout.end()
         cancel()
+        followedFile.delete()
+    }
+
+    /** At the launch: a workout the killed app left is asked about; one killed while it was saved is saved. */
+    fun checkRecovery() {
+        val left = workout.recover() ?: return
+        if (left.isEnded) {
+            saveRecovered()
+        } else {
+            recovered = left
+        }
+    }
+
+    /** The recovered workout goes on, with its route from where the user is. */
+    fun resumeRecovered() {
+        recovered = null
+        workout.resume()
+        updateActive()
+        pendingRoute = FollowedRoute.read(followedFile)?.takeIf { it.type.isNavigable }
+        pendingRoute?.let { route -> if (model.myPosition() != null) resumeRoute(route) }
+    }
+
+    /** Saved as it was at the kill, sent to the phone's Health Connect as any workout is. */
+    fun saveRecovered() {
+        recovered = null
+        workout.sensorsLeftOver()
+        endWorkout(isReached = false, routeMeters = null, routeAscent = null)
+    }
+
+    /** Not kept: nor its journal, its route or its exercise of Health Services. */
+    fun deleteRecovered() {
+        recovered = null
+        workout.sensorsLeftOver()
+        workout.end()
+        followedFile.delete()
+    }
+
+    private fun resumeRoute(route: FollowedRoute) {
+        pendingRoute = null
+        val user = model.myPosition() ?: return
+        keepType(route.type)
+        startPoint = null
+        val line = route.fromNearest { lat, lon -> metersBetween(user.first, user.second, lat, lon).toFloat() }
+        build(
+            Point(route.name, line[line.size - 2].toDouble(), line[line.size - 1].toDouble()),
+            emptyList(),
+            Course.OfTrack(line),
+        )
+        startsWhenBuilt = phase == Phase.BUILDING
+    }
+
+    private fun keepFollowed(data: RouteData) {
+        if (phase == Phase.NAVIGATING) FollowedRoute(type, destination?.name.orEmpty(), data.line).write(followedFile)
     }
 
     // Without the user's positions neither guidance nor a workout's way can go on, and without the location access
@@ -290,6 +363,7 @@ internal class Navigator(
     fun didRebuild(data: RouteData) {
         route = data
         renderer.setRoute(data.line, data.approach.line)
+        keepFollowed(data)
     }
 
     /** The maps on the watch changed: the router routes over them; a route that waited for them is built. */
@@ -474,6 +548,8 @@ internal class Navigator(
     /** Drops the route; a workout goes on until it is stopped. */
     fun cancel() {
         dropRoute()
+        // The route is no longer followed: a recovery does not take it again.
+        followedFile.delete()
         updateActive()
         missingMaps = null
         startPoint = null
@@ -513,6 +589,8 @@ internal class Navigator(
 
     /** [onRouterGone] runs once the router no longer reads the map's data, on its thread. */
     fun release(onRouterGone: () -> Unit) {
+        // Released only without a workout running, or with one recovered and not answered for yet.
+        workout.release()
         dropRoute()
         router.release(onRouterGone)
     }
@@ -689,6 +767,7 @@ internal class Navigator(
         const val PREFS = "route"
         const val KEY_TYPE = "type"
         const val KEY_APPROACH_IN_WORKOUT = "approachInWorkout"
+        const val FOLLOWED_FILE = "workout.route"
         const val SAME_START_M = 30.0
         const val BACK_FROM_M = 50.0
         const val STOP_LETTERS = "BCDEFGHIJKLMNOPQRSTUVWXYZ"
