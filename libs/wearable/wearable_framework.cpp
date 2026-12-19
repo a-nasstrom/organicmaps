@@ -18,6 +18,7 @@
 
 #include "geometry/mercator.hpp"
 
+#include "base/exception.hpp"
 #include "base/file_name_utils.hpp"
 #include "base/logging.hpp"
 
@@ -27,6 +28,7 @@
 #include <cmath>
 #include <numbers>
 #include <set>
+#include <tuple>
 
 namespace wearable
 {
@@ -90,7 +92,18 @@ bool WearableFramework::RegisterMap(std::string const & path)
 {
   if (!Platform::IsFileExistsByFullPath(path))
     return false;
-  auto const [id, result] = m_dataSource->RegisterMap(platform::LocalCountryFile::MakeTemporary(path));
+  // A broken file is skipped, not a crash at every start (as FeaturesFetcher::RegisterMap on the phone).
+  MwmSet::MwmId id;
+  MwmSet::RegResult result;
+  try
+  {
+    std::tie(id, result) = m_dataSource->RegisterMap(platform::LocalCountryFile::MakeTemporary(path));
+  }
+  catch (RootException const & ex)
+  {
+    LOG(LWARNING, ("Cannot read", path, ex.Msg()));
+    return false;
+  }
   if (result != MwmSet::RegResult::Success)
   {
     LOG(LWARNING, ("Cannot register", path, result));
