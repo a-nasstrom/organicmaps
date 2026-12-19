@@ -295,12 +295,15 @@ final class WorkoutSession: NSObject, ObservableObject {
     store.execute(vo2Max)
   }
 
-  /// Ended or failed without `stop()`: let go of, or `start()` would do nothing until the app starts again.
+  /// Ended, or failed and ended, without `stop()`: let go of, or `start()` would do nothing until the app starts
+  /// again.
   private func systemEnded(_ session: HKWorkoutSession, at date: Date, error: Error?) {
     // Already let go of by `stop()`.
     guard session === self.session else { return }
     if let error {
       logger.error("Workout failed: \(error.localizedDescription)")
+      // Still running: kept, it keeps the guidance going with the wrist down.
+      guard session.state == .ended || session.state == .stopped else { return }
     } else {
       logger.warning("Workout ended by the system")
     }
