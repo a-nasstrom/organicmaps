@@ -54,6 +54,9 @@ internal class WorkoutSensors(private val context: Context) {
     private var session = 0
     private var isRunning = false
 
+    // Whether the workout stands: an adopted exercise is resumed to it.
+    private var isPausedWanted = false
+
     private val callback =
         object : ExerciseUpdateCallback {
             override fun onRegistered() = Unit
@@ -89,6 +92,7 @@ internal class WorkoutSensors(private val context: Context) {
     @SuppressLint("RestrictedApi")
     fun start(type: RouteType, endsOther: Boolean, adopts: Boolean = false) {
         stop()
+        isPausedWanted = false
         readings = Readings()
         val exercise = type.exercise ?: return
         if (!hasAccess) return
@@ -130,14 +134,17 @@ internal class WorkoutSensors(private val context: Context) {
         client.clearUpdateCallbackAsync(callback).whenDone()
     }
 
-    /** A workout a killed process left is saved or deleted without going on: its exercise ends too. */
+    /**
+     * A workout a killed process left is saved or deleted without going on: its exercise ends too. Not by the session's
+     * number, which the workout's end changes right after (review 2 P1-7): unless an exercise of ours began meanwhile.
+     */
     @SuppressLint("RestrictedApi")
     fun endLeftOver() {
         stop()
         if (!hasAccess) return
-        val number = session
         client.getCurrentExerciseInfoAsync().then { info ->
-            if (number == session && info.exerciseTrackedStatus == ExerciseTrackedStatus.OWNED_EXERCISE_IN_PROGRESS) {
+            if (!isRunning && info.exerciseTrackedStatus == ExerciseTrackedStatus.OWNED_EXERCISE_IN_PROGRESS) {
+                Log.i(TAG, "Ends the exercise of the workout a killed process left")
                 client.endExerciseAsync().whenDone()
             }
         }
@@ -145,6 +152,7 @@ internal class WorkoutSensors(private val context: Context) {
 
     /** The exercise's time stands with the workout's. */
     fun setPaused(paused: Boolean) {
+        isPausedWanted = paused
         if (!isRunning) return
         (if (paused) client.pauseExerciseAsync() else client.resumeExerciseAsync()).whenDone()
     }
@@ -171,6 +179,8 @@ internal class WorkoutSensors(private val context: Context) {
 
     private fun didUpdate(update: ExerciseUpdate) {
         if (!isRunning) return
+        // Adopted while the killed process had it paused, the workout going on (review 2 P1-8).
+        if (update.exerciseStateInfo.state.isPaused && !isPausedWanted) client.resumeExerciseAsync().whenDone()
         if (update.exerciseStateInfo.state.isEnded) {
             // By another app's exercise: what was measured stays.
             isRunning = false
