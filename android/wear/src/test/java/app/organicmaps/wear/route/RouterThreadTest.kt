@@ -1,17 +1,20 @@
 package app.organicmaps.wear.route
 
 import android.content.Context
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import app.organicmaps.wear.map.MapRenderer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -31,7 +34,8 @@ class RouterThreadTest {
             0L
         }
         val router = RouterThread(context, renderer, context.getSharedPreferences("router-test", Context.MODE_PRIVATE))
-        router.run({ }) { }
+        var isTold = false
+        router.run({ }) { isTold = true }
         assertTrue(working.await(5, TimeUnit.SECONDS))
 
         val gone = CountDownLatch(1)
@@ -46,5 +50,8 @@ class RouterThreadTest {
         workEnds.countDown()
         assertTrue(gone.await(5, TimeUnit.SECONDS))
         assertEquals("MapRouter", goneOn)
+        // The work's result is not told to the released session.
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(isTold)
     }
 }
