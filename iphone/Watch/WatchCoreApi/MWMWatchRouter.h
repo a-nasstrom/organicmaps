@@ -568,6 +568,9 @@ NS_SWIFT_NAME(WatchWorkout)
 /// The position with the map's height there for a GPS that does not know its own well (NaN when unknown).
 - (void)addLocation:(CLLocation *)location demAltitude:(double)demAltitude NS_SWIFT_NAME(add(_:demAltitude:));
 - (void)addHeartRate:(double)bpm NS_SWIFT_NAME(add(heartRate:));
+/// The motion coprocessor: still, or walking, running, riding or driving (a GPS silent while moving is lost, while
+/// still it is a stop).
+- (void)setMotionStill:(BOOL)isStill NS_SWIFT_NAME(setMotion(still:));
 /// The power plan's distance filter now, and whether the precise GPS rests (coarse positions, none passed on): with
 /// each position and whenever the plan changes.
 - (void)setDistanceFilter:(double)meters resting:(BOOL)resting NS_SWIFT_NAME(setPowerPlan(distanceFilter:resting:));

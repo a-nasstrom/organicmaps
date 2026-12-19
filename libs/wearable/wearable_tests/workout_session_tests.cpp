@@ -60,6 +60,8 @@ struct Input
     Plan,
     // The plan of a rest: coarse positions, none passed on.
     RestPlan,
+    // The motion coprocessor: m_value 1 still, 0 moving.
+    Motion,
     Pause,
     Resume,
     Lap,
@@ -133,6 +135,7 @@ void Feed(WorkoutSession & session, std::vector<Input> const & inputs, double fr
         session.OnPowerPlan(mono, plan);
         break;
       }
+      case Input::Kind::Motion: session.OnMotion(mono, input.m_value != 0); break;
       case Input::Kind::Pause: session.SetPaused(mono, true); break;
       case Input::Kind::Resume: session.SetPaused(mono, false); break;
       case Input::Kind::Lap: session.MarkLap(mono); break;
@@ -787,6 +790,77 @@ UNIT_TEST(WorkoutSession_GoldenSavingStand)
     TEST_LESS_OR_EQUAL(resumed.m_seconds, 420.0 + 5, (doppler, events));
     TEST_ALMOST_EQUAL_ABS(golden.m_live->GetSummary().m_meters, 120.0 + 180, 15.0, (doppler));
   }
+}
+
+// Review 2, P1-1: a GPS silent at an ordinary stop is no lost GPS. With the precise GPS (5 m) a walk stops at a
+// junction: with the motion coprocessor still, no "Waiting for GPS" after 45 s or 120 s; with it moving (the GPS lost
+// while walking) after 30 s. A drive at 10 m/s silent is lost whatever the motion says: it cannot stop within the
+// filter without slower positions first. A stop told by slow positions is never lost until one moves it again.
+UNIT_TEST(WorkoutSession_GoldenStopIsNotLost)
+{
+  auto const lostAt =
+      [](WorkoutSession::Config const & config, std::vector<Input> const & inputs, double from, double to)
+  {
+    WorkoutSession session(config, "", kMonoStart, kWallStart);
+    Run run;
+    Feed(session, inputs, 0, from, kMonoStart, kWallStart, run);
+    for (double t = from; t <= to; t += 1)
+    {
+      Feed(session, inputs, t, t, kMonoStart, kWallStart, run);
+      if (session.GetSnapshot(kMonoStart + t).m_positionLost)
+        return t;
+    }
+    return -1.0;
+  };
+  auto walk = WalkConfig();
+  walk.m_lapUnitMeters = 0;
+  for (bool const autoPause : {true, false})
+  {
+    walk.m_autoPause = autoPause;
+    for (bool const still : {true, false})
+    {
+      std::vector<Input> inputs;
+      inputs.push_back({0, Input::Kind::Motion, {}, 0});
+      for (int t = 0; t <= 60; ++t)
+        inputs.push_back(FixAt(t, At(1.4 * t, 0, 1.4)));
+      inputs.push_back({62, Input::Kind::Motion, {}, still ? 1.0 : 0.0});
+      auto const golden = RunGolden(walk, inputs, 200, {75, 105, 180}, still ? "stop_still" : "stop_moving");
+      double const lost = lostAt(walk, inputs, 61, 200);
+      if (still)
+        TEST_EQUAL(lost, -1.0, (autoPause));
+      else
+        TEST_EQUAL(lost, 90.0, (autoPause));
+      UNUSED_VALUE(golden);
+    }
+  }
+
+  // A drive at 10 m/s, silent: lost, the motion still or not told.
+  auto drive = WalkConfig();
+  drive.m_vehicle = routing::VehicleType::Car;
+  drive.m_kind = WorkoutKind::Drive;
+  drive.m_autoPause = false;
+  drive.m_lapUnitMeters = 0;
+  for (bool const tellsStill : {false, true})
+  {
+    std::vector<Input> inputs;
+    for (int t = 0; t <= 60; ++t)
+      inputs.push_back(FixAt(t, At(10.0 * t, 0, 10.0)));
+    if (tellsStill)
+      inputs.push_back({61, Input::Kind::Motion, {}, 1});
+    TEST_EQUAL(lostAt(drive, inputs, 61, 200), 90.0, (tellsStill));
+  }
+
+  // Stopped by slow positions, the motion moving: never lost while the stop lasts.
+  std::vector<Input> slow;
+  slow.push_back({0, Input::Kind::Motion, {}, 0});
+  for (int t = 0; t <= 60; ++t)
+    slow.push_back(FixAt(t, At(1.4 * t, 0, 1.4)));
+  for (int t = 61; t <= 75; ++t)
+    slow.push_back(FixAt(t, At(84 + 0.1 * (t - 60), 0, 0.1)));
+  walk.m_autoPause = true;
+  TEST_EQUAL(lostAt(walk, slow, 76, 400), -1.0, ());
+  auto const golden = RunGolden(walk, slow, 400, {100, 300}, "stop_slow");
+  TEST_EQUAL(Count(golden.m_run.m_events, EventType::Paused, false), 1, (golden.m_run.m_events));
 }
 
 // V-12 (watchOS F5, Wear OS F7): a walk, then a stop. Without positions the pace goes once the next one was due

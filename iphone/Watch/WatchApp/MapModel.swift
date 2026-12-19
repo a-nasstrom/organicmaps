@@ -375,6 +375,8 @@ final class MapModel: NSObject, ObservableObject {
   var isGpsResting: Bool { powerPlan.location == .coarse }
   /// The power plan changed.
   var onPowerPlan: (() -> Void)?
+  /// The motion coprocessor tells still or moving (wearable::WorkoutSession::OnMotion).
+  var onMotion: ((Bool) -> Void)?
   fileprivate var isLocationRunning = false
   fileprivate var isHeadingRunning = false
   fileprivate var isMotionRunning = false
@@ -1539,6 +1541,7 @@ extension MapModel {
         guard let self, let activity, activity.confidence != .low else { return }
         let isMoving = activity.walking || activity.running || activity.cycling || activity.automotive
         power.motion(isStill: activity.stationary && !isMoving, time: ProcessInfo.processInfo.systemUptime)
+        onMotion?(activity.stationary && !isMoving)
         checkRest()
       }
       // Positions stop coming to a user standing still: the time goes on without them.

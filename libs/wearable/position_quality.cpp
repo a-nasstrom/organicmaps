@@ -23,16 +23,21 @@ double constexpr kMotionWindowSeconds = 20;
 // The position is lost after this many times the silence of a stop, and not before this.
 double constexpr kLostSilenceFactor = 2;
 double constexpr kMinLostSeconds = 30;
+// A trusted Doppler speed this fast at the last position: a vehicle or a fast bike, which cannot stop within the
+// distance filter without slower positions first (our choice).
+double constexpr kSurelyMovingSpeed = 3;
 }  // namespace
 
 PositionQuality::PositionQuality(routing::VehicleType vehicle, double distanceFilterMeters)
   : m_bicycle(vehicle == routing::VehicleType::Bicycle)
   , m_tau(vehicle == routing::VehicleType::Pedestrian ? kSpeedTauOnFoot : kSpeedTauOnWheels)
+  , m_stop(m_bicycle, distanceFilterMeters)
   , m_distanceFilterMeters(distanceFilterMeters)
 {}
 
-void PositionQuality::OnFix(double seconds, std::optional<double> speed, std::optional<double> speedAccuracy,
-                            double wayMeters)
+workout_events::AutoPause::Result PositionQuality::OnFix(m2::PointD const & point, double seconds, double accuracy,
+                                                         std::optional<double> speed,
+                                                         std::optional<double> speedAccuracy, double wayMeters)
 {
   bool const hasDoppler = speed && speedAccuracy && *speedAccuracy <= kMaxSpeedAccuracy;
   if (hasDoppler)
@@ -56,11 +61,42 @@ void PositionQuality::OnFix(double seconds, std::optional<double> speed, std::op
     m_motionSpeed = *speed;
   else
     m_motionSpeed = GetWaySpeed(seconds, kMotionWindowSeconds, wayMeters).value_or(-1);
+
+  using Event = workout_events::AutoPause::Event;
+  auto const result = m_stop.Update(point, seconds, m_motionSpeed, GetTrustedDoppler(), accuracy);
+  if (result.m_event == Event::Paused)
+  {
+    m_hasMoved = false;
+    m_isSlowStop = true;
+  }
+  else if (result.m_event == Event::Resumed ||
+           (!m_stop.IsPaused() && m_motionSpeed >= workout_events::GetStopSpeed(m_bicycle)))
+  {
+    m_hasMoved = true;
+  }
+  return result;
+}
+
+workout_events::AutoPause::Result PositionQuality::Tick(double seconds)
+{
+  auto const deadline = m_stop.GetSilentDeadline();
+  if (!deadline || seconds < *deadline)
+    return {};
+  m_hasMoved = false;
+  m_isSlowStop = false;
+  return m_stop.Tick(seconds);
+}
+
+bool PositionQuality::IsMoving(double seconds) const
+{
+  auto const deadline = m_stop.GetSilentDeadline();
+  return m_hasMoved && !m_stop.IsPaused() && !(deadline && seconds >= *deadline) && !IsLost(seconds);
 }
 
 void PositionQuality::SetPlan(double distanceFilterMeters, bool isResting, double seconds)
 {
   m_distanceFilterMeters = distanceFilterMeters;
+  m_stop.SetDistanceFilter(distanceFilterMeters, seconds);
   if (m_isResting && !isResting)
     m_armedAt = std::max(m_armedAt, seconds);
   m_isResting = isResting;
@@ -72,6 +108,10 @@ void PositionQuality::Restart(double seconds)
   m_lastFixHasDoppler = false;
   m_motionSpeed = -1;
   m_armedAt = std::max(m_armedAt, seconds);
+  m_stop = workout_events::AutoPause(m_bicycle, m_distanceFilterMeters);
+  m_stop.SetDistanceFilter(m_distanceFilterMeters, seconds);
+  m_hasMoved = false;
+  m_isSlowStop = false;
 }
 
 std::optional<double> PositionQuality::GetWaySpeed(double seconds, double windowSeconds, double wayMeters) const
@@ -118,14 +158,21 @@ double PositionQuality::GetLostSeconds() const
 
 bool PositionQuality::IsLost(double seconds) const
 {
-  return !m_isResting && seconds >= std::max(m_lastFixSeconds.value_or(0), m_armedAt) + GetLostSeconds();
+  if (m_isResting || (m_stop.IsPaused() && m_isSlowStop))
+    return false;
+  if (seconds < std::max(m_lastFixSeconds.value_or(0), m_armedAt) + GetLostSeconds())
+    return false;
+  // Without motion data the silence may be either: told lost, as the GPS's state matters more than a stop's look.
+  return GetTrustedDoppler() >= kSurelyMovingSpeed || !m_isStill.value_or(false);
 }
 
 std::optional<double> PositionQuality::GetNextChange(double seconds) const
 {
   std::optional<double> next;
+  if (auto const deadline = m_stop.GetSilentDeadline(); deadline && *deadline > seconds)
+    next = *deadline;
   if (auto const staleAt = GetStaleAt(); staleAt && *staleAt > seconds)
-    next = *staleAt;
+    next = std::min(next.value_or(*staleAt), *staleAt);
   double const lostAt = std::max(m_lastFixSeconds.value_or(0), m_armedAt) + GetLostSeconds();
   if (!m_isResting && lostAt > seconds)
     next = std::min(next.value_or(lostAt), lostAt);

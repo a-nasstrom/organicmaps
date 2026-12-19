@@ -87,6 +87,9 @@ public:
     // No position for PositionQuality::GetLostSeconds while running or auto-paused: the values and the guidance are
     // not current, and the stop may be the GPS's, not the user's (V-17).
     bool m_positionLost = false;
+    // Moving by the same stop as auto-pause's (also when it is off), and not lost: the position's arrow (Review 2
+    // P1-10).
+    bool m_isMoving = false;
     std::optional<double> m_averageSpeed;
     std::optional<double> m_altitude;
     std::optional<double> m_ascent;
@@ -148,6 +151,9 @@ public:
   // Only the distance filter and a rest of the GPS (coarse positions) are used and journaled, when they change. Told
   // with each position and whenever the plan changes: on a rest no position comes to tell it.
   void OnPowerPlan(double mono, PowerPlan const & plan);
+  // The motion coprocessor's still or moving, when it changes: a GPS silent while the user moves is lost, while the
+  // user stands it is a stop.
+  void OnMotion(double mono, bool isStill);
   // By the user.
   void SetPaused(double mono, bool paused);
   workout_events::Lap MarkLap(double mono);
@@ -192,7 +198,6 @@ private:
   void BeginPause(double seconds);
   void EndPause(double seconds);
   double GetMovingSeconds(double seconds) const;
-  void ResetAutoPause(double seconds);
 
   void Sample(double seconds, bool force);
 
@@ -217,7 +222,7 @@ private:
 
   double m_distanceFilterMeters = 0;
   bool m_isGpsResting = false;
-  std::optional<workout_events::AutoPause> m_autoPause;
+  std::optional<bool> m_isStill;
   WorkoutRouteFilter m_route;
   workout_events::Laps m_laps;
   std::optional<workout_events::BackAtStart> m_backAtStart;

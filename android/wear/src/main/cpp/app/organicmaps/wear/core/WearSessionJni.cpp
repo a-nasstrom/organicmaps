@@ -114,6 +114,12 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeHeartR
   session_jni::Get(handle).OnHeartRate(mono, bpm);
 }
 
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeMotion(JNIEnv *, jclass, jlong handle,
+                                                                                 jdouble mono, jboolean isStill)
+{
+  session_jni::Get(handle).OnMotion(mono, isStill);
+}
+
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativePowerPlan(JNIEnv *, jclass, jlong handle,
                                                                                     jdouble mono, jdouble meters,
                                                                                     jboolean resting)

@@ -189,6 +189,8 @@ final class Navigator: ObservableObject {
   var distanceFilterMeters = 0.0
   /// The precise GPS rests (the user stands still): no position comes, and none is missed.
   var isGpsResting = false
+  /// The motion coprocessor's last word, for a workout begun after it.
+  private var isMotionStill: Bool?
   /// A workout the killed app left, paused until the user continues it, saves it or deletes it.
   @Published private(set) var recovered: RecoveredWorkout?
   /// The recovered workout's route, taken again once the user's position is known.
@@ -635,6 +637,9 @@ final class Navigator: ObservableObject {
                         isFree: isFree, lapMeters: countsLaps ? (MapModel.isImperial ? 1609.344 : 1000) : 0,
                         distanceFilterMeters: distanceFilterMeters, routeId: id.text,
                         journalPath: Self.journalURL.path)
+    if let isMotionStill {
+      core?.setMotion(still: isMotionStill)
+    }
     startCoreTicker()
     refreshWorkout()
   }
@@ -669,6 +674,14 @@ final class Navigator: ObservableObject {
         refreshWorkout()
       }
     }
+  }
+
+  /// The motion coprocessor: still or moving, for a silent GPS to be a stop or lost.
+  func motionChanged(isStill: Bool) {
+    isMotionStill = isStill
+    guard let core else { return }
+    core.setMotion(still: isStill)
+    refreshWorkout()
   }
 
   /// The power plan changed: on a rest no position comes to tell it.

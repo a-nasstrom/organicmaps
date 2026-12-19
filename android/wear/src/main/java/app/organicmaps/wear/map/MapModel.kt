@@ -119,7 +119,9 @@ internal class MapModel(
 
     /** The power plan changed. */
     var onPlanChanged: (() -> Unit)? = null
-    private val rest = RestDetector(context) { updatePower() }
+    /** The motion sensor tells still or moving (wearable::WorkoutSession::OnMotion). */
+    var onMotion: ((isStill: Boolean) -> Unit)? = null
+    private val rest = RestDetector(context, onMotion = { onMotion?.invoke(it) }) { updatePower() }
     private var isCompassRunning = false
     var hasLocationAccess = false
         private set

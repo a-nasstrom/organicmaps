@@ -175,6 +175,18 @@ internal class Workout(
         update()
     }
 
+    // The motion sensor's last word, for a session begun after it.
+    private var isStill: Boolean? = null
+
+    /** The motion sensor: still or moving, for a silent GPS to be a stop or lost. */
+    fun motion(isStill: Boolean) {
+        this.isStill = isStill
+        val handle = session
+        if (!isRunning || handle == 0L) return
+        SessionNative.nativeMotion(handle, now(), isStill)
+        update()
+    }
+
     /** The power plan changed: on a rest no position comes to tell it. */
     fun planChanged() {
         val handle = session
@@ -337,6 +349,7 @@ internal class Workout(
                 wallMs = System.currentTimeMillis(),
             )
         startSensors()
+        isStill?.let { SessionNative.nativeMotion(session, now(), it) }
         at?.let { location -> add(location, isGuided = true) { null } }
         update()
     }

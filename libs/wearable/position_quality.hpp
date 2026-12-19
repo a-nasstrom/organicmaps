@@ -1,6 +1,10 @@
 #pragma once
 
+#include "wearable/workout_events.hpp"
+
 #include "routing/vehicle_mask.hpp"
+
+#include "geometry/point2d.hpp"
 
 #include <optional>
 #include <utility>
@@ -15,9 +19,13 @@ namespace wearable
 //   half minute. None once no position came for max(3 s, 2 * filter / v): the next one was due;
 // - the speed of a stop (V-05, V-10): the Doppler speed, or the way of the last 20 s, never the step between two
 //   positions, which is the GPS's jitter standing;
+// - stopped and moving again (workout_events::AutoPause), whether the workout pauses by it or not;
 // - the position lost (V-17): none for twice the time that makes a stop of the silence (GetSilentSeconds), at
-//   least 30 s: with the distance filter a user standing gets no positions either, and is told a stop first. Never
-//   while the app rests the precise GPS itself (the user stands still): the wait counts from the end of the rest.
+//   least 30 s, while the user is probably still moving: the motion coprocessor does not say still (or says
+//   nothing), or the last position had a trusted Doppler speed of a vehicle or a fast bike, which cannot stop within
+//   the distance filter without slower positions first. Otherwise the silence is a stop: with the distance filter a
+//   user standing gets no positions either. Never after a stop told by slow positions, until one moves it again, nor
+//   while the app rests the precise GPS itself: the wait counts from the end of the rest.
 // Times are a workout's seconds.
 class PositionQuality
 {
@@ -25,10 +33,23 @@ public:
   PositionQuality(routing::VehicleType vehicle, double distanceFilterMeters);
 
   void SetPlan(double distanceFilterMeters, bool isResting, double seconds);
-  // A position at the time with the GPS's speed and its accuracy, when it has them; the way counted so far with it.
-  void OnFix(double seconds, std::optional<double> speed, std::optional<double> speedAccuracy, double wayMeters);
-  // Going on after the user's pause: a new speed, the wait for a position counted from here.
+  // The motion coprocessor: the user is still, or walks, runs, rides or drives.
+  void SetMotion(bool isStill) { m_isStill = isStill; }
+  // A position in mercator at the time with its accuracy (negative when unknown), the GPS's speed and its accuracy
+  // when it has them, and the way counted so far with it: a stop or moving off when it tells one.
+  workout_events::AutoPause::Result OnFix(m2::PointD const & point, double seconds, double accuracy,
+                                          std::optional<double> speed, std::optional<double> speedAccuracy,
+                                          double wayMeters);
+  // The time now without a position: a stop by the silence when it is due.
+  workout_events::AutoPause::Result Tick(double seconds);
+  // Going on after the user's pause: a new speed and stop, the wait for a position counted from here.
   void Restart(double seconds);
+
+  // When Tick tells a stop by the silence; none when stopped or before the first position.
+  std::optional<double> GetSilentDeadline() const { return m_stop.GetSilentDeadline(); }
+  bool IsStopped() const { return m_stop.IsPaused(); }
+  // Moved since the start or the last stop, not stopped since (by the silence due either) and not lost.
+  bool IsMoving(double seconds) const;
 
   // m/s at the time; none when not known.
   std::optional<double> GetCurrentSpeed(double seconds, double wayMeters) const;
@@ -48,6 +69,12 @@ private:
 
   bool const m_bicycle;
   double const m_tau;
+  workout_events::AutoPause m_stop;
+  // Moved faster than a stop since the start or the last stop.
+  bool m_hasMoved = false;
+  // Stopped by slow positions, not by the silence.
+  bool m_isSlowStop = false;
+  std::optional<bool> m_isStill;
   double m_distanceFilterMeters;
   bool m_isResting = false;
   // The last position, or the start, the user's resume or the end of a rest when later.

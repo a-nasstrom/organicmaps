@@ -35,6 +35,7 @@ enum class Type : uint8_t
   User,
   Plan,
   Anchor,
+  Motion,
 };
 
 size_t constexpr kFixSize = 25;
@@ -43,6 +44,7 @@ size_t constexpr kPressureSize = 4;
 size_t constexpr kUserSize = 1;
 size_t constexpr kPlanSize = 2;
 size_t constexpr kAnchorSize = 9;
+size_t constexpr kMotionSize = 1;
 
 uint16_t constexpr kUnknownU16 = 0xFFFF;
 uint32_t constexpr kUnknownU32 = 0xFFFFFFFF;
@@ -166,6 +168,8 @@ Type GetType(Record const & record)
       return Type::User;
     else if constexpr (std::is_same_v<T, Plan>)
       return Type::Plan;
+    else if constexpr (std::is_same_v<T, Motion>)
+      return Type::Motion;
     else
       return Type::Anchor;
   }, record.m_data);
@@ -214,6 +218,10 @@ void EncodeRecord(Record const & record, std::vector<uint8_t> & bytes)
       e.Put(ToUnsigned<uint16_t>(data.m_distanceFilterMeters, 10, kUnknownU16));
       // Added after the first journals: a shorter record is a plan without a rest.
       e.Put(static_cast<uint8_t>(data.m_isResting ? 1 : 0));
+    }
+    else if constexpr (std::is_same_v<T, Motion>)
+    {
+      e.Put(static_cast<uint8_t>(data.m_isStill ? 1 : 0));
     }
     else
     {
@@ -308,6 +316,13 @@ std::optional<Record> DecodeRecord(Type type, uint32_t timeMs, uint8_t const * p
     anchor.m_wallMs = d.Get<int64_t>();
     anchor.m_isRelaunch = (d.Get<uint8_t>() & 1) != 0;
     record.m_data = anchor;
+    return record;
+  }
+  case Type::Motion:
+  {
+    if (!fits(kMotionSize))
+      return {};
+    record.m_data = Motion{d.Get<uint8_t>() != 0};
     return record;
   }
   case Type::Invalid: break;
@@ -527,6 +542,8 @@ std::string DebugPrint(Record const & record)
       out << DebugPrint(data);
     else if constexpr (std::is_same_v<T, Plan>)
       out << "Plan " << data.m_distanceFilterMeters << (data.m_isResting ? " resting" : "");
+    else if constexpr (std::is_same_v<T, Motion>)
+      out << (data.m_isStill ? "Motion still" : "Motion moving");
     else
       out << "Anchor " << data.m_wallMs << (data.m_isRelaunch ? " relaunch" : "");
   }, record.m_data);

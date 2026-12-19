@@ -71,9 +71,9 @@ private:
   void AddToAnchor(m2::PointD const & point, double accuracy);
   m2::PointD GetAnchor() const { return m_anchorSum / m_anchorWeight; }
 
-  bool const m_bicycle;
-  double const m_stopSpeed;
-  double const m_stopSeconds;
+  bool m_bicycle;
+  double m_stopSpeed;
+  double m_stopSeconds;
   double m_distanceFilterMeters;
   double m_silentSeconds;
   bool m_paused = false;

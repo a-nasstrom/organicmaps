@@ -107,6 +107,10 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeHeartRate(session: Long, mono: Double, bpm: Double)
 
+    /** The significant motion sensor: still, or moving (a GPS silent while moving is lost, while still a stop). */
+    @JvmStatic
+    external fun nativeMotion(session: Long, mono: Double, isStill: Boolean)
+
     /** The GPS's distance filter, and whether it rests (coarse positions, none passed on, the user standing). */
     @JvmStatic
     external fun nativePowerPlan(session: Long, mono: Double, meters: Double, resting: Boolean)

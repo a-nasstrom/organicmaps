@@ -92,6 +92,14 @@ struct Plan
   bool operator==(Plan const &) const = default;
 };
 
+// The motion coprocessor's state from this time on: the user is still, or walks, runs, rides or drives. Older readers
+// skip this record type.
+struct Motion
+{
+  bool m_isStill = false;
+  bool operator==(Motion const &) const = default;
+};
+
 // The wall time at a record time: written with each periodic flush and at a relaunch.
 struct Anchor
 {
@@ -102,7 +110,7 @@ struct Anchor
 
 struct Record
 {
-  using Data = std::variant<Fix, HeartRate, Pressure, UserAction, Plan, Anchor>;
+  using Data = std::variant<Fix, HeartRate, Pressure, UserAction, Plan, Anchor, Motion>;
 
   // Milliseconds since the workout's start on the monotonic clock.
   uint32_t m_timeMs = 0;

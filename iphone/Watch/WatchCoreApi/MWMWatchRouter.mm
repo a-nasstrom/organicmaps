@@ -1336,6 +1336,11 @@ NSDate * ToDate(int64_t wallMs)
   _session->OnHeartRate(MonoNow(), bpm);
 }
 
+- (void)setMotionStill:(BOOL)isStill
+{
+  _session->OnMotion(MonoNow(), isStill);
+}
+
 - (void)setDistanceFilter:(double)meters resting:(BOOL)resting
 {
   wearable::PowerPlan plan;

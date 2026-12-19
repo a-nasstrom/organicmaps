@@ -39,11 +39,6 @@ Header ToHeader(WorkoutSession::Config const & config, int64_t wallNowMs)
   return header;
 }
 
-bool IsBicycle(Header const & header)
-{
-  return header.m_vehicle == routing::VehicleType::Bicycle;
-}
-
 std::optional<double> GetAltitude(Fix const & fix)
 {
   if (fix.m_altitude && fix.m_verticalAccuracy && *fix.m_verticalAccuracy <= kMaxVerticalAccuracy)
@@ -65,9 +60,7 @@ WorkoutSession::WorkoutSession(Header const & header)
   , m_route(header.m_vehicle, header.m_distanceFilterMeters)
   , m_laps(header.m_lapUnitMeters)
   , m_quality(header.m_vehicle, header.m_distanceFilterMeters)
-{
-  ResetAutoPause(0);
-}
+{}
 
 WorkoutSession::WorkoutSession(Config const & config, std::string const & journalPath, double monoNow,
                                int64_t wallNowMs)
@@ -191,6 +184,12 @@ void WorkoutSession::OnPowerPlan(double mono, PowerPlan const & plan)
     Input(ToTimeMs(mono), quantized);
 }
 
+void WorkoutSession::OnMotion(double mono, bool isStill)
+{
+  if (m_state != State::Ended && m_isStill != isStill)
+    Input(ToTimeMs(mono), Motion{isStill});
+}
+
 void WorkoutSession::SetPaused(double mono, bool paused)
 {
   if (paused && (m_state == State::Running || m_state == State::AutoPaused))
@@ -277,8 +276,11 @@ void WorkoutSession::Apply(Record const & record)
       m_isGpsResting = data.m_isResting;
       m_quality.SetPlan(m_distanceFilterMeters, m_isGpsResting, seconds);
       m_route.SetDistanceFilter(m_distanceFilterMeters);
-      if (m_autoPause)
-        m_autoPause->SetDistanceFilter(m_distanceFilterMeters, seconds);
+    }
+    else if constexpr (std::is_same_v<T, Motion>)
+    {
+      m_isStill = data.m_isStill;
+      m_quality.SetMotion(data.m_isStill);
     }
     else
     {
@@ -312,11 +314,11 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
 
   // The way first: a stop is told by the speed along it, which the GPS's jitter standing does not make.
   bool kept = m_route.Add(info, m_state != State::Running);
-  m_quality.OnFix(seconds, fix.m_speed, fix.m_speedAccuracy, m_route.GetDistanceMeters());
-  if (m_autoPause && m_state != State::ManuallyPaused)
+  // The stop is told whether the workout pauses by it or not: it also tells whether the user moves.
+  auto const result = m_quality.OnFix(point, seconds, info.m_horizontalAccuracy, fix.m_speed, fix.m_speedAccuracy,
+                                      m_route.GetDistanceMeters());
+  if (m_header.m_autoPause)
   {
-    auto const result = m_autoPause->Update(point, seconds, m_quality.GetMotionSpeed(), m_quality.GetTrustedDoppler(),
-                                            info.m_horizontalAccuracy);
     if (result.m_event == workout_events::AutoPause::Event::Paused && m_state == State::Running)
     {
       BeginPause(result.m_time);
@@ -372,7 +374,6 @@ void WorkoutSession::ApplyUser(double seconds, UserAction action)
     EndPause(seconds);
     m_state = State::Running;
     // As from a new start: the stop told again, the way going on from the next position, a new speed.
-    ResetAutoPause(seconds);
     m_route.Restart();
     m_quality.Restart(seconds);
     m_events.push_back({Event::Type::Resumed, seconds, true, {}});
@@ -395,18 +396,16 @@ void WorkoutSession::ApplyUser(double seconds, UserAction action)
 
 std::optional<double> WorkoutSession::GetSilentDeadlineSeconds() const
 {
-  if (m_state != State::Running || !m_autoPause)
+  if (m_state != State::Running || !m_header.m_autoPause)
     return {};
-  return m_autoPause->GetSilentDeadline();
+  return m_quality.GetSilentDeadline();
 }
 
 void WorkoutSession::CheckSilence(double seconds)
 {
-  auto const deadline = GetSilentDeadlineSeconds();
-  if (!deadline || seconds < *deadline)
+  auto const result = m_quality.Tick(seconds);
+  if (result.m_event != workout_events::AutoPause::Event::Paused || !m_header.m_autoPause || m_state != State::Running)
     return;
-  auto const result = m_autoPause->Tick(seconds);
-  ASSERT_EQUAL(result.m_event, workout_events::AutoPause::Event::Paused, ());
   BeginPause(result.m_time);
   m_state = State::AutoPaused;
   m_events.push_back({Event::Type::Paused, *m_pauseStart, false, {}});
@@ -435,14 +434,6 @@ double WorkoutSession::GetMovingSeconds(double seconds) const
   if (m_pauseStart)
     paused += std::max(seconds - *m_pauseStart, 0.0);
   return std::max(seconds - paused, 0.0);
-}
-
-void WorkoutSession::ResetAutoPause(double seconds)
-{
-  if (!m_header.m_autoPause)
-    return;
-  m_autoPause.emplace(IsBicycle(m_header), m_distanceFilterMeters);
-  m_autoPause->SetDistanceFilter(m_distanceFilterMeters, seconds);
 }
 
 void WorkoutSession::Sample(double seconds, bool force)
@@ -491,6 +482,7 @@ WorkoutSession::Snapshot WorkoutSession::GetSnapshot(double monoNow) const
   {
     snapshot.m_currentSpeed = m_quality.GetCurrentSpeed(seconds, snapshot.m_meters);
     snapshot.m_positionLost = m_quality.IsLost(seconds);
+    snapshot.m_isMoving = m_quality.IsMoving(seconds);
   }
   if (snapshot.m_movingSeconds >= kMinAverageSeconds)
     snapshot.m_averageSpeed = snapshot.m_meters / snapshot.m_movingSeconds;

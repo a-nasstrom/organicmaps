@@ -319,6 +319,9 @@ final class AppModel: ObservableObject {
       navigator.isGpsResting = map.isGpsResting
       navigator.update(location)
     }
+    map.onMotion = { [weak self] isStill in
+      self?.navigator.motionChanged(isStill: isStill)
+    }
     map.onPowerPlan = { [weak self] in
       guard let self else { return }
       navigator.powerPlanChanged(distanceFilter: map.distanceFilterMeters, resting: map.isGpsResting)
