@@ -370,6 +370,9 @@ final class MapModel: NSObject, ObservableObject {
   fileprivate var isMotionRunning = false
   /// The app's notes before the system asks for the position and the motion (AccessNote).
   @Published fileprivate(set) var isAskingLocation = false
+  /// Location access refused or restricted: a navigation or a recording is told why it shows no position.
+  @Published fileprivate(set) var isLocationDenied = false
+  @Published var isTellingLocationOff = false
   @Published fileprivate(set) var isAskingMotion = false
   fileprivate var hasAnsweredMotion = false
   fileprivate var isMotionDeclined = false
@@ -415,6 +418,7 @@ final class MapModel: NSObject, ObservableObject {
     locationManager.activityType = .fitness
     // The system asks after the app's note (RootScreen).
     isAskingLocation = locationManager.authorizationStatus == .notDetermined
+    isLocationDenied = Self.isDenied(locationManager.authorizationStatus)
     for name in [Notification.Name.NSProcessInfoPowerStateDidChange, ProcessInfo.thermalStateDidChangeNotification] {
       NotificationCenter.default.publisher(for: name)
         .receive(on: DispatchQueue.main)
@@ -1549,6 +1553,29 @@ extension MapModel {
 // MARK: - Access notes
 
 extension MapModel {
+  fileprivate static func isDenied(_ status: CLAuthorizationStatus) -> Bool {
+    status == .denied || status == .restricted
+  }
+
+  private func didChangeAuthorization(_ status: CLAuthorizationStatus) {
+    isLocationDenied = Self.isDenied(status)
+    if isLocationDenied {
+      return
+    }
+    isTellingLocationOff = false
+    // Asked before the access was given: asked again, so that the positions come now.
+    if isLocationRunning {
+      locationManager.startUpdatingLocation()
+    }
+  }
+
+  /// A navigation or a recording starts: without location access it would show nothing, the note tells why.
+  func tellLocationOffIfDenied() {
+    if isLocationDenied {
+      isTellingLocationOff = true
+    }
+  }
+
   /// The note was read: the system asks for the position when allowed, else the map goes on without it.
   func answerLocation(allow: Bool) {
     isAskingLocation = false
@@ -1568,6 +1595,12 @@ extension MapModel {
 }
 
 extension MapModel: CLLocationManagerDelegate {
+  /// Access given or taken in the Settings while the app runs (F3).
+  nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+    let status = manager.authorizationStatus
+    Task { @MainActor in self.didChangeAuthorization(status) }
+  }
+
   nonisolated func locationManager(_: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
     guard let location = locations.last, location.horizontalAccuracy >= 0 else { return }
     Task { @MainActor in self.didUpdate(location) }

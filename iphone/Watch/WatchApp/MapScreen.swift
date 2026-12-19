@@ -82,6 +82,15 @@ struct RootScreen: View {
       AccessNote(image: "location.fill", color: .blue, title: L("watch_location_access_title"),
                  text: L("watch_location_access_text"), answer: model.answerLocation)
     }
+    .sheet(isPresented: $model.isTellingLocationOff) {
+      AccessNote(image: "location.slash.fill", color: .orange, title: L("location_services_disabled_header"),
+                 text: L("location_services_disabled_message")) { _ in model.isTellingLocationOff = false }
+    }
+    .onChange(of: navigator.phase == .navigating || navigator.activity != nil) { _, isActive in
+      if isActive {
+        model.tellLocationOffIfDenied()
+      }
+    }
     .sheet(isPresented: Binding(get: { model.isAskingMotion && !workout.isAskingHealth }, set: {
       if !$0 {
         model.answerMotion(allow: false)
