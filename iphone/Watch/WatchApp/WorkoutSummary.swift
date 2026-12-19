@@ -437,7 +437,7 @@ struct WorkoutSummaryScreen: View {
         }
       }
       if summary.speeds.count > 1 {
-        Section("\(L("watch_speed")), \((MapModel.isImperial ? UnitSpeed.milesPerHour : UnitSpeed.kilometersPerHour).symbol)") {
+        Section("\(L("watch_speed")), \(Measurement<UnitSpeed>.speedUnit)") {
           speedChart
         }
       }

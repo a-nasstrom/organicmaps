@@ -1774,6 +1774,13 @@ extension Measurement where UnitType == UnitEnergy {
 }
 
 extension Measurement where UnitType == UnitSpeed {
+  /// The unit of speed in the user's language and units: "км/ч", not the symbol "km/h" (U2).
+  static var speedUnit: String {
+    let formatter = MeasurementFormatter()
+    formatter.unitStyle = .medium
+    return formatter.string(from: MapModel.isImperial ? UnitSpeed.milesPerHour : UnitSpeed.kilometersPerHour)
+  }
+
   /// In km/h or mph, as the user's units.
   static func speed(_ metersPerSecond: Double) -> String {
     Measurement<UnitSpeed>(value: metersPerSecond, unit: .metersPerSecond)
