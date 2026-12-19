@@ -261,7 +261,7 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeIsMoving(speed: Double, wasMoving: Boolean): Boolean
 
-    /** Whether the small arrow of the way shows at the dot: only navigating and moving (wearable::ShowsWayArrow). */
+    /** Whether the arrow of the way shows in place of the dot: only navigating and moving (wearable::ShowsWayArrow). */
     @JvmStatic
     external fun nativeShowsWayArrow(isMoving: Boolean, isNavigating: Boolean): Boolean
 

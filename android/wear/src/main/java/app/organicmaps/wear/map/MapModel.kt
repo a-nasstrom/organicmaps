@@ -753,8 +753,8 @@ internal class MapModel(
         onCameraMoved?.invoke()
     }
 
-    // As Google Maps shows it, in every mode: the dot, the beam where the watch looks by the compass, and navigating
-    // while moving the small arrow at the rim where the user goes, without the compass too (plan step 19).
+    // As Google Maps shows it: off navigation the dot and the beam where the watch looks by the compass; navigating
+    // while moving the arrow where the user goes, in place of the dot, without the compass too (plan step 19).
     private fun positionMark(camera: MapCamera): PositionMark? {
         val location = myLocation ?: return null
         val shown = shownLat?.let { it to shownLon } ?: shownCoordinate() ?: return null
