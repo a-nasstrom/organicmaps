@@ -359,7 +359,7 @@ routing::RouterResultCode WearRouter::BuildApproach(m2::PointD const & user)
   auto const code = m_builder.BuildApproach(m_followsTrack ? ToTrackVehicle(m_type) : ToVehicle(m_type), user,
                                             m_guidance->GetRoute().GetPoly().GetPoints().front(), approach);
   std::lock_guard lock(m_guidanceMutex);
-  m_guidance->SetApproach(std::move(approach));
+  m_guidance->OnApproachBuilt(code, std::move(approach));
   return code;
 }
 

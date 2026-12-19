@@ -316,6 +316,26 @@ UNIT_TEST(GuidanceSimulation_StartReachedAnotherWay)
   TEST(!guidance.IsOnApproach(), ());
 }
 
+UNIT_TEST(GuidanceSimulation_FailedApproachRebuildKeepsTheApproach)
+{
+  auto const route = MakeWalk();
+  auto const approach = MakeTrack({Offset(-300, -200), Offset(-300, 0), kWalkStart});
+  Guidance guidance(route, VehicleType::Pedestrian, approach);
+
+  // No way found from where the user strayed: the last approach still leads to the start, not the route's finish.
+  guidance.OnApproachBuilt(RouterResultCode::RouteNotFound, nullptr);
+  TEST(guidance.IsOnApproach(), ());
+  TEST_EQUAL(guidance.GetApproach(), approach.get(), ());
+
+  auto const rebuilt = MakeTrack({Offset(-200, -200), Offset(-200, 0), kWalkStart});
+  guidance.OnApproachBuilt(RouterResultCode::NoError, rebuilt);
+  TEST_EQUAL(guidance.GetApproach(), rebuilt.get(), ());
+
+  // Built with no approach: the user is near the start, the route begins here.
+  guidance.OnApproachBuilt(RouterResultCode::NoError, nullptr);
+  TEST(!guidance.IsOnApproach(), ());
+}
+
 UNIT_TEST(GuidanceSimulation_RejoinAheadOnAnOutAndBack)
 {
   // 600 m north and back 15 m east of the way there: off the way there to the east, the way back is nearer,

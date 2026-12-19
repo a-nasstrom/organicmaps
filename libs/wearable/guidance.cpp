@@ -31,6 +31,12 @@ void Guidance::SetApproach(std::shared_ptr<routing::Route> approach)
     m_approach.reset();
 }
 
+void Guidance::OnApproachBuilt(routing::RouterResultCode code, std::shared_ptr<routing::Route> approach)
+{
+  if (code == routing::RouterResultCode::NoError)
+    SetApproach(std::move(approach));
+}
+
 uint32_t Guidance::GetOffRouteCount() const
 {
   return m_approach ? m_approach->GetOffRouteCount() : m_route.GetOffRouteCount();
