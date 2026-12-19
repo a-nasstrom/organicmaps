@@ -445,7 +445,7 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nati
   return array;
 }
 
-// The user's position on the map (wearable/position_mark.hpp): always the dot, the small arrow of the way while moving.
+// The user's position on the map (wearable/position_mark.hpp): always the dot, the arrow of the way navigating.
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsMoving(JNIEnv *, jclass, jdouble speed,
                                                                                        jboolean wasMoving)
 {
