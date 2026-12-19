@@ -145,7 +145,8 @@ public:
   void OnFix(double mono, activity_journal::Fix const & fix);
   void OnHeartRate(double mono, double bpm);
   void OnPressure(double mono, double pascals);
-  // Only the distance filter is used and journaled, when it changes.
+  // Only the distance filter and a rest of the GPS (coarse positions) are used and journaled, when they change. Told
+  // with each position and whenever the plan changes: on a rest no position comes to tell it.
   void OnPowerPlan(double mono, PowerPlan const & plan);
   // By the user.
   void SetPaused(double mono, bool paused);
@@ -215,6 +216,7 @@ private:
   std::optional<double> m_endSeconds;
 
   double m_distanceFilterMeters = 0;
+  bool m_isGpsResting = false;
   std::optional<workout_events::AutoPause> m_autoPause;
   WorkoutRouteFilter m_route;
   workout_events::Laps m_laps;

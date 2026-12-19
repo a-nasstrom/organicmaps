@@ -316,7 +316,12 @@ final class AppModel: ObservableObject {
     map.onLocation = { [weak self] location in
       guard let self else { return }
       navigator.distanceFilterMeters = map.distanceFilterMeters
+      navigator.isGpsResting = map.isGpsResting
       navigator.update(location)
+    }
+    map.onPowerPlan = { [weak self] in
+      guard let self else { return }
+      navigator.powerPlanChanged(distanceFilter: map.distanceFilterMeters, resting: map.isGpsResting)
     }
     navigator.$approach
       .removeDuplicates()

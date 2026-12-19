@@ -35,6 +35,8 @@ internal class Workout(
     private val lapMeters: () -> Double?,
     /** The GPS's distance filter of the power plan now. */
     private val distanceFilter: () -> Double,
+    /** The precise GPS rests (the user stands still): no position comes, and none is missed. */
+    private val isGpsResting: () -> Boolean,
 ) {
     /** What the positions tell so far; changed with them. */
     data class Values(
@@ -156,7 +158,7 @@ internal class Workout(
         val handle = session
         if (!isRunning || handle == 0L) return
         this.isGuided = isGuided
-        SessionNative.nativeDistanceFilter(handle, now(), distanceFilter())
+        SessionNative.nativePowerPlan(handle, now(), distanceFilter(), isGpsResting())
         SessionNative.nativeFix(
             handle,
             location.elapsedRealtimeNanos / NANOS_PER_S,
@@ -170,6 +172,14 @@ internal class Workout(
             if (location.hasBearing()) location.bearing.toDouble() else Double.NaN,
             routeAltitude() ?: Double.NaN,
         )
+        update()
+    }
+
+    /** The power plan changed: on a rest no position comes to tell it. */
+    fun planChanged() {
+        val handle = session
+        if (!isRunning || handle == 0L) return
+        SessionNative.nativePowerPlan(handle, now(), distanceFilter(), isGpsResting())
         update()
     }
 

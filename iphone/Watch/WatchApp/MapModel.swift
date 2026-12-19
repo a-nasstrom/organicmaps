@@ -361,6 +361,10 @@ final class MapModel: NSObject, ObservableObject {
   fileprivate var powerPlan = WatchPowerPlan()
   /// The GPS's distance filter of the power plan now, 0 for none.
   var distanceFilterMeters: Double { powerPlan.distanceFilterMeters }
+  /// On a rest only coarse positions are asked for, and none is passed on: no position is no lost GPS.
+  var isGpsResting: Bool { powerPlan.location == .coarse }
+  /// The power plan changed.
+  var onPowerPlan: (() -> Void)?
   fileprivate var isLocationRunning = false
   fileprivate var isHeadingRunning = false
   fileprivate var isMotionRunning = false
@@ -1491,6 +1495,9 @@ extension MapModel {
 
     if plan.drawsMap, !old.drawsMap || plan.compass != old.compass {
       requestRender()
+    }
+    if plan.location != old.location || plan.distanceFilterMeters != old.distanceFilterMeters {
+      onPowerPlan?()
     }
   }
 

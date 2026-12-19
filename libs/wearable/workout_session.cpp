@@ -183,9 +183,11 @@ void WorkoutSession::OnPressure(double mono, double pascals)
 
 void WorkoutSession::OnPowerPlan(double mono, PowerPlan const & plan)
 {
-  // As the file keeps it: the same filter again is not written.
-  auto const quantized = std::get<Plan>(Quantize({0, Plan{plan.m_distanceFilterMeters}}).m_data);
-  if (m_state != State::Ended && quantized.m_distanceFilterMeters != m_distanceFilterMeters)
+  // As the file keeps it: the same plan again is not written. Only a rest asks for coarse positions.
+  Plan const asked{plan.m_distanceFilterMeters, plan.m_location == LocationAccuracy::Coarse};
+  auto const quantized = std::get<Plan>(Quantize({0, asked}).m_data);
+  if (m_state != State::Ended &&
+      (quantized.m_distanceFilterMeters != m_distanceFilterMeters || quantized.m_isResting != m_isGpsResting))
     Input(ToTimeMs(mono), quantized);
 }
 
@@ -272,7 +274,8 @@ void WorkoutSession::Apply(Record const & record)
     else if constexpr (std::is_same_v<T, Plan>)
     {
       m_distanceFilterMeters = data.m_distanceFilterMeters;
-      m_quality.SetDistanceFilter(m_distanceFilterMeters);
+      m_isGpsResting = data.m_isResting;
+      m_quality.SetPlan(m_distanceFilterMeters, m_isGpsResting, seconds);
       if (m_autoPause)
         m_autoPause->SetDistanceFilter(m_distanceFilterMeters, seconds);
     }

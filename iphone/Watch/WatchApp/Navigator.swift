@@ -187,6 +187,8 @@ final class Navigator: ObservableObject {
   private var lastSampleCount = -1
   /// The power plan's distance filter now: the stop waits longer for rarer positions.
   var distanceFilterMeters = 0.0
+  /// The precise GPS rests (the user stands still): no position comes, and none is missed.
+  var isGpsResting = false
   /// A workout the killed app left, paused until the user continues it, saves it or deletes it.
   @Published private(set) var recovered: RecoveredWorkout?
   /// The recovered workout's route, taken again once the user's position is known.
@@ -669,6 +671,15 @@ final class Navigator: ObservableObject {
     }
   }
 
+  /// The power plan changed: on a rest no position comes to tell it.
+  func powerPlanChanged(distanceFilter: Double, resting: Bool) {
+    distanceFilterMeters = distanceFilter
+    isGpsResting = resting
+    guard let core else { return }
+    core.setPowerPlan(distanceFilter: distanceFilter, resting: resting)
+    refreshWorkout()
+  }
+
   /// The core's events and live values after an input or a tick.
   private func refreshWorkout() {
     guard let core else { return }
@@ -1133,7 +1144,7 @@ final class Navigator: ObservableObject {
   /// elevation chart's at the position (the core chooses).
   private func addToCore(_ location: CLLocation?) {
     guard let location, let core else { return }
-    core.setDistanceFilter(distanceFilterMeters)
+    core.setPowerPlan(distanceFilter: distanceFilterMeters, resting: isGpsResting)
     let kept = core.trackCount
     core.add(location, demAltitude: passedMeters.flatMap { routeAltitude(at: $0) } ?? .nan)
     // A position kept for the way: the route saved with the workout too.

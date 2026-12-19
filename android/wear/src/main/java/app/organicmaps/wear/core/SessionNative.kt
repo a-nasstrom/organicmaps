@@ -107,8 +107,9 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeHeartRate(session: Long, mono: Double, bpm: Double)
 
+    /** The GPS's distance filter, and whether it rests (coarse positions, none passed on, the user standing). */
     @JvmStatic
-    external fun nativeDistanceFilter(session: Long, mono: Double, meters: Double)
+    external fun nativePowerPlan(session: Long, mono: Double, meters: Double, resting: Boolean)
 
     @JvmStatic
     external fun nativeSetPaused(session: Long, mono: Double, paused: Boolean)

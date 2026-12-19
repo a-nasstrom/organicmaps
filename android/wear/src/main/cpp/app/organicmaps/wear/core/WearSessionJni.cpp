@@ -114,11 +114,13 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeHeartR
   session_jni::Get(handle).OnHeartRate(mono, bpm);
 }
 
-JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeDistanceFilter(JNIEnv *, jclass, jlong handle,
-                                                                                         jdouble mono, jdouble meters)
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativePowerPlan(JNIEnv *, jclass, jlong handle,
+                                                                                    jdouble mono, jdouble meters,
+                                                                                    jboolean resting)
 {
   wearable::PowerPlan plan;
   plan.m_distanceFilterMeters = meters;
+  plan.m_location = resting ? wearable::LocationAccuracy::Coarse : wearable::LocationAccuracy::Precise;
   session_jni::Get(handle).OnPowerPlan(mono, plan);
 }
 
@@ -162,10 +164,10 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nati
 {
   using session_jni::ToJava;
   auto const s = session_jni::Get(handle).GetSnapshot(mono);
-  return ToJava(env, {static_cast<double>(s.m_state), s.m_movingSeconds, s.m_totalSeconds, s.m_meters,
-                      ToJava(s.m_currentSpeed), ToJava(s.m_averageSpeed), ToJava(s.m_altitude), ToJava(s.m_ascent),
-                      ToJava(s.m_descent), ToJava(s.m_heartRate), static_cast<double>(s.m_lapCount),
-                      s.m_positionLost ? 1.0 : 0.0});
+  return ToJava(
+      env, {static_cast<double>(s.m_state), s.m_movingSeconds, s.m_totalSeconds, s.m_meters, ToJava(s.m_currentSpeed),
+            ToJava(s.m_averageSpeed), ToJava(s.m_altitude), ToJava(s.m_ascent), ToJava(s.m_descent),
+            ToJava(s.m_heartRate), static_cast<double>(s.m_lapCount), s.m_positionLost ? 1.0 : 0.0});
 }
 
 // Six values each: the type, the effective session seconds, 1 by the user, the lap's number, meters and seconds.

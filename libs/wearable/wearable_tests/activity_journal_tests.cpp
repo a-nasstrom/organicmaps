@@ -82,6 +82,7 @@ std::vector<Record> AllTypes()
       {4000, UserAction::ManualResume},
       {4500, UserAction::Lap},
       {5000, Plan{20}},
+      {5500, Plan{20, true /* isResting */}},
       {6000, Anchor{1'766'000'006'000, false}},
       {7000, Anchor{1'766'000'900'000, true}},
       {8000, UserAction::End},
@@ -137,7 +138,8 @@ UNIT_TEST(ActivityJournal_RoundTrip)
 
   TEST_ALMOST_EQUAL_ABS(std::get<HeartRate>(written[3].m_data).m_bpm, 142.3, 1e-9, ());
   TEST_ALMOST_EQUAL_ABS(std::get<Pressure>(written[4].m_data).m_pascals, 98'765.4, 1e-6, ());
-  TEST(std::get<Anchor>(written[10].m_data).m_isRelaunch, ());
+  TEST(std::get<Plan>(written[9].m_data).m_isResting, ());
+  TEST(std::get<Anchor>(written[11].m_data).m_isRelaunch, ());
   std::filesystem::remove(path);
 }
 
@@ -148,7 +150,7 @@ UNIT_TEST(ActivityJournal_RecordSizes)
   auto const headerBytes = Bytes(path).size();
   // The header is on the disk at once.
   TEST_EQUAL(headerBytes, 26 + MakeHeader().m_routeId.size(), ());
-  std::vector<size_t> const sizes = {31, 31, 31, 8, 10, 7, 7, 7, 8, 15, 15, 7};
+  std::vector<size_t> const sizes = {31, 31, 31, 8, 10, 7, 7, 7, 9, 9, 15, 15, 7};
   auto const records = AllTypes();
   size_t expected = headerBytes;
   for (size_t i = 0; i < records.size(); ++i)
@@ -197,6 +199,23 @@ UNIT_TEST(ActivityJournal_ZeroTail)
   TEST_EQUAL(contents->m_records, written, ());
   TEST_EQUAL(contents->m_validBytes, validBytes, ());
   TEST(contents->m_hasTornTail, ());
+  std::filesystem::remove(path);
+}
+
+// A plan of the first journals, before the rest was added to it: no rest.
+UNIT_TEST(ActivityJournal_ShortPlan)
+{
+  auto const path = TempPath("short_plan");
+  WriteJournal(path, {{0, HeartRate{100}}});
+  auto bytes = Bytes(path);
+  // Type 5 (Plan) at 500 ms with 20 m in decimeters.
+  std::vector<uint8_t> const old = {2, 5, 0xF4, 0x01, 0, 0, 200, 0};
+  bytes.insert(bytes.end(), old.begin(), old.end());
+  WriteBytes(path, bytes);
+  auto const contents = Read(path);
+  TEST(contents, ());
+  TEST_EQUAL(contents->m_records.size(), 2, ());
+  TEST_EQUAL(contents->m_records[1], (Record{500, Plan{20, false}}), ());
   std::filesystem::remove(path);
 }
 

@@ -69,7 +69,9 @@ internal class AppSession private constructor(private val app: Context, platform
                 autoPauses = { state.settings.autoPause },
                 lapMeters = { state.settings.lapMeters },
                 distanceFilter = { model.distanceFilterMeters },
+                isGpsResting = { model.isGpsResting },
             )
+        model.onPlanChanged = workout::planChanged
         navigator =
             Navigator(app, renderer, model, taps, voice, workout)
         val maps =

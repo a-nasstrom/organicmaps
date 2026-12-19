@@ -83,10 +83,12 @@ enum class UserAction : uint8_t
   End,
 };
 
-// The power plan's distance filter from this time on.
+// The power plan's distance filter from this time on, and whether the precise GPS rests (the user stands still, only
+// coarse positions are asked for and none reaches the workout).
 struct Plan
 {
   double m_distanceFilterMeters = 0;
+  bool m_isResting = false;
   bool operator==(Plan const &) const = default;
 };
 

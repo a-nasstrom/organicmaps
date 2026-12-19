@@ -16,14 +16,15 @@ namespace wearable
 // - the speed of a stop (V-05, V-10): the Doppler speed, or the way of the last 20 s, never the step between two
 //   positions, which is the GPS's jitter standing;
 // - the position lost (V-17): none for twice the time that makes a stop of the silence (GetSilentSeconds), at
-//   least 30 s: with the distance filter a user standing gets no positions either, and is told a stop first.
+//   least 30 s: with the distance filter a user standing gets no positions either, and is told a stop first. Never
+//   while the app rests the precise GPS itself (the user stands still): the wait counts from the end of the rest.
 // Times are a workout's seconds.
 class PositionQuality
 {
 public:
   PositionQuality(routing::VehicleType vehicle, double distanceFilterMeters);
 
-  void SetDistanceFilter(double meters) { m_distanceFilterMeters = meters; }
+  void SetPlan(double distanceFilterMeters, bool isResting, double seconds);
   // A position at the time with the GPS's speed and its accuracy, when it has them; the way counted so far with it.
   void OnFix(double seconds, std::optional<double> speed, std::optional<double> speedAccuracy, double wayMeters);
   // Going on after the user's pause: a new speed, the wait for a position counted from here.
@@ -46,7 +47,8 @@ private:
   bool const m_bicycle;
   double const m_tau;
   double m_distanceFilterMeters;
-  // The last position, or the start or the user's resume when later.
+  bool m_isResting = false;
+  // The last position, or the start, the user's resume or the end of a rest when later.
   std::optional<double> m_lastFixSeconds;
   double m_armedAt = 0;
   std::optional<double> m_dopplerSpeed;

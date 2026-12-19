@@ -212,6 +212,8 @@ void EncodeRecord(Record const & record, std::vector<uint8_t> & bytes)
     else if constexpr (std::is_same_v<T, Plan>)
     {
       e.Put(ToUnsigned<uint16_t>(data.m_distanceFilterMeters, 10, kUnknownU16));
+      // Added after the first journals: a shorter record is a plan without a rest.
+      e.Put(static_cast<uint8_t>(data.m_isResting ? 1 : 0));
     }
     else
     {
@@ -292,7 +294,10 @@ std::optional<Record> DecodeRecord(Type type, uint32_t timeMs, uint8_t const * p
   {
     if (!fits(kPlanSize))
       return {};
-    record.m_data = Plan{FromUnsigned(d.Get<uint16_t>(), 10, kUnknownU16).value_or(0)};
+    Plan plan{FromUnsigned(d.Get<uint16_t>(), 10, kUnknownU16).value_or(0)};
+    if (size > kPlanSize)
+      plan.m_isResting = d.Get<uint8_t>() != 0;
+    record.m_data = plan;
     return record;
   }
   case Type::Anchor:
@@ -521,7 +526,7 @@ std::string DebugPrint(Record const & record)
     else if constexpr (std::is_same_v<T, UserAction>)
       out << DebugPrint(data);
     else if constexpr (std::is_same_v<T, Plan>)
-      out << "Plan " << data.m_distanceFilterMeters;
+      out << "Plan " << data.m_distanceFilterMeters << (data.m_isResting ? " resting" : "");
     else
       out << "Anchor " << data.m_wallMs << (data.m_isRelaunch ? " relaunch" : "");
   }, record.m_data);

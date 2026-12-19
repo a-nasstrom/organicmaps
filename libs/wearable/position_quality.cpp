@@ -57,6 +57,14 @@ void PositionQuality::OnFix(double seconds, std::optional<double> speed, std::op
     m_motionSpeed = GetWaySpeed(seconds, kMotionWindowSeconds, wayMeters).value_or(-1);
 }
 
+void PositionQuality::SetPlan(double distanceFilterMeters, bool isResting, double seconds)
+{
+  m_distanceFilterMeters = distanceFilterMeters;
+  if (m_isResting && !isResting)
+    m_armedAt = std::max(m_armedAt, seconds);
+  m_isResting = isResting;
+}
+
 void PositionQuality::Restart(double seconds)
 {
   m_dopplerSpeed.reset();
@@ -109,7 +117,7 @@ double PositionQuality::GetLostSeconds() const
 
 bool PositionQuality::IsLost(double seconds) const
 {
-  return seconds >= std::max(m_lastFixSeconds.value_or(0), m_armedAt) + GetLostSeconds();
+  return !m_isResting && seconds >= std::max(m_lastFixSeconds.value_or(0), m_armedAt) + GetLostSeconds();
 }
 
 std::optional<double> PositionQuality::GetNextChange(double seconds) const
@@ -118,7 +126,7 @@ std::optional<double> PositionQuality::GetNextChange(double seconds) const
   if (auto const staleAt = GetStaleAt(); staleAt && *staleAt > seconds)
     next = *staleAt;
   double const lostAt = std::max(m_lastFixSeconds.value_or(0), m_armedAt) + GetLostSeconds();
-  if (lostAt > seconds)
+  if (!m_isResting && lostAt > seconds)
     next = std::min(next.value_or(lostAt), lostAt);
   return next;
 }

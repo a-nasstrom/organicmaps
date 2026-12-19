@@ -58,6 +58,8 @@ struct Input
     Fix,
     HeartRate,
     Plan,
+    // The plan of a rest: coarse positions, none passed on.
+    RestPlan,
     Pause,
     Resume,
     Lap,
@@ -123,9 +125,11 @@ void Feed(WorkoutSession & session, std::vector<Input> const & inputs, double fr
       case Input::Kind::Fix: session.OnFix(mono, input.m_fix); break;
       case Input::Kind::HeartRate: session.OnHeartRate(mono, input.m_value); break;
       case Input::Kind::Plan:
+      case Input::Kind::RestPlan:
       {
         PowerPlan plan;
         plan.m_distanceFilterMeters = input.m_value;
+        plan.m_location = input.m_kind == Input::Kind::RestPlan ? LocationAccuracy::Coarse : LocationAccuracy::Precise;
         session.OnPowerPlan(mono, plan);
         break;
       }
@@ -831,6 +835,27 @@ UNIT_TEST(WorkoutSession_GoldenGpsLost)
   // None before the first position either.
   WorkoutSession none(walk, "", kMonoStart, kWallStart);
   TEST(none.GetSnapshot(kMonoStart + 120).m_positionLost, ());
+
+  // A rest of the precise GPS (the user stands still, the app passes no position on) is no lost GPS, however long;
+  // after it the wait counts anew. The rest is journaled with the plan.
+  auto rest = WalkConfig();
+  rest.m_autoPause = false;
+  std::vector<Input> resting;
+  for (int t = 0; t <= 60; ++t)
+    resting.push_back(FixAt(t, At(1.4 * t, 0, 1.4)));
+  resting.push_back({90, Input::Kind::RestPlan, {}, 20});
+  resting.push_back({400, Input::Kind::Plan, {}, 5});
+  auto const golden2 = RunGolden(rest, resting, 450, {89, 200, 399, 410, 431}, "lost_rest");
+  WorkoutSession probe(rest, "", kMonoStart, kWallStart);
+  Run run2;
+  Feed(probe, resting, 0, 89, kMonoStart, kWallStart, run2);
+  TEST(!probe.GetSnapshot(kMonoStart + 89).m_positionLost, ());
+  Feed(probe, resting, 90, 399, kMonoStart, kWallStart, run2);
+  TEST(!probe.GetSnapshot(kMonoStart + 399).m_positionLost, ());
+  Feed(probe, resting, 400, 410, kMonoStart, kWallStart, run2);
+  TEST(!probe.GetSnapshot(kMonoStart + 429).m_positionLost, ());
+  TEST(probe.GetSnapshot(kMonoStart + 430).m_positionLost, ());
+  UNUSED_VALUE(golden2);
 }
 
 // The committed journal of the walk: the format stays readable and replays to the same summary on every platform.

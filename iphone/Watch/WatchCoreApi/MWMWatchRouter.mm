@@ -1336,10 +1336,11 @@ NSDate * ToDate(int64_t wallMs)
   _session->OnHeartRate(MonoNow(), bpm);
 }
 
-- (void)setDistanceFilter:(double)meters
+- (void)setDistanceFilter:(double)meters resting:(BOOL)resting
 {
   wearable::PowerPlan plan;
   plan.m_distanceFilterMeters = meters;
+  plan.m_location = resting ? wearable::LocationAccuracy::Coarse : wearable::LocationAccuracy::Precise;
   _session->OnPowerPlan(MonoNow(), plan);
 }
 

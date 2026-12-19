@@ -110,6 +110,12 @@ internal class MapModel(
 
     /** The GPS's distance filter of the power plan now: the workout's stop waits longer for rarer positions. */
     val distanceFilterMeters: Double get() = plan.distanceFilterMeters
+
+    /** On a rest only coarse positions are asked for, and none is passed on: no position is no lost GPS. */
+    val isGpsResting: Boolean get() = plan.location == LocationAccuracy.COARSE
+
+    /** The power plan changed. */
+    var onPlanChanged: (() -> Unit)? = null
     private val rest = RestDetector(context) { updatePower() }
     private var isCompassRunning = false
     private var hasLocationAccess = false
@@ -692,10 +698,12 @@ internal class MapModel(
     private fun updatePower() {
         rest.setRunning(power.isActive && power.gpsMode != GpsMode.MAXIMUM)
         power = power.copy(isStationary = isResting)
+        val old = plan
         plan = PowerPlan.of(power, context.getSystemService(PowerManager::class.java))
         updateLocation()
         updateCompass()
         publish()
+        if (plan != old) onPlanChanged?.invoke()
     }
 
     // Not with the map looked at: raising the wrist after a rest, the user wants to see the first steps.
