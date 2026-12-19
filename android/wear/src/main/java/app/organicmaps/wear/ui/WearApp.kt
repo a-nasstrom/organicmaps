@@ -78,16 +78,18 @@ private fun Screens(state: AppState) {
             return@AppScaffold
         }
         val navController = rememberSwipeDismissableNavController()
+        var isMapOnTop by remember { mutableStateOf(true) }
         // The compass and the frames wait while a list is over the map.
         LaunchedEffect(navController) {
             navController.currentBackStackEntryFlow.collect {
-                state.model.setMapShown(it.destination.route == Screen.MAP)
+                isMapOnTop = it.destination.route == Screen.MAP
+                state.model.setMapShown(isMapOnTop)
             }
         }
         val context = LocalContext.current
         val history = remember { SearchHistory(context) }
         SwipeDismissableNavHost(navController = navController, startDestination = Screen.MAP) {
-            mapScreens(state, navController)
+            mapScreens(state, navController) { isMapOnTop }
             mapsScreens(state, navController)
             searchScreens(state, history, navController)
             trailScreens(state, navController)
@@ -119,10 +121,11 @@ private fun Screens(state: AppState) {
 }
 
 // The map, its place and its menu.
-private fun NavGraphBuilder.mapScreens(state: AppState, navController: NavHostController) {
+private fun NavGraphBuilder.mapScreens(state: AppState, navController: NavHostController, isMapOnTop: () -> Boolean) {
     composable(Screen.MAP) {
         MapScreen(
             state,
+            isOnTop = isMapOnTop(),
             MapLinks(
                 menu = { navController.navigate(Screen.MENU) },
                 search = { navController.navigate(Screen.SEARCH) },

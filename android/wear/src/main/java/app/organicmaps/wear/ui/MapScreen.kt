@@ -57,7 +57,7 @@ import kotlin.math.roundToInt
  * with a tick at every half level.
  */
 @Composable
-internal fun MapScreen(state: AppState, links: MapLinks) {
+internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
     val view = LocalView.current
     val scrollFactor = ViewConfiguration.get(LocalContext.current).scaledVerticalScrollFactor
     val focus = remember { FocusRequester() }
@@ -86,7 +86,9 @@ internal fun MapScreen(state: AppState, links: MapLinks) {
             MapCards(state, maxWidth, maxHeight, links)
         }
     }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    // The crown's events go to the focused screen: back on top, the map takes them again (F3). The map stays composed
+    // under the screens opened over it, so a first composition's request is not enough.
+    LaunchedEffect(isOnTop) { if (isOnTop) focus.requestFocus() }
     // Back closes the card first; navigating, it leads to what is left and the stop, not out of the app.
     val isNavigating = state.navigator.workout.isRunning
     val hasTrail = state.trails.preview != null || state.trails.way != null
