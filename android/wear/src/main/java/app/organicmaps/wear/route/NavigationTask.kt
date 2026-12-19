@@ -28,7 +28,9 @@ internal class NavigationTask(private val context: Context, private val navigato
 
     private data class Content(val icon: Int, val step: String, val left: String)
 
+    /** Not without the location access: the service's type `location` would make the system throw. */
     fun start() {
+        if (!NavigationService.hasLocationAccess(context)) return
         shown = null
         ContextCompat.startForegroundService(context, Intent(context, NavigationService::class.java))
     }
