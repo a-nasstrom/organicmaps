@@ -308,8 +308,11 @@ final class WorkoutSession: NSObject, ObservableObject {
       logger.warning("Workout ended by the system")
     }
     finish(session, at: date)
-    // No longer measured: Health's values would stand still while the navigation goes on.
-    metrics = WorkoutMetrics(start: metrics.start)
+    // No longer measured: the live values fall back to the GPS's for the whole way rather than stand still; the
+    // steps and heart rates measured until now stay for the summary.
+    metrics.heartRate = nil
+    metrics.distanceMeters = nil
+    metrics.energyKcal = nil
     isEndedBySystem = true
   }
 
