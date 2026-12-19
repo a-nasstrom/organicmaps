@@ -297,6 +297,8 @@
 "opens_dayoftheweek_at" = "%1$@ %2$@ 營業";
 "opens_at" = "%@ 營業";
 "closes_at" = "%@ 關門";
+"location_services_disabled_header" = "定位服務已被禁用";
+"location_services_disabled_message" = "啟用裝置設定中的定位服務";
 "general_settings" = "一般設定";
 "then_turn" = "然後";
 
@@ -379,6 +381,12 @@
 
 /* Apple Watch app, in place of the next turn and next to the workout's time: no position came from the GPS for a while (tunnel, lost signal); the distances shown are not current. Keep it very short. */
 "watch_waiting_for_gps" = "正在等待 GPS…";
+
+/* Apple Watch app: the list of past workouts when there is none yet; tells where they come from. */
+"watch_no_workouts" = "還沒有訓練。路線和軌跡記錄會顯示在這裡。";
+
+/* Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. */
+"watch_stop_recording_question" = "停止軌跡記錄？";
 
 /* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
 "watch_gps_auto_hint" = "休息時暫停";

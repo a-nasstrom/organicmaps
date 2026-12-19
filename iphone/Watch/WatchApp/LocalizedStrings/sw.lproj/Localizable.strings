@@ -297,6 +297,8 @@
 "opens_dayoftheweek_at" = "Hufungua %1$@ katika %2$@";
 "opens_at" = "Hufunguka saa %@";
 "closes_at" = "Inafungwa saa %@";
+"location_services_disabled_header" = "Huduma za eneo zimezimwa";
+"location_services_disabled_message" = "Wezesha upatikanaji wa geolocation katika mipangilio ya kifaa";
 "general_settings" = "Mipangilio ya jumla";
 "then_turn" = "Kisha";
 
@@ -379,6 +381,12 @@
 
 /* Apple Watch app, in place of the next turn and next to the workout's time: no position came from the GPS for a while (tunnel, lost signal); the distances shown are not current. Keep it very short. */
 "watch_waiting_for_gps" = "Inasubiri GPS…";
+
+/* Apple Watch app: the list of past workouts when there is none yet; tells where they come from. */
+"watch_no_workouts" = "Bado hakuna mazoezi. Njia na rekodi za njia huonekana hapa.";
+
+/* Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. */
+"watch_stop_recording_question" = "Acha kurekodi njia?";
 
 /* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
 "watch_gps_auto_hint" = "Husimama wakati wa kupumzika";

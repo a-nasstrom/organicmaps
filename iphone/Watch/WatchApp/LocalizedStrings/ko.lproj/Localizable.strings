@@ -297,6 +297,8 @@
 "opens_dayoftheweek_at" = "%2$@에서 %1$@을(를) 엽니다.";
 "opens_at" = "%@에 열림";
 "closes_at" = "%@에서 닫힘";
+"location_services_disabled_header" = "위치 식별 사용할 수 없음";
+"location_services_disabled_message" = "장치 설정에서 위치 정보에 액세스할 수 있음";
 "general_settings" = "일반 설정";
 "then_turn" = "그 다음";
 
@@ -379,6 +381,12 @@
 
 /* Apple Watch app, in place of the next turn and next to the workout's time: no position came from the GPS for a while (tunnel, lost signal); the distances shown are not current. Keep it very short. */
 "watch_waiting_for_gps" = "GPS 대기 중…";
+
+/* Apple Watch app: the list of past workouts when there is none yet; tells where they come from. */
+"watch_no_workouts" = "아직 운동 기록이 없습니다. 경로와 트랙 기록이 여기에 표시됩니다.";
+
+/* Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. */
+"watch_stop_recording_question" = "트랙 기록을 중지할까요?";
 
 /* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
 "watch_gps_auto_hint" = "휴식 중 일시정지";

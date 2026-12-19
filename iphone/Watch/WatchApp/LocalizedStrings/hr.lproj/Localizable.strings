@@ -297,6 +297,8 @@
 "opens_dayoftheweek_at" = "Otvara %1$@ u %2$@";
 "opens_at" = "Otvara se u %@";
 "closes_at" = "Zatvara se u %@";
+"location_services_disabled_header" = "Usluge lokacije su onemogućene";
+"location_services_disabled_message" = "Omogućite pristup geolokaciji u postavkama uređaja";
 "general_settings" = "Opće postavke";
 "then_turn" = "Zatim";
 
@@ -379,6 +381,12 @@
 
 /* Apple Watch app, in place of the next turn and next to the workout's time: no position came from the GPS for a while (tunnel, lost signal); the distances shown are not current. Keep it very short. */
 "watch_waiting_for_gps" = "Čeka se GPS…";
+
+/* Apple Watch app: the list of past workouts when there is none yet; tells where they come from. */
+"watch_no_workouts" = "Još nema treninga. Rute i snimke staza pojavljuju se ovdje.";
+
+/* Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. */
+"watch_stop_recording_question" = "Zaustaviti snimanje staze?";
 
 /* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
 "watch_gps_auto_hint" = "Pauza na odmoru";

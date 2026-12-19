@@ -297,6 +297,8 @@
 "opens_dayoftheweek_at" = "Avatakse %1$@ kell %2$@";
 "opens_at" = "Avatakse kell %@";
 "closes_at" = "Suletakse kell %@";
+"location_services_disabled_header" = "Asukohateenused on keelatud";
+"location_services_disabled_message" = "Luba nutiseadme seadistustes juurdepääs geograafilisele asukohale";
 "general_settings" = "Üldseadistused";
 "then_turn" = "Seejärel";
 
@@ -379,6 +381,12 @@
 
 /* Apple Watch app, in place of the next turn and next to the workout's time: no position came from the GPS for a while (tunnel, lost signal); the distances shown are not current. Keep it very short. */
 "watch_waiting_for_gps" = "GPSi ootamine…";
+
+/* Apple Watch app: the list of past workouts when there is none yet; tells where they come from. */
+"watch_no_workouts" = "Treeninguid veel pole. Siia ilmuvad marsruudid ja rajasalvestused.";
+
+/* Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. */
+"watch_stop_recording_question" = "Kas peatada raja salvestamine?";
 
 /* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
 "watch_gps_auto_hint" = "Paus puhkepausidel";

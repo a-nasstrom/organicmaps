@@ -221,6 +221,8 @@
     <string name="opens_dayoftheweek_at">Ανοίγει %1$s στις %2$s</string>
     <string name="opens_at">Ανοίγει στις %s</string>
     <string name="closes_at">Κλείνει στις %s</string>
+    <string name="location_services_disabled_header">Οι υπηρεσίες εντοπισμού τοποθεσίας είναι απενεργοποιημένες</string>
+    <string name="location_services_disabled_message">Ενεργοποιήστε την υπηρεσία γεωεντοπισμού στις ρυθμίσεις της συσκευής</string>
     <string name="general_settings">Γενικές ρυθμίσεις</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
@@ -291,6 +293,10 @@
     <string name="watch_gps_saving">Εξοικονόμηση μπαταρίας</string>
     <!-- Apple Watch app, in place of the next turn and next to the workout's time: no position came from the GPS for a while (tunnel, lost signal); the distances shown are not current. Keep it very short. -->
     <string name="watch_waiting_for_gps">Αναμονή για GPS…</string>
+    <!-- Apple Watch app: the list of past workouts when there is none yet; tells where they come from. -->
+    <string name="watch_no_workouts">Δεν υπάρχουν ακόμη προπονήσεις. Οι διαδρομές και οι εγγραφές διαδρομών εμφανίζονται εδώ.</string>
+    <!-- Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. -->
+    <string name="watch_stop_recording_question">Διακοπή εγγραφής διαδρομής;</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. -->
     <string name="watch_gps_auto_hint">Παύση στις στάσεις</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Maximum: the most exact track, but the battery drains faster. Keep it very short. -->

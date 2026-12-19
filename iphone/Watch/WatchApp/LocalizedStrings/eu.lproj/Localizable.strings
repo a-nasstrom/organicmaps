@@ -297,6 +297,8 @@
 "opens_dayoftheweek_at" = "%1$@ean %2$@etan irekiko da";
 "opens_at" = "%@etan irekiko da";
 "closes_at" = "%@etan itxiko da";
+"location_services_disabled_header" = "Kokapen zerbitzuak desaktibatuta daude";
+"location_services_disabled_message" = "Aktibatu geokokapenerako sarbidea gailuaren ezarpenetan";
 "general_settings" = "Ezarpen orokorrak";
 "then_turn" = "Gero";
 
@@ -379,6 +381,12 @@
 
 /* Apple Watch app, in place of the next turn and next to the workout's time: no position came from the GPS for a while (tunnel, lost signal); the distances shown are not current. Keep it very short. */
 "watch_waiting_for_gps" = "GPSaren zain…";
+
+/* Apple Watch app: the list of past workouts when there is none yet; tells where they come from. */
+"watch_no_workouts" = "Oraindik ez dago entrenamendurik. Ibilbideak eta arrastoen grabaketak hemen agertzen dira.";
+
+/* Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. */
+"watch_stop_recording_question" = "Arrastoaren grabaketa gelditu?";
 
 /* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
 "watch_gps_auto_hint" = "Etenaldia atsedenetan";

@@ -297,6 +297,8 @@
 "opens_dayoftheweek_at" = "Abre %1$@ às %2$@";
 "opens_at" = "Abre às %@";
 "closes_at" = "Fecha às %@";
+"location_services_disabled_header" = "Os serviços de localização estão desativados";
+"location_services_disabled_message" = "Conceda o acesso à geolocalização nas configurações do dispositivo";
 "general_settings" = "Configurações gerais";
 "then_turn" = "A seguir";
 
@@ -379,6 +381,12 @@
 
 /* Apple Watch app, in place of the next turn and next to the workout's time: no position came from the GPS for a while (tunnel, lost signal); the distances shown are not current. Keep it very short. */
 "watch_waiting_for_gps" = "A aguardar o GPS…";
+
+/* Apple Watch app: the list of past workouts when there is none yet; tells where they come from. */
+"watch_no_workouts" = "Ainda sem treinos. Os percursos e as gravações de trajetos aparecem aqui.";
+
+/* Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. */
+"watch_stop_recording_question" = "Parar a gravação do trajeto?";
 
 /* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
 "watch_gps_auto_hint" = "Pausa nos descansos";

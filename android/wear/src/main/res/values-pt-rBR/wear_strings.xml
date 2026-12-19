@@ -131,6 +131,8 @@
     <string name="opens_dayoftheweek_at">Abre %1$s em %2$s</string>
     <string name="opens_at">Abre em %s</string>
     <string name="closes_at">Encerra às %s</string>
+    <string name="location_services_disabled_header">Serviços de localização estão desativados</string>
+    <string name="location_services_disabled_message">Permita o acesso à geolocalização nas configurações do dispositivo</string>
     <string name="general_settings">Definições gerais</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
@@ -188,6 +190,10 @@
     <string name="watch_gps_saving">Economia de bateria</string>
     <!-- Apple Watch app, in place of the next turn and next to the workout's time: no position came from the GPS for a while (tunnel, lost signal); the distances shown are not current. Keep it very short. -->
     <string name="watch_waiting_for_gps">Aguardando o GPS…</string>
+    <!-- Apple Watch app: the list of past workouts when there is none yet; tells where they come from. -->
+    <string name="watch_no_workouts">Ainda não há treinos. Rotas e gravações de trilhas aparecem aqui.</string>
+    <!-- Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. -->
+    <string name="watch_stop_recording_question">Parar a gravação da trilha?</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. -->
     <string name="watch_gps_auto_hint">Pausa nos descansos</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Maximum: the most exact track, but the battery drains faster. Keep it very short. -->
