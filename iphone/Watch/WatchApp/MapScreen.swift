@@ -587,8 +587,9 @@ private struct MapLayerView: View {
   }
 }
 
-/// The user's position, over the circle of the accuracy, as Google Maps shows it: always the dot, the beam where the
-/// watch looks by the compass, and while moving a small arrow at the dot's rim where the user goes (plan step 19).
+/// The user's position, over the circle of the accuracy, as Google Maps shows it: always the dot with a light blue glow,
+/// the beam where the watch looks by the compass, and navigating while moving a small arrow at the dot's rim where the
+/// user goes (plan step 19).
 private struct MyPositionMark: View {
   private static let color = Color(red: 0x1E / 255.0, green: 0x96 / 255.0, blue: 0xF0 / 255.0)
   private static let radius: CGFloat = 6
@@ -618,14 +619,16 @@ private struct MyPositionMark: View {
       Circle()
         .fill(.white)
         .frame(width: 2 * (Self.radius + Self.rim), height: 2 * (Self.radius + Self.rim))
+        // A light blue glow around the rim, as on the user's example.
+        .shadow(color: Self.color.opacity(0.6), radius: 2)
       Circle()
         .fill(Self.color)
         .frame(width: 2 * Self.radius, height: 2 * Self.radius)
       if let angle = position.angle {
         WayArrow(from: Self.arrowFrom, length: Self.arrowLength)
           .fill(.white)
-          // Seen on a light map without the beam too.
-          .shadow(color: .black.opacity(0.45), radius: 1)
+          // A blue blur under it, as on the user's example: seen on a light map without the beam too.
+          .shadow(color: Self.color, radius: 1.5)
           .frame(width: 2 * (Self.arrowFrom + Self.arrowLength), height: 2 * (Self.arrowFrom + Self.arrowLength))
           .rotationEffect(.degrees(angle))
       }

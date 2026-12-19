@@ -46,7 +46,8 @@ final class MapLayer: ObservableObject {
   /// The user's position over the map, in points of the screen.
   struct Position: Equatable {
     var point: CGPoint
-    /// The small arrow at the dot's rim where the user goes, degrees clockwise from the screen's up; nil when standing.
+    /// Navigating, the small arrow at the dot's rim where the user goes, degrees clockwise from the screen's up; nil
+    /// when standing or not navigating.
     /// Never an arrow in place of the dot (libs/wearable/position_mark.hpp).
     var angle: Double?
     var accuracyRadius: CGFloat
@@ -340,7 +341,16 @@ final class MapModel: NSObject, ObservableObject {
   private var derivedMotion: (course: Double, speed: Double, time: Date)?
   private var motionAnchor: CLLocation?
   /// Moving, with the core's hysteresis: the course is used for the arrow of the way and the map.
-  private var isMoving = false
+  private var isMoving = false {
+    didSet {
+      if isMoving != oldValue {
+        updateMapHeading()
+      }
+    }
+  }
+
+  /// Ends the movement when no position comes: standing, the GPS tells nothing within its distance filter.
+  private var stopping: Task<Void, Never>?
   /// The style the core map has: outdoors and dark.
   private var appliedStyle: (outdoors: Bool, dark: Bool)?
   /// The map is drawn in its dark style now: the controls over it follow.
@@ -1128,6 +1138,18 @@ final class MapModel: NSObject, ObservableObject {
     return WatchPosition.wayCourse(moving, routeCourse: routeSnap?.course ?? -1)
   }
 
+  private func scheduleStop() {
+    stopping?.cancel()
+    guard isMoving else { return }
+    let seconds = WatchPosition.stoppedAfterSeconds(distanceFilter: powerPlan.distanceFilterMeters)
+    stopping = Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .seconds(seconds))
+      guard let self, !Task.isCancelled else { return }
+      isMoving = false
+      moveShown()
+    }
+  }
+
   /// The course while moving: the watch's, or from the last positions.
   private var movingCourse: Double? {
     guard isMoving, let location = myLocation else { return nil }
@@ -1262,14 +1284,16 @@ final class MapModel: NSObject, ObservableObject {
           (metersPerDegree * max(cos(shown.latitude * .pi / 180), 0.01))
       )
       let edge = screenPointPx(of: east, map: map, camera: camera)
-      // As Google Maps shows it, in every mode: the dot, the beam where the watch looks by the compass, and while
-      // moving the small arrow at the rim where the user goes, without the compass too (plan step 19).
+      // As Google Maps shows it, in every mode: the dot, the beam where the watch looks by the compass, and navigating
+      // while moving the small arrow at the rim where the user goes, without the compass too (plan step 19).
       let beam = shownLook.map { look in
         (angle: look - camera.heading,
          halfWidth: min(max(headingAccuracy, Constants.beamMinHalfWidth), Constants.beamMaxHalfWidth))
       }
       position = MapLayer.Position(point: CGPoint(x: point.x / scale, y: point.y / scale),
-                                   angle: movingCourse == nil || shownBearing < 0 ? nil : shownBearing - camera.heading,
+                                   angle: WatchPosition.showsWayArrow(isMoving: movingCourse != nil,
+                                                                      isNavigating: isNavigating) && shownBearing >= 0
+                                     ? shownBearing - camera.heading : nil,
                                    accuracyRadius: hypot(edge.x - point.x, edge.y - point.y) / scale,
                                    beam: beam)
     }
@@ -1377,6 +1401,7 @@ final class MapModel: NSObject, ObservableObject {
     updateDerivedMotion(location)
     myLocation = location
     isMoving = WatchPosition.isMoving(speed: speed, wasMoving: isMoving)
+    scheduleStop()
     updateMapHeading()
     onLocation?(location)
     if appearance == .auto, Date.now.timeIntervalSince(lastAppearanceCheck) > Constants.appearanceCheckInterval {
