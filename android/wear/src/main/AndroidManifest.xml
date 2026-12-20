@@ -68,6 +68,20 @@
       </intent-filter>
     </activity>
 
+    <!-- The phone's navigation state, also with the app closed: a notification when the phone starts navigating
+         (PhoneNavigationNotice). -->
+    <service
+      android:name=".PhoneNavigationListener"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+        <data
+          android:scheme="wear"
+          android:host="*"
+          android:path="/organicmaps/navigation/state" />
+      </intent-filter>
+    </service>
+
     <service
       android:name=".route.NavigationService"
       android:exported="false"

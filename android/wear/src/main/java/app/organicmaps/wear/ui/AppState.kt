@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import app.organicmaps.wear.PhoneNavigationStart
 import app.organicmaps.wear.PhoneRoute
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.LibraryNative
@@ -256,6 +257,7 @@ internal class AppState(
     var isShowingPhoneRoute by mutableStateOf(false)
         private set
     private var showsWhenNavigating = false
+    private val phoneStart = PhoneNavigationStart()
     private var drawnPhoneRoute: FloatArray? = null
 
     fun showPhoneRoute() {
@@ -307,6 +309,8 @@ internal class AppState(
     /** The phone's route came, changed or went; or the watch's route did. */
     fun phoneRouteChanged() {
         if (phoneRoute.route == null) isShowingPhoneRoute = false
+        // The phone began to navigate with the app open: its route at once, as when the app opens (F26).
+        if (phoneStart.update(phoneRoute.isNavigating)) showsWhenNavigating = true
         if (showsWhenNavigating && phoneRoute.isNavigating && navigator.route == null) {
             showsWhenNavigating = false
             showPhoneRoute()
