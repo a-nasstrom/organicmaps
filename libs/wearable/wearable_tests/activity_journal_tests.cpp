@@ -151,7 +151,7 @@ UNIT_TEST(ActivityJournal_RecordSizes)
   auto const headerBytes = Bytes(path).size();
   // The header is on the disk at once.
   TEST_EQUAL(headerBytes, 26 + MakeHeader().m_routeId.size(), ());
-  std::vector<size_t> const sizes = {30, 30, 30, 8, 10, 7, 7, 7, 9, 9, 7, 7, 15, 15, 7};
+  std::vector<size_t> const sizes = {31, 31, 31, 8, 10, 7, 7, 7, 9, 9, 7, 7, 15, 15, 7};
   auto const records = AllTypes();
   size_t expected = headerBytes;
   for (size_t i = 0; i < records.size(); ++i)
@@ -236,6 +236,22 @@ UNIT_TEST(ActivityJournal_ShortPlan)
   TEST(contents, ());
   TEST_EQUAL(contents->m_records.size(), 2, ());
   TEST_EQUAL(contents->m_records[1], (Record{500, Plan{20, false}}), ());
+  std::filesystem::remove(path);
+}
+
+// Review 2 R3-8: a reader from before the map's slope was dropped wants 25 bytes of a position and reads the 25th as
+// the slope, 0xFF for none: a downgraded app still recovers a workout of today's journal with its way.
+UNIT_TEST(ActivityJournal_FixReadByOlderReader)
+{
+  auto const path = TempPath("older_reader");
+  WriteJournal(path, {{1000, MakeFix(53.9045398, 27.5615244)}});
+  auto const bytes = Bytes(path);
+  size_t const record = 26 + MakeHeader().m_routeId.size();
+  TEST_EQUAL(bytes.size(), record + 6 + 25, ());
+  // The payload's size and the type (1, a position), as the older reader checks them.
+  TEST_EQUAL(bytes[record], 25, ());
+  TEST_EQUAL(bytes[record + 1], 1, ());
+  TEST_EQUAL(bytes[record + 6 + 24], 0xFF, ());
   std::filesystem::remove(path);
 }
 

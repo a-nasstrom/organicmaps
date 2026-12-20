@@ -40,7 +40,8 @@ enum class Type : uint8_t
   Progress,
 };
 
-// The first journals had one byte more, the map's slope that nothing filled nor read: read past, not written.
+// Read up to here. A 25th byte follows, the map's slope that nothing fills nor reads any more: written unknown (0xFF)
+// all the same, as readers before it was dropped want it (review 2 R3-8).
 size_t constexpr kFixSize = 24;
 size_t constexpr kHeartRateSize = 2;
 size_t constexpr kPressureSize = 4;
@@ -205,6 +206,7 @@ void EncodeRecord(Record const & record, std::vector<uint8_t> & bytes)
         course = std::fmod(std::fmod(*course, 360.0) + 360.0, 360.0);
       e.Put(ToUnsigned<uint16_t>(course, 100, kUnknownU16));
       e.Put(ToI16(data.m_demAltitude));
+      e.Put(kUnknownU8);
     }
     else if constexpr (std::is_same_v<T, HeartRate>)
     {
