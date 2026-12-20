@@ -430,6 +430,23 @@ Each row is closed only by a run on the two sizes of its platform (or the reason
 | 15 | iPhone app | Its build after the last merges (built by the session on its branch only) | to rerun |
 | 16 | old data | History entries of drives: the walking icon, "Navigation stopped" | open |
 
+### C10. Only walking and cycling routes (the owner, 2026-12-20)
+
+The apps are not for other kinds of routing. What stays: moving freely with no route (the map, the position, a
+recording), and routes on foot (with the hike) and by bicycle. Everything else goes, on both watches, as the car
+went (B6):
+
+- The transit route type ("tram") and any other type left in the pickers of both apps; their icons, presets,
+  options, strings (through the strings workflow) and tests; the core's watch paths that exist only for them.
+- A route of a removed kind sent from the phone: treat as the phone's car route today — shown with the phone's
+  guidance, no Start, no workout.
+- Stored values (route type codes across JNI, ObjC and saved files, old history entries) must not shift: check as
+  review 3 did for the car.
+- To settle before the work: whether the ruler (a measuring tool, not a route) stays — kept unless the owner says
+  otherwise; whether "every platform" also means the phone apps of the fork — assumed the watches only, the phones
+  being shared OM code.
+- Then the spec (`WEARABLES_FEATURES.md`), the parity table and a run on the two sizes of each platform.
+
 ### D. The formulas not built yet
 
 From [11_opus_specs.md](wearables_review/11_opus_specs.md); their inputs go through the journal, so that a
