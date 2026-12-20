@@ -513,11 +513,13 @@ final class AppModel: ObservableObject {
   /// Hidden here at once, and stopped on the phone as by its own Stop.
   func stopPhoneNavigation() {
     hidePhoneRoute()
+    guard let id = phone.routeState.navigationId else { return }
     Task {
       do {
-        try await phone.stopNavigation()
+        try await phone.stopNavigation(id)
       } catch {
-        isPhoneStopUnreachable = true
+        // A slow answer from an iPhone that did stop: nothing to tell.
+        isPhoneStopUnreachable = phone.routeState.navigationId == id
       }
     }
   }

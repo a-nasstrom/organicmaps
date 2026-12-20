@@ -70,9 +70,9 @@ final class PhoneLink: NSObject, ObservableObject {
     _ = try await send(.sendMaps, payload: ids)
   }
 
-  /// The phone ends its navigation; throws when it cannot be reached.
-  func stopNavigation() async throws {
-    _ = try await send(.stopNavigation, payload: [String]())
+  /// The phone ends this navigation; throws when it cannot be reached.
+  func stopNavigation(_ id: Int64) async throws {
+    _ = try await send(.stopNavigation, payload: [id])
   }
 
   func listBookmarkCategories() async throws -> [WatchBookmarkCategory] {

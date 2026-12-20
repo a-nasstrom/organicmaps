@@ -27,6 +27,24 @@ class WearNavigationDataMapCodecTest {
     }
 
     @Test
+    fun theNavigationIdTravelsWithTheState() {
+        val dataMap = DataMap()
+        WearNavigationDataMapCodec.encode(dataMap, WearNavigationMode.NAVIGATION, navigationId = 1_734_700_000_000L)
+        assertEquals(1_734_700_000_000L, WearNavigationDataMapCodec.decodeNavigationId(dataMap))
+
+        val older = DataMap()
+        WearNavigationDataMapCodec.encode(older, WearNavigationMode.NAVIGATION)
+        assertEquals(0L, WearNavigationDataMapCodec.decodeNavigationId(older))
+    }
+
+    @Test
+    fun aStopNamesItsNavigation() {
+        val request = WearNavigationData.stopRequest(1_734_700_000_000L)
+        assertEquals(1_734_700_000_000L, WearNavigationData.stopRequestId(request))
+        assertNull(WearNavigationData.stopRequestId(ByteArray(0)))
+    }
+
+    @Test
     fun encodeUsesStableSchema() {
         val normalDataMap = DataMap()
         WearNavigationDataMapCodec.encode(normalDataMap, WearNavigationMode.NORMAL)

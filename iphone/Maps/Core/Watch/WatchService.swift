@@ -81,10 +81,15 @@ final class WatchService: NSObject {
       state.routerType = WatchRouterType(rawValue: Int(routing.type.rawValue))
     }
     state.isNavigating = state.polyline != nil && routing.isOnRoute
+    // Named at its start, kept through reroutes while the route is open: the watch's stop names it.
+    if state.isNavigating, state.navigationId == nil {
+      state.navigationId = Int64(Date().timeIntervalSince1970 * 1000)
+    }
     let details = state.isNavigating ? routing.routeInfo.map(Self.details) : nil
     state.details = details
 
-    var routeChanged = state.polyline != routeState.polyline || state.isNavigating != routeState.isNavigating
+    var routeChanged = state.polyline != routeState.polyline || state.isNavigating != routeState.isNavigating ||
+      state.navigationId != routeState.navigationId
     // The context keeps the last details for a watch that opens the app later, but not every second.
     routeChanged = routeChanged || (state.details == nil) != (routeState.details == nil)
     routeState = state
@@ -166,8 +171,9 @@ final class WatchService: NSObject {
       try transfer(bookmarks)
       return [:]
     case .stopNavigation:
-      // "Stop on iPhone" on the watch; planning is not the watch's to end.
-      if RoutingManager.routingManager.isOnRoute {
+      // "Stop on iPhone" on the watch, for the navigation it names; planning is not the watch's to end.
+      let id = WatchProtocol.payload([Int64].self, of: message)?.first
+      if let id, id == routeState.navigationId, RoutingManager.routingManager.isOnRoute {
         MWMRouter.stopRouting()
       }
       return [:]

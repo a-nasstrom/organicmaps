@@ -275,12 +275,15 @@ internal class AppState(
         drawPhoneRoute()
     }
 
-    /** The cross while the phone navigates asks first: hidden on the watch, or stopped on the phone. */
+    /**
+     * The cross while the phone navigates asks first: hidden on the watch, or stopped on the phone. A phone that cannot
+     * stop from the watch (an older app) is not asked.
+     */
     var isAskingPhoneStop by mutableStateOf(false)
         private set
 
     fun closePhoneRoute() {
-        if (phoneRoute.isNavigating) isAskingPhoneStop = true else hidePhoneRoute()
+        if (phoneRoute.canStopOnPhone) isAskingPhoneStop = true else hidePhoneRoute()
     }
 
     fun dismissPhoneStop() {
@@ -289,8 +292,12 @@ internal class AppState(
 
     /** Hidden here at once; a phone out of reach is told, and keeps navigating. */
     fun stopPhoneNavigation() {
+        val id = phoneRoute.navigationId
         hidePhoneRoute()
-        phoneRoute.stopOnPhone { isStopped -> if (!isStopped) phoneMessage = R.string.watch_phone_not_connected }
+        phoneRoute.stopOnPhone { isStopped ->
+            // A slow answer from a phone that did stop: nothing to tell.
+            if (!isStopped && phoneRoute.navigationId == id) phoneMessage = R.string.watch_phone_not_connected
+        }
     }
 
     /** The phone's route as the watch's own, guided by the watch, as a track is followed. */
@@ -310,6 +317,8 @@ internal class AppState(
     /** The phone's route came, changed or went; or the watch's route did. */
     fun phoneRouteChanged() {
         if (phoneRoute.route == null) isShowingPhoneRoute = false
+        // The phone ended it meanwhile: nothing left to ask.
+        if (!phoneRoute.canStopOnPhone) isAskingPhoneStop = false
         // The phone began to navigate with the app open: its route at once, as when the app opens (F26).
         if (phoneStart.update(phoneRoute.isNavigating)) showsWhenNavigating = true
         if (showsWhenNavigating && phoneRoute.isNavigating && navigator.route == null) {

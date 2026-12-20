@@ -19,20 +19,30 @@ import java.io.IOException
 class WatchRequestService : WearableListenerService() {
     override fun onRequest(nodeId: String, path: String, data: ByteArray): Task<ByteArray> = when (path) {
         WearBookmarks.PATH_LISTS -> WatchBookmarks(this).lists()
+
         WearBookmarks.PATH_SEND -> WatchBookmarks(this).send(data)
+
         WearMaps.PATH_LIST -> WatchMaps(this).list()
+
         WearMaps.PATH_SEND -> WatchMaps(this).send(nodeId, data)
-        WearNavigationData.PATH_STOP_NAVIGATION -> stopNavigation(WearBridge.navigationStopper)
+
+        WearNavigationData.PATH_STOP_NAVIGATION ->
+            stopNavigation(data, WearBridge.navigationStopper) { WearBridge.navigationId }
+
         else -> Tasks.forException(IOException("Unknown request $path"))
     }
 
     internal companion object {
-        /** The phone's navigation ends on the main thread, as by its own Stop; answered once it has. */
-        fun stopNavigation(stopper: Runnable?): Task<ByteArray> {
+        /**
+         * The navigation the watch names ends on the main thread, as by the phone's own Stop; another one, started
+         * meanwhile, is left. Answered once done.
+         */
+        fun stopNavigation(data: ByteArray, stopper: Runnable?, currentId: () -> Long): Task<ByteArray> {
             stopper ?: return Tasks.forException(IOException("No navigation in this process"))
+            val id = WearNavigationData.stopRequestId(data) ?: return Tasks.forException(IOException("No navigation"))
             val answer = TaskCompletionSource<ByteArray>()
             Handler(Looper.getMainLooper()).post {
-                stopper.run()
+                if (currentId() == id) stopper.run()
                 answer.setResult(ByteArray(0))
             }
             return answer.task

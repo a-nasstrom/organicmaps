@@ -15,4 +15,7 @@ interface WearNavigationPublisher {
 
     /** The route planned or followed, null when there is none; shown on the watch's map when asked for. */
     fun publish(route: WearRoute?)
+
+    /** The navigation as the watch names it in a stop (WearNavigationData.KEY_NAVIGATION_ID); 0 without one. */
+    val navigationId: Long get() = 0L
 }

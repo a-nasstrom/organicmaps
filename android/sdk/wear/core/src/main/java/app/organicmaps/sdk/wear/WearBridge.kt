@@ -70,6 +70,9 @@ object WearBridge {
         navigationStopper = stopper
     }
 
+    /** The navigation the watch may stop, see WearNavigationPublisher.navigationId. Main thread. */
+    val navigationId: Long get() = publisher.navigationId
+
     /** Called once at process startup from the Google Wear module. */
     fun register(implementation: WearNavigationPublisher) {
         publisher = implementation

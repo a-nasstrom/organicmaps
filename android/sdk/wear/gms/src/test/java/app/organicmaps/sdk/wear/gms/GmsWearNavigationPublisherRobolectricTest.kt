@@ -4,6 +4,8 @@ import android.os.Looper
 import app.organicmaps.wear.protocol.WearNavigationData
 import app.organicmaps.wear.protocol.WearNavigationDetails
 import app.organicmaps.wear.protocol.WearNavigationMode
+import app.organicmaps.wear.protocol.WearRoute
+import app.organicmaps.wear.protocol.WearRouter
 import app.organicmaps.wear.protocol.gms.WearNavigationDetailsDataMapCodec
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
@@ -19,6 +21,7 @@ import com.google.android.gms.wearable.Node
 import com.google.android.gms.wearable.PutDataRequest
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -330,6 +333,34 @@ class GmsWearNavigationPublisherRobolectricTest {
                 )
         }
         return publisher
+    }
+
+    @Test
+    fun aNavigationKeepsItsIdUntilItEnds() {
+        `when`(
+            capabilityClient.getCapability(
+                WearNavigationData.CAPABILITY_ACTIVE_WATCH_UI,
+                CapabilityClient.FILTER_REACHABLE,
+            ),
+        ).thenReturn(TaskCompletionSource<CapabilityInfo>().task)
+        val publisher = startPublisher()
+        val id = publisher.navigationId
+        assertNotEquals(0L, id)
+        onMainThread {
+            publisher.publish(WearNavigationMode.NAVIGATION)
+            // A reroute.
+            publisher.publish(WearRoute(floatArrayOf(1f, 2f, 3f, 4f), WearRouter.PEDESTRIAN))
+        }
+        assertEquals(id, publisher.navigationId)
+        val written = ArgumentCaptor.forClass(PutDataRequest::class.java)
+        verify(dataClient, times(3)).putDataItem(written.capture())
+        assertEquals(
+            id,
+            DataMap.fromByteArray(checkNotNull(written.value.data)).getLong(WearNavigationData.KEY_NAVIGATION_ID),
+        )
+
+        onMainThread { publisher.publish(WearNavigationMode.NORMAL) }
+        assertEquals(0L, publisher.navigationId)
     }
 
     private fun verifyListenerRegistrationCount(expected: Int) {

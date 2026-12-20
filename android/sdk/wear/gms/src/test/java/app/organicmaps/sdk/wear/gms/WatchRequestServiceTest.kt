@@ -1,6 +1,7 @@
 package app.organicmaps.sdk.wear.gms
 
 import android.os.Looper
+import app.organicmaps.wear.protocol.WearNavigationData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -16,12 +17,12 @@ import org.robolectric.annotation.LooperMode
 @Config(sdk = [35], manifest = Config.NONE)
 class WatchRequestServiceTest {
     @Test
-    fun theWatchsStopEndsTheNavigationOnTheMainThreadThenAnswers() {
+    fun theWatchsStopEndsItsNavigationOnTheMainThreadThenAnswers() {
         var stoppedOnMain = false
         val answer =
-            WatchRequestService.stopNavigation {
+            WatchRequestService.stopNavigation(WearNavigationData.stopRequest(NAVIGATION), {
                 stoppedOnMain = Looper.myLooper() == Looper.getMainLooper()
-            }
+            }) { NAVIGATION }
         assertFalse(answer.isComplete)
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(stoppedOnMain)
@@ -30,9 +31,25 @@ class WatchRequestServiceTest {
     }
 
     @Test
-    fun withoutTheAppTheWatchIsToldItFailed() {
-        val answer = WatchRequestService.stopNavigation(null)
-        assertTrue(answer.isComplete)
-        assertFalse(answer.isSuccessful)
+    fun aNavigationStartedMeanwhileIsLeft() {
+        var stops = 0
+        val answer =
+            WatchRequestService.stopNavigation(WearNavigationData.stopRequest(NAVIGATION), { ++stops }) {
+                NAVIGATION + 1
+            }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(0, stops)
+        assertTrue(answer.isSuccessful)
+    }
+
+    @Test
+    fun withoutTheAppOrANavigationTheWatchIsToldItFailed() {
+        val request = WearNavigationData.stopRequest(NAVIGATION)
+        assertFalse(WatchRequestService.stopNavigation(request, null) { 0L }.isSuccessful)
+        assertFalse(WatchRequestService.stopNavigation(ByteArray(0), {}) { NAVIGATION }.isSuccessful)
+    }
+
+    private companion object {
+        const val NAVIGATION = 1_734_700_000_000L
     }
 }

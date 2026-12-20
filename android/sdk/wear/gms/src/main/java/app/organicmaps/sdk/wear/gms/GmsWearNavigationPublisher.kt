@@ -50,6 +50,10 @@ internal class GmsWearNavigationPublisher(
     private var mode = WearNavigationMode.NORMAL
     private var route: WearRoute? = null
 
+    // Its start: the same navigation through reroutes and a lost route, a new one after a stop.
+    override var navigationId = 0L
+        private set
+
     private val heartbeatRunnable =
         Runnable {
             requireMainThread()
@@ -115,6 +119,11 @@ internal class GmsWearNavigationPublisher(
         }
 
         this.mode = mode
+        if (mode != WearNavigationMode.NAVIGATION) {
+            navigationId = 0L
+        } else if (navigationId == 0L) {
+            navigationId = System.currentTimeMillis()
+        }
         putState()
     }
 
@@ -127,7 +136,7 @@ internal class GmsWearNavigationPublisher(
 
     private fun putState() {
         val dataMapRequest = PutDataMapRequest.create(WearNavigationData.PATH_NAVIGATION_STATE)
-        WearNavigationDataMapCodec.encode(dataMapRequest.dataMap, mode, route)
+        WearNavigationDataMapCodec.encode(dataMapRequest.dataMap, mode, route, navigationId)
         val request = dataMapRequest.asPutDataRequest()
         request.setUrgent()
         val points = (route?.latLons?.size ?: 0) / 2

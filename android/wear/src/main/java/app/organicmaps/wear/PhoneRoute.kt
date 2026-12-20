@@ -54,6 +54,13 @@ internal class PhoneRoute(context: Context) :
     var isNavigating by mutableStateOf(false)
         private set
 
+    /** The phone's navigation by its id (WearNavigationData.KEY_NAVIGATION_ID); 0 without one or an older phone. */
+    var navigationId by mutableStateOf(0L)
+        private set
+
+    /** The phone navigates and handles a stop from the watch: an older phone does neither. */
+    val canStopOnPhone: Boolean get() = isNavigating && navigationId != 0L
+
     /** The phone's last guidance while it navigates, gone when none came for a while. */
     var details by mutableStateOf<WearNavigationDetails?>(null)
         private set
@@ -89,9 +96,10 @@ internal class PhoneRoute(context: Context) :
         activeUi.deactivate(this)
     }
 
-    /** The phone ends its navigation, as by its own Stop; told whether the phone could be reached. */
+    /** The phone ends this navigation, as by its own Stop; told whether the phone could be reached. */
     fun stopOnPhone(onDone: (Boolean) -> Unit) {
-        link.request(WearNavigationData.PATH_STOP_NAVIGATION, ByteArray(0)) { answer -> onDone(answer != null) }
+        val request = WearNavigationData.stopRequest(navigationId)
+        link.request(WearNavigationData.PATH_STOP_NAVIGATION, request) { answer -> onDone(answer != null) }
     }
 
     override fun onDataChanged(events: DataEventBuffer) {
@@ -126,8 +134,8 @@ internal class PhoneRoute(context: Context) :
             .addOnSuccessListener { capability ->
                 if (generation != refreshes) return@addOnSuccessListener
                 val phone = NavigationStateSource.selectCompanion(capability.nodes)
-                if (phone == null) apply(null, null) else read(phone.id, generation)
-            }.addOnFailureListener { if (generation == refreshes) apply(null, null) }
+                if (phone == null) apply(null, null, 0L) else read(phone.id, generation)
+            }.addOnFailureListener { if (generation == refreshes) apply(null, null, 0L) }
     }
 
     private fun read(phone: String, generation: Int) {
@@ -143,19 +151,24 @@ internal class PhoneRoute(context: Context) :
                     items.release()
                 }
             if (generation == refreshes) {
-                apply(map?.let(WearNavigationDataMapCodec::decode), map?.let(WearNavigationDataMapCodec::decodeRoute))
+                apply(
+                    map?.let(WearNavigationDataMapCodec::decode),
+                    map?.let(WearNavigationDataMapCodec::decodeRoute),
+                    map?.let(WearNavigationDataMapCodec::decodeNavigationId) ?: 0L,
+                )
             }
         }
     }
 
-    private fun apply(mode: WearNavigationMode?, newRoute: WearRoute?) {
+    private fun apply(mode: WearNavigationMode?, newRoute: WearRoute?, newId: Long) {
         val mode = mode ?: WearNavigationMode.NORMAL
         ui.setMode(mode)
         if (mode == WearNavigationMode.NORMAL) details = null
         val navigating = mode == WearNavigationMode.NAVIGATION && newRoute != null
-        if (newRoute == route && navigating == isNavigating) return
+        if (newRoute == route && navigating == isNavigating && newId == navigationId) return
         route = newRoute
         isNavigating = navigating
+        navigationId = newId
         onChanged?.invoke()
     }
 
