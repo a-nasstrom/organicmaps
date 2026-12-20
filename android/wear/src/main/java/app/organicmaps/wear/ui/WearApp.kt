@@ -87,6 +87,10 @@ private fun Screens(state: AppState) {
         RecoveryDialog(state.navigator)
         PhoneDialogs(state)
         // Dimmed, the arrival is told by the screen with the wrist down (AlwaysOnScreen).
+        // Accepting the phone's route over another screen leads back to the map.
+        LaunchedEffect(state.mapRequests) {
+            if (state.mapRequests > 0) navController.popBackStack(Screen.MAP, inclusive = false)
+        }
         val ended = state.navigator.arrival?.id?.takeIf { state.ambient == null }
         LaunchedEffect(ended) {
             if (ended == null) return@LaunchedEffect
@@ -404,15 +408,6 @@ private fun AccessNotes(state: AppState): Boolean {
             )
         }
 
-        state.isAskingNotifications -> {
-            AccessNoteScreen(
-                title = stringResource(R.string.watch_route_from_phone),
-                text = stringResource(R.string.watch_phone_notifications_text),
-                icon = R.drawable.ic_phone,
-                onAnswer = state::answerNotifications,
-            )
-        }
-
         else -> return false
     }
     return true
@@ -422,6 +417,7 @@ private fun AccessNotes(state: AppState): Boolean {
 @Composable
 private fun PhoneDialogs(state: AppState) {
     PhoneStopDialog(state)
+    PhoneRouteOfferDialog(state)
     MessageDialog(state.phoneMessage) { state.phoneMessage = null }
 }
 

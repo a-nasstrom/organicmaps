@@ -3,9 +3,12 @@ package app.organicmaps.wear.ui
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -70,6 +73,37 @@ internal fun PhoneStopDialog(state: AppState) {
                 onClick = state::stopPhoneNavigation,
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.watch_stop_on_phone)) },
+            )
+        }
+    }
+}
+
+/**
+ * The route the user sent from the phone, arrived while the watch guides its own, records a workout or shows another
+ * screen: accepted, the watch's own ends as by its Stop and the phone's is shown; not now, it stays in the menu. A tap
+ * on the wrist tells it.
+ */
+@Composable
+internal fun PhoneRouteOfferDialog(state: AppState) {
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(state.isOfferingPhoneRoute) {
+        if (state.isOfferingPhoneRoute) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+    AlertDialog(
+        visible = state.isOfferingPhoneRoute,
+        onDismissRequest = state::declinePhoneRoute,
+        title = { Text(stringResource(R.string.watch_route_from_phone), textAlign = TextAlign.Center) },
+        edgeButton = {
+            AlertDialogDefaults.EdgeButton(onClick = state::acceptPhoneRoute) {
+                Text(stringResource(R.string.accept))
+            }
+        },
+    ) {
+        item {
+            FilledTonalButton(
+                onClick = state::declinePhoneRoute,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.later)) },
             )
         }
     }

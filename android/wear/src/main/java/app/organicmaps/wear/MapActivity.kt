@@ -27,7 +27,6 @@ import app.organicmaps.wear.ui.WearApp
 class MapActivity : ComponentActivity() {
     private lateinit var session: AppSession
     private var hasAnsweredSensors = false
-    private var hasAnsweredNotifications = false
 
     // The app's settings were opened for the location access.
     private var isInLocationSettings = false
@@ -79,11 +78,6 @@ class MapActivity : ComponentActivity() {
             hasAnsweredSensors = true
             if (allow) sensorsAccess.launch(session.sensors.missingAccess.toTypedArray()) else askNotifications()
         }
-        session.state.needsNotificationsNote = ::needsNotificationsNote
-        session.state.onNotificationsAnswer = { allow ->
-            hasAnsweredNotifications = true
-            if (allow) askNotifications()
-        }
         session.downloads.observe(this)
         lifecycle.addObserver(AmbientLifecycleObserver(this, ambient))
         if (isNew) restoreCamera()
@@ -95,20 +89,7 @@ class MapActivity : ComponentActivity() {
         }
         setContent { WearApp(session.state) }
         // Opened while the phone navigates, the app shows its route, as the phone's navigation screen came first.
-        if (savedInstanceState == null) {
-            session.state.showPhoneRouteWhenNavigating(
-                isAsked = intent.getBooleanExtra(PhoneNavigationNotice.EXTRA_PHONE_ROUTE, false),
-            )
-        }
-    }
-
-    // The notification of the phone's navigation, with the app behind the watch face.
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        if (intent.getBooleanExtra(PhoneNavigationNotice.EXTRA_PHONE_ROUTE, false)) {
-            session.state.showPhoneRouteWhenNavigating(isAsked = true)
-        }
+        if (savedInstanceState == null) session.state.showPhoneRouteWhenNavigating()
     }
 
     // The watch's extra buttons, where it has them, while the app is in front (the watchOS app's Double Tap and Action
@@ -154,14 +135,10 @@ class MapActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        PhoneNavigationNotice.inFront = session.state::phoneNavigationStarted
-        // Seen here: the phone's route is shown in the app.
-        PhoneNavigationNotice.cancel(this)
         session.phoneRoute.resume()
     }
 
     override fun onStop() {
-        PhoneNavigationNotice.inFront = null
         session.phoneRoute.pause()
         session.model.setScreen(visible = false, alwaysOn = false)
         super.onStop()
@@ -229,14 +206,7 @@ class MapActivity : ComponentActivity() {
         }
     }
 
-    // The phone's route shown on the watch for the first time: the app's note first, as for the sensors; after "Later"
-    // not again until the app starts anew.
-    private fun needsNotificationsNote(): Boolean = !hasAnsweredNotifications &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
-        !prefs().getBoolean(KEY_NOTIFICATIONS_ANSWERED, false)
-
-    // Once, as the first navigation starts or after the note: then it is seen what for.
+    // Once, as the first navigation starts: then it is seen what for.
     private fun askNotifications() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val access = Manifest.permission.POST_NOTIFICATIONS

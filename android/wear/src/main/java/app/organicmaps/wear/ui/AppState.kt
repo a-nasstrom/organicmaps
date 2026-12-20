@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
@@ -27,6 +28,7 @@ import app.organicmaps.wear.route.AheadPoint
 import app.organicmaps.wear.route.MetricPages
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.Trail
+import app.organicmaps.wear.showsPhoneRouteAtOnce
 import java.util.Locale
 
 /** What the screens show and change; the activity keeps it, the map model tells it about the position button. */
@@ -169,21 +171,6 @@ internal class AppState(
         onSensorsAnswer?.invoke(allow)
     }
 
-    /**
-     * The note before the system asks for notifications, the first time the phone's route is shown: without them the
-     * watch cannot tell that the phone started navigating (Wear OS 13 and later).
-     */
-    var isAskingNotifications by mutableStateOf(false)
-
-    /** Whether the note is due: notifications not allowed, not asked for yet. */
-    var needsNotificationsNote: () -> Boolean = { false }
-    var onNotificationsAnswer: ((Boolean) -> Unit)? = null
-
-    fun answerNotifications(allow: Boolean) {
-        isAskingNotifications = false
-        onNotificationsAnswer?.invoke(allow)
-    }
-
     /** Told after the user turned Health Connect on: to go on on the phone, or that it is away; a string resource. */
     var phoneMessage by mutableStateOf<Int?>(null)
 
@@ -264,21 +251,18 @@ internal class AppState(
     fun clearSelection() = select(null)
 
     /**
-     * The phone's route on the map, as the user took it from the menu (AppModel.isShowingPhoneRoute): the watch and the
-     * phone plan their routes apart. Opening the app while the phone navigates shows it too, as the old screen of the
-     * phone's navigation did.
+     * The route the user sent from the phone, on the map (AppModel.isShowingPhoneRoute): it arrives shown when the
+     * watch is free, asked about otherwise (isOfferingPhoneRoute); taken from the menu too. Opening the app shows it
+     * again unless the user hid it or does something else.
      */
     var isShowingPhoneRoute by mutableStateOf(false)
         private set
     private var showsWhenNavigating = false
-
-    // Shown as asked (the notification's Show), whatever the user does.
-    private var isShowAsked = false
     private var drawnPhoneRoute: FloatArray? = null
 
     fun showPhoneRoute() {
         val route = phoneRoute.route ?: return
-        if (needsNotificationsNote()) isAskingNotifications = true
+        isOfferingPhoneRoute = false
         isShowingPhoneRoute = true
         clearSelection()
         drawPhoneRoute()
@@ -289,9 +273,40 @@ internal class AppState(
     fun hidePhoneRoute() {
         isAskingPhoneStop = false
         isShowingPhoneRoute = false
-        if (phoneRoute.isNavigating) phoneRoute.hide()
+        if (phoneRoute.route != null) phoneRoute.hide()
         drawPhoneRoute()
     }
+
+    /**
+     * The phone sent a route while the watch guides its own, records a workout or has a screen over the map: nothing
+     * is replaced before the user accepts it.
+     */
+    var isOfferingPhoneRoute by mutableStateOf(false)
+        private set
+
+    /** A route the user sent from the phone arrived: shown when the watch is free, asked about otherwise. */
+    fun phoneRouteArrived() {
+        if (isFreeForPhoneRoute()) showPhoneRoute() else isOfferingPhoneRoute = true
+    }
+
+    /** The watch's own navigation or workout ends as by its Stop (its summary saved and shown), then the phone's. */
+    fun acceptPhoneRoute() {
+        isOfferingPhoneRoute = false
+        if (navigator.route != null || navigator.workout.isRunning) navigator.stop()
+        // The summary of an ended workout comes first and leads back to the map.
+        if (navigator.arrival == null) ++mapRequests
+        showPhoneRoute()
+    }
+
+    /** Not now: reachable from the menu until the phone ends it, not shown again by itself. */
+    fun declinePhoneRoute() {
+        isOfferingPhoneRoute = false
+        phoneRoute.hide()
+    }
+
+    /** Asks the screens to go back to the map; counts up. */
+    var mapRequests by mutableIntStateOf(0)
+        private set
 
     /**
      * The cross while the phone navigates asks first: hidden on the watch, or stopped on the phone. A phone that cannot
@@ -326,46 +341,30 @@ internal class AppState(
         navigator.follow(route.latLons, type, name)
     }
 
-    /**
-     * The next time the phone navigates, its route is shown: once, as the app opens, unless the user hid it or does
-     * something else (showsPhoneRouteAtOnce); as asked from the notification, whatever the user does.
-     */
-    fun showPhoneRouteWhenNavigating(isAsked: Boolean) {
+    /** As the app opens: the route the phone sent is shown once it is read, unless the user hid it or does else. */
+    fun showPhoneRouteWhenNavigating() {
         showsWhenNavigating = true
-        isShowAsked = isAsked
         phoneRouteChanged()
     }
 
-    /**
-     * The phone began a navigation with the app in front: its route at once, unless that takes the user from what they
-     * do; then the notification tells it. True when shown here.
-     */
-    fun phoneNavigationStarted(): Boolean {
-        if (!showsPhoneRouteAtOnce()) return false
-        showPhoneRouteWhenNavigating(isAsked = false)
-        return true
-    }
-
     // Not over a workout, the watch's own route or a screen over the map, nor after the user hid it.
-    private fun showsPhoneRouteAtOnce() =
-        navigator.route == null && !navigator.workout.isRunning && model.isMapShown && !phoneRoute.isHidden
+    private fun isFreeForPhoneRoute() =
+        showsPhoneRouteAtOnce(navigator.route != null, navigator.workout.isRunning, model.isMapShown) &&
+            !phoneRoute.isHidden
 
     /** The phone's route came, changed or went; or the watch's route did. */
     fun phoneRouteChanged() {
-        if (phoneRoute.route == null) isShowingPhoneRoute = false
+        if (phoneRoute.route == null) {
+            isShowingPhoneRoute = false
+            isOfferingPhoneRoute = false
+        }
         // The phone ended it meanwhile: nothing left to ask.
         if (!phoneRoute.canStopOnPhone) isAskingPhoneStop = false
-        // Seen not navigating: what waited for the phone (the app opened, a late tap on the notice) is not due; its
-        // next navigation is a start, told as such.
-        if (phoneRoute.navigationKey == 0L) {
+        // Nothing sent: what waited for it as the app opened is not due; the next send arrives as such.
+        if (phoneRoute.navigationKey == 0L) showsWhenNavigating = false
+        if (showsWhenNavigating && phoneRoute.route != null) {
             showsWhenNavigating = false
-            isShowAsked = false
-        }
-        if (showsWhenNavigating && phoneRoute.isNavigating && navigator.route == null) {
-            showsWhenNavigating = false
-            val isShown = isShowAsked || showsPhoneRouteAtOnce()
-            isShowAsked = false
-            if (isShown) showPhoneRoute() else drawPhoneRoute()
+            if (isFreeForPhoneRoute()) showPhoneRoute() else drawPhoneRoute()
         } else {
             drawPhoneRoute()
         }
