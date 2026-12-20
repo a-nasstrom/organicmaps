@@ -8,7 +8,6 @@ import android.os.PowerManager
 import app.organicmaps.wear.core.RouterNative
 import app.organicmaps.wear.map.MapRenderer
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 /** The native router on its own thread, one work at a time; made with the first one, on the map's data. */
 internal class RouterThread(
@@ -32,6 +31,13 @@ internal class RouterThread(
     private var router = 0L
     private var countriesSent: List<String>? = null
 
+    // Set on the main thread by release(): no new work reads the map's data, no result is told.
+    @Volatile
+    private var isReleased = false
+
+    // For the main thread: after release() the router may be being destroyed on its own thread.
+    private val liveRouter: Long get() = if (isReleased) 0L else router
+
     /** The country maps on the watch to route over. */
     @Volatile
     var countries: List<String> = emptyList()
@@ -42,9 +48,10 @@ internal class RouterThread(
         awake.acquire(LONGEST_WORK_MS)
         thread.execute {
             val router = prepare()
-            val result = if (router == 0L) null else work(router)
+            val result = if (router == 0L || isReleased) null else work(router)
             main.post {
-                onResult(result)
+                // Nothing is told to a session that is gone.
+                if (!isReleased) onResult(result)
                 if (--runningCount == 0 && awake.isHeld) awake.release()
             }
         }
@@ -56,6 +63,7 @@ internal class RouterThread(
 
     /** The running build ends at once. */
     fun cancel() {
+        val router = liveRouter
         if (router != 0L) RouterNative.nativeCancel(router)
     }
 
@@ -64,13 +72,15 @@ internal class RouterThread(
     fun setVoiceLocale(locale: String) = run({ RouterNative.nativeSetVoiceLocale(it, locale) }) {}
 
     val recalculatingText: String
-        get() = router.takeIf { it != 0L }?.let(RouterNative::nativeRecalculatingText).orEmpty()
+        get() = liveRouter.takeIf { it != 0L }?.let(RouterNative::nativeRecalculatingText).orEmpty()
     val arrivedText: String
-        get() = router.takeIf { it != 0L }?.let(RouterNative::nativeArrivedText).orEmpty()
+        get() = liveRouter.takeIf { it != 0L }?.let(RouterNative::nativeArrivedText).orEmpty()
 
     /** At the user's pace between two distances of the kept route. */
-    fun seconds(fromMeters: Double, toMeters: Double): Double =
-        if (router == 0L) 0.0 else RouterNative.nativeSeconds(router, fromMeters, toMeters)
+    fun seconds(fromMeters: Double, toMeters: Double): Double {
+        val router = liveRouter
+        return if (router == 0L) 0.0 else RouterNative.nativeSeconds(router, fromMeters, toMeters)
+    }
 
     /** The paces learned on foot and by bicycle are kept for the next start of the app. */
     fun savePaces() = thread.execute {
@@ -82,16 +92,24 @@ internal class RouterThread(
             .apply()
     }
 
-    fun release() {
+    /**
+     * The running build is cancelled and the router destroyed after the works already queued; [onGone] runs on the
+     * router's thread after that, so the map's data it reads can go then and not before. Returns at once.
+     */
+    fun release(onGone: () -> Unit) {
+        cancel()
+        isReleased = true
         thread.execute {
             if (router != 0L) RouterNative.nativeDestroy(router)
             router = 0L
+            onGone()
         }
         thread.shutdown()
-        thread.awaitTermination(RELEASE_WAIT_S, TimeUnit.SECONDS)
+        if (awake.isHeld) awake.release()
     }
 
     private fun prepare(): Long {
+        if (isReleased) return 0L
         if (router == 0L) {
             val map = renderer.mapHandle
             if (map == 0L) return 0L
@@ -113,7 +131,6 @@ internal class RouterThread(
     private companion object {
         const val KEY_FOOT_PACE = "pace.foot"
         const val KEY_BICYCLE_PACE = "pace.bicycle"
-        const val RELEASE_WAIT_S = 2L
 
         // Past the core's limit for a route.
         const val LONGEST_WORK_MS = 60_000L

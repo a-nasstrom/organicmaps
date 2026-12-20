@@ -411,38 +411,47 @@ Rules:
 - The map's heading changes only by 5° or more (fewer frames). A north up map is not turned by the
   compass; the position's beam still is.
 - Without a compass the needle shows the map's north.
-- The position with the compass on: a dot with the beam where the watch looks, as Google Maps shows it, standing,
-  moving and navigating alike (the user's choice: the watch is held toward the way and the map turns along it, so a
-  second direction at the position only confuses). The beam is a sector fading out from the dot, 36 points long; its
-  half width is the compass's error between 20° and 50° (our choice). It always follows the compass, never the course.
-  Planned: a small arrow of the way at the dot's rim while moving
-  ([step 19](WEARABLES_PLAN.md#step-19-where-the-user-looks-and-where-the-user-goes)).
-- Without the compass (the setting off, no sensor, the power saved): the arrow of the way, no beam: the GPS course
-  from 0.7 m/s, else the course of the last positions (10 m or the accuracy apart, kept 20 s); a dot when there is
-  none.
+- Off navigation the position is the blue dot in its white rim, as Google Maps shows it: standing, moving, turning,
+  the approach, a recording without a route, with the compass or without it
+  ([step 19](WEARABLES_PLAN.md#step-19-where-the-user-looks-and-where-the-user-goes), the user's choice, 2026-12-19).
+- The beam at the dot is where the watch looks: the compass only, never the course. A sector fading out from the
+  dot, 36 points long; its half width is the compass's error between 20° and 50° (our choice).
+- Navigating (started, not only planned) and moving, the phone's arrow where the user goes is in place of the dot
+  and the beam, with or without the compass: the two modes look apart at a glance. The GPS course, else the course of
+  the last positions (10 m or the accuracy apart, kept 20 s); on the route along it, as
+  [the position on the route](#position-on-the-route). Moving from 0.7 m/s, stopped below 0.4 m/s, so that it does
+  not blink at stops (our choice), or when no position came for as long as the distance filter takes at 0.4 m/s (at
+  least 5 s): standing, the GPS gives none. Navigating and standing, the dot and the beam again.
+- Before 2026-12-19 the arrow came off navigation too, whenever moving without a compass heading (the simulators, the
+  setting off, the power saved): the user's report.
 
-Core: none (the heading is passed to the renderer: `MWMWatchMap.setHeading`).
+Core: `position_mark.hpp`: `IsMoving` (the hysteresis), `GetStoppedAfterSeconds`, `ShowsWayArrow`, `GetWayCourse`
+(along the route); the heading is passed to the renderer: `MWMWatchMap.setHeading`.
 
 watchOS: `MapModel.tapPositionButton`, `isHeadingUp`, `isNorthUpNavigating`, `usesCompass`,
 `northOnScreen`, `updateMapHeading`, `bearing`, `shownLook` (the beam gliding between the compass's steps of 5°),
-`updateLayer`, `headingAccuracy`, `Constants.beamMinHalfWidth`,
-`beamMaxHalfWidth`; `MapScreen.locationButton`, `CompassNeedle`, `MyPositionMark`, `CompassBeam`;
+`updateLayer`, `headingAccuracy`, `isMoving`, `movingCourse`, `Constants.beamMinHalfWidth`,
+`beamMaxHalfWidth`; `MWMWatchPosition`; `MapScreen.locationButton`, `CompassNeedle`, `MyPositionMark`, `CompassBeam`,
+`PositionArrow`;
 `SettingsScreen` ("watch_compass").
 
 Wear OS: done, the same states and rules: `android/wear/.../map/MapModel.kt` (`tapPositionButton`,
-`isHeadingUp`, `updateMapHeading`, `bearing`, `movingCourse`, `positionMark`), `PositionButton.kt` (the needle, the
-location arrow with the compass off), `PositionPainter.kt` (the dot, the arrow, the beam). The heading from the
+`isHeadingUp`, `updateMapHeading`, `bearing`, `positionMark`), `Motion.kt` (`isMoving`, the course),
+`WearMapNative.nativeIsMoving`, `nativeStoppedAfterSeconds`, `nativeShowsWayArrow`, `nativeWayCourse`, `PositionButton.kt` (the needle, the location arrow with the
+compass off), `PositionPainter.kt` (the dot, the arrow of the way, the beam). The heading from the
 sensor manager's rotation vector, turned to the true north by `GeomagneticField`; its estimated accuracy (the
 vector's fifth value) for the beam's width. The Compass setting comes with the settings screen. Checked on the
 three emulator sizes with the emulator's magnetic field turned (`adb emu sensor set magnetic-field`). The dot with the
 beam came here first (2026-12-15), to watchOS on 2026-12-16. The button is a 32 dp circle in its 48 dp.
 
-Tests: none in the core; regression checks.
+Tests: `PositionMark_MovingWithHysteresis`, `PositionMark_WayArrowOnlyNavigating`,
+`PositionMark_StoppedWithoutPositions`, `PositionMark_WayCourse`; regression checks.
 
 Regression checks: tap the button off the position, on it, again; walk west (`simctl location start`):
 the map with the way up, the needle's red end to the right; navigating, tap: north up, tap: back. The beam
 on a watch with a compass (the simulator has none: check it with a heading set in code): turns with the
-wrist, standing, walking and navigating, with no arrow; with the Compass setting off the arrow of the way comes.
+wrist, standing and walking off a route; navigating and moving, on foot and by car, the arrow alone, and the dot
+again some seconds after a stop; off a route, moving or not, never the arrow.
 
 The switch to north up and back glides as the map's turns along the way do (`MapModel.updateMapHeading` sets
 the heading the map turns to, 0 for north up; it jumped before while navigating).

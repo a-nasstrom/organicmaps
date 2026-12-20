@@ -256,4 +256,41 @@ internal object WearMapNative {
         thermal: Int,
         gpsMode: Int,
     ): DoubleArray
+
+    /** Moving and lost for the position's mark by the workout's own stop (wearable::PositionTracker); never freed. */
+    @JvmStatic
+    external fun nativeTrackerCreate(): Long
+
+    @JvmStatic
+    external fun nativeTrackerBicycle(tracker: Long, bicycle: Boolean)
+
+    @JvmStatic
+    external fun nativeTrackerPlan(tracker: Long, meters: Double, resting: Boolean, seconds: Double)
+
+    @JvmStatic
+    external fun nativeTrackerMotion(tracker: Long, motion: Int)
+
+    /** NaN for an unknown accuracy, speed or speed accuracy. */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeTrackerFix(
+        tracker: Long,
+        lat: Double,
+        lon: Double,
+        seconds: Double,
+        accuracy: Double,
+        speed: Double,
+        speedAccuracy: Double,
+    )
+
+    /** At the time: 1 moving, 1 lost, the next change's seconds (NaN for none). */
+    @JvmStatic
+    external fun nativeTrackerState(tracker: Long, seconds: Double): DoubleArray
+
+    @JvmStatic
+    external fun nativeShowsWayArrow(isMoving: Boolean, isNavigating: Boolean): Boolean
+
+    /** Where the user goes: along the route while on it, else the course (wearable::GetWayCourse). */
+    @JvmStatic
+    external fun nativeWayCourse(course: Double, routeCourse: Double): Double
 }

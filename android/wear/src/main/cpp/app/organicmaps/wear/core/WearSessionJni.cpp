@@ -1,0 +1,289 @@
+#include "wearable/workout_route.hpp"
+#include "wearable/workout_session.hpp"
+
+#include "app/organicmaps/wear/core/WearRouter.hpp"
+
+#include <jni.h>
+
+#include <cmath>
+#include <limits>
+#include <optional>
+#include <string>
+#include <vector>
+
+// A workout's state from its journaled inputs (SessionNative.kt): wearable::WorkoutSession. Unknown values are NaN
+// both ways. Main thread.
+namespace session_jni
+{
+using wearable::WorkoutSession;
+
+double constexpr kNaN = std::numeric_limits<double>::quiet_NaN();
+
+WorkoutSession & Get(jlong handle)
+{
+  return *reinterpret_cast<WorkoutSession *>(handle);
+}
+
+std::optional<double> FromJava(jdouble value)
+{
+  if (std::isnan(value))
+    return {};
+  return value;
+}
+
+double ToJava(std::optional<double> const & value)
+{
+  return value ? *value : kNaN;
+}
+
+jdoubleArray ToJava(JNIEnv * env, std::vector<double> const & values)
+{
+  auto const result = env->NewDoubleArray(static_cast<jsize>(values.size()));
+  env->SetDoubleArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
+  return result;
+}
+
+std::string ToNative(JNIEnv * env, jstring text)
+{
+  if (!text)
+    return {};
+  char const * chars = env->GetStringUTFChars(text, nullptr);
+  std::string result(chars);
+  env->ReleaseStringUTFChars(text, chars);
+  return result;
+}
+}  // namespace session_jni
+
+extern "C"
+{
+// A new workout writing its journal to `path`; mono in seconds of elapsedRealtime, wall in ms since 1970.
+JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeCreate(
+    JNIEnv * env, jclass, jint kind, jint routeType, jboolean autoPause, jboolean isFree, jdouble lapMeters,
+    jdouble distanceFilterMeters, jstring routeId, jstring path, jdouble mono, jlong wallMs)
+{
+  wearable::WorkoutSession::Config config;
+  config.m_kind = static_cast<wearable::WorkoutKind>(kind);
+  config.m_vehicle = wear::ToTrackVehicle(static_cast<wear::RouteType>(routeType));
+  config.m_autoPause = autoPause;
+  config.m_isFree = isFree;
+  config.m_lapUnitMeters = lapMeters;
+  config.m_distanceFilterMeters = distanceFilterMeters;
+  config.m_routeId = session_jni::ToNative(env, routeId);
+  return reinterpret_cast<jlong>(new wearable::WorkoutSession(config, session_jni::ToNative(env, path), mono, wallMs));
+}
+
+// The workout a killed app left; 0 without a usable journal.
+JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeRecover(JNIEnv * env, jclass, jstring path,
+                                                                                   jdouble mono, jlong wallMs)
+{
+  return reinterpret_cast<jlong>(
+      wearable::WorkoutSession::Recover(session_jni::ToNative(env, path), mono, wallMs).release());
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeDestroy(JNIEnv *, jclass, jlong handle)
+{
+  delete &session_jni::Get(handle);
+}
+
+// The header's route id: the platform's description of what was followed.
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeRouteId(JNIEnv * env, jclass, jlong handle)
+{
+  return env->NewStringUTF(session_jni::Get(handle).GetHeader().m_routeId.c_str());
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeFix(
+    JNIEnv *, jclass, jlong handle, jdouble mono, jdouble lat, jdouble lon, jdouble altitude, jdouble accuracy,
+    jdouble verticalAccuracy, jdouble speed, jdouble speedAccuracy, jdouble course, jdouble demAltitude)
+{
+  using session_jni::FromJava;
+  wearable::activity_journal::Fix fix;
+  fix.m_lat = lat;
+  fix.m_lon = lon;
+  fix.m_altitude = FromJava(altitude);
+  fix.m_horizontalAccuracy = FromJava(accuracy);
+  fix.m_verticalAccuracy = FromJava(verticalAccuracy);
+  fix.m_speed = FromJava(speed);
+  fix.m_speedAccuracy = FromJava(speedAccuracy);
+  fix.m_course = FromJava(course);
+  fix.m_demAltitude = FromJava(demAltitude);
+  session_jni::Get(handle).OnFix(mono, fix);
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeHeartRate(JNIEnv *, jclass, jlong handle,
+                                                                                    jdouble mono, jdouble bpm)
+{
+  session_jni::Get(handle).OnHeartRate(mono, bpm);
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeProgress(JNIEnv *, jclass, jlong handle,
+                                                                                   jdouble mono, jdouble meters)
+{
+  session_jni::Get(handle).OnProgress(mono, meters);
+}
+
+// Meters along the followed line journaled last; NaN for none.
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativePassedMeters(JNIEnv *, jclass,
+                                                                                          jlong handle)
+{
+  return session_jni::ToJava(session_jni::Get(handle).GetPassedMeters());
+}
+
+// lat, lon pairs of the followed line: where a recovered navigation goes on (wearable::GetResumeIndex).
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeResumeIndex(JNIEnv * env, jclass,
+                                                                                      jfloatArray latLons,
+                                                                                      jdouble passedMeters,
+                                                                                      jdouble userLat, jdouble userLon)
+{
+  jsize const size = env->GetArrayLength(latLons);
+  std::vector<float> values(static_cast<size_t>(size));
+  env->GetFloatArrayRegion(latLons, 0, size, values.data());
+  std::vector<ms::LatLon> line;
+  line.reserve(values.size() / 2);
+  for (size_t i = 0; i + 1 < values.size(); i += 2)
+    line.emplace_back(values[i], values[i + 1]);
+  return static_cast<jint>(wearable::GetResumeIndex(line, passedMeters, ms::LatLon(userLat, userLon)));
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeMotion(JNIEnv *, jclass, jlong handle,
+                                                                                 jdouble mono, jint motion)
+{
+  // 1 still, 0 moving, -1 not known (SessionNative.motionCode).
+  session_jni::Get(handle).OnMotion(mono, motion < 0 ? std::nullopt : std::optional<bool>(motion == 1));
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativePowerPlan(JNIEnv *, jclass, jlong handle,
+                                                                                    jdouble mono, jdouble meters,
+                                                                                    jboolean resting)
+{
+  wearable::PowerPlan plan;
+  plan.m_distanceFilterMeters = meters;
+  plan.m_location = resting ? wearable::LocationAccuracy::Coarse : wearable::LocationAccuracy::Precise;
+  session_jni::Get(handle).OnPowerPlan(mono, plan);
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeSetPaused(JNIEnv *, jclass, jlong handle,
+                                                                                    jdouble mono, jboolean paused)
+{
+  session_jni::Get(handle).SetPaused(mono, paused);
+}
+
+// The number, the meters and the moving seconds of the lap ended by hand.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeMarkLap(JNIEnv * env, jclass,
+                                                                                          jlong handle, jdouble mono)
+{
+  auto const lap = session_jni::Get(handle).MarkLap(mono);
+  return session_jni::ToJava(env, {static_cast<double>(lap.m_number), lap.m_meters, lap.m_seconds});
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeEnd(JNIEnv *, jclass, jlong handle,
+                                                                              jdouble mono, jlong wallMs)
+{
+  session_jni::Get(handle).End(mono, wallMs);
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeTick(JNIEnv *, jclass, jlong handle,
+                                                                               jdouble mono, jlong wallMs)
+{
+  session_jni::Get(handle).Tick(mono, wallMs);
+}
+
+// Monotonic seconds of the next change without an input (a stop by the silence, the speed gone, the position lost);
+// NaN for none.
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeNextDeadline(JNIEnv *, jclass,
+                                                                                          jlong handle, jdouble mono)
+{
+  return session_jni::ToJava(session_jni::Get(handle).GetNextDeadline(mono));
+}
+
+// See SessionNative.Snapshot for the layout.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeSnapshot(JNIEnv * env, jclass,
+                                                                                           jlong handle, jdouble mono)
+{
+  using session_jni::ToJava;
+  auto const s = session_jni::Get(handle).GetSnapshot(mono);
+  return ToJava(env, {static_cast<double>(s.m_state), s.m_movingSeconds, s.m_totalSeconds, s.m_meters,
+                      ToJava(s.m_currentSpeed), ToJava(s.m_averageSpeed), ToJava(s.m_altitude), ToJava(s.m_ascent),
+                      ToJava(s.m_descent), ToJava(s.m_heartRate), static_cast<double>(s.m_lapCount),
+                      s.m_positionLost ? 1.0 : 0.0, s.m_isMoving ? 1.0 : 0.0});
+}
+
+// Six values each: the type, the effective session seconds, 1 by the user, the lap's number, meters and seconds.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeTakeEvents(JNIEnv * env, jclass,
+                                                                                             jlong handle)
+{
+  std::vector<double> values;
+  for (auto const & e : session_jni::Get(handle).TakeEvents())
+  {
+    values.insert(values.end(), {static_cast<double>(e.m_type), e.m_seconds, e.m_byUser ? 1.0 : 0.0,
+                                 static_cast<double>(e.m_lap.m_number), e.m_lap.m_meters, e.m_lap.m_seconds});
+  }
+  return session_jni::ToJava(env, values);
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeSampleCount(JNIEnv *, jclass, jlong handle)
+{
+  return static_cast<jint>(session_jni::Get(handle).GetSamples().size());
+}
+
+// Five values each: the moving seconds, the meters, the height, the heart rate and the wall time in ms.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeSamples(JNIEnv * env, jclass,
+                                                                                          jlong handle)
+{
+  auto const & session = session_jni::Get(handle);
+  std::vector<double> values;
+  for (auto const & p : session.GetSamples())
+  {
+    auto const wallMs = session.ToWallMs(session.GetSessionSecondsAtMoving(p.m_time));
+    values.insert(values.end(), {p.m_time, p.m_distance, session_jni::ToJava(p.m_altitude),
+                                 session_jni::ToJava(p.m_heartRate), static_cast<double>(wallMs)});
+  }
+  return session_jni::ToJava(env, values);
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeTrackCount(JNIEnv *, jclass, jlong handle)
+{
+  return static_cast<jint>(session_jni::Get(handle).GetTrack().size());
+}
+
+// From the position `from` on, four values each: latitude, longitude, height and the wall time in ms.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeTrack(JNIEnv * env, jclass,
+                                                                                        jlong handle, jint from)
+{
+  auto const & session = session_jni::Get(handle);
+  auto const & track = session.GetTrack();
+  std::vector<double> values;
+  for (size_t i = static_cast<size_t>(std::max(from, 0)); i < track.size(); ++i)
+  {
+    auto const & p = track[i];
+    values.insert(values.end(), {p.m_lat, p.m_lon, session_jni::ToJava(p.m_altitude),
+                                 static_cast<double>(session.ToWallMs(p.m_seconds))});
+  }
+  return session_jni::ToJava(env, values);
+}
+
+// See SessionNative.Summary for the layout.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeSummary(JNIEnv * env, jclass,
+                                                                                          jlong handle)
+{
+  using session_jni::ToJava;
+  auto const & session = session_jni::Get(handle);
+  auto const s = session.GetSummary();
+  std::vector<double> values = {static_cast<double>(s.m_wallStartMs),
+                                static_cast<double>(s.m_wallEndMs),
+                                s.m_movingSeconds,
+                                s.m_totalSeconds,
+                                s.m_meters,
+                                ToJava(s.m_ascent),
+                                ToJava(s.m_descent),
+                                ToJava(s.m_averageHeartRate),
+                                ToJava(s.m_maxHeartRate),
+                                static_cast<double>(s.m_pauses.size())};
+  for (auto const & [from, to] : s.m_pauses)
+    values.insert(values.end(),
+                  {static_cast<double>(session.ToWallMs(from)), static_cast<double>(session.ToWallMs(to))});
+  values.push_back(static_cast<double>(s.m_handLaps.size()));
+  for (auto const & lap : s.m_handLaps)
+    values.insert(values.end(), {lap.m_meters, lap.m_seconds});
+  return ToJava(env, values);
+}
+}  // extern "C"

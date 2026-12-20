@@ -265,6 +265,15 @@
 "bookmarks_text_placement_title" = "نام‌ها را روی نقشه نشانه‌گذاری کنید";
 "show_to_the_right" = "در سمت راست نمایش دهید";
 "show_at_the_bottom" = "در پایین نمایش دهید";
+
+/* Driving profile in routing options settings. */
+"routing_options_driving" = "رانندگی";
+
+/* Cycling profile in routing options settings. */
+"routing_options_cycling" = "دوچرخه‌سواری";
+
+/* Walking profile in routing options settings; also the label of a walking leg in transit route details. */
+"routing_options_walking" = "پیاده‌روی";
 "driving_options_title" = "گزینه‌های رانندگی";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
@@ -312,6 +321,12 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "پیاده روی";
 
+/* Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_in" = "بزرگنمایی";
+
+/* Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_out" = "کوچک نمایی";
+
 /* Prompt to start recording a track. */
 "start_track_recording" = "ضبط مسیر";
 
@@ -339,6 +354,14 @@
 
 /* Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! */
 "category_wifi" = "وای فای";
+
+
+/********** Qt UI strings **********/
+
+
+/* Public transport routing profile, including subway and trains. */
+"public_transport" = "حمل‌ونقل عمومی";
+"ruler" = "خط‌کش";
 
 
 /********** gps strings **********/
@@ -376,6 +399,21 @@
 
 /* Apple Watch app settings, GPS accuracy: fewer and less exact positions while moving, for long hikes. */
 "watch_gps_saving" = "صرفه‌جویی باتری";
+
+/* Apple Watch app, in place of the next turn and next to the workout's time: no position came from the GPS for a while (tunnel, lost signal); the distances shown are not current. Keep it very short. */
+"watch_waiting_for_gps" = "در انتظار GPS…";
+
+/* Apple Watch app: the list of past workouts when there is none yet; tells where they come from. */
+"watch_no_workouts" = "هنوز تمرینی نیست. مسیرها و ضبط‌های مسیر اینجا نشان داده می‌شوند.";
+
+/* Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. */
+"watch_stop_recording_question" = "ضبط مسیر متوقف شود؟";
+
+/* Apple Watch app: the note when the user refused the app location access and the system asks no more. */
+"watch_location_off_title" = "دسترسی به موقعیت مکانی خاموش است";
+
+/* Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. */
+"watch_location_off_text" = "در تنظیمات به Organic Maps اجازه دسترسی به موقعیت مکانی بدهید.";
 
 /* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
 "watch_gps_auto_hint" = "توقف هنگام استراحت";
@@ -508,6 +546,9 @@
 
 /* Apple Watch app: the section of the workout summary listing the laps marked by hand. */
 "watch_laps" = "دورها";
+
+/* Apple Watch app: at a launch after the app was closed during a workout, asked over three buttons: Continue, Save and Delete. */
+"watch_workout_interrupted" = "تمرین با بسته شدن برنامه متوقف شد. ادامه دهید، همان‌طور که بود ذخیره کنید یا حذف کنید؟";
 
 /* Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. */
 "watch_short_workout" = "تمرین کوتاه: نگه دارید یا حذف کنید.";

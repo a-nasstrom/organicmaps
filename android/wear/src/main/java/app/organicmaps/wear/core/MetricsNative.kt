@@ -13,14 +13,6 @@ internal object MetricsNative {
     @JvmStatic
     external fun nativeChoices(kind: Int, navigating: Boolean): IntArray
 
-    /** Meters per second over the last half minute, negative when not known. */
-    @JvmStatic
-    external fun nativeCurrentSpeed(times: DoubleArray, distances: DoubleArray): Double
-
-    /** The ascent and the descent; NaN for a height not known. */
-    @JvmStatic
-    external fun nativeClimbs(altitudes: DoubleArray): DoubleArray?
-
     /** The summary of the samples, whose unknown values are NaN; see WorkoutAnalysis.read for the layout. */
     @Suppress("LongParameterList")
     @JvmStatic

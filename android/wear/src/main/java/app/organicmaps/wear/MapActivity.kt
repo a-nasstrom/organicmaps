@@ -15,6 +15,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.wear.ambient.AmbientLifecycleObserver
 import app.organicmaps.wear.protocol.WearNavigationData
+import app.organicmaps.wear.route.NavigationService
 import app.organicmaps.wear.ui.Ambient
 import app.organicmaps.wear.ui.WearApp
 
@@ -27,11 +28,16 @@ class MapActivity : ComponentActivity() {
     private lateinit var session: AppSession
     private var hasAnsweredSensors = false
 
+    // The app's settings were opened for the location access.
+    private var isInLocationSettings = false
+
     private val locationAccess =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             // Asked by the system: as on watchOS, a refusal is not asked about again by the app's note.
             prefs().edit().putBoolean(KEY_LOCATION_ANSWERED, true).apply()
-            session.model.setLocationAccess(hasLocationAccess())
+            updateLocationAccess()
+            // Refused: what asked for it does not wait for a later grant in the settings.
+            if (!hasLocationAccess()) session.state.locationAnswered(false)
         }
 
     private val sensorsAccess =
@@ -114,6 +120,8 @@ class MapActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Given or taken in the settings meanwhile.
+        updateLocationAccess()
         if (session.state.lacksSensors && session.sensors.missingAccess.isEmpty()) session.didAllowSensors()
         session.model.setScreen(visible = true, alwaysOn = false)
     }
@@ -147,10 +155,32 @@ class MapActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    // Refused for good, the system does not ask any more: the access is given in the app's settings, as the sensors'.
     private fun askLocation() {
-        locationAccess.launch(
-            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-        )
+        if (isLocationRefused()) {
+            isInLocationSettings = true
+            startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
+            )
+        } else {
+            locationAccess.launch(LOCATION_ACCESS)
+        }
+    }
+
+    private fun isLocationRefused() = !hasLocationAccess() &&
+        prefs().getBoolean(KEY_LOCATION_ANSWERED, false) &&
+        LOCATION_ACCESS.none(::shouldShowRequestPermissionRationale)
+
+    // The map's positions, the note's wording and what waited for the access.
+    private fun updateLocationAccess() {
+        val granted = hasLocationAccess()
+        session.state.isLocationRefused = isLocationRefused()
+        // Back from the settings without the access: what asked for it does not start by itself hours later.
+        if (isInLocationSettings && !granted) session.state.locationAnswered(false)
+        isInLocationSettings = false
+        if (granted == session.model.hasLocationAccess) return
+        session.model.setLocationAccess(granted)
+        session.state.locationAnswered(granted)
     }
 
     // The app's note first, as on watchOS; after "Later" not again until the app starts anew.
@@ -186,9 +216,7 @@ class MapActivity : ComponentActivity() {
         notificationAccess.launch(access)
     }
 
-    private fun hasLocationAccess() = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
-        PackageManager.PERMISSION_GRANTED ||
-        checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    private fun hasLocationAccess() = NavigationService.hasLocationAccess(this)
 
     private fun prefs() = getSharedPreferences(PREFS, MODE_PRIVATE)
 
@@ -202,8 +230,10 @@ class MapActivity : ComponentActivity() {
         )
     }
 
+    // Not the default spot before any position: kept, it would stop the map going to the first one (F11), as when the
+    // location's system dialog pauses the first start.
     private fun saveCamera() {
-        if (session.renderer.tileSizePx == 0) return
+        if (session.renderer.tileSizePx == 0 || !session.model.isCameraPlaced) return
         val camera = session.model.camera()
         prefs()
             .edit()
@@ -220,6 +250,8 @@ class MapActivity : ComponentActivity() {
         const val KEY_LON = "lon"
         const val KEY_ZOOM = "zoom"
         const val KEY_LOCATION_ANSWERED = "locationAnswered"
+        val LOCATION_ACCESS =
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
         const val KEY_NOTIFICATIONS_ANSWERED = "notificationsAnswered"
         const val KEY_SENSORS_ANSWERED = "sensorsAnswered"
         const val EXTRA_PLATFORM_GPS = "platformGps"

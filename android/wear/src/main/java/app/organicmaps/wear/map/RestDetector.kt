@@ -18,7 +18,12 @@ import app.organicmaps.wear.core.RestNative
  * while, the user is still, which the positions confirm (wearable::StationaryDetector). A watch without the sensor
  * never rests. Main thread.
  */
-internal class RestDetector(context: Context, private val onChanged: () -> Unit) {
+internal class RestDetector(
+    context: Context,
+    /** Still or moving by the sensor, as told to the core's detector; null once it stops (review 2 R3-6). */
+    private val onMotion: (isStill: Boolean?) -> Unit,
+    private val onChanged: () -> Unit,
+) {
     private val sensors = context.getSystemService(SensorManager::class.java)
     private val alarms = context.getSystemService(AlarmManager::class.java)
     private val sensor: Sensor? = sensors?.getDefaultSensor(Sensor.TYPE_SIGNIFICANT_MOTION)
@@ -36,6 +41,7 @@ internal class RestDetector(context: Context, private val onChanged: () -> Unit)
                 if (detector == 0L) return
                 lastMotion = now()
                 RestNative.nativeOnMotion(detector, false, lastMotion)
+                onMotion(false)
                 sensors?.requestTriggerSensor(this, sensor)
                 check()
             }
@@ -46,7 +52,10 @@ internal class RestDetector(context: Context, private val onChanged: () -> Unit)
         AlarmManager.OnAlarmListener {
             if (detector == 0L) return@OnAlarmListener
             val time = now()
-            if (time - lastMotion > STILL_AFTER_S) RestNative.nativeOnMotion(detector, true, time)
+            if (time - lastMotion > STILL_AFTER_S) {
+                RestNative.nativeOnMotion(detector, true, time)
+                onMotion(true)
+            }
             RestNative.nativeTick(detector, time)
             check()
             schedule()
@@ -64,6 +73,7 @@ internal class RestDetector(context: Context, private val onChanged: () -> Unit)
             RestNative.nativeDestroy(detector)
             detector = 0L
             isResting = false
+            onMotion(null)
         }
     }
 

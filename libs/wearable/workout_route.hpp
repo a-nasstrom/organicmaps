@@ -4,24 +4,50 @@
 
 #include "platform/location.hpp"
 
+#include "geometry/latlon.hpp"
 #include "geometry/point2d.hpp"
 
 #include <cstdint>
+#include <deque>
 #include <optional>
+#include <vector>
 
 namespace wearable
 {
+// Where a recovered navigation goes on along its followed line (review 2 P1-6): the point nearest to the user, searched
+// only forward from where the journal's progress left it (passedMeters from the line's start), within max(1 km, twice
+// the way from there to the user), so that a loop or an out-and-back killed near its start does not snap to the
+// finish or the way back. An index from 0 up to the line's size - 2: a line of one point is none.
+size_t GetResumeIndex(std::vector<ms::LatLon> const & line, double passedMeters, ms::LatLon const & user);
+
 // Which positions of a workout make its way: the route saved with the workout (to Health on watchOS, to
-// Health Connect on Wear OS) and the distance done when the watch does not measure it. A position is kept
-// when it is accurate enough, later than the last kept one and not a jump faster than the way of travel
-// allows; after a jump that the next positions confirm, the way goes on from there, the jump not counted.
+// Health Connect on Wear OS) and the distance done. A position is kept when it is accurate enough, later than the
+// last kept one, far enough from it not to be the GPS's jitter (max(3 m, half the accuracy), V-10) and not a jump
+// faster than the way of travel allows; after a jump that the next positions confirm, the way goes on from there,
+// the jump not counted. Standing, the GPS's jitter makes steps longer than that gate: while the last positions zigzag
+// (got less than 0.4 of their path away from where they were), no step is kept; once they go somewhere again, the way
+// from the last kept position is. The last positions are the last 4, over 10 s at least (review 2 R3-3: a window of
+// minutes judged a running track's lap, a block or switchbacks a zigzag); the last 3 alone are judged too, so that a
+// straight way before the stop does not hide the jitter. The zigzag is judged only when nothing says the user moves:
+// not with a trusted Doppler speed at or above the stop's, nor, without one, with the motion coprocessor moving (the
+// GPS's own speed first: the motion's word comes late at a stop). With the motion still and no such speed no step is
+// kept: the way from the last kept position counts once moving again. The first outlier after a stop is a step like
+// any other: up to about half the filter is counted.
 class WorkoutRouteFilter
 {
 public:
   explicit WorkoutRouteFilter(routing::VehicleType type);
 
-  // True when the position is kept for the way.
-  bool Add(location::GpsInfo const & info);
+  // The motion coprocessor: still or moving, none when not known.
+  void SetMotion(std::optional<bool> isStill) { m_isStill = isStill; }
+
+  // True when the position is kept for the way. While paused nothing is kept or added. The GPS's speed when it is
+  // trusted (PositionQuality::GetTrustedSpeed), negative otherwise.
+  bool Add(location::GpsInfo const & info, bool paused = false, double trustedSpeed = -1);
+  // Moving again after an auto-pause: the way from the stop added, the position kept when accurate enough (true).
+  bool Resume(location::GpsInfo const & info, double awayMeters);
+  // Going on after the user's pause: the next position starts a new stretch, the gap not counted.
+  void Restart();
   // Along the kept positions.
   double GetDistanceMeters() const { return m_distanceMeters; }
   // By the last position kept, 0 for the first one and after a confirmed jump.
@@ -35,12 +61,20 @@ private:
   };
 
   bool IsReachable(Fix const & from, Fix const & to) const;
+  // The positions of the last seconds zigzag: the GPS's jitter, not a way.
+  bool IsJitter() const;
+  void ClearRecent();
 
   double m_maxSpeedMps;
+  double const m_stopSpeedMps;
+  std::optional<bool> m_isStill;
   std::optional<Fix> m_last;
   // Positions after a jump, each reachable from the one before: once enough, the way goes on from them.
   std::optional<Fix> m_jump;
   uint32_t m_jumpCount = 0;
+  // The reachable positions of the last seconds and one before them, kept or not, with the path along them.
+  std::deque<Fix> m_recent;
+  double m_recentPath = 0;
   double m_distanceMeters = 0;
   double m_lastAddedMeters = 0;
 };

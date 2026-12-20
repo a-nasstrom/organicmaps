@@ -289,6 +289,16 @@
     <string name="watch_gps_maximum">Máxima</string>
     <!-- Apple Watch app settings, GPS accuracy: fewer and less exact positions while moving, for long hikes. -->
     <string name="watch_gps_saving">Poupança de bateria</string>
+    <!-- Apple Watch app, in place of the next turn and next to the workout's time: no position came from the GPS for a while (tunnel, lost signal); the distances shown are not current. Keep it very short. -->
+    <string name="watch_waiting_for_gps">A aguardar o GPS…</string>
+    <!-- Apple Watch app: the list of past workouts when there is none yet; tells where they come from. -->
+    <string name="watch_no_workouts">Ainda sem treinos. Os percursos e as gravações de trajetos aparecem aqui.</string>
+    <!-- Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. -->
+    <string name="watch_stop_recording_question">Parar a gravação do trajeto?</string>
+    <!-- Apple Watch app: the note when the user refused the app location access and the system asks no more. -->
+    <string name="watch_location_off_title">O acesso à localização está desativado</string>
+    <!-- Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. -->
+    <string name="watch_location_off_text">Permita a localização para o Organic Maps nas definições.</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. -->
     <string name="watch_gps_auto_hint">Pausa nos descansos</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Maximum: the most exact track, but the battery drains faster. Keep it very short. -->
@@ -367,6 +377,8 @@
     <string name="watch_lap">Volta</string>
     <!-- Apple Watch app: the section of the workout summary listing the laps marked by hand. -->
     <string name="watch_laps">Voltas</string>
+    <!-- Apple Watch app: at a launch after the app was closed during a workout, asked over three buttons: Continue, Save and Delete. -->
+    <string name="watch_workout_interrupted">O treino parou quando a aplicação foi fechada. Continuar, guardar como estava ou eliminar?</string>
     <!-- Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. -->
     <string name="watch_short_workout">Um treino curto: mantenha-o ou elimine-o.</string>
     <!-- Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. -->

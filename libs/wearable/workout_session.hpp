@@ -1,0 +1,258 @@
+#pragma once
+
+#include "wearable/activity_journal.hpp"
+#include "wearable/position_quality.hpp"
+#include "wearable/power_policy.hpp"
+#include "wearable/workout_analysis.hpp"
+#include "wearable/workout_events.hpp"
+#include "wearable/workout_metrics.hpp"
+#include "wearable/workout_route.hpp"
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace wearable
+{
+// The owner's open questions (docs/wearables_review/12_journal_session_design.md §6), each answered here by the
+// simplest safe default until the owner decides:
+// 1. The time between a kill and the relaunch is a pause, not moving time.
+bool constexpr kRelaunchGapIsPause = true;
+// 2. The distance shown and saved is the session's own on both watches; Health keeps its own figure inside Health.
+// 3. After a reboot, with no Health session to recover, the outing is saved to the app's history only.
+// 4. A finished journal is deleted when its summary is saved.
+// 5. After a relaunch the user is always asked: Resume, Save or Discard.
+// (2-5 are the platforms': Navigator.swift and Navigator.kt with their recovery notes.)
+
+// A workout's state from its inputs: the time moving and paused, the way, the laps, the samples for the charts and
+// the live values. Every input becomes a journal record first, quantized as the file keeps it, and only that record
+// changes the state: replaying the file gives the same state, which is how a workout killed with its app is
+// recovered. Times are seconds of the platform's monotonic clock that counts in sleep; wall time is only for the
+// start, the anchors and Health. Not thread-safe: the platform calls it on one queue.
+class WorkoutSession
+{
+public:
+  struct Config
+  {
+    WorkoutKind m_kind = WorkoutKind::Walk;
+    routing::VehicleType m_vehicle = routing::VehicleType::Pedestrian;
+    bool m_autoPause = false;
+    // Without a route: back at the start is told.
+    bool m_isFree = false;
+    // 0: no laps by distance.
+    double m_lapUnitMeters = 0;
+    double m_distanceFilterMeters = 0;
+    std::string m_routeId;
+  };
+
+  enum class State : uint8_t
+  {
+    Running,
+    AutoPaused,
+    ManuallyPaused,
+    Ended,
+  };
+
+  struct Event
+  {
+    enum class Type : uint8_t
+    {
+      Paused,
+      Resumed,
+      Lap,
+      BackAtStart,
+    };
+
+    Type m_type = Type::Paused;
+    // The effective session time, not the time it was noticed.
+    double m_seconds = 0;
+    // A pause or a resume by the user, a lap by hand.
+    bool m_byUser = false;
+    workout_events::Lap m_lap;
+
+    bool operator==(Event const &) const = default;
+  };
+
+  struct Snapshot
+  {
+    State m_state = State::Running;
+    double m_movingSeconds = 0;
+    double m_totalSeconds = 0;
+    double m_meters = 0;
+    // m/s; the pace is 1000 / v on the platform's label, none below workout_metrics::kMinPaceSpeed.
+    std::optional<double> m_currentSpeed;
+    // No position for PositionQuality::GetLostSeconds while running or auto-paused: the values and the guidance are
+    // not current, and the stop may be the GPS's, not the user's (V-17).
+    bool m_positionLost = false;
+    // Moving by the same stop as auto-pause's (also when it is off), and not lost: the position's arrow (Review 2
+    // P1-10).
+    bool m_isMoving = false;
+    std::optional<double> m_averageSpeed;
+    std::optional<double> m_altitude;
+    std::optional<double> m_ascent;
+    std::optional<double> m_descent;
+    std::optional<double> m_heartRate;
+    int m_lapCount = 0;
+
+    bool operator==(Snapshot const &) const = default;
+  };
+
+  struct TrackPoint
+  {
+    double m_lat = 0;
+    double m_lon = 0;
+    std::optional<double> m_altitude;
+    // Session seconds, moving or not: ToWallMs gives the time of day.
+    double m_seconds = 0;
+
+    bool operator==(TrackPoint const &) const = default;
+  };
+
+  struct Summary
+  {
+    int64_t m_wallStartMs = 0;
+    int64_t m_wallEndMs = 0;
+    double m_movingSeconds = 0;
+    double m_totalSeconds = 0;
+    double m_meters = 0;
+    std::optional<double> m_ascent;
+    std::optional<double> m_descent;
+    std::optional<double> m_averageHeartRate;
+    std::optional<double> m_maxHeartRate;
+    // For workout_analysis: splits, zones, terrain.
+    std::vector<WorkoutPoint> m_samples;
+    // The positions WorkoutRouteFilter kept.
+    std::vector<TrackPoint> m_track;
+    std::vector<workout_events::Lap> m_handLaps;
+    // Session seconds, auto and manual.
+    std::vector<std::pair<double, double>> m_pauses;
+
+    bool operator==(Summary const &) const = default;
+  };
+
+  // An empty journalPath: nothing is written (tests). A journal that cannot be made leaves the workout unrecorded.
+  WorkoutSession(Config const & config, std::string const & journalPath, double monoNow, int64_t wallNowMs);
+  ~WorkoutSession();
+
+  // The state the records lead to; writes nothing. The events it went through, for tests, when asked.
+  static std::unique_ptr<WorkoutSession> Replay(activity_journal::Contents const & contents,
+                                                std::vector<Event> * events = nullptr);
+  // Reads the journal, cuts its torn tail, replays it, appends a relaunch anchor and goes on writing. The time since
+  // the last record is a pause (kRelaunchGapIsPause): the session is ManuallyPaused unless it had ended. None
+  // without a usable journal.
+  static std::unique_ptr<WorkoutSession> Recover(std::string const & journalPath, double monoNow, int64_t wallNowMs);
+
+  void OnFix(double mono, activity_journal::Fix const & fix);
+  void OnHeartRate(double mono, double bpm);
+  void OnPressure(double mono, double pascals);
+  // Only the distance filter and a rest of the GPS (coarse positions) are used and journaled, when they change. Told
+  // with each position and whenever the plan changes: on a rest no position comes to tell it.
+  void OnPowerPlan(double mono, PowerPlan const & plan);
+  // The motion coprocessor's still or moving, when it changes, none once its updates stop (review 2 R3-6): a GPS
+  // silent while the user moves is lost, while the user stands it is a stop.
+  void OnMotion(double mono, std::optional<bool> isStill);
+  // How far along the followed route's line, in meters from its start; zero for a new line. Journaled when it comes
+  // on or goes back by 25 m, or goes back to 0: a recovered navigation goes on from there (review 2 P1-6).
+  void OnProgress(double mono, double passedMeters);
+  // The last progress journaled; none without a route followed.
+  std::optional<double> GetPassedMeters() const { return m_passedMeters; }
+  // By the user.
+  void SetPaused(double mono, bool paused);
+  workout_events::Lap MarkLap(double mono);
+  // Writes End and flushes; the platform deletes the file once the summary is saved.
+  void End(double mono, int64_t wallNowMs);
+  // Each second with the screen on, otherwise at GetNextDeadline: a stop told by the GPS's silence.
+  void Tick(double monoNow, int64_t wallNowMs);
+
+  Snapshot GetSnapshot(double monoNow) const;
+  std::vector<Event> TakeEvents();
+  // Monotonic seconds of the next change without an input, for a Tick and a new snapshot: a stop by the silence (due
+  // until told), the current speed going, the position lost. None when nothing changes.
+  std::optional<double> GetNextDeadline(double monoNow) const;
+  Summary GetSummary() const;
+  // So far, for the live charts and the energy estimate.
+  std::vector<WorkoutPoint> const & GetSamples() const { return m_samples; }
+  std::vector<TrackPoint> const & GetTrack() const { return m_track; }
+  // By the latest anchor at or before the time, for Health's pause events and the track's times.
+  int64_t ToWallMs(double sessionSeconds) const;
+  // The session seconds of a monotonic time.
+  double ToSessionSeconds(double mono) const;
+  // The session seconds when the moving time reached this, as the samples are dated: for Health's times of them.
+  double GetSessionSecondsAtMoving(double movingSeconds) const;
+
+  State GetState() const { return m_state; }
+  activity_journal::Header const & GetHeader() const { return m_header; }
+
+private:
+  explicit WorkoutSession(activity_journal::Header const & header);
+
+  void Input(uint32_t timeMs, activity_journal::Record::Data const & data);
+  void Apply(activity_journal::Record const & record);
+  void ApplyFix(double seconds, activity_journal::Fix const & fix);
+  void ApplyUser(double seconds, activity_journal::UserAction action);
+  void ApplyAnchor(uint32_t timeMs, activity_journal::Anchor const & anchor);
+  uint32_t ToTimeMs(double mono) const;
+  int64_t EstimateWallMs(double seconds) const;
+
+  // The silent stop due by the time, dated at the last position; true when the quality told one, auto-pause or not.
+  bool CheckSilence(double seconds);
+  std::optional<double> GetSilentDeadlineSeconds() const;
+  void BeginPause(double seconds);
+  void EndPause(double seconds);
+  double GetMovingSeconds(double seconds) const;
+
+  void Sample(double seconds, bool force);
+
+  activity_journal::Header m_header;
+  std::unique_ptr<activity_journal::Writer> m_writer;
+  // Monotonic seconds at t = 0.
+  double m_monoOffset = 0;
+  // Records are not dated before this: the relaunch, or a silent stop told by Tick.
+  uint32_t m_floorMs = 0;
+  uint32_t m_lastTimeMs = 0;
+  // The wall clock last told, for the periodic anchors.
+  double m_wallSeconds = 0;
+  int64_t m_wallMs = 0;
+  // (t, wall ms), the start's first.
+  std::vector<std::pair<uint32_t, int64_t>> m_anchors;
+
+  State m_state = State::Running;
+  std::optional<double> m_pauseStart;
+  std::vector<std::pair<double, double>> m_pauses;
+  double m_pausedSeconds = 0;
+  std::optional<double> m_endSeconds;
+
+  double m_distanceFilterMeters = 0;
+  bool m_isGpsResting = false;
+  std::optional<bool> m_isStill;
+  std::optional<double> m_passedMeters;
+  WorkoutRouteFilter m_route;
+  workout_events::Laps m_laps;
+  std::optional<workout_events::BackAtStart> m_backAtStart;
+  std::vector<workout_events::Lap> m_handLaps;
+
+  std::optional<double> m_lastFixSeconds;
+  std::optional<double> m_altitude;
+  std::optional<double> m_heartRate;
+  double m_heartRateSum = 0;
+  int m_heartRateCount = 0;
+  std::optional<double> m_maxHeartRate;
+  std::optional<double> m_pressure;
+
+  PositionQuality m_quality;
+
+  std::vector<WorkoutPoint> m_samples;
+  workout_metrics::ClimbCounter m_climbs;
+  std::vector<TrackPoint> m_track;
+  std::vector<Event> m_events;
+};
+
+std::string DebugPrint(WorkoutSession::State state);
+std::string DebugPrint(WorkoutSession::Event::Type type);
+std::string DebugPrint(WorkoutSession::Event const & event);
+std::string DebugPrint(WorkoutSession::Snapshot const & snapshot);
+std::string DebugPrint(WorkoutSession::Summary const & summary);
+}  // namespace wearable

@@ -62,13 +62,6 @@ struct WorkoutSummary: Codable, Identifiable {
   var duration: TimeInterval { max(end.timeIntervalSince(start) - (pausedSeconds ?? 0), 0) }
   var type: WatchRouteType { WatchRouteType(rawValue: routeType) ?? .pedestrian }
 
-  /// The climbing and descending along the recorded heights, as the phone counts them: changes under 5 m
-  /// are noise.
-  static func climbs(of samples: [WorkoutSample]) -> (ascent: Int, descent: Int)? {
-    WatchMetrics.climbs(altitudes: samples.map { NSNumber(value: $0.altitude ?? .nan) })
-      .map { (Int($0.ascent.rounded()), Int($0.descent.rounded())) }
-  }
-
   /// The zones, the way up and down, the lowest and highest points, the splits of the unit and the fastest
   /// speed (WatchWorkoutAnalysis).
   func analysis(unitMeters: Double, maxHeartRate: Double) -> WatchWorkoutAnalysis {
@@ -166,6 +159,17 @@ extension WatchRouteType {
     }
   }
 
+  /// Its name for VoiceOver, not the symbol's ("Wagon" for transit).
+  var title: String {
+    switch self {
+    case .bicycle: L("routing_options_cycling")
+    case .car: L("routing_options_driving")
+    case .transit: L("public_transport")
+    case .ruler: L("ruler")
+    default: L("routing_options_walking")
+    }
+  }
+
   /// Of its workouts in the lists, as the Fitness app colors them by activity.
   var color: Color {
     switch self {
@@ -232,7 +236,7 @@ struct NavigationsScreen: View {
     List {
       if let history = navigator.history {
         if history.isEmpty {
-          Text(L("search_not_found"))
+          Text(L("watch_no_workouts"))
             .foregroundStyle(.secondary)
         }
         ForEach(history) { summary in
@@ -307,36 +311,6 @@ struct NavigationSummaryScreen: View {
   }
 }
 
-/// Records the samples of a navigation's workout.
-struct WorkoutRecorder {
-  private(set) var samples: [WorkoutSample] = []
-  private(set) var latLons: [(Double, Double)] = []
-  private var lastTime = -Double.infinity
-  private var lastDistance = -Double.infinity
-
-  /// About a sample each few seconds; a long navigation keeps every other one.
-  private static let interval = 5.0
-  private static let minDistance = 25.0
-  private static let maxCount = 2000
-
-  mutating func add(_ sample: WorkoutSample, at coordinate: CLLocationCoordinate2D?, force: Bool = false) {
-    guard force || sample.time - lastTime >= Self.interval || sample.distance - lastDistance >= Self.minDistance
-    else { return }
-    lastTime = sample.time
-    lastDistance = sample.distance
-    samples.append(sample)
-    if let coordinate {
-      latLons.append((coordinate.latitude, coordinate.longitude))
-    }
-    if samples.count > Self.maxCount {
-      samples = samples.enumerated().filter { $0.offset % 2 == 0 || $0.offset == samples.count - 1 }.map(\.element)
-    }
-    if latLons.count > Self.maxCount {
-      latLons = latLons.enumerated().filter { $0.offset % 2 == 0 || $0.offset == latLons.count - 1 }.map(\.element)
-    }
-  }
-}
-
 /// The summary of a navigation, as the Fitness app shows a workout: the totals, the heart rate, speed and
 /// elevation charts, the splits and the way on the map.
 struct WorkoutSummaryScreen: View {
@@ -362,7 +336,7 @@ struct WorkoutSummaryScreen: View {
     let analysis = summary.analysis(unitMeters: unitMeters, maxHeartRate: maxHeartRate)
     List {
       // A workout too short to keep, just ended: offered to be deleted.
-      if onShowMap != nil, summary.distanceMeters < WatchBackAtStart.shortWorkoutMeters {
+      if onShowMap != nil, summary.distanceMeters < WatchMetrics.shortWorkoutMeters {
         Section {
           Text(L("watch_short_workout"))
             .font(.footnote)
@@ -463,7 +437,7 @@ struct WorkoutSummaryScreen: View {
         }
       }
       if summary.speeds.count > 1 {
-        Section("\(L("watch_speed")), \((MapModel.isImperial ? UnitSpeed.milesPerHour : UnitSpeed.kilometersPerHour).symbol)") {
+        Section("\(L("watch_speed")), \(Measurement<UnitSpeed>.speedUnit)") {
           speedChart
         }
       }

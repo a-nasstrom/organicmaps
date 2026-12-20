@@ -289,6 +289,16 @@
     <string name="watch_gps_maximum">Massima</string>
     <!-- Apple Watch app settings, GPS accuracy: fewer and less exact positions while moving, for long hikes. -->
     <string name="watch_gps_saving">Iffrankar tal-batterija</string>
+    <!-- Apple Watch app, in place of the next turn and next to the workout's time: no position came from the GPS for a while (tunnel, lost signal); the distances shown are not current. Keep it very short. -->
+    <string name="watch_waiting_for_gps">Qed nistennew il-GPS…</string>
+    <!-- Apple Watch app: the list of past workouts when there is none yet; tells where they come from. -->
+    <string name="watch_no_workouts">Għad m\'hemm l-ebda taħriġ. Ir-rotot u r-reġistrazzjonijiet tal-korsa jidhru hawn.</string>
+    <!-- Apple Watch app: asked before a track recording stops, as "Stop navigation?" before a navigation. -->
+    <string name="watch_stop_recording_question">Twaqqaf ir-reġistrazzjoni tal-korsa?</string>
+    <!-- Apple Watch app: the note when the user refused the app location access and the system asks no more. -->
+    <string name="watch_location_off_title">L-aċċess għall-post huwa mitfi</string>
+    <!-- Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. -->
+    <string name="watch_location_off_text">Ippermetti l-post għal Organic Maps fis-settings.</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. -->
     <string name="watch_gps_auto_hint">Pawża waqt il-mistrieħ</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Maximum: the most exact track, but the battery drains faster. Keep it very short. -->
@@ -367,6 +377,8 @@
     <string name="watch_lap">Dawra</string>
     <!-- Apple Watch app: the section of the workout summary listing the laps marked by hand. -->
     <string name="watch_laps">Dawriet</string>
+    <!-- Apple Watch app: at a launch after the app was closed during a workout, asked over three buttons: Continue, Save and Delete. -->
+    <string name="watch_workout_interrupted">It-taħriġ waqaf meta l-app ingħalqet. Tkomplih, issalvah kif kien jew tħassru?</string>
     <!-- Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. -->
     <string name="watch_short_workout">Taħriġ qasir: żommu jew ħassru.</string>
     <!-- Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. -->

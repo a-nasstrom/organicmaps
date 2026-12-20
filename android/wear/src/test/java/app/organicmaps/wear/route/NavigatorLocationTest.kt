@@ -1,0 +1,78 @@
+package app.organicmaps.wear.route
+
+import android.Manifest
+import android.app.Application
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import app.organicmaps.wear.map.MapModel
+import app.organicmaps.wear.map.MapRenderer
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.mockingDetails
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class NavigatorLocationTest {
+    private val workout = mock(Workout::class.java)
+    private var asked = 0
+    private var retry: (() -> Unit)? = null
+    private val navigator =
+        Navigator(
+            ApplicationProvider.getApplicationContext<Context>(),
+            mock(MapRenderer::class.java),
+            mock(MapModel::class.java),
+            mock(TurnTaps::class.java),
+            mock(VoiceGuide::class.java),
+            workout,
+        ).apply {
+            onLocationNeeded = {
+                ++asked
+                retry = it
+            }
+        }
+
+    private fun begun() = mockingDetails(workout).invocations.count { it.method.name == "begin" }
+
+    @Test
+    fun workoutWaitsForTheLocationAccess() {
+        navigator.startWorkout(RouteType.PEDESTRIAN)
+        assertEquals(1, asked)
+        assertEquals(0, begun())
+
+        shadowOf(ApplicationProvider.getApplicationContext<Application>())
+            .grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        navigator.startWorkout(RouteType.PEDESTRIAN)
+        assertEquals(1, asked)
+        assertEquals(1, begun())
+    }
+
+    // F12: given the access, what asked for it goes on without a second press.
+    @Test
+    fun workoutStartsOnceTheAccessIsGiven() {
+        navigator.startWorkout(RouteType.BICYCLE)
+        assertEquals(0, begun())
+        shadowOf(ApplicationProvider.getApplicationContext<Application>())
+            .grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        checkNotNull(retry).invoke()
+        assertEquals(1, asked)
+        assertEquals(1, begun())
+    }
+
+    // Review 2: Continue of a recovered workout without the location access asks for it, and goes on once given.
+    @Test
+    fun recoveredWorkoutWaitsForTheLocationAccess() {
+        fun resumed() = mockingDetails(workout).invocations.count { it.method.name == "resume" }
+        navigator.resumeRecovered()
+        assertEquals(1, asked)
+        assertEquals(0, resumed())
+        shadowOf(ApplicationProvider.getApplicationContext<Application>())
+            .grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        checkNotNull(retry).invoke()
+        assertEquals(1, resumed())
+    }
+}

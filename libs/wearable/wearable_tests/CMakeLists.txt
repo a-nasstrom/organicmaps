@@ -1,11 +1,13 @@
 project(wearable_tests)
 
 set(SRC
+  activity_journal_tests.cpp
   daylight_tests.cpp
   elevation_profile_tests.cpp
   maps_catalog_tests.cpp
   place_info_tests.cpp
   place_search_tests.cpp
+  position_mark_tests.cpp
   power_policy_tests.cpp
   personal_pace_tests.cpp
   route_ahead_tests.cpp
@@ -27,6 +29,7 @@ set(SRC
   workout_energy_tests.cpp
   workout_events_tests.cpp
   workout_route_tests.cpp
+  workout_session_tests.cpp
 )
 
 omim_add_test(${PROJECT_NAME} ${SRC})

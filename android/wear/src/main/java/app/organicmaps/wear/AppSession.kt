@@ -60,7 +60,20 @@ internal class AppSession private constructor(private val app: Context, platform
         model = MapModel(app, renderer, LocationSource.create(app, platformGps))
         val voice = VoiceGuide(app) { state.settings.voice }
         val history = WorkoutHistory(File(app.filesDir, WORKOUTS_DIR))
-        val workout = Workout(sensors, taps, history, { state.settings.autoPause }, { state.settings.lapMeters })
+        val workout =
+            Workout(
+                sensors = sensors,
+                taps = taps,
+                history = history,
+                journal = File(app.filesDir, JOURNAL),
+                autoPauses = { state.settings.autoPause },
+                lapMeters = { state.settings.lapMeters },
+                distanceFilter = { model.distanceFilterMeters },
+                isGpsResting = { model.isGpsResting },
+            )
+        model.onPlanChanged = workout::planChanged
+        model.onMotion = workout::motion
+        workout.onMark = model::setWorkoutMark
         navigator =
             Navigator(app, renderer, model, taps, voice, workout)
         val maps =
@@ -100,8 +113,21 @@ internal class AppSession private constructor(private val app: Context, platform
                 },
                 onLocationAnswer = { allow -> if (allow) askLocation?.invoke() },
             )
+        navigator.onLocationNeeded = state::needLocation
         state.onHealthConnect = ::changeHealthConnect
-        navigator.onWorkoutDone = { if (state.settings.healthConnect) health.send(it) }
+        // To the phone's health data only once the user kept it, deleted there when deleted here (review 2 P1-9).
+        val healthHold = HealthHold(File(app.filesDir, HEALTH_HOLD_DIR))
+        navigator.onWorkoutDone = { if (state.settings.healthConnect) healthHold.hold(it) }
+        navigator.onSummaryLeft = { id, isDeleted ->
+            val held = healthHold.take(id)
+            if (!isDeleted && held != null) {
+                health.send(held)
+            } else if (isDeleted && held == null && state.settings.healthConnect) {
+                health.delete(id)
+            }
+        }
+        // Left by a process killed with the summary open: kept unless deleted.
+        healthHold.takeAll().forEach { if (history.contains(it.startMillis)) health.send(it) }
         health.start()
         phoneLists.start()
         state.library.onChanged = state::updateMarks
@@ -141,6 +167,8 @@ internal class AppSession private constructor(private val app: Context, platform
         }
         state.updateMarks()
         maps.refresh()
+        // A workout the killed app left: asked about once the screen shows (RecoveryDialog).
+        navigator.checkRecovery()
     }
 
     /** Also as the app comes to the front: the access may be given in the settings. */
@@ -189,15 +217,18 @@ internal class AppSession private constructor(private val app: Context, platform
         health.stop()
         phoneLists.stop()
         state.maps.phone.stop()
-        // The router reads the map's data: it goes first.
-        navigator.release()
-        renderer.release()
+        // The router reads the map's data: the map goes only after the router is gone.
+        navigator.release(renderer::release)
     }
 
     companion object {
         private const val BOOKMARKS_DIR = "bookmarks"
         private const val LISTS = "lists"
         private const val WORKOUTS_DIR = "workouts"
+        private const val HEALTH_HOLD_DIR = "health_hold"
+
+        // The running workout's inputs, wearable::activity_journal: its presence at a launch is a workout to recover.
+        private const val JOURNAL = "workout.journal"
         private const val MARK_NAME =
             DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH or
                 DateUtils.FORMAT_NO_YEAR

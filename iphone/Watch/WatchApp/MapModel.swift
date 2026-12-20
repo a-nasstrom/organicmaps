@@ -46,15 +46,19 @@ final class MapLayer: ObservableObject {
   /// The user's position over the map, in points of the screen.
   struct Position: Equatable {
     var point: CGPoint
-    /// The arrow where the user goes, degrees clockwise from the screen's up; nil for a dot, as with the beam.
+    /// Navigating while moving, the arrow where the user goes in place of the dot, degrees clockwise from the screen's
+    /// up; nil for the dot (libs/wearable/position_mark.hpp).
     var angle: Double?
     var accuracyRadius: CGFloat
     /// The compass's beam at the dot, where the watch looks, as Google Maps shows it, navigating too: its middle in
     /// degrees clockwise from the screen's up and its half width, wider as the compass is less sure.
     var beam: (angle: Double, halfWidth: Double)?
+    /// The position lost: the dot dimmed, as the last one known.
+    var isDimmed = false
 
     static func == (lhs: Position, rhs: Position) -> Bool {
       lhs.point == rhs.point && lhs.angle == rhs.angle && lhs.accuracyRadius == rhs.accuracyRadius
+        && lhs.isDimmed == rhs.isDimmed
         && lhs.beam?.angle == rhs.beam?.angle && lhs.beam?.halfWidth == rhs.beam?.halfWidth
     }
   }
@@ -92,8 +96,6 @@ final class MapModel: NSObject, ObservableObject {
     static let autoZoomMax = 17.0
     static let autoZoomMin = 14.0
     static let autoZoomBaseSpeed = 2.5
-    /// Courses are noisy at walking pace when standing still.
-    static let minCourseSpeed = 0.7
     /// A course from the positions tells nothing after this long without a new one.
     static let derivedMotionLifetime: TimeInterval = 20
     /// On a bright screen the position, the map's turn and the arrow glide to their new values rather than jump:
@@ -153,8 +155,8 @@ final class MapModel: NSObject, ObservableObject {
   /// the navigation turns it by itself. Moving the map ends it.
   @Published private(set) var isHeadingUp = false
 
-  /// The compass turns the arrow of the position and, when asked, the map. Off, the arrow follows the movement
-  /// only: the compass and the frames of the wrist's turns are spared.
+  /// The compass turns the beam at the position and, when asked, the map. Off, no beam: the compass and the frames of
+  /// the wrist's turns are spared.
   @Published var usesCompass: Bool {
     didSet {
       UserDefaults.standard.set(usesCompass, forKey: Constants.compassKey)
@@ -340,6 +342,24 @@ final class MapModel: NSObject, ObservableObject {
   private var headingAccuracy: CLLocationDirection = 0
   private var derivedMotion: (course: Double, speed: Double, time: Date)?
   private var motionAnchor: CLLocation?
+  /// Moving by the workout's own stop (wearable::PositionTracker): the course is used for the arrow of the way and the
+  /// map.
+  private var isMoving = false {
+    didSet {
+      if isMoving != oldValue {
+        updateMapHeading()
+      }
+    }
+  }
+
+  /// No position for a while while the user probably moves: the dot dimmed, no arrow.
+  private var isPositionLost = false
+  /// Moving and lost for the mark, by the same stop and lost GPS as the workout's: before a workout runs; while it
+  /// does, its session's (review 2 R3-9).
+  private let positionTracker = WatchPosition(bicycle: false)
+  private var workoutMark: WorkoutMark?
+  /// The next change of moving or lost without a position.
+  private var trackerCheck: Task<Void, Never>?
   /// The style the core map has: outdoors and dark.
   private var appliedStyle: (outdoors: Bool, dark: Bool)?
   /// The map is drawn in its dark style now: the controls over it follow.
@@ -359,11 +379,22 @@ final class MapModel: NSObject, ObservableObject {
                                                isStationary: false, isLowPower: false, thermal: .nominal,
                                                gpsMode: .auto)
   fileprivate var powerPlan = WatchPowerPlan()
+  /// The GPS's distance filter of the power plan now, 0 for none.
+  var distanceFilterMeters: Double { powerPlan.distanceFilterMeters }
+  /// On a rest only coarse positions are asked for, and none is passed on: no position is no lost GPS.
+  var isGpsResting: Bool { powerPlan.location == .coarse }
+  /// The power plan changed.
+  var onPowerPlan: (() -> Void)?
+  /// The motion coprocessor tells still or moving, nil once its updates stop (wearable::WorkoutSession::OnMotion).
+  var onMotion: ((Bool?) -> Void)?
   fileprivate var isLocationRunning = false
   fileprivate var isHeadingRunning = false
   fileprivate var isMotionRunning = false
   /// The app's notes before the system asks for the position and the motion (AccessNote).
   @Published fileprivate(set) var isAskingLocation = false
+  /// Location access refused or restricted: a navigation or a recording is told why it shows no position.
+  @Published fileprivate(set) var isLocationDenied = false
+  @Published var isTellingLocationOff = false
   @Published fileprivate(set) var isAskingMotion = false
   fileprivate var hasAnsweredMotion = false
   fileprivate var isMotionDeclined = false
@@ -409,6 +440,7 @@ final class MapModel: NSObject, ObservableObject {
     locationManager.activityType = .fitness
     // The system asks after the app's note (RootScreen).
     isAskingLocation = locationManager.authorizationStatus == .notDetermined
+    isLocationDenied = Self.isDenied(locationManager.authorizationStatus)
     for name in [Notification.Name.NSProcessInfoPowerStateDidChange, ProcessInfo.thermalStateDidChangeNotification] {
       NotificationCenter.default.publisher(for: name)
         .receive(on: DispatchQueue.main)
@@ -802,6 +834,11 @@ final class MapModel: NSObject, ObservableObject {
     requestRender()
   }
 
+  /// The outdoors style as last set, for where the map is not at hand.
+  static var isOutdoorsSaved: Bool {
+    UserDefaults.standard.bool(forKey: Constants.outdoorsKey)
+  }
+
   private func styleDidChange() {
     let defaults = UserDefaults.standard
     defaults.set(isOutdoors, forKey: Constants.outdoorsKey)
@@ -1115,28 +1152,56 @@ final class MapModel: NSObject, ObservableObject {
     }
   }
 
-  /// Where the arrow of the position points, as on the phone: the course when moving, the compass
-  /// otherwise; negative when neither is known.
+  /// Where the map turns along the way: the way while moving, the compass otherwise; negative when neither is known.
   private var bearing: Double {
     guard let moving = movingCourse else { return heading ?? -1 }
-    // On the route, along it, as the phone's arrow: the course's noise does not turn it. Not when going
-    // across or against it (our choice: within a quarter turn).
-    if let snap = routeSnap, snap.course >= 0 {
-      let difference = abs((moving - snap.course + 540).truncatingRemainder(dividingBy: 360) - 180)
-      if difference < 90 {
-        return snap.course
-      }
+    // On the route, along it, as the phone's arrow.
+    return WatchPosition.wayCourse(moving, routeCourse: routeSnap?.course ?? -1)
+  }
+
+  /// The running workout's moving and lost, nil once it ends; its way of travel for the tracker too.
+  func setWorkoutMark(_ mark: WorkoutMark?) {
+    workoutMark = mark
+    if let mark {
+      positionTracker.setBicycle(mark.isBicycle)
     }
-    return moving
+    updateTracker()
+    moveShown()
+  }
+
+  /// The way of travel of the route followed before its workout begins (the approach to its start).
+  func setBicycle(_ isBicycle: Bool) {
+    guard workoutMark == nil else { return }
+    positionTracker.setBicycle(isBicycle)
+    updateTracker()
+  }
+
+  /// Moving and lost now, and checked again when they change without a position.
+  private func updateTracker() {
+    positionTracker.tick()
+    let wasLost = isPositionLost
+    isMoving = workoutMark?.isMoving ?? positionTracker.isMoving
+    isPositionLost = workoutMark?.isLost ?? positionTracker.isLost
+    if isPositionLost != wasLost {
+      moveShown()
+    }
+    trackerCheck?.cancel()
+    guard let next = positionTracker.nextChange else { return }
+    trackerCheck = Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .seconds(max(next.timeIntervalSinceNow, 0) + 0.05))
+      guard let self, !Task.isCancelled else { return }
+      updateTracker()
+      moveShown()
+    }
   }
 
   /// The course while moving: the watch's, or from the last positions.
   private var movingCourse: Double? {
-    if let location = myLocation, location.course >= 0, location.speed >= Constants.minCourseSpeed {
+    guard isMoving, let location = myLocation else { return nil }
+    if location.course >= 0, location.speed >= 0 {
       return location.course
     }
-    if let derived = derivedMotion, let location = myLocation,
-       location.timestamp.timeIntervalSince(derived.time) < Constants.derivedMotionLifetime {
+    if let derived = derivedMotion, location.timestamp.timeIntervalSince(derived.time) < Constants.derivedMotionLifetime {
       return derived.course
     }
     return nil
@@ -1155,7 +1220,7 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   /// The course and speed from the last positions when the watch gives none, as positions from the phone
-  /// or of ten meters often come: the arrow points the way walked rather than becoming a dot.
+  /// or of ten meters often come: the arrow of the way points the way walked.
   private func updateDerivedMotion(_ location: CLLocation) {
     guard location.course < 0 || location.speed < 0 else {
       derivedMotion = nil
@@ -1175,10 +1240,9 @@ final class MapModel: NSObject, ObservableObject {
       }
       return
     }
-    let speed = meters / seconds
-    derivedMotion = speed >= Constants.minCourseSpeed
-      ? (course: Self.course(from: anchor.coordinate, to: location.coordinate), speed: speed, time: location.timestamp)
-      : nil
+    // Slow ones too: whether the user moves is told by the core's hysteresis.
+    derivedMotion = (course: Self.course(from: anchor.coordinate, to: location.coordinate),
+                     speed: meters / seconds, time: location.timestamp)
     motionAnchor = location
   }
 
@@ -1265,16 +1329,18 @@ final class MapModel: NSObject, ObservableObject {
           (metersPerDegree * max(cos(shown.latitude * .pi / 180), 0.01))
       )
       let edge = screenPointPx(of: east, map: map, camera: camera)
-      // As Google Maps shows it, navigating too: a dot with the beam where the watch looks (the map turns along the
-      // way, a second direction at the position only confuses). Without the compass, the arrow of the way.
+      // As Google Maps shows it: off navigation the dot and the beam where the watch looks by the compass; navigating
+      // while moving the arrow where the user goes, in place of the dot, without the compass too (plan step 19).
       let beam = shownLook.map { look in
         (angle: look - camera.heading,
          halfWidth: min(max(headingAccuracy, Constants.beamMinHalfWidth), Constants.beamMaxHalfWidth))
       }
       position = MapLayer.Position(point: CGPoint(x: point.x / scale, y: point.y / scale),
-                                   angle: beam != nil || shownBearing < 0 ? nil : shownBearing - camera.heading,
+                                   angle: WatchPosition.showsWayArrow(isMoving: movingCourse != nil,
+                                                                      isNavigating: isNavigating) && shownBearing >= 0
+                                     ? shownBearing - camera.heading : nil,
                                    accuracyRadius: hypot(edge.x - point.x, edge.y - point.y) / scale,
-                                   beam: beam)
+                                   beam: beam, isDimmed: isPositionLost)
     }
     if position != layer.position {
       layer.position = position
@@ -1379,6 +1445,8 @@ final class MapModel: NSObject, ObservableObject {
     let isFirst = myLocation == nil
     updateDerivedMotion(location)
     myLocation = location
+    positionTracker.add(location)
+    updateTracker()
     updateMapHeading()
     onLocation?(location)
     if appearance == .auto, Date.now.timeIntervalSince(lastAppearanceCheck) > Constants.appearanceCheckInterval {
@@ -1412,6 +1480,8 @@ extension MapModel {
     guard powerState.isVisible != isVisible || powerState.isAlwaysOn != isAlwaysOn else { return }
     powerState.isVisible = isVisible
     powerState.isAlwaysOn = isAlwaysOn
+    // A check missed while the app slept is made now.
+    updateTracker()
     // Gliding only on a bright screen: dimmed, the latest at once.
     moveShown()
     updatePower()
@@ -1477,13 +1547,18 @@ extension MapModel {
     } else if isHeadingRunning {
       locationManager.stopUpdatingHeading()
       isHeadingRunning = false
-      // An old direction would point wrong: the arrow follows the course, or becomes a dot.
+      // An old direction would point wrong: the beam goes, the dot stays.
       heading = nil
       shownLook = nil
     }
 
     if plan.drawsMap, !old.drawsMap || plan.compass != old.compass {
       requestRender()
+    }
+    if plan.location != old.location || plan.distanceFilterMeters != old.distanceFilterMeters {
+      positionTracker.setPlan(distanceFilter: plan.distanceFilterMeters, resting: isGpsResting)
+      updateTracker()
+      onPowerPlan?()
     }
   }
 
@@ -1504,6 +1579,9 @@ extension MapModel {
         guard let self, let activity, activity.confidence != .low else { return }
         let isMoving = activity.walking || activity.running || activity.cycling || activity.automotive
         power.motion(isStill: activity.stationary && !isMoving, time: ProcessInfo.processInfo.systemUptime)
+        positionTracker.setMotion(still: NSNumber(value: activity.stationary && !isMoving))
+        updateTracker()
+        onMotion?(activity.stationary && !isMoving)
         checkRest()
       }
       // Positions stop coming to a user standing still: the time goes on without them.
@@ -1521,6 +1599,10 @@ extension MapModel {
       restCheck?.cancel()
       restCheck = nil
       power.reset()
+      // Not known any more: a stale "moving" would make the next silent stop a loss (review 2 R3-6).
+      positionTracker.setMotion(still: nil)
+      updateTracker()
+      onMotion?(nil)
     }
   }
 
@@ -1535,6 +1617,29 @@ extension MapModel {
 // MARK: - Access notes
 
 extension MapModel {
+  fileprivate static func isDenied(_ status: CLAuthorizationStatus) -> Bool {
+    status == .denied || status == .restricted
+  }
+
+  private func didChangeAuthorization(_ status: CLAuthorizationStatus) {
+    isLocationDenied = Self.isDenied(status)
+    if isLocationDenied {
+      return
+    }
+    isTellingLocationOff = false
+    // Asked before the access was given: asked again, so that the positions come now.
+    if isLocationRunning {
+      locationManager.startUpdatingLocation()
+    }
+  }
+
+  /// A navigation or a recording starts: without location access it would show nothing, the note tells why.
+  func tellLocationOffIfDenied() {
+    if isLocationDenied {
+      isTellingLocationOff = true
+    }
+  }
+
   /// The note was read: the system asks for the position when allowed, else the map goes on without it.
   func answerLocation(allow: Bool) {
     isAskingLocation = false
@@ -1554,6 +1659,12 @@ extension MapModel {
 }
 
 extension MapModel: CLLocationManagerDelegate {
+  /// Access given or taken in the Settings while the app runs (F3).
+  nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+    let status = manager.authorizationStatus
+    Task { @MainActor in self.didChangeAuthorization(status) }
+  }
+
   nonisolated func locationManager(_: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
     guard let location = locations.last, location.horizontalAccuracy >= 0 else { return }
     Task { @MainActor in self.didUpdate(location) }
@@ -1576,4 +1687,11 @@ extension MapModel: CLLocationManagerDelegate {
     Logger(subsystem: "app.organicmaps.watch", category: "location")
       .warning("Location error: \(error.localizedDescription)")
   }
+}
+
+/// Moving and lost by a running workout's session (wearable::WorkoutSession::Snapshot), and its way of travel.
+struct WorkoutMark: Equatable {
+  var isMoving: Bool
+  var isLost: Bool
+  var isBicycle: Bool
 }

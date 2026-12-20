@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.AlertDialog
 import androidx.wear.compose.material3.AlertDialogDefaults
+import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.RadioButton
@@ -31,6 +32,7 @@ import app.organicmaps.wear.R
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.RouteType
+import app.organicmaps.wear.route.Workout
 import kotlin.math.roundToInt
 
 /** Records the way without a route, measured as a workout, as StartWorkoutScreen in the watchOS app. */
@@ -100,16 +102,42 @@ internal fun WorkoutBar(state: AppState, onOpen: () -> Unit, modifier: Modifier 
     rememberSecond()
     val heartRate = workout.readings.heartRate?.let { "♥ ${it.roundToInt()}" }
     BottomLens(onOpen, modifier, below = heartRate, isMain = true) {
-        if (workout.isPaused) PausedSign()
+        StopSign(workout)
         Text(
-            if (workout.isPaused) stringResource(R.string.watch_paused) else WorkoutTexts.elapsed(workout.seconds),
+            when {
+                workout.isPositionLost -> stringResource(R.string.watch_waiting_for_gps)
+                workout.isPaused -> stringResource(R.string.watch_paused)
+                else -> WorkoutTexts.elapsed(workout.seconds)
+            },
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
-            color = Metric.Tone.TIME.color,
+            color = if (workout.isPositionLost) NO_POSITION_COLOR else Metric.Tone.TIME.color,
             maxLines = 1,
+            // The wait for the GPS runs along, the distance kept in sight.
+            modifier = Modifier.weight(1f, fill = false).marquee(),
         )
-        LensDistance(workout.values.meters, ascent = null)
+        LensDistance(workout.values.meters, ascent = null, isCurrent = !workout.isPositionLost)
     }
+}
+
+/** Why the workout stands: no position for a while, told apart from the user's stop; or a stop. */
+@Composable
+internal fun StopSign(workout: Workout) {
+    if (workout.isPositionLost) {
+        NoPositionSign()
+    } else if (workout.isPaused) {
+        PausedSign()
+    }
+}
+
+@Composable
+internal fun NoPositionSign() {
+    Icon(
+        painterResource(R.drawable.ic_my_location),
+        contentDescription = stringResource(R.string.watch_waiting_for_gps),
+        tint = NO_POSITION_COLOR,
+        modifier = Modifier.size(PAUSE_ICON),
+    )
 }
 
 @Composable
@@ -164,7 +192,46 @@ internal fun BackAtStartDialog(navigator: Navigator) {
     )
 }
 
+/** A workout the killed app left: going on with it, saving it as it was or deleting it (owner's choice 5: always asked). */
+@Composable
+internal fun RecoveryDialog(navigator: Navigator) {
+    AlertDialog(
+        visible = navigator.recovered != null,
+        // Only an answer ends it: the workout stays paused until then.
+        onDismissRequest = {},
+        title = {
+            Text(
+                stringResource(R.string.watch_workout_interrupted),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                maxLines = Int.MAX_VALUE,
+            )
+        },
+        edgeButton = {
+            AlertDialogDefaults.EdgeButton(onClick = navigator::resumeRecovered) {
+                Text(stringResource(R.string.continue_button))
+            }
+        },
+    ) {
+        item {
+            FilledTonalButton(
+                onClick = navigator::saveRecovered,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.save)) },
+            )
+        }
+        item {
+            FilledTonalButton(
+                onClick = navigator::deleteRecovered,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.delete)) },
+            )
+        }
+    }
+}
+
 private val PAUSE_ICON = 14.dp
+private val NO_POSITION_COLOR = Color(0xFFFF9F0A)
 private val KIND_ICON = 16.dp
 private val TYPE_BUTTON = 52.dp
 private val TYPE_ICON = 26.dp

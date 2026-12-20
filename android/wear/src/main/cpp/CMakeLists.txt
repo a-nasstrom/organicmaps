@@ -5,7 +5,6 @@ set(SRC
   app/organicmaps/wear/core/WearCatalog.cpp
   app/organicmaps/wear/core/WearCatalog.hpp
   app/organicmaps/wear/core/WearCatalogJni.cpp
-  app/organicmaps/wear/core/WearEventsJni.cpp
   app/organicmaps/wear/core/WearLibraryJni.cpp
   app/organicmaps/wear/core/WearMap.cpp
   app/organicmaps/wear/core/WearMap.hpp
@@ -18,7 +17,7 @@ set(SRC
   app/organicmaps/wear/core/WearRouter.hpp
   app/organicmaps/wear/core/WearRouterJni.cpp
   app/organicmaps/wear/core/WearSearchJni.cpp
-  app/organicmaps/wear/core/WearWayJni.cpp
+  app/organicmaps/wear/core/WearSessionJni.cpp
 )
 
 omim_add_library(${PROJECT_NAME} SHARED ${SRC})

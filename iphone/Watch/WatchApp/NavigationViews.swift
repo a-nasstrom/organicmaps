@@ -113,7 +113,12 @@ struct WorkoutPanel: View {
   /// One line, as thin as the navigation's.
   var body: some View {
     HStack(spacing: 6) {
-      if navigator.isPaused {
+      if navigator.isPositionLost {
+        // No position for a while: not the user's stop.
+        Label(L("watch_waiting_for_gps"), systemImage: "location.slash.fill")
+          .font(.system(size: 13, weight: .semibold))
+          .foregroundStyle(.orange)
+      } else if navigator.isPaused {
         // Auto-paused: the time stands.
         Label(L("watch_paused"), systemImage: "pause.fill")
           .font(.system(size: 13, weight: .semibold))
@@ -124,6 +129,7 @@ struct WorkoutPanel: View {
           .foregroundStyle(.yellow)
       }
       Text(WatchDistance(value: navigator.traveledDistance, unit: .meters).formatted)
+        .opacity(navigator.isPositionLost ? 0.5 : 1)
       if let heartRate = workout.metrics.heartRate {
         Text("\(Image(systemName: "heart.fill"))\(Int(heartRate.rounded()))")
           .foregroundStyle(workout.color(ofHeartRate: heartRate))
@@ -177,7 +183,7 @@ struct AlwaysOnScreen: View {
     guard navigator.phase == .navigating else { return 60 }
     let isNear = details?.distanceToTurn.map(Self.isNear) ?? false
     let tellsState = navigator.isRerouting || navigator.isRouteStarted || navigator.isStopReached
-      || navigator.isWrongWay || details?.distanceToRoute != nil
+      || navigator.isWrongWay || navigator.isPositionLost || details?.distanceToRoute != nil
     return isNear || tellsState ? 1 : 10
   }
 
@@ -196,6 +202,8 @@ struct AlwaysOnScreen: View {
   @ViewBuilder private var step: some View {
     if navigator.isRerouting {
       state(L("watch_rerouting"), "arrow.triangle.2.circlepath", .orange)
+    } else if navigator.isPositionLost {
+      state(L("watch_waiting_for_gps"), "location.slash.fill", .orange)
     } else if navigator.isRouteStarted {
       state(L("watch_route_start"), "flag.fill", .green)
     } else if navigator.isStopReached {
@@ -310,6 +318,8 @@ struct RemainingView: View {
   var heartColor = Color.red
   /// Auto-paused: told at the line's start.
   var isPaused = false
+  /// No position for a while: told instead of a stop, the distance dimmed as the last one known.
+  var isPositionLost = false
 
   /// One line over a thin progress bar: the distance left, then the climbing and the heart rate while they fit.
   /// The time left and the arrival are on the metrics' first page, a tap away.
@@ -342,7 +352,10 @@ struct RemainingView: View {
 
   private func line(ascent showsAscent: Bool, heart showsHeart: Bool) -> some View {
     HStack(spacing: 6) {
-      if isPaused {
+      if isPositionLost {
+        Image(systemName: "location.slash.fill")
+          .foregroundStyle(.orange)
+      } else if isPaused {
         Image(systemName: "pause.fill")
           .foregroundStyle(.yellow)
       }
@@ -354,6 +367,7 @@ struct RemainingView: View {
       if let distance = details.remainingDistance {
         Text(distance.formatted)
           .font(.system(size: 13, weight: .semibold, design: .rounded))
+          .opacity(isPositionLost ? 0.5 : 1)
       }
       // The climbing left, as outdoor apps show it.
       if showsAscent, let ascent = details.remainingAscent, ascent > 0 {
@@ -778,6 +792,8 @@ struct TypePicker: View {
             .background(type == selected ? Color.white.opacity(0.2) : Color.clear, in: Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(type.title)
+        .accessibilityAddTraits(type == selected ? .isSelected : [])
       }
     }
     .padding(3)
@@ -1206,9 +1222,9 @@ struct NavigationStatsScreen: View {
     }
   }
 
-  /// Not measured: asked again while the system can ask, else where the access is changed.
+  /// Not measured (a drive never is): asked again while the system can ask, else where the access is changed.
   @ViewBuilder private var healthAccess: some View {
-    if !workout.isMeasuring {
+    if !workout.isMeasuring, !workout.isEndedBySystem, navigator.healthWorkoutKind != nil {
       if workout.canAskHealth {
         Button(action: workout.askHealth) {
           MarqueeLabel(L("watch_health_allow"), systemImage: "heart.fill")
@@ -1692,10 +1708,13 @@ struct NavigationControls: View {
           .background(color.opacity(0.25), in: Capsule())
       }
       .buttonStyle(.plain)
+      // The title under it, not the symbol's name ("Undo" for back to the start).
+      .accessibilityLabel(title)
       Text(title)
         .font(.footnote)
         .lineLimit(1)
         .minimumScaleFactor(0.7)
+        .accessibilityHidden(true)
     }
   }
 }
@@ -1717,7 +1736,7 @@ struct StopNavigationButton<Label: View>: View {
         stop()
       }
     }
-    .confirmationDialog(L(isRecording ? "stop_track_recording" : "watch_stop_navigation_question"),
+    .confirmationDialog(L(isRecording ? "watch_stop_recording_question" : "watch_stop_navigation_question"),
                         isPresented: $isAsking, titleVisibility: .visible) {
       Button(L("navigation_stop_button"), role: .destructive, action: stop)
       Button(L("cancel"), role: .cancel) {}
@@ -1755,6 +1774,13 @@ extension Measurement where UnitType == UnitEnergy {
 }
 
 extension Measurement where UnitType == UnitSpeed {
+  /// The unit of speed in the user's language and units: "км/ч", not the symbol "km/h" (U2).
+  static var speedUnit: String {
+    let formatter = MeasurementFormatter()
+    formatter.unitStyle = .medium
+    return formatter.string(from: MapModel.isImperial ? UnitSpeed.milesPerHour : UnitSpeed.kilometersPerHour)
+  }
+
   /// In km/h or mph, as the user's units.
   static func speed(_ metersPerSecond: Double) -> String {
     Measurement<UnitSpeed>(value: metersPerSecond, unit: .metersPerSecond)

@@ -18,6 +18,7 @@
 #include "base/string_utils.hpp"
 
 #include <algorithm>
+#include <filesystem>
 #include <numbers>
 
 namespace wearable_framework_tests
@@ -141,6 +142,27 @@ UNIT_TEST(WearableFramework_DeregisterMap)
   TEST(!framework.DeregisterMap(path), ());
   TEST(framework.RegisterMap(path), ());
 }
+UNIT_TEST(WearableFramework_BrokenMapIsSkipped)
+{
+  // A map cut short in its transfer: the other maps still register, as at the phone's start.
+  auto const dir = base::JoinPath(GetPlatform().WritableDir(), "broken-map-test");
+  TEST(Platform::MkDirRecursively(dir), (dir));
+  SCOPE_GUARD(removeDir, [&] { Platform::RmDirRecursively(dir); });
+  TEST(base::CopyFileX(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm"),
+                       base::JoinPath(dir, "minsk-pass.mwm")),
+       ());
+  auto const broken = base::JoinPath(dir, "broken.mwm");
+  TEST(base::CopyFileX(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm"), broken), ());
+  // Shorter than the container's header: the read throws. A cut further in throws as well in Release, but stops
+  // at ReaderSource's debug assert first.
+  std::filesystem::resize_file(broken, 4);
+
+  WearableFramework framework({});
+  TEST(!framework.RegisterMap(broken), ());
+  TEST_EQUAL(framework.RegisterMaps(dir), 1, ());
+  TEST_EQUAL(framework.GetMapVersions().size(), 1, ());
+}
+
 // The colors of the tile's geometry in order.
 std::vector<cpu_render::ColorArgb> GetColors(cpu_render::DisplayList const & list)
 {

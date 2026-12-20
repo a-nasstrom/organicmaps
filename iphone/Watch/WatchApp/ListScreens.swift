@@ -670,6 +670,7 @@ struct RouteTypeButtons: View {
         }
         // A row with several buttons needs a style, or a tap triggers all of them.
         .buttonStyle(.bordered)
+        .accessibilityLabel(type.title)
       }
     }
   }

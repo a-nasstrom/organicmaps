@@ -36,11 +36,12 @@ location::GpsInfo Fix(m2::PointD const & point, double time, double accuracy = 5
 UNIT_TEST(WorkoutRoute_SteadyWalk)
 {
   WorkoutRouteFilter filter(VehicleType::Pedestrian);
-  // 1.4 m/s eastwards for 100 s.
+  // 1.4 m/s eastwards for 100 s: each third position is past the 3 m step.
+  size_t kept = 0;
   for (int i = 0; i <= 100; ++i)
-    TEST(filter.Add(Fix(East(1.4 * i), i)), (i));
-  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 140.0, 0.5, ());
-  TEST_ALMOST_EQUAL_ABS(filter.GetLastAddedMeters(), 1.4, 0.05, ());
+    kept += filter.Add(Fix(East(1.4 * i), i)) ? 1 : 0;
+  TEST_EQUAL(kept, 34, ());
+  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 138.6, 0.5, ());
 }
 
 UNIT_TEST(WorkoutRoute_InaccurateAndLatePositions)
@@ -50,23 +51,25 @@ UNIT_TEST(WorkoutRoute_InaccurateAndLatePositions)
   // Worse than 30 m, no accuracy at all.
   TEST(!filter.Add(Fix(East(10), 5, 31)), ());
   TEST(!filter.Add(Fix(East(10), 6, -1)), ());
-  TEST(filter.Add(Fix(East(10), 7, 30)), ());
+  // Within half of a 30 m accuracy: may be the jitter.
+  TEST(!filter.Add(Fix(East(10), 7, 30)), ());
+  TEST(filter.Add(Fix(East(20), 8, 30)), ());
   // The same time again, an earlier one.
-  TEST(!filter.Add(Fix(East(12), 7)), ());
-  TEST(!filter.Add(Fix(East(12), 6)), ());
-  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 10.0, 0.1, ());
+  TEST(!filter.Add(Fix(East(25), 8)), ());
+  TEST(!filter.Add(Fix(East(25), 6)), ());
+  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 20.0, 0.1, ());
 }
 
 UNIT_TEST(WorkoutRoute_OutlierDropped)
 {
   WorkoutRouteFilter filter(VehicleType::Pedestrian);
   for (int i = 0; i < 10; ++i)
-    TEST(filter.Add(Fix(East(1.4 * i), i)), ());
+    TEST(filter.Add(Fix(East(4.2 * i), 3 * i)), ());
   // One position 500 m away, as a fix from a reflection: dropped, the walk goes on.
-  TEST(!filter.Add(Fix(East(500), 10)), ());
+  TEST(!filter.Add(Fix(East(500), 30)), ());
   for (int i = 11; i < 20; ++i)
-    TEST(filter.Add(Fix(East(1.4 * i), i)), (i));
-  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 1.4 * 19, 0.5, ());
+    TEST(filter.Add(Fix(East(4.2 * i), 3 * i)), (i));
+  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 4.2 * 19, 0.5, ());
 }
 
 UNIT_TEST(WorkoutRoute_ConfirmedJump)
@@ -79,8 +82,8 @@ UNIT_TEST(WorkoutRoute_ConfirmedJump)
   TEST(filter.Add(Fix(East(2.8), 3)), ());
   // The jump is not counted; the way goes on from there.
   TEST_EQUAL(filter.GetLastAddedMeters(), 0, ());
-  TEST(filter.Add(Fix(East(4.2), 4)), ());
-  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 1.4, 0.05, ());
+  TEST(filter.Add(Fix(East(6.0), 5)), ());
+  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 3.2, 0.05, ());
 }
 
 UNIT_TEST(WorkoutRoute_SpeedByWayOfTravel)
@@ -116,7 +119,86 @@ UNIT_TEST(WorkoutRoute_SimulatedWalk)
   auto const fixes = Simulate(line, 1.4, simulation);
   for (auto const & fix : fixes)
     kept += filter.Add(fix) ? 1 : 0;
-  TEST_EQUAL(kept, fixes.size(), ());
+  TEST_GREATER(kept, fixes.size() * 9 / 10, ());
   TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 1000.0, 30.0, ());
+}
+
+// Standing 10 min with the GPS wandering 3 m at an accuracy of 10 m: under 10 m of way (V-10).
+UNIT_TEST(WorkoutRoute_StandingJitter)
+{
+  WorkoutRouteFilter filter(VehicleType::Pedestrian);
+  for (int i = 0; i < 600; ++i)
+    filter.Add(
+        Fix(East(3 * std::sin(i * 0.7)) + m2::PointD(0, mercator::MetersToMercator(3 * std::cos(i * 1.3))), i, 10));
+  TEST_LESS(filter.GetDistanceMeters(), 10.0, ());
+}
+
+UNIT_TEST(WorkoutRoute_PausedResumeRestart)
+{
+  WorkoutRouteFilter filter(VehicleType::Pedestrian);
+  TEST(filter.Add(Fix(East(0), 0)), ());
+  TEST(filter.Add(Fix(East(10), 7)), ());
+  // Paused: nothing kept, nothing added.
+  TEST(!filter.Add(Fix(East(30), 20), true /* paused */), ());
+  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 10.0, 0.05, ());
+  // An auto-resume 25 m from the stop: the way from it added, the next step from the resume.
+  TEST(filter.Resume(Fix(East(35), 30), 25), ());
+  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 35.0, 0.05, ());
+  TEST(filter.Add(Fix(East(40), 34)), ());
+  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 40.0, 0.05, ());
+  // After the user's pause, 200 m on: a gap in the way, no meters.
+  filter.Restart();
+  TEST(filter.Add(Fix(East(240), 300)), ());
+  TEST(filter.Add(Fix(East(245), 304)), ());
+  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 45.0, 0.05, ());
+  // Resumed at a coarse position: its way counted, the position not kept, the next starts anew.
+  TEST(!filter.Resume(Fix(East(300), 400, 80), 50), ());
+  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 95.0, 0.05, ());
+  TEST(filter.Add(Fix(East(310), 404)), ());
+  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 95.0, 0.05, ());
+}
+// Review 2 P1-6: a recovered navigation goes on forward from the journal's progress, never at a loop's finish near its
+// start nor on an out-and-back's way back.
+UNIT_TEST(WorkoutRoute_ResumeIndex)
+{
+  double constexpr kLat = 46.62;
+  double constexpr kLon = 14.30;
+  auto const at = [&](double east, double north)
+  { return ms::LatLon(kLat + north / 111'320.0, kLon + east / (111'320.0 * std::cos(kLat * M_PI / 180))); };
+  // A square loop of 4 km, a point each 100 m.
+  std::vector<ms::LatLon> loop;
+  for (int i = 0; i <= 40; ++i)
+  {
+    int const side = i / 10;
+    double const d = (i % 10) * 100.0;
+    if (side == 0)
+      loop.push_back(at(d, 0));
+    else if (side == 1)
+      loop.push_back(at(1000, d));
+    else if (side == 2)
+      loop.push_back(at(1000 - d, 1000));
+    else
+      loop.push_back(at(0, 1000 - d));
+  }
+  // Killed 100 m in, the user still at the start: there, not at the finish 4 km on.
+  TEST_EQUAL(GetResumeIndex(loop, 100, at(5, 0)), 1, ());
+  // Killed 3.9 km in, at the start again: the finish's point before it.
+  TEST_EQUAL(GetResumeIndex(loop, 3900, at(0, 5)), 39, ());
+
+  // Out 1 km and back by the same street: 300 m out, the user there, is on the way out, not 1.7 km in.
+  std::vector<ms::LatLon> outAndBack;
+  for (int i = 0; i <= 10; ++i)
+    outAndBack.push_back(at(i * 100.0, 0));
+  for (int i = 9; i >= 0; --i)
+    outAndBack.push_back(at(i * 100.0, 0));
+  TEST_EQUAL(GetResumeIndex(outAndBack, 300, at(300, 2)), 3, ());
+  // Walked on while the app was gone to 800 m: on the same street both ways, the way out first (it comes first).
+  TEST_EQUAL(GetResumeIndex(outAndBack, 300, at(800, 2)), 8, ());
+  // Turned back already, journaled 1.1 km in: on the way back.
+  TEST_EQUAL(GetResumeIndex(outAndBack, 1100, at(800, 2)), 12, ());
+  // Without progress journaled (an older journal), from the start forward.
+  TEST_EQUAL(GetResumeIndex(outAndBack, 0, at(200, 2)), 2, ());
+  // A line of one point is none.
+  TEST_EQUAL(GetResumeIndex({at(0, 0), at(100, 0)}, 0, at(500, 0)), 0, ());
 }
 }  // namespace workout_route_tests

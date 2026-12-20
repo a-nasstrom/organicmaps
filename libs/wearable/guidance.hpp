@@ -3,6 +3,8 @@
 #include "wearable/personal_pace.hpp"
 #include "wearable/route_follower.hpp"
 
+#include "routing/routing_callbacks.hpp"
+
 #include <memory>
 #include <optional>
 
@@ -22,6 +24,9 @@ public:
 
   // A new approach from where the user is, after leaving the last one; null: the route starts here.
   void SetApproach(std::shared_ptr<routing::Route> approach);
+  // The result of RouteBuilder::BuildApproach from where the user is: a failed build keeps the last approach,
+  // still the way to the start, rather than taking the user straight to the finish.
+  void OnApproachBuilt(routing::RouterResultCode code, std::shared_ptr<routing::Route> approach);
   bool IsOnApproach() const { return m_approach.has_value(); }
   routing::Route const * GetApproach() const { return m_approach ? &m_approach->GetRoute() : nullptr; }
   routing::Route const & GetRoute() const { return m_route.GetRoute(); }

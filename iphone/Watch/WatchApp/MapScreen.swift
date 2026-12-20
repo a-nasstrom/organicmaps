@@ -7,6 +7,7 @@ func L(_ key: String) -> String {
 struct RootScreen: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var workout: WorkoutSession
+  @EnvironmentObject private var navigator: Navigator
   @EnvironmentObject private var model: MapModel
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
@@ -69,6 +70,10 @@ struct RootScreen: View {
       AccessNote(image: "heart.fill", color: .red, title: L("watch_health_access_title"),
                  text: L("watch_health_access_text"), answer: workout.answerHealth)
     }
+    // A workout the killed app left: only an answer ends the question, the workout paused until then.
+    .sheet(isPresented: Binding(get: { navigator.recovered != nil }, set: { _ in })) {
+      RecoveryNote(navigator: navigator)
+    }
     .sheet(isPresented: Binding(get: { model.isAskingLocation }, set: {
       if !$0 {
         model.answerLocation(allow: false)
@@ -76,6 +81,15 @@ struct RootScreen: View {
     })) {
       AccessNote(image: "location.fill", color: .blue, title: L("watch_location_access_title"),
                  text: L("watch_location_access_text"), answer: model.answerLocation)
+    }
+    .sheet(isPresented: $model.isTellingLocationOff) {
+      AccessNote(image: "location.slash.fill", color: .orange, title: L("watch_location_off_title"),
+                 text: L("watch_location_off_text")) { _ in model.isTellingLocationOff = false }
+    }
+    .onChange(of: navigator.phase == .navigating || navigator.activity != nil) { _, isActive in
+      if isActive {
+        model.tellLocationOffIfDenied()
+      }
     }
     .sheet(isPresented: Binding(get: { model.isAskingMotion && !workout.isAskingHealth }, set: {
       if !$0 {
@@ -204,8 +218,8 @@ struct MapScreen: View {
       if model.showsZoomButtons, !isLuminanceReduced {
         // Dark circles, seen on the light map as on the dark one.
         VStack(spacing: 6) {
-          zoomButton("plus", action: model.zoomIn)
-          zoomButton("minus", action: model.zoomOut)
+          zoomButton("plus", label: L("zoom_in"), action: model.zoomIn)
+          zoomButton("minus", label: L("zoom_out"), action: model.zoomOut)
         }
         .padding(.trailing, 4)
         // Between the panel of the next turn and what is left at the bottom; above a card, not under it.
@@ -218,6 +232,9 @@ struct MapScreen: View {
       Group {
         if navigator.isRerouting {
           StatusPanel(text: L("watch_rerouting"), systemImage: nil, color: .orange)
+        } else if navigator.isPositionLost, navigationDetails != nil {
+          // The turn and its distance are the last position's: not told as current.
+          StatusPanel(text: L("watch_waiting_for_gps"), systemImage: nil, color: .orange)
         } else if navigator.isRouteStarted {
           StatusPanel(text: L("watch_route_start"), systemImage: "flag.fill", color: .green)
         } else if navigator.isStopReached {
@@ -356,7 +373,7 @@ struct MapScreen: View {
         } label: {
           RemainingView(details: details, heartRate: workout.metrics.heartRate,
                         heartColor: workout.metrics.heartRate.map(workout.color(ofHeartRate:)) ?? .red,
-                        isPaused: navigator.isPaused)
+                        isPaused: navigator.isPaused, isPositionLost: navigator.isPositionLost)
         }
         .buttonStyle(.plain)
         .mainAction(app.path.isEmpty)
@@ -378,7 +395,7 @@ struct MapScreen: View {
     }
   }
 
-  private func zoomButton(_ image: String, action: @escaping () -> Void) -> some View {
+  private func zoomButton(_ image: String, label: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Image(systemName: image)
         .font(.system(size: 17, weight: .semibold))
@@ -389,6 +406,8 @@ struct MapScreen: View {
         .overlay(Circle().stroke(.white.opacity(model.isDarkMap ? 0.35 : 0.2), lineWidth: 1))
     }
     .buttonStyle(.plain)
+    // Not the symbol's name, which VoiceOver reads as "Add".
+    .accessibilityLabel(label)
   }
 
   /// A compass whose needle shows the north: back to the position, then a tap turns the map along the compass
@@ -587,8 +606,9 @@ private struct MapLayerView: View {
   }
 }
 
-/// The user's position, over the circle of the accuracy: a dot with the beam where the watch looks, as Google Maps
-/// shows it; without the compass the phone's arrow where the user goes, or a dot when that is not known either.
+/// The user's position, over the circle of the accuracy, as Google Maps shows it: off navigation the dot in its white rim
+/// and the beam where the watch looks by the compass; navigating while moving the phone's arrow where the user goes, in
+/// place of the dot (plan step 19).
 private struct MyPositionMark: View {
   private static let color = Color(red: 0x1E / 255.0, green: 0x96 / 255.0, blue: 0xF0 / 255.0)
   private static let radius: CGFloat = 6
@@ -604,13 +624,6 @@ private struct MyPositionMark: View {
           .fill(Self.color.opacity(0x26 / 255.0))
           .frame(width: 2 * position.accuracyRadius, height: 2 * position.accuracyRadius)
       }
-      if let beam = position.beam {
-        CompassBeam(halfWidth: beam.halfWidth)
-          .fill(RadialGradient(colors: [Self.color.opacity(0.85), Self.color.opacity(0)], center: .center,
-                               startRadius: Self.radius, endRadius: Self.beamLength))
-          .frame(width: 2 * Self.beamLength, height: 2 * Self.beamLength)
-          .rotationEffect(.degrees(beam.angle))
-      }
       if let angle = position.angle {
         PositionArrow(size: Self.radius * 1.5)
           .stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
@@ -618,6 +631,13 @@ private struct MyPositionMark: View {
           .frame(width: 4 * Self.radius, height: 4 * Self.radius)
           .rotationEffect(.degrees(angle))
       } else {
+        if let beam = position.beam {
+          CompassBeam(halfWidth: beam.halfWidth)
+            .fill(RadialGradient(colors: [Self.color.opacity(0.85), Self.color.opacity(0)], center: .center,
+                                 startRadius: Self.radius, endRadius: Self.beamLength))
+            .frame(width: 2 * Self.beamLength, height: 2 * Self.beamLength)
+            .rotationEffect(.degrees(beam.angle))
+        }
         Circle()
           .fill(.white)
           .frame(width: 2 * Self.radius + 4, height: 2 * Self.radius + 4)
@@ -626,6 +646,8 @@ private struct MyPositionMark: View {
           .frame(width: 2 * Self.radius, height: 2 * Self.radius)
       }
     }
+    // Lost, the last position known: dimmed.
+    .opacity(position.isDimmed ? 0.4 : 1)
     .allowsHitTesting(false)
     .accessibilityHidden(true)
   }
@@ -676,6 +698,8 @@ private struct DroppedPin: View {
       // The foot on the center.
       .offset(y: Self.height * (0.5 - Self.footShare))
       .allowsHitTesting(false)
+      // The place card under it tells the point; the image's file name is no label.
+      .accessibilityHidden(true)
       .accessibilityHidden(true)
   }
 }
@@ -793,5 +817,37 @@ struct CompassNeedle: View {
       path.closeSubpath()
       return path
     }
+  }
+}
+
+/// A workout the killed app left: going on with it, saving it as it was or deleting it (owner's choice 5: always
+/// asked).
+private struct RecoveryNote: View {
+  @ObservedObject var navigator: Navigator
+
+  var body: some View {
+    ScrollView {
+      VStack(spacing: 8) {
+        Image(systemName: "figure.walk.motion")
+          .font(.title2)
+          .foregroundStyle(.green)
+        Text(L("watch_workout_interrupted"))
+          .font(.footnote)
+          .multilineTextAlignment(.center)
+        Button { navigator.continueRecovered() } label: { answer(L("continue_button")) }
+          .tint(.green)
+        Button { navigator.saveRecovered() } label: { answer(L("save")) }
+        Button(role: .destructive) { navigator.deleteRecovered() } label: { answer(L("delete")) }
+      }
+    }
+    .toolbar(.hidden, for: .navigationBar)
+    .interactiveDismissDisabled()
+  }
+
+  private func answer(_ title: String) -> some View {
+    Text(title)
+      .lineLimit(1)
+      .minimumScaleFactor(0.7)
+      .frame(maxWidth: .infinity)
   }
 }

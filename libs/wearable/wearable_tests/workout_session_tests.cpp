@@ -1,0 +1,1340 @@
+#include "testing/testing.hpp"
+
+#include "wearable/wearable_tests/gps_simulator.hpp"
+#include "wearable/workout_session.hpp"
+
+#include "platform/platform.hpp"
+
+#include "geometry/mercator.hpp"
+
+#include <cmath>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <random>
+
+namespace workout_session_tests
+{
+using namespace wearable;
+using namespace wearable::activity_journal;
+using State = WorkoutSession::State;
+using EventType = WorkoutSession::Event::Type;
+
+double constexpr kLat = 46.62;
+double constexpr kLon = 14.30;
+double constexpr kMonoStart = 5000;
+int64_t constexpr kWallStart = 1'766'000'000'000;
+
+std::string TempPath(std::string const & name)
+{
+  auto const path = std::filesystem::temp_directory_path() / ("wearable_session_" + name + ".journal");
+  std::filesystem::remove(path);
+  return path.string();
+}
+
+// A position some meters east and north of the start.
+Fix At(double east, double north, std::optional<double> speed = {}, double accuracy = 5)
+{
+  Fix fix;
+  fix.m_lat = kLat + north / 111'320.0;
+  fix.m_lon = kLon + east / (111'320.0 * std::cos(kLat * M_PI / 180));
+  fix.m_horizontalAccuracy = accuracy;
+  fix.m_altitude = 500 + east * 0.05;
+  fix.m_verticalAccuracy = 8;
+  if (speed)
+  {
+    fix.m_speed = *speed;
+    fix.m_speedAccuracy = 0.3;
+  }
+  return fix;
+}
+
+// What a workout is fed: at seconds since its start.
+struct Input
+{
+  enum class Kind
+  {
+    Fix,
+    HeartRate,
+    Plan,
+    // The plan of a rest: coarse positions, none passed on.
+    RestPlan,
+    // The motion coprocessor: m_value 1 still, 0 moving, negative not known any more (its updates stopped).
+    Motion,
+    Pause,
+    Resume,
+    Lap,
+  };
+  double m_seconds = 0;
+  Kind m_kind = Kind::Fix;
+  Fix m_fix;
+  double m_value = 0;
+};
+
+// A walk of 20 min: 10 min at 1.4 m/s, 3 min standing with the GPS silent, on again; the saving GPS from 15 min on
+// (a position each 15 s), a pause by the user, a lap by hand. The heart each 5 s.
+std::vector<Input> Walk()
+{
+  std::vector<Input> inputs;
+  double east = 0;
+  for (int t = 0; t <= 1200; ++t)
+  {
+    bool const standing = t >= 600 && t < 780;
+    bool const userPause = t >= 1000 && t < 1060;
+    if (!standing && !userPause && t > 0)
+      east += 1.4;
+    if (t % 5 == 0)
+      inputs.push_back({double(t), Input::Kind::HeartRate, {}, 120.0 + (t % 60) / 6.0});
+    if (t == 900)
+      inputs.push_back({double(t), Input::Kind::Plan, {}, 20});
+    if (t == 1000)
+      inputs.push_back({double(t), Input::Kind::Pause, {}, 0});
+    if (t == 1060)
+      inputs.push_back({double(t), Input::Kind::Resume, {}, 0});
+    if (t == 1100)
+      inputs.push_back({double(t), Input::Kind::Lap, {}, 0});
+    if (standing || userPause || (t >= 900 && t % 15 != 0))
+      continue;
+    // The GPS's error wanders by a meter or two.
+    inputs.push_back({double(t), Input::Kind::Fix, At(east + 1.5 * std::sin(t * 0.1), 1.5 * std::cos(t * 0.07), 1.4)});
+  }
+  return inputs;
+}
+
+struct Run
+{
+  std::vector<WorkoutSession::Event> m_events;
+};
+
+// Feeds the inputs from `fromSeconds` up to `toSeconds`, with a tick each second, as a screen on.
+void Feed(WorkoutSession & session, std::vector<Input> const & inputs, double fromSeconds, double toSeconds,
+          double monoStart, int64_t wallStart, Run & run, double wallShiftAt = -1, int64_t wallShiftMs = 0)
+{
+  auto const wall = [&](double seconds)
+  { return wallStart + std::llround(seconds * 1000) + (wallShiftAt >= 0 && seconds >= wallShiftAt ? wallShiftMs : 0); };
+  size_t i = 0;
+  for (double t = fromSeconds; t <= toSeconds; t += 1)
+  {
+    for (; i < inputs.size() && inputs[i].m_seconds <= t; ++i)
+    {
+      auto const & input = inputs[i];
+      if (input.m_seconds < fromSeconds)
+        continue;
+      double const mono = monoStart + input.m_seconds;
+      switch (input.m_kind)
+      {
+      case Input::Kind::Fix: session.OnFix(mono, input.m_fix); break;
+      case Input::Kind::HeartRate: session.OnHeartRate(mono, input.m_value); break;
+      case Input::Kind::Plan:
+      case Input::Kind::RestPlan:
+      {
+        PowerPlan plan;
+        plan.m_distanceFilterMeters = input.m_value;
+        plan.m_location = input.m_kind == Input::Kind::RestPlan ? LocationAccuracy::Coarse : LocationAccuracy::Precise;
+        session.OnPowerPlan(mono, plan);
+        break;
+      }
+      case Input::Kind::Motion:
+        session.OnMotion(mono, input.m_value < 0 ? std::nullopt : std::optional<bool>(input.m_value != 0));
+        break;
+      case Input::Kind::Pause: session.SetPaused(mono, true); break;
+      case Input::Kind::Resume: session.SetPaused(mono, false); break;
+      case Input::Kind::Lap: session.MarkLap(mono); break;
+      }
+    }
+    session.Tick(monoStart + t, wall(t));
+    for (auto & event : session.TakeEvents())
+      run.m_events.push_back(event);
+  }
+}
+
+WorkoutSession::Config WalkConfig()
+{
+  WorkoutSession::Config config;
+  config.m_kind = WorkoutKind::Walk;
+  config.m_vehicle = routing::VehicleType::Pedestrian;
+  config.m_autoPause = true;
+  config.m_isFree = true;
+  config.m_lapUnitMeters = 500;
+  config.m_distanceFilterMeters = 5;
+  return config;
+}
+
+// The walk's live run into the journal at `path`.
+std::unique_ptr<WorkoutSession> LiveWalk(std::string const & path, Run & run)
+{
+  auto session = std::make_unique<WorkoutSession>(WalkConfig(), path, kMonoStart, kWallStart);
+  Feed(*session, Walk(), 0, 1200, kMonoStart, kWallStart, run);
+  session->End(kMonoStart + 1200, kWallStart + 1'200'000);
+  for (auto & event : session->TakeEvents())
+    run.m_events.push_back(event);
+  return session;
+}
+
+size_t Count(std::vector<WorkoutSession::Event> const & events, EventType type, bool byUser)
+{
+  return std::count_if(events.begin(), events.end(),
+                       [&](auto const & e) { return e.m_type == type && e.m_byUser == byUser; });
+}
+
+UNIT_TEST(WorkoutSession_LiveWalk)
+{
+  Run run;
+  auto const session = LiveWalk("", run);
+  auto const summary = session->GetSummary();
+  // One silent stop, dated at the last position before it, and resumed by walking off; one pause by the user.
+  TEST_EQUAL(Count(run.m_events, EventType::Paused, false), 1, (run.m_events));
+  TEST_EQUAL(Count(run.m_events, EventType::Resumed, false), 1, (run.m_events));
+  TEST_EQUAL(Count(run.m_events, EventType::Paused, true), 1, (run.m_events));
+  TEST_EQUAL(Count(run.m_events, EventType::Lap, true), 1, (run.m_events));
+  auto const silent = *std::find_if(run.m_events.begin(), run.m_events.end(),
+                                    [](auto const & e) { return e.m_type == EventType::Paused; });
+  TEST_EQUAL(silent.m_seconds, 599.0, ());
+  TEST_EQUAL(summary.m_pauses.size(), 2, (summary.m_pauses));
+  // Standing 3 min and the user's minute: 4 min paused, the resume moved back by the way off the stop.
+  TEST_ALMOST_EQUAL_ABS(summary.m_totalSeconds - summary.m_movingSeconds, 240.0, 3.0, (summary.m_pauses));
+  TEST_ALMOST_EQUAL_ABS(summary.m_totalSeconds, 1200.0, 1e-9, ());
+  // 1.4 m/s over 960 s of walking, less the 21 m from the last position before the user's pause to the first after
+  // it: a gap in the way.
+  TEST_ALMOST_EQUAL_ABS(summary.m_meters, 1323.0, 10.0, ());
+  TEST_EQUAL(summary.m_handLaps.size(), 1, ());
+  TEST_GREATER(Count(run.m_events, EventType::Lap, false), 1, ());
+  TEST(summary.m_ascent && *summary.m_ascent > 50, (summary.m_ascent));
+  TEST(summary.m_averageHeartRate && summary.m_maxHeartRate, ());
+  TEST_EQUAL(summary.m_wallStartMs, kWallStart, ());
+  TEST_EQUAL(summary.m_wallEndMs, kWallStart + 1'200'000, ());
+  TEST_EQUAL(session->GetState(), State::Ended, ());
+  // The samples dated back to the session's time: past each pause by its length.
+  double paused = 0;
+  for (auto const & [from, to] : summary.m_pauses)
+  {
+    double const movingAtPause = from - paused;
+    TEST_ALMOST_EQUAL_ABS(session->GetSessionSecondsAtMoving(movingAtPause), from, 1e-9, ());
+    paused += to - from;
+    TEST_ALMOST_EQUAL_ABS(session->GetSessionSecondsAtMoving(movingAtPause + 1), to + 1, 1e-9, ());
+  }
+  TEST_ALMOST_EQUAL_ABS(session->GetSessionSecondsAtMoving(summary.m_movingSeconds), 1200.0, 1e-9, ());
+}
+
+// The journal of the live run replays to the same summary, snapshot and events.
+UNIT_TEST(WorkoutSession_ReplayEqualsLive)
+{
+  auto const path = TempPath("replay");
+  Run run;
+  auto const live = LiveWalk(path, run);
+  auto const contents = Read(path);
+  TEST(contents, ());
+  TEST(!contents->m_hasTornTail, ());
+  std::vector<WorkoutSession::Event> events;
+  auto const replay = WorkoutSession::Replay(*contents, &events);
+  TEST_EQUAL(replay->GetSummary(), live->GetSummary(), ());
+  TEST_EQUAL(replay->GetSnapshot(0), live->GetSnapshot(kMonoStart + 2000), ());
+  TEST_EQUAL(events, run.m_events, ());
+  std::filesystem::remove(path);
+}
+
+// Mid-walk, the journal's state equals the live one at the same time: snapshots are pure functions of the state.
+UNIT_TEST(WorkoutSession_ReplayEqualsLiveMidway)
+{
+  auto const path = TempPath("midway");
+  auto const inputs = Walk();
+  for (double const stop : {300.0, 610.0, 620.0, 700.0, 781.0, 950.0, 1030.0})
+  {
+    Run run;
+    auto live = std::make_unique<WorkoutSession>(WalkConfig(), path, kMonoStart, kWallStart);
+    Feed(*live, inputs, 0, stop, kMonoStart, kWallStart, run);
+    auto const liveSnapshot = live->GetSnapshot(kMonoStart + stop);
+    auto const liveSummary = live->GetSummary();
+    live.reset();  // Flushes, as the kill that follows a flush.
+    auto const contents = Read(path);
+    TEST(contents, ());
+    auto const replay = WorkoutSession::Replay(*contents);
+    // The replay's clock starts at 0.
+    TEST_EQUAL(replay->GetSnapshot(stop), liveSnapshot, (stop));
+    TEST_EQUAL(replay->GetSummary().m_meters, liveSummary.m_meters, (stop));
+    TEST_EQUAL(replay->GetSummary().m_samples, liveSummary.m_samples, (stop));
+  }
+  std::filesystem::remove(path);
+}
+
+// Cut at 20 offsets, recovered there and fed the rest: no throw, the way and the time close to the whole walk's.
+UNIT_TEST(WorkoutSession_CutAndRecover)
+{
+  auto const path = TempPath("cut");
+  Run run;
+  auto const whole = LiveWalk(path, run)->GetSummary();
+  std::ifstream file(path, std::ios::binary);
+  std::vector<uint8_t> const bytes{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+  auto const inputs = Walk();
+  for (size_t i = 1; i <= 20; ++i)
+  {
+    size_t const size = 100 + (bytes.size() - 100) * i / 21 + i % 7;
+    {
+      std::ofstream cut(path, std::ios::binary | std::ios::trunc);
+      cut.write(reinterpret_cast<char const *>(bytes.data()), static_cast<std::streamsize>(size));
+    }
+    auto const contents = Read(path);
+    TEST(contents, (size));
+    double const lastSeconds = contents->m_records.empty() ? 0 : contents->m_records.back().m_timeMs / 1000.0;
+    // Relaunched at once on a restarted monotonic clock, the wall clock as it was.
+    double const mono = 50;
+    auto session = WorkoutSession::Recover(path, mono, kWallStart + std::llround(lastSeconds * 1000));
+    TEST(session, (size));
+    TEST_EQUAL(session->GetState(), State::ManuallyPaused, (size));
+    session->SetPaused(mono, false);
+    Run rest;
+    Feed(*session, inputs, std::floor(lastSeconds) + 1, 1200, mono - lastSeconds, kWallStart, rest);
+    session->End(mono - lastSeconds + 1200, kWallStart + 1'200'000);
+    auto const summary = session->GetSummary();
+    TEST_ALMOST_EQUAL_ABS(summary.m_totalSeconds, 1200.0, 1.0, (size));
+    TEST_LESS_OR_EQUAL(summary.m_movingSeconds, whole.m_movingSeconds + 1, (size));
+    // The step over the relaunch is not counted: up to a minute of walking at most (the user's pause).
+    TEST_ALMOST_EQUAL_ABS(summary.m_meters, whole.m_meters, 90.0, (size));
+    TEST_LESS_OR_EQUAL(summary.m_meters, whole.m_meters + 1, (size));
+    // Recovered once more after the end: the same.
+    auto const again = WorkoutSession::Recover(path, 0, 0);
+    TEST(again, ());
+    TEST_EQUAL(again->GetState(), State::Ended, ());
+    TEST_EQUAL(again->GetSummary(), summary, (size));
+  }
+  std::filesystem::remove(path);
+}
+
+// Killed 10 min in, relaunched an hour later after a reboot: the hour is a pause, the user goes on.
+UNIT_TEST(WorkoutSession_RecoverGapIsPaused)
+{
+  auto const path = TempPath("gap");
+  auto const inputs = Walk();
+  Run run;
+  {
+    WorkoutSession live(WalkConfig(), path, kMonoStart, kWallStart);
+    Feed(live, inputs, 0, 300, kMonoStart, kWallStart, run);
+    // Killed: the destructor's flush stands for the last periodic one.
+  }
+  int64_t const relaunchWall = kWallStart + 300'000 + 3'600'000;
+  auto session = WorkoutSession::Recover(path, 12 /* rebooted */, relaunchWall);
+  TEST(session, ());
+  auto snapshot = session->GetSnapshot(12);
+  TEST_EQUAL(snapshot.m_state, State::ManuallyPaused, ());
+  TEST_ALMOST_EQUAL_ABS(snapshot.m_totalSeconds, 3900.0, 1.0, ());
+  TEST_ALMOST_EQUAL_ABS(snapshot.m_movingSeconds, 300.0, 1.0, ());
+  TEST(session->TakeEvents().empty(), ());
+  // Health's times by the relaunch's anchor.
+  TEST_EQUAL(session->ToWallMs(snapshot.m_totalSeconds), relaunchWall, ());
+  TEST_EQUAL(session->ToWallMs(100), kWallStart + 100'000, ());
+
+  session->SetPaused(12, false);
+  for (int t = 1; t <= 60; ++t)
+    session->OnFix(12 + t, At(420 + 1.4 * t, 0, 1.4));
+  session->End(72, relaunchWall + 60'000);
+  auto const summary = session->GetSummary();
+  TEST_ALMOST_EQUAL_ABS(summary.m_movingSeconds, 360.0, 1.0, ());
+  TEST_ALMOST_EQUAL_ABS(summary.m_totalSeconds, 3960.0, 1.0, ());
+  TEST_EQUAL(summary.m_wallEndMs, relaunchWall + 60'000, ());
+  TEST_EQUAL(summary.m_pauses.back(), std::make_pair(300.0, 3900.0), ());
+  // The way restarts at the first position after the relaunch: the 0-420 m and 420-504 m are counted, not the gap.
+  TEST_ALMOST_EQUAL_ABS(summary.m_meters, 420.0 + 1.4 * 59, 10.0, ());
+  std::filesystem::remove(path);
+}
+
+// A journal that ends with End: killed while saving, recovered as ended.
+UNIT_TEST(WorkoutSession_RecoverEnded)
+{
+  auto const path = TempPath("ended");
+  Run run;
+  auto const summary = LiveWalk(path, run)->GetSummary();
+  auto const recovered = WorkoutSession::Recover(path, 1, kWallStart + 5'000'000);
+  TEST(recovered, ());
+  TEST_EQUAL(recovered->GetState(), State::Ended, ());
+  TEST_EQUAL(recovered->GetSummary(), summary, ());
+  TEST(!WorkoutSession::Recover(TempPath("none"), 1, 1), ());
+  std::filesystem::remove(path);
+}
+
+// The wall clock set an hour on mid-walk (a sync from the phone): no change in the moving time or the laps.
+UNIT_TEST(WorkoutSession_WallClockJump)
+{
+  auto const inputs = Walk();
+  Run plain;
+  WorkoutSession a(WalkConfig(), "", kMonoStart, kWallStart);
+  Feed(a, inputs, 0, 1200, kMonoStart, kWallStart, plain);
+  Run shifted;
+  WorkoutSession b(WalkConfig(), "", kMonoStart, kWallStart);
+  Feed(b, inputs, 0, 1200, kMonoStart, kWallStart, shifted, 500, 3'600'000);
+  TEST_EQUAL(a.GetSnapshot(kMonoStart + 1200), b.GetSnapshot(kMonoStart + 1200), ());
+  TEST_EQUAL(plain.m_events, shifted.m_events, ());
+  TEST_EQUAL(a.GetSummary().m_handLaps, b.GetSummary().m_handLaps, ());
+}
+
+// The saving GPS for a walker at 1 m/s and the low power one at 0.6 m/s: positions each 20 s and 17 s, no pause.
+UNIT_TEST(WorkoutSession_NoPauseWithDistanceFilter)
+{
+  for (auto const [filter, speed] : {std::pair{20.0, 1.0}, std::pair{10.0, 0.6}})
+  {
+    auto config = WalkConfig();
+    config.m_distanceFilterMeters = filter;
+    WorkoutSession session(config, "", 0, kWallStart);
+    double const step = filter / speed;
+    double next = 0;
+    for (int t = 0; t < 900; ++t)
+    {
+      if (t >= next)
+      {
+        session.OnFix(t, At(speed * t, 0, speed));
+        next += step;
+      }
+      session.Tick(t, kWallStart + t * 1000);
+    }
+    auto const events = session.TakeEvents();
+    TEST_EQUAL(Count(events, EventType::Paused, false), 0, (filter, events));
+    TEST_EQUAL(session.GetSnapshot(900).m_state, State::Running, (filter));
+  }
+}
+
+// A slow stop at its start; a plan change re-arms the wait; no auto-pause while the user's pause lasts.
+UNIT_TEST(WorkoutSession_AutoPause)
+{
+  WorkoutSession session(WalkConfig(), "", 0, kWallStart);
+  for (int t = 0; t < 60; ++t)
+    session.OnFix(t, At(1.4 * t, 0, 1.4));
+  // Slower than 0.5 m/s from 60 s: paused at 60 s, told at 68 s.
+  for (int t = 60; t <= 70; ++t)
+    session.OnFix(t, At(84 + 0.2 * (t - 60), 0, 0.2));
+  auto events = session.TakeEvents();
+  TEST_EQUAL(events.size(), 1, (events));
+  TEST_EQUAL(events[0].m_seconds, 60.0, ());
+  TEST_EQUAL(session.GetState(), State::AutoPaused, ());
+  // Off again: two fast positions.
+  session.OnFix(71, At(90, 0, 1.4));
+  session.OnFix(72, At(95, 0, 1.4));
+  events = session.TakeEvents();
+  TEST_EQUAL(events.size(), 1, (events));
+  TEST_EQUAL(events[0].m_type, EventType::Resumed, ());
+  TEST_EQUAL(session.GetState(), State::Running, ());
+
+  // The saving plan at 80 s, the last position at 72 s: the wait is 60 s from the change. Before it, the speed goes
+  // at 72 + 2 * 20 m / v.
+  PowerPlan plan;
+  plan.m_distanceFilterMeters = 20;
+  session.OnPowerPlan(80, plan);
+  double const speedGoes = *session.GetNextDeadline(80);
+  TEST_LESS(speedGoes, 140.0, ());
+  TEST_ALMOST_EQUAL_ABS(speedGoes, 72 + 40 / *session.GetSnapshot(80).m_currentSpeed, 1e-9, ());
+  TEST(!session.GetSnapshot(speedGoes + 0.1).m_currentSpeed, ());
+  TEST_ALMOST_EQUAL_ABS(*session.GetNextDeadline(speedGoes + 0.1), 140.0, 1e-9, ());
+  for (int t = 81; t < 140; ++t)
+    session.Tick(t, kWallStart);
+  TEST(session.TakeEvents().empty(), ());
+  // Due but not told: the snapshot shows the stop already.
+  TEST_EQUAL(session.GetSnapshot(140.5).m_state, State::AutoPaused, ());
+  session.Tick(141, kWallStart);
+  events = session.TakeEvents();
+  TEST_EQUAL(events.size(), 1, (events));
+  TEST_EQUAL(events[0].m_seconds, 72.0, ());
+
+  // The user's pause: standing for long tells nothing more.
+  WorkoutSession user(WalkConfig(), "", 0, kWallStart);
+  user.OnFix(0, At(0, 0, 1.4));
+  user.SetPaused(1, true);
+  for (int t = 2; t < 300; ++t)
+  {
+    user.OnFix(t, At(1.4, 0, 0));
+    user.Tick(t, kWallStart);
+  }
+  events = user.TakeEvents();
+  TEST_EQUAL(events.size(), 1, (events));
+  TEST(events[0].m_byUser, ());
+  TEST(!user.GetNextDeadline(300), ());
+  TEST_EQUAL(user.GetSnapshot(300).m_meters, 0.0, ());
+
+  // Bicycle: the silent stop at 10 s with the precise GPS.
+  auto ride = WalkConfig();
+  ride.m_vehicle = routing::VehicleType::Bicycle;
+  WorkoutSession bike(ride, "", 0, kWallStart);
+  bike.OnFix(0, At(0, 0, 6));
+  TEST_ALMOST_EQUAL_ABS(*bike.GetNextDeadline(0), 3.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(*bike.GetNextDeadline(4), 10.0, 1e-9, ());
+}
+
+// The way: no jitter counted standing, nothing while paused, the way from a stop added on resume, none for a
+// manual pause.
+UNIT_TEST(WorkoutSession_Distance)
+{
+  auto config = WalkConfig();
+  config.m_autoPause = false;
+  WorkoutSession standing(config, "", 0, kWallStart);
+  // Wandering within 3 m.
+  for (int t = 0; t < 600; ++t)
+    standing.OnFix(t, At(1.5 * std::sin(t * 0.7), 1.5 * std::cos(t * 1.3), {}, 10));
+  TEST_LESS(standing.GetSnapshot(600).m_meters, 10.0, ());
+
+  WorkoutSession paused(WalkConfig(), "", 0, kWallStart);
+  paused.OnFix(0, At(0, 0, 1.4));
+  paused.OnFix(10, At(14, 0, 1.4));
+  paused.SetPaused(11, true);
+  for (int t = 12; t < 100; ++t)
+    paused.OnFix(t, At(14 + 1.4 * (t - 11), 0, 1.4));
+  TEST_ALMOST_EQUAL_ABS(paused.GetSnapshot(100).m_meters, 14.0, 0.1, ());
+  paused.SetPaused(100, false);
+  paused.OnFix(101, At(200, 0, 1.4));
+  paused.OnFix(105, At(205.6, 0, 1.4));
+  // A gap in the way after the user's pause.
+  TEST_ALMOST_EQUAL_ABS(paused.GetSnapshot(105).m_meters, 19.6, 0.1, ());
+  TEST_EQUAL(paused.GetTrack().size(), 4, ());
+
+  // Auto-paused, then off again 30 m and 31.4 m away: the way from the stop is added and the resume moved back.
+  WorkoutSession resumed(WalkConfig(), "", 0, kWallStart);
+  resumed.OnFix(0, At(0, 0, 1.4));
+  resumed.OnFix(5, At(7, 0, 1.4));
+  resumed.Tick(30, kWallStart);
+  TEST_EQUAL(resumed.GetState(), State::AutoPaused, ());
+  resumed.OnFix(60, At(37, 0, -1));
+  TEST_EQUAL(resumed.GetState(), State::AutoPaused, ());
+  resumed.OnFix(61, At(38.4, 0, -1));
+  auto const events = resumed.TakeEvents();
+  TEST_EQUAL(events.size(), 2, (events));
+  TEST_EQUAL(events[1].m_type, EventType::Resumed, ());
+  // 31.4 m at a brisk 1 m/s: left 31.4 s before, not before the last position at the stop (5 s).
+  TEST_ALMOST_EQUAL_ABS(events[1].m_seconds, 61 - 31.4, 0.5, ());
+  TEST_ALMOST_EQUAL_ABS(resumed.GetSnapshot(61).m_meters, 38.4, 0.2, ());
+}
+
+// The current speed: by Doppler with a known accuracy, gone without positions, by the way without Doppler.
+UNIT_TEST(WorkoutSession_CurrentSpeed)
+{
+  auto config = WalkConfig();
+  config.m_autoPause = false;
+  WorkoutSession session(config, "", 0, kWallStart);
+  for (int t = 0; t <= 20; ++t)
+    session.OnFix(t, At(1.4 * t, 0, 1.4));
+  TEST_ALMOST_EQUAL_ABS(*session.GetSnapshot(20).m_currentSpeed, 1.4, 1e-6, ());
+  // No position for max(3 s, 2 * 5 m / 1.4 m/s): not known.
+  TEST(session.GetSnapshot(23).m_currentSpeed, ());
+  TEST(!session.GetSnapshot(28).m_currentSpeed, ());
+
+  // An accuracy over 1 m/s is ignored: the way over 30 s instead, none before.
+  WorkoutSession noisy(config, "", 0, kWallStart);
+  for (int t = 0; t <= 40; ++t)
+  {
+    auto fix = At(1.4 * t, 0, 9.0);
+    fix.m_speedAccuracy = 3;
+    noisy.OnFix(t, fix);
+    if (t == 20)
+      TEST(!noisy.GetSnapshot(t).m_currentSpeed, ());
+  }
+  TEST_ALMOST_EQUAL_ABS(*noisy.GetSnapshot(40).m_currentSpeed, 1.4, 0.1, ());
+  // Without positions the way's speed decays, and goes once the next position was due: 2 * 5 m / 1.4 m/s.
+  TEST_ALMOST_EQUAL_ABS(*noisy.GetSnapshot(45).m_currentSpeed, 1.4 * 25 / 30, 0.1, ());
+  TEST(!noisy.GetSnapshot(48).m_currentSpeed, ());
+
+  // 20 m/s by bicycle has a value (V-12).
+  auto rideConfig = config;
+  rideConfig.m_vehicle = routing::VehicleType::Bicycle;
+  WorkoutSession ride(rideConfig, "", 0, kWallStart);
+  for (int t = 0; t <= 60; ++t)
+    ride.OnFix(t, At(20 * t, 0, 20));
+  TEST_ALMOST_EQUAL_ABS(*ride.GetSnapshot(60).m_currentSpeed, 20.0, 1e-6, ());
+  TEST_ALMOST_EQUAL_ABS(*ride.GetSnapshot(60).m_averageSpeed, 20.0, 0.2, ());
+
+  // Smoothed by time: half way to a new speed after tau * ln 2.
+  WorkoutSession step(config, "", 0, kWallStart);
+  step.OnFix(0, At(0, 0, 1.0));
+  step.OnFix(1, At(3, 0, 3.0));
+  TEST_ALMOST_EQUAL_ABS(*step.GetSnapshot(1).m_currentSpeed, 1 + 2 * (1 - std::exp(-0.2)), 1e-6, ());
+}
+
+// Laps: by the unit with the time shared, by hand; none while paused. Back at the start told once.
+UNIT_TEST(WorkoutSession_LapsAndStart)
+{
+  auto config = WalkConfig();
+  config.m_autoPause = false;
+  config.m_lapUnitMeters = 100;
+  WorkoutSession session(config, "", 0, kWallStart);
+  for (int t = 0; t <= 30; ++t)
+    session.OnFix(t, At(5 * t, 0, 5));
+  auto events = session.TakeEvents();
+  TEST_EQUAL(Count(events, EventType::Lap, false), 1, (events));
+  TEST_ALMOST_EQUAL_ABS(events[0].m_lap.m_meters, 100.0, 1e-6, ());
+  TEST_ALMOST_EQUAL_ABS(events[0].m_lap.m_seconds, 20.0, 0.2, ());
+  session.SetPaused(31, true);
+  for (int t = 32; t <= 60; ++t)
+    session.OnFix(t, At(5 * t, 0, 5));
+  events = session.TakeEvents();
+  TEST_EQUAL(Count(events, EventType::Lap, false), 0, (events));
+  auto const hand = session.MarkLap(61);
+  TEST_EQUAL(hand.m_number, 2, ());
+  TEST_EQUAL(session.GetSnapshot(61).m_lapCount, 2, ());
+
+  // A loop: 400 m out and back over 12 min.
+  config.m_lapUnitMeters = 0;
+  WorkoutSession loop(config, "", 0, kWallStart);
+  int told = 0;
+  for (int t = 0; t <= 720; t += 2)
+  {
+    double const east = t <= 360 ? 400.0 * t / 360 : 400.0 * (720 - t) / 360;
+    loop.OnFix(t, At(east, 0, 1.1));
+    for (auto const & event : loop.TakeEvents())
+      told += event.m_type == EventType::BackAtStart ? 1 : 0;
+  }
+  TEST_EQUAL(told, 1, ());
+  // A route followed, not free: never told.
+  config.m_isFree = false;
+  WorkoutSession route(config, "", 0, kWallStart);
+  for (int t = 0; t <= 720; t += 2)
+    route.OnFix(t, At(t <= 360 ? 400.0 * t / 360 : 400.0 * (720 - t) / 360, 0, 1.1));
+  TEST(route.TakeEvents().empty(), ());
+}
+
+// Golden replays of the scenario checks of 2026-12-19 (reports/integration-check, watchOS and Wear OS F4-F7): each
+// run live into a journal, stopped at the probes, replayed from the file to the same snapshot and events.
+
+// A normal deviate from a standard engine, the same with every library.
+class Noise
+{
+public:
+  explicit Noise(uint32_t seed) : m_engine(seed) {}
+  // The GPS's error walking: it wanders, each position close to the last one's.
+  m2::PointD Wander(double sigma)
+  {
+    m_wander = m_wander * 0.9 + m2::PointD((*this)(0.44 * sigma), (*this)(0.44 * sigma));
+    return m_wander;
+  }
+  double operator()(double sigma)
+  {
+    double const u1 = (m_engine() + 1.0) / (static_cast<double>(std::mt19937::max()) + 2.0);
+    double const u2 = m_engine() / (static_cast<double>(std::mt19937::max()) + 1.0);
+    return sigma * std::sqrt(-2 * std::log(u1)) * std::cos(2 * M_PI * u2);
+  }
+
+private:
+  std::mt19937 m_engine;
+  m2::PointD m_wander = m2::PointD::Zero();
+};
+
+Input FixAt(double seconds, Fix const & fix)
+{
+  return {seconds, Input::Kind::Fix, fix, 0};
+}
+
+struct Golden
+{
+  std::unique_ptr<WorkoutSession> m_live;
+  Run m_run;
+};
+
+// The inputs live to `endSeconds`, checked against the journal's replay at each probe and at the end.
+Golden RunGolden(WorkoutSession::Config const & config, std::vector<Input> const & inputs, double endSeconds,
+                 std::vector<double> const & probes, std::string const & name)
+{
+  auto const path = TempPath(name);
+  for (double const probe : probes)
+  {
+    Run run;
+    auto live = std::make_unique<WorkoutSession>(config, path, kMonoStart, kWallStart);
+    Feed(*live, inputs, 0, probe, kMonoStart, kWallStart, run);
+    auto const liveSnapshot = live->GetSnapshot(kMonoStart + probe);
+    auto const liveSummary = live->GetSummary();
+    live.reset();
+    auto const contents = Read(path);
+    TEST(contents, (name, probe));
+    // A stop told by a Tick is not in the file until a later record: the snapshot shows it all the same.
+    auto const replay = WorkoutSession::Replay(*contents);
+    TEST_EQUAL(replay->GetSnapshot(probe), liveSnapshot, (name, probe));
+    TEST_EQUAL(replay->GetSummary().m_meters, liveSummary.m_meters, (name, probe));
+    TEST_EQUAL(replay->GetSummary().m_samples, liveSummary.m_samples, (name, probe));
+  }
+  Golden golden;
+  golden.m_live = std::make_unique<WorkoutSession>(config, path, kMonoStart, kWallStart);
+  Feed(*golden.m_live, inputs, 0, endSeconds, kMonoStart, kWallStart, golden.m_run);
+  golden.m_live->End(kMonoStart + endSeconds, kWallStart + std::llround(endSeconds * 1000));
+  for (auto & event : golden.m_live->TakeEvents())
+    golden.m_run.m_events.push_back(event);
+  auto const contents = Read(path);
+  TEST(contents, (name));
+  std::vector<WorkoutSession::Event> events;
+  TEST_EQUAL(WorkoutSession::Replay(*contents, &events)->GetSummary(), golden.m_live->GetSummary(), (name));
+  TEST_EQUAL(events, golden.m_run.m_events, (name));
+  std::filesystem::remove(path);
+  return golden;
+}
+
+// V-05 (watchOS F4, Wear OS F5): battery saving (a distance filter of 20 m) and a steady walk at 1 m/s, a position
+// each 20 s, with the GPS's speed (watchOS) and without (Wear OS's test provider): never paused.
+UNIT_TEST(WorkoutSession_GoldenSavingWalk)
+{
+  for (bool const doppler : {true, false})
+  {
+    auto config = WalkConfig();
+    config.m_distanceFilterMeters = 20;
+    config.m_lapUnitMeters = 0;
+    std::vector<Input> inputs;
+    for (int t = 0; t <= 240; t += 20)
+      inputs.push_back(FixAt(t, At(t, 0, doppler ? std::optional<double>(1.0) : std::nullopt)));
+    auto const golden = RunGolden(config, inputs, 240, {30, 95, 170}, doppler ? "saving_doppler" : "saving_plain");
+    auto const summary = golden.m_live->GetSummary();
+    TEST_EQUAL(Count(golden.m_run.m_events, EventType::Paused, false), 0, (doppler, golden.m_run.m_events));
+    TEST(summary.m_pauses.empty(), (doppler, summary.m_pauses));
+    TEST_ALMOST_EQUAL_ABS(summary.m_movingSeconds, 240.0, 1e-9, (doppler));
+    TEST_ALMOST_EQUAL_ABS(summary.m_meters, 240.0, 0.5, (doppler));
+  }
+}
+
+// V-10 (Wear OS F6): 2 min of walking at 1.4 m/s, 300 positions around one point (4 m of error each way, an
+// accuracy of 5 m, without the GPS's speed), 5 min of walking on. The standing adds next to nothing, with auto-pause
+// or without; the walks count in full.
+UNIT_TEST(WorkoutSession_GoldenStandingJitter)
+{
+  Noise noise(42);
+  std::vector<Input> inputs;
+  double east = 0;
+  for (int t = 0; t <= 720; ++t)
+  {
+    bool const standing = t > 120 && t <= 420;
+    if (t > 0 && !standing)
+      east += 1.4;
+    // Standing, each position on its own: the harshest jitter.
+    auto const error = standing ? m2::PointD(noise(4), noise(4)) : noise.Wander(1.5);
+    inputs.push_back(FixAt(t, At(east + error.x, error.y)));
+  }
+  // The motion coprocessor moving through the walks and still while standing (review 2 R3-3): no step of the stop is
+  // kept, the way from the last kept position counted once moving again.
+  auto still = inputs;
+  still.push_back({0, Input::Kind::Motion, {}, 0});
+  still.push_back({121, Input::Kind::Motion, {}, 1});
+  still.push_back({421, Input::Kind::Motion, {}, 0});
+  std::stable_sort(still.begin(), still.end(),
+                   [](auto const & a, auto const & b) { return a.m_seconds < b.m_seconds; });
+  for (bool const autoPause : {true, false})
+  {
+    auto config = WalkConfig();
+    config.m_autoPause = autoPause;
+    config.m_lapUnitMeters = 0;
+    auto const golden =
+        RunGolden(config, still, 720, {125, 300, 425}, autoPause ? "jitter_still" : "jitter_still_plain");
+    WorkoutSession part(config, "", kMonoStart, kWallStart);
+    Run run;
+    Feed(part, still, 0, 120, kMonoStart, kWallStart, run);
+    double const before = part.GetSnapshot(kMonoStart + 120).m_meters;
+    Feed(part, still, 121, 420, kMonoStart, kWallStart, run);
+    TEST_LESS(part.GetSnapshot(kMonoStart + 420).m_meters - before, 10.0, (autoPause));
+    TEST_LESS_OR_EQUAL(Count(run.m_events, EventType::Paused, false), 1, (run.m_events));
+    TEST_EQUAL(Count(run.m_events, EventType::Resumed, false), 0, (run.m_events));
+    TEST_ALMOST_EQUAL_ABS(golden.m_live->GetSummary().m_meters, 1.4 * 420, 60.0, (autoPause));
+  }
+  for (bool const autoPause : {true, false})
+  {
+    auto config = WalkConfig();
+    config.m_autoPause = autoPause;
+    config.m_lapUnitMeters = 0;
+    auto const golden =
+        RunGolden(config, inputs, 720, {121, 140, 300, 421, 440}, autoPause ? "jitter_pause" : "jitter_plain");
+    auto const & session = *golden.m_live;
+    // The way at the end of a part: a session fed as far.
+    auto const metersAt = [&](double seconds)
+    {
+      WorkoutSession part(config, "", kMonoStart, kWallStart);
+      Run run;
+      Feed(part, inputs, 0, seconds, kMonoStart, kWallStart, run);
+      return part.GetSnapshot(kMonoStart + seconds).m_meters;
+    };
+    double const before = metersAt(120);
+    double const standing = metersAt(420) - before;
+    TEST_ALMOST_EQUAL_ABS(before, 168.0, 8.0, (autoPause));
+    // Mostly the first seconds, before the last positions zigzag (30 s of them with the filter of 5 m).
+    TEST_LESS(standing, 40.0, (autoPause));
+    // 120 s and 300 s of walking.
+    TEST_ALMOST_EQUAL_ABS(session.GetSummary().m_meters, 1.4 * 420, 60.0, (autoPause));
+    if (autoPause)
+    {
+      // A stop while standing, and moving off once walking again.
+      TEST_GREATER_OR_EQUAL(Count(golden.m_run.m_events, EventType::Paused, false), 1, (golden.m_run.m_events));
+      TEST_LESS_OR_EQUAL(Count(golden.m_run.m_events, EventType::Paused, false), 2, (golden.m_run.m_events));
+      TEST_ALMOST_EQUAL_ABS(session.GetSummary().m_movingSeconds, 420.0, 40.0, ());
+    }
+  }
+
+  // Slow walks with the GPS's error wandering: counted in full, never paused from 0.7 m/s on (0.5 m/s is a stop).
+  for (auto const [speed, autoPause] : {std::pair{0.5, false}, std::pair{0.7, true}, std::pair{1.0, true}})
+  {
+    auto config = WalkConfig();
+    config.m_autoPause = autoPause;
+    config.m_lapUnitMeters = 0;
+    std::vector<Input> slow;
+    for (int t = 0; t <= 600; ++t)
+    {
+      auto const error = noise.Wander(1.5);
+      slow.push_back(FixAt(t, At(speed * t + error.x, error.y)));
+    }
+    auto const golden = RunGolden(config, slow, 600, {200}, "jitter_slow");
+    double const meters = golden.m_live->GetSummary().m_meters;
+    // The error adds a little to the way, as on every watch.
+    TEST_GREATER(meters, 0.95 * speed * 600, (speed));
+    TEST_LESS(meters, 1.2 * speed * 600, (speed));
+    TEST_EQUAL(Count(golden.m_run.m_events, EventType::Paused, false), 0, (speed, golden.m_run.m_events));
+  }
+}
+
+// Review 2, P1-2: the saving GPS (a filter of 20 m) while the user stands gives only the outliers of its jitter, each
+// some 20 m from the last one, every 13 s. 300 s of them add next to nothing (the first is a step like any other) and
+// do not resume the stop; a walk at 1 m/s after it resumes it within two positions beyond the stop's radius, with its
+// whole way. Without motion data, and with the motion coprocessor moving through the walks and still while standing.
+UNIT_TEST(WorkoutSession_GoldenSavingStand)
+{
+  for (auto const [doppler, tellsMotion] :
+       {std::pair{false, false}, std::pair{true, false}, std::pair{false, true}, std::pair{true, true}})
+  {
+    auto config = WalkConfig();
+    config.m_distanceFilterMeters = 20;
+    config.m_lapUnitMeters = 0;
+    auto const speedAt = [&](double v) { return doppler ? std::optional<double>(v) : std::nullopt; };
+    Noise noise(7);
+    std::vector<Input> inputs;
+    for (int t = 0; t <= 120; t += 20)
+      inputs.push_back(FixAt(t, At(t, 0, speedAt(1.0))));
+    // Standing at 120 m: outliers on alternate sides, some 9.5 m out, so some 19 m from each other.
+    for (int k = 1; 120 + 13 * k < 420; ++k)
+    {
+      double const angle = M_PI * k + noise(0.3);
+      double const r = 9.5 + noise(0.3);
+      inputs.push_back(FixAt(120 + 13 * k, At(120 + r * std::cos(angle), r * std::sin(angle), speedAt(0.0))));
+    }
+    for (int t = 440; t <= 600; t += 20)
+      inputs.push_back(FixAt(t, At(120 + (t - 420), 0, speedAt(1.0))));
+    if (tellsMotion)
+    {
+      inputs.push_back({0, Input::Kind::Motion, {}, 0});
+      inputs.push_back({121, Input::Kind::Motion, {}, 1});
+      inputs.push_back({421, Input::Kind::Motion, {}, 0});
+      std::stable_sort(inputs.begin(), inputs.end(),
+                       [](auto const & a, auto const & b) { return a.m_seconds < b.m_seconds; });
+    }
+    auto const golden = RunGolden(config, inputs, 600, {200, 420, 470},
+                                  std::string("saving_stand") + (doppler ? "_d" : "") + (tellsMotion ? "_m" : ""));
+    auto const & events = golden.m_run.m_events;
+    WorkoutSession stand(config, "", kMonoStart, kWallStart);
+    Run run;
+    Feed(stand, inputs, 0, 120, kMonoStart, kWallStart, run);
+    double const walked = stand.GetSnapshot(kMonoStart + 120).m_meters;
+    Feed(stand, inputs, 121, 420, kMonoStart, kWallStart, run);
+    TEST_LESS(stand.GetSnapshot(kMonoStart + 420).m_meters - walked, 10.0, (doppler, tellsMotion, events));
+    TEST_EQUAL(Count(run.m_events, EventType::Paused, false), 1, (doppler, tellsMotion, run.m_events));
+    TEST_EQUAL(Count(run.m_events, EventType::Resumed, false), 0, (doppler, tellsMotion, run.m_events));
+    // Off again by the third position of the walk (40 m and 60 m beyond the 30 m of the stop), all 180 m counted.
+    TEST_EQUAL(Count(events, EventType::Resumed, false), 1, (doppler, tellsMotion, events));
+    auto const resumed =
+        *std::find_if(events.begin(), events.end(), [](auto const & e) { return e.m_type == EventType::Resumed; });
+    TEST_LESS_OR_EQUAL(resumed.m_seconds, 420.0 + 5, (doppler, tellsMotion, events));
+    TEST_ALMOST_EQUAL_ABS(golden.m_live->GetSummary().m_meters, 120.0 + 180, 15.0, (doppler, tellsMotion));
+  }
+}
+
+// Paths of the review's simulation (review 2 R3-3), in meters east and north of the start.
+std::vector<m2::PointD> TrackLaps(int laps)
+{
+  // A 400 m running track: two straights of 84.4 m, two turns of 36.5 m radius.
+  double constexpr kStraight = 84.4;
+  double constexpr kRadius = 36.5;
+  std::vector<m2::PointD> path;
+  for (int lap = 0; lap < laps; ++lap)
+  {
+    path.emplace_back(0, 0);
+    for (int i = 0; i <= 50; ++i)
+    {
+      double const a = M_PI * i / 50;
+      path.emplace_back(kStraight + kRadius * std::sin(a), kRadius - kRadius * std::cos(a));
+    }
+    for (int i = 0; i <= 50; ++i)
+    {
+      double const a = M_PI * i / 50;
+      path.emplace_back(-kRadius * std::sin(a), kRadius + kRadius * std::cos(a));
+    }
+  }
+  path.emplace_back(0, 0);
+  return path;
+}
+
+std::vector<m2::PointD> Block(int rounds, double side)
+{
+  std::vector<m2::PointD> path;
+  for (int k = 0; k < rounds; ++k)
+  {
+    path.emplace_back(0, 0);
+    path.emplace_back(side, 0);
+    path.emplace_back(side, side);
+    path.emplace_back(0, side);
+  }
+  path.emplace_back(0, 0);
+  return path;
+}
+
+// Legs east and west, each hairpin a half circle across the gap between them.
+std::vector<m2::PointD> Switchbacks(double leg, double gap, int legs)
+{
+  std::vector<m2::PointD> path;
+  double x = 0;
+  double y = 0;
+  for (int k = 0; k < legs; ++k)
+  {
+    double const d = k % 2 == 0 ? 1 : -1;
+    path.emplace_back(x, y);
+    x += d * leg;
+    for (int j = 0; j < 10; ++j)
+    {
+      double const a = M_PI * j / 10;
+      path.emplace_back(x + d * gap / 2 * std::sin(a), y + gap / 2 - gap / 2 * std::cos(a));
+    }
+    y += gap;
+  }
+  path.emplace_back(x, y);
+  return path;
+}
+
+double Length(std::vector<m2::PointD> const & path)
+{
+  double length = 0;
+  for (size_t i = 1; i < path.size(); ++i)
+    length += path[i - 1].Length(path[i]);
+  return length;
+}
+
+// Along the path at the speed, a position each second with the GPS's error (each on its own, as the review's
+// simulation) and its Doppler speed, passed on as CLLocationManager's distance filter does: only once the position is
+// that far from the last one passed on. `reach`: the way along the true points where positions were passed on, the
+// most any count of them can get.
+std::vector<Input> AlongPath(std::vector<m2::PointD> const & path, double speed, double filterMeters, Noise & noise,
+                             double & reach)
+{
+  reach = 0;
+  std::optional<m2::PointD> reached;
+  std::vector<Input> inputs;
+  std::optional<m2::PointD> passed;
+  size_t i = 1;
+  double before = 0;
+  double const length = Length(path);
+  for (int t = 0; t * speed <= length; ++t)
+  {
+    double const at = t * speed;
+    while (i + 1 < path.size() && before + path[i - 1].Length(path[i]) < at)
+      before += path[i - 1].Length(path[i++]);
+    double const part = path[i - 1].Length(path[i]);
+    auto const point = part > 0 ? path[i - 1] + (path[i] - path[i - 1]) * ((at - before) / part) : path[i];
+    m2::PointD const fix(point.x + noise(1.5), point.y + noise(1.5));
+    double const doppler = std::max(speed + noise(0.1), 0.0);
+    if (passed && passed->Length(fix) < filterMeters)
+      continue;
+    passed = fix;
+    if (reached)
+      reach += reached->Length(point);
+    reached = point;
+    inputs.push_back(FixAt(t, At(fix.x, fix.y, doppler)));
+  }
+  return inputs;
+}
+
+// Review 2 R3-3: a running track, a block, switchbacks and a straight way with the GPS's Doppler speed, at the
+// filters of 5, 10 and 20 m, each counted at least to 90 % of its true length (the filter itself cuts the corners of
+// the tightest switchbacks: there at least what the positions passed on reach). Seed 11 counts, D = 5 / 10 / 20 m:
+// track 107 / 102 / 99 %, block 114 / 99 / 91 %, 25 m switchbacks 114 / 82 / 65 % (the positions passed on reach
+// 93 / 73 / 60 %), 80 m switchbacks 117 / 99 / 92 %, straight 117 / 102 / 100 %. Before, with a jitter window of max(10
+// s, 3 * filter / 0.5 m/s), the review's port of the rule (round-2 rule -> that window) counted:
+//   path                                D = 10        D = 20
+//   400 m track, 5 laps, 3.3 m/s       102% -> 101%   99% -> 11%
+//   around a 60 m block x4, 1.4 m/s     99% -> 99%    93% -> 16%
+//   switchbacks, 25 m legs              82% -> 6%     66% -> 5%
+//   switchbacks, 80 m legs              98% -> 97%    90% -> 7%
+//   straight 1 km                      101% -> 101%   99% -> 99%
+// (at 5 m only the tightest switchbacks were hit: 15 m legs 112% -> 12%).
+UNIT_TEST(WorkoutSession_GoldenWaysCounted)
+{
+  struct Way
+  {
+    std::string m_name;
+    std::vector<m2::PointD> m_path;
+    double m_speed;
+  };
+  std::vector<Way> const ways = {
+      {"track", TrackLaps(5), 3.3},
+      {"block", Block(4, 60), 1.4},
+      {"switchbacks25", Switchbacks(25, 5, 12), 1.2},
+      {"switchbacks80", Switchbacks(80, 8, 12), 1.2},
+      {"straight", {{0, 0}, {1000, 0}}, 1.4},
+  };
+  for (auto const & way : ways)
+  {
+    for (double const filter : {5.0, 10.0, 20.0})
+    {
+      for (uint32_t const seed : {2, 11})
+      {
+        auto config = WalkConfig();
+        config.m_distanceFilterMeters = filter;
+        config.m_lapUnitMeters = 0;
+        Noise noise(seed);
+        double reach = 0;
+        auto const inputs = AlongPath(way.m_path, way.m_speed, filter, noise, reach);
+        double const end = inputs.back().m_seconds;
+        auto const golden = RunGolden(config, inputs, end, {end / 2}, way.m_name);
+        double const length = Length(way.m_path);
+        double const share = golden.m_live->GetSummary().m_meters / length;
+        TEST_EQUAL(Count(golden.m_run.m_events, EventType::Paused, false), 0, (way.m_name, filter, seed));
+        // Where the positions passed on reach less than 90 % (25 m switchbacks from 10 m on, 80 m ones at 20 m with
+        // some errors), at least that.
+        TEST_GREATER_OR_EQUAL(share, std::min(0.9, reach / length), (way.m_name, filter, seed));
+      }
+    }
+  }
+}
+
+// Review 2, P1-1: a GPS silent at an ordinary stop is no lost GPS. With the precise GPS (5 m) a walk stops at a
+// junction: with the motion coprocessor still, no "Waiting for GPS" after 45 s or 120 s; with it moving (the GPS lost
+// while walking) after 60 s, so that a late "still" comes first. A stop told by slow positions is never lost until one
+// moves it again.
+UNIT_TEST(WorkoutSession_GoldenStopIsNotLost)
+{
+  auto const lostAt =
+      [](WorkoutSession::Config const & config, std::vector<Input> const & inputs, double from, double to)
+  {
+    WorkoutSession session(config, "", kMonoStart, kWallStart);
+    Run run;
+    Feed(session, inputs, 0, from, kMonoStart, kWallStart, run);
+    for (double t = from; t <= to; t += 1)
+    {
+      Feed(session, inputs, t, t, kMonoStart, kWallStart, run);
+      if (session.GetSnapshot(kMonoStart + t).m_positionLost)
+        return t;
+    }
+    return -1.0;
+  };
+  auto walk = WalkConfig();
+  walk.m_lapUnitMeters = 0;
+  for (bool const autoPause : {true, false})
+  {
+    walk.m_autoPause = autoPause;
+    for (bool const still : {true, false})
+    {
+      std::vector<Input> inputs;
+      inputs.push_back({0, Input::Kind::Motion, {}, 0});
+      for (int t = 0; t <= 60; ++t)
+        inputs.push_back(FixAt(t, At(1.4 * t, 0, 1.4)));
+      inputs.push_back({62, Input::Kind::Motion, {}, still ? 1.0 : 0.0});
+      auto const golden = RunGolden(walk, inputs, 200, {75, 105, 180}, still ? "stop_still" : "stop_moving");
+      double const lost = lostAt(walk, inputs, 61, 200);
+      if (still)
+        TEST_EQUAL(lost, -1.0, (autoPause));
+      else
+        TEST_EQUAL(lost, 120.0, (autoPause));
+      UNUSED_VALUE(golden);
+    }
+
+    // Review 2 R3-6: the motion moving through the walk, its updates stopped at the stop (the screen's work ended):
+    // its "moving" is not kept, the silence is a stop.
+    std::vector<Input> stopped;
+    stopped.push_back({0, Input::Kind::Motion, {}, 0});
+    for (int t = 0; t <= 60; ++t)
+      stopped.push_back(FixAt(t, At(1.4 * t, 0, 1.4)));
+    stopped.push_back({62, Input::Kind::Motion, {}, -1});
+    TEST_EQUAL(lostAt(walk, stopped, 61, 400), -1.0, (autoPause));
+    auto const unknown = RunGolden(walk, stopped, 400, {61, 63, 200}, "stop_motion_gone");
+    UNUSED_VALUE(unknown);
+
+    // Review 2 R3-5: the motion moving through the walk says still only 45 s after the last position, as Wear OS's
+    // significant motion does: it comes before the 60 s of a loss told by the motion, so never lost.
+    std::vector<Input> late;
+    late.push_back({0, Input::Kind::Motion, {}, 0});
+    for (int t = 0; t <= 60; ++t)
+      late.push_back(FixAt(t, At(1.4 * t, 0, 1.4)));
+    late.push_back({105, Input::Kind::Motion, {}, 1});
+    TEST_EQUAL(lostAt(walk, late, 61, 400), -1.0, (autoPause));
+    auto const golden = RunGolden(walk, late, 400, {100, 110, 200}, "stop_late_still");
+    UNUSED_VALUE(golden);
+  }
+
+  // A drive or a ride stopped at a red light within the filter (from 4 m/s it brakes in 2.7 m), silent for 120 s:
+  // with the motion still not lost, the turn panel stays (review 2 R3-1); not told, the fast last position is a loss.
+  for (auto const vehicle : {routing::VehicleType::Car, routing::VehicleType::Bicycle})
+  {
+    auto drive = WalkConfig();
+    drive.m_vehicle = vehicle;
+    drive.m_kind = vehicle == routing::VehicleType::Car ? WorkoutKind::Drive : WorkoutKind::Ride;
+    drive.m_autoPause = false;
+    drive.m_lapUnitMeters = 0;
+    for (bool const tellsStill : {false, true})
+    {
+      std::vector<Input> inputs;
+      for (int t = 0; t <= 60; ++t)
+        inputs.push_back(FixAt(t, At(10.0 * t, 0, 10.0)));
+      if (tellsStill)
+        inputs.push_back({61, Input::Kind::Motion, {}, 1});
+      // max(30 s, twice the silence of a stop: 15 s by car, 10 s by bike).
+      TEST_EQUAL(lostAt(drive, inputs, 61, 180), tellsStill ? -1.0 : 90.0, (vehicle));
+    }
+  }
+
+  // Stopped by slow positions, the motion moving: never lost while the stop lasts.
+  std::vector<Input> slow;
+  slow.push_back({0, Input::Kind::Motion, {}, 0});
+  for (int t = 0; t <= 60; ++t)
+    slow.push_back(FixAt(t, At(1.4 * t, 0, 1.4)));
+  for (int t = 61; t <= 75; ++t)
+    slow.push_back(FixAt(t, At(84 + 0.1 * (t - 60), 0, 0.1)));
+  walk.m_autoPause = true;
+  TEST_EQUAL(lostAt(walk, slow, 76, 400), -1.0, ());
+  auto const golden = RunGolden(walk, slow, 400, {100, 300}, "stop_slow");
+  TEST_EQUAL(Count(golden.m_run.m_events, EventType::Paused, false), 1, (golden.m_run.m_events));
+}
+
+// Review 2 R3-2: the maximum GPS (no distance filter) gives positions by the time, standing too, and starts no motion
+// source. A walk whose GPS goes silent is lost after 30 s whatever the motion says, or none; a real stop keeps its slow
+// positions coming and is never lost.
+UNIT_TEST(WorkoutSession_GoldenMaximumLost)
+{
+  auto walk = WalkConfig();
+  walk.m_distanceFilterMeters = 0;
+  walk.m_lapUnitMeters = 0;
+  auto const lostAt = [&](std::vector<Input> const & inputs, double from, double to)
+  {
+    WorkoutSession session(walk, "", kMonoStart, kWallStart);
+    Run run;
+    Feed(session, inputs, 0, from, kMonoStart, kWallStart, run);
+    for (double t = from; t <= to; t += 1)
+    {
+      Feed(session, inputs, t, t, kMonoStart, kWallStart, run);
+      if (session.GetSnapshot(kMonoStart + t).m_positionLost)
+        return t;
+    }
+    return -1.0;
+  };
+  for (double const motion : {-1.0, 0.0, 1.0})
+  {
+    std::vector<Input> inputs;
+    for (int t = 0; t <= 60; ++t)
+      inputs.push_back(FixAt(t, At(1.4 * t, 0, 1.4)));
+    if (motion >= 0)
+      inputs.push_back({61, Input::Kind::Motion, {}, motion});
+    TEST_EQUAL(lostAt(inputs, 61, 200), 90.0, (motion));
+    auto const golden = RunGolden(walk, inputs, 200, {80, 95, 150}, "maximum_silent");
+    UNUSED_VALUE(golden);
+  }
+
+  // Standing 5 min after the walk: a position each second within the GPS's few meters.
+  Noise noise(7);
+  std::vector<Input> inputs;
+  for (int t = 0; t <= 60; ++t)
+    inputs.push_back(FixAt(t, At(1.4 * t, 0, 1.4)));
+  for (int t = 61; t <= 360; ++t)
+    inputs.push_back(FixAt(t, At(84 + noise(1.5), noise(1.5), 0.1)));
+  // Nor once they end: a stop told by slow positions is a stop until one moves it again.
+  TEST_EQUAL(lostAt(inputs, 61, 420), -1.0, ());
+  auto const golden = RunGolden(walk, inputs, 360, {120, 300}, "maximum_stop");
+  TEST_EQUAL(Count(golden.m_run.m_events, EventType::Paused, false), 1, (golden.m_run.m_events));
+}
+
+// V-12 (watchOS F5, Wear OS F7): a walk, then a stop. Without positions the pace goes once the next one was due
+// (max(3 s, 2 * filter / v)), told by the deadline; with the GPS's speed going to 0 it decays under a pace.
+UNIT_TEST(WorkoutSession_GoldenStopAfterWalk)
+{
+  for (bool const doppler : {true, false})
+  {
+    auto config = WalkConfig();
+    config.m_autoPause = false;
+    config.m_lapUnitMeters = 0;
+    std::vector<Input> inputs;
+    for (int t = 0; t <= 60; ++t)
+      inputs.push_back(FixAt(t, At(1.0 * t, 0, doppler ? std::optional<double>(1.0) : std::nullopt)));
+    auto const golden = RunGolden(config, inputs, 160, {60, 62, 75, 160}, doppler ? "stop_doppler" : "stop_plain");
+    auto const & session = *golden.m_live;
+    // Ended: the snapshot of the end. The live values at a time come from a session fed as far.
+    WorkoutSession probe(config, "", kMonoStart, kWallStart);
+    Run run;
+    Feed(probe, inputs, 0, 60, kMonoStart, kWallStart, run);
+    // Without the GPS's speed, by the steps of at least 3 m, and the stop's speed by the way of the last 10 s.
+    TEST_ALMOST_EQUAL_ABS(*probe.GetSnapshot(kMonoStart + 60).m_currentSpeed, 1.0, doppler ? 1e-6 : 0.15, (doppler));
+    double const goes = *probe.GetNextDeadline(kMonoStart + 60) - kMonoStart;
+    TEST_ALMOST_EQUAL_ABS(goes, 60 + 2 * 5 / 1.0, doppler ? 1e-6 : 3.0, (doppler));
+    TEST(probe.GetSnapshot(kMonoStart + goes - 0.5).m_currentSpeed, (doppler));
+    TEST(!probe.GetSnapshot(kMonoStart + goes + 0.5).m_currentSpeed, (doppler));
+    TEST_EQUAL(session.GetState(), State::Ended, ());
+  }
+
+  // Standing with the GPS on (no filter) and its speed at 0: under the slowest pace in seconds.
+  auto config = WalkConfig();
+  config.m_autoPause = false;
+  config.m_distanceFilterMeters = 0;
+  std::vector<Input> inputs;
+  for (int t = 0; t <= 60; ++t)
+    inputs.push_back(FixAt(t, At(std::min(t, 40) * 1.0, 0, t <= 40 ? 1.0 : 0.0)));
+  auto const golden = RunGolden(config, inputs, 60, {40, 50}, "stop_standing");
+  WorkoutSession probe(config, "", kMonoStart, kWallStart);
+  Run run;
+  Feed(probe, inputs, 0, 48, kMonoStart, kWallStart, run);
+  TEST_LESS(*probe.GetSnapshot(kMonoStart + 48).m_currentSpeed, workout_metrics::kMinPaceSpeed, ());
+  UNUSED_VALUE(golden);
+}
+
+// V-17 (watchOS F6, Wear OS F4): a ride, then no position for 125 s, then on again. The position is lost after
+// max(30 s, twice the silence of a stop), told by the deadline, not before; a position ends it. The same for a walk
+// with the saving GPS after 2 min.
+UNIT_TEST(WorkoutSession_GoldenGpsLost)
+{
+  auto config = WalkConfig();
+  config.m_vehicle = routing::VehicleType::Bicycle;
+  config.m_kind = WorkoutKind::Ride;
+  config.m_distanceFilterMeters = 10;
+  config.m_isFree = false;
+  config.m_lapUnitMeters = 0;
+  std::vector<Input> inputs;
+  for (int t = 0; t <= 240; ++t)
+  {
+    if (t > 60 && t <= 185)
+      continue;
+    inputs.push_back(FixAt(t, At(5.0 * t, 0, 5.0)));
+  }
+  auto const golden = RunGolden(config, inputs, 240, {60, 89, 91, 150, 186, 200}, "lost_ride");
+  TEST_EQUAL(Count(golden.m_run.m_events, EventType::Paused, false), 1, (golden.m_run.m_events));
+  TEST_EQUAL(Count(golden.m_run.m_events, EventType::Resumed, false), 1, (golden.m_run.m_events));
+
+  WorkoutSession ride(config, "", kMonoStart, kWallStart);
+  Run run;
+  Feed(ride, inputs, 0, 80, kMonoStart, kWallStart, run);
+  // Lost at 60 + max(30, 2 * 10 s): the stop by the silence first, at 70 s, dated at the last position.
+  TEST_EQUAL(ride.GetState(), State::AutoPaused, ());
+  TEST(!ride.GetSnapshot(kMonoStart + 80).m_positionLost, ());
+  TEST_ALMOST_EQUAL_ABS(*ride.GetNextDeadline(kMonoStart + 80), kMonoStart + 90, 1e-9, ());
+  TEST(ride.GetSnapshot(kMonoStart + 90).m_positionLost, ());
+  TEST(!ride.GetSnapshot(kMonoStart + 90).m_currentSpeed, ());
+  // Nothing changes on: no deadline busy.
+  TEST(!ride.GetNextDeadline(kMonoStart + 91), ());
+  Feed(ride, inputs, 81, 186, kMonoStart, kWallStart, run);
+  TEST(!ride.GetSnapshot(kMonoStart + 186).m_positionLost, ());
+
+  // The user's pause: never lost.
+  ride.SetPaused(kMonoStart + 187, true);
+  TEST(!ride.GetSnapshot(kMonoStart + 400).m_positionLost, ());
+
+  // A walk with the saving GPS, the motion moving: 2 * 60 s.
+  auto walk = WalkConfig();
+  walk.m_distanceFilterMeters = 20;
+  WorkoutSession saving(walk, "", kMonoStart, kWallStart);
+  saving.OnMotion(kMonoStart, false);
+  saving.OnFix(kMonoStart, At(0, 0, 1.0));
+  TEST(!saving.GetSnapshot(kMonoStart + 119).m_positionLost, ());
+  TEST(saving.GetSnapshot(kMonoStart + 120).m_positionLost, ());
+  // None before the first position either; without the motion's word the silence is a stop.
+  WorkoutSession none(walk, "", kMonoStart, kWallStart);
+  TEST(!none.GetSnapshot(kMonoStart + 120).m_positionLost, ());
+  none.OnMotion(kMonoStart + 120, false);
+  TEST(none.GetSnapshot(kMonoStart + 120).m_positionLost, ());
+
+  // A rest of the precise GPS (the user stands still, the app passes no position on) is no lost GPS, however long;
+  // after it the wait counts anew. The rest is journaled with the plan.
+  auto rest = WalkConfig();
+  rest.m_autoPause = false;
+  std::vector<Input> resting;
+  resting.push_back({0, Input::Kind::Motion, {}, 0});
+  for (int t = 0; t <= 60; ++t)
+    resting.push_back(FixAt(t, At(1.4 * t, 0, 1.4)));
+  resting.push_back({90, Input::Kind::RestPlan, {}, 20});
+  resting.push_back({400, Input::Kind::Plan, {}, 5});
+  auto const golden2 = RunGolden(rest, resting, 450, {89, 200, 399, 410, 461}, "lost_rest");
+  WorkoutSession probe(rest, "", kMonoStart, kWallStart);
+  Run run2;
+  Feed(probe, resting, 0, 89, kMonoStart, kWallStart, run2);
+  TEST(!probe.GetSnapshot(kMonoStart + 89).m_positionLost, ());
+  Feed(probe, resting, 90, 399, kMonoStart, kWallStart, run2);
+  TEST(!probe.GetSnapshot(kMonoStart + 399).m_positionLost, ());
+  Feed(probe, resting, 400, 410, kMonoStart, kWallStart, run2);
+  TEST(!probe.GetSnapshot(kMonoStart + 459).m_positionLost, ());
+  TEST(probe.GetSnapshot(kMonoStart + 460).m_positionLost, ());
+  UNUSED_VALUE(golden2);
+}
+
+// Review 2 R3-14: the progress along a followed line is journaled when it comes on or goes back by 25 m, a new line's
+// 0 always, not each wobble of the meters left while standing; a replay goes on from the same.
+UNIT_TEST(WorkoutSession_Progress)
+{
+  auto const path = TempPath("progress");
+  auto config = WalkConfig();
+  config.m_isFree = false;
+  WorkoutSession live(config, path, kMonoStart, kWallStart);
+  auto const passedAfter = [&](double seconds, double meters)
+  {
+    live.OnProgress(kMonoStart + seconds, meters);
+    return live.GetPassedMeters();
+  };
+  TEST(!live.GetPassedMeters(), ());
+  TEST_EQUAL(passedAfter(1, 0), std::optional<double>(0), ());
+  TEST_EQUAL(passedAfter(2, 10), std::optional<double>(0), ());
+  TEST_EQUAL(passedAfter(3, 30), std::optional<double>(30), ());
+  // Back 10 m: the meters left wobbling.
+  TEST_EQUAL(passedAfter(4, 20), std::optional<double>(30), ());
+  TEST_EQUAL(passedAfter(5, 4), std::optional<double>(4), ());
+  TEST_EQUAL(passedAfter(6, 60), std::optional<double>(60), ());
+  // A new line, however close.
+  TEST_EQUAL(passedAfter(7, 0), std::optional<double>(0), ());
+  TEST_EQUAL(passedAfter(8, 0), std::optional<double>(0), ());
+  live.Tick(kMonoStart + 40, kWallStart + 40'000);
+  auto const contents = Read(path);
+  TEST(contents, ());
+  size_t progress = 0;
+  for (auto const & record : contents->m_records)
+    progress += std::holds_alternative<Progress>(record.m_data) ? 1 : 0;
+  TEST_EQUAL(progress, 5, (contents->m_records));
+  TEST_EQUAL(WorkoutSession::Replay(*contents)->GetPassedMeters(), std::optional<double>(0), ());
+  std::filesystem::remove(path);
+}
+
+// Review 2 R3-7: without auto-pause the silence still stops the quality's own detector (moving, lost). A position
+// that comes after that tick, measured before it, is journaled at the tick: the replay sees the stop first as well.
+UNIT_TEST(WorkoutSession_FloorAfterSilentStop)
+{
+  auto const path = TempPath("floor");
+  auto config = WalkConfig();
+  config.m_autoPause = false;
+  config.m_lapUnitMeters = 0;
+  WorkoutSession live(config, path, kMonoStart, kWallStart);
+  for (int t = 0; t <= 60; ++t)
+    live.OnFix(kMonoStart + t, At(1.4 * t, 0, 1.4));
+  // The stop by the silence is due at 75 s (15 s with the filter of 5 m).
+  live.Tick(kMonoStart + 80, kWallStart + 80'000);
+  TEST(!live.GetSnapshot(kMonoStart + 80).m_isMoving, ());
+  // Late: measured at 70 s.
+  live.OnFix(kMonoStart + 70, At(1.4 * 61, 0, 1.4));
+  auto const snapshot = live.GetSnapshot(kMonoStart + 81);
+  live.Tick(kMonoStart + 81, kWallStart + 81'000);
+  auto const contents = Read(path);
+  TEST(contents, ());
+  TEST_EQUAL(std::get<Fix>(contents->m_records.back().m_data).m_speed, std::optional<double>(1.4), ());
+  TEST_GREATER_OR_EQUAL(contents->m_records.back().m_timeMs, 80'000, ());
+  TEST_EQUAL(WorkoutSession::Replay(*contents)->GetSnapshot(81), snapshot, ());
+  std::filesystem::remove(path);
+}
+
+// The committed journal of the walk: the format stays readable and replays to the same summary on every platform.
+UNIT_TEST(WorkoutSession_Fixture)
+{
+  std::string const name = "test_data/wearable/walk.journal";
+  // Run from the repository's root to write it anew.
+  if (std::getenv("WEARABLE_REGENERATE_FIXTURE"))
+  {
+    Run run;
+    LiveWalk(GetPlatform().WritableDir() + name, run);
+  }
+  auto const fixture = GetPlatform().TestsDataPathForFile(name);
+  auto const contents = Read(fixture);
+  TEST(contents, (fixture));
+  auto const summary = WorkoutSession::Replay(*contents)->GetSummary();
+  // The figures the bridges' tests expect as well.
+  TEST_EQUAL(contents->m_records.size(), 1023, ());
+  TEST_ALMOST_EQUAL_ABS(summary.m_totalSeconds, 1200.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(summary.m_movingSeconds, 960.0, 3.0, ());
+  TEST_ALMOST_EQUAL_ABS(summary.m_meters, 1323.0, 10.0, ());
+  TEST_EQUAL(summary.m_pauses.size(), 2, ());
+  TEST_EQUAL(summary.m_handLaps.size(), 1, ());
+
+  // The same as a live run of today's code: a change of the session's rules shows here.
+  auto const path = TempPath("fixture");
+  Run run;
+  TEST_EQUAL(LiveWalk(path, run)->GetSummary(), summary, ());
+  std::filesystem::remove(path);
+}
+}  // namespace workout_session_tests

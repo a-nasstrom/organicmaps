@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace wearable
@@ -14,7 +15,11 @@ struct WorkoutPoint
   double m_distance = 0;  // meters since the start
   std::optional<double> m_altitude;
   std::optional<double> m_heartRate;  // beats per minute
+
+  bool operator==(WorkoutPoint const &) const = default;
 };
+
+std::string DebugPrint(WorkoutPoint const & point);
 
 // What a workout's summary tells beyond its totals, as the fitness apps sum it up after a walk or a ride.
 namespace workout_analysis

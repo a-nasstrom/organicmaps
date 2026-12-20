@@ -88,7 +88,7 @@ internal fun NavigationScreen(state: AppState, onAhead: () -> Unit, onField: (Me
 
 @Composable
 internal fun StopDialog(visible: Boolean, isNavigating: Boolean, onDismiss: () -> Unit, onStop: () -> Unit) {
-    val title = if (isNavigating) R.string.watch_stop_navigation_question else R.string.stop_track_recording
+    val title = if (isNavigating) R.string.watch_stop_navigation_question else R.string.watch_stop_recording_question
     AlertDialog(
         visible = visible,
         onDismissRequest = onDismiss,

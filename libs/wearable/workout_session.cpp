@@ -1,0 +1,629 @@
+#include "wearable/workout_session.hpp"
+
+#include "geometry/mercator.hpp"
+
+#include "base/assert.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <sstream>
+
+namespace wearable
+{
+namespace
+{
+using namespace activity_journal;
+
+// A sample for the charts and the splits each 5 s or 25 m, as the apps recorded them; of a long workout every other
+// one is dropped past this many.
+double constexpr kSampleSeconds = 5;
+double constexpr kSampleMeters = 25;
+size_t constexpr kMaxSamples = 2000;
+// The GPS's height when it measures it this well, otherwise the map's.
+double constexpr kMaxVerticalAccuracy = 20;
+// The progress along a followed line is journaled each this many meters.
+double constexpr kProgressStepMeters = 25;
+// The average speed once the workout moved this long.
+double constexpr kMinAverageSeconds = 1;
+
+Header ToHeader(WorkoutSession::Config const & config, int64_t wallNowMs)
+{
+  Header header;
+  header.m_kind = config.m_kind;
+  header.m_vehicle = config.m_vehicle;
+  header.m_autoPause = config.m_autoPause;
+  header.m_isFree = config.m_isFree;
+  header.m_wallStartMs = wallNowMs;
+  header.m_lapUnitMeters = config.m_lapUnitMeters;
+  header.m_distanceFilterMeters = config.m_distanceFilterMeters;
+  header.m_routeId = config.m_routeId;
+  return header;
+}
+
+std::optional<double> GetAltitude(Fix const & fix)
+{
+  if (fix.m_altitude && fix.m_verticalAccuracy && *fix.m_verticalAccuracy <= kMaxVerticalAccuracy)
+    return fix.m_altitude;
+  return fix.m_demAltitude;
+}
+
+uint32_t ClampToTimeMs(double ms)
+{
+  return static_cast<uint32_t>(std::clamp(ms, 0.0, static_cast<double>(std::numeric_limits<uint32_t>::max())));
+}
+}  // namespace
+
+WorkoutSession::WorkoutSession(Header const & header)
+  : m_header(header)
+  , m_wallMs(header.m_wallStartMs)
+  , m_anchors({{0, header.m_wallStartMs}})
+  , m_distanceFilterMeters(header.m_distanceFilterMeters)
+  , m_route(header.m_vehicle)
+  , m_laps(header.m_lapUnitMeters)
+  , m_quality(header.m_vehicle, header.m_distanceFilterMeters)
+{}
+
+WorkoutSession::WorkoutSession(Config const & config, std::string const & journalPath, double monoNow,
+                               int64_t wallNowMs)
+  : WorkoutSession(ToHeader(config, wallNowMs))
+{
+  m_monoOffset = monoNow;
+  if (!journalPath.empty())
+    m_writer = Writer::Create(journalPath, m_header);
+}
+
+WorkoutSession::~WorkoutSession() = default;
+
+std::unique_ptr<WorkoutSession> WorkoutSession::Replay(Contents const & contents, std::vector<Event> * events)
+{
+  std::unique_ptr<WorkoutSession> session(new WorkoutSession(contents.m_header));
+  for (auto const & record : contents.m_records)
+    session->Apply(record);
+  if (events)
+    *events = std::move(session->m_events);
+  session->m_events.clear();
+  return session;
+}
+
+std::unique_ptr<WorkoutSession> WorkoutSession::Recover(std::string const & journalPath, double monoNow,
+                                                        int64_t wallNowMs)
+{
+  auto const contents = Read(journalPath);
+  if (!contents)
+    return nullptr;
+  auto session = Replay(*contents);
+  // Killed while saving: the summary is whole.
+  if (session->m_state == State::Ended)
+    return session;
+  session->m_writer = Writer::Reopen(journalPath, contents->m_validBytes);
+  // The relaunch is as late after the last record as the wall clock went on since the last anchor, beyond the
+  // record time since it: the monotonic clock may have restarted with the watch.
+  auto const [anchorMs, anchorWallMs] = session->m_anchors.back();
+  int64_t const lastMs = session->m_lastTimeMs;
+  int64_t const gapMs = std::max<int64_t>(0, (wallNowMs - anchorWallMs) - (lastMs - anchorMs));
+  uint32_t const relaunchMs = ClampToTimeMs(static_cast<double>(lastMs + gapMs));
+  session->m_monoOffset = monoNow - relaunchMs / 1000.0;
+  session->m_wallSeconds = relaunchMs / 1000.0;
+  session->m_wallMs = wallNowMs;
+  session->Input(relaunchMs, Anchor{wallNowMs, true /* isRelaunch */});
+  session->m_events.clear();
+  return session;
+}
+
+uint32_t WorkoutSession::ToTimeMs(double mono) const
+{
+  return std::max(m_floorMs, ClampToTimeMs(std::round((mono - m_monoOffset) * 1000)));
+}
+
+double WorkoutSession::ToSessionSeconds(double mono) const
+{
+  return mono - m_monoOffset;
+}
+
+double WorkoutSession::GetSessionSecondsAtMoving(double movingSeconds) const
+{
+  double paused = 0;
+  auto const add = [&](double from, double to)
+  {
+    if (movingSeconds <= from - paused)
+      return false;
+    paused += to - from;
+    return true;
+  };
+  for (auto const & [from, to] : m_pauses)
+    if (!add(from, to))
+      return movingSeconds + paused;
+  // A pause that goes on holds the moving time at its start.
+  if (m_pauseStart && movingSeconds > *m_pauseStart - paused)
+    return *m_pauseStart;
+  return movingSeconds + paused;
+}
+
+int64_t WorkoutSession::EstimateWallMs(double seconds) const
+{
+  return m_wallMs + std::llround((seconds - m_wallSeconds) * 1000);
+}
+
+void WorkoutSession::Input(uint32_t timeMs, Record::Data const & data)
+{
+  Record record{timeMs, data};
+  record = m_writer ? m_writer->Append(record) : Quantize(record);
+  Apply(record);
+  if (!m_writer || !m_writer->IsFlushDue(record))
+    return;
+  // A periodic flush carries the wall time with it, for Health and for the gap of a relaunch.
+  if (!std::holds_alternative<UserAction>(record.m_data) && !std::holds_alternative<Anchor>(record.m_data))
+    Apply(m_writer->Append({timeMs, Anchor{EstimateWallMs(timeMs / 1000.0), false}}));
+  m_writer->Flush();
+}
+
+void WorkoutSession::OnFix(double mono, Fix const & fix)
+{
+  if (m_state != State::Ended)
+    Input(ToTimeMs(mono), fix);
+}
+
+void WorkoutSession::OnHeartRate(double mono, double bpm)
+{
+  if (m_state != State::Ended && bpm > 0)
+    Input(ToTimeMs(mono), HeartRate{bpm});
+}
+
+void WorkoutSession::OnPressure(double mono, double pascals)
+{
+  if (m_state != State::Ended && pascals > 0)
+    Input(ToTimeMs(mono), Pressure{pascals});
+}
+
+void WorkoutSession::OnPowerPlan(double mono, PowerPlan const & plan)
+{
+  // As the file keeps it: the same plan again is not written. Only a rest asks for coarse positions.
+  Plan const asked{plan.m_distanceFilterMeters, plan.m_location == LocationAccuracy::Coarse};
+  auto const quantized = std::get<Plan>(Quantize({0, asked}).m_data);
+  if (m_state != State::Ended &&
+      (quantized.m_distanceFilterMeters != m_distanceFilterMeters || quantized.m_isResting != m_isGpsResting))
+    Input(ToTimeMs(mono), quantized);
+}
+
+void WorkoutSession::OnMotion(double mono, std::optional<bool> isStill)
+{
+  if (m_state != State::Ended && m_isStill != isStill)
+    Input(ToTimeMs(mono), Motion{isStill});
+}
+
+void WorkoutSession::OnProgress(double mono, double passedMeters)
+{
+  if (m_state == State::Ended)
+    return;
+  // Not each wobble of the meters left while standing (review 2 R3-14); a new line's 0 always.
+  if (m_passedMeters && std::abs(passedMeters - *m_passedMeters) < kProgressStepMeters &&
+      (passedMeters != 0 || *m_passedMeters == 0))
+    return;
+  Input(ToTimeMs(mono), Progress{passedMeters});
+}
+
+void WorkoutSession::SetPaused(double mono, bool paused)
+{
+  if (paused && (m_state == State::Running || m_state == State::AutoPaused))
+    Input(ToTimeMs(mono), UserAction::ManualPause);
+  else if (!paused && m_state == State::ManuallyPaused)
+    Input(ToTimeMs(mono), UserAction::ManualResume);
+}
+
+workout_events::Lap WorkoutSession::MarkLap(double mono)
+{
+  if (m_state == State::Ended)
+    return {};
+  Input(ToTimeMs(mono), UserAction::Lap);
+  return m_handLaps.back();
+}
+
+void WorkoutSession::End(double mono, int64_t wallNowMs)
+{
+  if (m_state == State::Ended)
+    return;
+  uint32_t const timeMs = ToTimeMs(mono);
+  m_wallSeconds = timeMs / 1000.0;
+  m_wallMs = wallNowMs;
+  Input(timeMs, Anchor{wallNowMs, false});
+  Input(timeMs, UserAction::End);
+  // The summary is saved from it next: on the disk before.
+  if (m_writer)
+    m_writer->Flush(true /* waits */);
+}
+
+void WorkoutSession::Tick(double monoNow, int64_t wallNowMs)
+{
+  if (m_state == State::Ended)
+    return;
+  uint32_t const timeMs = ToTimeMs(monoNow);
+  m_wallSeconds = timeMs / 1000.0;
+  m_wallMs = wallNowMs;
+  // Told now, not journaled: no later record may be dated before it, or a replay would not see the stop, also of
+  // the quality's own stop without auto-pause (moving and lost, review 2 R3-7).
+  if (CheckSilence(timeMs / 1000.0))
+    m_floorMs = std::max(m_floorMs, timeMs);
+  // Standing with the GPS silent nothing else writes: the buffered records go to the disk with an anchor.
+  if (m_writer && m_writer->IsIntervalDue(timeMs))
+    Input(timeMs, Anchor{wallNowMs, false});
+}
+
+void WorkoutSession::Apply(Record const & record)
+{
+  double const seconds = record.m_timeMs / 1000.0;
+  if (m_state != State::Ended)
+    CheckSilence(seconds);
+  uint32_t const previousMs = m_lastTimeMs;
+  m_lastTimeMs = std::max(m_lastTimeMs, record.m_timeMs);
+  std::visit([&](auto const & data)
+  {
+    using T = std::decay_t<decltype(data)>;
+    if constexpr (std::is_same_v<T, Fix>)
+    {
+      ApplyFix(seconds, data);
+    }
+    else if constexpr (std::is_same_v<T, HeartRate>)
+    {
+      if (m_state == State::Ended)
+        return;
+      m_heartRate = data.m_bpm;
+      m_maxHeartRate = std::max(m_maxHeartRate.value_or(0), data.m_bpm);
+      if (m_state == State::Running)
+      {
+        m_heartRateSum += data.m_bpm;
+        ++m_heartRateCount;
+      }
+    }
+    else if constexpr (std::is_same_v<T, Pressure>)
+    {
+      m_pressure = data.m_pascals;
+    }
+    else if constexpr (std::is_same_v<T, UserAction>)
+    {
+      ApplyUser(seconds, data);
+    }
+    else if constexpr (std::is_same_v<T, Plan>)
+    {
+      m_distanceFilterMeters = data.m_distanceFilterMeters;
+      m_isGpsResting = data.m_isResting;
+      m_quality.SetPlan(m_distanceFilterMeters, m_isGpsResting, seconds);
+    }
+    else if constexpr (std::is_same_v<T, Motion>)
+    {
+      m_isStill = data.m_isStill;
+      m_quality.SetMotion(data.m_isStill);
+      m_route.SetMotion(data.m_isStill);
+    }
+    else if constexpr (std::is_same_v<T, Progress>)
+    {
+      m_passedMeters = data.m_passedMeters;
+    }
+    else
+    {
+      m_anchors.emplace_back(record.m_timeMs, data.m_wallMs);
+      if (!data.m_isRelaunch)
+        return;
+      m_floorMs = std::max(m_floorMs, record.m_timeMs);
+      if (!kRelaunchGapIsPause || m_state == State::Ended || m_state == State::ManuallyPaused)
+        return;
+      // From the last record before the kill: the user decides whether to go on.
+      if (m_state == State::Running)
+        BeginPause(previousMs / 1000.0);
+      m_state = State::ManuallyPaused;
+    }
+  }, record.m_data);
+}
+
+void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
+{
+  if (m_state == State::Ended)
+    return;
+  // A repeated or late position.
+  if (m_lastFixSeconds && seconds < *m_lastFixSeconds)
+    return;
+  auto const point = mercator::FromLatLon(fix.m_lat, fix.m_lon);
+  location::GpsInfo info;
+  info.m_latitude = fix.m_lat;
+  info.m_longitude = fix.m_lon;
+  info.m_timestamp = seconds;
+  info.m_horizontalAccuracy = fix.m_horizontalAccuracy.value_or(-1);
+
+  // The way first: a stop is told by the speed along it, which the GPS's jitter standing does not make.
+  bool kept = m_route.Add(info, m_state != State::Running,
+                          PositionQuality::GetTrustedSpeed(fix.m_speed, fix.m_speedAccuracy).value_or(-1));
+  // The stop is told whether the workout pauses by it or not: it also tells whether the user moves.
+  auto const result = m_quality.OnFix(point, seconds, info.m_horizontalAccuracy, fix.m_speed, fix.m_speedAccuracy,
+                                      m_route.GetDistanceMeters());
+  if (m_header.m_autoPause)
+  {
+    if (result.m_event == workout_events::AutoPause::Event::Paused && m_state == State::Running)
+    {
+      BeginPause(result.m_time);
+      m_state = State::AutoPaused;
+      m_events.push_back({Event::Type::Paused, *m_pauseStart, false, {}});
+    }
+    else if (result.m_event == workout_events::AutoPause::Event::Resumed && m_state == State::AutoPaused)
+    {
+      EndPause(result.m_time);
+      m_state = State::Running;
+      kept = m_route.Resume(info, result.m_awayMeters);
+      m_events.push_back({Event::Type::Resumed, m_pauses.back().second, false, {}});
+    }
+  }
+  m_lastFixSeconds = seconds;
+  m_altitude = GetAltitude(fix);
+  if (kept)
+  {
+    m_track.push_back({fix.m_lat, fix.m_lon, m_altitude, seconds});
+    if (m_header.m_isFree && !m_backAtStart)
+      m_backAtStart.emplace(point);
+  }
+
+  if (m_state != State::Running)
+    return;
+  double const meters = m_route.GetDistanceMeters();
+  double const moving = GetMovingSeconds(seconds);
+  if (m_header.m_lapUnitMeters > 0)
+    while (auto const lap = m_laps.Update(meters, moving))
+      m_events.push_back({Event::Type::Lap, seconds, false, *lap});
+  if (m_backAtStart && m_backAtStart->Update(point, moving))
+    m_events.push_back({Event::Type::BackAtStart, seconds, false, {}});
+  Sample(seconds, false /* force */);
+}
+
+void WorkoutSession::ApplyUser(double seconds, UserAction action)
+{
+  if (m_state == State::Ended)
+    return;
+  switch (action)
+  {
+  case UserAction::ManualPause:
+    if (m_state == State::ManuallyPaused)
+      return;
+    if (m_state == State::Running)
+      BeginPause(seconds);
+    m_state = State::ManuallyPaused;
+    m_events.push_back({Event::Type::Paused, seconds, true, {}});
+    return;
+  case UserAction::ManualResume:
+    if (m_state != State::ManuallyPaused)
+      return;
+    EndPause(seconds);
+    m_state = State::Running;
+    // As from a new start: the stop told again, the way going on from the next position, a new speed.
+    m_route.Restart();
+    m_quality.Restart(seconds);
+    m_events.push_back({Event::Type::Resumed, seconds, true, {}});
+    return;
+  case UserAction::Lap:
+  {
+    auto const lap = m_laps.Mark(m_route.GetDistanceMeters(), GetMovingSeconds(seconds));
+    m_handLaps.push_back(lap);
+    m_events.push_back({Event::Type::Lap, seconds, true, lap});
+    return;
+  }
+  case UserAction::End:
+    m_endSeconds = std::max(seconds, m_lastTimeMs / 1000.0);
+    EndPause(*m_endSeconds);
+    Sample(*m_endSeconds, true /* force */);
+    m_state = State::Ended;
+    return;
+  }
+}
+
+std::optional<double> WorkoutSession::GetSilentDeadlineSeconds() const
+{
+  if (m_state != State::Running || !m_header.m_autoPause)
+    return {};
+  return m_quality.GetSilentDeadline();
+}
+
+bool WorkoutSession::CheckSilence(double seconds)
+{
+  auto const result = m_quality.Tick(seconds);
+  if (result.m_event != workout_events::AutoPause::Event::Paused)
+    return false;
+  if (!m_header.m_autoPause || m_state != State::Running)
+    return true;
+  BeginPause(result.m_time);
+  m_state = State::AutoPaused;
+  m_events.push_back({Event::Type::Paused, *m_pauseStart, false, {}});
+  return true;
+}
+
+void WorkoutSession::BeginPause(double seconds)
+{
+  ASSERT(!m_pauseStart, ());
+  // Not before the last pause ended: dated back, two pauses would overlap.
+  m_pauseStart = m_pauses.empty() ? seconds : std::max(seconds, m_pauses.back().second);
+}
+
+void WorkoutSession::EndPause(double seconds)
+{
+  if (!m_pauseStart)
+    return;
+  double const end = std::max(seconds, *m_pauseStart);
+  m_pauses.emplace_back(*m_pauseStart, end);
+  m_pausedSeconds += end - *m_pauseStart;
+  m_pauseStart.reset();
+}
+
+double WorkoutSession::GetMovingSeconds(double seconds) const
+{
+  double paused = m_pausedSeconds;
+  if (m_pauseStart)
+    paused += std::max(seconds - *m_pauseStart, 0.0);
+  return std::max(seconds - paused, 0.0);
+}
+
+void WorkoutSession::Sample(double seconds, bool force)
+{
+  WorkoutPoint const point{GetMovingSeconds(seconds), m_route.GetDistanceMeters(), m_altitude, m_heartRate};
+  if (!m_samples.empty())
+  {
+    auto const & last = m_samples.back();
+    bool const due =
+        point.m_time - last.m_time >= kSampleSeconds || point.m_distance - last.m_distance >= kSampleMeters;
+    bool const changed = point.m_time != last.m_time || point.m_distance != last.m_distance;
+    if (!(force ? changed : due))
+      return;
+  }
+  m_samples.push_back(point);
+  if (point.m_altitude)
+    m_climbs.Add(*point.m_altitude);
+  if (m_samples.size() <= kMaxSamples)
+    return;
+  std::vector<WorkoutPoint> thinned;
+  thinned.reserve(m_samples.size() / 2 + 1);
+  for (size_t i = 0; i < m_samples.size(); ++i)
+    if (i % 2 == 0 || i + 1 == m_samples.size())
+      thinned.push_back(m_samples[i]);
+  m_samples = std::move(thinned);
+}
+
+WorkoutSession::Snapshot WorkoutSession::GetSnapshot(double monoNow) const
+{
+  double seconds = std::max(ToSessionSeconds(monoNow), m_lastTimeMs / 1000.0);
+  if (m_endSeconds)
+    seconds = *m_endSeconds;
+  Snapshot snapshot;
+  snapshot.m_state = m_state;
+  snapshot.m_totalSeconds = seconds;
+  snapshot.m_movingSeconds = GetMovingSeconds(seconds);
+  // A stop due but not told yet, as Tick or the next record will tell it.
+  if (auto const deadline = GetSilentDeadlineSeconds(); deadline && seconds >= *deadline)
+  {
+    snapshot.m_state = State::AutoPaused;
+    double const pausedAt = m_pauses.empty() ? *m_lastFixSeconds : std::max(*m_lastFixSeconds, m_pauses.back().second);
+    snapshot.m_movingSeconds = GetMovingSeconds(pausedAt);
+  }
+  snapshot.m_meters = m_route.GetDistanceMeters();
+  if (snapshot.m_state == State::Running || snapshot.m_state == State::AutoPaused)
+  {
+    snapshot.m_currentSpeed = m_quality.GetCurrentSpeed(seconds, snapshot.m_meters);
+    snapshot.m_positionLost = m_quality.IsLost(seconds);
+    snapshot.m_isMoving = m_quality.IsMoving(seconds);
+  }
+  if (snapshot.m_movingSeconds >= kMinAverageSeconds)
+    snapshot.m_averageSpeed = snapshot.m_meters / snapshot.m_movingSeconds;
+  snapshot.m_altitude = m_altitude;
+  if (auto const climbs = m_climbs.Get())
+  {
+    snapshot.m_ascent = climbs->m_ascent;
+    snapshot.m_descent = climbs->m_descent;
+  }
+  snapshot.m_heartRate = m_heartRate;
+  snapshot.m_lapCount = m_laps.GetCount();
+  return snapshot;
+}
+
+std::vector<WorkoutSession::Event> WorkoutSession::TakeEvents()
+{
+  return std::move(m_events);
+}
+
+std::optional<double> WorkoutSession::GetNextDeadline(double monoNow) const
+{
+  auto deadline = GetSilentDeadlineSeconds();
+  if (m_state == State::Running || m_state == State::AutoPaused)
+  {
+    double const seconds = std::max(ToSessionSeconds(monoNow), m_lastTimeMs / 1000.0);
+    if (auto const change = m_quality.GetNextChange(seconds))
+      deadline = std::min(deadline.value_or(*change), *change);
+  }
+  if (!deadline)
+    return {};
+  return *deadline + m_monoOffset;
+}
+
+WorkoutSession::Summary WorkoutSession::GetSummary() const
+{
+  double const end = m_endSeconds.value_or(m_lastTimeMs / 1000.0);
+  Summary summary;
+  summary.m_wallStartMs = m_header.m_wallStartMs;
+  summary.m_wallEndMs = ToWallMs(end);
+  summary.m_movingSeconds = GetMovingSeconds(end);
+  summary.m_totalSeconds = end;
+  summary.m_meters = m_route.GetDistanceMeters();
+  if (auto const climbs = m_climbs.Get())
+  {
+    summary.m_ascent = climbs->m_ascent;
+    summary.m_descent = climbs->m_descent;
+  }
+  if (m_heartRateCount > 0)
+    summary.m_averageHeartRate = m_heartRateSum / m_heartRateCount;
+  summary.m_maxHeartRate = m_maxHeartRate;
+  summary.m_samples = m_samples;
+  summary.m_track = m_track;
+  summary.m_handLaps = m_handLaps;
+  summary.m_pauses = m_pauses;
+  if (m_pauseStart)
+    summary.m_pauses.emplace_back(*m_pauseStart, std::max(end, *m_pauseStart));
+  return summary;
+}
+
+int64_t WorkoutSession::ToWallMs(double sessionSeconds) const
+{
+  double const ms = sessionSeconds * 1000;
+  auto it = std::find_if(m_anchors.rbegin(), m_anchors.rend(), [&](auto const & a) { return a.first <= ms; });
+  auto const & anchor = it == m_anchors.rend() ? m_anchors.front() : *it;
+  return anchor.second + std::llround(ms - anchor.first);
+}
+
+std::string DebugPrint(WorkoutSession::State state)
+{
+  switch (state)
+  {
+  case WorkoutSession::State::Running: return "Running";
+  case WorkoutSession::State::AutoPaused: return "AutoPaused";
+  case WorkoutSession::State::ManuallyPaused: return "ManuallyPaused";
+  case WorkoutSession::State::Ended: return "Ended";
+  }
+  UNREACHABLE();
+}
+
+std::string DebugPrint(WorkoutSession::Event::Type type)
+{
+  switch (type)
+  {
+  case WorkoutSession::Event::Type::Paused: return "Paused";
+  case WorkoutSession::Event::Type::Resumed: return "Resumed";
+  case WorkoutSession::Event::Type::Lap: return "Lap";
+  case WorkoutSession::Event::Type::BackAtStart: return "BackAtStart";
+  }
+  UNREACHABLE();
+}
+
+std::string DebugPrint(WorkoutSession::Event const & event)
+{
+  std::ostringstream out;
+  out << "Event(";
+  switch (event.m_type)
+  {
+  case WorkoutSession::Event::Type::Paused: out << "Paused"; break;
+  case WorkoutSession::Event::Type::Resumed: out << "Resumed"; break;
+  case WorkoutSession::Event::Type::Lap: out << "Lap " << event.m_lap.m_number; break;
+  case WorkoutSession::Event::Type::BackAtStart: out << "BackAtStart"; break;
+  }
+  out << " at " << event.m_seconds << (event.m_byUser ? " by user" : "") << ")";
+  return out.str();
+}
+
+std::string DebugPrint(WorkoutSession::Snapshot const & snapshot)
+{
+  std::ostringstream out;
+  out << "Snapshot(" << DebugPrint(snapshot.m_state) << ", moving " << snapshot.m_movingSeconds << " s of "
+      << snapshot.m_totalSeconds << " s, " << snapshot.m_meters << " m, laps " << snapshot.m_lapCount << ")";
+  return out.str();
+}
+
+std::string DebugPrint(WorkoutSession::Summary const & summary)
+{
+  std::ostringstream out;
+  out << "Summary(moving " << summary.m_movingSeconds << " s of " << summary.m_totalSeconds << " s, "
+      << summary.m_meters << " m, " << summary.m_samples.size() << " samples, " << summary.m_track.size()
+      << " positions, " << summary.m_pauses.size() << " pauses, " << summary.m_handLaps.size() << " hand laps)";
+  return out.str();
+}
+}  // namespace wearable
