@@ -438,8 +438,10 @@ went (B6):
 
 - The transit route type ("tram") and any other type left in the pickers of both apps; their icons, presets,
   options, strings (through the strings workflow) and tests; the core's watch paths that exist only for them.
-- A route of a removed kind sent from the phone: treat as the phone's car route today — shown with the phone's
-  guidance, no Start, no workout.
+- A route of a removed kind is not sent from the phone at all (the owner, 2026-12-20): the phones' "Send to watch"
+  is offered only for routes on foot and by bicycle, and the watches ignore any other kind an older phone app
+  still sends. This also takes back today's handling of the phone's car route (shown without Start): the car route
+  no longer reaches the watch; remove that path and its tests on both watches.
 - Stored values (route type codes across JNI, ObjC and saved files, old history entries) must not shift: check as
   review 3 did for the car.
 - To settle before the work: whether the ruler (a measuring tool, not a route) stays — kept unless the owner says
