@@ -321,6 +321,8 @@ final class AppModel: ObservableObject {
       map.installMap(from: url, id: id) { [weak self] in
         self?.pendingMaps.remove(id)
         self?.library.reloadMaps()
+        // A transfer that woke the app in the background is done once the map is in place.
+        self?.phone.completeConnectivityTasks()
       }
       // The phone sends the map; its terrain and the world maps come from the servers, as with a map
       // downloaded here.
@@ -642,9 +644,9 @@ final class AppModel: ObservableObject {
     brokenMaps.contains(id)
   }
 
-  /// A damaged map's file goes, and the map is downloaded afresh, with the world maps it lacks.
+  /// A damaged map downloaded afresh, with the world maps it lacks: the new file replaces it once whole
+  /// (installMap), so a failed download leaves it listed as damaged.
   func downloadAgain(_ map: WatchLibrary.LocalMap) {
-    self.map.deleteMap(map.url) { [weak self] in self?.library.reloadMaps() }
     update(map: map.id)
   }
 

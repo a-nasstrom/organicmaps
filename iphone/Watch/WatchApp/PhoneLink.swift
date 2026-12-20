@@ -48,7 +48,7 @@ final class PhoneLink: NSObject, ObservableObject {
   }
 
   /// A moment after a delivery, so that what it started (a notification) is handed to the system first.
-  private func completeConnectivityTasks() {
+  func completeConnectivityTasks() {
     guard !connectivityTasks.isEmpty else { return }
     Task { @MainActor in
       try? await Task.sleep(for: .seconds(1))

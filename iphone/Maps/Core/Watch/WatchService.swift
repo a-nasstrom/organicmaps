@@ -174,7 +174,7 @@ final class WatchService: NSObject {
       // "Stop on iPhone" on the watch, for the navigation it names; planning is not the watch's to end.
       let id = WatchProtocol.payload([Int64].self, of: message)?.first
       if let id, id == routeState.navigationId, RoutingManager.routingManager.isOnRoute {
-        MWMRouter.stopRouting()
+        MWMNavigationDashboardManager.shared().stopRoutingButtonDidTap()
       }
       return [:]
     case .routeState, .navigationDetails, .pushBookmarks:
