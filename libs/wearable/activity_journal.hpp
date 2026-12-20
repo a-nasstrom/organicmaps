@@ -176,6 +176,8 @@ private:
   uint64_t m_size;
   bool m_hasFailed = false;
   bool m_isSynced = true;
+  // Synced on this thread since the last record: on the disk, no wait needed (the header's sync counts).
+  bool m_isDurable = true;
   uint32_t m_lastAppendMs = 0;
   uint32_t m_lastFlushMs = 0;
 };

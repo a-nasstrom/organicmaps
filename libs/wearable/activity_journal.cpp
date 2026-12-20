@@ -509,6 +509,7 @@ Record Writer::Append(Record const & record)
   }
   m_size += bytes.size();
   m_isSynced = false;
+  m_isDurable = false;
   return *decoded;
 }
 
@@ -527,12 +528,13 @@ bool Writer::IsIntervalDue(uint32_t timeMs) const
 void Writer::Flush(bool waits)
 {
   m_lastFlushMs = m_lastAppendMs;
-  // Waiting, also for a sync on its thread still under way.
-  if (m_hasFailed || (m_isSynced && !waits))
+  // Waiting, also for a sync on its thread still under way; not twice (End, then the destructor: review 2 R3-14).
+  if (m_hasFailed || (m_isSynced && !waits) || (waits && m_isDurable))
     return;
   m_isSynced = true;
   if (waits)
   {
+    m_isDurable = true;
     if (!Sync(m_fd))
       LOG(LWARNING, ("Cannot sync the journal", errno));
     return;

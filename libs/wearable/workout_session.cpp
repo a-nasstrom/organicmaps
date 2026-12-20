@@ -196,7 +196,9 @@ void WorkoutSession::OnProgress(double mono, double passedMeters)
 {
   if (m_state == State::Ended)
     return;
-  if (m_passedMeters && passedMeters >= *m_passedMeters && passedMeters < *m_passedMeters + kProgressStepMeters)
+  // Not each wobble of the meters left while standing (review 2 R3-14); a new line's 0 always.
+  if (m_passedMeters && std::abs(passedMeters - *m_passedMeters) < kProgressStepMeters &&
+      (passedMeters != 0 || *m_passedMeters == 0))
     return;
   Input(ToTimeMs(mono), Progress{passedMeters});
 }
@@ -238,10 +240,9 @@ void WorkoutSession::Tick(double monoNow, int64_t wallNowMs)
   uint32_t const timeMs = ToTimeMs(monoNow);
   m_wallSeconds = timeMs / 1000.0;
   m_wallMs = wallNowMs;
-  auto const state = m_state;
-  CheckSilence(timeMs / 1000.0);
-  // Told now, not journaled: no later record may be dated before it, or a replay would not see the stop.
-  if (m_state != state)
+  // Told now, not journaled: no later record may be dated before it, or a replay would not see the stop, also of
+  // the quality's own stop without auto-pause (moving and lost, review 2 R3-7).
+  if (CheckSilence(timeMs / 1000.0))
     m_floorMs = std::max(m_floorMs, timeMs);
   // Standing with the GPS silent nothing else writes: the buffered records go to the disk with an anchor.
   if (m_writer && m_writer->IsIntervalDue(timeMs))
@@ -418,14 +419,17 @@ std::optional<double> WorkoutSession::GetSilentDeadlineSeconds() const
   return m_quality.GetSilentDeadline();
 }
 
-void WorkoutSession::CheckSilence(double seconds)
+bool WorkoutSession::CheckSilence(double seconds)
 {
   auto const result = m_quality.Tick(seconds);
-  if (result.m_event != workout_events::AutoPause::Event::Paused || !m_header.m_autoPause || m_state != State::Running)
-    return;
+  if (result.m_event != workout_events::AutoPause::Event::Paused)
+    return false;
+  if (!m_header.m_autoPause || m_state != State::Running)
+    return true;
   BeginPause(result.m_time);
   m_state = State::AutoPaused;
   m_events.push_back({Event::Type::Paused, *m_pauseStart, false, {}});
+  return true;
 }
 
 void WorkoutSession::BeginPause(double seconds)

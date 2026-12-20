@@ -1248,6 +1248,67 @@ UNIT_TEST(WorkoutSession_GoldenGpsLost)
   UNUSED_VALUE(golden2);
 }
 
+// Review 2 R3-14: the progress along a followed line is journaled when it comes on or goes back by 25 m, a new line's
+// 0 always, not each wobble of the meters left while standing; a replay goes on from the same.
+UNIT_TEST(WorkoutSession_Progress)
+{
+  auto const path = TempPath("progress");
+  auto config = WalkConfig();
+  config.m_isFree = false;
+  WorkoutSession live(config, path, kMonoStart, kWallStart);
+  auto const passedAfter = [&](double seconds, double meters)
+  {
+    live.OnProgress(kMonoStart + seconds, meters);
+    return live.GetPassedMeters();
+  };
+  TEST(!live.GetPassedMeters(), ());
+  TEST_EQUAL(passedAfter(1, 0), std::optional<double>(0), ());
+  TEST_EQUAL(passedAfter(2, 10), std::optional<double>(0), ());
+  TEST_EQUAL(passedAfter(3, 30), std::optional<double>(30), ());
+  // Back 10 m: the meters left wobbling.
+  TEST_EQUAL(passedAfter(4, 20), std::optional<double>(30), ());
+  TEST_EQUAL(passedAfter(5, 4), std::optional<double>(4), ());
+  TEST_EQUAL(passedAfter(6, 60), std::optional<double>(60), ());
+  // A new line, however close.
+  TEST_EQUAL(passedAfter(7, 0), std::optional<double>(0), ());
+  TEST_EQUAL(passedAfter(8, 0), std::optional<double>(0), ());
+  live.Tick(kMonoStart + 40, kWallStart + 40'000);
+  auto const contents = Read(path);
+  TEST(contents, ());
+  size_t progress = 0;
+  for (auto const & record : contents->m_records)
+    progress += std::holds_alternative<Progress>(record.m_data) ? 1 : 0;
+  TEST_EQUAL(progress, 5, (contents->m_records));
+  TEST_EQUAL(WorkoutSession::Replay(*contents)->GetPassedMeters(), std::optional<double>(0), ());
+  std::filesystem::remove(path);
+}
+
+// Review 2 R3-7: without auto-pause the silence still stops the quality's own detector (moving, lost). A position
+// that comes after that tick, measured before it, is journaled at the tick: the replay sees the stop first as well.
+UNIT_TEST(WorkoutSession_FloorAfterSilentStop)
+{
+  auto const path = TempPath("floor");
+  auto config = WalkConfig();
+  config.m_autoPause = false;
+  config.m_lapUnitMeters = 0;
+  WorkoutSession live(config, path, kMonoStart, kWallStart);
+  for (int t = 0; t <= 60; ++t)
+    live.OnFix(kMonoStart + t, At(1.4 * t, 0, 1.4));
+  // The stop by the silence is due at 75 s (15 s with the filter of 5 m).
+  live.Tick(kMonoStart + 80, kWallStart + 80'000);
+  TEST(!live.GetSnapshot(kMonoStart + 80).m_isMoving, ());
+  // Late: measured at 70 s.
+  live.OnFix(kMonoStart + 70, At(1.4 * 61, 0, 1.4));
+  auto const snapshot = live.GetSnapshot(kMonoStart + 81);
+  live.Tick(kMonoStart + 81, kWallStart + 81'000);
+  auto const contents = Read(path);
+  TEST(contents, ());
+  TEST_EQUAL(std::get<Fix>(contents->m_records.back().m_data).m_speed, std::optional<double>(1.4), ());
+  TEST_GREATER_OR_EQUAL(contents->m_records.back().m_timeMs, 80'000, ());
+  TEST_EQUAL(WorkoutSession::Replay(*contents)->GetSnapshot(81), snapshot, ());
+  std::filesystem::remove(path);
+}
+
 // The committed journal of the walk: the format stays readable and replays to the same summary on every platform.
 UNIT_TEST(WorkoutSession_Fixture)
 {
