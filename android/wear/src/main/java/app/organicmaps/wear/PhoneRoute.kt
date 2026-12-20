@@ -170,12 +170,20 @@ internal class PhoneRoute(context: Context) :
         ui.setMode(mode)
         if (mode == WearNavigationMode.NORMAL) details = null
         val navigating = mode == WearNavigationMode.NAVIGATION && newRoute != null
-        if (newRoute == route && navigating == isNavigating && newId == navigationId) return
-        route = newRoute
-        isNavigating = navigating
-        navigationId = newId
-        onChanged?.invoke()
+        if (newRoute != route || navigating != isNavigating || newId != navigationId) {
+            route = newRoute
+            isNavigating = navigating
+            navigationId = newId
+            onChanged?.invoke()
+        }
+        // As the listener does with the app closed: a start is told once, by whichever sees it first.
+        PhoneNavigationNotice.update(app, navigationKey)
     }
+
+    /** The user hid this navigation's route on the watch, see PhoneNavigationNotice.hide. */
+    fun hide() = PhoneNavigationNotice.hide(app, navigationKey)
+
+    val isHidden: Boolean get() = PhoneNavigationNotice.isHidden(app, navigationKey)
 
     companion object {
         /**

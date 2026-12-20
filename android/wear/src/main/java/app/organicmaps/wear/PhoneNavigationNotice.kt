@@ -5,6 +5,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.edit
@@ -48,8 +50,8 @@ internal class PhoneNavigationStart(told: Long = 0L) {
 
 /**
  * The phone's state item, also with the app closed: Play services start this service for each change. When the phone
- * begins to navigate and the app is not in front, a notification offers its route; the app does not come up by
- * itself. In front, the app shows the route at once (AppState.phoneRouteChanged).
+ * begins to navigate, a notification offers its route; the app does not come up by itself. In front, the app shows
+ * the route at once instead, unless that takes the user from what they do (AppState.phoneNavigationStarted).
  */
 class PhoneNavigationListener : WearableListenerService() {
     override fun onDataChanged(events: DataEventBuffer) {
@@ -69,7 +71,9 @@ class PhoneNavigationListener : WearableListenerService() {
                     null
                 }
             }
-        PhoneNavigationNotice.update(this, key)
+        // On a binder thread: the app's state is the main thread's.
+        val app = applicationContext
+        Handler(Looper.getMainLooper()).post { PhoneNavigationNotice.update(app, key) }
     }
 
     private companion object {
@@ -77,24 +81,40 @@ class PhoneNavigationListener : WearableListenerService() {
     }
 }
 
-/** The notification of the phone's navigation. Main thread. */
+/**
+ * The phone's navigation told on the watch, from the listener and from the app in front alike, and the user's hide of
+ * its route. Main thread.
+ */
 internal object PhoneNavigationNotice {
-    /** The app is in front: it shows the phone's route itself. */
-    @Volatile
-    var isAppInFront = false
+    /** The app in front, told that a navigation began: true when it shows the phone's route itself. */
+    var inFront: (() -> Boolean)? = null
 
     /** The phone's navigation by its key (phoneNavigationKey). */
     fun update(context: Context, key: Long?) {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefs = prefs(context)
         // Kept across the service's processes: a navigation is told once, not at every change of its route.
         val start = PhoneNavigationStart(prefs.getLong(KEY_TOLD, 0L))
         val started = start.update(key)
-        prefs.edit { putLong(KEY_TOLD, start.told) }
+        prefs.edit {
+            putLong(KEY_TOLD, start.told)
+            // A hide holds until that navigation ends.
+            if (key == 0L) remove(KEY_HIDDEN)
+        }
         when {
             key == 0L -> cancel(context)
-            started && !isAppInFront -> show(context)
+            started && inFront?.invoke() != true -> show(context)
         }
     }
+
+    /** The user hid this navigation's route on the watch: not shown again by itself, also after a relaunch. */
+    fun hide(context: Context, key: Long?) {
+        if (key != null && key != 0L) prefs(context).edit { putLong(KEY_HIDDEN, key) }
+    }
+
+    fun isHidden(context: Context, key: Long?): Boolean =
+        key != null && key != 0L && prefs(context).getLong(KEY_HIDDEN, 0L) == key
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun cancel(context: Context) {
         context.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
@@ -135,6 +155,7 @@ internal object PhoneNavigationNotice {
 
     private const val PREFS = "phone_navigation"
     private const val KEY_TOLD = "told"
+    private const val KEY_HIDDEN = "hidden"
     private const val CHANNEL = "phone_navigation"
     private const val IMPORTANCE = NotificationManager.IMPORTANCE_HIGH
 

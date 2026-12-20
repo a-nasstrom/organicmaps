@@ -89,7 +89,11 @@ class MapActivity : ComponentActivity() {
         }
         setContent { WearApp(session.state) }
         // Opened while the phone navigates, the app shows its route, as the phone's navigation screen came first.
-        if (savedInstanceState == null) session.state.showPhoneRouteWhenNavigating()
+        if (savedInstanceState == null) {
+            session.state.showPhoneRouteWhenNavigating(
+                isAsked = intent.getBooleanExtra(PhoneNavigationNotice.EXTRA_PHONE_ROUTE, false),
+            )
+        }
     }
 
     // The notification of the phone's navigation, with the app behind the watch face.
@@ -97,7 +101,7 @@ class MapActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent.getBooleanExtra(PhoneNavigationNotice.EXTRA_PHONE_ROUTE, false)) {
-            session.state.showPhoneRouteWhenNavigating()
+            session.state.showPhoneRouteWhenNavigating(isAsked = true)
         }
     }
 
@@ -144,14 +148,14 @@ class MapActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        PhoneNavigationNotice.isAppInFront = true
+        PhoneNavigationNotice.inFront = session.state::phoneNavigationStarted
         // Seen here: the phone's route is shown in the app.
         PhoneNavigationNotice.cancel(this)
         session.phoneRoute.resume()
     }
 
     override fun onStop() {
-        PhoneNavigationNotice.isAppInFront = false
+        PhoneNavigationNotice.inFront = null
         session.phoneRoute.pause()
         session.model.setScreen(visible = false, alwaysOn = false)
         super.onStop()

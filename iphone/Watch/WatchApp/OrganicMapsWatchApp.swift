@@ -36,6 +36,13 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate, UNUserNotificatio
     PhoneNavigationNotice.registerCategory()
   }
 
+  /// In front, the notice comes when showing the route would take the user from what they do.
+  func userNotificationCenter(_: UNUserNotificationCenter, willPresent _: UNNotification,
+                              withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions)
+                                -> Void) {
+    completionHandler([.banner, .sound])
+  }
+
   func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                               withCompletionHandler completionHandler: @escaping () -> Void) {
     if response.notification.request.identifier == PhoneNavigationNotice.identifier {
@@ -486,26 +493,43 @@ final class AppModel: ObservableObject {
   /// The phone's navigation last told, by its key (WatchRouteState.navigationKey), kept across launches: a
   /// navigation is told once, not at every launch in the background while it goes on, and the next one is told.
   private static let toldNavigationKey = "WatchPhoneNavigationTold"
+  /// The navigation whose route the user hid on the watch, by its key: not shown again by itself while it lasts,
+  /// also after a relaunch.
+  private static let hiddenNavigationKey = "WatchPhoneNavigationHidden"
 
+  /// The phone's navigation came, went or changed (by its key). In front, its route is shown at once unless the user
+  /// hid it or that takes them from what they do; a new navigation is otherwise told by the notification.
   private func phoneNavigationChanged(_ key: Int64) {
-    let told = UserDefaults.standard.object(forKey: Self.toldNavigationKey) as? Int64 ?? 0
-    UserDefaults.standard.set(key, forKey: Self.toldNavigationKey)
+    let defaults = UserDefaults.standard
+    let told = defaults.object(forKey: Self.toldNavigationKey) as? Int64 ?? 0
+    defaults.set(key, forKey: Self.toldNavigationKey)
     guard key != 0 else {
+      defaults.removeObject(forKey: Self.hiddenNavigationKey)
       PhoneNavigationNotice.remove()
       return
     }
-    if WKApplication.shared().applicationState == .background {
-      if key != told {
-        PhoneNavigationNotice.post()
-      }
-    } else if navigator.phase == .idle {
+    let isHidden = defaults.object(forKey: Self.hiddenNavigationKey) as? Int64 == key
+    if WKApplication.shared().applicationState != .background, !isHidden, isFreeForPhoneRoute {
       showPhoneRoute()
+    } else if key != told {
+      PhoneNavigationNotice.post()
     }
   }
 
-  /// Hidden on the watch only: the phone keeps it.
+  /// Nothing the user does is dropped for the phone's route: no workout (a free recording keeps the phase idle), no
+  /// route of the watch, no screen or sheet over the map.
+  private var isFreeForPhoneRoute: Bool {
+    navigator.phase == .idle && navigator.activity == nil && navigator.arrival == nil && path.isEmpty &&
+      placeDetails == nil
+  }
+
+  /// Hidden on the watch only: the phone keeps it, and it is not shown again by itself while it lasts.
   func hidePhoneRoute() {
     isShowingPhoneRoute = false
+    let key = phone.routeState.navigationKey
+    if key != 0 {
+      UserDefaults.standard.set(key, forKey: Self.hiddenNavigationKey)
+    }
   }
 
   /// The iPhone could not be reached to stop its navigation: it goes on there, hidden on the watch only.

@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
-import app.organicmaps.wear.PhoneNavigationStart
 import app.organicmaps.wear.PhoneRoute
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.LibraryNative
@@ -257,7 +256,9 @@ internal class AppState(
     var isShowingPhoneRoute by mutableStateOf(false)
         private set
     private var showsWhenNavigating = false
-    private val phoneStart = PhoneNavigationStart()
+
+    // Shown as asked (the notification's Show), whatever the user does.
+    private var isShowAsked = false
     private var drawnPhoneRoute: FloatArray? = null
 
     fun showPhoneRoute() {
@@ -268,10 +269,11 @@ internal class AppState(
         model.showAll(route.latLons)
     }
 
-    /** Hidden on the watch only: the phone keeps it. */
+    /** Hidden on the watch only: the phone keeps it, and it is not shown again by itself while it lasts. */
     fun hidePhoneRoute() {
         isAskingPhoneStop = false
         isShowingPhoneRoute = false
+        if (phoneRoute.isNavigating) phoneRoute.hide()
         drawPhoneRoute()
     }
 
@@ -308,22 +310,46 @@ internal class AppState(
         navigator.follow(route.latLons, type, name)
     }
 
-    /** The next time the phone navigates, its route is shown: once, as the app opens. */
-    fun showPhoneRouteWhenNavigating() {
+    /**
+     * The next time the phone navigates, its route is shown: once, as the app opens, unless the user hid it or does
+     * something else (showsPhoneRouteAtOnce); as asked from the notification, whatever the user does.
+     */
+    fun showPhoneRouteWhenNavigating(isAsked: Boolean) {
         showsWhenNavigating = true
+        isShowAsked = isAsked
         phoneRouteChanged()
     }
+
+    /**
+     * The phone began a navigation with the app in front: its route at once, unless that takes the user from what they
+     * do; then the notification tells it. True when shown here.
+     */
+    fun phoneNavigationStarted(): Boolean {
+        if (!showsPhoneRouteAtOnce()) return false
+        showPhoneRouteWhenNavigating(isAsked = false)
+        return true
+    }
+
+    // Not over a workout, the watch's own route or a screen over the map, nor after the user hid it.
+    private fun showsPhoneRouteAtOnce() =
+        navigator.route == null && !navigator.workout.isRunning && model.isMapShown && !phoneRoute.isHidden
 
     /** The phone's route came, changed or went; or the watch's route did. */
     fun phoneRouteChanged() {
         if (phoneRoute.route == null) isShowingPhoneRoute = false
         // The phone ended it meanwhile: nothing left to ask.
         if (!phoneRoute.canStopOnPhone) isAskingPhoneStop = false
-        // The phone began to navigate with the app open: its route at once, as when the app opens (F26).
-        if (phoneStart.update(phoneRoute.navigationKey)) showsWhenNavigating = true
+        // Seen not navigating: what waited for the phone (the app opened, a late tap on the notice) is not due; its
+        // next navigation is a start, told as such.
+        if (phoneRoute.navigationKey == 0L) {
+            showsWhenNavigating = false
+            isShowAsked = false
+        }
         if (showsWhenNavigating && phoneRoute.isNavigating && navigator.route == null) {
             showsWhenNavigating = false
-            showPhoneRoute()
+            val isShown = isShowAsked || showsPhoneRouteAtOnce()
+            isShowAsked = false
+            if (isShown) showPhoneRoute() else drawPhoneRoute()
         } else {
             drawPhoneRoute()
         }
