@@ -231,6 +231,9 @@
 /* Short label for minutes (time unit), placed after a number */
 "minute" = "dak";
 "navigation_stop_button" = "Simama";
+
+/* For the first routing */
+"accept" = "Kubali";
 "mobile_data" = "Intaneti ya simu";
 "big_font" = "Ongeza ukubwa wa lebo za ramani";
 "transliteration_title" = "Tafsiri kwa lugha ya Kilatini";
@@ -755,9 +758,6 @@
 
 /* Watch apps: a button for a damaged map: deletes its file and downloads the map anew. */
 "watch_download_again" = "Pakua tena";
-
-/* Apple Watch app: a notification on the watch when the iPhone starts navigating; its button shows the route in the watch app. */
-"watch_iphone_navigation_started" = "Uelekezi umeanza kwenye iPhone";
 
 /* Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. */
 "watch_hide_on_watch" = "Ficha kwenye saa";

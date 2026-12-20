@@ -231,6 +231,9 @@
 /* Short label for minutes (time unit), placed after a number */
 "minute" = "phút";
 "navigation_stop_button" = "Dừng";
+
+/* For the first routing */
+"accept" = "Chấp nhận";
 "mobile_data" = "Internet Di động";
 "big_font" = "Tăng kích cỡ phông chữ trên bản đồ";
 "transliteration_title" = "Chuyển ngữ sang chữ Latinh";
@@ -755,9 +758,6 @@
 
 /* Watch apps: a button for a damaged map: deletes its file and downloads the map anew. */
 "watch_download_again" = "Tải lại";
-
-/* Apple Watch app: a notification on the watch when the iPhone starts navigating; its button shows the route in the watch app. */
-"watch_iphone_navigation_started" = "Đã bắt đầu điều hướng trên iPhone";
 
 /* Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. */
 "watch_hide_on_watch" = "Ẩn trên đồng hồ";

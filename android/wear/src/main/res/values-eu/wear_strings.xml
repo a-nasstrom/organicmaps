@@ -171,6 +171,8 @@
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">min</string>
     <string name="navigation_stop_button">Gelditu</string>
+    <!-- For the first routing -->
+    <string name="accept">Onartu</string>
     <string name="mobile_data">Internet mugikorra</string>
     <string name="big_font">Handitu letra tamaina mapan</string>
     <string name="transliteration_title">Latinezko transliterazioa</string>
@@ -508,14 +510,10 @@
     <string name="watch_map_damaged">Hondatuta</string>
     <!-- Watch apps: a button for a damaged map: deletes its file and downloads the map anew. -->
     <string name="watch_download_again">Deskargatu berriro</string>
-    <!-- Wear OS app: a notification on the watch when the phone starts navigating; its button shows the route in the watch app. -->
-    <string name="watch_phone_navigation_started">Nabigazioa telefonoan hasi da</string>
     <!-- Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. -->
     <string name="watch_hide_on_watch">Ezkutatu erlojuan</string>
     <!-- Wear OS app: a choice when the cross is tapped while the phone navigates: the phone stops navigating. -->
     <string name="watch_stop_on_phone">Gelditu telefonoan</string>
-    <!-- Wear OS app: a note before the system asks for notifications, the first time the phone's route is shown on the watch. -->
-    <string name="watch_phone_notifications_text">Erlojuak esango dizu telefonoa nabigatzen hasten denean. Ondoren erlojuak galdetuko du: baimendu jakinarazpenak.</string>
     <!-- Search field hint and full-screen map point picker title shown while choosing the starting point of a route. Kept short because shortcut and voice-search buttons narrow the field -->
     <string name="choose_start_location">Abiapuntua</string>
     <!-- Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field -->

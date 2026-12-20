@@ -231,6 +231,9 @@
 /* Short label for minutes (time unit), placed after a number */
 "minute" = "хв";
 "navigation_stop_button" = "Стоп";
+
+/* For the first routing */
+"accept" = "Прийняти";
 "mobile_data" = "Мобільні дані";
 "big_font" = "Збільшити розмір шрифту на мапі";
 "transliteration_title" = "Транслітерувати латиницею";
@@ -755,9 +758,6 @@
 
 /* Watch apps: a button for a damaged map: deletes its file and downloads the map anew. */
 "watch_download_again" = "Завантажити знову";
-
-/* Apple Watch app: a notification on the watch when the iPhone starts navigating; its button shows the route in the watch app. */
-"watch_iphone_navigation_started" = "Навігація почалася на iPhone";
 
 /* Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. */
 "watch_hide_on_watch" = "Сховати на годиннику";
