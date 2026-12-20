@@ -106,8 +106,22 @@ class HealthRecordsTest {
     @Test
     fun deletesWhatItWrites() {
         val written = HealthRecords.of(workout) { true }.map { it.metadata.clientRecordId }
-        val filters = HealthRecords.idFilters(start).map { it.clientRecordId }
+        val filters = HealthRecords.idFilters(start) { true }.map { it.clientRecordId }
         assertTrue(filters.containsAll(written))
         assertEquals(6, filters.size)
+    }
+
+    /**
+     * Some kinds allowed only (review 2 R3-4): only those are deleted, as Health Connect refuses the rest, and all
+     * that was written with them.
+     */
+    @Test
+    fun deletesOnlyAllowedKinds() {
+        val allowed = setOf(HealthPermissions.WRITE_EXERCISE, HealthPermissions.WRITE_DISTANCE)
+        val written = HealthRecords.of(workout) { it in allowed }.map { it.metadata.clientRecordId }
+        val filters = HealthRecords.idFilters(start) { it in allowed }.map { it.clientRecordId }
+        assertEquals(written.toSet(), filters.toSet())
+        assertEquals(2, filters.size)
+        assertTrue(HealthRecords.idFilters(start) { false }.isEmpty())
     }
 }

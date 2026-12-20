@@ -71,7 +71,8 @@ internal class HealthLink(private val context: Context, private val onRefused: (
 
     /** Turned off: what the phone has not written yet is not written. */
     fun forget() {
-        client.deleteDataItems(uri(WearHealthData.PATH_WORKOUTS), DataClient.FILTER_PREFIX)
+        // Not the deletions (PATH_DELETED shares the prefix without the slash): they still go (review 2 R3-13).
+        client.deleteDataItems(uri("${WearHealthData.PATH_WORKOUTS}/"), DataClient.FILTER_PREFIX)
     }
 
     private fun readAccess(item: DataItem) {
