@@ -4,49 +4,98 @@ import app.organicmaps.wear.protocol.WearNavigationDetails
 import app.organicmaps.wear.protocol.WearNavigationMode
 import app.organicmaps.wear.protocol.WearRoute
 import app.organicmaps.wear.protocol.WearRouter
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WearBridgeTest {
-    @Test
-    fun forwardsOrderedNavigationLifecycleToOnePublisher() {
-        val events = mutableListOf<String>()
-        val publisher = RecordingPublisher(events)
-        WearBridge.register(publisher)
-        WearBridge.publishNavigating(true)
-        WearBridge.publishDetails(WearNavigationDetails(nextStreet = "Rue Victor Hugo"))
-        WearBridge.invalidateDetails()
+    private val route = WearRoute(floatArrayOf(1f, 2f, 3f, 4f), WearRouter.PEDESTRIAN)
+
+    @After
+    fun tearDown() {
+        // Back to no route and no navigation: the bridge is a process singleton.
         WearBridge.publishNavigating(false)
-
-        assertEquals(
-            listOf("NAVIGATION", "Rue Victor Hugo", "invalidated", "NORMAL"),
-            events,
-        )
+        WearBridge.publishRoute(null, isRouteOpen = false)
     }
 
     @Test
-    fun registrationReplacesPreviousPublisher() {
-        val previous = mutableListOf<String>()
-        val current = mutableListOf<String>()
-        WearBridge.register(RecordingPublisher(previous))
-        WearBridge.register(RecordingPublisher(current))
-        WearBridge.publishNavigating(true)
-        assertEquals(emptyList<String>(), previous)
-        assertEquals(listOf("NAVIGATION"), current)
-    }
-
-    @Test
-    fun theRouteGoesToTheRegisteredPublisher() {
+    fun withoutASendTheWatchGetsNothing() {
         val events = mutableListOf<String>()
         WearBridge.register(RecordingPublisher(events))
-        WearBridge.publishRoute(WearRoute(floatArrayOf(1f, 2f, 3f, 4f), WearRouter.PEDESTRIAN))
-        WearBridge.publishRoute(null)
-        assertEquals(listOf("route 4", "route 0"), events)
+        WearBridge.publishRoute(route, isRouteOpen = true)
+        WearBridge.publishNavigating(true)
+        WearBridge.publishDetails(WearNavigationDetails(nextStreet = "Rue Victor Hugo"))
+        assertFalse(WearBridge.isSentToWatch)
+        assertEquals(listOf("NORMAL 0 0", "NORMAL 0 0"), events)
+    }
+
+    @Test
+    fun aSentNavigationKeepsUpdatingTheWatchUntilItEnds() {
+        val events = mutableListOf<String>()
+        WearBridge.register(RecordingPublisher(events))
+        assertFalse(WearBridge.sendRouteToWatch())
+        WearBridge.publishRoute(route, isRouteOpen = true)
+        events.clear()
+        assertTrue(WearBridge.sendRouteToWatch())
+        val sent = WearBridge.navigationId
+        assertNotEquals(0L, sent)
+        assertEquals(listOf("NORMAL 4 $sent"), events)
+
+        events.clear()
+        WearBridge.publishNavigating(true)
+        WearBridge.publishDetails(WearNavigationDetails(nextStreet = "Rue Victor Hugo"))
+        // A failed reroute while navigating: still the same send.
+        WearBridge.publishRoute(null, isRouteOpen = true)
+        WearBridge.publishRoute(route, isRouteOpen = true)
+        assertEquals(
+            listOf("NAVIGATION 4 $sent", "Rue Victor Hugo", "NAVIGATION 0 $sent", "NAVIGATION 4 $sent"),
+            events,
+        )
+
+        // The phone's Stop: the route goes, then the navigation, and the route is closed; the watch is cleared and the
+        // next route needs a send.
+        events.clear()
+        WearBridge.publishRoute(null, isRouteOpen = true)
+        WearBridge.publishNavigating(false)
+        WearBridge.publishRoute(null, isRouteOpen = false)
+        assertEquals(listOf("NAVIGATION 0 $sent", "NORMAL 0 $sent", "NORMAL 0 0"), events)
+        assertFalse(WearBridge.isSentToWatch)
+        WearBridge.publishRoute(route, isRouteOpen = true)
+        WearBridge.publishNavigating(true)
+        assertEquals(listOf("NORMAL 0 0", "NORMAL 0 0"), events.takeLast(2))
+    }
+
+    @Test
+    fun aRouteClosedInItsPlanningEndsTheSend() {
+        val events = mutableListOf<String>()
+        WearBridge.register(RecordingPublisher(events))
+        WearBridge.publishRoute(route, isRouteOpen = true)
+        assertTrue(WearBridge.sendRouteToWatch())
+        // Other points before the start: the same route, sent.
+        WearBridge.publishRoute(null, isRouteOpen = true)
+        WearBridge.publishRoute(route, isRouteOpen = true)
+        assertTrue(WearBridge.isSentToWatch)
+        // Closed without a navigation: the next one needs a send.
+        WearBridge.publishRoute(null, isRouteOpen = false)
+        WearBridge.publishRoute(route, isRouteOpen = true)
+        assertFalse(WearBridge.isSentToWatch)
+        assertEquals("NORMAL 0 0", events.last())
+    }
+
+    @Test
+    fun theWatchsStopReachesTheApp() {
+        var stops = 0
+        WearBridge.setNavigationStopper { ++stops }
+        WearBridge.navigationStopper?.run()
+        assertEquals(1, stops)
     }
 
     private class RecordingPublisher(private val events: MutableList<String>) : WearNavigationPublisher {
-        override fun publish(mode: WearNavigationMode) {
-            events += mode.name
+        override fun publish(mode: WearNavigationMode, route: WearRoute?, navigationId: Long) {
+            events += "${mode.name} ${route?.latLons?.size ?: 0} $navigationId"
         }
 
         override fun publish(details: WearNavigationDetails) {
@@ -55,10 +104,6 @@ class WearBridgeTest {
 
         override fun invalidateDetails() {
             events += "invalidated"
-        }
-
-        override fun publish(route: WearRoute?) {
-            events += "route ${route?.latLons?.size ?: 0}"
         }
     }
 }

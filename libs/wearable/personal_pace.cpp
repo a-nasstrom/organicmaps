@@ -92,6 +92,26 @@ double PersonalPace::GetSeconds(double fromMeters, double toMeters) const
   return total;
 }
 
+double PersonalPace::GetFlatSecondsPerMeter() const
+{
+  size_t const flat = GetBand(0);
+  double flatMeters = 0, flatSeconds = 0, meters = 0, seconds = 0;
+  for (auto const & stretch : m_stretches)
+  {
+    double const length = stretch.m_to - stretch.m_from;
+    meters += length;
+    seconds += stretch.m_routeSeconds;
+    if (stretch.m_band == flat)
+    {
+      flatMeters += length;
+      flatSeconds += stretch.m_routeSeconds;
+    }
+  }
+  if (flatMeters > 0)
+    return flatSeconds / flatMeters * GetFactor(flat);
+  return meters > 0 ? seconds / meters * GetOverallFactor() : 0;
+}
+
 void PersonalPace::Update(double routeMeters, double timestampSeconds, bool moving)
 {
   if (!moving)

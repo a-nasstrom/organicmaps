@@ -231,6 +231,9 @@
 /* Short label for minutes (time unit), placed after a number */
 "minute" = "분";
 "navigation_stop_button" = "중지";
+
+/* For the first routing */
+"accept" = "동의";
 "mobile_data" = "모바일 인터넷";
 "big_font" = "지도에서 글꼴 크기 늘리기";
 "transliteration_title" = "라틴어로 음역";
@@ -266,18 +269,12 @@
 "show_to_the_right" = "오른쪽에 표시";
 "show_at_the_bottom" = "하단에 표시";
 
-/* Driving profile in routing options settings. */
-"routing_options_driving" = "자동차";
-
 /* Cycling profile in routing options settings. */
 "routing_options_cycling" = "자전거";
 
 /* Walking profile in routing options settings; also the label of a walking leg in transit route details. */
 "routing_options_walking" = "도보";
 "driving_options_title" = "운전 옵션";
-
-/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
-"avoid_tolls" = "유료 도로 피하기";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
 "avoid_unpaved" = "비포장 도로 피하기";
@@ -290,7 +287,6 @@
 
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "계단 피하기";
-"avoid_motorways" = "고속도로 피하기";
 
 /* E.g. "WiFi:Yes" */
 "yes_available" = "네";
@@ -481,9 +477,6 @@
 /* Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording on foot. */
 "watch_workout_walk" = "걷기";
 
-/* Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording by car. */
-"watch_workout_drive" = "운전";
-
 /* Apple Watch app: what the Action button of Apple Watch Ultra does during a workout: saves the current position to My Places. */
 "watch_mark_place" = "이 장소 표시";
 
@@ -535,7 +528,7 @@
 /* Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). */
 "watch_sunset" = "일몰";
 
-/* Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail, nor drives). */
+/* Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail). */
 "watch_auto_pause" = "자동 일시 정지";
 
 /* Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. */
@@ -759,6 +752,18 @@
 
 /* Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place later in the order of the points. */
 "watch_stop_later" = "뒤로";
+
+/* Watch apps: a map on the watch whose file cannot be read; shown next to its size in the list of maps. */
+"watch_map_damaged" = "손상됨";
+
+/* Watch apps: a button for a damaged map: deletes its file and downloads the map anew. */
+"watch_download_again" = "다시 다운로드";
+
+/* Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. */
+"watch_hide_on_watch" = "워치에서 숨기기";
+
+/* Apple Watch app: a choice when the cross is tapped while the iPhone navigates: the iPhone stops navigating. */
+"watch_stop_on_iphone" = "iPhone에서 중지";
 
 /* Search field hint and full-screen map point picker title shown while choosing the starting point of a route. Kept short because shortcut and voice-search buttons narrow the field */
 "choose_start_location" = "출발지";

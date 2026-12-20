@@ -400,6 +400,22 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_native
   return ToBytes(env, bytes.data(), bytes.size());
 }
 
+JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeBrokenMaps(JNIEnv * env, jclass,
+                                                                                             jlong handle)
+{
+  std::vector<std::string> const ids = Map(handle).GetBrokenMaps();
+  jclass const stringClass = env->FindClass("java/lang/String");
+  jobjectArray array = env->NewObjectArray(static_cast<jsize>(ids.size()), stringClass, nullptr);
+  for (size_t i = 0; i < ids.size(); ++i)
+  {
+    jstring const s = env->NewStringUTF(ids[i].c_str());
+    env->SetObjectArrayElement(array, static_cast<jsize>(i), s);
+    env->DeleteLocalRef(s);
+  }
+  env->DeleteLocalRef(stringClass);
+  return array;
+}
+
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMissingMapAt(JNIEnv * env, jclass,
                                                                                              jlong handle, jdouble lat,
                                                                                              jdouble lon)
@@ -502,11 +518,15 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nati
   return array;
 }
 
-JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeShowsWayArrow(JNIEnv *, jclass,
-                                                                                            jboolean isMoving,
-                                                                                            jboolean isNavigating)
+// The mark at the position: 1 for the arrow of the way, 0 for the dot; its angle from the north, negative for none.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePositionMark(
+    JNIEnv * env, jclass, jboolean isMoving, jboolean isNavigating, jdouble wayCourse, jdouble heading)
 {
-  return wearable::ShowsWayArrow(isMoving, isNavigating);
+  auto const mark = wearable::GetPositionMark(isMoving, isNavigating, wayCourse, heading);
+  double const values[] = {mark.m_kind == wearable::PositionMark::Kind::WayArrow ? 1.0 : 0.0, mark.m_angle};
+  jdoubleArray array = env->NewDoubleArray(2);
+  env->SetDoubleArrayRegion(array, 0, 2, values);
+  return array;
 }
 
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeWayCourse(JNIEnv *, jclass, jdouble course,

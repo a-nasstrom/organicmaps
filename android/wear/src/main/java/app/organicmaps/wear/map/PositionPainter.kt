@@ -4,24 +4,20 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RadialGradient
-import android.graphics.RectF
-import android.graphics.Shader
 
 /**
- * The user's position as on the watchOS app (MapScreen.swift, MyPositionMark), over the circle of the accuracy, as
- * Google Maps shows it: off navigation the dot in its white rim and the beam where the watch looks by the compass;
+ * The user's position as on the watchOS app (MapScreen.swift, MyPositionMark), over the circle of the accuracy: off
+ * navigation the dot in its white rim and the small triangle just off the rim where the watch looks by the compass;
  * navigating while moving the phone's arrow where the user goes, in place of the dot (plan step 19).
  */
 internal data class PositionMark(
     val lat: Double,
     val lon: Double,
     val accuracyMeters: Double,
-    /** Navigating while moving, the arrow in place of the dot, degrees clockwise on the screen; null for the dot. */
-    val wayAngle: Float?,
-    /** Degrees clockwise on the screen and the half width in degrees, null for none. */
-    val beamAngle: Float?,
-    val beamHalfWidth: Float,
+    /** Navigating while moving: the arrow in place of the dot. */
+    val isWayArrow: Boolean,
+    /** The arrow's way or the triangle's, degrees clockwise on the screen; null for the dot alone. */
+    val angle: Float?,
     /** The position lost: dimmed, as the last one known. */
     val isDimmed: Boolean = false,
 )
@@ -29,7 +25,6 @@ internal data class PositionMark(
 /** Draws a [PositionMark] at screen pixels. Render thread only: paints and paths are reused. */
 internal class PositionPainter(private val density: Float) {
     private val radius = RADIUS_DP * density
-    private val beamLength = BEAM_LENGTH_DP * density
     private val accuracy = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ACCURACY_COLOR }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = POSITION_COLOR }
     private val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
@@ -40,20 +35,14 @@ internal class PositionPainter(private val density: Float) {
             strokeWidth = ARROW_OUTLINE_DP * density
             strokeJoin = Paint.Join.ROUND
         }
-    private val beam =
+    private val lookEdge =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            // Fading out from the dot, as Google Maps' beam.
-            shader =
-                RadialGradient(
-                    0f,
-                    0f,
-                    beamLength,
-                    intArrayOf(BEAM_COLOR, BEAM_COLOR, BEAM_COLOR and 0x00FFFFFF),
-                    floatArrayOf(0f, radius / beamLength, 1f),
-                    Shader.TileMode.CLAMP,
-                )
+            color = POSITION_COLOR
+            style = Paint.Style.STROKE
+            // Drawn under the white fill: half of it shows around the triangle.
+            strokeWidth = 2 * LOOK_EDGE_DP * density
+            strokeJoin = Paint.Join.ROUND
         }
-    private val beamRect = RectF(-beamLength, -beamLength, beamLength, beamLength)
     private val arrow =
         Path().apply {
             // The phone's arrow, pointing up around its middle (PositionArrow).
@@ -62,6 +51,18 @@ internal class PositionPainter(private val density: Float) {
             lineTo(size * 0.75f, size * 0.8f)
             lineTo(0f, size * 0.35f)
             lineTo(-size * 0.75f, size * 0.8f)
+            close()
+        }
+    private val look =
+        Path().apply {
+            // Pointing up, its base just off the white rim and notched, so that its tip reads at any angle
+            // (LookTriangle).
+            val base = -(RADIUS_DP + DOT_RIM_DP + LOOK_GAP_DP) * density
+            val halfWidth = LOOK_WIDTH_DP / 2 * density
+            moveTo(0f, base - LOOK_HEIGHT_DP * density)
+            lineTo(halfWidth, base)
+            lineTo(0f, base - LOOK_NOTCH_DP * density)
+            lineTo(-halfWidth, base)
             close()
         }
 
@@ -73,18 +74,20 @@ internal class PositionPainter(private val density: Float) {
         }
         canvas.translate(x, y)
         if (accuracyRadiusPx > radius) canvas.drawCircle(0f, 0f, accuracyRadiusPx, accuracy)
-        val wayAngle = mark.wayAngle
-        if (wayAngle != null) {
-            canvas.rotate(wayAngle)
+        val angle = mark.angle
+        if (mark.isWayArrow && angle != null) {
+            canvas.rotate(angle)
             // The white outline over the fill, as PositionArrow's stroke over its background.
             canvas.drawPath(arrow, fill)
             canvas.drawPath(arrow, outline)
         } else {
-            mark.beamAngle?.let { angle ->
-                // A sector pointing up, turned to the angle.
+            if (angle != null) {
                 canvas.save()
                 canvas.rotate(angle)
-                canvas.drawArc(beamRect, -90f - mark.beamHalfWidth, 2 * mark.beamHalfWidth, true, beam)
+                // White on a thin blue edge: white reads on the dark map and over the route's line, the edge on the
+                // light map.
+                canvas.drawPath(look, lookEdge)
+                canvas.drawPath(look, white)
                 canvas.restore()
             }
             canvas.drawCircle(0f, 0f, radius + DOT_RIM_DP * density, white)
@@ -94,13 +97,16 @@ internal class PositionPainter(private val density: Float) {
     }
 
     private companion object {
-        // MyPositionMark: the color, the dot's radius, the beam some six times the dot, the arrow 1.5 times it.
+        // MyPositionMark: the color, the dot's radius, the triangle about half the dot, the arrow 1.5 times it.
         const val POSITION_COLOR = 0xFF1E96F0.toInt()
         const val ACCURACY_COLOR = 0x261E96F0
-        const val BEAM_COLOR = 0xD91E96F0.toInt()
         const val RADIUS_DP = 6f
         const val DOT_RIM_DP = 2f
-        const val BEAM_LENGTH_DP = 36f
+        const val LOOK_GAP_DP = 1.5f
+        const val LOOK_WIDTH_DP = 6f
+        const val LOOK_HEIGHT_DP = 7.5f
+        const val LOOK_NOTCH_DP = 1.5f
+        const val LOOK_EDGE_DP = 1f
         const val ARROW_SIZE = 1.5f
         const val ARROW_OUTLINE_DP = 2.5f
         const val DIMMED_ALPHA = 102

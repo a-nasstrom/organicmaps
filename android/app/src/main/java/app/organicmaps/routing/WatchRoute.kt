@@ -11,7 +11,8 @@ import kotlin.math.hypot
 
 /**
  * The route the phone plans or follows, for the watch's map, as the iPhone's WatchService does: its line simplified
- * to a meter, sent when it is built or gone. A no-op in the variants without the link to the watch. Main thread.
+ * to a meter, given to the bridge when it is built or gone; the watch gets it once the user sends it. A no-op in the
+ * variants without the link to the watch. Main thread.
  */
 internal object WatchRoute {
     // The iPhone simplifies the line for the Apple Watch alike (MWMWatchDataSource).
@@ -24,7 +25,7 @@ internal object WatchRoute {
     fun publish() {
         val routing = RoutingController.get()
         val isShown = routing.isBuilt && (routing.isPlanning || routing.isNavigating)
-        WearBridge.publishRoute(if (isShown) route(routing) else null)
+        WearBridge.publishRoute(if (isShown) route(routing) else null, routing.isPlanning || routing.isNavigating)
     }
 
     private fun route(routing: RoutingController): WearRoute? {

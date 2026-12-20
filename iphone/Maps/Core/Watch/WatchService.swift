@@ -70,21 +70,42 @@ final class WatchService: NSObject {
     updateRoute(polylineChanged: true)
   }
 
-  /// Forced, it is sent even when unchanged: the watch may keep a route of an earlier run of the app.
+  /// What the user sent with "Send to Apple Watch", by the time of the send. The route goes to the watch only then
+  /// (the owner's decision B3), and its navigation once started, until the route is closed on the iPhone; reroutes
+  /// keep it, the next route needs a new send. The watch names it in its stop.
+  private var sentId: Int64?
+
+  /// "Send to Apple Watch" in the route preview; false without a built route or a watch with the app.
+  @objc func sendRoute() -> Bool {
+    guard canSend, RoutingManager.routingManager.isRoutingActive, WatchDataSource.routePolyline() != nil else {
+      return false
+    }
+    sentId = Int64(Date().timeIntervalSince1970 * 1000)
+    updateRoute(polylineChanged: true)
+    return true
+  }
+
+  /// Forced, it is sent even when unchanged: the watch may keep a route of an earlier run of the app. Unsent, the
+  /// watch is told there is nothing.
   private func updateRoute(polylineChanged: Bool, force: Bool = false) {
     let routing = RoutingManager.routingManager
-    var state = routeState
     if !routing.isRoutingActive {
+      sentId = nil
+    }
+    var state = routeState
+    if sentId == nil {
       state = WatchRouteState()
     } else if polylineChanged {
       state.polyline = WatchDataSource.routePolyline().map { WatchPolyline(coordinates: $0) }
       state.routerType = WatchRouterType(rawValue: Int(routing.type.rawValue))
     }
+    state.navigationId = sentId
     state.isNavigating = state.polyline != nil && routing.isOnRoute
     let details = state.isNavigating ? routing.routeInfo.map(Self.details) : nil
     state.details = details
 
-    var routeChanged = state.polyline != routeState.polyline || state.isNavigating != routeState.isNavigating
+    var routeChanged = state.polyline != routeState.polyline || state.isNavigating != routeState.isNavigating ||
+      state.navigationId != routeState.navigationId
     // The context keeps the last details for a watch that opens the app later, but not every second.
     routeChanged = routeChanged || (state.details == nil) != (routeState.details == nil)
     routeState = state
@@ -164,6 +185,13 @@ final class WatchService: NSObject {
         return reply
       }
       try transfer(bookmarks)
+      return [:]
+    case .stopNavigation:
+      // "Stop on iPhone" on the watch, for the navigation it names; planning is not the watch's to end.
+      let id = WatchProtocol.payload([Int64].self, of: message)?.first
+      if let id, id == routeState.navigationId, RoutingManager.routingManager.isOnRoute {
+        MWMNavigationDashboardManager.shared().stopRoutingButtonDidTap()
+      }
       return [:]
     case .routeState, .navigationDetails, .pushBookmarks:
       return [:]

@@ -146,17 +146,22 @@ public class MwmApplication extends Application implements Application.ActivityL
 
     DownloaderNotifier.createNotificationChannel(this);
     initNavigationService();
-    // Mirror navigation start/stop to a paired Wear OS device from the routing state owner, so every
-    // trigger is covered (phone UI, Android Auto, notification stop). No-op unless the Google Wear
-    // bridge is present; the initial publish corrects stale state left by a force-killed session.
+    // Navigation start/stop and the route, from the routing state owner so every trigger is covered (phone
+    // UI, Android Auto, notification stop). They reach a paired Wear OS watch only after the user's "Send to
+    // watch" (WearBridge); no-op unless the Google Wear bridge is present. The initial publish clears what a
+    // force-killed session left on the watch.
     RoutingController.get().addNavigationStateListener(WearBridge::publishNavigating);
     WearBridge.publishNavigating(RoutingController.get().isNavigating());
-    // The route on the watch's map when asked for there, as on the iPhone; also the one restored at start.
     RoutingController.get().addRouteListener(WatchRoute.INSTANCE::publish);
     WatchRoute.INSTANCE.publish();
     // The lists the watch may import; also read when only the watch woke the app.
     WearBridge.INSTANCE.register(new WatchBookmarksSource(this));
     WearBridge.INSTANCE.register(new WatchMapsSource(this));
+    // "Stop on phone" on the watch: as the phone's own Stop; planning is not the watch's to end.
+    WearBridge.setNavigationStopper(() -> {
+      if (RoutingController.get().isNavigating())
+        RoutingController.get().cancel();
+    });
     // The service outlives phone/car UI handoffs and stops when navigation ends, including in the background.
     RoutingController.get().addNavigationStateListener(navigating -> {
       if (navigating)

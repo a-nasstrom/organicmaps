@@ -175,8 +175,8 @@ private fun BoxScope.TopPanels(state: AppState, maxWidth: Dp, maxHeight: Dp) {
     } else if (state.navigator.phase == Navigator.Phase.IDLE) {
         state.phoneTurn?.let { turn ->
             // Close as the watch's own turns are, by the phone's way of travel.
-            val type = state.phoneRoute.route?.router?.let(PhoneRoute::type)
-            val isClose = turn.metersToTurn <= (type?.closeTurnMeters ?: 0.0)
+            val closeMeters = state.phoneRoute.route?.router?.let(PhoneRoute::closeTurnMeters) ?: 0.0
+            val isClose = turn.metersToTurn <= closeMeters
             TurnSign(turn, isClose, Modifier.align(Alignment.TopCenter).padding(top = maxHeight * SIGN_TOP_SHARE))
             if (isClose) TurnPanel(turn, guidance)
         }

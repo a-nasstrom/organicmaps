@@ -180,7 +180,7 @@ bool PositionQuality::IsLost(double seconds) const
   // whatever the motion says (review 2 R3-2).
   if (m_distanceFilterMeters <= 0)
     return true;
-  // A known motion decides: a car at a red light stops within the filter from 4 m/s (review 2 R3-1). Without it (no
+  // A known motion decides: a bike at a red light stops within the filter from 4 m/s (review 2 R3-1). Without it (no
   // sensor, no access) only a fast last position is a loss; otherwise a stop is far more often the silence's cause.
   if (m_isStill)
     return !*m_isStill;

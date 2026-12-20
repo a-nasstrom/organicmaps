@@ -183,7 +183,7 @@ internal class TrailsState(
             Loop.readAll(
                 RouterNative.nativeFindLoops(
                     handle,
-                    request.type.ordinal,
+                    request.type.code,
                     request.lat,
                     request.lon,
                     request.meters,

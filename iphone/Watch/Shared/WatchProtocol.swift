@@ -33,6 +33,9 @@ enum WatchProtocol {
     /// reply: `WatchBookmarks`, or nothing when the list is
     /// too big for a reply and the phone transfers it as a file.
     case sendBookmarkCategory = "bookmarks.send"
+    /// Watch -> phone request with `[Int64]`, the `navigationId` of the navigation to end, as by the phone's own
+    /// Stop; another one, started meanwhile, goes on. An empty reply.
+    case stopNavigation = "navigation.stop"
   }
 
   /// Metadata of transferred files.
@@ -125,6 +128,9 @@ struct WatchRouteState: Codable, Equatable {
   var routerType: WatchRouterType?
   /// The phone follows the route (navigation is started).
   var isNavigating = false
+  /// The phone's navigation: its start in milliseconds since 1970, kept through reroutes until the route closes. A
+  /// phone that sends it ends the navigation on `stopNavigation`; an older one sends none.
+  var navigationId: Int64?
   var details: WatchNavigationDetails?
 }
 

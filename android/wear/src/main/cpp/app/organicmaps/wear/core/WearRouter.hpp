@@ -6,7 +6,6 @@
 #include "wearable/route_builder.hpp"
 #include "wearable/voice_notices.hpp"
 
-#include "routing/position_accumulator.hpp"
 #include "routing/routing_callbacks.hpp"
 #include "routing/vehicle_mask.hpp"
 
@@ -28,14 +27,14 @@ class DataSource;
 
 namespace wear
 {
-// The ways of travel of the watch apps (MWMWatchRouteType): the ruler is straight lines timed as a walk.
+// The ways of travel of the watch apps (MWMWatchRouteType), RouteType.code in Kotlin: the ruler is straight lines
+// timed as a walk. 2 was the car, gone from the watches.
 enum class RouteType : int32_t
 {
-  Pedestrian,
-  Bicycle,
-  Car,
-  Transit,
-  Ruler,
+  Pedestrian = 0,
+  Bicycle = 1,
+  Transit = 3,
+  Ruler = 4,
 };
 
 routing::VehicleType ToVehicle(RouteType type);
@@ -126,8 +125,6 @@ private:
   mutable std::mutex m_guidanceMutex;
   std::optional<wearable::Guidance> m_guidance;
   wearable::VoiceNotices m_voice;
-  // The last positions while following, for the direction a rebuilt route starts in, as the phone's.
-  routing::PositionAccumulator m_positions;
   RouteType m_type = RouteType::Pedestrian;
   bool m_followsTrack = false;
   wearable::PersonalPace::Bands m_footPace;

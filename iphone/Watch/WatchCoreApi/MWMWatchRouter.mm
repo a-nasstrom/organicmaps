@@ -23,7 +23,6 @@
 #include "wearable/workout_route.hpp"
 #include "wearable/workout_session.hpp"
 
-#include "routing/position_accumulator.hpp"
 #include "routing/routing_options.hpp"
 
 #include "indexer/data_source.hpp"
@@ -180,8 +179,6 @@ std::vector<m2::PointD> ToPoints(std::vector<geometry::PointWithAltitude> const 
 
 using routing::RoutingOptions;
 std::pair<MWMWatchRoads, RoutingOptions::Road> const kRoads[] = {
-    {MWMWatchRoadsToll, RoutingOptions::Road::Toll},
-    {MWMWatchRoadsMotorway, RoutingOptions::Road::Motorway},
     {MWMWatchRoadsFerry, RoutingOptions::Road::Ferry},
     {MWMWatchRoadsUnpaved, RoutingOptions::Road::Dirty},
     {MWMWatchRoadsSteps, RoutingOptions::Road::Steps},
@@ -203,7 +200,6 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
   {
   case MWMWatchRouteTypePedestrian: return routing::VehicleType::Pedestrian;
   case MWMWatchRouteTypeBicycle: return routing::VehicleType::Bicycle;
-  case MWMWatchRouteTypeCar: return routing::VehicleType::Car;
   case MWMWatchRouteTypeTransit: return routing::VehicleType::Transit;
   // Its distance and time are a walk's, as on the phone.
   case MWMWatchRouteTypeRuler: return routing::VehicleType::Pedestrian;
@@ -340,8 +336,8 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
     }
     _offRoute = state.m_offRoute;
     _onApproach = state.m_onApproach;
-    _toStartMeters = state.m_toStartMeters;
-    _toStartSeconds = state.m_toStartSeconds;
+    _leftMeters = state.m_leftMeters;
+    _leftSeconds = state.m_leftSeconds;
     ms::LatLon const rejoin = mercator::ToLatLon(state.m_rejoinPoint);
     _rejoinCoordinate = CLLocationCoordinate2DMake(rejoin.m_lat, rejoin.m_lon);
     _rejoinDistanceMeters = state.m_rejoinDistanceMeters;
@@ -412,8 +408,6 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   /// The maps' data, read on the router's queue too.
   DataSource * _dataSource;
   std::optional<wearable::Guidance> _guidance;
-  // The last positions while following, for the direction a rebuilt route starts in, as the phone's.
-  routing::PositionAccumulator _positions;
   MWMWatchRouteType _type;
   // The guidance's pace is read from the main thread while the router's queue learns it.
   std::mutex _paceMutex;
@@ -490,10 +484,9 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   std::vector<m2::PointD> checkpoints = {mercator::FromLatLon(start.latitude, start.longitude),
                                          mercator::FromLatLon(finish.latitude, finish.longitude)};
   std::shared_ptr<routing::Route> route;
-  RouterResultCode const code =
-      type == MWMWatchRouteTypeRuler
-          ? _builder->BuildRuler(std::move(checkpoints), route)
-          : _builder->Build(ToVehicle(type), std::move(checkpoints), route, _positions.GetDirection());
+  RouterResultCode const code = type == MWMWatchRouteTypeRuler
+                                  ? _builder->BuildRuler(std::move(checkpoints), route)
+                                  : _builder->Build(ToVehicle(type), std::move(checkpoints), route);
   MWMWatchRouteResult const result = ToResult(code);
   [self keepRoute:std::move(route) type:type];
   return result;
@@ -510,9 +503,8 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   checkpoints.push_back(mercator::FromLatLon(finish.latitude, finish.longitude));
   std::shared_ptr<routing::Route> route;
   MWMWatchRouteResult const result =
-      ToResult(type == MWMWatchRouteTypeRuler
-                   ? _builder->BuildRuler(std::move(checkpoints), route)
-                   : _builder->Build(ToVehicle(type), std::move(checkpoints), route, _positions.GetDirection()));
+      ToResult(type == MWMWatchRouteTypeRuler ? _builder->BuildRuler(std::move(checkpoints), route)
+                                              : _builder->Build(ToVehicle(type), std::move(checkpoints), route));
   [self keepRoute:std::move(route) type:type];
   return result;
 }
@@ -552,7 +544,7 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   _type = type;
 }
 
-/// The kept pace of a way of travel: on foot or by bicycle; none by car or for the ruler.
+/// The kept pace of a way of travel: on foot or by bicycle; none for the ruler.
 - (wearable::PersonalPace::Bands *)paceBandsFor:(MWMWatchRouteType)type
 {
   switch (type)
@@ -767,7 +759,6 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
 {
   std::lock_guard lock(_paceMutex);
   _guidance.reset();
-  _positions.Clear();
 }
 
 - (NSData *)routeLatLons
@@ -873,17 +864,15 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
     info.m_speed = location.speed;
   if (location.course >= 0)
     info.m_bearing = location.course;
-  _positions.PushNextPoint(mercator::FromLatLon(info.m_latitude, info.m_longitude));
   std::lock_guard lock(_paceMutex);
   auto const state = _guidance->Update(info);
   // The pace learned is kept for the next routes of the way of travel.
   if (auto const * pace = _guidance->GetPace(); pace)
     if (auto * bands = [self paceBandsFor:_type])
       *bands = pace->GetBands();
-  auto * result = [[MWMWatchNavigationState alloc]
-      initWithState:state
-      offRouteCount:_guidance->GetOffRouteCount()
-         pedestrian:_type != MWMWatchRouteTypeBicycle && _type != MWMWatchRouteTypeCar];
+  auto * result = [[MWMWatchNavigationState alloc] initWithState:state
+                                                   offRouteCount:_guidance->GetOffRouteCount()
+                                                      pedestrian:_type != MWMWatchRouteTypeBicycle];
   _voice.SetUnits(measurement_utils::GetMeasurementUnits());
   result.voiceText = @(_voice.GetText(state, _followsTrack).c_str());
   return result;
@@ -907,7 +896,7 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   if (type == MWMWatchRouteTypeBicycle)
     activity = WorkoutEnergy::Activity::Cycling;
   // Riding a bus or a tram burns as little as driving; its walks are short.
-  else if (type == MWMWatchRouteTypeCar || type == MWMWatchRouteTypeTransit)
+  else if (type == MWMWatchRouteTypeTransit)
     activity = WorkoutEnergy::Activity::Driving;
   WorkoutEnergy::Sex const coreSex = sex == MWMWatchSexMale   ? WorkoutEnergy::Sex::Male
                                    : sex == MWMWatchSexFemale ? WorkoutEnergy::Sex::Female

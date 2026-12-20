@@ -34,6 +34,8 @@ typedef NS_ENUM(NSUInteger, MWMNavigationDashboardState) {
 - (void)onRouteStart;
 - (void)onRouteStop;
 - (void)onRoutePointsUpdated;
+/// As the Stop button: the route ends, and the search over it closes.
+- (void)stopRoutingButtonDidTap;
 
 - (BOOL)selectCurrentLocationForRoute;
 - (BOOL)selectRoutePoint:(MWMRoutePoint * _Nonnull)point;

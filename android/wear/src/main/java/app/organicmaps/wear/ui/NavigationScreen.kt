@@ -58,7 +58,7 @@ internal fun NavigationScreen(state: AppState, onAhead: () -> Unit, onField: (Me
         if (fields.size > MAIN_FIELDS) plain { MetricTiles(state, fields.drop(MAIN_FIELDS), onField) }
         navigator.route?.elevation?.let { elevation ->
             plain {
-                val left = navigator.guide.state?.takeIf { !it.isOnApproach }?.metersLeft
+                val left = navigator.guide.state?.takeIf { !it.isOnApproach }?.routeMetersLeft
                 ElevationChart(elevation, navigator.type, passedMeters = left?.let { elevation.length - it })
             }
         }

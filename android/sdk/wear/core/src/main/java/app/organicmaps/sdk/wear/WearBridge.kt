@@ -12,13 +12,11 @@ import app.organicmaps.wear.protocol.WearRoute
 object WearBridge {
     private val NO_OP =
         object : WearNavigationPublisher {
-            override fun publish(mode: WearNavigationMode) = Unit
+            override fun publish(mode: WearNavigationMode, route: WearRoute?, navigationId: Long) = Unit
 
             override fun publish(details: WearNavigationDetails) = Unit
 
             override fun invalidateDetails() = Unit
-
-            override fun publish(route: WearRoute?) = Unit
         }
 
     @Volatile private var publisher: WearNavigationPublisher = NO_OP
@@ -59,19 +57,53 @@ object WearBridge {
         sender?.send(id, onDone) ?: onDone(false)
     }
 
+    /** The app's side: ends the phone's navigation when the watch asks; null in a process without it. */
+    @Volatile
+    var navigationStopper: Runnable? = null
+        private set
+
+    /** Runs on the main thread. */
+    @JvmStatic
+    fun setNavigationStopper(stopper: Runnable) {
+        navigationStopper = stopper
+    }
+
     /** Called once at process startup from the Google Wear module. */
     fun register(implementation: WearNavigationPublisher) {
         publisher = implementation
     }
 
+    // The phone's route and navigation reach the watch only after the user's "Send to watch" (the owner's decision
+    // B3), from it until the route is closed on the phone: a reroute, a failed one too, or other points keep it; the
+    // next route needs a new send. Main thread.
+    private var navigating = false
+    private var route: WearRoute? = null
+
+    /** What was sent, by the time of the send: the watch names it in a stop; 0 when nothing is sent. Main thread. */
+    var navigationId = 0L
+        private set
+
+    @JvmStatic
+    val isSentToWatch: Boolean get() = navigationId != 0L
+
+    /** The user's "Send to watch": the route planned or followed goes to the watch; false without a route. */
+    @JvmStatic
+    fun sendRouteToWatch(): Boolean {
+        if (route == null) return false
+        navigationId = System.currentTimeMillis()
+        publishState()
+        return true
+    }
+
     @JvmStatic
     fun publishNavigating(navigating: Boolean) {
-        publisher.publish(if (navigating) WearNavigationMode.NAVIGATION else WearNavigationMode.NORMAL)
+        this.navigating = navigating
+        publishState()
     }
 
     @JvmStatic
     fun publishDetails(details: WearNavigationDetails) {
-        publisher.publish(details)
+        if (isSentToWatch) publisher.publish(details)
     }
 
     @JvmStatic
@@ -79,8 +111,21 @@ object WearBridge {
         publisher.invalidateDetails()
     }
 
+    /** The route planned or followed, null while there is none; `isRouteOpen` false once the route is closed. */
     @JvmStatic
-    fun publishRoute(route: WearRoute?) {
-        publisher.publish(route)
+    fun publishRoute(route: WearRoute?, isRouteOpen: Boolean) {
+        this.route = route
+        if (!isRouteOpen) navigationId = 0L
+        publishState()
+    }
+
+    // Unsent, the watch is told there is nothing: also what a killed session left there is cleared.
+    private fun publishState() {
+        if (isSentToWatch) {
+            val mode = if (navigating) WearNavigationMode.NAVIGATION else WearNavigationMode.NORMAL
+            publisher.publish(mode, route, navigationId)
+        } else {
+            publisher.publish(WearNavigationMode.NORMAL, null, 0L)
+        }
     }
 }

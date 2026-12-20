@@ -66,9 +66,6 @@ MetricPages GetDefaultPages(WorkoutKind kind, bool navigating)
       return {{Metric::ElapsedTime, Metric::RemainingDistance, Metric::Arrival, Metric::CurrentSpeed},
               {Metric::Distance, Metric::HeartRate, Metric::RemainingTime, Metric::Ascent},
               {Metric::AverageSpeed, Metric::HeartRateZone, Metric::Energy, Metric::TimeToSunset}};
-    case WorkoutKind::Drive:
-      return {{Metric::ElapsedTime, Metric::RemainingDistance, Metric::Arrival, Metric::CurrentSpeed},
-              {Metric::Distance, Metric::RemainingTime, Metric::AverageSpeed, Metric::ClockTime}};
     case WorkoutKind::Count: UNREACHABLE();
     }
   }
@@ -86,9 +83,6 @@ MetricPages GetDefaultPages(WorkoutKind kind, bool navigating)
   case WorkoutKind::Ride:
     pages = {{Metric::ElapsedTime, Metric::Distance, Metric::CurrentSpeed, Metric::HeartRate},
              {Metric::AverageSpeed, Metric::Ascent, Metric::HeartRateZone, Metric::Energy}};
-    break;
-  case WorkoutKind::Drive:
-    pages = {{Metric::ElapsedTime, Metric::Distance, Metric::CurrentSpeed, Metric::ClockTime}};
     break;
   case WorkoutKind::Count: UNREACHABLE();
   }

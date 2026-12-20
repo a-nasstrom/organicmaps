@@ -53,7 +53,7 @@ internal class Guide(
     val passedMeters: Double?
         get() {
             val now = state?.takeIf { !it.isOnApproach } ?: return null
-            return navigator.route?.let { it.distanceMeters - now.metersLeft }
+            return navigator.route?.let { it.distanceMeters - now.routeMetersLeft }
         }
 
     /** The way from the user to a place ahead: at the user's pace, with its climbing. */

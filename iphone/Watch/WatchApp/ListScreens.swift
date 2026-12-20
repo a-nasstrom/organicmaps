@@ -175,16 +175,30 @@ struct MapsScreen: View {
           Text(L("downloader_no_downloaded_maps_title"))
             .foregroundStyle(.secondary)
         }
-        // As the phone's downloader, without the world maps.
+        // As the phone's downloader, without the world maps. A damaged map is marked and downloaded again.
         ForEach(library.countryMaps) { map in
+          let isDamaged = app.isDamaged(map.id) && downloader.states[map.id] == nil
           HStack {
             VStack(alignment: .leading) {
               MarqueeText(text: map.name)
-              Text(map.sizeBytes.formatted(.byteCount(style: .file)))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+              if isDamaged {
+                Text(L("watch_map_damaged"))
+                  .font(.footnote)
+                  .foregroundStyle(.red)
+              } else {
+                Text(map.sizeBytes.formatted(.byteCount(style: .file)))
+                  .font(.footnote)
+                  .foregroundStyle(.secondary)
+              }
             }
-            if app.isOutdated(map.id), downloader.states[map.id] == nil {
+            if isDamaged {
+              Spacer()
+              Button(L("watch_download_again")) {
+                app.downloadAgain(map)
+              }
+              .buttonStyle(.bordered)
+              .fixedSize()
+            } else if app.isOutdated(map.id), downloader.states[map.id] == nil {
               Spacer()
               Button(L("downloader_status_outdated")) {
                 app.update(map: map.id)
@@ -330,7 +344,7 @@ struct DownloadScreen: View {
       if let parentId {
         group = await downloader.node(id: parentId)
         missing = await downloader.maps(in: parentId).filter { node in
-          !library.maps.contains { $0.id == node.nodeId } && downloader.states[node.nodeId] == nil
+          !app.hasMap(node.nodeId) && downloader.states[node.nodeId] == nil
         }
       }
     }
@@ -377,7 +391,7 @@ private struct CatalogMapRow: View {
   }
 
   private var isStored: Bool {
-    library.maps.contains { $0.id == node.nodeId } && !app.isOutdated(node.nodeId)
+    app.hasMap(node.nodeId) && !app.isOutdated(node.nodeId)
   }
 
   @ViewBuilder private var status: some View {
@@ -497,7 +511,7 @@ struct PhoneMapsScreen: View {
     if app.pendingMaps.contains(map.id) {
       return .pending
     }
-    let stored = library.maps.first { $0.id == map.id }
+    let stored = library.maps.first { $0.id == map.id && !app.isDamaged($0.id) }
     return stored?.sizeBytes == map.sizeBytes ? .stored : .available
   }
 }
@@ -650,8 +664,7 @@ struct CollectionScreen: View {
 }
 
 /// Ways to travel, the order of buttons.
-private let kRouteTypes: [(WatchRouteType, String)] = [(.pedestrian, "figure.walk"), (.bicycle, "bicycle"),
-                                                       (.car, "car.fill")]
+private let kRouteTypes: [(WatchRouteType, String)] = [(.pedestrian, "figure.walk"), (.bicycle, "bicycle")]
 
 struct RouteTypeButtons: View {
   /// The usual way for this destination goes first.

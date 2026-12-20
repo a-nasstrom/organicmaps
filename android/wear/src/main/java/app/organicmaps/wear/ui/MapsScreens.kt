@@ -42,8 +42,8 @@ import app.organicmaps.wear.protocol.WearPhoneMap
 /**
  * The maps on the watch, as MapsScreen in the watchOS app: "Update All" when maps are older than the catalog's or
  * terrain is missing, those being downloaded (a tap cancels, or retries a failed one), those on the watch with their
- * size (a tap updates an outdated one, a long tap offers to delete, as does a tap on the others), and the way to
- * download more. The phone's maps come with W5.
+ * size (a tap updates an outdated one or downloads a damaged one again, a long tap offers to delete, as does a tap on
+ * the others), and the way to download more. The phone's maps come with W5.
  */
 @Composable
 internal fun MapsScreen(state: AppState, onDownload: () -> Unit, onPhone: () -> Unit) {
@@ -141,6 +141,20 @@ internal fun ListRows.downloading(
     }
 }
 
+/** What a row of a map on the watch offers on a tap: a damaged map comes before an outdated one. */
+internal enum class LocalMapStatus { STORED, OUTDATED, DAMAGED }
+
+internal fun localMapStatus(isDamaged: Boolean, isOutdated: Boolean, isDownloading: Boolean): LocalMapStatus = when {
+    // Its download is listed above, with its progress.
+    isDownloading -> LocalMapStatus.STORED
+
+    isDamaged -> LocalMapStatus.DAMAGED
+
+    isOutdated -> LocalMapStatus.OUTDATED
+
+    else -> LocalMapStatus.STORED
+}
+
 private fun ListRows.localMap(
     maps: MapsState,
     map: LocalMap,
@@ -150,20 +164,42 @@ private fun ListRows.localMap(
 ) {
     row { modifier, transformation ->
         val context = LocalContext.current
-        val isOutdated = maps.isOutdated(map.id) && maps.downloads.states[map.id] == null
+        val damaged = stringResource(R.string.watch_map_damaged) + " • " + stringResource(R.string.watch_download_again)
+        val status =
+            localMapStatus(maps.isDamaged(map.id), maps.isOutdated(map.id), maps.downloads.states[map.id] != null)
         val size = Formatter.formatShortFileSize(context, map.sizeBytes)
         FilledTonalButton(
-            onClick = { if (isOutdated) maps.download(map.id) else onDelete() },
+            onClick = {
+                when (status) {
+                    LocalMapStatus.DAMAGED -> maps.downloadAgain(map.id)
+                    LocalMapStatus.OUTDATED -> maps.download(map.id)
+                    LocalMapStatus.STORED -> onDelete()
+                }
+            },
             onLongClick = onDelete,
             modifier = modifier,
             transformation = transformation,
             label = { Marquee(names[map.id] ?: map.id) },
-            secondaryLabel = { Marquee(if (isOutdated) "$size • $outdated" else size) },
+            secondaryLabel = {
+                Marquee(
+                    when (status) {
+                        LocalMapStatus.DAMAGED -> damaged
+                        LocalMapStatus.OUTDATED -> "$size • $outdated"
+                        LocalMapStatus.STORED -> size
+                    },
+                )
+            },
             icon =
-                if (isOutdated) {
-                    { Icon(painterResource(R.drawable.ic_update), contentDescription = null) }
-                } else {
-                    null
+                when (status) {
+                    LocalMapStatus.DAMAGED -> {
+                        { Icon(painterResource(R.drawable.ic_error), contentDescription = null, tint = FAILED_COLOR) }
+                    }
+
+                    LocalMapStatus.OUTDATED -> {
+                        { Icon(painterResource(R.drawable.ic_update), contentDescription = null) }
+                    }
+
+                    LocalMapStatus.STORED -> null
                 },
         )
     }
@@ -452,7 +488,8 @@ internal fun PhoneMapsScreen(state: AppState) {
         when {
             list != null -> list.forEach { map ->
                 val isPending = map.id in maps.phone.pending
-                val isStored = maps.maps.any { it.id == map.id && it.sizeBytes == map.sizeBytes }
+                val isStored =
+                    maps.maps.any { it.id == map.id && it.sizeBytes == map.sizeBytes } && !maps.isDamaged(map.id)
                 row { modifier, transformation ->
                     FilledTonalButton(
                         onClick = { maps.phone.ask(listOf(map.id)) },

@@ -12,6 +12,7 @@
 #include "platform/platform.hpp"
 #include "platform/settings.hpp"
 
+#include "coding/endianness.hpp"
 #include "coding/reader.hpp"
 #include "coding/string_utf8_multilang.hpp"
 #include "coding/transliteration.hpp"
@@ -26,6 +27,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
 #include <numbers>
 #include <set>
 #include <tuple>
@@ -47,7 +49,72 @@ double GetPxPerUnit(double tileSizePx, double zoom)
 {
   return tileSizePx * std::exp2(zoom) / mercator::Bounds::kRangeX;
 }
+
+// Reads a varint as coding/varint.hpp writes it; false past the end or beyond 64 bits.
+bool ReadVarUint(std::string_view data, size_t & pos, uint64_t & value)
+{
+  value = 0;
+  for (int shift = 0; shift < 64; shift += 7)
+  {
+    if (pos >= data.size())
+      return false;
+    auto const byte = static_cast<uint8_t>(data[pos++]);
+    value |= static_cast<uint64_t>(byte & 0x7F) << shift;
+    if ((byte & 0x80) == 0)
+      return true;
+  }
+  return false;
+}
 }  // namespace
+
+bool IsMapFileComplete(std::string const & path)
+{
+  // The container's layout (coding/files_container.cpp): the offset of its section table in the first 8 bytes,
+  // the table after the sections, at the end of the file as the generators write it. A file cut in its transfer or
+  // garbage fails here, before ReaderSource's debug asserts would abort the app.
+  std::ifstream file(path, std::ios::binary | std::ios::ate);
+  if (!file)
+    return false;
+  auto const fileSize = static_cast<uint64_t>(file.tellg());
+  uint64_t tableOffset = 0;
+  if (fileSize < sizeof(tableOffset) ||
+      !file.seekg(0).read(reinterpret_cast<char *>(&tableOffset), sizeof(tableOffset)))
+    return false;
+  tableOffset = SwapIfBigEndianMacroBased(tableOffset);
+  // A real table is a few hundred bytes.
+  uint64_t constexpr kMaxTableSize = 64 * 1024;
+  if (tableOffset < sizeof(tableOffset) || tableOffset >= fileSize || fileSize - tableOffset > kMaxTableSize)
+    return false;
+
+  std::string table(fileSize - tableOffset, '\0');
+  if (!file.seekg(static_cast<std::streamoff>(tableOffset))
+           .read(table.data(), static_cast<std::streamsize>(table.size())))
+    return false;
+  size_t pos = 0;
+  uint64_t count = 0;
+  if (!ReadVarUint(table, pos, count))
+    return false;
+  bool hasHeader = false;
+  bool hasVersion = false;
+  for (uint64_t i = 0; i < count; ++i)
+  {
+    uint64_t tagSize = 0;
+    if (!ReadVarUint(table, pos, tagSize) || tagSize > table.size() - pos)
+      return false;
+    std::string_view const tag(table.data() + pos, tagSize);
+    pos += tagSize;
+    uint64_t offset = 0;
+    uint64_t size = 0;
+    if (!ReadVarUint(table, pos, offset) || !ReadVarUint(table, pos, size))
+      return false;
+    if (offset > tableOffset || size > tableOffset - offset)
+      return false;
+    hasHeader = hasHeader || tag == HEADER_FILE_TAG;
+    hasVersion = hasVersion || tag == VERSION_FILE_TAG;
+  }
+  // Bytes after the table are not read, by FilesContainerR either: no reason to refuse the map.
+  return hasHeader && hasVersion;
+}
 
 WearableFramework::WearableFramework(Params const & params)
   : m_params(params)
@@ -92,7 +159,17 @@ bool WearableFramework::RegisterMap(std::string const & path)
 {
   if (!Platform::IsFileExistsByFullPath(path))
     return false;
-  // A broken file is skipped, not a crash at every start (as FeaturesFetcher::RegisterMap on the phone).
+  std::string name = path;
+  base::GetNameFromFullPath(name);
+  base::GetNameWithoutExt(name);
+  // A broken file is skipped and remembered, not a crash at every start (as FeaturesFetcher::RegisterMap on the
+  // phone). The file is checked first: shared code asserts on a cut container in Debug before it throws.
+  if (!IsMapFileComplete(path))
+  {
+    LOG(LWARNING, ("Incomplete map file", path));
+    m_brokenMaps.insert(name);
+    return false;
+  }
   MwmSet::MwmId id;
   MwmSet::RegResult result;
   try
@@ -102,17 +179,19 @@ bool WearableFramework::RegisterMap(std::string const & path)
   catch (RootException const & ex)
   {
     LOG(LWARNING, ("Cannot read", path, ex.Msg()));
+    m_brokenMaps.insert(name);
     return false;
   }
   if (result != MwmSet::RegResult::Success)
   {
     LOG(LWARNING, ("Cannot register", path, result));
+    // The same map registered already, from this or a newer file, is not a broken one.
+    if (result == MwmSet::RegResult::UnsupportedFileFormat || result == MwmSet::RegResult::BadFile)
+      m_brokenMaps.insert(name);
     return false;
   }
+  m_brokenMaps.erase(name);
 
-  std::string name = path;
-  base::GetNameFromFullPath(name);
-  base::GetNameWithoutExt(name);
   if (name != WORLD_FILE_NAME && name != WORLD_COASTS_FILE_NAME)
   {
     // The header's bounds, read in the guarded registration: opening the map's value here could throw past it.
@@ -131,6 +210,8 @@ bool WearableFramework::DeregisterMap(std::string const & path)
   std::string name = path;
   base::GetNameFromFullPath(name);
   base::GetNameWithoutExt(name);
+  // A broken file is forgotten as well: it is deleted or replaced next.
+  m_brokenMaps.erase(name);
   m_subway->Clear();
   if (!m_dataSource->DeregisterMap(platform::CountryFile(name)))
     return false;
@@ -151,6 +232,11 @@ std::vector<std::string> WearableFramework::GetCountries() const
   for (auto const & [name, bounds] : m_countries)
     countries.push_back(name);
   return countries;
+}
+
+std::vector<std::string> WearableFramework::GetBrokenMaps() const
+{
+  return {m_brokenMaps.begin(), m_brokenMaps.end()};
 }
 
 std::map<std::string, int64_t> WearableFramework::GetMapVersions() const

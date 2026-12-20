@@ -1049,15 +1049,14 @@ UNIT_TEST(WorkoutSession_GoldenStopIsNotLost)
     UNUSED_VALUE(golden);
   }
 
-  // A drive or a ride stopped at a red light within the filter (from 4 m/s it brakes in 2.7 m), silent for 120 s:
-  // with the motion still not lost, the turn panel stays (review 2 R3-1); not told, the fast last position is a loss.
-  for (auto const vehicle : {routing::VehicleType::Car, routing::VehicleType::Bicycle})
+  // A ride stopped at a red light within the filter (from 4 m/s it brakes in 2.7 m), silent for 120 s: with the
+  // motion still not lost, the turn panel stays (review 2 R3-1); not told, the fast last position is a loss.
   {
-    auto drive = WalkConfig();
-    drive.m_vehicle = vehicle;
-    drive.m_kind = vehicle == routing::VehicleType::Car ? WorkoutKind::Drive : WorkoutKind::Ride;
-    drive.m_autoPause = false;
-    drive.m_lapUnitMeters = 0;
+    auto ride = WalkConfig();
+    ride.m_vehicle = routing::VehicleType::Bicycle;
+    ride.m_kind = WorkoutKind::Ride;
+    ride.m_autoPause = false;
+    ride.m_lapUnitMeters = 0;
     for (bool const tellsStill : {false, true})
     {
       std::vector<Input> inputs;
@@ -1065,8 +1064,8 @@ UNIT_TEST(WorkoutSession_GoldenStopIsNotLost)
         inputs.push_back(FixAt(t, At(10.0 * t, 0, 10.0)));
       if (tellsStill)
         inputs.push_back({61, Input::Kind::Motion, {}, 1});
-      // max(30 s, twice the silence of a stop: 15 s by car, 10 s by bike).
-      TEST_EQUAL(lostAt(drive, inputs, 61, 180), tellsStill ? -1.0 : 90.0, (vehicle));
+      // max(30 s, twice the silence of a stop: 10 s by bike).
+      TEST_EQUAL(lostAt(ride, inputs, 61, 180), tellsStill ? -1.0 : 90.0, (tellsStill));
     }
   }
 

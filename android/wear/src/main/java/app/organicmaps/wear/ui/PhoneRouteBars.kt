@@ -1,13 +1,22 @@
 package app.organicmaps.wear.ui
 
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.wear.compose.material3.AlertDialog
+import androidx.wear.compose.material3.AlertDialogDefaults
+import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.PhoneRoute
 import app.organicmaps.wear.R
 import app.organicmaps.wear.protocol.WearNavigationDetails
@@ -18,8 +27,9 @@ import app.organicmaps.wear.route.Turn
 import kotlin.math.roundToInt
 
 /**
- * The phone's route taken to the watch, as PhoneRouteButtons in the watchOS app: the cross hides it on the watch only,
- * what is left when the phone navigates, and the green way of travel guides it on the watch.
+ * The phone's route taken to the watch, as PhoneRouteButtons in the watchOS app: the cross hides it on the watch (while
+ * the phone navigates it asks whether to stop there too), what is left when the phone navigates, and the green way of
+ * travel guides it on the watch (none for the phone's car route).
  */
 @Composable
 internal fun BoxScope.PhoneRouteBar(state: AppState, screen: Dp) {
@@ -38,10 +48,65 @@ internal fun BoxScope.PhoneRouteBar(state: AppState, screen: Dp) {
     }
     RimButtons(
         screen,
-        onClose = state::hidePhoneRoute,
-        startIcon = PhoneRoute.type(route.router).icon,
+        onClose = state::closePhoneRoute,
+        // A car route is the phone's to guide: shown here, not followed by the watch.
+        startIcon = PhoneRoute.type(route.router)?.icon,
         onStart = { state.followPhoneRoute(name) },
     )
+}
+
+/** The cross while the phone navigates: hidden on the watch, the phone going on, or stopped on the phone. */
+@Composable
+internal fun PhoneStopDialog(state: AppState) {
+    AlertDialog(
+        visible = state.isAskingPhoneStop,
+        onDismissRequest = state::dismissPhoneStop,
+        title = { Text(stringResource(R.string.watch_stop_navigation_question), textAlign = TextAlign.Center) },
+        edgeButton = {
+            AlertDialogDefaults.EdgeButton(onClick = state::hidePhoneRoute) {
+                Text(stringResource(R.string.watch_hide_on_watch))
+            }
+        },
+    ) {
+        item {
+            FilledTonalButton(
+                onClick = state::stopPhoneNavigation,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.watch_stop_on_phone)) },
+            )
+        }
+    }
+}
+
+/**
+ * The route the user sent from the phone, arrived while the watch guides its own, records a workout or shows another
+ * screen: accepted, the watch's own ends as by its Stop and the phone's is shown; not now, it stays in the menu. A tap
+ * on the wrist tells it.
+ */
+@Composable
+internal fun PhoneRouteOfferDialog(state: AppState) {
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(state.isOfferingPhoneRoute) {
+        if (state.isOfferingPhoneRoute) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+    AlertDialog(
+        visible = state.isOfferingPhoneRoute,
+        onDismissRequest = state::declinePhoneRoute,
+        title = { Text(stringResource(R.string.watch_route_from_phone), textAlign = TextAlign.Center) },
+        edgeButton = {
+            AlertDialogDefaults.EdgeButton(onClick = state::acceptPhoneRoute) {
+                Text(stringResource(R.string.accept))
+            }
+        },
+    ) {
+        item {
+            FilledTonalButton(
+                onClick = state::declinePhoneRoute,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.later)) },
+            )
+        }
+    }
 }
 
 /** The phone's route is shown and the watch has none of its own going. */
@@ -73,6 +138,7 @@ internal fun WearNavigationDetails.asState(): NavigationState? {
         metersToTurn = meters,
         metersLeft = metersLeft ?: 0.0,
         secondsLeft = remainingTimeSeconds?.toDouble() ?: 0.0,
+        routeMetersLeft = metersLeft ?: 0.0,
         completion = completion ?: 0.0,
         snap = null,
         rejoinMeters = -1.0,

@@ -899,9 +899,9 @@
     <string name="color_picker_hex_label">Ngjyra Hex sRGB #</string>
     <!-- Tab label for the grid color picker mode -->
     <string name="color_picker_grid">Rrjetë</string>
-    <!-- A menu item of a bookmarks list in the Android app: sends its bookmarks and tracks to the Wear OS watch app. -->
+    <!-- A menu item of a bookmarks list and a button of the route preview in the Android app: sends the list, or the route and its navigation, to the Wear OS app. -->
     <string name="watch_send_list_android">Dërgo në orë</string>
-    <!-- Shown in the Android app after a bookmarks list is sent to the watch: it appears in the watch app now or when it opens next. -->
+    <!-- Shown after a bookmarks list or a route was sent to the Wear OS app. -->
     <string name="watch_list_sent_android">U dërgua në orë</string>
     <!-- Accessibility label for the voice-search mic button in the search bar -->
     <string name="voice_search">Kërkim me zë</string>

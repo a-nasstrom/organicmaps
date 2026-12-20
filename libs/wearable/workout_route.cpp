@@ -15,10 +15,9 @@ namespace
 // sample of a workout route keeps up to 50 m).
 double constexpr kMaxAccuracyMeters = 30;
 // Faster than these is a position fixed anew, not a way done (our choice: above a sprinter's 12 m/s on
-// foot, a descent's 30 m/s by bike, a highway's 70 m/s by car).
+// foot, a descent's 30 m/s by bike).
 double constexpr kMaxSpeedOnFootMps = 12;
 double constexpr kMaxSpeedCyclingMps = 30;
-double constexpr kMaxSpeedDrivingMps = 70;
 // Positions in a row after a jump that agree with each other: the user is there, the earlier ones were off.
 uint32_t constexpr kJumpConfirmations = 3;
 // Positions closer in time count as a second apart, as fixes come once a second at most.
@@ -40,7 +39,8 @@ double GetMaxSpeed(routing::VehicleType type)
   switch (type)
   {
   case routing::VehicleType::Bicycle: return kMaxSpeedCyclingMps;
-  case routing::VehicleType::Car: return kMaxSpeedDrivingMps;
+  // The watches record on foot and by bicycle only.
+  case routing::VehicleType::Car:
   case routing::VehicleType::Pedestrian:
   case routing::VehicleType::Transit:
   case routing::VehicleType::Count: return kMaxSpeedOnFootMps;

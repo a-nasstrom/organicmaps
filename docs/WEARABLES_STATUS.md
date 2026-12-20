@@ -84,7 +84,7 @@ Steps W1–W7 of [WEARABLES_WEAROS.md](WEARABLES_WEAROS.md), on the same core th
 
 | Step | | What it gave the user |
 |---|---|---|
-| W1.1–W1.3 | done | The map, the position with the look's beam, the compass, smooth movement, the menu, layers, settings |
+| W1.1–W1.3 | done | The map, the position with the look's triangle, the compass, smooth movement, the menu, layers, settings |
 | W1.4 | done | A place by a tap or a long tap with its ring, its card and page, the heart of My places |
 | W1.5 | done | The edge of the maps, the missing map's card, the hint without maps |
 | W2.1 | done | Maps downloaded by the watch (WorkManager, a dataSync service, Wi-Fi asked for), the catalog, search, deletion |

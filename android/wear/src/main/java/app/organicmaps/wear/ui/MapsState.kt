@@ -24,7 +24,8 @@ import java.util.concurrent.Executors
  * The maps on the watch and their downloads, as WatchLibrary and AppModel's downloads on watchOS: a downloaded map is
  * registered at once, the world maps come with the first country map and the terrain with every map, a deleted map
  * is forgotten before its file goes, with the terrain no other map needs. A map older than the catalog's is outdated,
- * as on the phone. `onChanged` tells whether country maps are left.
+ * as on the phone. A map whose file the core could not read is damaged: not on the map, downloaded again on a tap.
+ * `onChanged` tells whether country maps are left.
  */
 @Suppress("TooManyFunctions")
 internal class MapsState(
@@ -64,6 +65,9 @@ internal class MapsState(
     val phone: PhoneMaps = PhoneMaps(app) { id, file -> install(id, file) { phone.installed(id) } }
 
     private var versions by mutableStateOf<Map<String, Long>>(emptyMap())
+
+    /** Maps whose files the core could not read. */
+    private var broken by mutableStateOf<Set<String>>(emptySet())
     private var catalogVersion by mutableLongStateOf(0L)
 
     init {
@@ -82,7 +86,10 @@ internal class MapsState(
         }
     }
 
-    fun isOnWatch(id: String) = maps.any { it.id == id }
+    /** A usable map: a damaged one is downloaded as a missing one. */
+    fun isOnWatch(id: String) = maps.any { it.id == id } && id !in broken
+
+    fun isDamaged(id: String) = id in broken
 
     /** The maps' versions from the core, once it has registered them. */
     fun refresh() = renderer.mapsInfo(::changed)
@@ -103,6 +110,12 @@ internal class MapsState(
         downloads.download(id, allowsMobileData())
         withCatalog({ missingTerrain(listOf(id)) }) { blocks -> blocks.forEach(::downloadIfIdle) }
     }
+
+    /**
+     * A damaged map downloaded afresh, with the world maps and terrain it lacks: the new file replaces it once whole, so
+     * a failed download leaves it listed as damaged.
+     */
+    fun downloadAgain(id: String) = download(id)
 
     /** A failed map or terrain block, again. */
     fun retry(id: String) = downloads.download(id, allowsMobileData())
@@ -172,12 +185,17 @@ internal class MapsState(
     private fun changed(info: MapRenderer.MapsInfo) {
         maps = read()
         versions = info.versions
+        broken = info.broken
         onChanged(info.hasMaps)
         refreshUpdates()
     }
 
     private fun refreshUpdates() {
-        val outdated = maps.map { it.id }.filter { isOutdated(it) && downloads.states[it] == null }
+        // A damaged world map comes again with "Update All": it is not in the list to tap.
+        val outdated =
+            maps.map { it.id }.filter {
+                (isOutdated(it) || (it in Catalog.WORLD_MAPS && isDamaged(it))) && downloads.states[it] == null
+            }
         val worldMaps =
             if (countryMaps.isEmpty()) {
                 emptyList()

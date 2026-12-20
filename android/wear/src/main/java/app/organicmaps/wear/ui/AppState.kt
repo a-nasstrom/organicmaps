@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
@@ -27,6 +28,7 @@ import app.organicmaps.wear.route.AheadPoint
 import app.organicmaps.wear.route.MetricPages
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.Trail
+import app.organicmaps.wear.showsPhoneRouteAtOnce
 import java.util.Locale
 
 /** What the screens show and change; the activity keeps it, the map model tells it about the position button. */
@@ -249,9 +251,9 @@ internal class AppState(
     fun clearSelection() = select(null)
 
     /**
-     * The phone's route on the map, as the user took it from the menu (AppModel.isShowingPhoneRoute): the watch and the
-     * phone plan their routes apart. Opening the app while the phone navigates shows it too, as the old screen of the
-     * phone's navigation did.
+     * The route the user sent from the phone, on the map (AppModel.isShowingPhoneRoute): it arrives shown when the
+     * watch is free, asked about otherwise (isOfferingPhoneRoute); taken from the menu too. Opening the app shows it
+     * again unless the user hid it or does something else.
      */
     var isShowingPhoneRoute by mutableStateOf(false)
         private set
@@ -260,37 +262,109 @@ internal class AppState(
 
     fun showPhoneRoute() {
         val route = phoneRoute.route ?: return
+        isOfferingPhoneRoute = false
         isShowingPhoneRoute = true
         clearSelection()
         drawPhoneRoute()
         model.showAll(route.latLons)
     }
 
-    /** Hidden on the watch only: the phone keeps it. */
+    /** Hidden on the watch only: the phone keeps it, and it is not shown again by itself while it lasts. */
     fun hidePhoneRoute() {
+        isAskingPhoneStop = false
         isShowingPhoneRoute = false
+        if (phoneRoute.route != null) phoneRoute.hide()
         drawPhoneRoute()
+    }
+
+    /**
+     * The phone sent a route while the watch guides its own, records a workout or has a screen over the map: nothing
+     * is replaced before the user accepts it.
+     */
+    var isOfferingPhoneRoute by mutableStateOf(false)
+        private set
+
+    /** A route the user sent from the phone arrived: shown when the watch is free, asked about otherwise. */
+    fun phoneRouteArrived() {
+        if (isFreeForPhoneRoute()) showPhoneRoute() else isOfferingPhoneRoute = true
+    }
+
+    /** The watch's own navigation or workout ends as by its Stop (its summary saved and shown), then the phone's. */
+    fun acceptPhoneRoute() {
+        isOfferingPhoneRoute = false
+        if (navigator.route != null || navigator.workout.isRunning) navigator.stop()
+        // The summary of an ended workout comes first and leads back to the map.
+        if (navigator.arrival == null) ++mapRequests
+        showPhoneRoute()
+    }
+
+    /** Not now: reachable from the menu until the phone ends it, not shown again by itself. */
+    fun declinePhoneRoute() {
+        isOfferingPhoneRoute = false
+        phoneRoute.hide()
+    }
+
+    /** Asks the screens to go back to the map; counts up. */
+    var mapRequests by mutableIntStateOf(0)
+        private set
+
+    /**
+     * The cross while the phone navigates asks first: hidden on the watch, or stopped on the phone. A phone that cannot
+     * stop from the watch (an older app) is not asked.
+     */
+    var isAskingPhoneStop by mutableStateOf(false)
+        private set
+
+    fun closePhoneRoute() {
+        if (phoneRoute.canStopOnPhone) isAskingPhoneStop = true else hidePhoneRoute()
+    }
+
+    fun dismissPhoneStop() {
+        isAskingPhoneStop = false
+    }
+
+    /** Hidden here at once; a phone out of reach is told, and keeps navigating. */
+    fun stopPhoneNavigation() {
+        val id = phoneRoute.navigationId
+        hidePhoneRoute()
+        phoneRoute.stopOnPhone { isStopped ->
+            // A slow answer from a phone that did stop: nothing to tell.
+            if (!isStopped && phoneRoute.navigationId == id) phoneMessage = R.string.watch_phone_not_connected
+        }
     }
 
     /** The phone's route as the watch's own, guided by the watch, as a track is followed. */
     fun followPhoneRoute(name: String) {
         val route = phoneRoute.route ?: return
+        val type = PhoneRoute.type(route.router) ?: return
         hidePhoneRoute()
-        navigator.follow(route.latLons, PhoneRoute.type(route.router), name)
+        navigator.follow(route.latLons, type, name)
     }
 
-    /** The next time the phone navigates, its route is shown: once, as the app opens. */
+    /** As the app opens: the route the phone sent is shown once it is read, unless the user hid it or does else. */
     fun showPhoneRouteWhenNavigating() {
         showsWhenNavigating = true
         phoneRouteChanged()
     }
 
+    // Not over a workout, the watch's own route or a screen over the map, nor after the user hid it.
+    private fun isFreeForPhoneRoute() =
+        showsPhoneRouteAtOnce(navigator.route != null, navigator.workout.isRunning, model.isMapShown) &&
+            !phoneRoute.isHidden
+
     /** The phone's route came, changed or went; or the watch's route did. */
     fun phoneRouteChanged() {
-        if (phoneRoute.route == null) isShowingPhoneRoute = false
-        if (showsWhenNavigating && phoneRoute.isNavigating && navigator.route == null) {
+        if (phoneRoute.route == null) {
+            isShowingPhoneRoute = false
+            isOfferingPhoneRoute = false
+        }
+        // The phone ended it meanwhile: nothing left to ask.
+        if (!phoneRoute.canStopOnPhone) isAskingPhoneStop = false
+        // Nothing sent: what waited for it as the app opened is not due; the next send arrives as such.
+        if (phoneRoute.navigationKey == 0L) showsWhenNavigating = false
+        if (showsWhenNavigating && phoneRoute.route != null) {
             showsWhenNavigating = false
-            showPhoneRoute()
+            if (isFreeForPhoneRoute()) showPhoneRoute() else drawPhoneRoute()
         } else {
             drawPhoneRoute()
         }
@@ -368,7 +442,8 @@ internal class AppState(
     /** A map came or went: the hint, the regions' card and the missing map follow. */
     fun mapsChanged(hasMaps: Boolean) {
         this.hasMaps = hasMaps
-        navigator.mapsChanged(maps.countryMaps.map { it.id })
+        // A damaged map is not routed over: the core did not register it.
+        navigator.mapsChanged(maps.countryMaps.map { it.id }.filterNot(maps::isDamaged))
         cameraMoved()
     }
 

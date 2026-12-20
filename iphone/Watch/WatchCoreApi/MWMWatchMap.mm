@@ -330,6 +330,14 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return ids;
 }
 
+- (NSArray<NSString *> *)brokenMapIds
+{
+  NSMutableArray<NSString *> * ids = [NSMutableArray array];
+  for (auto const & id : _framework->GetBrokenMaps())
+    [ids addObject:@(id.c_str())];
+  return ids;
+}
+
 - (NSDictionary<NSString *, NSNumber *> *)mapVersions
 {
   NSMutableDictionary<NSString *, NSNumber *> * versions = [NSMutableDictionary dictionary];

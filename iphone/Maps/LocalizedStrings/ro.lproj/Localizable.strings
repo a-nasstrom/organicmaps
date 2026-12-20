@@ -1233,10 +1233,10 @@
 /* Toast message shown when track colors are changed in category settings */
 "toast_tracks_color_changed" = "Culoarea traseelor a fost schimbată";
 
-/* A menu item of a bookmarks list in the iPhone app: sends its bookmarks and tracks to the Apple Watch app. */
+/* A menu item of a bookmarks list and a button of the route preview in the iPhone app: sends the list, or the route and its navigation, to the Apple Watch app. */
 "watch_send_list" = "Trimite pe Apple Watch";
 
-/* Shown in the iPhone app after a bookmarks list is sent to the Apple Watch: it appears in the watch app now or when it opens next. */
+/* Shown after a bookmarks list or a route was sent to the Apple Watch app. */
 "watch_list_sent" = "Trimis pe Apple Watch";
 
 /* Accessibility label of the icon-only button beside the search field, shown while choosing or replacing a route point; it opens a full-screen map picker with a crosshair */

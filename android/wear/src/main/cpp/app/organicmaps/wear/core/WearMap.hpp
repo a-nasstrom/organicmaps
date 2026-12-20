@@ -68,6 +68,8 @@ public:
   void DeregisterTerrain(std::vector<std::string> const & ids);
   // Data versions of the maps on the watch, the world maps included: per map its id and version.
   std::vector<uint8_t> GetMapVersions() const;
+  // Maps whose files could not be read, by id: the list offers to download them again.
+  std::vector<std::string> GetBrokenMaps() const { return m_framework.GetBrokenMaps(); }
   void SetLargeFont(bool large);
   void Set3dBuildings(bool enabled);
   // Tiles drawn again for a change outside the map, as other units of the contour lines.

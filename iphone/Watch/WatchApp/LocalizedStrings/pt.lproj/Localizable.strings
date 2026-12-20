@@ -231,6 +231,9 @@
 /* Short label for minutes (time unit), placed after a number */
 "minute" = "min";
 "navigation_stop_button" = "Parar";
+
+/* For the first routing */
+"accept" = "Aceitar";
 "mobile_data" = "Dados móveis";
 "big_font" = "Aumentar tamanho da fonte no mapa";
 "transliteration_title" = "Transliteração para o alfabeto latino";
@@ -266,18 +269,12 @@
 "show_to_the_right" = "Mostrar à direita";
 "show_at_the_bottom" = "Mostrar na parte inferior";
 
-/* Driving profile in routing options settings. */
-"routing_options_driving" = "De carro";
-
 /* Cycling profile in routing options settings. */
 "routing_options_cycling" = "De bicicleta";
 
 /* Walking profile in routing options settings; also the label of a walking leg in transit route details. */
 "routing_options_walking" = "A pé";
 "driving_options_title" = "Configurações de direção";
-
-/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
-"avoid_tolls" = "Evitar portagens";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
 "avoid_unpaved" = "Evitar não-pavimentadas";
@@ -290,7 +287,6 @@
 
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Evitar escadas";
-"avoid_motorways" = "Evitar autoestradas";
 
 /* E.g. "WiFi:Yes" */
 "yes_available" = "Sim";
@@ -481,9 +477,6 @@
 /* Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording on foot. */
 "watch_workout_walk" = "Caminhada";
 
-/* Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording by car. */
-"watch_workout_drive" = "Condução";
-
 /* Apple Watch app: what the Action button of Apple Watch Ultra does during a workout: saves the current position to My Places. */
 "watch_mark_place" = "Marcar este local";
 
@@ -535,7 +528,7 @@
 /* Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). */
 "watch_sunset" = "pôr do sol";
 
-/* Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail, nor drives). */
+/* Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail). */
 "watch_auto_pause" = "Pausa automática";
 
 /* Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. */
@@ -759,6 +752,18 @@
 
 /* Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place later in the order of the points. */
 "watch_stop_later" = "Depois";
+
+/* Watch apps: a map on the watch whose file cannot be read; shown next to its size in the list of maps. */
+"watch_map_damaged" = "Danificado";
+
+/* Watch apps: a button for a damaged map: deletes its file and downloads the map anew. */
+"watch_download_again" = "Transferir novamente";
+
+/* Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. */
+"watch_hide_on_watch" = "Ocultar no relógio";
+
+/* Apple Watch app: a choice when the cross is tapped while the iPhone navigates: the iPhone stops navigating. */
+"watch_stop_on_iphone" = "Parar no iPhone";
 
 /* Search field hint and full-screen map point picker title shown while choosing the starting point of a route. Kept short because shortcut and voice-search buttons narrow the field */
 "choose_start_location" = "Partida";

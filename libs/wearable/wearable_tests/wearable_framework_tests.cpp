@@ -17,9 +17,13 @@
 #include "base/scope_guard.hpp"
 #include "base/string_utils.hpp"
 
+#include "defines.hpp"
+
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
 #include <numbers>
+#include <random>
 
 namespace wearable_framework_tests
 {
@@ -144,23 +148,72 @@ UNIT_TEST(WearableFramework_DeregisterMap)
 }
 UNIT_TEST(WearableFramework_BrokenMapIsSkipped)
 {
-  // A map cut short in its transfer: the other maps still register, as at the phone's start.
+  // Maps cut short in their transfer or garbage: the other maps still register, as at the phone's start, and
+  // a Debug build does not stop at the reader's asserts.
   auto const dir = base::JoinPath(GetPlatform().WritableDir(), "broken-map-test");
   TEST(Platform::MkDirRecursively(dir), (dir));
   SCOPE_GUARD(removeDir, [&] { Platform::RmDirRecursively(dir); });
-  TEST(base::CopyFileX(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm"),
-                       base::JoinPath(dir, "minsk-pass.mwm")),
-       ());
-  auto const broken = base::JoinPath(dir, "broken.mwm");
-  TEST(base::CopyFileX(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm"), broken), ());
-  // Shorter than the container's header: the read throws. A cut further in throws as well in Release, but stops
-  // at ReaderSource's debug assert first.
-  std::filesystem::resize_file(broken, 4);
+  auto const source = base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm");
+  TEST(base::CopyFileX(source, base::JoinPath(dir, "minsk-pass.mwm")), ());
+  auto const sourceSize = std::filesystem::file_size(source);
+
+  auto const copyCut = [&](std::string const & name, uintmax_t size)
+  {
+    auto const path = base::JoinPath(dir, name + DATA_FILE_EXTENSION);
+    TEST(base::CopyFileX(source, path), ());
+    std::filesystem::resize_file(path, size);
+    return path;
+  };
+  // Shorter than the container's header.
+  auto const tiny = copyCut("tiny", 4);
+  // The head of a real map: the section table lies past the end.
+  auto const head = copyCut("head", sourceSize / 2);
+  // The last byte of the section table missing.
+  copyCut("last-byte", sourceSize - 1);
+  copyCut("empty", 0);
+  {
+    std::mt19937 random(7);
+    std::string bytes(4096, '\0');
+    for (auto & byte : bytes)
+      byte = static_cast<char>(random());
+    std::ofstream(base::JoinPath(dir, std::string("garbage") + DATA_FILE_EXTENSION), std::ios::binary) << bytes;
+  }
 
   WearableFramework framework({});
-  TEST(!framework.RegisterMap(broken), ());
+  TEST(!framework.RegisterMap(tiny), ());
+  TEST(!framework.RegisterMap(head), ());
+  TEST(!framework.RegisterMap(base::JoinPath(dir, "missing.mwm")), ());
   TEST_EQUAL(framework.RegisterMaps(dir), 1, ());
+  TEST_EQUAL(framework.GetCountries(), std::vector<std::string>{"minsk-pass"}, ());
   TEST_EQUAL(framework.GetMapVersions().size(), 1, ());
+  // A missing file is not a broken one.
+  TEST_EQUAL(framework.GetBrokenMaps(), (std::vector<std::string>{"empty", "garbage", "head", "last-byte", "tiny"}),
+             ());
+
+  // Downloaded again: no longer broken.
+  TEST(!framework.DeregisterMap(head), ("never registered"));
+  TEST(base::CopyFileX(source, head), ());
+  TEST(framework.RegisterMap(head), ());
+  TEST_EQUAL(framework.GetBrokenMaps(), (std::vector<std::string>{"empty", "garbage", "last-byte", "tiny"}), ());
+  // Deleted: forgotten.
+  framework.DeregisterMap(tiny);
+  TEST_EQUAL(framework.GetBrokenMaps(), (std::vector<std::string>{"empty", "garbage", "last-byte"}), ());
+}
+
+UNIT_TEST(WearableFramework_IsMapFileComplete)
+{
+  for (auto const * name : {"minsk-pass.mwm", "World.mwm", "WorldCoasts.mwm"})
+    TEST(IsMapFileComplete(base::JoinPath(GetPlatform().ResourcesDir(), name)), (name));
+  TEST(!IsMapFileComplete(base::JoinPath(GetPlatform().ResourcesDir(), "missing.mwm")), ());
+
+  // Bytes after the section table, which the reader does not read either: the map is whole.
+  auto const path = base::JoinPath(GetPlatform().WritableDir(), "trailing-bytes.mwm");
+  SCOPE_GUARD(removeFile, [&] { base::DeleteFileX(path); });
+  TEST(base::CopyFileX(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm"), path), ());
+  std::ofstream(path, std::ios::binary | std::ios::app) << std::string(16, '\0');
+  TEST(IsMapFileComplete(path), ());
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(path), ());
 }
 
 // The colors of the tile's geometry in order.

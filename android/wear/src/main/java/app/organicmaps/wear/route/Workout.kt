@@ -19,7 +19,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** The kinds of workout the metric pages are set for (wearable::WorkoutKind, in its order). */
-internal enum class WorkoutKind { WALK, HIKE, RIDE, DRIVE }
+internal enum class WorkoutKind { WALK, HIKE, RIDE }
 
 /**
  * The workout of a navigation or of a walk or a ride without a route, as the activity of Navigator.swift. Its state is
@@ -262,14 +262,13 @@ internal class Workout(
         )
     }
 
-    /** The ended workout for the phone's health data; null for driving, which is no exercise. */
-    fun forHealth(summary: WorkoutSummary): WearWorkout? {
+    /** The ended workout for the phone's health data. */
+    fun forHealth(summary: WorkoutSummary): WearWorkout {
         val activity =
             when (kind(isOnTrack, isOutdoors = false)) {
                 WorkoutKind.WALK -> WearActivity.WALKING
                 WorkoutKind.HIKE -> WearActivity.HIKING
                 WorkoutKind.RIDE -> WearActivity.BIKING
-                WorkoutKind.DRIVE -> return null
             }
         return WearWorkout(
             startMillis = summary.startMillis,
@@ -290,7 +289,6 @@ internal class Workout(
     /** On foot along a trail or a track, or with the outdoors map, it is a hike. */
     fun kind(isOnTrack: Boolean, isOutdoors: Boolean): WorkoutKind = when (type) {
         RouteType.BICYCLE -> WorkoutKind.RIDE
-        RouteType.CAR -> WorkoutKind.DRIVE
         else -> if (isOnTrack || isOutdoors) WorkoutKind.HIKE else WorkoutKind.WALK
     }
 
@@ -328,7 +326,7 @@ internal class Workout(
     /** The recovered workout goes on, with the exercise of Health Services the killed app had. */
     fun resume() {
         if (session == 0L) return
-        events.begin(countsLaps = (lapMeters() ?: 0.0) > 0 && type != RouteType.CAR)
+        events.begin(countsLaps = (lapMeters() ?: 0.0) > 0)
         SessionNative.nativeSetPaused(session, now(), false)
         sensors.start(type, endsOther = isFree, adopts = true)
         update()
@@ -351,14 +349,14 @@ internal class Workout(
         isBackAtStart = false
         values = Values()
         samples = emptyList()
-        val laps = lapMeters()?.takeIf { type != RouteType.CAR } ?: 0.0
+        val laps = lapMeters() ?: 0.0
         events.begin(countsLaps = laps > 0)
         if (waitsForRoute) return
         val pauses = type == RouteType.BICYCLE || (type == RouteType.PEDESTRIAN && !isOnTrack)
         session =
             SessionNative.nativeCreate(
                 kind = kind(isOnTrack, isOutdoors = false).ordinal,
-                type = type.ordinal,
+                type = type.code,
                 autoPause = pauses && autoPauses(),
                 isFree = isFree,
                 lapMeters = laps,
@@ -484,13 +482,13 @@ internal class Workout(
 
     /** What the workout was, as the journal's header keeps it: to take it again on a recovery. */
     internal data class RouteId(val type: RouteType, val isFree: Boolean, val isOnTrack: Boolean, val name: String) {
-        fun write() = "${type.ordinal};${if (isFree) 1 else 0};${if (isOnTrack) 1 else 0};$name"
+        fun write() = "${type.code};${if (isFree) 1 else 0};${if (isOnTrack) 1 else 0};$name"
 
         companion object {
             fun read(text: String): RouteId {
                 val parts = text.split(';', limit = 4)
                 return RouteId(
-                    type = RouteType.entries.getOrElse(parts[0].toIntOrNull() ?: 0) { RouteType.PEDESTRIAN },
+                    type = RouteType.of(parts[0].toIntOrNull() ?: 0) ?: RouteType.PEDESTRIAN,
                     isFree = parts.getOrNull(1) == "1",
                     isOnTrack = parts.getOrNull(2) == "1",
                     name = parts.getOrNull(3).orEmpty(),

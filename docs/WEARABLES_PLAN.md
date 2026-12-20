@@ -230,15 +230,25 @@ apps show it, the look and the way told apart.
 | Part | What it tells | From |
 |---|---|---|
 | The dot | where the user is | GPS, moved onto the route as now |
-| The beam | where the watch or phone looks | the compass, always |
-| The small arrow at the dot's rim | where the user goes | the GPS course, only while moving |
+| The small triangle at the dot's rim | where the watch or phone looks | the compass, always |
+| The arrow in place of the dot | where the user goes | the GPS course, navigating and moving |
 
-- **Done on the watches (2026-12-19).** The user's choice after trying the small arrow at the rim and a blue glow:
-  off navigation the dot in its white rim and the compass's beam, standing or moving; navigating (started) and
-  moving (0.7 m/s on, 0.4 m/s off), the phone's arrow in place of the dot, along the route on it, as Google Maps
-  tells the two modes apart; `libs/wearable/position_mark.hpp` decides it for both. The cause of the user's report:
-  without a compass heading (the simulators, the setting off, the power saved, the heat) the moving position became
-  the arrow off navigation too. Left: a walk on a real watch with its compass, the phones.
+- **Done on the watches (2026-12-20).** The user's correction of 2026-12-19's beam: no beam and no glow, the small
+  triangle of the screenshot instead, where the watch looks. Off navigation, a route planned and not started, and
+  navigating while stopped: the dot in its white rim and the triangle just off the rim, from the compass only;
+  without a compass heading the dot alone. Navigating (started) and moving (by the core's stop, and the workout's
+  `Snapshot` while one runs), the phone's arrow in place of the dot, along the route on it, as before.
+  `wearable::GetPositionMark` decides which mark and its angle for both. The triangle: 6 points wide and 7.5 long
+  (the dot is 12 across), its base notched 1.5 points: a plain triangle, turned, had its tip taken for another
+  corner on the watch's screen (tried at 7 × 5.5, 6.5 × 7, 5.5 × 7); 1.5 points off the 2-point white rim, white
+  on a 1-point blue edge of the dot's color: the white reads on the dark map and over the route's line, the edge on
+  the light map; it glides between the compass's steps. Seen on the Wear large round emulator and the Series 12
+  46 mm simulator (its heading fed by a temporary patch), dark and light, standing, walking, planned, navigating;
+  screenshots in `reports/position-dot/v3` of the main checkout, not in git. Left: a walk on a real watch with its
+  compass, the phones.
+- **2026-12-19.** The beam where the watch looks, its width by the compass's error, after trying the small arrow at
+  the rim and a blue glow; the cause of the user's report then: without a compass heading (the simulators, the
+  setting off, the power saved, the heat) the moving position became the arrow off navigation too.
 - **Before.** Both watches: the dot and the beam, the arrow of the way only without the compass. The phones: one 3D
   arrow for both, along the GPS course from 0.7 m/s and along the compass when standing
   (`MyPositionController::OnLocationUpdate`, `OnCompassUpdate`), a dot without a direction.
@@ -290,7 +300,7 @@ apps show it, the look and the way told apart.
 | 12 | done: round trips in a general direction (any, or one of eight) with distinct variants (not along the same or a neighbouring way), each with its real length, climbing and shape; the difficulty a stepper with a rising scale from "Auto"; checked on 40, 46 and 49 mm |
 | 13–17 | planned |
 | 18 | later: workout analysis, after the whole plan |
-| 19 | watches done (2026-12-19): off navigation the dot and the compass's beam, navigating and moving the arrow in its place, decided in `libs/wearable/position_mark.hpp`; left: a walk on a real watch, the phones |
+| 19 | watches done (2026-12-20): off navigation, planned and stopped the dot with the compass's small triangle at its rim (no beam), navigating and moving the arrow in its place, decided in `libs/wearable/position_mark.hpp`; left: a walk on a real watch, the phones |
 
 ## Next: the order from 2026-12-20
 
@@ -325,11 +335,11 @@ Nothing of the above was on a wrist. To settle there, on an Apple Watch and a We
 | The arrow and the dot with a compass; taps before turns; Always On; the battery | none exist in the simulators |
 | The barometer (item D) | no sensor in the simulators |
 
-### B. The owner's decisions
+### B. The owner's decisions (taken 2026-12-20)
 
-Defaults taken until decided, each in one place in the code:
+Decided by the owner on 2026-12-20. The seven defaults stand (the 60 s to be tuned after a walk with a watch):
 
-| # | Question | Default now | Where |
+| # | Question | Decided | Where |
 |---|---|---|---|
 | 1 | The time between a kill and the relaunch | a pause, not moving time | `kRelaunchGapIsPause`, `libs/wearable/workout_session.hpp` |
 | 2 | The distance shown and saved | the session's own on both watches; Health keeps its own inside Health | the same comment block |
@@ -339,18 +349,19 @@ Defaults taken until decided, each in one place in the code:
 | 6 | "Waiting for GPS…" resting on the motion sensor | after max(60 s, 2 × the silence of the auto-pause); 30 s in Maximum | `position_quality.cpp` |
 | 7 | `libs/wearable` on Windows | not built there | `libs/CMakeLists.txt` |
 
-Still open, nothing taken:
+The questions that were open, as decided:
 
-1. A broken map in the list: marked with "download again", or hidden. Today it looks like any map.
-2. A truncated map aborts a Debug build at every start (`CHECK` in `coding/reader.hpp:260`, before our catch).
-   `CLAUDE.md` asks `RegisterAllMaps` to survive it; the fix is in shared OM code.
-3. The phone starts navigating: should the watch open or notify by itself? Today neither does.
-4. Off the route: what is left, the time and the arrival — with the way back, or marked as the route's own.
-5. The X on the watch while the phone navigates: hide on the watch only (now, without a word), or ask.
-6. The drive: keep its non-saving Health session for the taps with the wrist down, or drop the car from the
-   watches (the reviews advise hiking first).
-7. The five decisions of [wearables_review/README.md](wearables_review/README.md): what parity means, map hosting
-   for the own app, the summary's distance (see default 2), the screenshots in the repository, the target user.
+| # | Question | Decision | Work it means |
+|---|---|---|---|
+| 1 | A broken map in the list | marked as damaged, with "Download again"; not used on the map | both apps' map lists; the core tells which maps failed to register; a new string |
+| 2 | A truncated map aborting a Debug build | check the file in our own code before it is opened (its size against its header); shared OM code stays as it is | `WearableFramework::RegisterMap`, a test with a truncated and a garbage file |
+| 3 | The phone starts navigating | changed the same day: nothing automatic. The route reaches the watch only by the phone's "Send to watch" (a route preview button), or is set up on the watch; unsent, nothing on the watch, no notification. A watch that guides, records or shows another screen asks "Accept / Later" and never drops its own workout | done: both phones gate publishing in `WearBridge` / `WatchService`; both watches take a sent route once (`PhoneRouteMemory`, `WatchPhoneRouteSeen`) |
+| 4 | Off the route: what is left, the time, the arrival | with the way back: the way to the point to rejoin plus the rest of the route | the core's guidance numbers, both apps only show them |
+| 5 | The X on the watch while the phone navigates | ask: hide on the watch, or stop on the phone | both apps; a message to the phone to stop; new strings |
+| 6 | The car on the watches | removed from the watches: routes and recordings on foot, hiking and by bicycle only | both apps' route types and recording kinds, the drive's Health session, presets and strings; the phone's car route still shows on the watch as the phone's route |
+| 7 | Parity | the same numbers from the same core: one GPS trace replayed through both apps gives the same figures and events; screens may follow their platform | a replay check of a journal on both bridges (C8) |
+
+Not decided yet, not blocking: map hosting for the own app, the screenshots in the repository.
 
 ### C. What the run and the reviews left (Opus, in this order)
 
@@ -374,6 +385,50 @@ Still open, nothing taken:
    come from the setting; labels of the new icons; the wording when location is restricted.
 8. Tests the reviews named as missing: the bridges' replay of a journal, the recovery flow with a fake session on
    both platforms, `fromNearest` on real geometry.
+
+### C0. Found in the second run (2026-12-20), first thing of C
+
+From `reports/integration-check/watchos-2.md`, `wearos-2.md` and `review-3.md` (local), on the smallest and the
+largest watch of each platform. All belong to the recovery after a kill and go with C1:
+
+| # | Where | What | 
+|---|---|---|
+| 1 | watchOS, P0 | A recovered navigation (killed after a far detour off the route and back) turns into "To the start", leads back and never arrives. A round trip killed near its start recovers well. Reproduce without the detour first |
+| 2 | watchOS | After every Continue: "Unable to perform 'resume' from current state 'Running'", and the time shown steps back (2:28 → 1:45) |
+| 3 | both | The question says "workout" for a navigation; on Wear OS Continue comes last and Delete looks like any button; on 40 mm the text runs under the clock; after Save on the Ultra a second "short workout" question |
+| 4 | both | After Continue the map does not follow the position until the next fix (Wear OS: an old spot) |
+| 5 | watchOS | The summary's road types count the rebuilt route (27 km for a 510 m walk) |
+| 6 | watchOS | The damaged map's row breaks into letters on 40 mm and hyphens on 49 mm; a failed download says only "Error" |
+| 7 | watchOS | With the outdoors style on, a walk is a walk in Health but uses the hike's pages without auto-pause: the chosen type must decide both |
+| 8 | both | The time steps back when an auto-pause is back-dated; "Paused" while walking far off the route outside the maps |
+| 9 | Wear OS | A burst of four turn prompts within 6 s after a reroute; a car route from the phone without its line on the xl watch; "Stop on phone" with the phone away says nothing and stops it minutes later |
+| 10 | old drives | History entries of drives show the walking icon |
+
+Not rechecked there and still to see: the Health Connect fix, the GPS lost state on Wear OS in the Maximum mode,
+the manual "Send to watch" from both phones (needs a paired iPhone simulator on the Apple side).
+
+### C9. Owed from 2026-12-20: not checked or not done, none may be dropped
+
+Each row is closed only by a run on the two sizes of its platform (or the reason it cannot be), noted here.
+
+| # | Platform | What | State |
+|---|---|---|---|
+| 1 | both phones, both watches | The manual "Send to watch" from the route preview: nothing on the watch before it; the route and its guidance after it; a new route needs a new send | built and unit-tested, never run on a device; the Apple side needs a paired iPhone simulator |
+| 2 | both watches | A route arriving while the watch guides or records: "accept / not now", nothing replaced before accept, the watch's own workout kept | never run on a device |
+| 3 | watchOS | The X asking "hide on the watch / stop on the iPhone" | never run (no paired iPhone simulator) |
+| 4 | Wear OS | "Stop on phone" with the phone away: says nothing, the phone stops minutes later (wearos-2 N6); the stop now carries the navigation's identity — recheck | open |
+| 5 | to decide | A "Send to watch" button during a navigation already running on the phone (today only in the route preview) | the owner's call |
+| 6 | Wear OS | Health Connect: no record before keep/delete, Delete removes it, also with only some record kinds allowed (F30, R3-4) | unit-tested only |
+| 7 | Wear OS | "Waiting for GPS…" in the Maximum mode, and with real motion data | emulators give no motion; Maximum not run |
+| 8 | Wear OS, open from the first run | F9 no off-route notice on the screen (the voice speaks now); F10 no free-space check before a download; F15 route ends and the pin under the buttons; F16 coordinates cut at font 1.3; F17 a stop on the approach leaves nothing; F19 a failed approach rebuild told only as "off the route"; F21 the theme without a position; F22 Battery Saver; F23 transit equal to walking; F28 two taps to follow the phone's route; F29 a failed map transfer says nothing; F31 the phone lost mid-navigation says nothing | F9, F15, F16, F31 seen again; the others not rechecked |
+| 9 | Wear OS, new | wearos-2 N1–N7: the order and look of the recovery buttons; the stale spot after Continue; four prompts in 6 s after a reroute; a damaged map with an unknown name; a car route from the phone without its line on xl; the time stepping back on an auto-pause | open |
+| 10 | watchOS, open from the first run | F12 the turn panel all the time; F13 the off-route number in the marquee; F17 map taps in the Ultra's bottom bar; F18 controls over the pin, start and finish; F20 tiny route type buttons on 40 mm; U1 the capital in the spoken turn; U5 no manual pause, Stop jumping; U7 the history's time cut on 40 mm; U11 "Height —" on the hike pages | seen again |
+| 11 | watchOS, not rerun | F7 standing after a jump; F11 three values of the climb left; F14 "Recalculating" each minute outside the maps; F15 the arrival at the chosen point; F4 auto-pause with the outdoors style off; the arrival's summary against its splits (F10) | not rerun |
+| 12 | watchOS, new | watchos-2 N1–N9 (C0 above), "Ожидание GPS…" cut on 40 mm, "Избегать паромы" → "паромов" | open |
+| 13 | both | The position's triangle (notched, the session's choice): the owner's look at `reports/position-dot/v3/`; then the smallest and the largest watch, and a real compass | seen on the middle sizes only |
+| 14 | CI | `detekt` fails on `:wear` and `:sdk:wear:core` in files of earlier steps (`Workout.kt`, `MapModel.kt`, `FollowedRoute.kt`, `WorkoutEvents.kt`, `NavigationBars.kt`, `WorkoutScreens.kt`); style checks gate CI | open |
+| 15 | iPhone app | Its build after the last merges (built by the session on its branch only) | to rerun |
+| 16 | old data | History entries of drives: the walking icon, "Navigation stopped" | open |
 
 ### D. The formulas not built yet
 

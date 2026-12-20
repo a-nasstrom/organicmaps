@@ -171,6 +171,8 @@
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">min</string>
     <string name="navigation_stop_button">Parar</string>
+    <!-- For the first routing -->
+    <string name="accept">Aceitar</string>
     <string name="mobile_data">Dados móveis</string>
     <string name="big_font">Aumentar tamanho da fonte no mapa</string>
     <string name="transliteration_title">Transliteração para o alfabeto latino</string>
@@ -199,8 +201,6 @@
     <string name="show_at_the_bottom">Mostrar na parte inferior</string>
     <string name="driving_options_title">Configurações de direção</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
-    <string name="avoid_tolls">Evitar portagens</string>
-    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_unpaved">Evitar não-pavimentadas</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_ferry">Evitar ferribotes</string>
@@ -208,7 +208,6 @@
     <string name="avoid_difficult_trails">Evitar trilhos difíceis</string>
     <!-- Routing option to avoid stairs on walking and cycling routes -->
     <string name="avoid_steps">Evitar escadas</string>
-    <string name="avoid_motorways">Evitar autoestradas</string>
     <!-- E.g. "WiFi:Yes" -->
     <string name="yes_available">Sim</string>
     <!-- E.g. "WiFi:No" -->
@@ -369,7 +368,7 @@
     <string name="watch_arrival_after_dark">Chegada já de noite</string>
     <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
     <string name="watch_sunset">pôr do sol</string>
-    <!-- Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail, nor drives). -->
+    <!-- Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail). -->
     <string name="watch_auto_pause">Pausa automática</string>
     <!-- Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. -->
     <string name="watch_paused">Em pausa</string>
@@ -507,6 +506,14 @@
     <string name="watch_stop_earlier">Antes</string>
     <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place later in the order of the points. -->
     <string name="watch_stop_later">Depois</string>
+    <!-- Watch apps: a map on the watch whose file cannot be read; shown next to its size in the list of maps. -->
+    <string name="watch_map_damaged">Danificado</string>
+    <!-- Watch apps: a button for a damaged map: deletes its file and downloads the map anew. -->
+    <string name="watch_download_again">Transferir novamente</string>
+    <!-- Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. -->
+    <string name="watch_hide_on_watch">Ocultar no relógio</string>
+    <!-- Wear OS app: a choice when the cross is tapped while the phone navigates: the phone stops navigating. -->
+    <string name="watch_stop_on_phone">Parar no telemóvel</string>
     <!-- Search field hint and full-screen map point picker title shown while choosing the starting point of a route. Kept short because shortcut and voice-search buttons narrow the field -->
     <string name="choose_start_location">Partida</string>
     <!-- Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field -->

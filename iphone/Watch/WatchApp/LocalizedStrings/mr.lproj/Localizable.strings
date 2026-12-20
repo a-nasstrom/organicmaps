@@ -231,6 +231,9 @@
 /* Short label for minutes (time unit), placed after a number */
 "minute" = "मिनिट";
 "navigation_stop_button" = "थांबा";
+
+/* For the first routing */
+"accept" = "स्वीकारा";
 "mobile_data" = "मोबाइल इंटरनेट";
 "big_font" = "नकाशावर अक्षरांचा आकार वाढवा";
 "transliteration_title" = "रोमन लिपीत लिप्यंतरण";
@@ -266,18 +269,12 @@
 "show_to_the_right" = "उजवीकडे दाखवा";
 "show_at_the_bottom" = "तळाशी दाखवा";
 
-/* Driving profile in routing options settings. */
-"routing_options_driving" = "गाडीने";
-
 /* Cycling profile in routing options settings. */
 "routing_options_cycling" = "सायकलने";
 
 /* Walking profile in routing options settings; also the label of a walking leg in transit route details. */
 "routing_options_walking" = "चालत";
 "driving_options_title" = "मार्गशोधी पर्याय";
-
-/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
-"avoid_tolls" = "टोल रस्ते टाळा";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
 "avoid_unpaved" = "कच्चे मार्ग टाळा";
@@ -290,7 +287,6 @@
 
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "पायऱ्या टाळा";
-"avoid_motorways" = "मोटरवे टाळा";
 
 /* E.g. "WiFi:Yes" */
 "yes_available" = "होय";
@@ -481,9 +477,6 @@
 /* Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording on foot. */
 "watch_workout_walk" = "चालणे";
 
-/* Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording by car. */
-"watch_workout_drive" = "गाडी चालवणे";
-
 /* Apple Watch app: what the Action button of Apple Watch Ultra does during a workout: saves the current position to My Places. */
 "watch_mark_place" = "हे ठिकाण चिन्हांकित करा";
 
@@ -535,7 +528,7 @@
 /* Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). */
 "watch_sunset" = "सूर्यास्त";
 
-/* Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail, nor drives). */
+/* Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail). */
 "watch_auto_pause" = "स्वयं विराम";
 
 /* Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. */
@@ -759,6 +752,18 @@
 
 /* Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place later in the order of the points. */
 "watch_stop_later" = "नंतर";
+
+/* Watch apps: a map on the watch whose file cannot be read; shown next to its size in the list of maps. */
+"watch_map_damaged" = "खराब";
+
+/* Watch apps: a button for a damaged map: deletes its file and downloads the map anew. */
+"watch_download_again" = "पुन्हा डाउनलोड करा";
+
+/* Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. */
+"watch_hide_on_watch" = "घड्याळावर लपवा";
+
+/* Apple Watch app: a choice when the cross is tapped while the iPhone navigates: the iPhone stops navigating. */
+"watch_stop_on_iphone" = "iPhone वर थांबवा";
 
 /* Search field hint and full-screen map point picker title shown while choosing the starting point of a route. Kept short because shortcut and voice-search buttons narrow the field */
 "choose_start_location" = "प्रारंभ स्थान";
