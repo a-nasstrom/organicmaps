@@ -31,7 +31,7 @@ internal class FollowedRoute(
         try {
             DataOutputStream(file.outputStream().buffered()).use { out ->
                 out.writeInt(VERSION)
-                out.writeInt(type.ordinal)
+                out.writeInt(type.code)
                 out.writeUTF(name)
                 out.writeInt(latLons.size)
                 latLons.forEach(out::writeFloat)
@@ -58,7 +58,7 @@ internal class FollowedRoute(
                 DataInputStream(file.inputStream().buffered()).use { input ->
                     val version = input.readInt()
                     if (version !in 1..VERSION) return null
-                    val type = RouteType.entries.getOrNull(input.readInt()) ?: return null
+                    val type = RouteType.of(input.readInt()) ?: return null
                     val name = input.readUTF()
                     val latLons = FloatArray(input.readInt()) { input.readFloat() }
                     // Version 1 kept no stops.

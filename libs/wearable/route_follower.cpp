@@ -37,10 +37,10 @@ double constexpr kApproachingMaxMeters = 2000;
 double constexpr kApproachingSkipMeters = 170;
 // The second notice is given 10 s before the turn, as Valhalla's final one, within these distances. On foot
 // at least 30 m (our choice): with the saving GPS a position comes every 20 m, one must fall before the turn.
-// In a vehicle at least Valhalla's 40 m.
+// By bicycle at least Valhalla's 40 m.
 double constexpr kTurnLeadSeconds = 10;
 double constexpr kTurnLeadPedestrian[] = {30, 50};
-double constexpr kTurnLeadVehicle[] = {40, 250};
+double constexpr kTurnLeadBicycle[] = {40, 250};
 // Going against the route: the course this far from the route's direction, this many positions in a row
 // (our choice: a U-turn, not a bend of the way or the noise of a course), over this way at least: with a
 // position each second three of them are a step or two (as MapLibre Navigation asks the distance to grow,
@@ -81,7 +81,7 @@ double constexpr kCourseStepMeters = 10;
 // On foot the position is shown on the route only within the GPS's error, at most this far: a path beside
 // the route is a few meters away, the route's line must not hide a wrong turn onto it (our choice; the
 // phone moves a walker onto the route within its 20 m matching, Route::MatchLocationToRoute, keeping only the
-// walker's direction). By bike and car within the route's matching threshold, as the phone.
+// walker's direction). By bike within the route's matching threshold, as the phone.
 double constexpr kWalkSnapMeters = 10;
 
 double Bearing(m2::PointD const & from, m2::PointD const & to)
@@ -117,7 +117,7 @@ double RouteFollower::GetLeadMeters(double speedMps) const
 {
   // Public transport is guided on foot between its stops.
   bool const onFoot = m_type == routing::VehicleType::Pedestrian || m_type == routing::VehicleType::Transit;
-  auto const & lead = onFoot ? kTurnLeadPedestrian : kTurnLeadVehicle;
+  auto const & lead = onFoot ? kTurnLeadPedestrian : kTurnLeadBicycle;
   return std::clamp(kTurnLeadSeconds * speedMps, lead[0], lead[1]);
 }
 

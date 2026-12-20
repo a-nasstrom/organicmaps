@@ -254,13 +254,13 @@ internal class WorkoutSensors(private val context: Context) {
             }
         private val ACCESS = listOf(HEART_RATE, Manifest.permission.ACTIVITY_RECOGNITION)
 
-        // Driving is no exercise.
+        // The ruler only measures its lines.
         private val RouteType.exercise: ExerciseType?
             get() =
                 when (this) {
                     RouteType.PEDESTRIAN, RouteType.TRANSIT -> ExerciseType.WALKING
                     RouteType.BICYCLE -> ExerciseType.BIKING
-                    RouteType.CAR, RouteType.RULER -> null
+                    RouteType.RULER -> null
                 }
     }
 }

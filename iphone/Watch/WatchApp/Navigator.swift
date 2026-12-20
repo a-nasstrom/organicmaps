@@ -62,7 +62,7 @@ final class Navigator: ObservableObject {
 
   /// The way of travel of the last route, for the next one.
   var preferredType: WatchRouteType {
-    WatchRouteType(rawValue: UserDefaults.standard.integer(forKey: Constants.routeTypeKey)) ?? .pedestrian
+    WatchRouteType(stored: UserDefaults.standard.integer(forKey: Constants.routeTypeKey))
   }
 
   /// Where the planned route starts from: the chosen point, or the user's position.
@@ -631,7 +631,7 @@ final class Navigator: ObservableObject {
   }
 
   /// The core's session of a workout, from here on: auto-pause walking and riding, not hiking (a trail or a track
-  /// followed: stops to look around are part of it, as Garmin's hiking leaves it off) nor driving; as set.
+  /// followed: stops to look around are part of it, as Garmin's hiking leaves it off); as set.
   private func startCore(type: WatchRouteType, isFree: Bool, name: String) {
     stopCore()
     isPaused = false
@@ -640,7 +640,7 @@ final class Navigator: ObservableObject {
     isOfferingEndAtStart = false
     let autoPause = (UserDefaults.standard.object(forKey: Self.autoPauseKey) as? Bool ?? true)
       && (type == .bicycle || (type == .pedestrian && !isFollowingTrack))
-    countsLaps = UserDefaults.standard.bool(forKey: Self.lapsKey) && type != .car
+    countsLaps = UserDefaults.standard.bool(forKey: Self.lapsKey)
     coreType = type
     let id = WorkoutRouteId(type: type, isFree: isFree, isOnTrack: isFollowingTrack, name: name)
     core = WatchWorkout(kind: workoutKind(outdoors: MapModel.isOutdoorsSaved), type: type, autoPause: autoPause,
@@ -835,7 +835,6 @@ final class Navigator: ObservableObject {
       addToCore(lastLocation)
     }
     // The session keeps the guidance going with the wrist down; the measuring waits for the route's start.
-    // Driving and the ruler: a session that measures and saves nothing.
     workout.start(for: healthWorkoutKind, collecting: !waitsForRoute)
   }
 
@@ -936,9 +935,9 @@ final class Navigator: ObservableObject {
   /// The recovered workout goes on, with Health's session it had or a new one, and its route from where the
   /// user is.
   func continueRecovered() {
-    guard recovered != nil, let core, let type = activity?.type else { return }
+    guard recovered != nil, let core, activity != nil else { return }
     recovered = nil
-    countsLaps = UserDefaults.standard.bool(forKey: Self.lapsKey) && type != .car
+    countsLaps = UserDefaults.standard.bool(forKey: Self.lapsKey)
     core.setPaused(false)
     workout.continueRecovered(kind: healthWorkoutKind)
     startCoreTicker()
@@ -1192,17 +1191,13 @@ final class Navigator: ObservableObject {
   func workoutKind(outdoors: Bool) -> WatchWorkoutKind {
     switch activity?.type ?? destination?.type ?? .pedestrian {
     case .bicycle: .ride
-    case .car: .drive
     default: isFollowingTrack || outdoors ? .hike : .walk
     }
   }
 
-  /// The kind saved to Health as a workout: none when driving nor along a ruler's straight lines, as on Wear OS. A
-  /// hike only along a trail or a track, never by the map's style (F9).
-  var healthWorkoutKind: WatchWorkoutKind? {
-    let kind = workoutKind(outdoors: false)
-    return kind == .drive || (activity?.type ?? destination?.type) == .ruler ? nil : kind
-  }
+  /// The kind saved to Health as a workout, as on Wear OS: a hike only along a trail or a track, never by the map's
+  /// style (F9). The ruler only measures: it is never followed, so never measured.
+  var healthWorkoutKind: WatchWorkoutKind { workoutKind(outdoors: false) }
 
   /// The laps marked by hand, for the summary.
   private var handLaps: [WorkoutLap]? {
@@ -1628,7 +1623,7 @@ struct WorkoutRouteId {
 
   init(text: String) {
     let parts = text.split(separator: ";", maxSplits: 3, omittingEmptySubsequences: false).map(String.init)
-    type = parts.first.flatMap(Int.init).flatMap(WatchRouteType.init(rawValue:)) ?? .pedestrian
+    type = WatchRouteType(stored: parts.first.flatMap(Int.init) ?? 0)
     isFree = parts.count > 1 && parts[1] == "1"
     isOnTrack = parts.count > 2 && parts[2] == "1"
     name = parts.count > 3 ? parts[3] : ""
@@ -1660,7 +1655,7 @@ struct FollowedRoute: Codable {
     self.stops = stops
   }
 
-  var type: WatchRouteType { WatchRouteType(rawValue: routeType) ?? .pedestrian }
+  var type: WatchRouteType { WatchRouteType(stored: routeType) }
 
   static func load(from url: URL) -> FollowedRoute? {
     guard let data = try? Data(contentsOf: url),

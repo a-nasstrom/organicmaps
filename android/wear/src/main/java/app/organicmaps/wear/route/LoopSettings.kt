@@ -28,7 +28,7 @@ internal data class LoopSettings(
 
     fun save(context: Context) = prefs(context)
         .edit()
-        .putInt(TYPE, type.ordinal)
+        .putInt(TYPE, type.code)
         .putInt(LENGTH, length)
         .putInt(GRADE, grade)
         .putInt(DIRECTION, direction)
@@ -52,7 +52,7 @@ internal data class LoopSettings(
                 length = prefs.getInt(LENGTH, defaults.length),
                 grade = prefs.getInt(GRADE, defaults.grade),
                 direction = prefs.getInt(DIRECTION, defaults.direction),
-            ).by(RouteType.entries[prefs.getInt(TYPE, defaults.type.ordinal)])
+            ).by(RouteType.of(prefs.getInt(TYPE, defaults.type.code)) ?: defaults.type)
         }
     }
 }

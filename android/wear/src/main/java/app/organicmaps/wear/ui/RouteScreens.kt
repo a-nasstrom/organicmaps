@@ -471,13 +471,13 @@ internal fun ElevationChart(elevation: Elevation, type: RouteType, passedMeters:
     }
 }
 
-/** How hard a way with these heights is to walk or ride, from green through yellow to red; nothing by car. */
+/** How hard a way with these heights is to walk or ride, from green through yellow to red; nothing by transit. */
 @Composable
 internal fun DifficultyDot(elevation: Elevation, type: RouteType) {
     val grade =
         when (type) {
             RouteType.BICYCLE -> elevation.cyclingGrade
-            RouteType.CAR, RouteType.TRANSIT -> 0
+            RouteType.TRANSIT -> 0
             else -> elevation.hikingGrade
         }
     if (grade > 0) Box(Modifier.size(GRADE_DOT).background(gradeColor(grade), CircleShape))
@@ -506,7 +506,7 @@ private fun ColumnScope.AltitudeRange(elevation: Elevation) {
 // Each point's color by the grade over a stretch around it (a 1/80 of the route, 50 m at least), as watchOS.
 private fun slopeColors(elevation: Elevation, type: RouteType): List<Color> {
     val total = elevation.length
-    if (total <= 0 || type == RouteType.CAR) return List(elevation.altitudes.size) { SLOPE_COLORS[0] }
+    if (total <= 0) return List(elevation.altitudes.size) { SLOPE_COLORS[0] }
     val half = max(total / SLOPE_STRETCHES, MIN_STRETCH_M)
     return elevation.distances.indices.map { i ->
         val distance = elevation.distances[i]
@@ -528,15 +528,13 @@ internal fun RouteOptionsScreen() {
     var changes by remember { mutableIntStateOf(0) }
     val roads =
         listOf(
-            R.string.avoid_tolls,
-            R.string.avoid_motorways,
             R.string.avoid_ferry,
             R.string.avoid_unpaved,
             R.string.avoid_steps,
             R.string.avoid_difficult_trails,
         )
     ListScreen(stringResource(R.string.driving_options_title)) {
-        listOf(RouteType.PEDESTRIAN, RouteType.BICYCLE, RouteType.CAR).forEach { type ->
+        listOf(RouteType.PEDESTRIAN, RouteType.BICYCLE).forEach { type ->
             typeOptions(type, roads, changes) { changes++ }
         }
     }
@@ -549,24 +547,23 @@ private fun ListRows.typeOptions(type: RouteType, roads: List<Int>, changes: Int
             Icon(painterResource(type.icon), contentDescription = null)
         }
     }
-    val supported = RouterNative.nativeSupportedRoads(type.ordinal)
+    val supported = RouterNative.nativeSupportedRoads(type.code)
     roads.forEachIndexed { bit, label ->
         if (supported and (1 shl bit) == 0) return@forEachIndexed
-        toggle(label, changes >= 0 && RouterNative.nativeAvoidedRoads(type.ordinal) and (1 shl bit) != 0) { avoid ->
-            val avoided = RouterNative.nativeAvoidedRoads(type.ordinal)
-            RouterNative.nativeSetAvoidedRoads(type.ordinal, avoided.withBit(1 shl bit, avoid))
+        toggle(label, changes >= 0 && RouterNative.nativeAvoidedRoads(type.code) and (1 shl bit) != 0) { avoid ->
+            val avoided = RouterNative.nativeAvoidedRoads(type.code)
+            RouterNative.nativeSetAvoidedRoads(type.code, avoided.withBit(1 shl bit, avoid))
             onChange()
         }
     }
-    // Walking and cycling only: their routes weigh the climbs and the surfaces.
-    if (type == RouteType.CAR) return
+    // Their routes weigh the climbs and the surfaces.
     for ((label, bit) in listOf(
         R.string.watch_prefer_flat to PREFER_FLAT,
         R.string.watch_prefer_paved to PREFER_PAVED,
     )) {
-        toggle(label, changes >= 0 && RouterNative.nativePreferences(type.ordinal) and bit != 0) { prefer ->
-            val preferences = RouterNative.nativePreferences(type.ordinal)
-            RouterNative.nativeSetPreferences(type.ordinal, preferences.withBit(bit, prefer))
+        toggle(label, changes >= 0 && RouterNative.nativePreferences(type.code) and bit != 0) { prefer ->
+            val preferences = RouterNative.nativePreferences(type.code)
+            RouterNative.nativeSetPreferences(type.code, preferences.withBit(bit, prefer))
             onChange()
         }
     }

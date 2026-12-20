@@ -63,9 +63,9 @@ UNIT_TEST(WorkoutMetrics_Choices)
   TEST(std::find(walk.begin(), walk.end(), Metric::CurrentPace) != walk.end(), ());
   TEST(std::find(walk.begin(), walk.end(), Metric::CurrentSpeed) == walk.end(), ());
   TEST(std::find(walk.begin(), walk.end(), Metric::Arrival) == walk.end(), ());
-  auto const drive = GetChoices(WorkoutKind::Drive, true);
-  TEST(std::find(drive.begin(), drive.end(), Metric::Steps) == drive.end(), ());
-  TEST(std::find(drive.begin(), drive.end(), Metric::Arrival) != drive.end(), ());
+  auto const ride = GetChoices(WorkoutKind::Ride, true);
+  TEST(std::find(ride.begin(), ride.end(), Metric::Steps) == ride.end(), ());
+  TEST(std::find(ride.begin(), ride.end(), Metric::Arrival) != ride.end(), ());
 }
 
 UNIT_TEST(WorkoutMetrics_LargeType)

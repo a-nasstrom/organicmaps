@@ -56,7 +56,7 @@ class FollowedRouteTest {
         val file = folder.newFile("v1.route")
         java.io.DataOutputStream(file.outputStream()).use { out ->
             out.writeInt(1)
-            out.writeInt(RouteType.BICYCLE.ordinal)
+            out.writeInt(RouteType.BICYCLE.code)
             out.writeUTF("Ridge")
             out.writeInt(4)
             floatArrayOf(1f, 2f, 3f, 4f).forEach(out::writeFloat)

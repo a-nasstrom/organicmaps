@@ -130,11 +130,10 @@ struct SettingsScreen: View {
 /// The roads to avoid for each type of route, as the phone's routing options.
 struct RouteOptionsScreen: View {
   private static let roads: [(WatchRoads, String)] = [
-    (.toll, "avoid_tolls"), (.motorway, "avoid_motorways"), (.unpaved, "avoid_unpaved"), (.ferry, "avoid_ferry"),
-    (.steps, "avoid_steps"), (.difficultTrails, "avoid_difficult_trails"),
+    (.unpaved, "avoid_unpaved"), (.ferry, "avoid_ferry"), (.steps, "avoid_steps"),
+    (.difficultTrails, "avoid_difficult_trails"),
   ]
-  private static let types: [(WatchRouteType, String)] = [(.pedestrian, "figure.walk"), (.bicycle, "bicycle"),
-                                                          (.car, "car.fill")]
+  private static let types: [(WatchRouteType, String)] = [(.pedestrian, "figure.walk"), (.bicycle, "bicycle")]
   /// Redraws after a change; the options live in the core's settings.
   @State private var changes = 0
 
@@ -156,12 +155,9 @@ struct RouteOptionsScreen: View {
                                            changes += 1
                                          }))
           }
-          // Walking and cycling only: their routes weigh the climbs and the surfaces.
-          if type != .car {
-            Toggle(L("watch_prefer_flat"), isOn: preference(WatchRouter.prefersFlat, WatchRouter.setPrefersFlat, type))
-            Toggle(L("watch_prefer_paved"),
-                   isOn: preference(WatchRouter.prefersPaved, WatchRouter.setPrefersPaved, type))
-          }
+          // Their routes weigh the climbs and the surfaces.
+          Toggle(L("watch_prefer_flat"), isOn: preference(WatchRouter.prefersFlat, WatchRouter.setPrefersFlat, type))
+          Toggle(L("watch_prefer_paved"), isOn: preference(WatchRouter.prefersPaved, WatchRouter.setPrefersPaved, type))
         } header: {
           Image(systemName: image)
         }

@@ -27594,7 +27594,7 @@ zh-Hant = 暫時啟用此選項，以便使用“報告問題”功能在幫助�
 
 [routing_options_driving]
 comment = Driving profile in routing options settings.
-tags = android-app,apple-maps,apple-watch,qt
+tags = android-app,apple-maps,qt
 en = Driving
 af = Bestuur
 ar = القيادة
@@ -28005,7 +28005,7 @@ zh-Hant = 自動重新排列中途點，以建立更有效率的路線。
 
 [avoid_tolls]
 comment = Recommended length for CarPlay and Android Auto is around 25-27 characters
-tags = android-app,android-libs-car,android-wear,apple-maps,apple-watch
+tags = android-app,android-libs-car,apple-maps
 en = Avoid tolls
 af = Vermy tolgelde
 ar = تجنب الطرق ذات الرسوم
@@ -28294,7 +28294,7 @@ zh-Hans = 避开阶梯
 zh-Hant = 避開階梯
 
 [avoid_motorways]
-tags = android-app,android-libs-car,android-wear,apple-maps,apple-watch
+tags = android-app,android-libs-car,apple-maps
 en = Avoid freeways
 af = Vermy snelweë
 ar = تجنب الطريق السريع
@@ -48817,70 +48817,6 @@ vi = Đi bộ
 zh-Hans = 步行
 zh-Hant = 步行
 
-[watch_workout_drive]
-comment = Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording by car.
-tags = apple-watch
-en = Driving
-af = Bestuur
-ar = القيادة
-ast = Conducir
-az = Sürmə
-be = Аўтамабіль
-bg = Шофиране
-bn = গাড়ি চালানো
-ca = Conduir
-cs = Jízda autem
-cy = Gyrru
-da = Kørsel
-de = Autofahrt
-el = Οδήγηση
-es = Conducir
-es-MX = Manejar
-et = Autosõit
-eu = Gidatzea
-fa = رانندگی
-fi = Ajaminen
-fr = Voiture
-gl = Conducir
-he = נהיגה
-hi = ड्राइविंग
-hr = Vožnja autom
-hu = Autózás
-hy = Մեքենա վարել
-id = Berkendara
-is = Akstur
-it = Guida
-ja = ドライブ
-ko = 운전
-lo = ຂັບລົດ
-lt = Vairavimas
-lv = Braukšana ar auto
-ml = ഡ്രൈവിംഗ്
-mr = गाडी चालवणे
-mt = Sewqan
-nb = Kjøring
-nl = Autorijden
-oc = Conduita
-pa = ਗੱਡੀ ਚਲਾਉਣਾ
-pl = Jazda samochodem
-pt = Condução
-pt-BR = Dirigir
-ro = Condus
-ru = Автомобиль
-sk = Jazda autom
-sl = Vožnja z avtom
-sq = Ngasja
-sr = Вожња аутом
-sv = Bilkörning
-sw = Kuendesha gari
-te = డ్రైవింగ్
-th = ขับรถ
-tr = Araba
-uk = Автомобіль
-vi = Lái xe
-zh-Hans = 驾车
-zh-Hant = 駕車
-
 [watch_mark_place]
 comment = Apple Watch app: what the Action button of Apple Watch Ultra does during a workout: saves the current position to My Places.
 tags = apple-watch
@@ -49970,7 +49906,7 @@ zh-Hans = 日落
 zh-Hant = 日落
 
 [watch_auto_pause]
-comment = Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail, nor drives).
+comment = Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail).
 tags = android-wear,apple-watch
 en = Auto-pause
 af = Outo-pouse

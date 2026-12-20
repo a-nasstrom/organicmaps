@@ -145,7 +145,7 @@ internal fun TrailScreen(state: AppState, trail: Trail, onMap: () -> Unit) {
         plain {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 // The trail's own way of travel first.
-                val types = listOf(RouteType.PEDESTRIAN, RouteType.BICYCLE, RouteType.CAR)
+                val types = listOf(RouteType.PEDESTRIAN, RouteType.BICYCLE)
                 types.sortedByDescending { it == trail.kind.routeType }.forEach { type ->
                     FilledTonalIconButton(
                         onClick = {

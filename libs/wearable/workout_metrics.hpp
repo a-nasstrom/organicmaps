@@ -43,7 +43,6 @@ enum class WorkoutKind : uint8_t
   Walk,
   Hike,
   Ride,
-  Drive,
   Count
 };
 
@@ -61,7 +60,7 @@ double constexpr kCurrentWindowSeconds = 30;
 // The pages a kind of workout starts with; navigating, the way ahead first (the distance left, the arrival).
 MetricPages GetDefaultPages(WorkoutKind kind, bool navigating);
 // Whether the metric tells something for the kind: pace on foot, speed on wheels, the route's only while
-// navigating, steps not in a car.
+// navigating, steps on foot.
 bool IsAvailable(Metric metric, WorkoutKind kind, bool navigating);
 // What a field may become, in the catalog's order.
 std::vector<Metric> GetChoices(WorkoutKind kind, bool navigating);

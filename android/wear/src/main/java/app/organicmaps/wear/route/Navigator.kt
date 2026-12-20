@@ -111,7 +111,7 @@ internal class Navigator(
         private set
 
     /** The way of travel of the next route, the last one used. */
-    var type by mutableStateOf(RouteType.entries.getOrElse(prefs.getInt(KEY_TYPE, 0)) { RouteType.PEDESTRIAN })
+    var type by mutableStateOf(RouteType.of(prefs.getInt(KEY_TYPE, 0)) ?: RouteType.PEDESTRIAN)
         private set
 
     /** The way to a far start is in the workout too, as the watchOS setting of the route's overview. */
@@ -248,7 +248,7 @@ internal class Navigator(
         guide.start()
     }
 
-    /** A walk, a ride or a drive without a route; its start is kept to go back there. */
+    /** A walk or a ride without a route; its start is kept to go back there. */
     fun startWorkout(type: RouteType) {
         if (workout.isRunning || !canLocate { startWorkout(type) }) return
         cancel()
@@ -278,7 +278,7 @@ internal class Navigator(
             // Its journal goes once the summary is on the disk: a kill before saves it again at the next launch.
             workout.history.save(summary, workout::deleteJournal)
             arrival = summary
-            workout.forHealth(summary)?.let { onWorkoutDone?.invoke(it) }
+            onWorkoutDone?.invoke(workout.forHealth(summary))
         }
         workout.end(keepsJournal = summary != null)
         cancel()
@@ -484,7 +484,7 @@ internal class Navigator(
 
     private fun keepType(newType: RouteType) {
         type = newType
-        prefs.edit().putInt(KEY_TYPE, newType.ordinal).apply()
+        prefs.edit().putInt(KEY_TYPE, newType.code).apply()
     }
 
     /** "Route from": the place becomes the start; the finish waiting for it is built to. */
@@ -684,7 +684,7 @@ internal class Navigator(
                 is Course.OfTrail ->
                     RouterNative.nativeFollowTrail(
                         router,
-                        type.ordinal,
+                        type.code,
                         by.trail.map,
                         by.trail.relation,
                         user.first,
@@ -696,7 +696,7 @@ internal class Navigator(
                     )
 
                 is Course.OfTrack ->
-                    RouterNative.nativeFollowTrack(router, type.ordinal, by.latLons, user.first, user.second)
+                    RouterNative.nativeFollowTrack(router, type.code, by.latLons, user.first, user.second)
 
                 Course.Roads -> RouteResult.ERROR.ordinal
             }

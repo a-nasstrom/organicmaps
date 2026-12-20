@@ -136,7 +136,6 @@ routing::VehicleType ToVehicle(RouteType type)
   {
   case RouteType::Pedestrian: return routing::VehicleType::Pedestrian;
   case RouteType::Bicycle: return routing::VehicleType::Bicycle;
-  case RouteType::Car: return routing::VehicleType::Car;
   case RouteType::Transit: return routing::VehicleType::Transit;
   // Its distance and time are a walk's, as on the phone.
   case RouteType::Ruler: return routing::VehicleType::Pedestrian;
@@ -155,7 +154,6 @@ void WearRouter::Clear()
 {
   std::lock_guard lock(m_guidanceMutex);
   m_guidance.reset();
-  m_positions.Clear();
 }
 
 void WearRouter::SetPaces(std::string const & foot, std::string const & bicycle)
@@ -168,9 +166,8 @@ routing::RouterResultCode WearRouter::Build(RouteType type, std::vector<m2::Poin
                                             std::optional<m2::PointD> const & user)
 {
   std::shared_ptr<routing::Route> route;
-  auto const code = type == RouteType::Ruler
-                      ? m_builder.BuildRuler(std::move(checkpoints), route)
-                      : m_builder.Build(ToVehicle(type), std::move(checkpoints), route, m_positions.GetDirection());
+  auto const code = type == RouteType::Ruler ? m_builder.BuildRuler(std::move(checkpoints), route)
+                                             : m_builder.Build(ToVehicle(type), std::move(checkpoints), route);
   if (!route)
     return code;
   KeepRoute(std::move(route), type);
@@ -368,7 +365,6 @@ std::vector<uint8_t> WearRouter::Update(location::GpsInfo const & info)
   RouteWriter w;
   if (!m_guidance)
     return w.Take();
-  m_positions.PushNextPoint(mercator::FromLatLon(info.m_latitude, info.m_longitude));
   std::unique_lock lock(m_guidanceMutex);
   auto const state = m_guidance->Update(info);
   // The pace learned is kept for the next routes of the way of travel.
@@ -377,7 +373,7 @@ std::vector<uint8_t> WearRouter::Update(location::GpsInfo const & info)
       *bands = pace->GetBands();
   lock.unlock();
 
-  bool const onFoot = m_type != RouteType::Bicycle && m_type != RouteType::Car;
+  bool const onFoot = m_type != RouteType::Bicycle;
   bool const flags[] = {state.m_onRoute, state.m_finished, state.m_stopReached, state.m_wrongWay,
                         state.m_snapped, state.m_offRoute, state.m_onApproach};
   int32_t mask = 0;

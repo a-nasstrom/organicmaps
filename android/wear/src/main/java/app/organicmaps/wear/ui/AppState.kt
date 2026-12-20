@@ -275,8 +275,9 @@ internal class AppState(
     /** The phone's route as the watch's own, guided by the watch, as a track is followed. */
     fun followPhoneRoute(name: String) {
         val route = phoneRoute.route ?: return
+        val type = PhoneRoute.type(route.router) ?: return
         hidePhoneRoute()
-        navigator.follow(route.latLons, PhoneRoute.type(route.router), name)
+        navigator.follow(route.latLons, type, name)
     }
 
     /** The next time the phone navigates, its route is shown: once, as the app opens. */

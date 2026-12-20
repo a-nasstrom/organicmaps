@@ -60,7 +60,8 @@ struct WorkoutSummary: Codable, Identifiable {
 
   /// The moving time.
   var duration: TimeInterval { max(end.timeIntervalSince(start) - (pausedSeconds ?? 0), 0) }
-  var type: WatchRouteType { WatchRouteType(rawValue: routeType) ?? .pedestrian }
+  /// A drive of an older version opens as a walk, as on Wear OS.
+  var type: WatchRouteType { WatchRouteType(stored: routeType) }
 
   /// The zones, the way up and down, the lowest and highest points, the splits of the unit and the fastest
   /// speed (WatchWorkoutAnalysis).
@@ -149,10 +150,14 @@ struct WorkoutSummary: Codable, Identifiable {
 }
 
 extension WatchRouteType {
+  /// A kept value: the car's (2), gone from the watches, or an unknown one is a walk.
+  init(stored value: Int) {
+    self = [.pedestrian, .bicycle, .transit, .ruler].first { $0.rawValue == value } ?? .pedestrian
+  }
+
   var systemImage: String {
     switch self {
     case .bicycle: "bicycle"
-    case .car: "car.fill"
     case .transit: "tram.fill"
     case .ruler: "ruler"
     default: "figure.walk"
@@ -163,7 +168,6 @@ extension WatchRouteType {
   var title: String {
     switch self {
     case .bicycle: L("routing_options_cycling")
-    case .car: L("routing_options_driving")
     case .transit: L("public_transport")
     case .ruler: L("ruler")
     default: L("routing_options_walking")
@@ -174,7 +178,6 @@ extension WatchRouteType {
   var color: Color {
     switch self {
     case .bicycle: .purple
-    case .car: .blue
     case .transit: .orange
     default: .green
     }

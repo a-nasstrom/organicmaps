@@ -178,7 +178,7 @@ internal object RouterNative {
     @JvmStatic
     external fun nativeMissingMapsAlongRoute(router: Long): Array<String>
 
-    /** Roads as bits: toll, motorway, ferry, unpaved, steps, difficult trails. */
+    /** Roads as bits: ferry, unpaved, steps, difficult trails. */
     @JvmStatic
     external fun nativeSupportedRoads(type: Int): Int
 

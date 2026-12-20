@@ -117,9 +117,9 @@ std::unique_ptr<IndexRouter> RouteBuilder::MakeRouter(VehicleType type)
   auto const countryFileGetter = [&info](m2::PointD const & p) { return info.GetRegionCountryId(p); };
   auto const countryRectGetter = [&info](std::string const & id) { return info.GetLimitRectForLeaf(id); };
 
-  bool const loadAltitudes = type != VehicleType::Car;
-  return std::make_unique<IndexRouter>(type, loadAltitudes, parentGetter, countryFileGetter, countryRectGetter,
-                                       numMwmIds, MakeNumMwmTree(*numMwmIds, info), *m_traffic, m_dataSource);
+  return std::make_unique<IndexRouter>(type, true /* loadAltitudes */, parentGetter, countryFileGetter,
+                                       countryRectGetter, numMwmIds, MakeNumMwmTree(*numMwmIds, info), *m_traffic,
+                                       m_dataSource);
 }
 
 bool RouteBuilder::HasMap(std::string const & countryId) const
@@ -416,7 +416,7 @@ RouterResultCode RouteBuilder::Build(VehicleType type, m2::PointD const & start,
 }
 
 RouterResultCode RouteBuilder::Build(VehicleType type, std::vector<m2::PointD> checkpoints,
-                                     std::shared_ptr<Route> & route, m2::PointD const & direction)
+                                     std::shared_ptr<Route> & route)
 {
   ASSERT_GREATER_OR_EQUAL(checkpoints.size(), 2, ());
   route.reset();
@@ -436,8 +436,7 @@ RouterResultCode RouteBuilder::Build(VehicleType type, std::vector<m2::PointD> c
   RoutesResult result("watch", 0 /* routesId */);
   std::vector<m2::PointD> const points = checkpoints;
   RouterResultCode const code = CheckTimeout(
-      m_router->CalculateRoute(Checkpoints(std::move(checkpoints)),
-                               GetRoutingSettings(type).m_useDirectionForRouteBuilding ? direction : m2::PointD::Zero(),
+      m_router->CalculateRoute(Checkpoints(std::move(checkpoints)), m2::PointD::Zero() /* direction */,
                                false /* adjustToPrevRoute */, false /* needAlternatives */, m_delegate, result),
       m_delegate);
   if (code != RouterResultCode::NoError || !result.IsValid())

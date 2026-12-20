@@ -650,8 +650,7 @@ struct CollectionScreen: View {
 }
 
 /// Ways to travel, the order of buttons.
-private let kRouteTypes: [(WatchRouteType, String)] = [(.pedestrian, "figure.walk"), (.bicycle, "bicycle"),
-                                                       (.car, "car.fill")]
+private let kRouteTypes: [(WatchRouteType, String)] = [(.pedestrian, "figure.walk"), (.bicycle, "bicycle")]
 
 struct RouteTypeButtons: View {
   /// The usual way for this destination goes first.

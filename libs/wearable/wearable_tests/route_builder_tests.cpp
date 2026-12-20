@@ -171,8 +171,8 @@ UNIT_TEST(RouteBuilder_CompositionRealMap)
     surfaces += meters;
   TEST_ALMOST_EQUAL_ABS(surfaces, composition.GetTotalMeters(), 1e-6, ());
 }
-// The roads to avoid, as the watch's settings save them, change the route: here the motorway between
-// Klagenfurt and Villach.
+// The roads to avoid, as the watch's settings save them, change the route: here difficult trails on a walk up to
+// the Dobratsch from the south.
 UNIT_TEST(RouteBuilder_AvoidRealMap)
 {
   char const * path = std::getenv("OMIM_ROUTE_MAP");
@@ -185,24 +185,24 @@ UNIT_TEST(RouteBuilder_AvoidRealMap)
   base::GetNameFromFullPath(name);
   base::GetNameWithoutExt(name);
   builder.SetCountries({name});
-  auto const saved = routing::RoutingOptions::LoadFromSettings(routing::VehicleType::Car);
+  auto const saved = routing::RoutingOptions::LoadFromSettings(routing::VehicleType::Pedestrian);
   auto const build = [&](routing::RoutingOptions const & options)
   {
-    routing::RoutingOptions::SaveToSettings(routing::VehicleType::Car, options);
+    routing::RoutingOptions::SaveToSettings(routing::VehicleType::Pedestrian, options);
     std::shared_ptr<routing::Route> route;
-    TEST_EQUAL(builder.Build(routing::VehicleType::Car, mercator::FromLatLon(46.6180, 14.2620),
-                             mercator::FromLatLon(46.6130, 13.8460), route),
+    TEST_EQUAL(builder.Build(routing::VehicleType::Pedestrian, mercator::FromLatLon(46.5700, 13.6700),
+                             mercator::FromLatLon(46.6050, 13.6720), route),
                routing::RouterResultCode::NoError, ());
     return route;
   };
   auto const usual = build({});
   routing::RoutingOptions avoid;
-  avoid.Add(routing::RoutingOptions::Road::Motorway);
+  avoid.Add(routing::RoutingOptions::Road::DifficultTrail);
   auto const avoiding = build(avoid);
-  routing::RoutingOptions::SaveToSettings(routing::VehicleType::Car, saved);
-  LOG(LINFO, ("Usual", usual->GetTotalDistanceMeters(), usual->GetTotalTimeSec(), "avoiding motorways",
+  routing::RoutingOptions::SaveToSettings(routing::VehicleType::Pedestrian, saved);
+  LOG(LINFO, ("Usual", usual->GetTotalDistanceMeters(), usual->GetTotalTimeSec(), "avoiding difficult trails",
               avoiding->GetTotalDistanceMeters(), avoiding->GetTotalTimeSec()));
-  // Another way, not the same one with a penalty: much of it is away from the motorway's route.
+  // Another way, not the same one with a penalty: much of it is away from the usual route.
   auto const & usualPoints = usual->GetPoly().GetPoints();
   double const away = mercator::MetersToMercator(200);
   size_t farPoints = 0;
@@ -219,8 +219,8 @@ UNIT_TEST(RouteBuilder_AvoidRealMap)
   }
   LOG(LINFO, ("Points away from the usual route", farPoints, "of", points.size()));
   TEST_GREATER(farPoints, points.size() / 4, ());
-  // Off the motorway the way takes longer.
-  TEST_GREATER(avoiding->GetTotalTimeSec(), usual->GetTotalTimeSec() * 1.05, ());
+  // Round the difficult trails the walk takes longer.
+  TEST_GREATER(avoiding->GetTotalTimeSec(), usual->GetTotalTimeSec(), ());
 }
 // The way from Klagenfurt to Villach crosses rivers and roads on bridges: the heights go straight over
 // them rather than along the terrain, with no more climbing than the terrain's.

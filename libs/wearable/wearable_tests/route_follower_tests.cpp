@@ -58,7 +58,7 @@ location::GpsInfo Gps(m2::PointD const & p)
 
 UNIT_TEST(RouteFollower_Guidance)
 {
-  RouteFollower follower(MakeRoute(), VehicleType::Car);
+  RouteFollower follower(MakeRoute(), VehicleType::Bicycle);
 
   // Halfway to the first turn.
   auto state = follower.Update(Gps(kStart + m2::PointD(0, kStep / 2)));
@@ -314,8 +314,8 @@ UNIT_TEST(RouteFollower_SnapsWithinTheGpsError)
   TEST(state.m_onRoute, ());
   TEST(!state.m_snapped, ());
   TEST_LESS(state.m_routeBearing, 0, ());
-  // By car within the route's matching.
-  TEST(at(30, 5, VehicleType::Car).m_snapped, ());
+  // By bicycle within the route's matching.
+  TEST(at(25, 5, VehicleType::Bicycle).m_snapped, ());
 }
 
 UNIT_TEST(RouteFollower_TurnNotices)

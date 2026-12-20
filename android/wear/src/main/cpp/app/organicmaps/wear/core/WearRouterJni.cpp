@@ -57,10 +57,12 @@ Result ToResult(routing::RouterResultCode code)
 }
 
 // The watch apps' roads to avoid (MWMWatchRoads), as bits in this order.
+// The bits of RouteScreens.kt's list of roads.
 routing::RoutingOptions::Road const kRoads[] = {
-    routing::RoutingOptions::Road::Toll,  routing::RoutingOptions::Road::Motorway,
-    routing::RoutingOptions::Road::Ferry, routing::RoutingOptions::Road::Dirty,
-    routing::RoutingOptions::Road::Steps, routing::RoutingOptions::Road::DifficultTrail,
+    routing::RoutingOptions::Road::Ferry,
+    routing::RoutingOptions::Road::Dirty,
+    routing::RoutingOptions::Road::Steps,
+    routing::RoutingOptions::Road::DifficultTrail,
 };
 
 jint ToRoads(routing::RoutingOptions::RoadType mask)

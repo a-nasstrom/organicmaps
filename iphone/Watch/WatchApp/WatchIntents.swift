@@ -5,20 +5,17 @@ import SwiftUI
 enum WatchWorkoutStyle: String, AppEnum {
   case walk
   case bike
-  case car
 
   static let typeDisplayRepresentation: TypeDisplayRepresentation = "start_track_recording"
   static let caseDisplayRepresentations: [WatchWorkoutStyle: DisplayRepresentation] = [
     .walk: DisplayRepresentation(title: "watch_workout_walk", image: .init(systemName: "figure.walk")),
     .bike: DisplayRepresentation(title: "button_layer_cycling", image: .init(systemName: "bicycle")),
-    .car: DisplayRepresentation(title: "watch_workout_drive", image: .init(systemName: "car.fill")),
   ]
 
   var routeType: WatchRouteType {
     switch self {
     case .walk: .pedestrian
     case .bike: .bicycle
-    case .car: .car
     }
   }
 }
@@ -28,7 +25,7 @@ enum WatchWorkoutStyle: String, AppEnum {
 struct RecordWorkoutIntent: StartWorkoutIntent {
   static let title: LocalizedStringResource = "start_track_recording"
   static var suggestedWorkouts: [RecordWorkoutIntent] {
-    [.init(style: .walk), .init(style: .bike), .init(style: .car)]
+    [.init(style: .walk), .init(style: .bike)]
   }
 
   /// The system launches the app before the intent runs.

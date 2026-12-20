@@ -39,7 +39,7 @@ internal fun BoxScope.PhoneRouteBar(state: AppState, screen: Dp) {
     RimButtons(
         screen,
         onClose = state::hidePhoneRoute,
-        startIcon = PhoneRoute.type(route.router).icon,
+        startIcon = PhoneRoute.type(route.router)?.icon,
         onStart = { state.followPhoneRoute(name) },
     )
 }
