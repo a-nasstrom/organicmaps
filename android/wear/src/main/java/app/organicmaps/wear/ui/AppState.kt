@@ -169,6 +169,21 @@ internal class AppState(
         onSensorsAnswer?.invoke(allow)
     }
 
+    /**
+     * The note before the system asks for notifications, the first time the phone's route is shown: without them the
+     * watch cannot tell that the phone started navigating (Wear OS 13 and later).
+     */
+    var isAskingNotifications by mutableStateOf(false)
+
+    /** Whether the note is due: notifications not allowed, not asked for yet. */
+    var needsNotificationsNote: () -> Boolean = { false }
+    var onNotificationsAnswer: ((Boolean) -> Unit)? = null
+
+    fun answerNotifications(allow: Boolean) {
+        isAskingNotifications = false
+        onNotificationsAnswer?.invoke(allow)
+    }
+
     /** Told after the user turned Health Connect on: to go on on the phone, or that it is away; a string resource. */
     var phoneMessage by mutableStateOf<Int?>(null)
 
@@ -263,6 +278,7 @@ internal class AppState(
 
     fun showPhoneRoute() {
         val route = phoneRoute.route ?: return
+        if (needsNotificationsNote()) isAskingNotifications = true
         isShowingPhoneRoute = true
         clearSelection()
         drawPhoneRoute()

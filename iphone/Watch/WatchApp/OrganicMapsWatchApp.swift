@@ -83,7 +83,7 @@ enum PhoneNavigationNotice {
     ])
   }
 
-  /// Asked in front, when the phone's route first comes: the notification is shown only when allowed.
+  /// Asked as the phone's route is first shown on the watch: the notification is shown only when allowed.
   static func askAccess() {
     let center = UNUserNotificationCenter.current()
     center.getNotificationSettings { settings in
@@ -441,8 +441,6 @@ final class AppModel: ObservableObject {
       .sink { [weak self] isGone in
         if isGone {
           self?.isShowingPhoneRoute = false
-        } else if WKApplication.shared().applicationState != .background {
-          PhoneNavigationNotice.askAccess()
         }
       }
       .store(in: &subscriptions)
@@ -486,6 +484,8 @@ final class AppModel: ObservableObject {
   func showPhoneRoute() {
     guard let polyline = phone.routeState.polyline else { return }
     PhoneNavigationNotice.remove()
+    // The first time: then it is seen what the notice is for.
+    PhoneNavigationNotice.askAccess()
     isShowingPhoneRoute = true
     showOnMap(polyline.latLons)
   }
