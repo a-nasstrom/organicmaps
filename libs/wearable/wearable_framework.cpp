@@ -70,8 +70,8 @@ bool ReadVarUint(std::string_view data, size_t & pos, uint64_t & value)
 bool IsMapFileComplete(std::string const & path)
 {
   // The container's layout (coding/files_container.cpp): the offset of its section table in the first 8 bytes,
-  // the table at the end of the file, every section before it. A file cut in its transfer or garbage fails here,
-  // before ReaderSource's debug asserts would abort the app.
+  // the table after the sections, at the end of the file as the generators write it. A file cut in its transfer or
+  // garbage fails here, before ReaderSource's debug asserts would abort the app.
   std::ifstream file(path, std::ios::binary | std::ios::ate);
   if (!file)
     return false;
@@ -112,7 +112,8 @@ bool IsMapFileComplete(std::string const & path)
     hasHeader = hasHeader || tag == HEADER_FILE_TAG;
     hasVersion = hasVersion || tag == VERSION_FILE_TAG;
   }
-  return pos == table.size() && hasHeader && hasVersion;
+  // Bytes after the table are not read, by FilesContainerR either: no reason to refuse the map.
+  return hasHeader && hasVersion;
 }
 
 WearableFramework::WearableFramework(Params const & params)

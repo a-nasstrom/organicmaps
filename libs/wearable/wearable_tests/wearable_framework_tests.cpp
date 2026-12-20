@@ -205,6 +205,15 @@ UNIT_TEST(WearableFramework_IsMapFileComplete)
   for (auto const * name : {"minsk-pass.mwm", "World.mwm", "WorldCoasts.mwm"})
     TEST(IsMapFileComplete(base::JoinPath(GetPlatform().ResourcesDir(), name)), (name));
   TEST(!IsMapFileComplete(base::JoinPath(GetPlatform().ResourcesDir(), "missing.mwm")), ());
+
+  // Bytes after the section table, which the reader does not read either: the map is whole.
+  auto const path = base::JoinPath(GetPlatform().WritableDir(), "trailing-bytes.mwm");
+  SCOPE_GUARD(removeFile, [&] { base::DeleteFileX(path); });
+  TEST(base::CopyFileX(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm"), path), ());
+  std::ofstream(path, std::ios::binary | std::ios::app) << std::string(16, '\0');
+  TEST(IsMapFileComplete(path), ());
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(path), ());
 }
 
 // The colors of the tile's geometry in order.
