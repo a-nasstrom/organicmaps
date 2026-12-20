@@ -407,6 +407,29 @@ largest watch of each platform. All belong to the recovery after a kill and go w
 Not rechecked there and still to see: the Health Connect fix, the GPS lost state on Wear OS in the Maximum mode,
 the manual "Send to watch" from both phones (needs a paired iPhone simulator on the Apple side).
 
+### C9. Owed from 2026-12-20: not checked or not done, none may be dropped
+
+Each row is closed only by a run on the two sizes of its platform (or the reason it cannot be), noted here.
+
+| # | Platform | What | State |
+|---|---|---|---|
+| 1 | both phones, both watches | The manual "Send to watch" from the route preview: nothing on the watch before it; the route and its guidance after it; a new route needs a new send | built and unit-tested, never run on a device; the Apple side needs a paired iPhone simulator |
+| 2 | both watches | A route arriving while the watch guides or records: "accept / not now", nothing replaced before accept, the watch's own workout kept | never run on a device |
+| 3 | watchOS | The X asking "hide on the watch / stop on the iPhone" | never run (no paired iPhone simulator) |
+| 4 | Wear OS | "Stop on phone" with the phone away: says nothing, the phone stops minutes later (wearos-2 N6); the stop now carries the navigation's identity — recheck | open |
+| 5 | to decide | A "Send to watch" button during a navigation already running on the phone (today only in the route preview) | the owner's call |
+| 6 | Wear OS | Health Connect: no record before keep/delete, Delete removes it, also with only some record kinds allowed (F30, R3-4) | unit-tested only |
+| 7 | Wear OS | "Waiting for GPS…" in the Maximum mode, and with real motion data | emulators give no motion; Maximum not run |
+| 8 | Wear OS, open from the first run | F9 no off-route notice on the screen (the voice speaks now); F10 no free-space check before a download; F15 route ends and the pin under the buttons; F16 coordinates cut at font 1.3; F17 a stop on the approach leaves nothing; F19 a failed approach rebuild told only as "off the route"; F21 the theme without a position; F22 Battery Saver; F23 transit equal to walking; F28 two taps to follow the phone's route; F29 a failed map transfer says nothing; F31 the phone lost mid-navigation says nothing | F9, F15, F16, F31 seen again; the others not rechecked |
+| 9 | Wear OS, new | wearos-2 N1–N7: the order and look of the recovery buttons; the stale spot after Continue; four prompts in 6 s after a reroute; a damaged map with an unknown name; a car route from the phone without its line on xl; the time stepping back on an auto-pause | open |
+| 10 | watchOS, open from the first run | F12 the turn panel all the time; F13 the off-route number in the marquee; F17 map taps in the Ultra's bottom bar; F18 controls over the pin, start and finish; F20 tiny route type buttons on 40 mm; U1 the capital in the spoken turn; U5 no manual pause, Stop jumping; U7 the history's time cut on 40 mm; U11 "Height —" on the hike pages | seen again |
+| 11 | watchOS, not rerun | F7 standing after a jump; F11 three values of the climb left; F14 "Recalculating" each minute outside the maps; F15 the arrival at the chosen point; F4 auto-pause with the outdoors style off; the arrival's summary against its splits (F10) | not rerun |
+| 12 | watchOS, new | watchos-2 N1–N9 (C0 above), "Ожидание GPS…" cut on 40 mm, "Избегать паромы" → "паромов" | open |
+| 13 | both | The position's triangle (notched, the session's choice): the owner's look at `reports/position-dot/v3/`; then the smallest and the largest watch, and a real compass | seen on the middle sizes only |
+| 14 | CI | `detekt` fails on `:wear` and `:sdk:wear:core` in files of earlier steps (`Workout.kt`, `MapModel.kt`, `FollowedRoute.kt`, `WorkoutEvents.kt`, `NavigationBars.kt`, `WorkoutScreens.kt`); style checks gate CI | open |
+| 15 | iPhone app | Its build after the last merges (built by the session on its branch only) | to rerun |
+| 16 | old data | History entries of drives: the walking icon, "Navigation stopped" | open |
+
 ### D. The formulas not built yet
 
 From [11_opus_specs.md](wearables_review/11_opus_specs.md); their inputs go through the journal, so that a
