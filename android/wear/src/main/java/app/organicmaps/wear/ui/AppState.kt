@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import app.organicmaps.wear.PhoneNavigationStart
 import app.organicmaps.wear.PhoneRoute
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.LibraryNative
@@ -256,6 +257,7 @@ internal class AppState(
     var isShowingPhoneRoute by mutableStateOf(false)
         private set
     private var showsWhenNavigating = false
+    private val phoneStart = PhoneNavigationStart()
     private var drawnPhoneRoute: FloatArray? = null
 
     fun showPhoneRoute() {
@@ -268,8 +270,27 @@ internal class AppState(
 
     /** Hidden on the watch only: the phone keeps it. */
     fun hidePhoneRoute() {
+        isAskingPhoneStop = false
         isShowingPhoneRoute = false
         drawPhoneRoute()
+    }
+
+    /** The cross while the phone navigates asks first: hidden on the watch, or stopped on the phone. */
+    var isAskingPhoneStop by mutableStateOf(false)
+        private set
+
+    fun closePhoneRoute() {
+        if (phoneRoute.isNavigating) isAskingPhoneStop = true else hidePhoneRoute()
+    }
+
+    fun dismissPhoneStop() {
+        isAskingPhoneStop = false
+    }
+
+    /** Hidden here at once; a phone out of reach is told, and keeps navigating. */
+    fun stopPhoneNavigation() {
+        hidePhoneRoute()
+        phoneRoute.stopOnPhone { isStopped -> if (!isStopped) phoneMessage = R.string.watch_phone_not_connected }
     }
 
     /** The phone's route as the watch's own, guided by the watch, as a track is followed. */
@@ -289,6 +310,8 @@ internal class AppState(
     /** The phone's route came, changed or went; or the watch's route did. */
     fun phoneRouteChanged() {
         if (phoneRoute.route == null) isShowingPhoneRoute = false
+        // The phone began to navigate with the app open: its route at once, as when the app opens (F26).
+        if (phoneStart.update(phoneRoute.isNavigating)) showsWhenNavigating = true
         if (showsWhenNavigating && phoneRoute.isNavigating && navigator.route == null) {
             showsWhenNavigating = false
             showPhoneRoute()
@@ -369,7 +392,8 @@ internal class AppState(
     /** A map came or went: the hint, the regions' card and the missing map follow. */
     fun mapsChanged(hasMaps: Boolean) {
         this.hasMaps = hasMaps
-        navigator.mapsChanged(maps.countryMaps.map { it.id })
+        // A damaged map is not routed over: the core did not register it.
+        navigator.mapsChanged(maps.countryMaps.map { it.id }.filterNot(maps::isDamaged))
         cameraMoved()
     }
 

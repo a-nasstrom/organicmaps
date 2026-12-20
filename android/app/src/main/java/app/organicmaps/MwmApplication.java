@@ -157,6 +157,11 @@ public class MwmApplication extends Application implements Application.ActivityL
     // The lists the watch may import; also read when only the watch woke the app.
     WearBridge.INSTANCE.register(new WatchBookmarksSource(this));
     WearBridge.INSTANCE.register(new WatchMapsSource(this));
+    // "Stop on phone" on the watch: as the phone's own Stop; planning is not the watch's to end.
+    WearBridge.setNavigationStopper(() -> {
+      if (RoutingController.get().isNavigating())
+        RoutingController.get().cancel();
+    });
     // The service outlives phone/car UI handoffs and stops when navigation ends, including in the background.
     RoutingController.get().addNavigationStateListener(navigating -> {
       if (navigating)

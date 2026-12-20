@@ -92,6 +92,15 @@ class MapActivity : ComponentActivity() {
         if (savedInstanceState == null) session.state.showPhoneRouteWhenNavigating()
     }
 
+    // The notification of the phone's navigation, with the app behind the watch face.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(PhoneNavigationNotice.EXTRA_PHONE_ROUTE, false)) {
+            session.state.showPhoneRouteWhenNavigating()
+        }
+    }
+
     // The watch's extra buttons, where it has them, while the app is in front (the watchOS app's Double Tap and Action
     // button): the first does the screen's main action, held it records the way or marks the place, as the second does.
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -135,10 +144,14 @@ class MapActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        PhoneNavigationNotice.isAppInFront = true
+        // Seen here: the phone's route is shown in the app.
+        PhoneNavigationNotice.cancel(this)
         session.phoneRoute.resume()
     }
 
     override fun onStop() {
+        PhoneNavigationNotice.isAppInFront = false
         session.phoneRoute.pause()
         session.model.setScreen(visible = false, alwaysOn = false)
         super.onStop()

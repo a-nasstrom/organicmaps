@@ -103,7 +103,7 @@ private fun Screens(state: AppState) {
         RouteAlerts(state, navController)
         if (state.ambient == null) BackAtStartDialog(state.navigator)
         RecoveryDialog(state.navigator)
-        MessageDialog(state.phoneMessage) { state.phoneMessage = null }
+        PhoneDialogs(state)
         // Dimmed, the arrival is told by the screen with the wrist down (AlwaysOnScreen).
         val ended = state.navigator.arrival?.id?.takeIf { state.ambient == null }
         LaunchedEffect(ended) {
@@ -397,6 +397,13 @@ private fun RouteAlerts(state: AppState, navController: NavHostController) {
     LaunchedEffect(blocking?.ids) {
         if (blocking != null) navController.navigate(Screen.MISSING_MAPS)
     }
+}
+
+// The question under the cross while the phone navigates, and the phone's answers.
+@Composable
+private fun PhoneDialogs(state: AppState) {
+    PhoneStopDialog(state)
+    MessageDialog(state.phoneMessage) { state.phoneMessage = null }
 }
 
 @Composable

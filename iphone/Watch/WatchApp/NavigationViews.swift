@@ -1935,15 +1935,28 @@ struct TrailPreviewButtons: View {
   }
 }
 
-/// The bottom bar under the phone's route taken to the watch: hide it on the watch only, what is left when the
-/// phone navigates, and its guidance on the watch, the way of travel in green.
+/// The bottom bar under the phone's route taken to the watch: hide it on the watch (while the phone navigates, it
+/// asks whether to stop there too), what is left when the phone navigates, and its guidance on the watch, the way of
+/// travel in green.
 struct PhoneRouteButtons: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var phone: PhoneLink
+  @State private var isAskingStop = false
 
   var body: some View {
-    Button(role: .cancel, action: app.hidePhoneRoute) {
+    Button(role: .cancel) {
+      if phone.routeState.isNavigating {
+        isAskingStop = true
+      } else {
+        app.hidePhoneRoute()
+      }
+    } label: {
       Image(systemName: "xmark")
+    }
+    .confirmationDialog(L("watch_stop_navigation_question"), isPresented: $isAskingStop, titleVisibility: .visible) {
+      Button(L("watch_hide_on_watch"), action: app.hidePhoneRoute)
+      Button(L("watch_stop_on_iphone"), role: .destructive, action: app.stopPhoneNavigation)
+      Button(L("cancel"), role: .cancel) {}
     }
     if let details = phone.details {
       RemainingView(details: details)
