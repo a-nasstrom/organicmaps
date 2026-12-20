@@ -794,7 +794,8 @@ UNIT_TEST(WorkoutSession_GoldenSavingStand)
 
 // Review 2, P1-1: a GPS silent at an ordinary stop is no lost GPS. With the precise GPS (5 m) a walk stops at a
 // junction: with the motion coprocessor still, no "Waiting for GPS" after 45 s or 120 s; with it moving (the GPS lost
-// while walking) after 30 s. A stop told by slow positions is never lost until one moves it again.
+// while walking) after 60 s, so that a late "still" comes first. A stop told by slow positions is never lost until one
+// moves it again.
 UNIT_TEST(WorkoutSession_GoldenStopIsNotLost)
 {
   auto const lostAt =
@@ -828,9 +829,20 @@ UNIT_TEST(WorkoutSession_GoldenStopIsNotLost)
       if (still)
         TEST_EQUAL(lost, -1.0, (autoPause));
       else
-        TEST_EQUAL(lost, 90.0, (autoPause));
+        TEST_EQUAL(lost, 120.0, (autoPause));
       UNUSED_VALUE(golden);
     }
+
+    // Review 2 R3-5: the motion moving through the walk says still only 45 s after the last position, as Wear OS's
+    // significant motion does: it comes before the 60 s of a loss told by the motion, so never lost.
+    std::vector<Input> late;
+    late.push_back({0, Input::Kind::Motion, {}, 0});
+    for (int t = 0; t <= 60; ++t)
+      late.push_back(FixAt(t, At(1.4 * t, 0, 1.4)));
+    late.push_back({105, Input::Kind::Motion, {}, 1});
+    TEST_EQUAL(lostAt(walk, late, 61, 400), -1.0, (autoPause));
+    auto const golden = RunGolden(walk, late, 400, {100, 110, 200}, "stop_late_still");
+    UNUSED_VALUE(golden);
   }
 
   // A drive or a ride stopped at a red light within the filter (from 4 m/s it brakes in 2.7 m), silent for 120 s:
@@ -1020,7 +1032,7 @@ UNIT_TEST(WorkoutSession_GoldenGpsLost)
     resting.push_back(FixAt(t, At(1.4 * t, 0, 1.4)));
   resting.push_back({90, Input::Kind::RestPlan, {}, 20});
   resting.push_back({400, Input::Kind::Plan, {}, 5});
-  auto const golden2 = RunGolden(rest, resting, 450, {89, 200, 399, 410, 431}, "lost_rest");
+  auto const golden2 = RunGolden(rest, resting, 450, {89, 200, 399, 410, 461}, "lost_rest");
   WorkoutSession probe(rest, "", kMonoStart, kWallStart);
   Run run2;
   Feed(probe, resting, 0, 89, kMonoStart, kWallStart, run2);
@@ -1028,8 +1040,8 @@ UNIT_TEST(WorkoutSession_GoldenGpsLost)
   Feed(probe, resting, 90, 399, kMonoStart, kWallStart, run2);
   TEST(!probe.GetSnapshot(kMonoStart + 399).m_positionLost, ());
   Feed(probe, resting, 400, 410, kMonoStart, kWallStart, run2);
-  TEST(!probe.GetSnapshot(kMonoStart + 429).m_positionLost, ());
-  TEST(probe.GetSnapshot(kMonoStart + 430).m_positionLost, ());
+  TEST(!probe.GetSnapshot(kMonoStart + 459).m_positionLost, ());
+  TEST(probe.GetSnapshot(kMonoStart + 460).m_positionLost, ());
   UNUSED_VALUE(golden2);
 }
 
