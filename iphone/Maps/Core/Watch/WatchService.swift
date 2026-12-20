@@ -165,6 +165,12 @@ final class WatchService: NSObject {
       }
       try transfer(bookmarks)
       return [:]
+    case .stopNavigation:
+      // "Stop on iPhone" on the watch; planning is not the watch's to end.
+      if RoutingManager.routingManager.isOnRoute {
+        MWMRouter.stopRouting()
+      }
+      return [:]
     case .routeState, .navigationDetails, .pushBookmarks:
       return [:]
     }

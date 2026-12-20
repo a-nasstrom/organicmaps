@@ -347,6 +347,9 @@ struct MapScreen: View {
     .alert(navigator.errorKey.map(L) ?? "", isPresented: isShowingError) {
       Button(L("ok")) {}
     }
+    .alert(L("watch_iphone_not_reachable"), isPresented: $app.isPhoneStopUnreachable) {
+      Button(L("ok")) {}
+    }
   }
 
   @ViewBuilder private var bottomBar: some View {

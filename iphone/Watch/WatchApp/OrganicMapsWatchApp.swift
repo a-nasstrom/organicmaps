@@ -420,6 +420,21 @@ final class AppModel: ObservableObject {
     isShowingPhoneRoute = false
   }
 
+  /// The iPhone could not be reached to stop its navigation: it goes on there, hidden on the watch only.
+  @Published var isPhoneStopUnreachable = false
+
+  /// Hidden here at once, and stopped on the phone as by its own Stop.
+  func stopPhoneNavigation() {
+    hidePhoneRoute()
+    Task {
+      do {
+        try await phone.stopNavigation()
+      } catch {
+        isPhoneStopUnreachable = true
+      }
+    }
+  }
+
   /// The phone's route as the watch's own, guided by the watch, as a track is followed.
   func followPhoneRoute() {
     guard let polyline = phone.routeState.polyline else { return }
