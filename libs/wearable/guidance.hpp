@@ -14,6 +14,11 @@ namespace wearable
 // as a route of its own, then the route from its start. The approach is not part of the route: the route's
 // length, time, heights and progress are its own. It ends at the route's start (within 25 m of it), with
 // Notice::RouteStart; a user who reaches the start another way ends it as well.
+//
+// What is left (State::m_leftMeters, m_leftSeconds), shown with the arrival, counts the way the user has to go:
+// off the route (or the approach) for sure, the way back to the point to rejoin it in a straight line, at the
+// user's pace on flat ground, plus the rest from that point, until a route rebuilt from where the user is
+// replaces it. Before that is sure, a position or two of drift, the user may still be on it: the route's own.
 class Guidance
 {
 public:
@@ -47,5 +52,9 @@ private:
 
   // Learns the pace from a position on the route and tells the time to its end at it.
   void ApplyPace(location::GpsInfo const & info, RouteFollower::State & state);
+  // What is left of the followed route (the approach or the route), with the way back when off it; the seconds
+  // from a distance along it to its end.
+  template <typename SecondsFrom>
+  void SetLeft(routing::Route const & followed, SecondsFrom && secondsFrom, RouteFollower::State & state) const;
 };
 }  // namespace wearable

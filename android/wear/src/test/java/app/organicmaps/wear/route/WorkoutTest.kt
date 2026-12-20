@@ -12,6 +12,8 @@ class WorkoutTest {
         assertEquals(id, Workout.RouteId.read(id.write()))
         assertEquals(Workout.RouteId(RouteType.PEDESTRIAN, false, false, ""), Workout.RouteId.read(""))
         assertTrue(Workout.RouteId.read("1;1;0;").isFree)
+        // A drive of an older version, recovered: a walk.
+        assertEquals(RouteType.PEDESTRIAN, Workout.RouteId.read("2;1;0;").type)
     }
 
     /** The numbers are wearable::Metric's: a field moved in one of the enums would show another's value. */

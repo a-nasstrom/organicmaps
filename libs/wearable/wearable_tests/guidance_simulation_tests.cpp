@@ -16,6 +16,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace guidance_simulation_tests
@@ -285,8 +286,8 @@ UNIT_TEST(GuidanceSimulation_ApproachThenRoute)
       wasOnApproach = true;
       // The route's progress waits for its start; the way to it shrinks.
       TEST_EQUAL(state.m_completion, 0, ());
-      TEST_LESS_OR_EQUAL(state.m_toStartMeters, lastToStart + 1, ());
-      lastToStart = state.m_toStartMeters;
+      TEST_LESS_OR_EQUAL(state.m_leftMeters, lastToStart + 1, ());
+      lastToStart = state.m_leftMeters;
       TEST_EQUAL(starts, 0, ());
       continue;
     }
@@ -380,6 +381,205 @@ UNIT_TEST(GuidanceSimulation_RejoinAheadOnAnOutAndBack)
     TEST_GREATER_OR_EQUAL(state.m_rejoinBearing, 0, ());
   }
   TEST(checked, ());
+}
+
+location::GpsInfo FixAt(m2::PointD const & point, double time)
+{
+  location::GpsInfo info;
+  ms::LatLon const latLon = mercator::ToLatLon(point);
+  info.m_latitude = latLon.m_lat;
+  info.m_longitude = latLon.m_lon;
+  info.m_timestamp = time;
+  info.m_horizontalAccuracy = 5;
+  return info;
+}
+
+// The way back's seconds a meter without a pace: the route's own average.
+double AverageSecondsPerMeter(Route const & route)
+{
+  return route.GetTotalTimeSec() / route.GetTotalDistanceMeters();
+}
+
+UNIT_TEST(GuidanceSimulation_LeftOnTheRoute)
+{
+  // On the route what is left is the route's own, as before the way back counted.
+  auto const route = MakeWalk();
+  Guidance guidance(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  simulation.m_noiseMeters = 6;
+  for (auto const & fix : Simulate(*route, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    TEST(!state.m_offRoute, ());
+    TEST_EQUAL(state.m_leftMeters, state.m_distanceToEndMeters, ());
+    TEST_EQUAL(state.m_leftSeconds, state.m_timeToEndSeconds, ());
+  }
+}
+
+// A walk 100 m beside the route and back to it, at the route's own speed: the user's position on the walk.
+std::vector<location::GpsInfo> BesideAndBack(Route const & route)
+{
+  GpsSimulation simulation;
+  double const speed = route.GetTotalDistanceMeters() / route.GetTotalTimeSec();
+  return Simulate(std::vector<m2::PointD>{kWalkStart, Offset(0, 300), Offset(100, 400), Offset(100, 600),
+                                          Offset(0, 700), Offset(0, 1000)},
+                  speed, simulation);
+}
+
+UNIT_TEST(GuidanceSimulation_LeftBesideTheRoute)
+{
+  // 100 m beside the route: the way back to the point to rejoin it, plus the route from there.
+  auto const route = MakeWalk();
+  double const total = route->GetTotalDistanceMeters();
+  Guidance guidance(route, VehicleType::Pedestrian);
+  bool checked = false;
+  for (auto const & fix : BesideAndBack(*route))
+  {
+    auto const state = guidance.Update(fix);
+    m2::PointD const position = mercator::FromLatLon(fix.m_latitude, fix.m_longitude);
+    // On the 100 m beside the first stretch, the route's own numbers are those of where it was left, 300 m
+    // and more behind.
+    if (!state.m_offRoute || position.x < Offset(99, 0).x || position.y < Offset(0, 420).y)
+      continue;
+    checked = true;
+    double const along = (position.y - kWalkStart.y) / (Offset(0, 1).y - kWalkStart.y);
+    TEST_ALMOST_EQUAL_ABS(state.m_rejoinDistanceMeters, 100.0, 5.0, ());
+    TEST_ALMOST_EQUAL_ABS(state.m_leftMeters, 100 + total - along, 20.0, (along));
+    TEST_GREATER(state.m_leftMeters, state.m_distanceToEndMeters - (along - 300), ());
+    double const rest = guidance.GetSeconds(state.m_rejoinRouteMeters, total);
+    TEST_ALMOST_EQUAL_ABS(state.m_leftSeconds, state.m_rejoinDistanceMeters * AverageSecondsPerMeter(*route) + rest,
+                          1e-6, ());
+  }
+  TEST(checked, ());
+}
+
+UNIT_TEST(GuidanceSimulation_LeftAtTheUsersFlatPace)
+{
+  // With a pace learned, the way back is at the user's pace on flat ground: here twice the router's time.
+  auto const route = MakeWalk();
+  double const total = route->GetTotalDistanceMeters();
+  PersonalPace pace;
+  pace.SetRoute({0, total}, {200, 200}, {0, route->GetTotalTimeSec()});
+  PersonalPace::Bands bands;
+  bands[PersonalPace::GetBand(0)] = {100000, 200000};
+  pace.SetBands(bands);
+  Guidance guidance(route, VehicleType::Pedestrian);
+  guidance.SetPace(std::move(pace));
+  TEST_ALMOST_EQUAL_ABS(guidance.GetPace()->GetFlatSecondsPerMeter(), 2 * AverageSecondsPerMeter(*route), 0.01, ());
+  bool checked = false;
+  for (auto const & fix : BesideAndBack(*route))
+  {
+    auto const state = guidance.Update(fix);
+    if (!state.m_offRoute || state.m_rejoinDistanceMeters < 50)
+      continue;
+    checked = true;
+    // The pace goes on learning on the route: the factor as it is now.
+    TEST_ALMOST_EQUAL_ABS(state.m_leftSeconds,
+                          state.m_rejoinDistanceMeters * guidance.GetPace()->GetFlatSecondsPerMeter() +
+                              guidance.GetSeconds(state.m_rejoinRouteMeters, total),
+                          1e-6, ());
+  }
+  TEST(checked, ());
+}
+
+UNIT_TEST(GuidanceSimulation_LeftBackOnTheRoute)
+{
+  // Back on the route after the 100 m beside it: the route's own numbers again, the arrival not earlier by a
+  // jump: it moves only by the difference between the way back in a straight line and the way walked.
+  auto const route = MakeWalk();
+  Guidance guidance(route, VehicleType::Pedestrian);
+  std::optional<double> lastArrival;
+  double firstArrival = 0, maxEarlier = 0;
+  bool wasOff = false, isBack = false;
+  double latest = 0, earliest = std::numeric_limits<double>::max();
+  for (auto const & fix : BesideAndBack(*route))
+  {
+    auto const state = guidance.Update(fix);
+    double const arrival = fix.m_timestamp + state.m_leftSeconds;
+    if (!lastArrival)
+      firstArrival = arrival;
+    if (wasOff && lastArrival)
+    {
+      // A step of 20 m takes some 15 s: the arrival moves by less than that between two positions.
+      TEST_GREATER(arrival, *lastArrival - 15, (fix.m_timestamp, state.m_offRoute));
+      maxEarlier = std::max(maxEarlier, *lastArrival - arrival);
+      latest = std::max(latest, arrival);
+      earliest = std::min(earliest, arrival);
+    }
+    wasOff |= state.m_offRoute;
+    if (wasOff && !state.m_offRoute)
+    {
+      isBack = true;
+      TEST_EQUAL(state.m_leftMeters, state.m_distanceToEndMeters, ());
+      TEST_EQUAL(state.m_leftSeconds, state.m_timeToEndSeconds, ());
+    }
+    lastArrival = arrival;
+  }
+  TEST(wasOff, ());
+  TEST(isBack, ());
+  LOG(LINFO, ("Arrival off the route and back: from", earliest - firstArrival, "to", latest - firstArrival,
+              "s after the arrival before leaving; at most", maxEarlier, "s earlier from a position to the next"));
+}
+
+UNIT_TEST(GuidanceSimulation_LeftFarAway)
+{
+  // 300 m along the route, then 27 km east of it, as a GPS coming back far away (F8: "350 m left" while 27 km
+  // away): what is left counts the 27 km.
+  auto const route = MakeWalk();
+  double const total = route->GetTotalDistanceMeters();
+  Guidance guidance(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  double time = 0;
+  for (auto const & fix : Simulate(std::vector<m2::PointD>{kWalkStart, Offset(0, 300)}, 1.4, simulation))
+  {
+    guidance.Update(fix);
+    time = fix.m_timestamp;
+  }
+  RouteFollower::State state;
+  for (int i = 1; i <= 30; ++i)
+    state = guidance.Update(FixAt(Offset(27000 + i, 300), time + i));
+  TEST(state.m_offRoute, ());
+  // The route's own: what was left where it was left.
+  TEST_ALMOST_EQUAL_ABS(state.m_distanceToEndMeters, total - 300, 25.0, ());
+  TEST_GREATER(state.m_rejoinDistanceMeters, 26500.0, ());
+  TEST_ALMOST_EQUAL_ABS(state.m_leftMeters, state.m_rejoinDistanceMeters + total - state.m_rejoinRouteMeters, 1e-6, ());
+  TEST_GREATER(state.m_leftMeters, 26500.0, ());
+  TEST_GREATER(state.m_leftSeconds, 26500 * AverageSecondsPerMeter(*route), ());
+  LOG(LINFO, ("27 km away: left", state.m_leftMeters, "m", state.m_leftSeconds, "s; the route's own",
+              state.m_distanceToEndMeters, "m", state.m_timeToEndSeconds, "s"));
+}
+
+UNIT_TEST(GuidanceSimulation_LeftOffTheApproach)
+{
+  // On the approach, 500 m west of it: "to the start" counts the way back to the approach and its rest
+  // (F8: "To the start 9.4 km" beside a banner of 27.8 km).
+  auto const route = MakeWalk();
+  auto const approach = MakeTrack({Offset(-300, -200), Offset(-300, 0), kWalkStart});
+  double const approachTotal = approach->GetTotalDistanceMeters();
+  Guidance guidance(route, VehicleType::Pedestrian, approach);
+  GpsSimulation simulation;
+  double time = 0;
+  for (auto const & fix : Simulate(std::vector<m2::PointD>{Offset(-300, -200), Offset(-300, -100)}, 1.4, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    TEST(state.m_onApproach, ());
+    TEST_EQUAL(state.m_leftMeters, state.m_distanceToEndMeters, ());
+    time = fix.m_timestamp;
+  }
+  RouteFollower::State state;
+  for (int i = 1; i <= 30; ++i)
+    state = guidance.Update(FixAt(Offset(-800 - i, -100), time + i));
+  TEST(state.m_onApproach, ());
+  TEST(state.m_offRoute, ());
+  TEST_GREATER(state.m_rejoinDistanceMeters, 450.0, ());
+  TEST_ALMOST_EQUAL_ABS(state.m_leftMeters, state.m_rejoinDistanceMeters + approachTotal - state.m_rejoinRouteMeters,
+                        1e-6, ());
+  // More than the approach's own rest and than the straight way to the start.
+  TEST_GREATER(state.m_leftMeters, state.m_distanceToEndMeters + 400, ());
+  TEST_GREATER(state.m_leftMeters, mercator::DistanceOnEarth(Offset(-830, -100), kWalkStart), ());
+  TEST_GREATER(state.m_leftSeconds, state.m_timeToEndSeconds, ());
+  LOG(LINFO, ("Off the approach: to the start", state.m_leftMeters, "m", state.m_leftSeconds, "s; the approach's own",
+              state.m_distanceToEndMeters, "m"));
 }
 
 // A walk of the real map, with the saving GPS's noise: the same over the roads' turns. Turns closer than the

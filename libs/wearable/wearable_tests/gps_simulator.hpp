@@ -15,7 +15,7 @@ class Route;
 
 namespace wearable_tests
 {
-// Positions of a walk, a ride or a drive along a line, as the watch's GPS gives them, for tests of the
+// Positions of a walk or a ride along a line, as the watch's GPS gives them, for tests of the
 // guidance over a whole route (after Ferrostar's simulation): at the route's own speed, a fix every few
 // meters as the saving GPS gives them, with seeded noise that wanders as the GPS's error does, dropouts
 // and detours off the line.

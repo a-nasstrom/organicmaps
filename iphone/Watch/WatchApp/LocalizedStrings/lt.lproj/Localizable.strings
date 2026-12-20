@@ -266,18 +266,12 @@
 "show_to_the_right" = "Rodyti dešinėje";
 "show_at_the_bottom" = "Rodyti apačioje";
 
-/* Driving profile in routing options settings. */
-"routing_options_driving" = "Automobiliu";
-
 /* Cycling profile in routing options settings. */
 "routing_options_cycling" = "Dviračiu";
 
 /* Walking profile in routing options settings; also the label of a walking leg in transit route details. */
 "routing_options_walking" = "Pėsčiomis";
 "driving_options_title" = "Maršruto apskaičiavimo parinktys";
-
-/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
-"avoid_tolls" = "Vengti mokamų kelių";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
 "avoid_unpaved" = "Vengti negrįstų kelių";
@@ -290,7 +284,6 @@
 
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Vengti laiptų";
-"avoid_motorways" = "Vengti greitkelių";
 
 /* E.g. "WiFi:Yes" */
 "yes_available" = "Taip";
@@ -481,9 +474,6 @@
 /* Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording on foot. */
 "watch_workout_walk" = "Ėjimas";
 
-/* Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording by car. */
-"watch_workout_drive" = "Vairavimas";
-
 /* Apple Watch app: what the Action button of Apple Watch Ultra does during a workout: saves the current position to My Places. */
 "watch_mark_place" = "Pažymėti vietą";
 
@@ -535,7 +525,7 @@
 /* Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). */
 "watch_sunset" = "saulėlydis";
 
-/* Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail, nor drives). */
+/* Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail). */
 "watch_auto_pause" = "Automatinė pauzė";
 
 /* Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. */

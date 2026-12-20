@@ -146,7 +146,7 @@ internal fun buildRoute(
 ): RouteResult = RouteResult.entries[
     RouterNative.nativeBuild(
         router,
-        type.ordinal,
+        type.code,
         DoubleArray(points.size) { points[it].first },
         DoubleArray(points.size) { points[it].second },
         user != null,

@@ -288,8 +288,8 @@ struct AlwaysOnScreen: View {
   }
 }
 
-/// Records the way without a route, as the phone's track recording, measured as a workout: walk, ride or
-/// drive; its start is kept to go back, and at the end the way may be saved as a track.
+/// Records the way without a route, as the phone's track recording, measured as a workout: a walk or a ride;
+/// its start is kept to go back, and at the end the way may be saved as a track.
 struct StartWorkoutScreen: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
@@ -781,8 +781,8 @@ struct TypePicker: View {
 
   var body: some View {
     HStack(spacing: 4) {
-      // The phone's five, in its order.
-      ForEach([WatchRouteType.car, .pedestrian, .transit, .bicycle, .ruler], id: \.self) { type in
+      // The phone's, in its order, without the car.
+      ForEach([WatchRouteType.pedestrian, .transit, .bicycle, .ruler], id: \.self) { type in
         Button {
           action(type)
         } label: {
@@ -855,11 +855,11 @@ struct ElevationView: View {
     mark ?? elevation.entryDistance?.doubleValue
   }
 
-  /// How hard the way is for its activity, as the trails' dots; none by car.
+  /// How hard the way is for its activity, as the trails' dots; none by public transport.
   static func difficultyColor(_ elevation: WatchElevation, type: WatchRouteType) -> Color? {
     let grade = switch type {
     case .bicycle: elevation.cyclingGrade
-    case .car, .transit: 0
+    case .transit: 0
     default: elevation.hikingGrade
     }
     return grade > 0 ? slopeColors[min(grade, slopeColors.count) - 1] : nil
@@ -938,7 +938,7 @@ struct ElevationView: View {
   /// that noise in the heights does not flicker.
   private func slopeGradient(_ points: [Point]) -> LinearGradient {
     let total = points.last?.distance ?? 0
-    guard total > 0, type != .car else {
+    guard total > 0 else {
       return LinearGradient(colors: [Self.slopeColors[0]], startPoint: .leading, endPoint: .trailing)
     }
     let half = max(total / 80, 50)
@@ -1222,9 +1222,9 @@ struct NavigationStatsScreen: View {
     }
   }
 
-  /// Not measured (a drive never is): asked again while the system can ask, else where the access is changed.
+  /// Not measured: asked again while the system can ask, else where the access is changed.
   @ViewBuilder private var healthAccess: some View {
-    if !workout.isMeasuring, !workout.isEndedBySystem, navigator.healthWorkoutKind != nil {
+    if !workout.isMeasuring, !workout.isEndedBySystem {
       if workout.canAskHealth {
         Button(action: workout.askHealth) {
           MarqueeLabel(L("watch_health_allow"), systemImage: "heart.fill")
@@ -1963,20 +1963,23 @@ struct PhoneRouteButtons: View {
     } else {
       Spacer()
     }
-    Button(action: app.followPhoneRoute) {
-      Image(systemName: phone.routeState.routeType.systemImage)
+    // A car route is the phone's to guide: shown here, not followed by the watch.
+    if let type = phone.routeState.routeType {
+      Button(action: app.followPhoneRoute) {
+        Image(systemName: type.systemImage)
+      }
+      .tint(.green)
+      .accessibilityLabel(L("p2p_start"))
+      .mainAction(app.path.isEmpty)
     }
-    .tint(.green)
-    .accessibilityLabel(L("p2p_start"))
-    .mainAction(app.path.isEmpty)
   }
 }
 
 extension WatchRouteState {
-  /// The phone's way of travel as the watch's; the phone's ruler is followed on foot.
-  var routeType: WatchRouteType {
+  /// The phone's way of travel as the watch's; the phone's ruler is followed on foot, its car route not at all.
+  var routeType: WatchRouteType? {
     switch routerType {
-    case .vehicle: .car
+    case .vehicle: nil
     case .bicycle: .bicycle
     case .publicTransport: .transit
     default: .pedestrian

@@ -59,19 +59,22 @@ public:
     // alert and for rebuilding the route.
     bool m_offRoute = false;
     // While off the route: the nearest point of the route ahead of the way done, where to rejoin it, its
-    // distance and direction (degrees clockwise from the north).
+    // distance and direction (degrees clockwise from the north), and how far along the route it is.
     m2::PointD m_rejoinPoint;
     double m_rejoinDistanceMeters = 0;
     double m_rejoinBearing = -1;
+    double m_rejoinRouteMeters = 0;
     Notice m_notice = Notice::None;
     // A stop of the route was just passed: the guidance goes on to the next one.
     bool m_stopReached = false;
     // On the route but going against it.
     bool m_wrongWay = false;
-    // On the approach to the route's start (Guidance): the state is the approach's, with what is left of it.
+    // On the approach to the route's start (Guidance): the state is the approach's.
     bool m_onApproach = false;
-    double m_toStartMeters = 0;
-    double m_toStartSeconds = 0;
+    // What is left to show (Guidance): on the approach to the route's start, on the route to its end; off them,
+    // with the way back. The distances above stay those of the route itself, for the way done along it.
+    double m_leftMeters = 0;
+    double m_leftSeconds = 0;
     // Where to show the user (mercator): on the route's line when the position is near enough that the GPS's
     // error explains the difference, the position itself otherwise.
     m2::PointD m_shownPoint;
@@ -98,7 +101,7 @@ private:
   double GetDistanceToRoute(m2::PointD const & point, size_t * segment = nullptr) const;
   // The point to rejoin the route: on it, ahead of the way done (a little behind allowed), the nearest one
   // counting the route it would skip, not the way back of a loop.
-  m2::PointD GetRejoinPoint(m2::PointD const & point) const;
+  m2::PointD GetRejoinPoint(m2::PointD const & point, double & routeMeters) const;
   // Whether the user is off the route for sure, by the positions not matched so far; the notices of it.
   void UpdateOffRoute(location::GpsInfo const & info, m2::PointD const & position, State & state);
 

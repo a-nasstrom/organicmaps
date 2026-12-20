@@ -237,7 +237,7 @@ private fun Totals(summary: WorkoutSummary, analysis: WorkoutAnalysis, imperial:
     val context = LocalContext.current
     val number = NumberFormat.getIntegerInstance()
     val readings = summary.readings
-    val isRide = summary.type == RouteType.BICYCLE || summary.type == RouteType.CAR
+    val isRide = summary.type == RouteType.BICYCLE
     val average = summary.meters / max(summary.seconds, 1.0)
     val pace = { speed: Double -> WorkoutTexts.pace(context, speed, imperial) }
     val speed = { value: Double -> WorkoutTexts.speed(context, value, imperial) }
@@ -344,7 +344,7 @@ private fun LapsTable(laps: List<Lap>) {
 // Each kilometer or mile, the rest by its share of one, with its pace or speed and heart rate; the fastest in orange.
 @Composable
 private fun SplitsTable(splits: List<WorkoutAnalysis.Split>, type: RouteType, unitMeters: Double, maxHeartRate: Int) {
-    val isRide = type == RouteType.BICYCLE || type == RouteType.CAR
+    val isRide = type == RouteType.BICYCLE
     Table(R.string.watch_splits) {
         splits.forEachIndexed { index, split ->
             val color = if (split.isFastest) FASTEST else Color.White
@@ -396,7 +396,6 @@ internal val RouteType.color: Color
     get() =
         when (this) {
             RouteType.BICYCLE -> Color(0xFFBF5AF2)
-            RouteType.CAR -> Color(0xFF0A84FF)
             RouteType.TRANSIT -> Color(0xFFFF9F0A)
             else -> Color(0xFF30D158)
         }

@@ -524,9 +524,9 @@ final class AppModel: ObservableObject {
 
   /// The phone's route as the watch's own, guided by the watch, as a track is followed.
   func followPhoneRoute() {
-    guard let polyline = phone.routeState.polyline else { return }
+    guard let polyline = phone.routeState.polyline, let type = phone.routeState.routeType else { return }
     isShowingPhoneRoute = false
-    navigator.follow(track: [polyline], name: L("watch_route_from_iphone"), type: phone.routeState.routeType,
+    navigator.follow(track: [polyline], name: L("watch_route_from_iphone"), type: type,
                      from: map.myLocation)
   }
 

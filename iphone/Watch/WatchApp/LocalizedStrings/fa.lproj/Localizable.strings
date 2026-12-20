@@ -266,18 +266,12 @@
 "show_to_the_right" = "در سمت راست نمایش دهید";
 "show_at_the_bottom" = "در پایین نمایش دهید";
 
-/* Driving profile in routing options settings. */
-"routing_options_driving" = "رانندگی";
-
 /* Cycling profile in routing options settings. */
 "routing_options_cycling" = "دوچرخه‌سواری";
 
 /* Walking profile in routing options settings; also the label of a walking leg in transit route details. */
 "routing_options_walking" = "پیاده‌روی";
 "driving_options_title" = "گزینه‌های رانندگی";
-
-/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
-"avoid_tolls" = "از جاده های عوارضی خودداری کنید";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
 "avoid_unpaved" = "اجتناب از جاده‌های آسفالت نشده";
@@ -290,7 +284,6 @@
 
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "اجتناب از پله‌ها";
-"avoid_motorways" = "از بزرگراه دوری کنید";
 
 /* E.g. "WiFi:Yes" */
 "yes_available" = "بلی";
@@ -481,9 +474,6 @@
 /* Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording on foot. */
 "watch_workout_walk" = "پیاده‌روی";
 
-/* Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording by car. */
-"watch_workout_drive" = "رانندگی";
-
 /* Apple Watch app: what the Action button of Apple Watch Ultra does during a workout: saves the current position to My Places. */
 "watch_mark_place" = "علامت‌گذاری این مکان";
 
@@ -535,7 +525,7 @@
 /* Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). */
 "watch_sunset" = "غروب";
 
-/* Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail, nor drives). */
+/* Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail). */
 "watch_auto_pause" = "توقف خودکار";
 
 /* Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. */

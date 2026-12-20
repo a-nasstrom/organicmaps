@@ -266,18 +266,12 @@
 "show_to_the_right" = "Mostrar á dereita";
 "show_at_the_bottom" = "Mostrar na parte inferior";
 
-/* Driving profile in routing options settings. */
-"routing_options_driving" = "En coche";
-
 /* Cycling profile in routing options settings. */
 "routing_options_cycling" = "En bicicleta";
 
 /* Walking profile in routing options settings; also the label of a walking leg in transit route details. */
 "routing_options_walking" = "A pé";
 "driving_options_title" = "Opcións de encamiñamento";
-
-/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
-"avoid_tolls" = "Evitar peaxes";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
 "avoid_unpaved" = "Evitar camiños sen pavimentar";
@@ -290,7 +284,6 @@
 
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Evitar escaleiras";
-"avoid_motorways" = "Evitar autoestradas";
 
 /* E.g. "WiFi:Yes" */
 "yes_available" = "Si";
@@ -481,9 +474,6 @@
 /* Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording on foot. */
 "watch_workout_walk" = "Camiñar";
 
-/* Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording by car. */
-"watch_workout_drive" = "Conducir";
-
 /* Apple Watch app: what the Action button of Apple Watch Ultra does during a workout: saves the current position to My Places. */
 "watch_mark_place" = "Marcar este lugar";
 
@@ -535,7 +525,7 @@
 /* Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). */
 "watch_sunset" = "solpor";
 
-/* Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail, nor drives). */
+/* Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail). */
 "watch_auto_pause" = "Pausa automática";
 
 /* Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. */

@@ -266,18 +266,12 @@
 "show_to_the_right" = "Prikaži na desni";
 "show_at_the_bottom" = "Prikaži na dnu";
 
-/* Driving profile in routing options settings. */
-"routing_options_driving" = "Z avtom";
-
 /* Cycling profile in routing options settings. */
 "routing_options_cycling" = "S kolesom";
 
 /* Walking profile in routing options settings; also the label of a walking leg in transit route details. */
 "routing_options_walking" = "Peš";
 "driving_options_title" = "Možnosti načrtovanja poti";
-
-/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
-"avoid_tolls" = "Izogibaj se cestninam";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
 "avoid_unpaved" = "Izogibaj se makadamu";
@@ -290,7 +284,6 @@
 
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Izogibaj se stopnicam";
-"avoid_motorways" = "Izogibaj se avtocestam";
 
 /* E.g. "WiFi:Yes" */
 "yes_available" = "Da";
@@ -481,9 +474,6 @@
 /* Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording on foot. */
 "watch_workout_walk" = "Hoja";
 
-/* Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording by car. */
-"watch_workout_drive" = "Vožnja z avtom";
-
 /* Apple Watch app: what the Action button of Apple Watch Ultra does during a workout: saves the current position to My Places. */
 "watch_mark_place" = "Označi to mesto";
 
@@ -535,7 +525,7 @@
 /* Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). */
 "watch_sunset" = "sončni zahod";
 
-/* Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail, nor drives). */
+/* Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail). */
 "watch_auto_pause" = "Samodejni premor";
 
 /* Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. */

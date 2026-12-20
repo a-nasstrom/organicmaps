@@ -26,7 +26,7 @@ import kotlin.math.roundToInt
 /**
  * The phone's route taken to the watch, as PhoneRouteButtons in the watchOS app: the cross hides it on the watch (while
  * the phone navigates it asks whether to stop there too), what is left when the phone navigates, and the green way of
- * travel guides it on the watch.
+ * travel guides it on the watch (none for the phone's car route).
  */
 @Composable
 internal fun BoxScope.PhoneRouteBar(state: AppState, screen: Dp) {
@@ -46,7 +46,8 @@ internal fun BoxScope.PhoneRouteBar(state: AppState, screen: Dp) {
     RimButtons(
         screen,
         onClose = state::closePhoneRoute,
-        startIcon = PhoneRoute.type(route.router).icon,
+        // A car route is the phone's to guide: shown here, not followed by the watch.
+        startIcon = PhoneRoute.type(route.router)?.icon,
         onStart = { state.followPhoneRoute(name) },
     )
 }
@@ -103,6 +104,7 @@ internal fun WearNavigationDetails.asState(): NavigationState? {
         metersToTurn = meters,
         metersLeft = metersLeft ?: 0.0,
         secondsLeft = remainingTimeSeconds?.toDouble() ?: 0.0,
+        routeMetersLeft = metersLeft ?: 0.0,
         completion = completion ?: 0.0,
         snap = null,
         rejoinMeters = -1.0,

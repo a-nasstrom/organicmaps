@@ -160,13 +160,21 @@ internal class PhoneRoute(context: Context) :
     }
 
     companion object {
-        /** The watch's way of travel for the phone's; the phone's ruler is followed on foot, as on watchOS. */
-        fun type(router: WearRouter): RouteType = when (router) {
-            WearRouter.VEHICLE -> RouteType.CAR
+        /**
+         * The watch's way of travel for the phone's; the phone's ruler is followed on foot, its car route not at all
+         * (shown with the phone's guidance only), as on watchOS.
+         */
+        fun type(router: WearRouter): RouteType? = when (router) {
+            WearRouter.VEHICLE -> null
             WearRouter.BICYCLE -> RouteType.BICYCLE
             WearRouter.TRANSIT -> RouteType.TRANSIT
             else -> RouteType.PEDESTRIAN
         }
+
+        /** A turn of the phone's route is told in full this near, as the watch's own; its car route's 30 s before. */
+        fun closeTurnMeters(router: WearRouter): Double = type(router)?.closeTurnMeters ?: CAR_CLOSE_TURN_METERS
+
+        private const val CAR_CLOSE_TURN_METERS = 400.0
 
         private const val TAG = "PhoneRoute"
 

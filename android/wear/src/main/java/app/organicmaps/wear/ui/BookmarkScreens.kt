@@ -326,7 +326,7 @@ private fun ListRows.showOnMapRow(onClick: () -> Unit) {
     }
 }
 
-// On foot, by bicycle, by car, as the watchOS app's RouteTypeButtons.
+// On foot or by bicycle, as the watchOS app's RouteTypeButtons.
 @Composable
 private fun TypeButtons(onType: (RouteType) -> Unit) {
     Row(

@@ -8,14 +8,14 @@ NS_ASSUME_NONNULL_BEGIN
 
 @class MWMWatchAheadPoint;
 
+/// Kept in settings, followed routes and the history by these values: 2 was the car, gone from the watches.
 typedef NS_ENUM(NSInteger, MWMWatchRouteType) {
-  MWMWatchRouteTypePedestrian,
-  MWMWatchRouteTypeBicycle,
-  MWMWatchRouteTypeCar,
+  MWMWatchRouteTypePedestrian = 0,
+  MWMWatchRouteTypeBicycle = 1,
   /// Public transport with the walks to and from it, where the maps have its data.
-  MWMWatchRouteTypeTransit,
+  MWMWatchRouteTypeTransit = 3,
   /// Straight lines through the points, as the phone's ruler: to measure, not to follow.
-  MWMWatchRouteTypeRuler,
+  MWMWatchRouteTypeRuler = 4,
 } NS_SWIFT_NAME(WatchRouteType);
 
 typedef NS_ENUM(NSInteger, MWMWatchRouteResult) {
@@ -50,12 +50,10 @@ NS_SWIFT_SENDABLE
 
 /// Roads a route avoids, as the phone's routing options.
 typedef NS_OPTIONS(NSUInteger, MWMWatchRoads) {
-  MWMWatchRoadsToll = 1 << 0,
-  MWMWatchRoadsMotorway = 1 << 1,
-  MWMWatchRoadsFerry = 1 << 2,
-  MWMWatchRoadsUnpaved = 1 << 3,
-  MWMWatchRoadsSteps = 1 << 4,
-  MWMWatchRoadsDifficultTrails = 1 << 5,
+  MWMWatchRoadsFerry = 1 << 0,
+  MWMWatchRoadsUnpaved = 1 << 1,
+  MWMWatchRoadsSteps = 1 << 2,
+  MWMWatchRoadsDifficultTrails = 1 << 3,
 } NS_SWIFT_NAME(WatchRoads);
 
 /// When to tell about the next turn by a tap on the wrist.
@@ -143,6 +141,7 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) BOOL stopReached;
 /// Off the route: how far it is.
 @property(nonatomic, readonly) double distanceToRouteMeters;
+/// Of the route itself from the user's point on it, for the way done along it: not what is shown as left.
 @property(nonatomic, readonly) double distanceToEndMeters;
 @property(nonatomic, readonly) double timeToEndSeconds;
 /// On the route but going against it: turn around.
@@ -159,10 +158,12 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) CLLocationCoordinate2D rejoinCoordinate;
 @property(nonatomic, readonly) double rejoinDistanceMeters;
 @property(nonatomic, readonly) double rejoinCourse;
-/// On the approach to the route's start: the state is the approach's, with what is left of it.
+/// On the approach to the route's start: the state is the approach's.
 @property(nonatomic, readonly) BOOL onApproach;
-@property(nonatomic, readonly) double toStartMeters;
-@property(nonatomic, readonly) double toStartSeconds;
+/// What is shown as left: on the approach to the route's start, on the route to its end; off them for sure,
+/// with the way back to the point to rejoin them (wearable::Guidance).
+@property(nonatomic, readonly) double leftMeters;
+@property(nonatomic, readonly) double leftSeconds;
 @end
 
 /// Builds routes on the watch and guides along them, without the phone. Not thread safe: call it from
@@ -315,7 +316,7 @@ typedef NS_ENUM(NSInteger, MWMWatchSex) {
 NS_SWIFT_NAME(WatchEnergy)
 @interface MWMWatchEnergy : NSObject
 /// Kilocalories from the samples of the workout: seconds since the start, meters done, heights (NaN when
-/// not known) and heart rates (0 when not measured). Nil without the weight, for driving or without a way.
+/// not known) and heart rates (0 when not measured). Nil without the weight, by public transport or without a way.
 + (nullable NSNumber *)activeKcalForType:(MWMWatchRouteType)type
                                 weightKg:(double)weightKg
                                 ageYears:(double)ageYears
@@ -437,7 +438,6 @@ typedef NS_ENUM(NSInteger, MWMWatchWorkoutKind) {
   MWMWatchWorkoutKindWalk,
   MWMWatchWorkoutKindHike,
   MWMWatchWorkoutKindRide,
-  MWMWatchWorkoutKindDrive,
 } NS_SWIFT_NAME(WatchWorkoutKind);
 
 /// The kinds of what lies ahead on a route (wearable::AheadKind).

@@ -55,8 +55,13 @@ RouteFollower::State Guidance::Update(location::GpsInfo const & info)
       if (m_pace)
         m_pace->Interrupt();
       state.m_onApproach = true;
-      state.m_toStartMeters = state.m_distanceToEndMeters;
-      state.m_toStartSeconds = state.m_timeToEndSeconds;
+      auto const & approach = m_approach->GetRoute();
+      SetLeft(approach, [&approach](double meters)
+      {
+        return std::max(route_ahead::GetTimeAt(approach, approach.GetTotalDistanceMeters()) -
+                            route_ahead::GetTimeAt(approach, meters),
+                        0.0);
+      }, state);
       // The route's progress has not begun.
       state.m_completion = 0;
       return state;
@@ -67,11 +72,31 @@ RouteFollower::State Guidance::Update(location::GpsInfo const & info)
     // The start told, unless a turn is due right there.
     if (routeState.m_notice != RouteFollower::Notice::Turn)
       routeState.m_notice = RouteFollower::Notice::RouteStart;
+    SetLeft(GetRoute(), [this](double meters) { return GetSeconds(meters, GetRoute().GetTotalDistanceMeters()); },
+            routeState);
     return routeState;
   }
   auto state = m_route.Update(info);
   ApplyPace(info, state);
+  SetLeft(GetRoute(), [this](double meters) { return GetSeconds(meters, GetRoute().GetTotalDistanceMeters()); }, state);
   return state;
+}
+
+template <typename SecondsFrom>
+void Guidance::SetLeft(routing::Route const & followed, SecondsFrom && secondsFrom, RouteFollower::State & state) const
+{
+  state.m_leftMeters = state.m_distanceToEndMeters;
+  state.m_leftSeconds = state.m_timeToEndSeconds;
+  if (!state.m_offRoute || state.m_finished)
+    return;
+  double const total = followed.GetTotalDistanceMeters();
+  double const rejoinAt = std::clamp(state.m_rejoinRouteMeters, 0.0, total);
+  // On flat ground at the user's pace; without a pace learned on the route, at the followed route's average.
+  double secondsPerMeter = m_pace ? m_pace->GetFlatSecondsPerMeter() : 0;
+  if (secondsPerMeter <= 0 && total > 0)
+    secondsPerMeter = followed.GetTotalTimeSec() / total;
+  state.m_leftMeters = state.m_rejoinDistanceMeters + (total - rejoinAt);
+  state.m_leftSeconds = state.m_rejoinDistanceMeters * secondsPerMeter + secondsFrom(rejoinAt);
 }
 
 void Guidance::ApplyPace(location::GpsInfo const & info, RouteFollower::State & state)

@@ -199,8 +199,6 @@
     <string name="show_at_the_bottom">Birta neðst</string>
     <string name="driving_options_title">Valkostir leiðagerðar</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
-    <string name="avoid_tolls">Forðast gjaldskyldu</string>
-    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_unpaved">Forðast vegi með óbundnu slitlagi</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_ferry">Forðast ferjur</string>
@@ -208,7 +206,6 @@
     <string name="avoid_difficult_trails">Forðast erfiða göngustíga</string>
     <!-- Routing option to avoid stairs on walking and cycling routes -->
     <string name="avoid_steps">Forðast stiga</string>
-    <string name="avoid_motorways">Forðast hraðbrautir</string>
     <!-- E.g. "WiFi:Yes" -->
     <string name="yes_available">Já</string>
     <!-- E.g. "WiFi:No" -->
@@ -369,7 +366,7 @@
     <string name="watch_arrival_after_dark">Koma í myrkri</string>
     <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
     <string name="watch_sunset">sólarlag</string>
-    <!-- Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail, nor drives). -->
+    <!-- Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail). -->
     <string name="watch_auto_pause">Sjálfvirk bið</string>
     <!-- Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. -->
     <string name="watch_paused">Í bið</string>

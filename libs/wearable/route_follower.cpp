@@ -37,10 +37,10 @@ double constexpr kApproachingMaxMeters = 2000;
 double constexpr kApproachingSkipMeters = 170;
 // The second notice is given 10 s before the turn, as Valhalla's final one, within these distances. On foot
 // at least 30 m (our choice): with the saving GPS a position comes every 20 m, one must fall before the turn.
-// In a vehicle at least Valhalla's 40 m.
+// By bicycle at least Valhalla's 40 m.
 double constexpr kTurnLeadSeconds = 10;
 double constexpr kTurnLeadPedestrian[] = {30, 50};
-double constexpr kTurnLeadVehicle[] = {40, 250};
+double constexpr kTurnLeadBicycle[] = {40, 250};
 // Going against the route: the course this far from the route's direction, this many positions in a row
 // (our choice: a U-turn, not a bend of the way or the noise of a course), over this way at least: with a
 // position each second three of them are a step or two (as MapLibre Navigation asks the distance to grow,
@@ -81,7 +81,7 @@ double constexpr kCourseStepMeters = 10;
 // On foot the position is shown on the route only within the GPS's error, at most this far: a path beside
 // the route is a few meters away, the route's line must not hide a wrong turn onto it (our choice; the
 // phone moves a walker onto the route within its 20 m matching, Route::MatchLocationToRoute, keeping only the
-// walker's direction). By bike and car within the route's matching threshold, as the phone.
+// walker's direction). By bike within the route's matching threshold, as the phone.
 double constexpr kWalkSnapMeters = 10;
 
 double Bearing(m2::PointD const & from, m2::PointD const & to)
@@ -117,7 +117,7 @@ double RouteFollower::GetLeadMeters(double speedMps) const
 {
   // Public transport is guided on foot between its stops.
   bool const onFoot = m_type == routing::VehicleType::Pedestrian || m_type == routing::VehicleType::Transit;
-  auto const & lead = onFoot ? kTurnLeadPedestrian : kTurnLeadVehicle;
+  auto const & lead = onFoot ? kTurnLeadPedestrian : kTurnLeadBicycle;
   return std::clamp(kTurnLeadSeconds * speedMps, lead[0], lead[1]);
 }
 
@@ -184,25 +184,28 @@ double RouteFollower::GetDistanceToRoute(m2::PointD const & point, size_t * segm
   return nearest;
 }
 
-m2::PointD RouteFollower::GetRejoinPoint(m2::PointD const & point) const
+m2::PointD RouteFollower::GetRejoinPoint(m2::PointD const & point, double & routeMeters) const
 {
   auto const & points = m_route->GetPoly().GetPoints();
   double const passed = m_route->GetCurrentDistanceFromBeginMeters();
   double along = 0;
   double bestCost = std::numeric_limits<double>::max();
   m2::PointD best = points.back();
+  routeMeters = m_route->GetTotalDistanceMeters();
   for (size_t i = 1; i < points.size(); ++i)
   {
     double const length = mercator::DistanceOnEarth(points[i - 1], points[i]);
     if (along + length >= passed - kRejoinLookBackMeters)
     {
       m2::PointD const closest = m2::ParametrizedSegment<m2::PointD>(points[i - 1], points[i]).ClosestPointTo(point);
-      double const skipped = std::max(0.0, along + mercator::DistanceOnEarth(points[i - 1], closest) - passed);
+      double const at = along + mercator::DistanceOnEarth(points[i - 1], closest);
+      double const skipped = std::max(0.0, at - passed);
       double const cost = mercator::DistanceOnEarth(point, closest) + kRejoinSkipWeight * skipped;
       if (cost < bestCost)
       {
         bestCost = cost;
         best = closest;
+        routeMeters = at;
       }
     }
     along += length;
@@ -259,7 +262,7 @@ void RouteFollower::UpdateOffRoute(location::GpsInfo const & info, m2::PointD co
   state.m_offRoute = m_offRouteConfirmed;
   if (!m_offRouteConfirmed)
     return;
-  state.m_rejoinPoint = GetRejoinPoint(position);
+  state.m_rejoinPoint = GetRejoinPoint(position, state.m_rejoinRouteMeters);
   state.m_rejoinDistanceMeters = mercator::DistanceOnEarth(position, state.m_rejoinPoint);
   state.m_rejoinBearing = Bearing(position, state.m_rejoinPoint);
   if (now >= m_nextOffRouteNoticeTime)

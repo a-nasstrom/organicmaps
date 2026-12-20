@@ -266,18 +266,12 @@
 "show_to_the_right" = "Hiển thị ở bên phải";
 "show_at_the_bottom" = "Hiển thị ở phía dưới";
 
-/* Driving profile in routing options settings. */
-"routing_options_driving" = "Lái xe";
-
 /* Cycling profile in routing options settings. */
 "routing_options_cycling" = "Đạp xe";
 
 /* Walking profile in routing options settings; also the label of a walking leg in transit route details. */
 "routing_options_walking" = "Đi bộ";
 "driving_options_title" = "Thiết lập đi vòng";
-
-/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
-"avoid_tolls" = "Tránh đường thu phí";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
 "avoid_unpaved" = "Tránh đường đất";
@@ -290,7 +284,6 @@
 
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Tránh bậc thang";
-"avoid_motorways" = "Tránh xa lộ";
 
 /* E.g. "WiFi:Yes" */
 "yes_available" = "Có";
@@ -481,9 +474,6 @@
 /* Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording on foot. */
 "watch_workout_walk" = "Đi bộ";
 
-/* Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording by car. */
-"watch_workout_drive" = "Lái xe";
-
 /* Apple Watch app: what the Action button of Apple Watch Ultra does during a workout: saves the current position to My Places. */
 "watch_mark_place" = "Đánh dấu nơi này";
 
@@ -535,7 +525,7 @@
 /* Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). */
 "watch_sunset" = "hoàng hôn";
 
-/* Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail, nor drives). */
+/* Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail). */
 "watch_auto_pause" = "Tự động tạm dừng";
 
 /* Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. */

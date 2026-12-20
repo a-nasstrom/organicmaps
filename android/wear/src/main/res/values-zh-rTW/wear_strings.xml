@@ -199,8 +199,6 @@
     <string name="show_at_the_bottom">顯示在底部</string>
     <string name="driving_options_title">繞行設定</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
-    <string name="avoid_tolls">避開收費公路</string>
-    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_unpaved">避開無鋪面道路</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_ferry">避開渡輪</string>
@@ -208,7 +206,6 @@
     <string name="avoid_difficult_trails">避開難走的步道</string>
     <!-- Routing option to avoid stairs on walking and cycling routes -->
     <string name="avoid_steps">避開階梯</string>
-    <string name="avoid_motorways">避開高速公路</string>
     <!-- E.g. "WiFi:Yes" -->
     <string name="yes_available">是</string>
     <!-- E.g. "WiFi:No" -->
@@ -369,7 +366,7 @@
     <string name="watch_arrival_after_dark">天黑後到達</string>
     <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
     <string name="watch_sunset">日落</string>
-    <!-- Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail, nor drives). -->
+    <!-- Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail). -->
     <string name="watch_auto_pause">自動暫停</string>
     <!-- Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. -->
     <string name="watch_paused">已暫停</string>

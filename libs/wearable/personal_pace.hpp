@@ -60,6 +60,9 @@ public:
   double GetFactor(size_t band) const;
   // The user's seconds between two distances along the route.
   double GetSeconds(double fromMeters, double toMeters) const;
+  // The user's seconds a meter on flat ground: the router's on the route's flat stretches times the user's factor
+  // there; without flat stretches, the route's average times the user's overall factor; 0 without a route.
+  double GetFlatSecondsPerMeter() const;
 
   // A position along the route at a time, moving or standing: learns from the way since the last one.
   void Update(double routeMeters, double timestampSeconds, bool moving);
