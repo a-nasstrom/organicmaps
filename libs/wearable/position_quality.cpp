@@ -23,8 +23,8 @@ double constexpr kMotionWindowSeconds = 20;
 // The position is lost after this many times the silence of a stop, and not before this.
 double constexpr kLostSilenceFactor = 2;
 double constexpr kMinLostSeconds = 30;
-// A trusted Doppler speed this fast at the last position: a vehicle or a fast bike, which cannot stop within the
-// distance filter without slower positions first (our choice).
+// Without motion data, a trusted Doppler speed this fast at the last position: a vehicle or a fast bike, which
+// rarely stops within the distance filter without slower positions first (our choice).
 double constexpr kSurelyMovingSpeed = 3;
 }  // namespace
 
@@ -162,8 +162,11 @@ bool PositionQuality::IsLost(double seconds) const
     return false;
   if (seconds < std::max(m_lastFixSeconds.value_or(0), m_armedAt) + GetLostSeconds())
     return false;
-  // Without motion data (no sensor, no access) the silence is a stop, as a stop is far more often its cause.
-  return GetTrustedDoppler() >= kSurelyMovingSpeed || (m_isStill && !*m_isStill);
+  // A known motion decides: a car at a red light stops within the filter from 4 m/s (review 2 R3-1). Without it (no
+  // sensor, no access) only a fast last position is a loss; otherwise a stop is far more often the silence's cause.
+  if (m_isStill)
+    return !*m_isStill;
+  return GetTrustedDoppler() >= kSurelyMovingSpeed;
 }
 
 std::optional<double> PositionQuality::GetNextChange(double seconds) const

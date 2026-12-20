@@ -794,8 +794,7 @@ UNIT_TEST(WorkoutSession_GoldenSavingStand)
 
 // Review 2, P1-1: a GPS silent at an ordinary stop is no lost GPS. With the precise GPS (5 m) a walk stops at a
 // junction: with the motion coprocessor still, no "Waiting for GPS" after 45 s or 120 s; with it moving (the GPS lost
-// while walking) after 30 s. A drive at 10 m/s silent is lost whatever the motion says: it cannot stop within the
-// filter without slower positions first. A stop told by slow positions is never lost until one moves it again.
+// while walking) after 30 s. A stop told by slow positions is never lost until one moves it again.
 UNIT_TEST(WorkoutSession_GoldenStopIsNotLost)
 {
   auto const lostAt =
@@ -834,20 +833,25 @@ UNIT_TEST(WorkoutSession_GoldenStopIsNotLost)
     }
   }
 
-  // A drive at 10 m/s, silent: lost, the motion still or not told.
-  auto drive = WalkConfig();
-  drive.m_vehicle = routing::VehicleType::Car;
-  drive.m_kind = WorkoutKind::Drive;
-  drive.m_autoPause = false;
-  drive.m_lapUnitMeters = 0;
-  for (bool const tellsStill : {false, true})
+  // A drive or a ride stopped at a red light within the filter (from 4 m/s it brakes in 2.7 m), silent for 120 s:
+  // with the motion still not lost, the turn panel stays (review 2 R3-1); not told, the fast last position is a loss.
+  for (auto const vehicle : {routing::VehicleType::Car, routing::VehicleType::Bicycle})
   {
-    std::vector<Input> inputs;
-    for (int t = 0; t <= 60; ++t)
-      inputs.push_back(FixAt(t, At(10.0 * t, 0, 10.0)));
-    if (tellsStill)
-      inputs.push_back({61, Input::Kind::Motion, {}, 1});
-    TEST_EQUAL(lostAt(drive, inputs, 61, 200), 90.0, (tellsStill));
+    auto drive = WalkConfig();
+    drive.m_vehicle = vehicle;
+    drive.m_kind = vehicle == routing::VehicleType::Car ? WorkoutKind::Drive : WorkoutKind::Ride;
+    drive.m_autoPause = false;
+    drive.m_lapUnitMeters = 0;
+    for (bool const tellsStill : {false, true})
+    {
+      std::vector<Input> inputs;
+      for (int t = 0; t <= 60; ++t)
+        inputs.push_back(FixAt(t, At(10.0 * t, 0, 10.0)));
+      if (tellsStill)
+        inputs.push_back({61, Input::Kind::Motion, {}, 1});
+      // max(30 s, twice the silence of a stop: 15 s by car, 10 s by bike).
+      TEST_EQUAL(lostAt(drive, inputs, 61, 180), tellsStill ? -1.0 : 90.0, (vehicle));
+    }
   }
 
   // Stopped by slow positions, the motion moving: never lost while the stop lasts.
