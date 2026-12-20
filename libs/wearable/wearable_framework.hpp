@@ -17,6 +17,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -59,6 +60,10 @@ struct VisibleTile
   m2::RectF m_screenRect;  // pixels of the tile space; tiles of a fractional zoom are scaled
 };
 
+// Whether the map file's container is whole: its section table read to the end, every section inside the file.
+// Checked before a map is opened, so that a file cut in its transfer is skipped in Debug builds as well.
+bool IsMapFileComplete(std::string const & path);
+
 // Watch-side facade over the core: local maps, viewport math, tiles and labels. Much lighter than
 // map::Framework and with no GPU code. Not thread safe: call it from one thread (or serial queue).
 class WearableFramework
@@ -83,9 +88,12 @@ public:
 
   // Registers every .mwm in the directory and returns how many were registered.
   size_t RegisterMaps(std::string const & dir);
+  // False for a missing, broken or older file; a broken one is remembered in GetBrokenMaps.
   bool RegisterMap(std::string const & path);
-  // Forgets the map of this file so that it can be deleted.
+  // Forgets the map of this file, broken or not, so that it can be deleted.
   bool DeregisterMap(std::string const & path);
+  // Maps whose files could not be read, by file name without extension: the apps offer to download them again.
+  std::vector<std::string> GetBrokenMaps() const;
   // Registered country maps (World maps excluded), by file name without extension.
   std::vector<std::string> GetCountries() const;
   // Data versions of all registered maps, World maps included, by file name without extension.
@@ -166,6 +174,7 @@ private:
   std::unique_ptr<cpu_render::TileRenderer> m_renderer;
   // Registered country maps (World maps excluded) and their bounds.
   std::map<std::string, m2::RectD, std::less<>> m_countries;
+  std::set<std::string> m_brokenMaps;
   m2::RectD m_countryBounds;
   UserLayer m_userLayer;
   cpu_render::SymbolAtlas m_symbols;
