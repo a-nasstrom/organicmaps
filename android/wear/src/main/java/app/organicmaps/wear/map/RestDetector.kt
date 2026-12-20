@@ -20,8 +20,8 @@ import app.organicmaps.wear.core.RestNative
  */
 internal class RestDetector(
     context: Context,
-    /** Still or moving by the sensor, as told to the core's detector. */
-    private val onMotion: (isStill: Boolean) -> Unit,
+    /** Still or moving by the sensor, as told to the core's detector; null once it stops (review 2 R3-6). */
+    private val onMotion: (isStill: Boolean?) -> Unit,
     private val onChanged: () -> Unit,
 ) {
     private val sensors = context.getSystemService(SensorManager::class.java)
@@ -73,6 +73,7 @@ internal class RestDetector(
             RestNative.nativeDestroy(detector)
             detector = 0L
             isResting = false
+            onMotion(null)
         }
     }
 

@@ -34,8 +34,9 @@ public:
   PositionQuality(routing::VehicleType vehicle, double distanceFilterMeters);
 
   void SetPlan(double distanceFilterMeters, bool isResting, double seconds);
-  // The motion coprocessor: the user is still, or walks, runs, rides or drives.
-  void SetMotion(bool isStill) { m_isStill = isStill; }
+  // The motion coprocessor: the user is still, or walks, runs, rides or drives; none when not known (no sensor, no
+  // access, its updates stopped).
+  void SetMotion(std::optional<bool> isStill) { m_isStill = isStill; }
   // A position in mercator at the time with its accuracy (negative when unknown), the GPS's speed and its accuracy
   // when it has them, and the way counted so far with it: a stop or moving off when it tells one.
   workout_events::AutoPause::Result OnFix(m2::PointD const & point, double seconds, double accuracy,

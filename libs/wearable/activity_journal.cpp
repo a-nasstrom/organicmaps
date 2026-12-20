@@ -50,6 +50,7 @@ size_t constexpr kAnchorSize = 9;
 size_t constexpr kMotionSize = 1;
 size_t constexpr kProgressSize = 4;
 
+uint8_t constexpr kUnknownU8 = 0xFF;
 uint16_t constexpr kUnknownU16 = 0xFFFF;
 uint32_t constexpr kUnknownU32 = 0xFFFFFFFF;
 int16_t constexpr kUnknownI16 = std::numeric_limits<int16_t>::min();
@@ -225,7 +226,7 @@ void EncodeRecord(Record const & record, std::vector<uint8_t> & bytes)
     }
     else if constexpr (std::is_same_v<T, Motion>)
     {
-      e.Put(static_cast<uint8_t>(data.m_isStill ? 1 : 0));
+      e.Put(static_cast<uint8_t>(data.m_isStill ? (*data.m_isStill ? 1 : 0) : kUnknownU8));
     }
     else if constexpr (std::is_same_v<T, Progress>)
     {
@@ -329,7 +330,8 @@ std::optional<Record> DecodeRecord(Type type, uint32_t timeMs, uint8_t const * p
   {
     if (!fits(kMotionSize))
       return {};
-    record.m_data = Motion{d.Get<uint8_t>() != 0};
+    auto const value = d.Get<uint8_t>();
+    record.m_data = Motion{value <= 1 ? std::optional<bool>(value == 1) : std::nullopt};
     return record;
   }
   case Type::Progress:
@@ -585,7 +587,7 @@ std::string DebugPrint(Record const & record)
     else if constexpr (std::is_same_v<T, Plan>)
       out << "Plan " << data.m_distanceFilterMeters << (data.m_isResting ? " resting" : "");
     else if constexpr (std::is_same_v<T, Motion>)
-      out << (data.m_isStill ? "Motion still" : "Motion moving");
+      out << (!data.m_isStill ? "Motion unknown" : (*data.m_isStill ? "Motion still" : "Motion moving"));
     else if constexpr (std::is_same_v<T, Progress>)
       out << "Progress " << data.m_passedMeters;
     else

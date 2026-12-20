@@ -56,14 +56,18 @@ UNIT_TEST(PositionMark_MovingByTheWorkoutsStop)
   Walk(plain, 0, 40, 0, 1.4, std::nullopt);
   TEST(plain.IsMoving(40), ());
 
-  // Lost while moving: no arrow.
+  // Lost while moving: no arrow. With the precise GPS's filter and the motion telling it, after 60 s.
   PositionTracker lost;
+  lost.SetPlan(5, false, 0);
   lost.SetMotion(false);
   Walk(lost, 0, 30, 0, 1.4, 1.4);
   TEST(lost.IsMoving(30), ());
-  lost.Tick(60);
-  TEST(lost.IsLost(60), ());
-  TEST(!lost.IsMoving(60), ());
+  lost.Tick(90);
+  TEST(lost.IsLost(90), ());
+  TEST(!lost.IsMoving(90), ());
+  // The motion's updates stopped (review 2 R3-6): its last "moving" is not kept, the silence is a stop.
+  lost.SetMotion(std::nullopt);
+  TEST(!lost.IsLost(90), ());
 }
 
 UNIT_TEST(PositionMark_WayArrowOnlyNavigating)

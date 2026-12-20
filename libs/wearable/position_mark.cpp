@@ -21,8 +21,7 @@ void PositionTracker::Reset()
   m_quality.emplace(vehicle, m_distanceFilterMeters);
   if (m_isResting)
     m_quality->SetPlan(m_distanceFilterMeters, m_isResting, 0);
-  if (m_isStill)
-    m_quality->SetMotion(*m_isStill);
+  m_quality->SetMotion(m_isStill);
 }
 
 void PositionTracker::SetBicycle(bool bicycle)
@@ -41,7 +40,7 @@ void PositionTracker::SetPlan(double distanceFilterMeters, bool isResting, doubl
   m_quality->SetPlan(distanceFilterMeters, isResting, seconds);
 }
 
-void PositionTracker::SetMotion(bool isStill)
+void PositionTracker::SetMotion(std::optional<bool> isStill)
 {
   m_isStill = isStill;
   m_quality->SetMotion(isStill);

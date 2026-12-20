@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.organicmaps.wear.core.SessionNative
+import app.organicmaps.wear.core.motionCode
 import app.organicmaps.wear.protocol.WearActivity
 import app.organicmaps.wear.protocol.WearWorkout
 import java.io.File
@@ -189,12 +190,12 @@ internal class Workout(
     // The motion sensor's last word, for a session begun after it.
     private var isStill: Boolean? = null
 
-    /** The motion sensor: still or moving, for a silent GPS to be a stop or lost. */
-    fun motion(isStill: Boolean) {
+    /** The motion sensor: still or moving, for a silent GPS to be a stop or lost; null once it stops. */
+    fun motion(isStill: Boolean?) {
         this.isStill = isStill
         val handle = session
         if (!isRunning || handle == 0L) return
-        SessionNative.nativeMotion(handle, now(), isStill)
+        SessionNative.nativeMotion(handle, now(), motionCode(isStill))
         update()
     }
 
@@ -360,7 +361,7 @@ internal class Workout(
                 wallMs = System.currentTimeMillis(),
             )
         startSensors()
-        isStill?.let { SessionNative.nativeMotion(session, now(), it) }
+        isStill?.let { SessionNative.nativeMotion(session, now(), motionCode(it)) }
         at?.let { location -> add(location, isGuided = true) { null } }
         update()
     }

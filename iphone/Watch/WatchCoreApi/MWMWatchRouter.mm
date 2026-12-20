@@ -1336,9 +1336,9 @@ NSDate * ToDate(int64_t wallMs)
   _session->OnHeartRate(MonoNow(), bpm);
 }
 
-- (void)setMotionStill:(BOOL)isStill
+- (void)setMotionStill:(nullable NSNumber *)isStill
 {
-  _session->OnMotion(MonoNow(), isStill);
+  _session->OnMotion(MonoNow(), isStill ? std::optional<bool>(isStill.boolValue) : std::nullopt);
 }
 
 - (void)setProgress:(double)passedMeters

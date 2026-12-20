@@ -145,9 +145,10 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeResume
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeMotion(JNIEnv *, jclass, jlong handle,
-                                                                                 jdouble mono, jboolean isStill)
+                                                                                 jdouble mono, jint motion)
 {
-  session_jni::Get(handle).OnMotion(mono, isStill);
+  // 1 still, 0 moving, -1 not known (SessionNative.motionCode).
+  session_jni::Get(handle).OnMotion(mono, motion < 0 ? std::nullopt : std::optional<bool>(motion == 1));
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativePowerPlan(JNIEnv *, jclass, jlong handle,

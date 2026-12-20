@@ -11,6 +11,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.view.Choreographer
 import app.organicmaps.wear.core.WearMapNative
+import app.organicmaps.wear.core.motionCode
 import app.organicmaps.wear.route.NavigationState
 import kotlin.math.abs
 import kotlin.math.exp
@@ -120,11 +121,11 @@ internal class MapModel(
     /** The power plan changed. */
     var onPlanChanged: (() -> Unit)? = null
 
-    /** The motion sensor tells still or moving (wearable::WorkoutSession::OnMotion). */
-    var onMotion: ((isStill: Boolean) -> Unit)? = null
+    /** The motion sensor tells still or moving, null once it stops (wearable::WorkoutSession::OnMotion). */
+    var onMotion: ((isStill: Boolean?) -> Unit)? = null
     private val rest =
         RestDetector(context, onMotion = { isStill ->
-            WearMapNative.nativeTrackerMotion(tracker, isStill)
+            WearMapNative.nativeTrackerMotion(tracker, motionCode(isStill))
             updateTracker()
             onMotion?.invoke(isStill)
         }) { updatePower() }

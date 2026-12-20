@@ -639,7 +639,7 @@ final class Navigator: ObservableObject {
                         distanceFilterMeters: distanceFilterMeters, routeId: id.text,
                         journalPath: Self.journalURL.path)
     if let isMotionStill {
-      core?.setMotion(still: isMotionStill)
+      core?.setMotion(still: NSNumber(value: isMotionStill))
     }
     startCoreTicker()
     refreshWorkout()
@@ -677,11 +677,11 @@ final class Navigator: ObservableObject {
     }
   }
 
-  /// The motion coprocessor: still or moving, for a silent GPS to be a stop or lost.
-  func motionChanged(isStill: Bool) {
+  /// The motion coprocessor: still or moving, for a silent GPS to be a stop or lost; nil once its updates stop.
+  func motionChanged(isStill: Bool?) {
     isMotionStill = isStill
     guard let core else { return }
-    core.setMotion(still: isStill)
+    core.setMotion(still: isStill.map { NSNumber(value: $0) })
     refreshWorkout()
   }
 

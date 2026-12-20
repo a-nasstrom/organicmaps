@@ -383,8 +383,8 @@ final class MapModel: NSObject, ObservableObject {
   var isGpsResting: Bool { powerPlan.location == .coarse }
   /// The power plan changed.
   var onPowerPlan: (() -> Void)?
-  /// The motion coprocessor tells still or moving (wearable::WorkoutSession::OnMotion).
-  var onMotion: ((Bool) -> Void)?
+  /// The motion coprocessor tells still or moving, nil once its updates stop (wearable::WorkoutSession::OnMotion).
+  var onMotion: ((Bool?) -> Void)?
   fileprivate var isLocationRunning = false
   fileprivate var isHeadingRunning = false
   fileprivate var isMotionRunning = false
@@ -1561,7 +1561,7 @@ extension MapModel {
         guard let self, let activity, activity.confidence != .low else { return }
         let isMoving = activity.walking || activity.running || activity.cycling || activity.automotive
         power.motion(isStill: activity.stationary && !isMoving, time: ProcessInfo.processInfo.systemUptime)
-        positionTracker.setMotion(still: activity.stationary && !isMoving)
+        positionTracker.setMotion(still: NSNumber(value: activity.stationary && !isMoving))
         updateTracker()
         onMotion?(activity.stationary && !isMoving)
         checkRest()
@@ -1581,6 +1581,10 @@ extension MapModel {
       restCheck?.cancel()
       restCheck = nil
       power.reset()
+      // Not known any more: a stale "moving" would make the next silent stop a loss (review 2 R3-6).
+      positionTracker.setMotion(still: nil)
+      updateTracker()
+      onMotion?(nil)
     }
   }
 

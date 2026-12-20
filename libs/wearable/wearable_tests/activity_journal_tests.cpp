@@ -82,6 +82,7 @@ std::vector<Record> AllTypes()
       {5000, Plan{20}},
       {5500, Plan{20, true /* isResting */}},
       {5700, Motion{true /* isStill */}},
+      {5800, Motion{}},
       {6000, Anchor{1'766'000'006'000, false}},
       {7000, Anchor{1'766'000'900'000, true}},
       {8000, UserAction::End},
@@ -136,8 +137,10 @@ UNIT_TEST(ActivityJournal_RoundTrip)
   TEST_ALMOST_EQUAL_ABS(std::get<HeartRate>(written[3].m_data).m_bpm, 142.3, 1e-9, ());
   TEST_ALMOST_EQUAL_ABS(std::get<Pressure>(written[4].m_data).m_pascals, 98'765.4, 1e-6, ());
   TEST(std::get<Plan>(written[9].m_data).m_isResting, ());
-  TEST(std::get<Motion>(written[10].m_data).m_isStill, ());
-  TEST(std::get<Anchor>(written[12].m_data).m_isRelaunch, ());
+  TEST_EQUAL(std::get<Motion>(written[10].m_data).m_isStill, std::optional<bool>(true), ());
+  // Its updates stopped: not known.
+  TEST(!std::get<Motion>(written[11].m_data).m_isStill, ());
+  TEST(std::get<Anchor>(written[13].m_data).m_isRelaunch, ());
   std::filesystem::remove(path);
 }
 
@@ -148,7 +151,7 @@ UNIT_TEST(ActivityJournal_RecordSizes)
   auto const headerBytes = Bytes(path).size();
   // The header is on the disk at once.
   TEST_EQUAL(headerBytes, 26 + MakeHeader().m_routeId.size(), ());
-  std::vector<size_t> const sizes = {30, 30, 30, 8, 10, 7, 7, 7, 9, 9, 7, 15, 15, 7};
+  std::vector<size_t> const sizes = {30, 30, 30, 8, 10, 7, 7, 7, 9, 9, 7, 7, 15, 15, 7};
   auto const records = AllTypes();
   size_t expected = headerBytes;
   for (size_t i = 0; i < records.size(); ++i)

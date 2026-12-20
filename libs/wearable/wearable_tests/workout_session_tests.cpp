@@ -60,7 +60,7 @@ struct Input
     Plan,
     // The plan of a rest: coarse positions, none passed on.
     RestPlan,
-    // The motion coprocessor: m_value 1 still, 0 moving.
+    // The motion coprocessor: m_value 1 still, 0 moving, negative not known any more (its updates stopped).
     Motion,
     Pause,
     Resume,
@@ -135,7 +135,9 @@ void Feed(WorkoutSession & session, std::vector<Input> const & inputs, double fr
         session.OnPowerPlan(mono, plan);
         break;
       }
-      case Input::Kind::Motion: session.OnMotion(mono, input.m_value != 0); break;
+      case Input::Kind::Motion:
+        session.OnMotion(mono, input.m_value < 0 ? std::nullopt : std::optional<bool>(input.m_value != 0));
+        break;
       case Input::Kind::Pause: session.SetPaused(mono, true); break;
       case Input::Kind::Resume: session.SetPaused(mono, false); break;
       case Input::Kind::Lap: session.MarkLap(mono); break;
@@ -832,6 +834,17 @@ UNIT_TEST(WorkoutSession_GoldenStopIsNotLost)
         TEST_EQUAL(lost, 120.0, (autoPause));
       UNUSED_VALUE(golden);
     }
+
+    // Review 2 R3-6: the motion moving through the walk, its updates stopped at the stop (the screen's work ended):
+    // its "moving" is not kept, the silence is a stop.
+    std::vector<Input> stopped;
+    stopped.push_back({0, Input::Kind::Motion, {}, 0});
+    for (int t = 0; t <= 60; ++t)
+      stopped.push_back(FixAt(t, At(1.4 * t, 0, 1.4)));
+    stopped.push_back({62, Input::Kind::Motion, {}, -1});
+    TEST_EQUAL(lostAt(walk, stopped, 61, 400), -1.0, (autoPause));
+    auto const unknown = RunGolden(walk, stopped, 400, {61, 63, 200}, "stop_motion_gone");
+    UNUSED_VALUE(unknown);
 
     // Review 2 R3-5: the motion moving through the walk says still only 45 s after the last position, as Wear OS's
     // significant motion does: it comes before the 60 s of a loss told by the motion, so never lost.

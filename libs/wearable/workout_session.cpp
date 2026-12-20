@@ -186,7 +186,7 @@ void WorkoutSession::OnPowerPlan(double mono, PowerPlan const & plan)
     Input(ToTimeMs(mono), quantized);
 }
 
-void WorkoutSession::OnMotion(double mono, bool isStill)
+void WorkoutSession::OnMotion(double mono, std::optional<bool> isStill)
 {
   if (m_state != State::Ended && m_isStill != isStill)
     Input(ToTimeMs(mono), Motion{isStill});
