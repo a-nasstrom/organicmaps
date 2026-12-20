@@ -469,9 +469,11 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeTracke
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeTrackerMotion(JNIEnv *, jclass, jlong tracker,
-                                                                                        jboolean isStill)
+                                                                                        jint motion)
 {
-  reinterpret_cast<wearable::PositionTracker *>(tracker)->SetMotion(isStill);
+  // 1 still, 0 moving, -1 not known (SessionNative.motionCode).
+  reinterpret_cast<wearable::PositionTracker *>(tracker)->SetMotion(motion < 0 ? std::nullopt
+                                                                               : std::optional<bool>(motion == 1));
 }
 
 // NaN for an unknown speed or accuracy.

@@ -9,6 +9,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.organicmaps.wear.core.SessionNative
+import app.organicmaps.wear.core.motionCode
+import app.organicmaps.wear.map.WorkoutMark
 import app.organicmaps.wear.protocol.WearActivity
 import app.organicmaps.wear.protocol.WearWorkout
 import java.io.File
@@ -83,6 +85,13 @@ internal class Workout(
     /** No position came for a while: the distances are not current, a stop may be the GPS's (V-17). */
     var isPositionLost by mutableStateOf(false)
         private set
+
+    /**
+     * The position's mark by the session's own stop and lost GPS, null without a session: the map shows it while a
+     * workout runs, so that the arrow and the dimmed dot never differ from "Waiting for GPS" (review 2 R3-9).
+     */
+    var onMark: ((WorkoutMark?) -> Unit)? = null
+    private var mark: WorkoutMark? = null
 
     /** Without a route and at its start again: its end is offered. */
     var isBackAtStart by mutableStateOf(false)
@@ -189,12 +198,12 @@ internal class Workout(
     // The motion sensor's last word, for a session begun after it.
     private var isStill: Boolean? = null
 
-    /** The motion sensor: still or moving, for a silent GPS to be a stop or lost. */
-    fun motion(isStill: Boolean) {
+    /** The motion sensor: still or moving, for a silent GPS to be a stop or lost; null once it stops. */
+    fun motion(isStill: Boolean?) {
         this.isStill = isStill
         val handle = session
         if (!isRunning || handle == 0L) return
-        SessionNative.nativeMotion(handle, now(), isStill)
+        SessionNative.nativeMotion(handle, now(), motionCode(isStill))
         update()
     }
 
@@ -360,12 +369,19 @@ internal class Workout(
                 wallMs = System.currentTimeMillis(),
             )
         startSensors()
-        isStill?.let { SessionNative.nativeMotion(session, now(), it) }
+        isStill?.let { SessionNative.nativeMotion(session, now(), motionCode(it)) }
         at?.let { location -> add(location, isGuided = true) { null } }
         update()
     }
 
+    private fun setMark(value: WorkoutMark?) {
+        if (value == mark) return
+        mark = value
+        onMark?.invoke(value)
+    }
+
     private fun closeSession(keepsJournal: Boolean = false) {
+        setMark(null)
         main.removeCallbacks(tick)
         if (session != 0L) SessionNative.nativeDestroy(session)
         session = 0L
@@ -411,6 +427,17 @@ internal class Workout(
         val state = snapshot[SessionNative.Snapshot.STATE].toInt()
         if (state != SessionNative.ENDED) changePaused(state != SessionNative.RUNNING)
         isPositionLost = snapshot[SessionNative.Snapshot.POSITION_LOST] != 0.0
+        setMark(
+            if (state == SessionNative.ENDED) {
+                null
+            } else {
+                WorkoutMark(
+                    isMoving = snapshot[SessionNative.Snapshot.IS_MOVING] != 0.0,
+                    isLost = isPositionLost,
+                    isBicycle = type == RouteType.BICYCLE,
+                )
+            },
+        )
         values =
             Values(
                 meters = snapshot[SessionNative.Snapshot.METERS],

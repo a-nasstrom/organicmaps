@@ -27,7 +27,8 @@ public:
   // By bicycle the stop is faster than on foot: told anew.
   void SetBicycle(bool bicycle);
   void SetPlan(double distanceFilterMeters, bool isResting, double seconds);
-  void SetMotion(bool isStill);
+  // None once the motion's updates stop: a stale "moving" would make the next silent stop a loss.
+  void SetMotion(std::optional<bool> isStill);
   // Accuracy in meters, negative when unknown; the GPS's speed and its accuracy when it has them.
   void OnFix(double lat, double lon, double seconds, double accuracy, std::optional<double> speed,
              std::optional<double> speedAccuracy);

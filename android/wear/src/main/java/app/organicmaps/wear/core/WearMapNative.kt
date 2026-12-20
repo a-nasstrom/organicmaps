@@ -268,7 +268,7 @@ internal object WearMapNative {
     external fun nativeTrackerPlan(tracker: Long, meters: Double, resting: Boolean, seconds: Double)
 
     @JvmStatic
-    external fun nativeTrackerMotion(tracker: Long, isStill: Boolean)
+    external fun nativeTrackerMotion(tracker: Long, motion: Int)
 
     /** NaN for an unknown accuracy, speed or speed accuracy. */
     @Suppress("LongParameterList")

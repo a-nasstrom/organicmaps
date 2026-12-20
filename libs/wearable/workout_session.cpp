@@ -59,7 +59,7 @@ WorkoutSession::WorkoutSession(Header const & header)
   , m_wallMs(header.m_wallStartMs)
   , m_anchors({{0, header.m_wallStartMs}})
   , m_distanceFilterMeters(header.m_distanceFilterMeters)
-  , m_route(header.m_vehicle, header.m_distanceFilterMeters)
+  , m_route(header.m_vehicle)
   , m_laps(header.m_lapUnitMeters)
   , m_quality(header.m_vehicle, header.m_distanceFilterMeters)
 {}
@@ -186,7 +186,7 @@ void WorkoutSession::OnPowerPlan(double mono, PowerPlan const & plan)
     Input(ToTimeMs(mono), quantized);
 }
 
-void WorkoutSession::OnMotion(double mono, bool isStill)
+void WorkoutSession::OnMotion(double mono, std::optional<bool> isStill)
 {
   if (m_state != State::Ended && m_isStill != isStill)
     Input(ToTimeMs(mono), Motion{isStill});
@@ -196,7 +196,9 @@ void WorkoutSession::OnProgress(double mono, double passedMeters)
 {
   if (m_state == State::Ended)
     return;
-  if (m_passedMeters && passedMeters >= *m_passedMeters && passedMeters < *m_passedMeters + kProgressStepMeters)
+  // Not each wobble of the meters left while standing (review 2 R3-14); a new line's 0 always.
+  if (m_passedMeters && std::abs(passedMeters - *m_passedMeters) < kProgressStepMeters &&
+      (passedMeters != 0 || *m_passedMeters == 0))
     return;
   Input(ToTimeMs(mono), Progress{passedMeters});
 }
@@ -238,10 +240,9 @@ void WorkoutSession::Tick(double monoNow, int64_t wallNowMs)
   uint32_t const timeMs = ToTimeMs(monoNow);
   m_wallSeconds = timeMs / 1000.0;
   m_wallMs = wallNowMs;
-  auto const state = m_state;
-  CheckSilence(timeMs / 1000.0);
-  // Told now, not journaled: no later record may be dated before it, or a replay would not see the stop.
-  if (m_state != state)
+  // Told now, not journaled: no later record may be dated before it, or a replay would not see the stop, also of
+  // the quality's own stop without auto-pause (moving and lost, review 2 R3-7).
+  if (CheckSilence(timeMs / 1000.0))
     m_floorMs = std::max(m_floorMs, timeMs);
   // Standing with the GPS silent nothing else writes: the buffered records go to the disk with an anchor.
   if (m_writer && m_writer->IsIntervalDue(timeMs))
@@ -287,12 +288,12 @@ void WorkoutSession::Apply(Record const & record)
       m_distanceFilterMeters = data.m_distanceFilterMeters;
       m_isGpsResting = data.m_isResting;
       m_quality.SetPlan(m_distanceFilterMeters, m_isGpsResting, seconds);
-      m_route.SetDistanceFilter(m_distanceFilterMeters);
     }
     else if constexpr (std::is_same_v<T, Motion>)
     {
       m_isStill = data.m_isStill;
       m_quality.SetMotion(data.m_isStill);
+      m_route.SetMotion(data.m_isStill);
     }
     else if constexpr (std::is_same_v<T, Progress>)
     {
@@ -329,7 +330,8 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
   info.m_horizontalAccuracy = fix.m_horizontalAccuracy.value_or(-1);
 
   // The way first: a stop is told by the speed along it, which the GPS's jitter standing does not make.
-  bool kept = m_route.Add(info, m_state != State::Running);
+  bool kept = m_route.Add(info, m_state != State::Running,
+                          PositionQuality::GetTrustedSpeed(fix.m_speed, fix.m_speedAccuracy).value_or(-1));
   // The stop is told whether the workout pauses by it or not: it also tells whether the user moves.
   auto const result = m_quality.OnFix(point, seconds, info.m_horizontalAccuracy, fix.m_speed, fix.m_speedAccuracy,
                                       m_route.GetDistanceMeters());
@@ -417,14 +419,17 @@ std::optional<double> WorkoutSession::GetSilentDeadlineSeconds() const
   return m_quality.GetSilentDeadline();
 }
 
-void WorkoutSession::CheckSilence(double seconds)
+bool WorkoutSession::CheckSilence(double seconds)
 {
   auto const result = m_quality.Tick(seconds);
-  if (result.m_event != workout_events::AutoPause::Event::Paused || !m_header.m_autoPause || m_state != State::Running)
-    return;
+  if (result.m_event != workout_events::AutoPause::Event::Paused)
+    return false;
+  if (!m_header.m_autoPause || m_state != State::Running)
+    return true;
   BeginPause(result.m_time);
   m_state = State::AutoPaused;
   m_events.push_back({Event::Type::Paused, *m_pauseStart, false, {}});
+  return true;
 }
 
 void WorkoutSession::BeginPause(double seconds)

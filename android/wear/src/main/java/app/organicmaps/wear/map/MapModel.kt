@@ -11,6 +11,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.view.Choreographer
 import app.organicmaps.wear.core.WearMapNative
+import app.organicmaps.wear.core.motionCode
 import app.organicmaps.wear.route.NavigationState
 import kotlin.math.abs
 import kotlin.math.exp
@@ -120,11 +121,11 @@ internal class MapModel(
     /** The power plan changed. */
     var onPlanChanged: (() -> Unit)? = null
 
-    /** The motion sensor tells still or moving (wearable::WorkoutSession::OnMotion). */
-    var onMotion: ((isStill: Boolean) -> Unit)? = null
+    /** The motion sensor tells still or moving, null once it stops (wearable::WorkoutSession::OnMotion). */
+    var onMotion: ((isStill: Boolean?) -> Unit)? = null
     private val rest =
         RestDetector(context, onMotion = { isStill ->
-            WearMapNative.nativeTrackerMotion(tracker, isStill)
+            WearMapNative.nativeTrackerMotion(tracker, motionCode(isStill))
             updateTracker()
             onMotion?.invoke(isStill)
         }) { updatePower() }
@@ -149,8 +150,10 @@ internal class MapModel(
     private val settle = Runnable { publish() }
     private val returnToPosition = Runnable { if (isNavigating && !isFollowing) showMyPosition() }
 
-    // Moving and lost for the position's mark, by the workout's own stop (wearable::PositionTracker).
+    // Moving and lost for the position's mark, by the workout's own stop (wearable::PositionTracker): before a workout
+    // runs; while it does, its session's (review 2 R3-9).
     private val tracker = WearMapNative.nativeTrackerCreate()
+    private var workoutMark: WorkoutMark? = null
     private var isPositionLost = false
     private val trackerCheck =
         Runnable {
@@ -810,13 +813,22 @@ internal class MapModel(
         )
     }
 
+    /** The running workout's moving and lost, null once it ends; its way of travel for the tracker too. */
+    fun setWorkoutMark(mark: WorkoutMark?) {
+        workoutMark = mark
+        mark?.let { WearMapNative.nativeTrackerBicycle(tracker, it.isBicycle) }
+        updateTracker()
+        moveShown()
+    }
+
     // Moving and lost now, by the core; checked again when they change without a position. Times of the clock that
     // counts in sleep, as the positions'.
     private fun updateTracker() {
         val state = WearMapNative.nativeTrackerState(tracker, trackerNow())
         val wasMoving = motion.isMoving
-        motion.isMoving = state[0] != 0.0
-        isPositionLost = state[1] != 0.0
+        val mark = workoutMark
+        motion.isMoving = mark?.isMoving ?: (state[0] != 0.0)
+        isPositionLost = mark?.isLost ?: (state[1] != 0.0)
         if (motion.isMoving != wasMoving) updateMapHeading()
         handler.removeCallbacks(trackerCheck)
         val next = state[2]
@@ -890,3 +902,6 @@ internal class MapModel(
         }
     }
 }
+
+/** Moving and lost by a running workout's session (wearable::WorkoutSession::Snapshot), and its way of travel. */
+internal data class WorkoutMark(val isMoving: Boolean, val isLost: Boolean, val isBicycle: Boolean)

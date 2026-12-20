@@ -43,18 +43,19 @@ internal object HealthRecords {
     private const val CALORIES_PER_KCAL = 1000.0
     private val HEART_RATES = 1..300
 
-    /** All a workout may have written, by its start: deleted when the user deletes it on the watch. */
-    fun idFilters(startMillis: Long): List<RecordIdFilter> = listOf(
-        RecordIdFilter.fromClientRecordId(ExerciseSessionRecord::class.java, clientRecordId(startMillis, "session")),
-        RecordIdFilter.fromClientRecordId(DistanceRecord::class.java, clientRecordId(startMillis, "distance")),
-        RecordIdFilter.fromClientRecordId(ElevationGainedRecord::class.java, clientRecordId(startMillis, "ascent")),
-        RecordIdFilter.fromClientRecordId(
-            TotalCaloriesBurnedRecord::class.java,
-            clientRecordId(startMillis, "calories"),
-        ),
-        RecordIdFilter.fromClientRecordId(StepsRecord::class.java, clientRecordId(startMillis, "steps")),
-        RecordIdFilter.fromClientRecordId(HeartRateRecord::class.java, clientRecordId(startMillis, "heart")),
-    )
+    /**
+     * All a workout may have written, by its start: deleted when the user deletes it on the watch. Only the kinds the
+     * user allows, as [of] writes them: Health Connect refuses a deletion of a kind without its permission.
+     */
+    fun idFilters(startMillis: Long, isAllowed: (String) -> Boolean): List<RecordIdFilter> = listOf(
+        Triple(HealthPermissions.WRITE_EXERCISE, ExerciseSessionRecord::class.java, "session"),
+        Triple(HealthPermissions.WRITE_DISTANCE, DistanceRecord::class.java, "distance"),
+        Triple(HealthPermissions.WRITE_ELEVATION_GAINED, ElevationGainedRecord::class.java, "ascent"),
+        Triple(HealthPermissions.WRITE_TOTAL_CALORIES_BURNED, TotalCaloriesBurnedRecord::class.java, "calories"),
+        Triple(HealthPermissions.WRITE_STEPS, StepsRecord::class.java, "steps"),
+        Triple(HealthPermissions.WRITE_HEART_RATE, HeartRateRecord::class.java, "heart"),
+    ).filter { (permission, _, _) -> isAllowed(permission) }
+        .map { (_, type, kind) -> RecordIdFilter.fromClientRecordId(type, clientRecordId(startMillis, kind)) }
 
     private fun clientRecordId(startMillis: Long, kind: String) = "organicmaps-watch-$startMillis-$kind"
 

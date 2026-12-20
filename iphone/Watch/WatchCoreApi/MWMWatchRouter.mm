@@ -1232,6 +1232,7 @@ NSDate * ToDate(int64_t wallMs)
     _meters = snapshot.m_meters;
     _currentSpeed = ToNumber(snapshot.m_currentSpeed);
     _positionLost = snapshot.m_positionLost;
+    _isMoving = snapshot.m_isMoving;
     _altitude = ToNumber(snapshot.m_altitude);
     _ascent = ToNumber(snapshot.m_ascent);
     _descent = ToNumber(snapshot.m_descent);
@@ -1336,9 +1337,9 @@ NSDate * ToDate(int64_t wallMs)
   _session->OnHeartRate(MonoNow(), bpm);
 }
 
-- (void)setMotionStill:(BOOL)isStill
+- (void)setMotionStill:(nullable NSNumber *)isStill
 {
-  _session->OnMotion(MonoNow(), isStill);
+  _session->OnMotion(MonoNow(), isStill ? std::optional<bool>(isStill.boolValue) : std::nullopt);
 }
 
 - (void)setProgress:(double)passedMeters

@@ -36,9 +36,9 @@ double Now()
   _tracker.SetPlan(meters, resting, Now());
 }
 
-- (void)setMotionStill:(BOOL)isStill
+- (void)setMotionStill:(nullable NSNumber *)isStill
 {
-  _tracker.SetMotion(isStill);
+  _tracker.SetMotion(isStill ? std::optional<bool>(isStill.boolValue) : std::nullopt);
 }
 
 - (void)addLocation:(CLLocation *)location

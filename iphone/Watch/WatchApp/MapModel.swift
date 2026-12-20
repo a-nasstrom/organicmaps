@@ -354,8 +354,10 @@ final class MapModel: NSObject, ObservableObject {
 
   /// No position for a while while the user probably moves: the dot dimmed, no arrow.
   private var isPositionLost = false
-  /// Moving and lost for the mark, by the same stop and lost GPS as the workout's.
+  /// Moving and lost for the mark, by the same stop and lost GPS as the workout's: before a workout runs; while it
+  /// does, its session's (review 2 R3-9).
   private let positionTracker = WatchPosition(bicycle: false)
+  private var workoutMark: WorkoutMark?
   /// The next change of moving or lost without a position.
   private var trackerCheck: Task<Void, Never>?
   /// The style the core map has: outdoors and dark.
@@ -383,8 +385,8 @@ final class MapModel: NSObject, ObservableObject {
   var isGpsResting: Bool { powerPlan.location == .coarse }
   /// The power plan changed.
   var onPowerPlan: (() -> Void)?
-  /// The motion coprocessor tells still or moving (wearable::WorkoutSession::OnMotion).
-  var onMotion: ((Bool) -> Void)?
+  /// The motion coprocessor tells still or moving, nil once its updates stop (wearable::WorkoutSession::OnMotion).
+  var onMotion: ((Bool?) -> Void)?
   fileprivate var isLocationRunning = false
   fileprivate var isHeadingRunning = false
   fileprivate var isMotionRunning = false
@@ -678,7 +680,6 @@ final class MapModel: NSObject, ObservableObject {
     queue.async { core.map?.setRouteLatLons(latLons) }
     let startsNavigation = state.isNavigating && !isNavigating
     isNavigating = state.isNavigating
-    positionTracker.setBicycle(state.routerType == .bicycle)
     updateMapHeading(force: true)
     moveShown()
     if startsNavigation {
@@ -1158,12 +1159,29 @@ final class MapModel: NSObject, ObservableObject {
     return WatchPosition.wayCourse(moving, routeCourse: routeSnap?.course ?? -1)
   }
 
+  /// The running workout's moving and lost, nil once it ends; its way of travel for the tracker too.
+  func setWorkoutMark(_ mark: WorkoutMark?) {
+    workoutMark = mark
+    if let mark {
+      positionTracker.setBicycle(mark.isBicycle)
+    }
+    updateTracker()
+    moveShown()
+  }
+
+  /// The way of travel of the route followed before its workout begins (the approach to its start).
+  func setBicycle(_ isBicycle: Bool) {
+    guard workoutMark == nil else { return }
+    positionTracker.setBicycle(isBicycle)
+    updateTracker()
+  }
+
   /// Moving and lost now, and checked again when they change without a position.
   private func updateTracker() {
     positionTracker.tick()
     let wasLost = isPositionLost
-    isMoving = positionTracker.isMoving
-    isPositionLost = positionTracker.isLost
+    isMoving = workoutMark?.isMoving ?? positionTracker.isMoving
+    isPositionLost = workoutMark?.isLost ?? positionTracker.isLost
     if isPositionLost != wasLost {
       moveShown()
     }
@@ -1561,7 +1579,7 @@ extension MapModel {
         guard let self, let activity, activity.confidence != .low else { return }
         let isMoving = activity.walking || activity.running || activity.cycling || activity.automotive
         power.motion(isStill: activity.stationary && !isMoving, time: ProcessInfo.processInfo.systemUptime)
-        positionTracker.setMotion(still: activity.stationary && !isMoving)
+        positionTracker.setMotion(still: NSNumber(value: activity.stationary && !isMoving))
         updateTracker()
         onMotion?(activity.stationary && !isMoving)
         checkRest()
@@ -1581,6 +1599,10 @@ extension MapModel {
       restCheck?.cancel()
       restCheck = nil
       power.reset()
+      // Not known any more: a stale "moving" would make the next silent stop a loss (review 2 R3-6).
+      positionTracker.setMotion(still: nil)
+      updateTracker()
+      onMotion?(nil)
     }
   }
 
@@ -1665,4 +1687,11 @@ extension MapModel: CLLocationManagerDelegate {
     Logger(subsystem: "app.organicmaps.watch", category: "location")
       .warning("Location error: \(error.localizedDescription)")
   }
+}
+
+/// Moving and lost by a running workout's session (wearable::WorkoutSession::Snapshot), and its way of travel.
+struct WorkoutMark: Equatable {
+  var isMoving: Bool
+  var isLost: Bool
+  var isBicycle: Bool
 }

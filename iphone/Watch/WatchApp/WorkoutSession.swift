@@ -300,7 +300,7 @@ final class WorkoutSession: NSObject, ObservableObject {
   private func adopt(_ session: HKWorkoutSession) {
     // A new one began before the answer came: the old one only ends.
     guard self.session == nil else {
-      session.end()
+      endUnsaved(session)
       return
     }
     logger.info("Workout session recovered")
@@ -352,8 +352,16 @@ final class WorkoutSession: NSObject, ObservableObject {
       Task { @MainActor in
         guard let session, session !== self.session else { return }
         self.logger.info("Workout session of a killed app without a journal ended")
-        session.end()
+        self.endUnsaved(session)
       }
+    }
+  }
+
+  /// A session not taken back ends, and what its builder collected is thrown away with it (review 2 R3-12).
+  private func endUnsaved(_ session: HKWorkoutSession) {
+    session.end()
+    if store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized {
+      session.associatedWorkoutBuilder().discardWorkout()
     }
   }
 

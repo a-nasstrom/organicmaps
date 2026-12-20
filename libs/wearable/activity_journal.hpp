@@ -90,11 +90,11 @@ struct Plan
   bool operator==(Plan const &) const = default;
 };
 
-// The motion coprocessor's state from this time on: the user is still, or walks, runs, rides or drives. Older readers
-// skip this record type.
+// The motion coprocessor's state from this time on: the user is still, or walks, runs, rides or drives; none once its
+// updates stop. Older readers skip this record type.
 struct Motion
 {
-  bool m_isStill = false;
+  std::optional<bool> m_isStill;
   bool operator==(Motion const &) const = default;
 };
 
@@ -176,6 +176,8 @@ private:
   uint64_t m_size;
   bool m_hasFailed = false;
   bool m_isSynced = true;
+  // Synced on this thread since the last record: on the disk, no wait needed (the header's sync counts).
+  bool m_isDurable = true;
   uint32_t m_lastAppendMs = 0;
   uint32_t m_lastFlushMs = 0;
 };

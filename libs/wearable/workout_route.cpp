@@ -26,14 +26,13 @@ double constexpr kMinIntervalSeconds = 1;
 // A step shorter than this, or than half the accuracy, may be the GPS's jitter standing (V-10).
 double constexpr kMinStepMeters = 3;
 double constexpr kMinStepAccuracyShare = 0.5;
-// Over this time or these positions, whichever holds more, the positions of a way get at least this share of their
-// path away; the jitter standing does not (our choices: a slow walk with a 1 m error and a jitter of 4 m both counted
-// right in simulations). The time grows with the filter: 3 positions at the stop speed.
+// Over these positions, and this time at least, the positions of a way get at least this share of their path away;
+// the jitter standing does not (our choices: a slow walk with a 1 m error and a jitter of 4 m both counted right in
+// simulations).
 double constexpr kZigzagSeconds = 10;
 size_t constexpr kZigzagPositions = 4;
 // The last positions judged alone as well.
 size_t constexpr kZigzagTail = 3;
-double constexpr kZigzagFilterFactor = 3;
 double constexpr kMinStraightness = 0.4;
 
 double GetMaxSpeed(routing::VehicleType type)
@@ -86,10 +85,9 @@ size_t GetResumeIndex(std::vector<ms::LatLon> const & line, double passedMeters,
   return std::min(best, line.size() - 2);
 }
 
-WorkoutRouteFilter::WorkoutRouteFilter(routing::VehicleType type, double distanceFilterMeters)
+WorkoutRouteFilter::WorkoutRouteFilter(routing::VehicleType type)
   : m_maxSpeedMps(GetMaxSpeed(type))
   , m_stopSpeedMps(workout_events::GetStopSpeed(type == routing::VehicleType::Bicycle))
-  , m_distanceFilterMeters(distanceFilterMeters)
 {}
 
 bool WorkoutRouteFilter::IsReachable(Fix const & from, Fix const & to) const
@@ -121,7 +119,7 @@ bool WorkoutRouteFilter::IsJitter() const
   return mercator::DistanceOnEarth(m_recent[first].m_point, m_recent.back().m_point) < kMinStraightness * path;
 }
 
-bool WorkoutRouteFilter::Add(location::GpsInfo const & info, bool paused)
+bool WorkoutRouteFilter::Add(location::GpsInfo const & info, bool paused, double trustedSpeed)
 {
   m_lastAddedMeters = 0;
   if (paused || info.m_horizontalAccuracy < 0 || info.m_horizontalAccuracy > kMaxAccuracyMeters)
@@ -142,14 +140,17 @@ bool WorkoutRouteFilter::Add(location::GpsInfo const & info, bool paused)
     if (!m_recent.empty())
       m_recentPath += mercator::DistanceOnEarth(m_recent.back().m_point, fix.m_point);
     m_recent.push_back(fix);
-    double const window = std::max(kZigzagSeconds, kZigzagFilterFactor * m_distanceFilterMeters / m_stopSpeedMps);
-    while (m_recent.size() > kZigzagPositions && m_recent[1].m_time <= fix.m_time - window)
+    while (m_recent.size() > kZigzagPositions && m_recent[1].m_time <= fix.m_time - kZigzagSeconds)
     {
       m_recentPath -= mercator::DistanceOnEarth(m_recent[0].m_point, m_recent[1].m_point);
       m_recent.pop_front();
     }
     double const meters = mercator::DistanceOnEarth(m_last->m_point, fix.m_point);
-    if (meters < std::max(kMinStepMeters, kMinStepAccuracyShare * info.m_horizontalAccuracy) || IsJitter())
+    // The GPS's own speed first: the motion's word comes late at a stop (Wear OS's "still" 30-45 s on).
+    bool const isSurelyMoving = trustedSpeed >= 0 ? trustedSpeed >= m_stopSpeedMps : m_isStill == false;
+    bool const isStill = !isSurelyMoving && m_isStill == true;
+    if (meters < std::max(kMinStepMeters, kMinStepAccuracyShare * info.m_horizontalAccuracy) ||
+        (!isSurelyMoving && (isStill || IsJitter())))
       return false;
     m_lastAddedMeters = meters;
     m_distanceMeters += m_lastAddedMeters;

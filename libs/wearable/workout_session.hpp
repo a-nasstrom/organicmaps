@@ -151,11 +151,11 @@ public:
   // Only the distance filter and a rest of the GPS (coarse positions) are used and journaled, when they change. Told
   // with each position and whenever the plan changes: on a rest no position comes to tell it.
   void OnPowerPlan(double mono, PowerPlan const & plan);
-  // The motion coprocessor's still or moving, when it changes: a GPS silent while the user moves is lost, while the
-  // user stands it is a stop.
-  void OnMotion(double mono, bool isStill);
+  // The motion coprocessor's still or moving, when it changes, none once its updates stop (review 2 R3-6): a GPS
+  // silent while the user moves is lost, while the user stands it is a stop.
+  void OnMotion(double mono, std::optional<bool> isStill);
   // How far along the followed route's line, in meters from its start; zero for a new line. Journaled when it comes
-  // on by 25 m or goes back: a recovered navigation goes on from there (review 2 P1-6).
+  // on or goes back by 25 m, or goes back to 0: a recovered navigation goes on from there (review 2 P1-6).
   void OnProgress(double mono, double passedMeters);
   // The last progress journaled; none without a route followed.
   std::optional<double> GetPassedMeters() const { return m_passedMeters; }
@@ -197,8 +197,8 @@ private:
   uint32_t ToTimeMs(double mono) const;
   int64_t EstimateWallMs(double seconds) const;
 
-  // The silent stop due by the time, dated at the last position.
-  void CheckSilence(double seconds);
+  // The silent stop due by the time, dated at the last position; true when the quality told one, auto-pause or not.
+  bool CheckSilence(double seconds);
   std::optional<double> GetSilentDeadlineSeconds() const;
   void BeginPause(double seconds);
   void EndPause(double seconds);

@@ -23,8 +23,11 @@ double constexpr kMotionWindowSeconds = 20;
 // The position is lost after this many times the silence of a stop, and not before this.
 double constexpr kLostSilenceFactor = 2;
 double constexpr kMinLostSeconds = 30;
-// A trusted Doppler speed this fast at the last position: a vehicle or a fast bike, which cannot stop within the
-// distance filter without slower positions first (our choice).
+// Not before this when the motion tells it, with a distance filter: Wear OS's significant motion says still 30-45 s
+// after its last trigger, CoreMotion's stationary comes late too (our choice, to be tuned on a real watch).
+double constexpr kMinLostByMotionSeconds = 60;
+// Without motion data, a trusted Doppler speed this fast at the last position: a vehicle or a fast bike, which
+// rarely stops within the distance filter without slower positions first (our choice).
 double constexpr kSurelyMovingSpeed = 3;
 }  // namespace
 
@@ -35,11 +38,19 @@ PositionQuality::PositionQuality(routing::VehicleType vehicle, double distanceFi
   , m_distanceFilterMeters(distanceFilterMeters)
 {}
 
+// static
+std::optional<double> PositionQuality::GetTrustedSpeed(std::optional<double> speed, std::optional<double> speedAccuracy)
+{
+  if (speed && speedAccuracy && *speedAccuracy <= kMaxSpeedAccuracy)
+    return speed;
+  return {};
+}
+
 workout_events::AutoPause::Result PositionQuality::OnFix(m2::PointD const & point, double seconds, double accuracy,
                                                          std::optional<double> speed,
                                                          std::optional<double> speedAccuracy, double wayMeters)
 {
-  bool const hasDoppler = speed && speedAccuracy && *speedAccuracy <= kMaxSpeedAccuracy;
+  bool const hasDoppler = GetTrustedSpeed(speed, speedAccuracy).has_value();
   if (hasDoppler)
   {
     if (!m_dopplerSpeed || !m_lastFixHasDoppler)
@@ -152,8 +163,11 @@ std::optional<double> PositionQuality::GetCurrentSpeed(double seconds, double wa
 
 double PositionQuality::GetLostSeconds() const
 {
-  return std::max(kMinLostSeconds,
-                  kLostSilenceFactor * workout_events::GetSilentSeconds(m_bicycle, m_distanceFilterMeters));
+  double const silence = kLostSilenceFactor * workout_events::GetSilentSeconds(m_bicycle, m_distanceFilterMeters);
+  // Told by the motion, with a filter: its "still" comes late (30-45 s on Wear OS), so it comes first (R3-5).
+  if (m_distanceFilterMeters > 0 && m_isStill)
+    return std::max(kMinLostByMotionSeconds, silence);
+  return std::max(kMinLostSeconds, silence);
 }
 
 bool PositionQuality::IsLost(double seconds) const
@@ -162,8 +176,15 @@ bool PositionQuality::IsLost(double seconds) const
     return false;
   if (seconds < std::max(m_lastFixSeconds.value_or(0), m_armedAt) + GetLostSeconds())
     return false;
-  // Without motion data (no sensor, no access) the silence is a stop, as a stop is far more often its cause.
-  return GetTrustedDoppler() >= kSurelyMovingSpeed || (m_isStill && !*m_isStill);
+  // With no distance filter (the maximum GPS) positions come by the time: standing too, so the silence is a loss
+  // whatever the motion says (review 2 R3-2).
+  if (m_distanceFilterMeters <= 0)
+    return true;
+  // A known motion decides: a car at a red light stops within the filter from 4 m/s (review 2 R3-1). Without it (no
+  // sensor, no access) only a fast last position is a loss; otherwise a stop is far more often the silence's cause.
+  if (m_isStill)
+    return !*m_isStill;
+  return GetTrustedDoppler() >= kSurelyMovingSpeed;
 }
 
 std::optional<double> PositionQuality::GetNextChange(double seconds) const

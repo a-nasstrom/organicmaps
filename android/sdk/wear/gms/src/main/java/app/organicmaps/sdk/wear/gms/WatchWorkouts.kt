@@ -82,10 +82,11 @@ internal object WatchWorkouts {
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private fun delete(context: Context, client: DataClient, item: DataItem) {
         val start = DataMapItem.fromDataItem(item).dataMap.getLong(WearHealthData.KEY_START, -1)
-        if (start >= 0) {
+        val filters = if (start >= 0) HealthRecords.idFilters(start) { isGranted(context, it) } else emptyList()
+        if (filters.isNotEmpty()) {
             val done = CompletableFuture<Unit>()
             context.getSystemService(HealthConnectManager::class.java).deleteRecords(
-                HealthRecords.idFilters(start),
+                filters,
                 Runnable::run,
                 object : OutcomeReceiver<Void, HealthConnectException> {
                     override fun onResult(result: Void?) {

@@ -605,6 +605,11 @@ final class Navigator: ObservableObject {
   /// No position for a while (wearable::PositionQuality): the distances are the last ones known, and a stop may be
   /// the GPS's, not the user's (V-17).
   @Published private(set) var isPositionLost = false
+  /// Moving and lost by the running workout's session, nil without one: the map's position mark shows it, so that
+  /// the arrow and the dimmed dot never differ from "Waiting for GPS" (review 2 R3-9).
+  @Published private(set) var workoutMark: WorkoutMark?
+  /// The running workout's way of travel.
+  private var coreType = WatchRouteType.pedestrian
   /// A lap just ended: shown a few seconds over the map, with a tap.
   @Published private(set) var lapNotice: WatchLap?
   private var lapNoticeTask: Task<Void, Never>?
@@ -633,13 +638,14 @@ final class Navigator: ObservableObject {
     let autoPause = (UserDefaults.standard.object(forKey: Self.autoPauseKey) as? Bool ?? true)
       && (type == .bicycle || (type == .pedestrian && !isFollowingTrack))
     countsLaps = UserDefaults.standard.bool(forKey: Self.lapsKey) && type != .car
+    coreType = type
     let id = WorkoutRouteId(type: type, isFree: isFree, isOnTrack: isFollowingTrack, name: name)
     core = WatchWorkout(kind: workoutKind(outdoors: MapModel.isOutdoorsSaved), type: type, autoPause: autoPause,
                         isFree: isFree, lapMeters: countsLaps ? (MapModel.isImperial ? 1609.344 : 1000) : 0,
                         distanceFilterMeters: distanceFilterMeters, routeId: id.text,
                         journalPath: Self.journalURL.path)
     if let isMotionStill {
-      core?.setMotion(still: isMotionStill)
+      core?.setMotion(still: NSNumber(value: isMotionStill))
     }
     startCoreTicker()
     refreshWorkout()
@@ -651,6 +657,7 @@ final class Navigator: ObservableObject {
     coreTicker = nil
     core = nil
     isPositionLost = false
+    workoutMark = nil
     wayLatLons = []
     samples = []
     lastSampleCount = -1
@@ -677,11 +684,11 @@ final class Navigator: ObservableObject {
     }
   }
 
-  /// The motion coprocessor: still or moving, for a silent GPS to be a stop or lost.
-  func motionChanged(isStill: Bool) {
+  /// The motion coprocessor: still or moving, for a silent GPS to be a stop or lost; nil once its updates stop.
+  func motionChanged(isStill: Bool?) {
     isMotionStill = isStill
     guard let core else { return }
-    core.setMotion(still: isStill)
+    core.setMotion(still: isStill.map { NSNumber(value: $0) })
     refreshWorkout()
   }
 
@@ -718,6 +725,11 @@ final class Navigator: ObservableObject {
       changePaused(snapshot.state != .running)
     }
     isPositionLost = snapshot.positionLost
+    let mark = snapshot.state == .ended
+      ? nil : WorkoutMark(isMoving: snapshot.isMoving, isLost: snapshot.positionLost, isBicycle: coreType == .bicycle)
+    if mark != workoutMark {
+      workoutMark = mark
+    }
     traveledMeters = snapshot.meters
     currentSpeed = snapshot.currentSpeed?.doubleValue
     currentAltitude = snapshot.altitude?.doubleValue
@@ -899,6 +911,7 @@ final class Navigator: ObservableObject {
       return
     }
     let id = WorkoutRouteId(text: core.routeId)
+    coreType = id.type
     self.core = core
     recoveredName = id.name
     isFollowingTrack = id.isOnTrack

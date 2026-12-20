@@ -17,12 +17,12 @@ PositionTracker::PositionTracker(bool bicycle) : m_bicycle(bicycle)
 void PositionTracker::Reset()
 {
   auto const vehicle = m_bicycle ? routing::VehicleType::Bicycle : routing::VehicleType::Pedestrian;
-  m_route.emplace(vehicle, m_distanceFilterMeters);
+  m_route.emplace(vehicle);
+  m_route->SetMotion(m_isStill);
   m_quality.emplace(vehicle, m_distanceFilterMeters);
   if (m_isResting)
     m_quality->SetPlan(m_distanceFilterMeters, m_isResting, 0);
-  if (m_isStill)
-    m_quality->SetMotion(*m_isStill);
+  m_quality->SetMotion(m_isStill);
 }
 
 void PositionTracker::SetBicycle(bool bicycle)
@@ -37,13 +37,13 @@ void PositionTracker::SetPlan(double distanceFilterMeters, bool isResting, doubl
 {
   m_distanceFilterMeters = distanceFilterMeters;
   m_isResting = isResting;
-  m_route->SetDistanceFilter(distanceFilterMeters);
   m_quality->SetPlan(distanceFilterMeters, isResting, seconds);
 }
 
-void PositionTracker::SetMotion(bool isStill)
+void PositionTracker::SetMotion(std::optional<bool> isStill)
 {
   m_isStill = isStill;
+  m_route->SetMotion(isStill);
   m_quality->SetMotion(isStill);
 }
 
@@ -56,7 +56,7 @@ void PositionTracker::OnFix(double lat, double lon, double seconds, double accur
   info.m_longitude = lon;
   info.m_timestamp = seconds;
   info.m_horizontalAccuracy = accuracy;
-  m_route->Add(info);
+  m_route->Add(info, false /* paused */, PositionQuality::GetTrustedSpeed(speed, speedAccuracy).value_or(-1));
   m_quality->OnFix(mercator::FromLatLon(lat, lon), seconds, accuracy, speed, speedAccuracy,
                    m_route->GetDistanceMeters());
 }

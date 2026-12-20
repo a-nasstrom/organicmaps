@@ -40,7 +40,8 @@ enum class Type : uint8_t
   Progress,
 };
 
-// The first journals had one byte more, the map's slope that nothing filled nor read: read past, not written.
+// Read up to here. A 25th byte follows, the map's slope that nothing fills nor reads any more: written unknown (0xFF)
+// all the same, as readers before it was dropped want it (review 2 R3-8).
 size_t constexpr kFixSize = 24;
 size_t constexpr kHeartRateSize = 2;
 size_t constexpr kPressureSize = 4;
@@ -50,6 +51,7 @@ size_t constexpr kAnchorSize = 9;
 size_t constexpr kMotionSize = 1;
 size_t constexpr kProgressSize = 4;
 
+uint8_t constexpr kUnknownU8 = 0xFF;
 uint16_t constexpr kUnknownU16 = 0xFFFF;
 uint32_t constexpr kUnknownU32 = 0xFFFFFFFF;
 int16_t constexpr kUnknownI16 = std::numeric_limits<int16_t>::min();
@@ -204,6 +206,7 @@ void EncodeRecord(Record const & record, std::vector<uint8_t> & bytes)
         course = std::fmod(std::fmod(*course, 360.0) + 360.0, 360.0);
       e.Put(ToUnsigned<uint16_t>(course, 100, kUnknownU16));
       e.Put(ToI16(data.m_demAltitude));
+      e.Put(kUnknownU8);
     }
     else if constexpr (std::is_same_v<T, HeartRate>)
     {
@@ -225,7 +228,7 @@ void EncodeRecord(Record const & record, std::vector<uint8_t> & bytes)
     }
     else if constexpr (std::is_same_v<T, Motion>)
     {
-      e.Put(static_cast<uint8_t>(data.m_isStill ? 1 : 0));
+      e.Put(static_cast<uint8_t>(data.m_isStill ? (*data.m_isStill ? 1 : 0) : kUnknownU8));
     }
     else if constexpr (std::is_same_v<T, Progress>)
     {
@@ -329,7 +332,8 @@ std::optional<Record> DecodeRecord(Type type, uint32_t timeMs, uint8_t const * p
   {
     if (!fits(kMotionSize))
       return {};
-    record.m_data = Motion{d.Get<uint8_t>() != 0};
+    auto const value = d.Get<uint8_t>();
+    record.m_data = Motion{value <= 1 ? std::optional<bool>(value == 1) : std::nullopt};
     return record;
   }
   case Type::Progress:
@@ -505,6 +509,7 @@ Record Writer::Append(Record const & record)
   }
   m_size += bytes.size();
   m_isSynced = false;
+  m_isDurable = false;
   return *decoded;
 }
 
@@ -523,12 +528,13 @@ bool Writer::IsIntervalDue(uint32_t timeMs) const
 void Writer::Flush(bool waits)
 {
   m_lastFlushMs = m_lastAppendMs;
-  // Waiting, also for a sync on its thread still under way.
-  if (m_hasFailed || (m_isSynced && !waits))
+  // Waiting, also for a sync on its thread still under way; not twice (End, then the destructor: review 2 R3-14).
+  if (m_hasFailed || (m_isSynced && !waits) || (waits && m_isDurable))
     return;
   m_isSynced = true;
   if (waits)
   {
+    m_isDurable = true;
     if (!Sync(m_fd))
       LOG(LWARNING, ("Cannot sync the journal", errno));
     return;
@@ -585,7 +591,7 @@ std::string DebugPrint(Record const & record)
     else if constexpr (std::is_same_v<T, Plan>)
       out << "Plan " << data.m_distanceFilterMeters << (data.m_isResting ? " resting" : "");
     else if constexpr (std::is_same_v<T, Motion>)
-      out << (data.m_isStill ? "Motion still" : "Motion moving");
+      out << (!data.m_isStill ? "Motion unknown" : (*data.m_isStill ? "Motion still" : "Motion moving"));
     else if constexpr (std::is_same_v<T, Progress>)
       out << "Progress " << data.m_passedMeters;
     else

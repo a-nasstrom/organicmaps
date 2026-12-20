@@ -35,6 +35,9 @@ internal object SessionNative {
 
         /** 1 when no position came for a while (wearable::PositionQuality::IsLost), 0 otherwise. */
         const val POSITION_LOST = 11
+
+        /** 1 when the user moves by the workout's own stop (wearable::PositionQuality::IsMoving), 0 otherwise. */
+        const val IS_MOVING = 12
     }
 
     /**
@@ -119,9 +122,12 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeResumeIndex(latLons: FloatArray, passedMeters: Double, userLat: Double, userLon: Double): Int
 
-    /** The significant motion sensor: still, or moving (a GPS silent while moving is lost, while still a stop). */
+    /**
+     * The significant motion sensor: still, or moving (a GPS silent while moving is lost, while still a stop), as
+     * [motionCode].
+     */
     @JvmStatic
-    external fun nativeMotion(session: Long, mono: Double, isStill: Boolean)
+    external fun nativeMotion(session: Long, mono: Double, motion: Int)
 
     /** The GPS's distance filter, and whether it rests (coarse positions, none passed on, the user standing). */
     @JvmStatic
@@ -167,4 +173,11 @@ internal object SessionNative {
 
     @JvmStatic
     external fun nativeSummary(session: Long): DoubleArray
+}
+
+/** The motion for the core: 1 still, 0 moving, -1 not known (no sensor, or its updates stopped). */
+internal fun motionCode(isStill: Boolean?): Int = when (isStill) {
+    null -> -1
+    true -> 1
+    false -> 0
 }

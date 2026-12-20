@@ -3,11 +3,11 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// The user's position on the watch map, as in libs/wearable/position_mark.hpp: off navigation the dot and the compass's
-/// beam, navigating while moving the arrow where the user goes in place of the dot, the dot dimmed when the position is
-/// lost. Moving and lost by the same stop and lost GPS as a workout's (wearable::PositionTracker), fed the map's
-/// positions. Times are seconds of the system's uptime; angles in degrees clockwise from the north, negative when not
-/// known. Main thread.
+/// The user's position on the watch map, as in libs/wearable/position_mark.hpp: off navigation the dot and the
+/// compass's beam, navigating while moving the arrow where the user goes in place of the dot, the dot dimmed when the
+/// position is lost. Moving and lost by the same stop and lost GPS as a workout's (wearable::PositionTracker), fed the
+/// map's positions. Times are seconds of the system's uptime; angles in degrees clockwise from the north, negative when
+/// not known. Main thread.
 NS_SWIFT_NAME(WatchPosition)
 @interface MWMWatchPosition : NSObject
 
@@ -18,8 +18,8 @@ NS_SWIFT_NAME(WatchPosition)
 - (void)setBicycle:(BOOL)bicycle;
 /// The power plan's distance filter, and whether the precise GPS rests (none of its positions is passed on).
 - (void)setDistanceFilter:(double)meters resting:(BOOL)resting NS_SWIFT_NAME(setPlan(distanceFilter:resting:));
-/// The motion coprocessor: still, or walking, running, riding or driving.
-- (void)setMotionStill:(BOOL)isStill NS_SWIFT_NAME(setMotion(still:));
+/// The motion coprocessor: still, or walking, running, riding or driving; nil once its updates stop.
+- (void)setMotionStill:(nullable NSNumber *)isStill NS_SWIFT_NAME(setMotion(still:));
 - (void)addLocation:(CLLocation *)location NS_SWIFT_NAME(add(_:));
 /// The time goes on without a position: a stop by the silence when due.
 - (void)tick;

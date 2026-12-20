@@ -528,6 +528,8 @@ NS_SWIFT_NAME(WatchWorkoutSnapshot)
 @property(nonatomic, readonly, nullable) NSNumber * currentSpeed;
 /// No position for a while: the values and the guidance are not current; a stop may be the GPS's, not the user's.
 @property(nonatomic, readonly) BOOL positionLost;
+/// Moving by the workout's own stop, not stopped by the silence and not lost: the arrow of the way while navigating.
+@property(nonatomic, readonly) BOOL isMoving;
 @property(nonatomic, readonly, nullable) NSNumber * altitude;
 @property(nonatomic, readonly, nullable) NSNumber * ascent;
 @property(nonatomic, readonly, nullable) NSNumber * descent;
@@ -569,8 +571,8 @@ NS_SWIFT_NAME(WatchWorkout)
 - (void)addLocation:(CLLocation *)location demAltitude:(double)demAltitude NS_SWIFT_NAME(add(_:demAltitude:));
 - (void)addHeartRate:(double)bpm NS_SWIFT_NAME(add(heartRate:));
 /// The motion coprocessor: still, or walking, running, riding or driving (a GPS silent while moving is lost, while
-/// still it is a stop).
-- (void)setMotionStill:(BOOL)isStill NS_SWIFT_NAME(setMotion(still:));
+/// still it is a stop); nil once its updates stop.
+- (void)setMotionStill:(nullable NSNumber *)isStill NS_SWIFT_NAME(setMotion(still:));
 /// Meters along the followed route's line, 0 for a new line: a recovered navigation goes on from there.
 - (void)setProgress:(double)passedMeters NS_SWIFT_NAME(setProgress(_:));
 /// The progress journaled last; nil for none.

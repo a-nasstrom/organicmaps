@@ -330,6 +330,15 @@ final class AppModel: ObservableObject {
       .removeDuplicates()
       .sink { [weak self] approach in self?.map.setApproach(approach) }
       .store(in: &subscriptions)
+    navigator.$workoutMark
+      .removeDuplicates()
+      .sink { [weak self] mark in self?.map.setWorkoutMark(mark) }
+      .store(in: &subscriptions)
+    navigator.$destination
+      .map { $0?.type == .bicycle }
+      .removeDuplicates()
+      .sink { [weak self] isBicycle in self?.map.setBicycle(isBicycle) }
+      .store(in: &subscriptions)
     navigator.$routeSnap
       .removeDuplicates()
       .sink { [weak self] snap in self?.map.setRouteSnap(snap) }

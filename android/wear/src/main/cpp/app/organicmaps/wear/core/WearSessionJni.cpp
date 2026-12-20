@@ -145,9 +145,10 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeResume
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeMotion(JNIEnv *, jclass, jlong handle,
-                                                                                 jdouble mono, jboolean isStill)
+                                                                                 jdouble mono, jint motion)
 {
-  session_jni::Get(handle).OnMotion(mono, isStill);
+  // 1 still, 0 moving, -1 not known (SessionNative.motionCode).
+  session_jni::Get(handle).OnMotion(mono, motion < 0 ? std::nullopt : std::optional<bool>(motion == 1));
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativePowerPlan(JNIEnv *, jclass, jlong handle,
@@ -200,10 +201,10 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nati
 {
   using session_jni::ToJava;
   auto const s = session_jni::Get(handle).GetSnapshot(mono);
-  return ToJava(
-      env, {static_cast<double>(s.m_state), s.m_movingSeconds, s.m_totalSeconds, s.m_meters, ToJava(s.m_currentSpeed),
-            ToJava(s.m_averageSpeed), ToJava(s.m_altitude), ToJava(s.m_ascent), ToJava(s.m_descent),
-            ToJava(s.m_heartRate), static_cast<double>(s.m_lapCount), s.m_positionLost ? 1.0 : 0.0});
+  return ToJava(env, {static_cast<double>(s.m_state), s.m_movingSeconds, s.m_totalSeconds, s.m_meters,
+                      ToJava(s.m_currentSpeed), ToJava(s.m_averageSpeed), ToJava(s.m_altitude), ToJava(s.m_ascent),
+                      ToJava(s.m_descent), ToJava(s.m_heartRate), static_cast<double>(s.m_lapCount),
+                      s.m_positionLost ? 1.0 : 0.0, s.m_isMoving ? 1.0 : 0.0});
 }
 
 // Six values each: the type, the effective session seconds, 1 by the user, the lap's number, meters and seconds.
