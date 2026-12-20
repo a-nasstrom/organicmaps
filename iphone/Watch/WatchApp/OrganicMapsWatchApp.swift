@@ -122,6 +122,8 @@ final class AppModel: ObservableObject {
   let downloader = MapDownloader.shared
   /// Data versions of the maps on the watch and of the downloadable ones, to offer updates.
   @Published private(set) var mapVersions: [String: Int64] = [:]
+  /// Maps whose files the core could not read: not on the map, downloaded again from the list.
+  @Published private(set) var brokenMaps = Set<String>()
   @Published private(set) var catalogVersion: Int64 = 0
   @Published var path: [Screen] = []
   /// Phone maps and bookmark lists requested but not received yet.
@@ -200,7 +202,7 @@ final class AppModel: ObservableObject {
     let countryMapsZoom = 10.0
     guard map.zoom >= countryMapsZoom, navigator.phase == .idle, navigator.activity == nil,
           let node = await downloader.map(at: map.center), !declinedMaps.contains(node.nodeId),
-          !library.maps.contains(where: { $0.id == node.nodeId }) else {
+          !hasMap(node.nodeId) else {
       missingMap = nil
       return
     }
@@ -301,6 +303,7 @@ final class AppModel: ObservableObject {
       search?.mapsChanged()
       self.navigator.mapsDidChange(core)
       mapVersions = core.versions
+      brokenMaps = core.brokenIds
     }
     downloader.onDownloaded = { [weak self] url, id in
       guard let self else { return }
@@ -441,7 +444,7 @@ final class AppModel: ObservableObject {
   static let worldMaps = ["WorldCoasts", "World"]
 
   private var missingWorldMaps: [String] {
-    Self.worldMaps.filter { id in !library.maps.contains { $0.id == id } && downloader.states[id] == nil }
+    Self.worldMaps.filter { id in !hasMap(id) && downloader.states[id] == nil }
   }
 
   private func downloadWorldMapsIfMissing() {
@@ -499,6 +502,21 @@ final class AppModel: ObservableObject {
     await downloader.terrainBlocks(of: mapIds).filter {
       !FileManager.default.fileExists(atPath: WatchLibrary.terrainDirectory.appendingPathComponent($0.localPath).path)
     }
+  }
+
+  /// A usable map on the watch: a damaged one is downloaded as a missing one.
+  func hasMap(_ id: String) -> Bool {
+    library.maps.contains { $0.id == id } && !brokenMaps.contains(id)
+  }
+
+  func isDamaged(_ id: String) -> Bool {
+    brokenMaps.contains(id)
+  }
+
+  /// A damaged map's file goes, and the map is downloaded afresh, with the world maps it lacks.
+  func downloadAgain(_ map: WatchLibrary.LocalMap) {
+    self.map.deleteMap(map.url) { [weak self] in self?.library.reloadMaps() }
+    update(map: map.id)
   }
 
   /// A map on the watch older than the downloadable one.

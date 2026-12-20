@@ -368,7 +368,8 @@ internal class AppState(
     /** A map came or went: the hint, the regions' card and the missing map follow. */
     fun mapsChanged(hasMaps: Boolean) {
         this.hasMaps = hasMaps
-        navigator.mapsChanged(maps.countryMaps.map { it.id })
+        // A damaged map is not routed over: the core did not register it.
+        navigator.mapsChanged(maps.countryMaps.map { it.id }.filterNot(maps::isDamaged))
         cameraMoved()
     }
 

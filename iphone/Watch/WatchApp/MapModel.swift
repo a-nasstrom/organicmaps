@@ -11,6 +11,8 @@ struct WatchMapCore {
   let countryIds: [String]
   /// Data versions of the registered maps, by file name.
   let versions: [String: Int64]
+  /// Maps whose files could not be read, by file name.
+  let brokenIds: Set<String>
 }
 
 /// How the map is shown: the center, the zoom, the direction at the top in degrees clockwise from the north and the
@@ -476,12 +478,13 @@ final class MapModel: NSObject, ObservableObject {
       let mapsCenter = map.countryMapsCenter
       let countryIds = map.countryMapIds
       let versions = map.mapVersions.mapValues(\.int64Value)
+      let brokenIds = Set(map.brokenMapIds)
       DispatchQueue.main.async {
         guard let self else { return }
         self.map = map
         self.applyStyle()
         self.hasMaps = hasMaps
-        self.onMapsChanged?(WatchMapCore(map: map, countryIds: countryIds, versions: versions))
+        self.onMapsChanged?(WatchMapCore(map: map, countryIds: countryIds, versions: versions, brokenIds: brokenIds))
         if !self.hasSavedCenter, self.myLocation == nil {
           self.center = mapsCenter
         }
@@ -883,8 +886,9 @@ final class MapModel: NSObject, ObservableObject {
       let hasMaps = map?.hasCountryMaps ?? false
       let countryIds = map?.countryMapIds ?? []
       let versions = map?.mapVersions.mapValues(\.int64Value) ?? [:]
+      let brokenIds = Set(map?.brokenMapIds ?? [])
       DispatchQueue.main.async {
-        self?.mapsDidChange(hasMaps: hasMaps, countryIds: countryIds, versions: versions)
+        self?.mapsDidChange(hasMaps: hasMaps, countryIds: countryIds, versions: versions, brokenIds: brokenIds)
         completion()
       }
     }
@@ -932,18 +936,19 @@ final class MapModel: NSObject, ObservableObject {
       let hasMaps = core.map?.hasCountryMaps ?? false
       let countryIds = core.map?.countryMapIds ?? []
       let versions = core.map?.mapVersions.mapValues(\.int64Value) ?? [:]
+      let brokenIds = Set(core.map?.brokenMapIds ?? [])
       DispatchQueue.main.async {
-        self?.mapsDidChange(hasMaps: hasMaps, countryIds: countryIds, versions: versions)
+        self?.mapsDidChange(hasMaps: hasMaps, countryIds: countryIds, versions: versions, brokenIds: brokenIds)
         completion()
       }
     }
   }
 
-  private func mapsDidChange(hasMaps: Bool, countryIds: [String], versions: [String: Int64]) {
+  private func mapsDidChange(hasMaps: Bool, countryIds: [String], versions: [String: Int64], brokenIds: Set<String>) {
     let hadMaps = self.hasMaps
     self.hasMaps = hasMaps
     if let map {
-      onMapsChanged?(WatchMapCore(map: map, countryIds: countryIds, versions: versions))
+      onMapsChanged?(WatchMapCore(map: map, countryIds: countryIds, versions: versions, brokenIds: brokenIds))
     }
     if !hadMaps, hasMaps, myLocation == nil, let map {
       center = map.countryMapsCenter
