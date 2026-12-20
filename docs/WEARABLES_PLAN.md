@@ -325,11 +325,11 @@ Nothing of the above was on a wrist. To settle there, on an Apple Watch and a We
 | The arrow and the dot with a compass; taps before turns; Always On; the battery | none exist in the simulators |
 | The barometer (item D) | no sensor in the simulators |
 
-### B. The owner's decisions
+### B. The owner's decisions (taken 2026-12-20)
 
-Defaults taken until decided, each in one place in the code:
+Decided by the owner on 2026-12-20. The seven defaults stand (the 60 s to be tuned after a walk with a watch):
 
-| # | Question | Default now | Where |
+| # | Question | Decided | Where |
 |---|---|---|---|
 | 1 | The time between a kill and the relaunch | a pause, not moving time | `kRelaunchGapIsPause`, `libs/wearable/workout_session.hpp` |
 | 2 | The distance shown and saved | the session's own on both watches; Health keeps its own inside Health | the same comment block |
@@ -339,18 +339,19 @@ Defaults taken until decided, each in one place in the code:
 | 6 | "Waiting for GPS…" resting on the motion sensor | after max(60 s, 2 × the silence of the auto-pause); 30 s in Maximum | `position_quality.cpp` |
 | 7 | `libs/wearable` on Windows | not built there | `libs/CMakeLists.txt` |
 
-Still open, nothing taken:
+The questions that were open, as decided:
 
-1. A broken map in the list: marked with "download again", or hidden. Today it looks like any map.
-2. A truncated map aborts a Debug build at every start (`CHECK` in `coding/reader.hpp:260`, before our catch).
-   `CLAUDE.md` asks `RegisterAllMaps` to survive it; the fix is in shared OM code.
-3. The phone starts navigating: should the watch open or notify by itself? Today neither does.
-4. Off the route: what is left, the time and the arrival — with the way back, or marked as the route's own.
-5. The X on the watch while the phone navigates: hide on the watch only (now, without a word), or ask.
-6. The drive: keep its non-saving Health session for the taps with the wrist down, or drop the car from the
-   watches (the reviews advise hiking first).
-7. The five decisions of [wearables_review/README.md](wearables_review/README.md): what parity means, map hosting
-   for the own app, the summary's distance (see default 2), the screenshots in the repository, the target user.
+| # | Question | Decision | Work it means |
+|---|---|---|---|
+| 1 | A broken map in the list | marked as damaged, with "Download again"; not used on the map | both apps' map lists; the core tells which maps failed to register; a new string |
+| 2 | A truncated map aborting a Debug build | check the file in our own code before it is opened (its size against its header); shared OM code stays as it is | `WearableFramework::RegisterMap`, a test with a truncated and a garbage file |
+| 3 | The phone starts navigating | a notification on the watch with a button to open; the app does not come up by itself | Wear OS: a notification from the data layer listener; watchOS: a local notification on the phone's message |
+| 4 | Off the route: what is left, the time, the arrival | with the way back: the way to the point to rejoin plus the rest of the route | the core's guidance numbers, both apps only show them |
+| 5 | The X on the watch while the phone navigates | ask: hide on the watch, or stop on the phone | both apps; a message to the phone to stop; new strings |
+| 6 | The car on the watches | removed from the watches: routes and recordings on foot, hiking and by bicycle only | both apps' route types and recording kinds, the drive's Health session, presets and strings; the phone's car route still shows on the watch as the phone's route |
+| 7 | Parity | the same numbers from the same core: one GPS trace replayed through both apps gives the same figures and events; screens may follow their platform | a replay check of a journal on both bridges (C8) |
+
+Not decided yet, not blocking: map hosting for the own app, the screenshots in the repository.
 
 ### C. What the run and the reviews left (Opus, in this order)
 
