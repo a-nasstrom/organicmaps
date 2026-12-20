@@ -266,18 +266,12 @@
 "show_to_the_right" = "Wys aan die regterkant";
 "show_at_the_bottom" = "Wys onderaan";
 
-/* Driving profile in routing options settings. */
-"routing_options_driving" = "Bestuur";
-
 /* Cycling profile in routing options settings. */
 "routing_options_cycling" = "Fietsry";
 
 /* Walking profile in routing options settings; also the label of a walking leg in transit route details. */
 "routing_options_walking" = "Stap";
 "driving_options_title" = "Ompadopsies";
-
-/* Recommended length for CarPlay and Android Auto is around 25-27 characters */
-"avoid_tolls" = "Vermy tolgelde";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
 "avoid_unpaved" = "Vermy grondpaaie";
@@ -290,7 +284,6 @@
 
 /* Routing option to avoid stairs on walking and cycling routes */
 "avoid_steps" = "Vermy trappe";
-"avoid_motorways" = "Vermy snelweë";
 
 /* E.g. "WiFi:Yes" */
 "yes_available" = "Ja";
@@ -481,9 +474,6 @@
 /* Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording on foot. */
 "watch_workout_walk" = "Stap";
 
-/* Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording by car. */
-"watch_workout_drive" = "Bestuur";
-
 /* Apple Watch app: what the Action button of Apple Watch Ultra does during a workout: saves the current position to My Places. */
 "watch_mark_place" = "Merk hierdie plek";
 
@@ -535,7 +525,7 @@
 /* Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). */
 "watch_sunset" = "sononder";
 
-/* Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail, nor drives). */
+/* Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail). */
 "watch_auto_pause" = "Outo-pouse";
 
 /* Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. */

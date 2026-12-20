@@ -199,8 +199,6 @@
     <string name="show_at_the_bottom">Zobraziť v dolnej časti</string>
     <string name="driving_options_title">Možnosti trasy</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
-    <string name="avoid_tolls">Vyhnúť sa spoplatneným cestám</string>
-    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_unpaved">Vyhnúť sa nespevneným cestám</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_ferry">Vyhnúť sa prechodom na trajekte</string>
@@ -208,7 +206,6 @@
     <string name="avoid_difficult_trails">Vyhnúť sa náročným chodníkom</string>
     <!-- Routing option to avoid stairs on walking and cycling routes -->
     <string name="avoid_steps">Vyhnúť sa schodom</string>
-    <string name="avoid_motorways">Vyhnúť sa diaľniciam</string>
     <!-- E.g. "WiFi:Yes" -->
     <string name="yes_available">Áno</string>
     <!-- E.g. "WiFi:No" -->
@@ -369,7 +366,7 @@
     <string name="watch_arrival_after_dark">Príchod za tmy</string>
     <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
     <string name="watch_sunset">západ slnka</string>
-    <!-- Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail, nor drives). -->
+    <!-- Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail). -->
     <string name="watch_auto_pause">Automatické pozastavenie</string>
     <!-- Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. -->
     <string name="watch_paused">Pozastavené</string>

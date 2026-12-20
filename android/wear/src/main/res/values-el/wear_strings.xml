@@ -199,8 +199,6 @@
     <string name="show_at_the_bottom">Εμφάνισε στο κάτω μέρος</string>
     <string name="driving_options_title">Ρυθμίσεις δρομολόγησης</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
-    <string name="avoid_tolls">Αποφυγή διοδίων</string>
-    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_unpaved">Αποφυγή χωματόδρομων</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_ferry">Αποφυγή πορθμείων</string>
@@ -208,7 +206,6 @@
     <string name="avoid_difficult_trails">Αποφυγή δύσκολων μονοπατιών</string>
     <!-- Routing option to avoid stairs on walking and cycling routes -->
     <string name="avoid_steps">Αποφυγή σκαλιών</string>
-    <string name="avoid_motorways">Αποφυγή αυτοκινητόδρομων</string>
     <!-- E.g. "WiFi:Yes" -->
     <string name="yes_available">Ενεργ.</string>
     <!-- E.g. "WiFi:No" -->
@@ -369,7 +366,7 @@
     <string name="watch_arrival_after_dark">Άφιξη στο σκοτάδι</string>
     <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
     <string name="watch_sunset">δύση</string>
-    <!-- Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail, nor drives). -->
+    <!-- Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail). -->
     <string name="watch_auto_pause">Αυτόματη παύση</string>
     <!-- Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. -->
     <string name="watch_paused">Σε παύση</string>

@@ -199,8 +199,6 @@
     <string name="show_at_the_bottom">הצג בתחתית</string>
     <string name="driving_options_title">אפשרויות מסלול</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
-    <string name="avoid_tolls">הימנע מכבישי אגרה</string>
-    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_unpaved">הימנע מדרכי עפר</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_ferry">הימנע ממעבורות</string>
@@ -208,7 +206,6 @@
     <string name="avoid_difficult_trails">הימנע משבילים קשים</string>
     <!-- Routing option to avoid stairs on walking and cycling routes -->
     <string name="avoid_steps">הימנע ממדרגות</string>
-    <string name="avoid_motorways">הימנע מכבישים מהירים</string>
     <!-- E.g. "WiFi:Yes" -->
     <string name="yes_available">כן</string>
     <!-- E.g. "WiFi:No" -->
@@ -369,7 +366,7 @@
     <string name="watch_arrival_after_dark">הגעה בחושך</string>
     <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
     <string name="watch_sunset">שקיעה</string>
-    <!-- Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail, nor drives). -->
+    <!-- Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail). -->
     <string name="watch_auto_pause">השהיה אוטומטית</string>
     <!-- Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. -->
     <string name="watch_paused">מושהה</string>

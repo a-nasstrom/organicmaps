@@ -199,8 +199,6 @@
     <string name="show_at_the_bottom">Dangos ar y gwaelod</string>
     <string name="driving_options_title">Opsiynau llwybro</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
-    <string name="avoid_tolls">Osgoi tollau</string>
-    <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_unpaved">Osgoi ffyrdd heb eu palmantu</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_ferry">Osgoi fferïau</string>
@@ -208,7 +206,6 @@
     <string name="avoid_difficult_trails">Osgoi llwybrau anodd</string>
     <!-- Routing option to avoid stairs on walking and cycling routes -->
     <string name="avoid_steps">Osgoi grisiau</string>
-    <string name="avoid_motorways">Osgoi traffyrdd</string>
     <!-- E.g. "WiFi:Yes" -->
     <string name="yes_available">Oes</string>
     <!-- E.g. "WiFi:No" -->
@@ -369,7 +366,7 @@
     <string name="watch_arrival_after_dark">Cyrraedd yn y tywyllwch</string>
     <!-- Apple Watch app: the word before the sunset time in "Arrival after sunset · sunset 16:17", after a dot in the middle of a line (lowercase where the language does so). -->
     <string name="watch_sunset">machlud</string>
-    <!-- Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail, nor drives). -->
+    <!-- Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail). -->
     <string name="watch_auto_pause">Seibiant awtomatig</string>
     <!-- Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. -->
     <string name="watch_paused">Wedi oedi</string>
