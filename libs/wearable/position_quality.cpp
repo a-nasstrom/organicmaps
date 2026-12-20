@@ -38,11 +38,19 @@ PositionQuality::PositionQuality(routing::VehicleType vehicle, double distanceFi
   , m_distanceFilterMeters(distanceFilterMeters)
 {}
 
+// static
+std::optional<double> PositionQuality::GetTrustedSpeed(std::optional<double> speed, std::optional<double> speedAccuracy)
+{
+  if (speed && speedAccuracy && *speedAccuracy <= kMaxSpeedAccuracy)
+    return speed;
+  return {};
+}
+
 workout_events::AutoPause::Result PositionQuality::OnFix(m2::PointD const & point, double seconds, double accuracy,
                                                          std::optional<double> speed,
                                                          std::optional<double> speedAccuracy, double wayMeters)
 {
-  bool const hasDoppler = speed && speedAccuracy && *speedAccuracy <= kMaxSpeedAccuracy;
+  bool const hasDoppler = GetTrustedSpeed(speed, speedAccuracy).has_value();
   if (hasDoppler)
   {
     if (!m_dopplerSpeed || !m_lastFixHasDoppler)

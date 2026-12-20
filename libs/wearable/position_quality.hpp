@@ -33,6 +33,9 @@ class PositionQuality
 public:
   PositionQuality(routing::VehicleType vehicle, double distanceFilterMeters);
 
+  // The GPS's speed when its accuracy is known and within 1 m/s; none otherwise.
+  static std::optional<double> GetTrustedSpeed(std::optional<double> speed, std::optional<double> speedAccuracy);
+
   void SetPlan(double distanceFilterMeters, bool isResting, double seconds);
   // The motion coprocessor: the user is still, or walks, runs, rides or drives; none when not known (no sensor, no
   // access, its updates stopped).

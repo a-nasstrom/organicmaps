@@ -26,20 +26,24 @@ size_t GetResumeIndex(std::vector<ms::LatLon> const & line, double passedMeters,
 // faster than the way of travel allows; after a jump that the next positions confirm, the way goes on from there,
 // the jump not counted. Standing, the GPS's jitter makes steps longer than that gate: while the last positions zigzag
 // (got less than 0.4 of their path away from where they were), no step is kept; once they go somewhere again, the way
-// from the last kept position is. The last positions are those of max(10 s, 3 * filter / stop speed), at least 4:
-// with a distance filter of 20 m the GPS gives only a few outliers of its jitter standing, far apart in time; the
-// last 3 alone are judged too, so that a straight way before the stop does not hide them. The first outlier after a
-// stop is a step like any other: up to about half the filter is counted.
+// from the last kept position is. The last positions are the last 4, over 10 s at least (review 2 R3-3: a window of
+// minutes judged a running track's lap, a block or switchbacks a zigzag); the last 3 alone are judged too, so that a
+// straight way before the stop does not hide the jitter. The zigzag is judged only when nothing says the user moves:
+// not with a trusted Doppler speed at or above the stop's, nor, without one, with the motion coprocessor moving (the
+// GPS's own speed first: the motion's word comes late at a stop). With the motion still and no such speed no step is
+// kept: the way from the last kept position counts once moving again. The first outlier after a stop is a step like
+// any other: up to about half the filter is counted.
 class WorkoutRouteFilter
 {
 public:
-  explicit WorkoutRouteFilter(routing::VehicleType type, double distanceFilterMeters = 0);
+  explicit WorkoutRouteFilter(routing::VehicleType type);
 
-  // The power plan's distance filter now: the jitter is judged over more time when positions come rarer.
-  void SetDistanceFilter(double meters) { m_distanceFilterMeters = meters; }
+  // The motion coprocessor: still or moving, none when not known.
+  void SetMotion(std::optional<bool> isStill) { m_isStill = isStill; }
 
-  // True when the position is kept for the way. While paused nothing is kept or added.
-  bool Add(location::GpsInfo const & info, bool paused = false);
+  // True when the position is kept for the way. While paused nothing is kept or added. The GPS's speed when it is
+  // trusted (PositionQuality::GetTrustedSpeed), negative otherwise.
+  bool Add(location::GpsInfo const & info, bool paused = false, double trustedSpeed = -1);
   // Moving again after an auto-pause: the way from the stop added, the position kept when accurate enough (true).
   bool Resume(location::GpsInfo const & info, double awayMeters);
   // Going on after the user's pause: the next position starts a new stretch, the gap not counted.
@@ -63,7 +67,7 @@ private:
 
   double m_maxSpeedMps;
   double const m_stopSpeedMps;
-  double m_distanceFilterMeters;
+  std::optional<bool> m_isStill;
   std::optional<Fix> m_last;
   // Positions after a jump, each reachable from the one before: once enough, the way goes on from them.
   std::optional<Fix> m_jump;

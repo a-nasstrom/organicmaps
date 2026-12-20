@@ -59,7 +59,7 @@ WorkoutSession::WorkoutSession(Header const & header)
   , m_wallMs(header.m_wallStartMs)
   , m_anchors({{0, header.m_wallStartMs}})
   , m_distanceFilterMeters(header.m_distanceFilterMeters)
-  , m_route(header.m_vehicle, header.m_distanceFilterMeters)
+  , m_route(header.m_vehicle)
   , m_laps(header.m_lapUnitMeters)
   , m_quality(header.m_vehicle, header.m_distanceFilterMeters)
 {}
@@ -287,12 +287,12 @@ void WorkoutSession::Apply(Record const & record)
       m_distanceFilterMeters = data.m_distanceFilterMeters;
       m_isGpsResting = data.m_isResting;
       m_quality.SetPlan(m_distanceFilterMeters, m_isGpsResting, seconds);
-      m_route.SetDistanceFilter(m_distanceFilterMeters);
     }
     else if constexpr (std::is_same_v<T, Motion>)
     {
       m_isStill = data.m_isStill;
       m_quality.SetMotion(data.m_isStill);
+      m_route.SetMotion(data.m_isStill);
     }
     else if constexpr (std::is_same_v<T, Progress>)
     {
@@ -329,7 +329,8 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
   info.m_horizontalAccuracy = fix.m_horizontalAccuracy.value_or(-1);
 
   // The way first: a stop is told by the speed along it, which the GPS's jitter standing does not make.
-  bool kept = m_route.Add(info, m_state != State::Running);
+  bool kept = m_route.Add(info, m_state != State::Running,
+                          PositionQuality::GetTrustedSpeed(fix.m_speed, fix.m_speedAccuracy).value_or(-1));
   // The stop is told whether the workout pauses by it or not: it also tells whether the user moves.
   auto const result = m_quality.OnFix(point, seconds, info.m_horizontalAccuracy, fix.m_speed, fix.m_speedAccuracy,
                                       m_route.GetDistanceMeters());
