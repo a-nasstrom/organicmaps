@@ -867,6 +867,53 @@ UNIT_TEST(WorkoutSession_GoldenStopIsNotLost)
   TEST_EQUAL(Count(golden.m_run.m_events, EventType::Paused, false), 1, (golden.m_run.m_events));
 }
 
+// Review 2 R3-2: the maximum GPS (no distance filter) gives positions by the time, standing too, and starts no motion
+// source. A walk whose GPS goes silent is lost after 30 s whatever the motion says, or none; a real stop keeps its slow
+// positions coming and is never lost.
+UNIT_TEST(WorkoutSession_GoldenMaximumLost)
+{
+  auto walk = WalkConfig();
+  walk.m_distanceFilterMeters = 0;
+  walk.m_lapUnitMeters = 0;
+  auto const lostAt = [&](std::vector<Input> const & inputs, double from, double to)
+  {
+    WorkoutSession session(walk, "", kMonoStart, kWallStart);
+    Run run;
+    Feed(session, inputs, 0, from, kMonoStart, kWallStart, run);
+    for (double t = from; t <= to; t += 1)
+    {
+      Feed(session, inputs, t, t, kMonoStart, kWallStart, run);
+      if (session.GetSnapshot(kMonoStart + t).m_positionLost)
+        return t;
+    }
+    return -1.0;
+  };
+  for (double const motion : {-1.0, 0.0, 1.0})
+  {
+    std::vector<Input> inputs;
+    for (int t = 0; t <= 60; ++t)
+      inputs.push_back(FixAt(t, At(1.4 * t, 0, 1.4)));
+    if (motion >= 0)
+      inputs.push_back({61, Input::Kind::Motion, {}, motion});
+    TEST_EQUAL(lostAt(inputs, 61, 200), 90.0, (motion));
+    auto const golden = RunGolden(walk, inputs, 200, {80, 95, 150}, "maximum_silent");
+    UNUSED_VALUE(golden);
+  }
+
+  // Standing 5 min after the walk: a position each second within the GPS's few meters.
+  std::mt19937 random(7);
+  std::normal_distribution<double> noise(0, 1.5);
+  std::vector<Input> inputs;
+  for (int t = 0; t <= 60; ++t)
+    inputs.push_back(FixAt(t, At(1.4 * t, 0, 1.4)));
+  for (int t = 61; t <= 360; ++t)
+    inputs.push_back(FixAt(t, At(84 + noise(random), noise(random), 0.1)));
+  // Nor once they end: a stop told by slow positions is a stop until one moves it again.
+  TEST_EQUAL(lostAt(inputs, 61, 420), -1.0, ());
+  auto const golden = RunGolden(walk, inputs, 360, {120, 300}, "maximum_stop");
+  TEST_EQUAL(Count(golden.m_run.m_events, EventType::Paused, false), 1, (golden.m_run.m_events));
+}
+
 // V-12 (watchOS F5, Wear OS F7): a walk, then a stop. Without positions the pace goes once the next one was due
 // (max(3 s, 2 * filter / v)), told by the deadline; with the GPS's speed going to 0 it decays under a pace.
 UNIT_TEST(WorkoutSession_GoldenStopAfterWalk)
