@@ -77,9 +77,13 @@ double Now()
   return next ? [NSDate dateWithTimeIntervalSinceNow:*next - now] : nil;
 }
 
-+ (BOOL)showsWayArrowWhenMoving:(BOOL)isMoving navigating:(BOOL)isNavigating
++ (MWMWatchPositionMark)markWhenMoving:(BOOL)isMoving
+                            navigating:(BOOL)isNavigating
+                             wayCourse:(double)wayCourse
+                               heading:(double)heading
 {
-  return wearable::ShowsWayArrow(isMoving, isNavigating);
+  auto const mark = wearable::GetPositionMark(isMoving, isNavigating, wayCourse, heading);
+  return {mark.m_kind == wearable::PositionMark::Kind::WayArrow, mark.m_angle};
 }
 
 + (double)wayCourse:(double)course routeCourse:(double)routeCourse

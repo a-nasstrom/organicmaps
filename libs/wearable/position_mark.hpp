@@ -4,14 +4,15 @@
 #include "wearable/workout_route.hpp"
 
 #include <optional>
+#include <string>
 
 namespace wearable
 {
-// The user's position on the watch maps (docs/WEARABLES_PLAN.md, step 19), as Google Maps shows it. Off navigation,
-// standing or moving, the dot in its white rim and the beam where the watch looks, from the compass only.
-// Navigating while moving, the phone's arrow where the user goes in place of the dot, from the GPS course; stopped,
-// the dot again: the two modes look apart at a glance (the user's choice, 2026-12-19). The position lost, the dot
-// dimmed and no arrow.
+// The user's position on the watch maps (docs/WEARABLES_PLAN.md, step 19). Off navigation, standing or moving, a route
+// planned and not started, navigating and stopped: the dot in its white rim and the small triangle just off the rim
+// where the watch looks, from the compass only; without a compass heading the dot alone. Navigating while moving, the
+// phone's arrow where the user goes in place of the dot, from the GPS course: the two modes look apart at a glance
+// (the user's choice, 2026-12-20: no beam, no glow). The position lost, the mark dimmed.
 //
 // Angles are in degrees clockwise from the north, negative when not known.
 
@@ -51,8 +52,27 @@ private:
   std::optional<PositionQuality> m_quality;
 };
 
-// Whether the arrow of the way shows in place of the dot: only navigating and moving.
-bool ShowsWayArrow(bool isMoving, bool isNavigating);
+struct PositionMark
+{
+  enum class Kind
+  {
+    // The dot, with the triangle at its rim when the angle is known.
+    Dot,
+    // The arrow of the way in place of the dot.
+    WayArrow,
+  };
+
+  Kind m_kind = Kind::Dot;
+  // The arrow's way, or where the dot's triangle points, in [0, 360); negative for the dot alone.
+  double m_angle = -1;
+};
+
+// The mark for the moving and the navigation (started) with the way's course (GetWayCourse) and the compass's
+// heading, each negative when not known. The arrow only navigating, moving and with a course; the triangle never from
+// the course.
+PositionMark GetPositionMark(bool isMoving, bool isNavigating, double wayCourse, double heading);
+
+std::string DebugPrint(PositionMark::Kind kind);
 
 // Where the user goes: on the route along it, as the phone's arrow, so that the course's noise does not turn it; not
 // when going across or against it (within a quarter turn). Negative without a course.

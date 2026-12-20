@@ -291,8 +291,17 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeTrackerState(tracker: Long, seconds: Double): DoubleArray
 
+    /**
+     * The mark at the position (wearable::GetPositionMark): 1 for the arrow of the way, 0 for the dot; its angle from
+     * the north, negative for the dot alone. The course and the compass's heading negative when not known.
+     */
     @JvmStatic
-    external fun nativeShowsWayArrow(isMoving: Boolean, isNavigating: Boolean): Boolean
+    external fun nativePositionMark(
+        isMoving: Boolean,
+        isNavigating: Boolean,
+        wayCourse: Double,
+        heading: Double,
+    ): DoubleArray
 
     /** Where the user goes: along the route while on it, else the course (wearable::GetWayCourse). */
     @JvmStatic

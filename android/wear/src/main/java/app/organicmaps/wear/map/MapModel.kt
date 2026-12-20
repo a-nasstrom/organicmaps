@@ -64,7 +64,7 @@ internal class MapModel(
     var isHeadingUp = false
         private set
 
-    /** The compass turns the beam at the position and, when asked, the map (the Compass setting). */
+    /** The compass turns the triangle at the position and, when asked, the map (the Compass setting). */
     var usesCompass = true
         private set
 
@@ -96,7 +96,6 @@ internal class MapModel(
     /** The user's last position. */
     val lastLocation: Location? get() = myLocation
     private var heading: Double? = null
-    private var headingAccuracy = 0.0
     private val motion = Motion()
 
     private var mapHeading = 0.0
@@ -104,6 +103,9 @@ internal class MapModel(
     private var shownLon = 0.0
     private var shownMapHeading = 0.0
     private var shownBearing = -1.0
+
+    // Where the triangle at the dot points, by the compass; null without it.
+    private var shownLook: Double? = null
     private var returning: Returning? = null
     private var isAnimating = false
     private var lastStep = 0L
@@ -533,6 +535,7 @@ internal class MapModel(
             }
             shownMapHeading = mapHeading
             shownBearing = bearing()
+            shownLook = heading
             if (isFollowing && target != null) {
                 lat = target.first
                 lon = target.second
@@ -618,6 +621,16 @@ internal class MapModel(
             val (arrow, arrowDone) = turn(shownBearing, bearing, turnShare)
             shownBearing = arrow
             done = done && arrowDone
+        }
+        // The compass tells turns of a few degrees: the triangle glides between them, following the wrist.
+        val look = heading
+        val currentLook = shownLook
+        if (look != null && currentLook != null) {
+            val (lookNow, lookDone) = turn(currentLook, look, turnShare)
+            shownLook = lookNow
+            done = done && lookDone
+        } else {
+            shownLook = look
         }
         return done && headingDone
     }
@@ -724,9 +737,6 @@ internal class MapModel(
         val previous = heading
         if (previous != null && abs(MapCamera.angleDifference(previous, degrees)) < plan.headingFilterDegrees) return
         heading = degrees
-        // The rotation vector's estimated accuracy in radians, when the sensor gives it.
-        val accuracy = event.values.getOrNull(ROTATION_ACCURACY_INDEX)?.toDouble() ?: -1.0
-        headingAccuracy = if (accuracy >= 0) Math.toDegrees(accuracy) else BEAM_MAX_HALF_WIDTH
         updateMapHeading()
         moveShown()
     }
@@ -776,7 +786,7 @@ internal class MapModel(
         } else if (!wants && isCompassRunning) {
             sensors?.unregisterListener(compassListener)
             isCompassRunning = false
-            // An old direction would point wrong: the beam goes, the dot stays.
+            // An old direction would point wrong: the triangle goes, the dot stays.
             heading = null
         }
     }
@@ -797,21 +807,22 @@ internal class MapModel(
         onCameraMoved?.invoke()
     }
 
-    // As Google Maps shows it: off navigation the dot and the beam where the watch looks by the compass; navigating
-    // while moving the arrow where the user goes, in place of the dot, without the compass too (plan step 19).
+    // Off navigation, a route only planned, navigating and stopped: the dot and the triangle at its rim where the watch
+    // looks by the compass; navigating while moving the arrow where the user goes, in place of the dot, without the
+    // compass too (wearable::GetPositionMark, plan step 19).
     private fun positionMark(camera: MapCamera): PositionMark? {
         val location = myLocation ?: return null
         val shown = shownLat?.let { it to shownLon } ?: shownCoordinate() ?: return null
-        val compass = heading.takeIf { isCompassRunning }
-        val moving =
-            WearMapNative.nativeShowsWayArrow(motion.course(location) != null, isNavigating) && shownBearing >= 0
+        val look = shownLook.takeIf { isCompassRunning } ?: -1.0
+        val mark =
+            WearMapNative.nativePositionMark(motion.course(location) != null, isNavigating, shownBearing, look)
+        val angle = mark[1]
         return PositionMark(
             lat = shown.first,
             lon = shown.second,
             accuracyMeters = location.accuracy.toDouble(),
-            wayAngle = if (moving) (shownBearing - camera.heading).toFloat() else null,
-            beamAngle = compass?.let { (it - camera.heading).toFloat() },
-            beamHalfWidth = headingAccuracy.coerceIn(BEAM_MIN_HALF_WIDTH, BEAM_MAX_HALF_WIDTH).toFloat(),
+            isWayArrow = mark[0] != 0.0,
+            angle = if (angle >= 0) (angle - camera.heading).toFloat() else null,
             isDimmed = isPositionLost,
         )
     }
@@ -857,8 +868,6 @@ internal class MapModel(
         const val SMOOTHING_MAX_JUMP_M = 300.0
         const val GLIDE_DONE_M = 0.3
         const val GLIDE_DONE_DEGREES = 0.5
-        const val BEAM_MIN_HALF_WIDTH = 20.0
-        const val BEAM_MAX_HALF_WIDTH = 50.0
         const val RETURN_SCREENS_PER_S = 7.0
         const val RETURN_MIN_S = 0.35
         const val RETURN_MAX_S = 1.5
@@ -889,7 +898,6 @@ internal class MapModel(
 
         const val MATRIX_SIZE = 9
         const val ORIENTATION_SIZE = 3
-        const val ROTATION_ACCURACY_INDEX = 4
 
         /** An angle turned by a share of the shortest way toward another; whether it is there. */
         fun turn(angle: Double, target: Double, share: Double): Pair<Double, Boolean> {

@@ -13,8 +13,8 @@ It runs without the phone once maps are on the watch. Where the work stands and 
     where the watch has no map, as the phone offers the country seen, a card gives the region, its
     size and Download.
   - Map: drag to pan, Digital Crown, double tap and optional "+" and "-" buttons to zoom, the user's
-    position as a dot with a beam where the watch looks by its compass, navigating too (without the
-    compass, an arrow of the way), and a button to follow it, bookmarks, tracks and the route. A tap drops a pin right there, the map
+    position as a dot with a small triangle at its rim where the watch looks by its compass (navigating
+    and moving, the arrow of the way in its place), and a button to follow it, bookmarks, tracks and the route. A tap drops a pin right there, the map
     staying as it is, and selects the object when the finger is right on it or else the point itself:
     any point of a street or between the trails can be a route point; the pin moves with the map, and
     another tap moves it. A long tap selects what the phone's tap does, the nearest object, a trail or
