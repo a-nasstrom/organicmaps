@@ -14,6 +14,9 @@ object WearNavigationData {
     // MessageClient path for transient navigation details sent on source updates and resends.
     const val PATH_NAVIGATION_DETAILS = "/organicmaps/navigation/details"
 
+    // Watch -> phone request: the phone ends its navigation; an empty answer once it has.
+    const val PATH_STOP_NAVIGATION = "/organicmaps/navigation/stop"
+
     // Bump only for incompatible changes. Decoders ignore unknown keys, so additive keys need no bump;
     // a bump makes peers on the previous version treat the payload as unavailable.
     const val VERSION = 1

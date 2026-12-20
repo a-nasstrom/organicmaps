@@ -44,6 +44,14 @@ class WearBridgeTest {
         assertEquals(listOf("route 4", "route 0"), events)
     }
 
+    @Test
+    fun theWatchsStopReachesTheApp() {
+        var stops = 0
+        WearBridge.setNavigationStopper { ++stops }
+        WearBridge.navigationStopper?.run()
+        assertEquals(1, stops)
+    }
+
     private class RecordingPublisher(private val events: MutableList<String>) : WearNavigationPublisher {
         override fun publish(mode: WearNavigationMode) {
             events += mode.name

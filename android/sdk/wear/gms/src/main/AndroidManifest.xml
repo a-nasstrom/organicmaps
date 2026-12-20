@@ -35,7 +35,8 @@
       </intent-filter>
     </service>
 
-    <!-- Answers the watch's requests for the phone's lists and maps (WearBookmarks, WearMaps), from Play services. -->
+    <!-- Answers the watch's requests for the phone's lists and maps (WearBookmarks, WearMaps) and its stop of the
+         navigation (WearNavigationData), from Play services. -->
     <service
       android:name="app.organicmaps.sdk.wear.gms.WatchRequestService"
       android:exported="true">
@@ -49,6 +50,10 @@
           android:scheme="wear"
           android:host="*"
           android:pathPrefix="/organicmaps/maps" />
+        <data
+          android:scheme="wear"
+          android:host="*"
+          android:path="/organicmaps/navigation/stop" />
       </intent-filter>
     </service>
 

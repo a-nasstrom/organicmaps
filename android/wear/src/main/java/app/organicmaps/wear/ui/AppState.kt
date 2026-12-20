@@ -268,8 +268,27 @@ internal class AppState(
 
     /** Hidden on the watch only: the phone keeps it. */
     fun hidePhoneRoute() {
+        isAskingPhoneStop = false
         isShowingPhoneRoute = false
         drawPhoneRoute()
+    }
+
+    /** The cross while the phone navigates asks first: hidden on the watch, or stopped on the phone. */
+    var isAskingPhoneStop by mutableStateOf(false)
+        private set
+
+    fun closePhoneRoute() {
+        if (phoneRoute.isNavigating) isAskingPhoneStop = true else hidePhoneRoute()
+    }
+
+    fun dismissPhoneStop() {
+        isAskingPhoneStop = false
+    }
+
+    /** Hidden here at once; a phone out of reach is told, and keeps navigating. */
+    fun stopPhoneNavigation() {
+        hidePhoneRoute()
+        phoneRoute.stopOnPhone { isStopped -> if (!isStopped) phoneMessage = R.string.watch_phone_not_connected }
     }
 
     /** The phone's route as the watch's own, guided by the watch, as a track is followed. */

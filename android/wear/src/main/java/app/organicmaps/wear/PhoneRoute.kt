@@ -41,6 +41,7 @@ internal class PhoneRoute(context: Context) :
     private val messageClient = Wearable.getMessageClient(app)
     private val capabilityClient = Wearable.getCapabilityClient(app)
     private val activeUi = ActiveWearUiCapabilityRegistry.get(app)
+    private val link = PhoneLink(app)
     private val ui = WearNavigationUiState()
     private val main = Handler(Looper.getMainLooper())
     private val expire = Runnable { if (ui.expireDetails()) details = null }
@@ -86,6 +87,11 @@ internal class PhoneRoute(context: Context) :
         messageClient.removeListener(this)
         capabilityClient.removeListener(this, WearNavigationData.CAPABILITY_PHONE_APP)
         activeUi.deactivate(this)
+    }
+
+    /** The phone ends its navigation, as by its own Stop; told whether the phone could be reached. */
+    fun stopOnPhone(onDone: (Boolean) -> Unit) {
+        link.request(WearNavigationData.PATH_STOP_NAVIGATION, ByteArray(0)) { answer -> onDone(answer != null) }
     }
 
     override fun onDataChanged(events: DataEventBuffer) {
