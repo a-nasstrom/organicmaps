@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.organicmaps.wear.core.SessionNative
 import app.organicmaps.wear.core.motionCode
+import app.organicmaps.wear.map.WorkoutMark
 import app.organicmaps.wear.protocol.WearActivity
 import app.organicmaps.wear.protocol.WearWorkout
 import java.io.File
@@ -84,6 +85,13 @@ internal class Workout(
     /** No position came for a while: the distances are not current, a stop may be the GPS's (V-17). */
     var isPositionLost by mutableStateOf(false)
         private set
+
+    /**
+     * The position's mark by the session's own stop and lost GPS, null without a session: the map shows it while a
+     * workout runs, so that the arrow and the dimmed dot never differ from "Waiting for GPS" (review 2 R3-9).
+     */
+    var onMark: ((WorkoutMark?) -> Unit)? = null
+    private var mark: WorkoutMark? = null
 
     /** Without a route and at its start again: its end is offered. */
     var isBackAtStart by mutableStateOf(false)
@@ -366,7 +374,14 @@ internal class Workout(
         update()
     }
 
+    private fun setMark(value: WorkoutMark?) {
+        if (value == mark) return
+        mark = value
+        onMark?.invoke(value)
+    }
+
     private fun closeSession(keepsJournal: Boolean = false) {
+        setMark(null)
         main.removeCallbacks(tick)
         if (session != 0L) SessionNative.nativeDestroy(session)
         session = 0L
@@ -412,6 +427,17 @@ internal class Workout(
         val state = snapshot[SessionNative.Snapshot.STATE].toInt()
         if (state != SessionNative.ENDED) changePaused(state != SessionNative.RUNNING)
         isPositionLost = snapshot[SessionNative.Snapshot.POSITION_LOST] != 0.0
+        setMark(
+            if (state == SessionNative.ENDED) {
+                null
+            } else {
+                WorkoutMark(
+                    isMoving = snapshot[SessionNative.Snapshot.IS_MOVING] != 0.0,
+                    isLost = isPositionLost,
+                    isBicycle = type == RouteType.BICYCLE,
+                )
+            },
+        )
         values =
             Values(
                 meters = snapshot[SessionNative.Snapshot.METERS],

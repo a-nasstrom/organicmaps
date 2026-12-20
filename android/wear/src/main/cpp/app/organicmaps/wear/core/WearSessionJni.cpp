@@ -201,10 +201,10 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nati
 {
   using session_jni::ToJava;
   auto const s = session_jni::Get(handle).GetSnapshot(mono);
-  return ToJava(
-      env, {static_cast<double>(s.m_state), s.m_movingSeconds, s.m_totalSeconds, s.m_meters, ToJava(s.m_currentSpeed),
-            ToJava(s.m_averageSpeed), ToJava(s.m_altitude), ToJava(s.m_ascent), ToJava(s.m_descent),
-            ToJava(s.m_heartRate), static_cast<double>(s.m_lapCount), s.m_positionLost ? 1.0 : 0.0});
+  return ToJava(env, {static_cast<double>(s.m_state), s.m_movingSeconds, s.m_totalSeconds, s.m_meters,
+                      ToJava(s.m_currentSpeed), ToJava(s.m_averageSpeed), ToJava(s.m_altitude), ToJava(s.m_ascent),
+                      ToJava(s.m_descent), ToJava(s.m_heartRate), static_cast<double>(s.m_lapCount),
+                      s.m_positionLost ? 1.0 : 0.0, s.m_isMoving ? 1.0 : 0.0});
 }
 
 // Six values each: the type, the effective session seconds, 1 by the user, the lap's number, meters and seconds.

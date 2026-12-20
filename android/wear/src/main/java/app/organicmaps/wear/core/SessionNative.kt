@@ -35,6 +35,9 @@ internal object SessionNative {
 
         /** 1 when no position came for a while (wearable::PositionQuality::IsLost), 0 otherwise. */
         const val POSITION_LOST = 11
+
+        /** 1 when the user moves by the workout's own stop (wearable::PositionQuality::IsMoving), 0 otherwise. */
+        const val IS_MOVING = 12
     }
 
     /**

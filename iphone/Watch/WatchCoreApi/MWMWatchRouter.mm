@@ -1232,6 +1232,7 @@ NSDate * ToDate(int64_t wallMs)
     _meters = snapshot.m_meters;
     _currentSpeed = ToNumber(snapshot.m_currentSpeed);
     _positionLost = snapshot.m_positionLost;
+    _isMoving = snapshot.m_isMoving;
     _altitude = ToNumber(snapshot.m_altitude);
     _ascent = ToNumber(snapshot.m_ascent);
     _descent = ToNumber(snapshot.m_descent);
