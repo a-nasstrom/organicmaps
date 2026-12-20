@@ -50,9 +50,7 @@ internal class GmsWearNavigationPublisher(
     private var mode = WearNavigationMode.NORMAL
     private var route: WearRoute? = null
 
-    // Its start: the same navigation through reroutes and a lost route, a new one after a stop.
-    override var navigationId = 0L
-        private set
+    private var navigationId = 0L
 
     private val heartbeatRunnable =
         Runnable {
@@ -104,7 +102,7 @@ internal class GmsWearNavigationPublisher(
             }
     }
 
-    override fun publish(mode: WearNavigationMode) {
+    override fun publish(mode: WearNavigationMode, route: WearRoute?, navigationId: Long) {
         requireMainThread()
         val newlyStarted = mode == WearNavigationMode.NAVIGATION && !delivery.isActive
         delivery.setMode(mode)
@@ -119,18 +117,8 @@ internal class GmsWearNavigationPublisher(
         }
 
         this.mode = mode
-        if (mode != WearNavigationMode.NAVIGATION) {
-            navigationId = 0L
-        } else if (navigationId == 0L) {
-            navigationId = System.currentTimeMillis()
-        }
-        putState()
-    }
-
-    override fun publish(route: WearRoute?) {
-        requireMainThread()
-        if (route == this.route) return
         this.route = route
+        this.navigationId = navigationId
         putState()
     }
 

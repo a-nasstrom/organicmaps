@@ -132,8 +132,8 @@ public class RoutingController
   }
 
   /**
-   * Told when a route is built, rebuilt, being built again or gone, with the UI host detached too; reads the route
-   * itself.
+   * Told when a route is built, rebuilt, being built again or gone, and when its planning or navigation begins or
+   * the route is closed, with the UI host detached too; reads the route itself.
    */
   public interface RouteListener
   {
@@ -315,6 +315,8 @@ public class RoutingController
 
     if (isNavigating != wasNavigating)
       notifyNavigationState(isNavigating);
+    for (final RouteListener listener : mRouteListeners)
+      listener.onRouteChanged();
 
     if (mContainer != null)
       mContainer.updateMenu();
