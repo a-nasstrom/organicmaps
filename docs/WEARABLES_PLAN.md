@@ -291,3 +291,124 @@ apps show it, the look and the way told apart.
 | 13–17 | planned |
 | 18 | later: workout analysis, after the whole plan |
 | 19 | watches done (2026-12-19): off navigation the dot and the compass's beam, navigating and moving the arrow in its place, decided in `libs/wearable/position_mark.hpp`; left: a walk on a real watch, the phones |
+
+## Next: the order from 2026-12-20
+
+Written after the run of every scenario on the six watches (2026-12-19), the fixes that followed and their two
+reviews. The reports are local (`reports/integration-check/`: `watchos.md`, `wearos.md`, `review-2.md`); the
+formulas are in [wearables_review/11_opus_specs.md](wearables_review/11_opus_specs.md), the journal's design in
+[12_journal_session_design.md](wearables_review/12_journal_session_design.md).
+
+How the work goes (the user's rule): Opus at high effort writes the code, another Opus session reviews it, Fable
+only verifies the algorithms and says how to fix; session branches meet in `wearables-integration`, and that goes
+into `wearables` on the user's word.
+
+### In `wearables` since 2026-12-20
+
+- The workout journal and the core `WorkoutSession`: a workout or a navigation killed with the process is offered
+  back at the next start (Continue, Save, Delete), on both watches.
+- `PositionQuality`: auto-pause with sparse positions, the pace at a stop, the distance while standing,
+  "Waiting for GPS…".
+- Small fixes of both apps from the run; the position's mark (step 19) with "moving" taken from the core.
+- The two fixes of the first round: a broken map skipped at the start, the approach kept when its rebuild fails.
+
+### A. A walk with real watches (before any new code)
+
+Nothing of the above was on a wrist. To settle there, on an Apple Watch and a Wear OS watch:
+
+| What | Why only there |
+|---|---|
+| "Waiting for GPS…" under trees, in a tunnel, at a traffic light, in the Maximum and battery-saving modes | the emulators give no motion data; the 60 s (our choice) and the 30–45 s of the platforms' "still" are guesses |
+| Auto-pause and the distance while standing, 5 min, each GPS mode | real noise is correlated, the simulated one is not |
+| A kill mid-workout and mid-navigation, a reboot, then Continue and Save | whether Health and Health Connect hold one workout with its way |
+| Health Connect: Delete after Save, with only some record kinds allowed | needs a phone with partial permissions |
+| The arrow and the dot with a compass; taps before turns; Always On; the battery | none exist in the simulators |
+| The barometer (item D) | no sensor in the simulators |
+
+### B. The owner's decisions
+
+Defaults taken until decided, each in one place in the code:
+
+| # | Question | Default now | Where |
+|---|---|---|---|
+| 1 | The time between a kill and the relaunch | a pause, not moving time | `kRelaunchGapIsPause`, `libs/wearable/workout_session.hpp` |
+| 2 | The distance shown and saved | the session's own on both watches; Health keeps its own inside Health | the same comment block |
+| 3 | After a reboot, no Health session to recover | saved to the app's history only | the same |
+| 4 | A finished journal | deleted when its summary is saved | the same |
+| 5 | After a relaunch | always ask Continue / Save / Delete | both apps |
+| 6 | "Waiting for GPS…" resting on the motion sensor | after max(60 s, 2 × the silence of the auto-pause); 30 s in Maximum | `position_quality.cpp` |
+| 7 | `libs/wearable` on Windows | not built there | `libs/CMakeLists.txt` |
+
+Still open, nothing taken:
+
+1. A broken map in the list: marked with "download again", or hidden. Today it looks like any map.
+2. A truncated map aborts a Debug build at every start (`CHECK` in `coding/reader.hpp:260`, before our catch).
+   `CLAUDE.md` asks `RegisterAllMaps` to survive it; the fix is in shared OM code.
+3. The phone starts navigating: should the watch open or notify by itself? Today neither does.
+4. Off the route: what is left, the time and the arrival — with the way back, or marked as the route's own.
+5. The X on the watch while the phone navigates: hide on the watch only (now, without a word), or ask.
+6. The drive: keep its non-saving Health session for the taps with the wrist down, or drop the car from the
+   watches (the reviews advise hiking first).
+7. The five decisions of [wearables_review/README.md](wearables_review/README.md): what parity means, map hosting
+   for the own app, the summary's distance (see default 2), the screenshots in the repository, the target user.
+
+### C. What the run and the reviews left (Opus, in this order)
+
+1. **A recovered route is followed as a track.** Rebuild the same kind of route with its stops; off it, reroute
+   by roads. Do it together with moving the rebuild policy (pauses 10/30/60/120 s, 50 m before a retry, the
+   give-up) and the auto-pause ticker from `Navigator.swift` and `Navigator.kt` into the core: `WorkoutSession`
+   now makes that cheap, and both watches stop repeating it.
+2. **The turn panel only shortly before a turn on watchOS** (V-32), as on Wear OS; the off-route distance out of
+   the marquee (V-45).
+3. **Controls over the route's ends and the dropped pin**, every size of both apps: fit the overview into the
+   free area inside the rim's controls.
+4. **Numbers that disagree on watchOS:** the summary's length of the route against its splits; three values of
+   the climb left (goes with `cumAscent`, item D); no notice when the position jumps while standing.
+5. **Wear OS:** free space checked before a download and the reason of a failure told; the progress of a
+   download; a notice when off the route or the wrong way (only silent rebuilds now).
+6. **With the phone (Wear OS):** the phone lost mid-navigation told and the watch's GPS offered; a failed map
+   transfer told; two taps to follow the phone's route.
+7. **Small, from the reviews:** a loop under 1 km or an out-and-back killed near its turn can resume on the way
+   back; a second kill during the rebuild loses the route (iOS); the age of a position clamped to 5 s (iOS);
+   Save of a recovered workout ends it at the relaunch; the approach is not journaled; laps after a recovery
+   come from the setting; labels of the new icons; the wording when location is restricted.
+8. Tests the reviews named as missing: the bridges' replay of a journal, the recovery flow with a fake session on
+   both platforms, `fromNearest` on real geometry.
+
+### D. The formulas not built yet
+
+From [11_opus_specs.md](wearables_review/11_opus_specs.md); their inputs go through the journal, so that a
+replay gives the same numbers:
+
+| Order | What | The user's gain | Check |
+|---|---|---|---|
+| 1 | `cumAscent[i]` in `ElevationProfile` | one value of the climb left everywhere | C++ tests |
+| 2 | The arrival with the pauses: ρ = (ρ0·T0 + T_paused) / (T0 + T_moving); the sunset warning when the arrival is after sunset − max(20 min, 0.1·T_left) | an arrival that holds on a hike with rests; with it, question B4 | C++ tests |
+| 3 | The barometric height: Δh = 29.27·T·ln(p_ref / p), a 2 m dead band, the offset tied to the terrain with a slow correction | the height and the climb in a recording without a route | a real watch |
+| 4 | The heading as a circular mean with a 1.0 / 0.5 m/s hysteresis | a calmer map and beam | simulator |
+| 5 | The battery: a Gamma-Poisson drain estimate with forgetting (half-life 30–45 min) | this is step 14 | a real watch |
+
+### E. The plan's own steps
+
+| Step | State | Note |
+|---|---|---|
+| 14 | after D5 | the core estimate is D5; then the charge on the navigation screen of both apps |
+| 13 | left | the WidgetKit extension also unblocks the Control Center control of step 4; on Wear OS the Tile and complications are W6 |
+| 15 | left | the workout mirrored on the iPhone, a Live Activity |
+| 16 | left | guidance beside another workout app |
+| 17 | left | safety without a server |
+| 19 | watches done | left: the phones (`libs/drape_frontend`, a branch of its own), a walk with a compass |
+| W6–W7 | left | Wear OS glanceables and the release |
+| 18 | later | workout analysis, after all of the above |
+
+Older debts, when their area is touched: fewer taps at bends of tracks; a grade scale for short rides; round trips
+that look alike on flat ground; a run preset.
+
+### F. Upstream
+
+On 2026-12-20 `origin/master` is 14 commits ahead of `wearables` and does not merge cleanly. Merge it in a branch
+of its own and rerun the three builds and the guidance simulations before it goes into `wearables`.
+
+### G. After the parity
+
+When both apps do the same from the same core: the user cuts both alike for the own navigation app.
