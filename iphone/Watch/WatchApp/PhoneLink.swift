@@ -1,6 +1,7 @@
 import Foundation
 import os
 import WatchConnectivity
+import WatchKit
 
 /// The watch end of the phone link: receives the route, navigation details and files, and asks the
 /// phone for maps, bookmarks and tracks. The protocol is in `Shared/WatchProtocol.swift`.
@@ -24,6 +25,9 @@ final class PhoneLink: NSObject, ObservableObject {
 
   private let logger = Logger(subsystem: "app.organicmaps.watch", category: "phone")
   private let session: WCSession? = WCSession.isSupported() ? .default : nil
+  /// The system woke the app for what the phone sent in the background (its route state): done once nothing more
+  /// is pending. When it wakes the app is the system's choice: it may wait to spare the battery.
+  private var connectivityTasks: [WKWatchConnectivityRefreshBackgroundTask] = []
 
   /// Received map files wait here until the map registers them.
   nonisolated static let incomingDirectory = FileManager.default.temporaryDirectory
@@ -33,6 +37,29 @@ final class PhoneLink: NSObject, ObservableObject {
     guard let session else { return }
     session.delegate = self
     session.activate()
+  }
+
+  func handle(_ task: WKWatchConnectivityRefreshBackgroundTask) {
+    connectivityTasks.append(task)
+    completeConnectivityTasks()
+    // Never held past the system's patience, should the session not settle.
+    let maxSeconds = 15.0
+    DispatchQueue.main.asyncAfter(deadline: .now() + maxSeconds) { [weak self] in self?.finishConnectivityTasks() }
+  }
+
+  /// A moment after a delivery, so that what it started (a notification) is handed to the system first.
+  private func completeConnectivityTasks() {
+    guard !connectivityTasks.isEmpty else { return }
+    Task { @MainActor in
+      try? await Task.sleep(for: .seconds(1))
+      guard let session, session.activationState == .activated, !session.hasContentPending else { return }
+      finishConnectivityTasks()
+    }
+  }
+
+  private func finishConnectivityTasks() {
+    connectivityTasks.forEach { $0.setTaskCompletedWithSnapshot(false) }
+    connectivityTasks.removeAll()
   }
 
   func listMaps() async throws -> [WatchPhoneMap] {
@@ -108,6 +135,7 @@ extension PhoneLink: WCSessionDelegate {
       }
       self.apply(context: context)
       self.updateReachability()
+      self.completeConnectivityTasks()
     }
   }
 
@@ -116,7 +144,10 @@ extension PhoneLink: WCSessionDelegate {
   }
 
   nonisolated func session(_: WCSession, didReceiveApplicationContext context: [String: Any]) {
-    Task { @MainActor in self.apply(context: context) }
+    Task { @MainActor in
+      self.apply(context: context)
+      self.completeConnectivityTasks()
+    }
   }
 
   nonisolated func session(_: WCSession, didReceiveMessage message: [String: Any]) {
@@ -139,6 +170,7 @@ extension PhoneLink: WCSessionDelegate {
     if WatchProtocol.kind(of: userInfo) == .pushBookmarks {
       receiveBookmarks(userInfo)
     }
+    Task { @MainActor in self.completeConnectivityTasks() }
   }
 
   private nonisolated func receiveBookmarks(_ message: [String: Any]) {
