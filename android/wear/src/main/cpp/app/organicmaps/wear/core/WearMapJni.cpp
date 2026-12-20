@@ -518,11 +518,15 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nati
   return array;
 }
 
-JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeShowsWayArrow(JNIEnv *, jclass,
-                                                                                            jboolean isMoving,
-                                                                                            jboolean isNavigating)
+// The mark at the position: 1 for the arrow of the way, 0 for the dot; its angle from the north, negative for none.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePositionMark(
+    JNIEnv * env, jclass, jboolean isMoving, jboolean isNavigating, jdouble wayCourse, jdouble heading)
 {
-  return wearable::ShowsWayArrow(isMoving, isNavigating);
+  auto const mark = wearable::GetPositionMark(isMoving, isNavigating, wayCourse, heading);
+  double const values[] = {mark.m_kind == wearable::PositionMark::Kind::WayArrow ? 1.0 : 0.0, mark.m_angle};
+  jdoubleArray array = env->NewDoubleArray(2);
+  env->SetDoubleArrayRegion(array, 0, 2, values);
+  return array;
 }
 
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeWayCourse(JNIEnv *, jclass, jdouble course,

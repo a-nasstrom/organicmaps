@@ -48,21 +48,14 @@ final class MapLayer: ObservableObject {
   /// The user's position over the map, in points of the screen.
   struct Position: Equatable {
     var point: CGPoint
-    /// Navigating while moving, the arrow where the user goes in place of the dot, degrees clockwise from the screen's
-    /// up; nil for the dot (libs/wearable/position_mark.hpp).
+    /// Navigating while moving: the arrow where the user goes in place of the dot (libs/wearable/position_mark.hpp).
+    var isWayArrow = false
+    /// The arrow's way, or where the triangle at the dot's rim points by the compass, degrees clockwise from the
+    /// screen's up; nil for the dot alone.
     var angle: Double?
     var accuracyRadius: CGFloat
-    /// The compass's beam at the dot, where the watch looks, as Google Maps shows it, navigating too: its middle in
-    /// degrees clockwise from the screen's up and its half width, wider as the compass is less sure.
-    var beam: (angle: Double, halfWidth: Double)?
-    /// The position lost: the dot dimmed, as the last one known.
+    /// The position lost: the mark dimmed, as the last one known.
     var isDimmed = false
-
-    static func == (lhs: Position, rhs: Position) -> Bool {
-      lhs.point == rhs.point && lhs.angle == rhs.angle && lhs.accuracyRadius == rhs.accuracyRadius
-        && lhs.isDimmed == rhs.isDimmed
-        && lhs.beam?.angle == rhs.beam?.angle && lhs.beam?.halfWidth == rhs.beam?.halfWidth
-    }
   }
 
   @Published fileprivate(set) var frame: Frame?
@@ -111,9 +104,6 @@ final class MapModel: NSObject, ObservableObject {
     /// Frames are composed this many points bigger on each side, so that the last one, moved, still fills the
     /// screen; a new one is composed when less than half of it is left (our choice).
     static let frameMarginPoints = 48.0
-    /// The compass's beam: its half width is the compass's error within these bounds (our choice).
-    static let beamMinHalfWidth = 20.0
-    static let beamMaxHalfWidth = 50.0
     /// Back to the position as the phone's camera moves (drape's animation_constants): 7 screens a second,
     /// farther than 1.5 s at once; at least 0.35 s, as the panning here.
     static let returnScreensPerSecond = 7.0
@@ -157,8 +147,8 @@ final class MapModel: NSObject, ObservableObject {
   /// the navigation turns it by itself. Moving the map ends it.
   @Published private(set) var isHeadingUp = false
 
-  /// The compass turns the beam at the position and, when asked, the map. Off, no beam: the compass and the frames of
-  /// the wrist's turns are spared.
+  /// The compass turns the triangle at the position and, when asked, the map. Off, no triangle: the compass and the
+  /// frames of the wrist's turns are spared.
   @Published var usesCompass: Bool {
     didSet {
       UserDefaults.standard.set(usesCompass, forKey: Constants.compassKey)
@@ -339,9 +329,8 @@ final class MapModel: NSObject, ObservableObject {
   var onLocation: ((CLLocation) -> Void)?
   var onMapsChanged: ((WatchMapCore) -> Void)?
   private var isNavigating = false
-  /// The compass direction in degrees clockwise from the north, when the watch has a compass, and its error.
+  /// The compass direction in degrees clockwise from the north, when the watch has a compass.
   private var heading: CLLocationDirection?
-  private var headingAccuracy: CLLocationDirection = 0
   private var derivedMotion: (course: Double, speed: Double, time: Date)?
   private var motionAnchor: CLLocation?
   /// Moving by the workout's own stop (wearable::PositionTracker): the course is used for the arrow of the way and the
@@ -1000,12 +989,12 @@ final class MapModel: NSObject, ObservableObject {
 
   // MARK: Smooth movement
 
-  /// What is drawn: the position, the map's heading, the arrow's bearing and the beam's direction on their way to
+  /// What is drawn: the position, the map's heading, the arrow's bearing and the triangle's direction on their way to
   /// the latest ones.
   private var shownPosition: CLLocationCoordinate2D?
   private var shownMapHeading = 0.0
   private var shownBearing = -1.0
-  /// Where the beam points, by the compass; nil without it.
+  /// Where the triangle at the dot points, by the compass; nil without it.
   private var shownLook: CLLocationDirection?
   /// The glides and the return to the position, at the screen's rate while any goes on.
   private var animation: Task<Void, Never>?
@@ -1040,7 +1029,7 @@ final class MapModel: NSObject, ObservableObject {
     powerState.isVisible && !powerState.isAlwaysOn
   }
 
-  /// The drawn position, heading, arrow and beam go to the latest ones: at once, or gliding on a bright screen.
+  /// The drawn position, heading, arrow and triangle go to the latest ones: at once, or gliding on a bright screen.
   private func moveShown() {
     let target = shownCoordinate
     let jumps = target.flatMap { target in
@@ -1120,7 +1109,7 @@ final class MapModel: NSObject, ObservableObject {
       shownBearing = arrow
       done = done && arrowDone
     }
-    // The compass tells turns of a few degrees: the beam glides between them, following the wrist.
+    // The compass tells turns of a few degrees: the triangle glides between them, following the wrist.
     if let target = self.heading, let current = shownLook {
       let (look, lookDone) = Self.turn(current, toward: target, share: turn)
       shownLook = look
@@ -1334,18 +1323,16 @@ final class MapModel: NSObject, ObservableObject {
           (metersPerDegree * max(cos(shown.latitude * .pi / 180), 0.01))
       )
       let edge = screenPointPx(of: east, map: map, camera: camera)
-      // As Google Maps shows it: off navigation the dot and the beam where the watch looks by the compass; navigating
-      // while moving the arrow where the user goes, in place of the dot, without the compass too (plan step 19).
-      let beam = shownLook.map { look in
-        (angle: look - camera.heading,
-         halfWidth: min(max(headingAccuracy, Constants.beamMinHalfWidth), Constants.beamMaxHalfWidth))
-      }
+      // Off navigation, a route only planned, navigating and stopped: the dot and the triangle at its rim where the
+      // watch looks by the compass; navigating while moving the arrow where the user goes, in place of the dot,
+      // without the compass too (plan step 19).
+      let mark = WatchPosition.mark(isMoving: movingCourse != nil, isNavigating: isNavigating, wayCourse: shownBearing,
+                                    heading: shownLook ?? -1)
       position = MapLayer.Position(point: CGPoint(x: point.x / scale, y: point.y / scale),
-                                   angle: WatchPosition.showsWayArrow(isMoving: movingCourse != nil,
-                                                                      isNavigating: isNavigating) && shownBearing >= 0
-                                     ? shownBearing - camera.heading : nil,
+                                   isWayArrow: mark.isWayArrow,
+                                   angle: mark.angle >= 0 ? mark.angle - camera.heading : nil,
                                    accuracyRadius: hypot(edge.x - point.x, edge.y - point.y) / scale,
-                                   beam: beam, isDimmed: isPositionLost)
+                                   isDimmed: isPositionLost)
     }
     if position != layer.position {
       layer.position = position
@@ -1552,7 +1539,7 @@ extension MapModel {
     } else if isHeadingRunning {
       locationManager.stopUpdatingHeading()
       isHeadingRunning = false
-      // An old direction would point wrong: the beam goes, the dot stays.
+      // An old direction would point wrong: the triangle goes, the dot stays.
       heading = nil
       shownLook = nil
     }
@@ -1678,11 +1665,9 @@ extension MapModel: CLLocationManagerDelegate {
   nonisolated func locationManager(_: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
     guard newHeading.headingAccuracy >= 0 else { return }
     let heading = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
-    let accuracy = newHeading.headingAccuracy
     Task { @MainActor in
       guard self.isHeadingRunning else { return }
       self.heading = heading
-      self.headingAccuracy = accuracy
       self.updateMapHeading()
       self.moveShown()
     }

@@ -609,14 +609,13 @@ private struct MapLayerView: View {
   }
 }
 
-/// The user's position, over the circle of the accuracy, as Google Maps shows it: off navigation the dot in its white rim
-/// and the beam where the watch looks by the compass; navigating while moving the phone's arrow where the user goes, in
-/// place of the dot (plan step 19).
+/// The user's position, over the circle of the accuracy: off navigation the dot in its white rim and the small triangle
+/// just off the rim where the watch looks by the compass; navigating while moving the phone's arrow where the user goes,
+/// in place of the dot (plan step 19).
 private struct MyPositionMark: View {
   private static let color = Color(red: 0x1E / 255.0, green: 0x96 / 255.0, blue: 0xF0 / 255.0)
   private static let radius: CGFloat = 6
-  /// As Google Maps' beam: some six times the dot (our choice).
-  private static let beamLength: CGFloat = 36
+  private static let rim: CGFloat = 2
 
   let position: MapLayer.Position
 
@@ -627,23 +626,30 @@ private struct MyPositionMark: View {
           .fill(Self.color.opacity(0x26 / 255.0))
           .frame(width: 2 * position.accuracyRadius, height: 2 * position.accuracyRadius)
       }
-      if let angle = position.angle {
+      if position.isWayArrow, let angle = position.angle {
         PositionArrow(size: Self.radius * 1.5)
           .stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
           .background(PositionArrow(size: Self.radius * 1.5).fill(Self.color))
           .frame(width: 4 * Self.radius, height: 4 * Self.radius)
           .rotationEffect(.degrees(angle))
       } else {
-        if let beam = position.beam {
-          CompassBeam(halfWidth: beam.halfWidth)
-            .fill(RadialGradient(colors: [Self.color.opacity(0.85), Self.color.opacity(0)], center: .center,
-                                 startRadius: Self.radius, endRadius: Self.beamLength))
-            .frame(width: 2 * Self.beamLength, height: 2 * Self.beamLength)
-            .rotationEffect(.degrees(beam.angle))
+        if let angle = position.angle {
+          // White on a thin blue edge (the stroke under the fill shows half its width): white reads on the dark map
+          // and over the route's line, the edge on the light map.
+          let base = Self.radius + Self.rim + LookTriangle.gap
+          let triangle = LookTriangle(base: base)
+          // Room for the tip and its edge.
+          let reach = base + LookTriangle.height + LookTriangle.edge
+          triangle
+            .fill(.white)
+            .background(triangle.stroke(Self.color,
+                                        style: StrokeStyle(lineWidth: 2 * LookTriangle.edge, lineJoin: .round)))
+            .frame(width: 2 * reach, height: 2 * reach)
+            .rotationEffect(.degrees(angle))
         }
         Circle()
           .fill(.white)
-          .frame(width: 2 * Self.radius + 4, height: 2 * Self.radius + 4)
+          .frame(width: 2 * (Self.radius + Self.rim), height: 2 * (Self.radius + Self.rim))
         Circle()
           .fill(Self.color)
           .frame(width: 2 * Self.radius, height: 2 * Self.radius)
@@ -656,16 +662,26 @@ private struct MyPositionMark: View {
   }
 }
 
-/// A sector from the middle of its frame up to its edge, pointing up, the half width in degrees to each side.
-private struct CompassBeam: Shape {
-  let halfWidth: Double
+/// Where the watch looks: a small triangle pointing up, its base the distance above the middle of its frame, about
+/// half the dot's size; the base notched, so that the tip reads at any angle (PositionPainter.kt on Wear OS).
+private struct LookTriangle: Shape {
+  /// Between the white rim and the base.
+  static let gap: CGFloat = 1.5
+  static let width: CGFloat = 6
+  static let height: CGFloat = 7.5
+  static let notch: CGFloat = 1.5
+  /// The blue edge around the white.
+  static let edge: CGFloat = 1
+
+  let base: CGFloat
 
   func path(in rect: CGRect) -> Path {
-    let center = CGPoint(x: rect.midX, y: rect.midY)
+    let x = rect.midX, y = rect.midY - base
     var path = Path()
-    path.move(to: center)
-    path.addArc(center: center, radius: min(rect.width, rect.height) / 2, startAngle: .degrees(-90 - halfWidth),
-                endAngle: .degrees(-90 + halfWidth), clockwise: false)
+    path.move(to: CGPoint(x: x, y: y - Self.height))
+    path.addLine(to: CGPoint(x: x + Self.width / 2, y: y))
+    path.addLine(to: CGPoint(x: x, y: y - Self.notch))
+    path.addLine(to: CGPoint(x: x - Self.width / 2, y: y))
     path.closeSubpath()
     return path
   }
