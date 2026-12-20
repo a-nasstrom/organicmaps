@@ -60,25 +60,7 @@ private fun ScaledToWatch(content: @Composable () -> Unit) {
 @Composable
 private fun Screens(state: AppState) {
     AppScaffold {
-        if (state.isAskingLocation) {
-            // Refused for good, Continue opens the app's settings.
-            val isRefused = state.isLocationRefused
-            AccessNoteScreen(
-                title = stringResource(if (isRefused) R.string.watch_location_off_title else LOCATION_TITLE),
-                text = stringResource(if (isRefused) R.string.watch_location_off_text else LOCATION_TEXT),
-                onAnswer = state::answerLocation,
-            )
-            return@AppScaffold
-        }
-        if (state.isAskingSensors) {
-            AccessNoteScreen(
-                title = stringResource(R.string.watch_health_access_title),
-                text = stringResource(R.string.watch_sensors_access_text),
-                icon = R.drawable.ic_heart_filled,
-                onAnswer = state::answerSensors,
-            )
-            return@AppScaffold
-        }
+        if (AccessNotes(state)) return@AppScaffold
         val navController = rememberSwipeDismissableNavController()
         var isMapOnTop by remember { mutableStateOf(true) }
         // The compass and the frames wait while a list is over the map.
@@ -105,6 +87,10 @@ private fun Screens(state: AppState) {
         RecoveryDialog(state.navigator)
         PhoneDialogs(state)
         // Dimmed, the arrival is told by the screen with the wrist down (AlwaysOnScreen).
+        // Accepting the phone's route over another screen leads back to the map.
+        LaunchedEffect(state.mapRequests) {
+            if (state.mapRequests > 0) navController.popBackStack(Screen.MAP, inclusive = false)
+        }
         val ended = state.navigator.arrival?.id?.takeIf { state.ambient == null }
         LaunchedEffect(ended) {
             if (ended == null) return@LaunchedEffect
@@ -399,10 +385,39 @@ private fun RouteAlerts(state: AppState, navController: NavHostController) {
     }
 }
 
+// The app's note before the system asks for an access; false when none is due.
+@Composable
+private fun AccessNotes(state: AppState): Boolean {
+    when {
+        state.isAskingLocation -> {
+            // Refused for good, Continue opens the app's settings.
+            val isRefused = state.isLocationRefused
+            AccessNoteScreen(
+                title = stringResource(if (isRefused) R.string.watch_location_off_title else LOCATION_TITLE),
+                text = stringResource(if (isRefused) R.string.watch_location_off_text else LOCATION_TEXT),
+                onAnswer = state::answerLocation,
+            )
+        }
+
+        state.isAskingSensors -> {
+            AccessNoteScreen(
+                title = stringResource(R.string.watch_health_access_title),
+                text = stringResource(R.string.watch_sensors_access_text),
+                icon = R.drawable.ic_heart_filled,
+                onAnswer = state::answerSensors,
+            )
+        }
+
+        else -> return false
+    }
+    return true
+}
+
 // The question under the cross while the phone navigates, and the phone's answers.
 @Composable
 private fun PhoneDialogs(state: AppState) {
     PhoneStopDialog(state)
+    PhoneRouteOfferDialog(state)
     MessageDialog(state.phoneMessage) { state.phoneMessage = null }
 }
 

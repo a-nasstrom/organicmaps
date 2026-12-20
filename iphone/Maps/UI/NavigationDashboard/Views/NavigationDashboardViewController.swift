@@ -63,6 +63,8 @@ final class NavigationDashboardViewController: UIViewController {
   private var searchButton: UIButton!
   private var bookmarksButton: UIButton!
   private var saveRouteAsTrackButton: UIButton!
+  /// The route goes to the Apple Watch only from here (the owner's decision B3); shown with a watch that has the app.
+  private var sendToWatchButton: UIButton!
   private var actionButtonWidthConstraints: [NSLayoutConstraint] = []
   private let startRouteButton = StartRouteButton()
   private var navigationInfoView: NavigationInfoView!
@@ -303,12 +305,15 @@ final class NavigationDashboardViewController: UIViewController {
     searchButton = createButton(image: UIImage(resource: .icMenuSearch), action: #selector(didTapSearchButton))
     bookmarksButton = createButton(image: UIImage(resource: .icMenuBookmarkList), action: #selector(didTapBookmarksButton))
     saveRouteAsTrackButton = createButton(image: UIImage(resource: .ic24PxImport), action: #selector(didTapSaveRouteAsTrackButton))
+    sendToWatchButton = createButton(image: UIImage(systemName: "applewatch") ?? UIImage(), action: #selector(didTapSendToWatchButton))
+    sendToWatchButton.accessibilityLabel = L("watch_send_list")
 
     startRouteButton.addTarget(self, action: #selector(didTapStartRouteButton), for: .touchUpInside)
 
     bottomActionsMenu.addActionView(searchButton)
     bottomActionsMenu.addActionView(bookmarksButton)
     bottomActionsMenu.addActionView(saveRouteAsTrackButton)
+    bottomActionsMenu.addActionView(sendToWatchButton)
     bottomActionsMenu.addActionView(startRouteButton)
   }
 
@@ -399,6 +404,15 @@ final class NavigationDashboardViewController: UIViewController {
   private func didTapSaveRouteAsTrackButton() {
     impactGenerator.impactOccurred()
     interactor?.process(.saveRouteAsTrackButtonDidTap)
+  }
+
+  /// Then the route and its navigation, once started, keep updating the watch until the route is closed.
+  @objc
+  private func didTapSendToWatchButton() {
+    impactGenerator.impactOccurred()
+    if WatchService.shared.sendRoute() {
+      Toast.show(withText: L("watch_list_sent"))
+    }
   }
 
   @objc
@@ -604,6 +618,7 @@ extension NavigationDashboardViewController: NavigationDashboard.Rendering {
     searchButton.isHidden = isFollowTrackPlanning
     bookmarksButton.isHidden = isFollowTrackPlanning
     saveRouteAsTrackButton.isHidden = isFollowTrackPlanning
+    sendToWatchButton.isHidden = !WatchService.shared.canSendToWatch
     let actionWidthPriority: UILayoutPriority = isFollowTrackPlanning ? .defaultHigh : .required
     for constraint in actionButtonWidthConstraints where constraint.priority != actionWidthPriority {
       constraint.isActive = false
@@ -629,6 +644,7 @@ extension NavigationDashboardViewController: NavigationDashboard.Rendering {
       transportTransitStepsView.setNavigationInfo(nil)
       updateElevationProfile(with: nil, activePointDistance: nil)
       saveRouteAsTrackButton.isEnabled = viewModel.canSaveRouteAsTrack
+      sendToWatchButton.isEnabled = false
       navigationControlView.isVisible = false
 
     case .prepare, .ready, .planning:
@@ -645,6 +661,7 @@ extension NavigationDashboardViewController: NavigationDashboard.Rendering {
       settingsBadge.isHidden = !viewModel.routingOptions.hasOptions
       settingsBadge.number = viewModel.routingOptions.enabledOptionsCount
       saveRouteAsTrackButton.isEnabled = viewModel.canSaveRouteAsTrack
+      sendToWatchButton.isEnabled = viewModel.dashboardState == .ready
       navigationControlView.isVisible = false
 
     case .hidden:

@@ -171,6 +171,8 @@
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">分鐘</string>
     <string name="navigation_stop_button">停止</string>
+    <!-- For the first routing -->
+    <string name="accept">接受</string>
     <string name="mobile_data">手機網路</string>
     <string name="big_font">增加地圖上的字體大小</string>
     <string name="transliteration_title">拉丁字母音譯</string>
@@ -508,8 +510,6 @@
     <string name="watch_map_damaged">已損毀</string>
     <!-- Watch apps: a button for a damaged map: deletes its file and downloads the map anew. -->
     <string name="watch_download_again">重新下載</string>
-    <!-- Wear OS app: a notification on the watch when the phone starts navigating; its button shows the route in the watch app. -->
-    <string name="watch_phone_navigation_started">手機已開始導航</string>
     <!-- Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. -->
     <string name="watch_hide_on_watch">在手錶上隱藏</string>
     <!-- Wear OS app: a choice when the cross is tapped while the phone navigates: the phone stops navigating. -->

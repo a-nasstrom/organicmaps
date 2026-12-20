@@ -369,6 +369,9 @@ internal class MapModel(
         updatePower()
     }
 
+    /** The map is on the screen, not a list over it. */
+    val isMapShown: Boolean get() = power.isMapShown
+
     /** The map is on the screen, not a list over it: the compass and the frames wait otherwise. */
     fun setMapShown(isShown: Boolean) {
         if (power.isMapShown == isShown) return

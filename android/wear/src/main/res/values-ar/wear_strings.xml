@@ -171,6 +171,8 @@
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">د</string>
     <string name="navigation_stop_button">توقف</string>
+    <!-- For the first routing -->
+    <string name="accept">قبول</string>
     <string name="mobile_data">بيانات الجوال</string>
     <string name="big_font">زيادة حجم الخط على الخريطة</string>
     <string name="transliteration_title">ترجمة حرفية إلى الأبجدية اللاتينية</string>
@@ -508,8 +510,6 @@
     <string name="watch_map_damaged">تالفة</string>
     <!-- Watch apps: a button for a damaged map: deletes its file and downloads the map anew. -->
     <string name="watch_download_again">التنزيل مجددًا</string>
-    <!-- Wear OS app: a notification on the watch when the phone starts navigating; its button shows the route in the watch app. -->
-    <string name="watch_phone_navigation_started">بدأت الملاحة على الهاتف</string>
     <!-- Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. -->
     <string name="watch_hide_on_watch">إخفاء على الساعة</string>
     <!-- Wear OS app: a choice when the cross is tapped while the phone navigates: the phone stops navigating. -->

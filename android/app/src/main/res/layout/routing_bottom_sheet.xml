@@ -101,6 +101,19 @@
               app:maxImageSize="28dp"
               app:shapeAppearanceOverlay="@style/MwmWidget.MapButton.Square.bottom"
               app:srcCompat="@drawable/icon_save" />
+
+            <!-- The route goes to the watch only from here (the owner's decision B3); shown with the Wear link. -->
+            <com.google.android.material.floatingactionbutton.FloatingActionButton
+              android:id="@+id/btn__send_to_watch"
+              style="@style/MwmWidget.MapButton.Square.bottom"
+              android:layout_marginEnd="@dimen/margin_base"
+              android:layout_weight="1"
+              android:contentDescription="@string/watch_send_list_android"
+              android:visibility="gone"
+              app:fabCustomSize="@dimen/routing_bottom_button_size"
+              app:maxImageSize="28dp"
+              app:shapeAppearanceOverlay="@style/MwmWidget.MapButton.Square.bottom"
+              app:srcCompat="@drawable/ic_watch" />
           </LinearLayout>
 
           <include layout="@layout/routing_start_button" />

@@ -60,7 +60,7 @@ struct VisibleTile
   m2::RectF m_screenRect;  // pixels of the tile space; tiles of a fractional zoom are scaled
 };
 
-// Whether the map file's container is whole: its section table read to the end, every section inside the file.
+// Whether the map file's container is whole: its section table read whole, every section inside the file.
 // Checked before a map is opened, so that a file cut in its transfer is skipped in Debug builds as well.
 bool IsMapFileComplete(std::string const & path);
 

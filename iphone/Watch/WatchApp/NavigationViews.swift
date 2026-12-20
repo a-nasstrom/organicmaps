@@ -1945,13 +1945,19 @@ struct PhoneRouteButtons: View {
 
   var body: some View {
     Button(role: .cancel) {
-      if phone.routeState.isNavigating {
+      if canStopOnPhone {
         isAskingStop = true
       } else {
         app.hidePhoneRoute()
       }
     } label: {
       Image(systemName: "xmark")
+    }
+    // The iPhone ended it meanwhile: nothing left to ask.
+    .onChange(of: canStopOnPhone) { _, canStop in
+      if !canStop {
+        isAskingStop = false
+      }
     }
     .confirmationDialog(L("watch_stop_navigation_question"), isPresented: $isAskingStop, titleVisibility: .visible) {
       Button(L("watch_hide_on_watch"), action: app.hidePhoneRoute)
@@ -1973,9 +1979,20 @@ struct PhoneRouteButtons: View {
       .mainAction(app.path.isEmpty)
     }
   }
+
+  /// The iPhone navigates and ends it on the watch's word; an older iPhone app does not.
+  private var canStopOnPhone: Bool {
+    phone.routeState.isNavigating && phone.routeState.navigationId != nil
+  }
 }
 
 extension WatchRouteState {
+  /// What the iPhone sent as the watch tells it apart: its id, 0 when nothing is sent. A sent navigation whose route
+  /// is lost for a while (a failed reroute) keeps its id.
+  var navigationKey: Int64 {
+    navigationId ?? 0
+  }
+
   /// The phone's way of travel as the watch's; the phone's ruler is followed on foot, its car route not at all.
   var routeType: WatchRouteType? {
     switch routerType {

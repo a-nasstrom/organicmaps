@@ -134,6 +134,7 @@ internal class AppSession private constructor(private val app: Context, platform
         model.onButtonChanged = state::refresh
         model.onCameraMoved = state::cameraMoved
         phoneRoute.onChanged = state::phoneRouteChanged
+        phoneRoute.onArrived = state::phoneRouteArrived
         navigator.onPointsChanged = {
             state.phoneRouteChanged()
             state.updateMarks()

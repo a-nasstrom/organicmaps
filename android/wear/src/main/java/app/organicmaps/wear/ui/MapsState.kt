@@ -111,14 +111,11 @@ internal class MapsState(
         withCatalog({ missingTerrain(listOf(id)) }) { blocks -> blocks.forEach(::downloadIfIdle) }
     }
 
-    /** A damaged map's file goes, and the map is downloaded afresh, with the world maps and terrain it lacks. */
-    fun downloadAgain(id: String) {
-        renderer.deregisterMap(file(id).path) { info ->
-            file(id).delete()
-            changed(info)
-            download(id)
-        }
-    }
+    /**
+     * A damaged map downloaded afresh, with the world maps and terrain it lacks: the new file replaces it once whole, so
+     * a failed download leaves it listed as damaged.
+     */
+    fun downloadAgain(id: String) = download(id)
 
     /** A failed map or terrain block, again. */
     fun retry(id: String) = downloads.download(id, allowsMobileData())

@@ -48,7 +48,7 @@ final class PhoneLink: NSObject, ObservableObject {
   }
 
   /// A moment after a delivery, so that what it started (a notification) is handed to the system first.
-  private func completeConnectivityTasks() {
+  func completeConnectivityTasks() {
     guard !connectivityTasks.isEmpty else { return }
     Task { @MainActor in
       try? await Task.sleep(for: .seconds(1))
@@ -70,9 +70,9 @@ final class PhoneLink: NSObject, ObservableObject {
     _ = try await send(.sendMaps, payload: ids)
   }
 
-  /// The phone ends its navigation; throws when it cannot be reached.
-  func stopNavigation() async throws {
-    _ = try await send(.stopNavigation, payload: [String]())
+  /// The phone ends this navigation; throws when it cannot be reached.
+  func stopNavigation(_ id: Int64) async throws {
+    _ = try await send(.stopNavigation, payload: [id])
   }
 
   func listBookmarkCategories() async throws -> [WatchBookmarkCategory] {
@@ -115,7 +115,10 @@ final class PhoneLink: NSObject, ObservableObject {
 
   private func apply(context: [String: Any]) {
     guard WatchProtocol.kind(of: context) == .routeState,
-          let state = WatchProtocol.payload(WatchRouteState.self, of: context) else { return }
+          let received = WatchProtocol.payload(WatchRouteState.self, of: context) else { return }
+    // Only what the user sent from the iPhone (the owner's decision B3): an older iPhone app, which sends its route
+    // without that, counts as nothing.
+    let state = received.navigationId == nil ? WatchRouteState() : received
     routeState = state
     details = state.isNavigating ? state.details : nil
   }

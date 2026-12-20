@@ -231,6 +231,9 @@
 /* Short label for minutes (time unit), placed after a number */
 "minute" = "דק׳";
 "navigation_stop_button" = "עצור";
+
+/* For the first routing */
+"accept" = "קבל";
 "mobile_data" = "אינטרנט סלולרי";
 "big_font" = "הגדל תגיות במפה";
 "transliteration_title" = "תעתיק לאותיות לטיניות";
@@ -755,9 +758,6 @@
 
 /* Watch apps: a button for a damaged map: deletes its file and downloads the map anew. */
 "watch_download_again" = "להוריד שוב";
-
-/* Apple Watch app: a notification on the watch when the iPhone starts navigating; its button shows the route in the watch app. */
-"watch_iphone_navigation_started" = "הניווט התחיל ב-iPhone";
 
 /* Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. */
 "watch_hide_on_watch" = "הסתרה בשעון";

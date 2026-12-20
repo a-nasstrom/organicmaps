@@ -4,6 +4,8 @@ import android.os.Looper
 import app.organicmaps.wear.protocol.WearNavigationData
 import app.organicmaps.wear.protocol.WearNavigationDetails
 import app.organicmaps.wear.protocol.WearNavigationMode
+import app.organicmaps.wear.protocol.WearRoute
+import app.organicmaps.wear.protocol.WearRouter
 import app.organicmaps.wear.protocol.gms.WearNavigationDetailsDataMapCodec
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
@@ -99,8 +101,8 @@ class GmsWearNavigationPublisherRobolectricTest {
         verifyLookupCount(1)
 
         onMainThread {
-            publisher.publish(WearNavigationMode.NORMAL)
-            publisher.publish(WearNavigationMode.NAVIGATION)
+            publisher.publish(WearNavigationMode.NORMAL, null, 0L)
+            publisher.publish(WearNavigationMode.NAVIGATION, null, 0L)
         }
 
         // A new route may attempt discovery again.
@@ -133,7 +135,7 @@ class GmsWearNavigationPublisherRobolectricTest {
         ).thenReturn(lookup)
 
         val publisher = createPublisher()
-        onMainThread { publisher.publish(WearNavigationMode.NAVIGATION) }
+        onMainThread { publisher.publish(WearNavigationMode.NAVIGATION, null, 0L) }
         mainLooper.idle()
         verifyListenerRegistrationCount(1)
 
@@ -147,8 +149,8 @@ class GmsWearNavigationPublisherRobolectricTest {
         verifyListenerRegistrationCount(1)
 
         onMainThread {
-            publisher.publish(WearNavigationMode.NORMAL)
-            publisher.publish(WearNavigationMode.NAVIGATION)
+            publisher.publish(WearNavigationMode.NORMAL, null, 0L)
+            publisher.publish(WearNavigationMode.NAVIGATION, null, 0L)
         }
 
         // A later route can try registration again.
@@ -184,7 +186,7 @@ class GmsWearNavigationPublisherRobolectricTest {
 
         val publisher = createPublisher()
         onMainThread {
-            publisher.publish(WearNavigationMode.NAVIGATION)
+            publisher.publish(WearNavigationMode.NAVIGATION, null, 0L)
             publisher.publish(WearNavigationDetails(nextStreet = "Recovered route"))
         }
         mainLooper.idle()
@@ -226,12 +228,12 @@ class GmsWearNavigationPublisherRobolectricTest {
         ).thenReturn(lookup)
 
         val publisher = createPublisher()
-        onMainThread { publisher.publish(WearNavigationMode.NAVIGATION) }
+        onMainThread { publisher.publish(WearNavigationMode.NAVIGATION, null, 0L) }
         mainLooper.idle()
 
         listenerRegistration.setException(IllegalStateException("Listener registration failed"))
         mainLooper.idle()
-        onMainThread { publisher.publish(WearNavigationMode.NORMAL) }
+        onMainThread { publisher.publish(WearNavigationMode.NORMAL, null, 0L) }
 
         mainLooper.idleFor(2L, TimeUnit.SECONDS)
         verifyListenerRegistrationCount(1)
@@ -313,7 +315,7 @@ class GmsWearNavigationPublisherRobolectricTest {
         val publisher = startPublisher()
         first.setException(IllegalStateException("Transient failure"))
         mainLooper.idle()
-        onMainThread { publisher.publish(WearNavigationMode.NORMAL) }
+        onMainThread { publisher.publish(WearNavigationMode.NORMAL, null, 0L) }
         mainLooper.idleFor(2L, TimeUnit.SECONDS)
         verifyLookupCount(1)
     }
@@ -330,6 +332,25 @@ class GmsWearNavigationPublisherRobolectricTest {
                 )
         }
         return publisher
+    }
+
+    @Test
+    fun theStateCarriesWhatWasSent() {
+        `when`(
+            capabilityClient.getCapability(
+                WearNavigationData.CAPABILITY_ACTIVE_WATCH_UI,
+                CapabilityClient.FILTER_REACHABLE,
+            ),
+        ).thenReturn(TaskCompletionSource<CapabilityInfo>().task)
+        val publisher = startPublisher()
+        val route = WearRoute(floatArrayOf(1f, 2f, 3f, 4f), WearRouter.PEDESTRIAN)
+        onMainThread { publisher.publish(WearNavigationMode.NAVIGATION, route, SENT) }
+        val written = ArgumentCaptor.forClass(PutDataRequest::class.java)
+        verify(dataClient, times(2)).putDataItem(written.capture())
+        val state = DataMap.fromByteArray(checkNotNull(written.value.data))
+        assertEquals(SENT, state.getLong(WearNavigationData.KEY_NAVIGATION_ID))
+        assertEquals("NAVIGATION", state.getString(WearNavigationData.KEY_MODE))
+        assertEquals(4, state.getFloatArray(WearNavigationData.KEY_ROUTE)?.size)
     }
 
     private fun verifyListenerRegistrationCount(expected: Int) {
@@ -354,7 +375,7 @@ class GmsWearNavigationPublisherRobolectricTest {
         // callback and the initial lookup can legitimately race and issue two lookups.
         listenerRegistration.setResult(null)
         mainLooper.idle()
-        onMainThread { publisher.publish(WearNavigationMode.NAVIGATION) }
+        onMainThread { publisher.publish(WearNavigationMode.NAVIGATION, null, 0L) }
         mainLooper.idle()
         return publisher
     }
@@ -368,5 +389,9 @@ class GmsWearNavigationPublisherRobolectricTest {
 
     private fun onMainThread(action: () -> Unit) {
         (mainLooper as ShadowPausedLooper).postSync(Runnable { action() })
+    }
+
+    private companion object {
+        const val SENT = 1_734_700_000_000L
     }
 }

@@ -99,8 +99,18 @@ struct RootScreen: View {
       AccessNote(image: "figure.walk.motion", color: .green, title: L("watch_motion_access_title"),
                  text: L("watch_motion_access_text"), answer: model.answerMotion)
     }
+    // A route the user sent from the iPhone while the watch is busy, over whatever screen is open.
+    .alert(L("watch_route_from_iphone"), isPresented: $app.isOfferingPhoneRoute) {
+      Button(L("accept"), action: app.acceptPhoneRoute)
+      Button(L("later"), role: .cancel, action: app.declinePhoneRoute)
+    }
     // The sensors and the frames follow what the user sees.
-    .onChange(of: scenePhase, initial: true) { updateScreen() }
+    .onChange(of: scenePhase, initial: true) {
+      updateScreen()
+      if scenePhase == .active {
+        app.phoneRouteInView()
+      }
+    }
     .onChange(of: isLuminanceReduced) { updateScreen() }
     .onChange(of: app.path.isEmpty && app.placeDetails == nil, initial: true) { _, isShown in
       app.map.setMapShown(isShown)

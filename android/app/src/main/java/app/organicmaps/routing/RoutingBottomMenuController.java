@@ -37,6 +37,7 @@ import app.organicmaps.sdk.routing.TransitRouteInfo;
 import app.organicmaps.sdk.routing.TransitStepInfo;
 import app.organicmaps.sdk.util.Distance;
 import app.organicmaps.sdk.util.StringUtils;
+import app.organicmaps.sdk.wear.WearBridge;
 import app.organicmaps.util.ThemeUtils;
 import app.organicmaps.util.UiUtils;
 import app.organicmaps.util.Utils;
@@ -59,6 +60,8 @@ final class RoutingBottomMenuController
   private static final String STATE_ERROR = "error";
   private static final float SAVE_BUTTON_DISABLED_ALPHA = 0.5f;
 
+  @NonNull
+  private final View mSendToWatchButton;
   @NonNull
   private final Activity mContext;
   @NonNull
@@ -126,9 +129,10 @@ final class RoutingBottomMenuController
     TextView altitudeDifference = chartPanel.findViewById(R.id.altitude_difference);
     TextView arrival = (TextView) getViewById(activity, frame, R.id.arrival);
     View saveButton = getViewById(activity, frame, R.id.btn__save);
+    View sendToWatchButton = getViewById(activity, frame, R.id.btn__send_to_watch);
     return new RoutingBottomMenuController(activity, chartPanel, timeElevationLine, transitTime, rulerTime, error,
                                            start, altitudeChart, time, altitudeDifference, timeVehicle, arrival,
-                                           saveButton, headerAdapter, listener);
+                                           saveButton, sendToWatchButton, headerAdapter, listener);
   }
 
   @NonNull
@@ -144,10 +148,12 @@ final class RoutingBottomMenuController
                                       @NonNull RoutingProgressButton start, @NonNull View altitudeChart,
                                       @NonNull TextView time, @NonNull TextView altitudeDifference,
                                       @NonNull TextView timeVehicle, @Nullable TextView arrival,
-                                      @NonNull View saveButton, @Nullable RecyclerView.Adapter<?> headerAdapter,
+                                      @NonNull View saveButton, @NonNull View sendToWatchButton,
+                                      @Nullable RecyclerView.Adapter<?> headerAdapter,
                                       @NonNull RoutingBottomMenuListener listener)
   {
     mContext = context;
+    mSendToWatchButton = sendToWatchButton;
     mAltitudeChartFrame = altitudeChartFrame;
     mTimeElevationLine = timeElevationLine;
     mTransitTime = transitTime;
@@ -215,6 +221,7 @@ final class RoutingBottomMenuController
           });
     }
     mSaveButton.setOnClickListener(v -> saveRoute());
+    mSendToWatchButton.setOnClickListener(v -> sendToWatch());
     mStart.setEnabled(false);
     mStart.setOnClickListener(v -> {
       // Ignore the event if the back and start buttons are pressed at the same time.
@@ -265,6 +272,10 @@ final class RoutingBottomMenuController
 
   void updateSaveButton()
   {
+    // The watch gets the route only from here; the variants without the Wear link have no watch to send to.
+    UiUtils.showIf(WearBridge.getCanSendToWatch(), mSendToWatchButton);
+    mSendToWatchButton.setEnabled(RoutingController.get().isBuilt());
+    mSendToWatchButton.setAlpha(RoutingController.get().isBuilt() ? 1.0f : SAVE_BUTTON_DISABLED_ALPHA);
     // A followed track is already a saved track: don't offer saving it as another one (the core
     // guards SaveRoute anyway).
     UiUtils.showIf(!RoutingController.get().isFollowingTrack(), mSaveButton);
@@ -566,6 +577,13 @@ final class RoutingBottomMenuController
                     Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
     builder.setSpan(new ForegroundColorSpan(ThemeUtils.getColor(context, android.R.attr.textColorPrimary)),
                     builder.length() - arrivalTime.length(), builder.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+  }
+
+  // Then the route and its navigation, once started, keep updating the watch until they end.
+  private void sendToWatch()
+  {
+    if (WearBridge.sendRouteToWatch())
+      Toast.makeText(mContext, R.string.watch_list_sent_android, Toast.LENGTH_SHORT).show();
   }
 
   private void saveRoute()

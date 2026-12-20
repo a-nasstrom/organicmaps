@@ -231,6 +231,9 @@
 /* Short label for minutes (time unit), placed after a number */
 "minute" = "min";
 "navigation_stop_button" = "Stop";
+
+/* For the first routing */
+"accept" = "Aanvaar";
 "mobile_data" = "Mobiele internet";
 "big_font" = "Vergroot lettergrootte op kaart";
 "transliteration_title" = "Transliterasie in Latynse alfabet";
@@ -755,9 +758,6 @@
 
 /* Watch apps: a button for a damaged map: deletes its file and downloads the map anew. */
 "watch_download_again" = "Laai weer af";
-
-/* Apple Watch app: a notification on the watch when the iPhone starts navigating; its button shows the route in the watch app. */
-"watch_iphone_navigation_started" = "Navigasie op die iPhone begin";
 
 /* Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. */
 "watch_hide_on_watch" = "Versteek op horlosie";

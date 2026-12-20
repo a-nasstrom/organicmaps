@@ -8,13 +8,20 @@ import com.google.android.gms.wearable.DataMap
 
 /** Encodes and decodes the persistent Wear navigation mode using the DataMap format. */
 object WearNavigationDataMapCodec {
-    fun encode(dataMap: DataMap, mode: WearNavigationMode, route: WearRoute? = null) {
+    fun encode(dataMap: DataMap, mode: WearNavigationMode, route: WearRoute? = null, navigationId: Long = 0L) {
         dataMap.putInt(WearNavigationData.KEY_VERSION, WearNavigationData.VERSION)
         dataMap.putString(WearNavigationData.KEY_MODE, mode.name)
+        if (navigationId != 0L) dataMap.putLong(WearNavigationData.KEY_NAVIGATION_ID, navigationId)
         if (route != null) {
             dataMap.putFloatArray(WearNavigationData.KEY_ROUTE, route.latLons)
             dataMap.putString(WearNavigationData.KEY_ROUTER, route.router.name)
         }
+    }
+
+    /** The phone's navigation (WearNavigationData.KEY_NAVIGATION_ID); 0 without one or from an older phone. */
+    fun decodeNavigationId(dataMap: DataMap): Long {
+        if (dataMap.getInt(WearNavigationData.KEY_VERSION, -1) != WearNavigationData.VERSION) return 0L
+        return dataMap.getLong(WearNavigationData.KEY_NAVIGATION_ID, 0L)
     }
 
     /** The phone's route on the state item; null without one or from another version. */
