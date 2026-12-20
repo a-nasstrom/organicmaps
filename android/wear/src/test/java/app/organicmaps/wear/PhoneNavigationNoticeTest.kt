@@ -25,7 +25,7 @@ class PhoneNavigationNoticeTest {
 
     @Test
     fun thePhoneStartingIsToldOnceAndGoesWithIt() {
-        PhoneNavigationNotice.update(context, isNavigating = true)
+        PhoneNavigationNotice.update(context, key = NAVIGATION)
         assertEquals(1, manager.size())
         val notification = manager.allNotifications.single()
         assertEquals(context.getString(R.string.show), notification.actions.single().title)
@@ -33,22 +33,31 @@ class PhoneNavigationNoticeTest {
 
         // The phone's route changed while it navigates: nothing new.
         PhoneNavigationNotice.cancel(context)
-        PhoneNavigationNotice.update(context, isNavigating = true)
+        PhoneNavigationNotice.update(context, key = NAVIGATION)
         assertEquals(0, manager.size())
 
-        // Ended on the phone: the notification goes; a new navigation is told again.
-        PhoneNavigationNotice.update(context, isNavigating = false)
+        // Out of reach for a while: not a new start.
+        PhoneNavigationNotice.update(context, key = null)
+        PhoneNavigationNotice.update(context, key = NAVIGATION)
         assertEquals(0, manager.size())
-        PhoneNavigationNotice.update(context, isNavigating = true)
+
+        // Ended on the phone: the notification goes; the next navigation is told.
+        PhoneNavigationNotice.update(context, key = 0L)
+        assertEquals(0, manager.size())
+        PhoneNavigationNotice.update(context, key = NAVIGATION + 1)
         assertEquals(1, manager.size())
-        PhoneNavigationNotice.update(context, isNavigating = false)
+        PhoneNavigationNotice.update(context, key = 0L)
         assertEquals(0, manager.size())
     }
 
     @Test
     fun theAppInFrontShowsTheRouteItself() {
         PhoneNavigationNotice.isAppInFront = true
-        PhoneNavigationNotice.update(context, isNavigating = true)
+        PhoneNavigationNotice.update(context, key = NAVIGATION)
         assertEquals(0, manager.size())
+    }
+
+    private companion object {
+        const val NAVIGATION = 1_734_700_000_000L
     }
 }

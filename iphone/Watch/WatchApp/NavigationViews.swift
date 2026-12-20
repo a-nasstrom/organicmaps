@@ -1987,6 +1987,12 @@ struct PhoneRouteButtons: View {
 }
 
 extension WatchRouteState {
+  /// The phone's navigation as the watch tells it apart: its id, -1 for an older iPhone app that names none, 0 when
+  /// it does not navigate. A navigation whose route is lost for a while (a failed reroute) keeps its id.
+  var navigationKey: Int64 {
+    navigationId ?? (isNavigating && polyline != nil ? -1 : 0)
+  }
+
   /// The phone's way of travel as the watch's; the phone's ruler is followed on foot, its car route not at all.
   var routeType: WatchRouteType? {
     switch routerType {

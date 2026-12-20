@@ -320,7 +320,7 @@ internal class AppState(
         // The phone ended it meanwhile: nothing left to ask.
         if (!phoneRoute.canStopOnPhone) isAskingPhoneStop = false
         // The phone began to navigate with the app open: its route at once, as when the app opens (F26).
-        if (phoneStart.update(phoneRoute.isNavigating)) showsWhenNavigating = true
+        if (phoneStart.update(phoneRoute.navigationKey)) showsWhenNavigating = true
         if (showsWhenNavigating && phoneRoute.isNavigating && navigator.route == null) {
             showsWhenNavigating = false
             showPhoneRoute()

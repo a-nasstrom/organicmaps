@@ -58,6 +58,10 @@ internal class PhoneRoute(context: Context) :
     var navigationId by mutableStateOf(0L)
         private set
 
+    /** The phone's navigation as the watch tells it apart (phoneNavigationKey); null before it is known. */
+    var navigationKey: Long? = null
+        private set
+
     /** The phone navigates and handles a stop from the watch: an older phone does neither. */
     val canStopOnPhone: Boolean get() = isNavigating && navigationId != 0L
 
@@ -160,8 +164,9 @@ internal class PhoneRoute(context: Context) :
         }
     }
 
-    private fun apply(mode: WearNavigationMode?, newRoute: WearRoute?, newId: Long) {
-        val mode = mode ?: WearNavigationMode.NORMAL
+    private fun apply(state: WearNavigationMode?, newRoute: WearRoute?, newId: Long) {
+        navigationKey = phoneNavigationKey(state, newId)
+        val mode = state ?: WearNavigationMode.NORMAL
         ui.setMode(mode)
         if (mode == WearNavigationMode.NORMAL) details = null
         val navigating = mode == WearNavigationMode.NAVIGATION && newRoute != null

@@ -442,10 +442,10 @@ final class AppModel: ObservableObject {
     // The phone begins to navigate: in front its route is shown at once; behind, a notification offers it. The
     // first value is the link's empty state, before the phone's is read.
     phone.$routeState
-      .map { $0.isNavigating && $0.polyline != nil }
+      .map(\.navigationKey)
       .dropFirst()
       .removeDuplicates()
-      .sink { [weak self] isNavigating in self?.phoneNavigationChanged(isNavigating) }
+      .sink { [weak self] key in self?.phoneNavigationChanged(key) }
       .store(in: &subscriptions)
     phone.$routeState
       .combineLatest(navigator.$route, navigator.$phase, $isShowingPhoneRoute)
@@ -483,18 +483,19 @@ final class AppModel: ObservableObject {
     showOnMap(polyline.latLons)
   }
 
-  /// Kept across launches: a navigation is told once, not at every launch in the background while it goes on.
-  private static let phoneNavigationKey = "WatchPhoneNavigating"
+  /// The phone's navigation last told, by its key (WatchRouteState.navigationKey), kept across launches: a
+  /// navigation is told once, not at every launch in the background while it goes on, and the next one is told.
+  private static let toldNavigationKey = "WatchPhoneNavigationTold"
 
-  private func phoneNavigationChanged(_ isNavigating: Bool) {
-    let wasNavigating = UserDefaults.standard.bool(forKey: Self.phoneNavigationKey)
-    UserDefaults.standard.set(isNavigating, forKey: Self.phoneNavigationKey)
-    guard isNavigating else {
+  private func phoneNavigationChanged(_ key: Int64) {
+    let told = UserDefaults.standard.object(forKey: Self.toldNavigationKey) as? Int64 ?? 0
+    UserDefaults.standard.set(key, forKey: Self.toldNavigationKey)
+    guard key != 0 else {
       PhoneNavigationNotice.remove()
       return
     }
     if WKApplication.shared().applicationState == .background {
-      if !wasNavigating {
+      if key != told {
         PhoneNavigationNotice.post()
       }
     } else if navigator.phase == .idle {

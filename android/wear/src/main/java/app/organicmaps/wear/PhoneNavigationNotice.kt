@@ -16,11 +16,32 @@ import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.WearableListenerService
 
-/** Tells when the phone begins to navigate: a state that navigates after one that did not. */
-internal class PhoneNavigationStart(private var wasNavigating: Boolean = false) {
-    fun update(isNavigating: Boolean): Boolean {
-        val started = isNavigating && !wasNavigating
-        wasNavigating = isNavigating
+/**
+ * The phone's navigation as the watch tells it apart: its id, OLDER_PHONE for a phone that names none, 0 when the
+ * phone does not navigate, null when that is not known (the phone out of reach, its state unreadable). A navigation
+ * whose route is lost for a while (a failed reroute) keeps its key.
+ */
+internal fun phoneNavigationKey(mode: WearNavigationMode?, navigationId: Long): Long? = when (mode) {
+    null -> null
+    WearNavigationMode.NAVIGATION -> if (navigationId != 0L) navigationId else OLDER_PHONE
+    else -> 0L
+}
+
+/** An older phone's navigation: told again only after the phone was seen not navigating. */
+internal const val OLDER_PHONE = -1L
+
+/**
+ * Tells when the phone begins a navigation, by its key (phoneNavigationKey): one not told yet. An unknown state changes
+ * nothing, so the phone out of reach for a while is not a new start; only a phone seen not navigating is.
+ */
+internal class PhoneNavigationStart(told: Long = 0L) {
+    var told = told
+        private set
+
+    fun update(key: Long?): Boolean {
+        key ?: return false
+        val started = key != 0L && key != told
+        told = key
         return started
     }
 }
@@ -33,18 +54,22 @@ internal class PhoneNavigationStart(private var wasNavigating: Boolean = false) 
 class PhoneNavigationListener : WearableListenerService() {
     override fun onDataChanged(events: DataEventBuffer) {
         val state = events.lastOrNull { it.dataItem.uri.path == WearNavigationData.PATH_NAVIGATION_STATE } ?: return
-        val isNavigating =
-            state.type == DataEvent.TYPE_CHANGED &&
+        val key =
+            if (state.type == DataEvent.TYPE_DELETED) {
+                0L
+            } else {
                 try {
                     val map = DataMapItem.fromDataItem(state.dataItem).dataMap
-                    // As PhoneRoute: a navigation with its route.
-                    WearNavigationDataMapCodec.decode(map) == WearNavigationMode.NAVIGATION &&
-                        WearNavigationDataMapCodec.decodeRoute(map) != null
+                    phoneNavigationKey(
+                        WearNavigationDataMapCodec.decode(map),
+                        WearNavigationDataMapCodec.decodeNavigationId(map),
+                    )
                 } catch (e: IllegalStateException) {
                     Log.w(TAG, "Cannot read the phone's state", e)
-                    false
+                    null
                 }
-        PhoneNavigationNotice.update(this, isNavigating)
+            }
+        PhoneNavigationNotice.update(this, key)
     }
 
     private companion object {
@@ -58,14 +83,15 @@ internal object PhoneNavigationNotice {
     @Volatile
     var isAppInFront = false
 
-    fun update(context: Context, isNavigating: Boolean) {
+    /** The phone's navigation by its key (phoneNavigationKey). */
+    fun update(context: Context, key: Long?) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         // Kept across the service's processes: a navigation is told once, not at every change of its route.
-        val start = PhoneNavigationStart(prefs.getBoolean(KEY_NAVIGATING, false))
-        val started = start.update(isNavigating)
-        prefs.edit { putBoolean(KEY_NAVIGATING, isNavigating) }
+        val start = PhoneNavigationStart(prefs.getLong(KEY_TOLD, 0L))
+        val started = start.update(key)
+        prefs.edit { putLong(KEY_TOLD, start.told) }
         when {
-            !isNavigating -> cancel(context)
+            key == 0L -> cancel(context)
             started && !isAppInFront -> show(context)
         }
     }
@@ -108,7 +134,7 @@ internal object PhoneNavigationNotice {
     const val EXTRA_PHONE_ROUTE = "phoneRoute"
 
     private const val PREFS = "phone_navigation"
-    private const val KEY_NAVIGATING = "navigating"
+    private const val KEY_TOLD = "told"
     private const val CHANNEL = "phone_navigation"
     private const val IMPORTANCE = NotificationManager.IMPORTANCE_HIGH
 
