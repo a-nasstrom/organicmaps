@@ -59,6 +59,17 @@ object WearBridge {
         sender?.send(id, onDone) ?: onDone(false)
     }
 
+    /** The app's side: ends the phone's navigation when the watch asks; null in a process without it. */
+    @Volatile
+    var navigationStopper: Runnable? = null
+        private set
+
+    /** Runs on the main thread. */
+    @JvmStatic
+    fun setNavigationStopper(stopper: Runnable) {
+        navigationStopper = stopper
+    }
+
     /** Called once at process startup from the Google Wear module. */
     fun register(implementation: WearNavigationPublisher) {
         publisher = implementation

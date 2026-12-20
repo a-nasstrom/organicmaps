@@ -2,6 +2,7 @@ import Combine
 import CoreLocation
 import os
 import SwiftUI
+import UserNotifications
 import WatchKit
 
 @main
@@ -26,8 +27,23 @@ struct OrganicMapsWatchApp: App {
   }
 }
 
-/// Hands background URLSession events to the map downloader, and a workout of a killed app to Health's recovery.
-final class WatchAppDelegate: NSObject, WKApplicationDelegate {
+/// Hands background URLSession events to the map downloader, what the phone sent in the background to the phone
+/// link, a workout of a killed app to Health's recovery, and a tap on the notification of the phone's navigation
+/// to its route.
+final class WatchAppDelegate: NSObject, WKApplicationDelegate, UNUserNotificationCenterDelegate {
+  func applicationDidFinishLaunching() {
+    UNUserNotificationCenter.current().delegate = self
+    PhoneNavigationNotice.registerCategory()
+  }
+
+  func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                              withCompletionHandler completionHandler: @escaping () -> Void) {
+    if response.notification.request.identifier == PhoneNavigationNotice.identifier {
+      Task { @MainActor in AppModel.shared.showPhoneRoute() }
+    }
+    completionHandler()
+  }
+
   /// The system relaunched the app killed during a workout: Health's session is taken back.
   func handleActiveWorkoutRecovery() {
     Task { @MainActor in AppModel.shared.navigator.handleHealthRecovery() }
@@ -37,10 +53,51 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
     for task in backgroundTasks {
       if let task = task as? WKURLSessionRefreshBackgroundTask {
         Task { @MainActor in MapDownloader.shared.handle(task) }
+      } else if let task = task as? WKWatchConnectivityRefreshBackgroundTask {
+        Task { @MainActor in AppModel.shared.phone.handle(task) }
       } else {
         task.setTaskCompletedWithSnapshot(false)
       }
     }
+  }
+}
+
+/// The local notification when the iPhone starts navigating with the watch app behind: "Show" opens the app on the
+/// phone's route; the app does not come up by itself.
+enum PhoneNavigationNotice {
+  static let identifier = "phoneNavigation"
+  private static let category = "phoneNavigation"
+  private static let showAction = "show"
+
+  static func registerCategory() {
+    let show = UNNotificationAction(identifier: showAction, title: L("show"), options: [.foreground])
+    UNUserNotificationCenter.current().setNotificationCategories([
+      UNNotificationCategory(identifier: category, actions: [show], intentIdentifiers: []),
+    ])
+  }
+
+  /// Asked in front, when the phone's route first comes: the notification is shown only when allowed.
+  static func askAccess() {
+    let center = UNUserNotificationCenter.current()
+    center.getNotificationSettings { settings in
+      guard settings.authorizationStatus == .notDetermined else { return }
+      center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+  }
+
+  static func post() {
+    let content = UNMutableNotificationContent()
+    content.title = L("watch_iphone_navigation_started")
+    content.categoryIdentifier = category
+    content.sound = .default
+    UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: identifier, content: content,
+                                                                 trigger: nil))
+  }
+
+  static func remove() {
+    let center = UNUserNotificationCenter.current()
+    center.removePendingNotificationRequests(withIdentifiers: [identifier])
+    center.removeDeliveredNotifications(withIdentifiers: [identifier])
   }
 }
 
@@ -122,6 +179,8 @@ final class AppModel: ObservableObject {
   let downloader = MapDownloader.shared
   /// Data versions of the maps on the watch and of the downloadable ones, to offer updates.
   @Published private(set) var mapVersions: [String: Int64] = [:]
+  /// Maps whose files the core could not read: not on the map, downloaded again from the list.
+  @Published private(set) var brokenMaps = Set<String>()
   @Published private(set) var catalogVersion: Int64 = 0
   @Published var path: [Screen] = []
   /// Phone maps and bookmark lists requested but not received yet.
@@ -200,7 +259,7 @@ final class AppModel: ObservableObject {
     let countryMapsZoom = 10.0
     guard map.zoom >= countryMapsZoom, navigator.phase == .idle, navigator.activity == nil,
           let node = await downloader.map(at: map.center), !declinedMaps.contains(node.nodeId),
-          !library.maps.contains(where: { $0.id == node.nodeId }) else {
+          !hasMap(node.nodeId) else {
       missingMap = nil
       return
     }
@@ -301,6 +360,7 @@ final class AppModel: ObservableObject {
       search?.mapsChanged()
       self.navigator.mapsDidChange(core)
       mapVersions = core.versions
+      brokenMaps = core.brokenIds
     }
     downloader.onDownloaded = { [weak self] url, id in
       guard let self else { return }
@@ -374,8 +434,18 @@ final class AppModel: ObservableObject {
       .sink { [weak self] isGone in
         if isGone {
           self?.isShowingPhoneRoute = false
+        } else if WKApplication.shared().applicationState != .background {
+          PhoneNavigationNotice.askAccess()
         }
       }
+      .store(in: &subscriptions)
+    // The phone begins to navigate: in front its route is shown at once; behind, a notification offers it. The
+    // first value is the link's empty state, before the phone's is read.
+    phone.$routeState
+      .map { $0.isNavigating && $0.polyline != nil }
+      .dropFirst()
+      .removeDuplicates()
+      .sink { [weak self] isNavigating in self?.phoneNavigationChanged(isNavigating) }
       .store(in: &subscriptions)
     phone.$routeState
       .combineLatest(navigator.$route, navigator.$phase, $isShowingPhoneRoute)
@@ -408,13 +478,48 @@ final class AppModel: ObservableObject {
 
   func showPhoneRoute() {
     guard let polyline = phone.routeState.polyline else { return }
+    PhoneNavigationNotice.remove()
     isShowingPhoneRoute = true
     showOnMap(polyline.latLons)
+  }
+
+  /// Kept across launches: a navigation is told once, not at every launch in the background while it goes on.
+  private static let phoneNavigationKey = "WatchPhoneNavigating"
+
+  private func phoneNavigationChanged(_ isNavigating: Bool) {
+    let wasNavigating = UserDefaults.standard.bool(forKey: Self.phoneNavigationKey)
+    UserDefaults.standard.set(isNavigating, forKey: Self.phoneNavigationKey)
+    guard isNavigating else {
+      PhoneNavigationNotice.remove()
+      return
+    }
+    if WKApplication.shared().applicationState == .background {
+      if !wasNavigating {
+        PhoneNavigationNotice.post()
+      }
+    } else if navigator.phase == .idle {
+      showPhoneRoute()
+    }
   }
 
   /// Hidden on the watch only: the phone keeps it.
   func hidePhoneRoute() {
     isShowingPhoneRoute = false
+  }
+
+  /// The iPhone could not be reached to stop its navigation: it goes on there, hidden on the watch only.
+  @Published var isPhoneStopUnreachable = false
+
+  /// Hidden here at once, and stopped on the phone as by its own Stop.
+  func stopPhoneNavigation() {
+    hidePhoneRoute()
+    Task {
+      do {
+        try await phone.stopNavigation()
+      } catch {
+        isPhoneStopUnreachable = true
+      }
+    }
   }
 
   /// The phone's route as the watch's own, guided by the watch, as a track is followed.
@@ -441,7 +546,7 @@ final class AppModel: ObservableObject {
   static let worldMaps = ["WorldCoasts", "World"]
 
   private var missingWorldMaps: [String] {
-    Self.worldMaps.filter { id in !library.maps.contains { $0.id == id } && downloader.states[id] == nil }
+    Self.worldMaps.filter { id in !hasMap(id) && downloader.states[id] == nil }
   }
 
   private func downloadWorldMapsIfMissing() {
@@ -499,6 +604,21 @@ final class AppModel: ObservableObject {
     await downloader.terrainBlocks(of: mapIds).filter {
       !FileManager.default.fileExists(atPath: WatchLibrary.terrainDirectory.appendingPathComponent($0.localPath).path)
     }
+  }
+
+  /// A usable map on the watch: a damaged one is downloaded as a missing one.
+  func hasMap(_ id: String) -> Bool {
+    library.maps.contains { $0.id == id } && !brokenMaps.contains(id)
+  }
+
+  func isDamaged(_ id: String) -> Bool {
+    brokenMaps.contains(id)
+  }
+
+  /// A damaged map's file goes, and the map is downloaded afresh, with the world maps it lacks.
+  func downloadAgain(_ map: WatchLibrary.LocalMap) {
+    self.map.deleteMap(map.url) { [weak self] in self?.library.reloadMaps() }
+    update(map: map.id)
   }
 
   /// A map on the watch older than the downloadable one.

@@ -33,6 +33,8 @@ enum WatchProtocol {
     /// reply: `WatchBookmarks`, or nothing when the list is
     /// too big for a reply and the phone transfers it as a file.
     case sendBookmarkCategory = "bookmarks.send"
+    /// Watch -> phone request: the phone ends its navigation, as by its own Stop; an empty reply once it has.
+    case stopNavigation = "navigation.stop"
   }
 
   /// Metadata of transferred files.

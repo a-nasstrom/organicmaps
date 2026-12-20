@@ -161,6 +161,10 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeMapVersions(map: Long): ByteArray
 
+    /** Ids of the maps whose files could not be read: not on the map, offered to download again. */
+    @JvmStatic
+    external fun nativeBrokenMaps(map: Long): Array<String>
+
     /** Keys of the phone's search categories, in its order: their translated names are the queries. */
     @JvmStatic
     external fun nativeCategoryKeys(): Array<String>

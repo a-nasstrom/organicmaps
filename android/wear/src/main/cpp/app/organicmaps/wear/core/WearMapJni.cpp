@@ -400,6 +400,22 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_native
   return ToBytes(env, bytes.data(), bytes.size());
 }
 
+JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeBrokenMaps(JNIEnv * env, jclass,
+                                                                                             jlong handle)
+{
+  std::vector<std::string> const ids = Map(handle).GetBrokenMaps();
+  jclass const stringClass = env->FindClass("java/lang/String");
+  jobjectArray array = env->NewObjectArray(static_cast<jsize>(ids.size()), stringClass, nullptr);
+  for (size_t i = 0; i < ids.size(); ++i)
+  {
+    jstring const s = env->NewStringUTF(ids[i].c_str());
+    env->SetObjectArrayElement(array, static_cast<jsize>(i), s);
+    env->DeleteLocalRef(s);
+  }
+  env->DeleteLocalRef(stringClass);
+  return array;
+}
+
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMissingMapAt(JNIEnv * env, jclass,
                                                                                              jlong handle, jdouble lat,
                                                                                              jdouble lon)

@@ -196,8 +196,11 @@ internal class MapRenderer(private val density: Float, private val language: Str
         done.await()
     }
 
-    /** What the screens know of the maps on the watch: whether country maps are there, and every map's version. */
-    data class MapsInfo(val hasMaps: Boolean, val versions: Map<String, Long>)
+    /**
+     * What the screens know of the maps on the watch: whether country maps are there, every map's version and the maps
+     * whose files could not be read.
+     */
+    data class MapsInfo(val hasMaps: Boolean, val versions: Map<String, Long>, val broken: Set<String>)
 
     /**
      * A map downloaded while the app runs, or one to delete; `onDone` gets the maps then, on the main thread. The tiles
@@ -244,8 +247,11 @@ internal class MapRenderer(private val density: Float, private val language: Str
         }
     }
 
-    private fun readMapsInfo() =
-        MapsInfo(WearMapNative.nativeCountryMapsBounds(map).size == BOUNDS_FIELDS, readVersions())
+    private fun readMapsInfo() = MapsInfo(
+        WearMapNative.nativeCountryMapsBounds(map).size == BOUNDS_FIELDS,
+        readVersions(),
+        WearMapNative.nativeBrokenMaps(map).toSet(),
+    )
 
     private fun readVersions(): Map<String, Long> {
         val buffer = ByteBuffer.wrap(WearMapNative.nativeMapVersions(map)).order(ByteOrder.LITTLE_ENDIAN)
