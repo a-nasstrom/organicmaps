@@ -386,6 +386,27 @@ Not decided yet, not blocking: map hosting for the own app, the screenshots in t
 8. Tests the reviews named as missing: the bridges' replay of a journal, the recovery flow with a fake session on
    both platforms, `fromNearest` on real geometry.
 
+### C0. Found in the second run (2026-12-20), first thing of C
+
+From `reports/integration-check/watchos-2.md`, `wearos-2.md` and `review-3.md` (local), on the smallest and the
+largest watch of each platform. All belong to the recovery after a kill and go with C1:
+
+| # | Where | What | 
+|---|---|---|
+| 1 | watchOS, P0 | A recovered navigation (killed after a far detour off the route and back) turns into "To the start", leads back and never arrives. A round trip killed near its start recovers well. Reproduce without the detour first |
+| 2 | watchOS | After every Continue: "Unable to perform 'resume' from current state 'Running'", and the time shown steps back (2:28 → 1:45) |
+| 3 | both | The question says "workout" for a navigation; on Wear OS Continue comes last and Delete looks like any button; on 40 mm the text runs under the clock; after Save on the Ultra a second "short workout" question |
+| 4 | both | After Continue the map does not follow the position until the next fix (Wear OS: an old spot) |
+| 5 | watchOS | The summary's road types count the rebuilt route (27 km for a 510 m walk) |
+| 6 | watchOS | The damaged map's row breaks into letters on 40 mm and hyphens on 49 mm; a failed download says only "Error" |
+| 7 | watchOS | With the outdoors style on, a walk is a walk in Health but uses the hike's pages without auto-pause: the chosen type must decide both |
+| 8 | both | The time steps back when an auto-pause is back-dated; "Paused" while walking far off the route outside the maps |
+| 9 | Wear OS | A burst of four turn prompts within 6 s after a reroute; a car route from the phone without its line on the xl watch; "Stop on phone" with the phone away says nothing and stops it minutes later |
+| 10 | old drives | History entries of drives show the walking icon |
+
+Not rechecked there and still to see: the Health Connect fix, the GPS lost state on Wear OS in the Maximum mode,
+the manual "Send to watch" from both phones (needs a paired iPhone simulator on the Apple side).
+
 ### D. The formulas not built yet
 
 From [11_opus_specs.md](wearables_review/11_opus_specs.md); their inputs go through the journal, so that a
