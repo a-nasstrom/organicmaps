@@ -1111,16 +1111,30 @@ History: W5.1.
 
 ## The phone's route
 
-What the user sees: while the phone has a route, planned or followed, the watch's menu has "Route from phone": its
-route on the watch's map, the cross that hides it on the watch only, and the green way of travel that follows it
-with the watch's own guidance. While the phone navigates, its next turn comes as the watch's own does (the sign far,
-the panel close) and what is left at the bottom. Opened while the phone navigates, the app shows it at once. Maps
-> From phone lists the maps downloaded on the phone with their sizes: a tap brings one, marked on its way, then on
-the watch.
+What the user sees: nothing comes to the watch by itself. The user plans a route on the phone and taps the watch
+button of the route preview ("Send to watch", next to Save on Android and to Save as track on the iPhone; shown when
+a watch with the app is there). Then the watch's menu has "Route from phone": its route on the watch's map, the
+cross, and the green way of travel that follows it with the watch's own guidance. While the phone navigates what it
+sent, its next turn comes as the watch's own does (the sign far, the panel close) and what is left at the bottom.
+Maps > From phone lists the maps downloaded on the phone with their sizes: a tap brings one, marked on its way, then
+on the watch. A track or a bookmark list opened on the phone goes over with the list's "Send to watch" (Bookmark
+lists).
 
-Rules: the route is the phone's only when taken from the menu (AppModel.isShowingPhoneRoute): the watch and the
-phone plan apart; it goes when the phone drops it; a route of the watch's own is drawn instead, the phone's back
-when it ends. The line is simplified to 1 m (MWMWatchDataSource). The phone's ruler is followed on foot. The phone's car route is
+Rules (the owner's decision B3, changed 2026-12-20: nothing automatic):
+- The phone publishes its route and navigation only after the send, until the route is closed on the phone: its
+  planning, other points, the navigation, reroutes and a lost route keep the send; the next route needs a new one.
+  Unsent, the phone tells the watch there is nothing (also clearing what a killed session left). The send's time
+  names it (`navigationId`); a route an older phone app publishes without it counts as nothing on the watch.
+- A sent route arrives once (a drop of the phone's state or a relaunch is not a new send; PhoneRouteMemory and
+  `WatchPhoneRouteSeen`), and only with the app in front: one sent while the app is behind arrives as it comes up.
+  The watch idle on the map shows it at once. Guiding its own route, recording a workout (also a free one) or with a
+  screen over the map, the watch asks with a tap on the wrist: "Route from phone", Accept or Later. Accept ends the
+  watch's own as its Stop does (the summary saved and shown), then shows the phone's; Later keeps it in the menu.
+- The cross: while the phone navigates what it sent, it asks "Hide on watch" or "Stop on phone"; the stop names the
+  send, so the phone ends only that navigation, and tells nothing when the phone has ended it already. A route the
+  user hid or put off is not shown again by itself until the phone ends it, also after a relaunch of the watch app.
+- The phone's route goes when the phone closes it; a route of the watch's own is drawn instead, the phone's back
+  when it ends. The line is simplified to 1 m (MWMWatchDataSource). The phone's ruler is followed on foot. The phone's car route is
 shown with the phone's guidance only: no Start, so the watch neither follows it nor records a workout (the owner's
 decision B6, 2026-12-20: the watches route and record on foot, hiking and by bicycle only). A turn is close as the
 watch's own (60 m on foot, 150 m by bicycle; 400 m on the phone's car route). The phone's guidance is old after 5 s
@@ -1128,19 +1142,29 @@ without news. A map from the phone replaces the watch's; its world maps and terr
 
 Core: none of its own: the phone's routing (`RoutingManager`), the watch's `wearable::UserLayer` route line.
 
-watchOS: `PhoneLink.swift` (routeState, details, listMaps, sendMaps), `OrganicMapsWatchApp.swift`
-(`showPhoneRoute`, `followPhoneRoute`), `PhoneRouteButtons`, `PhoneMapsScreen`; the iPhone's `WatchService.swift`.
+watchOS: `PhoneLink.swift` (routeState, details, listMaps, sendMaps, stopNavigation), `OrganicMapsWatchApp.swift`
+(`showPhoneRoute`, `followPhoneRoute`, `phoneRouteChanged`, `acceptPhoneRoute`), `PhoneRouteButtons`, the question
+in `RootScreen`, `PhoneMapsScreen`; the iPhone's `WatchService.swift` (`sendRoute`) and the route preview's watch
+button (`NavigationDashboardViewController`).
 
-Wear OS: `PhoneRoute.kt`, `ui/PhoneRouteBars.kt`, `maps/PhoneMaps.kt`, `PhoneMapsScreen`; the protocol's
-`WearRoute`, the details' `turn` and meters, `WearMaps` with `WearMapsCodec`. On the phone the SDK's
-`RoutingController.RouteListener`, the app's `WatchRoute` and `WatchMapsSource`, `WatchMaps` in `sdk/wear/gms`.
+Wear OS: `PhoneRoute.kt`, `PhoneRouteMemory.kt`, `ui/PhoneRouteBars.kt` (the bar, the stop question, the arrival
+question), `maps/PhoneMaps.kt`, `PhoneMapsScreen`; the protocol's `WearRoute`, `KEY_NAVIGATION_ID` and
+`PATH_STOP_NAVIGATION`, the details' `turn` and meters, `WearMaps` with `WearMapsCodec`. On the phone the SDK's
+`RoutingController.RouteListener`, `WearBridge` (the send and its gating), the app's `WatchRoute`, the route
+preview's watch button (`RoutingBottomMenuController`) and `WatchMapsSource`, `WatchMaps` and `WatchRequestService`
+in `sdk/wear/gms`.
 
-Tests: `PhoneRouteTest.kt`, `PhoneListsCodecTest.kt`, `WatchRouteTest.kt`, `WearNavigationDataMapCodecTest.kt`,
-`WearNavigationDetailsDataMapCodecTest.kt`, `WearBridgeTest.kt`.
+Tests: `PhoneRouteTest.kt`, `PhoneRouteMemoryTest.kt`, `PhoneListsCodecTest.kt`, `WatchRouteTest.kt`,
+`WearNavigationDataMapCodecTest.kt`, `WearNavigationDetailsDataMapCodecTest.kt`, `WearBridgeTest.kt` (no send,
+nothing; a send, published until the route closes), `GmsWearNavigationPublisherRobolectricTest.kt`,
+`WatchRequestServiceTest.kt`. No Swift tests (no watch test target).
 
-Regression checks: plan a route on the paired phone: Menu > Route from phone shows it, hidden by the cross. Start
-the navigation on the phone and move it: the turn's sign and what is left come on the watch. The green button
-follows it on the watch. Remove a map on the watch, then Maps > From phone: it comes and is checked.
+Regression checks: plan a route on the paired phone and start it without sending: nothing on the watch, no menu
+entry. Send it from the route preview: the watch idle on the map shows it; start the navigation on the phone and move
+it: the turn's sign and what is left come on the watch. Send while the watch records a walk: the question; Later
+keeps the walk and the menu entry; Accept ends the walk with its summary and shows the phone's route. Hide it, kill
+and reopen the watch app: still hidden. The cross while the phone navigates: Stop on phone ends it there. The green
+button follows it on the watch. Remove a map on the watch, then Maps > From phone: it comes and is checked.
 
 History: W5.2.
 
