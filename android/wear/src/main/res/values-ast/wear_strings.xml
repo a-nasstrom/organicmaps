@@ -410,6 +410,8 @@
     <string name="watch_hide_on_watch">Anubrir nel reló</string>
     <!-- Wear OS app: a choice when the cross is tapped while the phone navigates: the phone stops navigating. -->
     <string name="watch_stop_on_phone">Detener nel teléfonu</string>
+    <!-- Wear OS app: a note before the system asks for notifications, the first time the phone's route is shown on the watch. -->
+    <string name="watch_phone_notifications_text">El reló avísate cuando\'l teléfonu entama la navegación. Darréu entruga\'l reló: permite los avisos.</string>
     <!-- Accessibility label for the button that reverses the complete planned route, including intermediate stops. -->
     <string name="reverse_route">Invertir la ruta</string>
     <!-- Start navigation along the selected track. -->

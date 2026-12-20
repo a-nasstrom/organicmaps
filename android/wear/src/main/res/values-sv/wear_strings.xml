@@ -514,6 +514,8 @@
     <string name="watch_hide_on_watch">Dölj på klockan</string>
     <!-- Wear OS app: a choice when the cross is tapped while the phone navigates: the phone stops navigating. -->
     <string name="watch_stop_on_phone">Stoppa på telefonen</string>
+    <!-- Wear OS app: a note before the system asks for notifications, the first time the phone's route is shown on the watch. -->
+    <string name="watch_phone_notifications_text">Klockan säger till när telefonen börjar navigera. Sedan frågar klockan: tillåt aviseringar.</string>
     <!-- Search field hint and full-screen map point picker title shown while choosing the starting point of a route. Kept short because shortcut and voice-search buttons narrow the field -->
     <string name="choose_start_location">Startplats</string>
     <!-- Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field -->

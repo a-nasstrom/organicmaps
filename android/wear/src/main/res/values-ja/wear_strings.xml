@@ -514,6 +514,8 @@
     <string name="watch_hide_on_watch">ウォッチで非表示</string>
     <!-- Wear OS app: a choice when the cross is tapped while the phone navigates: the phone stops navigating. -->
     <string name="watch_stop_on_phone">スマートフォンで停止</string>
+    <!-- Wear OS app: a note before the system asks for notifications, the first time the phone's route is shown on the watch. -->
+    <string name="watch_phone_notifications_text">スマートフォンがナビを開始するとウォッチがお知らせします。次にウォッチが確認します：通知を許可してください。</string>
     <!-- Search field hint and full-screen map point picker title shown while choosing the starting point of a route. Kept short because shortcut and voice-search buttons narrow the field -->
     <string name="choose_start_location">出発地</string>
     <!-- Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field -->

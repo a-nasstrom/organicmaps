@@ -411,6 +411,8 @@
     <string name="watch_hide_on_watch">Ocultar no relógio</string>
     <!-- Wear OS app: a choice when the cross is tapped while the phone navigates: the phone stops navigating. -->
     <string name="watch_stop_on_phone">Parar no celular</string>
+    <!-- Wear OS app: a note before the system asks for notifications, the first time the phone's route is shown on the watch. -->
+    <string name="watch_phone_notifications_text">O relógio avisa quando o celular começa a navegar. Depois o relógio pergunta: permita as notificações.</string>
     <!-- Accessibility label for the button that reverses the complete planned route, including intermediate stops. -->
     <string name="reverse_route">Inverter rota</string>
 </resources>
