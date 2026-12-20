@@ -55,8 +55,11 @@ internal data class NavigationState(
     val thenTurn: Turn,
     val roundaboutExit: Int,
     val metersToTurn: Double,
+    /** What is shown as left: to the route's end, on the approach to its start; off them with the way back. */
     val metersLeft: Double,
     val secondsLeft: Double,
+    /** Of the route itself from the user's point on it, without the way back: for the way done along it. */
+    val routeMetersLeft: Double,
     /** Of the route passed, from 0 to 1. */
     val completion: Double,
     /** The point of the route's line to show the user at, with the route's course there; null off it. */
@@ -92,6 +95,7 @@ internal data class NavigationState(
                 metersToTurn = buffer.double,
                 metersLeft = buffer.double,
                 secondsLeft = buffer.double,
+                routeMetersLeft = buffer.double,
                 completion = buffer.double,
                 // The user going against the route is not turned along it.
                 snap =

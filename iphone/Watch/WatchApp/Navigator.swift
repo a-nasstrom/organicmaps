@@ -104,8 +104,11 @@ final class Navigator: ObservableObject {
     didSet { UserDefaults.standard.set(includesApproachInWorkout, forKey: Constants.approachInWorkoutKey) }
   }
 
+  /// What is left as shown, off the route with the way back to it.
   @Published private(set) var distanceMeters = 0.0
   @Published private(set) var timeSeconds = 0.0
+  /// Of the route itself from the user's point on it: the way done along it.
+  private var routeLeftMeters = 0.0
   /// Heights along the route, when the maps have them.
   @Published private(set) var elevation: WatchElevation?
   /// The surfaces and kinds of ways of the route, as route planners show them before the start.
@@ -572,7 +575,7 @@ final class Navigator: ObservableObject {
   /// The way done on the route's elevation chart, to mark the position on it.
   var passedMeters: Double? {
     guard phase == .navigating, let total = elevation?.distances.last?.doubleValue else { return nil }
-    return min(max(total - distanceMeters, 0), total)
+    return min(max(total - routeLeftMeters, 0), total)
   }
 
   /// The active energy so far: measured by the watch, otherwise estimated from the way done.
@@ -1213,7 +1216,7 @@ final class Navigator: ObservableObject {
     guard let location, let core else { return }
     core.setPowerPlan(distanceFilter: distanceFilterMeters, resting: isGpsResting)
     if phase == .navigating, let followedLength {
-      core.setProgress(max(followedLength - distanceMeters, 0))
+      core.setProgress(max(followedLength - routeLeftMeters, 0))
     }
     let kept = core.trackCount
     core.add(location, demAltitude: passedMeters.flatMap { routeAltitude(at: $0) } ?? .nan)
@@ -1346,6 +1349,7 @@ final class Navigator: ObservableObject {
     defer { checkDaylight(force: true) }
     distanceMeters = route.distance
     timeSeconds = route.time
+    routeLeftMeters = route.distance
     elevation = route.elevation
     composition = route.composition
     approach = route.approachLatLons.map { WatchPolyline(coordinates: $0) }
@@ -1401,10 +1405,9 @@ final class Navigator: ObservableObject {
                                      distanceToTurn: state.onRoute
                                        ? WatchDistance(value: state.distanceToTurnMeters, unit: .meters) : nil,
                                      nextStreet: state.nextStreet.isEmpty ? nil : state.nextStreet,
-                                     // On the approach, what is left of it to the route's start.
-                                     remainingDistance: WatchDistance(value: state.onApproach
-                                       ? state.toStartMeters : state.distanceToEndMeters, unit: .meters),
-                                     remainingTimeSeconds: Int(state.onApproach ? state.toStartSeconds : state.timeToEndSeconds),
+                                     // On the approach to the route's start; off the route with the way back.
+                                     remainingDistance: WatchDistance(value: state.leftMeters, unit: .meters),
+                                     remainingTimeSeconds: Int(state.leftSeconds),
                                      thenTurn: WatchTurn(rawValue: state.thenTurn).flatMap { $0 == .none ? nil : $0 },
                                      completion: state.completion,
                                      // Off the route for sure, not a position of drift: the way to rejoin it ahead.
@@ -1415,8 +1418,9 @@ final class Navigator: ObservableObject {
                                      toStart: state.onApproach ? true : nil)
     // The route's own numbers wait for its start.
     if !state.onApproach {
-      distanceMeters = state.distanceToEndMeters
-      timeSeconds = state.timeToEndSeconds
+      distanceMeters = state.leftMeters
+      timeSeconds = state.leftSeconds
+      routeLeftMeters = state.distanceToEndMeters
       tellNearAhead()
       savePace()
       checkDaylight()

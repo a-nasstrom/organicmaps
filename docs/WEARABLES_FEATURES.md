@@ -275,13 +275,23 @@ Rules (from the study of the navigators' code, see WEARABLES_REFERENCES.md, "Off
   the one with the least distance plus 0.1 of the route it skips (our choice), so the way back of an
   out-and-back or a later part of a loop is not taken for the way ahead.
 - While off for sure no turn notices; the banner replaces the next turn.
+- What is left, the time left and the arrival count the way back (the owner's decision B4, 2026-12-20): the
+  straight way to the point to rejoin, at the user's pace on flat ground (the router's time on the route's flat
+  stretches times the user's factor there; without a pace learned, the route's average), plus the rest of the
+  route from that point at the user's pace on its grades, until a route rebuilt from where the user is replaces
+  it. On the approach the same for "To the start", with the approach's rest. Before the user is off for sure
+  (a position or two of drift) there is no point to rejoin and the user may still be on the route: the route's
+  own numbers, from where it was matched last. The way done, the climbing left and the progress stay the
+  route's own. 27 km away the bar said "350 m" before; now some 27 km and the hours to walk them.
 - The alerts follow the "Taps before turns" setting.
 - Measured on a 2.3 km walk with drifting positions (accuracy said to be 5 m): before step 2 the banner
   came and went about 57 times at 24–40 m of drift; now 1–21 times, 4–11 alerts, none up to 18 m of drift;
   with the accuracy the GPS reports none at all.
 
 Core: `RouteFollower::Update`: `State::m_offRoute`, `m_rejoinPoint`, `m_rejoinDistanceMeters`,
-`m_rejoinBearing`, `Notice::OffRoute`, `Notice::BackOnRoute`; `UpdateOffRoute`, `GetRejoinPoint`.
+`m_rejoinBearing`, `m_rejoinRouteMeters`, `Notice::OffRoute`, `Notice::BackOnRoute`; `UpdateOffRoute`,
+`GetRejoinPoint`. What is left with the way back: `Guidance::SetLeft` (`State::m_leftMeters`, `m_leftSeconds`),
+`PersonalPace::GetFlatSecondsPerMeter`; both apps show these, and take the way done from `m_distanceToEndMeters`.
 
 watchOS: `MWMWatchNavigationState.offRoute`, `rejoinCoordinate`, `rejoinDistanceMeters`, `rejoinCourse`;
 `Navigator.rejoinCourse`, `playNotice` (haptics), `didUpdate` (rebuild); `MapScreen` (`StatusPanel` with the
@@ -293,7 +303,10 @@ Tests: `guidance_simulation_tests.cpp`: `GuidanceSimulation_DetourLeavesTheRoute
 the banner on and off once), `GuidanceSimulation_LongDetourRepeatsTheAlert` (alerts at once, after 1 and
 2.5 more minutes), `GuidanceSimulation_PathAlongTheRouteEdge`, `GuidanceSimulation_StandingBesideTheRoute`,
 `GuidanceSimulation_InaccuratePositionsTellNothing`, `GuidanceSimulation_RejoinAheadOnAnOutAndBack`; the
-noisy walks and the real map walk: no alert, the banner never on.
+noisy walks and the real map walk: no alert, the banner never on. What is left: `GuidanceSimulation_LeftOnTheRoute`
+(the route's own), `_LeftBesideTheRoute` (100 m beside: 100 m plus the rest), `_LeftAtTheUsersFlatPace`,
+`_LeftBackOnTheRoute` (the arrival never more than 15 s earlier from a position to the next), `_LeftFarAway`
+(27 km), `_LeftOffTheApproach`.
 
 Regression checks: navigating, walk 60 m away from the route: nothing for some 10 s, then the rebuild; along
 a trail (no rebuild), walk away: the red banner with the distance and the arrow to the trail.

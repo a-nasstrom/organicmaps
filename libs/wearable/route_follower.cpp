@@ -184,25 +184,28 @@ double RouteFollower::GetDistanceToRoute(m2::PointD const & point, size_t * segm
   return nearest;
 }
 
-m2::PointD RouteFollower::GetRejoinPoint(m2::PointD const & point) const
+m2::PointD RouteFollower::GetRejoinPoint(m2::PointD const & point, double & routeMeters) const
 {
   auto const & points = m_route->GetPoly().GetPoints();
   double const passed = m_route->GetCurrentDistanceFromBeginMeters();
   double along = 0;
   double bestCost = std::numeric_limits<double>::max();
   m2::PointD best = points.back();
+  routeMeters = m_route->GetTotalDistanceMeters();
   for (size_t i = 1; i < points.size(); ++i)
   {
     double const length = mercator::DistanceOnEarth(points[i - 1], points[i]);
     if (along + length >= passed - kRejoinLookBackMeters)
     {
       m2::PointD const closest = m2::ParametrizedSegment<m2::PointD>(points[i - 1], points[i]).ClosestPointTo(point);
-      double const skipped = std::max(0.0, along + mercator::DistanceOnEarth(points[i - 1], closest) - passed);
+      double const at = along + mercator::DistanceOnEarth(points[i - 1], closest);
+      double const skipped = std::max(0.0, at - passed);
       double const cost = mercator::DistanceOnEarth(point, closest) + kRejoinSkipWeight * skipped;
       if (cost < bestCost)
       {
         bestCost = cost;
         best = closest;
+        routeMeters = at;
       }
     }
     along += length;
@@ -259,7 +262,7 @@ void RouteFollower::UpdateOffRoute(location::GpsInfo const & info, m2::PointD co
   state.m_offRoute = m_offRouteConfirmed;
   if (!m_offRouteConfirmed)
     return;
-  state.m_rejoinPoint = GetRejoinPoint(position);
+  state.m_rejoinPoint = GetRejoinPoint(position, state.m_rejoinRouteMeters);
   state.m_rejoinDistanceMeters = mercator::DistanceOnEarth(position, state.m_rejoinPoint);
   state.m_rejoinBearing = Bearing(position, state.m_rejoinPoint);
   if (now >= m_nextOffRouteNoticeTime)

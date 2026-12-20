@@ -389,8 +389,9 @@ std::vector<uint8_t> WearRouter::Update(location::GpsInfo const & info)
   w.Raw(onFoot ? ToWatchTurn(state.m_thenPedestrianTurn) : ToWatchTurn(state.m_thenTurn));
   w.Raw(static_cast<int32_t>(state.m_exitNum));
   w.Raw(state.m_distanceToTurnMeters);
-  w.Raw(state.m_onApproach ? state.m_toStartMeters : state.m_distanceToEndMeters);
-  w.Raw(state.m_onApproach ? state.m_toStartSeconds : state.m_timeToEndSeconds);
+  w.Raw(state.m_leftMeters);
+  w.Raw(state.m_leftSeconds);
+  w.Raw(state.m_distanceToEndMeters);
   w.Raw(state.m_completion);
   auto const shown = mercator::ToLatLon(state.m_shownPoint);
   w.Raw(shown.m_lat);

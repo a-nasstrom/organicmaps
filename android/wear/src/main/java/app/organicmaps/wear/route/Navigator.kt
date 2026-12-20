@@ -266,7 +266,7 @@ internal class Navigator(
 
     /** The user ends the navigation or the workout on the way: told what was done, if anything. */
     fun stop() {
-        val left = guide.state?.takeIf { !it.isOnApproach }?.metersLeft
+        val left = guide.state?.takeIf { !it.isOnApproach }?.routeMetersLeft
         val elevation = route?.elevation
         val ascent = if (left == null || elevation == null) null else elevation.ascent - elevation.ascentLeft(left)
         endWorkout(isReached = false, routeMeters = null, routeAscent = ascent?.coerceAtLeast(0.0))

@@ -69,6 +69,7 @@ class GlanceTest {
                 metersToTurn = meters,
                 metersLeft = 2000.0,
                 secondsLeft = 1500.0,
+                routeMetersLeft = 2000.0,
                 completion = 0.1,
                 snap = null,
                 rejoinMeters = 0.0,

@@ -205,7 +205,7 @@ private fun PanelRow(color: Color, modifier: Modifier, content: @Composable RowS
 @Composable
 internal fun RemainingBar(navigator: Navigator, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val now = navigator.guide.state ?: return
-    val ascent = navigator.route?.elevation?.takeIf { !now.isOnApproach }?.ascentLeft(now.metersLeft)
+    val ascent = navigator.route?.elevation?.takeIf { !now.isOnApproach }?.ascentLeft(now.routeMetersLeft)
     // As the watchOS bar and the workout's: the heart rate when the sensors give it.
     val heartRate = navigator.workout.readings.heartRate?.let { "♥ ${it.roundToInt()}" }
     BottomLens(

@@ -22,9 +22,9 @@ class NavigationTest {
         assertEquals(Turn.SHARP_RIGHT, state.thenTurn)
         assertEquals(2, state.roundaboutExit)
         assertEquals(
-            listOf(120.0, 900.0, 700.0, 0.25),
+            listOf(120.0, 900.0, 700.0, 850.0, 0.25),
             state.run {
-                listOf(metersToTurn, metersLeft, secondsLeft, completion)
+                listOf(metersToTurn, metersLeft, secondsLeft, routeMetersLeft, completion)
             },
         )
         assertEquals(NavigationState.Snap(42.5, 1.5, 90.0), state.snap)
@@ -95,7 +95,7 @@ class NavigationTest {
             .order(ByteOrder.LITTLE_ENDIAN)
             .apply {
                 listOf(flags, Notice.TURN.ordinal, Turn.LEFT.ordinal, Turn.SHARP_RIGHT.ordinal, 2).forEach(::putInt)
-                listOf(120.0, 900.0, 700.0, 0.25, 42.5, 1.5, 90.0, 60.0, 270.0).forEach(::putDouble)
+                listOf(120.0, 900.0, 700.0, 850.0, 0.25, 42.5, 1.5, 90.0, 60.0, 270.0).forEach(::putDouble)
                 putInt(text.size)
                 put(text)
                 putInt(VOICE.size)
@@ -105,7 +105,7 @@ class NavigationTest {
 
     private companion object {
         const val INTS = 7
-        const val DOUBLES = 9
+        const val DOUBLES = 10
         val VOICE = "Turn left.".toByteArray()
         const val ON_ROUTE = 1
         const val WRONG_WAY = 1 shl 3

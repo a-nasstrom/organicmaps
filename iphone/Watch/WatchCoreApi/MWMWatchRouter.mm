@@ -340,8 +340,8 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
     }
     _offRoute = state.m_offRoute;
     _onApproach = state.m_onApproach;
-    _toStartMeters = state.m_toStartMeters;
-    _toStartSeconds = state.m_toStartSeconds;
+    _leftMeters = state.m_leftMeters;
+    _leftSeconds = state.m_leftSeconds;
     ms::LatLon const rejoin = mercator::ToLatLon(state.m_rejoinPoint);
     _rejoinCoordinate = CLLocationCoordinate2DMake(rejoin.m_lat, rejoin.m_lon);
     _rejoinDistanceMeters = state.m_rejoinDistanceMeters;

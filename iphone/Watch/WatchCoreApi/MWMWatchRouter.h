@@ -143,6 +143,7 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) BOOL stopReached;
 /// Off the route: how far it is.
 @property(nonatomic, readonly) double distanceToRouteMeters;
+/// Of the route itself from the user's point on it, for the way done along it: not what is shown as left.
 @property(nonatomic, readonly) double distanceToEndMeters;
 @property(nonatomic, readonly) double timeToEndSeconds;
 /// On the route but going against it: turn around.
@@ -159,10 +160,12 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) CLLocationCoordinate2D rejoinCoordinate;
 @property(nonatomic, readonly) double rejoinDistanceMeters;
 @property(nonatomic, readonly) double rejoinCourse;
-/// On the approach to the route's start: the state is the approach's, with what is left of it.
+/// On the approach to the route's start: the state is the approach's.
 @property(nonatomic, readonly) BOOL onApproach;
-@property(nonatomic, readonly) double toStartMeters;
-@property(nonatomic, readonly) double toStartSeconds;
+/// What is shown as left: on the approach to the route's start, on the route to its end; off them for sure,
+/// with the way back to the point to rejoin them (wearable::Guidance).
+@property(nonatomic, readonly) double leftMeters;
+@property(nonatomic, readonly) double leftSeconds;
 @end
 
 /// Builds routes on the watch and guides along them, without the phone. Not thread safe: call it from

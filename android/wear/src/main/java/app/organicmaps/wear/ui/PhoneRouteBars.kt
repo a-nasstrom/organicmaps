@@ -73,6 +73,7 @@ internal fun WearNavigationDetails.asState(): NavigationState? {
         metersToTurn = meters,
         metersLeft = metersLeft ?: 0.0,
         secondsLeft = remainingTimeSeconds?.toDouble() ?: 0.0,
+        routeMetersLeft = metersLeft ?: 0.0,
         completion = completion ?: 0.0,
         snap = null,
         rejoinMeters = -1.0,
