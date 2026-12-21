@@ -318,7 +318,7 @@ std::optional<Record> DecodeRecord(Type type, uint32_t timeMs, uint8_t const * p
     auto const pascals = FromUnsigned(d.Get<uint32_t>(), 10, kUnknownU32);
     if (!pascals)
       return {};
-    Pressure pressure{*pascals};
+    Pressure pressure{*pascals, {}};
     if (size >= kPressureWithTemperatureSize)
       pressure.m_celsius = d.Get<int16_t>() / 100.0;
     record.m_data = pressure;
