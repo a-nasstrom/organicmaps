@@ -317,6 +317,45 @@ UNIT_TEST(RestRatio_KeptAcrossARelaunch)
   TEST_EQUAL(relaunched->ToString(), rests.ToString(), ());
 }
 
+// Bounded: a recording left on at home (an hour of "moving" by the GPS's jitter, 40 pauses) gives at most rho 1 and
+// teaches the next outings nothing; a hiker resting a third of the time is left as it is and learned from.
+UNIT_TEST(RestRatio_Bounded)
+{
+  RestRatio rests;
+  rests.SetOuting({1, kHour, 40 * RestRatio::kMaxRestSeconds});
+  TEST_EQUAL(rests.Get(), RestRatio::kMaxRatio, ());
+  rests.SetOuting({2, 0, 0});
+  TEST_ALMOST_EQUAL_ABS(rests.GetPrior(), RestRatio::kPrior, 1e-12, ("not learned from"));
+
+  // Resting a third of the time: 4 h moving, 2 h resting (rho 0.5 alone).
+  rests.SetOuting({3, 4 * kHour, 2 * kHour});
+  double const slow = (0.1 * kHour + 2 * kHour) / (5 * kHour);
+  TEST_ALMOST_EQUAL_ABS(rests.Get(), slow, 1e-12, ());
+  rests.SetOuting({4, 0, 0});
+  TEST_ALMOST_EQUAL_ABS(rests.GetPrior(), slow, 1e-12, ("learned from"));
+
+  // Just begun with a long stop: rests over the moving time for a while, bounded, then its own.
+  rests.SetOuting({5, 5 * kMinute, RestRatio::kMaxRestSeconds});
+  TEST_LESS_OR_EQUAL(rests.Get(), RestRatio::kMaxRatio, ());
+}
+
+// A kept text no outings give falls back to the prior; a last outing over the bound is read as none, the kept ones
+// stay.
+UNIT_TEST(RestRatio_AbsurdKeptText)
+{
+  for (auto const * text : {"3600.0,36000.0", "50000.0,100.0", "-1.0,0.0", "nan,0.0", "inf,0.0", "3600.0"})
+  {
+    TEST(!RestRatio::FromString(text), (text));
+    auto const kept = FromKeptText(PersonalPace::ToString({}) + "|" + text);
+    TEST(kept, (text));
+    TEST_ALMOST_EQUAL_ABS(kept->second.Get(), RestRatio::kPrior, 1e-12, (text));
+  }
+  auto const rests = RestRatio::FromString("7200.0,1440.0;5,300.0,900.0");
+  TEST(rests, ());
+  TEST_EQUAL(rests->ToString(), "7200.0,1440.0", ());
+  TEST_ALMOST_EQUAL_ABS(rests->GetPrior(), (0.1 * kHour + 1440) / (3 * kHour), 1e-12, ());
+}
+
 // The kept text: the pace's, then the rests'; a pace's text alone, kept before, has a first outing's rests.
 UNIT_TEST(RestRatio_KeptText)
 {
