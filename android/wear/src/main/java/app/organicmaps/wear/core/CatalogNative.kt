@@ -60,4 +60,41 @@ internal object CatalogNative {
 
     @JvmStatic
     external fun nativeMetaServerUrl(): String
+
+    /** A map's localized name; for a file the catalog does not know, its words. */
+    @JvmStatic
+    external fun nativeName(id: String): String
+
+    /** Whether the id is a map of the catalog. */
+    @JvmStatic
+    external fun nativeIsMap(id: String): Boolean
+
+    /** The size of a terrain block like "N45E012", 0 for an unknown one. */
+    @JvmStatic
+    external fun nativeTerrainBlockSize(blockId: String): Long
+
+    /** The bytes to free so that downloads of `bytes` fit with the core's reserve; 0 when they fit. */
+    @JvmStatic
+    external fun nativeMissingBytes(bytes: Long, freeBytes: Long): Long
+
+    /** While a download runs: whether its rest still fits. */
+    @JvmStatic
+    external fun nativeStillFits(remainingBytes: Long, freeBytes: Long): Boolean
+
+    /** The failure of one attempt, a [app.organicmaps.wear.maps.DownloadFailure] code; `httpStatus` 0 without one. */
+    @JvmStatic
+    external fun nativeFailure(httpStatus: Int, isDiskFull: Boolean, isOffline: Boolean): Int
+
+    @JvmStatic
+    external fun nativeTriesNextServer(failure: Int): Boolean
+
+    @JvmStatic
+    external fun nativeCombineFailures(previous: Int, attempt: Int): Int
+
+    @JvmStatic
+    external fun nativeCanRetry(failure: Int): Boolean
+
+    /** The string key of the failure's text. */
+    @JvmStatic
+    external fun nativeFailureKey(failure: Int): String
 }

@@ -42,6 +42,9 @@ internal object Catalog {
 
     fun node(id: String): CatalogNode? = readNodes(CatalogNative.nativeNode(id)).firstOrNull()
 
+    /** A map's localized name; for a file the catalog does not know, its words. */
+    fun name(id: String): String = CatalogNative.nativeName(id)
+
     fun country(mapId: String): CatalogNode? = readNodes(CatalogNative.nativeCountry(mapId)).firstOrNull()
 
     /** The maps of a group, or the map itself. */
