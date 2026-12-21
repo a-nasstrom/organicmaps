@@ -39,9 +39,19 @@ size_t constexpr kMinTileImages = 12;
 // Of the memory left to the app, the most the tiles may take.
 size_t constexpr kTileMemoryShare = 4;
 
-m2::RectD ToRect(CGRect rect)
+// The watch's screen less the controls over the map, each four numbers (left, top, right, bottom) in pixels. The
+// screen is a rounded rectangle: its corners are within the marks' margin.
+wearable::screen::Screen MakeScreen(NSArray<NSNumber *> * controls, CGSize sizePx, double pxPerPoint)
 {
-  return m2::RectD(CGRectGetMinX(rect), CGRectGetMinY(rect), CGRectGetMaxX(rect), CGRectGetMaxY(rect));
+  wearable::screen::Screen screen{m2::RectD(0, 0, sizePx.width, sizePx.height), false /* isRound */, {}, pxPerPoint};
+  for (NSUInteger i = 0; i + 3 < controls.count; i += 4)
+  {
+    double const left = controls[i].doubleValue;
+    double const top = controls[i + 1].doubleValue;
+    screen.m_controls.emplace_back(left, top, std::max(left, controls[i + 2].doubleValue),
+                                   std::max(top, controls[i + 3].doubleValue));
+  }
+  return screen;
 }
 
 wearable::Viewport MakeViewport(CLLocationCoordinate2D center, double zoom, double headingDegrees,
@@ -529,33 +539,26 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 
 - (MWMWatchCamera)fitSouthWest:(CLLocationCoordinate2D)southWest
                      northEast:(CLLocationCoordinate2D)northEast
-                    freeAreaPx:(CGRect)freeAreaPx
+                         marks:(NSArray<NSNumber *> *)marks
+                      controls:(NSArray<NSNumber *> *)controls
                         sizePx:(CGSize)sizePx
+                    pxPerPoint:(double)pxPerPoint
 {
-  auto const camera = wearable::screen::FitIntoFreeArea(
-      {southWest.latitude, southWest.longitude}, {northEast.latitude, northEast.longitude}, ToRect(freeAreaPx),
-      m2::RectD(0, 0, sizePx.width, sizePx.height), _framework->GetTileSizePx());
+  std::vector<ms::LatLon> points;
+  for (NSUInteger i = 0; i + 1 < marks.count; i += 2)
+    points.emplace_back(marks[i].doubleValue, marks[i + 1].doubleValue);
+  auto const camera = wearable::screen::FitOnScreen(
+      {southWest.latitude, southWest.longitude}, {northEast.latitude, northEast.longitude}, points,
+      MakeScreen(controls, sizePx, pxPerPoint), _framework->GetTileSizePx(), wearable::WearableFramework::kMinZoom);
   return {CLLocationCoordinate2DMake(camera.m_center.m_lat, camera.m_center.m_lon), camera.m_zoom};
 }
 
-+ (CGRect)freeAreaOfScreen:(CGRect)screen controls:(NSArray<NSNumber *> *)controls pxPerPoint:(double)pxPerPoint
++ (CGPoint)moveOfPoint:(CGPoint)point
+              controls:(NSArray<NSNumber *> *)controls
+                sizePx:(CGSize)sizePx
+            pxPerPoint:(double)pxPerPoint
 {
-  std::vector<m2::RectD> frames;
-  for (NSUInteger i = 0; i + 3 < controls.count; i += 4)
-  {
-    double const left = controls[i].doubleValue;
-    double const top = controls[i + 1].doubleValue;
-    frames.emplace_back(left, top, std::max(left, controls[i + 2].doubleValue),
-                        std::max(top, controls[i + 3].doubleValue));
-  }
-  // The watch's screen is a rounded rectangle: its corners are within the margin.
-  auto const free = wearable::screen::GetFreeArea(ToRect(screen), false /* isRound */, frames, pxPerPoint);
-  return CGRectMake(free.minX(), free.minY(), free.SizeX(), free.SizeY());
-}
-
-+ (CGPoint)moveOfPoint:(CGPoint)point intoFreeArea:(CGRect)freeArea
-{
-  auto const move = wearable::screen::GetMoveIntoFreeArea({point.x, point.y}, ToRect(freeArea));
+  auto const move = wearable::screen::GetMoveClear({point.x, point.y}, MakeScreen(controls, sizePx, pxPerPoint));
   return CGPointMake(move.x, move.y);
 }
 

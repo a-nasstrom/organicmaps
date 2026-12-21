@@ -51,76 +51,154 @@ m2::PointD OnScreen(ms::LatLon const & point, Camera const & camera, m2::RectD c
   return {screen.Center().x + (p.x - c.x) * pxPerUnit, screen.Center().y - (p.y - c.y) * pxPerUnit};
 }
 
+double constexpr kTile = 256;
+double constexpr kMinZoom = 2;
+
+// The zoom the watches fitted before the controls were counted: Wear OS a square of half the round screen, watchOS 70 %
+// of each side (WearableFramework::GetZoomToFit).
+double OldZoom(ms::LatLon const & sw, ms::LatLon const & ne, double width, double height, double share)
+{
+  m2::RectD const r(mercator::FromLatLon(sw), mercator::FromLatLon(ne));
+  return std::min(std::log2(share * width * mercator::Bounds::kRangeX / (kTile * r.SizeX())),
+                  std::log2(share * height * mercator::Bounds::kRangeX / (kTile * r.SizeY())));
+}
+
+// The route preview on the smallest round Wear OS watch, 192 dp, at 1 px a dp, as Compose lays it out: the menu and the
+// position at 45 degrees, the bottom lens, the cross and Go on the rim beside it.
+Screen WearPreview()
+{
+  return {m2::RectD(0, 0, 192, 192),
+          true /* isRound */,
+          {m2::RectD(26.26, 26.26, 58.26, 58.26), m2::RectD(133.74, 26.26, 165.74, 58.26),
+           m2::RectD(0, 151.68, 192, 192), m2::RectD(14.8, 112.6, 56.8, 154.6), m2::RectD(135.2, 112.6, 177.2, 154.6)},
+          1};
+}
+
+// The route preview on the 40 mm Apple Watch, 162 x 197 points: the bar of the menu and the clock, the bottom bar.
+Screen WatchPreview()
+{
+  return {m2::RectD(0, 0, 162, 197), false, {m2::RectD(0, 0, 162, 34), m2::RectD(0, 150, 162, 197)}, 1};
+}
+
+ms::LatLon Middle(ms::LatLon const & a, ms::LatLon const & b)
+{
+  return {(a.m_lat + b.m_lat) / 2, (a.m_lon + b.m_lon) / 2};
+}
+
+void TestMarksClear(Screen const & screen, ms::LatLon const & sw, ms::LatLon const & ne,
+                    std::vector<ms::LatLon> const & marks, Camera const & camera)
+{
+  for (auto const & mark : marks)
+  {
+    auto const p = OnScreen(mark, camera, screen.m_rect, kTile);
+    TEST(IsClear(p, screen), (mark, p));
+  }
+  // The whole area on the screen.
+  for (auto const & corner : {sw, ne})
+    TEST(screen.m_rect.IsPointInside(OnScreen(corner, camera, screen.m_rect, kTile)), (corner));
+}
+
 UNIT_TEST(NavigationScreen_FreeArea)
 {
-  m2::RectD const screen(0, 0, 200, 240);
-  // At 2 px a point the marks keep 28 px from the edges.
-  TEST_EQUAL(GetFreeArea(screen, false /* isRound */, {}, 2), m2::RectD(28, 28, 172, 212), ());
   // A density that makes the margin 10 px.
   double constexpr kTenPx = 10.0 / kMarkMarginPoints;
+  m2::RectD const rect(0, 0, 200, 240);
+  TEST_EQUAL(GetFreeArea({rect, false, {}, 2}), m2::RectD(28, 28, 172, 212), ());
 
-  // The bottom bar takes the bottom, the menu the top left, the zoom buttons on the right what is beside them.
+  // The largest empty rectangle between the bottom bar, the menu at the top left and the zoom buttons on the right.
   m2::RectD const bar(0, 200, 200, 240);
   m2::RectD const menu(0, 0, 40, 40);
   m2::RectD const zoom(170, 90, 200, 150);
-  auto const free = GetFreeArea(screen, false, {zoom, menu, bar}, kTenPx);
+  Screen const screen{rect, false, {zoom, menu, bar}, kTenPx};
+  auto const free = GetFreeArea(screen);
   TEST_EQUAL(free, m2::RectD(10, 50, 160, 190), ());
   for (auto const & control : {bar, menu, zoom})
     TEST(!free.IsIntersect(m2::Inflate(control, 9.0, 9.0)), (control, free));
 
-  // A control off the free area cuts nothing.
-  TEST_EQUAL(GetFreeArea(screen, false, {m2::RectD(-50, -50, -10, -10)}, 0), screen, ());
-  // One over the whole screen leaves it as it is.
-  TEST_EQUAL(GetFreeArea(screen, false, {m2::RectD(-10, -10, 210, 250)}, 0), screen, ());
+  // A control off the screen, or of no size, cuts nothing.
+  TEST_EQUAL(GetFreeArea({rect, false, {m2::RectD(-50, -50, -10, -10), m2::RectD(100, 100, 100, 100)}, kTenPx}),
+             m2::RectD(10, 10, 190, 230), ());
 }
 
 UNIT_TEST(NavigationScreen_FreeAreaRound)
 {
-  // The square inside the circle; the menu on the rim at the top left only cuts what of it is under the menu.
-  m2::RectD const screen(0, 0, 200, 200);
-  double const half = 100 / std::sqrt(2.0);
-  auto const square = GetFreeArea(screen, true /* isRound */, {}, 0);
-  TEST_ALMOST_EQUAL_ABS(square.minX(), 100 - half, 1e-9, ());
-  TEST_ALMOST_EQUAL_ABS(square.maxY(), 100 + half, 1e-9, ());
-
-  m2::RectD const menu(25, 25, 55, 55);
-  auto const free = GetFreeArea(screen, true, {menu}, 0);
-  TEST(!free.IsIntersect(m2::Inflate(menu, -0.1, -0.1)), (free));
-  TEST(free.IsPointInside(screen.Center()), (free));
-  TEST_GREATER(free.SizeX() * free.SizeY(), 0.7 * square.SizeX() * square.SizeY(), ());
+  // The square inside the circle; a button on the rim cuts only its part inside it.
+  Screen const screen = WearPreview();
+  auto const free = GetFreeArea(screen);
+  double const half = (96 - kMarkMarginPoints) / std::sqrt(2.0);
+  TEST(m2::RectD(96 - half, 96 - half, 96 + half, 96 + half).IsRectInside(free), (free));
+  // Larger than a greedy cut's 47 x 61 dp (review 6 P1-8).
+  TEST_GREATER(free.SizeX() * free.SizeY(), 47 * 61, (free));
+  for (auto const & control : screen.m_controls)
+    TEST(!free.IsIntersect(m2::Inflate(control, kMarkMarginPoints - 0.1, kMarkMarginPoints - 0.1)), (control, free));
 }
 
-UNIT_TEST(NavigationScreen_FitIntoFreeArea)
+UNIT_TEST(NavigationScreen_FitOnScreen)
 {
   m2::RectD const screen(0, 0, 200, 240);
-  m2::RectD const free(10, 50, 160, 190);
-  double constexpr kTile = 256;
+  Screen const plain{screen, false, {}, 1};
   ms::LatLon const southWest(46.60, 14.28), northEast(46.64, 14.33);
-  auto const camera = FitIntoFreeArea(southWest, northEast, free, screen, kTile);
-  // Both ends inside the free area, and the area as large as fits: one side spans it.
+  auto const camera = FitOnScreen(southWest, northEast, {}, plain, kTile, kMinZoom);
+  // The area as large as the screen less the margin: one side spans it.
   auto const sw = OnScreen(southWest, camera, screen, kTile);
   auto const ne = OnScreen(northEast, camera, screen, kTile);
-  auto const inside = m2::Inflate(free, 1e-6, 1e-6);
-  TEST(inside.IsPointInside(sw), (sw));
-  TEST(inside.IsPointInside(ne), (ne));
-  bool const spansX = std::abs(ne.x - sw.x - free.SizeX()) < 1e-6;
-  bool const spansY = std::abs(sw.y - ne.y - free.SizeY()) < 1e-6;
+  bool const spansX = std::abs(ne.x - sw.x - (200 - 2 * kMarkMarginPoints)) < 1e-6;
+  bool const spansY = std::abs(sw.y - ne.y - (240 - 2 * kMarkMarginPoints)) < 1e-6;
   TEST(spansX || spansY, (sw, ne));
 
-  // A point at the largest zoom, in the free area's middle.
-  auto const point = FitIntoFreeArea(southWest, southWest, free, screen, kTile);
+  // A point at the largest zoom, in the middle.
+  auto const point = FitOnScreen(southWest, southWest, {southWest}, plain, kTile, kMinZoom);
   TEST_EQUAL(point.m_zoom, kFitMaxZoom, ());
   auto const shown = OnScreen(southWest, point, screen, kTile);
-  TEST_ALMOST_EQUAL_ABS(shown.x, free.Center().x, 1e-6, ());
-  TEST_ALMOST_EQUAL_ABS(shown.y, free.Center().y, 1e-6, ());
+  TEST_ALMOST_EQUAL_ABS(shown.x, 100.0, 1e-6, ());
+  TEST_ALMOST_EQUAL_ABS(shown.y, 120.0, 1e-6, ());
+
+  // The whole world no farther than the framework's least zoom.
+  TEST_EQUAL(FitOnScreen({-80, -179}, {80, 179}, {}, plain, kTile, kMinZoom).m_zoom, kMinZoom, ());
 }
 
-UNIT_TEST(NavigationScreen_MoveIntoFreeArea)
+UNIT_TEST(NavigationScreen_FitWithControls)
 {
-  m2::RectD const free(10, 50, 160, 190);
+  // From west to east, the start and the finish at the sides: clear of the controls, and no smaller than before they
+  // were counted, on both watches.
+  ms::LatLon const west(46.6205, 14.28), east(46.6205, 14.32);
+  ms::LatLon const sw(46.62, 14.28), ne(46.621, 14.32);
+  for (auto const & [screen, oldZoom] : {std::pair{WearPreview(), OldZoom(sw, ne, 192, 192, 0.5)},
+                                         std::pair{WatchPreview(), OldZoom(sw, ne, 162, 197, 0.7)}})
+  {
+    auto const camera = FitOnScreen(sw, ne, {west, east}, screen, kTile, kMinZoom);
+    TestMarksClear(screen, sw, ne, {west, east}, camera);
+    TEST_GREATER_OR_EQUAL(camera.m_zoom, oldZoom, (screen.m_rect));
+  }
+
+  // From south to north: the ends would be under the bars at the old zoom; now clear, the area larger than within the
+  // free rectangle alone.
+  ms::LatLon const south(46.60, 14.3005), north(46.64, 14.3005);
+  ms::LatLon const sw2(46.60, 14.30), ne2(46.64, 14.301);
+  for (auto const & screen : {WearPreview(), WatchPreview()})
+  {
+    auto const camera = FitOnScreen(sw2, ne2, {south, north}, screen, kTile, kMinZoom);
+    TestMarksClear(screen, sw2, ne2, {south, north}, camera);
+    auto const inFree = FitOnScreen(sw2, ne2, {}, Screen{GetFreeArea(screen), false, {}, 0}, kTile, kMinZoom);
+    TEST_GREATER_OR_EQUAL(camera.m_zoom, inFree.m_zoom - 1e-9, (screen.m_rect));
+  }
+
+  // A diagonal route, its ends at the corners of its area.
+  ms::LatLon const start(46.60, 14.28), finish(46.64, 14.33);
+  for (auto const & screen : {WearPreview(), WatchPreview()})
+    TestMarksClear(screen, start, finish, {start, finish},
+                   FitOnScreen(start, finish, {start, finish}, screen, kTile, kMinZoom));
+}
+
+UNIT_TEST(NavigationScreen_MoveClear)
+{
+  Screen const screen = WatchPreview();
   // A pin already clear of the controls stays where it was dropped.
-  TEST_EQUAL(GetMoveIntoFreeArea({100, 100}, free), m2::PointD::Zero(), ());
-  // Under the card at the bottom: to the free area's middle.
-  TEST_EQUAL(GetMoveIntoFreeArea({100, 220}, free), m2::PointD(-15, -100), ());
+  TEST_EQUAL(GetMoveClear({81, 100}, screen), m2::PointD::Zero(), ());
+  // Under the bottom bar: into the free area's middle.
+  m2::PointD const under(81, 170);
+  auto const moved = under + GetMoveClear(under, screen);
+  TEST(IsClear(moved, screen), (moved));
+  TEST_EQUAL(moved, GetFreeArea(screen).Center(), ());
 }
 }  // namespace navigation_screen_tests

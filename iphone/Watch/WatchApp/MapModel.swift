@@ -655,21 +655,23 @@ final class MapModel: NSObject, ObservableObject {
     CGPoint(x: sizePx.width / scale / 2, y: sizePx.height / scale / 2)
   }
 
-  /// Shows the whole area of the points inside the free area: its ends clear of the controls over the map, also
-  /// when they change right after (a route's buttons come with its overview).
+  /// Shows the whole area of the points, its ends (a route's start and finish) clear of the controls over the map
+  /// (wearable::screen::FitOnScreen), also when they change right after (a route's buttons come with its overview).
   func show(_ latLons: [(Double, Double)]) {
-    guard map != nil, !latLons.isEmpty, sizePx.width > 0 else { return }
+    guard map != nil, let first = latLons.first, let last = latLons.last, sizePx.width > 0 else { return }
     let lats = latLons.map(\.0), lons = latLons.map(\.1)
-    fitted = (CLLocationCoordinate2D(latitude: lats.min()!, longitude: lons.min()!),
-              CLLocationCoordinate2D(latitude: lats.max()!, longitude: lons.max()!))
+    fitted = Fitted(southWest: CLLocationCoordinate2D(latitude: lats.min()!, longitude: lons.min()!),
+                    northEast: CLLocationCoordinate2D(latitude: lats.max()!, longitude: lons.max()!),
+                    ends: [first.0, first.1, last.0, last.1])
     isFollowing = false
     fit()
   }
 
   private func fit() {
     guard let map, let fitted, sizePx.width > 0 else { return }
-    let camera = map.fit(southWest: fitted.southWest, northEast: fitted.northEast, freeAreaPx: freeAreaPx,
-                         sizePx: sizePx)
+    let camera = map.fit(southWest: fitted.southWest, northEast: fitted.northEast,
+                         marks: fitted.ends.map { NSNumber(value: $0) }, controls: controlsPx, sizePx: sizePx,
+                         pxPerPoint: scale)
     isFitting = true
     center = camera.center
     zoom = camera.zoom
@@ -681,10 +683,18 @@ final class MapModel: NSObject, ObservableObject {
   // MARK: - What lies over the map
 
   /// The frames of what lies over the map, in points of the screen: what must stay seen keeps clear of them
-  /// (wearable::screen::GetFreeArea).
+  /// (wearable::screen::Screen).
   private var controlFrames: [CGRect] = []
+
+  private struct Fitted {
+    var southWest: CLLocationCoordinate2D
+    var northEast: CLLocationCoordinate2D
+    /// The first and the last point, latitudes and longitudes: kept clear of the controls.
+    var ends: [Double]
+  }
+
   /// The area last shown whole, until the map is moved or zoomed: shown again when the controls change.
-  private var fitted: (southWest: CLLocationCoordinate2D, northEast: CLLocationCoordinate2D)?
+  private var fitted: Fitted?
   private var isFitting = false
   /// The selected place or the pin: kept clear of the controls, now and as they change.
   private var focus: CLLocationCoordinate2D?
@@ -706,15 +716,16 @@ final class MapModel: NSObject, ObservableObject {
     keepFocusClear()
   }
 
-  private var freeAreaPx: CGRect {
-    let controls = controlFrames.flatMap { [$0.minX, $0.minY, $0.maxX, $0.maxY] }.map { NSNumber(value: $0 * scale) }
-    return MWMWatchMap.freeArea(screen: CGRect(origin: .zero, size: sizePx), controls: controls, pxPerPoint: scale)
+  /// The controls' frames in pixels, four numbers each: left, top, right, bottom.
+  private var controlsPx: [NSNumber] {
+    controlFrames.flatMap { [$0.minX, $0.minY, $0.maxX, $0.maxY] }.map { NSNumber(value: $0 * scale) }
   }
 
-  /// The focus comes into the free area when it is not there, the map sliding as a drag would.
+  /// The focus comes clear of the controls when it is not, the map sliding as a drag would.
   private func keepFocusClear() {
     guard let focus, !isPanning, !isDragging, let point = screenPoint(of: focus) else { return }
-    let move = MWMWatchMap.move(of: CGPoint(x: point.x * scale, y: point.y * scale), intoFreeArea: freeAreaPx)
+    let move = MWMWatchMap.move(of: CGPoint(x: point.x * scale, y: point.y * scale), controls: controlsPx,
+                                sizePx: sizePx, pxPerPoint: scale)
     guard move != .zero else { return }
     focusTask?.cancel()
     focusTask = Task {

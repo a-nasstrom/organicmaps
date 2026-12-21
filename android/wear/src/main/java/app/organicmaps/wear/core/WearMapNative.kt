@@ -319,32 +319,33 @@ internal object WearMapNative {
     external fun nativeMayNoticeOverTurn(metersToTurn: Double): Boolean
 
     /**
-     * The free area of the screen for what must stay seen (wearable::screen::GetFreeArea): left, top, right, bottom in
-     * pixels; [controls] the frames over the map as fours of the same; [pxPerPoint] the density.
+     * The camera that shows the area whole, the [marks] (latitude and longitude pairs) clear of the [controls] over the
+     * map, fours of left, top, right, bottom in pixels (wearable::screen::FitOnScreen): lat, lon, zoom.
      */
     @JvmStatic
-    external fun nativeFreeArea(
-        widthPx: Int,
-        heightPx: Int,
-        isRound: Boolean,
-        controls: FloatArray,
-        pxPerPoint: Float,
-    ): FloatArray
-
-    /** The camera showing the area whole inside [freeArea] (wearable::screen::FitIntoFreeArea): lat, lon, zoom. */
-    @JvmStatic
-    external fun nativeFitIntoFreeArea(
+    external fun nativeFitOnScreen(
         south: Double,
         west: Double,
         north: Double,
         east: Double,
-        freeArea: FloatArray,
+        marks: DoubleArray,
+        controls: FloatArray,
         widthPx: Int,
         heightPx: Int,
+        isRound: Boolean,
+        pxPerDp: Float,
         tileSizePx: Int,
     ): DoubleArray
 
-    /** How far to move the map, x and y in pixels, so that the point comes into [freeArea]; zero while inside. */
+    /** How far to move the map, x and y in pixels, so that the point comes clear of the [controls]; zero while it is. */
     @JvmStatic
-    external fun nativeMoveIntoFreeArea(x: Float, y: Float, freeArea: FloatArray): FloatArray
+    external fun nativeMoveClear(
+        x: Float,
+        y: Float,
+        controls: FloatArray,
+        widthPx: Int,
+        heightPx: Int,
+        isRound: Boolean,
+        pxPerDp: Float,
+    ): FloatArray
 }

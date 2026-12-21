@@ -148,22 +148,23 @@ NS_SWIFT_SENDABLE
 /// Whether the sun is down there now, for the automatic dark style.
 + (BOOL)isNightAt:(CLLocationCoordinate2D)coordinate NS_SWIFT_NAME(isNight(at:));
 
-/// The camera, north up, that shows the area between the corners whole inside `freeAreaPx` of a screen of `sizePx`
-/// (wearable::screen::FitIntoFreeArea).
+/// The camera, north up, that shows the area between the corners whole on a screen of `sizePx`, the marks (a route's
+/// start and finish, interleaved latitudes and longitudes) clear of the controls over the map: their frames four numbers
+/// each (left, top, right, bottom), in pixels with y down (wearable::screen::FitOnScreen).
 - (MWMWatchCamera)fitSouthWest:(CLLocationCoordinate2D)southWest
                      northEast:(CLLocationCoordinate2D)northEast
-                    freeAreaPx:(CGRect)freeAreaPx
-                        sizePx:(CGSize)sizePx NS_SWIFT_NAME(fit(southWest:northEast:freeAreaPx:sizePx:));
+                         marks:(NSArray<NSNumber *> *)marks
+                      controls:(NSArray<NSNumber *> *)controls
+                        sizePx:(CGSize)sizePx
+                    pxPerPoint:(double)pxPerPoint
+    NS_SWIFT_NAME(fit(southWest:northEast:marks:controls:sizePx:pxPerPoint:));
 
-/// The free area of the screen for what must stay seen (wearable::screen::GetFreeArea): the screen less the controls
-/// over the map, each frame four numbers (left, top, right, bottom), all in pixels with y down.
-+ (CGRect)freeAreaOfScreen:(CGRect)screen
-                  controls:(NSArray<NSNumber *> *)controls
-                pxPerPoint:(double)pxPerPoint NS_SWIFT_NAME(freeArea(screen:controls:pxPerPoint:));
-
-/// How far to move the map so that the point comes into the free area: zero while it is inside
-/// (wearable::screen::GetMoveIntoFreeArea).
-+ (CGPoint)moveOfPoint:(CGPoint)point intoFreeArea:(CGRect)freeArea NS_SWIFT_NAME(move(of:intoFreeArea:));
+/// How far to move the map so that the point comes clear of the controls: zero while it is
+/// (wearable::screen::GetMoveClear).
++ (CGPoint)moveOfPoint:(CGPoint)point
+              controls:(NSArray<NSNumber *> *)controls
+                sizePx:(CGSize)sizePx
+            pxPerPoint:(double)pxPerPoint NS_SWIFT_NAME(move(of:controls:sizePx:pxPerPoint:));
 
 /// How the next frames show the map: the direction at the top of the screen in degrees clockwise from
 /// the north (0 is north up), and the pixels below the middle of the screen where the center goes, to

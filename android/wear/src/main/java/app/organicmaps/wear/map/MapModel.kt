@@ -91,6 +91,7 @@ internal class MapModel(
     // The area last shown whole (south, west, north, east) until the map is moved or zoomed: shown again when the
     // controls change.
     private var fitted: DoubleArray? = null
+    private var fittedEnds = DoubleArray(0)
     private var focus: Pair<Double, Double>? = null
     private var hasSavedCenter = false
     private var isDragging = false
@@ -458,6 +459,14 @@ internal class MapModel(
         isFollowing = false
         slide = null
         fitted = doubleArrayOf(south, west, north, east)
+        // The first and the last point, a route's start and finish: kept clear of the controls.
+        fittedEnds =
+            doubleArrayOf(
+                latLons[0].toDouble(),
+                latLons[1].toDouble(),
+                latLons[latLons.size - 2].toDouble(),
+                latLons[latLons.size - 1].toDouble(),
+            )
         fit()
     }
 
@@ -466,14 +475,17 @@ internal class MapModel(
         val tileSize = renderer.tileSizePx
         if (tileSize == 0 || widthPx == 0) return
         val camera =
-            WearMapNative.nativeFitIntoFreeArea(
+            WearMapNative.nativeFitOnScreen(
                 area[0],
                 area[1],
                 area[2],
                 area[3],
-                freeArea(),
+                fittedEnds,
+                controls,
                 widthPx,
                 heightPx,
+                isRoundScreen,
+                pxPerDp,
                 tileSize,
             )
         lat = camera[0]
@@ -484,7 +496,7 @@ internal class MapModel(
 
     /**
      * The frames of what lies over the map, as Compose lays them out: fours of left, top, right, bottom in pixels. What
-     * must stay seen keeps clear of them (wearable::screen::GetFreeArea).
+     * must stay seen keeps clear of them (wearable::screen::Screen).
      */
     fun setControls(frames: FloatArray, pxPerDp: Float, isRound: Boolean) {
         if (frames.contentEquals(controls) && pxPerDp == this.pxPerDp && isRound == isRoundScreen) return
@@ -500,9 +512,6 @@ internal class MapModel(
         keepFocusClear()
     }
 
-    private fun freeArea(): FloatArray =
-        WearMapNative.nativeFreeArea(widthPx, heightPx, isRoundScreen, controls, pxPerDp)
-
     // The focus comes into the free area when it is not there, the map sliding to it.
     private fun keepFocusClear() {
         val (focusLat, focusLon) = focus ?: return
@@ -510,7 +519,8 @@ internal class MapModel(
         if (tileSize == 0 || widthPx == 0 || slide != null || isDragging) return
         val camera = camera()
         val point = camera.toScreen(focusLat, focusLon, widthPx, heightPx, tileSize)
-        val move = WearMapNative.nativeMoveIntoFreeArea(point[0], point[1], freeArea())
+        val move =
+            WearMapNative.nativeMoveClear(point[0], point[1], controls, widthPx, heightPx, isRoundScreen, pxPerDp)
         if (move[0] == 0f && move[1] == 0f) return
         val center = camera.fromScreen(widthPx / 2f - move[0], heightPx / 2f - move[1], widthPx, heightPx, tileSize)
         slideTo(center[0], center[1])
