@@ -302,8 +302,10 @@ final class MapModel: NSObject, ObservableObject {
   @Published var zoom: Double {
     didSet {
       if zoom != oldValue {
+        // Zoomed by the user (the crown, the buttons) or by the following: what was shown stays as it is now.
         if !isFitting {
           fitted = nil
+          focus = nil
         }
         lastZoomChange = ProcessInfo.processInfo.systemUptime
         cameraMoves.send()
@@ -498,6 +500,7 @@ final class MapModel: NSObject, ObservableObject {
     isFollowing = false
     if !isPanning {
       fitted = nil
+      focus = nil
     }
     returnToPositionLater()
     center = map.center(byDragging: center, zoom: zoom, heading: navigationView.heading,
@@ -555,6 +558,7 @@ final class MapModel: NSObject, ObservableObject {
   /// Back to the position, the map following it: gliding there on a bright screen, as the phone's camera.
   func showMyPosition() {
     fitted = nil
+    focus = nil
     let from = camera
     isFollowing = true
     returning = nil
@@ -646,8 +650,10 @@ final class MapModel: NSObject, ObservableObject {
     fitted = nil
     let center = screenCenter
     await animatePan(by: CGSize(width: center.x - point.x, height: center.y - point.y)) { _ in }
-    // The card that came meanwhile may cover the middle.
-    keepFocusClear()
+    // The card that came meanwhile may cover the middle: only right after the selection.
+    if let focus, MWMWatchMap.followsControls(secondsAfter: ProcessInfo.processInfo.systemUptime - focus.setAt) {
+      keepFocusClear()
+    }
   }
 
   /// The middle of the map's view, in points.
@@ -662,7 +668,8 @@ final class MapModel: NSObject, ObservableObject {
     let lats = latLons.map(\.0), lons = latLons.map(\.1)
     fitted = Fitted(southWest: CLLocationCoordinate2D(latitude: lats.min()!, longitude: lons.min()!),
                     northEast: CLLocationCoordinate2D(latitude: lats.max()!, longitude: lons.max()!),
-                    ends: [first.0, first.1, last.0, last.1])
+                    ends: [first.0, first.1, last.0, last.1], shownAt: ProcessInfo.processInfo.systemUptime)
+    focus = nil
     isFollowing = false
     fit()
   }
@@ -691,28 +698,34 @@ final class MapModel: NSObject, ObservableObject {
     var northEast: CLLocationCoordinate2D
     /// The first and the last point, latitudes and longitudes: kept clear of the controls.
     var ends: [Double]
+    var shownAt: TimeInterval
   }
 
-  /// The area last shown whole, until the map is moved or zoomed: shown again when the controls change.
+  /// The area last shown whole, until the map is moved or zoomed: shown again when the controls change right after,
+  /// never later (wearable::screen::FollowsControls).
   private var fitted: Fitted?
   private var isFitting = false
-  /// The selected place or the pin: kept clear of the controls, now and as they change.
-  private var focus: CLLocationCoordinate2D?
+  /// The selected place or the pin, until the user moves the map: clear of the controls that come with it.
+  private var focus: (coordinate: CLLocationCoordinate2D, setAt: TimeInterval)?
   private var isPanning = false
   private var focusTask: Task<Void, Never>?
 
   func setControlFrames(_ frames: [CGRect]) {
     guard frames != controlFrames else { return }
     controlFrames = frames
-    if fitted != nil {
+    let now = ProcessInfo.processInfo.systemUptime
+    if let fitted, MWMWatchMap.followsControls(secondsAfter: now - fitted.shownAt) {
       fit()
-    } else {
+    } else if let focus, MWMWatchMap.followsControls(secondsAfter: now - focus.setAt) {
       keepFocusClear()
     }
   }
 
   func setFocus(_ coordinate: CLLocationCoordinate2D?) {
-    focus = coordinate
+    focus = coordinate.map { ($0, ProcessInfo.processInfo.systemUptime) }
+    if coordinate != nil {
+      fitted = nil
+    }
     keepFocusClear()
   }
 
@@ -723,7 +736,7 @@ final class MapModel: NSObject, ObservableObject {
 
   /// The focus comes clear of the controls when it is not, the map sliding as a drag would.
   private func keepFocusClear() {
-    guard let focus, !isPanning, !isDragging, let point = screenPoint(of: focus) else { return }
+    guard let focus, !isPanning, !isDragging, let point = screenPoint(of: focus.coordinate) else { return }
     let move = MWMWatchMap.move(of: CGPoint(x: point.x * scale, y: point.y * scale), controls: controlsPx,
                                 sizePx: sizePx, pxPerPoint: scale)
     guard move != .zero else { return }

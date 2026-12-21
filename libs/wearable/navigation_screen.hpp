@@ -50,6 +50,14 @@ double constexpr kFitMaxZoom = 17;
 // The search for a fit that keeps the marks clear: zoomed out by this much at a time.
 double constexpr kFitZoomStep = 0.1;
 
+// The controls laid out with a view the map was moved to for the user (a route's buttons with its overview, a place's
+// card with its pin) come within this: until then a change of the controls fits the view again; later the map is
+// never moved by them, nor once the user moved it.
+double constexpr kControlsSettleSeconds = 1;
+
+// A change of the controls this long after the view was shown fits it again.
+bool FollowsControls(double secondsSinceShown);
+
 // The largest rectangle where a mark is seen whole and clear of every control.
 m2::RectD GetFreeArea(Screen const & screen);
 

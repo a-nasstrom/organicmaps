@@ -201,4 +201,14 @@ UNIT_TEST(NavigationScreen_MoveClear)
   TEST(IsClear(moved, screen), (moved));
   TEST_EQUAL(moved, GetFreeArea(screen).Center(), ());
 }
+
+UNIT_TEST(NavigationScreen_FollowsControls)
+{
+  // The route's buttons coming with its overview fit it again; the turn sign's width changing later never moves it.
+  TEST(FollowsControls(0), ());
+  TEST(FollowsControls(kControlsSettleSeconds - 0.01), ());
+  TEST(!FollowsControls(kControlsSettleSeconds), ());
+  TEST(!FollowsControls(60), ());
+  TEST(!FollowsControls(-1), ());
+}
 }  // namespace navigation_screen_tests

@@ -156,6 +156,11 @@ std::vector<double> Offsets(double slack)
 }
 }  // namespace
 
+bool FollowsControls(double secondsSinceShown)
+{
+  return secondsSinceShown >= 0 && secondsSinceShown < kControlsSettleSeconds;
+}
+
 m2::RectD GetFreeArea(Screen const & screen)
 {
   return LargestEmpty(Allowed(screen), Obstacles(screen));

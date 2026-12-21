@@ -348,4 +348,8 @@ internal object WearMapNative {
         isRound: Boolean,
         pxPerDp: Float,
     ): FloatArray
+
+    /** A change of the controls this long after a view was shown fits it again (wearable::screen::FollowsControls). */
+    @JvmStatic
+    external fun nativeFollowsControls(seconds: Double): Boolean
 }

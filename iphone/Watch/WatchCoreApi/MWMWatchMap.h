@@ -159,6 +159,10 @@ NS_SWIFT_SENDABLE
                     pxPerPoint:(double)pxPerPoint
     NS_SWIFT_NAME(fit(southWest:northEast:marks:controls:sizePx:pxPerPoint:));
 
+/// A change of the controls this long after a view was shown for the user moves the map to fit it again
+/// (wearable::screen::FollowsControls); later it never does.
++ (BOOL)followsControlsSecondsAfter:(double)seconds NS_SWIFT_NAME(followsControls(secondsAfter:));
+
 /// How far to move the map so that the point comes clear of the controls: zero while it is
 /// (wearable::screen::GetMoveClear).
 + (CGPoint)moveOfPoint:(CGPoint)point

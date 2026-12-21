@@ -553,6 +553,11 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return {CLLocationCoordinate2DMake(camera.m_center.m_lat, camera.m_center.m_lon), camera.m_zoom};
 }
 
++ (BOOL)followsControlsSecondsAfter:(double)seconds
+{
+  return wearable::screen::FollowsControls(seconds);
+}
+
 + (CGPoint)moveOfPoint:(CGPoint)point
               controls:(NSArray<NSNumber *> *)controls
                 sizePx:(CGSize)sizePx

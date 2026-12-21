@@ -89,10 +89,12 @@ internal class MapModel(
     private var isRoundScreen = true
 
     // The area last shown whole (south, west, north, east) until the map is moved or zoomed: shown again when the
-    // controls change.
+    // controls change right after, never later.
     private var fitted: DoubleArray? = null
     private var fittedEnds = DoubleArray(0)
+    private var fittedAt = 0L
     private var focus: Pair<Double, Double>? = null
+    private var focusAt = 0L
     private var hasSavedCenter = false
     private var isDragging = false
     private var lastZoomChange = 0L
@@ -278,6 +280,7 @@ internal class MapModel(
         isDragging = true
         slide = null
         fitted = null
+        focus = null
         isFollowing = false
         val moved = camera().dragged(dx, dy, tileSize)
         lat = moved.lat
@@ -301,6 +304,7 @@ internal class MapModel(
     fun zoomBy(delta: Double) {
         zoomAnimation = null
         fitted = null
+        focus = null
         zoom = (zoom + delta).coerceIn(MapCamera.MIN_ZOOM, MapCamera.MAX_ZOOM)
         lastZoomChange = SystemClock.uptimeMillis()
         publish()
@@ -312,6 +316,7 @@ internal class MapModel(
     /** A double tap or the plus button: one level in, smoothly, as the phone's buttons zoom. */
     fun zoomIn() {
         fitted = null
+        focus = null
         val from = zoomAnimation?.to ?: zoom
         animateZoom(min(from.roundToInt() + 1.0, MapCamera.MAX_ZOOM))
     }
@@ -319,6 +324,7 @@ internal class MapModel(
     /** The minus button: one level out, smoothly. */
     fun zoomOut() {
         fitted = null
+        focus = null
         val from = zoomAnimation?.to ?: zoom
         animateZoom(max(from.roundToInt() - 1.0, MapCamera.MIN_ZOOM))
     }
@@ -459,6 +465,8 @@ internal class MapModel(
         isFollowing = false
         slide = null
         fitted = doubleArrayOf(south, west, north, east)
+        fittedAt = SystemClock.uptimeMillis()
+        focus = null
         // The first and the last point, a route's start and finish: kept clear of the controls.
         fittedEnds =
             doubleArrayOf(
@@ -503,14 +511,24 @@ internal class MapModel(
         controls = frames
         this.pxPerDp = pxPerDp
         isRoundScreen = isRound
-        if (fitted != null) fit() else keepFocusClear()
+        // Only right after the view was shown (wearable::screen::FollowsControls): later the map stays where it is.
+        if (fitted != null && followsControls(fittedAt)) {
+            fit()
+        } else if (focus != null && followsControls(focusAt)) {
+            keepFocusClear()
+        }
     }
 
-    /** The selected place or the pin: kept clear of the controls, now and as they change; null for none. */
+    /** The selected place or the pin, until the user moves the map: clear of the controls that come with it. */
     fun setFocus(point: Pair<Double, Double>?) {
         focus = point
+        focusAt = SystemClock.uptimeMillis()
+        if (point != null) fitted = null
         keepFocusClear()
     }
+
+    private fun followsControls(shownAt: Long) =
+        WearMapNative.nativeFollowsControls((SystemClock.uptimeMillis() - shownAt) / MS_PER_S)
 
     // The focus comes into the free area when it is not there, the map sliding to it.
     private fun keepFocusClear() {
@@ -550,6 +568,7 @@ internal class MapModel(
     /** Back to the position, the map following it: gliding there on a bright screen, as the phone's camera. */
     fun showMyPosition() {
         fitted = null
+        focus = null
         val from = camera()
         isFollowing = true
         returning = null
@@ -731,8 +750,8 @@ internal class MapModel(
         lon = current.fromLon + (current.toLon - current.fromLon) * share
         if (time < 1) return false
         slide = null
-        // The card that came meanwhile may cover where it ended.
-        keepFocusClear()
+        // The card that came meanwhile may cover where it ended: only right after the selection.
+        if (focus != null && followsControls(focusAt)) keepFocusClear()
         return true
     }
 
