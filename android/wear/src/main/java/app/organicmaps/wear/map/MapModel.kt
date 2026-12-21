@@ -94,6 +94,8 @@ internal class MapModel(
     private var fitted: DoubleArray? = null
     private var fittedEnds = DoubleArray(0)
     private var fittedAt = 0L
+    private var isFitPending = false
+    private var hasControls = false
     private var focus: Pair<Double, Double>? = null
     private var focusAt = 0L
     private var hasSavedCenter = false
@@ -273,6 +275,7 @@ internal class MapModel(
         widthPx = width
         heightPx = height
         updateFreeArea()
+        if (isFitPending) fit()
         publish()
     }
 
@@ -282,6 +285,7 @@ internal class MapModel(
         isDragging = true
         slide = null
         fitted = null
+        isFitPending = false
         focus = null
         isFollowing = false
         val moved = camera().dragged(dx, dy, tileSize)
@@ -306,6 +310,7 @@ internal class MapModel(
     fun zoomBy(delta: Double) {
         zoomAnimation = null
         fitted = null
+        isFitPending = false
         focus = null
         zoom = (zoom + delta).coerceIn(MapCamera.MIN_ZOOM, MapCamera.MAX_ZOOM)
         lastZoomChange = SystemClock.uptimeMillis()
@@ -318,6 +323,7 @@ internal class MapModel(
     /** A double tap or the plus button: one level in, smoothly, as the phone's buttons zoom. */
     fun zoomIn() {
         fitted = null
+        isFitPending = false
         focus = null
         val from = zoomAnimation?.to ?: zoom
         animateZoom(min(from.roundToInt() + 1.0, MapCamera.MAX_ZOOM))
@@ -326,6 +332,7 @@ internal class MapModel(
     /** The minus button: one level out, smoothly. */
     fun zoomOut() {
         fitted = null
+        isFitPending = false
         focus = null
         val from = zoomAnimation?.to ?: zoom
         animateZoom(max(from.roundToInt() - 1.0, MapCamera.MIN_ZOOM))
@@ -489,13 +496,22 @@ internal class MapModel(
         fittedAt = SystemClock.uptimeMillis()
         focus = null
         fittedEnds = ends
+        isFitPending = true
         fit()
     }
 
+    /**
+     * Before the map has its size and tiles and the controls have been laid out, the fit waits and is made once they
+     * are (review 6 P1-9); the second within which the controls fit it again starts then.
+     */
     private fun fit() {
         val area = fitted ?: return
         val tileSize = renderer.tileSizePx
-        if (tileSize == 0 || widthPx == 0) return
+        if (tileSize == 0 || widthPx == 0 || !hasControls) return
+        if (isFitPending) {
+            isFitPending = false
+            fittedAt = SystemClock.uptimeMillis()
+        }
         val camera =
             WearMapNative.nativeFitOnScreen(
                 area[0],
@@ -522,13 +538,19 @@ internal class MapModel(
      * must stay seen keeps clear of them (wearable::screen::Screen).
      */
     fun setControls(frames: FloatArray, pxPerDp: Float, isRound: Boolean) {
-        if (frames.contentEquals(controls) && pxPerDp == this.pxPerDp && isRound == isRoundScreen) return
+        val isFirst = !hasControls
+        hasControls = true
+        if (!isFirst && frames.contentEquals(controls) && pxPerDp == this.pxPerDp && isRound == isRoundScreen) return
         controls = frames
         this.pxPerDp = pxPerDp
         isRoundScreen = isRound
         updateFreeArea()
-        // Only right after the view was shown (wearable::screen::FollowsControls): later the map stays where it is.
-        if (fitted != null && followsControls(fittedAt)) {
+        // Only right after the view was shown (wearable::screen::FollowsControls): later the map stays where it is. A
+        // layout still going on gets its time: the second starts again.
+        if (fitted != null && isFitPending) {
+            fit()
+        } else if (fitted != null && followsControls(fittedAt)) {
+            fittedAt = SystemClock.uptimeMillis()
             fit()
         } else if (focus != null && followsControls(focusAt)) {
             keepFocusClear()
@@ -598,6 +620,7 @@ internal class MapModel(
     /** Back to the position, the map following it: gliding there on a bright screen, as the phone's camera. */
     fun showMyPosition() {
         fitted = null
+        isFitPending = false
         focus = null
         val from = camera()
         isFollowing = true
@@ -931,6 +954,8 @@ internal class MapModel(
 
     // The scene of the camera now: the position over the map and the needle's north, as updateLayer.
     private fun publish() {
+        // The tiles' size comes with the renderer: an area asked for before it is shown now.
+        if (isFitPending) fit()
         val camera = camera()
         val north = -(heading ?: camera.heading)
         // A degree is not seen on the needle: the button is not redrawn for less.

@@ -482,6 +482,10 @@ final class MapModel: NSObject, ObservableObject {
         if !self.hasSavedCenter, self.myLocation == nil {
           self.center = mapsCenter
         }
+        // An area asked for before the map was there.
+        if self.fitted?.isPending == true {
+          self.fit()
+        }
         self.requestRender()
       }
     }
@@ -492,6 +496,9 @@ final class MapModel: NSObject, ObservableObject {
     guard sizePx != self.sizePx else { return }
     self.sizePx = sizePx
     updateFreeArea()
+    if fitted?.isPending == true {
+      fit()
+    }
     requestRender()
   }
 
@@ -675,7 +682,7 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   private func show(_ latLons: [(Double, Double)], ends: [Double]) {
-    guard map != nil, !latLons.isEmpty, sizePx.width > 0 else { return }
+    guard !latLons.isEmpty else { return }
     let lats = latLons.map(\.0), lons = latLons.map(\.1)
     fitted = Fitted(southWest: CLLocationCoordinate2D(latitude: lats.min()!, longitude: lons.min()!),
                     northEast: CLLocationCoordinate2D(latitude: lats.max()!, longitude: lons.max()!),
@@ -685,8 +692,15 @@ final class MapModel: NSObject, ObservableObject {
     fit()
   }
 
+  /// Before the map has its size and the controls have been laid out, the fit waits and is made once they are
+  /// (review 6 P1-9); the 1 s within which the controls fit it again starts then.
   private func fit() {
-    guard let map, let fitted, sizePx.width > 0 else { return }
+    guard let map, var fitted, sizePx.width > 0, hasControls else { return }
+    if fitted.isPending {
+      fitted.isPending = false
+      fitted.shownAt = ProcessInfo.processInfo.systemUptime
+      self.fitted = fitted
+    }
     let camera = map.fit(southWest: fitted.southWest, northEast: fitted.northEast,
                          marks: fitted.ends.map { NSNumber(value: $0) }, controls: controlsPx,
                          freeAreaPx: freeAreaPx, sizePx: sizePx, pxPerPoint: scale)
@@ -703,6 +717,8 @@ final class MapModel: NSObject, ObservableObject {
   /// The frames of what lies over the map, in points of the screen: what must stay seen keeps clear of them
   /// (wearable::screen::Screen).
   private var controlFrames: [CGRect] = []
+  /// The controls were laid out at least once.
+  private var hasControls = false
 
   private struct Fitted {
     var southWest: CLLocationCoordinate2D
@@ -710,6 +726,8 @@ final class MapModel: NSObject, ObservableObject {
     /// The first and the last point, latitudes and longitudes: kept clear of the controls.
     var ends: [Double]
     var shownAt: TimeInterval
+    /// Not made yet: the map has no size or the controls are not laid out.
+    var isPending = true
   }
 
   /// The area last shown whole, until the map is moved or zoomed: shown again when the controls change right after,
@@ -722,11 +740,18 @@ final class MapModel: NSObject, ObservableObject {
   private var focusTask: Task<Void, Never>?
 
   func setControlFrames(_ frames: [CGRect]) {
-    guard frames != controlFrames else { return }
+    let isFirst = !hasControls
+    hasControls = true
+    guard isFirst || frames != controlFrames else { return }
     controlFrames = frames
     updateFreeArea()
     let now = ProcessInfo.processInfo.systemUptime
-    if let fitted, MWMWatchMap.followsControls(secondsAfter: now - fitted.shownAt) {
+    if let fitted, fitted.isPending {
+      fit()
+    } else if var fitted, MWMWatchMap.followsControls(secondsAfter: now - fitted.shownAt) {
+      // A layout still going on gets its time: the window starts again.
+      fitted.shownAt = now
+      self.fitted = fitted
       fit()
     } else if let focus, MWMWatchMap.followsControls(secondsAfter: now - focus.setAt) {
       keepFocusClear()
