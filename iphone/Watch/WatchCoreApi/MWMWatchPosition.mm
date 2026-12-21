@@ -1,5 +1,6 @@
 #import "MWMWatchPosition.h"
 
+#include "wearable/navigation_screen.hpp"
 #include "wearable/position_mark.hpp"
 
 #include <algorithm>
@@ -89,6 +90,16 @@ double Now()
 + (double)wayCourse:(double)course routeCourse:(double)routeCourse
 {
   return wearable::GetWayCourse(course, routeCourse);
+}
+
++ (BOOL)isTurnPanelDue:(double)metersToTurn bicycle:(BOOL)bicycle secondsSinceTold:(double)secondsSinceTold
+{
+  return wearable::screen::IsTurnPanelDue(metersToTurn, bicycle, secondsSinceTold);
+}
+
++ (BOOL)mayNoticeOverTurn:(double)metersToTurn
+{
+  return wearable::screen::MayNoticeOverTurn(metersToTurn);
 }
 
 @end

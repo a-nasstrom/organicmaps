@@ -50,6 +50,31 @@ struct TurnPanel: View {
   }
 }
 
+/// The next turn while it is far: its sign and distance in a small pill under the clock, so that the map is seen; the
+/// panel tells it in full shortly before it (wearable::screen::IsTurnPanelDue), as on Wear OS.
+struct TurnSign: View {
+  let details: WatchNavigationDetails
+
+  var body: some View {
+    HStack(spacing: 4) {
+      Image(systemName: details.turn.systemImage)
+        .font(.system(size: 13, weight: .semibold))
+      if let distance = details.distanceToTurn {
+        Text(distance.formatted)
+          .font(.system(size: 14, weight: .semibold, design: .rounded).monospacedDigit())
+          .lineLimit(1)
+          .fixedSize()
+      }
+    }
+    .foregroundStyle(.white)
+    .padding(.horizontal, 9)
+    .frame(height: 24)
+    .background(Color.navigationPanel, in: Capsule())
+    .allowsHitTesting(false)
+    .accessibilityElement(children: .combine)
+  }
+}
+
 /// A state of the navigation instead of the next turn: off the route, recalculating.
 struct StatusPanel: View {
   let text: String
@@ -181,21 +206,11 @@ struct AlwaysOnScreen: View {
   /// takes effect with the next date.
   private var interval: TimeInterval {
     guard navigator.phase == .navigating else { return 60 }
-    let isNear = details?.distanceToTurn.map(Self.isNear) ?? false
+    // Within some 200 m (our choice): the turn notices come from there on.
+    let isNear = details?.distanceToTurn.map { $0.meters < 200 } ?? false
     let tellsState = navigator.isRerouting || navigator.isRouteStarted || navigator.isStopReached
       || navigator.isWrongWay || navigator.isPositionLost || details?.distanceToRoute != nil
     return isNear || tellsState ? 1 : 10
-  }
-
-  /// Within some 200 m (our choice): the turn notices come from there on.
-  private static func isNear(_ distance: WatchDistance) -> Bool {
-    let meters = switch distance.unit {
-    case .meters: distance.value
-    case .kilometers: distance.value * 1000
-    case .feet: distance.value * 0.3048
-    case .miles: distance.value * 1609.344
-    }
-    return meters < 200
   }
 
   /// As the panel at the top of the map, without the arrow back to the route: the compass is off.

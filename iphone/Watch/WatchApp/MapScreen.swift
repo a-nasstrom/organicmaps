@@ -265,15 +265,20 @@ struct MapScreen: View {
           // A lap ended: its number and moving time, a few seconds.
           StatusPanel(text: "\(L("watch_lap")) \(lap.number) · \(Duration.seconds(lap.seconds).formatted(.time(pattern: lap.seconds >= 3600 ? .hourMinuteSecond : .minuteSecond)))",
                       systemImage: "flag.2.crossed.fill", color: .yellow.opacity(0.9))
-        } else if let warning = navigator.daylightNotice,
-                  (navigationDetails?.distanceToTurn?.value ?? .infinity) > 150 {
+        } else if let warning = navigator.daylightNotice, mayNoticeOverTurn {
           // The finish after the sunset, newly: a few seconds, never over a turn that is close.
           StatusPanel(text: warning.text, systemImage: "sun.horizon.fill", color: warning.color)
-        } else if let point = navigator.nearAhead, (navigationDetails?.distanceToTurn?.value ?? .infinity) > 150 {
+        } else if let point = navigator.nearAhead, mayNoticeOverTurn {
           // A place ahead is near, a few seconds; never over a turn that is close.
           StatusPanel(text: point.title(stopName: nil), systemImage: point.kind.image, color: point.kind.color)
-        } else if let details = navigationDetails, details.distanceToTurn != nil {
-          TurnPanel(details: details)
+        } else if let details = navigationDetails, let distance = details.distanceToTurn {
+          // In full shortly before the turn, as the voice tells it; farther its small sign, the map seen.
+          if WatchPosition.isTurnPanelDue(metersToTurn: distance.meters, bicycle: isBicycleRoute,
+                                          secondsSinceTold: -1) {
+            TurnPanel(details: details)
+          } else {
+            TurnSign(details: details)
+          }
         } else {
           RoutePointHint()
         }
@@ -448,6 +453,17 @@ struct MapScreen: View {
     case .idle: app.selection != nil || app.trailPreview != nil || app.wayPreview != nil || navigator.activity != nil
       || app.isShowingPhoneRoute
     }
+  }
+
+  /// The route followed, the watch's or the phone's, is by bicycle: its turn is told in full sooner.
+  private var isBicycleRoute: Bool {
+    let type = navigator.phase == .idle || navigator.isStartingAtOnce
+      ? phone.routeState.watchType : navigator.activity?.type ?? navigator.destination?.type
+    return type == .bicycle
+  }
+
+  private var mayNoticeOverTurn: Bool {
+    WatchPosition.mayNoticeOverTurn(navigationDetails?.distanceToTurn?.meters ?? -1)
   }
 
   /// Of the route on the watch, or of the phone's navigation.

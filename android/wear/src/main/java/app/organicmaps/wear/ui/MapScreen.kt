@@ -44,9 +44,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.organicmaps.wear.R
+import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.MapSurfaceView
 import app.organicmaps.wear.map.MapTouches
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.RouteType
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
@@ -174,9 +176,17 @@ private fun BoxScope.TopPanels(state: AppState, maxWidth: Dp, maxHeight: Dp) {
     } else if (state.navigator.phase == Navigator.Phase.IDLE || state.navigator.isStartingAtOnce) {
         // The phone's numbers also while the watch builds its route to follow it at once: they do not freeze.
         state.phoneTurn?.let { turn ->
-            // Close as the watch's own turns are, by the phone's way of travel.
-            val closeMeters = if (state.phoneRoute.route == null) 0.0 else state.phoneRoute.type.closeTurnMeters
-            val isClose = turn.metersToTurn <= closeMeters
+            // Close as the watch's own turns are, by the phone's way of travel (wearable::screen::IsTurnPanelDue).
+            val isClose =
+                if (state.phoneRoute.route == null) {
+                    turn.metersToTurn <= 0.0
+                } else {
+                    WearMapNative.nativeIsTurnPanelDue(
+                        turn.metersToTurn,
+                        state.phoneRoute.type == RouteType.BICYCLE,
+                        NOT_TOLD,
+                    )
+                }
             TurnSign(turn, isClose, Modifier.align(Alignment.TopCenter).padding(top = maxHeight * SIGN_TOP_SHARE))
             if (isClose) TurnPanel(turn, guidance)
         }
@@ -312,6 +322,9 @@ private const val CARD_BOTTOM_SHARE = 0.15f
 
 // The next turn right under the clock and the buttons, where the round screen is nearly its full width.
 private const val GUIDANCE_TOP_SHARE = 0.28f
+
+// The phone tells no moment its voice spoke: its turn is close by the distance only.
+private const val NOT_TOLD = -1.0
 private const val GUIDANCE_WIDTH_SHARE = 0.86f
 
 // Right under the clock, between the menu and the compass.

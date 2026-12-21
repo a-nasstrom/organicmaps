@@ -30,6 +30,8 @@ set(SRC
   route_builder.cpp
   map_matching.cpp
   map_matching.hpp
+  navigation_screen.cpp
+  navigation_screen.hpp
   route_composition.cpp
   route_composition.hpp
   route_builder.hpp

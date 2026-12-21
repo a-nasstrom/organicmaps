@@ -306,4 +306,15 @@ internal object WearMapNative {
     /** Where the user goes: along the route while on it, else the course (wearable::GetWayCourse). */
     @JvmStatic
     external fun nativeWayCourse(course: Double, routeCourse: Double): Double
+
+    /**
+     * The next turn in full, not only its sign (wearable::screen::IsTurnPanelDue): shortly before it, or a few seconds
+     * after the voice told it; [secondsSinceTold] negative when it was not told.
+     */
+    @JvmStatic
+    external fun nativeIsTurnPanelDue(metersToTurn: Double, isBicycle: Boolean, secondsSinceTold: Double): Boolean
+
+    /** A notice of passing may take the panel's place: the next turn is far, or none (a negative distance). */
+    @JvmStatic
+    external fun nativeMayNoticeOverTurn(metersToTurn: Double): Boolean
 }

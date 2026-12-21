@@ -1,6 +1,7 @@
 #include "app/organicmaps/wear/core/WearMap.hpp"
 #include "app/organicmaps/wear/core/WearPlatform.hpp"
 
+#include "wearable/navigation_screen.hpp"
 #include "wearable/position_mark.hpp"
 #include "wearable/power_policy.hpp"
 #include "wearable/wearable_framework.hpp"
@@ -533,5 +534,20 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeWay
                                                                                        jdouble routeCourse)
 {
   return wearable::GetWayCourse(course, routeCourse);
+}
+
+// The next turn in full, not only its sign (wearable::screen::IsTurnPanelDue); secondsSinceTold negative when untold.
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsTurnPanelDue(JNIEnv *, jclass,
+                                                                                             jdouble metersToTurn,
+                                                                                             jboolean isBicycle,
+                                                                                             jdouble secondsSinceTold)
+{
+  return wearable::screen::IsTurnPanelDue(metersToTurn, isBicycle, secondsSinceTold);
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMayNoticeOverTurn(JNIEnv *, jclass,
+                                                                                                jdouble metersToTurn)
+{
+  return wearable::screen::MayNoticeOverTurn(metersToTurn);
 }
 }  // extern "C"
