@@ -72,6 +72,8 @@ internal data class NavigationState(
     val voiceText: String,
     /** The approach ended here: the route begins, and a workout that waited for it, whatever the notice. */
     val isRouteStarted: Boolean = false,
+    /** Off the way for sure where a new one is built (the approach, a route by the roads; not a track). */
+    val rebuilds: Boolean = false,
 ) {
     data class Snap(val lat: Double, val lon: Double, val course: Double)
 
@@ -109,6 +111,7 @@ internal data class NavigationState(
                 nextStreet = buffer.text(),
                 voiceText = buffer.text(),
                 isRouteStarted = flag(ROUTE_STARTED),
+                rebuilds = flag(REBUILDS),
             )
         }
 
@@ -120,5 +123,6 @@ internal data class NavigationState(
         private const val OFF_ROUTE = 5
         private const val ON_APPROACH = 6
         private const val ROUTE_STARTED = 7
+        private const val REBUILDS = 8
     }
 }

@@ -180,8 +180,11 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativePas
 }
 
 // lat, lon pairs of the followed line: the rest of it a recovered navigation follows (wearable::GetResumeLine).
-JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeResumeLine(
-    JNIEnv * env, jclass, jfloatArray latLons, jdouble passedMeters, jdouble userLat, jdouble userLon)
+// How a recovered navigation goes on (wearable::GetResumeCourse), see FollowedRoute.resumeCourse in Kotlin for the
+// layout: by the roads, through a start, its lat and lon, with an approach, then the line's lat, lon pairs.
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeResumeCourse(
+    JNIEnv * env, jclass, jfloatArray latLons, jboolean byRoads, jboolean waitsForRoute, jdouble passedMeters,
+    jdouble userLat, jdouble userLon)
 {
   jsize const size = env->GetArrayLength(latLons);
   std::vector<float> values(static_cast<size_t>(size));
@@ -190,10 +193,12 @@ JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativ
   line.reserve(values.size() / 2);
   for (size_t i = 0; i + 1 < values.size(); i += 2)
     line.emplace_back(values[i], values[i + 1]);
-  auto const rest = wearable::GetResumeLine(line, passedMeters, ms::LatLon(userLat, userLon));
-  std::vector<float> out;
-  out.reserve(rest.size() * 2);
-  for (auto const & point : rest)
+  auto const course =
+      wearable::GetResumeCourse(line, byRoads, waitsForRoute, passedMeters, ms::LatLon(userLat, userLon));
+  auto const start = course.m_start.value_or(ms::LatLon());
+  std::vector<float> out = {course.m_byRoads ? 1.f : 0.f, course.m_start ? 1.f : 0.f, static_cast<float>(start.m_lat),
+                            static_cast<float>(start.m_lon), course.m_hasApproach ? 1.f : 0.f};
+  for (auto const & point : course.m_line)
   {
     out.push_back(static_cast<float>(point.m_lat));
     out.push_back(static_cast<float>(point.m_lon));

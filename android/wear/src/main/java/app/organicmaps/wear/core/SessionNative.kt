@@ -158,10 +158,12 @@ internal object SessionNative {
     @JvmStatic
     external fun nativePassedMeters(session: Long): Double
 
-    /** The rest of the line of lat, lon pairs a recovered navigation follows (wearable::GetResumeLine). */
+    /** How a recovered navigation goes on (wearable::GetResumeCourse), see FollowedRoute.resumeCourse. */
     @JvmStatic
-    external fun nativeResumeLine(
+    external fun nativeResumeCourse(
         latLons: FloatArray,
+        byRoads: Boolean,
+        waitsForRoute: Boolean,
         passedMeters: Double,
         userLat: Double,
         userLon: Double,

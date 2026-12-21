@@ -373,23 +373,13 @@ internal class Navigator(
         startPoint = null
         val finish =
             Point(route.name, route.latLons[route.latLons.size - 2].toDouble(), route.latLons.last().toDouble())
-        if (workout.waitsForRoute) {
-            // Killed on the approach (C7): led on to the route's start again, or onto the route where the user joins it.
-            if (route.isRoads) {
-                startPoint = Point("", route.latLons[0].toDouble(), route.latLons[1].toDouble())
-                build(finish, route.stops)
-            } else {
-                build(finish, route.stops, Course.OfTrack(route.latLons))
-            }
-        } else if (route.isRoads) {
-            // The same kind of course (C1): by the roads from the user through the stops left, as a reroute; off it
-            // rebuilt as before the kill.
+        // The core's decision (wearable::GetResumeCourse), with the stops not passed yet (review 2 P1-6).
+        val course = route.resumeCourse(workout.waitsForRoute, workout.passedMeters ?: 0.0, user.first, user.second)
+        if (course.byRoads) {
+            course.start?.let { (lat, lon) -> startPoint = Point("", lat, lon) }
             build(finish, route.stops)
         } else {
-            // A trail, a track: forward from the journal's progress, with the stops not passed yet (review 2 P1-6),
-            // entered there with no approach to a start behind (C0-1).
-            val line = route.fromProgress(workout.passedMeters ?: 0.0, user.first, user.second)
-            build(finish, route.stops, Course.OfTrack(line, hasApproach = false))
+            build(finish, route.stops, Course.OfTrack(course.line, course.hasApproach))
         }
         startsWhenBuilt = phase == Phase.BUILDING
     }

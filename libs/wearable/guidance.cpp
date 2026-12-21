@@ -89,6 +89,7 @@ uint32_t Guidance::GetOffRouteCount() const
 RouteFollower::State Guidance::Update(location::GpsInfo const & info)
 {
   auto state = Follow(info);
+  state.m_rebuilds = state.m_offRoute && (state.m_onApproach || !GetRoute().IsTrack());
   if (!m_firstTime)
     m_firstTime = info.m_timestamp;
   bool const isTurnNotice =

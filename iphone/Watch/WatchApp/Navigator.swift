@@ -1093,30 +1093,24 @@ final class Navigator: ObservableObject {
     let stopsLeft = (route.stops ?? []).map {
       Stop(name: $0.name, coordinate: CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude))
     }
-    if activity?.waitsForRoute == true, let first = route.line.latLons.first, let finish = route.line.latLons.last {
-      // Killed on the approach (C7): led on to the route's start again, or onto the route where the user joins it.
-      let destination = Destination(name: route.name,
-                                    coordinate: CLLocationCoordinate2D(latitude: finish.0, longitude: finish.1),
-                                    type: route.type)
-      if route.isRoads {
-        startPoint = Stop(name: "", coordinate: CLLocationCoordinate2D(latitude: first.0, longitude: first.1))
-        build(to: destination, from: lastLocation, stops: stopsLeft)
-      } else {
-        follow(track: [route.line], name: route.name, type: route.type, from: lastLocation)
-        if phase == .building {
-          stops = stopsLeft
-        }
+    guard let finish = route.line.latLons.last else { return }
+    // The core's decision (wearable::GetResumeCourse), with the stops not passed yet (review 2 P1-6).
+    let course = WatchWorkout.resumeCourse(line: route.line.latLons.flatMap { [NSNumber(value: $0.0), NSNumber(value: $0.1)] },
+                                           byRoads: route.isRoads, waitsForRoute: activity?.waitsForRoute == true,
+                                           passedMeters: core?.passedMeters?.doubleValue ?? 0,
+                                           user: lastLocation.coordinate)
+    if course.byRoads {
+      if CLLocationCoordinate2DIsValid(course.start) {
+        startPoint = Stop(name: "", coordinate: course.start)
       }
-    } else if route.isRoads, let finish = route.line.latLons.last {
-      // The same kind of course (C1): by the roads from the user through the stops left, as a reroute; off it rebuilt
-      // as before the kill.
       build(to: Destination(name: route.name, coordinate: CLLocationCoordinate2D(latitude: finish.0, longitude: finish.1),
                             type: route.type),
             from: lastLocation, stops: stopsLeft)
     } else {
-      let passed = core?.passedMeters?.doubleValue ?? 0
-      follow(track: [route.line(fromProgress: passed, user: lastLocation)], name: route.name, type: route.type,
-             from: lastLocation, approach: false)
+      let line = WatchPolyline(latLons: stride(from: 0, to: course.line.count - 1, by: 2).map {
+        (course.line[$0].doubleValue, course.line[$0 + 1].doubleValue)
+      })
+      follow(track: [line], name: route.name, type: route.type, from: lastLocation, approach: course.hasApproach)
       if phase == .building {
         stops = stopsLeft
       }
@@ -1562,11 +1556,10 @@ final class Navigator: ObservableObject {
       savePace()
       checkDaylight()
     }
-    // Off the route for sure (the core's rule: some 10 s and some way off it, not drift), as the phone rebuilds, when
-    // the core's pauses allow (wearable::RouteRebuild): off the approach a new approach from here, the route kept
-    // (tracks and trails too); off a route by the roads that route anew.
-    let isRebuilt = state.offRoute && (state.onApproach || !isFollowingTrack)
-    switch rebuildPolicy.action(at: location.coordinate, offRoute: isRebuilt) {
+    // Off it for sure where the core builds anew (Guidance: off the approach a new approach from here, the route kept,
+    // tracks and trails too; off a route by the roads that route anew), as the phone rebuilds, when the core's pauses
+    // allow (wearable::RouteRebuild).
+    switch rebuildPolicy.action(at: location.coordinate, offRoute: state.rebuilds) {
     case .build:
       if state.onApproach {
         rebuildApproach(from: location)
@@ -1817,16 +1810,5 @@ struct FollowedRoute: Codable {
 
   func save(to url: URL) {
     try? JSONEncoder().encode(self).write(to: url, options: .atomic)
-  }
-
-  /// From where the user is on, searched only forward from the journal's progress (wearable::GetResumeIndex), so that
-  /// a loop or an out-and-back killed near its start does not snap to its finish or its way back.
-  func line(fromProgress passedMeters: Double, user location: CLLocation) -> WatchPolyline {
-    let latLons = line.latLons
-    let flat = latLons.flatMap { [NSNumber(value: $0.0), NSNumber(value: $0.1)] }
-    let rest = WatchWorkout.resumeLine(line: flat, passedMeters: passedMeters, user: location.coordinate)
-    return WatchPolyline(latLons: stride(from: 0, to: rest.count - 1, by: 2).map {
-      (rest[$0].doubleValue, rest[$0 + 1].doubleValue)
-    })
   }
 }

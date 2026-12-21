@@ -232,4 +232,27 @@ UNIT_TEST(WorkoutRoute_ResumeLine)
   // Past the end: the last leg's end, two points still.
   TEST_EQUAL(GetResumeLine({a, b}, 2000, ms::LatLon(46.64, 14.30)).size(), 2, ());
 }
+
+// How a recovered navigation goes on, the one decision both watches build from (review 5, core first).
+UNIT_TEST(WorkoutRoute_ResumeCourse)
+{
+  ms::LatLon const a(46.62, 14.30), b(46.63, 14.30), c(46.63, 14.32);
+  ms::LatLon const user(46.625, 14.30005);
+  // By the roads: built again from the user, as a reroute; killed on the approach, through the route's start.
+  auto course = GetResumeCourse({a, b, c}, true /* byRoads */, false /* waitsForRoute */, 500, user);
+  TEST(course.m_byRoads, ());
+  TEST(!course.m_start, ());
+  TEST(course.m_line.empty(), ());
+  course = GetResumeCourse({a, b, c}, true, true, 0, user);
+  TEST(course.m_byRoads, ());
+  TEST_EQUAL(course.m_start, a, ());
+  // A track: on from the user's point, no approach; killed on the approach, the whole line with the approach again.
+  course = GetResumeCourse({a, b, c}, false, false, 500, user);
+  TEST(!course.m_byRoads, ());
+  TEST(!course.m_hasApproach, ());
+  TEST_EQUAL(course.m_line, GetResumeLine({a, b, c}, 500, user), ());
+  course = GetResumeCourse({a, b, c}, false, true, 0, user);
+  TEST(course.m_hasApproach, ());
+  TEST_EQUAL(course.m_line, std::vector<ms::LatLon>({a, b, c}), ());
+}
 }  // namespace workout_route_tests

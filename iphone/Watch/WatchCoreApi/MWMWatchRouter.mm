@@ -333,6 +333,7 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
     _offRoute = state.m_offRoute;
     _onApproach = state.m_onApproach;
     _routeStarted = state.m_routeStarted;
+    _rebuilds = state.m_rebuilds;
     _leftMeters = state.m_leftMeters;
     _leftSeconds = state.m_leftSeconds;
     ms::LatLon const rejoin = mercator::ToLatLon(state.m_rejoinPoint);
@@ -1245,6 +1246,47 @@ NSDate * ToDate(int64_t wallMs)
 
 @end
 
+namespace
+{
+std::vector<ms::LatLon> ToLatLons(NSArray<NSNumber *> * latLons)
+{
+  std::vector<ms::LatLon> line;
+  line.reserve(latLons.count / 2);
+  for (NSUInteger i = 0; i + 1 < latLons.count; i += 2)
+    line.emplace_back(latLons[i].doubleValue, latLons[i + 1].doubleValue);
+  return line;
+}
+
+NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
+{
+  NSMutableArray<NSNumber *> * result = [NSMutableArray arrayWithCapacity:line.size() * 2];
+  for (auto const & point : line)
+  {
+    [result addObject:@(point.m_lat)];
+    [result addObject:@(point.m_lon)];
+  }
+  return result;
+}
+}  // namespace
+
+@implementation MWMWatchResumeCourse
+
+- (instancetype)initWithCourse:(wearable::ResumeCourse const &)course
+{
+  self = [super init];
+  if (self)
+  {
+    _byRoads = course.m_byRoads;
+    _start = course.m_start ? CLLocationCoordinate2DMake(course.m_start->m_lat, course.m_start->m_lon)
+                            : kCLLocationCoordinate2DInvalid;
+    _line = ToNumbers(course.m_line);
+    _hasApproach = course.m_hasApproach;
+  }
+  return self;
+}
+
+@end
+
 @implementation MWMWatchWorkoutSnapshot
 
 - (instancetype)initWithSnapshot:(wearable::WorkoutSession::Snapshot const &)snapshot
@@ -1422,35 +1464,15 @@ NSDate * ToDate(int64_t wallMs)
   return ToNumber(_session->GetPassedMeters());
 }
 
-namespace
++ (MWMWatchResumeCourse *)resumeCourseOfLine:(NSArray<NSNumber *> *)latLons
+                                     byRoads:(BOOL)byRoads
+                               waitsForRoute:(BOOL)waitsForRoute
+                                passedMeters:(double)passedMeters
+                                        user:(CLLocationCoordinate2D)user
 {
-std::vector<ms::LatLon> ToLatLons(NSArray<NSNumber *> * latLons)
-{
-  std::vector<ms::LatLon> line;
-  line.reserve(latLons.count / 2);
-  for (NSUInteger i = 0; i + 1 < latLons.count; i += 2)
-    line.emplace_back(latLons[i].doubleValue, latLons[i + 1].doubleValue);
-  return line;
-}
-
-NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
-{
-  NSMutableArray<NSNumber *> * result = [NSMutableArray arrayWithCapacity:line.size() * 2];
-  for (auto const & point : line)
-  {
-    [result addObject:@(point.m_lat)];
-    [result addObject:@(point.m_lon)];
-  }
-  return result;
-}
-}  // namespace
-
-+ (NSArray<NSNumber *> *)resumeLineOfLine:(NSArray<NSNumber *> *)latLons
-                             passedMeters:(double)passedMeters
-                                     user:(CLLocationCoordinate2D)user
-{
-  return ToNumbers(
-      wearable::GetResumeLine(ToLatLons(latLons), passedMeters, ms::LatLon(user.latitude, user.longitude)));
+  return [[MWMWatchResumeCourse alloc]
+      initWithCourse:wearable::GetResumeCourse(ToLatLons(latLons), byRoads, waitsForRoute, passedMeters,
+                                               ms::LatLon(user.latitude, user.longitude))];
 }
 
 + (NSArray<NSNumber *> *)handOverLineOfLine:(NSArray<NSNumber *> *)latLons

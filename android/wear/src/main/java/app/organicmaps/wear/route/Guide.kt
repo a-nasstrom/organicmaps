@@ -213,13 +213,18 @@ internal class Guide(
             checkEachMinute(newState)
             tellNearAhead()
         }
-        // Off it for sure (the core's rule: some 10 s and some way off, not drift), as the phone rebuilds, when the
-        // core's pauses allow (wearable::RouteRebuild). A trail or a track is followed, not built again: the panel
-        // leads back to it.
-        val isRebuilt = newState.isOffRoute && (newState.isOnApproach || !navigator.isFollowingTrack)
+        // Off it for sure where the core builds anew (Guidance: the approach, a route by the roads; a trail or a track is
+        // followed, the panel leads back to it), as the phone rebuilds, when the core's pauses allow
+        // (wearable::RouteRebuild).
         if (rebuild == 0L) rebuild = RouterNative.nativeRebuildCreate()
         val action =
-            RouterNative.nativeRebuildOnPosition(rebuild, monoNow(), location.latitude, location.longitude, isRebuilt)
+            RouterNative.nativeRebuildOnPosition(
+                rebuild,
+                monoNow(),
+                location.latitude,
+                location.longitude,
+                newState.rebuilds,
+            )
         when (action) {
             RouterNative.REBUILD_BUILD -> rebuild(newState.isOnApproach, location)
 

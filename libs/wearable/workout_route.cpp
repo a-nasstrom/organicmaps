@@ -121,6 +121,22 @@ std::vector<ms::LatLon> GetResumeLine(std::vector<ms::LatLon> const & line, doub
   return rest;
 }
 
+ResumeCourse GetResumeCourse(std::vector<ms::LatLon> const & line, bool byRoads, bool waitsForRoute,
+                             double passedMeters, ms::LatLon const & user)
+{
+  ResumeCourse course;
+  course.m_byRoads = byRoads;
+  if (byRoads)
+  {
+    if (waitsForRoute && !line.empty())
+      course.m_start = line.front();
+    return course;
+  }
+  course.m_hasApproach = waitsForRoute;
+  course.m_line = waitsForRoute ? line : GetResumeLine(line, passedMeters, user);
+  return course;
+}
+
 WorkoutRouteFilter::WorkoutRouteFilter(routing::VehicleType type)
   : m_maxSpeedMps(GetMaxSpeed(type))
   , m_stopSpeedMps(workout_events::GetStopSpeed(type == routing::VehicleType::Bicycle))

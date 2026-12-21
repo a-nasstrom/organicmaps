@@ -698,6 +698,39 @@ UNIT_TEST(GuidanceSimulation_QuietAfterAnApproachRebuild)
   TEST_EQUAL(run.m_earlyApproaching, 0, ());
 }
 
+// Which positions off the way build a new one (both watches only act on it): off the approach always, a new approach
+// from there; off a track or a trail never, the way back to it is shown (review 5, core first). A route by the roads,
+// rebuilt off it, is checked on the real map (GuidanceSimulation_RealMapWalk).
+UNIT_TEST(GuidanceSimulation_WhichWayOffIsRebuilt)
+{
+  auto const route = MakeWalk();
+  GpsSimulation simulation;
+  auto const away = Simulate(std::vector<m2::PointD>{Offset(-100, -400), Offset(-100, -700)}, 1.4, simulation);
+  {
+    Guidance guidance(route, VehicleType::Pedestrian, MakeTrack({Offset(-300, -200), Offset(-300, 0), kWalkStart}));
+    bool rebuilds = false;
+    for (auto const & fix : away)
+    {
+      auto const state = guidance.Update(fix);
+      TEST_EQUAL(state.m_rebuilds, state.m_offRoute, ());
+      rebuilds |= state.m_rebuilds;
+    }
+    TEST(rebuilds, ());
+  }
+  {
+    Guidance guidance(route, VehicleType::Pedestrian);
+    bool offRoute = false;
+    for (auto const & fix :
+         Simulate(std::vector<m2::PointD>{kWalkStart, Offset(0, 200), Offset(300, 200)}, 1.4, simulation))
+    {
+      auto const state = guidance.Update(fix);
+      TEST(!state.m_rebuilds, ());
+      offRoute |= state.m_offRoute;
+    }
+    TEST(offRoute, ());
+  }
+}
+
 UNIT_TEST(GuidanceSimulation_FailedApproachRebuildKeepsTheApproach)
 {
   auto const route = MakeWalk();
@@ -1000,5 +1033,23 @@ UNIT_TEST(GuidanceSimulation_RealMapWalk)
     TEST_LESS(run.m_maxOffRouteCount, 3, (seed));
     TEST(run.m_finished, (seed));
   }
+
+  // Off a route by the roads for sure, a new one is built (GuidanceSimulation_WhichWayOffIsRebuilt).
+  std::shared_ptr<Route> route;
+  TEST_EQUAL(builder.Build(VehicleType::Pedestrian, mercator::FromLatLon(46.6215, 14.2878),
+                           mercator::FromLatLon(46.6307, 14.2586), route),
+             RouterResultCode::NoError, ());
+  TEST(!route->IsTrack(), ());
+  Guidance guidance(route, VehicleType::Pedestrian);
+  auto const start = route->GetPoly().GetPoints().front();
+  bool rebuilds = false;
+  for (auto const & fix :
+       Simulate(std::vector<m2::PointD>{start, start + m2::PointD(0.004, -0.004)}, 1.4, GpsSimulation()))
+  {
+    auto const state = guidance.Update(fix);
+    TEST_EQUAL(state.m_rebuilds, state.m_offRoute, ());
+    rebuilds |= state.m_rebuilds;
+  }
+  TEST(rebuilds, ());
 }
 }  // namespace guidance_simulation_tests
