@@ -9,6 +9,8 @@
 #include "wearable/workout_metrics.hpp"
 #include "wearable/workout_route.hpp"
 
+#include "geometry/latlon.hpp"
+
 #include <cstdint>
 #include <deque>
 #include <memory>
@@ -188,9 +190,11 @@ public:
   // How far along the followed route's line, in meters from its start; zero for a new line. Journaled when it comes
   // on or goes back by 25 m, or goes back to 0: a recovered navigation goes on from there (review 2 P1-6).
   void OnProgress(double mono, double passedMeters);
-  // The barometer gives the heights now: the platform reads the terrain's height under each position for its offset
-  // (Fix::m_demAltitude), not the route's chart at the progress. Without it, the heights are as before (D-C).
+  // The barometer gives the heights now: the platform reads the terrain's height under each position for its offset and
+  // tells it by OnTerrain. Without it, the heights are as before (D-C).
   bool WantsTerrain(double monoNow) const;
+  // The terrain's height under the position at these coordinates, read for it: taken only for the last position.
+  void OnTerrain(double mono, double lat, double lon, double meters);
   // The last progress journaled; none without a route followed.
   std::optional<double> GetPassedMeters() const { return m_passedMeters; }
   // By the user, journaled: the auto-pause never resumes it, only the user's resume does; a recovery keeps it.
@@ -337,6 +341,8 @@ private:
   // (m_fixAltitude) as before, the climb counted on them by m_climbs: never both in one series.
   Barometer m_barometer;
   std::optional<double> m_fixAltitude;
+  // The last position's coordinates as journaled, for the terrain read for it.
+  std::optional<ms::LatLon> m_lastFixLatLon;
   std::optional<double> GetShownAltitude(double seconds) const;
   std::optional<workout_metrics::Climbs> GetClimbs() const;
 

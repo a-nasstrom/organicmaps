@@ -193,6 +193,13 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeWa
   return session_jni::Get(handle).WantsTerrain(mono);
 }
 
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeTerrain(JNIEnv *, jclass, jlong handle,
+                                                                                  jdouble mono, jdouble lat,
+                                                                                  jdouble lon, jdouble meters)
+{
+  session_jni::Get(handle).OnTerrain(mono, lat, lon, meters);
+}
+
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeProgress(JNIEnv *, jclass, jlong handle,
                                                                                    jdouble mono, jdouble meters)
 {

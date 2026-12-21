@@ -214,6 +214,12 @@ void WorkoutSession::OnPressure(double mono, double pascals, std::optional<doubl
   Input(timeMs, Pressure{pascals, celsius});
 }
 
+void WorkoutSession::OnTerrain(double mono, double lat, double lon, double meters)
+{
+  if (m_state != State::Ended)
+    Input(ToTimeMs(mono), Terrain{lat, lon, meters});
+}
+
 void WorkoutSession::OnPowerPlan(double mono, PowerPlan const & plan)
 {
   // As the file keeps it: the same plan again is not written. Only a rest asks for coarse positions.
@@ -360,6 +366,15 @@ void WorkoutSession::Apply(Record const & record)
     {
       m_passedMeters = data.m_passedMeters;
     }
+    else if constexpr (std::is_same_v<T, Terrain>)
+    {
+      // Read for a position since followed by another: another place's.
+      if (m_state != State::Ended && m_lastFixLatLon && m_lastFixLatLon->m_lat == data.m_lat &&
+          m_lastFixLatLon->m_lon == data.m_lon)
+      {
+        m_barometer.AddTerrain(seconds, data.m_meters, m_lastFixAccuracy);
+      }
+    }
     else if constexpr (std::is_same_v<T, Shown>)
     {
       m_shownMovingSeconds = std::max(m_shownMovingSeconds, data.m_movingSeconds);
@@ -446,8 +461,8 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
   m_lastFixPoint = point;
   m_lastFixAccuracy = info.m_horizontalAccuracy;
   m_fixAltitude = GetAltitude(fix);
-  m_barometer.AddReference(seconds, fix.m_demAltitude, fix.m_horizontalAccuracy, fix.m_altitude,
-                           fix.m_verticalAccuracy);
+  m_lastFixLatLon = ms::LatLon(fix.m_lat, fix.m_lon);
+  m_barometer.AddGps(seconds, fix.m_altitude, fix.m_verticalAccuracy);
   m_altitude = GetShownAltitude(seconds);
   if (kept)
   {

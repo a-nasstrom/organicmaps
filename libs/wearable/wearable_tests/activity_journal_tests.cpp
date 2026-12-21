@@ -281,6 +281,20 @@ UNIT_TEST(ActivityJournal_PressureWithTemperature)
   std::filesystem::remove(path);
 }
 
+// Review 8 P1-2: the terrain read for a position, named by its coordinates as a position's are kept.
+UNIT_TEST(ActivityJournal_Terrain)
+{
+  auto const path = TempPath("terrain");
+  auto const written = WriteJournal(path, {{1000, Terrain{46.6212345678, 14.3012345678, 1523.6}}});
+  TEST_EQUAL(Bytes(path).size(), 26 + MakeHeader().m_routeId.size() + 6 + 10, ());
+  auto const & terrain = std::get<Terrain>(written[0].m_data);
+  TEST_EQUAL(terrain.m_lat, 46.6212346, ());
+  TEST_EQUAL(terrain.m_lon, 14.3012346, ());
+  TEST_EQUAL(terrain.m_meters, 1524, ());
+  TEST_EQUAL(Read(path)->m_records, written, ());
+  std::filesystem::remove(path);
+}
+
 UNIT_TEST(ActivityJournal_UnknownTypeSkipped)
 {
   auto const path = TempPath("unknown_type");

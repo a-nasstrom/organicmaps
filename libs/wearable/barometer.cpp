@@ -81,44 +81,57 @@ void Barometer::AddPressure(double seconds, double pascals, std::optional<double
   }
 }
 
-void Barometer::AddReference(double seconds, std::optional<double> terrain, std::optional<double> horizontalAccuracy,
-                             std::optional<double> gps, std::optional<double> verticalAccuracy)
+void Barometer::AddTerrain(double seconds, double meters, double horizontalAccuracy)
 {
-  // Stopped, the barometer's height does not follow the user: the offset would take the change.
-  if (!IsLive(seconds))
+  if (horizontalAccuracy < 0 || horizontalAccuracy > kMaxTerrainAccuracy || !IsLive(seconds))
     return;
-  std::optional<double> height;
-  double sigma = 0;
-  if (terrain && horizontalAccuracy && *horizontalAccuracy <= kMaxTerrainAccuracy)
-  {
-    height = terrain;
-    sigma = std::hypot(kTerrainSigmaMeters, kSlope * *horizontalAccuracy);
-    m_lastTerrainSeconds = seconds;
-  }
-  else if (gps && verticalAccuracy && *verticalAccuracy <= kMaxVerticalAccuracy &&
-           !(m_lastTerrainSeconds && seconds - *m_lastTerrainSeconds < kTerrainHoldSeconds))
-  {
-    height = gps;
-    sigma = std::max(*verticalAccuracy, kTerrainSigmaMeters);
-  }
-  if (!height)
-    return;
+  m_lastTerrainSeconds = seconds;
+  AddReference(seconds, meters, std::hypot(kTerrainSigmaMeters, kSlope * horizontalAccuracy), horizontalAccuracy);
+}
 
-  double const offset = *height - m_relative;
+void Barometer::AddGps(double seconds, std::optional<double> gps, std::optional<double> verticalAccuracy)
+{
+  if (!gps || !verticalAccuracy || *verticalAccuracy > kMaxVerticalAccuracy || !IsLive(seconds) ||
+      (m_lastTerrainSeconds && seconds - *m_lastTerrainSeconds < kTerrainHoldSeconds))
+  {
+    return;
+  }
+  AddReference(seconds, *gps, std::max(*verticalAccuracy, kTerrainSigmaMeters), *verticalAccuracy);
+}
+
+void Barometer::AddReference(double seconds, double height, double sigma, double accuracy)
+{
+  double const offset = height - m_relative;
   if (!m_startSeconds)
+  {
+    if (accuracy > kMaxStartAccuracy)
+      return;
     m_startSeconds = seconds;
+  }
   if (seconds - *m_startSeconds <= kStartSeconds)
   {
+    if (accuracy > kMaxStartAccuracy)
+      return;
     m_startOffsets.push_back(offset);
     m_offset = Median(m_startOffsets);
+    m_lastReferenceSeconds = seconds;
+    return;
+  }
+  if (std::abs(offset - *m_offset) > std::max(kOutlierSigmas * sigma, kOutlierMeters))
+  {
+    if (!m_outliersSince)
+      m_outliersSince = seconds;
+    if (seconds - *m_outliersSince < kOutlierSeconds)
+      return;
   }
   else
   {
-    // Weighted by the reference's error against the terrain's best: a coarse one corrects as slowly as its square.
-    double const weight = kTerrainSigmaMeters * kTerrainSigmaMeters / (sigma * sigma);
-    double const gain = 1 - std::exp(-(seconds - *m_lastReferenceSeconds) * weight / kOffsetTauSeconds);
-    *m_offset += gain * (offset - *m_offset);
+    m_outliersSince.reset();
   }
+  // Weighted by the reference's error against the terrain's best: a coarse one corrects as slowly as its square.
+  double const weight = kTerrainSigmaMeters * kTerrainSigmaMeters / (sigma * sigma);
+  double const elapsed = std::min(seconds - *m_lastReferenceSeconds, kMaxReferenceSeconds);
+  *m_offset += (1 - std::exp(-elapsed * weight / kOffsetTauSeconds)) * (offset - *m_offset);
   m_lastReferenceSeconds = seconds;
 }
 

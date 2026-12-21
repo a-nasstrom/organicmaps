@@ -81,9 +81,9 @@ Result Run(Outing const & outing)
     if (static_cast<int>(t) % 4 == 0)
     {
       if (outing.m_terrain)
-        barometer.AddReference(t, std::round(height + TerrainError(place)), 5, {}, {});
+        barometer.AddTerrain(t, std::round(height + TerrainError(place)), 5);
       else if (outing.m_gps)
-        barometer.AddReference(t, {}, 5, height + 6 * std::sin(t / 200) + 3 * std::sin(t / 7), 8);
+        barometer.AddGps(t, height + 6 * std::sin(t / 200) + 3 * std::sin(t / 7), 8);
     }
     auto const altitude = barometer.GetAltitude();
     if (!altitude)
@@ -179,7 +179,7 @@ UNIT_TEST(Barometer_CableCar)
     double const height = outing.m_height(t);
     barometer.AddPressure(t, Pascals(height), {}, true /* counts */);
     if (static_cast<int>(t) % 4 == 0)
-      barometer.AddReference(t, std::round(height + TerrainError(t)), 5, {}, {});
+      barometer.AddTerrain(t, std::round(height + TerrainError(t)), 5);
     // 2 m/s up: the median of 5 lags 2 s, 4 m.
     if (t > 60)
       TEST_LESS(std::abs(*barometer.GetAltitude() - height), 4 + 2 * 2 + 0.5, (t));
@@ -237,21 +237,55 @@ UNIT_TEST(Barometer_GpsFallback)
 UNIT_TEST(Barometer_References)
 {
   Barometer barometer;
-  barometer.AddReference(0, 500, 5, {}, {});
+  barometer.AddTerrain(0, 500, 5);
   TEST(!barometer.GetAltitude(), ("No pressure yet"));
   barometer.AddPressure(0, Pascals(500), {}, true);
   TEST(!barometer.GetAltitude(), ());
   TEST(barometer.GetClimbHeight(), ());
-  barometer.AddReference(1, 500, 5, 560, 5);
+  // An indoor start: positions of 25 m do not tie the first offset (V-11: 15 m).
+  barometer.AddTerrain(1, 485, 25);
+  TEST(!barometer.GetAltitude(), ());
+  barometer.AddTerrain(2, 500, 5);
+  barometer.AddGps(2, 560, 5);
   TEST_ALMOST_EQUAL_ABS(*barometer.GetAltitude(), 500.0, 1e-9, ());
-  // The start's median: the GPS's 560 once is not taken while the terrain is under the user.
-  barometer.AddReference(2, {}, 5, 560, 5);
-  barometer.AddReference(3, 640, 50 /* horizontalAccuracy */, {}, {});
+  // The start's median: the GPS's 560 is not taken while the terrain is under the user, nor a terrain read 50 m off.
+  barometer.AddGps(3, 560, 5);
+  barometer.AddTerrain(3, 640, 50);
   TEST_ALMOST_EQUAL_ABS(*barometer.GetAltitude(), 500.0, 1e-9, ());
   // A median of the start: 500, 510, 520.
-  barometer.AddReference(4, 510, 5, {}, {});
-  barometer.AddReference(5, 520, 5, {}, {});
+  barometer.AddTerrain(4, 510, 5);
+  barometer.AddTerrain(5, 520, 5);
   TEST_ALMOST_EQUAL_ABS(*barometer.GetAltitude(), 510.0, 1e-9, ());
+}
+
+// After the start a reading weighs at most 10 s of the time since the last one, and one 15 m or more off is another
+// place's until it stays so for 10 min (review 8 P1-2).
+UNIT_TEST(Barometer_ReferenceCapAndOutliers)
+{
+  Barometer barometer;
+  for (double t = 0; t <= 40; t += 1)
+  {
+    barometer.AddPressure(t, Pascals(500), {}, true);
+    barometer.AddTerrain(t, 500, 5);
+  }
+  // 30 min without a reading, then one 10 m off: 10 s of weight, 0.6% of the way.
+  for (double t = 41; t <= 1840; t += 1)
+    barometer.AddPressure(t, Pascals(500), {}, true);
+  barometer.AddTerrain(1840, 510, 5);
+  TEST_LESS(*barometer.GetAltitude() - 500, 0.1, ());
+  // 80 m below for 9 min (a gondola): not taken; for 10 min and more: taken, slowly.
+  for (double t = 1841; t < 1841 + 540; t += 4)
+  {
+    barometer.AddPressure(t, Pascals(500), {}, true);
+    barometer.AddTerrain(t, 420, 5);
+  }
+  TEST_LESS(std::abs(*barometer.GetAltitude() - 500), 0.1, ());
+  for (double t = 1841 + 540; t < 1841 + 700; t += 4)
+  {
+    barometer.AddPressure(t, Pascals(500), {}, true);
+    barometer.AddTerrain(t, 420, 5);
+  }
+  TEST_LESS(*barometer.GetAltitude(), 499, ());
 }
 
 // The pressure stops for longer than kStaleSeconds: the change across the gap is in the height, not in the climb.
@@ -288,6 +322,10 @@ struct Walk
   std::function<bool(double t)> m_gps = [](double) { return true; };
   routing::VehicleType m_vehicle = routing::VehicleType::Pedestrian;
   bool m_terrain = true;
+  // The terrain's height under the position at a time, with the true height and the way walked; by default the
+  // ground's, with its error.
+  std::function<double(double t, double height, double east)> m_terrainAt = [](double, double height, double east)
+  { return std::round(height + TerrainError(east / 1.2)); };
   bool m_isFree = true;
   double m_seconds = 1800;
 };
@@ -329,9 +367,10 @@ void Feed(WorkoutSession & session, Walk const & walk, double from, double until
       fix.m_verticalAccuracy = 8;
       fix.m_speed = speed;
       fix.m_speedAccuracy = 0.3;
-      if (walk.m_terrain)
-        fix.m_demAltitude = std::round(height + TerrainError(east / 1.2));
       session.OnFix(mono, fix);
+      // Read for the position itself, a moment later, as both watches read it.
+      if (walk.m_terrain && session.WantsTerrain(mono))
+        session.OnTerrain(mono + 0.05, fix.m_lat, fix.m_lon, walk.m_terrainAt(t, height, east));
     }
     session.Tick(mono, kWall + static_cast<int64_t>(t * 1000));
   }
@@ -501,6 +540,55 @@ UNIT_TEST(Barometer_SessionLunchDriftIsNoDescent)
     auto const snapshot = session::Run(walk);
     TEST_EQUAL(*snapshot.m_ascent, 0, (hpaPerHour));
     TEST_EQUAL(*snapshot.m_descent, 0, (hpaPerHour));
+  }
+}
+// Review 8 P1-2: a cable car up 600 m in 5 min with the GPS lost on the way. The first position at the top gets the
+// terrain under it, not the valley's read for the last position: no false descent, no ascent while the offset recovers.
+// A terrain reading for a position that is not the last one (the valley's, read late) is not taken.
+UNIT_TEST(Barometer_SessionCableCarWithTheGpsLost)
+{
+  session::Walk walk;
+  walk.m_seconds = 2400;
+  walk.m_speed = [](double t) { return t < 300 ? 1.2 : (t < 600 ? 3.0 : 1.2); };
+  walk.m_gps = [](double t) { return t < 300 || t >= 600; };
+  walk.m_height = [](double t) { return 900 + 600 * std::clamp((t - 300) / 300, 0.0, 1.0); };
+  WorkoutSession session(session::MakeConfig(true), {}, session::kMono, session::kWall);
+  session::Feed(session, walk, 0, 600);
+  // The valley's terrain for the position at 298 s, late.
+  session.OnTerrain(session::kMono + 600.5, 46.62, 14.30 + 357.6 / (111'320.0 * std::cos(46.62 * M_PI / 180)), 900);
+  session::Feed(session, walk, 601, walk.m_seconds);
+  auto const snapshot = session.GetSnapshot(session::kMono + walk.m_seconds);
+  TEST_LESS(std::abs(*snapshot.m_altitude - 1500), 8, ());
+  TEST_LESS(*snapshot.m_descent, 2, ());
+  TEST_LESS(std::abs(*snapshot.m_ascent - 600), 4, ("the lift's own, not counted from D-C's P2 on"));
+}
+
+// A terrain that is not the ground under the user: a bridge 30 m over a valley for 3 min, a tunnel 100 m under a hill
+// for 5 min (positions inside it). Readings more than max(3 sigma, 15 m) off the offset are not taken for 10 min: the
+// height stays the user's.
+UNIT_TEST(Barometer_SessionBridgeAndTunnel)
+{
+  for (double const below : {30.0, -100.0})
+  {
+    session::Walk walk;
+    walk.m_seconds = 1500;
+    walk.m_height = [](double) { return 640.0; };
+    double const from = below > 0 ? 600 : 500;
+    double const to = below > 0 ? 780 : 800;
+    walk.m_terrainAt = [below, from, to](double t, double height, double east)
+    { return std::round(height + TerrainError(east / 1.2) - (t >= from && t < to ? below : 0)); };
+    double maxError = 0;
+    WorkoutSession session(session::MakeConfig(true), {}, session::kMono, session::kWall);
+    for (double t = 0; t <= walk.m_seconds; t += 10)
+    {
+      session::Feed(session, walk, t, std::min(t + 9, walk.m_seconds));
+      if (t >= 120)
+        maxError = std::max(maxError, std::abs(*session.GetSnapshot(session::kMono + t + 9).m_altitude - 640));
+    }
+    auto const snapshot = session.GetSnapshot(session::kMono + walk.m_seconds);
+    TEST_LESS(maxError, 8, (below));
+    TEST_LESS(*snapshot.m_ascent, 2, (below));
+    TEST_LESS(*snapshot.m_descent, 2, (below));
   }
 }
 }  // namespace barometer_tests

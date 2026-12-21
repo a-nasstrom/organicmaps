@@ -56,14 +56,25 @@ public:
   // no terrain under the user for kTerrainHoldSeconds: its own errors last minutes.
   static double constexpr kMaxVerticalAccuracy = 20;
   static double constexpr kTerrainHoldSeconds = 120;
+  // The first offset only from references this good (V-11: an indoor start's coarse positions tie it to another floor).
+  static double constexpr kMaxStartAccuracy = 15;
+  // A reference weighs at most this long of the time since the last one (review 8 P1-2: after a gap or a stop one
+  // reading carried most of the offset): 0.5% of the way to it.
+  static double constexpr kMaxReferenceSeconds = 10;
+  // A reference this far off the offset, max(kOutlierSigmas * sigma, kOutlierMeters), is another place's (a bridge, a
+  // tunnel, a gondola over the ground, a stale reading) unless it stays so for kOutlierSeconds.
+  static double constexpr kOutlierSigmas = 3;
+  static double constexpr kOutlierMeters = 15;
+  static double constexpr kOutlierSeconds = 10 * 60;
 
   // A pressure, Pa, and the air's temperature when measured. `counts`: the user moves; standing, paused or stopped the
   // change is held until moving again, then counted only beyond the weather's (kWeatherMetersPerHour).
   void AddPressure(double seconds, double pascals, std::optional<double> celsius, bool counts);
-  // A position's heights: the terrain's under it (the map's DEM) with the position's horizontal accuracy, the GPS's
-  // with its vertical accuracy. Before the first pressure and while the barometer is stopped: nothing.
-  void AddReference(double seconds, std::optional<double> terrain, std::optional<double> horizontalAccuracy,
-                    std::optional<double> gps, std::optional<double> verticalAccuracy);
+  // The terrain's height under a position (the map's DEM), read for it, with the position's horizontal accuracy
+  // (negative: not known). Before the first pressure and while the barometer is stopped: nothing.
+  void AddTerrain(double seconds, double meters, double horizontalAccuracy);
+  // A position's GPS height with its vertical accuracy: a reference only without the terrain under the user.
+  void AddGps(double seconds, std::optional<double> gps, std::optional<double> verticalAccuracy);
 
   // A pressure within kStaleSeconds.
   bool IsLive(double seconds) const;
@@ -78,6 +89,7 @@ public:
 
 private:
   double GetKelvin(std::optional<double> celsius) const;
+  void AddReference(double seconds, double height, double sigma, double accuracy);
 
   std::deque<double> m_window;
   std::optional<double> m_median;
@@ -90,6 +102,8 @@ private:
   std::vector<double> m_startOffsets;
   std::optional<double> m_lastReferenceSeconds;
   std::optional<double> m_lastTerrainSeconds;
+  // Since when the references are all outliers.
+  std::optional<double> m_outliersSince;
 
   workout_metrics::ClimbCounter m_climbs{kDeadBandMeters};
   // The pressure's time the climb's reference has been held since, while not counting.

@@ -125,6 +125,17 @@ struct Shown
   bool operator==(Shown const &) const = default;
 };
 
+// The terrain's height under a position (the maps' DEM), read for it by the watch a moment after the position came:
+// the barometer's offset (review 8 P1-2). Taken only for the last position, which the coordinates name. Older readers
+// skip this record type.
+struct Terrain
+{
+  double m_lat = 0;
+  double m_lon = 0;
+  double m_meters = 0;
+  bool operator==(Terrain const &) const = default;
+};
+
 // The wall time at a record time: written with each periodic flush and at a relaunch.
 struct Anchor
 {
@@ -135,7 +146,7 @@ struct Anchor
 
 struct Record
 {
-  using Data = std::variant<Fix, HeartRate, Pressure, UserAction, Plan, Anchor, Motion, Progress, Shown>;
+  using Data = std::variant<Fix, HeartRate, Pressure, UserAction, Plan, Anchor, Motion, Progress, Shown, Terrain>;
 
   // Milliseconds since the workout's start on the monotonic clock.
   uint32_t m_timeMs = 0;
