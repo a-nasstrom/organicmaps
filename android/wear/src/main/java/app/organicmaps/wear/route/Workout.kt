@@ -118,6 +118,13 @@ internal class Workout(
     var isPaused by mutableStateOf(false)
         private set
 
+    /**
+     * Why the workout stands, for the screens: the user's pause or its own (the auto-pause, a recovered workout before
+     * its question is answered); null while it goes on.
+     */
+    var pause by mutableStateOf<WorkoutPause?>(null)
+        private set
+
     /** No position came for a while: the distances are not current, a stop may be the GPS's (V-17). */
     var isPositionLost by mutableStateOf(false)
         private set
@@ -363,8 +370,22 @@ internal class Workout(
         if (session == 0L) return
         // As the workout began, from its journal, not as set now (review 2).
         events.begin(countsLaps = SessionNative.nativeLapMeters(session) > 0)
-        SessionNative.nativeSetPaused(session, now(), false)
+        // A pause the user made before the kill stays (the core keeps it); the relaunch's own ends.
+        val wasPausedByUser = SessionNative.nativeIsPausedByUser(session)
+        if (!wasPausedByUser) SessionNative.nativeSetPaused(session, now(), false)
         sensors.start(type, endsOther = isFree, adopts = true)
+        if (wasPausedByUser) sensors.setPaused(true)
+        update()
+    }
+
+    /**
+     * The user pauses or resumes the workout: the core's pause by hand, journaled, so that a recovery keeps it; the
+     * exercise of Health Services with it. The auto-pause never resumes it, the user's resume ends it; the guidance
+     * goes on meanwhile.
+     */
+    fun setPausedByUser(paused: Boolean) {
+        if (session == 0L) return
+        SessionNative.nativeSetPaused(session, now(), paused)
         update()
     }
 
@@ -425,6 +446,7 @@ internal class Workout(
 
     private fun closeSession(keepsJournal: Boolean = false) {
         setMark(null)
+        pause = null
         main.removeCallbacks(tick)
         if (session != 0L) SessionNative.nativeDestroy(session)
         session = 0L
@@ -469,6 +491,7 @@ internal class Workout(
         val snapshot = SessionNative.nativeSnapshot(handle, now())
         val state = snapshot[SessionNative.Snapshot.STATE].toInt()
         if (state != SessionNative.ENDED) changePaused(state != SessionNative.RUNNING)
+        pause = WorkoutPause.of(state, SessionNative.nativeIsPausedByUser(handle))
         isPositionLost = snapshot[SessionNative.Snapshot.POSITION_LOST] != 0.0
         setMark(
             if (state == SessionNative.ENDED) {
@@ -522,6 +545,24 @@ internal class Workout(
         Log.i(TAG, if (paused) "Paused" else "Resumed")
         sensors.setPaused(paused)
         taps.paused(paused)
+    }
+
+    /** Why a workout stands ([pause]). */
+    enum class WorkoutPause {
+        /** By the user ([setPausedByUser]): only the user's resume ends it. */
+        BY_USER,
+
+        /** By itself: the auto-pause while the user stands, or a recovered workout before its question is answered. */
+        BY_ITSELF,
+        ;
+
+        companion object {
+            /** From the core's state (SessionNative's RUNNING, ...) and whether the user paused it. */
+            fun of(state: Int, isPausedByUser: Boolean): WorkoutPause? = when (state) {
+                SessionNative.RUNNING, SessionNative.ENDED -> null
+                else -> if (isPausedByUser) BY_USER else BY_ITSELF
+            }
+        }
     }
 
     /**

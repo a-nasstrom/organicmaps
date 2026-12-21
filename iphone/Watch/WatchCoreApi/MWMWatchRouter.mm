@@ -1522,6 +1522,11 @@ NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
   _session->SetPaused(MonoNow(), paused);
 }
 
+- (BOOL)pausedByUser
+{
+  return _session->IsPausedByUser();
+}
+
 - (MWMWatchLap *)markLap
 {
   return [[MWMWatchLap alloc] initWithLap:_session->MarkLap(MonoNow())];

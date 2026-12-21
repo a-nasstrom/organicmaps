@@ -1,5 +1,6 @@
 package app.organicmaps.wear.route
 
+import app.organicmaps.wear.core.SessionNative
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,6 +19,26 @@ class WorkoutTest {
         // A drive or a ride on public transport of an older version, recovered: a walk.
         assertEquals(RouteType.PEDESTRIAN, Workout.RouteId.read("2;1;0;").type)
         assertEquals(RouteType.PEDESTRIAN, Workout.RouteId.read("3;0;0;").type)
+    }
+
+    /** Why a workout stands, for the screens: the user's pause, or its own (the auto-pause, a recovery's question). */
+    @Test
+    fun pauseByTheUserOrByItself() {
+        assertEquals(null, Workout.WorkoutPause.of(SessionNative.RUNNING, isPausedByUser = false))
+        assertEquals(null, Workout.WorkoutPause.of(SessionNative.ENDED, isPausedByUser = false))
+        assertEquals(
+            Workout.WorkoutPause.BY_ITSELF,
+            Workout.WorkoutPause.of(SessionNative.AUTO_PAUSED, isPausedByUser = false),
+        )
+        assertEquals(
+            Workout.WorkoutPause.BY_USER,
+            Workout.WorkoutPause.of(SessionNative.MANUALLY_PAUSED, isPausedByUser = true),
+        )
+        // Paused by a relaunch's gap: the recovery's question, not the user's pause.
+        assertEquals(
+            Workout.WorkoutPause.BY_ITSELF,
+            Workout.WorkoutPause.of(SessionNative.MANUALLY_PAUSED, isPausedByUser = false),
+        )
     }
 
     /** The kinds by wearable::WorkoutKind's numbers: 1 was the hike, retired and never reused. */

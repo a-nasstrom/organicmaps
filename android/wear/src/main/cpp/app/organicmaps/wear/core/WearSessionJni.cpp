@@ -245,6 +245,12 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeSetPau
   session_jni::Get(handle).SetPaused(mono, paused);
 }
 
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeIsPausedByUser(JNIEnv *, jclass,
+                                                                                             jlong handle)
+{
+  return session_jni::Get(handle).IsPausedByUser();
+}
+
 // The number, the meters and the moving seconds of the lap ended by hand.
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeMarkLap(JNIEnv * env, jclass,
                                                                                           jlong handle, jdouble mono)

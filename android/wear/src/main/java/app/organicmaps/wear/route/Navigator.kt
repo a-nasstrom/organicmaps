@@ -365,6 +365,9 @@ internal class Navigator(
         followedFile.delete()
     }
 
+    /** The user pauses or resumes the workout (Workout.setPausedByUser); the guidance goes on. */
+    fun setPausedByUser(paused: Boolean) = workout.setPausedByUser(paused)
+
     private fun resumeRoute(route: FollowedRoute) {
         pendingRoute = null
         val user = model.myPosition() ?: return
