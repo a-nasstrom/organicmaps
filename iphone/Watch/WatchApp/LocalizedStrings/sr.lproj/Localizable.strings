@@ -24,6 +24,9 @@
 
 /* View and button titles for accessibility. Also used in iPhone home screen quick actions. */
 "search" = "Претрага";
+
+/* Button text for the button under the country_status_download_failed message; on the watches, under "no way back to the route found". */
+"try_again" = "Покушај поново";
 "close" = "Затвори";
 "download" = "Преузми";
 
@@ -433,6 +436,9 @@
 /* Apple Watch app: shown while navigating instead of the next turn when the user is off the route, followed by the distance to it. */
 "watch_off_route" = "Ван руте";
 
+/* Apple Watch app: asked once while navigating when no way back to the route was found six times in a row, over the Try Again button (which tries at once) and OK. The watch keeps trying on its own as the user moves on. */
+"watch_could_not_rebuild" = "Пут назад до руте није пронађен. Покушаји се настављају док се крећете.";
+
 /* Apple Watch app: shown while navigating instead of the next turn when the user goes along the route the wrong way. */
 "watch_turn_around" = "Окрените се";
 
@@ -540,6 +546,9 @@
 
 /* Apple Watch app: at a launch after the app was closed during a workout, asked over three buttons: Continue, Save and Delete. */
 "watch_workout_interrupted" = "Тренинг је заустављен када је апликација затворена. Наставити га, сачувати какав је био или избрисати?";
+
+/* Apple Watch app: at a launch after the app was closed while following a route, asked over three buttons: Continue, Save and Delete. As watch_workout_interrupted, for a navigation. */
+"watch_navigation_interrupted" = "Навигација је заустављена када је апликација затворена. Наставити је, сачувати онакву каква је била или избрисати?";
 
 /* Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. */
 "watch_short_workout" = "Кратак тренинг: задржите или избришите.";

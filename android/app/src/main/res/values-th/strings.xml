@@ -33,7 +33,7 @@
     <string name="zoom_to_country">แสดงบนแผนที่</string>
     <!-- Message to display at the center of the screen when the country download has failed -->
     <string name="country_status_download_failed">การดาวน์โหลดล้มเหลว</string>
-    <!-- Button text for the button under the country_status_download_failed message -->
+    <!-- Button text for the button under the country_status_download_failed message; on the watches, under "no way back to the route found". -->
     <string name="try_again">ลองอีกครั้ง</string>
     <string name="about_menu_title">เกี่ยวกับ Organic Maps</string>
     <!-- Text in About screen -->

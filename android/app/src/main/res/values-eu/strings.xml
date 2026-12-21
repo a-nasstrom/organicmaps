@@ -33,7 +33,7 @@
     <string name="zoom_to_country">Erakutsi mapan</string>
     <!-- Message to display at the center of the screen when the country download has failed -->
     <string name="country_status_download_failed">Deskargak huts egin du</string>
-    <!-- Button text for the button under the country_status_download_failed message -->
+    <!-- Button text for the button under the country_status_download_failed message; on the watches, under "no way back to the route found". -->
     <string name="try_again">Saiatu berriro</string>
     <string name="about_menu_title">Organic Maps-i buruz</string>
     <!-- Text in About screen -->

@@ -17,6 +17,8 @@
     <string name="later">Më vonë</string>
     <!-- View and button titles for accessibility. Also used in iPhone home screen quick actions. -->
     <string name="search">Kërko</string>
+    <!-- Button text for the button under the country_status_download_failed message; on the watches, under "no way back to the route found". -->
+    <string name="try_again">Provo Përsëri</string>
     <string name="close">Mbyll</string>
     <string name="download">Shkarko</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
@@ -316,6 +318,8 @@
     <string name="watch_rerouting">Duke rillogaritur rrugën…</string>
     <!-- Apple Watch app: shown while navigating instead of the next turn when the user is off the route, followed by the distance to it. -->
     <string name="watch_off_route">Jashtë rrugës</string>
+    <!-- Apple Watch app: asked once while navigating when no way back to the route was found six times in a row, over the Try Again button (which tries at once) and OK. The watch keeps trying on its own as the user moves on. -->
+    <string name="watch_could_not_rebuild">Nuk u gjet rrugë kthimi te rruga. Vazhdohet të provohet ndërsa lëvizni.</string>
     <!-- Apple Watch app: shown while navigating instead of the next turn when the user goes along the route the wrong way. -->
     <string name="watch_turn_around">Kthehuni mbrapa</string>
     <!-- Apple Watch app: shown for a few seconds while navigating, instead of the next turn, when the user reaches a stop of the route; the guidance goes on to the next point. -->
@@ -382,6 +386,8 @@
     <string name="watch_laps">Xhirot</string>
     <!-- Apple Watch app: at a launch after the app was closed during a workout, asked over three buttons: Continue, Save and Delete. -->
     <string name="watch_workout_interrupted">Stërvitja u ndal kur aplikacioni u mbyll. Ta vazhdoni, ta ruani siç ishte apo ta fshini?</string>
+    <!-- Apple Watch app: at a launch after the app was closed while following a route, asked over three buttons: Continue, Save and Delete. As watch_workout_interrupted, for a navigation. -->
+    <string name="watch_navigation_interrupted">Navigimi u ndal kur aplikacioni u mbyll. Ta vazhdoni, ta ruani siç ishte apo ta fshini?</string>
     <!-- Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. -->
     <string name="watch_short_workout">Stërvitje e shkurtër: mbajeni ose fshijeni.</string>
     <!-- Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. -->
