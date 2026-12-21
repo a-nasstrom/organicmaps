@@ -62,6 +62,8 @@ internal class Workout(
         val meters: Double = 0.0,
         /** Meters per second now, smoothed. */
         val speed: Double? = null,
+        /** Over the moving time, as the summary (Snapshot::m_averageSpeed); none in the first seconds. */
+        val averageSpeed: Double? = null,
         val altitude: Double? = null,
         val ascent: Double? = null,
     )
@@ -483,6 +485,7 @@ internal class Workout(
             Values(
                 meters = snapshot[SessionNative.Snapshot.METERS],
                 speed = snapshot[SessionNative.Snapshot.CURRENT_SPEED].known,
+                averageSpeed = snapshot[SessionNative.Snapshot.AVERAGE_SPEED].known,
                 altitude = snapshot[SessionNative.Snapshot.ALTITUDE].known,
                 ascent = snapshot[SessionNative.Snapshot.ASCENT].known,
             )

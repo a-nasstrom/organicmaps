@@ -101,6 +101,13 @@ bool TrackMatcher::Update(FollowedPolyline & poly, location::GpsInfo const & inf
   return matched;
 }
 
+void TrackMatcher::EnterAt(m2::PointD const & position, double timestamp)
+{
+  m_joined = true;
+  m_lastFix = Fix{position, timestamp};
+  m_rejoin.reset();
+}
+
 bool TrackMatcher::TryRejoin(FollowedPolyline & poly, location::GpsInfo const & info, m2::PointD const & position,
                              m2::RectD const & rect, double entryDistanceM)
 {

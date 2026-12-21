@@ -87,6 +87,9 @@ final class WorkoutSession: NSObject, ObservableObject {
   var isRunning: Bool { session != nil }
   /// Each heart rate measured, beats per minute: the app's workout journals it.
   var onHeartRate: ((Double) -> Void)?
+  /// Health's session paused (true) or resumed from outside the app, by the system's controls or Siri: the user's,
+  /// kept and told rather than undone (review 5, P2-4).
+  var onPausedOutside: ((Bool) -> Void)?
   /// The way of a recovered workout so far, for the route of Health's session taken back: copied as the recovery
   /// begins, as the app's workout may be gone (saved at once) before Health answers.
   private var recoveredRoute: [CLLocation] = []
@@ -94,8 +97,9 @@ final class WorkoutSession: NSObject, ObservableObject {
   private var hasRecovered = false
   /// Asked for, the answer not come yet.
   private var isRecovering = false
-  /// What the user chose for the recovered workout before Health's session came back: done to it then.
-  private enum RecoveredOutcome { case save, discard }
+  /// What the user chose for the recovered workout before Health's session came back: done to it then, saved with
+  /// the end the core gave it.
+  private enum RecoveredOutcome { case save(Date), discard }
   private var recoveredOutcome: RecoveredOutcome?
   /// The system ended the workout (another app's began, or it failed): what was measured is saved to Health,
   /// the navigation goes on, its metrics along the GPS as without Health.
@@ -116,6 +120,7 @@ final class WorkoutSession: NSObject, ObservableObject {
       session.delegate = self
       self.session = session
       wantsPaused = false
+      requestedState = nil
       waitsToCollect = !collecting
       canAskHealth = false
       let start = Date()
@@ -220,6 +225,8 @@ final class WorkoutSession: NSObject, ObservableObject {
   /// comes back running or paused, a pause asked for is under way), never resumed while running (watchos-2 N2: "Unable
   /// to perform 'resume' from current state 'Running'"), as Wear OS's exercise.
   private var wantsPaused = false
+  /// The state the app last asked Health's session for: a change to another is not the app's.
+  private var requestedState: HKWorkoutSessionState?
 
   /// Auto-pause: the workout's time and Health's stop while the user stands.
   func pause() {
@@ -235,21 +242,43 @@ final class WorkoutSession: NSObject, ObservableObject {
   private func reconcilePause() {
     guard let session else { return }
     if wantsPaused, session.state == .running {
+      requestedState = .paused
       session.pause()
     } else if !wantsPaused, session.state == .paused {
+      requestedState = .running
       session.resume()
     }
   }
 
-  func stop() {
+  /// Health's session changed state: a pause or a resume the app did not ask for, from running or paused, is the
+  /// user's and is kept; any other change (a session that came to run after a pause was asked) makes the app's wish
+  /// true.
+  private func didChange(to state: HKWorkoutSessionState, from previous: HKWorkoutSessionState) {
+    let isAsked = state == requestedState
+    if isAsked {
+      requestedState = nil
+    }
+    let isOutside = !isAsked && [HKWorkoutSessionState.running, .paused].contains(previous) &&
+      [HKWorkoutSessionState.running, .paused].contains(state) && (state == .paused) != wantsPaused
+    if isOutside {
+      wantsPaused = state == .paused
+      onPausedOutside?(wantsPaused)
+    } else {
+      reconcilePause()
+    }
+  }
+
+  /// Ends Health's workout at `end`: the core's end (WatchWorkout.endDate), where a pause began when it was ended
+  /// while paused, as the summary shows and Wear saves.
+  func stop(at end: Date) {
     guard let session else {
       // A recovered workout saved before Health's session came back: saved when it comes.
       if isRecovering {
-        recoveredOutcome = .save
+        recoveredOutcome = .save(end)
       }
       return
     }
-    finish(session, at: Date())
+    finish(session, at: end)
   }
 
   private func finish(_ session: HKWorkoutSession, at end: Date) {
@@ -315,6 +344,7 @@ final class WorkoutSession: NSObject, ObservableObject {
     session.delegate = self
     self.session = session
     wantsPaused = false
+    requestedState = nil
     waitsToCollect = false
     metrics = WorkoutMetrics(start: session.startDate)
     if store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized {
@@ -339,8 +369,8 @@ final class WorkoutSession: NSObject, ObservableObject {
       }
     }
     switch recoveredOutcome {
-    case .save:
-      finish(session, at: Date())
+    case .save(let end):
+      finish(session, at: end)
     case .discard:
       discard()
     case nil:
@@ -487,11 +517,11 @@ final class WorkoutSession: NSObject, ObservableObject {
 
 extension WorkoutSession: HKWorkoutSessionDelegate {
   nonisolated func workoutSession(_ session: HKWorkoutSession, didChangeTo state: HKWorkoutSessionState,
-                                  from _: HKWorkoutSessionState, date: Date) {
+                                  from previous: HKWorkoutSessionState, date: Date) {
     guard state == .stopped || state == .ended else {
       Task { @MainActor in
         if session === self.session {
-          self.reconcilePause()
+          self.didChange(to: state, from: previous)
         }
       }
       return

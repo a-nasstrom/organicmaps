@@ -26,6 +26,25 @@ size_t GetResumeIndex(std::vector<ms::LatLon> const & line, double passedMeters,
 std::vector<ms::LatLon> GetResumeLine(std::vector<ms::LatLon> const & line, double passedMeters,
                                       ms::LatLon const & user);
 
+// How a recovered navigation goes on, from the route it followed (both watches keep it as FollowedRoute: its line, by
+// the roads or not, its stops not passed, its finish the line's end) and the journal (its progress, whether it was
+// still on the approach to the route's start). Both watches only build what this says.
+struct ResumeCourse
+{
+  // Built anew by the roads from the user to the finish through the stops left; else the line is followed.
+  bool m_byRoads = false;
+  // By the roads, killed on the approach: through the route's start first, the approach to it again (C7).
+  std::optional<ms::LatLon> m_start;
+  // Followed: from its first point, with the approach to it from the user or none.
+  std::vector<ms::LatLon> m_line;
+  bool m_hasApproach = false;
+};
+// A route by the roads is built again as a reroute (C1); killed on the approach, through its start. A trail or a track
+// goes on from where the user is on it, searched forward from the progress (GetResumeLine), with no approach to a start
+// behind (C0-1); killed on the approach, the whole line with the approach to its start again (or a join, Guidance).
+ResumeCourse GetResumeCourse(std::vector<ms::LatLon> const & line, bool byRoads, bool waitsForRoute,
+                             double passedMeters, ms::LatLon const & user);
+
 // Which positions of a workout make its way: the route saved with the workout (to Health on watchOS, to
 // Health Connect on Wear OS) and the distance done. A position is kept when it is accurate enough, later than the
 // last kept one, far enough from it not to be the GPS's jitter (max(3 m, half the accuracy), V-10) and not a jump

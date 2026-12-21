@@ -23,13 +23,29 @@ internal class FollowedRoute(
      */
     val isRoads: Boolean = false,
 ) {
+    /** How a recovered navigation goes on (wearable::ResumeCourse): by the roads, through [start] first, or [line]. */
+    class ResumeCourse(
+        val byRoads: Boolean,
+        val start: Pair<Double, Double>?,
+        val line: FloatArray,
+        val hasApproach: Boolean,
+    )
+
     /**
-     * The rest of the line from where the user is on, searched only forward from the journal's progress
-     * (wearable::GetResumeLine): a loop or an out-and-back killed near its start does not snap to its finish or its way
-     * back, and a turn still ahead stays a turn.
+     * The core's one decision for both watches (wearable::GetResumeCourse): by the roads built again from the user, as a
+     * reroute; a trail or a track from where the user is on it, searched only forward from the journal's progress, with
+     * no approach; killed on the approach ([waitsForRoute]), through the route's start or along the whole line again.
      */
-    fun fromProgress(passedMeters: Double, userLat: Double, userLon: Double): FloatArray =
-        SessionNative.nativeResumeLine(latLons, passedMeters, userLat, userLon)
+    fun resumeCourse(waitsForRoute: Boolean, passedMeters: Double, userLat: Double, userLon: Double): ResumeCourse {
+        val values =
+            SessionNative.nativeResumeCourse(latLons, isRoads, waitsForRoute, passedMeters, userLat, userLon)
+        return ResumeCourse(
+            byRoads = values[BY_ROADS] != 0f,
+            start = if (values[HAS_START] != 0f) values[START_LAT].toDouble() to values[START_LON].toDouble() else null,
+            line = values.copyOfRange(LINE, values.size),
+            hasApproach = values[HAS_APPROACH] != 0f,
+        )
+    }
 
     fun write(file: File) {
         try {
@@ -55,6 +71,14 @@ internal class FollowedRoute(
 
     companion object {
         private const val VERSION = 3
+
+        // SessionNative.nativeResumeCourse's layout.
+        private const val BY_ROADS = 0
+        private const val HAS_START = 1
+        private const val START_LAT = 2
+        private const val START_LON = 3
+        private const val HAS_APPROACH = 4
+        private const val LINE = 5
 
         /** Null without a file or with one of another version. */
         fun read(file: File): FollowedRoute? {

@@ -13,15 +13,15 @@ RouteRebuild::Action RouteRebuild::OnPosition(double monoNow, ms::LatLon const &
   {
     // Back on the route: the next time off it starts with the short pause again.
     m_failures = 0;
-    m_hasGivenUp = false;
+    m_isTold = false;
     return Action::None;
   }
-  if (m_isBuilding || m_hasGivenUp)
+  if (m_isBuilding)
     return Action::None;
-  if (m_failures >= kMaxFailures)
+  if (m_failures >= kMaxFailures && !m_isTold)
   {
-    m_hasGivenUp = true;
-    return Action::GiveUp;
+    m_isTold = true;
+    return Action::CouldNotRebuild;
   }
   if (m_lastEnd)
   {
@@ -44,11 +44,21 @@ void RouteRebuild::OnBuilt(double monoNow, bool success)
   m_lastEnd = monoNow;
   m_lastPosition = m_buildPosition;
   m_failures = success ? 0 : m_failures + 1;
+  if (success)
+    m_isTold = false;
 }
 
 void RouteRebuild::Reset()
 {
   *this = RouteRebuild();
+}
+
+void RouteRebuild::Retry()
+{
+  m_failures = 0;
+  m_isTold = false;
+  m_lastEnd.reset();
+  m_lastPosition.reset();
 }
 
 std::string DebugPrint(RouteRebuild::Action action)
@@ -57,7 +67,7 @@ std::string DebugPrint(RouteRebuild::Action action)
   {
   case RouteRebuild::Action::None: return "None";
   case RouteRebuild::Action::Build: return "Build";
-  case RouteRebuild::Action::GiveUp: return "GiveUp";
+  case RouteRebuild::Action::CouldNotRebuild: return "CouldNotRebuild";
   }
   return {};
 }

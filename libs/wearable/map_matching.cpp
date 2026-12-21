@@ -13,6 +13,7 @@
 #include <cmath>
 #include <limits>
 #include <map>
+#include <span>
 #include <string>
 
 namespace wearable
@@ -62,24 +63,10 @@ Candidate Project(Road const & road, m2::PointD const & point)
   }
   return best;
 }
-}  // namespace
 
-std::vector<Piece> MatchTrack(std::vector<m2::PointD> const & track, RoadsInRect const & roadsInRect)
+// A stretch of the track with no jump in it.
+std::vector<Piece> MatchStretch(std::span<m2::PointD const> track, RoadsInRect const & roadsInRect)
 {
-  // A step longer than this was not walked or ridden as a straight piece: a jump of the position the workout did not
-  // count, or the GPS silent for minutes. The way before and after it are matched apart and the step is no piece, so
-  // that the summary's road types and their lengths are of what was done (C0-5: 27 km for a 510 m walk).
-  double constexpr kMaxStepMeters = 500;
-  for (size_t i = 1; i < track.size(); ++i)
-  {
-    if (mercator::DistanceOnEarth(track[i - 1], track[i]) <= kMaxStepMeters)
-      continue;
-    auto pieces = MatchTrack({track.begin(), track.begin() + i}, roadsInRect);
-    auto rest = MatchTrack({track.begin() + i, track.end()}, roadsInRect);
-    pieces.insert(pieces.end(), rest.begin(), rest.end());
-    return pieces;
-  }
-
   // Closer points tell nothing more and cost as much.
   std::vector<m2::PointD> points;
   for (auto const & point : track)
@@ -190,6 +177,26 @@ std::vector<Piece> MatchTrack(std::vector<m2::PointD> const & track, RoadsInRect
       }
     }
     pieces.push_back(piece);
+  }
+  return pieces;
+}
+}  // namespace
+
+std::vector<Piece> MatchTrack(std::vector<m2::PointD> const & track, RoadsInRect const & roadsInRect)
+{
+  // A step longer than this was not walked or ridden as a straight piece: a jump of the position the workout did not
+  // count, or the GPS silent for minutes. The way before and after it are matched apart and the step is no piece, so
+  // that the summary's road types and their lengths are of what was done (C0-5: 27 km for a 510 m walk).
+  double constexpr kMaxStepMeters = 500;
+  std::vector<Piece> pieces;
+  size_t begin = 0;
+  for (size_t i = 1; i <= track.size(); ++i)
+  {
+    if (i < track.size() && mercator::DistanceOnEarth(track[i - 1], track[i]) <= kMaxStepMeters)
+      continue;
+    auto stretch = MatchStretch(std::span(track).subspan(begin, i - begin), roadsInRect);
+    pieces.insert(pieces.end(), stretch.begin(), stretch.end());
+    begin = i;
   }
   return pieces;
 }

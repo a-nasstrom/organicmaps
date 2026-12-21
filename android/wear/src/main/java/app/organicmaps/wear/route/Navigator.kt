@@ -96,9 +96,22 @@ internal class Navigator(
     // The route of a recovered workout, taken again once the user's position is known.
     private var pendingRoute: FollowedRoute? = null
 
+    // The recovered route being built again, and one whose build failed: tried again by the rebuilds' pauses
+    // (wearable::RouteRebuild) while the workout goes on, as a route lost off it (review 5, P2-6).
+    private var resumingRoute: FollowedRoute? = null
+    private var failedResume: FollowedRoute? = null
+    private var isRetryingResume = false
+
     init {
         model.onLocation = { location ->
             pendingRoute?.let { resumeRoute(it) }
+            failedResume?.let {
+                if (workout.isRunning && phase == Phase.IDLE && guide.retriesResume(location)) {
+                    failedResume = null
+                    isRetryingResume = true
+                    resumeRoute(it)
+                }
+            }
             workout.add(location, isGuided = phase != Phase.IDLE) {
                 val passed = guide.passedMeters
                 val elevation = route?.elevation
@@ -228,6 +241,7 @@ internal class Navigator(
         val data = route
         if (!canStart || data == null || !canLocate(::start)) return
         startPoint = null
+        failedResume = null
         isAppending = false
         missingMaps = null
         startMeters = data.distanceMeters
@@ -293,6 +307,9 @@ internal class Navigator(
     }
 
     private fun endWorkout(isReached: Boolean, routeMeters: Double?, routeAscent: Double?) {
+        resumingRoute = null
+        failedResume = null
+        isRetryingResume = false
         val summary = workout.summary(isReached, destination?.name.orEmpty(), routeMeters, routeAscent)
         if (summary != null) {
             // Its journal goes once the summary is on the disk: a kill before saves it again at the next launch.
@@ -342,6 +359,7 @@ internal class Navigator(
     /** Not kept: nor its journal, its route or its exercise of Health Services. */
     fun deleteRecovered() {
         recovered = null
+        failedResume = null
         workout.sensorsLeftOver()
         workout.end()
         followedFile.delete()
@@ -350,27 +368,18 @@ internal class Navigator(
     private fun resumeRoute(route: FollowedRoute) {
         pendingRoute = null
         val user = model.myPosition() ?: return
+        resumingRoute = route
         keepType(route.type)
         startPoint = null
         val finish =
             Point(route.name, route.latLons[route.latLons.size - 2].toDouble(), route.latLons.last().toDouble())
-        if (workout.waitsForRoute) {
-            // Killed on the approach (C7): led on to the route's start again, or onto the route where the user joins it.
-            if (route.isRoads) {
-                startPoint = Point("", route.latLons[0].toDouble(), route.latLons[1].toDouble())
-                build(finish, route.stops)
-            } else {
-                build(finish, route.stops, Course.OfTrack(route.latLons))
-            }
-        } else if (route.isRoads) {
-            // The same kind of course (C1): by the roads from the user through the stops left, as a reroute; off it
-            // rebuilt as before the kill.
+        // The core's decision (wearable::GetResumeCourse), with the stops not passed yet (review 2 P1-6).
+        val course = route.resumeCourse(workout.waitsForRoute, workout.passedMeters ?: 0.0, user.first, user.second)
+        if (course.byRoads) {
+            course.start?.let { (lat, lon) -> startPoint = Point("", lat, lon) }
             build(finish, route.stops)
         } else {
-            // A trail, a track: forward from the journal's progress, with the stops not passed yet (review 2 P1-6),
-            // entered there with no approach to a start behind (C0-1).
-            val line = route.fromProgress(workout.passedMeters ?: 0.0, user.first, user.second)
-            build(finish, route.stops, Course.OfTrack(line, hasApproach = false))
+            build(finish, route.stops, Course.OfTrack(course.line, course.hasApproach))
         }
         startsWhenBuilt = phase == Phase.BUILDING
     }
@@ -480,18 +489,8 @@ internal class Navigator(
         if (way.track.isShown) follow(way.track.latLons, way.followedType, name)
     }
 
-    /**
-     * Along a line of latitude and longitude pairs, a track, from its end nearer to the user. A line the phone navigates
-     * ([metersLeft] of it left there) is entered where the user is on it, not led back to its start; [startsAtOnce]
-     * starts the navigation once built, with no second tap (wearos F28).
-     */
-    fun follow(
-        line: FloatArray,
-        type: RouteType,
-        name: String,
-        startsAtOnce: Boolean = false,
-        metersLeft: Double? = null,
-    ) {
+    /** Along a line of latitude and longitude pairs, a track, from its end nearer to the user. */
+    fun follow(line: FloatArray, type: RouteType, name: String) {
         val user = model.myPosition()
         if (!canChangeRoute || line.size < 4) return
 
@@ -499,26 +498,24 @@ internal class Navigator(
             user?.let { metersBetween(it.first, it.second, line[i].toDouble(), line[i + 1].toDouble()) } ?: 0.0
         startPoint = null
         keepType(type)
-        val course =
-            if (metersLeft != null && user != null) {
-                var length = 0.0
-                for (i in 2 until line.size step 2) {
-                    length +=
-                        metersBetween(
-                            line[i - 2].toDouble(),
-                            line[i - 1].toDouble(),
-                            line[i].toDouble(),
-                            line[i + 1].toDouble(),
-                        )
-                }
-                val passed = (length - metersLeft).coerceAtLeast(0.0)
-                Course.OfTrack(SessionNative.nativeResumeLine(line, passed, user.first, user.second))
-            } else {
-                val isReversed = metersTo(line.size - 2) < metersTo(0)
-                Course.OfTrack(if (isReversed) reversed(line) else line)
-            }
-        build(Point(name, 0.0, 0.0), emptyList(), course)
-        if (startsAtOnce) startsWhenBuilt = phase == Phase.BUILDING
+        val isReversed = metersTo(line.size - 2) < metersTo(0)
+        build(Point(name, 0.0, 0.0), emptyList(), Course.OfTrack(if (isReversed) reversed(line) else line))
+    }
+
+    /**
+     * The phone's route taken over by the watch, followed from the watch or gone on with when the phone is lost: on
+     * forward from the user's point on it, with no approach, started once built with no second tap (wearos F28), recorded
+     * from then as a walk or a ride by its kind (wearable::phone_route::GetHandOverLine; [metersLeft]: what the phone had
+     * left of it, when known).
+     */
+    fun takeOver(line: FloatArray, type: RouteType, name: String, metersLeft: Double?) {
+        if (!canChangeRoute || line.size < 4) return
+        val user = model.myPosition()
+        startPoint = null
+        keepType(type)
+        val rest = user?.let { RouterNative.nativeHandOverLine(line, metersLeft ?: -1.0, it.first, it.second) } ?: line
+        build(Point(name, 0.0, 0.0), emptyList(), Course.OfTrack(rest, hasApproach = false))
+        startsWhenBuilt = phase == Phase.BUILDING
     }
 
     /** Building a route that starts once built (a recovery, the phone's route): what was shown before stays. */
@@ -791,7 +788,14 @@ internal class Navigator(
 
     private fun didBuild(result: BuildResult) {
         val data = result.route
+        val resumed = resumingRoute
+        resumingRoute = null
+        if (isRetryingResume) {
+            isRetryingResume = false
+            guide.didRetry(result.code == RouteResult.SUCCESS && data != null)
+        }
         if (result.code != RouteResult.SUCCESS || data == null) {
+            if (resumed != null && workout.isRunning && result.code != RouteResult.CANCELLED) failedResume = resumed
             phase = Phase.IDLE
             updateActive()
             destination = null

@@ -33,6 +33,13 @@ internal class Guide(
         private set
     var isRerouting by mutableStateOf(false)
         private set
+
+    /**
+     * No way back was found six times in a row (wearable::RouteRebuild): still tried after the longest pause and some
+     * way moved; [retryRebuild] tries at once.
+     */
+    var couldNotRebuild by mutableStateOf(false)
+        private set
     var passing by mutableStateOf<Passing?>(null)
         private set
 
@@ -147,6 +154,7 @@ internal class Guide(
         isTurnTold = false
         main.removeCallbacks(endTurnTold)
         if (rebuild != 0L) RouterNative.nativeRebuildReset(rebuild)
+        couldNotRebuild = false
         toldDark = false
         toldSunset = false
         ahead = Ahead()
@@ -190,7 +198,7 @@ internal class Guide(
             taps.arrival()
             show(Passing.STOP_REACHED, PASSING_MS)
         }
-        if (newState.notice == Notice.ROUTE_START) {
+        if (newState.isRouteStarted) {
             navigator.didReachRouteStart()
             show(Passing.ROUTE_START, PASSING_MS)
         }
@@ -205,18 +213,52 @@ internal class Guide(
             checkEachMinute(newState)
             tellNearAhead()
         }
-        // Off it for sure (the core's rule: some 10 s and some way off, not drift), as the phone rebuilds, when the
-        // core's pauses allow (wearable::RouteRebuild). A trail or a track is followed, not built again: the panel
-        // leads back to it.
-        val isRebuilt = newState.isOffRoute && (newState.isOnApproach || !navigator.isFollowingTrack)
+        // Off it for sure where the core builds anew (Guidance: the approach, a route by the roads; a trail or a track is
+        // followed, the panel leads back to it), as the phone rebuilds, when the core's pauses allow
+        // (wearable::RouteRebuild).
         if (rebuild == 0L) rebuild = RouterNative.nativeRebuildCreate()
         val action =
-            RouterNative.nativeRebuildOnPosition(rebuild, monoNow(), location.latitude, location.longitude, isRebuilt)
+            RouterNative.nativeRebuildOnPosition(
+                rebuild,
+                monoNow(),
+                location.latitude,
+                location.longitude,
+                newState.rebuilds,
+            )
         when (action) {
             RouterNative.REBUILD_BUILD -> rebuild(newState.isOnApproach, location)
-            RouterNative.REBUILD_GIVE_UP -> Log.i(TAG, "No route back found: the rebuilds stop until back on the route")
+
+            RouterNative.REBUILD_COULD_NOT ->
+                Log.i(TAG, "No route back found six times: still trying after the longest pause and some way moved")
         }
+        couldNotRebuild = RouterNative.nativeRebuildCouldNot(rebuild)
         onProgress?.invoke()
+    }
+
+    /**
+     * A recovered route whose build failed, while the workout goes on: whether to build it again now, by the rebuilds'
+     * pauses (wearable::RouteRebuild), as a route lost off it; then [didRetry].
+     */
+    fun retriesResume(location: Location): Boolean {
+        if (rebuild == 0L) rebuild = RouterNative.nativeRebuildCreate()
+        val action = RouterNative.nativeRebuildOnPosition(
+            rebuild,
+            monoNow(),
+            location.latitude,
+            location.longitude,
+            true,
+        )
+        return action == RouterNative.REBUILD_BUILD
+    }
+
+    fun didRetry(success: Boolean) {
+        if (rebuild != 0L) RouterNative.nativeRebuildOnBuilt(rebuild, monoNow(), success)
+    }
+
+    /** The user asks to try again after [couldNotRebuild]: at the next position off the route, from the first pause. */
+    fun retryRebuild() {
+        if (rebuild != 0L) RouterNative.nativeRebuildRetry(rebuild)
+        couldNotRebuild = false
     }
 
     private fun rebuild(onlyApproach: Boolean, location: Location) {
@@ -246,7 +288,9 @@ internal class Guide(
             if (route == null) return@run
             navigator.didRebuild(route)
             if (!onlyApproach) findAhead()
-            update(location)
+            // The latest position, not the one from before the build: an old one would begin the quiet seconds after
+            // the new route in the past (review 5, P2-1).
+            update(model.lastLocation ?: location)
         }
     }
 

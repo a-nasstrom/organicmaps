@@ -12,8 +12,10 @@ namespace wearable
 // phone rebuilds it: off it for sure (RouteFollower's rule), one build at a time, and after a build that found no
 // route only after a pause that grows with the failures in a row (10, 30, 60, 120 s, as Ferrostar backs off: where
 // there is no road, the battery is not spent on tries of up to 30 s each) and some way moved on (50 m). After
-// kMaxFailures failures in a row it gives up until the user is back on the route or a new route is followed. Fed
-// with the monotonic time in seconds and the positions; both watches act only on its answers.
+// kMaxFailures failures in a row it tells once that it could not rebuild, for the watch to show it and offer to try
+// again, and goes on trying at the longest pause after some way moved, as the phone never stops. Back on the route,
+// a new route followed or a retry asked by the user start anew. Fed with the monotonic time in seconds and the
+// positions; both watches act only on its answers.
 class RouteRebuild
 {
 public:
@@ -26,8 +28,8 @@ public:
     None,
     // Build from this position now; OnBuilt tells how it ended.
     Build,
-    // No more tries: told once.
-    GiveUp,
+    // kMaxFailures failures in a row: told once; the tries go on.
+    CouldNotRebuild,
   };
 
   // A position while guided; `offRoute`: off the followed route (or the approach) for sure.
@@ -35,13 +37,16 @@ public:
   void OnBuilt(double monoNow, bool success);
   // A new route followed: as before any build.
   void Reset();
+  // The user asks to try again: a build at the next position off the route, the failures counted anew.
+  void Retry();
 
   bool IsBuilding() const { return m_isBuilding; }
-  bool HasGivenUp() const { return m_hasGivenUp; }
+  // Since it was told, until a route is found, the user is back on the route or retries.
+  bool CouldNotRebuild() const { return m_isTold; }
 
 private:
   bool m_isBuilding = false;
-  bool m_hasGivenUp = false;
+  bool m_isTold = false;
   size_t m_failures = 0;
   std::optional<double> m_lastEnd;
   std::optional<ms::LatLon> m_lastPosition;

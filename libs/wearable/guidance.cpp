@@ -24,26 +24,31 @@ double constexpr kStartReachedMeters = 25;
 // standing beside it, nor going against it.
 double constexpr kJoinAlongMeters = 10;
 double constexpr kJoinAlongShare = 0.7;
+// The last positions within the corridor kept for it: a minute on foot with a fix each second.
+size_t constexpr kJoinPositions = 60;
 
+// The nearest point of the route's segments [first, last) to the point.
 struct Projection
 {
-  double m_distanceMeters = 0;
+  double m_distanceMeters = std::numeric_limits<double>::max();
   double m_alongMeters = 0;
+  routing::FollowedPolyline::Iter m_iter;
 };
 
-// The nearest point of the route's line and how far along it that is.
-Projection Project(routing::Route const & route, m2::PointD const & point)
+Projection Project(routing::Route const & route, m2::PointD const & point, size_t first, size_t last)
 {
   auto const & points = route.GetPoly().GetPoints();
-  Projection best{std::numeric_limits<double>::max(), 0};
-  double along = 0;
-  for (size_t i = 1; i < points.size(); ++i)
+  auto const & ends = route.GetSegDistanceMeters();
+  Projection best;
+  for (size_t i = first; i < last; ++i)
   {
-    m2::PointD const closest = m2::ParametrizedSegment<m2::PointD>(points[i - 1], points[i]).ClosestPointTo(point);
+    m2::PointD const closest = m2::ParametrizedSegment<m2::PointD>(points[i], points[i + 1]).ClosestPointTo(point);
     double const distance = mercator::DistanceOnEarth(point, closest);
     if (distance < best.m_distanceMeters)
-      best = {distance, along + mercator::DistanceOnEarth(points[i - 1], closest)};
-    along += mercator::DistanceOnEarth(points[i - 1], points[i]);
+    {
+      double const begin = i == 0 ? 0 : ends[i - 1];
+      best = {distance, begin + mercator::DistanceOnEarth(points[i], closest), {closest, i}};
+    }
   }
   return best;
 }
@@ -53,13 +58,17 @@ Guidance::Guidance(std::shared_ptr<routing::Route> route, routing::VehicleType t
                    std::shared_ptr<routing::Route> approach)
   : m_type(type)
   , m_route(std::move(route), type)
+  , m_startReturns(GetStartReturns(m_route.GetRoute(), kStartReachedMeters))
 {
   SetApproach(std::move(approach));
 }
 
 void Guidance::SetApproach(std::shared_ptr<routing::Route> approach)
 {
-  m_joinCandidate.reset();
+  m_nearPositions.clear();
+  // A new approach is told as a new route: the quiet seconds start again at its first position.
+  m_firstTime.reset();
+  m_quietNoticeGiven = false;
   if (approach && approach->IsValid())
     m_approach.emplace(std::move(approach), m_type);
   else
@@ -80,13 +89,14 @@ uint32_t Guidance::GetOffRouteCount() const
 RouteFollower::State Guidance::Update(location::GpsInfo const & info)
 {
   auto state = Follow(info);
+  state.m_rebuilds = state.m_offRoute && (state.m_onApproach || !GetRoute().IsTrack());
   if (!m_firstTime)
     m_firstTime = info.m_timestamp;
   bool const isTurnNotice =
       state.m_notice == RouteFollower::Notice::Approaching || state.m_notice == RouteFollower::Notice::Turn;
   if (isTurnNotice && info.m_timestamp - *m_firstTime < kQuietSeconds)
   {
-    if (m_quietNoticeGiven)
+    if (m_quietNoticeGiven && state.m_notice == RouteFollower::Notice::Approaching)
       state.m_notice = RouteFollower::Notice::None;
     m_quietNoticeGiven = true;
   }
@@ -100,8 +110,8 @@ RouteFollower::State Guidance::Follow(location::GpsInfo const & info)
     auto state = m_approach->Update(info);
     m2::PointD const position = mercator::FromLatLon(info.m_latitude, info.m_longitude);
     auto const & start = GetRoute().GetPoly().GetPoints().front();
-    bool const joins = JoinsRoute(info, position);
-    if (!state.m_finished && !joins && mercator::DistanceOnEarth(position, start) > kStartReachedMeters)
+    auto const join = JoinsRoute(info, position);
+    if (!state.m_finished && !join && mercator::DistanceOnEarth(position, start) > kStartReachedMeters)
     {
       // The approach is not the route's way: not learned from.
       if (m_pace)
@@ -119,8 +129,12 @@ RouteFollower::State Guidance::Follow(location::GpsInfo const & info)
       return state;
     }
     m_approach.reset();
-    m_joinCandidate.reset();
+    m_nearPositions.clear();
+    // Entered partway: matched on from there, not where a later part of the route passes as well.
+    if (join)
+      m_route.EnterAt(*join, info);
     auto routeState = m_route.Update(info);
+    routeState.m_routeStarted = true;
     ApplyPace(info, routeState);
     // The start told, unless a turn is due right there.
     if (routeState.m_notice != RouteFollower::Notice::Turn)
@@ -135,29 +149,72 @@ RouteFollower::State Guidance::Follow(location::GpsInfo const & info)
   return state;
 }
 
-bool Guidance::JoinsRoute(location::GpsInfo const & info, m2::PointD const & position)
+std::optional<routing::FollowedPolyline::Iter> Guidance::JoinsRoute(location::GpsInfo const & info,
+                                                                    m2::PointD const & position)
 {
   double const threshold = routing::GetRoutingSettings(m_type).m_matchingThresholdM;
   // A fix too uncertain to tell the route from the way beside it says nothing, and keeps the last.
   if (info.m_horizontalAccuracy < 0 || info.m_horizontalAccuracy > threshold)
-    return false;
-  auto const projection = Project(GetRoute(), position);
-  if (projection.m_distanceMeters > std::max(threshold, info.m_horizontalAccuracy))
+    return {};
+  double const corridor = std::max(threshold, info.m_horizontalAccuracy);
+  auto const & route = GetRoute();
+  // From the route's progress (its start before it began) to the end of its part up to the first stop.
+  size_t const from = route.GetCurrentIter().IsValid() ? route.GetCurrentIter().m_ind : 0;
+  size_t const to =
+      std::min(route.GetSubrouteAttrs(route.GetCurrentSubrouteIdx()).GetEndSegmentIdx(), route.GetPoly().GetSize() - 1);
+  auto const isNear = [&](size_t segment)
+  { return Project(route, position, segment, segment + 1).m_distanceMeters <= corridor; };
+  // Each passage of the route by the user, in the route's order (segments in a row within the corridor): the first
+  // one the user goes along joins, measured from the first of the last positions in a row within its corridor.
+  bool nearRoute = false;
+  for (size_t i = from; i < to;)
   {
-    m_joinCandidate.reset();
-    return false;
-  }
-  if (m_joinCandidate)
-  {
-    double const along = projection.m_alongMeters - m_joinCandidate->m_alongMeters;
-    double const moved = mercator::DistanceOnEarth(m_joinCandidate->m_position, position);
+    if (!isNear(i))
+    {
+      ++i;
+      continue;
+    }
+    size_t const first = i;
+    while (i < to && isNear(i))
+      ++i;
+    nearRoute = true;
+    auto const here = Project(route, position, first, i);
+    if (IsWayBackToStart(here.m_alongMeters))
+      continue;
+    auto runStart = m_nearPositions.rend();
+    for (auto it = m_nearPositions.rbegin(); it != m_nearPositions.rend(); ++it)
+    {
+      if (Project(route, *it, first, i).m_distanceMeters > corridor)
+        break;
+      runStart = it;
+    }
+    if (runStart == m_nearPositions.rend())
+      continue;
+    double const along = here.m_alongMeters - Project(route, *runStart, first, i).m_alongMeters;
+    double const moved = mercator::DistanceOnEarth(*runStart, position);
     if (along >= std::max(kJoinAlongMeters, info.m_horizontalAccuracy) && along >= kJoinAlongShare * moved)
-      return true;
-    // Going against the route: counted again from here.
-    if (along > -kJoinAlongMeters)
-      return false;
+      return here.m_iter;
   }
-  m_joinCandidate = JoinCandidate{position, projection.m_alongMeters};
+  if (!nearRoute)
+  {
+    m_nearPositions.clear();
+    return {};
+  }
+  m_nearPositions.push_back(position);
+  if (m_nearPositions.size() > kJoinPositions)
+    m_nearPositions.pop_front();
+  return {};
+}
+
+bool Guidance::IsWayBackToStart(double alongMeters) const
+{
+  double stretchBegin = 0;
+  for (double const back : m_startReturns)
+  {
+    if (alongMeters <= back)
+      return alongMeters - stretchBegin > back - alongMeters;
+    stretchBegin = back;
+  }
   return false;
 }
 

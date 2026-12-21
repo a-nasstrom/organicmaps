@@ -332,6 +332,8 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
     }
     _offRoute = state.m_offRoute;
     _onApproach = state.m_onApproach;
+    _routeStarted = state.m_routeStarted;
+    _rebuilds = state.m_rebuilds;
     _leftMeters = state.m_leftMeters;
     _leftSeconds = state.m_leftSeconds;
     ms::LatLon const rejoin = mercator::ToLatLon(state.m_rejoinPoint);
@@ -1215,6 +1217,16 @@ NSDate * ToDate(int64_t wallMs)
 {
   _rebuild.Reset();
 }
+
+- (void)retry
+{
+  _rebuild.Retry();
+}
+
+- (BOOL)couldNotRebuild
+{
+  return _rebuild.CouldNotRebuild();
+}
 @end
 
 @implementation MWMWatchWorkoutEvent
@@ -1234,6 +1246,47 @@ NSDate * ToDate(int64_t wallMs)
 
 @end
 
+namespace
+{
+std::vector<ms::LatLon> ToLatLons(NSArray<NSNumber *> * latLons)
+{
+  std::vector<ms::LatLon> line;
+  line.reserve(latLons.count / 2);
+  for (NSUInteger i = 0; i + 1 < latLons.count; i += 2)
+    line.emplace_back(latLons[i].doubleValue, latLons[i + 1].doubleValue);
+  return line;
+}
+
+NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
+{
+  NSMutableArray<NSNumber *> * result = [NSMutableArray arrayWithCapacity:line.size() * 2];
+  for (auto const & point : line)
+  {
+    [result addObject:@(point.m_lat)];
+    [result addObject:@(point.m_lon)];
+  }
+  return result;
+}
+}  // namespace
+
+@implementation MWMWatchResumeCourse
+
+- (instancetype)initWithCourse:(wearable::ResumeCourse const &)course
+{
+  self = [super init];
+  if (self)
+  {
+    _byRoads = course.m_byRoads;
+    _start = course.m_start ? CLLocationCoordinate2DMake(course.m_start->m_lat, course.m_start->m_lon)
+                            : kCLLocationCoordinate2DInvalid;
+    _line = ToNumbers(course.m_line);
+    _hasApproach = course.m_hasApproach;
+  }
+  return self;
+}
+
+@end
+
 @implementation MWMWatchWorkoutSnapshot
 
 - (instancetype)initWithSnapshot:(wearable::WorkoutSession::Snapshot const &)snapshot
@@ -1247,6 +1300,7 @@ NSDate * ToDate(int64_t wallMs)
     _totalSeconds = snapshot.m_totalSeconds;
     _meters = snapshot.m_meters;
     _currentSpeed = ToNumber(snapshot.m_currentSpeed);
+    _averageSpeed = ToNumber(snapshot.m_averageSpeed);
     _positionLost = snapshot.m_positionLost;
     _isMoving = snapshot.m_isMoving;
     _altitude = ToNumber(snapshot.m_altitude);
@@ -1410,22 +1464,23 @@ NSDate * ToDate(int64_t wallMs)
   return ToNumber(_session->GetPassedMeters());
 }
 
-+ (NSArray<NSNumber *> *)resumeLineOfLine:(NSArray<NSNumber *> *)latLons
-                             passedMeters:(double)passedMeters
-                                     user:(CLLocationCoordinate2D)user
++ (MWMWatchResumeCourse *)resumeCourseOfLine:(NSArray<NSNumber *> *)latLons
+                                     byRoads:(BOOL)byRoads
+                               waitsForRoute:(BOOL)waitsForRoute
+                                passedMeters:(double)passedMeters
+                                        user:(CLLocationCoordinate2D)user
 {
-  std::vector<ms::LatLon> line;
-  line.reserve(latLons.count / 2);
-  for (NSUInteger i = 0; i + 1 < latLons.count; i += 2)
-    line.emplace_back(latLons[i].doubleValue, latLons[i + 1].doubleValue);
-  auto const rest = wearable::GetResumeLine(line, passedMeters, ms::LatLon(user.latitude, user.longitude));
-  NSMutableArray<NSNumber *> * result = [NSMutableArray arrayWithCapacity:rest.size() * 2];
-  for (auto const & point : rest)
-  {
-    [result addObject:@(point.m_lat)];
-    [result addObject:@(point.m_lon)];
-  }
-  return result;
+  return [[MWMWatchResumeCourse alloc]
+      initWithCourse:wearable::GetResumeCourse(ToLatLons(latLons), byRoads, waitsForRoute, passedMeters,
+                                               ms::LatLon(user.latitude, user.longitude))];
+}
+
++ (NSArray<NSNumber *> *)handOverLineOfLine:(NSArray<NSNumber *> *)latLons
+                                 metersLeft:(double)metersLeft
+                                       user:(CLLocationCoordinate2D)user
+{
+  return ToNumbers(wearable::phone_route::GetHandOverLine(ToLatLons(latLons), metersLeft,
+                                                          ms::LatLon(user.latitude, user.longitude)));
 }
 
 - (void)setDistanceFilter:(double)meters resting:(BOOL)resting
@@ -1463,8 +1518,10 @@ NSDate * ToDate(int64_t wallMs)
 
 - (MWMWatchWorkoutSnapshot *)snapshotAt:(NSDate *)date
 {
-  return
-      [[MWMWatchWorkoutSnapshot alloc] initWithSnapshot:_session->GetSnapshot(MonoNow() + date.timeIntervalSinceNow)];
+  // TimelineView draws ahead, a minute with the wrist down: that time is shown but not latched as shown now (a second
+  // of the screen's own timing aside).
+  NSTimeInterval const ahead = date.timeIntervalSinceNow;
+  return [[MWMWatchWorkoutSnapshot alloc] initWithSnapshot:_session->GetSnapshot(MonoNow() + ahead, ahead <= 1)];
 }
 
 - (NSArray<MWMWatchWorkoutEvent *> *)takeEvents

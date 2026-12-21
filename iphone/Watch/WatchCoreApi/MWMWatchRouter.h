@@ -159,6 +159,10 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) double rejoinCourse;
 /// On the approach to the route's start: the state is the approach's.
 @property(nonatomic, readonly) BOOL onApproach;
+/// The approach ended at this position: the route begins, and a workout that waited for it, whatever the notice.
+@property(nonatomic, readonly) BOOL routeStarted;
+/// Off the way for sure where a new one is built (the approach, a route by the roads; not a track or a trail).
+@property(nonatomic, readonly) BOOL rebuilds;
 /// What is shown as left: on the approach to the route's start, on the route to its end; off them for sure,
 /// with the way back to the point to rejoin them (wearable::Guidance).
 @property(nonatomic, readonly) double leftMeters;
@@ -319,13 +323,14 @@ typedef NS_ENUM(NSInteger, MWMWatchRebuildAction) {
   MWMWatchRebuildActionNone,
   /// Build anew from this position now, then `didBuild`.
   MWMWatchRebuildActionBuild,
-  /// No more tries until back on the route or a new route: told once.
-  MWMWatchRebuildActionGiveUp,
+  /// Six failures in a row: told once, to show it and offer `retry`; the tries go on, after the longest pause and
+  /// some way moved.
+  MWMWatchRebuildActionCouldNotRebuild,
 } NS_SWIFT_NAME(WatchRebuildAction);
 
 /// When a route followed by roads (or the approach to its start) is built anew from where the user is
 /// (wearable::RouteRebuild): off it for sure, after pauses growing with the failures in a row and some way moved,
-/// giving up after six. Times are the monotonic clock's. Main thread.
+/// telling after six that none was found. Times are the monotonic clock's. Main thread.
 NS_SWIFT_NAME(WatchRouteRebuild)
 @interface MWMWatchRouteRebuild : NSObject
 /// A position while guided; `offRoute`: off the followed route (or the approach) for sure.
@@ -333,6 +338,10 @@ NS_SWIFT_NAME(WatchRouteRebuild)
 - (void)didBuild:(BOOL)success;
 /// A new route followed.
 - (void)reset;
+/// The user asks to try again: at the next position off the route, the failures counted anew.
+- (void)retry;
+/// Since the failures were told, until a route is found, the user is back on the route or retries.
+@property(nonatomic, readonly) BOOL couldNotRebuild;
 @end
 
 /// Active energy of a workout the watch does not measure, from the user's body and the way done, by
@@ -554,6 +563,8 @@ NS_SWIFT_NAME(WatchWorkoutSnapshot)
 @property(nonatomic, readonly) double meters;
 /// Meters per second now, smoothed; nil when not known (no recent position).
 @property(nonatomic, readonly, nullable) NSNumber * currentSpeed;
+/// Meters per second over the moving time, as the summary; nil in the first seconds.
+@property(nonatomic, readonly, nullable) NSNumber * averageSpeed;
 /// No position for a while: the values and the guidance are not current; a stop may be the GPS's, not the user's.
 @property(nonatomic, readonly) BOOL positionLost;
 /// Moving by the workout's own stop, not stopped by the silence and not lost: the arrow of the way while navigating.
@@ -571,6 +582,19 @@ NS_SWIFT_NAME(WatchWorkoutSample)
 @property(nonatomic, readonly) double distance;
 @property(nonatomic, readonly, nullable) NSNumber * altitude;
 @property(nonatomic, readonly, nullable) NSNumber * heartRate;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+/// How a recovered navigation goes on (wearable::ResumeCourse).
+NS_SWIFT_NAME(WatchResumeCourse)
+@interface MWMWatchResumeCourse : NSObject
+/// Built anew by the roads from the user to the finish through the stops left; else `line` is followed.
+@property(nonatomic, readonly) BOOL byRoads;
+/// By the roads, killed on the approach: through the route's start first; invalid otherwise.
+@property(nonatomic, readonly) CLLocationCoordinate2D start;
+/// Followed: lat, lon pairs from its first point, with the approach to it or none.
+@property(nonatomic, readonly) NSArray<NSNumber *> * line;
+@property(nonatomic, readonly) BOOL hasApproach;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
@@ -627,13 +651,23 @@ NS_SWIFT_NAME(WatchWorkout)
 - (void)setProgress:(double)passedMeters NS_SWIFT_NAME(setProgress(_:));
 /// The progress journaled last; nil for none.
 @property(nonatomic, readonly, nullable) NSNumber * passedMeters;
-/// The rest of the line (lat, lon pairs) a recovered navigation follows: from the point nearest to the user searched
-/// only forward from the progress, so that a loop or an out-and-back does not snap to its finish, and a turn still
-/// ahead stays a turn (wearable::GetResumeLine).
-+ (NSArray<NSNumber *> *)resumeLineOfLine:(NSArray<NSNumber *> *)latLons
-                             passedMeters:(double)passedMeters
-                                     user:(CLLocationCoordinate2D)user
-    NS_SWIFT_NAME(resumeLine(line:passedMeters:user:));
+/// How a recovered navigation goes on, the core's one decision for both watches (wearable::GetResumeCourse): by the
+/// roads built again from the user, as a reroute; a trail or a track from where the user is on it, searched only
+/// forward from the progress, with no approach; killed on the approach (`waitsForRoute`), through the route's start or
+/// along the whole line again.
++ (MWMWatchResumeCourse *)resumeCourseOfLine:(NSArray<NSNumber *> *)latLons
+                                     byRoads:(BOOL)byRoads
+                               waitsForRoute:(BOOL)waitsForRoute
+                                passedMeters:(double)passedMeters
+                                        user:(CLLocationCoordinate2D)user
+    NS_SWIFT_NAME(resumeCourse(line:byRoads:waitsForRoute:passedMeters:user:));
+/// The phone's route the watch takes over (followed from the watch, or gone on with when the phone is lost): its rest
+/// forward from the user's point on it, searched from what the phone had left (`metersLeft`, negative when not known)
+/// or else from its start; entered there with no approach, started at once (wearable::phone_route::GetHandOverLine).
++ (NSArray<NSNumber *> *)handOverLineOfLine:(NSArray<NSNumber *> *)latLons
+                                 metersLeft:(double)metersLeft
+                                       user:(CLLocationCoordinate2D)user
+    NS_SWIFT_NAME(handOverLine(line:metersLeft:user:));
 /// The power plan's distance filter now, and whether the precise GPS rests (coarse positions, none passed on): with
 /// each position and whenever the plan changes.
 - (void)setDistanceFilter:(double)meters resting:(BOOL)resting NS_SWIFT_NAME(setPowerPlan(distanceFilter:resting:));
