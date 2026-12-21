@@ -583,7 +583,7 @@ UNIT_TEST(GuidanceSimulation_TurnPanelDue)
     auto const state = guidance.Update(fix);
     if (first < 0)
       first = fix.m_timestamp;
-    if (state.m_notice == RouteFollower::Notice::Approaching)
+    if (state.m_notice == RouteFollower::Notice::Approaching || state.m_notice == RouteFollower::Notice::Turn)
       approachingAt = fix.m_timestamp;
     if (state.m_completion > 0.95)
       break;
@@ -629,6 +629,38 @@ UNIT_TEST(GuidanceSimulation_RoundLoopEnteredPastItsHalf)
       guidance, {Offset(700, 400), Offset(500, 400), Offset(500, 300), Offset(500, 0), kWalkStart, Offset(0, 50)});
   TEST(entry.m_joined, ());
   TEST_LESS(entry.m_completion, 0.05, ());
+}
+
+// The notice at a turn tells it too (review 6 P1-7): a fast bicycle hears the turn 150-250 m before it, and the panel
+// shows those 8 s. Here at 10 m/s the turn is passed 3 s after its notice; the next is 300 m on, far, and the panel
+// stays for the rest of the 8 s.
+UNIT_TEST(GuidanceSimulation_TurnPanelAfterTheNoticeAtATurn)
+{
+  auto const route = MakeTrack({kWalkStart, Offset(0, 600), Offset(300, 600), Offset(300, 1200)});
+  Guidance guidance(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  simulation.m_stepMeters = 5;
+  simulation.m_speedMps = 10;
+  double first = -1;
+  std::optional<double> toldAt;
+  size_t dueByTheTurnNotice = 0;
+  for (auto const & fix : Simulate(*route, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    if (first < 0)
+      first = toldAt.emplace(fix.m_timestamp);
+    bool const isTurn = state.m_notice == RouteFollower::Notice::Turn;
+    if (isTurn || state.m_notice == RouteFollower::Notice::Approaching)
+      toldAt = fix.m_timestamp;
+    if (state.m_completion > 0.95)
+      break;
+    bool const told = fix.m_timestamp - *toldAt < screen::kTurnToldSeconds;
+    bool const close = state.m_distanceToTurnMeters <= screen::kCloseTurnWalkMeters;
+    TEST_EQUAL(state.m_isTurnPanelDue, told || close, (fix.m_timestamp - first, state.m_distanceToTurnMeters));
+    dueByTheTurnNotice +=
+        state.m_isTurnPanelDue && !close && fix.m_timestamp - first >= screen::kTurnToldSeconds ? 1 : 0;
+  }
+  TEST_GREATER(dueByTheTurnNotice, 0, ());
 }
 
 // A recovered navigation as both watches take it again (Navigator's resume): the rest of its line from the journaled

@@ -57,7 +57,8 @@ public:
     // voice, the tap of its own side still (a burst of close turns after a reroute, wearos-2 N3; review 6 P1-3).
     bool m_isBrief = false;
     // The next turn in full on the screen, not only its sign (Guidance, wearable::screen::IsTurnPanelDue): near it,
-    // or for a few seconds after it was told (the first instruction, "in 250 m…"), by the positions' clock.
+    // or for a few seconds after it was told (the first instruction, "in 250 m…", the notice at it), by the positions'
+    // clock.
     bool m_isTurnPanelDue = false;
     double m_distanceToEndMeters = 0;
     double m_timeToEndSeconds = 0;
