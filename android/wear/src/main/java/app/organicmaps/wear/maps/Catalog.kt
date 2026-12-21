@@ -24,7 +24,9 @@ internal data class TerrainBlock(val id: String, val sizeBytes: Long) {
     }
 }
 
-/** What a download brings (wearable::MapsCatalog::DownloadSet): the files with their sizes, and the rest to download. */
+/**
+ * What a download brings (wearable::MapsCatalog::DownloadSet): the files with their sizes, and the rest to download.
+ */
 internal data class DownloadSet(val sizes: Map<String, Long>, val restBytes: Long)
 
 /**
