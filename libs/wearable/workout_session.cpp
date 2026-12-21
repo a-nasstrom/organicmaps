@@ -389,7 +389,17 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
 
   // The way first: a stop is told by the speed along it, which the GPS's jitter standing does not make.
   bool kept = false;
-  bool const isSettled = SettleSilencePause(seconds, point, info, kept);
+  bool isSettled = SettleSilencePause(seconds, point, info, kept);
+  // Across a gap of the GPS faster than the workout goes, auto-pause on or off: the gap is a pause after all.
+  if (!isSettled && m_state == State::Running && m_lastFixSeconds && seconds - *m_lastFixSeconds >= kGapSeconds &&
+      mercator::DistanceOnEarth(m_lastFixPoint, point) >
+          GetGapSpeed(m_header.m_vehicle) * (seconds - *m_lastFixSeconds))
+  {
+    PauseTheGap(*m_lastFixSeconds, seconds);
+    m_quality.Restart(seconds);
+    kept = m_route.Resume(info, 0);
+    isSettled = true;
+  }
   if (!isSettled)
   {
     kept = m_route.Add(info, m_state != State::Running,
@@ -467,6 +477,7 @@ void WorkoutSession::ApplyUser(double seconds, UserAction action)
   {
     auto const lap = m_laps.Mark(m_route.GetDistanceMeters(), GetMovingSeconds(seconds));
     m_handLaps.push_back(lap);
+    m_handLapSeconds.push_back(seconds);
     m_events.push_back({Event::Type::Lap, seconds, true, lap});
     return;
   }
@@ -530,7 +541,7 @@ bool WorkoutSession::SettleSilencePause(double seconds, m2::PointD const & point
   if (!hasMoved)
     return false;
   double away = 0;
-  if (straight > GetPlausibleSpeed(m_header.m_vehicle) * gap)
+  if (straight > GetGapSpeed(m_header.m_vehicle) * gap)
   {
     // Faster than the workout goes: a bus, a train, a car. The gap stays a pause and its way is not counted; the
     // workout goes on from here.
@@ -554,6 +565,26 @@ bool WorkoutSession::SettleSilencePause(double seconds, m2::PointD const & point
   m_quality.Restart(seconds);
   kept = m_route.Resume(info, away);
   return true;
+}
+
+void WorkoutSession::PauseTheGap(double from, double to)
+{
+  double const movingAtFrom = GetMovingSeconds(from);
+  m_pauses.emplace_back(from, to);
+  m_pausedSeconds += to - from;
+  m_events.push_back({Event::Type::Paused, from, false, {}});
+  m_events.push_back({Event::Type::Resumed, to, false, {}});
+  // Laps by hand taken in the gap end where it began: each counted its time into the gap, less the lap before it there.
+  double counted = 0;
+  for (size_t i = 0; i < m_handLaps.size(); ++i)
+  {
+    if (m_handLapSeconds[i] <= from)
+      continue;
+    double const intoGap = m_handLapSeconds[i] - from;
+    m_handLaps[i].m_seconds -= intoGap - counted;
+    counted = intoGap;
+  }
+  m_laps.Rewind(movingAtFrom);
 }
 
 void WorkoutSession::BeginPause(double seconds)

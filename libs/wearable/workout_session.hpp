@@ -287,6 +287,10 @@ private:
   workout_events::Laps m_laps;
   std::optional<workout_events::BackAtStart> m_backAtStart;
   std::vector<workout_events::Lap> m_handLaps;
+  // When each lap by hand was taken, session seconds.
+  std::vector<double> m_handLapSeconds;
+  // A gap of the GPS crossed faster than the workout goes: a pause from its last position to the next.
+  void PauseTheGap(double from, double to);
 
   std::optional<double> m_lastFixSeconds;
   m2::PointD m_lastFixPoint;
