@@ -2002,6 +2002,28 @@ struct PhoneRouteButtons: View {
     .tint(.green)
     .accessibilityLabel(L("p2p_start"))
     .mainAction(app.path.isEmpty)
+    // The iPhone that sent its route went quiet while it navigates (PhoneLink.isPhoneLost): the watch goes on by itself
+    // along the same route, as a walk or a ride by its kind, or hides it. Asked once until the iPhone is back; when it
+    // comes back unanswered, the question goes and nothing else moves.
+    .alert(L("watch_iphone_not_connected"), isPresented: Binding(get: { phone.asksAboutLostPhone }, set: {
+      if !$0 {
+        phone.answerLostPhone()
+      }
+    })) {
+      Button(L("watch_go_on_with_watch")) {
+        phone.answerLostPhone()
+        app.followPhoneRoute()
+      }
+      Button(L("watch_hide_on_watch"), role: .cancel) {
+        phone.answerLostPhone()
+        app.hidePhoneRoute()
+      }
+    }
+    .onChange(of: phone.asksAboutLostPhone) { _, isAsking in
+      if isAsking {
+        WKInterfaceDevice.current().play(.notification)
+      }
+    }
   }
 
   /// The iPhone navigates and ends it on the watch's word; an older iPhone app does not.

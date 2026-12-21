@@ -23,6 +23,23 @@ class WearBridgeTest {
     }
 
     @Test
+    fun aRunningNavigationOnFootOrByBicycleCanBeSent() {
+        val events = mutableListOf<String>()
+        WearBridge.register(RecordingPublisher(events))
+        WearBridge.register(WearBookmarksSender { _, onDone -> onDone(true) })
+        WearBridge.publishRoute(route, isRouteOpen = true)
+        WearBridge.publishNavigating(true)
+        assertTrue(WearBridge.canSendRoute)
+        assertTrue(WearBridge.sendRouteToWatch())
+        assertEquals("NAVIGATION 4 ${WearBridge.navigationId}", events.last())
+
+        // A car route is the phone's alone: not offered.
+        WearBridge.publishRoute(WearRoute(route.latLons, WearRouter.VEHICLE), isRouteOpen = true)
+        assertFalse(WearBridge.canSendRoute)
+        assertFalse(WearBridge.sendRouteToWatch())
+    }
+
+    @Test
     fun withoutASendTheWatchGetsNothing() {
         val events = mutableListOf<String>()
         WearBridge.register(RecordingPublisher(events))

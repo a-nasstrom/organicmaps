@@ -16,9 +16,18 @@ object WearNavigationData {
     // MessageClient path for transient navigation details sent on source updates and resends.
     const val PATH_NAVIGATION_DETAILS = "/organicmaps/navigation/details"
 
+    // While the phone navigates what it sent, its details come every 2 s at least (resent when unchanged); with none
+    // for this long the watch counts the phone as lost and offers to go on by itself. As WatchProtocol.phoneLostAfter
+    // on the Apple Watch.
+    const val PHONE_LOST_MS = 20_000L
+
     // Watch -> phone request: the phone ends its navigation named by stopRequest; an empty answer once it has, also
     // when another navigation runs, which it leaves.
     const val PATH_STOP_NAVIGATION = "/organicmaps/navigation/stop"
+
+    // A stop not delivered within this is dropped by the phone, and the watch, which waits this long for the answer,
+    // tells it could not reach the phone: no stop lands minutes later. As WatchProtocol.stopMaxAge on the Apple Watch.
+    const val STOP_MAX_AGE_MS = 10_000L
 
     // Bump only for incompatible changes. Decoders ignore unknown keys, so additive keys need no bump;
     // a bump makes peers on the previous version treat the payload as unavailable.
@@ -49,8 +58,19 @@ object WearNavigationData {
     const val KEY_METERS_LEFT = "meters_left"
     const val KEY_COMPLETION = "completion"
 
-    fun stopRequest(navigationId: Long): ByteArray = ByteBuffer.allocate(Long.SIZE_BYTES).putLong(navigationId).array()
+    /** A stop of the navigation the watch names, with the watch's time of sending it. */
+    data class StopRequest(val navigationId: Long, val sentAtMillis: Long) {
+        /** Still in time: later, the watch has told the user it could not reach the phone. */
+        fun isInTime(nowMillis: Long): Boolean = nowMillis - sentAtMillis <= STOP_MAX_AGE_MS
+    }
 
-    /** The navigation a stop request names; null for a malformed one. */
-    fun stopRequestId(data: ByteArray): Long? = if (data.size == Long.SIZE_BYTES) ByteBuffer.wrap(data).long else null
+    fun stopRequest(navigationId: Long, sentAtMillis: Long): ByteArray =
+        ByteBuffer.allocate(2 * Long.SIZE_BYTES).putLong(navigationId).putLong(sentAtMillis).array()
+
+    /** The stop a request names; null for a malformed one or one without its time (an older watch). */
+    fun readStopRequest(data: ByteArray): StopRequest? {
+        if (data.size != 2 * Long.SIZE_BYTES) return null
+        val buffer = ByteBuffer.wrap(data)
+        return StopRequest(buffer.long, buffer.long)
+    }
 }

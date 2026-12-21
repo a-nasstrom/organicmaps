@@ -39,9 +39,12 @@ class WearNavigationDataMapCodecTest {
 
     @Test
     fun aStopNamesItsNavigation() {
-        val request = WearNavigationData.stopRequest(1_734_700_000_000L)
-        assertEquals(1_734_700_000_000L, WearNavigationData.stopRequestId(request))
-        assertNull(WearNavigationData.stopRequestId(ByteArray(0)))
+        val request = WearNavigationData.stopRequest(1_734_700_000_000L, 1_734_700_600_000L)
+        assertEquals(
+            WearNavigationData.StopRequest(1_734_700_000_000L, 1_734_700_600_000L),
+            WearNavigationData.readStopRequest(request),
+        )
+        assertNull(WearNavigationData.readStopRequest(ByteArray(0)))
     }
 
     @Test

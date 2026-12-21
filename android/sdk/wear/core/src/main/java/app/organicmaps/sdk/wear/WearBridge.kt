@@ -87,6 +87,13 @@ object WearBridge {
     @JvmStatic
     val isSentToWatch: Boolean get() = navigationId != 0L
 
+    /**
+     * "Send to watch" is offered, in the route preview and during the navigation: the variant has the link to the watch
+     * and the route goes on foot or by bicycle.
+     */
+    @JvmStatic
+    val canSendRoute: Boolean get() = canSendToWatch && route != null
+
     /** The user's "Send to watch": the route planned or followed goes to the watch; false without a route. */
     @JvmStatic
     fun sendRouteToWatch(): Boolean {

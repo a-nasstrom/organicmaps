@@ -20,9 +20,9 @@ class WatchRequestServiceTest {
     fun theWatchsStopEndsItsNavigationOnTheMainThreadThenAnswers() {
         var stoppedOnMain = false
         val answer =
-            WatchRequestService.stopNavigation(WearNavigationData.stopRequest(NAVIGATION), {
+            WatchRequestService.stopNavigation(stop(), {
                 stoppedOnMain = Looper.myLooper() == Looper.getMainLooper()
-            }) { NAVIGATION }
+            }, { SENT_AT + 2_000 }) { NAVIGATION }
         assertFalse(answer.isComplete)
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(stoppedOnMain)
@@ -33,23 +33,37 @@ class WatchRequestServiceTest {
     @Test
     fun aNavigationStartedMeanwhileIsLeft() {
         var stops = 0
-        val answer =
-            WatchRequestService.stopNavigation(WearNavigationData.stopRequest(NAVIGATION), { ++stops }) {
-                NAVIGATION + 1
-            }
+        val answer = WatchRequestService.stopNavigation(stop(), { ++stops }, { SENT_AT }) { NAVIGATION + 1 }
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(0, stops)
         assertTrue(answer.isSuccessful)
     }
 
     @Test
-    fun withoutTheAppOrANavigationTheWatchIsToldItFailed() {
-        val request = WearNavigationData.stopRequest(NAVIGATION)
-        assertFalse(WatchRequestService.stopNavigation(request, null) { 0L }.isSuccessful)
-        assertFalse(WatchRequestService.stopNavigation(ByteArray(0), {}) { NAVIGATION }.isSuccessful)
+    fun aStopThatCameTooLateIsDropped() {
+        var stops = 0
+        val late = SENT_AT + WearNavigationData.STOP_MAX_AGE_MS + 1
+        val answer = WatchRequestService.stopNavigation(stop(), { ++stops }, { late }) { NAVIGATION }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(0, stops)
+        assertFalse(answer.isSuccessful)
+        // The watch's clock a little ahead of the phone's: still in time.
+        assertTrue(WearNavigationData.StopRequest(NAVIGATION, SENT_AT).isInTime(SENT_AT - 3_000))
     }
+
+    @Test
+    fun withoutTheAppOrANavigationTheWatchIsToldItFailed() {
+        assertFalse(WatchRequestService.stopNavigation(stop(), null, { SENT_AT }) { 0L }.isSuccessful)
+        assertFalse(WatchRequestService.stopNavigation(ByteArray(0), {}, { SENT_AT }) { NAVIGATION }.isSuccessful)
+        // An older watch, without the time of its stop.
+        val untimed = ByteArray(Long.SIZE_BYTES)
+        assertFalse(WatchRequestService.stopNavigation(untimed, {}, { SENT_AT }) { NAVIGATION }.isSuccessful)
+    }
+
+    private fun stop() = WearNavigationData.stopRequest(NAVIGATION, SENT_AT)
 
     private companion object {
         const val NAVIGATION = 1_734_700_000_000L
+        const val SENT_AT = 1_734_700_600_000L
     }
 }
