@@ -21,7 +21,7 @@ internal object RouterNative {
     @JvmStatic
     external fun nativeRebuildDestroy(rebuild: Long)
 
-    /** A position while guided, monotonic seconds: [REBUILD_NONE], [REBUILD_BUILD] or [REBUILD_GIVE_UP]. */
+    /** A position while guided, monotonic seconds: [REBUILD_NONE], [REBUILD_BUILD] or [REBUILD_COULD_NOT]. */
     @JvmStatic
     external fun nativeRebuildOnPosition(rebuild: Long, mono: Double, lat: Double, lon: Double, offRoute: Boolean): Int
 
@@ -32,10 +32,20 @@ internal object RouterNative {
     @JvmStatic
     external fun nativeRebuildReset(rebuild: Long)
 
+    /** The user asks to try again: at the next position off the route, the failures counted anew. */
+    @JvmStatic
+    external fun nativeRebuildRetry(rebuild: Long)
+
+    /** Since the failures were told, until a route is found, the user is back on the route or retries. */
+    @JvmStatic
+    external fun nativeRebuildCouldNot(rebuild: Long): Boolean
+
     // wearable::RouteRebuild::Action, in its order.
     const val REBUILD_NONE = 0
     const val REBUILD_BUILD = 1
-    const val REBUILD_GIVE_UP = 2
+
+    /** Six failures in a row: told once; the tries go on, after the longest pause and some way moved. */
+    const val REBUILD_COULD_NOT = 2
 
     /** On the map's data (WearMapNative.nativeCreate's handle). */
     @JvmStatic

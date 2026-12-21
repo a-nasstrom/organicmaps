@@ -33,6 +33,13 @@ internal class Guide(
         private set
     var isRerouting by mutableStateOf(false)
         private set
+
+    /**
+     * No way back was found six times in a row (wearable::RouteRebuild): still tried after the longest pause and some
+     * way moved; [retryRebuild] tries at once.
+     */
+    var couldNotRebuild by mutableStateOf(false)
+        private set
     var passing by mutableStateOf<Passing?>(null)
         private set
 
@@ -147,6 +154,7 @@ internal class Guide(
         isTurnTold = false
         main.removeCallbacks(endTurnTold)
         if (rebuild != 0L) RouterNative.nativeRebuildReset(rebuild)
+        couldNotRebuild = false
         toldDark = false
         toldSunset = false
         ahead = Ahead()
@@ -214,9 +222,18 @@ internal class Guide(
             RouterNative.nativeRebuildOnPosition(rebuild, monoNow(), location.latitude, location.longitude, isRebuilt)
         when (action) {
             RouterNative.REBUILD_BUILD -> rebuild(newState.isOnApproach, location)
-            RouterNative.REBUILD_GIVE_UP -> Log.i(TAG, "No route back found: the rebuilds stop until back on the route")
+
+            RouterNative.REBUILD_COULD_NOT ->
+                Log.i(TAG, "No route back found six times: still trying after the longest pause and some way moved")
         }
+        couldNotRebuild = RouterNative.nativeRebuildCouldNot(rebuild)
         onProgress?.invoke()
+    }
+
+    /** The user asks to try again after [couldNotRebuild]: at the next position off the route, from the first pause. */
+    fun retryRebuild() {
+        if (rebuild != 0L) RouterNative.nativeRebuildRetry(rebuild)
+        couldNotRebuild = false
     }
 
     private fun rebuild(onlyApproach: Boolean, location: Location) {

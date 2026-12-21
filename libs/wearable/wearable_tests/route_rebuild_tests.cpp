@@ -27,8 +27,9 @@ UNIT_TEST(RouteRebuild_OffRouteBuildsOnce)
 }
 
 // After failures in a row the pause grows (30, 60, 120 s; 10 s after a route found) and a try waits for 50 m
-// moved; then it gives up, once, until the user is back on the route.
-UNIT_TEST(RouteRebuild_BacksOffAndGivesUp)
+// moved; after six it tells once that no route was found and goes on trying at the longest pause after 50 m moved,
+// as the phone's rebuilds never stop (review 5, P1-2); back on the route it starts anew.
+UNIT_TEST(RouteRebuild_BacksOffAndTellsOnce)
 {
   RouteRebuild rebuild;
   double now = 0;
@@ -50,15 +51,44 @@ UNIT_TEST(RouteRebuild_BacksOffAndGivesUp)
   TEST_EQUAL(rebuild.OnPosition(now, At(north), true), Action::Build, ());
   rebuild.OnBuilt(now, false);
   TEST_EQUAL(builds + 1, RouteRebuild::kMaxFailures, ());
-  auto const giveUp = rebuild.OnPosition(now + 1, At(north), true);
-  TEST_EQUAL(giveUp, Action::GiveUp, ());
-  TEST_EQUAL(rebuild.OnPosition(now + 500, At(north + 500), true), Action::None, ());
-  TEST(rebuild.HasGivenUp(), ());
+  TEST(!rebuild.CouldNotRebuild(), ());
+  auto const told = rebuild.OnPosition(now + 1, At(north), true);
+  TEST_EQUAL(told, Action::CouldNotRebuild, ());
+  TEST(rebuild.CouldNotRebuild(), ());
+  // Still trying: not while standing, after the longest pause and 50 m moved; told no more.
+  TEST_EQUAL(rebuild.OnPosition(now + 500, At(north + 20), true), Action::None, ());
+  TEST_EQUAL(rebuild.OnPosition(now + 501, At(north + 60), true), Action::Build, ());
+  rebuild.OnBuilt(now + 502, false);
+  TEST_EQUAL(rebuild.OnPosition(now + 600, At(north + 200), true), Action::None, ());
+  TEST_EQUAL(rebuild.OnPosition(now + 623, At(north + 200), true), Action::Build, ());
+  rebuild.OnBuilt(now + 624, true);
+  TEST(!rebuild.CouldNotRebuild(), ());
   // Back on the route, and off it again: from the start.
-  TEST_EQUAL(rebuild.OnPosition(now + 501, At(north), false), Action::None, ());
-  TEST_EQUAL(rebuild.OnPosition(now + 502, At(north), true), Action::Build, ());
+  TEST_EQUAL(rebuild.OnPosition(now + 700, At(north), false), Action::None, ());
+  TEST_EQUAL(rebuild.OnPosition(now + 701, At(north), true), Action::Build, ());
   rebuild.Reset();
   TEST(!rebuild.IsBuilding(), ());
-  TEST_EQUAL(rebuild.OnPosition(now + 503, At(north), true), Action::Build, ());
+  TEST_EQUAL(rebuild.OnPosition(now + 703, At(north), true), Action::Build, ());
+}
+
+// The user asks to try again after the failures were told: at once, from where the user stands, and from the first
+// pause again.
+UNIT_TEST(RouteRebuild_RetryByTheUser)
+{
+  RouteRebuild rebuild;
+  double now = 0;
+  for (size_t i = 0; i < RouteRebuild::kMaxFailures; ++i)
+  {
+    TEST_EQUAL(rebuild.OnPosition(now, At(i * 60.0), true), Action::Build, (i));
+    rebuild.OnBuilt(now, false);
+    now += 200;
+  }
+  TEST_EQUAL(rebuild.OnPosition(now, At(400), true), Action::CouldNotRebuild, ());
+  rebuild.Retry();
+  TEST(!rebuild.CouldNotRebuild(), ());
+  TEST_EQUAL(rebuild.OnPosition(now + 1, At(400), true), Action::Build, ());
+  rebuild.OnBuilt(now + 2, false);
+  // One failure since the retry: the 30 s pause.
+  TEST_EQUAL(rebuild.OnPosition(now + 33, At(460), true), Action::Build, ());
 }
 }  // namespace route_rebuild_tests

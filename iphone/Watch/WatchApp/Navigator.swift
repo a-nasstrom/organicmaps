@@ -113,6 +113,9 @@ final class Navigator: ObservableObject {
   @Published private(set) var details: WatchNavigationDetails?
   /// A new route is being built from the user's position after leaving the route.
   @Published private(set) var isRerouting = false
+  /// No way back was found six times in a row (wearable::RouteRebuild): still tried after the longest pause and some
+  /// way moved; `retryRebuild` tries at once.
+  @Published private(set) var couldNotRebuild = false
   /// Going along the route the wrong way: "turn around" instead of the next turn.
   @Published private(set) var isWrongWay = false
   /// Off the route for sure: the direction to the point of the route ahead to rejoin it, degrees clockwise from
@@ -1370,7 +1373,14 @@ final class Navigator: ObservableObject {
     stopReachedTask?.cancel()
     isStopReached = false
     rebuildPolicy.reset()
+    couldNotRebuild = false
     stops = []
+  }
+
+  /// The user asks to try again after `couldNotRebuild`: at the next position off the route, from the first pause.
+  func retryRebuild() {
+    rebuildPolicy.retry()
+    couldNotRebuild = false
   }
 
   func update(_ location: CLLocation) {
@@ -1526,11 +1536,12 @@ final class Navigator: ObservableObject {
       } else {
         rebuildPolicy.didBuild(false)
       }
-    case .giveUp:
-      logger.info("No route back found: the rebuilds stop until back on the route")
+    case .couldNotRebuild:
+      logger.info("No route back found six times: still trying after the longest pause and some way moved")
     default:
       break
     }
+    couldNotRebuild = rebuildPolicy.couldNotRebuild
   }
 
   /// The climbing left on the route, by its elevation chart, counted as its total: changes under 5 m are

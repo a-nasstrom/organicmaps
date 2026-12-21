@@ -187,6 +187,17 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuild
   reinterpret_cast<wearable::RouteRebuild *>(handle)->Reset();
 }
 
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildRetry(JNIEnv *, jclass, jlong handle)
+{
+  reinterpret_cast<wearable::RouteRebuild *>(handle)->Retry();
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildCouldNot(JNIEnv *, jclass,
+                                                                                             jlong handle)
+{
+  return reinterpret_cast<wearable::RouteRebuild *>(handle)->CouldNotRebuild();
+}
+
 // The way of travel the watch takes the phone's route of this router as (routing::RouterType, WearRouter's ordinal),
 // wear::RouteType's code; -1 for a route the watch does not take (wearable::phone_route::GetWatchVehicle).
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativePhoneRouteType(JNIEnv *, jclass, jint router)

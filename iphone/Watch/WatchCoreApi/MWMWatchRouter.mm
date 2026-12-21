@@ -1216,6 +1216,16 @@ NSDate * ToDate(int64_t wallMs)
 {
   _rebuild.Reset();
 }
+
+- (void)retry
+{
+  _rebuild.Retry();
+}
+
+- (BOOL)couldNotRebuild
+{
+  return _rebuild.CouldNotRebuild();
+}
 @end
 
 @implementation MWMWatchWorkoutEvent
