@@ -492,6 +492,9 @@ public:
 
   /// \brief Current matched position iterator on the polyline.
   FollowedPolyline::Iter GetCurrentIter() const { return m_poly.GetCurrentIter(); }
+  /// \brief Moves the matched position to |iter| within the current subroute: a route entered partway along it from
+  /// the position of |info|, matched on from there.
+  void EnterAt(FollowedPolyline::Iter const & iter, location::GpsInfo const & info);
 
   /// \brief Total geodesic length of the followed polyline.
   double GetTotalDistanceMeters() const { return m_poly.IsValid() ? m_poly.GetTotalDistanceMeters() : 0.0; }

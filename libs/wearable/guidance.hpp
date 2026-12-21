@@ -5,8 +5,10 @@
 
 #include "routing/routing_callbacks.hpp"
 
+#include <deque>
 #include <memory>
 #include <optional>
+#include <vector>
 
 namespace wearable
 {
@@ -14,8 +16,10 @@ namespace wearable
 // as a route of its own, then the route from its start. The approach is not part of the route: the route's
 // length, time, heights and progress are its own. It ends at the route's start (within 25 m of it), with
 // Notice::RouteStart; a user who reaches the start another way ends it as well, and so does one who joins the
-// route anywhere along it (two positions in a row within its matching corridor, going along it): the route then
-// goes on from there (C0-1).
+// route along it (two positions in a row within its matching corridor, going along it): the route then goes on
+// from there (C0-1). Joined only where the route first passes the user going that way, searching forward from its
+// progress, and never on a way back to its start (the second half of a part of the route that ends there, as a
+// loop's return): a loop, a figure-8 or an out-and-back entered along its way back still leads to its start.
 //
 // What is left (State::m_leftMeters, m_leftSeconds), shown with the arrival, counts the way the user has to go:
 // off the route (or the approach) for sure, the way back to the point to rejoin it in a straight line, at the
@@ -55,16 +59,16 @@ private:
   routing::VehicleType m_type;
   RouteFollower m_route;
   std::optional<RouteFollower> m_approach;
-  // On the approach, the last position within the route's corridor and how far along the route it was.
-  struct JoinCandidate
-  {
-    m2::PointD m_position;
-    double m_alongMeters = 0;
-  };
-  std::optional<JoinCandidate> m_joinCandidate;
+  // On the approach, the last positions within the route's corridor, the latest last.
+  std::deque<m2::PointD> m_nearPositions;
+  // Where the route comes back to its start after leaving it, meters along it.
+  std::vector<double> m_startReturns;
 
-  // Whether this position, with the last one, joins the route itself while on the approach.
-  bool JoinsRoute(location::GpsInfo const & info, m2::PointD const & position);
+  // Where this position, with the last one, joins the route itself while on the approach.
+  std::optional<routing::FollowedPolyline::Iter> JoinsRoute(location::GpsInfo const & info,
+                                                            m2::PointD const & position);
+  // Whether a point this far along the route is on a way back to its start.
+  bool IsWayBackToStart(double alongMeters) const;
   std::optional<PersonalPace> m_pace;
 
   std::optional<double> m_firstTime;

@@ -22,6 +22,8 @@ class TrackMatcher
 public:
   bool Update(FollowedPolyline & poly, location::GpsInfo const & info, RoutingSettings const & settings,
               double entryDistanceM);
+  // The track is entered at the poly's current point from this fix: matched on from there.
+  void EnterAt(m2::PointD const & position, double timestamp);
 
 private:
   struct Fix

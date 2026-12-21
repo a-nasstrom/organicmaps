@@ -11,6 +11,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace wearable
 {
@@ -86,6 +87,11 @@ public:
   RouteFollower(std::shared_ptr<routing::Route> route, routing::VehicleType type);
 
   State Update(location::GpsInfo const & info);
+  // The route is entered here from this fix, partway along it (Guidance's join): matched on from this point.
+  void EnterAt(routing::FollowedPolyline::Iter const & iter, location::GpsInfo const & info)
+  {
+    m_route->EnterAt(iter, info);
+  }
   routing::Route const & GetRoute() const { return *m_route; }
   // Consecutive positions that did not match the route.
   uint32_t GetOffRouteCount() const { return m_offRouteCount; }
@@ -108,6 +114,9 @@ private:
   std::shared_ptr<routing::Route> m_route;
   routing::VehicleType m_type;
   double m_matchingThresholdMeters;
+  // A loop ends by the straight line to its end only past this far along it: half the way from where it last passed
+  // its start (a figure-8's middle) to its end, not at its start or the crossing.
+  std::optional<double> m_loopFinishMeters;
   uint32_t m_offRouteCount = 0;
   State m_last;
 
@@ -140,6 +149,10 @@ private:
   bool m_approachingGiven = false;
   bool m_turnGiven = false;
 };
+
+// Where the route comes back within `meters` of its start after leaving it, meters along it, in order: a loop's end, a
+// figure-8's middle.
+std::vector<double> GetStartReturns(routing::Route const & route, double meters);
 
 std::string DebugPrint(RouteFollower::Notice notice);
 }  // namespace wearable
