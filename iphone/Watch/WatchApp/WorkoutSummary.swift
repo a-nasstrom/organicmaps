@@ -287,7 +287,10 @@ private struct NavigationRow: View {
           Text(summary.name.isEmpty ? L("watch_workout") : summary.name)
         }
         .font(.footnote.weight(.semibold))
-        Text(summary.start.formatted(date: .abbreviated, time: .shortened))
+        // Whole on 40 mm (U7): the year only of a past one, as on Wear OS.
+        Text(summary.start.formatted(Calendar.current.isDate(summary.start, equalTo: .now, toGranularity: .year)
+            ? .dateTime.day().month(.abbreviated).hour().minute()
+            : .dateTime.day().month(.abbreviated).year().hour().minute()))
           .font(.caption2)
           .foregroundStyle(.secondary)
         HStack(spacing: 4) {
@@ -332,6 +335,8 @@ struct WorkoutSummaryScreen: View {
   var onShowMap: (() -> Void)?
   /// A track recording just ended: its way is saved as a track, or deleted, as the phone asks.
   var offersSaving = false
+  /// A short one just ended is offered to be deleted; not when the user has just chosen to save it.
+  var asksAboutShort = true
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var library: WatchLibrary
   @EnvironmentObject private var navigator: Navigator
@@ -363,7 +368,7 @@ struct WorkoutSummaryScreen: View {
     let analysis = summary.analysis(unitMeters: unitMeters, maxHeartRate: maxHeartRate)
     List {
       // A workout too short to keep, just ended: offered to be deleted.
-      if onShowMap != nil, summary.distanceMeters < WatchMetrics.shortWorkoutMeters {
+      if onShowMap != nil, asksAboutShort, summary.distanceMeters < WatchMetrics.shortWorkoutMeters {
         Section {
           Text(L("watch_short_workout"))
             .font(.footnote)

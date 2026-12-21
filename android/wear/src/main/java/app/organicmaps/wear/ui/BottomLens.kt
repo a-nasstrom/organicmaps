@@ -48,6 +48,7 @@ internal fun BottomLens(
                 .then(main)
                 .fillMaxWidth()
                 .fillMaxHeight(HEIGHT_SHARE)
+                .overMap()
                 .clip(LENS)
                 .background(Color.Black.copy(alpha = ALPHA))
                 .clickable(role = Role.Button, onClick = onClick),

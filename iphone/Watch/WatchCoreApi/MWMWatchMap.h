@@ -6,6 +6,13 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// Where the map looks and how near.
+typedef struct NS_SWIFT_NAME(WatchCamera)
+{
+  CLLocationCoordinate2D center;
+  double zoom;
+} MWMWatchCamera;
+
 /// A track to draw: interleaved latitude and longitude 32-bit floats.
 NS_SWIFT_NAME(WatchMapTrack)
 NS_SWIFT_SENDABLE
@@ -141,10 +148,22 @@ NS_SWIFT_SENDABLE
 /// Whether the sun is down there now, for the automatic dark style.
 + (BOOL)isNightAt:(CLLocationCoordinate2D)coordinate NS_SWIFT_NAME(isNight(at:));
 
-/// The largest zoom showing the area between the corners on a screen of `sizePx`.
-- (double)zoomToFitSouthWest:(CLLocationCoordinate2D)southWest
-                   northEast:(CLLocationCoordinate2D)northEast
-                      sizePx:(CGSize)sizePx NS_SWIFT_NAME(zoomToFit(southWest:northEast:sizePx:));
+/// The camera, north up, that shows the area between the corners whole inside `freeAreaPx` of a screen of `sizePx`
+/// (wearable::screen::FitIntoFreeArea).
+- (MWMWatchCamera)fitSouthWest:(CLLocationCoordinate2D)southWest
+                     northEast:(CLLocationCoordinate2D)northEast
+                    freeAreaPx:(CGRect)freeAreaPx
+                        sizePx:(CGSize)sizePx NS_SWIFT_NAME(fit(southWest:northEast:freeAreaPx:sizePx:));
+
+/// The free area of the screen for what must stay seen (wearable::screen::GetFreeArea): the screen less the controls
+/// over the map, each frame four numbers (left, top, right, bottom), all in pixels with y down.
++ (CGRect)freeAreaOfScreen:(CGRect)screen
+                  controls:(NSArray<NSNumber *> *)controls
+                pxPerPoint:(double)pxPerPoint NS_SWIFT_NAME(freeArea(screen:controls:pxPerPoint:));
+
+/// How far to move the map so that the point comes into the free area: zero while it is inside
+/// (wearable::screen::GetMoveIntoFreeArea).
++ (CGPoint)moveOfPoint:(CGPoint)point intoFreeArea:(CGRect)freeArea NS_SWIFT_NAME(move(of:intoFreeArea:));
 
 /// How the next frames show the map: the direction at the top of the screen in degrees clockwise from
 /// the north (0 is north up), and the pixels below the middle of the screen where the center goes, to

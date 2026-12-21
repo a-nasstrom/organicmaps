@@ -302,6 +302,9 @@ final class MapModel: NSObject, ObservableObject {
   @Published var zoom: Double {
     didSet {
       if zoom != oldValue {
+        if !isFitting {
+          fitted = nil
+        }
         lastZoomChange = ProcessInfo.processInfo.systemUptime
         cameraMoves.send()
         requestRender()
@@ -493,6 +496,9 @@ final class MapModel: NSObject, ObservableObject {
     guard let map else { return }
     isDragging = true
     isFollowing = false
+    if !isPanning {
+      fitted = nil
+    }
     returnToPositionLater()
     center = map.center(byDragging: center, zoom: zoom, heading: navigationView.heading,
                         deltaPx: CGPoint(x: translation.width * scale, y: translation.height * scale))
@@ -548,6 +554,7 @@ final class MapModel: NSObject, ObservableObject {
 
   /// Back to the position, the map following it: gliding there on a bright screen, as the phone's camera.
   func showMyPosition() {
+    fitted = nil
     let from = camera
     isFollowing = true
     returning = nil
@@ -588,6 +595,7 @@ final class MapModel: NSObject, ObservableObject {
 
   /// Shows the point at a street zoom.
   func show(_ coordinate: CLLocationCoordinate2D) {
+    fitted = nil
     isFollowing = false
     center = coordinate
     zoom = max(zoom, Constants.myPositionZoom)
@@ -598,6 +606,8 @@ final class MapModel: NSObject, ObservableObject {
   /// Moves the map by the points smoothly, as a drag would: the last frame follows and new ones come at the
   /// drag's rate. `progress` gets the eased share moved, for what moves with the map.
   func animatePan(by translation: CGSize, duration: Double = 0.35, progress: @escaping (Double) -> Void) async {
+    isPanning = true
+    defer { isPanning = false }
     let start = Date.now
     var moved = CGSize.zero
     while !Task.isCancelled {
@@ -633,8 +643,11 @@ final class MapModel: NSObject, ObservableObject {
   /// Brings the point to the screen's middle smoothly, as a drag would.
   func slide(to coordinate: CLLocationCoordinate2D) async {
     guard let point = screenPoint(of: coordinate) else { return }
+    fitted = nil
     let center = screenCenter
     await animatePan(by: CGSize(width: center.x - point.x, height: center.y - point.y)) { _ in }
+    // The card that came meanwhile may cover the middle.
+    keepFocusClear()
   }
 
   /// The middle of the map's view, in points.
@@ -642,18 +655,71 @@ final class MapModel: NSObject, ObservableObject {
     CGPoint(x: sizePx.width / scale / 2, y: sizePx.height / scale / 2)
   }
 
-  /// Shows the whole area of the points.
+  /// Shows the whole area of the points inside the free area: its ends clear of the controls over the map, also
+  /// when they change right after (a route's buttons come with its overview).
   func show(_ latLons: [(Double, Double)]) {
-    guard let map, !latLons.isEmpty, sizePx.width > 0 else { return }
+    guard map != nil, !latLons.isEmpty, sizePx.width > 0 else { return }
     let lats = latLons.map(\.0), lons = latLons.map(\.1)
-    let southWest = CLLocationCoordinate2D(latitude: lats.min()!, longitude: lons.min()!)
-    let northEast = CLLocationCoordinate2D(latitude: lats.max()!, longitude: lons.max()!)
+    fitted = (CLLocationCoordinate2D(latitude: lats.min()!, longitude: lons.min()!),
+              CLLocationCoordinate2D(latitude: lats.max()!, longitude: lons.max()!))
     isFollowing = false
-    center = CLLocationCoordinate2D(latitude: (southWest.latitude + northEast.latitude) / 2,
-                                    longitude: (southWest.longitude + northEast.longitude) / 2)
-    zoom = map.zoomToFit(southWest: southWest, northEast: northEast, sizePx: sizePx)
+    fit()
+  }
+
+  private func fit() {
+    guard let map, let fitted, sizePx.width > 0 else { return }
+    let camera = map.fit(southWest: fitted.southWest, northEast: fitted.northEast, freeAreaPx: freeAreaPx,
+                         sizePx: sizePx)
+    isFitting = true
+    center = camera.center
+    zoom = camera.zoom
+    isFitting = false
     requestRender()
     saveState()
+  }
+
+  // MARK: - What lies over the map
+
+  /// The frames of what lies over the map, in points of the screen: what must stay seen keeps clear of them
+  /// (wearable::screen::GetFreeArea).
+  private var controlFrames: [CGRect] = []
+  /// The area last shown whole, until the map is moved or zoomed: shown again when the controls change.
+  private var fitted: (southWest: CLLocationCoordinate2D, northEast: CLLocationCoordinate2D)?
+  private var isFitting = false
+  /// The selected place or the pin: kept clear of the controls, now and as they change.
+  private var focus: CLLocationCoordinate2D?
+  private var isPanning = false
+  private var focusTask: Task<Void, Never>?
+
+  func setControlFrames(_ frames: [CGRect]) {
+    guard frames != controlFrames else { return }
+    controlFrames = frames
+    if fitted != nil {
+      fit()
+    } else {
+      keepFocusClear()
+    }
+  }
+
+  func setFocus(_ coordinate: CLLocationCoordinate2D?) {
+    focus = coordinate
+    keepFocusClear()
+  }
+
+  private var freeAreaPx: CGRect {
+    let controls = controlFrames.flatMap { [$0.minX, $0.minY, $0.maxX, $0.maxY] }.map { NSNumber(value: $0 * scale) }
+    return MWMWatchMap.freeArea(screen: CGRect(origin: .zero, size: sizePx), controls: controls, pxPerPoint: scale)
+  }
+
+  /// The focus comes into the free area when it is not there, the map sliding as a drag would.
+  private func keepFocusClear() {
+    guard let focus, !isPanning, !isDragging, let point = screenPoint(of: focus) else { return }
+    let move = MWMWatchMap.move(of: CGPoint(x: point.x * scale, y: point.y * scale), intoFreeArea: freeAreaPx)
+    guard move != .zero else { return }
+    focusTask?.cancel()
+    focusTask = Task {
+      await animatePan(by: CGSize(width: move.x / scale, height: move.y / scale)) { _ in }
+    }
   }
 
   /// The finger is lifted: the frame is drawn for where the map stopped.

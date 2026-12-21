@@ -113,7 +113,8 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
     val surfaces = WearStrings.localizedType("psurface")
     ListScreen(stringResource(title(summary, isJustEnded))) {
         plain { Header(summary) }
-        if (isJustEnded && summary.isShort) {
+        // Not when the user has just chosen to save it, answering the recovery question.
+        if (isJustEnded && summary.isShort && !state.isRecoverySaved) {
             plain { Hint(R.string.watch_short_workout) }
             deleteRow { actions.onDelete() }
         }
@@ -408,9 +409,9 @@ internal val RouteType?.color: Color
 /** The way of travel's icon; an old workout of a kind gone from the watches has the history's, as on watchOS. */
 internal val RouteType?.workoutIcon: Int get() = this?.icon ?: R.drawable.ic_history
 
+// The year only of a past one, as on watchOS.
 private const val DATE_AND_TIME =
-    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH or
-        DateUtils.FORMAT_NO_YEAR
+    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH
 private const val HINT_WIDTH_SHARE = 0.85f
 
 // The phone's name of a recorded track: when it was recorded.

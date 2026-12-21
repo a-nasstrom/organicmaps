@@ -306,4 +306,45 @@ internal object WearMapNative {
     /** Where the user goes: along the route while on it, else the course (wearable::GetWayCourse). */
     @JvmStatic
     external fun nativeWayCourse(course: Double, routeCourse: Double): Double
+
+    /**
+     * The next turn in full, not only its sign (wearable::screen::IsTurnPanelDue): shortly before it, or a few seconds
+     * after the voice told it; [secondsSinceTold] negative when it was not told.
+     */
+    @JvmStatic
+    external fun nativeIsTurnPanelDue(metersToTurn: Double, isBicycle: Boolean, secondsSinceTold: Double): Boolean
+
+    /** A notice of passing may take the panel's place: the next turn is far, or none (a negative distance). */
+    @JvmStatic
+    external fun nativeMayNoticeOverTurn(metersToTurn: Double): Boolean
+
+    /**
+     * The free area of the screen for what must stay seen (wearable::screen::GetFreeArea): left, top, right, bottom in
+     * pixels; [controls] the frames over the map as fours of the same; [pxPerPoint] the density.
+     */
+    @JvmStatic
+    external fun nativeFreeArea(
+        widthPx: Int,
+        heightPx: Int,
+        isRound: Boolean,
+        controls: FloatArray,
+        pxPerPoint: Float,
+    ): FloatArray
+
+    /** The camera showing the area whole inside [freeArea] (wearable::screen::FitIntoFreeArea): lat, lon, zoom. */
+    @JvmStatic
+    external fun nativeFitIntoFreeArea(
+        south: Double,
+        west: Double,
+        north: Double,
+        east: Double,
+        freeArea: FloatArray,
+        widthPx: Int,
+        heightPx: Int,
+        tileSizePx: Int,
+    ): DoubleArray
+
+    /** How far to move the map, x and y in pixels, so that the point comes into [freeArea]; zero while inside. */
+    @JvmStatic
+    external fun nativeMoveIntoFreeArea(x: Float, y: Float, freeArea: FloatArray): FloatArray
 }

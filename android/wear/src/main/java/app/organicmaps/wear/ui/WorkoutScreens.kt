@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.AlertDialog
 import androidx.wear.compose.material3.AlertDialogDefaults
+import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
@@ -199,30 +201,50 @@ internal fun BackAtStartDialog(navigator: Navigator) {
     )
 }
 
-/** A workout the killed app left: going on with it, saving it as it was or deleting it (owner's choice 5: always asked). */
+/**
+ * A workout the killed app left: going on with it, saving it as it was or deleting it (owner's choice 5: always asked).
+ * A navigation is called so, as the journal tells. In the same order as on watchOS: Continue first and prominent, Delete
+ * last and red, away from it.
+ */
 @Composable
-internal fun RecoveryDialog(navigator: Navigator) {
+internal fun RecoveryDialog(state: AppState) {
+    val navigator = state.navigator
+    val recovered = navigator.recovered
     AlertDialog(
-        visible = navigator.recovered != null,
+        visible = recovered != null,
         // Only an answer ends it: the workout stays paused until then.
         onDismissRequest = {},
         title = {
             Text(
-                stringResource(R.string.watch_workout_interrupted),
+                stringResource(
+                    if (recovered?.isNavigation == true) {
+                        R.string.watch_navigation_interrupted
+                    } else {
+                        R.string.watch_workout_interrupted
+                    },
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
                 maxLines = Int.MAX_VALUE,
             )
         },
-        edgeButton = {
-            AlertDialogDefaults.EdgeButton(onClick = navigator::resumeRecovered) {
-                Text(stringResource(R.string.continue_button))
-            }
-        },
     ) {
         item {
+            Button(
+                onClick = navigator::resumeRecovered,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.continue_button)) },
+                colors = ButtonDefaults.buttonColors(containerColor = CONTINUE_GREEN),
+            )
+        }
+        item {
             FilledTonalButton(
-                onClick = navigator::saveRecovered,
+                onClick = {
+                    // Kept by the user's choice: its summary does not ask again whether to keep a short one.
+                    state.isRecoverySaved = true
+                    navigator.saveRecovered()
+                    if (navigator.arrival == null) state.isRecoverySaved = false
+                },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.save)) },
             )
@@ -232,6 +254,7 @@ internal fun RecoveryDialog(navigator: Navigator) {
                 onClick = navigator::deleteRecovered,
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.delete)) },
+                colors = ButtonDefaults.filledTonalButtonColors(contentColor = STOP_RED),
             )
         }
     }
@@ -240,6 +263,7 @@ internal fun RecoveryDialog(navigator: Navigator) {
 private val PAUSE_ICON = 14.dp
 private val NO_POSITION_COLOR = Color(0xFFFF9F0A)
 private val KIND_ICON = 16.dp
+private val CONTINUE_GREEN = Color(0xFF30D158)
 
 private val TYPE_BUTTON = 52.dp
 private val TYPE_ICON = 26.dp

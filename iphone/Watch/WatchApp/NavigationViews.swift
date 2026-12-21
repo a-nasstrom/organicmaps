@@ -50,6 +50,31 @@ struct TurnPanel: View {
   }
 }
 
+/// The next turn while it is far: its sign and distance in a small pill under the clock, so that the map is seen; the
+/// panel tells it in full shortly before it (wearable::screen::IsTurnPanelDue), as on Wear OS.
+struct TurnSign: View {
+  let details: WatchNavigationDetails
+
+  var body: some View {
+    HStack(spacing: 4) {
+      Image(systemName: details.turn.systemImage)
+        .font(.system(size: 13, weight: .semibold))
+      if let distance = details.distanceToTurn {
+        Text(distance.formatted)
+          .font(.system(size: 14, weight: .semibold, design: .rounded).monospacedDigit())
+          .lineLimit(1)
+          .fixedSize()
+      }
+    }
+    .foregroundStyle(.white)
+    .padding(.horizontal, 9)
+    .frame(height: 24)
+    .background(Color.navigationPanel, in: Capsule())
+    .allowsHitTesting(false)
+    .accessibilityElement(children: .combine)
+  }
+}
+
 /// A state of the navigation instead of the next turn: off the route, recalculating.
 struct StatusPanel: View {
   let text: String
@@ -57,6 +82,8 @@ struct StatusPanel: View {
   let color: Color
   /// Turns the image, degrees clockwise: an arrow pointing a way.
   var imageRotation: Double = 0
+  /// A number after the text, never running with it nor cut (V-45): the distance back to the route.
+  var value: String?
 
   var body: some View {
     HStack(spacing: 6) {
@@ -69,6 +96,12 @@ struct StatusPanel: View {
       }
       MarqueeText(text: text)
       Spacer(minLength: 0)
+      if let value {
+        Text(value)
+          .monospacedDigit()
+          .lineLimit(1)
+          .fixedSize()
+      }
     }
     .font(.system(size: 13, weight: .semibold))
     .foregroundStyle(.white)
@@ -114,10 +147,13 @@ struct WorkoutPanel: View {
   var body: some View {
     HStack(spacing: 6) {
       if navigator.isPositionLost {
-        // No position for a while: not the user's stop.
+        // No position for a while: not the user's stop. Whole on 40 mm, before the distance.
         Label(L("watch_waiting_for_gps"), systemImage: "location.slash.fill")
           .font(.system(size: 13, weight: .semibold))
           .foregroundStyle(.orange)
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
+          .layoutPriority(1)
       } else if navigator.isPaused {
         // Auto-paused: the time stands.
         Label(L("watch_paused"), systemImage: "pause.fill")
@@ -181,21 +217,11 @@ struct AlwaysOnScreen: View {
   /// takes effect with the next date.
   private var interval: TimeInterval {
     guard navigator.phase == .navigating else { return 60 }
-    let isNear = details?.distanceToTurn.map(Self.isNear) ?? false
+    // Within some 200 m (our choice): the turn notices come from there on.
+    let isNear = details?.distanceToTurn.map { $0.meters < 200 } ?? false
     let tellsState = navigator.isRerouting || navigator.isRouteStarted || navigator.isStopReached
       || navigator.isWrongWay || navigator.isPositionLost || details?.distanceToRoute != nil
     return isNear || tellsState ? 1 : 10
-  }
-
-  /// Within some 200 m (our choice): the turn notices come from there on.
-  private static func isNear(_ distance: WatchDistance) -> Bool {
-    let meters = switch distance.unit {
-    case .meters: distance.value
-    case .kilometers: distance.value * 1000
-    case .feet: distance.value * 0.3048
-    case .miles: distance.value * 1609.344
-    }
-    return meters < 200
   }
 
   /// As the panel at the top of the map, without the arrow back to the route: the compass is off.
@@ -817,10 +843,12 @@ struct TypePicker: View {
         Button {
           action(type)
         } label: {
+          // A target of 44 points on 40 mm too, its whole cell, not the symbol only (F20).
           Image(systemName: type.systemImage)
-            .frame(maxWidth: .infinity, minHeight: 32)
+            .frame(maxWidth: .infinity, minHeight: 44)
             .foregroundStyle(type == selected ? Color.blue : .secondary)
             .background(type == selected ? Color.white.opacity(0.2) : Color.clear, in: Capsule())
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(type.title)
@@ -1678,41 +1706,35 @@ extension WatchMetric {
   }
 }
 
-/// The controls of the navigation, as the Workout app's: lock the screen against touches (water lock, until
-/// the Digital Crown turns), stop.
+/// The controls of the navigation, as the Workout app's, in the order of Wear OS's: Stop, the way back to the start,
+/// a lap by hand. Each in its own place of a grid, so that Stop never moves under the finger when the way back comes
+/// (U5). The voice is in the settings only, as on Wear OS (the user's choice).
 struct NavigationControls: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
   @State private var isAskingWayBack = false
 
   var body: some View {
-    VStack(spacing: 10) {
-      buttons
-      // A lap by hand during a workout. The voice is in the settings only, as on Wear OS (the user's choice).
-      LazyVGrid(columns: [GridItem(.flexible(), alignment: .top), GridItem(.flexible(), alignment: .top)],
-                spacing: 10) {
-        if navigator.startTime != nil, navigator.countsLaps {
-          control(L("watch_lap"), "flag.2.crossed.fill", .yellow) {
-            navigator.markLap()
-          }
-        }
-      }
-    }
-  }
-
-  private var buttons: some View {
-    HStack(alignment: .top, spacing: 12) {
+    LazyVGrid(columns: [GridItem(.flexible(), alignment: .top), GridItem(.flexible(), alignment: .top)],
+              spacing: 10) {
       StopNavigationButton { ask in
         control(L("navigation_stop_button"), "xmark", .red, action: ask)
       }
-      // As the Compass app's Backtrack.
+      // As the Compass app's Backtrack; its place kept while it is not offered.
       if navigator.canGoBackToStart {
         control(L("watch_back_to_start"), "arrow.uturn.backward", .green) {
           isAskingWayBack = true
         }
+      } else {
+        Color.clear
+          .frame(height: 1)
+      }
+      if navigator.startTime != nil, navigator.countsLaps {
+        control(L("watch_lap"), "flag.2.crossed.fill", .yellow) {
+          navigator.markLap()
+        }
       }
     }
-    .frame(maxWidth: .infinity)
     .confirmationDialog(L("watch_back_to_start"), isPresented: $isAskingWayBack, titleVisibility: .visible) {
       Button(L("watch_back_same_way")) { goBack(sameWay: true) }
       Button(L("watch_back_by_route")) { goBack(sameWay: false) }

@@ -93,6 +93,9 @@ internal class AppState(
     var isDarkMap by mutableStateOf(false)
         private set
 
+    /** The recovery question was answered with Save: the summary after it does not ask about a short workout again. */
+    var isRecoverySaved = false
+
     /** The place selected on the map, shown by a card over it, as the phone's place page preview. */
     var selection by mutableStateOf<SelectedPlace?>(null)
         private set
@@ -128,6 +131,10 @@ internal class AppState(
 
     /** Where the ring of a long tap fills, in pixels of the map; null while there is none. */
     var longPressAt by mutableStateOf<Offset?>(null)
+
+    /** Named by its coordinates only. */
+    val isSelectionUnnamed: Boolean
+        get() = selection != null && selection?.name == null && selectionInfo?.title.isNullOrEmpty()
 
     /** What the selected place is called: its name, its kind, or its coordinates. */
     val selectionTitle: String
@@ -525,6 +532,8 @@ internal class AppState(
         selectionInfo = null
         selectionElevation = null
         if (place == null) model.pin = null
+        // Clear of its card and buttons, which come with it (C3).
+        model.setFocus(place?.let { it.lat to it.lon })
         updateMarks()
         if (place == null) return
         if (place.isObject) {

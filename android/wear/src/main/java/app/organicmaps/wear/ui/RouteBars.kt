@@ -127,6 +127,7 @@ internal fun RoundButton(
         modifier =
             modifier
                 .size(RIM_BUTTON)
+                .overMap()
                 .background(if (look.isGreen) START_GREEN else Color.Black.copy(alpha = PANEL_ALPHA), CircleShape)
                 .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,

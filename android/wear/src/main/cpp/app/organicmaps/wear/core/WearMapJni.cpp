@@ -1,6 +1,7 @@
 #include "app/organicmaps/wear/core/WearMap.hpp"
 #include "app/organicmaps/wear/core/WearPlatform.hpp"
 
+#include "wearable/navigation_screen.hpp"
 #include "wearable/position_mark.hpp"
 #include "wearable/power_policy.hpp"
 #include "wearable/wearable_framework.hpp"
@@ -13,8 +14,10 @@
 
 #include "base/sunrise_sunset.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <ctime>
+#include <initializer_list>
 #include <optional>
 
 #include <jni.h>
@@ -533,5 +536,78 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeWay
                                                                                        jdouble routeCourse)
 {
   return wearable::GetWayCourse(course, routeCourse);
+}
+
+// The next turn in full, not only its sign (wearable::screen::IsTurnPanelDue); secondsSinceTold negative when untold.
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsTurnPanelDue(JNIEnv *, jclass,
+                                                                                             jdouble metersToTurn,
+                                                                                             jboolean isBicycle,
+                                                                                             jdouble secondsSinceTold)
+{
+  return wearable::screen::IsTurnPanelDue(metersToTurn, isBicycle, secondsSinceTold);
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMayNoticeOverTurn(JNIEnv *, jclass,
+                                                                                                jdouble metersToTurn)
+{
+  return wearable::screen::MayNoticeOverTurn(metersToTurn);
+}
+
+namespace
+{
+m2::RectD ToRect(JNIEnv * env, jfloatArray rect)
+{
+  float values[4];
+  env->GetFloatArrayRegion(rect, 0, 4, values);
+  return m2::RectD(values[0], values[1], std::max(values[0], values[2]), std::max(values[1], values[3]));
+}
+
+jfloatArray ToArray(JNIEnv * env, std::initializer_list<float> values)
+{
+  jfloatArray array = env->NewFloatArray(static_cast<jsize>(values.size()));
+  env->SetFloatArrayRegion(array, 0, static_cast<jsize>(values.size()), values.begin());
+  return array;
+}
+}  // namespace
+
+// The free area of the screen for what must stay seen (wearable::screen::GetFreeArea): left, top, right, bottom in
+// pixels; the controls' frames as fours of the same.
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFreeArea(
+    JNIEnv * env, jclass, jint widthPx, jint heightPx, jboolean isRound, jfloatArray controls, jfloat pxPerPoint)
+{
+  std::vector<float> values(env->GetArrayLength(controls));
+  env->GetFloatArrayRegion(controls, 0, static_cast<jsize>(values.size()), values.data());
+  std::vector<m2::RectD> frames;
+  for (size_t i = 0; i + 3 < values.size(); i += 4)
+  {
+    frames.emplace_back(values[i], values[i + 1], std::max(values[i], values[i + 2]),
+                        std::max(values[i + 1], values[i + 3]));
+  }
+  auto const free = wearable::screen::GetFreeArea(m2::RectD(0, 0, widthPx, heightPx), isRound, frames, pxPerPoint);
+  return ToArray(env, {static_cast<float>(free.minX()), static_cast<float>(free.minY()),
+                       static_cast<float>(free.maxX()), static_cast<float>(free.maxY())});
+}
+
+// The camera that shows the area whole inside the free area (wearable::screen::FitIntoFreeArea): latitude, longitude,
+// zoom.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFitIntoFreeArea(
+    JNIEnv * env, jclass, jdouble south, jdouble west, jdouble north, jdouble east, jfloatArray freeArea, jint widthPx,
+    jint heightPx, jint tileSizePx)
+{
+  auto const camera = wearable::screen::FitIntoFreeArea({south, west}, {north, east}, ToRect(env, freeArea),
+                                                        m2::RectD(0, 0, widthPx, heightPx), tileSizePx);
+  double const values[] = {camera.m_center.m_lat, camera.m_center.m_lon, camera.m_zoom};
+  jdoubleArray array = env->NewDoubleArray(3);
+  env->SetDoubleArrayRegion(array, 0, 3, values);
+  return array;
+}
+
+// How far to move the map so that the point comes into the free area, x and y in pixels: zero while it is inside.
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMoveIntoFreeArea(JNIEnv * env, jclass,
+                                                                                                  jfloat x, jfloat y,
+                                                                                                  jfloatArray freeArea)
+{
+  auto const move = wearable::screen::GetMoveIntoFreeArea({x, y}, ToRect(env, freeArea));
+  return ToArray(env, {static_cast<float>(move.x), static_cast<float>(move.y)});
 }
 }  // extern "C"

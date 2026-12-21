@@ -1,4 +1,5 @@
 import SwiftUI
+import WatchKit
 
 func L(_ key: String) -> String {
   NSLocalizedString(key, comment: "")
@@ -72,7 +73,14 @@ struct RootScreen: View {
     }
     // A workout the killed app left: only an answer ends the question, the workout paused until then.
     .sheet(isPresented: Binding(get: { navigator.recovered != nil }, set: { _ in })) {
-      RecoveryNote(navigator: navigator)
+      RecoveryNote(navigator: navigator) {
+        // Kept by the user's choice: its summary does not ask again whether to keep a short one.
+        app.isRecoverySaved = true
+        navigator.saveRecovered()
+        if navigator.arrival == nil {
+          app.isRecoverySaved = false
+        }
+      }
     }
     .sheet(isPresented: Binding(get: { model.isAskingLocation }, set: {
       if !$0 {
@@ -132,6 +140,8 @@ struct MapScreen: View {
   /// The wrist is down: the screen stays on dimmed while the navigation's workout runs (Always On).
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
   @State private var lastDrag: CGSize = .zero
+  /// The rebuilds' give-up was told and closed.
+  @State private var isRebuildFailureTold = false
   @StateObject private var press = LongPress()
   /// The crown zooms the map: it gets the focus from the first frame's view (RootScreen).
   @FocusState private var hasCrown: Bool
@@ -212,6 +222,17 @@ struct MapScreen: View {
         .ignoresSafeArea()
         .allowsHitTesting(false)
     }
+    // The bars of the buttons at the top and the bottom, laid out by the system: what the safe area leaves out.
+    .overlay {
+      GeometryReader { geometry in
+        let safe = geometry.frame(in: .global)
+        Color.clear.preference(key: MapControlFrames.self, value: toolbarBands(safe: safe))
+      }
+      .allowsHitTesting(false)
+    }
+    .onPreferenceChange(MapControlFrames.self) { frames in
+      model.setControlFrames(isLuminanceReduced ? [] : frames)
+    }
     // With the wrist down the map shows where the user is, as the phone comes back to the position.
     .onChange(of: isLuminanceReduced) { _, reduced in
       if reduced, navigator.phase == .navigating || navigator.activity != nil {
@@ -231,6 +252,7 @@ struct MapScreen: View {
           zoomButton("plus", label: L("zoom_in"), action: model.zoomIn)
           zoomButton("minus", label: L("zoom_out"), action: model.zoomOut)
         }
+        .overMap()
         .padding(.trailing, 4)
         // Between the panel of the next turn and what is left at the bottom; above a card, not under it.
         .padding(.top, navigationDetails?.distanceToTurn != nil || navigator.isRerouting ? 46 : 0)
@@ -255,29 +277,35 @@ struct MapScreen: View {
           // Off the route the next turn is not the one to take: the way back instead, an arrow to the point of
           // the route ahead to rejoin it as the compass shows the north.
           if let course = navigator.rejoinCourse {
-            StatusPanel(text: "\(L("watch_off_route")) · \(distance.formatted)", systemImage: "location.north.fill",
-                        color: .red, imageRotation: course + model.northOnScreen)
+            StatusPanel(text: L("watch_off_route"), systemImage: "location.north.fill", color: .red,
+                        imageRotation: course + model.northOnScreen, value: distance.formatted)
           } else {
-            StatusPanel(text: "\(L("watch_off_route")) · \(distance.formatted)",
-                        systemImage: "exclamationmark.triangle.fill", color: .red)
+            StatusPanel(text: L("watch_off_route"), systemImage: "exclamationmark.triangle.fill", color: .red,
+                        value: distance.formatted)
           }
         } else if let lap = navigator.lapNotice {
           // A lap ended: its number and moving time, a few seconds.
           StatusPanel(text: "\(L("watch_lap")) \(lap.number) · \(Duration.seconds(lap.seconds).formatted(.time(pattern: lap.seconds >= 3600 ? .hourMinuteSecond : .minuteSecond)))",
                       systemImage: "flag.2.crossed.fill", color: .yellow.opacity(0.9))
-        } else if let warning = navigator.daylightNotice,
-                  (navigationDetails?.distanceToTurn?.value ?? .infinity) > 150 {
+        } else if let warning = navigator.daylightNotice, mayNoticeOverTurn {
           // The finish after the sunset, newly: a few seconds, never over a turn that is close.
           StatusPanel(text: warning.text, systemImage: "sun.horizon.fill", color: warning.color)
-        } else if let point = navigator.nearAhead, (navigationDetails?.distanceToTurn?.value ?? .infinity) > 150 {
+        } else if let point = navigator.nearAhead, mayNoticeOverTurn {
           // A place ahead is near, a few seconds; never over a turn that is close.
           StatusPanel(text: point.title(stopName: nil), systemImage: point.kind.image, color: point.kind.color)
-        } else if let details = navigationDetails, details.distanceToTurn != nil {
-          TurnPanel(details: details)
+        } else if let details = navigationDetails, let distance = details.distanceToTurn {
+          // In full shortly before the turn, as the voice tells it; farther its small sign, the map seen.
+          if WatchPosition.isTurnPanelDue(metersToTurn: distance.meters, bicycle: isBicycleRoute,
+                                          secondsSinceTold: -1) {
+            TurnPanel(details: details)
+          } else {
+            TurnSign(details: details)
+          }
         } else {
           RoutePointHint()
         }
       }
+      .overMap()
       // Below the menu button and the clock: the safe area's top is under the bar of the buttons on every watch
       // (the Ultra's sits lower than a fixed offset).
       .padding(.horizontal, 4)
@@ -300,6 +328,7 @@ struct MapScreen: View {
           MissingMapCard(node: node)
         }
       }
+      .overMap()
       // Apart from the buttons under it.
       .padding(.horizontal, 6)
       .padding(.bottom, 6)
@@ -316,9 +345,13 @@ struct MapScreen: View {
       Button(L("navigation_stop_button"), role: .destructive) { navigator.stop() }
       Button(L("cancel"), role: .cancel) {}
     }
-    .sheet(item: $navigator.arrival, onDismiss: { navigator.recording = nil }) { summary in
+    .sheet(item: $navigator.arrival, onDismiss: {
+      navigator.recording = nil
+      app.isRecoverySaved = false
+    }) { summary in
       WorkoutSummaryScreen(summary: summary, onShowMap: { navigator.arrival = nil },
-                           offersSaving: navigator.recording?.id == summary.id)
+                           offersSaving: navigator.recording?.id == summary.id,
+                           asksAboutShort: !app.isRecoverySaved)
     }
     .toolbar {
       // The menu and the position together at the top, as the bottom holds what is left of the route.
@@ -336,8 +369,10 @@ struct MapScreen: View {
           locationButton
         }
       }
-      ToolbarItemGroup(placement: .bottomBar) {
-        if !isLuminanceReduced {
+      // Only with something in it: an empty bar still takes the taps over its area, on the Ultra a large part of
+      // the map's bottom (F17).
+      if !isLuminanceReduced, hasBottomBar {
+        ToolbarItemGroup(placement: .bottomBar) {
           bottomBar
         }
       }
@@ -359,6 +394,26 @@ struct MapScreen: View {
     }
     .alert(L("watch_iphone_not_reachable"), isPresented: $app.isPhoneStopUnreachable) {
       Button(L("ok")) {}
+    }
+    // The rebuilds gave up for now (wearable::RouteRebuild): told once, the watch still tries as the user moves on.
+    .alert(L("watch_could_not_rebuild"), isPresented: isTellingRebuildFailure) {
+      Button(L("try_again")) { navigator.retryRebuild() }
+      Button(L("ok"), role: .cancel) {}
+    }
+    .onChange(of: navigator.couldNotRebuild) { _, couldNot in
+      if !couldNot {
+        isRebuildFailureTold = false
+      }
+    }
+  }
+
+  private var hasBottomBar: Bool {
+    switch navigator.phase {
+    case _ where app.selection != nil && navigator.phase != .building: true
+    case .building, .preview: true
+    case .navigating: navigator.details != nil
+    case .idle: app.trailPreview != nil || (app.wayPreview != nil && navigator.activity == nil)
+      || navigator.activity != nil || app.isShowingPhoneRoute
     }
   }
 
@@ -390,8 +445,6 @@ struct MapScreen: View {
         }
         .buttonStyle(.plain)
         .mainAction(app.path.isEmpty)
-      } else {
-        Spacer()
       }
     case .idle where navigator.activity != nil:
       Button {
@@ -404,7 +457,7 @@ struct MapScreen: View {
     case .idle where app.isShowingPhoneRoute:
       PhoneRouteButtons()
     case .idle:
-      Spacer()
+      EmptyView()
     }
   }
 
@@ -450,11 +503,46 @@ struct MapScreen: View {
     }
   }
 
+  /// The bands of the screen above and below its safe area, where the system puts the bars of buttons.
+  private func toolbarBands(safe: CGRect) -> [CGRect] {
+    let screen = WKInterfaceDevice.current().screenBounds
+    var bands = [CGRect]()
+    if safe.minY > screen.minY {
+      bands.append(CGRect(x: screen.minX, y: screen.minY, width: screen.width, height: safe.minY - screen.minY))
+    }
+    if safe.maxY < screen.maxY {
+      bands.append(CGRect(x: screen.minX, y: safe.maxY, width: screen.width, height: screen.maxY - safe.maxY))
+    }
+    return bands
+  }
+
+  /// The route followed, the watch's or the phone's, is by bicycle: its turn is told in full sooner.
+  private var isBicycleRoute: Bool {
+    let type = navigator.phase == .idle || navigator.isStartingAtOnce
+      ? phone.routeState.watchType : navigator.activity?.type ?? navigator.destination?.type
+    return type == .bicycle
+  }
+
+  private var mayNoticeOverTurn: Bool {
+    WatchPosition.mayNoticeOverTurn(navigationDetails?.distanceToTurn?.meters ?? -1)
+  }
+
   /// Of the route on the watch, or of the phone's navigation.
   private var navigationDetails: WatchNavigationDetails? {
     // The phone's also while the watch builds its route to follow it at once: they do not freeze.
     navigator.phase == .idle || navigator.isStartingAtOnce
       ? (app.isShowingPhoneRoute ? phone.details : nil) : navigator.details
+  }
+
+  /// Once per give-up: a new one after a route is found again or Try Again is told again.
+  private var isTellingRebuildFailure: Binding<Bool> {
+    Binding(get: { navigator.couldNotRebuild && !isRebuildFailureTold && !isLuminanceReduced },
+            set: { isShown in
+              // Try Again has already cleared the give-up: the next one is told too.
+              if !isShown, navigator.couldNotRebuild {
+                isRebuildFailureTold = true
+              }
+            })
   }
 
   private var isShowingError: Binding<Bool> {
@@ -862,26 +950,27 @@ struct CompassNeedle: View {
 }
 
 /// A workout the killed app left: going on with it, saving it as it was or deleting it (owner's choice 5: always
-/// asked).
+/// asked). A navigation is called so, as the journal tells. In the same order as on Wear OS: Continue first and
+/// prominent, Delete last and red, away from it.
 private struct RecoveryNote: View {
   @ObservedObject var navigator: Navigator
+  let onSave: () -> Void
 
   var body: some View {
     ScrollView {
       VStack(spacing: 8) {
-        Image(systemName: "figure.walk.motion")
-          .font(.title2)
-          .foregroundStyle(.green)
-        Text(L("watch_workout_interrupted"))
+        Text(L(navigator.recovered?.isNavigation == true ? "watch_navigation_interrupted" : "watch_workout_interrupted"))
           .font(.footnote)
           .multilineTextAlignment(.center)
         Button { navigator.continueRecovered() } label: { answer(L("continue_button")) }
+          .buttonStyle(.borderedProminent)
           .tint(.green)
-        Button { navigator.saveRecovered() } label: { answer(L("save")) }
+        Button(action: onSave) { answer(L("save")) }
         Button(role: .destructive) { navigator.deleteRecovered() } label: { answer(L("delete")) }
+          .foregroundStyle(.red)
       }
     }
-    .toolbar(.hidden, for: .navigationBar)
+    // The bar stays, without a close button: the text scrolls under it, never under the clock (watchos-2 N4).
     .interactiveDismissDisabled()
   }
 
@@ -890,5 +979,26 @@ private struct RecoveryNote: View {
       .lineLimit(1)
       .minimumScaleFactor(0.7)
       .frame(maxWidth: .infinity)
+  }
+}
+
+/// The frames of what lies over the map, in the screen's points: the route's overview and a selected point keep clear
+/// of them (wearable::screen::GetFreeArea).
+struct MapControlFrames: PreferenceKey {
+  static let defaultValue: [CGRect] = []
+
+  static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) {
+    value += nextValue()
+  }
+}
+
+extension View {
+  /// Lies over the map: what must stay seen keeps clear of it.
+  func overMap() -> some View {
+    background {
+      GeometryReader { geometry in
+        Color.clear.preference(key: MapControlFrames.self, value: [geometry.frame(in: .global)])
+      }
+    }
   }
 }
