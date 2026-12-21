@@ -76,11 +76,12 @@ public:
   // Height gained or lost faster than a person climbs, over kClimbSpeedSeconds, is no climb (review 8 P2: a lift, a
   // gondola, a car to the trailhead), while the height shown follows it. Up: on foot and by bicycle 0.6 m/s (2160 m/h),
   // above a vertical kilometre's best pace (some 0.55 m/s) and a professional's climb by bicycle (some 0.5 m/s); a
-  // chairlift goes 1-1.5 m/s up, a gondola 2-5. Down: on foot 1 m/s, a running descent; by bicycle 3 m/s, a descent at
-  // 90 km/h on 12%.
+  // chairlift goes 1-1.5 m/s up, a gondola 2-5. Down: on foot 1.5 m/s, a run down scree or a steep trail (runners
+  // record as a walk); by bicycle 3 m/s, a descent at 90 km/h on 12%. Still counted as descent: a lift or a car going
+  // down slower than these (a car at 50 km/h on 10% sinks 1.4 m/s).
   static double constexpr kClimbSpeedSeconds = 10;
   static double constexpr kMaxClimbSpeed = 0.6;
-  static double constexpr kMaxDescentSpeedOnFoot = 1;
+  static double constexpr kMaxDescentSpeedOnFoot = 1.5;
   static double constexpr kMaxDescentSpeedByBicycle = 3;
 
   explicit Barometer(bool isBicycle = false) : m_isBicycle(isBicycle) {}

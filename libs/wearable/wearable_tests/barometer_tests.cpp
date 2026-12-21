@@ -188,7 +188,8 @@ UNIT_TEST(Barometer_CableCar)
 }
 
 // The bounds of a person's climb: on foot a vertical kilometre's pace (0.55 m/s) is climbed, a chairlift's 1.2 m/s is
-// not; by bicycle a fast descent (2.5 m/s down) is, a car's 1 m/s up a pass is not.
+// not; a run down scree (1.4 m/s) is descended, a gondola's 2 m/s down is not; by bicycle a fast descent (2.5 m/s down)
+// is, a car's 1 m/s up a pass is not.
 UNIT_TEST(Barometer_ClimbSpeedBounds)
 {
   struct Case
@@ -197,8 +198,9 @@ UNIT_TEST(Barometer_ClimbSpeedBounds)
     double m_metersPerSecond;
     bool m_counts;
   };
-  for (auto const & c : {Case{false, 0.55, true}, Case{false, 1.2, false}, Case{false, -0.9, true},
-                         Case{true, -2.5, true}, Case{true, 1.0, false}, Case{true, 0.5, true}})
+  for (auto const & c :
+       {Case{false, 0.55, true}, Case{false, 1.2, false}, Case{false, -0.9, true}, Case{false, -1.4, true},
+        Case{false, -2.0, false}, Case{true, -2.5, true}, Case{true, 1.0, false}, Case{true, 0.5, true}})
   {
     Barometer barometer(c.m_isBicycle);
     for (double t = 0; t <= 300; t += 1)
@@ -206,9 +208,11 @@ UNIT_TEST(Barometer_ClimbSpeedBounds)
     auto const climbs = *barometer.GetClimbs();
     double const counted = c.m_metersPerSecond > 0 ? climbs.m_ascent : climbs.m_descent;
     double const expected = c.m_counts ? std::abs(c.m_metersPerSecond) * 300 : 0;
-    // The dead band at the end, the median's two samples at the start.
-    TEST_LESS(std::abs(counted - expected), 2 + 2.5 * std::abs(c.m_metersPerSecond),
-              (c.m_isBicycle, c.m_metersPerSecond));
+    // Counted: the dead band at the end, the median's two samples at the start. Not counted: but the first seconds,
+    // before kClimbSpeedSeconds of it show its speed.
+    double const tolerance = c.m_counts ? 2 + 2.5 * std::abs(c.m_metersPerSecond)
+                                        : std::abs(c.m_metersPerSecond) * Barometer::kClimbSpeedSeconds;
+    TEST_LESS(std::abs(counted - expected), tolerance, (c.m_isBicycle, c.m_metersPerSecond));
   }
 }
 
