@@ -459,7 +459,7 @@ final class MapDownloader: NSObject, ObservableObject {
   /// The next server when the core says it can help; otherwise the download fails, kept to be continued when
   /// its network was lost.
   private func attemptFailed(_ id: String, _ attempt: DownloadFailure, resumeData data: Data? = nil,
-                             missingBytes: Int64 = 0) {
+                             receivedBytes: Int64? = nil, missingBytes: Int64 = 0) {
     guard isActive(id) else { return }
     let failure = WatchMapsCatalog.combine(attempts[id] ?? .none, attempt)
     attempts[id] = failure
@@ -474,6 +474,9 @@ final class MapDownloader: NSObject, ObservableObject {
     // The core's rule, as on Wear OS: kept to continue after a lost network or an interruption only. A task made of
     // the resume data and cancelled makes the session delete the partial file.
     if WatchMapsCatalog.keepsPartial(attempt), let data {
+      if let receivedBytes {
+        writtenBytes[id] = receivedBytes
+      }
       keepResume(id, data)
     } else {
       data.map { session.downloadTask(withResumeData: $0).cancel() }
@@ -578,7 +581,10 @@ extension MapDownloader: URLSessionDownloadDelegate {
     let missing = isDiskFull ? WatchMapsCatalog.missingBytes(remaining, free: Self.freeBytes) : 0
     let attempt = WatchMapsCatalog.failure(httpStatus: (task.response as? HTTPURLResponse)?.statusCode ?? 0,
                                            offline: !isDiskFull && Self.isOffline(nsError), missingBytes: missing)
-    Task { @MainActor in self.attemptFailed(id, attempt, resumeData: resume, missingBytes: missing) }
+    let received = task.countOfBytesReceived
+    Task { @MainActor in
+      self.attemptFailed(id, attempt, resumeData: resume, receivedBytes: received, missingBytes: missing)
+    }
   }
 
   /// A write that failed on a full disk.
