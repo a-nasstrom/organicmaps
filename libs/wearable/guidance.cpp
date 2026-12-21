@@ -27,13 +27,8 @@ double constexpr kJoinAlongMeters = 10;
 double constexpr kJoinAlongShare = 0.7;
 // The last positions within the corridor kept for it: a minute on foot with a fix each second.
 size_t constexpr kJoinPositions = 60;
-// A join this far along the route is refused when that is more than twice the straight line from the route's start
-// to it plus 200 m: a trail winds 1.2 to 1.6 times its straight line, a switchback leg up to about twice, so these
-// are joined; the way back of a loop, of an out-and-back or of a route that ends near where it began lies far along
-// it but near its start in a straight line, so the approach goes on to the start (review 5 follow-up). The 200 m let
-// any wiggle near the start through.
-double constexpr kJoinDetourFactor = 2;
-double constexpr kJoinDetourMeters = 200;
+// A route ending this near its start is a round: no join in its second half, the way back (review 6 P1-2).
+double constexpr kRoundMeters = 300;
 
 // The nearest point of the route's segments [first, last) to the point.
 struct Projection
@@ -66,7 +61,10 @@ Guidance::Guidance(std::shared_ptr<routing::Route> route, routing::VehicleType t
                    std::shared_ptr<routing::Route> approach)
   : m_type(type)
   , m_route(std::move(route), type)
+  , m_startReturns(GetStartReturns(m_route.GetRoute(), kStartReachedMeters))
 {
+  auto const & points = GetRoute().GetPoly().GetPoints();
+  m_isRound = mercator::DistanceOnEarth(points.front(), points.back()) <= kRoundMeters;
   SetApproach(std::move(approach));
 }
 
@@ -197,8 +195,7 @@ std::optional<routing::FollowedPolyline::Iter> Guidance::JoinsRoute(location::Gp
       ++i;
     nearRoute = true;
     auto const here = Project(route, position, first, i);
-    double const straight = mercator::DistanceOnEarth(route.GetPoly().GetPoints().front(), here.m_iter.m_pt);
-    if (here.m_alongMeters > kJoinDetourFactor * straight + kJoinDetourMeters)
+    if (IsWayBackToStart(here.m_alongMeters))
       continue;
     auto runStart = m_nearPositions.rend();
     for (auto it = m_nearPositions.rbegin(); it != m_nearPositions.rend(); ++it)
@@ -223,6 +220,21 @@ std::optional<routing::FollowedPolyline::Iter> Guidance::JoinsRoute(location::Gp
   if (m_nearPositions.size() > kJoinPositions)
     m_nearPositions.pop_front();
   return {};
+}
+
+bool Guidance::IsWayBackToStart(double alongMeters) const
+{
+  // A route ending near its start: its second half.
+  if (m_isRound && alongMeters > GetRoute().GetTotalDistanceMeters() / 2)
+    return true;
+  double stretchBegin = 0;
+  for (double const back : m_startReturns)
+  {
+    if (alongMeters <= back)
+      return alongMeters - stretchBegin > back - alongMeters;
+    stretchBegin = back;
+  }
+  return false;
 }
 
 template <typename SecondsFrom>

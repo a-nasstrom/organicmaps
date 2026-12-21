@@ -18,8 +18,9 @@ namespace wearable
 // Notice::RouteStart; a user who reaches the start another way ends it as well, and so does one who joins the
 // route along it (two positions in a row within its matching corridor, going along it): the route then goes on
 // from there (C0-1). Joined only where the route first passes the user going that way, searching forward from its
-// progress, and never much farther along the route than the straight line from its start (twice it plus 200 m): a loop,
-// a figure-8 or an out-and-back entered along its way back still leads to its start.
+// progress, and never on a way back to its start (the second half of a part of the route that ends there, as a loop's
+// return, or of a route that ends within 300 m of it): a loop, a figure-8 or an out-and-back entered along its way
+// back still leads to its start.
 //
 // What is left (State::m_leftMeters, m_leftSeconds), shown with the arrival, counts the way the user has to go:
 // off the route (or the approach) for sure, the way back to the point to rejoin it in a straight line, at the
@@ -63,10 +64,17 @@ private:
   std::optional<RouteFollower> m_approach;
   // On the approach, the last positions within the route's corridor, the latest last.
   std::deque<m2::PointD> m_nearPositions;
+  // Where the route comes back to its start after leaving it, meters along it.
+  std::vector<double> m_startReturns;
+  // The route ends within kRoundMeters of its start.
+  bool m_isRound = false;
 
   // Where this position, with the last one, joins the route itself while on the approach.
   std::optional<routing::FollowedPolyline::Iter> JoinsRoute(location::GpsInfo const & info,
                                                             m2::PointD const & position);
+  // Whether a point this far along the route is on a way back to its start: the second half of a part that ends back
+  // there, or of a route that ends within kRoundMeters of it.
+  bool IsWayBackToStart(double alongMeters) const;
 
   std::optional<PersonalPace> m_pace;
 

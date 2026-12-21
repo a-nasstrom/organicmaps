@@ -596,6 +596,41 @@ UNIT_TEST(GuidanceSimulation_TurnPanelDue)
   TEST(approachingAt, ());
 }
 
+// The out-and-back of 600 m whose way back runs 10 m beside the way out, entered at (10, 450) heading south, on its
+// way back: not joined there (760 m along, 450 m from the start: the 2x+200 m rule let it in), on to the start
+// (review 6 P1-2).
+UNIT_TEST(GuidanceSimulation_OutAndBackEnteredOnItsWayBackFarOut)
+{
+  auto const route = MakeTrack({kWalkStart, Offset(0, 600), Offset(10, 600), Offset(10, 0)});
+  Guidance guidance(route, VehicleType::Pedestrian, MakeTrack({Offset(200, 450), Offset(200, 0), kWalkStart}));
+  auto const entry = Enter(guidance, {Offset(200, 470), Offset(10, 470), Offset(10, 0), kWalkStart, Offset(0, 50)});
+  TEST(entry.m_joined, ());
+  TEST_LESS(entry.m_completion, 0.05, ());
+}
+
+// A route up one bank of a river to a bridge 2.5 km on and back down the other, entered from the side on its first
+// bank 1 km up: joined there (the 2x+200 m rule refused such joins on the far bank and on a switchback).
+UNIT_TEST(GuidanceSimulation_RiverRouteJoinedOnItsFirstBank)
+{
+  auto const route = MakeTrack({kWalkStart, Offset(0, 2500), Offset(300, 2500), Offset(300, 0)});
+  Guidance guidance(route, VehicleType::Pedestrian, MakeTrack({Offset(-200, 1000), Offset(-200, 0), kWalkStart}));
+  auto const entry = Enter(guidance, {Offset(-200, 1000), Offset(0, 1000), Offset(0, 1100)});
+  TEST(entry.m_joined, ());
+  TEST_GREATER(entry.m_completion, 0.15, ());
+}
+
+// A round loop of 2 km entered from the side at 55 % of it: not joined (the second half of a loop), on to its start.
+UNIT_TEST(GuidanceSimulation_RoundLoopEnteredPastItsHalf)
+{
+  auto const route = MakeTrack({kWalkStart, Offset(0, 500), Offset(500, 500), Offset(500, 0), kWalkStart});
+  // 55 % is 1100 m along: on the third side, 400 m before its corner at (500, 0).
+  Guidance guidance(route, VehicleType::Pedestrian, MakeTrack({Offset(700, 400), Offset(700, -100), kWalkStart}));
+  auto const entry = Enter(
+      guidance, {Offset(700, 400), Offset(500, 400), Offset(500, 300), Offset(500, 0), kWalkStart, Offset(0, 50)});
+  TEST(entry.m_joined, ());
+  TEST_LESS(entry.m_completion, 0.05, ());
+}
+
 // A recovered navigation as both watches take it again (Navigator's resume): the rest of its line from the journaled
 // progress (GetResumeLine), from the user, with no approach to the line's first point (C0-1).
 Guidance Recover(std::vector<m2::PointD> const & line, double passedMeters, m2::PointD const & user)
