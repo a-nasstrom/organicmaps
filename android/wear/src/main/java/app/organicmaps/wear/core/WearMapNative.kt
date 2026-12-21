@@ -314,6 +314,10 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeIsTurnPanelDue(metersToTurn: Double, isBicycle: Boolean, secondsSinceTold: Double): Boolean
 
+    /** Near the next turn: the dimmed screen is drawn anew at each position (wearable::screen::IsTurnNear). */
+    @JvmStatic
+    external fun nativeIsTurnNear(metersToTurn: Double): Boolean
+
     /** A notice of passing may take the panel's place: the next turn is far, or none (a negative distance). */
     @JvmStatic
     external fun nativeMayNoticeOverTurn(metersToTurn: Double): Boolean

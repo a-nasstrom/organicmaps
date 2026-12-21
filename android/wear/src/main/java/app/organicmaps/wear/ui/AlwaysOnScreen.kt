@@ -34,6 +34,7 @@ import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
+import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.route.GuidanceStep
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.NavigationState
@@ -221,19 +222,25 @@ private fun Left(state: NavigationState) {
 
 /** What the dimmed screen tells, and when it is worth lighting it anew (AlwaysOnScreen.interval in the watchOS app). */
 internal data class GlanceContent(val step: GuidanceStep?, val state: NavigationState?) {
-    /** At once for a state of the guidance, a new turn or a turn that is near; else now and then. */
-    fun isDue(shown: GlanceContent, millisSince: Long): Boolean {
+    /**
+     * At once for a state of the guidance, a new turn or a turn that is near (the core's, wearable::screen::IsTurnNear,
+     * as on watchOS); else now and then.
+     */
+    fun isDue(
+        shown: GlanceContent,
+        millisSince: Long,
+        isNear: (Double) -> Boolean = WearMapNative::nativeIsTurnNear,
+    ): Boolean {
         // Off the route but not for sure yet: the last turn rather than nothing.
         if (this == shown || step == null) return false
         if (millisSince >= FAR_MS) return true
         val turn = (step as? GuidanceStep.NextTurn)?.state ?: return step != shown.step
         val old = (shown.step as? GuidanceStep.NextTurn)?.state ?: return true
-        return turn.turn != old.turn || turn.nextStreet != old.nextStreet || turn.metersToTurn < NEAR_M
+        return turn.turn != old.turn || turn.nextStreet != old.nextStreet || isNear(turn.metersToTurn)
     }
 
     private companion object {
         const val FAR_MS = 10_000L
-        const val NEAR_M = 200.0
     }
 }
 

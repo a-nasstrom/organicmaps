@@ -546,6 +546,13 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIs
   return wearable::screen::IsTurnPanelDue(metersToTurn, isBicycle, secondsSinceTold);
 }
 
+// Near the next turn: the dimmed screen is drawn anew at each position (wearable::screen::IsTurnNear).
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsTurnNear(JNIEnv *, jclass,
+                                                                                         jdouble metersToTurn)
+{
+  return wearable::screen::IsTurnNear(metersToTurn);
+}
+
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMayNoticeOverTurn(JNIEnv *, jclass,
                                                                                                 jdouble metersToTurn)
 {
