@@ -277,8 +277,8 @@ Failure GetFailure(int httpStatus, bool isDiskFull, bool isOffline)
 {
   if (isDiskFull)
     return Failure::NoSpace;
-  if (httpStatus == 0)
-    return isOffline ? Failure::NoNetwork : Failure::Interrupted;
+  if (isOffline)
+    return Failure::NoNetwork;
   // The servers answer 403 for a file they do not have, as 404.
   if (httpStatus == 403 || httpStatus == 404 || httpStatus == 410)
     return Failure::NotOnServer;

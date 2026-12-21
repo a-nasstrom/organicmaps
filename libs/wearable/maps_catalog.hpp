@@ -122,8 +122,8 @@ enum class Failure : uint8_t
 };
 
 // One attempt on one server, from what the platform saw: the HTTP status of the answer (0 without one), a write
-// that failed on a full disk, a network that could not be reached. A whole answer whose file is not the catalog's is
-// an interruption.
+// that failed on a full disk, a network that could not be reached or that broke off (the partial file is kept to
+// continue). A whole answer whose file is not the catalog's is an interruption.
 Failure GetFailure(int httpStatus, bool isDiskFull, bool isOffline);
 // The next server can help when this one has no such file or broke off; not on a full disk or without a network.
 bool TriesNextServer(Failure failure);

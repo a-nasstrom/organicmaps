@@ -212,6 +212,7 @@ UNIT_TEST(MapDownload_Failures)
   TEST_EQUAL(GetFailure(0, true, false), Failure::NoSpace, ());
   TEST_EQUAL(GetFailure(200, true, false), Failure::NoSpace, ("A full disk wins over the answer"));
   TEST_EQUAL(GetFailure(0, false, true), Failure::NoNetwork, ());
+  TEST_EQUAL(GetFailure(200, false, true), Failure::NoNetwork, ("The connection broke off mid-file"));
   TEST_EQUAL(GetFailure(0, false, false), Failure::Interrupted, ());
   TEST_EQUAL(GetFailure(404, false, false), Failure::NotOnServer, ());
   TEST_EQUAL(GetFailure(403, false, false), Failure::NotOnServer, ());
