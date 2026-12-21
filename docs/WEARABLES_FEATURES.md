@@ -27,7 +27,8 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Always On](#always-on), [Ready to go](#ready-to-go), [Hands-free shortcuts](#hands-free-shortcuts), [Metric pages](#metric-pages),
 [Ahead](#ahead), [Personal time on the route](#personal-time-on-the-route), [Voice instructions](#voice-instructions),
 [Finish after sunset](#finish-after-sunset), [Route chevrons](#route-chevrons),
-[Auto-pause, laps, short workouts](#auto-pause-laps-short-workouts), [Round trip variants](#round-trip-variants),
+[Auto-pause, laps, short workouts](#auto-pause-laps-short-workouts), [Height and climb](#height-and-climb),
+[Round trip variants](#round-trip-variants),
 [Map marks](#map-marks), [Bookmark lists](#bookmark-lists), [The phone's route](#the-phones-route),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
@@ -1075,6 +1076,50 @@ map (with Laps on); stop under 400 m: the summary offers to delete it and lists 
 recording walked 350 m east and back at 2 m/s (some 6 min) asks to end there.
 
 History: step 11 of the plan.
+
+## Height and climb
+
+What the user sees: the Height, Ascent and descent fields of a walk or a ride, a recording without a route and a
+navigation alike, and the summary's climb. With a barometer the height is right within a few meters and holds
+through the weather, the climb is counted to the meter and standing adds none; without one (some watches, the
+simulators and emulators) the heights are the GPS's, else the route's chart, as before. The climb left on a route
+is always the route's profile ([Metric pages](#metric-pages), D1).
+
+Rules (`wearable::Barometer`; docs/wearables_review/11_opus_specs.md, "Altitude and ascent"):
+- The change of the height: 29.27 · T · ln(p1 / p2) step by step (the hypsometric equation, R_d / g0) over a median
+  of 5 pressures, at most one a second (both watches give that). T is the measured air's when a watch gives one,
+  none does today; else the ICAO standard atmosphere's at the height (15 °C at the sea, 6.5 K/km less): 0.35% of
+  every change per kelvin the air differs (a summer day 15 K warmer reads a 1000 m climb as 950 m).
+- The climb and the descent: a 2 m dead band, counted only while the user moves (running and not stopped, the stop
+  as auto-pause's); standing or paused the change is no climb, so a front does not climb a user who waits.
+- The offset to the height above the sea: the median of the first 30 s of references, then a correction with a time
+  constant of 30 min (the long end of the spec's 20-30): the terrain's error, on every walk, averages over 2.5 km
+  and adds no climb on the flat; a usual day's weather (3 m/h) is followed within 1.5 m, a front's 2 hPa an hour
+  within 8.5 m. The references: the terrain under the user (the maps' DEM, σ 5 m with 1/4 of the position's
+  horizontal accuracy, none beyond 30 m), else the GPS's height (vertical accuracy within 20 m, none for 2 min after
+  a terrain's), each weighted by 25 / σ²; without either the height is unknown, the climb still right.
+- The sensor stops (no pressure for 60 s): the GPS's or the map's heights count with their 5 m dead band from the
+  last pressure, the barometer's again when it is back, never both over the same stretch.
+
+Core: `barometer.*` (`Barometer`); `WorkoutSession::OnPressure`, `WantsTerrain`; the journal's `Pressure` record
+(4 bytes, 2 more for a temperature, which older readers skip).
+
+watchOS: `CMAltimeter` relative altitude updates in `Navigator.updateAltimeter` while the core records, with the
+motion access the app already asks for (`NSMotionUsageDescription`); `MWMWatchWorkout addPressure:`, `wantsTerrain`;
+the terrain under the last position read on the router's queue (`MWMWatchRouter elevationAt:`), passed with the next.
+
+Wear OS: `Sensor.TYPE_PRESSURE` at 1 s in `WorkoutSensors` (no permission); `SessionNative.nativePressure`,
+`nativeWantsTerrain`; the terrain by `MapRenderer.elevation` (`Workout.readTerrain`).
+
+Tests: `barometer_tests.cpp` (a flat walk with noise, a climb and descent of 600 m, a front standing and walking, a
+cable car, the temperature, relative only, the GPS's heights, the sensor stopping, a recording and a navigation
+alike, a replay and a recovery in the middle); `activity_journal_tests.cpp` (`PressureWithTemperature`); the
+parity fixture `baro_walk` through both bridges; `*Bridge_WantsTerrainIsTheCore`.
+
+Regression checks: only a real watch has the sensor. Record a walk up and down a hill: the height against a
+summit's marked height, the climb against the route's profile; stand 10 min: no climb.
+
+History: D-C (2026-12-21).
 
 ## Recovery after a kill
 
