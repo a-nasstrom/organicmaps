@@ -95,9 +95,12 @@ internal object CatalogNative {
     @JvmStatic
     external fun nativeStillFits(remainingBytes: Long, freeBytes: Long): Boolean
 
-    /** The failure of one attempt, a [app.organicmaps.wear.maps.DownloadFailure] code; `httpStatus` 0 without one. */
+    /**
+     * The failure of one attempt, a [app.organicmaps.wear.maps.DownloadFailure] code; `httpStatus` 0 without one;
+     * `missingBytes` for a write failed as on a full disk: no space only when it is above 0.
+     */
     @JvmStatic
-    external fun nativeFailure(httpStatus: Int, isDiskFull: Boolean, isOffline: Boolean): Int
+    external fun nativeFailure(httpStatus: Int, isOffline: Boolean, missingBytes: Long): Int
 
     /** What the answer brings, a [app.organicmaps.wear.maps.DownloadAnswer] code; `isRange` for a resumed download. */
     @JvmStatic

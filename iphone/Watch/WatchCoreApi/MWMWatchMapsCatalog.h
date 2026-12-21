@@ -101,7 +101,8 @@ NS_SWIFT_SENDABLE
 /// Download servers from the meta server's answer, or the built-in ones without it.
 + (NSArray<NSString *> *)serversFromMetaAnswer:(nullable NSData *)answer NS_SWIFT_NAME(servers(fromMetaAnswer:));
 
-/// The rules of downloads, the same as on Wear OS (wearable::map_download); safe from any thread.
+/// The rules of downloads, the same as on Wear OS (wearable::map_download); safe from any thread. Free bytes below 0
+/// are unknown: the downloads go on, guarded by their check once per percent.
 /// The bytes to free so that downloads of `bytes` fit with the core's reserve; 0 when they fit.
 + (int64_t)missingBytes:(int64_t)bytes freeBytes:(int64_t)freeBytes NS_SWIFT_NAME(missingBytes(_:free:));
 /// At the start of each attempt and once per percent: whether the download's own rest still fits.
@@ -113,8 +114,9 @@ NS_SWIFT_SENDABLE
 /// One attempt on one server: the HTTP status of the answer (0 without one), a full disk, a network unreachable or
 /// broken off.
 + (MWMWatchDownloadFailure)failureWithHTTPStatus:(NSInteger)status
-                                        diskFull:(BOOL)isDiskFull
-                                         offline:(BOOL)isOffline NS_SWIFT_NAME(failure(httpStatus:diskFull:offline:));
+                                         offline:(BOOL)isOffline
+                                    missingBytes:(int64_t)missingBytes
+    NS_SWIFT_NAME(failure(httpStatus:offline:missingBytes:));
 /// Whether the answer brings the file: whole, or its rest to a request for a range (a resumed download).
 + (MWMWatchDownloadAnswer)answerWithHTTPStatus:(NSInteger)status
                                          range:(BOOL)isRange NS_SWIFT_NAME(answer(httpStatus:range:));

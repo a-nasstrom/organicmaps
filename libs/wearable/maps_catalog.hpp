@@ -3,6 +3,7 @@
 #include "geometry/point2d.hpp"
 
 #include <cstdint>
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -137,6 +138,8 @@ char constexpr kTerrainPrefix[] = "terrain/";
 // the app's lists and settings, and the system, which fails to write and slows down on a nearly full disk. A file is
 // downloaded once and moved within the disk, so it needs no room twice.
 uint64_t constexpr kReserveBytes = 100 * 1024 * 1024;
+// Free bytes the platform could not read: the downloads go on, guarded by their check once per percent.
+uint64_t constexpr kUnknownFreeBytes = std::numeric_limits<uint64_t>::max();
 
 // When downloads are asked for: the bytes to free so that `bytes` fit with the reserve; 0 when they fit. `bytes` are
 // the rest of the files asked for (MapsCatalog::DownloadSet) and the rest of the downloads going on.
@@ -158,10 +161,11 @@ enum class Failure : uint8_t
   Interrupted = 4,
 };
 
-// One attempt on one server, from what the platform saw: the HTTP status of the answer (0 without one), a write
-// that failed on a full disk, a network that could not be reached or that broke off (the partial file is kept to
-// continue). A whole answer whose file is not the catalog's is an interruption.
-Failure GetFailure(int httpStatus, bool isDiskFull, bool isOffline);
+// One attempt on one server, from what the platform saw: the HTTP status of the answer (0 without one), a network
+// that could not be reached or that broke off (the partial file is kept to continue), and for a write that failed as
+// on a full disk the bytes to free (GetMissingBytes of the rest). A full disk is told only with bytes to free: with
+// room after all, it is an interruption. A whole answer whose file is not the catalog's is an interruption too.
+Failure GetFailure(int httpStatus, bool isOffline, uint64_t missingBytes);
 // What the answer to a download request brings: the file from its start, the rest of a partial file (when a range was
 // asked for), a partial file that is not a part of the server's file (it is dropped, and the file asked for again from
 // its start), or a failure (GetFailure tells which).

@@ -118,7 +118,7 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
         Log.w(TAG, "$id from $url is not the catalog's file")
         // Not continued: the next attempt starts it again.
         temp.delete()
-        return Attempt(CatalogNative.nativeFailure(HttpURLConnection.HTTP_OK, false, false))
+        return Attempt(CatalogNative.nativeFailure(HttpURLConnection.HTTP_OK, false, 0))
     }
 
     // The whole file in `file`: a partial one of an earlier attempt is continued.
@@ -141,7 +141,7 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
             status = connection.responseCode
             val answer = DownloadAnswer.of(CatalogNative.nativeAnswer(status, start > 0))
             if (answer != DownloadAnswer.FROM_START && answer != DownloadAnswer.CONTINUES) {
-                return Attempt(CatalogNative.nativeFailure(status, false, false))
+                return Attempt(CatalogNative.nativeFailure(status, false, 0))
             }
             val continues = answer == DownloadAnswer.CONTINUES
             var written = if (continues) start else 0L
@@ -166,7 +166,7 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
                 total <= 0 || written == total -> Attempt(DownloadFailure.NONE.code)
 
                 // The answer ended early: the next attempt continues it.
-                else -> Attempt(CatalogNative.nativeFailure(status, false, false))
+                else -> Attempt(CatalogNative.nativeFailure(status, false, 0))
             }
         } catch (e: DiskFull) {
             Log.w(TAG, "The disk is full while downloading $id")
@@ -174,8 +174,9 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
         } catch (e: IOException) {
             Log.w(TAG, "Download of $id failed", e)
             val isDiskFull = e.isDiskFull()
+            // Told as no space only with bytes to free (the core's rule): never "free up 0 bytes".
             val missing = if (isDiskFull) missingBytes(expected - file.length(), file) else 0
-            Attempt(CatalogNative.nativeFailure(status, isDiskFull, !isDiskFull && e.isOffline()), missing)
+            Attempt(CatalogNative.nativeFailure(status, !isDiskFull && e.isOffline(), missing), missing)
         } finally {
             connection.disconnect()
         }

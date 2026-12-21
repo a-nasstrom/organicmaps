@@ -267,10 +267,11 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeSt
 }
 
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeFailure(JNIEnv *, jclass, jint httpStatus,
-                                                                                  jboolean isDiskFull,
-                                                                                  jboolean isOffline)
+                                                                                  jboolean isOffline,
+                                                                                  jlong missingBytes)
 {
-  return static_cast<jint>(wearable::map_download::GetFailure(httpStatus, isDiskFull, isOffline));
+  return static_cast<jint>(wearable::map_download::GetFailure(httpStatus, isOffline,
+                                                              static_cast<uint64_t>(std::max<jlong>(0, missingBytes))));
 }
 
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeIsNewPercent(JNIEnv *, jclass,

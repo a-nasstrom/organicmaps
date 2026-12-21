@@ -376,9 +376,9 @@ bool IsNewPercent(uint64_t writtenBefore, uint64_t written, uint64_t total)
   return total > 0 && writtenBefore * 100 / total != written * 100 / total;
 }
 
-Failure GetFailure(int httpStatus, bool isDiskFull, bool isOffline)
+Failure GetFailure(int httpStatus, bool isOffline, uint64_t missingBytes)
 {
-  if (isDiskFull)
+  if (missingBytes > 0)
     return Failure::NoSpace;
   if (isOffline)
     return Failure::NoNetwork;

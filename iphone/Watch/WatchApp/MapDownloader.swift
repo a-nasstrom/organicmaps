@@ -269,10 +269,13 @@ final class MapDownloader: NSObject, ObservableObject {
     return kept
   }
 
-  /// The free bytes of the disk the maps go to.
+  /// The free bytes of the disk the maps go to; -1 when they cannot be read (unknown to the core: the downloads go
+  /// on, guarded by their check once per percent). The key for content the user asked for, important usage, is not
+  /// available on watchOS.
   nonisolated static var freeBytes: Int64 {
     let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-    return Int64((try? documents.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity) ?? 0)
+    let capacity = try? documents.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity
+    return capacity.map(Int64.init) ?? -1
   }
 
   private nonisolated static func size(of id: String, in catalog: WatchMapsCatalog) -> Int64 {
@@ -421,7 +424,7 @@ final class MapDownloader: NSObject, ObservableObject {
         states[id] = .downloading(progress: 0)
         Task { await start(id) }
       } else {
-        attemptFailed(id, WatchMapsCatalog.failure(httpStatus: httpStatus, diskFull: false, offline: false))
+        attemptFailed(id, WatchMapsCatalog.failure(httpStatus: httpStatus, offline: false, missingBytes: 0))
       }
       return
     }
@@ -448,7 +451,7 @@ final class MapDownloader: NSObject, ObservableObject {
       } else {
         // A whole answer that is not the catalog's file: the next server, from the start.
         try? FileManager.default.removeItem(at: file)
-        attemptFailed(id, WatchMapsCatalog.failure(httpStatus: 200, diskFull: false, offline: false))
+        attemptFailed(id, WatchMapsCatalog.failure(httpStatus: 200, offline: false, missingBytes: 0))
       }
     }
   }
@@ -570,10 +573,11 @@ extension MapDownloader: URLSessionDownloadDelegate {
     let nsError = error as NSError
     let resume = nsError.userInfo[NSURLSessionDownloadTaskResumeData] as? Data
     let isDiskFull = Self.isDiskFull(nsError)
-    let attempt = WatchMapsCatalog.failure(httpStatus: (task.response as? HTTPURLResponse)?.statusCode ?? 0,
-                                           diskFull: isDiskFull, offline: !isDiskFull && Self.isOffline(nsError))
     let remaining = max(0, task.countOfBytesExpectedToReceive - task.countOfBytesReceived)
+    // Told as no space only with bytes to free (the core's rule): a write error with room on the disk is not.
     let missing = isDiskFull ? WatchMapsCatalog.missingBytes(remaining, free: Self.freeBytes) : 0
+    let attempt = WatchMapsCatalog.failure(httpStatus: (task.response as? HTTPURLResponse)?.statusCode ?? 0,
+                                           offline: !isDiskFull && Self.isOffline(nsError), missingBytes: missing)
     Task { @MainActor in self.attemptFailed(id, attempt, resumeData: resume, missingBytes: missing) }
   }
 

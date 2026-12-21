@@ -85,6 +85,12 @@
 
 namespace
 {
+// Free bytes below 0 are unknown to the platform.
+uint64_t FreeBytes(int64_t freeBytes)
+{
+  return freeBytes < 0 ? wearable::map_download::kUnknownFreeBytes : static_cast<uint64_t>(freeBytes);
+}
+
 NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node> const & nodes)
 {
   NSMutableArray<MWMWatchCatalogNode *> * result = [NSMutableArray arrayWithCapacity:nodes.size()];
@@ -115,13 +121,14 @@ NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node
 
 + (int64_t)missingBytes:(int64_t)bytes freeBytes:(int64_t)freeBytes
 {
-  return static_cast<int64_t>(
-      wearable::map_download::GetMissingBytes(static_cast<uint64_t>(bytes), static_cast<uint64_t>(freeBytes)));
+  return static_cast<int64_t>(wearable::map_download::GetMissingBytes(
+      static_cast<uint64_t>(std::max<int64_t>(0, bytes)), FreeBytes(freeBytes)));
 }
 
 + (BOOL)stillFits:(int64_t)remainingBytes freeBytes:(int64_t)freeBytes
 {
-  return wearable::map_download::StillFits(static_cast<uint64_t>(remainingBytes), static_cast<uint64_t>(freeBytes));
+  return wearable::map_download::StillFits(static_cast<uint64_t>(std::max<int64_t>(0, remainingBytes)),
+                                           FreeBytes(freeBytes));
 }
 
 + (BOOL)isNewPercent:(int64_t)writtenBefore written:(int64_t)written total:(int64_t)total
@@ -131,10 +138,12 @@ NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node
                                               static_cast<uint64_t>(std::max<int64_t>(0, total)));
 }
 
-+ (MWMWatchDownloadFailure)failureWithHTTPStatus:(NSInteger)status diskFull:(BOOL)isDiskFull offline:(BOOL)isOffline
++ (MWMWatchDownloadFailure)failureWithHTTPStatus:(NSInteger)status
+                                         offline:(BOOL)isOffline
+                                    missingBytes:(int64_t)missingBytes
 {
-  return static_cast<MWMWatchDownloadFailure>(
-      wearable::map_download::GetFailure(static_cast<int>(status), isDiskFull, isOffline));
+  return static_cast<MWMWatchDownloadFailure>(wearable::map_download::GetFailure(
+      static_cast<int>(status), isOffline, static_cast<uint64_t>(std::max<int64_t>(0, missingBytes))));
 }
 
 + (MWMWatchDownloadAnswer)answerWithHTTPStatus:(NSInteger)status range:(BOOL)isRange

@@ -373,8 +373,8 @@ UNIT_TEST(MapDownload_Space)
   TEST_EQUAL(GetMissingBytes(40 * kMB, 150 * kMB), 0, ());
 
   // Unknown free space (the platform could not read it): downloads go on.
-  TEST_EQUAL(GetMissingBytes(400 * kMB, std::numeric_limits<uint64_t>::max()), 0, ());
-  TEST(StillFits(400 * kMB, std::numeric_limits<uint64_t>::max()), ());
+  TEST_EQUAL(GetMissingBytes(400 * kMB, kUnknownFreeBytes), 0, ());
+  TEST(StillFits(400 * kMB, kUnknownFreeBytes), ());
 
   // The space is checked once per percent of a download.
   TEST(IsNewPercent(0, 10, 1000), ());
@@ -393,16 +393,17 @@ UNIT_TEST(MapDownload_Failures)
 {
   using namespace map_download;
   // What the platform saw on one server.
-  TEST_EQUAL(GetFailure(0, true, false), Failure::NoSpace, ());
-  TEST_EQUAL(GetFailure(200, true, false), Failure::NoSpace, ("A full disk wins over the answer"));
-  TEST_EQUAL(GetFailure(0, false, true), Failure::NoNetwork, ());
-  TEST_EQUAL(GetFailure(200, false, true), Failure::NoNetwork, ("The connection broke off mid-file"));
-  TEST_EQUAL(GetFailure(0, false, false), Failure::Interrupted, ());
-  TEST_EQUAL(GetFailure(404, false, false), Failure::NotOnServer, ());
-  TEST_EQUAL(GetFailure(403, false, false), Failure::NotOnServer, ());
-  TEST_EQUAL(GetFailure(410, false, false), Failure::NotOnServer, ());
-  TEST_EQUAL(GetFailure(503, false, false), Failure::Interrupted, ());
-  TEST_EQUAL(GetFailure(200, false, false), Failure::Interrupted, ("A whole answer that is not the catalog's file"));
+  TEST_EQUAL(GetFailure(0, false, 1), Failure::NoSpace, ());
+  TEST_EQUAL(GetFailure(200, true, 1), Failure::NoSpace, ("A full disk wins over the answer and the network"));
+  // A write failed as on a full disk, but the disk has room: never "free up 0 bytes".
+  TEST_EQUAL(GetFailure(0, false, 0), Failure::Interrupted, ());
+  TEST_EQUAL(GetFailure(0, true, 0), Failure::NoNetwork, ());
+  TEST_EQUAL(GetFailure(200, true, 0), Failure::NoNetwork, ("The connection broke off mid-file"));
+  TEST_EQUAL(GetFailure(404, false, 0), Failure::NotOnServer, ());
+  TEST_EQUAL(GetFailure(403, false, 0), Failure::NotOnServer, ());
+  TEST_EQUAL(GetFailure(410, false, 0), Failure::NotOnServer, ());
+  TEST_EQUAL(GetFailure(503, false, 0), Failure::Interrupted, ());
+  TEST_EQUAL(GetFailure(200, false, 0), Failure::Interrupted, ("A whole answer that is not the catalog's file"));
 
   // Which answers bring the file: the whole of it, or its rest when a range was asked for (a resumed download).
   TEST_EQUAL(GetAnswer(200, false), Answer::FromStart, ());
