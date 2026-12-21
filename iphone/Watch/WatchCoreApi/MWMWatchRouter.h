@@ -561,6 +561,8 @@ NS_SWIFT_NAME(WatchWorkoutSnapshot)
 @property(nonatomic, readonly) double meters;
 /// Meters per second now, smoothed; nil when not known (no recent position).
 @property(nonatomic, readonly, nullable) NSNumber * currentSpeed;
+/// Meters per second over the moving time, as the summary; nil in the first seconds.
+@property(nonatomic, readonly, nullable) NSNumber * averageSpeed;
 /// No position for a while: the values and the guidance are not current; a stop may be the GPS's, not the user's.
 @property(nonatomic, readonly) BOOL positionLost;
 /// Moving by the workout's own stop, not stopped by the silence and not lost: the arrow of the way while navigating.

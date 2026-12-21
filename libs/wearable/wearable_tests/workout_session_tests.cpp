@@ -234,6 +234,15 @@ UNIT_TEST(WorkoutSession_ReplayEqualsLive)
   std::filesystem::remove(path);
 }
 
+// A replayed snapshot equals the live one; its shown time holds what each record would have shown, at least the live
+// one, which looked only at this time.
+void TestReplayed(WorkoutSession::Snapshot replayed, WorkoutSession::Snapshot const & live)
+{
+  TEST_GREATER_OR_EQUAL(replayed.m_shownMovingSeconds, live.m_shownMovingSeconds, ());
+  replayed.m_shownMovingSeconds = live.m_shownMovingSeconds;
+  TEST_EQUAL(replayed, live, ());
+}
+
 // Mid-walk, the journal's state equals the live one at the same time: snapshots are pure functions of the state.
 UNIT_TEST(WorkoutSession_ReplayEqualsLiveMidway)
 {
@@ -251,7 +260,7 @@ UNIT_TEST(WorkoutSession_ReplayEqualsLiveMidway)
     TEST(contents, ());
     auto const replay = WorkoutSession::Replay(*contents);
     // The replay's clock starts at 0.
-    TEST_EQUAL(replay->GetSnapshot(stop), liveSnapshot, (stop));
+    TestReplayed(replay->GetSnapshot(stop), liveSnapshot);
     TEST_EQUAL(replay->GetSummary().m_meters, liveSummary.m_meters, (stop));
     TEST_EQUAL(replay->GetSummary().m_samples, liveSummary.m_samples, (stop));
   }
@@ -560,6 +569,43 @@ UNIT_TEST(WorkoutSession_ShownTimeNeverRunsBack)
   TEST_ALMOST_EQUAL_ABS(end.m_shownMovingSeconds, end.m_movingSeconds, 1e-9, ());
 }
 
+// The same late stop, killed after it while standing and recovered: the shown time does not step back (review 5,
+// P2-2), it is derived from the journal as it was shown.
+UNIT_TEST(WorkoutSession_ShownTimeKeptAcrossARecovery)
+{
+  auto const path = TempPath("shown");
+  double shown = 0;
+  {
+    WorkoutSession session(WalkConfig(), path, 0, kWallStart);
+    for (int t = 0; t < 60; ++t)
+      session.OnFix(t, At(1.4 * t, 0, 1.4));
+    for (int t = 60; t <= 85; ++t)
+    {
+      session.OnFix(t, At(84 + 0.2 * (t - 60), 0, 0.2));
+      shown = session.GetSnapshot(t).m_shownMovingSeconds;
+    }
+    TEST_GREATER(shown, session.GetSnapshot(85).m_movingSeconds + 3, ());
+  }
+  auto recovered = WorkoutSession::Recover(path, 500, kWallStart + 400'000);
+  TEST(recovered, ());
+  auto const snapshot = recovered->GetSnapshot(500);
+  TEST_GREATER_OR_EQUAL(snapshot.m_shownMovingSeconds, shown - 1, ());
+}
+
+// A snapshot for a time ahead (watchOS's TimelineView draws a minute ahead with the wrist down) shows that time but
+// is not latched: the shown time now is not one from the future (review 5, P2-2).
+UNIT_TEST(WorkoutSession_FutureSnapshotIsNotLatched)
+{
+  auto config = WalkConfig();
+  config.m_autoPause = false;
+  WorkoutSession session(config, "", 0, kWallStart);
+  for (int t = 0; t <= 30; ++t)
+    session.OnFix(t, At(1.4 * t, 0, 1.4));
+  auto const ahead = session.GetSnapshot(36, false /* isNow */);
+  TEST_GREATER(ahead.m_shownMovingSeconds, 33, ());
+  TEST_LESS(session.GetSnapshot(31).m_shownMovingSeconds, 32, ());
+}
+
 // Running and standing with the GPS silent (auto-pause off), killed: the recovered moving time lacks at most
 // kAliveSeconds of what was shown (watchos-2 N2: 2:28 before the kill, 1:45 after).
 UNIT_TEST(WorkoutSession_KillLosesLittleTime)
@@ -786,7 +832,7 @@ Golden RunGolden(WorkoutSession::Config const & config, std::vector<Input> const
     TEST(contents, (name, probe));
     // A stop told by a Tick is not in the file until a later record: the snapshot shows it all the same.
     auto const replay = WorkoutSession::Replay(*contents);
-    TEST_EQUAL(replay->GetSnapshot(probe), liveSnapshot, (name, probe));
+    TestReplayed(replay->GetSnapshot(probe), liveSnapshot);
     TEST_EQUAL(replay->GetSummary().m_meters, liveSummary.m_meters, (name, probe));
     TEST_EQUAL(replay->GetSummary().m_samples, liveSummary.m_samples, (name, probe));
   }

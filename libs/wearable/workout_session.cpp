@@ -92,7 +92,11 @@ std::unique_ptr<WorkoutSession> WorkoutSession::Replay(Contents const & contents
 {
   std::unique_ptr<WorkoutSession> session(new WorkoutSession(contents.m_header));
   for (auto const & record : contents.m_records)
+  {
     session->Apply(record);
+    // Shown then as now: a stop told late, dated back, took seconds off the moving time but not off the time shown.
+    session->GetSnapshotAt(record.m_timeMs / 1000.0, true /* isNow */);
+  }
   if (events)
     *events = std::move(session->m_events);
   session->m_events.clear();
@@ -514,9 +518,13 @@ void WorkoutSession::Sample(double seconds, bool force)
   m_samples = std::move(thinned);
 }
 
-WorkoutSession::Snapshot WorkoutSession::GetSnapshot(double monoNow) const
+WorkoutSession::Snapshot WorkoutSession::GetSnapshot(double monoNow, bool isNow) const
 {
-  double seconds = std::max(ToSessionSeconds(monoNow), m_lastTimeMs / 1000.0);
+  return GetSnapshotAt(std::max(ToSessionSeconds(monoNow), m_lastTimeMs / 1000.0), isNow);
+}
+
+WorkoutSession::Snapshot WorkoutSession::GetSnapshotAt(double seconds, bool isNow) const
+{
   if (m_endSeconds)
     seconds = *m_endSeconds;
   Snapshot snapshot;
@@ -537,8 +545,9 @@ WorkoutSession::Snapshot WorkoutSession::GetSnapshot(double monoNow) const
     snapshot.m_positionLost = m_quality.IsLost(seconds);
     snapshot.m_isMoving = m_quality.IsMoving(seconds);
   }
-  m_shownMovingSeconds = std::max(m_shownMovingSeconds, snapshot.m_movingSeconds);
-  snapshot.m_shownMovingSeconds = m_shownMovingSeconds;
+  snapshot.m_shownMovingSeconds = std::max(m_shownMovingSeconds, snapshot.m_movingSeconds);
+  if (isNow)
+    m_shownMovingSeconds = snapshot.m_shownMovingSeconds;
   if (snapshot.m_movingSeconds >= kMinAverageSeconds)
     snapshot.m_averageSpeed = snapshot.m_meters / snapshot.m_movingSeconds;
   snapshot.m_altitude = m_altitude;

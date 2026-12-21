@@ -1302,13 +1302,14 @@ struct NavigationStatsScreen: View {
         WorkoutSummaryScreen.pace(distance: $0 * 60, duration: 60)
       } ?? "–")
     case .averagePace:
-      return MetricValue(metric.title, "timer", .cyan,
-                         WorkoutSummaryScreen.pace(distance: distance, duration: elapsed) ?? "–")
+      return MetricValue(metric.title, "timer", .cyan, navigator.averageSpeed(at: now).flatMap {
+        WorkoutSummaryScreen.pace(distance: $0 * 60, duration: 60)
+      } ?? "–")
     case .currentSpeed:
       return MetricValue(metric.title, "speedometer", .cyan, navigator.currentSpeed.map(Measurement.speed) ?? "–")
     case .averageSpeed:
       return MetricValue(metric.title, "speedometer", .cyan,
-                         elapsed > 0 ? Measurement.speed(distance / elapsed) : "–")
+                         navigator.averageSpeed(at: now).map(Measurement.speed) ?? "–")
     case .heartRate:
       return MetricValue(metric.title, "heart.fill", metrics.heartRate.map(workout.color(ofHeartRate:)) ?? .red,
                          metrics.heartRate.map { "\(Int($0.rounded()))" } ?? "–")

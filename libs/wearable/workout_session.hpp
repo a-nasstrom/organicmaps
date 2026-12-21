@@ -188,7 +188,9 @@ public:
   // Each second with the screen on, otherwise at GetNextDeadline: a stop told by the GPS's silence.
   void Tick(double monoNow, int64_t wallNowMs);
 
-  Snapshot GetSnapshot(double monoNow) const;
+  // `isNow`: the time is the present, and what is shown then is latched (Snapshot::m_shownMovingSeconds); a time
+  // ahead (a screen drawn in advance) only shows it.
+  Snapshot GetSnapshot(double monoNow, bool isNow = true) const;
   std::vector<Event> TakeEvents();
   // Monotonic seconds of the next change without an input, for a Tick and a new snapshot: a stop by the silence (due
   // until told), the current speed going, the position lost. None when nothing changes.
@@ -241,8 +243,10 @@ private:
   // Records are not dated before this: the relaunch, or a silent stop told by Tick.
   uint32_t m_floorMs = 0;
   uint32_t m_lastTimeMs = 0;
-  // The moving time shown last (Snapshot::m_shownMovingSeconds).
+  // The moving time shown last (Snapshot::m_shownMovingSeconds); after a recovery as it was shown at each record
+  // replayed, so that it does not step back.
   mutable double m_shownMovingSeconds = 0;
+  Snapshot GetSnapshotAt(double seconds, bool isNow) const;
   // The wall clock last told, for the periodic anchors.
   double m_wallSeconds = 0;
   int64_t m_wallMs = 0;

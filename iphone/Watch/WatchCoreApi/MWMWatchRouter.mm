@@ -1258,6 +1258,7 @@ NSDate * ToDate(int64_t wallMs)
     _totalSeconds = snapshot.m_totalSeconds;
     _meters = snapshot.m_meters;
     _currentSpeed = ToNumber(snapshot.m_currentSpeed);
+    _averageSpeed = ToNumber(snapshot.m_averageSpeed);
     _positionLost = snapshot.m_positionLost;
     _isMoving = snapshot.m_isMoving;
     _altitude = ToNumber(snapshot.m_altitude);
@@ -1495,8 +1496,10 @@ NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
 
 - (MWMWatchWorkoutSnapshot *)snapshotAt:(NSDate *)date
 {
-  return
-      [[MWMWatchWorkoutSnapshot alloc] initWithSnapshot:_session->GetSnapshot(MonoNow() + date.timeIntervalSinceNow)];
+  // TimelineView draws ahead, a minute with the wrist down: that time is shown but not latched as shown now (a second
+  // of the screen's own timing aside).
+  NSTimeInterval const ahead = date.timeIntervalSinceNow;
+  return [[MWMWatchWorkoutSnapshot alloc] initWithSnapshot:_session->GetSnapshot(MonoNow() + ahead, ahead <= 1)];
 }
 
 - (NSArray<MWMWatchWorkoutEvent *> *)takeEvents

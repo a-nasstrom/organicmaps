@@ -625,6 +625,11 @@ final class Navigator: ObservableObject {
     return activity.map { max(now.timeIntervalSince($0.start), 0) } ?? 0
   }
 
+  /// Meters per second over the moving time, as the summary (the core's); nil in the first seconds or without one.
+  func averageSpeed(at now: Date) -> Double? {
+    core?.snapshot(at: now).averageSpeed?.doubleValue
+  }
+
   // MARK: Auto-pause, laps, back at the start
 
   static let autoPauseKey = "WatchAutoPause"
