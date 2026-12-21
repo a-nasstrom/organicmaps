@@ -17,6 +17,7 @@
 		C34EEE635FC279A884EBA658 /* activity_journal.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0C89B46A1C50A5B38F74E4A1 /* activity_journal.cpp */; };
 		E08550D887337AD478BCCE83 /* workout_session.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0FEA020FCDDB9F90B8F01E06 /* workout_session.cpp */; };
 		A1F0C0DE5EED000000000001 /* position_quality.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A1F0C0DE5EED000000000002 /* position_quality.cpp */; };
+		D0C0BA1E0000000000000001 /* barometer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D0C0BA1E0000000000000002 /* barometer.cpp */; };
 		EAAA6F2BE6F8A80CD02BEC76 /* daylight.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 3986556AEB7D0662B01355D4 /* daylight.cpp */; };
 		B10FCAAC4359C87DCC0B825B /* voice_notices.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 887CD5A0DC89283AFF84EF52 /* voice_notices.cpp */; };
 		0D2B52E5BF5E7DF638474B9E /* personal_pace.cpp in Sources */ = {isa = PBXBuildFile; fileRef = DBE9863BE1ED5089D7DE20F5 /* personal_pace.cpp */; };
@@ -545,6 +546,7 @@
 		F490EB3A60648D636765B9FB /* workout_session.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = workout_session.hpp; path = ../../libs/wearable/workout_session.hpp; sourceTree = "<group>"; };
 		A1F0C0DE5EED000000000002 /* position_quality.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = position_quality.cpp; path = ../../libs/wearable/position_quality.cpp; sourceTree = "<group>"; };
 		A1F0C0DE5EED000000000003 /* position_quality.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = position_quality.hpp; path = ../../libs/wearable/position_quality.hpp; sourceTree = "<group>"; };
+		D0C0BA1E0000000000000002 /* barometer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = barometer.cpp; path = ../../libs/wearable/barometer.cpp; sourceTree = "<group>"; };
 		3986556AEB7D0662B01355D4 /* daylight.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = daylight.cpp; path = ../../libs/wearable/daylight.cpp; sourceTree = "<group>"; };
 		887CD5A0DC89283AFF84EF52 /* voice_notices.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = voice_notices.cpp; path = ../../libs/wearable/voice_notices.cpp; sourceTree = "<group>"; };
 		DBE9863BE1ED5089D7DE20F5 /* personal_pace.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = personal_pace.cpp; path = ../../libs/wearable/personal_pace.cpp; sourceTree = "<group>"; };
@@ -554,6 +556,7 @@
 		C1A0FE0000000000000000F2 /* phone_route.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = phone_route.hpp; path = ../../libs/wearable/phone_route.hpp; sourceTree = "<group>"; };
 		3B171995957F54D4FAED7C17 /* route_ahead.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = route_ahead.hpp; path = ../../libs/wearable/route_ahead.hpp; sourceTree = "<group>"; };
 		6A49EC88443A24E9A5728B7E /* workout_events.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = workout_events.hpp; path = ../../libs/wearable/workout_events.hpp; sourceTree = "<group>"; };
+		D0C0BA1E0000000000000003 /* barometer.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = barometer.hpp; path = ../../libs/wearable/barometer.hpp; sourceTree = "<group>"; };
 		E77488B1C7C84DBB2B9498B9 /* daylight.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = daylight.hpp; path = ../../libs/wearable/daylight.hpp; sourceTree = "<group>"; };
 		39EADA842A5BED559CA8A1C9 /* voice_notices.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = voice_notices.hpp; path = ../../libs/wearable/voice_notices.hpp; sourceTree = "<group>"; };
 		6B0443FCE6A4829EF82833AE /* personal_pace.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = personal_pace.hpp; path = ../../libs/wearable/personal_pace.hpp; sourceTree = "<group>"; };
@@ -997,6 +1000,7 @@
 				F490EB3A60648D636765B9FB /* workout_session.hpp */,
 				A1F0C0DE5EED000000000002 /* position_quality.cpp */,
 				A1F0C0DE5EED000000000003 /* position_quality.hpp */,
+				D0C0BA1E0000000000000002 /* barometer.cpp */,
 				3986556AEB7D0662B01355D4 /* daylight.cpp */,
 				887CD5A0DC89283AFF84EF52 /* voice_notices.cpp */,
 				DBE9863BE1ED5089D7DE20F5 /* personal_pace.cpp */,
@@ -1009,6 +1013,7 @@
 				4AE5B69B152B91DA0BC72B24 /* workout_analysis.hpp */,
 				3B171995957F54D4FAED7C17 /* route_ahead.hpp */,
 				6A49EC88443A24E9A5728B7E /* workout_events.hpp */,
+				D0C0BA1E0000000000000003 /* barometer.hpp */,
 				E77488B1C7C84DBB2B9498B9 /* daylight.hpp */,
 				39EADA842A5BED559CA8A1C9 /* voice_notices.hpp */,
 				6B0443FCE6A4829EF82833AE /* personal_pace.hpp */,
@@ -1731,6 +1736,7 @@
 				C34EEE635FC279A884EBA658 /* activity_journal.cpp in Sources */,
 				E08550D887337AD478BCCE83 /* workout_session.cpp in Sources */,
 				A1F0C0DE5EED000000000001 /* position_quality.cpp in Sources */,
+				D0C0BA1E0000000000000001 /* barometer.cpp in Sources */,
 				EAAA6F2BE6F8A80CD02BEC76 /* daylight.cpp in Sources */,
 				B10FCAAC4359C87DCC0B825B /* voice_notices.cpp in Sources */,
 				0D2B52E5BF5E7DF638474B9E /* personal_pace.cpp in Sources */,
