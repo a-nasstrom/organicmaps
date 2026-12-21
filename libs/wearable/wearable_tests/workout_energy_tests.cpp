@@ -63,4 +63,50 @@ UNIT_TEST(WorkoutEnergy_Workout)
   TEST(!WorkoutEnergy::GetActiveKcal(Activity::OnFoot, {}, {{600, 800, 0, 0}}), ());
   TEST(!WorkoutEnergy::GetActiveKcal(Activity::OnFoot, man, {{600, 0, 0, 0}}), ());
 }
+// A backpack on a walk of 75 kg at 1.4 m/s: Pandolf et al. 1977's cost of the load on top of the ACSM's for the body,
+// 2 (W + L) (L / W)^2 + L (1.5 V^2 + 0.35 V G) W: 32.42 W with 10 kg on the flat, 72.31 W with 20 kg; on a 10% climb
+// 81.42 W and 170.31 W; a descent as the flat.
+UNIT_TEST(WorkoutEnergy_Load)
+{
+  double constexpr kWeight = 75;
+  double constexpr kV = 1.4;
+  auto const watts = [](double kcalPerMinute) { return kcalPerMinute * 4184 / 60; };
+  TEST_EQUAL(WorkoutEnergy::GetLoadKcalPerMinute(kWeight, 0, kV, 0), 0.0, ());
+  TEST_ALMOST_EQUAL_ABS(watts(WorkoutEnergy::GetLoadKcalPerMinute(kWeight, 10, kV, 0)), 32.4222, 1e-4, ());
+  TEST_ALMOST_EQUAL_ABS(watts(WorkoutEnergy::GetLoadKcalPerMinute(kWeight, 20, kV, 0)), 72.3111, 1e-4, ());
+  TEST_ALMOST_EQUAL_ABS(watts(WorkoutEnergy::GetLoadKcalPerMinute(kWeight, 10, kV, 0.1)), 81.4222, 1e-4, ());
+  TEST_ALMOST_EQUAL_ABS(watts(WorkoutEnergy::GetLoadKcalPerMinute(kWeight, 20, kV, 0.1)), 170.3111, 1e-4, ());
+  TEST_EQUAL(WorkoutEnergy::GetLoadKcalPerMinute(kWeight, 20, kV, -0.1),
+             WorkoutEnergy::GetLoadKcalPerMinute(kWeight, 20, kV, 0), ());
+  // Standing: nothing, as for the body.
+  TEST_EQUAL(WorkoutEnergy::GetLoadKcalPerMinute(kWeight, 20, 0.5, 0), 0.0, ());
+
+  // An hour each: flat, a 10% climb, a 10% descent (5040 m).
+  std::vector<WorkoutEnergy::Segment> const flat = {{3600, 5040, 0, 0}};
+  std::vector<WorkoutEnergy::Segment> const climb = {{3600, 5040, 504, 0}};
+  std::vector<WorkoutEnergy::Segment> const descent = {{3600, 5040, -504, 0}};
+  auto const kcal = [&](double load, std::vector<WorkoutEnergy::Segment> const & way)
+  { return *WorkoutEnergy::GetActiveKcal(Activity::OnFoot, {kWeight, 0, Sex::Unknown, load}, way); };
+  // Load 0 is the body's alone, to the bit: as before.
+  TEST_EQUAL(kcal(0, flat), *WorkoutEnergy::GetActiveKcal(Activity::OnFoot, {kWeight, 0, Sex::Unknown}, flat), ());
+  TEST_ALMOST_EQUAL_ABS(kcal(0, flat), 189.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(kcal(10, flat), 189.0 + 32.4222 * 3600 / 4184, 1e-3, ());
+  TEST_ALMOST_EQUAL_ABS(kcal(20, flat), 189.0 + 72.3111 * 3600 / 4184, 1e-3, ());
+  TEST_ALMOST_EQUAL_ABS(kcal(0, climb), 529.2, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(kcal(10, climb), 529.2 + 81.4222 * 3600 / 4184, 1e-3, ());
+  TEST_ALMOST_EQUAL_ABS(kcal(20, climb), 529.2 + 170.3111 * 3600 / 4184, 1e-3, ());
+  TEST_EQUAL(kcal(20, descent), kcal(20, flat), ());
+
+  // A ride ignores it.
+  std::vector<WorkoutEnergy::Segment> const ride = {{3600, 20000, 0, 0}};
+  TEST_EQUAL(*WorkoutEnergy::GetActiveKcal(Activity::Cycling, {70, 0, Sex::Unknown, 20}, ride),
+             *WorkoutEnergy::GetActiveKcal(Activity::Cycling, {70, 0, Sex::Unknown}, ride), ());
+  // By the heart rate, the load is in the rate already.
+  WorkoutEnergy::Profile man{70, 30, Sex::Male};
+  auto withLoad = man;
+  withLoad.m_loadKg = 20;
+  std::vector<WorkoutEnergy::Segment> const effort = {{600, 800, 0, 140}};
+  TEST_EQUAL(*WorkoutEnergy::GetActiveKcal(Activity::OnFoot, withLoad, effort),
+             *WorkoutEnergy::GetActiveKcal(Activity::OnFoot, man, effort), ());
+}
 }  // namespace workout_energy_tests
