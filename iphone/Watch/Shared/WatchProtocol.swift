@@ -39,6 +39,12 @@ enum WatchProtocol {
     case stopNavigation = "navigation.stop"
   }
 
+  /// While the phone navigates what it sent, its details come this often at least (resent when unchanged).
+  static let detailsHeartbeat: TimeInterval = 2
+  /// With nothing from the phone for this long while it navigates what it sent, the watch counts it as lost and
+  /// offers to go on by itself. As `WearNavigationData.PHONE_LOST_MS` on Wear OS.
+  static let phoneLostAfter: TimeInterval = 20
+
   /// A stop not delivered within this is dropped by the phone, and the watch, which waits this long for the reply,
   /// tells it could not reach the phone: no stop lands later. As `WearNavigationData.STOP_MAX_AGE_MS` on Wear OS.
   static let stopMaxAge: TimeInterval = 10

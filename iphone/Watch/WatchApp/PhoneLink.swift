@@ -37,6 +37,40 @@ final class PhoneLink: NSObject, ObservableObject {
     guard let session else { return }
     session.delegate = self
     session.activate()
+    // Counted from the app coming to the front: behind, nothing comes and the phone is not lost for it.
+    NotificationCenter.default.addObserver(forName: WKApplication.didBecomeActiveNotification, object: nil,
+                                           queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated { self?.heard() }
+    }
+  }
+
+  /// The phone navigates what it sent, but nothing came from it for `WatchProtocol.phoneLostAfter` since the app came
+  /// to the front: out of reach, or without its position. The watch offers to go on by itself; anything from the
+  /// phone ends it.
+  @Published private(set) var isPhoneLost = false
+  /// The user answered the lost phone's question: not asked again until the phone is back and lost anew.
+  @Published private(set) var isLostAnswered = false
+  private var lostTimer: Timer?
+
+  var asksAboutLostPhone: Bool {
+    isPhoneLost && !isLostAnswered
+  }
+
+  func answerLostPhone() {
+    isLostAnswered = true
+  }
+
+  /// Anything from the phone: it is back, and the time to count it lost starts again.
+  private func heard() {
+    isPhoneLost = false
+    isLostAnswered = false
+    lostTimer?.invalidate()
+    lostTimer = Timer.scheduledTimer(withTimeInterval: WatchProtocol.phoneLostAfter, repeats: false) { [weak self] _ in
+      MainActor.assumeIsolated {
+        guard let self, self.routeState.isNavigating else { return }
+        self.isPhoneLost = true
+      }
+    }
   }
 
   func handle(_ task: WKWatchConnectivityRefreshBackgroundTask) {
@@ -125,6 +159,7 @@ final class PhoneLink: NSObject, ObservableObject {
     let state = received.navigationId == nil || isOtherKind ? WatchRouteState() : received
     routeState = state
     details = state.isNavigating ? state.details : nil
+    heard()
   }
 
   private func updateReachability() {
@@ -164,6 +199,7 @@ extension PhoneLink: WCSessionDelegate {
       Task { @MainActor in
         if self.routeState.isNavigating {
           self.details = details
+          self.heard()
         }
       }
     case .pushBookmarks:

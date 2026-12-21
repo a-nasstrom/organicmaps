@@ -17,6 +17,9 @@ final class WatchService: NSObject {
   private var routeState = WatchRouteState()
   private var lastDetails: WatchNavigationDetails?
   private var lastDetailsDate = Date.distantPast
+  /// Resends the details while a sent navigation runs, also when the iPhone stands still: the watch counts the
+  /// iPhone as lost when nothing comes (`WatchProtocol.phoneLostAfter`).
+  private var heartbeat: Timer?
 
   @objc func start() {
     guard session == nil, WCSession.isSupported() else { return }
@@ -125,6 +128,7 @@ final class WatchService: NSObject {
     if routeChanged || force {
       sendRouteState()
     }
+    updateHeartbeat()
     if let details {
       sendDetails(details)
     }
@@ -139,10 +143,26 @@ final class WatchService: NSObject {
     }
   }
 
+  private func updateHeartbeat() {
+    guard routeState.isNavigating else {
+      heartbeat?.invalidate()
+      heartbeat = nil
+      return
+    }
+    guard heartbeat == nil else { return }
+    heartbeat = Timer.scheduledTimer(withTimeInterval: WatchProtocol.detailsHeartbeat, repeats: true) { [weak self] _ in
+      guard let self, let details = lastDetails else { return }
+      sendDetails(details)
+    }
+  }
+
   private func sendDetails(_ details: WatchNavigationDetails) {
     guard canSend, let session, session.isReachable else { return }
     let now = Date()
-    guard details != lastDetails, now.timeIntervalSince(lastDetailsDate) >= Constants.detailsInterval else { return }
+    let sinceLast = now.timeIntervalSince(lastDetailsDate)
+    // Unchanged details go again after the heartbeat's interval.
+    guard sinceLast >= Constants.detailsInterval, details != lastDetails || sinceLast >= WatchProtocol.detailsHeartbeat
+    else { return }
     lastDetails = details
     lastDetailsDate = now
     guard let message = try? WatchProtocol.message(.navigationDetails, details) else { return }

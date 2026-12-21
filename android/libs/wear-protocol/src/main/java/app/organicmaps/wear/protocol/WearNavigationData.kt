@@ -16,6 +16,11 @@ object WearNavigationData {
     // MessageClient path for transient navigation details sent on source updates and resends.
     const val PATH_NAVIGATION_DETAILS = "/organicmaps/navigation/details"
 
+    // While the phone navigates what it sent, its details come every 2 s at least (resent when unchanged); with none
+    // for this long the watch counts the phone as lost and offers to go on by itself. As WatchProtocol.phoneLostAfter
+    // on the Apple Watch.
+    const val PHONE_LOST_MS = 20_000L
+
     // Watch -> phone request: the phone ends its navigation named by stopRequest; an empty answer once it has, also
     // when another navigation runs, which it leaves.
     const val PATH_STOP_NAVIGATION = "/organicmaps/navigation/stop"

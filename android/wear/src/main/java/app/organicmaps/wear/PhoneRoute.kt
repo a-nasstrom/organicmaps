@@ -49,6 +49,7 @@ internal class PhoneRoute(context: Context) :
     private val ui = WearNavigationUiState()
     private val main = Handler(Looper.getMainLooper())
     private val expire = Runnable { if (ui.expireDetails()) details = null }
+    private val lose = Runnable { if (ui.resumed && isNavigating) isPhoneLost = true }
     private var refreshes = 0
 
     /** The route the phone plans or follows, as sent; null without one or without the phone. */
@@ -75,6 +76,24 @@ internal class PhoneRoute(context: Context) :
     /** A route the user sent from the phone came, not taken in by the watch before (PhoneRouteMemory.arrived). */
     var onArrived: (() -> Unit)? = null
 
+    /**
+     * The phone navigates what it sent, but nothing came from it for WearNavigationData.PHONE_LOST_MS since the app came
+     * to the front: out of reach, or without its position. The watch offers to go on by itself; anything from the
+     * phone ends it.
+     */
+    var isPhoneLost by mutableStateOf(false)
+        private set
+
+    /** The user answered the lost phone's question: not asked again until the phone is back and lost anew. */
+    var isLostAnswered by mutableStateOf(false)
+        private set
+
+    val asksAboutLostPhone: Boolean get() = isPhoneLost && !isLostAnswered
+
+    fun answerLostPhone() {
+        isLostAnswered = true
+    }
+
     /** The phone's last guidance while it navigates, gone when none came for a while. */
     var details by mutableStateOf<WearNavigationDetails?>(null)
         private set
@@ -84,6 +103,7 @@ internal class PhoneRoute(context: Context) :
 
     fun resume() {
         val generation = ui.resume()
+        heard()
         messageClient.addListener(this).addOnSuccessListener {
             if (ui.isCurrent(generation)) {
                 activeUi.activate(this)
@@ -103,6 +123,8 @@ internal class PhoneRoute(context: Context) :
         ui.pause()
         ++refreshes
         main.removeCallbacks(expire)
+        main.removeCallbacks(lose)
+        isPhoneLost = false
         details = null
         dataClient.removeListener(this)
         messageClient.removeListener(this)
@@ -142,6 +164,7 @@ internal class PhoneRoute(context: Context) :
             details = received
             main.removeCallbacks(expire)
             main.postDelayed(expire, DETAILS_STALE_MS)
+            heard()
         }
     }
 
@@ -198,7 +221,17 @@ internal class PhoneRoute(context: Context) :
             navigationId = newId
             onChanged?.invoke()
         }
+        // The phone's state read: it is there.
+        if (state != null) heard()
         if (memory.arrived(navigationKey, newRoute != null)) onArrived?.invoke()
+    }
+
+    // Anything from the phone: it is back, and the time to count it lost starts again.
+    private fun heard() {
+        isPhoneLost = false
+        isLostAnswered = false
+        main.removeCallbacks(lose)
+        main.postDelayed(lose, WearNavigationData.PHONE_LOST_MS)
     }
 
     /** The user hid what the phone sent on the watch: not shown again by itself until the phone ends it. */
