@@ -1172,7 +1172,10 @@ double MonoNow()
 // A position's time on that clock: CLLocation has only a wall time, its age is taken from it (up to a few seconds).
 double MonoOf(NSDate * date)
 {
-  double constexpr kMaxAgeSeconds = 5;
+  // Fixes delivered late in a batch (the wrist down, a deferred delivery) keep their own times, as on Wear OS, which
+  // dates each by its own clock: clamped to 5 s they all came at about now - 5 s and the route filter dropped them
+  // (review 2). The session's floor keeps the order.
+  double constexpr kMaxAgeSeconds = 600;
   return MonoNow() - std::clamp(-date.timeIntervalSinceNow, 0.0, kMaxAgeSeconds);
 }
 
@@ -1325,6 +1328,11 @@ NSDate * ToDate(int64_t wallMs)
 - (NSString *)routeId
 {
   return @(_session->GetHeader().m_routeId.c_str());
+}
+
+- (double)lapMeters
+{
+  return _session->GetHeader().m_lapUnitMeters;
 }
 
 - (MWMWatchWorkoutKind)kind

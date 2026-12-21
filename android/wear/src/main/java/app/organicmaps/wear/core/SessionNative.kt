@@ -112,6 +112,10 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeRouteId(session: Long): String
 
+    /** The laps' length journaled at the start, 0 for no laps. */
+    @JvmStatic
+    external fun nativeLapMeters(session: Long): Double
+
     @Suppress("LongParameterList")
     @JvmStatic
     external fun nativeFix(

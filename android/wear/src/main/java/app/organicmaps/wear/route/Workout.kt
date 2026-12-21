@@ -334,7 +334,8 @@ internal class Workout(
     /** The recovered workout goes on, with the exercise of Health Services the killed app had. */
     fun resume() {
         if (session == 0L) return
-        events.begin(countsLaps = (lapMeters() ?: 0.0) > 0)
+        // As the workout began, from its journal, not as set now (review 2).
+        events.begin(countsLaps = SessionNative.nativeLapMeters(session) > 0)
         SessionNative.nativeSetPaused(session, now(), false)
         sensors.start(type, endsOther = isFree, adopts = true)
         update()

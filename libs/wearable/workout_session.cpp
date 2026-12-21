@@ -419,8 +419,18 @@ void WorkoutSession::ApplyUser(double seconds, UserAction action)
     return;
   }
   case UserAction::End:
-    m_endSeconds = std::max(seconds, m_lastTimeMs / 1000.0);
-    EndPause(*m_endSeconds);
+    // Ended while paused, it ends where the pause began: a recovered workout saved the next morning is not a day long
+    // in Health (review 2: Save of a recovered workout ended it at the relaunch), nor is any other trailing pause part
+    // of it.
+    if (m_pauseStart)
+    {
+      m_endSeconds = *m_pauseStart;
+      m_pauseStart.reset();
+    }
+    else
+    {
+      m_endSeconds = std::max(seconds, m_lastTimeMs / 1000.0);
+    }
     Sample(*m_endSeconds, true /* force */);
     m_state = State::Ended;
     return;

@@ -949,7 +949,8 @@ final class Navigator: ObservableObject {
     guard recovered != nil, let core, let activity else { return }
     recovered = nil
     resumedAt = core.track(from: 0).last?.coordinate
-    countsLaps = UserDefaults.standard.bool(forKey: Self.lapsKey)
+    // As the workout began, from its journal, not as set now (review 2).
+    countsLaps = core.lapMeters > 0
     core.setPaused(false)
     workout.continueRecovered(kind: activity.kind)
     startCoreTicker()
@@ -997,8 +998,9 @@ final class Navigator: ObservableObject {
   /// from the journal's progress, with the stops not passed yet (review 2 P1-6), entered there with no approach to a
   /// start behind (C0-1).
   private func resume(route: FollowedRoute) {
+    // Kept until the router and a position are there: the map loads after the launch (review 2 R3-10).
+    guard router != nil, let lastLocation else { return }
     pendingRoute = nil
-    guard let lastLocation else { return }
     let stopsLeft = (route.stops ?? []).map {
       Stop(name: $0.name, coordinate: CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude))
     }
@@ -1251,6 +1253,9 @@ final class Navigator: ObservableObject {
   /// Drops the route and its start; a workout goes on until it stops.
   func cancel() {
     savePace(force: true)
+    // The navigation is over: no route to take again after a kill. Not at the start of a build, which may be the
+    // rebuild of a recovered one (review 2 R3-10: a second kill then lost it).
+    try? FileManager.default.removeItem(at: Self.followedURL)
     dropRoute()
     dismissMissingMaps()
     startPoint = nil
@@ -1259,7 +1264,6 @@ final class Navigator: ObservableObject {
   }
 
   private func dropRoute() {
-    try? FileManager.default.removeItem(at: Self.followedURL)
     isFollowingTrack = false
     voice.reset()
     daylightWarning = nil

@@ -68,11 +68,13 @@ size_t GetResumeIndex(std::vector<ms::LatLon> const & line, double passedMeters,
       fromMeters = meters;
     }
   }
+  // Near enough to be where the user is, beyond the GPS's error (our choice).
+  double constexpr kNearMeters = 25;
   double const window = std::max(kMinWindowMeters, 2 * ms::DistanceOnEarth(line[from], user));
   size_t best = from;
   double bestDistance = ms::DistanceOnEarth(line[from], user);
   meters = fromMeters;
-  for (size_t i = from + 1; i < line.size(); ++i)
+  for (size_t i = from + 1; i < line.size() && bestDistance > kNearMeters; ++i)
   {
     meters += ms::DistanceOnEarth(line[i - 1], line[i]);
     if (meters > fromMeters + window)

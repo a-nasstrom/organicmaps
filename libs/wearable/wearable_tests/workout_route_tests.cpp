@@ -201,6 +201,17 @@ UNIT_TEST(WorkoutRoute_ResumeIndex)
   TEST_EQUAL(GetResumeIndex(outAndBack, 0, at(200, 2)), 2, ());
   // A line of one point is none.
   TEST_EQUAL(GetResumeIndex({at(0, 0), at(100, 0)}, 0, at(500, 0)), 0, ());
+
+  // A short out-and-back by two paths 4 m apart, killed 150 m out, the GPS 1 m from the way back: still on the way out,
+  // the first point ahead within 25 m, not the nearest of the window (review 2 R3-10).
+  std::vector<ms::LatLon> twoPaths;
+  for (int i = 0; i <= 8; ++i)
+    twoPaths.push_back(at(i * 50.0, 0));
+  for (int i = 7; i >= 0; --i)
+    twoPaths.push_back(at(i * 50.0, 4));
+  TEST_EQUAL(GetResumeIndex(twoPaths, 150, at(150, 3)), 3, ());
+  // Turned back already: the way back.
+  TEST_EQUAL(GetResumeIndex(twoPaths, 500, at(150, 3)), 13, ());
 }
 
 // The rest of the line begins at the user's point on it, the next vertex still ahead: its turn stays a turn.

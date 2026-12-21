@@ -1033,6 +1033,13 @@ Continue, Save and Delete; Continue goes on from where the user is.
 Rules:
 - After Continue the map follows the position at once, at the journal's last position until the first fix comes,
   not at a spot saved earlier (C0-4).
+- A navigation's line is entered again at the first point ahead of the journaled progress within 25 m of the user
+  (else the nearest in the window): a short loop or an out-and-back killed near its turn goes on along the right leg
+  (`GetResumeIndex`). The followed route stays on the disk through a rebuild, so a second kill does not lose it; it
+  waits for the map's router after the launch.
+- Saved as it was, a recovered workout ends where it was left, not at the relaunch; any workout ended while paused
+  ends where the pause began. Its laps are counted as it began (the journal's header), not as set now. Positions
+  delivered late keep their own times on both watches (watchOS took at most 5 s of a position's age).
 - The summary's road types and their lengths are of the way done: a jump of the position the workout did not
   count (a step over 500 m) is not matched to the roads (C0-5, `map_matching::MatchTrack`).
 

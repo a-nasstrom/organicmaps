@@ -287,7 +287,10 @@ UNIT_TEST(WorkoutSession_CutAndRecover)
     Feed(*session, inputs, std::floor(lastSeconds) + 1, 1200, mono - lastSeconds, kWallStart, rest);
     session->End(mono - lastSeconds + 1200, kWallStart + 1'200'000);
     auto const summary = session->GetSummary();
-    TEST_ALMOST_EQUAL_ABS(summary.m_totalSeconds, 1200.0, 1.0, (size));
+    // The last position 15 s before the end, as the silence's stop on foot: told at the last second or not, so the
+    // workout ends at the end or where that stop began.
+    TEST_LESS_OR_EQUAL(summary.m_totalSeconds, whole.m_totalSeconds + 1, (size));
+    TEST_GREATER_OR_EQUAL(summary.m_totalSeconds, whole.m_totalSeconds - 16, (size));
     TEST_LESS_OR_EQUAL(summary.m_movingSeconds, whole.m_movingSeconds + 1, (size));
     // The step over the relaunch is not counted: up to a minute of walking at most (the user's pause).
     TEST_ALMOST_EQUAL_ABS(summary.m_meters, whole.m_meters, 90.0, (size));
@@ -488,6 +491,28 @@ UNIT_TEST(WorkoutSession_KindIsTheWayOfTravel)
     config.m_autoPause = false;
     TEST(!WorkoutSession(config, "", 0, kWallStart).GetHeader().m_autoPause, (kind));
   }
+}
+
+// A recovered workout saved the next morning ends where it was left, not at the relaunch: it is not a day long in
+// Health (review 2).
+UNIT_TEST(WorkoutSession_SavedAfterARecoveryEndsAtTheKill)
+{
+  auto const path = TempPath("saved");
+  auto config = WalkConfig();
+  config.m_autoPause = false;
+  {
+    WorkoutSession session(config, path, 0, kWallStart);
+    for (int t = 0; t <= 100; ++t)
+      session.OnFix(t, At(1.4 * t, 0, 1.4));
+  }
+  // Relaunched 10 h later, saved at once.
+  auto recovered = WorkoutSession::Recover(path, 50, kWallStart + 36'000'000);
+  TEST(recovered, ());
+  recovered->End(51, kWallStart + 36'001'000);
+  auto const summary = recovered->GetSummary();
+  TEST_ALMOST_EQUAL_ABS(static_cast<double>(summary.m_wallEndMs - summary.m_wallStartMs), 100'000.0, 1000.0, ());
+  TEST_ALMOST_EQUAL_ABS(summary.m_movingSeconds, 100.0, 1.0, ());
+  TEST_ALMOST_EQUAL_ABS(summary.m_totalSeconds, 100.0, 1.0, ());
 }
 
 // A stop told late is dated back to its start: the moving time drops by its wait, the shown one does not, and holds
