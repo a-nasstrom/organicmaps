@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import app.organicmaps.wear.core.RouterNative
+import app.organicmaps.wear.core.SessionNative
 import app.organicmaps.wear.map.MapRenderer
 import app.organicmaps.wear.route.Navigator.Course
 import java.util.concurrent.Executors
@@ -76,6 +77,18 @@ internal class RouterThread(
         get() = liveRouter.takeIf { it != 0L }?.let(RouterNative::nativeRecalculatingText).orEmpty()
     val arrivedText: String
         get() = liveRouter.takeIf { it != 0L }?.let(RouterNative::nativeArrivedText).orEmpty()
+
+    /** The arrival with the rests now, the outing ([SessionNative.Outing]) set first; null without a router. */
+    fun arrivalSeconds(outing: DoubleArray): Double? {
+        val router = liveRouter
+        if (router == 0L) return null
+        return RouterNative.nativeArrivalSeconds(
+            router,
+            outing[SessionNative.Outing.ID].toLong(),
+            outing[SessionNative.Outing.MOVING_SECONDS],
+            outing[SessionNative.Outing.REST_SECONDS],
+        )
+    }
 
     /** At the user's pace with the rests between two distances of the kept route: the time to get there. */
     fun secondsWithRests(fromMeters: Double, toMeters: Double): Double {

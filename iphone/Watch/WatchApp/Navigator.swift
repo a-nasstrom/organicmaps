@@ -800,6 +800,10 @@ final class Navigator: ObservableObject {
       changePaused(snapshot.state != .running, taps: !isWithdrawn)
       syncHealthPause(core, state: snapshot.state)
     }
+    // While paused no position comes: the arrival counts the pause as it grows (each second with the screen on).
+    if phase == .navigating, snapshot.state != .running, snapshot.state != .ended, let router {
+      arrivalSeconds = router.arrivalSeconds(outing: core.outing)
+    }
     let pause: WorkoutPause? = snapshot.state == .running || snapshot.state == .ended
       ? nil : core.pausedByUser ? .byUser : .byItself
     if pause != self.pause {

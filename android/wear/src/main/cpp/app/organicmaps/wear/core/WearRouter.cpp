@@ -456,6 +456,13 @@ void WearRouter::SetOuting(wearable::RestRatio::Outing const & outing)
     m_guidance->SetRestRatio(rests->Get());
 }
 
+double WearRouter::GetArrivalSeconds(wearable::RestRatio::Outing const & outing)
+{
+  SetOuting(outing);
+  std::lock_guard lock(m_guidanceMutex);
+  return m_guidance ? m_guidance->GetArrivalSeconds() : 0;
+}
+
 double WearRouter::GetWithRests(double movingSeconds) const
 {
   std::lock_guard lock(m_guidanceMutex);

@@ -430,6 +430,15 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetOuti
   router_jni::Router(handle).SetOuting({outingId, movingSeconds, restSeconds});
 }
 
+// The arrival with the rests now, the outing set first; each second while the workout is paused, from any thread.
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeArrivalSeconds(JNIEnv *, jclass,
+                                                                                           jlong handle, jlong outingId,
+                                                                                           jdouble movingSeconds,
+                                                                                           jdouble restSeconds)
+{
+  return router_jni::Router(handle).GetArrivalSeconds({outingId, movingSeconds, restSeconds});
+}
+
 // Moving seconds of the kept route's way of travel with the user's rests; from any thread.
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeWithRests(JNIEnv *, jclass, jlong handle,
                                                                                       jdouble movingSeconds)

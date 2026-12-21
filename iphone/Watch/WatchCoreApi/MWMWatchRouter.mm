@@ -619,6 +619,19 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
 - (void)setOuting:(MWMWatchOuting *)outing
 {
   std::lock_guard lock(_paceMutex);
+  [self applyOuting:outing];
+}
+
+- (double)arrivalSecondsWithOuting:(MWMWatchOuting *)outing
+{
+  std::lock_guard lock(_paceMutex);
+  [self applyOuting:outing];
+  return _guidance ? _guidance->GetArrivalSeconds() : 0;
+}
+
+/// Under the lock.
+- (void)applyOuting:(MWMWatchOuting *)outing
+{
   auto * rests = [self restsFor:_type];
   if (!rests)
     return;

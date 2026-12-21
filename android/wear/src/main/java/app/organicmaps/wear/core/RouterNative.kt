@@ -232,6 +232,13 @@ internal object RouterNative {
     @JvmStatic
     external fun nativeSetOuting(router: Long, outingId: Long, movingSeconds: Double, restSeconds: Double)
 
+    /**
+     * The arrival with the rests now, the outing ([SessionNative.nativeOuting]) set first: each second while the
+     * workout is paused, as no position comes then; 0 without a route. From any thread.
+     */
+    @JvmStatic
+    external fun nativeArrivalSeconds(router: Long, outingId: Long, movingSeconds: Double, restSeconds: Double): Double
+
     /** Moving seconds of the kept route's way of travel with the user's rests; from any thread. */
     @JvmStatic
     external fun nativeWithRests(router: Long, movingSeconds: Double): Double

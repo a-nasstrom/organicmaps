@@ -322,6 +322,9 @@ NS_SWIFT_SENDABLE
 /// The workout's outing so far, before each position on the router's queue (nil without a workout): the rests the
 /// arrival counts, learned for the way of travel.
 - (void)setOuting:(nullable MWMWatchOuting *)outing NS_SWIFT_NAME(setOuting(_:));
+/// The arrival with the rests now, the outing so far set first (wearable::Guidance::GetArrivalSeconds): each second
+/// while the workout is paused, as no position comes then; 0 without a route. May be called from any thread.
+- (double)arrivalSecondsWithOuting:(nullable MWMWatchOuting *)outing NS_SWIFT_NAME(arrivalSeconds(outing:));
 /// Moving seconds of the kept route's way of travel with the user's rests: the time to get there (the arrival of a
 /// route before it is followed, with its approach); may be called from any thread.
 - (double)secondsWithRests:(double)movingSeconds NS_SWIFT_NAME(secondsWithRests(_:));

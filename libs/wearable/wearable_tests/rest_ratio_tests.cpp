@@ -442,4 +442,99 @@ UNIT_TEST(RestRatio_GuidanceArrival)
   TEST_ALMOST_EQUAL_ABS(state.m_arrivalSeconds, state.m_leftSeconds * 1.2, 1e-6, ());
   TEST_ALMOST_EQUAL_ABS(guidance.GetSecondsWithRests(500, 800), guidance.GetSeconds(500, 800) * 1.2, 1e-9, ());
 }
+// The arrival shown through a rest of 10 min, second by second, after an hour's walk along a long route, as both
+// watches refresh it each second while paused (the outing to the router, Guidance::GetArrivalSeconds) and at each
+// position: it slides with the clock and with the rest counted as it grows, 1 + L / (T0 + T_moving) s each second
+// (L the moving time left), and goes on from there when the user moves off. Refreshed only at positions, as before,
+// it stood still and jumped by L * rest / (T0 + T_moving) at the first one.
+UNIT_TEST(RestRatio_ArrivalThroughARest)
+{
+  auto const route = MakeTrack({Point(0, 0), Point(20'000, 0)});
+  Guidance guidance(route, routing::VehicleType::Pedestrian);
+  WorkoutSession session(WalkConfig(), "", 0, kWallStart);
+  RestRatio rests;
+  double east = 0;
+  // The arrival as a time of day (session seconds) at each refresh.
+  auto const refresh = [&](double t)
+  {
+    rests.SetOuting(RestRatio::GetOuting(session, t));
+    guidance.SetRestRatio(rests.Get());
+  };
+  auto const walk = [&](double t)
+  {
+    east += 1.4;
+    session.OnFix(t, At(east, 1.4));
+    refresh(t);
+    auto info = Info(Point(east, 0), t);
+    return t + guidance.Update(info).m_arrivalSeconds;
+  };
+  double t = 0;
+  double arrival = 0;
+  // When the arrival was last refreshed: a step is weighed against the time since.
+  double refreshed = 0;
+  for (; t < kHour; t += 1)
+  {
+    arrival = walk(t);
+    refreshed = t;
+  }
+  double const left = guidance.GetArrivalSeconds() / (1 + guidance.GetRestRatio());
+  double const moving = RestRatio::GetOuting(session, t).m_movingSeconds;
+  double const slope = 1 + left / (RestRatio::kPriorSeconds + moving);
+
+  // Paused by hand for 10 min: refreshed each second.
+  session.SetPaused(t, true);
+  double const before = arrival;
+  double maxStep = 0;
+  for (double const end = t + 10 * kMinute; t < end;)
+  {
+    t += 1;
+    session.Tick(t, kWallStart + static_cast<int64_t>(t * 1000));
+    refresh(t);
+    double const now = t + guidance.GetArrivalSeconds();
+    // Seconds of arrival a second of the clock.
+    double const step = (now - arrival) / (t - refreshed);
+    maxStep = std::max(maxStep, step);
+    TEST_GREATER_OR_EQUAL(step, 1 - 1e-6, (t));
+    arrival = now;
+    refreshed = t;
+  }
+  TEST_LESS_OR_EQUAL(maxStep, slope + 1e-3, ());
+  LOG(LINFO, ("Through 10 min of rest with", left / kMinute, "min left after", moving / kMinute,
+              "min moving: the arrival moved", (arrival - before) / kMinute, "min, at most", maxStep, "s a second;",
+              "refreshed only at positions it jumped",
+              left * 10 * kMinute / (RestRatio::kPriorSeconds + moving) / kMinute, "min at the first one"));
+  TEST_ALMOST_EQUAL_ABS(arrival - before, 10 * kMinute * slope, 2.0, ());
+
+  // On again: the first position goes on from the last value.
+  session.SetPaused(t, false);
+  t += 1;
+  double const resumed = walk(t);
+  TEST_LESS_OR_EQUAL(std::abs(resumed - arrival), slope + 2.0, ("no jump at the resume"));
+  arrival = resumed;
+  for (double const end = t + 5 * kMinute; t < end;)
+  {
+    t += 1;
+    double const now = walk(t);
+    TEST_LESS_OR_EQUAL(std::abs(now - arrival), 1.0, (t));
+    arrival = now;
+  }
+
+  // A stop the auto-pause tells by the GPS's silence, dated back to the last position: when it is told, the seconds
+  // already stood count at once, at most the silence (D / v_stop, under a minute) times L / (T0 + T_moving).
+  double const silenceSlope = 1 + guidance.GetArrivalSeconds() / (1 + guidance.GetRestRatio()) /
+                                      (RestRatio::kPriorSeconds + RestRatio::GetOuting(session, t).m_movingSeconds);
+  maxStep = 0;
+  for (double const end = t + 5 * kMinute; t < end;)
+  {
+    t += 1;
+    session.Tick(t, kWallStart + static_cast<int64_t>(t * 1000));
+    refresh(t);
+    double const now = t + guidance.GetArrivalSeconds();
+    maxStep = std::max(maxStep, now - arrival);
+    arrival = now;
+  }
+  TEST_EQUAL(session.GetState(), WorkoutSession::State::AutoPaused, ());
+  TEST_LESS_OR_EQUAL(maxStep, silenceSlope + kMinute * (silenceSlope - 1), ());
+  LOG(LINFO, ("An auto-pause told after its silence: the arrival's largest step", maxStep, "s"));
+}
 }  // namespace rest_ratio_tests

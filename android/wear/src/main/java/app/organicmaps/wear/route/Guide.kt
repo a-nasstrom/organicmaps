@@ -137,8 +137,21 @@ internal class Guide(
     private var toldDark = false
     private var toldSunset = false
 
+    // While the workout is paused no position comes: the arrival counts the pause as it grows, each second.
+    private val restTick =
+        object : Runnable {
+            override fun run() {
+                if (navigator.phase != Navigator.Phase.NAVIGATING) return
+                if (navigator.workout.isPaused) {
+                    navigator.workout.outing()?.let(router::arrivalSeconds)?.let { navigator.arrivalSeconds = it }
+                }
+                main.postDelayed(this, REST_TICK_MS)
+            }
+        }
+
     fun start() {
         reset()
+        main.postDelayed(restTick, REST_TICK_MS)
         lastMinute = SystemClock.elapsedRealtime()
         voice.warmUp()
         findAhead()
@@ -156,6 +169,7 @@ internal class Guide(
         isRerouting = false
         passing = null
         main.removeCallbacks(endPassing)
+        main.removeCallbacks(restTick)
         if (rebuild != 0L) RouterNative.nativeRebuildReset(rebuild)
         couldNotRebuild = false
         toldDark = false
@@ -377,6 +391,7 @@ internal class Guide(
         const val UNKNOWN = -1.0
         const val MS_PER_S = 1000.0
         const val MINUTE_MS = 60_000L
+        const val REST_TICK_MS = 1000L
 
         // "Stop reached" and "Route start" stay over the next turn this long, the daylight longer.
         const val PASSING_MS = 4000L
