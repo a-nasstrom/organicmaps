@@ -118,6 +118,9 @@ final class Navigator: ObservableObject {
   @Published private(set) var couldNotRebuild = false
   /// Going along the route the wrong way: "turn around" instead of the next turn.
   @Published private(set) var isWrongWay = false
+  /// The next turn in full, not only its sign: near it, or a few seconds after it was told (the core's rule, by the
+  /// guidance's state); false without guidance.
+  @Published private(set) var isTurnPanelDue = false
   /// Off the route for sure: the direction to the point of the route ahead to rejoin it, degrees clockwise from
   /// the north; nil on the route.
   @Published private(set) var rejoinCourse: Double?
@@ -1413,6 +1416,7 @@ final class Navigator: ObservableObject {
     details = nil
     isRerouting = false
     isWrongWay = false
+    isTurnPanelDue = false
     rejoinCourse = nil
     routeSnap = nil
     approach = nil
@@ -1553,6 +1557,9 @@ final class Navigator: ObservableObject {
     }
     isOnApproach = state.onApproach
     isWrongWay = state.wrongWay
+    if isTurnPanelDue != state.turnPanelDue {
+      isTurnPanelDue = state.turnPanelDue
+    }
     rejoinCourse = state.offRoute && state.rejoinCourse >= 0 ? state.rejoinCourse : nil
     routeSnap = state.snapped
       ? RouteSnap(latitudeOffset: state.shownCoordinate.latitude - location.coordinate.latitude,

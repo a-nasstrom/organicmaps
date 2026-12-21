@@ -3,6 +3,7 @@
 #include "wearable/wearable_tests/gps_simulator.hpp"
 
 #include "wearable/guidance.hpp"
+#include "wearable/navigation_screen.hpp"
 #include "wearable/route_builder.hpp"
 #include "wearable/route_follower.hpp"
 #include "wearable/wearable_framework.hpp"
@@ -563,6 +564,36 @@ UNIT_TEST(GuidanceSimulation_WindingTrailJoinedMidway)
   auto const entry = Enter(guidance, {Offset(1000, -200), Offset(1000, 0), Offset(1050, 60), Offset(1100, 120)});
   TEST(entry.m_joined, ());
   TEST_GREATER(entry.m_completion, 0.45, ());
+}
+
+// The turn panel (wearable::screen::IsTurnPanelDue), decided by the guidance for both watches: for 8 s from its first
+// state (the first instruction) and from the approaching notice ("in 250 m…"), by the positions' clock; else within
+// 60 m of the turn on foot (150 m by bicycle).
+UNIT_TEST(GuidanceSimulation_TurnPanelDue)
+{
+  // 600 m north, then right.
+  auto const route = MakeTrack({kWalkStart, Offset(0, 600), Offset(300, 600)});
+  Guidance guidance(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  simulation.m_stepMeters = 1.4;
+  double first = -1;
+  std::optional<double> approachingAt;
+  for (auto const & fix : Simulate(*route, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    if (first < 0)
+      first = fix.m_timestamp;
+    if (state.m_notice == RouteFollower::Notice::Approaching)
+      approachingAt = fix.m_timestamp;
+    if (state.m_completion > 0.95)
+      break;
+    double const sinceTold = approachingAt ? fix.m_timestamp - *approachingAt : fix.m_timestamp - first;
+    bool const told = sinceTold < screen::kTurnToldSeconds;
+    bool const close = state.m_distanceToTurnMeters <= screen::kCloseTurnWalkMeters;
+    if (state.m_distanceToTurnMeters > 0)
+      TEST_EQUAL(state.m_isTurnPanelDue, told || close, (fix.m_timestamp - first, state.m_distanceToTurnMeters));
+  }
+  TEST(approachingAt, ());
 }
 
 // A recovered navigation as both watches take it again (Navigator's resume): the rest of its line from the journaled
