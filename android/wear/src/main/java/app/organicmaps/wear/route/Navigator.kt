@@ -129,6 +129,7 @@ internal class Navigator(
         }
         voice.onLocale = router::setVoiceLocale
         workout.readTerrain = renderer::elevation
+        workout.seaLevel = SeaLevel.of(context)
     }
 
     var phase by mutableStateOf(Phase.IDLE)
