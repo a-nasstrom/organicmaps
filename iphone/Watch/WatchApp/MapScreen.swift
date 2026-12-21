@@ -295,8 +295,7 @@ struct MapScreen: View {
           StatusPanel(text: point.title(stopName: nil), systemImage: point.kind.image, color: point.kind.color)
         } else if let details = navigationDetails, let distance = details.distanceToTurn {
           // In full shortly before the turn, as the voice tells it; farther its small sign, the map seen.
-          if WatchPosition.isTurnPanelDue(metersToTurn: distance.meters, bicycle: isBicycleRoute,
-                                          secondsSinceTold: -1) {
+          if isTurnPanelDue(metersToTurn: distance.meters) {
             TurnPanel(details: details)
           } else {
             TurnSign(details: details)
@@ -516,11 +515,12 @@ struct MapScreen: View {
     return bands
   }
 
-  /// The route followed, the watch's or the phone's, is by bicycle: its turn is told in full sooner.
-  private var isBicycleRoute: Bool {
-    let type = navigator.phase == .idle || navigator.isStartingAtOnce
-      ? phone.routeState.watchType : navigator.activity?.type ?? navigator.destination?.type
-    return type == .bicycle
+  /// The next turn in full (wearable::screen::IsTurnPanelDue): the watch's guidance tells it, also for a while after
+  /// the voice told the turn; the phone's turn by the same rule, by its distance and way of travel only, as on Wear OS.
+  private func isTurnPanelDue(metersToTurn: Double) -> Bool {
+    guard navigator.phase == .idle || navigator.isStartingAtOnce else { return navigator.isTurnPanelDue }
+    return WatchPosition.isTurnPanelDue(metersToTurn: metersToTurn, bicycle: phone.routeState.watchType == .bicycle,
+                                        secondsSinceTold: -1)
   }
 
   private var mayNoticeOverTurn: Bool {

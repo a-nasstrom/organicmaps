@@ -193,17 +193,10 @@ private fun BoxScope.TopPanels(state: AppState, maxWidth: Dp, maxHeight: Dp) {
     } else if (state.navigator.phase == Navigator.Phase.IDLE || state.navigator.isStartingAtOnce) {
         // The phone's numbers also while the watch builds its route to follow it at once: they do not freeze.
         state.phoneTurn?.let { turn ->
-            // Close as the watch's own turns are, by the phone's way of travel (wearable::screen::IsTurnPanelDue).
-            val isClose =
-                if (state.phoneRoute.route == null) {
-                    turn.metersToTurn <= 0.0
-                } else {
-                    WearMapNative.nativeIsTurnPanelDue(
-                        turn.metersToTurn,
-                        state.phoneRoute.type == RouteType.BICYCLE,
-                        NOT_TOLD,
-                    )
-                }
+            // Close as the watch's own turns are, by the phone's way of travel (wearable::screen::IsTurnPanelDue), as
+            // on watchOS: the phone tells no moment its voice spoke.
+            val isBicycle = state.phoneRoute.type == RouteType.BICYCLE
+            val isClose = WearMapNative.nativeIsTurnPanelDue(turn.metersToTurn, isBicycle, NOT_TOLD)
             TurnSign(turn, isClose, sign)
             if (isClose) TurnPanel(turn, guidance)
         }
