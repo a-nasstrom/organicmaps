@@ -333,7 +333,7 @@ NS_SWIFT_SENDABLE
 /// "Recalculating the route" and "You have arrived" in the voice's language.
 @property(nonatomic, readonly) NSString * recalculatingVoiceText;
 @property(nonatomic, readonly) NSString * arrivedVoiceText;
-/// The user's pace kept between routes (wearable::PersonalPace's text), on foot and by bicycle; set before
+/// The user's pace and rests kept between routes (wearable::ToKeptText), on foot and by bicycle; set before
 /// building, read to keep it. Learned while following a route on foot or by bicycle.
 - (void)setPace:(NSString *)pace bicycle:(BOOL)bicycle NS_SWIFT_NAME(setPace(_:bicycle:));
 - (NSString *)paceByBicycle:(BOOL)bicycle NS_SWIFT_NAME(pace(bicycle:));

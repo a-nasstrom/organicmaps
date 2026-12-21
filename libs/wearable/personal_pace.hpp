@@ -104,7 +104,8 @@ std::string DebugPrint(PersonalPace::Band const & band);
 // The user's rests on an outing, so that the arrival holds on a hike with stops: the time left at the user's pace is
 // moving time, the arrival is now + that * (1 + rho), where rho = (rho0 * T0 + T_rest) / (T0 + T_moving) is the
 // outing's rests over its moving time, drawn to the prior rho0 until its moving time outweighs T0
-// (docs/wearables_review/11_opus_specs.md, V-31).
+// (docs/wearables_review/11_opus_specs.md, V-31). Learned per way of travel and kept between outings beside the pace:
+// the prior of an outing is rho0 drawn to the outings before it, as the pace's factor is drawn to 1.
 class RestRatio
 {
 public:
@@ -117,6 +118,11 @@ public:
   // come again each hour, and counted whole it would stretch all the time left: an hour's lunch after an hour's walk
   // would add half of the way left to the arrival.
   static double constexpr kMaxRestSeconds = 15 * 60;
+  // Our choices, as the pace's: an outing of less than 30 min moving teaches the next ones nothing (a walk to the shop,
+  // whose one stop would weigh much); at most 10 h of moving time are kept, scaled down so that the recent outings
+  // count as much.
+  static double constexpr kMinOutingSeconds = 30 * 60;
+  static double constexpr kMaxKeptSeconds = 10 * 3600;
 
   struct Outing
   {
@@ -136,16 +142,41 @@ public:
   // settled yet (WorkoutSession::IsPauseProvisional), nor one withdrawn afterwards: no stop after all.
   static Outing GetOuting(WorkoutSession const & session, double monoNow);
 
-  // The outing under way.
+  // The outing under way. A new one (another start) ends the last one seen, which then counts for the prior when it
+  // was long enough; the same one again (each position, after a recovery) only replaces it.
   void SetOuting(Outing const & outing);
-  // rho: the prior, or with the outing under way.
+  // rho0 drawn to the outings kept, the last one seen among them unless it is under way.
+  double GetPrior() const;
+  // rho: the prior, with the outing under way when there is one.
   double Get() const;
   // Moving seconds with the rests: the time to get there.
   double WithRests(double movingSeconds) const { return movingSeconds * (1 + Get()); }
 
+  // Kept between outings: the outings before and the last one seen, not whether it is under way: after a relaunch it
+  // is among those before until the workout tells it again.
+  std::string ToString() const;
+  static std::optional<RestRatio> FromString(std::string_view text);
+
 private:
+  struct Totals
+  {
+    double m_movingSeconds = 0;
+    double m_restSeconds = 0;
+  };
+
+  void Keep(Outing const & outing);
+
+  // The outings before the last one seen, moving and resting.
+  Totals m_kept;
   std::optional<Outing> m_outing;
+  bool m_isCurrent = false;
 };
 
 std::string DebugPrint(RestRatio::Outing const & outing);
+
+// The pace's bands and the rests of a way of travel, kept between outings in one text: PersonalPace's, then "|" and
+// RestRatio's. A pace's text alone, kept before the rests were, has the rests of a first outing.
+std::string ToKeptText(PersonalPace::Bands const & bands, RestRatio const & rests);
+// None when the pace's part is not one; rests that are not read are those of a first outing.
+std::optional<std::pair<PersonalPace::Bands, RestRatio>> FromKeptText(std::string_view text);
 }  // namespace wearable

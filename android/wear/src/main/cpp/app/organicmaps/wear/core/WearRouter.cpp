@@ -153,8 +153,15 @@ void WearRouter::Clear()
 
 void WearRouter::SetPaces(std::string const & foot, std::string const & bicycle)
 {
-  m_footPace = wearable::PersonalPace::FromString(foot).value_or(wearable::PersonalPace::Bands());
-  m_bicyclePace = wearable::PersonalPace::FromString(bicycle).value_or(wearable::PersonalPace::Bands());
+  std::lock_guard lock(m_guidanceMutex);
+  auto const read = [](std::string const & text, wearable::PersonalPace::Bands & bands, wearable::RestRatio & rests)
+  {
+    auto kept = wearable::FromKeptText(text);
+    bands = kept ? kept->first : wearable::PersonalPace::Bands();
+    rests = kept ? kept->second : wearable::RestRatio();
+  };
+  read(foot, m_footPace, m_footRests);
+  read(bicycle, m_bicyclePace, m_bicycleRests);
 }
 
 routing::RouterResultCode WearRouter::Build(RouteType type, std::vector<m2::PointD> checkpoints,

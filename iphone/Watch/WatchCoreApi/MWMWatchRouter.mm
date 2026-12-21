@@ -663,17 +663,18 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
 
 - (void)setPace:(NSString *)pace bicycle:(BOOL)bicycle
 {
-  if (auto const bands = wearable::PersonalPace::FromString(pace.UTF8String))
+  if (auto const kept = wearable::FromKeptText(pace.UTF8String))
   {
     std::lock_guard lock(_paceMutex);
-    (bicycle ? _bicyclePace : _footPace) = *bands;
+    (bicycle ? _bicyclePace : _footPace) = kept->first;
+    (bicycle ? _bicycleRests : _footRests) = kept->second;
   }
 }
 
 - (NSString *)paceByBicycle:(BOOL)bicycle
 {
   std::lock_guard lock(_paceMutex);
-  return @(wearable::PersonalPace::ToString(bicycle ? _bicyclePace : _footPace).c_str());
+  return @(wearable::ToKeptText(bicycle ? _bicyclePace : _footPace, bicycle ? _bicycleRests : _footRests).c_str());
 }
 
 - (double)personalSecondsFrom:(double)fromMeters to:(double)toMeters

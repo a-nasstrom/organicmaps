@@ -241,6 +241,111 @@ UNIT_TEST(RestRatio_Recovery)
   std::filesystem::remove(path);
 }
 
+// Learned per way of travel and kept between outings: a first outing starts from the prior, the next from the outings
+// before (long enough to tell), the recent ones counting as much.
+UNIT_TEST(RestRatio_KeptBetweenOutings)
+{
+  RestRatio walks;
+  TEST_ALMOST_EQUAL_ABS(walks.GetPrior(), RestRatio::kPrior, 1e-12, ("a first outing"));
+  // A walk of 3 h moving with 36 min of rests (0.2).
+  walks.SetOuting({1, 3 * kHour, 36 * kMinute});
+  TEST_ALMOST_EQUAL_ABS(walks.GetPrior(), RestRatio::kPrior, 1e-12, ("under way: not its own prior"));
+  TEST_ALMOST_EQUAL_ABS(walks.Get(), (0.1 * kHour + 36 * kMinute) / (4 * kHour), 1e-12, ());
+  // The next outing: its prior is drawn to the last one.
+  walks.SetOuting({2, 0, 0});
+  double const prior = (0.1 * kHour + 36 * kMinute) / (4 * kHour);
+  TEST_ALMOST_EQUAL_ABS(walks.GetPrior(), prior, 1e-12, ());
+  TEST_ALMOST_EQUAL_ABS(walks.Get(), prior, 1e-12, ());
+  // A short one (20 min) teaches nothing, whatever its stop.
+  walks.SetOuting({3, 20 * kMinute, 15 * kMinute});
+  walks.SetOuting({4, 0, 0});
+  TEST_ALMOST_EQUAL_ABS(walks.GetPrior(), prior, 1e-12, ("outing 2 had no moving time, 3 was short"));
+
+  // Many long outings: at most 10 h kept, the recent ones counting as much.
+  for (int64_t id = 10; id < 20; ++id)
+    walks.SetOuting({id, 3 * kHour, 0});
+  walks.SetOuting({100, 0, 0});
+  // 0.2 faded away: after 30 h without rests the kept ratio is close to 0, drawn to the prior's hour.
+  TEST_LESS(walks.GetPrior(), 0.02, ());
+  TEST_GREATER(walks.GetPrior(), 0.009, ());
+}
+
+// A ride with many red lights and short stops: its own ratio, kept apart from the walks' (the bridges keep one each).
+UNIT_TEST(RestRatio_Ride)
+{
+  // 2 h riding, 24 red lights of 45 s and one stop of 20 min (counted 15).
+  std::vector<std::pair<double, double>> pauses;
+  double t = 0;
+  for (int i = 0; i < 24; ++i, t += 345)
+    pauses.emplace_back(t + 300, t + 345);
+  pauses.emplace_back(t, t + 20 * kMinute);
+  double const rests = RestRatio::GetRestSeconds(pauses);
+  TEST_ALMOST_EQUAL_ABS(rests, 24 * 45 + RestRatio::kMaxRestSeconds, 1e-9, ());
+  RestRatio rides;
+  rides.SetOuting({7, 2 * kHour, rests});
+  TEST_ALMOST_EQUAL_ABS(rides.Get(), (0.1 * kHour + rests) / (3 * kHour), 1e-12, ());
+  RestRatio walks;
+  auto const kept = FromKeptText(ToKeptText({}, rides));
+  TEST(kept, ());
+  rides = kept->second;
+  rides.SetOuting({8, 0, 0});
+  TEST_ALMOST_EQUAL_ABS(rides.GetPrior(), (0.1 * kHour + rests) / (3 * kHour), 1e-12, ());
+  TEST_ALMOST_EQUAL_ABS(walks.GetPrior(), RestRatio::kPrior, 1e-12, ());
+}
+
+// Saved each minute and read again after a relaunch in the middle of an outing: the outing counts once, as the one
+// under way when the workout tells it again, as the last one before when another begins.
+UNIT_TEST(RestRatio_KeptAcrossARelaunch)
+{
+  RestRatio rests;
+  rests.SetOuting({1, 4 * kHour, kHour});
+  rests.SetOuting({2, kHour, 0});
+  double const prior = rests.GetPrior();
+  for (int minute = 0; minute < 3; ++minute)
+    rests.SetOuting({2, kHour + minute * kMinute, minute * kMinute});
+  auto const text = rests.ToString();
+  auto relaunched = RestRatio::FromString(text);
+  TEST(relaunched, (text));
+  // Before the workout tells it again the outing is among those before (the arrival of a route planned then).
+  TEST_ALMOST_EQUAL_ABS(relaunched->GetPrior(), (0.1 * kHour + kHour + 2 * kMinute) / (kHour + 5 * kHour + 2 * kMinute),
+                        1e-6, ());
+  // Recovered: the same outing again, not twice.
+  relaunched->SetOuting({2, kHour + 3 * kMinute, 3 * kMinute});
+  TEST_ALMOST_EQUAL_ABS(relaunched->GetPrior(), prior, 1e-6, ());
+  rests.SetOuting({2, kHour + 3 * kMinute, 3 * kMinute});
+  TEST_ALMOST_EQUAL_ABS(relaunched->Get(), rests.Get(), 1e-6, ());
+  TEST_EQUAL(relaunched->ToString(), rests.ToString(), ());
+}
+
+// The kept text: the pace's, then the rests'; a pace's text alone, kept before, has a first outing's rests.
+UNIT_TEST(RestRatio_KeptText)
+{
+  PersonalPace::Bands bands;
+  bands[3] = {600, 720};
+  RestRatio rests;
+  rests.SetOuting({1'766'000'000'000, 3 * kHour, 30 * kMinute});
+  rests.SetOuting({1'766'100'000'000, 2 * kHour, 10 * kMinute});
+  auto const text = ToKeptText(bands, rests);
+  TEST_EQUAL(text, PersonalPace::ToString(bands) + "|10800.0,1800.0;1766100000000,7200.0,600.0", ());
+  auto const kept = FromKeptText(text);
+  TEST(kept, ());
+  TEST_EQUAL(kept->first[3].m_seconds, 720.0, ());
+  TEST_EQUAL(kept->second.ToString(), rests.ToString(), ());
+  TEST_ALMOST_EQUAL_ABS(kept->second.GetPrior(), (0.1 * kHour + 40 * kMinute) / (6 * kHour), 1e-9, ());
+
+  auto const old = FromKeptText(PersonalPace::ToString(bands));
+  TEST(old, ());
+  TEST_EQUAL(old->first[3].m_routeSeconds, 600.0, ());
+  TEST_ALMOST_EQUAL_ABS(old->second.Get(), RestRatio::kPrior, 1e-12, ());
+  // Rests not read: a first outing's, the pace kept.
+  auto const broken = FromKeptText(PersonalPace::ToString(bands) + "|x");
+  TEST(broken, ());
+  TEST_ALMOST_EQUAL_ABS(broken->second.Get(), RestRatio::kPrior, 1e-12, ());
+  TEST(!FromKeptText("x|10800.0,1800.0"), ());
+  TEST(!RestRatio::FromString("1,-2"), ());
+  TEST(!RestRatio::FromString("1,2;3,4"), ());
+}
+
 std::shared_ptr<routing::Route> MakeTrack(std::vector<m2::PointD> const & points)
 {
   kml::TrackGeometry track;

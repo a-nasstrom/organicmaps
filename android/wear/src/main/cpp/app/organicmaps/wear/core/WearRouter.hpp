@@ -48,12 +48,13 @@ public:
   explicit WearRouter(DataSource & dataSource);
 
   void SetCountries(std::vector<std::string> countries) { m_builder.SetCountries(std::move(countries)); }
-  // The kept paces (PersonalPace::ToString) on foot and by bicycle; empty for none yet.
+  // The kept paces and rests (wearable::ToKeptText) on foot and by bicycle; empty for none yet.
   void SetPaces(std::string const & foot, std::string const & bicycle);
 
   std::string GetPace(bool bicycle) const
   {
-    return wearable::PersonalPace::ToString(bicycle ? m_bicyclePace : m_footPace);
+    std::lock_guard lock(m_guidanceMutex);
+    return wearable::ToKeptText(bicycle ? m_bicyclePace : m_footPace, bicycle ? m_bicycleRests : m_footRests);
   }
 
   // Through the checkpoints: the start, the stops, the finish. With a user position, the approach from it. The
