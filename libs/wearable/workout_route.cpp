@@ -19,8 +19,6 @@ double constexpr kMaxAccuracyMeters = 30;
 // foot, a descent's 30 m/s by bike).
 double constexpr kMaxSpeedOnFootMps = 12;
 double constexpr kMaxSpeedCyclingMps = 30;
-double constexpr kGapSpeedOnFootMps = 3;
-double constexpr kGapSpeedCyclingMps = 15;
 // Positions in a row after a jump that agree with each other: the user is there, the earlier ones were off.
 uint32_t constexpr kJumpConfirmations = 3;
 // Positions closer in time count as a second apart, as fixes come once a second at most.
@@ -52,9 +50,9 @@ double GetMaxSpeed(routing::VehicleType type)
 }
 }  // namespace
 
-double GetGapSpeed(routing::VehicleType type)
+GapSpeedBounds GetGapSpeedBounds(routing::VehicleType type)
 {
-  return type == routing::VehicleType::Bicycle ? kGapSpeedCyclingMps : kGapSpeedOnFootMps;
+  return type == routing::VehicleType::Bicycle ? GapSpeedBounds{15, 20} : GapSpeedBounds{3, 6};
 }
 
 size_t GetResumeIndex(std::vector<ms::LatLon> const & line, double passedMeters, ms::LatLon const & user)
@@ -146,7 +144,7 @@ ResumeCourse GetResumeCourse(std::vector<ms::LatLon> const & line, bool byRoads,
 
 WorkoutRouteFilter::WorkoutRouteFilter(routing::VehicleType type)
   : m_maxSpeedMps(GetMaxSpeed(type))
-  , m_gapSpeedMps(GetGapSpeed(type))
+  , m_gapSpeedMps(GetGapSpeedBounds(type).m_max)
   , m_stopSpeedMps(workout_events::GetStopSpeed(type == routing::VehicleType::Bicycle))
 {}
 

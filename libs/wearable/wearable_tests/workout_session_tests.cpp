@@ -684,6 +684,80 @@ UNIT_TEST(WorkoutSession_BusLegIsNotCounted)
   TEST_EQUAL(session.GetSummary().m_pauses.size(), 1, ());
 }
 
+// Review 7 P1-1: runners record as a walk. A run at 4 m/s losing the GPS under trees (15 s) and in a tunnel (40 s) is
+// counted whole, auto-pause on and off: across a gap the bound is 1.5 x the user's own speed before it (6 m/s here),
+// not a walk's 3 m/s.
+UNIT_TEST(WorkoutSession_RunAcrossGapsIsCounted)
+{
+  for (bool const autoPause : {true, false})
+  {
+    for (int const gap : {15, 40})
+    {
+      auto config = WalkConfig();
+      config.m_autoPause = autoPause;
+      WorkoutSession session(config, "", 0, kWallStart);
+      session.OnMotion(0, false);
+      int const lost = 180;
+      int const end = lost + gap + 60;
+      for (int t = 0; t <= end; ++t)
+      {
+        if (t <= lost || t >= lost + gap)
+          session.OnFix(t, At(4.0 * t, 0, 4.0));
+        session.Tick(t, kWallStart + t * 1000);
+      }
+      auto const out = session.GetSnapshot(end);
+      TEST_EQUAL(out.m_state, State::Running, (autoPause, gap));
+      TEST_ALMOST_EQUAL_ABS(out.m_movingSeconds, static_cast<double>(end), 1.0, (autoPause, gap));
+      TEST_ALMOST_EQUAL_ABS(out.m_meters, 4.0 * end, 10.0, (autoPause, gap));
+      TEST(session.GetSummary().m_pauses.empty(), (autoPause, gap));
+    }
+  }
+}
+
+// Less than 30 s of history before the gap: the upper bound (6 m/s on foot), so a run that loses the GPS soon after
+// its start keeps its way too.
+UNIT_TEST(WorkoutSession_RunGapSoonAfterTheStart)
+{
+  WorkoutSession session(WalkConfig(), "", 0, kWallStart);
+  session.OnMotion(0, false);
+  for (int t = 0; t <= 80; ++t)
+  {
+    if (t <= 20 || t >= 40)
+      session.OnFix(t, At(5.0 * t, 0, 5.0));
+    session.Tick(t, kWallStart + t * 1000);
+  }
+  auto const out = session.GetSnapshot(80);
+  TEST_ALMOST_EQUAL_ABS(out.m_meters, 5.0 * 80, 10.0, ());
+  TEST(session.GetSummary().m_pauses.empty(), ());
+}
+
+// A fast descent by bicycle: 14 m/s, then 16 m/s across a 12 s gap. The bound is 1.5 x 14, capped at 20 m/s: counted.
+UNIT_TEST(WorkoutSession_FastDescentByBicycleIsCounted)
+{
+  for (bool const autoPause : {true, false})
+  {
+    auto config = WalkConfig();
+    config.m_kind = WorkoutKind::Ride;
+    config.m_vehicle = routing::VehicleType::Bicycle;
+    config.m_autoPause = autoPause;
+    WorkoutSession session(config, "", 0, kWallStart);
+    session.OnMotion(0, false);
+    double east = 0;
+    for (int t = 0; t <= 192; ++t)
+    {
+      double const speed = t <= 120 ? 14.0 : 16.0;
+      east += t == 0 ? 0 : speed;
+      if (t <= 140 || t >= 152)
+        session.OnFix(t, At(east, 0, speed));
+      session.Tick(t, kWallStart + t * 1000);
+    }
+    auto const out = session.GetSnapshot(192);
+    TEST_ALMOST_EQUAL_ABS(out.m_meters, east, 30.0, (autoPause));
+    TEST_ALMOST_EQUAL_ABS(out.m_movingSeconds, 192.0, 1.0, (autoPause));
+    TEST(session.GetSummary().m_pauses.empty(), (autoPause));
+  }
+}
+
 // The user's pause (SetPaused): walking on does not resume it, nor does the auto-pause's end; it also holds over a stop
 // the auto-pause had begun; only the user's resume ends it. Killed while paused by the user, the recovery keeps it
 // the user's; killed while running, the relaunch's pause is not the user's (the recovery's question asks).
