@@ -365,6 +365,9 @@ Not decided yet, not blocking: map hosting for the own app, the screenshots in t
 
 ### C. What the run and the reviews left (Opus, in this order)
 
+How section C is split into waves and lanes, who does what and how each wave is checked:
+[WEARABLES_PLAN_C.md](WEARABLES_PLAN_C.md). It replaces the order of the list below.
+
 1. **A recovered route is followed as a track.** Rebuild the same kind of route with its stops; off it, reroute
    by roads. Do it together with moving the rebuild policy (pauses 10/30/60/120 s, 50 m before a retry, the
    give-up) and the auto-pause ticker from `Navigator.swift` and `Navigator.kt` into the core: `WorkoutSession`
