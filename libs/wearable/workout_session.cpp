@@ -322,7 +322,7 @@ void WorkoutSession::Apply(Record const & record)
     else if constexpr (std::is_same_v<T, Motion>)
     {
       m_isStill = data.m_isStill;
-      m_quality.SetMotion(data.m_isStill);
+      m_quality.SetMotion(data.m_isStill, seconds);
       m_route.SetMotion(data.m_isStill);
     }
     else if constexpr (std::is_same_v<T, Progress>)

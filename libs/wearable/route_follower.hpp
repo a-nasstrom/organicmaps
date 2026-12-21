@@ -50,6 +50,12 @@ public:
     // The turn after the next one when it follows soon, as the phone's "Then…".
     routing::turns::CarDirection m_thenTurn = routing::turns::CarDirection::None;
     routing::turns::PedestrianDirection m_thenPedestrianTurn = routing::turns::PedestrianDirection::None;
+    // The next turn's and that "then" turn's places in the route, to tell them apart.
+    uint32_t m_turnIndex = 0;
+    std::optional<uint32_t> m_thenTurnIndex;
+    // A notice at a turn the previous notice already showed as its "then", within Guidance::kQuietSeconds: a short
+    // tap and no voice, not the turn's own pattern (a burst of close turns after a reroute, wearos-2 N3).
+    bool m_isBrief = false;
     double m_distanceToEndMeters = 0;
     double m_timeToEndSeconds = 0;
     // Of the route passed, from 0 to 1.

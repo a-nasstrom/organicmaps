@@ -12,7 +12,8 @@ import android.os.Vibrator
 internal class TurnTaps(context: Context, private val isEnabled: () -> Boolean) {
     private val vibrator = context.getSystemService(Vibrator::class.java)
 
-    fun play(notice: Notice, turn: Turn) {
+    /** [isBrief]: a close turn already told as the last one's "then" (wearable::Guidance), a short tap. */
+    fun play(notice: Notice, turn: Turn, isBrief: Boolean = false) {
         when (notice) {
             Notice.NONE -> Unit
 
@@ -20,10 +21,14 @@ internal class TurnTaps(context: Context, private val isEnabled: () -> Boolean) 
 
             Notice.TURN ->
                 play(
-                    when (turn.side) {
-                        Turn.Side.LEFT -> LEFT
-                        Turn.Side.RIGHT -> RIGHT
-                        Turn.Side.NONE -> OTHER_TURN
+                    if (isBrief) {
+                        APPROACHING
+                    } else {
+                        when (turn.side) {
+                            Turn.Side.LEFT -> LEFT
+                            Turn.Side.RIGHT -> RIGHT
+                            Turn.Side.NONE -> OTHER_TURN
+                        }
                     },
                 )
 

@@ -370,7 +370,7 @@ std::vector<uint8_t> WearRouter::Update(location::GpsInfo const & info)
 
   bool const onFoot = m_type != RouteType::Bicycle;
   bool const flags[] = {state.m_onRoute,  state.m_finished,   state.m_stopReached,  state.m_wrongWay, state.m_snapped,
-                        state.m_offRoute, state.m_onApproach, state.m_routeStarted, state.m_rebuilds};
+                        state.m_offRoute, state.m_onApproach, state.m_routeStarted, state.m_rebuilds, state.m_isBrief};
   int32_t mask = 0;
   for (size_t i = 0; i < std::size(flags); ++i)
     mask |= flags[i] ? 1 << i : 0;

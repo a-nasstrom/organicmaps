@@ -74,6 +74,8 @@ internal data class NavigationState(
     val isRouteStarted: Boolean = false,
     /** Off the way for sure where a new one is built (the approach, a route by the roads; not a track). */
     val rebuilds: Boolean = false,
+    /** A close turn already shown as the previous notice's "then", soon after a reroute: a short tap, no voice. */
+    val isBrief: Boolean = false,
 ) {
     data class Snap(val lat: Double, val lon: Double, val course: Double)
 
@@ -112,6 +114,7 @@ internal data class NavigationState(
                 voiceText = buffer.text(),
                 isRouteStarted = flag(ROUTE_STARTED),
                 rebuilds = flag(REBUILDS),
+                isBrief = flag(BRIEF),
             )
         }
 
@@ -124,5 +127,6 @@ internal data class NavigationState(
         private const val ON_APPROACH = 6
         private const val ROUTE_STARTED = 7
         private const val REBUILDS = 8
+        private const val BRIEF = 9
     }
 }

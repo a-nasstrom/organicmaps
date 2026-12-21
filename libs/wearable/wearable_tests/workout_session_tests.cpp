@@ -606,6 +606,27 @@ UNIT_TEST(WorkoutSession_FutureSnapshotIsNotLatched)
   TEST_LESS(session.GetSnapshot(31).m_shownMovingSeconds, 32, ());
 }
 
+// The GPS lost while the motion says moving: no stop, the moving time runs on (finding P-1). When the motion says
+// still 5 min into the silence, the stop is dated a minute before it, its lag at most, not back to the last position.
+UNIT_TEST(WorkoutSession_StillAfterALostGps)
+{
+  WorkoutSession session(WalkConfig(), "", 0, kWallStart);
+  session.OnMotion(0, false);
+  for (int t = 0; t < 60; ++t)
+    session.OnFix(t, At(1.4 * t, 0, 1.4));
+  for (int t = 60; t < 360; ++t)
+    session.Tick(t, kWallStart + t * 1000);
+  auto const walking = session.GetSnapshot(359);
+  TEST_EQUAL(walking.m_state, WorkoutSession::State::Running, ());
+  TEST_GREATER(walking.m_movingSeconds, 358.0, ());
+  TEST(walking.m_positionLost, ());
+  session.OnMotion(360, true);
+  session.Tick(361, kWallStart + 361'000);
+  auto const stopped = session.GetSnapshot(400);
+  TEST_EQUAL(stopped.m_state, WorkoutSession::State::AutoPaused, ());
+  TEST_ALMOST_EQUAL_ABS(stopped.m_movingSeconds, 300.0, 1.0, ());
+}
+
 // Running and standing with the GPS silent (auto-pause off), killed: the recovered moving time lacks at most
 // kAliveSeconds of what was shown (watchos-2 N2: 2:28 before the kill, 1:45 after).
 UNIT_TEST(WorkoutSession_KillLosesLittleTime)

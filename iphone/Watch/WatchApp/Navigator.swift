@@ -1528,7 +1528,7 @@ final class Navigator: ObservableObject {
                   course: state.wrongWay ? -1 : state.routeCourse)
       : nil
     let turn = WatchTurn(rawValue: state.turn) ?? .none
-    playNotice(state.notice, turn: turn)
+    playNotice(state.notice, turn: turn, isBrief: state.brief)
     voice.say(state.voiceText)
     details = WatchNavigationDetails(turn: turn,
                                      roundaboutExit: state.roundaboutExit > 0 ? state.roundaboutExit : nil,
@@ -1621,11 +1621,14 @@ final class Navigator: ObservableObject {
 
   /// Taps on the wrist before a turn, as the phone speaks: a light one some hundreds of meters before, the
   /// one of the turn's side at the turn.
-  private func playNotice(_ notice: WatchTurnNotice, turn: WatchTurn) {
+  /// `isBrief`: a close turn already told as the last one's "then" soon after a reroute: a short tap.
+  private func playNotice(_ notice: WatchTurnNotice, turn: WatchTurn, isBrief: Bool = false) {
     guard Self.turnHaptics else { return }
     let device = WKInterfaceDevice.current()
     switch notice {
     case .approaching:
+      device.play(Tap.approaching)
+    case .turn where isBrief:
       device.play(Tap.approaching)
     case .turn:
       switch turn {

@@ -111,17 +111,17 @@ UNIT_TEST(Parity_FixturesShowWhatTheyAreFor)
 }
 
 // Findings: what the fixtures show the core does wrong, as tests of the right behaviour. They fail today, so they run
-// only with WEARABLE_FINDINGS set; without it they tell the finding in the log. The fix belongs to the NAV lane.
+// only with WEARABLE_FINDINGS set; without it they tell the finding in the log. The fix belongs to the NAV lane. None
+// is open now.
 bool CheckFindings()
 {
   return std::getenv("WEARABLE_FINDINGS") != nullptr;
 }
 
-// Finding P-1 (gps_lost): the GPS silent for 4 min while the motion says moving (review 2 R3-6: then the position is
-// lost, not a stop). The workout auto-pauses 15 s into the silence, the moving time stands at 398.6 s for 4 min, and
-// when positions come back the pause is dated back and the moving time jumps to 643.7 s at once. The summary ends
-// right (the time counted as moving); the screens and the pause events do not.
-UNIT_TEST(Finding_GpsLostWhileMovingIsNoStop)
+// Fixed finding P-1 (gps_lost): the GPS silent for 4 min while the motion says moving (review 2 R3-6) is a lost GPS,
+// not a stop: no auto-pause, the moving time runs through the gap, and the gap's way is the straight line to the next
+// position. It paused 15 s into the silence and stood at 398.6 s for the 4 min before.
+UNIT_TEST(Parity_GpsLostWhileMovingIsNoStop)
 {
   auto contents = *wearable::activity_journal::Read(FixturePath("gps_lost", ".journal"));
   auto const all = contents.m_records;
@@ -130,14 +130,9 @@ UNIT_TEST(Finding_GpsLostWhileMovingIsNoStop)
     if (record.m_timeMs <= 500'000)
       contents.m_records.push_back(record);
   auto const snapshot = wearable::WorkoutSession::Replay(contents)->GetSnapshot(500);
-  bool const isRight = snapshot.m_state == wearable::WorkoutSession::State::Running && snapshot.m_positionLost;
-  if (!CheckFindings())
-  {
-    if (!isRight)
-      LOG(LWARNING, ("Finding P-1: a GPS lost while moving is taken for a stop:", snapshot));
-    return;
-  }
-  TEST(isRight, (snapshot));
+  TEST_EQUAL(snapshot.m_state, wearable::WorkoutSession::State::Running, (snapshot));
+  TEST(snapshot.m_positionLost, (snapshot));
   TEST_GREATER(snapshot.m_movingSeconds, 495.0, (snapshot));
+  TEST_EQUAL(Count(Expected("gps_lost"), "pause"), 0, ());
 }
 }  // namespace parity_tests

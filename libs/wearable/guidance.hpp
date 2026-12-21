@@ -18,8 +18,8 @@ namespace wearable
 // Notice::RouteStart; a user who reaches the start another way ends it as well, and so does one who joins the
 // route along it (two positions in a row within its matching corridor, going along it): the route then goes on
 // from there (C0-1). Joined only where the route first passes the user going that way, searching forward from its
-// progress, and never on a way back to its start (the second half of a part of the route that ends there, as a
-// loop's return): a loop, a figure-8 or an out-and-back entered along its way back still leads to its start.
+// progress, and never much farther along the route than the straight line from its start (twice it plus 200 m): a loop,
+// a figure-8 or an out-and-back entered along its way back still leads to its start.
 //
 // What is left (State::m_leftMeters, m_leftSeconds), shown with the arrival, counts the way the user has to go:
 // off the route (or the approach) for sure, the way back to the point to rejoin it in a straight line, at the
@@ -32,9 +32,10 @@ public:
            std::shared_ptr<routing::Route> approach = nullptr);
 
   // In the first kQuietSeconds of a guidance (from its first position after a route or an approach was built or
-  // rebuilt), after the first turn notice no other turn's first notice ("in 200 m…") is given: the way back to a
-  // route often turns several times within a few meters, which made a burst of prompts after a reroute (wearos-2 N3:
-  // four in 6 s). A notice at a turn is always given (review 5, P2-1).
+  // rebuilt), after the first turn notice no other turn's first notice ("in 200 m…") is given, and a notice at a turn
+  // the previous notice already showed as its "then" is brief (State::m_isBrief: a short tap, no voice): the way back
+  // to a route often turns several times within a few meters, which made a burst of prompts after a reroute
+  // (wearos-2 N3: four in 6 s). No turn goes untold (review 5, P2-1).
   static double constexpr kQuietSeconds = 10;
 
   RouteFollower::State Update(location::GpsInfo const & info);
@@ -62,18 +63,17 @@ private:
   std::optional<RouteFollower> m_approach;
   // On the approach, the last positions within the route's corridor, the latest last.
   std::deque<m2::PointD> m_nearPositions;
-  // Where the route comes back to its start after leaving it, meters along it.
-  std::vector<double> m_startReturns;
 
   // Where this position, with the last one, joins the route itself while on the approach.
   std::optional<routing::FollowedPolyline::Iter> JoinsRoute(location::GpsInfo const & info,
                                                             m2::PointD const & position);
-  // Whether a point this far along the route is on a way back to its start.
-  bool IsWayBackToStart(double alongMeters) const;
+
   std::optional<PersonalPace> m_pace;
 
   std::optional<double> m_firstTime;
   bool m_quietNoticeGiven = false;
+  // The "then" turn of the last turn notice, shown with it.
+  std::optional<uint32_t> m_shownThenTurn;
 
   RouteFollower::State Follow(location::GpsInfo const & info);
   // Learns the pace from a position on the route and tells the time to its end at it.

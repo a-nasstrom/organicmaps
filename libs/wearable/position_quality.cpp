@@ -26,6 +26,9 @@ double constexpr kMinLostSeconds = 30;
 // Not before this when the motion tells it, with a distance filter: Wear OS's significant motion says still 30-45 s
 // after its last trigger, CoreMotion's stationary comes late too (our choice, to be tuned on a real watch).
 double constexpr kMinLostByMotionSeconds = 60;
+// The motion's "still" comes this late at most after the user stopped (as above): a stop told by it is dated back
+// no further.
+double constexpr kMotionLagSeconds = kMinLostByMotionSeconds;
 // Without motion data, a trusted Doppler speed this fast at the last position: a vehicle or a fast bike, which
 // rarely stops within the distance filter without slower positions first (our choice).
 double constexpr kSurelyMovingSpeed = 3;
@@ -88,19 +91,38 @@ workout_events::AutoPause::Result PositionQuality::OnFix(m2::PointD const & poin
   return result;
 }
 
+void PositionQuality::SetMotion(std::optional<bool> isStill, std::optional<double> seconds)
+{
+  if (isStill == true && m_isStill == false)
+    m_stillSince = seconds;
+  m_isStill = isStill;
+}
+
+std::optional<double> PositionQuality::GetSilentDeadline() const
+{
+  // Walking or riding by the motion: the GPS is lost, the user did not stop (finding P-1).
+  if (m_isStill == false)
+    return {};
+  return m_stop.GetSilentDeadline();
+}
+
 workout_events::AutoPause::Result PositionQuality::Tick(double seconds)
 {
-  auto const deadline = m_stop.GetSilentDeadline();
+  auto const deadline = GetSilentDeadline();
   if (!deadline || seconds < *deadline)
     return {};
   m_hasMoved = false;
   m_isSlowStop = false;
-  return m_stop.Tick(seconds);
+  auto result = m_stop.Tick(seconds);
+  // Still by the motion after a silence it said moving through: the user walked on that long, less its lag.
+  if (m_stillSince)
+    result.m_time = std::max(result.m_time, *m_stillSince - kMotionLagSeconds);
+  return result;
 }
 
 bool PositionQuality::IsMoving(double seconds) const
 {
-  auto const deadline = m_stop.GetSilentDeadline();
+  auto const deadline = GetSilentDeadline();
   return m_hasMoved && !m_stop.IsPaused() && !(deadline && seconds >= *deadline) && !IsLost(seconds);
 }
 
@@ -190,7 +212,7 @@ bool PositionQuality::IsLost(double seconds) const
 std::optional<double> PositionQuality::GetNextChange(double seconds) const
 {
   std::optional<double> next;
-  if (auto const deadline = m_stop.GetSilentDeadline(); deadline && *deadline > seconds)
+  if (auto const deadline = GetSilentDeadline(); deadline && *deadline > seconds)
     next = *deadline;
   if (auto const staleAt = GetStaleAt(); staleAt && *staleAt > seconds)
     next = std::min(next.value_or(*staleAt), *staleAt);
