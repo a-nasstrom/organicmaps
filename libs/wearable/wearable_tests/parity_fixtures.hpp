@@ -130,10 +130,9 @@ std::unique_ptr<Target> MakeCoreTarget();
 Lines FinalLines(wearable::WorkoutSession const & session);
 // The body the fixtures' energy is estimated for (wearable::WorkoutEnergy, without the heart-rate path).
 double constexpr kEnergyWeightKg = 75;
-// The "energy" line's value: the samples' active energy for that body with the load journaled, as the watchOS app
-// estimates it (Wear OS tells only Health Services' own).
-std::optional<double> GetEnergy(wearable::WorkoutKind kind, double loadKg,
-                                std::vector<wearable::WorkoutPoint> const & samples);
+// The "energy" line's value: the samples' active energy for that body, as the watchOS app estimates it when Health
+// measures none (Wear OS tells only Health Services' own).
+std::optional<double> GetEnergy(wearable::WorkoutKind kind, std::vector<wearable::WorkoutPoint> const & samples);
 Line SnapshotLine(double seconds, wearable::WorkoutSession::Snapshot const & snapshot);
 Line EventLine(wearable::WorkoutSession::Event const & event);
 

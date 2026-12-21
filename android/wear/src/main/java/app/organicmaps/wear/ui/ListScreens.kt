@@ -1,8 +1,5 @@
 package app.organicmaps.wear.ui
 
-import android.icu.text.MeasureFormat
-import android.icu.util.Measure
-import android.icu.util.MeasureUnit
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -37,8 +34,6 @@ import app.organicmaps.wear.map.Appearance
 import app.organicmaps.wear.map.GpsMode
 import app.organicmaps.wear.map.NamePlacement
 import app.organicmaps.wear.maps.TerrainBlock
-import java.util.Locale
-import kotlin.math.roundToInt
 
 /** A screen of rows, as the watchOS app's lists: its title first, then the rows, scrolled by the crown too. */
 @Composable
@@ -131,7 +126,7 @@ internal fun LayersScreen(state: AppState, onMaps: () -> Unit) {
 }
 
 /** The settings chosen on a screen of their own. */
-internal enum class SettingChoice { ROUTE_OPTIONS, GPS_MODE, MAX_HEART_RATE, BACKPACK, NAMES, APPEARANCE, UNITS }
+internal enum class SettingChoice { ROUTE_OPTIONS, GPS_MODE, MAX_HEART_RATE, NAMES, APPEARANCE, UNITS }
 
 /** Where the settings lead. */
 internal class SettingsLinks(val maps: () -> Unit, private val open: (SettingChoice) -> Unit) {
@@ -213,9 +208,6 @@ private fun ListRows.navigationSettings(state: AppState, links: SettingsLinks) {
     choice(R.string.watch_max_heart_rate, links.to(SettingChoice.MAX_HEART_RATE)) {
         heartRateText(settings.maxHeartRate) ?: stringResource(R.string.auto)
     }
-    choice(R.string.watch_backpack, links.to(SettingChoice.BACKPACK)) {
-        loadText(settings.loadKg, settings.imperialUnits) ?: stringResource(R.string.off)
-    }
 }
 
 // Its own name in every language.
@@ -294,40 +286,6 @@ internal fun MaxHeartRateScreen(state: AppState, onDone: () -> Unit) {
     ) { rate ->
         state.change(state.settings.copy(maxHeartRate = rate))
         onDone()
-    }
-}
-
-/**
- * The weight carried on a walk (a backpack), for its energy, from the next walk on: as on watchOS, 0 to 40 kg each
- * 2.5 kg, or 0 to 90 lb each 5 lb.
- */
-@Composable
-internal fun BackpackScreen(state: AppState, onDone: () -> Unit) {
-    val imperial = state.settings.imperialUnits
-    val loads =
-        if (imperial) {
-            (1..LOAD_POUNDS_COUNT).map { it * LOAD_POUNDS_STEP * KG_PER_POUND }
-        } else {
-            (1..LOAD_KG_COUNT).map { it * LOAD_KG_STEP }
-        }
-    ChoiceScreen(
-        title = stringResource(R.string.watch_backpack),
-        options = listOf(stringResource(R.string.off) to 0.0) + loads.map { loadText(it, imperial).orEmpty() to it },
-        selected = state.settings.loadKg,
-    ) { kg ->
-        state.change(state.settings.copy(loadKg = kg))
-        onDone()
-    }
-}
-
-// In kilograms or pounds as the user's units; none for no load.
-private fun loadText(kg: Double, imperial: Boolean): String? {
-    if (kg <= 0) return null
-    val format = MeasureFormat.getInstance(Locale.getDefault(), MeasureFormat.FormatWidth.SHORT)
-    return if (imperial) {
-        format.format(Measure((kg / KG_PER_POUND).roundToInt(), MeasureUnit.POUND))
-    } else {
-        format.format(Measure(kg, MeasureUnit.KILOGRAM))
     }
 }
 
@@ -474,13 +432,6 @@ private val ICON = 22.dp
 // Of anyone from a long retired to a child.
 private const val MIN_HEART_RATE = 120
 private const val MAX_HEART_RATE = 220
-
-// The Backpack setting's scale (as watchOS's): 2.5 kg up to 40 kg, 5 lb up to 90 lb.
-private const val LOAD_KG_STEP = 2.5
-private const val LOAD_KG_COUNT = 16
-private const val LOAD_POUNDS_STEP = 5
-private const val LOAD_POUNDS_COUNT = 18
-private const val KG_PER_POUND = 0.45359237
 private const val HEART_RATE_STEP = 5
 
 // The red of the phone's badge on the downloader.

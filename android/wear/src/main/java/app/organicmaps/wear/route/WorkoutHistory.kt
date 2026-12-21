@@ -128,7 +128,6 @@ internal class WorkoutHistory(private val dir: File) {
                 .put("heartRates", JSONArray(samples.map { it.heartRate ?: JSONObject.NULL }))
                 .put("track", JSONArray(summary.track.latLons.map { it.toDouble() }))
                 .put("laps", JSONArray(summary.laps.flatMap { listOf(it.meters, it.seconds) }))
-                .putOpt("loadKg", summary.loadKg.takeIf { it > 0 })
                 .toString()
         }
 
@@ -169,7 +168,6 @@ internal class WorkoutHistory(private val dir: File) {
                     },
                 track = WorkoutSummary.Track(FloatArray(track.length()) { track.getDouble(it).toFloat() }),
                 laps = List(laps.length() / 2) { Lap(laps.getDouble(it * 2), laps.getDouble(it * 2 + 1)) },
-                loadKg = json.number("loadKg") ?: 0.0,
             )
         }
 

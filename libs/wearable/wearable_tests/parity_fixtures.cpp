@@ -198,7 +198,6 @@ activity_journal::Header ToHeader(WorkoutSession::Config const & config)
   header.m_lapUnitMeters = config.m_lapUnitMeters;
   header.m_distanceFilterMeters = config.m_distanceFilterMeters;
   header.m_routeId = config.m_routeId;
-  header.m_loadKg = config.m_kind == WorkoutKind::Walk ? static_cast<float>(config.m_loadKg) : 0;
   return header;
 }
 
@@ -674,23 +673,6 @@ Lines WalkRests(std::string const & path)
   return Run(config, inputs, std::ceil(t) + 5, path, &walk);
 }
 
-// A walk with a backpack of 15 kg (the Backpack setting, journaled): 1 km up a grade of 8%, 1 km down it, with the
-// GPS's heights. Its energy counts the load on the climb and on the descent as on the flat.
-Lines WalkLoad(std::string const & path)
-{
-  std::vector<Input> inputs;
-  wearable_tests::GpsSimulation simulation;
-  simulation.m_stepMeters = 5;
-  simulation.m_noiseMeters = 2;
-  double t = Move(inputs, {At(0, 0), At(0, 1000)}, 1.2, 0, simulation, 600, 0.08);
-  simulation.m_seed = 2;
-  t = Move(inputs, {At(0, 1000), At(0, 0)}, 1.4, t + 1, simulation, 680, -0.08);
-  Heart(inputs, 0, t, 118);
-  auto config = WalkConfig();
-  config.m_loadKg = 15;
-  return Run(config, inputs, std::ceil(t) + 5, path);
-}
-
 // Off the approach to the east, so that a new approach is built, straight to the start; 400 m along the route, a
 // detour of 200 m beside it to the east (a track: its way back shown, not rebuilt), back and on to the finish.
 Lines RouteWalk(std::string const & path)
@@ -730,7 +712,6 @@ public:
     config.m_lapUnitMeters = header.m_lapUnitMeters;
     config.m_distanceFilterMeters = header.m_distanceFilterMeters;
     config.m_routeId = header.m_routeId;
-    config.m_loadKg = header.m_loadKg;
     m_session = std::make_unique<WorkoutSession>(config, path, mono, wallMs);
   }
   void Kill() override { m_session.reset(); }
@@ -892,7 +873,7 @@ std::vector<std::string> const & FixtureNames()
 {
   static std::vector<std::string> const kNames = {"walk_stops", "ride",         "route_walk", "road_reroute",
                                                   "track_walk", "kill_recover", "torn_tail",  "saving_stand",
-                                                  "gps_lost",   "walk_rests",   "baro_walk",  "walk_load"};
+                                                  "gps_lost",   "walk_rests",   "baro_walk"};
   return kNames;
 }
 
@@ -928,7 +909,7 @@ std::optional<Lines> RunLive(std::string const & name, std::string const & path)
       {"track_walk", TrackWalk},     {"kill_recover", KilledAndRecovered},
       {"torn_tail", TornTail},       {"saving_stand", SavingStand},
       {"gps_lost", GpsLost},         {"walk_rests", WalkRests},
-      {"baro_walk", BaroWalk},       {"walk_load", WalkLoad}};
+      {"baro_walk", BaroWalk}};
   auto const outing = kOutings.find(name);
   if (outing == kOutings.end())
     return {};
@@ -1121,13 +1102,12 @@ Lines FinalLines(WorkoutSession const & session)
         "track", {D(p.m_lat), D(p.m_lon), p.m_altitude, D(static_cast<double>(session.ToWallMs(p.m_seconds)))}));
   }
   lines.push_back(MakeLine("passed", {session.GetPassedMeters()}));
-  // The load carried (the Backpack setting) as journaled, and the energy estimated with it.
-  lines.push_back(MakeLine("load", {D(header.m_loadKg)}));
-  lines.push_back(MakeLine("energy", {GetEnergy(header.m_kind, header.m_loadKg, session.GetSamples())}));
+  // The energy estimated from the samples: it follows the climb, so it shows a difference in the heights too.
+  lines.push_back(MakeLine("energy", {GetEnergy(header.m_kind, session.GetSamples())}));
   return lines;
 }
 
-std::optional<double> GetEnergy(WorkoutKind kind, double loadKg, std::vector<WorkoutPoint> const & samples)
+std::optional<double> GetEnergy(WorkoutKind kind, std::vector<WorkoutPoint> const & samples)
 {
   // As the watchOS bridge makes the segments of the samples: a height not known climbs nothing.
   std::vector<WorkoutEnergy::Segment> segments;
@@ -1139,7 +1119,7 @@ std::optional<double> GetEnergy(WorkoutKind kind, double loadKg, std::vector<Wor
     segments.push_back({to.m_time - from.m_time, to.m_distance - from.m_distance, climb, to.m_heartRate.value_or(0)});
   }
   auto const activity = kind == WorkoutKind::Ride ? WorkoutEnergy::Activity::Cycling : WorkoutEnergy::Activity::OnFoot;
-  return WorkoutEnergy::GetActiveKcal(activity, {kEnergyWeightKg, 0, WorkoutEnergy::Sex::Unknown, loadKg}, segments);
+  return WorkoutEnergy::GetActiveKcal(activity, {kEnergyWeightKg, 0, WorkoutEnergy::Sex::Unknown}, segments);
 }
 
 std::unique_ptr<Target> MakeCoreTarget()

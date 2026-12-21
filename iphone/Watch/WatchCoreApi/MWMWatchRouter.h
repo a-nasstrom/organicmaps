@@ -400,12 +400,11 @@ NS_SWIFT_NAME(WatchEnergy)
                                 weightKg:(double)weightKg
                                 ageYears:(double)ageYears
                                      sex:(MWMWatchSex)sex
-                                  loadKg:(double)loadKg
                                    times:(NSArray<NSNumber *> *)times
                                distances:(NSArray<NSNumber *> *)distances
                                altitudes:(NSArray<NSNumber *> *)altitudes
                               heartRates:(NSArray<NSNumber *> *)heartRates
-    NS_SWIFT_NAME(activeKcal(type:weightKg:ageYears:sex:loadKg:times:distances:altitudes:heartRates:));
+    NS_SWIFT_NAME(activeKcal(type:weightKg:ageYears:sex:times:distances:altitudes:heartRates:));
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
@@ -675,7 +674,6 @@ NS_SWIFT_NAME(WatchWorkout)
                    lapMeters:(double)lapMeters
         distanceFilterMeters:(double)distanceFilterMeters
                      routeId:(NSString *)routeId
-                      loadKg:(double)loadKg
                  journalPath:(NSString *)journalPath NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 /// A navigation on the approach to its route's start, not counted: its journal of the header alone, so that a kill
@@ -697,9 +695,6 @@ NS_SWIFT_NAME(WatchWorkout)
 @property(nonatomic, readonly) BOOL isFree;
 /// The laps' length as journaled at its start, 0 for no laps: a recovered workout counts them as it began.
 @property(nonatomic, readonly) double lapMeters;
-/// Kilograms carried on a walk (the Backpack setting), as journaled at its start: the energy's, a recovered workout's
-/// too; 0 for none and for a ride.
-@property(nonatomic, readonly) double loadKg;
 @property(nonatomic, readonly) MWMWatchWorkoutState state;
 /// The position with the map's height there for a GPS that does not know its own well (NaN when unknown).
 - (void)addLocation:(CLLocation *)location demAltitude:(double)demAltitude NS_SWIFT_NAME(add(_:demAltitude:));

@@ -156,7 +156,6 @@ public:
                    lapMeters:header.m_lapUnitMeters
         distanceFilterMeters:header.m_distanceFilterMeters
                      routeId:@(header.m_routeId.c_str())
-                      loadKg:header.m_loadKg
                  journalPath:@(path.c_str())];
   }
   void Kill() override
@@ -321,8 +320,7 @@ public:
              point.verticalAccuracy < 0 ? std::nullopt : std::optional<double>(point.altitude), Ms(point.timestamp)}));
       }
       lines.push_back(MakeLine("passed", {Known(w.passedMeters)}));
-      // The load journaled, and the energy as WorkoutSummary.swift estimates it from the samples (estimatedEnergyKcal).
-      lines.push_back(MakeLine("load", {w.loadKg}));
+      // The energy as WorkoutSummary.swift estimates it from the samples (estimatedEnergyKcal).
       NSMutableArray<NSNumber *> *times = [NSMutableArray array], *distances = [NSMutableArray array],
                                  *altitudes = [NSMutableArray array], *heartRates = [NSMutableArray array];
       for (MWMWatchWorkoutSample * sample in samples)
@@ -337,7 +335,6 @@ public:
                    weightKg:kEnergyWeightKg
                    ageYears:0
                         sex:MWMWatchSexUnknown
-                     loadKg:w.loadKg
                       times:times
                   distances:distances
                   altitudes:altitudes
@@ -578,7 +575,6 @@ UNIT_TEST(WatchBridge_WantsTerrainIsTheCore)
                                                           lapMeters:0
                                                distanceFilterMeters:5
                                                             routeId:@""
-                                                             loadKg:0
                                                         journalPath:@""];
   TEST(!workout.wantsTerrain, ());
   SetClock(kMonoStart + 1, 1'766'000'001'000);

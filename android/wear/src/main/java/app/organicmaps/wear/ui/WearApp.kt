@@ -454,7 +454,6 @@ private fun NavGraphBuilder.settingsScreens(state: AppState, navController: NavH
                         SettingChoice.ROUTE_OPTIONS -> Screen.ROUTE_OPTIONS
                         SettingChoice.GPS_MODE -> Screen.GPS_MODE
                         SettingChoice.MAX_HEART_RATE -> Screen.MAX_HEART_RATE
-                        SettingChoice.BACKPACK -> Screen.BACKPACK
                         SettingChoice.NAMES -> Screen.NAMES
                         SettingChoice.APPEARANCE -> Screen.APPEARANCE
                         SettingChoice.UNITS -> Screen.UNITS
@@ -466,7 +465,6 @@ private fun NavGraphBuilder.settingsScreens(state: AppState, navController: NavH
     composable(Screen.GPS_MODE) { GpsModeScreen(state) { navController.popBackStack() } }
     composable(Screen.NAMES) { NamePlacementScreen(state) { navController.popBackStack() } }
     composable(Screen.MAX_HEART_RATE) { MaxHeartRateScreen(state) { navController.popBackStack() } }
-    composable(Screen.BACKPACK) { BackpackScreen(state) { navController.popBackStack() } }
     composable(Screen.APPEARANCE) { AppearanceScreen(state) { navController.popBackStack() } }
     composable(Screen.UNITS) { UnitsScreen(state) { navController.popBackStack() } }
 }
@@ -543,7 +541,6 @@ private object Screen {
     const val APPEARANCE = "appearance"
     const val GPS_MODE = "gps_mode"
     const val MAX_HEART_RATE = "max_heart_rate"
-    const val BACKPACK = "backpack"
     const val NAMES = "names"
     const val UNITS = "units"
 
