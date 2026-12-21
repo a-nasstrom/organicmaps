@@ -52,28 +52,30 @@ enum WatchProtocol {
   /// tells it could not reach the phone: no stop lands later. As `WearNavigationData.STOP_MAX_AGE_MS` on Wear OS.
   static let stopMaxAge: TimeInterval = 10
 
-  /// A stop of the navigation the watch names, with the watch's time of sending it.
+  /// A stop of the navigation the watch names, with the watch's time of sending it. The payload is `[id, time]`: an
+  /// older iPhone reads only its first number, and an older watch sends `[id]`, which is taken as in time.
   struct StopRequest: Equatable {
     var navigationId: Int64
-    var sentAtMilliseconds: Int64
+    var sentAtMilliseconds: Int64?
 
     init(navigationId: Int64, sentAt: Date) {
       self.navigationId = navigationId
       sentAtMilliseconds = Int64(sentAt.timeIntervalSince1970 * 1000)
     }
 
-    /// Nil for a malformed payload or one without its time (an older watch).
+    /// From one number or more (a later watch may add more); nil for an empty payload.
     init?(payload: [Int64]) {
-      guard payload.count == 2 else { return nil }
-      navigationId = payload[0]
-      sentAtMilliseconds = payload[1]
+      guard let id = payload.first else { return nil }
+      navigationId = id
+      sentAtMilliseconds = payload.count > 1 ? payload[1] : nil
     }
 
-    var payload: [Int64] { [navigationId, sentAtMilliseconds] }
+    var payload: [Int64] { [navigationId] + (sentAtMilliseconds.map { [$0] } ?? []) }
 
-    /// Still in time: later, the watch has told the user it could not reach the phone.
+    /// Still in time: later, the watch has told the user it could not reach the phone. Untimed, it is.
     func isInTime(now: Date) -> Bool {
-      Double(Int64(now.timeIntervalSince1970 * 1000) - sentAtMilliseconds) <= WatchProtocol.stopMaxAge * 1000
+      guard let sentAtMilliseconds else { return true }
+      return Double(Int64(now.timeIntervalSince1970 * 1000) - sentAtMilliseconds) <= WatchProtocol.stopMaxAge * 1000
     }
   }
 

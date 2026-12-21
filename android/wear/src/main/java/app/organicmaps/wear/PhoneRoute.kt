@@ -70,6 +70,9 @@ internal class PhoneRoute(context: Context) :
     var navigationKey: Long? = null
         private set
 
+    /** What the phone's side of the link knows (WearNavigationData.KEY_PHONE_LINK); 1 from an older phone. */
+    private var phoneLink = 1
+
     /** The phone navigates what it sent, and ends it on the watch's word. */
     val canStopOnPhone: Boolean get() = isNavigating && navigationId != 0L
 
@@ -137,7 +140,8 @@ internal class PhoneRoute(context: Context) :
      * WearNavigationData.STOP_MAX_AGE_MS, after which the phone drops the stop too.
      */
     fun stopOnPhone(onDone: (Boolean) -> Unit) {
-        val request = WearNavigationData.stopRequest(navigationId, System.currentTimeMillis())
+        // Timed only for a phone that reads it: an older one takes exactly 8 bytes.
+        val request = WearNavigationData.stopRequestFor(navigationId, phoneLink, System.currentTimeMillis())
         link.request(WearNavigationData.PATH_STOP_NAVIGATION, request, WearNavigationData.STOP_MAX_AGE_MS) { answer ->
             onDone(answer != null)
         }
@@ -197,14 +201,16 @@ internal class PhoneRoute(context: Context) :
                     map?.let(WearNavigationDataMapCodec::decode),
                     map?.let(WearNavigationDataMapCodec::decodeRoute),
                     map?.let(WearNavigationDataMapCodec::decodeNavigationId) ?: 0L,
+                    map?.let(WearNavigationDataMapCodec::decodePhoneLink) ?: 1,
                 )
             }
         }
     }
 
-    private fun apply(state: WearNavigationMode?, stateRoute: WearRoute?, sentId: Long) {
+    private fun apply(state: WearNavigationMode?, stateRoute: WearRoute?, sentId: Long, link: Int = 1) {
         // The phone out of reach for a while, its state unreadable: what it sent stays until it says otherwise.
         if (state == null && navigationId != 0L) return
+        phoneLink = link
         // Of a kind the watches do not have: as if nothing were sent.
         val newId = if (stateRoute == null || type(stateRoute.router) != null) sentId else 0L
         navigationKey = phoneRouteKey(state, newId)

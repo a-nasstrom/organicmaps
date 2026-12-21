@@ -21,8 +21,21 @@ final class WatchStopRequestTests: XCTestCase {
     let sentAt = Date(timeIntervalSince1970: 1_734_700_600)
     let stop = WatchProtocol.StopRequest(navigationId: 1_734_700_000_000, sentAt: sentAt)
     XCTAssertEqual(WatchProtocol.StopRequest(payload: stop.payload), stop)
-    // An older watch, without the time of its stop.
-    XCTAssertNil(WatchProtocol.StopRequest(payload: [1_734_700_000_000]))
+    XCTAssertNil(WatchProtocol.StopRequest(payload: []))
+  }
+
+  func test_AStopTalksToIPhonesAndWatchesOfEveryVersion() {
+    let sentAt = Date(timeIntervalSince1970: 1_734_700_600)
+    let stop = WatchProtocol.StopRequest(navigationId: 1_734_700_000_000, sentAt: sentAt)
+    // An older iPhone reads only the first number of a new watch's stop.
+    XCTAssertEqual(stop.payload.first, 1_734_700_000_000)
+    // An older watch's stop names only its navigation: in time, however late.
+    let older = WatchProtocol.StopRequest(payload: [1_734_700_000_000])
+    XCTAssertEqual(older?.navigationId, 1_734_700_000_000)
+    XCTAssertNil(older?.sentAtMilliseconds)
+    XCTAssertEqual(older?.isInTime(now: sentAt.addingTimeInterval(3600)), true)
+    // A later watch may add numbers.
+    XCTAssertEqual(WatchProtocol.StopRequest(payload: stop.payload + [7]), stop)
   }
 
   func test_AStopThatComesTooLateIsDropped() {

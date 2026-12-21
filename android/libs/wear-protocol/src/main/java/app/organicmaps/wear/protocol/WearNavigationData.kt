@@ -29,6 +29,11 @@ object WearNavigationData {
     // tells it could not reach the phone: no stop lands minutes later. As WatchProtocol.stopMaxAge on the Apple Watch.
     const val STOP_MAX_AGE_MS = 10_000L
 
+    // What the phone's side of the link knows, on its state item while it sent something; absent (1) from an older
+    // phone. 2: it takes a stop with the watch's time of sending it (16 bytes); an older phone reads exactly 8.
+    const val KEY_PHONE_LINK = "phone_link"
+    const val PHONE_LINK_TIMED_STOP = 2
+
     // Bump only for incompatible changes. Decoders ignore unknown keys, so additive keys need no bump;
     // a bump makes peers on the previous version treat the payload as unavailable.
     const val VERSION = 1
@@ -58,19 +63,32 @@ object WearNavigationData {
     const val KEY_METERS_LEFT = "meters_left"
     const val KEY_COMPLETION = "completion"
 
-    /** A stop of the navigation the watch names, with the watch's time of sending it. */
-    data class StopRequest(val navigationId: Long, val sentAtMillis: Long) {
+    /**
+     * A stop of the navigation the watch names, with the watch's time of sending it; without it (8 bytes, an older
+     * watch, or a watch talking to an older phone) the stop is taken as in time.
+     */
+    data class StopRequest(val navigationId: Long, val sentAtMillis: Long?) {
         /** Still in time: later, the watch has told the user it could not reach the phone. */
-        fun isInTime(nowMillis: Long): Boolean = nowMillis - sentAtMillis <= STOP_MAX_AGE_MS
+        fun isInTime(nowMillis: Long): Boolean = sentAtMillis == null || nowMillis - sentAtMillis <= STOP_MAX_AGE_MS
     }
 
-    fun stopRequest(navigationId: Long, sentAtMillis: Long): ByteArray =
-        ByteBuffer.allocate(2 * Long.SIZE_BYTES).putLong(navigationId).putLong(sentAtMillis).array()
+    /** 16 bytes with the time, 8 without it; the 8 are what a phone of any version reads. */
+    fun stopRequest(navigationId: Long, sentAtMillis: Long?): ByteArray {
+        val buffer = ByteBuffer.allocate(if (sentAtMillis == null) Long.SIZE_BYTES else 2 * Long.SIZE_BYTES)
+        buffer.putLong(navigationId)
+        sentAtMillis?.let(buffer::putLong)
+        return buffer.array()
+    }
 
-    /** The stop a request names; null for a malformed one or one without its time (an older watch). */
+    /** The stop for this phone: timed only for one that takes it (`phoneLink`, KEY_PHONE_LINK). */
+    fun stopRequestFor(navigationId: Long, phoneLink: Int, nowMillis: Long): ByteArray =
+        stopRequest(navigationId, nowMillis.takeIf { phoneLink >= PHONE_LINK_TIMED_STOP })
+
+    /** The stop a request names, from 8 bytes or more (a later watch may add more); null for a shorter one. */
     fun readStopRequest(data: ByteArray): StopRequest? {
-        if (data.size != 2 * Long.SIZE_BYTES) return null
+        if (data.size < Long.SIZE_BYTES) return null
         val buffer = ByteBuffer.wrap(data)
-        return StopRequest(buffer.long, buffer.long)
+        val navigationId = buffer.long
+        return StopRequest(navigationId, if (buffer.remaining() >= Long.SIZE_BYTES) buffer.long else null)
     }
 }

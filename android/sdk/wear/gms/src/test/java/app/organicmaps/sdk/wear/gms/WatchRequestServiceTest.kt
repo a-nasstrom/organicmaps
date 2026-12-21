@@ -52,12 +52,19 @@ class WatchRequestServiceTest {
     }
 
     @Test
+    fun anOlderWatchsStopOfEightBytesIsTakenAsInTime() {
+        var stops = 0
+        val untimed = java.nio.ByteBuffer.allocate(Long.SIZE_BYTES).putLong(NAVIGATION).array()
+        val answer = WatchRequestService.stopNavigation(untimed, { ++stops }, { SENT_AT + 60_000 }) { NAVIGATION }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, stops)
+        assertTrue(answer.isSuccessful)
+    }
+
+    @Test
     fun withoutTheAppOrANavigationTheWatchIsToldItFailed() {
         assertFalse(WatchRequestService.stopNavigation(stop(), null, { SENT_AT }) { 0L }.isSuccessful)
-        assertFalse(WatchRequestService.stopNavigation(ByteArray(0), {}, { SENT_AT }) { NAVIGATION }.isSuccessful)
-        // An older watch, without the time of its stop.
-        val untimed = ByteArray(Long.SIZE_BYTES)
-        assertFalse(WatchRequestService.stopNavigation(untimed, {}, { SENT_AT }) { NAVIGATION }.isSuccessful)
+        assertFalse(WatchRequestService.stopNavigation(ByteArray(4), {}, { SENT_AT }) { NAVIGATION }.isSuccessful)
     }
 
     private fun stop() = WearNavigationData.stopRequest(NAVIGATION, SENT_AT)
