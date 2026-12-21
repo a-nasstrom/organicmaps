@@ -139,14 +139,23 @@ private:
   double m_trustedSeconds = 0;
   double m_seconds = 0;
 
-  // The course of the last positions when the GPS gives none (positions from the phone, or ten meters apart).
+  // The course of the last positions when the GPS gives none (positions from the phone, or ten meters apart): from two
+  // steps in a row the same way, each beyond the fixes' accuracies, never from one jump (review 8 P1-4); trusted by
+  // the GPS's speed when it has one.
   struct Anchor
   {
     double m_lat = 0;
     double m_lon = 0;
     double m_seconds = 0;
+    double m_accuracy = -1;
+  };
+  struct Step
+  {
+    double m_course = 0;
+    double m_seconds = 0;
   };
   std::optional<Anchor> m_anchor;
+  std::optional<Step> m_lastStep;
   double m_fixSpeed = -1;
   double m_fixSeconds = 0;
   double m_derivedSpeed = -1;

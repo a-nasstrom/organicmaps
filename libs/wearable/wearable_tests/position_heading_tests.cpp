@@ -532,6 +532,42 @@ UNIT_TEST(PositionHeading_DerivedCourse)
   TEST_EQUAL(heading.GetSpeed(), 0.3, ());
 }
 
+UNIT_TEST(PositionHeading_DriftIsNoCourse)
+{
+  // Standing, a fix jumps 12 m in 3 s and back (review 8 P1-4: read as 4 m/s, it turned the map 25-30°).
+  double constexpr kJump = 12 / 76'480.0;
+  auto const stand = [&](double speed, double accuracy)
+  {
+    PositionHeading heading;
+    for (double t = 0; t <= 30; t += 1)
+    {
+      double const east = (t >= 10 && t < 13) ? kJump : 0;
+      heading.OnFix(46.62, 14.30 + east, accuracy, -1, speed, t);
+      heading.Advance(t);
+      TEST(!heading.GetCourse(), (t, speed, accuracy));
+    }
+    return heading;
+  };
+  // watchOS: no course with the GPS's speed 0; the jump's own speed does not count.
+  stand(0, 5);
+  // Wear OS: neither a bearing nor a speed; a single jump is no course.
+  stand(-1, 8);
+  // A jump within the fixes' accuracy is none either, also with a speed.
+  stand(-1, 15);
+
+  // The jump while the session says moving does not turn a walk's course either.
+  PositionHeading walk;
+  walk.SetMoving(true, 0);
+  for (double t = 0; t <= 20; t += 1)
+  {
+    walk.OnFix(46.62 + t * 1.4 / 111'200.0, 14.30, 5, 0, 1.4, t);
+    walk.Advance(t);
+  }
+  walk.OnFix(46.62 + 21 * 1.4 / 111'200.0, 14.30 + kJump, 5, -1, 1.4, 21);
+  walk.Advance(21.5);
+  TEST_LESS(std::abs(Difference(*walk.GetCourse(), 0)), 2.0, ());
+}
+
 UNIT_TEST(PositionHeading_Settles)
 {
   HeadingMean look(HeadingMean::Compass());

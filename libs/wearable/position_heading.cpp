@@ -22,6 +22,8 @@ double constexpr kMaxAdvanceSeconds = 30;
 // The course of the last positions: beyond their noise (their accuracy, at least ten meters), fresh for 20 s.
 double constexpr kMinDerivedMeters = 10;
 double constexpr kDerivedLifetimeSeconds = 20;
+// Two steps of the last positions the same way within this are a way walked; a jump and its way back are not.
+double constexpr kSameWayDegrees = 45;
 
 double Degrees(double radians)
 {
@@ -232,32 +234,39 @@ void PositionHeading::OnFix(double lat, double lon, double accuracy, double cour
   m_seconds = std::max(m_seconds, seconds);
   m_fixSpeed = speed;
   m_fixSeconds = seconds;
+  Anchor const here{lat, lon, seconds, accuracy};
   if (course >= 0 && speed >= 0)
   {
-    m_anchor = Anchor{lat, lon, seconds};
+    m_anchor = here;
+    m_lastStep.reset();
     m_derivedSpeed = -1;
     OnCourse(course, speed, seconds);
     return;
   }
   if (!m_anchor)
   {
-    m_anchor = Anchor{lat, lon, seconds};
+    m_anchor = here;
     return;
   }
   double const meters = ms::DistanceOnEarth(m_anchor->m_lat, m_anchor->m_lon, lat, lon);
   double const elapsed = seconds - m_anchor->m_seconds;
-  if (meters < std::max(kMinDerivedMeters, accuracy) || elapsed <= 0)
+  if (meters < std::max({kMinDerivedMeters, accuracy, m_anchor->m_accuracy}) || elapsed <= 0)
   {
     if (elapsed > kDerivedLifetimeSeconds)
-      m_anchor = Anchor{lat, lon, seconds};
+      m_anchor = here;
     return;
   }
-  // Slow ones too: whether the course is trusted is told by its speed.
   double const derived = Bearing(m_anchor->m_lat, m_anchor->m_lon, lat, lon);
+  bool const isSameWay = m_lastStep && m_lastStep->m_seconds == m_anchor->m_seconds &&
+                         std::abs(std::remainder(derived - m_lastStep->m_course, 360.0)) <= kSameWayDegrees;
+  m_lastStep = Step{derived, seconds};
+  m_anchor = here;
+  if (!isSameWay)
+    return;
+  // Slow ones too: whether the course is trusted is told by its speed, the GPS's own when it has one.
   m_derivedSpeed = meters / elapsed;
   m_derivedSeconds = seconds;
-  m_anchor = Anchor{lat, lon, seconds};
-  OnCourse(derived, m_derivedSpeed, seconds);
+  OnCourse(derived, speed >= 0 ? speed : m_derivedSpeed, seconds);
 }
 
 void PositionHeading::OnCourse(double course, double speed, double seconds)
