@@ -202,7 +202,8 @@ internal class Guide(
         }
         state = newState
         model.setRouteSnap(newState.snap)
-        taps.play(newState.notice, newState.turn, newState.isBrief)
+        // A brief turn (wearable::Guidance) too: its side's tap, only its voice is left out.
+        taps.play(newState.notice, newState.turn)
         voice.say(newState.voiceText)
         if (!newState.isOnApproach) {
             checkEachMinute(newState)

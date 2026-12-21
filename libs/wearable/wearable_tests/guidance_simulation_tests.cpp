@@ -583,7 +583,7 @@ UNIT_TEST(GuidanceSimulation_TurnPanelDue)
     auto const state = guidance.Update(fix);
     if (first < 0)
       first = fix.m_timestamp;
-    if (state.m_notice == RouteFollower::Notice::Approaching)
+    if (state.m_notice == RouteFollower::Notice::Approaching || state.m_notice == RouteFollower::Notice::Turn)
       approachingAt = fix.m_timestamp;
     if (state.m_completion > 0.95)
       break;
@@ -594,6 +594,73 @@ UNIT_TEST(GuidanceSimulation_TurnPanelDue)
       TEST_EQUAL(state.m_isTurnPanelDue, told || close, (fix.m_timestamp - first, state.m_distanceToTurnMeters));
   }
   TEST(approachingAt, ());
+}
+
+// The out-and-back of 600 m whose way back runs 10 m beside the way out, entered at (10, 450) heading south, on its
+// way back: not joined there (760 m along, 450 m from the start: the 2x+200 m rule let it in), on to the start
+// (review 6 P1-2).
+UNIT_TEST(GuidanceSimulation_OutAndBackEnteredOnItsWayBackFarOut)
+{
+  auto const route = MakeTrack({kWalkStart, Offset(0, 600), Offset(10, 600), Offset(10, 0)});
+  Guidance guidance(route, VehicleType::Pedestrian, MakeTrack({Offset(200, 450), Offset(200, 0), kWalkStart}));
+  auto const entry = Enter(guidance, {Offset(200, 470), Offset(10, 470), Offset(10, 0), kWalkStart, Offset(0, 50)});
+  TEST(entry.m_joined, ());
+  TEST_LESS(entry.m_completion, 0.05, ());
+}
+
+// A route up one bank of a river to a bridge 2.5 km on and back down the other, entered from the side on its first
+// bank 1 km up: joined there (the 2x+200 m rule refused such joins on the far bank and on a switchback).
+UNIT_TEST(GuidanceSimulation_RiverRouteJoinedOnItsFirstBank)
+{
+  auto const route = MakeTrack({kWalkStart, Offset(0, 2500), Offset(300, 2500), Offset(300, 0)});
+  Guidance guidance(route, VehicleType::Pedestrian, MakeTrack({Offset(-200, 1000), Offset(-200, 0), kWalkStart}));
+  auto const entry = Enter(guidance, {Offset(-200, 1000), Offset(0, 1000), Offset(0, 1100)});
+  TEST(entry.m_joined, ());
+  TEST_GREATER(entry.m_completion, 0.15, ());
+}
+
+// A round loop of 2 km entered from the side at 55 % of it: not joined (the second half of a loop), on to its start.
+UNIT_TEST(GuidanceSimulation_RoundLoopEnteredPastItsHalf)
+{
+  auto const route = MakeTrack({kWalkStart, Offset(0, 500), Offset(500, 500), Offset(500, 0), kWalkStart});
+  // 55 % is 1100 m along: on the third side, 400 m before its corner at (500, 0).
+  Guidance guidance(route, VehicleType::Pedestrian, MakeTrack({Offset(700, 400), Offset(700, -100), kWalkStart}));
+  auto const entry = Enter(
+      guidance, {Offset(700, 400), Offset(500, 400), Offset(500, 300), Offset(500, 0), kWalkStart, Offset(0, 50)});
+  TEST(entry.m_joined, ());
+  TEST_LESS(entry.m_completion, 0.05, ());
+}
+
+// The notice at a turn tells it too (review 6 P1-7): a fast bicycle hears the turn 150-250 m before it, and the panel
+// shows those 8 s. Here at 10 m/s the turn is passed 3 s after its notice; the next is 300 m on, far, and the panel
+// stays for the rest of the 8 s.
+UNIT_TEST(GuidanceSimulation_TurnPanelAfterTheNoticeAtATurn)
+{
+  auto const route = MakeTrack({kWalkStart, Offset(0, 600), Offset(300, 600), Offset(300, 1200)});
+  Guidance guidance(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  simulation.m_stepMeters = 5;
+  simulation.m_speedMps = 10;
+  double first = -1;
+  std::optional<double> toldAt;
+  size_t dueByTheTurnNotice = 0;
+  for (auto const & fix : Simulate(*route, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    if (first < 0)
+      first = toldAt.emplace(fix.m_timestamp);
+    bool const isTurn = state.m_notice == RouteFollower::Notice::Turn;
+    if (isTurn || state.m_notice == RouteFollower::Notice::Approaching)
+      toldAt = fix.m_timestamp;
+    if (state.m_completion > 0.95)
+      break;
+    bool const told = fix.m_timestamp - *toldAt < screen::kTurnToldSeconds;
+    bool const close = state.m_distanceToTurnMeters <= screen::kCloseTurnWalkMeters;
+    TEST_EQUAL(state.m_isTurnPanelDue, told || close, (fix.m_timestamp - first, state.m_distanceToTurnMeters));
+    dueByTheTurnNotice +=
+        state.m_isTurnPanelDue && !close && fix.m_timestamp - first >= screen::kTurnToldSeconds ? 1 : 0;
+  }
+  TEST_GREATER(dueByTheTurnNotice, 0, ());
 }
 
 // A recovered navigation as both watches take it again (Navigator's resume): the rest of its line from the journaled
@@ -734,6 +801,8 @@ UNIT_TEST(GuidanceSimulation_CloseTurnsAfterARerouteAsTaps)
       continue;
     }
     ++turns;
+    // Its own side's tap always (review 6 P1-3): the side is told with a brief turn too.
+    TEST(state.m_turn != turns::CarDirection::None || state.m_pedestrianTurn != turns::PedestrianDirection::None, ());
     if (fix.m_timestamp - first >= Guidance::kQuietSeconds)
     {
       TEST(!state.m_isBrief, ());
@@ -744,6 +813,28 @@ UNIT_TEST(GuidanceSimulation_CloseTurnsAfterARerouteAsTaps)
   TEST_EQUAL(turns, 5, ());
   TEST_EQUAL(spoken, 1, ());
   TEST_GREATER_OR_EQUAL(brief, 1, ());
+}
+
+// A first notice ("in 200 m turn right") is spoken without its "then": the turn after it is not taken as told by it.
+// With positions 45 m apart the notice at the first turn falls between two of them; the second turn's is then spoken
+// in full, not left brief (review 6 P1-3).
+UNIT_TEST(GuidanceSimulation_ThenOfAnApproachingIsNotTold)
+{
+  // Right 220 m on, then left 15 m after it.
+  auto const route = MakeTrack({kWalkStart, Offset(0, 220), Offset(15, 220), Offset(15, 400)});
+  Guidance guidance(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  simulation.m_stepMeters = 45;
+  simulation.m_speedMps = 30;
+  size_t brief = 0, turns = 0;
+  for (auto const & fix : Simulate(*route, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    turns += state.m_notice == RouteFollower::Notice::Turn ? 1 : 0;
+    brief += state.m_isBrief ? 1 : 0;
+  }
+  TEST_GREATER(turns, 0, ());
+  TEST_EQUAL(brief, 0, ());
 }
 
 // A turn 10 m on, told at once, then the next one 200 m after it, whose first notice comes within the first seconds:
