@@ -289,7 +289,8 @@ UNIT_TEST(ActivityJournal_Terrain)
 {
   auto const path = TempPath("terrain");
   auto const written = WriteJournal(path, {{1000, Terrain{46.6212345678, 14.3012345678, 1523.6}}});
-  TEST_EQUAL(Bytes(path).size(), 26 + MakeHeader().m_routeId.size() + 6 + 10, ());
+  // The header (its fixed part, the route id, the load), the record's prefix and payload.
+  TEST_EQUAL(Bytes(path).size(), 26 + MakeHeader().m_routeId.size() + 4 + 6 + 10, ());
   auto const & terrain = std::get<Terrain>(written[0].m_data);
   TEST_EQUAL(terrain.m_lat, 46.6212346, ());
   TEST_EQUAL(terrain.m_lon, 14.3012346, ());
