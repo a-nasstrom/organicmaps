@@ -204,10 +204,12 @@ NS_SWIFT_SENDABLE
                                  type:(MWMWatchRouteType)type NS_SWIFT_NAME(buildRoute(from:via:to:type:));
 /// Keeps a route along the track for guidance, as the phone follows tracks: from its first point, with turn
 /// hints where the track bends; the way to it from afar (over 60 m) is the approach, guided before it and not
-/// counted in it, nearer it is straight.
+/// counted in it, nearer it is straight. Without `approach`, entered straight from `start` at its first point: a
+/// recovered navigation's line from where it goes on, with no way back to a start behind (C0-1).
 - (MWMWatchRouteResult)followTrackLatLons:(NSData *)latLons
                                      from:(CLLocationCoordinate2D)start
-                                     type:(MWMWatchRouteType)type NS_SWIFT_NAME(followTrack(latLons:from:type:));
+                                     type:(MWMWatchRouteType)type
+                                 approach:(BOOL)approach NS_SWIFT_NAME(followTrack(latLons:from:type:approach:));
 /// Keeps a route along the trail with its heights, as the phone follows a selected one: from the entry (a
 /// tap on the trail, kCLLocationCoordinate2DInvalid for none) in the trail's direction or `reverse`;
 /// without an entry, along its longest line from the end nearer to the start.
@@ -588,11 +590,13 @@ NS_SWIFT_NAME(WatchWorkout)
 - (void)setProgress:(double)passedMeters NS_SWIFT_NAME(setProgress(_:));
 /// The progress journaled last; nil for none.
 @property(nonatomic, readonly, nullable) NSNumber * passedMeters;
-/// Where a recovered navigation goes on along the line (lat, lon pairs): the point nearest to the user searched only
-/// forward from the progress, so that a loop or an out-and-back does not snap to its finish (wearable::GetResumeIndex).
-+ (NSInteger)resumeIndexOfLine:(NSArray<NSNumber *> *)latLons
-                  passedMeters:(double)passedMeters
-                          user:(CLLocationCoordinate2D)user NS_SWIFT_NAME(resumeIndex(line:passedMeters:user:));
+/// The rest of the line (lat, lon pairs) a recovered navigation follows: from the point nearest to the user searched
+/// only forward from the progress, so that a loop or an out-and-back does not snap to its finish, and a turn still
+/// ahead stays a turn (wearable::GetResumeLine).
++ (NSArray<NSNumber *> *)resumeLineOfLine:(NSArray<NSNumber *> *)latLons
+                             passedMeters:(double)passedMeters
+                                     user:(CLLocationCoordinate2D)user
+    NS_SWIFT_NAME(resumeLine(line:passedMeters:user:));
 /// The power plan's distance filter now, and whether the precise GPS rests (coarse positions, none passed on): with
 /// each position and whenever the plan changes.
 - (void)setDistanceFilter:(double)meters resting:(BOOL)resting NS_SWIFT_NAME(setPowerPlan(distanceFilter:resting:));

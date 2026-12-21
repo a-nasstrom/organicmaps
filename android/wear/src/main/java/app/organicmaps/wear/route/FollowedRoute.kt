@@ -19,13 +19,12 @@ internal class FollowedRoute(
     val stops: List<Navigator.Point> = emptyList(),
 ) {
     /**
-     * From where the user is on, searched only forward from the journal's progress (wearable::GetResumeIndex): a loop
-     * or an out-and-back killed near its start does not snap to its finish or its way back.
+     * The rest of the line from where the user is on, searched only forward from the journal's progress
+     * (wearable::GetResumeLine): a loop or an out-and-back killed near its start does not snap to its finish or its way
+     * back, and a turn still ahead stays a turn.
      */
-    fun fromProgress(passedMeters: Double, userLat: Double, userLon: Double): FloatArray {
-        val from = SessionNative.nativeResumeIndex(latLons, passedMeters, userLat, userLon)
-        return latLons.copyOfRange(from * 2, latLons.size)
-    }
+    fun fromProgress(passedMeters: Double, userLat: Double, userLon: Double): FloatArray =
+        SessionNative.nativeResumeLine(latLons, passedMeters, userLat, userLon)
 
     fun write(file: File) {
         try {

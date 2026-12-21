@@ -68,9 +68,20 @@ internal object RouterNative {
         isReversed: Boolean,
     ): Int
 
-    /** Along a track of latitude and longitude pairs from its first point, with the approach to it. */
+    /**
+     * Along a track of latitude and longitude pairs from its first point, with the approach to it, or entered straight
+     * from the user without one (a recovered navigation's line).
+     */
+    @Suppress("LongParameterList")
     @JvmStatic
-    external fun nativeFollowTrack(router: Long, type: Int, track: FloatArray, userLat: Double, userLon: Double): Int
+    external fun nativeFollowTrack(
+        router: Long,
+        type: Int,
+        track: FloatArray,
+        userLat: Double,
+        userLon: Double,
+        hasApproach: Boolean,
+    ): Int
 
     /** The maps under a line that are not on the watch. */
     @JvmStatic

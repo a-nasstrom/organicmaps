@@ -147,11 +147,9 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativePas
   return session_jni::ToJava(session_jni::Get(handle).GetPassedMeters());
 }
 
-// lat, lon pairs of the followed line: where a recovered navigation goes on (wearable::GetResumeIndex).
-JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeResumeIndex(JNIEnv * env, jclass,
-                                                                                      jfloatArray latLons,
-                                                                                      jdouble passedMeters,
-                                                                                      jdouble userLat, jdouble userLon)
+// lat, lon pairs of the followed line: the rest of it a recovered navigation follows (wearable::GetResumeLine).
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeResumeLine(
+    JNIEnv * env, jclass, jfloatArray latLons, jdouble passedMeters, jdouble userLat, jdouble userLon)
 {
   jsize const size = env->GetArrayLength(latLons);
   std::vector<float> values(static_cast<size_t>(size));
@@ -160,7 +158,17 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeResume
   line.reserve(values.size() / 2);
   for (size_t i = 0; i + 1 < values.size(); i += 2)
     line.emplace_back(values[i], values[i + 1]);
-  return static_cast<jint>(wearable::GetResumeIndex(line, passedMeters, ms::LatLon(userLat, userLon)));
+  auto const rest = wearable::GetResumeLine(line, passedMeters, ms::LatLon(userLat, userLon));
+  std::vector<float> out;
+  out.reserve(rest.size() * 2);
+  for (auto const & point : rest)
+  {
+    out.push_back(static_cast<float>(point.m_lat));
+    out.push_back(static_cast<float>(point.m_lon));
+  }
+  jfloatArray result = env->NewFloatArray(static_cast<jsize>(out.size()));
+  env->SetFloatArrayRegion(result, 0, static_cast<jsize>(out.size()), out.data());
+  return result;
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeMotion(JNIEnv *, jclass, jlong handle,

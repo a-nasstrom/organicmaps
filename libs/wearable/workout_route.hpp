@@ -19,6 +19,11 @@ namespace wearable
 // the way from there to the user), so that a loop or an out-and-back killed near its start does not snap to the
 // finish or the way back. An index from 0 up to the line's size - 2: a line of one point is none.
 size_t GetResumeIndex(std::vector<ms::LatLon> const & line, double passedMeters, ms::LatLon const & user);
+// The rest of the line a recovered navigation follows from there (C0-1), with no approach to a start behind: it
+// begins at the point of the line nearest to the user around GetResumeIndex's vertex, so that a turn at that vertex,
+// still ahead, stays a turn. At least two points for a line of two or more.
+std::vector<ms::LatLon> GetResumeLine(std::vector<ms::LatLon> const & line, double passedMeters,
+                                      ms::LatLon const & user);
 
 // Which positions of a workout make its way: the route saved with the workout (to Health on watchOS, to
 // Health Connect on Wear OS) and the distance done. A position is kept when it is accurate enough, later than the

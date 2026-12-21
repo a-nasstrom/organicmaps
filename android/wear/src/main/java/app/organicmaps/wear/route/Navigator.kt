@@ -57,8 +57,11 @@ internal class Navigator(
             val isReversed: Boolean = false,
         ) : Course
 
-        /** Latitude and longitude pairs in the direction to go. */
-        class OfTrack(val latLons: FloatArray) : Course
+        /**
+         * Latitude and longitude pairs in the direction to go; without an approach, entered straight from the user at
+         * its first point (a recovered navigation's line, C0-1).
+         */
+        class OfTrack(val latLons: FloatArray, val hasApproach: Boolean = true) : Course
     }
 
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -346,13 +349,14 @@ internal class Navigator(
         val user = model.myPosition() ?: return
         keepType(route.type)
         startPoint = null
-        // Forward from the journal's progress, with the stops not passed yet (review 2 P1-6). Still as a track: a road
-        // route is not built anew, so off it the way back is only the arrow.
+        // Forward from the journal's progress, with the stops not passed yet (review 2 P1-6), entered there with no
+        // approach to a start behind (C0-1). Still as a track: a road route is not built anew, so off it the way back
+        // is only the arrow.
         val line = route.fromProgress(workout.passedMeters ?: 0.0, user.first, user.second)
         build(
             Point(route.name, line[line.size - 2].toDouble(), line[line.size - 1].toDouble()),
             route.stops,
-            Course.OfTrack(line),
+            Course.OfTrack(line, hasApproach = false),
         )
         startsWhenBuilt = phase == Phase.BUILDING
     }
@@ -711,7 +715,14 @@ internal class Navigator(
                     )
 
                 is Course.OfTrack ->
-                    RouterNative.nativeFollowTrack(router, type.code, by.latLons, user.first, user.second)
+                    RouterNative.nativeFollowTrack(
+                        router,
+                        type.code,
+                        by.latLons,
+                        user.first,
+                        user.second,
+                        by.hasApproach,
+                    )
 
                 Course.Roads -> RouteResult.ERROR.ordinal
             }

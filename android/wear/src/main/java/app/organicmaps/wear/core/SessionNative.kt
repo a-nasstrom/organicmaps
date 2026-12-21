@@ -136,9 +136,14 @@ internal object SessionNative {
     @JvmStatic
     external fun nativePassedMeters(session: Long): Double
 
-    /** Where a recovered navigation goes on along the line of lat, lon pairs (wearable::GetResumeIndex). */
+    /** The rest of the line of lat, lon pairs a recovered navigation follows (wearable::GetResumeLine). */
     @JvmStatic
-    external fun nativeResumeIndex(latLons: FloatArray, passedMeters: Double, userLat: Double, userLon: Double): Int
+    external fun nativeResumeLine(
+        latLons: FloatArray,
+        passedMeters: Double,
+        userLat: Double,
+        userLon: Double,
+    ): FloatArray
 
     /**
      * The significant motion sensor: still, or moving (a GPS silent while moving is lost, while still a stop), as

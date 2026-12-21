@@ -352,6 +352,12 @@ Rules (the user's decisions, December 2026):
 - The route's length, time, heights, difficulty, surfaces and progress are its own; the arrival in the
   overview counts the approach's time too.
 - The approach ends within 25 m of the route's start, also reached another way than the approach's.
+- It also ends on the route itself, wherever the user joins it (C0-1): positions within the route's matching corridor
+  (20 m on foot, 30 m by bicycle, wider by a worse fix) going at least 10 m along it, and farther than the fix's
+  error, for at least 70 % of the way between them; the route goes on from there. Crossing the route, a jump or
+  standing beside it does not end it, so an approach to a far start still leads there (`Guidance::JoinsRoute`).
+- A recovered navigation's line goes on from its journaled progress (`GetResumeLine`: from the user's point on the
+  line, the next turn still a turn), entered from the user with no approach to a start behind.
 - Off the approach for sure, a new approach from the position (the same pauses as rebuilding a route); the
   route is kept.
 - The workout: by default measured from the route's start (the session runs from the start of the guidance,

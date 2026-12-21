@@ -6,6 +6,7 @@
 #include "wearable/route_builder.hpp"
 #include "wearable/route_follower.hpp"
 #include "wearable/wearable_framework.hpp"
+#include "wearable/workout_route.hpp"
 
 #include "base/file_name_utils.hpp"
 
@@ -315,6 +316,146 @@ UNIT_TEST(GuidanceSimulation_StartReachedAnotherWay)
     starts += guidance.Update(fix).m_notice == RouteFollower::Notice::RouteStart ? 1 : 0;
   TEST_EQUAL(starts, 1, ());
   TEST(!guidance.IsOnApproach(), ());
+}
+
+// The user joins the route 300 m after its start from the side, not by its start: the approach ends there and the
+// route goes on from that point to its end (C0-1, the first run's U14).
+UNIT_TEST(GuidanceSimulation_JoinsTheRouteFromTheSide)
+{
+  auto const route = MakeWalk();
+  auto const approach = MakeTrack({Offset(-200, 300), Offset(-200, 0), kWalkStart});
+  Guidance guidance(route, VehicleType::Pedestrian, approach);
+  GpsSimulation simulation;
+  simulation.m_noiseMeters = 4;
+  auto fixes = Simulate(std::vector<m2::PointD>{Offset(-200, 300), Offset(0, 300)}, 1.4, simulation);
+  auto const along = Simulate(*route, simulation);
+  for (auto const & fix : along)
+    if (mercator::DistanceOnEarth(kWalkStart, mercator::FromLatLon(fix.m_latitude, fix.m_longitude)) > 320)
+      fixes.push_back(fix);
+  bool finished = false;
+  double completionAtJoin = -1;
+  size_t routeTurns = 0;
+  for (auto const & fix : fixes)
+  {
+    auto const state = guidance.Update(fix);
+    if (state.m_onApproach)
+      continue;
+    if (completionAtJoin < 0)
+      completionAtJoin = state.m_completion;
+    // Never back to the start: what is left shrinks from the joined point.
+    TEST(!guidance.IsOnApproach(), ());
+    routeTurns += state.m_notice == RouteFollower::Notice::Turn ? 1 : 0;
+    finished |= state.m_finished;
+  }
+  TEST_GREATER(completionAtJoin, 0.1, ());
+  TEST_EQUAL(routeTurns, 2, ());
+  TEST(finished, ());
+}
+
+// Nowhere near the route, the approach still leads to its far start, also when it crosses the route on the way.
+UNIT_TEST(GuidanceSimulation_ApproachAcrossTheRouteStillLeadsToTheStart)
+{
+  auto const route = MakeWalk();
+  auto const approach = MakeTrack({Offset(-300, 300), Offset(100, 300), Offset(100, 0), kWalkStart});
+  Guidance guidance(route, VehicleType::Pedestrian, approach);
+  GpsSimulation simulation;
+  simulation.m_noiseMeters = 4;
+  auto const fixes = Simulate(*approach, simulation);
+  for (size_t i = 0; i < fixes.size(); ++i)
+  {
+    auto const state = guidance.Update(fixes[i]);
+    m2::PointD const position = mercator::FromLatLon(fixes[i].m_latitude, fixes[i].m_longitude);
+    if (mercator::DistanceOnEarth(position, kWalkStart) > 40)
+      TEST(state.m_onApproach, (i));
+  }
+}
+
+// A recovered navigation as both watches take it again (Navigator's resume): the rest of its line from the journaled
+// progress (GetResumeLine), from the user, with no approach to the line's first point (C0-1).
+Guidance Recover(std::vector<m2::PointD> const & line, double passedMeters, m2::PointD const & user)
+{
+  std::vector<ms::LatLon> latLons;
+  for (auto const & point : line)
+    latLons.push_back(mercator::ToLatLon(point));
+  kml::TrackGeometry track;
+  for (auto const & latLon : GetResumeLine(latLons, passedMeters, mercator::ToLatLon(user)))
+    track.emplace_back(mercator::FromLatLon(latLon), geometry::kDefaultAltitudeMeters);
+  WearableFramework framework({});
+  RouteBuilder builder(framework.GetDataSource());
+  std::shared_ptr<Route> route;
+  TEST_EQUAL(builder.BuildTrack(VehicleType::Pedestrian, user, track, route), RouterResultCode::NoError, ());
+  return Guidance(route, VehicleType::Pedestrian);
+}
+
+// After the recovery the user walks on to the finish: guided there and arriving, never sent back to a start.
+void WalkToTheEnd(Guidance & guidance, std::vector<m2::PointD> const & rest, size_t expectedTurns)
+{
+  GpsSimulation simulation;
+  simulation.m_noiseMeters = 4;
+  bool finished = false;
+  size_t turns = 0;
+  for (auto const & fix : Simulate(rest, 1.4, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    TEST(!state.m_onApproach, ());
+    TEST(state.m_notice != RouteFollower::Notice::TurnAround, ());
+    turns += state.m_notice == RouteFollower::Notice::Turn ? 1 : 0;
+    finished |= state.m_finished;
+  }
+  TEST(finished, ());
+  TEST_EQUAL(turns, expectedTurns, ());
+}
+
+std::vector<m2::PointD> const kWalkLine = {kWalkStart, kWalkStart + m2::PointD(0, 0.016),
+                                           kWalkStart + m2::PointD(0.0063, 0.016),
+                                           kWalkStart + m2::PointD(0.0063, 0.0232)};
+
+UNIT_TEST(GuidanceSimulation_RecoveredInTheMiddleOfARoute)
+{
+  // Killed 600 m along the first leg.
+  auto guidance = Recover(kWalkLine, 600, Offset(0, 600));
+  WalkToTheEnd(guidance, {Offset(0, 600), kWalkLine[1], kWalkLine[2], kWalkLine[3]}, 2);
+}
+
+UNIT_TEST(GuidanceSimulation_RecoveredInTheMiddleOfATrack)
+{
+  // Killed on the second leg, after the first turn, 5 m beside the line.
+  m2::PointD const user =
+      kWalkLine[1] + (kWalkLine[2] - kWalkLine[1]) * 0.5 + m2::PointD(0, mercator::MetersToMercator(5));
+  double const passed =
+      mercator::DistanceOnEarth(kWalkLine[0], kWalkLine[1]) + mercator::DistanceOnEarth(kWalkLine[1], kWalkLine[2]) / 2;
+  auto guidance = Recover(kWalkLine, passed, user);
+  WalkToTheEnd(guidance, {user, kWalkLine[2], kWalkLine[3]}, 1);
+}
+
+UNIT_TEST(GuidanceSimulation_RecoveredInTheMiddleOfALoop)
+{
+  // A 2 km loop of four 500 m sides, killed at the far corner: on to the start, which ends it.
+  std::vector<m2::PointD> const loop = {kWalkStart, Offset(0, 500), Offset(500, 500), Offset(500, 0), kWalkStart};
+  auto guidance = Recover(loop, 1000, Offset(500, 500));
+  WalkToTheEnd(guidance, {Offset(500, 500), Offset(500, 0), kWalkStart}, 1);
+}
+
+// watchos-2 N1: 200 m along the route, 27 km away and back to the route, killed there; Continue; on to the finish:
+// guided forward and arriving, not to a start behind.
+UNIT_TEST(GuidanceSimulation_RecoveredAfterAFarDetour)
+{
+  auto const route = MakeWalk();
+  Guidance guidance(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  simulation.m_noiseMeters = 4;
+  auto fixes = Simulate(std::vector<m2::PointD>{kWalkStart, Offset(0, 200)}, 1.4, simulation);
+  auto const detour =
+      Simulate(std::vector<m2::PointD>{Offset(0, 200), Offset(27000, 200), Offset(0, 260)}, 15, simulation);
+  fixes.insert(fixes.end(), detour.begin(), detour.end());
+  double passed = 0;
+  for (auto const & fix : fixes)
+  {
+    auto const state = guidance.Update(fix);
+    passed = route->GetTotalDistanceMeters() - state.m_distanceToEndMeters;
+  }
+  auto recovered = Recover(kWalkLine, passed, Offset(0, 260));
+  WalkToTheEnd(recovered, {Offset(0, 260), kWalkLine[1], kWalkLine[2], kWalkLine[3]}, 2);
 }
 
 UNIT_TEST(GuidanceSimulation_FailedApproachRebuildKeepsTheApproach)

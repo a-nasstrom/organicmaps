@@ -696,6 +696,7 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
 - (MWMWatchRouteResult)followTrackLatLons:(NSData *)latLons
                                      from:(CLLocationCoordinate2D)start
                                      type:(MWMWatchRouteType)type
+                                 approach:(BOOL)approach
 {
   auto const * floats = static_cast<float const *>(latLons.bytes);
   size_t const count = latLons.length / sizeof(float) / 2;
@@ -704,10 +705,11 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
   for (size_t i = 0; i < count; ++i)
     track.emplace_back(mercator::FromLatLon(floats[2 * i], floats[2 * i + 1]), geometry::kInvalidAltitude);
   std::shared_ptr<routing::Route> route;
-  std::shared_ptr<routing::Route> approach;
-  auto const code = _builder->BuildTrackWithApproach(
-      ToVehicle(type), mercator::FromLatLon(start.latitude, start.longitude), track, route, approach);
-  [self keepRoute:std::move(route) approach:std::move(approach) type:type];
+  std::shared_ptr<routing::Route> way;
+  auto const user = mercator::FromLatLon(start.latitude, start.longitude);
+  auto const code = approach ? _builder->BuildTrackWithApproach(ToVehicle(type), user, track, route, way)
+                             : _builder->BuildTrack(ToVehicle(type), user, track, route);
+  [self keepRoute:std::move(route) approach:std::move(way) type:type];
   return ToResult(code);
 }
 
@@ -1354,16 +1356,22 @@ NSDate * ToDate(int64_t wallMs)
   return ToNumber(_session->GetPassedMeters());
 }
 
-+ (NSInteger)resumeIndexOfLine:(NSArray<NSNumber *> *)latLons
-                  passedMeters:(double)passedMeters
-                          user:(CLLocationCoordinate2D)user
++ (NSArray<NSNumber *> *)resumeLineOfLine:(NSArray<NSNumber *> *)latLons
+                             passedMeters:(double)passedMeters
+                                     user:(CLLocationCoordinate2D)user
 {
   std::vector<ms::LatLon> line;
   line.reserve(latLons.count / 2);
   for (NSUInteger i = 0; i + 1 < latLons.count; i += 2)
     line.emplace_back(latLons[i].doubleValue, latLons[i + 1].doubleValue);
-  return static_cast<NSInteger>(
-      wearable::GetResumeIndex(line, passedMeters, ms::LatLon(user.latitude, user.longitude)));
+  auto const rest = wearable::GetResumeLine(line, passedMeters, ms::LatLon(user.latitude, user.longitude));
+  NSMutableArray<NSNumber *> * result = [NSMutableArray arrayWithCapacity:rest.size() * 2];
+  for (auto const & point : rest)
+  {
+    [result addObject:@(point.m_lat)];
+    [result addObject:@(point.m_lon)];
+  }
+  return result;
 }
 
 - (void)setDistanceFilter:(double)meters resting:(BOOL)resting

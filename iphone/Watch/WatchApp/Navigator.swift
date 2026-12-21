@@ -429,18 +429,20 @@ final class Navigator: ObservableObject {
   }
 
   /// Guidance along a track as the phone gives it: an approach to its first point, then hints where it bends.
-  func follow(track parts: [WatchPolyline], name: String, type: WatchRouteType, from location: CLLocation?) {
+  /// Without `approach`, entered straight from the user at its first point: a recovered navigation's line (C0-1).
+  func follow(track parts: [WatchPolyline], name: String, type: WatchRouteType, from location: CLLocation?,
+              approach: Bool = true) {
     lastTrail = nil
     lastTrack = (parts, name)
     let latLons = parts.reduce(into: Data()) { $0.append($1.coordinates) }
     guard let last = parts.last?.latLons.last else { return }
     let destination = Destination(name: name, coordinate: CLLocationCoordinate2D(latitude: last.0, longitude: last.1),
                                   type: type)
-    retryBuild = { [weak self] in self?.follow(track: parts, name: name, type: type, from: location) }
+    retryBuild = { [weak self] in self?.follow(track: parts, name: name, type: type, from: location, approach: approach) }
     build(destination, isTrack: true, from: location, missing: { router, _ in
       router.missingMaps(alongLatLons: latLons)
     }) { router, start in
-      router.followTrack(latLons: latLons, from: start, type: type)
+      router.followTrack(latLons: latLons, from: start, type: type, approach: approach)
     }
   }
 
@@ -995,14 +997,15 @@ final class Navigator: ObservableObject {
     try? FileManager.default.removeItem(at: Self.followedURL)
   }
 
-  /// Forward from the journal's progress, with the stops not passed yet (review 2 P1-6). Still as a track: a road
-  /// route is not built anew, so off it the way back is only the arrow.
+  /// Forward from the journal's progress, with the stops not passed yet (review 2 P1-6), entered there with no approach
+  /// to a start behind (C0-1). Still as a track: a road route is not built anew, so off it the way back is only the
+  /// arrow.
   private func resume(route: FollowedRoute) {
     pendingRoute = nil
     guard let lastLocation else { return }
     let passed = core?.passedMeters?.doubleValue ?? 0
     follow(track: [route.line(fromProgress: passed, user: lastLocation)], name: route.name, type: route.type,
-           from: lastLocation)
+           from: lastLocation, approach: false)
     if phase == .building {
       stops = (route.stops ?? []).map {
         Stop(name: $0.name, coordinate: CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude))
@@ -1678,7 +1681,9 @@ struct FollowedRoute: Codable {
   func line(fromProgress passedMeters: Double, user location: CLLocation) -> WatchPolyline {
     let latLons = line.latLons
     let flat = latLons.flatMap { [NSNumber(value: $0.0), NSNumber(value: $0.1)] }
-    let from = WatchWorkout.resumeIndex(line: flat, passedMeters: passedMeters, user: location.coordinate)
-    return WatchPolyline(latLons: Array(latLons[min(from, latLons.count - 2)...]))
+    let rest = WatchWorkout.resumeLine(line: flat, passedMeters: passedMeters, user: location.coordinate)
+    return WatchPolyline(latLons: stride(from: 0, to: rest.count - 1, by: 2).map {
+      (rest[$0].doubleValue, rest[$0 + 1].doubleValue)
+    })
   }
 }

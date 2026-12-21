@@ -223,10 +223,12 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFollowT
 
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFollowTrack(JNIEnv * env, jclass, jlong handle,
                                                                                      jint type, jfloatArray track,
-                                                                                     jdouble userLat, jdouble userLon)
+                                                                                     jdouble userLat, jdouble userLon,
+                                                                                     jboolean hasApproach)
 {
-  return static_cast<jint>(router_jni::ToResult(router_jni::Router(handle).FollowTrack(
-      router_jni::Type(type), router_jni::FloatLatLonsToPoints(env, track), mercator::FromLatLon(userLat, userLon))));
+  return static_cast<jint>(router_jni::ToResult(
+      router_jni::Router(handle).FollowTrack(router_jni::Type(type), router_jni::FloatLatLonsToPoints(env, track),
+                                             mercator::FromLatLon(userLat, userLon), hasApproach)));
 }
 
 JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeMissingMapsAlong(JNIEnv * env, jclass,
