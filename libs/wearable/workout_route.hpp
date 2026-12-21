@@ -91,6 +91,8 @@ private:
   void ClearRecent();
 
   double m_maxSpeedMps;
+  // A step's way counts the straight line at most at this speed for its time.
+  double m_plausibleSpeedMps;
   double const m_stopSpeedMps;
   std::optional<bool> m_isStill;
   std::optional<Fix> m_last;

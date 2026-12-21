@@ -107,6 +107,21 @@ UNIT_TEST(WorkoutRoute_Dropout)
   TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 300.0, 0.5, ());
 }
 
+// After the GPS was lost while the user moved on (finding P-1), the gap's way is the straight line, at most at a
+// plausible speed for the time: 6 m/s on foot, 20 m/s by bicycle.
+UNIT_TEST(WorkoutRoute_GapBoundedByAPlausibleSpeed)
+{
+  WorkoutRouteFilter walk(VehicleType::Pedestrian);
+  TEST(walk.Add(Fix(East(0), 0)), ());
+  // 1 km in 2 min: reachable (not a jump), faster than a quick run: 720 m.
+  TEST(walk.Add(Fix(East(1000), 120)), ());
+  TEST_ALMOST_EQUAL_ABS(walk.GetDistanceMeters(), 720.0, 0.5, ());
+  WorkoutRouteFilter ride(VehicleType::Bicycle);
+  TEST(ride.Add(Fix(East(0), 0)), ());
+  TEST(ride.Add(Fix(East(3000), 120)), ());
+  TEST_ALMOST_EQUAL_ABS(ride.GetDistanceMeters(), 2400.0, 0.5, ());
+}
+
 UNIT_TEST(WorkoutRoute_SimulatedWalk)
 {
   // 1 km with the saving GPS's drift of up to 6 m and a fifth of the positions lost: the distance within 3%.
