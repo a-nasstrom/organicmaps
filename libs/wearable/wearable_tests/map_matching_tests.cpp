@@ -114,6 +114,21 @@ UNIT_TEST(MapMatching_JumpIsNoPiece)
   TEST_ALMOST_EQUAL_ABS(MetersOn(pieces, std::nullopt), 200.0, 1.0, ());
 }
 
+// A jittering indoor GPS: thousands of jumps, each stretch between them matched apart, in a loop, not by recursion
+// whose depth and copies grow with the jumps (review 5, P2-8).
+UNIT_TEST(MapMatching_ManyJumps)
+{
+  std::vector<m2::PointD> track;
+  for (int i = 0; i < 5000; ++i)
+  {
+    track.push_back(At(200, 100));
+    track.push_back(At(200, 110));
+    track.push_back(At(2000, 110));
+  }
+  auto const pieces = MatchTrack(track, kInRect);
+  TEST_ALMOST_EQUAL_ABS(MetersOn(pieces, std::nullopt), 5000 * 10.0, 50.0, ());
+}
+
 UNIT_TEST(MapMatching_ShortTracks)
 {
   TEST(MatchTrack({}, kInRect).empty(), ());

@@ -198,6 +198,11 @@ final class Navigator: ObservableObject {
   @Published private(set) var recovered: RecoveredWorkout?
   /// The recovered workout's route, taken again once the user's position is known.
   private var pendingRoute: FollowedRoute?
+  /// The recovered route being built again, and one whose build failed: tried again by the rebuilds' pauses
+  /// (wearable::RouteRebuild) while the workout goes on, as a route lost off it (review 5, P2-6).
+  private var resumingRoute: FollowedRoute?
+  private var failedResume: FollowedRoute?
+  private var isRetryingResume = false
   /// A route back to the start goes at once, without its preview.
   private var startsWhenBuilt = false
   private let logger = Logger(subsystem: "app.organicmaps.watch", category: "route")
@@ -829,6 +834,7 @@ final class Navigator: ObservableObject {
     // The guidance goes from the user: to a start chosen on the map by the approach.
     startPoint = nil
     phase = .navigating
+    failedResume = nil
     onNextStart?()
     onNextStart = nil
     // The finish after the sunset, as planned: told at the start.
@@ -894,6 +900,9 @@ final class Navigator: ObservableObject {
   }
 
   private func endActivity() {
+    resumingRoute = nil
+    failedResume = nil
+    isRetryingResume = false
     savePace(force: true)
     // Ended by the summary: where a pause began when ended while paused, as the summary.
     workout.stop(at: core?.endDate ?? .now)
@@ -1062,6 +1071,7 @@ final class Navigator: ObservableObject {
   /// Not kept: nor its journal, its route or Health's session.
   func deleteRecovered() {
     recovered = nil
+    failedResume = nil
     // Not the next free walk's name.
     recoveredName = ""
     workout.discard()
@@ -1079,6 +1089,7 @@ final class Navigator: ObservableObject {
     // Kept until the router and a position are there: the map loads after the launch (review 2 R3-10).
     guard router != nil, let lastLocation else { return }
     pendingRoute = nil
+    resumingRoute = route
     let stopsLeft = (route.stops ?? []).map {
       Stop(name: $0.name, coordinate: CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude))
     }
@@ -1406,6 +1417,11 @@ final class Navigator: ObservableObject {
     lastLocation = location
     if let pendingRoute {
       resume(route: pendingRoute)
+    } else if let failedResume, activity != nil, phase == .idle, router != nil,
+              rebuildPolicy.action(at: location.coordinate, offRoute: true) == .build {
+      self.failedResume = nil
+      isRetryingResume = true
+      resume(route: failedResume)
     }
     if measures {
       if activity?.startCoordinate == nil, location.horizontalAccuracy <= maxAccuracy {
@@ -1439,7 +1455,16 @@ final class Navigator: ObservableObject {
   }
 
   private func didBuild(_ result: WatchRouteResult, route: Route, missing: [String]) {
+    let resumed = resumingRoute
+    resumingRoute = nil
+    if isRetryingResume {
+      isRetryingResume = false
+      rebuildPolicy.didBuild(result == .success)
+    }
     guard result == .success, let latLons = route.latLons else {
+      if let resumed, activity != nil, result != .cancelled {
+        failedResume = resumed
+      }
       if result == .needMoreMaps, !missing.isEmpty {
         missingMaps = MissingMaps(ids: missing, blocksRoute: true)
       } else if result != .cancelled {

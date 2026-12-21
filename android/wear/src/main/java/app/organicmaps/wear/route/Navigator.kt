@@ -96,9 +96,22 @@ internal class Navigator(
     // The route of a recovered workout, taken again once the user's position is known.
     private var pendingRoute: FollowedRoute? = null
 
+    // The recovered route being built again, and one whose build failed: tried again by the rebuilds' pauses
+    // (wearable::RouteRebuild) while the workout goes on, as a route lost off it (review 5, P2-6).
+    private var resumingRoute: FollowedRoute? = null
+    private var failedResume: FollowedRoute? = null
+    private var isRetryingResume = false
+
     init {
         model.onLocation = { location ->
             pendingRoute?.let { resumeRoute(it) }
+            failedResume?.let {
+                if (workout.isRunning && phase == Phase.IDLE && guide.retriesResume(location)) {
+                    failedResume = null
+                    isRetryingResume = true
+                    resumeRoute(it)
+                }
+            }
             workout.add(location, isGuided = phase != Phase.IDLE) {
                 val passed = guide.passedMeters
                 val elevation = route?.elevation
@@ -228,6 +241,7 @@ internal class Navigator(
         val data = route
         if (!canStart || data == null || !canLocate(::start)) return
         startPoint = null
+        failedResume = null
         isAppending = false
         missingMaps = null
         startMeters = data.distanceMeters
@@ -293,6 +307,9 @@ internal class Navigator(
     }
 
     private fun endWorkout(isReached: Boolean, routeMeters: Double?, routeAscent: Double?) {
+        resumingRoute = null
+        failedResume = null
+        isRetryingResume = false
         val summary = workout.summary(isReached, destination?.name.orEmpty(), routeMeters, routeAscent)
         if (summary != null) {
             // Its journal goes once the summary is on the disk: a kill before saves it again at the next launch.
@@ -342,6 +359,7 @@ internal class Navigator(
     /** Not kept: nor its journal, its route or its exercise of Health Services. */
     fun deleteRecovered() {
         recovered = null
+        failedResume = null
         workout.sensorsLeftOver()
         workout.end()
         followedFile.delete()
@@ -350,6 +368,7 @@ internal class Navigator(
     private fun resumeRoute(route: FollowedRoute) {
         pendingRoute = null
         val user = model.myPosition() ?: return
+        resumingRoute = route
         keepType(route.type)
         startPoint = null
         val finish =
@@ -779,7 +798,14 @@ internal class Navigator(
 
     private fun didBuild(result: BuildResult) {
         val data = result.route
+        val resumed = resumingRoute
+        resumingRoute = null
+        if (isRetryingResume) {
+            isRetryingResume = false
+            guide.didRetry(result.code == RouteResult.SUCCESS && data != null)
+        }
         if (result.code != RouteResult.SUCCESS || data == null) {
+            if (resumed != null && workout.isRunning && result.code != RouteResult.CANCELLED) failedResume = resumed
             phase = Phase.IDLE
             updateActive()
             destination = null

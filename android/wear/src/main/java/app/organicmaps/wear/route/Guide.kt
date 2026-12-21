@@ -230,6 +230,26 @@ internal class Guide(
         onProgress?.invoke()
     }
 
+    /**
+     * A recovered route whose build failed, while the workout goes on: whether to build it again now, by the rebuilds'
+     * pauses (wearable::RouteRebuild), as a route lost off it; then [didRetry].
+     */
+    fun retriesResume(location: Location): Boolean {
+        if (rebuild == 0L) rebuild = RouterNative.nativeRebuildCreate()
+        val action = RouterNative.nativeRebuildOnPosition(
+            rebuild,
+            monoNow(),
+            location.latitude,
+            location.longitude,
+            true,
+        )
+        return action == RouterNative.REBUILD_BUILD
+    }
+
+    fun didRetry(success: Boolean) {
+        if (rebuild != 0L) RouterNative.nativeRebuildOnBuilt(rebuild, monoNow(), success)
+    }
+
     /** The user asks to try again after [couldNotRebuild]: at the next position off the route, from the first pause. */
     fun retryRebuild() {
         if (rebuild != 0L) RouterNative.nativeRebuildRetry(rebuild)
