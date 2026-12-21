@@ -268,11 +268,15 @@ void WorkoutSession::Tick(double monoNow, int64_t wallNowMs)
   // the quality's own stop without auto-pause (moving and lost, review 2 R3-7).
   if (CheckSilence(timeMs / 1000.0))
     m_floorMs = std::max(m_floorMs, timeMs);
+  if (!m_writer)
+    return;
   // Standing with the GPS silent nothing else writes: the buffered records go to the disk with an anchor. Running, an
-  // anchor each kAliveSeconds, so that a kill loses little of the moving time.
-  bool const isAliveDue = m_state == State::Running && timeMs >= m_lastTimeMs + kAliveSeconds * 1000;
-  if (m_writer && (m_writer->IsIntervalDue(timeMs) || isAliveDue))
+  // anchor each kAliveSeconds, so that a kill loses little of the moving time: written, not synced (the page cache
+  // outlives a killed app; only a power loss needs the sync, still each kFlushSeconds).
+  if (m_writer->IsIntervalDue(timeMs))
     Input(timeMs, Anchor{wallNowMs, false});
+  else if (m_state == State::Running && timeMs >= m_lastTimeMs + kAliveSeconds * 1000)
+    Apply(m_writer->Append({timeMs, Anchor{wallNowMs, false}}));
 }
 
 void WorkoutSession::Apply(Record const & record)
