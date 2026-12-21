@@ -267,7 +267,10 @@ private:
     m_target->Tick(kMonoStart + t, Wall(t));
     auto const snapshot = m_target->Snapshot(t, kMonoStart + t);
     if (static_cast<int64_t>(t) % kProbeSeconds == 0)
+    {
       m_lines.push_back(snapshot);
+      m_lines.push_back(OutingLine(t, m_target->Outing(kMonoStart + t)));
+    }
     TakeEvents();
   }
   void TakeEvents()
@@ -292,7 +295,7 @@ Lines Run(WorkoutSession::Config const & config, std::vector<Input> inputs, doub
       return;
     // The journal's own fix, as a replay sees it.
     auto const quantized = std::get<Fix>(activity_journal::Quantize({0, fix}).m_data);
-    if (auto const progress = guided->OnFix(seconds, quantized))
+    if (auto const progress = guided->OnFix(seconds, quantized, live.GetTarget().Outing(kMonoStart + seconds)))
       live.GetTarget().Progress(kMonoStart + seconds, *progress);
   });
   live.End(endSeconds);
@@ -530,7 +533,7 @@ public:
     }
   }
 
-  std::optional<double> OnFix(double seconds, Fix const & fix) override
+  std::optional<double> OnFix(double seconds, Fix const & fix, std::optional<RestRatio::Outing> const & outing) override
   {
     m2::PointD const user = mercator::FromLatLon(fix.m_lat, fix.m_lon);
     // As the Wear OS router: the track from the user's first position, without heights (kInvalidAltitude).
@@ -549,9 +552,17 @@ public:
       info.m_bearing = *fix.m_course;
     if (m_buildAt && seconds >= *m_buildAt)
       Rebuild(seconds, user);
+    // As both routers: the outing before the position, its ratio to the guidance (a route rebuilt included).
+    if (outing)
+    {
+      m_rests.SetOuting(*outing);
+      m_guidance->SetRestRatio(m_rests.Get());
+    }
     auto const state = m_guidance->Update(info);
     m_last = state;
     m_lines.push_back(NavLine(seconds, state));
+    if (outing)
+      m_lines.push_back(ArrivalLine(seconds, state.m_arrivalSeconds));
     if (m_onState)
       m_onState(seconds, state);
     if (!m_buildAt)
@@ -603,6 +614,7 @@ private:
 
   OnState m_onState;
   std::optional<Guidance> m_guidance;
+  RestRatio m_rests;
   RouteRebuild m_rebuild;
   RouteFollower::State m_last;
   std::optional<double> m_buildAt;
@@ -621,6 +633,37 @@ Lines Guided(Guide guide, std::vector<m2::PointD> const & way, std::string const
   auto config = WalkConfig(routeId);
   config.m_lapUnitMeters = 0;
   return Run(config, inputs, std::ceil(end) + 5, path, &walk);
+}
+
+// A walk along a route by the roads with rests: a pause by hand of 5 min, a stop of 4 min at a corner the motion tells
+// still (auto-paused), a lunch of 20 min by hand (a rest of 15), on to the finish. Its arrival counts them.
+Lines WalkRests(std::string const & path)
+{
+  std::vector<Input> inputs;
+  wearable_tests::GpsSimulation simulation;
+  simulation.m_stepMeters = 5;
+  simulation.m_noiseMeters = 2;
+  double t = Move(inputs, {At(0, 0), At(0, 300)}, 1.4, 0, simulation, 440, 0.01);
+  double resume = std::ceil(t) + 300;
+  inputs.push_back({std::ceil(t), Input::Kind::Pause, {}, 0});
+  inputs.push_back({resume, Input::Kind::Resume, {}, 0});
+  simulation.m_seed = 2;
+  t = Move(inputs, {At(0, 300), At(0, 900)}, 1.4, resume, simulation, 443, 0.01);
+  inputs.push_back({std::ceil(t) + 1, Input::Kind::Motion, {}, 1});
+  Stand(inputs, At(0, 900), t, t + 240, 5, 2, 5, 449);
+  inputs.push_back({std::ceil(t) + 240, Input::Kind::Motion, {}, 0});
+  simulation.m_seed = 3;
+  t = Move(inputs, {At(0, 900), At(600, 900)}, 1.4, t + 240, simulation, 449, 0);
+  resume = std::ceil(t) + 1200;
+  inputs.push_back({std::ceil(t), Input::Kind::Pause, {}, 0});
+  inputs.push_back({resume, Input::Kind::Resume, {}, 0});
+  simulation.m_seed = 4;
+  t = Move(inputs, {At(600, 900), At(600, 1300)}, 1.4, resume, simulation, 449, 0.02);
+  Heart(inputs, 0, t, 112);
+  GuidedWalkImpl walk(Guide::Road, {});
+  auto config = WalkConfig("walk_rests");
+  config.m_lapUnitMeters = 0;
+  return Run(config, inputs, std::ceil(t) + 5, path, &walk);
 }
 
 // Off the approach to the east, so that a new approach is built, straight to the start; 400 m along the route, a
@@ -693,6 +736,7 @@ public:
       lines.push_back(EventLine(event));
     return lines;
   }
+  RestRatio::Outing Outing(double mono) override { return RestRatio::GetOuting(*m_session, mono); }
   Lines Final() override { return FinalLines(*m_session); }
 
 private:
@@ -720,6 +764,8 @@ std::unique_ptr<GuidedWalk> GuidedWalk::Make(std::string const & name, OnState o
     return std::make_unique<GuidedWalkImpl>(Guide::Road, std::move(onState));
   if (name == "track_walk")
     return std::make_unique<GuidedWalkImpl>(Guide::Track, std::move(onState));
+  if (name == "walk_rests")
+    return std::make_unique<GuidedWalkImpl>(Guide::Road, std::move(onState));
   return nullptr;
 }
 
@@ -748,11 +794,21 @@ Line NavLine(double seconds, RouteFollower::State const & s)
                           D(s.m_rejoinBearing)});
 }
 
+Line ArrivalLine(double seconds, double arrivalSeconds)
+{
+  return MakeLine("arrival", {D(seconds), D(arrivalSeconds)});
+}
+
+Line OutingLine(double seconds, RestRatio::Outing const & outing)
+{
+  return MakeLine("outing", {D(seconds), D(outing.m_movingSeconds), D(outing.m_restSeconds)});
+}
+
 std::vector<std::string> const & FixtureNames()
 {
-  static std::vector<std::string> const kNames = {"walk_stops",   "ride",         "route_walk",
-                                                  "road_reroute", "track_walk",   "kill_recover",
-                                                  "torn_tail",    "saving_stand", "gps_lost"};
+  static std::vector<std::string> const kNames = {"walk_stops", "ride",         "route_walk", "road_reroute",
+                                                  "track_walk", "kill_recover", "torn_tail",  "saving_stand",
+                                                  "gps_lost",   "walk_rests"};
   return kNames;
 }
 
@@ -787,7 +843,7 @@ std::optional<Lines> RunLive(std::string const & name, std::string const & path)
       {"route_walk", RouteWalk},     {"road_reroute", RoadReroute},
       {"track_walk", TrackWalk},     {"kill_recover", KilledAndRecovered},
       {"torn_tail", TornTail},       {"saving_stand", SavingStand},
-      {"gps_lost", GpsLost}};
+      {"gps_lost", GpsLost},         {"walk_rests", WalkRests}};
   auto const outing = kOutings.find(name);
   if (outing == kOutings.end())
     return {};
@@ -870,8 +926,8 @@ Lines Select(Lines const & lines, std::string const & key)
 Lines SessionLines(Lines const & lines)
 {
   Lines result;
-  std::copy_if(lines.begin(), lines.end(), std::back_inserter(result),
-               [](Line const & line) { return line.m_key != "nav" && line.m_key != "guidance"; });
+  std::copy_if(lines.begin(), lines.end(), std::back_inserter(result), [](Line const & line)
+  { return line.m_key != "nav" && line.m_key != "guidance" && line.m_key != "arrival"; });
   return result;
 }
 
@@ -995,7 +1051,7 @@ std::optional<double> KillSeconds(Lines const & expected)
 }
 
 Lines Drive(Target & target, activity_journal::Contents const & journal, std::string const & path,
-            std::optional<double> killSeconds)
+            std::optional<double> killSeconds, std::function<void(double, activity_journal::Fix const &)> const & onFix)
 {
   using activity_journal::UserAction;
   auto const & records = journal.m_records;
@@ -1064,6 +1120,8 @@ Lines Drive(Target & target, activity_journal::Contents const & journal, std::st
         if constexpr (std::is_same_v<T, activity_journal::Fix>)
         {
           target.Fix(mono, data);
+          if (onFix)
+            onFix(record.m_timeMs / 1000.0, data);
         }
         else if constexpr (std::is_same_v<T, activity_journal::HeartRate>)
         {
@@ -1096,7 +1154,10 @@ Lines Drive(Target & target, activity_journal::Contents const & journal, std::st
     target.Tick(kMonoStart + t, wall(t));
     auto const snapshot = target.Snapshot(t, kMonoStart + t);
     if (static_cast<int64_t>(t) % kProbeSeconds == 0)
+    {
       lines.push_back(snapshot);
+      lines.push_back(OutingLine(t, target.Outing(kMonoStart + t)));
+    }
     takeEvents();
     if (killSeconds && t == *killSeconds)
     {

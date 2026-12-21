@@ -8,14 +8,16 @@ recovery and a test fixture.
 
 Each fixture is an outing run live through the core (`parity_fixtures.cpp`, the GPS simulator's positions). Its
 expectation is what the core showed **live**: the snapshot each 10 s (as a screen reads it each second, the shown moving
-time latched), every event as it was taken, the header, the summary, every pause, lap by hand, sample and point of the
-way, the progress; on a guided outing the guidance's state at every position and its rebuilds.
+time latched) with the outing the arrival's rests come from (`RestRatio::GetOuting`), every event as it was taken, the
+header, the summary, every pause, lap by hand, sample and point of the way, the progress; on a guided outing the
+guidance's state at every position, its arrival with the rests (the outing passed to it as both routers pass it) and its
+rebuilds.
 
 | Test | Proves |
 |---|---|
 | `Parity_ExpectationsAreTheLiveRun` | the committed `.expected` is what today's core shows live for the outing |
 | `Parity_JournalDrivenThroughTheCoreIsTheLiveRun` | the journal driven record by record through the core's calls (`Drive`, the same driver as the bridges') shows the same; the guidance fed the journal's positions too |
-| `Parity_ReplayIsTheLiveRun` | a replay of the journal cut at every probe (what a recovery sees) shows the live snapshot; the whole replay the live events and every final value |
+| `Parity_ReplayIsTheLiveRun` | a replay of the journal cut at every probe (what a recovery sees) shows the live snapshot and outing, so a recovery gives the same arrival; the whole replay the live events and every final value |
 | `Parity_TornTailIsCutOff` | a journal killed in a record is read without it and recovered with its tail cut |
 | `WearBridge_FixturesDrivenAsTheCore` | the Wear OS bridge's JNI functions (`WearSessionJni.cpp`, built for the host against the JDK's `jni.h`) driven as `Workout.kt` calls them show the same; `track_walk` also through the router's JNI as `Guide.kt` calls it; the raw values kept in `<name>.wear` |
 | `SessionParityTest.kt` (`android/wear/src/test/.../core`) | `<name>.wear` read with the app's layout constants and `NavigationState.read` is `<name>.expected` |
@@ -63,7 +65,8 @@ millisecond.
 | `kill_recover` | a walk killed in the middle, relaunched two minutes later, continued |
 | `torn_tail` | a walk killed while a position was written: the last record torn |
 | `saving_stand` | battery saving: a walk, a stand of ten minutes with jitter then the GPS's rest, on again |
-| `gps_lost` | the GPS lost for four minutes while the motion says moving: auto-paused 15 s in, the pause withdrawn when positions come back |
+| `gps_lost` | the GPS lost for four minutes while the motion says moving: auto-paused 15 s in, the pause withdrawn when positions come back (no rest) |
+| `walk_rests` | a guided walk with rests: a pause by hand of 5 min, a stop at a corner the motion tells still, a lunch of 20 min by hand (a rest of 15); the arrival counts them |
 
 After a deliberate change of the core's rules, write them anew and read the diff of the `.expected` files before
 committing it. Nothing is written without the variable, which names the repository's root; with `OMIM_ROUTE_MAP` the

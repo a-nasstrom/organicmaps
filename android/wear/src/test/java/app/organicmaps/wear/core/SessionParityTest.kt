@@ -78,7 +78,22 @@ class SessionParityTest {
             checkSummary(name, expected, wear)
             checkSamplesAndWay(name, expected, wear)
             checkPassedAndHeader(name, expected, wear)
-            checkGuidance(name, expected.all("nav"), wear.all("nav"))
+            checkOutings(name, expected, wear)
+            checkGuidance(name, expected.all("nav"), expected.all("arrival"), wear.all("nav"))
+        }
+    }
+
+    // The outing for the arrival's rests (wearable::RestRatio::Outing) each 10 s, read by SessionNative.Outing.
+    private fun checkOutings(name: String, expected: List<Line>, wear: List<Line>) {
+        val outings = expected.all("outing")
+        val native = wear.all("outing")
+        assertEquals(name, outings.size, native.size)
+        val start = expected.one("summary")[0]
+        outings.zip(native).forEach { (core, n) ->
+            val at = core.values[0]
+            same("$name outing $at start", start, n.values[SessionNative.Outing.ID])
+            same("$name outing $at moving", core.values[1], n.values[SessionNative.Outing.MOVING_SECONDS])
+            same("$name outing $at rests", core.values[2], n.values[SessionNative.Outing.REST_SECONDS])
         }
     }
 
@@ -197,11 +212,12 @@ class SessionParityTest {
     }
 
     // The router's buffers (WearRouter::Update), read by NavigationState.read as Guide.kt reads them, are the core's
-    // guidance at each position.
-    private fun checkGuidance(name: String, core: List<Line>, native: List<Line>) {
+    // guidance at each position, the arrival with the rests too.
+    private fun checkGuidance(name: String, core: List<Line>, arrivals: List<Line>, native: List<Line>) {
         if (native.isEmpty()) return
         assertEquals(name, core.size, native.size)
-        core.zip(native).forEach { (c, n) ->
+        assertEquals(name, core.size, arrivals.size)
+        core.zip(native).forEachIndexed { index, (c, n) ->
             val at = c.values[0]
             same("$name nav time", at, n.values[0])
             val bytes = n.text.removePrefix("x").chunked(2).map { it.toInt(HEX).toByte() }.toByteArray()
@@ -233,6 +249,7 @@ class SessionParityTest {
                     state.rejoinCourse,
                 )
             read.forEachIndexed { i, value -> same("$name nav $at value ${i + 1}", c.values[i + 1], value) }
+            same("$name arrival $at", arrivals[index].values[1], state.arrivalSeconds)
         }
     }
 
@@ -248,6 +265,7 @@ class SessionParityTest {
                 "torn_tail",
                 "saving_stand",
                 "gps_lost",
+                "walk_rests",
             )
 
         // wearable::RouteFollower::Notice, in its order.

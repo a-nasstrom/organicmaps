@@ -1,6 +1,7 @@
 #pragma once
 
 #include "wearable/activity_journal.hpp"
+#include "wearable/personal_pace.hpp"
 #include "wearable/route_follower.hpp"
 #include "wearable/workout_session.hpp"
 
@@ -65,7 +66,9 @@ std::optional<Lines> RunLive(std::string const & name, std::string const & path)
 
 // The guidance of a guided fixture, fed the journal's positions as both watches feed theirs, the progress and the
 // rebuilds as both do (a build takes 3 s). `onState` sees each state; the lines are "nav" for each position and
-// "guidance" for the rebuilds. None for a fixture that is not guided.
+// "guidance" for the rebuilds; with the workout's outing at each position, as both watches pass it to their routers
+// (RestRatio, a first walk's), also "arrival": the seconds to the finish with the rests. None for a fixture that is
+// not guided.
 class GuidedWalk
 {
 public:
@@ -73,11 +76,17 @@ public:
   static std::unique_ptr<GuidedWalk> Make(std::string const & name, OnState onState = {});
   virtual ~GuidedWalk() = default;
   // The progress to journal, when on the line followed.
-  virtual std::optional<double> OnFix(double seconds, wearable::activity_journal::Fix const & fix) = 0;
+  virtual std::optional<double> OnFix(double seconds, wearable::activity_journal::Fix const & fix,
+                                      std::optional<wearable::RestRatio::Outing> const & outing = {}) = 0;
   virtual Lines const & GetLines() const = 0;
 };
 // The "nav" line of a state at a time: the notice, the flags in the order of WearRouter::Update, the distances.
 Line NavLine(double seconds, wearable::RouteFollower::State const & state);
+// The "arrival" line: the seconds to the finish with the rests (State::m_arrivalSeconds).
+Line ArrivalLine(double seconds, double arrivalSeconds);
+// The "outing" line each 10 s: the outing's moving and rests' seconds (RestRatio::GetOuting; its start is the
+// header's).
+Line OutingLine(double seconds, wearable::RestRatio::Outing const & outing);
 // The line the track_walk fixture follows (the Wear OS router follows it as its app does).
 std::vector<m2::PointD> TrackWalkPoints();
 
@@ -105,6 +114,8 @@ public:
   virtual Line Snapshot(double seconds, double mono) = 0;
   // "event" lines: type, seconds, by the user, the lap's number, meters and seconds.
   virtual Lines TakeEvents() = 0;
+  // The outing so far, as the app reads it for the arrival's rests.
+  virtual wearable::RestRatio::Outing Outing(double mono) = 0;
   // "header", "route_id", "summary", "pause", "hand_lap", "sample", "track" and "passed" lines.
   virtual Lines Final() = 0;
 };
@@ -120,10 +131,12 @@ Line EventLine(wearable::WorkoutSession::Event const & event);
 double constexpr kMonoStart = 10'000;
 
 // Drives the journal through the target as an app makes its calls: each record at its time, a tick and a snapshot each
-// second (kept each 10 s), the events taken each second; a relaunch anchor is the app killed after `kill` (from the
-// expectation, else the last record before it) and recovered from the journal the target writes at `path`.
+// second (kept each 10 s, with the outing), the events taken each second; a relaunch anchor is the app killed after
+// `kill` (from the expectation, else the last record before it) and recovered from the journal the target writes at
+// `path`. `onFix` sees each position after the target took it, as the apps guide by it then.
 Lines Drive(Target & target, wearable::activity_journal::Contents const & journal, std::string const & path,
-            std::optional<double> killSeconds);
+            std::optional<double> killSeconds,
+            std::function<void(double seconds, wearable::activity_journal::Fix const & fix)> const & onFix = {});
 // The kill of an expectation, when its outing had one.
 std::optional<double> KillSeconds(Lines const & expected);
 // The session's lines: all but the guidance's.
