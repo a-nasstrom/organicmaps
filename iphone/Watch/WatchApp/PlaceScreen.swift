@@ -440,9 +440,17 @@ struct PlaceCard: View {
               mark(of: place)
             }
             VStack(alignment: .leading, spacing: 0) {
-              // A long name runs along its line, rather than cut.
-              MarqueeText(text: app.selectionTitle)
-                .font(.footnote.weight(.semibold))
+              if app.isSelectionUnnamed {
+                // The coordinates read at a glance, on two lines rather than running.
+                Text(app.selectionTitle.replacingOccurrences(of: ", ", with: ",\n"))
+                  .font(.footnote.weight(.semibold).monospacedDigit())
+                  .lineLimit(2)
+                  .minimumScaleFactor(0.8)
+              } else {
+                // A long name runs along its line, rather than cut.
+                MarqueeText(text: app.selectionTitle)
+                  .font(.footnote.weight(.semibold))
+              }
               if let facts {
                 Text(facts)
                   .font(.caption2)

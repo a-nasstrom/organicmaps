@@ -277,11 +277,11 @@ struct MapScreen: View {
           // Off the route the next turn is not the one to take: the way back instead, an arrow to the point of
           // the route ahead to rejoin it as the compass shows the north.
           if let course = navigator.rejoinCourse {
-            StatusPanel(text: "\(L("watch_off_route")) · \(distance.formatted)", systemImage: "location.north.fill",
-                        color: .red, imageRotation: course + model.northOnScreen)
+            StatusPanel(text: L("watch_off_route"), systemImage: "location.north.fill", color: .red,
+                        imageRotation: course + model.northOnScreen, value: distance.formatted)
           } else {
-            StatusPanel(text: "\(L("watch_off_route")) · \(distance.formatted)",
-                        systemImage: "exclamationmark.triangle.fill", color: .red)
+            StatusPanel(text: L("watch_off_route"), systemImage: "exclamationmark.triangle.fill", color: .red,
+                        value: distance.formatted)
           }
         } else if let lap = navigator.lapNotice {
           // A lap ended: its number and moving time, a few seconds.

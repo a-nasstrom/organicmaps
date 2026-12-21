@@ -175,6 +175,12 @@ final class AppModel: ObservableObject {
   @Published var placeDetails: SelectedPlace?
 
   /// What the selected place is called: its name, its kind, the route point's name, or its coordinates.
+  /// Named by its coordinates only.
+  var isSelectionUnnamed: Bool {
+    guard let selection else { return false }
+    return selectionInfo.map(\.title.isEmpty) ?? true && selection.name == nil && selection.routePoint?.name == nil
+  }
+
   var selectionTitle: String {
     guard let selection else { return "" }
     if let info = selectionInfo, !info.title.isEmpty {

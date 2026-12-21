@@ -610,7 +610,9 @@ private const val SLOPE_STRETCHES = 80f
 private const val MIN_STRETCH_M = 50f
 private const val PREFER_FLAT = 1
 private const val PREFER_PAVED = 2
-private val TYPE_HEIGHT = 32.dp
+
+// A target of 48 dp on the smallest watch too (only walk, ride and the ruler are left).
+private val TYPE_HEIGHT = 48.dp
 private val TYPE_ICON = 20.dp
 private val SPINNER = 24.dp
 private val LETTER = 22.dp

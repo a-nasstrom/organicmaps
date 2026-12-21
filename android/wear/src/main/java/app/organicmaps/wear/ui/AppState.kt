@@ -132,6 +132,10 @@ internal class AppState(
     /** Where the ring of a long tap fills, in pixels of the map; null while there is none. */
     var longPressAt by mutableStateOf<Offset?>(null)
 
+    /** Named by its coordinates only. */
+    val isSelectionUnnamed: Boolean
+        get() = selection != null && selection?.name == null && selectionInfo?.title.isNullOrEmpty()
+
     /** What the selected place is called: its name, its kind, or its coordinates. */
     val selectionTitle: String
         get() {

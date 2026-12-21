@@ -287,7 +287,10 @@ private struct NavigationRow: View {
           Text(summary.name.isEmpty ? L("watch_workout") : summary.name)
         }
         .font(.footnote.weight(.semibold))
-        Text(summary.start.formatted(date: .abbreviated, time: .shortened))
+        // Whole on 40 mm (U7): the year only of a past one, as on Wear OS.
+        Text(summary.start.formatted(Calendar.current.isDate(summary.start, equalTo: .now, toGranularity: .year)
+            ? .dateTime.day().month(.abbreviated).hour().minute()
+            : .dateTime.day().month(.abbreviated).year().hour().minute()))
           .font(.caption2)
           .foregroundStyle(.secondary)
         HStack(spacing: 4) {

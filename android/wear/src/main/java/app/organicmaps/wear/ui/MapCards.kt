@@ -47,7 +47,13 @@ internal fun PlaceCard(state: AppState, onOpen: () -> Unit, modifier: Modifier =
             state.model.distanceTo(place.lat, place.lon)?.let(PlaceTexts::distance),
         ).joinToString(SEPARATOR)
     val title = state.selectionTitle
-    BottomCard(title, onClose = state::clearSelection, modifier = modifier, onOpen = onOpen) {
+    BottomCard(
+        title,
+        onClose = state::clearSelection,
+        modifier = modifier,
+        onOpen = onOpen,
+        isCoordinates = state.isSelectionUnnamed,
+    ) {
         // A point of the route with its mark, as on the map: the start's A, a stop's letter, the finish's flag.
         place.pointKind?.let { kind ->
             val index = place.routePoint?.let(state.navigator.stops::indexOf) ?: -1
@@ -177,6 +183,7 @@ private fun BottomCard(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     onOpen: (() -> Unit)? = null,
+    isCoordinates: Boolean = false,
     details: @Composable RowScope.() -> Unit,
 ) {
     val open =
@@ -188,7 +195,7 @@ private fun BottomCard(
                 .then(open)
                 .padding(start = 12.dp, end = 4.dp, top = 6.dp),
     ) {
-        CardTitle(title)
+        CardTitle(title, isCoordinates)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             details()
             Box(
@@ -213,9 +220,18 @@ private fun BottomCard(
 // A touch on a panel over the map stays there, rather than reach the map under it.
 internal fun Modifier.keepTouches() = pointerInput(Unit) {}
 
-// A long name runs along its line, rather than cut.
+// A long name runs along its line, rather than cut; coordinates read at a glance on two lines, at font scale 1.3 too.
 @Composable
-private fun CardTitle(text: String) {
+private fun CardTitle(text: String, isCoordinates: Boolean) {
+    if (isCoordinates) {
+        Text(
+            text.replace(", ", ",\n"),
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 2,
+            modifier = Modifier.padding(end = 8.dp),
+        )
+        return
+    }
     Text(
         text,
         // The watchOS footnote, 13 points.

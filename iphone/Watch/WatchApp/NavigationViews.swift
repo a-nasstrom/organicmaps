@@ -82,6 +82,8 @@ struct StatusPanel: View {
   let color: Color
   /// Turns the image, degrees clockwise: an arrow pointing a way.
   var imageRotation: Double = 0
+  /// A number after the text, never running with it nor cut (V-45): the distance back to the route.
+  var value: String?
 
   var body: some View {
     HStack(spacing: 6) {
@@ -94,6 +96,12 @@ struct StatusPanel: View {
       }
       MarqueeText(text: text)
       Spacer(minLength: 0)
+      if let value {
+        Text(value)
+          .monospacedDigit()
+          .lineLimit(1)
+          .fixedSize()
+      }
     }
     .font(.system(size: 13, weight: .semibold))
     .foregroundStyle(.white)
@@ -139,10 +147,13 @@ struct WorkoutPanel: View {
   var body: some View {
     HStack(spacing: 6) {
       if navigator.isPositionLost {
-        // No position for a while: not the user's stop.
+        // No position for a while: not the user's stop. Whole on 40 mm, before the distance.
         Label(L("watch_waiting_for_gps"), systemImage: "location.slash.fill")
           .font(.system(size: 13, weight: .semibold))
           .foregroundStyle(.orange)
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
+          .layoutPriority(1)
       } else if navigator.isPaused {
         // Auto-paused: the time stands.
         Label(L("watch_paused"), systemImage: "pause.fill")
@@ -832,10 +843,12 @@ struct TypePicker: View {
         Button {
           action(type)
         } label: {
+          // A target of 44 points on 40 mm too, its whole cell, not the symbol only (F20).
           Image(systemName: type.systemImage)
-            .frame(maxWidth: .infinity, minHeight: 32)
+            .frame(maxWidth: .infinity, minHeight: 44)
             .foregroundStyle(type == selected ? Color.blue : .secondary)
             .background(type == selected ? Color.white.opacity(0.2) : Color.clear, in: Capsule())
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(type.title)

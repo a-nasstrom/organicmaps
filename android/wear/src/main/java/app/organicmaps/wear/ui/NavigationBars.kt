@@ -68,9 +68,14 @@ internal fun GuidancePanel(state: AppState, modifier: Modifier = Modifier) {
 
         else -> {
             // An arrow to the point of the route ahead to rejoin it at, turning as the compass's north does.
-            val course = (step as? GuidanceStep.OffRoute)?.course?.takeIf { it >= 0 }
+            val offRoute = step as? GuidanceStep.OffRoute
+            val course = offRoute?.course?.takeIf { it >= 0 }
+            // The distance back apart from the running text, never cut (V-45).
+            val text =
+                if (offRoute != null) stringResource(R.string.watch_off_route) else step.text(LocalContext.current)
             StatusPanel(
-                text = step.text(LocalContext.current),
+                text = text,
+                value = offRoute?.let { PlaceTexts.distance(it.meters) },
                 sign =
                     Sign(
                         icon =
@@ -198,7 +203,7 @@ private class Sign(val icon: Int?, val color: Color = Color.White, val rotation:
 
 // A state of the navigation instead of the next turn.
 @Composable
-private fun StatusPanel(text: String, sign: Sign, color: Color, modifier: Modifier) {
+private fun StatusPanel(text: String, sign: Sign, color: Color, modifier: Modifier, value: String? = null) {
     PanelRow(color, modifier) {
         if (sign.icon == null) {
             CircularProgressIndicator(modifier = Modifier.size(STATUS_ICON), strokeWidth = 2.dp)
@@ -216,6 +221,7 @@ private fun StatusPanel(text: String, sign: Sign, color: Color, modifier: Modifi
             maxLines = 1,
             modifier = Modifier.weight(1f).marquee(),
         )
+        value?.let { Text(it, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false) }
     }
 }
 
