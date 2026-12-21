@@ -221,6 +221,9 @@ NS_SWIFT_SENDABLE
 
 /// Country maps to route over, from -[MWMWatchMap countryMapIds].
 - (void)setCountries:(NSArray<NSString *> *)countries;
+/// Meters above the sea from the map's terrain files under a point, nil where there are none: the barometer's offset
+/// while a workout records (wearable::Barometer), read on the router's queue as the maps are.
+- (nullable NSNumber *)elevationAt:(CLLocationCoordinate2D)coordinate NS_SWIFT_NAME(elevation(at:));
 
 /// Builds a route and keeps it for guidance.
 - (MWMWatchRouteResult)buildRouteFrom:(CLLocationCoordinate2D)start
@@ -687,6 +690,9 @@ NS_SWIFT_NAME(WatchWorkout)
 - (void)addHeartRate:(double)bpm NS_SWIFT_NAME(add(heartRate:));
 /// The barometer's air pressure, Pa, as the altimeter gives it: the height and the climb (wearable::Barometer).
 - (void)addPressure:(double)pascals NS_SWIFT_NAME(add(pressure:));
+/// The barometer measures: the next position's demAltitude is the terrain's height under the user (the offset of the
+/// barometer's height), not the route's chart at the progress (wearable::WorkoutSession::WantsTerrain).
+@property(nonatomic, readonly) BOOL wantsTerrain;
 /// The motion coprocessor: still, or walking, running, riding or driving (a GPS silent while moving is lost, while
 /// still it is a stop); nil once its updates stop.
 - (void)setMotionStill:(nullable NSNumber *)isStill NS_SWIFT_NAME(setMotion(still:));

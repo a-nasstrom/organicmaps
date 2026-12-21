@@ -455,6 +455,8 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   std::unique_ptr<wearable::RouteBuilder> _builder;
   /// The maps' data, read on the router's queue too.
   DataSource * _dataSource;
+  /// The terrain files of the maps, read on the router's queue as the maps' data.
+  wearable::WearableFramework const * _framework;
   std::optional<wearable::Guidance> _guidance;
   MWMWatchRouteType _type;
   // The guidance's pace is read from the main thread while the router's queue learns it.
@@ -522,9 +524,18 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
 {
   self = [super init];
   if (self)
+  {
     _dataSource = &map.framework.GetDataSource();
+    _framework = &map.framework;
+  }
   _builder = std::make_unique<wearable::RouteBuilder>(*_dataSource);
   return self;
+}
+
+- (nullable NSNumber *)elevationAt:(CLLocationCoordinate2D)coordinate
+{
+  auto const elevation = _framework->GetElevation(mercator::FromLatLon(coordinate.latitude, coordinate.longitude));
+  return elevation ? @(*elevation) : nil;
 }
 
 - (void)setCountries:(NSArray<NSString *> *)countries
@@ -1548,6 +1559,11 @@ NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
 - (void)addPressure:(double)pascals
 {
   _session->OnPressure(MonoNow(), pascals);
+}
+
+- (BOOL)wantsTerrain
+{
+  return _session->WantsTerrain(MonoNow());
 }
 
 - (void)setMotionStill:(nullable NSNumber *)isStill

@@ -187,6 +187,12 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativePressu
   session_jni::Get(handle).OnPressure(mono, pascals);
 }
 
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeWantsTerrain(JNIEnv *, jclass,
+                                                                                           jlong handle, jdouble mono)
+{
+  return session_jni::Get(handle).WantsTerrain(mono);
+}
+
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeProgress(JNIEnv *, jclass, jlong handle,
                                                                                    jdouble mono, jdouble meters)
 {

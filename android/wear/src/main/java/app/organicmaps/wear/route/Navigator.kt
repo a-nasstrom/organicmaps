@@ -122,6 +122,7 @@ internal class Navigator(
             if (workout.isRunning && phase != Phase.NAVIGATING) guide.onProgress?.invoke()
         }
         voice.onLocale = router::setVoiceLocale
+        workout.readTerrain = renderer::elevation
     }
 
     var phase by mutableStateOf(Phase.IDLE)

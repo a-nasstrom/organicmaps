@@ -496,4 +496,24 @@ UNIT_TEST(WatchBridge_RebuildIsTheCore)
   position(1412, true);
   ResetClock();
 }
+// The barometer's pressure asks for the terrain under the user, as Navigator.addToCore reads it before each position.
+UNIT_TEST(WatchBridge_WantsTerrainIsTheCore)
+{
+  SwizzleClocks();
+  SetClock(kMonoStart, 1'766'000'000'000);
+  MWMWatchWorkout * workout = [[MWMWatchWorkout alloc] initWithKind:MWMWatchWorkoutKindWalk
+                                                               type:MWMWatchRouteTypePedestrian
+                                                          autoPause:YES
+                                                             isFree:YES
+                                                          lapMeters:0
+                                               distanceFilterMeters:5
+                                                            routeId:@""
+                                                        journalPath:@""];
+  TEST(!workout.wantsTerrain, ());
+  SetClock(kMonoStart + 1, 1'766'000'001'000);
+  [workout addPressure:95'000];
+  TEST(workout.wantsTerrain, ());
+  SetClock(kMonoStart + 2 + wearable::Barometer::kStaleSeconds, 1'766'000'000'000);
+  TEST(!workout.wantsTerrain, ("The barometer stopped"));
+}
 }  // namespace watch_bridge_tests
