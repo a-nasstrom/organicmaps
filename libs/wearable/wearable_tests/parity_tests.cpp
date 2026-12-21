@@ -235,6 +235,19 @@ UNIT_TEST(Parity_FixturesShowWhatTheyAreFor)
   for (auto const * name : {"walk_stops", "ride", "kill_recover"})
     TEST_EQUAL(Select(Expected(name), "load").front().m_values[0], 0.0, (name));
 
+  // Each fixture's energy is that of its own samples: an expectation merged from two branches (new samples, an energy
+  // recorded on older ones) is caught here, not only by the live run.
+  for (auto const & name : FixtureNames())
+  {
+    auto const expected = Expected(name);
+    std::vector<wearable::WorkoutPoint> points;
+    for (auto const & line : Select(expected, "sample"))
+      points.push_back({*line.m_values[0], *line.m_values[1], line.m_values[2], line.m_values[3]});
+    auto const kind = static_cast<wearable::WorkoutKind>(*Select(expected, "header").front().m_values[0]);
+    auto const energy = GetEnergy(kind, *Select(expected, "load").front().m_values[0], points);
+    TEST_EQUAL(Compare(Select(expected, "energy"), {Line{"energy", {energy}, {}}}), "", (name));
+  }
+
   // The rests: two pauses by hand (5 min, a lunch of 20 counted 15) and a stop at a corner; the arrival counts them,
   // more of them as the walk goes on; the GPS lost while moving is no rest.
   auto const rests = Expected("walk_rests");
