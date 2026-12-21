@@ -176,6 +176,9 @@ NS_SWIFT_SENDABLE
 
 /// The roads routes of the type may avoid, and those they avoid, kept in the core's settings as on the
 /// phone.
+/// The way of travel (an MWMWatchRouteType) the watch takes the phone's route of this router as (routing::RouterType's
+/// number), nil when it does not take it: only on foot and by bicycle (wearable::phone_route::GetWatchVehicle).
++ (nullable NSNumber *)phoneRouteTypeOfRouter:(NSInteger)router NS_SWIFT_NAME(phoneRouteType(ofRouter:));
 + (MWMWatchRoads)supportedRoadsFor:(MWMWatchRouteType)type NS_SWIFT_NAME(supportedRoads(for:));
 + (MWMWatchRoads)avoidedRoadsFor:(MWMWatchRouteType)type NS_SWIFT_NAME(avoidedRoads(for:));
 + (void)setAvoidedRoads:(MWMWatchRoads)roads for:(MWMWatchRouteType)type NS_SWIFT_NAME(setAvoidedRoads(_:for:));

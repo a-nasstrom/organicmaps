@@ -19,6 +19,8 @@ set(SRC
   position_mark.hpp
   personal_pace.cpp
   personal_pace.hpp
+  phone_route.cpp
+  phone_route.hpp
   position_quality.cpp
   position_quality.hpp
   power_policy.cpp

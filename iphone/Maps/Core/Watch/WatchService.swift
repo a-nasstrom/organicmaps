@@ -82,7 +82,7 @@ final class WatchService: NSObject {
 
   /// The watch takes routes on foot and by bicycle only; the others are the iPhone's alone.
   private static func isForWatch(_ type: MWMRouterType) -> Bool {
-    type == .pedestrian || type == .bicycle
+    WatchRouterType(rawValue: Int(type.rawValue))?.isForWatch == true
   }
 
   /// "Send to Apple Watch" in the route preview; false without a built route on foot or by bicycle or a watch with the

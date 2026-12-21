@@ -7,6 +7,13 @@ internal object RouterNative {
         System.loadLibrary("organicmaps_wear")
     }
 
+    /**
+     * The way of travel (RouteType's code) the watch takes the phone's route of this router as (WearRouter's ordinal,
+     * routing::RouterType); -1 when it does not take it (wearable::phone_route::GetWatchVehicle).
+     */
+    @JvmStatic
+    external fun nativePhoneRouteType(router: Int): Int
+
     /** On the map's data (WearMapNative.nativeCreate's handle). */
     @JvmStatic
     external fun nativeCreate(map: Long): Long

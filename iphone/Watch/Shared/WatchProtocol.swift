@@ -117,8 +117,27 @@ enum WatchTurn: Int, Codable {
        exitHighwayRight
 }
 
+/// The iPhone's routers, by MWMRouterType's numbers.
 enum WatchRouterType: Int, Codable {
   case vehicle, pedestrian, publicTransport, bicycle, ruler
+
+  /// As the core's routing::RouterType, the number wearable::phone_route reads on the watch.
+  var coreRouter: Int {
+    switch self {
+    case .vehicle: 0
+    case .pedestrian: 1
+    case .bicycle: 2
+    case .publicTransport: 3
+    case .ruler: 4
+    }
+  }
+
+  /// Whether the iPhone sends a route of this router to the watch: a one-line mirror of the watch core's
+  /// wearable::phone_route::GetWatchVehicle (on foot and by bicycle only), as the iPhone does not link that library;
+  /// `WatchRouterTypeTests` pins it to the core's numbers.
+  var isForWatch: Bool {
+    self == .pedestrian || self == .bicycle
+  }
 }
 
 /// The phone's route: sent when it is built, changed or closed. The latest state wins.

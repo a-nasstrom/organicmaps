@@ -10,6 +10,7 @@ set(SRC
   position_mark_tests.cpp
   power_policy_tests.cpp
   personal_pace_tests.cpp
+  phone_route_tests.cpp
   route_ahead_tests.cpp
   route_builder_tests.cpp
   gps_simulator.cpp

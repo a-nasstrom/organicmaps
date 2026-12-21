@@ -5,6 +5,7 @@
 #include "wearable/daylight.hpp"
 #include "wearable/elevation_profile.hpp"
 #include "wearable/guidance.hpp"
+#include "wearable/phone_route.hpp"
 #include "wearable/map_matching.hpp"
 #include "wearable/place_search.hpp"
 #include "wearable/route_ahead.hpp"
@@ -408,6 +409,14 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
   wearable::PersonalPace::Bands _footPace;
   wearable::PersonalPace::Bands _bicyclePace;
   wearable::VoiceNotices _voice;
+}
+
++ (nullable NSNumber *)phoneRouteTypeOfRouter:(NSInteger)router
+{
+  auto const vehicle = wearable::phone_route::GetWatchVehicle(static_cast<routing::RouterType>(router));
+  if (!vehicle)
+    return nil;
+  return @(*vehicle == routing::VehicleType::Bicycle ? MWMWatchRouteTypeBicycle : MWMWatchRouteTypePedestrian);
 }
 
 + (MWMWatchRoads)supportedRoadsFor:(MWMWatchRouteType)type

@@ -3,6 +3,7 @@
 
 #include "wearable/daylight.hpp"
 #include "wearable/elevation_profile.hpp"
+#include "wearable/phone_route.hpp"
 
 #include "routing/routing_options.hpp"
 #include "routing/routing_settings.hpp"
@@ -153,6 +154,17 @@ std::vector<std::string> FromJavaStrings(JNIEnv * env, jobjectArray strings)
 
 extern "C"
 {
+// The way of travel the watch takes the phone's route of this router as (routing::RouterType, WearRouter's ordinal),
+// wear::RouteType's code; -1 for a route the watch does not take (wearable::phone_route::GetWatchVehicle).
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativePhoneRouteType(JNIEnv *, jclass, jint router)
+{
+  auto const vehicle = wearable::phone_route::GetWatchVehicle(static_cast<routing::RouterType>(router));
+  if (!vehicle)
+    return -1;
+  return static_cast<jint>(*vehicle == routing::VehicleType::Bicycle ? wear::RouteType::Bicycle
+                                                                     : wear::RouteType::Pedestrian);
+}
+
 // On the map's data, read by the router on its own thread.
 JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeCreate(JNIEnv *, jclass, jlong map)
 {

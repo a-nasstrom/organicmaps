@@ -34,6 +34,7 @@ the Wikipedia texts of `descriptions`. Never on `map` or `drape`.
 - `route_ahead.*`: what lies ahead on a route: the map's water, toilets, shelters, huts, viewpoints and peaks
   near it, the user's marks, the stops and the finish, ordered along it, with the route's time and the
   profile's climbing to each.
+- `phone_route.*`: which of the phone's routes a watch takes, and as what way of travel: on foot and by bicycle only.
 - `personal_pace.*`: the user's own time on a route: the router's time on each stretch times the user's
   factor for its grade, learned on the way and kept between routes.
 - `voice_notices.*`: the watch's turn notices in the phone's spoken words (data/sound-strings) and units.

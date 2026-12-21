@@ -8,6 +8,7 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.organicmaps.wear.core.RouterNative
 import app.organicmaps.wear.protocol.WearNavigationData
 import app.organicmaps.wear.protocol.WearNavigationDetails
 import app.organicmaps.wear.protocol.WearNavigationMode
@@ -201,12 +202,11 @@ internal class PhoneRoute(context: Context) :
     val isHidden: Boolean get() = memory.isHidden(navigationKey)
 
     companion object {
-        /** The watch's way of travel for the phone's: only on foot and by bicycle, as on watchOS; null for others. */
-        fun type(router: WearRouter): RouteType? = when (router) {
-            WearRouter.PEDESTRIAN -> RouteType.PEDESTRIAN
-            WearRouter.BICYCLE -> RouteType.BICYCLE
-            WearRouter.VEHICLE, WearRouter.TRANSIT, WearRouter.RULER -> null
-        }
+        /**
+         * The watch's way of travel for the phone's, as the core decides it for both watches (only on foot and by
+         * bicycle); null for a route the watch does not take.
+         */
+        fun type(router: WearRouter): RouteType? = RouteType.of(RouterNative.nativePhoneRouteType(router.ordinal))
 
         private const val TAG = "PhoneRoute"
 

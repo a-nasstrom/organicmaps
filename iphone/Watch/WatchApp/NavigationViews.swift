@@ -2019,14 +2019,11 @@ extension WatchRouteState {
     navigationId ?? 0
   }
 
-  /// The phone's way of travel as the watch's: on foot or by bicycle only, as on Wear OS; nil for the others, which the
-  /// watch ignores (PhoneLink).
+  /// The phone's way of travel as the watch's, as the core decides it for both watches (only on foot and by bicycle);
+  /// nil for the others, which the watch ignores (PhoneLink).
   var routeType: WatchRouteType? {
-    switch routerType {
-    case .pedestrian: .pedestrian
-    case .bicycle: .bicycle
-    case .vehicle, .publicTransport, .ruler, nil: nil
-    }
+    guard let routerType, let type = WatchRouter.phoneRouteType(ofRouter: routerType.coreRouter) else { return nil }
+    return WatchRouteType(rawValue: type.intValue)
   }
 
   /// The way of travel of a route the watch took: on foot or by bicycle.
