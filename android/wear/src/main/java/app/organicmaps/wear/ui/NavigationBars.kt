@@ -11,6 +11,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -25,8 +30,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.wear.compose.material3.AlertDialog
+import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
@@ -79,6 +87,34 @@ internal fun GuidancePanel(state: AppState, modifier: Modifier = Modifier) {
             )
         }
     }
+}
+
+/**
+ * The rebuilds gave up for now (wearable::RouteRebuild): told once, as on watchOS, with Try Again; the watch still
+ * tries as the user moves on. A new give-up, after a route was found again or Try Again, is told again.
+ */
+@Composable
+internal fun RebuildFailureDialog(navigator: Navigator) {
+    val guide = navigator.guide
+    var isTold by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(guide.couldNotRebuild) { if (!guide.couldNotRebuild) isTold = false }
+    AlertDialog(
+        visible = guide.couldNotRebuild && !isTold,
+        onDismissRequest = { isTold = true },
+        title = {
+            Text(
+                stringResource(R.string.watch_could_not_rebuild),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                maxLines = Int.MAX_VALUE,
+            )
+        },
+        edgeButton = {
+            AlertDialogDefaults.EdgeButton(onClick = guide::retryRebuild) {
+                Text(stringResource(R.string.try_again))
+            }
+        },
+    )
 }
 
 private fun panelColor(tone: GuidanceStep.Tone): Color = when (tone) {

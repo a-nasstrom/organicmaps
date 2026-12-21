@@ -132,6 +132,8 @@ struct MapScreen: View {
   /// The wrist is down: the screen stays on dimmed while the navigation's workout runs (Always On).
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
   @State private var lastDrag: CGSize = .zero
+  /// The rebuilds' give-up was told and closed.
+  @State private var isRebuildFailureTold = false
   @StateObject private var press = LongPress()
   /// The crown zooms the map: it gets the focus from the first frame's view (RootScreen).
   @FocusState private var hasCrown: Bool
@@ -365,6 +367,16 @@ struct MapScreen: View {
     .alert(L("watch_iphone_not_reachable"), isPresented: $app.isPhoneStopUnreachable) {
       Button(L("ok")) {}
     }
+    // The rebuilds gave up for now (wearable::RouteRebuild): told once, the watch still tries as the user moves on.
+    .alert(L("watch_could_not_rebuild"), isPresented: isTellingRebuildFailure) {
+      Button(L("try_again")) { navigator.retryRebuild() }
+      Button(L("ok"), role: .cancel) {}
+    }
+    .onChange(of: navigator.couldNotRebuild) { _, couldNot in
+      if !couldNot {
+        isRebuildFailureTold = false
+      }
+    }
   }
 
   @ViewBuilder private var bottomBar: some View {
@@ -471,6 +483,17 @@ struct MapScreen: View {
     // The phone's also while the watch builds its route to follow it at once: they do not freeze.
     navigator.phase == .idle || navigator.isStartingAtOnce
       ? (app.isShowingPhoneRoute ? phone.details : nil) : navigator.details
+  }
+
+  /// Once per give-up: a new one after a route is found again or Try Again is told again.
+  private var isTellingRebuildFailure: Binding<Bool> {
+    Binding(get: { navigator.couldNotRebuild && !isRebuildFailureTold && !isLuminanceReduced },
+            set: { isShown in
+              // Try Again has already cleared the give-up: the next one is told too.
+              if !isShown, navigator.couldNotRebuild {
+                isRebuildFailureTold = true
+              }
+            })
   }
 
   private var isShowingError: Binding<Bool> {
