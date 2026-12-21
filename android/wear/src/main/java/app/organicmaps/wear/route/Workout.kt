@@ -217,6 +217,19 @@ internal class Workout(
      * measures, the terrain's under it is read for it too (the barometer's offset).
      */
     fun add(location: Location, isGuided: Boolean, routeAltitude: () -> Double?) {
+        if (!isRunning || session == 0L) return
+        val level = seaLevel
+        if (level == null) {
+            addNow(location, isGuided, routeAltitude)
+        } else {
+            level.fill(location) { addNow(it, isGuided, routeAltitude) }
+        }
+    }
+
+    /** Fills the positions' height above the sea before they reach the workout (null: as they come, in tests). */
+    var seaLevel: SeaLevel? = null
+
+    private fun addNow(location: Location, isGuided: Boolean, routeAltitude: () -> Double?) {
         val handle = session
         if (!isRunning || handle == 0L) return
         this.isGuided = isGuided

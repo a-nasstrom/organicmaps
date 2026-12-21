@@ -46,16 +46,14 @@ void Barometer::AddPressure(double seconds, double pascals, std::optional<double
   {
     m_climbs.Rebase(height);
     m_holdSince.reset();
+    m_held.clear();
   }
   else if (IsTooFast())
   {
     // A lift's height is no climb: counted from its top, a hold too.
     m_climbs.Rebase(height);
     if (m_holdSince)
-    {
-      m_holdSince = seconds;
-      m_holdHeight = height;
-    }
+      BeginHold(seconds, height);
   }
   else if (counts && !m_holdSince)
   {
@@ -66,9 +64,17 @@ void Barometer::AddPressure(double seconds, double pascals, std::optional<double
     // Standing, or moving again after it: the change since the hold began is the user's once the weather cannot make
     // it, counted then (a slow steep climb the stop detector calls stopped), and the hold goes on from there.
     if (!m_holdSince)
+      BeginHold(m_lastClimbSeconds, m_lastClimbHeight);
+    m_held.emplace_back(seconds, height);
+    // The window slides: the drift before it is the weather's, moved into the reference.
+    while (m_held.size() > 1 && m_held.front().first < seconds - kHoldWindowSeconds)
+      m_held.pop_front();
+    if (m_held.front().first != *m_holdSince)
     {
-      m_holdSince = m_lastClimbSeconds;
-      m_holdHeight = m_lastClimbHeight;
+      if (auto const reference = m_climbs.GetReference())
+        m_climbs.Rebase(*reference + m_held.front().second - m_holdHeight);
+      m_holdSince = m_held.front().first;
+      m_holdHeight = m_held.front().second;
     }
     double const change = height - m_holdHeight;
     if (std::abs(change) > kWeatherMetersPerHour * (seconds - *m_holdSince) / 3600)
@@ -76,10 +82,7 @@ void Barometer::AddPressure(double seconds, double pascals, std::optional<double
       auto const reference = m_climbs.GetReference();
       m_climbs.Add(height);
       if (m_climbs.GetReference() != reference)
-      {
-        m_holdSince = seconds;
-        m_holdHeight = height;
-      }
+        BeginHold(seconds, height);
     }
     else if (counts)
     {
@@ -87,7 +90,10 @@ void Barometer::AddPressure(double seconds, double pascals, std::optional<double
       m_climbs.Rebase(m_climbs.GetReference().value_or(height) + change);
     }
     if (counts)
+    {
       m_holdSince.reset();
+      m_held.clear();
+    }
   }
   if (!m_holdSince)
   {
@@ -148,6 +154,13 @@ void Barometer::AddReference(double seconds, double height, double sigma, double
   double const elapsed = std::min(seconds - *m_lastReferenceSeconds, kMaxReferenceSeconds);
   *m_offset += (1 - std::exp(-elapsed * weight / kOffsetTauSeconds)) * (offset - *m_offset);
   m_lastReferenceSeconds = seconds;
+}
+
+void Barometer::BeginHold(double seconds, double height)
+{
+  m_holdSince = seconds;
+  m_holdHeight = height;
+  m_held.assign(1, {seconds, height});
 }
 
 bool Barometer::IsTooFast() const

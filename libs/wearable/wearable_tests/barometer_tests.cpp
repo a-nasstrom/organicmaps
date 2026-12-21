@@ -188,7 +188,8 @@ UNIT_TEST(Barometer_CableCar)
 }
 
 // The bounds of a person's climb: on foot a vertical kilometre's pace (0.55 m/s) is climbed, a chairlift's 1.2 m/s is
-// not; by bicycle a fast descent (2.5 m/s down) is, a car's 1 m/s up a pass is not.
+// not; a run down scree (1.4 m/s) is descended, a gondola's 2 m/s down is not; by bicycle a fast descent (2.5 m/s down)
+// is, a car's 1 m/s up a pass is not.
 UNIT_TEST(Barometer_ClimbSpeedBounds)
 {
   struct Case
@@ -197,8 +198,9 @@ UNIT_TEST(Barometer_ClimbSpeedBounds)
     double m_metersPerSecond;
     bool m_counts;
   };
-  for (auto const & c : {Case{false, 0.55, true}, Case{false, 1.2, false}, Case{false, -0.9, true},
-                         Case{true, -2.5, true}, Case{true, 1.0, false}, Case{true, 0.5, true}})
+  for (auto const & c :
+       {Case{false, 0.55, true}, Case{false, 1.2, false}, Case{false, -0.9, true}, Case{false, -1.4, true},
+        Case{false, -2.0, false}, Case{true, -2.5, true}, Case{true, 1.0, false}, Case{true, 0.5, true}})
   {
     Barometer barometer(c.m_isBicycle);
     for (double t = 0; t <= 300; t += 1)
@@ -206,9 +208,11 @@ UNIT_TEST(Barometer_ClimbSpeedBounds)
     auto const climbs = *barometer.GetClimbs();
     double const counted = c.m_metersPerSecond > 0 ? climbs.m_ascent : climbs.m_descent;
     double const expected = c.m_counts ? std::abs(c.m_metersPerSecond) * 300 : 0;
-    // The dead band at the end, the median's two samples at the start.
-    TEST_LESS(std::abs(counted - expected), 2 + 2.5 * std::abs(c.m_metersPerSecond),
-              (c.m_isBicycle, c.m_metersPerSecond));
+    // Counted: the dead band at the end, the median's two samples at the start. Not counted: but the first seconds,
+    // before kClimbSpeedSeconds of it show its speed.
+    double const tolerance = c.m_counts ? 2 + 2.5 * std::abs(c.m_metersPerSecond)
+                                        : std::abs(c.m_metersPerSecond) * Barometer::kClimbSpeedSeconds;
+    TEST_LESS(std::abs(counted - expected), tolerance, (c.m_isBicycle, c.m_metersPerSecond));
   }
 }
 
@@ -614,6 +618,37 @@ UNIT_TEST(Barometer_SessionBridgeAndTunnel)
     TEST_LESS(maxError, 8, (below));
     TEST_LESS(*snapshot.m_ascent, 2, (below));
     TEST_LESS(*snapshot.m_descent, 2, (below));
+  }
+}
+// Review 8 follow-up: the weather's allowance covers only the stop's last kHoldWindowSeconds. A slow steep climb made
+// before the stop detector says moving again is counted after a long stop too: after a lunch of 30 min, 35% for the
+// first 15 m (5 m up); after an hour, 15 m in 3 min; and after an hour in a front (17 m of drift), the same 15 m
+// without the drift.
+UNIT_TEST(Barometer_SessionSlowClimbAfterALongStop)
+{
+  struct Case
+  {
+    double m_stopSeconds;
+    double m_climbMeters;
+    double m_climbSeconds;
+    double m_hpaPerHour;
+  };
+  for (auto const & c : {Case{1800, 0.35 * 15, 15 / 0.45, 0}, Case{3600, 15, 180, 0}, Case{3600, 15, 180, 2}})
+  {
+    double const stop = 300;
+    double const climb = stop + c.m_stopSeconds;
+    double const flat = climb + c.m_climbSeconds;
+    session::Walk walk;
+    walk.m_seconds = flat + 300;
+    walk.m_speed = [=](double t) { return t < stop ? 1.2 : (t < climb ? 0.0 : (t < flat ? 0.45 : 1.2)); };
+    walk.m_height = [=](double t)
+    { return 700 + c.m_climbMeters * std::clamp((t - climb) / c.m_climbSeconds, 0.0, 1.0); };
+    walk.m_seaPascals = [=](double t)
+    { return 101'325 - 100 * c.m_hpaPerHour * std::clamp(t - stop, 0.0, c.m_stopSeconds) / 3600; };
+    auto const snapshot = session::Run(walk);
+    TEST_LESS(std::abs(*snapshot.m_ascent - c.m_climbMeters), wearable::Barometer::kDeadBandMeters,
+              (c.m_stopSeconds, c.m_climbMeters, c.m_hpaPerHour));
+    TEST_LESS(*snapshot.m_descent, 1, (c.m_stopSeconds, c.m_climbMeters, c.m_hpaPerHour));
   }
 }
 }  // namespace barometer_tests
