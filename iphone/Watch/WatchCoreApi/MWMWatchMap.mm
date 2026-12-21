@@ -566,9 +566,9 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return {CLLocationCoordinate2DMake(camera.m_center.m_lat, camera.m_center.m_lon), camera.m_zoom};
 }
 
-+ (BOOL)followsControlsSecondsAfter:(double)seconds
++ (BOOL)followsControlsSecondsAfterFit:(double)sinceFit shown:(double)sinceShown
 {
-  return wearable::screen::FollowsControls(seconds);
+  return wearable::screen::FollowsControls(sinceFit, sinceShown);
 }
 
 + (CGPoint)moveOfPoint:(CGPoint)point

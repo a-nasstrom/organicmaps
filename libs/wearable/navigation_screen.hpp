@@ -63,9 +63,12 @@ double constexpr kFitZoomStep = 0.1;
 // card with its pin) come within this: until then a change of the controls fits the view again; later the map is
 // never moved by them, nor once the user moved it.
 double constexpr kControlsSettleSeconds = 1;
+// Each fit again starts that second anew (a layout still going on), but never past this after the view was shown: the
+// phone's turn sign changes its width with each distance and would keep it going for good (review 7).
+double constexpr kControlsMaxSeconds = 3;
 
-// A change of the controls this long after the view was shown fits it again.
-bool FollowsControls(double secondsSinceShown);
+// A change of the controls this long after the last fit, and after the view was first shown, fits it again.
+bool FollowsControls(double secondsSinceFit, double secondsSinceShown);
 
 // The largest rectangle where a mark is seen whole and clear of every control. Its search tries every rectangle on the
 // controls' edges: a platform finds it once the controls are laid out and keeps it until they change.

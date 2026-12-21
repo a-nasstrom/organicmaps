@@ -706,11 +706,12 @@ JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativ
   return array;
 }
 
-// A change of the controls this long after a view was shown moves the map to fit it again
+// A change of the controls this long after the last fit and after a view was shown moves the map to fit it again
 // (wearable::screen::FollowsControls).
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFollowsControls(JNIEnv *, jclass,
-                                                                                              jdouble seconds)
+                                                                                              jdouble sinceFit,
+                                                                                              jdouble sinceShown)
 {
-  return wearable::screen::FollowsControls(seconds);
+  return wearable::screen::FollowsControls(sinceFit, sinceShown);
 }
 }  // extern "C"

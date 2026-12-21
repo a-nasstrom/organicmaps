@@ -662,7 +662,8 @@ final class MapModel: NSObject, ObservableObject {
     let center = screenCenter
     await animatePan(by: CGSize(width: center.x - point.x, height: center.y - point.y)) { _ in }
     // The card that came meanwhile may cover the middle: only right after the selection.
-    if let focus, MWMWatchMap.followsControls(secondsAfter: ProcessInfo.processInfo.systemUptime - focus.setAt) {
+    let now = ProcessInfo.processInfo.systemUptime
+    if let focus, MWMWatchMap.followsControls(secondsAfterFit: now - focus.setAt, secondsAfterShown: now - focus.setAt) {
       keepFocusClear()
     }
   }
@@ -689,7 +690,8 @@ final class MapModel: NSObject, ObservableObject {
     let lats = latLons.map(\.0), lons = latLons.map(\.1)
     fitted = Fitted(southWest: CLLocationCoordinate2D(latitude: lats.min()!, longitude: lons.min()!),
                     northEast: CLLocationCoordinate2D(latitude: lats.max()!, longitude: lons.max()!),
-                    ends: ends, shownAt: ProcessInfo.processInfo.systemUptime)
+                    ends: ends, shownAt: ProcessInfo.processInfo.systemUptime,
+                    fitAt: ProcessInfo.processInfo.systemUptime)
     focus = nil
     isFollowing = false
     fit()
@@ -702,6 +704,7 @@ final class MapModel: NSObject, ObservableObject {
     if fitted.isPending {
       fitted.isPending = false
       fitted.shownAt = ProcessInfo.processInfo.systemUptime
+      fitted.fitAt = fitted.shownAt
       self.fitted = fitted
     }
     let camera = map.fit(southWest: fitted.southWest, northEast: fitted.northEast,
@@ -729,6 +732,8 @@ final class MapModel: NSObject, ObservableObject {
     /// The first and the last point, latitudes and longitudes: kept clear of the controls.
     var ends: [Double]
     var shownAt: TimeInterval
+    /// Fitted last: a layout still going on fits it again within a second, up to 3 s after it was shown.
+    var fitAt: TimeInterval
     /// Not made yet: the map has no size or the controls are not laid out.
     var isPending = true
   }
@@ -751,12 +756,14 @@ final class MapModel: NSObject, ObservableObject {
     let now = ProcessInfo.processInfo.systemUptime
     if let fitted, fitted.isPending {
       fit()
-    } else if var fitted, MWMWatchMap.followsControls(secondsAfter: now - fitted.shownAt) {
-      // A layout still going on gets its time: the window starts again.
-      fitted.shownAt = now
+    } else if var fitted,
+              MWMWatchMap.followsControls(secondsAfterFit: now - fitted.fitAt, secondsAfterShown: now - fitted.shownAt) {
+      // A layout still going on gets its time: the window starts again, within the cap.
+      fitted.fitAt = now
       self.fitted = fitted
       fit()
-    } else if let focus, MWMWatchMap.followsControls(secondsAfter: now - focus.setAt) {
+    } else if let focus,
+              MWMWatchMap.followsControls(secondsAfterFit: now - focus.setAt, secondsAfterShown: now - focus.setAt) {
       keepFocusClear()
     }
   }
@@ -1541,7 +1548,8 @@ final class MapModel: NSObject, ObservableObject {
       lastAppearanceCheck = .now
       applyStyle()
     }
-    if isFollowing || (isFirst && !hasSavedCenter) {
+    // The first position on a fresh install follows, unless an overview waits for its fit (review 7).
+    if isFollowing || (isFirst && !hasSavedCenter && fitted == nil) {
       isFollowing = true
       if isNavigating, autoZoom, speed >= 0 {
         let target = Constants.autoZoomMax - log2(max(speed, Constants.autoZoomBaseSpeed) /

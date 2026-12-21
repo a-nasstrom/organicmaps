@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -213,18 +214,33 @@ private fun BoxScope.TopPanels(state: AppState, maxWidth: Dp, maxHeight: Dp) {
     }
 }
 
-// Continue of a navigation whose route could not be read back: a recording now, told once for a while.
+// Continue of a navigation whose route could not be read back: a recording now, told once for a while (review 7
+// P1-2: an effect keyed on the flag it clears was cancelled within its delay, and the notice stayed for good).
 @Composable
 private fun rememberRouteNotRestored(navigator: Navigator): Boolean {
     var isTelling by remember { mutableStateOf(false) }
-    LaunchedEffect(navigator.recoveredWithoutRoute) {
-        if (navigator.recoveredWithoutRoute && navigator.takeRecoveredWithoutRoute()) {
-            isTelling = true
-            delay((WearMapNative.nativeOnceNoticeSeconds() * MS_PER_S).toLong())
-            isTelling = false
-        }
+    LaunchedEffect(navigator) {
+        tellOnce(
+            isSet = { navigator.recoveredWithoutRoute },
+            take = navigator::takeRecoveredWithoutRoute,
+            millis = (WearMapNative.nativeOnceNoticeSeconds() * MS_PER_S).toLong(),
+        ) { isTelling = it }
     }
     return isTelling
+}
+
+/**
+ * Each time [isSet] turns true and [take] takes it, [show] true for [millis], then false. Clearing the flag does not
+ * cut the time short: the flag is watched as a flow, not as the key of the effect.
+ */
+internal suspend fun tellOnce(isSet: () -> Boolean, take: () -> Boolean, millis: Long, show: (Boolean) -> Unit) {
+    snapshotFlow(isSet).collect { set ->
+        if (set && take()) {
+            show(true)
+            delay(millis)
+            show(false)
+        }
+    }
 }
 
 /**
