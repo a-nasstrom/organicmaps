@@ -4,6 +4,7 @@ import app.organicmaps.wear.protocol.WearBookmarkList
 import app.organicmaps.wear.protocol.WearNavigationDetails
 import app.organicmaps.wear.protocol.WearNavigationMode
 import app.organicmaps.wear.protocol.WearRoute
+import app.organicmaps.wear.protocol.isForWatch
 
 /**
  * Routes navigation to Google Wear when its publisher is registered by the GMS variant.
@@ -111,10 +112,13 @@ object WearBridge {
         publisher.invalidateDetails()
     }
 
-    /** The route planned or followed, null while there is none; `isRouteOpen` false once the route is closed. */
+    /**
+     * The route planned or followed, null while there is none; `isRouteOpen` false once the route is closed. Only a
+     * route on foot or by bicycle reaches the watch: another counts as none.
+     */
     @JvmStatic
     fun publishRoute(route: WearRoute?, isRouteOpen: Boolean) {
-        this.route = route
+        this.route = route?.takeIf { it.router.isForWatch }
         if (!isRouteOpen) navigationId = 0L
         publishState()
     }
