@@ -369,8 +369,10 @@ struct MapScreen: View {
           locationButton
         }
       }
-      ToolbarItemGroup(placement: .bottomBar) {
-        if !isLuminanceReduced {
+      // Only with something in it: an empty bar still takes the taps over its area, on the Ultra a large part of
+      // the map's bottom (F17).
+      if !isLuminanceReduced, hasBottomBar {
+        ToolbarItemGroup(placement: .bottomBar) {
           bottomBar
         }
       }
@@ -405,6 +407,16 @@ struct MapScreen: View {
     }
   }
 
+  private var hasBottomBar: Bool {
+    switch navigator.phase {
+    case _ where app.selection != nil && navigator.phase != .building: true
+    case .building, .preview: true
+    case .navigating: navigator.details != nil
+    case .idle: app.trailPreview != nil || (app.wayPreview != nil && navigator.activity == nil)
+      || navigator.activity != nil || app.isShowingPhoneRoute
+    }
+  }
+
   @ViewBuilder private var bottomBar: some View {
     switch navigator.phase {
     case _ where app.selection != nil && navigator.phase != .building:
@@ -433,8 +445,6 @@ struct MapScreen: View {
         }
         .buttonStyle(.plain)
         .mainAction(app.path.isEmpty)
-      } else {
-        Spacer()
       }
     case .idle where navigator.activity != nil:
       Button {
@@ -447,7 +457,7 @@ struct MapScreen: View {
     case .idle where app.isShowingPhoneRoute:
       PhoneRouteButtons()
     case .idle:
-      Spacer()
+      EmptyView()
     }
   }
 
