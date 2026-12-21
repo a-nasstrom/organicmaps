@@ -94,11 +94,12 @@ internal class WorkoutSensors(private val context: Context) {
      * workout goes on with it, its steps and calories counted since its start.
      */
     @SuppressLint("RestrictedApi")
-    fun start(kind: WorkoutKind, endsOther: Boolean, adopts: Boolean = false) {
+    fun start(type: RouteType, endsOther: Boolean, adopts: Boolean = false) {
         stop()
         isPausedWanted = false
         isPauseMissed = false
         readings = Readings()
+        val exercise = type.exercise ?: return
         if (!hasAccess) return
         val number = ++session
         client.getCurrentExerciseInfoAsync().then { info ->
@@ -117,32 +118,16 @@ internal class WorkoutSensors(private val context: Context) {
             }
             // One of ours left by a process that is gone: the new one would go on with its steps and calories.
             if (isOurs) {
-                client.endExerciseAsync().whenDone { if (number == session) prepare(kind, number) }
+                client.endExerciseAsync().whenDone { if (number == session) prepare(exercise, number) }
             } else {
-                prepare(kind, number)
+                prepare(exercise, number)
             }
         }
     }
 
-    private fun prepare(kind: WorkoutKind, number: Int) = client.getCapabilitiesAsync().then { capabilities ->
-        if (number != session) return@then
-        val supported = { exercise: ExerciseType ->
-            capabilities
-                .takeIf { exercise in it.supportedExerciseTypes }
-                ?.getExerciseTypeCapabilities(exercise)
-                ?.supportedDataTypes
-        }
-        val wanted = wantedTypes()
-        val exercise = choose(kind.exercises, supported, wanted) ?: return@then
-        // The kind the app shows and saves stays the chosen one; this is only what Health Services measures it as.
-        Log.i(TAG, "Measures the $kind as $exercise")
-        begin(exercise, wanted intersect supported(exercise).orEmpty())
-    }
-
-    private fun wantedTypes(): Set<DataType<*, *>> = buildSet {
-        if (isAllowed(HEART_RATE)) addAll(listOf(DataType.HEART_RATE_BPM, DataType.HEART_RATE_BPM_STATS))
-        if (isAllowed(Manifest.permission.ACTIVITY_RECOGNITION)) {
-            addAll(listOf(DataType.STEPS_TOTAL, DataType.CALORIES_TOTAL))
+    private fun prepare(exercise: ExerciseType, number: Int) = client.getCapabilitiesAsync().then { capabilities ->
+        if (number == session && exercise in capabilities.supportedExerciseTypes) {
+            begin(exercise, capabilities.getExerciseTypeCapabilities(exercise).supportedDataTypes)
         }
     }
 
@@ -180,7 +165,15 @@ internal class WorkoutSensors(private val context: Context) {
         (if (paused) client.pauseExerciseAsync() else client.resumeExerciseAsync()).whenDone()
     }
 
-    private fun begin(exercise: ExerciseType, types: Set<DataType<*, *>>) {
+    private fun begin(exercise: ExerciseType, supported: Set<DataType<*, *>>) {
+        val wanted =
+            buildSet {
+                if (isAllowed(HEART_RATE)) addAll(listOf(DataType.HEART_RATE_BPM, DataType.HEART_RATE_BPM_STATS))
+                if (isAllowed(Manifest.permission.ACTIVITY_RECOGNITION)) {
+                    addAll(listOf(DataType.STEPS_TOTAL, DataType.CALORIES_TOTAL))
+                }
+            }
+        val types = wanted intersect supported
         if (types.isEmpty()) return
         Log.i(TAG, "Measures $types")
         isRunning = true
@@ -261,28 +254,13 @@ internal class WorkoutSensors(private val context: Context) {
             }
         private val ACCESS = listOf(HEART_RATE, Manifest.permission.ACTIVITY_RECOGNITION)
 
-        // A hike as watchOS's hiking where the watch measures it so; a walk's exercise otherwise.
-        private val WorkoutKind.exercises: List<ExerciseType>
+        // The ruler only measures its lines.
+        private val RouteType.exercise: ExerciseType?
             get() =
                 when (this) {
-                    WorkoutKind.WALK -> listOf(ExerciseType.WALKING)
-                    WorkoutKind.HIKE -> listOf(ExerciseType.HIKING, ExerciseType.WALKING)
-                    WorkoutKind.RIDE -> listOf(ExerciseType.BIKING)
+                    RouteType.PEDESTRIAN -> ExerciseType.WALKING
+                    RouteType.BICYCLE -> ExerciseType.BIKING
+                    RouteType.RULER -> null
                 }
-
-        /**
-         * The first of [candidates] that the watch supports ([supported] gives its data types, null when it does not)
-         * and that measures all of [wanted] that any of them does: the fallback is taken only when the first measures
-         * less. Null when none is supported.
-         */
-        internal fun choose(
-            candidates: List<ExerciseType>,
-            supported: (ExerciseType) -> Set<DataType<*, *>>?,
-            wanted: Set<DataType<*, *>>,
-        ): ExerciseType? {
-            val measured = candidates.associateWith { supported(it)?.intersect(wanted) }
-            val most = measured.values.filterNotNull().maxByOrNull { it.size } ?: return null
-            return candidates.first { measured[it]?.containsAll(most) == true }
-        }
     }
 }
