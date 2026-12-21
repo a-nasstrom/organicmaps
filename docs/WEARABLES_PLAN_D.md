@@ -7,19 +7,20 @@ verdict). Branch: `wearables-integration-4`, cut from `wearables`; `wearables` o
 
 The one full run on the devices is made at the very end of all the stages (the owner, 2026-12-21), not after D.
 
-The formulas are in [wearables_review/11_opus_specs.md](wearables_review/11_opus_specs.md). Every new input (pressure,
-battery level) goes through the workout journal, so a replay gives the same numbers, and gets a fixture in the parity
+The formulas are in [wearables_review/11_opus_specs.md](wearables_review/11_opus_specs.md). Every new input (pressure) goes through the workout journal, so a replay gives the same numbers, and gets a fixture in the parity
 harness (`libs/wearable/wearable_tests/README.md`). D1 (`cumAscent`) was built in C.
 
-## Wave D1: when do I arrive, and does the charge last
+## Dropped by the owner (2026-12-21)
+
+The charge to the finish (D5, and with it step 14 "Battery in sight" of [WEARABLES_PLAN.md](WEARABLES_PLAN.md)): no
+drain estimate, no forecast, no field and no warning. The watch shows its battery itself and the user judges. Nothing
+of it was built.
+
+## Wave D1: when do I arrive
 
 | Task | Lane for this wave | What |
 |---|---|---|
 | **D-A. Arrival with the rests** | core `guidance`, `personal_pace`, `route_ahead`, `daylight`; both navigators only to pass what the core gives | The time left and the arrival count the user's rests: the rest ratio ρ = (ρ0·T0 + T_paused) / (T0 + T_moving) as specified, so a hike with stops gets an arrival that holds. The sunset warning when the arrival is after sunset − max(20 min, 0.1·T_left). Ahead's times use the same. |
-| **D-B. The charge to the finish** (D5 and step 14) | new core files `battery_forecast.*`; the power bridges (`MWMWatchPower.*`, a Wear twin); one field on the metric pages and the navigation screen | The drain estimated as specified (Gamma-Poisson with forgetting, half-life 30–45 min) from the battery level the platform reports; the forecast against the time left from D-A's number as an input; told as "lasts / does not last to the finish, about N h left", and a warning once when it will not. The level is journaled. |
-
-D-B takes the time left as a plain input, so it does not wait for D-A. Neither touches the other's files; the shared
-files (`MapModel.*`, `OrganicMapsWatchApp.swift`, `AppState.kt`, `WearApp.kt`) belong to D-B in this wave.
 
 ## Wave D2: height and heading
 
