@@ -222,7 +222,7 @@ void RestRatio::SetOuting(Outing const & outing)
 
 void RestRatio::Keep(Outing const & outing)
 {
-  if (outing.m_movingSeconds < kMinOutingSeconds)
+  if (outing.m_movingSeconds < kMinOutingSeconds || outing.m_restSeconds > kMaxRatio * outing.m_movingSeconds)
     return;
   m_kept.m_movingSeconds += outing.m_movingSeconds;
   m_kept.m_restSeconds += outing.m_restSeconds;
@@ -239,7 +239,8 @@ double RestRatio::GetPrior() const
   RestRatio kept = *this;
   if (m_outing && !m_isCurrent)
     kept.Keep(*m_outing);
-  return (kPrior * kPriorSeconds + kept.m_kept.m_restSeconds) / (kPriorSeconds + kept.m_kept.m_movingSeconds);
+  return std::min((kPrior * kPriorSeconds + kept.m_kept.m_restSeconds) / (kPriorSeconds + kept.m_kept.m_movingSeconds),
+                  kMaxRatio);
 }
 
 double RestRatio::Get() const
@@ -247,7 +248,8 @@ double RestRatio::Get() const
   double const prior = GetPrior();
   if (!m_isCurrent)
     return prior;
-  return (prior * kPriorSeconds + m_outing->m_restSeconds) / (kPriorSeconds + m_outing->m_movingSeconds);
+  return std::min((prior * kPriorSeconds + m_outing->m_restSeconds) / (kPriorSeconds + m_outing->m_movingSeconds),
+                  kMaxRatio);
 }
 
 std::string RestRatio::ToString() const
@@ -284,6 +286,15 @@ std::optional<RestRatio> RestRatio::FromString(std::string_view text)
     }
     rests.m_outing = outing;
   }
+  // Kept values no outings give: a broken text, not to be learned from.
+  if (rests.m_kept.m_restSeconds > kMaxRatio * rests.m_kept.m_movingSeconds ||
+      rests.m_kept.m_movingSeconds > kMaxKeptSeconds + 1)
+  {
+    return {};
+  }
+  // The last outing over the bound is dropped, as Keep would not keep it; one under way gets its own again.
+  if (rests.m_outing && rests.m_outing->m_restSeconds > kMaxRatio * rests.m_outing->m_movingSeconds)
+    rests.m_outing.reset();
   return rests;
 }
 

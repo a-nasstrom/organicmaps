@@ -83,9 +83,9 @@ internal data class NavigationState(
     val hasMapHere: Boolean = true,
     /**
      * To the finish with the user's rests (wearable::RestRatio): [secondsLeft], on the approach with the route's time
-     * after it, with the rests; the arrival is now + this.
+     * after it, with the rests; the arrival is now + this. The phone's turn: its own time left, none when it sent none.
      */
-    val arrivalSeconds: Double = secondsLeft,
+    val arrivalSeconds: Double? = null,
 ) {
     data class Snap(val lat: Double, val lon: Double, val course: Double)
 
@@ -145,3 +145,11 @@ internal data class NavigationState(
         private const val HAS_MAP_HERE = 11
     }
 }
+
+/**
+ * The arrival shown, in seconds from now: the watch's own while it guides ([own] its state, [ownArrival] the arrival
+ * with the rests), else the phone's while its route is shown ([phone] its turn: now + the time left it sent), else
+ * none. As Navigator.shownArrivalSeconds on watchOS.
+ */
+internal fun shownArrivalSeconds(own: NavigationState?, ownArrival: Double, phone: NavigationState?): Double? =
+    if (own != null) ownArrival else phone?.arrivalSeconds

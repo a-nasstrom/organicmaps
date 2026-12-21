@@ -31,7 +31,18 @@ class NavigationTest {
         assertEquals("Carrer de la Cúria", state.nextStreet)
         assertEquals("Turn left.", state.voiceText)
         // To the finish with the rests, last.
-        assertEquals(ARRIVAL, state.arrivalSeconds, 0.0)
+        assertEquals(ARRIVAL, state.arrivalSeconds!!, 0.0)
+    }
+
+    /** The arrival shown: the watch's own while it guides, else the phone's time left, else none; as on watchOS. */
+    @Test
+    fun arrivalShownIsTheWatchsElseThePhones() {
+        val own = NavigationState.read(state(flags = ON_ROUTE))!!
+        val phone = own.copy(secondsLeft = 600.0, arrivalSeconds = 600.0)
+        assertEquals(1200.0, shownArrivalSeconds(own, 1200.0, phone)!!, 0.0)
+        assertEquals(600.0, shownArrivalSeconds(null, 0.0, phone)!!, 0.0)
+        assertNull(shownArrivalSeconds(null, 0.0, phone.copy(arrivalSeconds = null)))
+        assertNull(shownArrivalSeconds(null, 0.0, null))
     }
 
     @Test

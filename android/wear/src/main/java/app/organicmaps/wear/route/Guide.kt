@@ -134,11 +134,23 @@ internal class Guide(
     private var lastMinute = 0L
 
     // The worst light told on this way: at its start, then only a worse one.
-    private var toldDark = false
-    private var toldSunset = false
+    private var toldLight = Navigator.Light.DAY
+
+    // While the workout is paused no position comes: the arrival counts the pause as it grows, each second.
+    private val restTick =
+        object : Runnable {
+            override fun run() {
+                if (navigator.phase != Navigator.Phase.NAVIGATING) return
+                if (navigator.workout.isPaused) {
+                    navigator.workout.outing()?.let(router::arrivalSeconds)?.let { navigator.arrivalSeconds = it }
+                }
+                main.postDelayed(this, REST_TICK_MS)
+            }
+        }
 
     fun start() {
         reset()
+        main.postDelayed(restTick, REST_TICK_MS)
         lastMinute = SystemClock.elapsedRealtime()
         voice.warmUp()
         findAhead()
@@ -156,10 +168,10 @@ internal class Guide(
         isRerouting = false
         passing = null
         main.removeCallbacks(endPassing)
+        main.removeCallbacks(restTick)
         if (rebuild != 0L) RouterNative.nativeRebuildReset(rebuild)
         couldNotRebuild = false
-        toldDark = false
-        toldSunset = false
+        toldLight = Navigator.Light.DAY
         ahead = Ahead()
         nearPoint = null
         voice.reset()
@@ -229,7 +241,7 @@ internal class Guide(
             show(Passing.ROUTE_START, PASSING_MS)
         }
         state = newState
-        navigator.arrivalSeconds = newState.arrivalSeconds
+        newState.arrivalSeconds?.let { navigator.arrivalSeconds = it }
         model.setRouteSnap(newState.snap)
         // A brief turn (wearable::Guidance) too: its side's tap, only its voice is left out.
         taps.play(newState.notice, newState.turn)
@@ -359,9 +371,8 @@ internal class Guide(
 
     private fun tellDaylight() {
         val daylight = navigator.daylight ?: return
-        if (if (daylight.isDark) toldDark else toldSunset || toldDark) return
-        toldSunset = true
-        toldDark = daylight.isDark
+        if (daylight.light <= toldLight) return
+        toldLight = daylight.light
         taps.attention()
         show(Passing.DAYLIGHT, DAYLIGHT_MS)
     }
@@ -377,6 +388,7 @@ internal class Guide(
         const val UNKNOWN = -1.0
         const val MS_PER_S = 1000.0
         const val MINUTE_MS = 60_000L
+        const val REST_TICK_MS = 1000L
 
         // "Stop reached" and "Route start" stay over the next turn this long, the daylight longer.
         const val PASSING_MS = 4000L

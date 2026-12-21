@@ -325,9 +325,12 @@ NS_SWIFT_SENDABLE
 /// The workout's outing so far, before each position on the router's queue (nil without a workout): the rests the
 /// arrival counts, learned for the way of travel.
 - (void)setOuting:(nullable MWMWatchOuting *)outing NS_SWIFT_NAME(setOuting(_:));
-/// Moving seconds of the kept route's way of travel with the user's rests: the time to get there (the arrival of a
-/// route before it is followed, with its approach); may be called from any thread.
-- (double)secondsWithRests:(double)movingSeconds NS_SWIFT_NAME(secondsWithRests(_:));
+/// The arrival with the rests now, the outing so far set first (wearable::Guidance::GetArrivalSeconds): each second
+/// while the workout is paused, as no position comes then; 0 without a route. May be called from any thread.
+- (double)arrivalSecondsWithOuting:(nullable MWMWatchOuting *)outing NS_SWIFT_NAME(arrivalSeconds(outing:));
+/// The kept route's arrival before it is followed: its time and the approach's with the user's rests
+/// (wearable::Guidance::GetPlannedArrivalSeconds); 0 without a route. May be read from any thread.
+@property(nonatomic, readonly) double plannedArrivalSeconds;
 /// The voice's language: a locale of the bundled sound-strings ("en", "ru", "zh-Hant"); English without one.
 /// Set on the router's queue.
 - (void)setVoiceLocale:(NSString *)locale NS_SWIFT_NAME(setVoiceLocale(_:));
@@ -491,6 +494,7 @@ NS_SWIFT_SENDABLE
 /// How light it is at an arrival (wearable::daylight::Light).
 typedef NS_ENUM(NSInteger, MWMWatchArrivalLight) {
   MWMWatchArrivalLightDay,
+  MWMWatchArrivalLightNearSunset,
   MWMWatchArrivalLightAfterSunset,
   MWMWatchArrivalLightAfterDark,
 } NS_SWIFT_NAME(WatchArrivalLight);
@@ -507,6 +511,8 @@ NS_SWIFT_NAME(WatchDaylight)
 + (MWMWatchArrivalLight)arrivalLightAt:(CLLocationCoordinate2D)finish
                                arrival:(NSDate *)arrival
                                    now:(NSDate *)now NS_SWIFT_NAME(arrivalLight(at:arrival:now:));
+/// The days an arrival is after today on the watch's clock (wearable::daylight::GetDaysAfter): 0 today, 1 tomorrow.
++ (NSInteger)daysAfterTodayOfArrival:(NSDate *)arrival now:(NSDate *)now NS_SWIFT_NAME(daysAfterToday(arrival:now:));
 @end
 
 /// The kinds of workout, a walk or a ride (wearable::WorkoutKind, by its numbers): 1 was the hike, retired; the core

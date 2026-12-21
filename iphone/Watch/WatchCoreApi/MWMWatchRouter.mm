@@ -630,6 +630,19 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
 - (void)setOuting:(MWMWatchOuting *)outing
 {
   std::lock_guard lock(_paceMutex);
+  [self applyOuting:outing];
+}
+
+- (double)arrivalSecondsWithOuting:(MWMWatchOuting *)outing
+{
+  std::lock_guard lock(_paceMutex);
+  [self applyOuting:outing];
+  return _guidance ? _guidance->GetArrivalSeconds() : 0;
+}
+
+/// Under the lock.
+- (void)applyOuting:(MWMWatchOuting *)outing
+{
   auto * rests = [self restsFor:_type];
   if (!rests)
     return;
@@ -639,11 +652,10 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
     _guidance->SetRestRatio(rests->Get());
 }
 
-- (double)secondsWithRests:(double)movingSeconds
+- (double)plannedArrivalSeconds
 {
   std::lock_guard lock(_paceMutex);
-  auto const * rests = [self restsFor:_type];
-  return rests ? rests->WithRests(movingSeconds) : movingSeconds;
+  return _guidance ? _guidance->GetPlannedArrivalSeconds() : 0;
 }
 
 /// The kept pace of a way of travel: on foot or by bicycle; none for the ruler.
@@ -1203,6 +1215,10 @@ wearable::WorkoutKind ToKind(MWMWatchWorkoutKind kind)
 
 @end
 
+// The light is passed by its number: the same order as the core's.
+static_assert(static_cast<NSInteger>(wearable::daylight::Light::NearSunset) == MWMWatchArrivalLightNearSunset);
+static_assert(static_cast<NSInteger>(wearable::daylight::Light::AfterDark) == MWMWatchArrivalLightAfterDark);
+
 @implementation MWMWatchDaylight
 
 + (NSNumber *)secondsToSunsetAt:(CLLocationCoordinate2D)coordinate now:(NSDate *)now
@@ -1224,6 +1240,14 @@ wearable::WorkoutKind ToKind(MWMWatchWorkoutKind kind)
   return static_cast<MWMWatchArrivalLight>(wearable::daylight::GetArrivalLight(
       static_cast<time_t>(now.timeIntervalSince1970), static_cast<time_t>(arrival.timeIntervalSince1970),
       finish.latitude, finish.longitude));
+}
+
++ (NSInteger)daysAfterTodayOfArrival:(NSDate *)arrival now:(NSDate *)now
+{
+  NSTimeZone * zone = NSTimeZone.localTimeZone;
+  return wearable::daylight::GetDaysAfter(
+      static_cast<time_t>(now.timeIntervalSince1970), static_cast<int32_t>([zone secondsFromGMTForDate:now]),
+      static_cast<time_t>(arrival.timeIntervalSince1970), static_cast<int32_t>([zone secondsFromGMTForDate:arrival]));
 }
 
 @end

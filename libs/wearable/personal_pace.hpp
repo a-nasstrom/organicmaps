@@ -123,6 +123,11 @@ public:
   // count as much.
   static double constexpr kMinOutingSeconds = 30 * 60;
   static double constexpr kMaxKeptSeconds = 10 * 3600;
+  // Our choice: rho is at most 1, resting as long as moving. A hiker resting a third of the time (rho 0.5: photos,
+  // children, a long climb taken in short stretches) is real and left as it is; resting more than moving is not a walk
+  // or a ride but a recording left on (at home, at a meal), and three times the moving time would make every arrival
+  // and sunset warning absurd. An outing over it teaches the next ones nothing; a kept text over it is not read.
+  static double constexpr kMaxRatio = 1;
 
   struct Outing
   {
@@ -143,17 +148,20 @@ public:
   static Outing GetOuting(WorkoutSession const & session, double monoNow);
 
   // The outing under way. A new one (another start) ends the last one seen, which then counts for the prior when it
-  // was long enough; the same one again (each position, after a recovery) only replaces it.
+  // was long enough (kMinOutingSeconds moving) with plausible rests (at most kMaxRatio of it); the same one again (each
+  // position, after a recovery) only replaces it.
   void SetOuting(Outing const & outing);
-  // rho0 drawn to the outings kept, the last one seen among them unless it is under way.
+  // rho0 drawn to the outings kept, the last one seen among them unless it is under way; at most kMaxRatio.
   double GetPrior() const;
-  // rho: the prior, with the outing under way when there is one.
+  // rho: the prior, with the outing under way when there is one; at most kMaxRatio.
   double Get() const;
   // Moving seconds with the rests: the time to get there.
   double WithRests(double movingSeconds) const { return movingSeconds * (1 + Get()); }
 
   // Kept between outings: the outings before and the last one seen, not whether it is under way: after a relaunch it
-  // is among those before until the workout tells it again.
+  // is among those before until the workout tells it again. None for a text that is not one, or whose kept values no
+  // outings give (negative, rests over kMaxRatio of the moving time, more than kMaxKeptSeconds): the prior then. A last
+  // outing over kMaxRatio (one just begun with a long stop, a recording left on) is read as none.
   std::string ToString() const;
   static std::optional<RestRatio> FromString(std::string_view text);
 

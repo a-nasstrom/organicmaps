@@ -874,8 +874,14 @@ Rules:
   choice: a lunch is a one-off; whole, an hour's lunch after an hour's walk would add half of the way left); a pause
   the GPS's silence began while the motion says moving counts only once settled, and not if withdrawn. They come from
   the workout's journaled state, so a recovery gives the same arrival.
+- rho is at most 1 (our choice: resting as long as moving; a third of the time, 0.5, is a real slow hike, more is a
+  recording left on). While the workout is paused both watches refresh the arrival each second with the pause as it
+  grows (1 + L / (T0 + T_moving) s a second for the first 15 min of a pause), so it goes on with no jump when the user
+  moves off. An arrival on a later day shows "+1" after its time; on the phone's route the Arrival field shows the
+  phone's own (now + its time left), else nothing.
 - rho0 is drawn to the outings before, kept on foot and by bicycle beside the pace (our choices: an outing under
-  30 min moving teaches nothing; at most 10 h kept, scaled down). The last outing is kept by its start: saved each
+  30 min moving, or resting longer than it moved, teaches nothing; at most 10 h kept, scaled down; a kept text no
+  outings give reads as a first outing). The last outing is kept by its start: saved each
   minute or recovered, it never counts twice. Only outings that follow a route teach, as the pace.
 
 Core: `personal_pace.*` (`PersonalPace`: `SetRoute`, `Update`, `GetSeconds`, `GetFactor`, `ToString`,
@@ -954,9 +960,9 @@ History: step 8 of the plan.
 
 ## Finish after sunset
 
-What the user sees: on the route overview, under the arrival, "Arrival after sunset · sunset 16:17" in orange
-or "Arrival after dark · sunset 16:17" in red when the finish at the user's pace comes after the sunset or after
-dusk; navigating, the same over the map for 8 s with a tap at the start, and again only when it gets worse
+What the user sees: on the route overview, under the arrival, "Arrival close to sunset · sunset 16:17" or
+"Arrival after sunset · sunset 16:17" in orange, or "Arrival after dark · sunset 16:17" in red when the finish at the
+user's pace comes within the margin before the sunset, after it or after dusk; navigating, the same over the map for 8 s with a tap at the start, and again only when it gets worse
 (after the sunset, then in the dark), never over a turn closer than 150 m. A metric field "Until sunset" (by
 default on the walk's and ride's third page while navigating, and a choice of every kind).
 
@@ -964,9 +970,9 @@ Rules:
 - The arrival is the route's time left at the user's own pace with the rests (see Personal time on the route), with
   the approach, also while on it; the evening is the finish's: the next sunset after now and the end of civil dusk
   (the sun 6 degrees below the horizon, `base/sunrise_sunset` `GetCivilDuskTime`).
-- After the sunset when the arrival is later than the sunset less max(20 min, 0.1 * the time left) (the V-31 spec:
-  the estimate's error grows with the way left); after dark only when the arrival itself is after the dusk (our
-  choice: a long way's margin would call an arrival before the sunset dark).
+- Close to the sunset when the arrival is later than the sunset less max(20 min, 0.1 * the time left) (the V-31
+  spec: the estimate's error grows with the way left), after the sunset when the arrival itself is, after dark when
+  it is after the dusk (our choice: a long way's margin would call an arrival before the sunset dark).
 - No warning when the way begins at night (the user knows it is dark), in the polar day (no sunset) or the polar
   night; an arrival on the next day is after dark.
 - The sunsets are of UTC days: the next one after now is taken from yesterday's, today's and tomorrow's, so that
@@ -980,7 +986,7 @@ Core: `daylight.*` (`daylight::GetEvening`, `GetSecondsToSunset`, `GetArrivalLig
 watchOS: `MWMWatchDaylight` (`secondsToSunset(at:now:)`, `sunset(at:now:)`, `arrivalLight(at:arrival:now:)`),
 `WatchMetric.timeToSunset`; `Navigator.checkDaylight`, `daylightWarning`, `daylightNotice`, `Navigator.now`;
 `DaylightWarning`; the overview's row, the banner in `MapScreen`; strings `watch_time_to_sunset`,
-`watch_arrival_after_sunset`, `watch_arrival_after_dark`, `watch_sunset`.
+`watch_arrival_near_sunset`, `watch_arrival_after_sunset`, `watch_arrival_after_dark`, `watch_sunset`.
 
 Wear OS: the same core through JNI.
 

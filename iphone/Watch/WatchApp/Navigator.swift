@@ -580,7 +580,7 @@ final class Navigator: ObservableObject {
                         time: router.routeTimeSeconds, elevation: router.routeElevation,
                         composition: router.routeComposition, approachLatLons: router.approachLatLons,
                         approachDistance: router.approachDistanceMeters, approachTime: router.approachTimeSeconds,
-                        arrival: router.secondsWithRests(router.routeTimeSeconds + router.approachTimeSeconds))
+                        arrival: router.plannedArrivalSeconds)
       DispatchQueue.main.async {
         guard self.destination == destination, self.phase == .building else { return }
         self.didBuild(result, route: route, missing: missingIds)
@@ -828,6 +828,10 @@ final class Navigator: ObservableObject {
       // A withdrawn pause: no tap (no stop after all).
       changePaused(snapshot.state != .running, taps: !isWithdrawn)
       syncHealthPause(core, state: snapshot.state)
+    }
+    // While paused no position comes: the arrival counts the pause as it grows (each second with the screen on).
+    if phase == .navigating, snapshot.state != .running, snapshot.state != .ended, let router {
+      arrivalSeconds = router.arrivalSeconds(outing: core.outing)
     }
     let pause: WorkoutPause? = snapshot.state == .running || snapshot.state == .ended
       ? nil : core.pausedByUser ? .byUser : .byItself
@@ -1377,6 +1381,19 @@ final class Navigator: ObservableObject {
       guard !Task.isCancelled else { return }
       self?.daylightNotice = nil
     }
+  }
+
+  /// The arrival shown, in seconds from now: the watch's own with the rests while it guides, else the phone's while its
+  /// route is shown (now + the time left it sent), else none. As shownArrivalSeconds on Wear OS.
+  func shownArrivalSeconds(phone: WatchNavigationDetails?) -> Double? {
+    details != nil ? arrivalSeconds : phone?.remainingTimeSeconds.map(Double.init)
+  }
+
+  /// " +1" after an arrival's time when it is after today on the watch's clock (wearable::daylight::GetDaysAfter), as
+  /// arrivalDayMark on Wear OS; empty today.
+  static func arrivalDayMark(arrival: Date, now: Date) -> String {
+    let days = WatchDaylight.daysAfterToday(arrival: arrival, now: now)
+    return days > 0 ? " +\(days)" : ""
   }
 
   /// The pace learned on the way, kept for the next routes: saved each minute and at the end.

@@ -430,11 +430,13 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetOuti
   router_jni::Router(handle).SetOuting({outingId, movingSeconds, restSeconds});
 }
 
-// Moving seconds of the kept route's way of travel with the user's rests; from any thread.
-JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeWithRests(JNIEnv *, jclass, jlong handle,
-                                                                                      jdouble movingSeconds)
+// The arrival with the rests now, the outing set first; each second while the workout is paused, from any thread.
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeArrivalSeconds(JNIEnv *, jclass,
+                                                                                           jlong handle, jlong outingId,
+                                                                                           jdouble movingSeconds,
+                                                                                           jdouble restSeconds)
 {
-  return router_jni::Router(handle).GetWithRests(movingSeconds);
+  return router_jni::Router(handle).GetArrivalSeconds({outingId, movingSeconds, restSeconds});
 }
 
 // At the user's pace with the rests between two distances of the route, as to a place ahead; from any thread.
@@ -525,8 +527,8 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetPref
   routing::RoutePreferences::SaveToSettings(vehicle, saved);
 }
 
-// The light at the arrival (wearable::daylight::Light: 0 day, 1 after the sunset, 2 dark) and the sunset there in
-// seconds since 1970, 0 when the sun does not set.
+// The light at the arrival (wearable::daylight::Light: 0 day, 1 close to the sunset, 2 after it, 3 dark) and the sunset
+// there in seconds since 1970, 0 when the sun does not set.
 JNIEXPORT jlongArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeArrivalLight(JNIEnv * env, jclass,
                                                                                             jdouble lat, jdouble lon,
                                                                                             jlong now, jlong arrival)
@@ -538,6 +540,15 @@ JNIEXPORT jlongArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeA
   jlongArray array = env->NewLongArray(2);
   env->SetLongArrayRegion(array, 0, 2, values);
   return array;
+}
+
+// The days an arrival is after today in local time, each instant with its offset from UTC in seconds.
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeDaysAfter(JNIEnv *, jclass, jlong now,
+                                                                                   jint nowUtcOffset, jlong arrival,
+                                                                                   jint arrivalUtcOffset)
+{
+  return wearable::daylight::GetDaysAfter(static_cast<time_t>(now), nowUtcOffset, static_cast<time_t>(arrival),
+                                          arrivalUtcOffset);
 }
 
 // How steep a grade is for the way of travel, 1 flat to 5 steep (wearable::GetHikingSlopeGrade, GetCyclingSlopeGrade).

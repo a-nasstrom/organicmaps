@@ -107,7 +107,9 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetPace
 JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_RouterNative_nativePace(JNIEnv *, jclass, jlong, jboolean);
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetOuting(JNIEnv *, jclass, jlong, jlong,
                                                                                    jdouble, jdouble);
-JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeWithRests(JNIEnv *, jclass, jlong, jdouble);
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRouteData(JNIEnv *, jclass, jlong);
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeArrivalSeconds(JNIEnv *, jclass, jlong,
+                                                                                           jlong, jdouble, jdouble);
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSecondsWithRests(JNIEnv *, jclass, jlong,
                                                                                              jdouble, jdouble);
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSeconds(JNIEnv *, jclass, jlong, jdouble,
@@ -748,8 +750,18 @@ UNIT_TEST(WearBridge_RestsAreTheCore)
   TEST_EQUAL(Java_app_organicmaps_wear_core_RouterNative_nativeFollowTrack(env, nullptr, handle, 1, jni.Floats(track),
                                                                            track[0], track[1], false),
              0, ());
-  TEST_ALMOST_EQUAL_ABS(Java_app_organicmaps_wear_core_RouterNative_nativeWithRests(env, nullptr, handle, 1000),
-                        1000 * (1 + wearable::RestRatio::kPrior), 1e-9, ("a first ride"));
+  // The planned arrival, last in the route's data (RouteData.read): the route's time with a first ride's rests.
+  auto const planned = [&]
+  {
+    auto const & bytes =
+        FakeJni::Bytes(Java_app_organicmaps_wear_core_RouterNative_nativeRouteData(env, nullptr, handle));
+    double value = 0;
+    std::memcpy(&value, bytes.data() + bytes.size() - sizeof(double), sizeof(double));
+    return value;
+  };
+  double const routeSeconds = Java_app_organicmaps_wear_core_RouterNative_nativeSeconds(env, nullptr, handle, 0, 1e9);
+  TEST_GREATER(routeSeconds, 0, ());
+  TEST_ALMOST_EQUAL_ABS(planned(), routeSeconds * (1 + wearable::RestRatio::kPrior), 1e-6, ("a first ride"));
 
   // The outing of a session, as Workout.kt reads it: an hour's ride, a stop of 10 min.
   auto const session = Java_app_organicmaps_wear_core_SessionNative_nativeCreate(
@@ -777,8 +789,7 @@ UNIT_TEST(WearBridge_RestsAreTheCore)
                                                               core.m_restSeconds);
   wearable::RestRatio rides;
   rides.SetOuting(core);
-  TEST_ALMOST_EQUAL_ABS(Java_app_organicmaps_wear_core_RouterNative_nativeWithRests(env, nullptr, handle, 1000),
-                        rides.WithRests(1000), 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(planned(), routeSeconds * (1 + rides.Get()), 1e-6, ());
   TEST_ALMOST_EQUAL_ABS(
       Java_app_organicmaps_wear_core_RouterNative_nativeSecondsWithRests(env, nullptr, handle, 0, 500),
       Java_app_organicmaps_wear_core_RouterNative_nativeSeconds(env, nullptr, handle, 0, 500) * (1 + rides.Get()), 1e-9,
@@ -798,6 +809,13 @@ UNIT_TEST(WearBridge_RestsAreTheCore)
   std::memcpy(&arrival, bytes.data() + bytes.size() - sizeof(double), sizeof(double));
   TEST_GREATER(leftSeconds, 0, ());
   TEST_ALMOST_EQUAL_ABS(arrival, leftSeconds * (1 + rides.Get()), 1e-6, ());
+  // Paused: 5 min more of rest, no position; the arrival counts it (Guide.kt's tick while paused).
+  auto paused = core;
+  paused.m_restSeconds += 300;
+  rides.SetOuting(paused);
+  TEST_ALMOST_EQUAL_ABS(Java_app_organicmaps_wear_core_RouterNative_nativeArrivalSeconds(
+                            env, nullptr, handle, paused.m_id, paused.m_movingSeconds, paused.m_restSeconds),
+                        leftSeconds * (1 + rides.Get()), 1e-6, ());
 }
 // The barometer's pressure asks for the terrain under the user, as Workout.kt reads it before each position.
 UNIT_TEST(WearBridge_WantsTerrainIsTheCore)

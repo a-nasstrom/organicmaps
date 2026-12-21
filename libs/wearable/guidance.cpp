@@ -101,12 +101,13 @@ RouteFollower::State Guidance::Update(location::GpsInfo const & info)
 {
   auto state = Follow(info);
   state.m_rebuilds = state.m_offRoute && (state.m_onApproach || !GetRoute().IsTrack());
+  m_toFinishSeconds = 0;
   if (!state.m_finished)
   {
-    double const toFinish =
+    m_toFinishSeconds =
         state.m_leftSeconds + (state.m_onApproach ? GetSeconds(0, GetRoute().GetTotalDistanceMeters()) : 0);
-    state.m_arrivalSeconds = toFinish * (1 + m_restRatio);
   }
+  state.m_arrivalSeconds = GetArrivalSeconds();
   if (!m_firstTime)
     m_firstTime = info.m_timestamp;
   bool const isTurnNotice =
@@ -284,6 +285,12 @@ void Guidance::ApplyPace(location::GpsInfo const & info, RouteFollower::State & 
     m_pace->Interrupt();
   }
   state.m_timeToEndSeconds = m_pace->GetSeconds(passed, total);
+}
+
+double Guidance::GetPlannedArrivalSeconds() const
+{
+  double const approach = m_approach ? m_approach->GetRoute().GetTotalTimeSec() : 0;
+  return (GetSeconds(0, GetRoute().GetTotalDistanceMeters()) + approach) * (1 + m_restRatio);
 }
 
 double Guidance::GetSeconds(double fromMeters, double toMeters) const

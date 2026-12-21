@@ -714,8 +714,9 @@ struct RouteOverviewScreen: View {
           Text("• " + WatchDistance(value: navigator.distanceMeters, unit: .meters).formatted)
             .foregroundStyle(.secondary)
         }
-        // The arrival after the approach too, with the user's rests.
-        Text(Date.now.addingTimeInterval(navigator.arrivalSeconds), style: .time)
+        // The arrival after the approach too, with the user's rests; "+1" on the next day.
+        let arrival = Date.now.addingTimeInterval(navigator.arrivalSeconds)
+        Text(arrival, style: .time) + Text(Navigator.arrivalDayMark(arrival: arrival, now: .now))
           .font(.footnote)
           .foregroundStyle(.secondary)
         // As planning a hike: the finish after the sunset or in the dark, with the sunset's time.
@@ -1362,9 +1363,11 @@ struct NavigationStatsScreen: View {
       return MetricValue(metric.title, "hourglass", .white,
                          details?.remainingTimeSeconds.map { Duration.seconds($0).formattedForRoute } ?? "–")
     case .arrival:
-      // With the user's rests and the route after the approach, not the moving time left.
-      return MetricValue(metric.title, "clock", .white, details.map { _ in
-        now.addingTimeInterval(navigator.arrivalSeconds).formatted(date: .omitted, time: .shortened)
+      // The watch's own arrival with the rests, else the phone's while its route is shown; "+1" on the next day.
+      let phone = navigator.phase == .idle && app.isShowingPhoneRoute ? app.phone.details : nil
+      return MetricValue(metric.title, "clock", .white, navigator.shownArrivalSeconds(phone: phone).map {
+        let arrival = now.addingTimeInterval($0)
+        return arrival.formatted(date: .omitted, time: .shortened) + Navigator.arrivalDayMark(arrival: arrival, now: now)
       } ?? "–")
     case .clockTime:
       return MetricValue(metric.title, "clock", .white, now.formatted(date: .omitted, time: .shortened))
@@ -1512,13 +1515,17 @@ private struct AheadRow: View {
   }
 }
 
-/// The finish after the sunset or in the dark: its words and color.
+/// The finish close to the sunset (within the estimate's margin), after it or in the dark: its words and color.
 struct DaylightWarning: Equatable {
   let light: WatchArrivalLight
   let sunset: Date?
 
   var text: String {
-    let words = L(light == .afterDark ? "watch_arrival_after_dark" : "watch_arrival_after_sunset")
+    let words = switch light {
+    case .afterDark: L("watch_arrival_after_dark")
+    case .nearSunset: L("watch_arrival_near_sunset")
+    default: L("watch_arrival_after_sunset")
+    }
     guard let sunset else { return words }
     return "\(words) · \(L("watch_sunset")) \(sunset.formatted(date: .omitted, time: .shortened))"
   }

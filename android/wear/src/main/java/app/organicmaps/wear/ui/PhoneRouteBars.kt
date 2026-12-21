@@ -175,6 +175,8 @@ internal fun WearNavigationDetails.asState(): NavigationState? {
         metersToTurn = meters,
         metersLeft = metersLeft ?: 0.0,
         secondsLeft = remainingTimeSeconds?.toDouble() ?: 0.0,
+        // The phone's own arrival, as its time left; none when it sent none.
+        arrivalSeconds = remainingTimeSeconds?.toDouble(),
         routeMetersLeft = metersLeft ?: 0.0,
         completion = completion ?: 0.0,
         snap = null,

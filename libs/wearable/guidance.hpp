@@ -62,6 +62,13 @@ public:
   // The user's rests over the moving time (RestRatio::Get) the arrival counts; 0 until set (the ruler).
   void SetRestRatio(double ratio) { m_restRatio = ratio; }
   double GetRestRatio() const { return m_restRatio; }
+  // The arrival (State::m_arrivalSeconds) of the last position with the rest ratio set since: while the user stands,
+  // no position comes, and the pause under way, set as it grows, is counted second by second. At the next position the
+  // same, less the way done: no jump when the user moves off.
+  double GetArrivalSeconds() const { return m_toFinishSeconds * (1 + m_restRatio); }
+  // The arrival of the route before it is followed: its time at the user's pace and the approach's by the router's,
+  // with the rests (the route's overview, the sunset at the start).
+  double GetPlannedArrivalSeconds() const;
   // GetSeconds with the rests: the time to get there, as to a place ahead.
   double GetSecondsWithRests(double fromMeters, double toMeters) const
   {
@@ -88,6 +95,8 @@ private:
 
   std::optional<PersonalPace> m_pace;
   double m_restRatio = 0;
+  // Moving seconds to the finish at the last position, the route after the approach included; 0 once finished.
+  double m_toFinishSeconds = 0;
 
   std::optional<double> m_firstTime;
   bool m_quietNoticeGiven = false;

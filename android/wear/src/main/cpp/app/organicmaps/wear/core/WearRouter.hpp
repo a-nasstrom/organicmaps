@@ -93,8 +93,9 @@ public:
   // The workout's outing so far, before each position (wearable::RestRatio::GetOuting): the rests the arrival counts,
   // learned for the way of travel.
   void SetOuting(wearable::RestRatio::Outing const & outing);
-  // Moving seconds of the kept route's way of travel with the user's rests: a route's arrival before it is followed.
-  double GetWithRests(double movingSeconds) const;
+  // The arrival with the rests now, the outing set first (wearable::Guidance::GetArrivalSeconds): each second while the
+  // workout is paused, as no position comes then; 0 without a route. From any thread.
+  double GetArrivalSeconds(wearable::RestRatio::Outing const & outing);
 
   // The route kept by the last build, see WriteRoute in WearRouterJni.cpp; empty without one.
   std::vector<uint8_t> GetRouteData() const;

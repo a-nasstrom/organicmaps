@@ -456,11 +456,11 @@ void WearRouter::SetOuting(wearable::RestRatio::Outing const & outing)
     m_guidance->SetRestRatio(rests->Get());
 }
 
-double WearRouter::GetWithRests(double movingSeconds) const
+double WearRouter::GetArrivalSeconds(wearable::RestRatio::Outing const & outing)
 {
+  SetOuting(outing);
   std::lock_guard lock(m_guidanceMutex);
-  auto const * rests = GetRests(m_type);
-  return rests ? rests->WithRests(movingSeconds) : movingSeconds;
+  return m_guidance ? m_guidance->GetArrivalSeconds() : 0;
 }
 
 wearable::RestRatio * WearRouter::GetRests(RouteType type)
@@ -556,9 +556,7 @@ std::vector<uint8_t> WearRouter::GetRouteData() const
 
   auto const composition = m_builder.GetComposition(route);
   WriteComposition(w, composition);
-  double const moving = m_guidance->GetSeconds(0, total) + (approach ? approach->GetTotalTimeSec() : 0.0);
-  auto const * rests = GetRests(m_type);
-  w.Raw(rests ? rests->WithRests(moving) : moving);
+  w.Raw(m_guidance->GetPlannedArrivalSeconds());
   return w.Take();
 }
 
