@@ -314,9 +314,26 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeIsTurnPanelDue(metersToTurn: Double, isBicycle: Boolean, secondsSinceTold: Double): Boolean
 
+    /** Near the next turn: the dimmed screen is drawn anew at each position (wearable::screen::IsTurnNear). */
+    @JvmStatic
+    external fun nativeIsTurnNear(metersToTurn: Double): Boolean
+
     /** A notice of passing may take the panel's place: the next turn is far, or none (a negative distance). */
     @JvmStatic
     external fun nativeMayNoticeOverTurn(metersToTurn: Double): Boolean
+
+    /**
+     * The largest rectangle clear of the [controls] over the map, fours of left, top, right, bottom in pixels
+     * (wearable::screen::GetFreeArea): left, top, right, bottom. Its search is long: found when the controls change.
+     */
+    @JvmStatic
+    external fun nativeFreeArea(
+        controls: FloatArray,
+        widthPx: Int,
+        heightPx: Int,
+        isRound: Boolean,
+        pxPerDp: Float,
+    ): FloatArray
 
     /**
      * The camera that shows the area whole, the [marks] (latitude and longitude pairs) clear of the [controls] over the
@@ -330,6 +347,7 @@ internal object WearMapNative {
         east: Double,
         marks: DoubleArray,
         controls: FloatArray,
+        freeArea: FloatArray,
         widthPx: Int,
         heightPx: Int,
         isRound: Boolean,
@@ -343,6 +361,7 @@ internal object WearMapNative {
         x: Float,
         y: Float,
         controls: FloatArray,
+        freeArea: FloatArray,
         widthPx: Int,
         heightPx: Int,
         isRound: Boolean,

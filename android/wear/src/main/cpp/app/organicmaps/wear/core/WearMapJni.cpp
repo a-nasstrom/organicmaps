@@ -546,6 +546,13 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIs
   return wearable::screen::IsTurnPanelDue(metersToTurn, isBicycle, secondsSinceTold);
 }
 
+// Near the next turn: the dimmed screen is drawn anew at each position (wearable::screen::IsTurnNear).
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsTurnNear(JNIEnv *, jclass,
+                                                                                         jdouble metersToTurn)
+{
+  return wearable::screen::IsTurnNear(metersToTurn);
+}
+
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMayNoticeOverTurn(JNIEnv *, jclass,
                                                                                                 jdouble metersToTurn)
 {
@@ -568,22 +575,43 @@ wearable::screen::Screen MakeScreen(JNIEnv * env, jfloatArray controls, jint wid
   }
   return screen;
 }
+
+m2::RectD ToRect(JNIEnv * env, jfloatArray rect)
+{
+  float v[4];
+  env->GetFloatArrayRegion(rect, 0, 4, v);
+  return m2::RectD(v[0], v[1], std::max(v[0], v[2]), std::max(v[1], v[3]));
+}
 }  // namespace
+
+// The largest rectangle clear of the controls (wearable::screen::GetFreeArea): left, top, right, bottom in pixels.
+// Its search is long: found when the controls change, and kept.
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFreeArea(
+    JNIEnv * env, jclass, jfloatArray controls, jint widthPx, jint heightPx, jboolean isRound, jfloat pxPerDp)
+{
+  auto const free = wearable::screen::GetFreeArea(MakeScreen(env, controls, widthPx, heightPx, isRound, pxPerDp));
+  float const result[] = {static_cast<float>(free.minX()), static_cast<float>(free.minY()),
+                          static_cast<float>(free.maxX()), static_cast<float>(free.maxY())};
+  jfloatArray array = env->NewFloatArray(4);
+  env->SetFloatArrayRegion(array, 0, 4, result);
+  return array;
+}
 
 // The camera that shows the area whole, the marks (latitude and longitude pairs) clear of the controls
 // (wearable::screen::FitOnScreen): latitude, longitude, zoom.
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFitOnScreen(
     JNIEnv * env, jclass, jdouble south, jdouble west, jdouble north, jdouble east, jdoubleArray marks,
-    jfloatArray controls, jint widthPx, jint heightPx, jboolean isRound, jfloat pxPerDp, jint tileSizePx)
+    jfloatArray controls, jfloatArray freeArea, jint widthPx, jint heightPx, jboolean isRound, jfloat pxPerDp,
+    jint tileSizePx)
 {
   std::vector<double> values(env->GetArrayLength(marks));
   env->GetDoubleArrayRegion(marks, 0, static_cast<jsize>(values.size()), values.data());
   std::vector<ms::LatLon> points;
   for (size_t i = 0; i + 1 < values.size(); i += 2)
     points.emplace_back(values[i], values[i + 1]);
-  auto const camera = wearable::screen::FitOnScreen({south, west}, {north, east}, points,
-                                                    MakeScreen(env, controls, widthPx, heightPx, isRound, pxPerDp),
-                                                    tileSizePx, wearable::WearableFramework::kMinZoom);
+  auto const camera = wearable::screen::FitOnScreen(
+      {south, west}, {north, east}, points, MakeScreen(env, controls, widthPx, heightPx, isRound, pxPerDp),
+      ToRect(env, freeArea), tileSizePx, wearable::WearableFramework::kMinZoom);
   double const result[] = {camera.m_center.m_lat, camera.m_center.m_lon, camera.m_zoom};
   jdoubleArray array = env->NewDoubleArray(3);
   env->SetDoubleArrayRegion(array, 0, 3, result);
@@ -593,11 +621,11 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nati
 // How far to move the map so that the point comes clear of the controls, x and y in pixels: zero while it is
 // (wearable::screen::GetMoveClear).
 JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMoveClear(
-    JNIEnv * env, jclass, jfloat x, jfloat y, jfloatArray controls, jint widthPx, jint heightPx, jboolean isRound,
-    jfloat pxPerDp)
+    JNIEnv * env, jclass, jfloat x, jfloat y, jfloatArray controls, jfloatArray freeArea, jint widthPx, jint heightPx,
+    jboolean isRound, jfloat pxPerDp)
 {
-  auto const move =
-      wearable::screen::GetMoveClear({x, y}, MakeScreen(env, controls, widthPx, heightPx, isRound, pxPerDp));
+  auto const move = wearable::screen::GetMoveClear(
+      {x, y}, MakeScreen(env, controls, widthPx, heightPx, isRound, pxPerDp), ToRect(env, freeArea));
   float const result[] = {static_cast<float>(move.x), static_cast<float>(move.y)};
   jfloatArray array = env->NewFloatArray(2);
   env->SetFloatArrayRegion(array, 0, 2, result);

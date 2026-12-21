@@ -1721,7 +1721,8 @@ struct NavigationControls: View {
         StopNavigationButton { ask in
           control(L("navigation_stop_button"), "xmark", .red, action: ask)
         }
-        if navigator.activity != nil {
+        // Once the workout counts: on the approach to the route's start there is none to pause yet, as on Wear OS.
+        if let activity = navigator.activity, !activity.waitsForRoute {
           if navigator.pause == .byUser {
             control(L("continue_button"), "play.fill", .green) { navigator.setPausedByUser(false) }
           } else {

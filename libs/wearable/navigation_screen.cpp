@@ -177,7 +177,7 @@ bool IsClear(m2::PointD const & point, Screen const & screen)
 }
 
 Camera FitOnScreen(ms::LatLon const & southWest, ms::LatLon const & northEast, std::vector<ms::LatLon> const & marks,
-                   Screen const & screen, double tileSizePx, double minZoom)
+                   Screen const & screen, m2::RectD const & freeArea, double tileSizePx, double minZoom)
 {
   m2::RectD const rect(mercator::FromLatLon(southWest), mercator::FromLatLon(northEast));
   m2::PointD const middle = rect.Center();
@@ -206,8 +206,10 @@ Camera FitOnScreen(ms::LatLon const & southWest, ms::LatLon const & northEast, s
 
   if (Area(allowed) == 0)
     return camera(screenMiddle, zoomFor(screen.m_rect));
-  m2::RectD const free = LargestEmpty(allowed, obstacles);
+  m2::RectD const & free = freeArea;
   double const freeZoom = zoomFor(Area(free) > 0 ? free : allowed);
+  if (marks.empty())
+    return camera(Area(free) > 0 ? free.Center() : allowed.Center(), freeZoom);
   std::vector<m2::PointD> markPoints;
   for (auto const & mark : marks)
     markPoints.push_back(mercator::FromLatLon(mark));
@@ -240,13 +242,11 @@ Camera FitOnScreen(ms::LatLon const & southWest, ms::LatLon const & northEast, s
   return camera(Area(free) > 0 ? free.Center() : allowed.Center(), freeZoom);
 }
 
-m2::PointD GetMoveClear(m2::PointD const & point, Screen const & screen)
+m2::PointD GetMoveClear(m2::PointD const & point, Screen const & screen, m2::RectD const & freeArea)
 {
   m2::RectD const allowed = Allowed(screen);
-  auto const obstacles = Obstacles(screen);
-  if (IsClear(point, allowed, obstacles))
+  if (IsClear(point, allowed, Obstacles(screen)))
     return m2::PointD::Zero();
-  m2::RectD const free = LargestEmpty(allowed, obstacles);
-  return (Area(free) > 0 ? free.Center() : allowed.Center()) - point;
+  return (Area(freeArea) > 0 ? freeArea.Center() : allowed.Center()) - point;
 }
 }  // namespace wearable::screen
