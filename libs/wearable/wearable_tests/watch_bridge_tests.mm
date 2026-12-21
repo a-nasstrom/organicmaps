@@ -8,17 +8,102 @@
 
 #import "MWMWatchRouter.h"
 
+#import <objc/runtime.h>
+
 #include <cmath>
+#include <ctime>
+#include <filesystem>
+#include <limits>
+#include <optional>
 #include <vector>
 
 // The watchOS bridge's side of the parity harness. The watch app has no test target that runs without a simulator, so
 // its Objective-C++ bridge (iphone/Watch/WatchCoreApi/MWMWatchRouter.mm) is built here for the Mac, where Foundation
-// and CoreLocation are the same, and replays each fixture through its own classes to the values the Swift code reads.
-// A bridge that tells anything else than the core fails here. The Swift code that reads them is not covered: the app's
-// screens and its Health session stay for the devices.
+// and CoreLocation are the same. Each fixture's journal is driven record by record through MWMWatchWorkout's calls as
+// Navigator.swift makes them: init, the power plan before each position, addLocation: with a CLLocation,
+// addHeartRate:, setMotionStill:, setProgress:, setPaused:, markLap, tick, snapshotAt: (with its conversion of the
+// date and its latch), takeEvents, end, a release for a kill and recoverFromJournal:. The bridge reads its own clocks
+// (the monotonic clock_gettime_nsec_np and NSDate); this test sets both to the journal's time, from outside the bridge.
+// What it tells is compared with what the core showed live. The guidance needs a map object (MWMWatchMap) to build a
+// router; the state's conversion (MWMWatchNavigationState) is compared on the guided fixtures, the router's own
+// update: is not. The Swift code that reads all this is not covered.
+//
+// Mutations tried, each failing these tests (2026-12-21): the motion flag inverted in setMotionStill:; the latitude
+// and the longitude swapped in addLocation:; tick not ticking; ascent and descent swapped in the snapshot; the
+// OffRoute notice mapped to BackOnRoute in MWMWatchNavigationState.
+
+@interface MWMWatchNavigationState (Parity)
+- (instancetype)initWithState:(wearable::RouteFollower::State const &)state
+                offRouteCount:(NSInteger)offRouteCount
+                   pedestrian:(BOOL)pedestrian;
+@end
+
+namespace watch_bridge_tests
+{
+// The bridge's clocks while a test drives it: none, the real ones.
+std::optional<uint64_t> g_monoNs;
+std::optional<double> g_wallSeconds;
+}  // namespace watch_bridge_tests
+
+// The bridge's monotonic clock (MonoNow in MWMWatchRouter.mm), interposed in this binary only.
+extern "C" uint64_t clock_gettime_nsec_np(clockid_t clock)
+{
+  if (watch_bridge_tests::g_monoNs && clock == CLOCK_MONOTONIC)
+    return *watch_bridge_tests::g_monoNs;
+  timespec time;
+  clock_gettime(clock, &time);
+  return static_cast<uint64_t>(time.tv_sec) * 1'000'000'000 + static_cast<uint64_t>(time.tv_nsec);
+}
+
+// NSDate's now (+date, and -timeIntervalSinceNow that CLLocation's age and snapshotAt: read).
+@interface NSDate (ParityClock)
+@end
+
+@implementation NSDate (ParityClock)
++ (instancetype)parity_date
+{
+  if (watch_bridge_tests::g_wallSeconds)
+    return [self dateWithTimeIntervalSince1970:*watch_bridge_tests::g_wallSeconds];
+  return [self parity_date];
+}
+
+- (NSTimeInterval)parity_timeIntervalSinceNow
+{
+  if (watch_bridge_tests::g_wallSeconds)
+    return self.timeIntervalSince1970 - *watch_bridge_tests::g_wallSeconds;
+  return [self parity_timeIntervalSinceNow];
+}
+@end
+
 namespace watch_bridge_tests
 {
 using namespace parity;
+using wearable::activity_journal::Fix;
+
+void SwizzleClocks()
+{
+  static bool done = false;
+  if (done)
+    return;
+  done = true;
+  method_exchangeImplementations(class_getClassMethod([NSDate class], @selector(date)),
+                                 class_getClassMethod([NSDate class], @selector(parity_date)));
+  method_exchangeImplementations(class_getInstanceMethod([NSDate class], @selector(timeIntervalSinceNow)),
+                                 class_getInstanceMethod([NSDate class], @selector(parity_timeIntervalSinceNow)));
+}
+
+// The journal's time on the bridge's clocks.
+void SetClock(double mono, int64_t wallMs)
+{
+  g_monoNs = static_cast<uint64_t>(std::llround(mono * 1e9));
+  g_wallSeconds = wallMs / 1000.0;
+}
+
+void ResetClock()
+{
+  g_monoNs.reset();
+  g_wallSeconds.reset();
+}
 
 std::optional<double> Known(NSNumber * number)
 {
@@ -30,121 +115,260 @@ double Ms(NSDate * date)
   return std::round(date.timeIntervalSince1970 * 1000);
 }
 
-Line MakeLine(std::string const & key, std::vector<std::optional<double>> values)
+Line MakeLine(std::string const & key, std::vector<std::optional<double>> values, std::string const & text = {})
 {
   Line line;
   line.m_key = key;
   line.m_values = std::move(values);
+  line.m_text = text;
   return line;
 }
 
-// The core's lines of what the watchOS bridge tells: the snapshot without the heart rate and the laps' count, the
-// summary's figures, the laps by hand, the samples without their wall time, the way, the events without their times.
-Lines CoreSubset(Lines const & expected)
-{
-  Lines lines;
-  auto const header = Select(expected, "header").front().m_values;
-  lines.push_back(MakeLine("header", {header[0], header[3], header[4], header[5]}));
-  lines.push_back(Select(expected, "route_id").front());
-  auto const s = Select(expected, "snapshot").front().m_values;
-  lines.push_back(MakeLine("snapshot", {s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8], s[9], s[12], s[13]}));
-  auto const m = Select(expected, "summary").front().m_values;
-  lines.push_back(MakeLine("summary", {m[0], m[1], *m[3] - *m[2], m[5], m[6], m[7], m[8]}));
-  for (auto const & lap : Select(expected, "hand_lap"))
-    lines.push_back(lap);
-  auto const samples = Select(expected, "samples").front().m_values;
-  lines.push_back(samples.size() > 1 ? MakeLine("samples", {samples[0], samples[1], samples[2], samples[3], samples[4]})
-                                     : MakeLine("samples", {samples[0]}));
-  lines.push_back(Select(expected, "track").front());
-  for (auto const & e : Select(expected, "event"))
-  {
-    bool const isLap = *e.m_values[0] == static_cast<double>(wearable::WorkoutSession::Event::Type::Lap);
-    lines.push_back(isLap
-                        ? MakeLine("event", {e.m_values[0], e.m_values[2], e.m_values[3], e.m_values[4], e.m_values[5]})
-                        : MakeLine("event", {e.m_values[0], e.m_values[2]}));
-  }
-  lines.push_back(Select(expected, "passed").front());
-  return lines;
-}
+// What the watchOS bridge does not tell: the header's way of travel, auto-pause and distance filter; a snapshot's
+// heart rate and laps' count; an event's time; the summary's times and meters (its snapshot tells them); the pauses
+// (Health's session keeps its own); a sample's wall time.
+Untold const kUntold = {
+    {"pause"},
+    {{"header", {1, 2, 6}}, {"snapshot", {11, 12}}, {"event", {1}}, {"summary", {2, 3, 4}}, {"sample", {4}}}};
 
-Lines BridgeValues(std::string const & journal, double endSeconds)
+class WatchTarget : public Target
 {
-  NSArray<MWMWatchWorkoutEvent *> * events = nil;
-  MWMWatchWorkout * workout = [MWMWatchWorkout replayJournal:@(journal.c_str()) events:&events];
-  TEST(workout, (journal));
-  Lines lines;
-  lines.push_back(MakeLine("header", {static_cast<double>(workout.kind), workout.isFree ? 1.0 : 0.0,
-                                      workout.waitsForRoute ? 1.0 : 0.0, workout.lapMeters}));
-  Line routeId;
-  routeId.m_key = "route_id";
-  routeId.m_text = workout.routeId.length > 0 ? workout.routeId.UTF8String : "-";
-  lines.push_back(routeId);
-  MWMWatchWorkoutSnapshot * s = [workout snapshotAtJournalSeconds:endSeconds];
-  lines.push_back(
-      MakeLine("snapshot", {static_cast<double>(s.state), s.movingSeconds, s.shownMovingSeconds, s.totalSeconds,
-                            s.meters, Known(s.currentSpeed), Known(s.averageSpeed), Known(s.altitude), Known(s.ascent),
-                            Known(s.descent), s.positionLost ? 1.0 : 0.0, s.isMoving ? 1.0 : 0.0}));
-  lines.push_back(
-      MakeLine("summary", {Ms(workout.startDate), Ms(workout.endDate), workout.pausedSeconds, Known(workout.ascent),
-                           Known(workout.descent), Known(workout.averageHeartRate), Known(workout.maxHeartRate)}));
-  for (MWMWatchLap * lap in workout.handLaps)
-    lines.push_back(MakeLine("hand_lap", {lap.meters, lap.seconds}));
-  NSArray<MWMWatchWorkoutSample *> * samples = workout.samples;
-  TEST_EQUAL(samples.count, static_cast<NSUInteger>(workout.sampleCount), ());
-  if (MWMWatchWorkoutSample * last = samples.lastObject)
+public:
+  WatchTarget() { SwizzleClocks(); }
+  ~WatchTarget() override
   {
-    lines.push_back(MakeLine("samples", {static_cast<double>(samples.count), last.time, last.distance,
-                                         Known(last.altitude), Known(last.heartRate)}));
+    m_workout = nil;
+    ResetClock();
   }
-  else
-  {
-    lines.push_back(MakeLine("samples", {0.0}));
-  }
-  NSArray<CLLocation *> * track = [workout trackFrom:0];
-  TEST_EQUAL(track.count, static_cast<NSUInteger>(workout.trackCount), ());
-  if (CLLocation * last = track.lastObject)
-  {
-    lines.push_back(MakeLine(
-        "track",
-        {static_cast<double>(track.count), last.coordinate.latitude, last.coordinate.longitude,
-         last.verticalAccuracy < 0 ? std::nullopt : std::optional<double>(last.altitude), Ms(last.timestamp)}));
-  }
-  else
-  {
-    lines.push_back(MakeLine("track", {0.0}));
-  }
-  for (MWMWatchWorkoutEvent * event in events)
-  {
-    if (event.type == MWMWatchWorkoutEventTypeLap)
-    {
-      lines.push_back(MakeLine("event", {static_cast<double>(event.type), event.byUser ? 1.0 : 0.0,
-                                         static_cast<double>(event.lap.number), event.lap.meters, event.lap.seconds}));
-    }
-    else
-    {
-      lines.push_back(MakeLine("event", {static_cast<double>(event.type), event.byUser ? 1.0 : 0.0}));
-    }
-  }
-  lines.push_back(MakeLine("passed", {Known(workout.passedMeters)}));
-  return lines;
-}
 
-#ifdef DEBUG
-UNIT_TEST(WatchBridge_FixturesReplayAsTheCore)
-{
-  if (IsRegenerating())
-    return;
-  for (auto const & name : FixtureNames())
+  void Start(wearable::activity_journal::Header const & header, std::string const & path, double mono,
+             int64_t wallMs) override
+  {
+    m_wallStart = header.m_wallStartMs;
+    Clock(mono);
+    m_plan = {header.m_distanceFilterMeters, false};
+    m_workout = [[MWMWatchWorkout alloc]
+                initWithKind:static_cast<MWMWatchWorkoutKind>(header.m_kind)
+                        type:header.m_vehicle == routing::VehicleType::Bicycle ? MWMWatchRouteTypeBicycle
+                                                                               : MWMWatchRouteTypePedestrian
+                   autoPause:header.m_autoPause
+                      isFree:header.m_isFree
+                   lapMeters:header.m_lapUnitMeters
+        distanceFilterMeters:header.m_distanceFilterMeters
+                     routeId:@(header.m_routeId.c_str())
+                 journalPath:@(path.c_str())];
+  }
+  void Kill() override
   {
     @autoreleasepool
     {
-      auto const expected = Parse(ReadFile(FixturePath(name, ".expected")));
-      double const end = *Select(expected, "summary").front().m_values[3];
-      TEST_EQUAL(Compare(CoreSubset(expected), BridgeValues(FixturePath(name, ".journal"), end)), "", (name));
+      m_workout = nil;
     }
   }
+  void Recover(std::string const & path, double mono, int64_t wallMs) override
+  {
+    SetClock(mono, wallMs);
+    @autoreleasepool
+    {
+      m_workout = [MWMWatchWorkout recoverFromJournal:@(path.c_str())];
+    }
+    TEST(m_workout, (path));
+  }
+  void Fix(double mono, wearable::activity_journal::Fix const & fix) override
+  {
+    Clock(mono);
+    @autoreleasepool
+    {
+      // Navigator.addToCore: the plan with each position.
+      [m_workout setDistanceFilter:m_plan.m_distanceFilterMeters resting:m_plan.m_isResting];
+      CLLocation * location =
+          [[CLLocation alloc] initWithCoordinate:CLLocationCoordinate2DMake(fix.m_lat, fix.m_lon)
+                                        altitude:fix.m_altitude.value_or(0)
+                              horizontalAccuracy:fix.m_horizontalAccuracy.value_or(-1)
+                                verticalAccuracy:fix.m_altitude ? fix.m_verticalAccuracy.value_or(-1) : -1
+                                          course:fix.m_course.value_or(-1)
+                                  courseAccuracy:-1
+                                           speed:fix.m_speed.value_or(-1)
+                                   speedAccuracy:fix.m_speedAccuracy.value_or(-1)
+                                       timestamp:[NSDate date]];
+      [m_workout addLocation:location demAltitude:fix.m_demAltitude.value_or(std::numeric_limits<double>::quiet_NaN())];
+    }
+  }
+  void HeartRate(double mono, double bpm) override
+  {
+    Clock(mono);
+    [m_workout addHeartRate:bpm];
+  }
+  void Plan(double mono, wearable::activity_journal::Plan const & plan) override
+  {
+    Clock(mono);
+    m_plan = plan;
+    [m_workout setDistanceFilter:plan.m_distanceFilterMeters resting:plan.m_isResting];
+  }
+  void Motion(double mono, std::optional<bool> isStill) override
+  {
+    Clock(mono);
+    [m_workout setMotionStill:isStill ? @(*isStill) : nil];
+  }
+  void Progress(double mono, double passedMeters) override
+  {
+    Clock(mono);
+    [m_workout setProgress:passedMeters];
+  }
+  void SetPaused(double mono, bool paused) override
+  {
+    Clock(mono);
+    [m_workout setPaused:paused];
+  }
+  void Lap(double mono) override
+  {
+    Clock(mono);
+    @autoreleasepool
+    {
+      [m_workout markLap];
+    }
+  }
+  void End(double mono, int64_t wallMs) override
+  {
+    SetClock(mono, wallMs);
+    [m_workout end];
+  }
+  void Tick(double mono, int64_t wallMs) override
+  {
+    SetClock(mono, wallMs);
+    [m_workout tick];
+  }
+  Line Snapshot(double seconds, double mono) override
+  {
+    Clock(mono);
+    @autoreleasepool
+    {
+      MWMWatchWorkoutSnapshot * s = [m_workout snapshotAt:[NSDate date]];
+      return MakeLine("snapshot", {seconds, static_cast<double>(s.state), s.movingSeconds, s.shownMovingSeconds,
+                                   s.totalSeconds, s.meters, Known(s.currentSpeed), Known(s.averageSpeed),
+                                   Known(s.altitude), Known(s.ascent), Known(s.descent), std::nullopt, std::nullopt,
+                                   s.positionLost ? 1.0 : 0.0, s.isMoving ? 1.0 : 0.0});
+    }
+  }
+  Lines TakeEvents() override
+  {
+    Lines lines;
+    @autoreleasepool
+    {
+      for (MWMWatchWorkoutEvent * event in [m_workout takeEvents])
+      {
+        MWMWatchLap * lap = event.lap;
+        lines.push_back(MakeLine(
+            "event", {static_cast<double>(event.type), std::nullopt, event.byUser ? 1.0 : 0.0,
+                      lap ? static_cast<double>(lap.number) : 0.0, lap ? lap.meters : 0.0, lap ? lap.seconds : 0.0}));
+      }
+    }
+    return lines;
+  }
+  Lines Final() override
+  {
+    Lines lines;
+    @autoreleasepool
+    {
+      MWMWatchWorkout * w = m_workout;
+      lines.push_back(MakeLine("header", {static_cast<double>(w.kind), std::nullopt, std::nullopt, w.isFree ? 1.0 : 0.0,
+                                          w.waitsForRoute ? 1.0 : 0.0, w.lapMeters, std::nullopt}));
+      lines.push_back(MakeLine("route_id", {}, w.routeId.length > 0 ? w.routeId.UTF8String : "-"));
+      // Its moving and total times come with the snapshot; the summary's paused time is what is left of the total.
+      MWMWatchWorkoutSnapshot * s = [w snapshotAt:[NSDate date]];
+      TEST_ALMOST_EQUAL_ABS(w.pausedSeconds, s.totalSeconds - s.movingSeconds, 1e-6, ());
+      lines.push_back(
+          MakeLine("summary", {Ms(w.startDate), Ms(w.endDate), std::nullopt, std::nullopt, std::nullopt,
+                               Known(w.ascent), Known(w.descent), Known(w.averageHeartRate), Known(w.maxHeartRate)}));
+      for (MWMWatchLap * lap in w.handLaps)
+        lines.push_back(MakeLine("hand_lap", {lap.meters, lap.seconds}));
+      NSArray<MWMWatchWorkoutSample *> * samples = w.samples;
+      TEST_EQUAL(samples.count, static_cast<NSUInteger>(w.sampleCount), ());
+      for (MWMWatchWorkoutSample * sample in samples)
+      {
+        lines.push_back(MakeLine(
+            "sample", {sample.time, sample.distance, Known(sample.altitude), Known(sample.heartRate), std::nullopt}));
+      }
+      NSArray<CLLocation *> * track = [w trackFrom:0];
+      TEST_EQUAL(track.count, static_cast<NSUInteger>(w.trackCount), ());
+      for (CLLocation * point in track)
+      {
+        lines.push_back(MakeLine(
+            "track",
+            {point.coordinate.latitude, point.coordinate.longitude,
+             point.verticalAccuracy < 0 ? std::nullopt : std::optional<double>(point.altitude), Ms(point.timestamp)}));
+      }
+      lines.push_back(MakeLine("passed", {Known(w.passedMeters)}));
+    }
+    return lines;
+  }
+
+private:
+  // The journal's wall time goes with its monotonic time.
+  void Clock(double mono) { SetClock(mono, m_wallStart + std::llround((mono - kMonoStart) * 1000)); }
+
+  MWMWatchWorkout * m_workout = nil;
+  wearable::activity_journal::Plan m_plan;
+  int64_t m_wallStart = 0;
+};
+
+UNIT_TEST(WatchBridge_FixturesDrivenAsTheCore)
+{
+  if (RegenerationFolder())
+    return;
+  for (auto const & name : FixtureNames())
+  {
+    auto const expected = Parse(ReadFile(FixturePath(name, ".expected")));
+    auto const contents = wearable::activity_journal::Read(FixturePath(name, ".journal"));
+    TEST(contents, (name));
+    auto const path = TempPath(name + ".journal");
+    {
+      WatchTarget target;
+      TEST_EQUAL(Compare(SessionLines(expected), Drive(target, *contents, path, KillSeconds(expected)), kUntold), "",
+                 (name));
+    }
+    std::filesystem::remove(path);
+
+    // The guidance's states as the bridge gives them to Swift.
+    Lines nav;
+    auto walk = GuidedWalk::Make(name, [&](double seconds, wearable::RouteFollower::State const & state)
+    {
+      @autoreleasepool
+      {
+        MWMWatchNavigationState * s = [[MWMWatchNavigationState alloc] initWithState:state
+                                                                       offRouteCount:0
+                                                                          pedestrian:YES];
+        auto const b = [](BOOL value) { return std::optional<double>(value ? 1.0 : 0.0); };
+        nav.push_back(MakeLine("nav", {seconds,
+                                       static_cast<double>(s.notice),
+                                       b(s.onRoute),
+                                       b(s.finished),
+                                       b(s.stopReached),
+                                       b(s.wrongWay),
+                                       b(s.snapped),
+                                       b(s.offRoute),
+                                       b(s.onApproach),
+                                       b(s.routeStarted),
+                                       b(s.rebuilds),
+                                       b(s.brief),
+                                       b(s.turnPanelDue),
+                                       s.distanceToTurnMeters,
+                                       s.leftMeters,
+                                       s.leftSeconds,
+                                       s.distanceToEndMeters,
+                                       s.completion,
+                                       s.rejoinDistanceMeters,
+                                       s.rejoinCourse}));
+      }
+    });
+    if (!walk)
+      continue;
+    for (auto const & record : contents->m_records)
+      if (auto const * fix = std::get_if<Fix>(&record.m_data))
+        walk->OnFix(record.m_timeMs / 1000.0, *fix);
+    TEST_EQUAL(Compare(Select(expected, "nav"), nav), "", (name));
+  }
 }
-#endif
 
 NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
 {
@@ -209,36 +433,48 @@ UNIT_TEST(WatchBridge_HandOverAndResumeAreTheCore)
   }
 }
 
-// The bridge passes the positions and the builds to wearable::RouteRebuild and its answers back unchanged. Its clock is
-// the watch's monotonic one, so the sequence is one that takes no time: a build, a failure in its pause, a retry, a new
-// route.
+// The bridge passes the positions and the builds to wearable::RouteRebuild and its answers back unchanged, on its own
+// clock set to the steps' times: a build, failures and their pauses, a retry, a new route.
 UNIT_TEST(WatchBridge_RebuildIsTheCore)
 {
+  SwizzleClocks();
   MWMWatchRouteRebuild * bridge = [[MWMWatchRouteRebuild alloc] init];
   wearable::RouteRebuild core;
   double const north = 20 / 111'320.0;
   int moved = 0;
-  auto const position = [&](bool offRoute)
+  auto const position = [&](double seconds, bool offRoute)
   {
     ++moved;
     ms::LatLon const point(46.62 + north * moved, 14.30);
+    SetClock(kMonoStart + seconds, 0);
     auto const action = [bridge actionAt:CLLocationCoordinate2DMake(point.m_lat, point.m_lon) offRoute:offRoute];
-    TEST_EQUAL(static_cast<int>(action), static_cast<int>(core.OnPosition(0, point, offRoute)), (moved));
-    TEST_EQUAL(static_cast<bool>(bridge.couldNotRebuild), core.CouldNotRebuild(), (moved));
+    TEST_EQUAL(static_cast<int>(action), static_cast<int>(core.OnPosition(kMonoStart + seconds, point, offRoute)),
+               (seconds));
+    TEST_EQUAL(static_cast<bool>(bridge.couldNotRebuild), core.CouldNotRebuild(), (seconds));
   };
-  position(false);
-  position(true);
-  position(true);
-  [bridge didBuild:NO];
-  core.OnBuilt(0, false);
-  position(true);
+  auto const built = [&](double seconds, bool success)
+  {
+    SetClock(kMonoStart + seconds, 0);
+    [bridge didBuild:success];
+    core.OnBuilt(kMonoStart + seconds, success);
+  };
+  for (int i = 0; i < 6; ++i)
+  {
+    double const t = 100 + 200.0 * i;
+    position(t, true);
+    position(t + 1, true);
+    built(t + 20, false);
+    position(t + 25, true);
+    position(t + 150, true);
+  }
+  position(1400, false);
   [bridge retry];
   core.Retry();
-  position(true);
-  [bridge didBuild:YES];
-  core.OnBuilt(0, true);
+  position(1402, true);
+  built(1410, true);
   [bridge reset];
   core.Reset();
-  position(true);
+  position(1412, true);
+  ResetClock();
 }
 }  // namespace watch_bridge_tests

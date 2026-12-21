@@ -1,5 +1,7 @@
 #include "testing/testing.hpp"
 
+#include "wearable/wearable_tests/parity_fixtures.hpp"
+
 #include "wearable/workout_session.hpp"
 
 #include <cmath>
@@ -34,10 +36,7 @@ activity_journal::Fix At(double east)
 class FakePlatform
 {
 public:
-  FakePlatform() : m_path((std::filesystem::temp_directory_path() / "wearable_recovery_flow.journal").string())
-  {
-    std::filesystem::remove(m_path);
-  }
+  FakePlatform() : m_path(parity::TempPath("recovery_flow.journal")) { std::filesystem::remove(m_path); }
   ~FakePlatform() { std::filesystem::remove(m_path); }
 
   void Start(double t)

@@ -298,26 +298,6 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nati
   return session_jni::ToJava(env, session_jni::ToJava(session_jni::Get(handle).TakeEvents()));
 }
 
-#ifdef DEBUG
-// Debug only, for the parity tests (libs/wearable/wearable_tests/wear_bridge_tests.cpp): the journal at `path`
-// replayed as a recovery would, writing nothing; its times are the journal's seconds. 0 without a usable journal.
-JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeReplay(JNIEnv * env, jclass, jstring path)
-{
-  auto const contents = wearable::activity_journal::Read(session_jni::ToNative(env, path));
-  return contents ? reinterpret_cast<jlong>(WorkoutSession::Replay(*contents).release()) : 0;
-}
-
-// Debug only: the events the replay of the journal at `path` went through, as nativeTakeEvents lays them out.
-JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeReplayEvents(JNIEnv * env, jclass,
-                                                                                               jstring path)
-{
-  std::vector<WorkoutSession::Event> events;
-  if (auto const contents = wearable::activity_journal::Read(session_jni::ToNative(env, path)))
-    WorkoutSession::Replay(*contents, &events);
-  return session_jni::ToJava(env, session_jni::ToJava(events));
-}
-#endif
-
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeSampleCount(JNIEnv *, jclass, jlong handle)
 {
   return static_cast<jint>(session_jni::Get(handle).GetSamples().size());
