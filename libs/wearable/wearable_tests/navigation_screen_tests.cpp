@@ -1,6 +1,7 @@
 #include "testing/testing.hpp"
 
 #include "wearable/navigation_screen.hpp"
+#include "wearable/wearable_framework.hpp"
 
 #include "geometry/mercator.hpp"
 
@@ -9,6 +10,8 @@
 namespace navigation_screen_tests
 {
 using namespace wearable::screen;
+using wearable::Viewport;
+using wearable::WearableFramework;
 
 UNIT_TEST(NavigationScreen_TurnPanel)
 {
@@ -31,6 +34,15 @@ UNIT_TEST(NavigationScreen_TurnPanel)
 
   TEST_EQUAL(GetCloseTurnMeters(false), kCloseTurnWalkMeters, ());
   TEST_EQUAL(GetCloseTurnMeters(true), kCloseTurnBicycleMeters, ());
+}
+
+UNIT_TEST(NavigationScreen_TurnNear)
+{
+  TEST(IsTurnNear(0), ());
+  TEST(IsTurnNear(kNearTurnMeters - 1), ());
+  TEST(!IsTurnNear(kNearTurnMeters), ());
+  // No turn known.
+  TEST(!IsTurnNear(-1), ());
 }
 
 UNIT_TEST(NavigationScreen_NoticeOverTurn)
@@ -155,6 +167,24 @@ UNIT_TEST(NavigationScreen_FitOnScreen)
 
   // The whole world no farther than the framework's least zoom.
   TEST_EQUAL(FitOnScreen({-80, -179}, {80, 179}, {}, plain, kTile, kMinZoom).m_zoom, kMinZoom, ());
+}
+
+UNIT_TEST(NavigationScreen_FitMatchesFramework)
+{
+  // The fit's zoom and center are the framework's: the area's corners are where it draws them, inside the screen.
+  WearableFramework framework({});
+  m2::RectD const screen(0, 0, 400, 480);
+  ms::LatLon const sw(53.89, 27.55), ne(53.91, 27.57);
+  auto const camera =
+      FitOnScreen(sw, ne, {}, Screen{screen, false, {}, 1}, framework.GetTileSizePx(), WearableFramework::kMinZoom);
+  Viewport const viewport{mercator::FromLatLon(camera.m_center), camera.m_zoom, 400, 480};
+  for (auto const & corner : {sw, ne})
+  {
+    auto const drawn = framework.ToScreen(viewport, mercator::FromLatLon(corner));
+    auto const computed = OnScreen(corner, camera, screen, framework.GetTileSizePx());
+    TEST_ALMOST_EQUAL_ABS(drawn.x, static_cast<float>(computed.x), 1e-2f, (corner));
+    TEST_ALMOST_EQUAL_ABS(drawn.y, static_cast<float>(computed.y), 1e-2f, (corner));
+  }
 }
 
 UNIT_TEST(NavigationScreen_FitWithControls)

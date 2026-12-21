@@ -27,6 +27,12 @@ double GetCloseTurnMeters(bool isBicycle);
 // negative when it did not.
 bool IsTurnPanelDue(double metersToTurn, bool isBicycle, double secondsSinceTold);
 
+// Within this of the next turn the voice and the taps tell it (our choice, some half a minute ahead): the dimmed
+// screen is drawn anew each second from there on, farther now and then.
+double constexpr kNearTurnMeters = 200;
+
+bool IsTurnNear(double metersToTurn);
+
 // A notice of passing may show instead of the next turn: the turn is far, or there is none (a negative distance).
 bool MayNoticeOverTurn(double metersToTurn);
 

@@ -19,6 +19,11 @@ bool IsTurnPanelDue(double metersToTurn, bool isBicycle, double secondsSinceTold
   return metersToTurn <= GetCloseTurnMeters(isBicycle);
 }
 
+bool IsTurnNear(double metersToTurn)
+{
+  return metersToTurn >= 0 && metersToTurn < kNearTurnMeters;
+}
+
 bool MayNoticeOverTurn(double metersToTurn)
 {
   return metersToTurn < 0 || metersToTurn > kNoticeTurnMeters;

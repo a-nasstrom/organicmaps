@@ -17,6 +17,19 @@ struct RootScreen: View {
   /// app; without a navigation stack yet, nothing is laid out, and the map's crown later finds the indicator made.
   @State private var hasCrownIndicator = false
   @State private var crownWarmUp = 0.0
+  /// The rebuilds' give-up was told and closed.
+  @State private var isRebuildFailureTold = false
+
+  /// Once per give-up: a new one after a route is found again or Try Again is told again.
+  private var isTellingRebuildFailure: Binding<Bool> {
+    Binding(get: { navigator.couldNotRebuild && !isRebuildFailureTold && !isLuminanceReduced },
+            set: { isShown in
+              // Try Again has already cleared the give-up: the next one is told too.
+              if !isShown, navigator.couldNotRebuild {
+                isRebuildFailureTold = true
+              }
+            })
+  }
 
   var body: some View {
     if hasCrownIndicator {
@@ -107,6 +120,17 @@ struct RootScreen: View {
       AccessNote(image: "figure.walk.motion", color: .green, title: L("watch_motion_access_title"),
                  text: L("watch_motion_access_text"), answer: model.answerMotion)
     }
+    // The rebuilds gave up for now (wearable::RouteRebuild): told once over whatever screen is open, as on Wear OS;
+    // the watch still tries as the user moves on.
+    .alert(L("watch_could_not_rebuild"), isPresented: isTellingRebuildFailure) {
+      Button(L("try_again")) { navigator.retryRebuild() }
+      Button(L("ok"), role: .cancel) {}
+    }
+    .onChange(of: navigator.couldNotRebuild) { _, couldNot in
+      if !couldNot {
+        isRebuildFailureTold = false
+      }
+    }
     // A route the user sent from the iPhone while the watch is busy, over whatever screen is open.
     .alert(L("watch_route_from_iphone"), isPresented: $app.isOfferingPhoneRoute) {
       Button(L("accept"), action: app.acceptPhoneRoute)
@@ -140,8 +164,6 @@ struct MapScreen: View {
   /// The wrist is down: the screen stays on dimmed while the navigation's workout runs (Always On).
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
   @State private var lastDrag: CGSize = .zero
-  /// The rebuilds' give-up was told and closed.
-  @State private var isRebuildFailureTold = false
   @StateObject private var press = LongPress()
   /// The crown zooms the map: it gets the focus from the first frame's view (RootScreen).
   @FocusState private var hasCrown: Bool
@@ -370,9 +392,9 @@ struct MapScreen: View {
       }
       // Only with something in it: an empty bar still takes the taps over its area, on the Ultra a large part of
       // the map's bottom (F17).
-      if !isLuminanceReduced, hasBottomBar {
+      if !isLuminanceReduced, let content = bottomBarContent {
         ToolbarItemGroup(placement: .bottomBar) {
-          bottomBar
+          bottomBar(content)
         }
       }
     }
@@ -394,31 +416,30 @@ struct MapScreen: View {
     .alert(L("watch_iphone_not_reachable"), isPresented: $app.isPhoneStopUnreachable) {
       Button(L("ok")) {}
     }
-    // The rebuilds gave up for now (wearable::RouteRebuild): told once, the watch still tries as the user moves on.
-    .alert(L("watch_could_not_rebuild"), isPresented: isTellingRebuildFailure) {
-      Button(L("try_again")) { navigator.retryRebuild() }
-      Button(L("ok"), role: .cancel) {}
-    }
-    .onChange(of: navigator.couldNotRebuild) { _, couldNot in
-      if !couldNot {
-        isRebuildFailureTold = false
-      }
+  }
+
+  /// What the bar at the bottom holds; nothing on the plain map, where no bar is laid out.
+  private enum BottomBar {
+    case place, building, preview, trail, way, navigation(WatchNavigationDetails), workout, phoneRoute
+  }
+
+  private var bottomBarContent: BottomBar? {
+    switch navigator.phase {
+    case _ where app.selection != nil && navigator.phase != .building: .place
+    case .building: .building
+    case .preview: .preview
+    case .idle where app.trailPreview != nil: .trail
+    case .idle where app.wayPreview != nil && navigator.activity == nil: .way
+    case .navigating: navigator.details.map { .navigation($0) }
+    case .idle where navigator.activity != nil: .workout
+    case .idle where app.isShowingPhoneRoute: .phoneRoute
+    case .idle: nil
     }
   }
 
-  private var hasBottomBar: Bool {
-    switch navigator.phase {
-    case _ where app.selection != nil && navigator.phase != .building: true
-    case .building, .preview: true
-    case .navigating: navigator.details != nil
-    case .idle: app.trailPreview != nil || (app.wayPreview != nil && navigator.activity == nil)
-      || navigator.activity != nil || app.isShowingPhoneRoute
-    }
-  }
-
-  @ViewBuilder private var bottomBar: some View {
-    switch navigator.phase {
-    case _ where app.selection != nil && navigator.phase != .building:
+  @ViewBuilder private func bottomBar(_ content: BottomBar) -> some View {
+    switch content {
+    case .place:
       PlaceButtons()
     case .building:
       ProgressView()
@@ -428,24 +449,22 @@ struct MapScreen: View {
       }
     case .preview:
       RoutePreview()
-    case .idle where app.trailPreview != nil:
+    case .trail:
       TrailPreviewButtons()
-    case .idle where app.wayPreview != nil && navigator.activity == nil:
+    case .way:
       WayPreviewButtons()
-    case .navigating:
-      if let details = navigator.details {
-        // Opens the navigation's workout metrics.
-        Button {
-          app.path.append(.navigationStats)
-        } label: {
-          RemainingView(details: details, heartRate: workout.metrics.heartRate,
-                        heartColor: workout.metrics.heartRate.map(workout.color(ofHeartRate:)) ?? .red,
-                        isPaused: navigator.isPaused, isPositionLost: navigator.isPositionLost)
-        }
-        .buttonStyle(.plain)
-        .mainAction(app.path.isEmpty)
+    case .navigation(let details):
+      // Opens the navigation's workout metrics.
+      Button {
+        app.path.append(.navigationStats)
+      } label: {
+        RemainingView(details: details, heartRate: workout.metrics.heartRate,
+                      heartColor: workout.metrics.heartRate.map(workout.color(ofHeartRate:)) ?? .red,
+                      isPaused: navigator.isPaused, isPositionLost: navigator.isPositionLost)
       }
-    case .idle where navigator.activity != nil:
+      .buttonStyle(.plain)
+      .mainAction(app.path.isEmpty)
+    case .workout:
       Button {
         app.path.append(.navigationStats)
       } label: {
@@ -453,10 +472,8 @@ struct MapScreen: View {
       }
       .buttonStyle(.plain)
       .mainAction(app.path.isEmpty)
-    case .idle where app.isShowingPhoneRoute:
+    case .phoneRoute:
       PhoneRouteButtons()
-    case .idle:
-      EmptyView()
     }
   }
 
@@ -532,17 +549,6 @@ struct MapScreen: View {
     // The phone's also while the watch builds its route to follow it at once: they do not freeze.
     navigator.phase == .idle || navigator.isStartingAtOnce
       ? (app.isShowingPhoneRoute ? phone.details : nil) : navigator.details
-  }
-
-  /// Once per give-up: a new one after a route is found again or Try Again is told again.
-  private var isTellingRebuildFailure: Binding<Bool> {
-    Binding(get: { navigator.couldNotRebuild && !isRebuildFailureTold && !isLuminanceReduced },
-            set: { isShown in
-              // Try Again has already cleared the give-up: the next one is told too.
-              if !isShown, navigator.couldNotRebuild {
-                isRebuildFailureTold = true
-              }
-            })
   }
 
   private var isShowingError: Binding<Bool> {
@@ -955,6 +961,7 @@ struct CompassNeedle: View {
 private struct RecoveryNote: View {
   @ObservedObject var navigator: Navigator
   let onSave: () -> Void
+  @State private var isAskingDelete = false
 
   var body: some View {
     ScrollView {
@@ -966,9 +973,15 @@ private struct RecoveryNote: View {
           .buttonStyle(.borderedProminent)
           .tint(.green)
         Button(action: onSave) { answer(L("save")) }
-        Button(role: .destructive) { navigator.deleteRecovered() } label: { answer(L("delete")) }
+        // It cannot be undone: asked once more, as on Wear OS.
+        Button(role: .destructive) { isAskingDelete = true } label: { answer(L("delete")) }
           .foregroundStyle(.red)
       }
+    }
+    .confirmationDialog(L("watch_delete_interrupted_question"), isPresented: $isAskingDelete,
+                        titleVisibility: .visible) {
+      Button(L("delete"), role: .destructive) { navigator.deleteRecovered() }
+      Button(L("cancel"), role: .cancel) {}
     }
     // The bar stays, without a close button: the text scrolls under it, never under the clock (watchos-2 N4).
     .interactiveDismissDisabled()

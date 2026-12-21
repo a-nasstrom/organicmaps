@@ -217,8 +217,7 @@ struct AlwaysOnScreen: View {
   /// takes effect with the next date.
   private var interval: TimeInterval {
     guard navigator.phase == .navigating else { return 60 }
-    // Within some 200 m (our choice): the turn notices come from there on.
-    let isNear = details?.distanceToTurn.map { $0.meters < 200 } ?? false
+    let isNear = details?.distanceToTurn.map { WatchPosition.isTurnNear($0.meters) } ?? false
     let tellsState = navigator.isRerouting || navigator.isRouteStarted || navigator.isStopReached
       || navigator.isWrongWay || navigator.isPositionLost || details?.distanceToRoute != nil
     return isNear || tellsState ? 1 : 10

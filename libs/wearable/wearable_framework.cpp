@@ -461,20 +461,6 @@ TileSpace WearableFramework::GetTileSpace(Viewport const & viewport)
   return space;
 }
 
-double WearableFramework::GetZoomToFit(m2::RectD const & rect, uint32_t widthPx, uint32_t heightPx) const
-{
-  // Share of the screen the rect takes: the round watch screen and the buttons hide the corners.
-  double constexpr kFill = 0.7;
-  double constexpr kStreetZoom = 16;
-  double const tileSizePx = GetTileSizePx();
-  double zoom = kStreetZoom;
-  if (rect.SizeX() > 0)
-    zoom = std::log2(kFill * widthPx * mercator::Bounds::kRangeX / (tileSizePx * rect.SizeX()));
-  if (rect.SizeY() > 0)
-    zoom = std::min(zoom, std::log2(kFill * heightPx * mercator::Bounds::kRangeY / (tileSizePx * rect.SizeY())));
-  return ClampZoom(std::min(zoom, kStreetZoom + 1));
-}
-
 std::vector<VisibleTile> WearableFramework::GetVisibleTiles(Viewport const & screenViewport) const
 {
   Viewport const viewport = GetTileSpace(screenViewport).m_viewport;
