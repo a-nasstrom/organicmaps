@@ -61,6 +61,19 @@
       app:srcCompat="@drawable/ic_settings"
       app:tint="?iconTint" />
 
+    <!-- "Send to watch" during the navigation, as in the route preview; only for a route the watch takes. -->
+    <ImageButton
+      android:id="@+id/send_to_watch"
+      android:layout_width="@dimen/nav_icon_size"
+      android:layout_height="@dimen/nav_icon_size"
+      android:layout_weight="0.2"
+      android:background="?selectableItemBackgroundBorderless"
+      android:contentDescription="@string/watch_send_list_android"
+      android:scaleType="center"
+      android:visibility="gone"
+      app:srcCompat="@drawable/ic_watch"
+      app:tint="?iconTint" />
+
     <ImageButton
       android:id="@+id/track_recording"
       android:layout_width="@dimen/nav_icon_size"

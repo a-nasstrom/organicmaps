@@ -36,15 +36,17 @@ enum class Metric : uint8_t
 
 std::string DebugPrint(Metric metric);
 
-// The kinds of workout the pages are set for. The platforms tell it from the way of travel: on foot along a
-// trail or a track, or with the outdoors style, it is a hike.
+// The kinds of workout, a walk or a ride (the owner, 2026-12-21: no other): the pages and the Health kind follow it
+// (workout_session::GetKind). Kept as numbers in journals: 1 was the hike, retired and never reused; a journal
+// written with it reads as a walk.
 enum class WorkoutKind : uint8_t
 {
-  Walk,
-  Hike,
-  Ride,
+  Walk = 0,
+  Ride = 2,
   Count
 };
+
+std::string DebugPrint(WorkoutKind kind);
 
 using MetricPage = std::vector<Metric>;
 using MetricPages = std::vector<MetricPage>;

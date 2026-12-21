@@ -23,9 +23,9 @@ internal class PhoneLink(private val context: Context) {
         withPhone(done) { phone -> start(uri, phone, done) }
     }
 
-    /** The phone's answer, null when it is away or cannot answer in time. */
-    fun request(path: String, data: ByteArray, onAnswer: (ByteArray?) -> Unit) {
-        val done = inTime(onAnswer, null)
+    /** The phone's answer, null when it is away or cannot answer within `timeoutMillis`. */
+    fun request(path: String, data: ByteArray, timeoutMillis: Long = ANSWER_MILLIS, onAnswer: (ByteArray?) -> Unit) {
+        val done = inTime(onAnswer, null, timeoutMillis)
         withPhone({ done(null) }) { phone ->
             Wearable
                 .getMessageClient(context)
@@ -69,7 +69,7 @@ internal class PhoneLink(private val context: Context) {
 
     // The first result only, the fallback if none comes in time: Play services may never answer on a watch without
     // its phone.
-    private fun <T> inTime(onResult: (T) -> Unit, fallback: T): (T) -> Unit {
+    private fun <T> inTime(onResult: (T) -> Unit, fallback: T, timeoutMillis: Long = ANSWER_MILLIS): (T) -> Unit {
         var isDone = false
         val done = { result: T ->
             if (!isDone) {
@@ -77,7 +77,7 @@ internal class PhoneLink(private val context: Context) {
                 onResult(result)
             }
         }
-        main.postDelayed({ done(fallback) }, ANSWER_MILLIS)
+        main.postDelayed({ done(fallback) }, timeoutMillis)
         return done
     }
 

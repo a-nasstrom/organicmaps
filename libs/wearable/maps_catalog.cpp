@@ -11,6 +11,7 @@
 
 #include "coding/blake3.hpp"
 
+#include "base/assert.hpp"
 #include "base/file_name_utils.hpp"
 #include "base/logging.hpp"
 #include "base/string_utils.hpp"
@@ -246,6 +247,104 @@ bool MapsCatalog::CheckTerrainFile(TerrainBlock const & block, std::string const
   return CheckDownloadedFile(block.m_id, path, block.m_sizeBytes, block.m_hash);
 }
 
+std::optional<std::pair<int64_t, uint64_t>> MapsCatalog::GetFileVersion(std::string const & downloadId) const
+{
+  std::string_view const prefix = map_download::kTerrainPrefix;
+  if (downloadId.starts_with(prefix))
+  {
+    auto const block = GetTerrainBlock(downloadId.substr(prefix.size()));
+    if (!block)
+      return {};
+    return std::make_pair(block->m_version, block->m_sizeBytes);
+  }
+  auto const * node = m_tree->FindFirstLeaf(downloadId);
+  if (!node)
+    return {};
+  return std::make_pair(m_dataVersion, node->Value().GetFile().GetRemoteSize());
+}
+
+MapsCatalog::DownloadSet MapsCatalog::GetDownloadSet(std::vector<std::string> const & downloadIds,
+                                                     std::set<std::string> const & present,
+                                                     std::map<std::string, uint64_t> const & kept,
+                                                     std::string const & terrainDir) const
+{
+  std::string_view const prefix = map_download::kTerrainPrefix;
+  DownloadSet set;
+  std::set<std::string> added;
+  auto const add = [&](std::string const & id)
+  {
+    auto const file = GetFileVersion(id);
+    if (!file || !added.insert(id).second)
+      return;
+    auto const it = kept.find(id);
+    uint64_t const keptBytes = it == kept.end() ? 0 : std::min(it->second, file->second);
+    set.m_files.push_back({id, file->second, keptBytes});
+    set.m_restBytes += file->second - keptBytes;
+  };
+
+  bool withCountry = false;
+  for (auto const & id : downloadIds)
+  {
+    add(id);
+    withCountry = withCountry || (!id.starts_with(prefix) && id != WORLD_FILE_NAME && id != WORLD_COASTS_FILE_NAME);
+  }
+  if (withCountry)
+    for (auto const * world : {WORLD_COASTS_FILE_NAME, WORLD_FILE_NAME})
+      if (!present.contains(world))
+        add(world);
+  for (auto const & id : downloadIds)
+  {
+    if (id.starts_with(prefix))
+      continue;
+    for (auto const & block : GetTerrainBlocks(id))
+    {
+      auto const blockId = std::string(prefix) + block.m_id;
+      if (!present.contains(blockId) &&
+          !Platform::IsFileExistsByFullPath(base::JoinPath(terrainDir, GetTerrainLocalPath(block))))
+        add(blockId);
+    }
+  }
+  return set;
+}
+
+namespace
+{
+// A file name cannot hold the slash of a terrain download id.
+char constexpr kSlashInName = '~';
+}  // namespace
+
+std::string MapsCatalog::GetPartialName(std::string const & downloadId) const
+{
+  auto const file = GetFileVersion(downloadId);
+  if (!file)
+    return {};
+  std::string name = downloadId;
+  std::replace(name.begin(), name.end(), '/', kSlashInName);
+  return name + '.' + strings::to_string(file->first) + '.' + strings::to_string(file->second);
+}
+
+std::optional<std::string> MapsCatalog::GetPartialDownloadId(std::string const & name) const
+{
+  // From the end: a map's id may hold dots.
+  auto const sizeDot = name.rfind('.');
+  if (sizeDot == std::string::npos || sizeDot == 0)
+    return {};
+  auto const versionDot = name.rfind('.', sizeDot - 1);
+  if (versionDot == std::string::npos || versionDot == 0)
+    return {};
+  int64_t version = 0;
+  uint64_t size = 0;
+  if (!strings::to_int(name.substr(versionDot + 1, sizeDot - versionDot - 1), version) ||
+      !strings::to_uint64(name.substr(sizeDot + 1), size))
+    return {};
+  std::string id = name.substr(0, versionDot);
+  std::replace(id.begin(), id.end(), kSlashInName, '/');
+  auto const file = GetFileVersion(id);
+  if (!file || file->first != version || file->second != size)
+    return {};
+  return id;
+}
+
 std::vector<std::string> MapsCatalog::GetServers(std::string const & metaServerAnswer)
 {
   auto config = downloader::ParseMetaConfig(metaServerAnswer);
@@ -258,4 +357,183 @@ std::string MapsCatalog::GetMetaServerUrl()
 {
   return GetPlatform().MetaServerUrl();
 }
+
+namespace map_download
+{
+uint64_t GetMissingBytes(uint64_t bytes, uint64_t freeBytes)
+{
+  uint64_t const needed = bytes + kReserveBytes;
+  return needed > freeBytes ? needed - freeBytes : 0;
+}
+
+bool StillFits(uint64_t remainingBytes, uint64_t freeBytes)
+{
+  return remainingBytes + kReserveBytes / 2 <= freeBytes;
+}
+
+bool IsNewPercent(uint64_t writtenBefore, uint64_t written, uint64_t total)
+{
+  return total > 0 && writtenBefore * 100 / total != written * 100 / total;
+}
+
+Failure GetFailure(int httpStatus, bool isOffline, uint64_t missingBytes)
+{
+  if (missingBytes > 0)
+    return Failure::NoSpace;
+  if (isOffline)
+    return Failure::NoNetwork;
+  // The servers answer 403 for a file they do not have, as 404.
+  if (httpStatus == 403 || httpStatus == 404 || httpStatus == 410)
+    return Failure::NotOnServer;
+  return Failure::Interrupted;
+}
+
+Answer GetAnswer(int httpStatus, bool isRange)
+{
+  switch (httpStatus)
+  {
+  case 200: return Answer::FromStart;
+  case 206: return isRange ? Answer::Continues : Answer::Fails;
+  // The partial file is as long as the server's file or longer.
+  case 416: return isRange ? Answer::Restart : Answer::Fails;
+  default: return Answer::Fails;
+  }
+}
+
+bool TriesNextServer(Failure failure)
+{
+  return failure == Failure::NotOnServer || failure == Failure::Interrupted;
+}
+
+Failure Combine(Failure previous, Failure attempt)
+{
+  if (previous == Failure::None || previous == attempt)
+    return attempt;
+  if (attempt == Failure::None)
+    return previous;
+  if (previous == Failure::NoSpace || attempt == Failure::NoSpace)
+    return Failure::NoSpace;
+  return Failure::Interrupted;
+}
+
+bool CanRetry(Failure failure)
+{
+  return failure != Failure::NotOnServer && failure != Failure::None;
+}
+
+bool KeepsPartial(Failure failure)
+{
+  return failure == Failure::NoNetwork || failure == Failure::Interrupted;
+}
+
+MapRow GetLocalMapRow(bool isDamaged, Known known, bool isOutdated, DownloadState download)
+{
+  switch (download)
+  {
+  case DownloadState::Downloading: return MapRow::Downloading;
+  case DownloadState::Checking: return MapRow::Checking;
+  case DownloadState::Failed: return MapRow::Failed;
+  case DownloadState::None: break;
+  }
+  if (isDamaged)
+    return known == Known::No ? MapRow::DamagedUnknown : MapRow::Damaged;
+  return isOutdated ? MapRow::Outdated : MapRow::Stored;
+}
+
+Tap GetLocalMapTap(bool isDamaged, Known known, bool isOutdated, DownloadState download, Failure failure)
+{
+  switch (GetLocalMapRow(isDamaged, known, isOutdated, download))
+  {
+  case MapRow::Stored: return Tap::AskDelete;
+  case MapRow::Outdated: return Tap::Download;
+  case MapRow::Damaged: return known == Known::Yes ? Tap::Download : Tap::None;
+  case MapRow::DamagedUnknown: return Tap::AskDelete;
+  case MapRow::Downloading:
+  case MapRow::Checking:
+  case MapRow::Failed: return GetDownloadTap(download, failure, false);
+  }
+  UNREACHABLE();
+}
+
+Tap GetDownloadTap(DownloadState download, Failure failure, bool isStored)
+{
+  switch (download)
+  {
+  case DownloadState::None: return isStored ? Tap::None : Tap::Download;
+  case DownloadState::Downloading: return Tap::Cancel;
+  case DownloadState::Checking: return Tap::None;
+  case DownloadState::Failed: return CanRetry(failure) ? Tap::Download : Tap::Dismiss;
+  }
+  UNREACHABLE();
+}
+
+bool OffersUpdateAll(bool hasCountryMaps, bool hasUpdates, bool isUpdating)
+{
+  return hasCountryMaps && (hasUpdates || isUpdating);
+}
+
+std::string GetFailureKey(Failure failure)
+{
+  switch (failure)
+  {
+  case Failure::None: return {};
+  case Failure::NoSpace: return "watch_download_no_space";
+  case Failure::NoNetwork: return "watch_download_no_network";
+  case Failure::NotOnServer: return "watch_download_not_on_server";
+  case Failure::Interrupted: return "watch_download_interrupted";
+  }
+  UNREACHABLE();
+}
+
+std::string DebugPrint(Failure failure)
+{
+  switch (failure)
+  {
+  case Failure::None: return "None";
+  case Failure::NoSpace: return "NoSpace";
+  case Failure::NoNetwork: return "NoNetwork";
+  case Failure::NotOnServer: return "NotOnServer";
+  case Failure::Interrupted: return "Interrupted";
+  }
+  UNREACHABLE();
+}
+std::string DebugPrint(Answer answer)
+{
+  switch (answer)
+  {
+  case Answer::Fails: return "Fails";
+  case Answer::FromStart: return "FromStart";
+  case Answer::Continues: return "Continues";
+  case Answer::Restart: return "Restart";
+  }
+  UNREACHABLE();
+}
+std::string DebugPrint(MapRow row)
+{
+  switch (row)
+  {
+  case MapRow::Stored: return "Stored";
+  case MapRow::Outdated: return "Outdated";
+  case MapRow::Damaged: return "Damaged";
+  case MapRow::DamagedUnknown: return "DamagedUnknown";
+  case MapRow::Downloading: return "Downloading";
+  case MapRow::Checking: return "Checking";
+  case MapRow::Failed: return "Failed";
+  }
+  UNREACHABLE();
+}
+
+std::string DebugPrint(Tap tap)
+{
+  switch (tap)
+  {
+  case Tap::None: return "None";
+  case Tap::Download: return "Download";
+  case Tap::Cancel: return "Cancel";
+  case Tap::Dismiss: return "Dismiss";
+  case Tap::AskDelete: return "AskDelete";
+  }
+  UNREACHABLE();
+}
+}  // namespace map_download
 }  // namespace wearable

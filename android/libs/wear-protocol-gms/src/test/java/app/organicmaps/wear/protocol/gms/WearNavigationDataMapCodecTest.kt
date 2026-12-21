@@ -5,8 +5,10 @@ import app.organicmaps.wear.protocol.WearNavigationMode
 import app.organicmaps.wear.protocol.WearRoute
 import app.organicmaps.wear.protocol.WearRouter
 import com.google.android.gms.wearable.DataMap
+import java.nio.ByteBuffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WearNavigationDataMapCodecTest {
@@ -39,10 +41,50 @@ class WearNavigationDataMapCodecTest {
 
     @Test
     fun aStopNamesItsNavigation() {
-        val request = WearNavigationData.stopRequest(1_734_700_000_000L)
-        assertEquals(1_734_700_000_000L, WearNavigationData.stopRequestId(request))
-        assertNull(WearNavigationData.stopRequestId(ByteArray(0)))
+        val request = WearNavigationData.stopRequest(1_734_700_000_000L, 1_734_700_600_000L)
+        assertEquals(
+            WearNavigationData.StopRequest(1_734_700_000_000L, 1_734_700_600_000L),
+            WearNavigationData.readStopRequest(request),
+        )
+        assertNull(WearNavigationData.readStopRequest(ByteArray(4)))
     }
+
+    @Test
+    fun aStopTalksToPhonesOfEveryVersion() {
+        val id = 1_734_700_000_000L
+        val now = 1_734_700_600_000L
+        // A phone that publishes no link (an older one) reads exactly 8 bytes: the new watch sends it those.
+        val toOlderPhone = WearNavigationData.stopRequestFor(id, phoneLink = 1, nowMillis = now)
+        assertEquals(Long.SIZE_BYTES, toOlderPhone.size)
+        assertEquals(id, olderPhonesDecoder(toOlderPhone))
+        // A phone that takes the time gets it.
+        val toNewPhone = WearNavigationData.stopRequestFor(id, WearNavigationData.PHONE_LINK_TIMED_STOP, now)
+        assertEquals(WearNavigationData.StopRequest(id, now), WearNavigationData.readStopRequest(toNewPhone))
+        // An older watch's 8 bytes on a new phone: untimed, in time.
+        val fromOlderWatch = WearNavigationData.readStopRequest(toOlderPhone)
+        assertEquals(WearNavigationData.StopRequest(id, null), fromOlderWatch)
+        assertTrue(fromOlderWatch!!.isInTime(now + 3_600_000))
+        // A later watch may add bytes: the phone reads what it knows.
+        val longer = ByteBuffer.allocate(24).putLong(id).putLong(now).putLong(7).array()
+        assertEquals(WearNavigationData.StopRequest(id, now), WearNavigationData.readStopRequest(longer))
+    }
+
+    @Test
+    fun theNewPhoneTellsItTakesTimedStops() {
+        val sent = DataMap()
+        WearNavigationDataMapCodec.encode(sent, WearNavigationMode.NAVIGATION, navigationId = 1_734_700_000_000L)
+        assertEquals(WearNavigationData.PHONE_LINK_TIMED_STOP, WearNavigationDataMapCodec.decodePhoneLink(sent))
+        // An older phone writes no such key.
+        val older = DataMap()
+        older.putInt(WearNavigationData.KEY_VERSION, WearNavigationData.VERSION)
+        older.putString(WearNavigationData.KEY_MODE, "NAVIGATION")
+        older.putLong(WearNavigationData.KEY_NAVIGATION_ID, 1_734_700_000_000L)
+        assertEquals(1, WearNavigationDataMapCodec.decodePhoneLink(older))
+    }
+
+    // The stop decoder of the phone app before the timed stop (WearNavigationData.stopRequestId).
+    private fun olderPhonesDecoder(data: ByteArray): Long? =
+        if (data.size == Long.SIZE_BYTES) ByteBuffer.wrap(data).long else null
 
     @Test
     fun encodeUsesStableSchema() {

@@ -4,9 +4,12 @@
 
 #include <jni.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -224,5 +227,202 @@ JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_wear_core_CatalogNative_nati
 JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeMetaServerUrl(JNIEnv * env, jclass)
 {
   return env->NewStringUTF(wearable::MapsCatalog::GetMetaServerUrl().c_str());
+}
+
+// The name of a download's partial file (MapsCatalog::GetPartialName); empty for an unknown id.
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativePartialName(JNIEnv * env, jclass,
+                                                                                         jstring downloadId)
+{
+  auto const id = CatalogString(env, downloadId);
+  return env->NewStringUTF(With([&](wearable::MapsCatalog & catalog) { return catalog.GetPartialName(id); }).c_str());
+}
+
+// The download id of a partial file of this catalog's files; empty for another or a stale one.
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativePartialDownloadId(JNIEnv * env, jclass,
+                                                                                               jstring name)
+{
+  auto const partial = CatalogString(env, name);
+  auto const id = With([&](wearable::MapsCatalog & catalog) { return catalog.GetPartialDownloadId(partial); });
+  return env->NewStringUTF(id ? id->c_str() : "");
+}
+
+// A map's localized name; for a file the catalog does not know, its words.
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeName(JNIEnv * env, jclass, jstring id)
+{
+  auto const mapId = CatalogString(env, id);
+  return env->NewStringUTF(With([&](wearable::MapsCatalog & catalog) { return catalog.GetName(mapId); }).c_str());
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeIsMap(JNIEnv * env, jclass, jstring id)
+{
+  auto const mapId = CatalogString(env, id);
+  return With([&](wearable::MapsCatalog & catalog) { return catalog.GetMap(mapId).has_value(); });
+}
+
+// The size of a terrain block, 0 for an unknown one.
+JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeTerrainBlockSize(JNIEnv * env, jclass,
+                                                                                            jstring blockId)
+{
+  auto const id = CatalogString(env, blockId);
+  auto const block = With([&](wearable::MapsCatalog & catalog) { return catalog.GetTerrainBlock(id); });
+  return block ? static_cast<jlong>(block->m_sizeBytes) : 0;
+}
+
+// The rules of downloads (wearable::map_download), the same as on watchOS.
+JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeMissingBytes(JNIEnv *, jclass, jlong bytes,
+                                                                                        jlong freeBytes)
+{
+  return static_cast<jlong>(
+      wearable::map_download::GetMissingBytes(static_cast<uint64_t>(bytes), static_cast<uint64_t>(freeBytes)));
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeStillFits(JNIEnv *, jclass,
+                                                                                        jlong remainingBytes,
+                                                                                        jlong freeBytes)
+{
+  return wearable::map_download::StillFits(static_cast<uint64_t>(remainingBytes), static_cast<uint64_t>(freeBytes));
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeFailure(JNIEnv *, jclass, jint httpStatus,
+                                                                                  jboolean isOffline,
+                                                                                  jlong missingBytes)
+{
+  return static_cast<jint>(wearable::map_download::GetFailure(httpStatus, isOffline,
+                                                              static_cast<uint64_t>(std::max<jlong>(0, missingBytes))));
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeIsNewPercent(JNIEnv *, jclass,
+                                                                                           jlong writtenBefore,
+                                                                                           jlong written, jlong total)
+{
+  return wearable::map_download::IsNewPercent(static_cast<uint64_t>(std::max<jlong>(0, writtenBefore)),
+                                              static_cast<uint64_t>(std::max<jlong>(0, written)),
+                                              static_cast<uint64_t>(std::max<jlong>(0, total)));
+}
+
+// What a download brings (wearable::MapsCatalog::DownloadSet), for Kotlin's DownloadSet: the count of files, each its
+// download id, its size and its kept bytes as doubles, then the rest to download as a double.
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeDownloadSet(
+    JNIEnv * env, jclass, jobjectArray downloadIds, jobjectArray present, jobjectArray keptIds, jlongArray keptBytes,
+    jstring terrainDir)
+{
+  auto const strings = [env](jobjectArray array)
+  {
+    std::vector<std::string> result;
+    jsize const count = env->GetArrayLength(array);
+    for (jsize i = 0; i < count; ++i)
+    {
+      auto const s = static_cast<jstring>(env->GetObjectArrayElement(array, i));
+      result.push_back(CatalogString(env, s));
+      env->DeleteLocalRef(s);
+    }
+    return result;
+  };
+  auto const ids = strings(downloadIds);
+  auto const presentList = strings(present);
+  std::set<std::string> const presentIds(presentList.begin(), presentList.end());
+  auto const keptList = strings(keptIds);
+  std::vector<jlong> keptValues(keptList.size());
+  if (!keptList.empty())
+    env->GetLongArrayRegion(keptBytes, 0, static_cast<jsize>(keptList.size()), keptValues.data());
+  std::map<std::string, uint64_t> kept;
+  for (size_t i = 0; i < keptList.size(); ++i)
+    kept[keptList[i]] = static_cast<uint64_t>(std::max<jlong>(0, keptValues[i]));
+  auto const dir = CatalogString(env, terrainDir);
+  auto const set =
+      With([&](wearable::MapsCatalog & catalog) { return catalog.GetDownloadSet(ids, presentIds, kept, dir); });
+
+  std::vector<uint8_t> bytes;
+  auto const add = [&bytes](auto value)
+  {
+    auto const * p = reinterpret_cast<uint8_t const *>(&value);
+    bytes.insert(bytes.end(), p, p + sizeof(value));
+  };
+  add(static_cast<int32_t>(set.m_files.size()));
+  for (auto const & file : set.m_files)
+  {
+    add(static_cast<int32_t>(file.m_downloadId.size()));
+    bytes.insert(bytes.end(), file.m_downloadId.begin(), file.m_downloadId.end());
+    add(static_cast<double>(file.m_sizeBytes));
+    add(static_cast<double>(file.m_keptBytes));
+  }
+  add(static_cast<double>(set.m_restBytes));
+  jbyteArray array = env->NewByteArray(static_cast<jsize>(bytes.size()));
+  env->SetByteArrayRegion(array, 0, static_cast<jsize>(bytes.size()), reinterpret_cast<jbyte const *>(bytes.data()));
+  return array;
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeAnswer(JNIEnv *, jclass, jint httpStatus,
+                                                                                 jboolean isRange)
+{
+  return static_cast<jint>(wearable::map_download::GetAnswer(httpStatus, isRange));
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeTriesNextServer(JNIEnv *, jclass,
+                                                                                              jint failure)
+{
+  return wearable::map_download::TriesNextServer(static_cast<wearable::map_download::Failure>(failure));
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeCombineFailures(JNIEnv *, jclass,
+                                                                                          jint previous, jint attempt)
+{
+  using wearable::map_download::Failure;
+  return static_cast<jint>(
+      wearable::map_download::Combine(static_cast<Failure>(previous), static_cast<Failure>(attempt)));
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeCanRetry(JNIEnv *, jclass, jint failure)
+{
+  return wearable::map_download::CanRetry(static_cast<wearable::map_download::Failure>(failure));
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeKeepsPartial(JNIEnv *, jclass,
+                                                                                           jint failure)
+{
+  return wearable::map_download::KeepsPartial(static_cast<wearable::map_download::Failure>(failure));
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeLocalMapRow(JNIEnv *, jclass,
+                                                                                      jboolean isDamaged, jint known,
+                                                                                      jboolean isOutdated,
+                                                                                      jint download)
+{
+  using namespace wearable::map_download;
+  return static_cast<jint>(
+      GetLocalMapRow(isDamaged, static_cast<Known>(known), isOutdated, static_cast<DownloadState>(download)));
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeLocalMapTap(JNIEnv *, jclass,
+                                                                                      jboolean isDamaged, jint known,
+                                                                                      jboolean isOutdated,
+                                                                                      jint download, jint failure)
+{
+  using namespace wearable::map_download;
+  return static_cast<jint>(GetLocalMapTap(isDamaged, static_cast<Known>(known), isOutdated,
+                                          static_cast<DownloadState>(download), static_cast<Failure>(failure)));
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeDownloadTap(JNIEnv *, jclass, jint download,
+                                                                                      jint failure, jboolean isStored)
+{
+  using namespace wearable::map_download;
+  return static_cast<jint>(
+      GetDownloadTap(static_cast<DownloadState>(download), static_cast<Failure>(failure), isStored));
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeOffersUpdateAll(JNIEnv *, jclass,
+                                                                                              jboolean hasCountryMaps,
+                                                                                              jboolean hasUpdates,
+                                                                                              jboolean isUpdating)
+{
+  return wearable::map_download::OffersUpdateAll(hasCountryMaps, hasUpdates, isUpdating);
+}
+
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeFailureKey(JNIEnv * env, jclass,
+                                                                                        jint failure)
+{
+  auto const key = wearable::map_download::GetFailureKey(static_cast<wearable::map_download::Failure>(failure));
+  return env->NewStringUTF(key.c_str());
 }
 }  // extern "C"

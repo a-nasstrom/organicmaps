@@ -15,7 +15,6 @@ import app.organicmaps.wear.maps.MapDownloads
 import app.organicmaps.wear.route.MetricPages
 import app.organicmaps.wear.route.NavigationTask
 import app.organicmaps.wear.route.Navigator
-import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.TurnTaps
 import app.organicmaps.wear.route.VoiceGuide
 import app.organicmaps.wear.route.Workout
@@ -66,10 +65,13 @@ internal class AppSession private constructor(private val app: Context, platform
                 taps = taps,
                 history = history,
                 journal = File(app.filesDir, JOURNAL),
-                autoPauses = { state.settings.autoPause },
-                lapMeters = { state.settings.lapMeters },
-                distanceFilter = { model.distanceFilterMeters },
-                isGpsResting = { model.isGpsResting },
+                inputs =
+                    Workout.Inputs(
+                        autoPauses = { state.settings.autoPause },
+                        lapMeters = { state.settings.lapMeters },
+                        distanceFilter = { model.distanceFilterMeters },
+                        isGpsResting = { model.isGpsResting },
+                    ),
             )
         model.onPlanChanged = workout::planChanged
         model.onMotion = workout::motion
@@ -186,14 +188,14 @@ internal class AppSession private constructor(private val app: Context, platform
         navigator.workout.startSensors()
     }
 
-    /** A recording by the last way of travel; during any workout the place is marked, named by its time. */
+    /** A recording of the kind last chosen in the menu; during any workout the place is marked, named by its time. */
     fun recordOrMark() {
         if (navigator.workout.isRunning) {
             val name = DateUtils.formatDateTime(app, System.currentTimeMillis(), MARK_NAME)
             if (state.markPosition(name)) taps.told()
         } else {
             state.clearSelection()
-            navigator.startWorkout(navigator.type.takeIf { it in RouteType.RECORDED } ?: RouteType.PEDESTRIAN)
+            navigator.startWorkout(navigator.startKind)
         }
     }
 

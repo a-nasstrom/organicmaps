@@ -34,6 +34,7 @@ the Wikipedia texts of `descriptions`. Never on `map` or `drape`.
 - `route_ahead.*`: what lies ahead on a route: the map's water, toilets, shelters, huts, viewpoints and peaks
   near it, the user's marks, the stops and the finish, ordered along it, with the route's time and the
   profile's climbing to each.
+- `phone_route.*`: which of the phone's routes a watch takes, and as what way of travel: on foot and by bicycle only.
 - `personal_pace.*`: the user's own time on a route: the router's time on each stretch times the user's
   factor for its grade, learned on the way and kept between routes.
 - `voice_notices.*`: the watch's turn notices in the phone's spoken words (data/sound-strings) and units.
@@ -42,7 +43,7 @@ the Wikipedia texts of `descriptions`. Never on `map` or `drape`.
 - `workout_events.*`: what a workout notices on its own: a stop (auto-pause), a lap of a distance or by hand,
   a way back at its start; the length of a workout too short to keep.
 - `elevation_profile.*`: the elevation chart of a route or a trail with its ascent and descent, and how hard
-  it is in five grades: a hike by the U.S. National Park Service's hiking difficulty rating, a ride by
+  it is in five grades: on foot by the U.S. National Park Service's hiking difficulty rating, by bicycle by
   British Cycling Grading.
 - `maps_catalog.*`: maps the watch downloads by itself: countries tree, names, borders, hashes, servers, and
   the terrain blocks of each map (`twm_grid.json`).

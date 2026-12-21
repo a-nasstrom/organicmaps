@@ -11,6 +11,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -25,8 +30,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.wear.compose.material3.AlertDialog
+import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
@@ -58,27 +66,63 @@ internal fun GuidancePanel(state: AppState, modifier: Modifier = Modifier) {
         // Far from the turn its sign is enough (TurnSign).
         is GuidanceStep.NextTurn -> if (state.navigator.guide.isTurnClose) TurnPanel(step.state, modifier)
 
-        else -> {
-            // An arrow to the point of the route ahead to rejoin it at, turning as the compass's north does.
-            val course = (step as? GuidanceStep.OffRoute)?.course?.takeIf { it >= 0 }
-            StatusPanel(
-                text = step.text(LocalContext.current),
-                sign =
-                    Sign(
-                        icon =
-                            when {
-                                step == GuidanceStep.Rerouting -> null
-                                course != null -> R.drawable.ic_way_arrow
-                                else -> step.icon
-                            },
-                        color = (step as? GuidanceStep.Near)?.let { aheadColor(it.point.kind) } ?: Color.White,
-                        rotation = course?.let { it.toFloat() + state.north } ?: 0f,
-                    ),
-                color = panelColor(step.tone),
-                modifier = modifier,
-            )
-        }
+        else -> StepPanel(step, state.north, modifier)
     }
+}
+
+// A state of the guidance instead of the next turn: off the route with an arrow to the point of the route ahead to
+// rejoin it at, turning as the compass's north does; the wrong way, a new route, a place ahead.
+@Composable
+private fun StepPanel(step: GuidanceStep, north: Float, modifier: Modifier) {
+    val offRoute = step as? GuidanceStep.OffRoute
+    val course = offRoute?.course?.takeIf { it >= 0 }
+    // The distance back apart from the running text, never cut (V-45).
+    val text = if (offRoute != null) stringResource(R.string.watch_off_route) else step.text(LocalContext.current)
+    StatusPanel(
+        text = text,
+        value = offRoute?.let { PlaceTexts.distance(it.meters) },
+        sign =
+            Sign(
+                icon =
+                    when {
+                        step == GuidanceStep.Rerouting -> null
+                        course != null -> R.drawable.ic_way_arrow
+                        else -> step.icon
+                    },
+                color = (step as? GuidanceStep.Near)?.let { aheadColor(it.point.kind) } ?: Color.White,
+                rotation = course?.let { it.toFloat() + north } ?: 0f,
+            ),
+        color = panelColor(step.tone),
+        modifier = modifier,
+    )
+}
+
+/**
+ * The rebuilds gave up for now (wearable::RouteRebuild): told once, as on watchOS, with Try Again; the watch still
+ * tries as the user moves on. A new give-up, after a route was found again or Try Again, is told again.
+ */
+@Composable
+internal fun RebuildFailureDialog(navigator: Navigator) {
+    val guide = navigator.guide
+    var isTold by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(guide.couldNotRebuild) { if (!guide.couldNotRebuild) isTold = false }
+    AlertDialog(
+        visible = guide.couldNotRebuild && !isTold,
+        onDismissRequest = { isTold = true },
+        title = {
+            Text(
+                stringResource(R.string.watch_could_not_rebuild),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                maxLines = Int.MAX_VALUE,
+            )
+        },
+        edgeButton = {
+            AlertDialogDefaults.EdgeButton(onClick = guide::retryRebuild) {
+                Text(stringResource(R.string.try_again))
+            }
+        },
+    )
 }
 
 private fun panelColor(tone: GuidanceStep.Tone): Color = when (tone) {
@@ -162,7 +206,7 @@ private class Sign(val icon: Int?, val color: Color = Color.White, val rotation:
 
 // A state of the navigation instead of the next turn.
 @Composable
-private fun StatusPanel(text: String, sign: Sign, color: Color, modifier: Modifier) {
+private fun StatusPanel(text: String, sign: Sign, color: Color, modifier: Modifier, value: String? = null) {
     PanelRow(color, modifier) {
         if (sign.icon == null) {
             CircularProgressIndicator(modifier = Modifier.size(STATUS_ICON), strokeWidth = 2.dp)
@@ -180,6 +224,7 @@ private fun StatusPanel(text: String, sign: Sign, color: Color, modifier: Modifi
             maxLines = 1,
             modifier = Modifier.weight(1f).marquee(),
         )
+        value?.let { Text(it, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false) }
     }
 }
 
@@ -238,6 +283,12 @@ internal val AppState.shownLap: Pair<Int, Lap>?
         val isFree = step == null || (step is GuidanceStep.NextTurn && !navigator.guide.isTurnClose)
         return navigator.workout.events.lapNotice.takeIf { isFree }
     }
+
+/** The route of a recovered navigation could not be restored: the workout goes on as a recording. */
+@Composable
+internal fun RouteNotRestoredPanel(modifier: Modifier) {
+    StatusPanel(stringResource(R.string.watch_route_not_restored), Sign(R.drawable.ic_error), ORANGE, modifier)
+}
 
 @Composable
 internal fun LapPanel(number: Int, lap: Lap, modifier: Modifier) {

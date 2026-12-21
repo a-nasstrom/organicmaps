@@ -1,0 +1,171 @@
+package app.organicmaps.wear.map
+
+import android.os.SystemClock
+import app.organicmaps.wear.core.WearMapNative
+
+/**
+ * What the map shows whole and the selected point, kept clear of the controls over it (wearable::screen), as MapModel
+ * does on watchOS: a route with its start and finish clear, anything else all within the free area; fitted again when
+ * the controls change right after it is shown, never later; a fit asked for before the map is laid out waits for it.
+ */
+internal class MapFit(private val host: Host) {
+    /** The camera the fit reads and moves. */
+    interface Host {
+        val tileSizePx: Int
+        val widthPx: Int
+        val heightPx: Int
+
+        /** A slide or a drag goes on: the focus does not move under it. */
+        val isMoving: Boolean
+
+        fun camera(): MapCamera
+
+        fun place(lat: Double, lon: Double, zoom: Double)
+
+        fun slideTo(lat: Double, lon: Double)
+    }
+
+    private var controls = FloatArray(0)
+    private var freeArea = FloatArray(FREE_AREA_SIZE)
+    private var pxPerDp = 1f
+    private var isRoundScreen = true
+
+    // The area last shown whole (south, west, north, east) until the map is moved or zoomed: shown again when the
+    // controls change right after, never later.
+    private var fitted: DoubleArray? = null
+    private var fittedEnds = DoubleArray(0)
+    private var fittedAt = 0L
+    private var isFitPending = false
+    private var hasControls = false
+    private var focus: Pair<Double, Double>? = null
+    private var focusAt = 0L
+
+    /** The area of the latitude and longitude pairs, the [ends] (latitude and longitude pairs) clear; none for all. */
+    fun show(latLons: FloatArray, ends: DoubleArray) {
+        var south = Double.MAX_VALUE
+        var north = -Double.MAX_VALUE
+        var west = Double.MAX_VALUE
+        var east = -Double.MAX_VALUE
+        for (i in latLons.indices step 2) {
+            south = minOf(south, latLons[i].toDouble())
+            north = maxOf(north, latLons[i].toDouble())
+            west = minOf(west, latLons[i + 1].toDouble())
+            east = maxOf(east, latLons[i + 1].toDouble())
+        }
+        fitted = doubleArrayOf(south, west, north, east)
+        fittedAt = SystemClock.uptimeMillis()
+        focus = null
+        fittedEnds = ends
+        isFitPending = true
+        fit()
+    }
+
+    /** The user moved the camera: what was shown stays as it is now. */
+    fun dropAll() {
+        fitted = null
+        isFitPending = false
+        focus = null
+    }
+
+    /** The camera went elsewhere for the app: no area to fit again. */
+    fun dropFit() {
+        fitted = null
+    }
+
+    /** The map's size changed, or its tiles came: the free area anew, a waiting fit made. */
+    fun layoutChanged(isSizeChanged: Boolean) {
+        if (isSizeChanged) updateFreeArea()
+        if (isFitPending) fit()
+    }
+
+    /** A slide ended: the card that came meanwhile may cover where it ended, only right after the selection. */
+    fun slideEnded() {
+        if (focus != null && followsControls(focusAt)) keepFocusClear()
+    }
+
+    /**
+     * Before the map has its size and tiles and the controls have been laid out, the fit waits and is made once they
+     * are (review 6 P1-9); the second within which the controls fit it again starts then.
+     */
+    private fun fit() {
+        val area = fitted ?: return
+        val tileSize = host.tileSizePx
+        if (tileSize == 0 || host.widthPx == 0 || !hasControls) return
+        if (isFitPending) {
+            isFitPending = false
+            fittedAt = SystemClock.uptimeMillis()
+        }
+        val camera = WearMapNative.nativeFitOnScreen(area, fittedEnds, controls, freeArea, screen(tileSize))
+        host.place(camera[0], camera[1], camera[2].coerceIn(MapCamera.MIN_ZOOM, MapCamera.MAX_ZOOM))
+    }
+
+    /**
+     * The frames of what lies over the map, as Compose lays them out: fours of left, top, right, bottom in pixels. What
+     * must stay seen keeps clear of them (wearable::screen::Screen).
+     */
+    fun setControls(frames: FloatArray, pxPerDp: Float, isRound: Boolean) {
+        val isFirst = !hasControls
+        hasControls = true
+        val isSame = frames.contentEquals(controls) && pxPerDp == this.pxPerDp && isRound == isRoundScreen
+        if (!isFirst && isSame) return
+        controls = frames
+        this.pxPerDp = pxPerDp
+        isRoundScreen = isRound
+        updateFreeArea()
+        // Only right after the view was shown (wearable::screen::FollowsControls): later the map stays where it is. A
+        // layout still going on gets its time: the second starts again.
+        if (fitted != null && isFitPending) {
+            fit()
+        } else if (fitted != null && followsControls(fittedAt)) {
+            fittedAt = SystemClock.uptimeMillis()
+            fit()
+        } else if (focus != null && followsControls(focusAt)) {
+            keepFocusClear()
+        }
+    }
+
+    /** The selected place or the pin, until the user moves the map: clear of the controls that come with it. */
+    fun setFocus(point: Pair<Double, Double>?) {
+        focus = point
+        focusAt = SystemClock.uptimeMillis()
+        if (point != null) fitted = null
+        keepFocusClear()
+    }
+
+    // The screen for the core: width, height, round (1) or not, pixels per dp, the tiles' size.
+    private fun screen(tileSize: Int = 0) = floatArrayOf(
+        host.widthPx.toFloat(),
+        host.heightPx.toFloat(),
+        if (isRoundScreen) 1f else 0f,
+        pxPerDp,
+        tileSize.toFloat(),
+    )
+
+    // The search of the free area is long: done when the controls or the screen change, not at each fit.
+    private fun updateFreeArea() {
+        if (host.widthPx > 0) freeArea = WearMapNative.nativeFreeArea(controls, screen())
+    }
+
+    private fun followsControls(shownAt: Long) =
+        WearMapNative.nativeFollowsControls((SystemClock.uptimeMillis() - shownAt) / MS_PER_S)
+
+    // The focus comes into the free area when it is not there, the map sliding to it.
+    private fun keepFocusClear() {
+        val (focusLat, focusLon) = focus ?: return
+        val tileSize = host.tileSizePx
+        val width = host.widthPx
+        val height = host.heightPx
+        if (tileSize == 0 || width == 0 || host.isMoving) return
+        val camera = host.camera()
+        val point = camera.toScreen(focusLat, focusLon, width, height, tileSize)
+        val move = WearMapNative.nativeMoveClear(point, controls, freeArea, screen())
+        if (move[0] == 0f && move[1] == 0f) return
+        val center = camera.fromScreen(width / 2f - move[0], height / 2f - move[1], width, height, tileSize)
+        host.slideTo(center[0], center[1])
+    }
+
+    private companion object {
+        const val FREE_AREA_SIZE = 4
+        const val MS_PER_S = 1000.0
+    }
+}

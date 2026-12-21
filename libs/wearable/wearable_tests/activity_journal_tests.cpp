@@ -35,10 +35,11 @@ void WriteBytes(std::string const & path, std::vector<uint8_t> const & bytes)
 Header MakeHeader()
 {
   Header header;
-  header.m_kind = WorkoutKind::Hike;
+  header.m_kind = WorkoutKind::Ride;
   header.m_vehicle = routing::VehicleType::Pedestrian;
   header.m_autoPause = true;
   header.m_isFree = false;
+  header.m_waitsForRoute = true;
   header.m_wallStartMs = 1'766'000'000'000;
   header.m_lapUnitMeters = 1000;
   header.m_distanceFilterMeters = 5;
@@ -85,6 +86,7 @@ std::vector<Record> AllTypes()
       {5800, Motion{}},
       {6000, Anchor{1'766'000'006'000, false}},
       {7000, Anchor{1'766'000'900'000, true}},
+      {7500, Shown{614.25}},
       {8000, UserAction::End},
   };
 }
@@ -151,7 +153,7 @@ UNIT_TEST(ActivityJournal_RecordSizes)
   auto const headerBytes = Bytes(path).size();
   // The header is on the disk at once.
   TEST_EQUAL(headerBytes, 26 + MakeHeader().m_routeId.size(), ());
-  std::vector<size_t> const sizes = {31, 31, 31, 8, 10, 7, 7, 7, 9, 9, 7, 7, 15, 15, 7};
+  std::vector<size_t> const sizes = {31, 31, 31, 8, 10, 7, 7, 7, 9, 9, 7, 7, 15, 15, 14, 7};
   auto const records = AllTypes();
   size_t expected = headerBytes;
   for (size_t i = 0; i < records.size(); ++i)
@@ -189,17 +191,17 @@ UNIT_TEST(ActivityJournal_TornTail)
   auto const path = TempPath("torn");
   auto const written = WriteJournal(path, AllTypes());
   auto const full = Bytes(path);
-  // The last two records: an Anchor of 15 bytes and an End of 7.
-  size_t const lastTwo = full.size() - 22;
+  // The last two records: a Shown of 14 bytes and an End of 7.
+  size_t const lastTwo = full.size() - 21;
   for (size_t size = lastTwo; size < full.size(); ++size)
   {
     WriteBytes(path, {full.begin(), full.begin() + size});
     auto const contents = Read(path);
     TEST(contents, (size));
-    size_t const whole = size < lastTwo + 15 ? written.size() - 2 : written.size() - 1;
+    size_t const whole = size < lastTwo + 14 ? written.size() - 2 : written.size() - 1;
     TEST_EQUAL(contents->m_records.size(), whole, (size));
     TEST_EQUAL(contents->m_records, std::vector<Record>(written.begin(), written.begin() + whole), (size));
-    TEST_EQUAL(contents->m_validBytes, whole == written.size() - 2 ? lastTwo : lastTwo + 15, (size));
+    TEST_EQUAL(contents->m_validBytes, whole == written.size() - 2 ? lastTwo : lastTwo + 14, (size));
     TEST_EQUAL(contents->m_hasTornTail, size != contents->m_validBytes, (size));
   }
   std::filesystem::remove(path);
@@ -286,6 +288,15 @@ UNIT_TEST(ActivityJournal_Header)
   auto later = bytes;
   later[4] = kVersion + 1;
   TEST(!Parse(later), ());
+
+  // The kind at byte 7: the retired hike (1) reads as a walk, the retired drive (3) is no journal.
+  TEST_EQUAL(bytes[7], static_cast<uint8_t>(WorkoutKind::Ride), ());
+  auto hike = bytes;
+  hike[7] = 1;
+  TEST_EQUAL(Parse(hike)->m_header.m_kind, WorkoutKind::Walk, ());
+  auto drive = bytes;
+  drive[7] = 3;
+  TEST(!Parse(drive), ());
 
   // Cut inside the header: made as the app was killed.
   TEST(!Parse({bytes.begin(), bytes.begin() + 20}), ());

@@ -10,6 +10,9 @@
 "delete" = "हटवा";
 "download_maps" = "नकाशे डाउनलोड करा";
 
+/* Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on */
+"downloading" = "डाउनलोड करत आहे…";
+
 /* Choose measurement on first launch alert - choose metric system button */
 "kilometres" = "किलोमीटर";
 
@@ -21,6 +24,9 @@
 
 /* View and button titles for accessibility. Also used in iPhone home screen quick actions. */
 "search" = "शोधा";
+
+/* Button text for the button under the country_status_download_failed message; on the watches, under "no way back to the route found". */
+"try_again" = "पुन्हा प्रयत्न करा";
 "close" = "बंद";
 "download" = "डाउनलोड करा";
 
@@ -207,7 +213,6 @@
 "p2p_start" = "सुरू करा";
 "p2p_from_here" = "पासून मार्ग";
 "p2p_to_here" = "पर्यंतचा मार्ग";
-"p2p_reroute_from_current" = "तुमच्या वर्तमान स्थानापासून मार्ग नियोजन करायचे का?";
 
 /* Text for allday switch. */
 "editor_time_allday" = "दिवसभर (२४ तास)";
@@ -303,7 +308,6 @@
 "opens_at" = "%@ ला उघडेल";
 "closes_at" = "%@ ला बंद होईल";
 "general_settings" = "सामान्य सेटिंग";
-"then_turn" = "मग";
 
 
 /********** Bookmark types used for sorting **********/
@@ -354,9 +358,6 @@
 
 /********** Qt UI strings **********/
 
-
-/* Public transport routing profile, including subway and trains. */
-"public_transport" = "सार्वजनिक वाहतूक";
 "ruler" = "पट्टी";
 
 
@@ -435,6 +436,9 @@
 /* Apple Watch app: shown while navigating instead of the next turn when the user is off the route, followed by the distance to it. */
 "watch_off_route" = "मार्गापासून दूर";
 
+/* Apple Watch app: asked once while navigating when no way back to the route was found six times in a row, over the Try Again button (which tries at once) and OK. The watch keeps trying on its own as the user moves on. */
+"watch_could_not_rebuild" = "मार्गावर परत जाण्याचा रस्ता सापडला नाही. तुम्ही पुढे जाताना प्रयत्न सुरू आहे.";
+
 /* Apple Watch app: shown while navigating instead of the next turn when the user goes along the route the wrong way. */
 "watch_turn_around" = "मागे वळा";
 
@@ -474,7 +478,7 @@
 /* Apple Watch app: the short note before the system asks for Motion and Fitness access: what it is for and what comes next. */
 "watch_motion_access_text" = "तुम्ही विश्रांती घेता तेव्हा घड्याळ ओळखते आणि बॅटरी वाचवण्यासाठी अचूक GPS थांबवते. पुढे घड्याळ विचारेल.";
 
-/* Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording on foot. */
+/* Watch apps: a kind of workout a recording is started as (the recording menu, the Action button of Apple Watch Ultra): on foot. */
 "watch_workout_walk" = "चालणे";
 
 /* Apple Watch app: what the Action button of Apple Watch Ultra does during a workout: saves the current position to My Places. */
@@ -534,6 +538,9 @@
 /* Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. */
 "watch_paused" = "थांबवले";
 
+/* Apple Watch app: the button among the workout's controls that pauses its time and distance by hand until the user resumes it (Continue). */
+"watch_pause" = "विराम";
+
 /* Apple Watch app: a lap of a workout: the button that marks one by hand and the banner "Lap 3 · 5:12" when one ends. */
 "watch_lap" = "फेरी";
 
@@ -542,6 +549,15 @@
 
 /* Apple Watch app: at a launch after the app was closed during a workout, asked over three buttons: Continue, Save and Delete. */
 "watch_workout_interrupted" = "अ‍ॅप बंद झाल्यावर व्यायाम थांबला. तो सुरू ठेवायचा, आहे तसा जतन करायचा की हटवायचा?";
+
+/* Apple Watch app: at a launch after the app was closed while following a route, asked over three buttons: Continue, Save and Delete. As watch_workout_interrupted, for a navigation. */
+"watch_navigation_interrupted" = "अ‍ॅप बंद झाल्यावर नेव्हिगेशन थांबले. ते सुरू ठेवायचे, आहे तसे जतन करायचे की हटवायचे?";
+
+/* Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. */
+"watch_delete_interrupted_question" = "हटवायचे? हे पूर्ववत करता येणार नाही.";
+
+/* Apple Watch app: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. */
+"watch_route_not_restored" = "मार्ग पुनर्संचयित करता आला नाही; रेकॉर्डिंग सुरू आहे.";
 
 /* Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. */
 "watch_short_workout" = "छोटा व्यायाम: ठेवा किंवा हटवा.";
@@ -617,6 +633,12 @@
 
 /* Apple Watch app: the short note before the system asks for Health access: what the data is for and what comes next. */
 "watch_health_access_text" = "वर्कआउट सारांशासाठी हृदयगती, पावले आणि कॅलरी. पुढे Health परवानगी मागेल: पाहण्यासाठी परवानगी द्या.";
+
+/* Apple Watch app: the iPhone sends nothing while it navigates the route it sent to the watch: out of reach, or without its position. */
+"watch_iphone_not_connected" = "iPhone कनेक्ट केलेला नाही.";
+
+/* Watch apps: a button when the phone that sent its route is lost: the watch follows the same route by itself, with its own GPS, as a walk or a ride by the route's kind. */
+"watch_go_on_with_watch" = "घड्याळाने पुढे चालू ठेवा";
 
 /* Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. */
 "watch_stop_navigation_question" = "मार्गनिर्देशन थांबवायचे?";
@@ -758,6 +780,18 @@
 
 /* Watch apps: a button for a damaged map: deletes its file and downloads the map anew. */
 "watch_download_again" = "पुन्हा डाउनलोड करा";
+
+/* Watch apps: why a map download did not start or stopped: the watch has too little free space. The argument is how much to free, like 120 MB. */
+"watch_download_no_space" = "पुरेशी जागा नाही, %@ मोकळी करा";
+
+/* Watch apps: why a map download failed: the watch could not reach the internet. */
+"watch_download_no_network" = "नेटवर्क नाही";
+
+/* Watch apps: why a map download failed: the download servers have no such file. Retrying will not help. */
+"watch_download_not_on_server" = "सर्व्हरवर नाही";
+
+/* Watch apps: why a map download failed: the connection broke off or the file came incomplete. A retry continues it. */
+"watch_download_interrupted" = "डाउनलोड खंडित झाले";
 
 /* Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. */
 "watch_hide_on_watch" = "घड्याळावर लपवा";

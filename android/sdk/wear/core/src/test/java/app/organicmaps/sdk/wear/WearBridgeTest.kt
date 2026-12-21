@@ -4,6 +4,7 @@ import app.organicmaps.wear.protocol.WearNavigationDetails
 import app.organicmaps.wear.protocol.WearNavigationMode
 import app.organicmaps.wear.protocol.WearRoute
 import app.organicmaps.wear.protocol.WearRouter
+import app.organicmaps.wear.protocol.isForWatch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,6 +20,23 @@ class WearBridgeTest {
         // Back to no route and no navigation: the bridge is a process singleton.
         WearBridge.publishNavigating(false)
         WearBridge.publishRoute(null, isRouteOpen = false)
+    }
+
+    @Test
+    fun aRunningNavigationOnFootOrByBicycleCanBeSent() {
+        val events = mutableListOf<String>()
+        WearBridge.register(RecordingPublisher(events))
+        WearBridge.register(WearBookmarksSender { _, onDone -> onDone(true) })
+        WearBridge.publishRoute(route, isRouteOpen = true)
+        WearBridge.publishNavigating(true)
+        assertTrue(WearBridge.canSendRoute)
+        assertTrue(WearBridge.sendRouteToWatch())
+        assertEquals("NAVIGATION 4 ${WearBridge.navigationId}", events.last())
+
+        // A car route is the phone's alone: not offered.
+        WearBridge.publishRoute(WearRoute(route.latLons, WearRouter.VEHICLE), isRouteOpen = true)
+        assertFalse(WearBridge.canSendRoute)
+        assertFalse(WearBridge.sendRouteToWatch())
     }
 
     @Test
@@ -83,6 +101,38 @@ class WearBridgeTest {
         WearBridge.publishRoute(route, isRouteOpen = true)
         assertFalse(WearBridge.isSentToWatch)
         assertEquals("NORMAL 0 0", events.last())
+    }
+
+    /** Only routes on foot and by bicycle reach the watch: the others cannot be sent (C10). */
+    @Test
+    fun onlyRoutesOnFootAndByBicycleAreSent() {
+        val events = mutableListOf<String>()
+        WearBridge.register(RecordingPublisher(events))
+        for (router in listOf(WearRouter.VEHICLE, WearRouter.TRANSIT, WearRouter.RULER)) {
+            WearBridge.publishRoute(WearRoute(route.latLons, router), isRouteOpen = true)
+            assertFalse(WearBridge.sendRouteToWatch())
+        }
+        WearBridge.publishRoute(WearRoute(route.latLons, WearRouter.BICYCLE), isRouteOpen = true)
+        assertTrue(WearBridge.sendRouteToWatch())
+        // Another way of travel chosen after the send ends it: neither the route nor its guidance goes out (review 4,
+        // P2-10), and the next route on foot or by bicycle needs a new send.
+        WearBridge.publishRoute(WearRoute(route.latLons, WearRouter.VEHICLE), isRouteOpen = true)
+        WearBridge.publishNavigating(true)
+        WearBridge.publishDetails(WearNavigationDetails(nextStreet = "Autobahn"))
+        assertFalse(WearBridge.isSentToWatch)
+        assertEquals(listOf("NORMAL 0 0", "NORMAL 0 0"), events.takeLast(2))
+        WearBridge.publishRoute(WearRoute(route.latLons, WearRouter.BICYCLE), isRouteOpen = true)
+        assertFalse(WearBridge.isSentToWatch)
+    }
+
+    /** The phone's mirror of the watch core's rule (wearable::phone_route): the same routing::RouterType numbers. */
+    @Test
+    fun theRuleOfWhatTheWatchTakesIsTheCores() {
+        assertEquals(
+            listOf("VEHICLE" to 0, "PEDESTRIAN" to 1, "BICYCLE" to 2, "TRANSIT" to 3, "RULER" to 4),
+            WearRouter.entries.map { it.name to it.ordinal },
+        )
+        assertEquals(listOf(1, 2), WearRouter.entries.filter { it.isForWatch }.map { it.ordinal })
     }
 
     @Test

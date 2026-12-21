@@ -14,11 +14,43 @@
 
 namespace wearable
 {
-// Where a recovered navigation goes on along its followed line (review 2 P1-6): the point nearest to the user, searched
-// only forward from where the journal's progress left it (passedMeters from the line's start), within max(1 km, twice
-// the way from there to the user), so that a loop or an out-and-back killed near its start does not snap to the
-// finish or the way back. An index from 0 up to the line's size - 2: a line of one point is none.
+// Where a recovered navigation goes on along its followed line (review 2 P1-6): searched only forward from where the
+// journal's progress left it (passedMeters from the line's start), within max(1 km, twice the way from there to the
+// user), the first point within 25 m of the user, else the nearest one, so that a loop or an out-and-back killed near
+// its start or its turn does not snap to the finish or the way back, also when the way back passes a few meters
+// nearer (review 2 R3-10). An index from 0 up to the line's size - 2: a line of one point is none.
+// A step this long or longer is a gap of the GPS, not one of its steps.
+double constexpr kGapSeconds = 10;
+// The fastest the workout's way across a gap of the GPS goes on average: a brisk jog on foot (3 m/s, 10.8 km/h), a
+// fast ride by bicycle (15 m/s, 54 km/h). Faster is a subway, a bus, a train or a car, even a city bus at 4-6 m/s: the
+// gap is no part of the workout, neither its way nor its time (review 6 follow-up).
+double GetGapSpeed(routing::VehicleType type);
+
 size_t GetResumeIndex(std::vector<ms::LatLon> const & line, double passedMeters, ms::LatLon const & user);
+// The rest of the line a recovered navigation follows from there (C0-1), with no approach to a start behind: it
+// begins at the point of the line nearest to the user around GetResumeIndex's vertex, so that a turn at that vertex,
+// still ahead, stays a turn. At least two points for a line of two or more.
+std::vector<ms::LatLon> GetResumeLine(std::vector<ms::LatLon> const & line, double passedMeters,
+                                      ms::LatLon const & user);
+
+// How a recovered navigation goes on, from the route it followed (both watches keep it as FollowedRoute: its line, by
+// the roads or not, its stops not passed, its finish the line's end) and the journal (its progress, whether it was
+// still on the approach to the route's start). Both watches only build what this says.
+struct ResumeCourse
+{
+  // Built anew by the roads from the user to the finish through the stops left; else the line is followed.
+  bool m_byRoads = false;
+  // By the roads, killed on the approach: through the route's start first, the approach to it again (C7).
+  std::optional<ms::LatLon> m_start;
+  // Followed: from its first point, with the approach to it from the user or none.
+  std::vector<ms::LatLon> m_line;
+  bool m_hasApproach = false;
+};
+// A route by the roads is built again as a reroute (C1); killed on the approach, through its start. A trail or a track
+// goes on from where the user is on it, searched forward from the progress (GetResumeLine), with no approach to a start
+// behind (C0-1); killed on the approach, the whole line with the approach to its start again (or a join, Guidance).
+ResumeCourse GetResumeCourse(std::vector<ms::LatLon> const & line, bool byRoads, bool waitsForRoute,
+                             double passedMeters, ms::LatLon const & user);
 
 // Which positions of a workout make its way: the route saved with the workout (to Health on watchOS, to
 // Health Connect on Wear OS) and the distance done. A position is kept when it is accurate enough, later than the
@@ -66,6 +98,8 @@ private:
   void ClearRecent();
 
   double m_maxSpeedMps;
+  // Across a gap of the GPS, a way faster than this is not counted (GetGapSpeed).
+  double m_gapSpeedMps;
   double const m_stopSpeedMps;
   std::optional<bool> m_isStill;
   std::optional<Fix> m_last;

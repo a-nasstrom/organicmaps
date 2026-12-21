@@ -11,7 +11,7 @@
     <string name="download_maps">دانلود نقشه‌ها</string>
     <!-- Settings/Downloader - info for country when download fails -->
     <string name="download_has_failed">دانلود ناموفق بود. برای تلاش مجدد لمس کنید.</string>
-    <!-- Settings/Downloader - info for country which started downloading -->
+    <!-- Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on -->
     <string name="downloading">در حال دانلود…</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">کیلومتر</string>
@@ -33,7 +33,7 @@
     <string name="zoom_to_country">بر روی نقشه نمایش بده</string>
     <!-- Message to display at the center of the screen when the country download has failed -->
     <string name="country_status_download_failed">دانلود با شکست مواجه شد</string>
-    <!-- Button text for the button under the country_status_download_failed message -->
+    <!-- Button text for the button under the country_status_download_failed message; on the watches, under "no way back to the route found". -->
     <string name="try_again">تلاش مجدد</string>
     <string name="about_menu_title">درباره‌ی Organic Maps</string>
     <!-- Text in About screen -->

@@ -11,7 +11,7 @@
     <string name="download_maps">Prenesi zemljevide</string>
     <!-- Settings/Downloader - info for country when download fails -->
     <string name="download_has_failed">Prenos ni uspel. Dotaknite se za ponovni poskus.</string>
-    <!-- Settings/Downloader - info for country which started downloading -->
+    <!-- Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on -->
     <string name="downloading">Prenašanje…</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Kilometri</string>
@@ -33,7 +33,7 @@
     <string name="zoom_to_country">Pokaži na zemljevidu</string>
     <!-- Message to display at the center of the screen when the country download has failed -->
     <string name="country_status_download_failed">Prenos ni uspel</string>
-    <!-- Button text for the button under the country_status_download_failed message -->
+    <!-- Button text for the button under the country_status_download_failed message; on the watches, under "no way back to the route found". -->
     <string name="try_again">Poskusi znova</string>
     <string name="about_menu_title">O Organic Maps</string>
     <!-- Text in About screen -->

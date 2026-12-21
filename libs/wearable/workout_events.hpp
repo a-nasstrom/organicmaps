@@ -2,6 +2,7 @@
 
 #include "geometry/point2d.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -118,6 +119,9 @@ public:
   // A lap by hand, ending here; the next unit counts from it.
   Lap Mark(double meters, double seconds);
   int GetCount() const { return m_count; }
+  // The moving time went back to this (a gap became a pause after a lap was taken in it): the next lap counts from
+  // here, not later.
+  void Rewind(double seconds) { m_startSeconds = std::min(m_startSeconds, seconds); }
 
 private:
   Lap Close(double meters, double seconds);

@@ -1,34 +1,22 @@
 package app.organicmaps.wear.route
 
 import app.organicmaps.wear.R
+import app.organicmaps.wear.core.RouterNative
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.abs
-import kotlin.math.max
 
 /**
  * The ways of travel, as the watchOS app's WatchRouteType and in its order. The code crosses to the core
- * (wear::RouteType) and is kept in settings and the journal: 2 was the car, gone from the watches.
+ * (wear::RouteType) and is kept in settings and the journal: 2 was the car and 3 public transport, gone from the
+ * watches.
  */
 internal enum class RouteType(val code: Int, val icon: Int) {
     PEDESTRIAN(0, R.drawable.ic_route_pedestrian),
     BICYCLE(1, R.drawable.ic_route_bicycle),
-    TRANSIT(3, R.drawable.ic_route_transit),
 
     /** Straight lines through the points: its length, without roads, maps or time. */
     RULER(4, R.drawable.ic_route_ruler),
     ;
-
-    /**
-     * The next turn is told in full, with its street, from this near on: some half a minute before it (our choice);
-     * farther its small sign is enough, the map is what is looked at.
-     */
-    val closeTurnMeters: Double
-        get() =
-            when (this) {
-                BICYCLE -> 150.0
-                else -> 60.0
-            }
 
     /** The heart rate, the steps and the calories are measured on it: the ruler only measures its lines. */
     val isMeasured: Boolean get() = this != RULER
@@ -37,13 +25,13 @@ internal enum class RouteType(val code: Int, val icon: Int) {
     val isNavigable: Boolean get() = this != RULER
 
     companion object {
-        /** Without a route. */
-        val RECORDED = listOf(PEDESTRIAN, BICYCLE)
+        /** On foot or by bicycle, to a place or along a track. */
+        val TRAVELLED = listOf(PEDESTRIAN, BICYCLE)
 
         /** The watchOS picker's order. */
-        val PICKER_ORDER = listOf(PEDESTRIAN, TRANSIT, BICYCLE, RULER)
+        val PICKER_ORDER = listOf(PEDESTRIAN, BICYCLE, RULER)
 
-        /** A kept code: the car's, gone from the watches, or an unknown one is null. */
+        /** A kept code: the car's or public transport's, gone from the watches, or an unknown one is null. */
         fun of(code: Int): RouteType? = entries.firstOrNull { it.code == code }
     }
 }
@@ -63,6 +51,10 @@ internal enum class RouteResult(val messageKey: Int?) {
 internal data class Elevation(
     val distances: FloatArray,
     val altitudes: FloatArray,
+    /**
+     * The climb from the start to each point, filtered once as [ascent] (its last value): every climb told along it.
+     */
+    val cumAscents: FloatArray,
     val ascent: Double,
     val descent: Double,
     val minAltitude: Int,
@@ -73,20 +65,9 @@ internal data class Elevation(
 ) {
     val length: Float get() = distances.lastOrNull() ?: 0f
 
-    /** The climbing left, counted as the route's total: changes under 5 m are noise (Navigator.remainingAscent). */
-    fun ascentLeft(metersLeft: Double): Double {
-        val passed = length - metersLeft
-        var climbed = 0f
-        var reference: Float? = null
-        for (i in distances.indices.filter { distances[it] >= passed }) {
-            val change = altitudes[i] - (reference ?: altitudes[i].also { reference = it })
-            if (abs(change) > NOISE_METERS) {
-                climbed += max(change, 0f)
-                reference = altitudes[i]
-            }
-        }
-        return climbed.toDouble()
-    }
+    /** The climbing left: the core's, as every climb told along the route (wearable::GetAscentBetween; D1). */
+    fun ascentLeft(metersLeft: Double): Double =
+        RouterNative.nativeAscent(distances, cumAscents, length - metersLeft, length.toDouble())
 
     fun altitudeAt(distance: Float): Float {
         val index = distances.indexOfFirst { it >= distance }
@@ -104,20 +85,21 @@ internal data class Elevation(
     override fun hashCode(): Int = distances.contentHashCode() * 31 + altitudes.contentHashCode()
 
     companion object {
-        private const val NOISE_METERS = 5f
-
         /** The layout of WriteElevation in WearRouter.cpp; null without heights. */
         fun read(buffer: ByteBuffer): Elevation? {
             val count = buffer.int
             val distances = FloatArray(count)
             val altitudes = FloatArray(count)
+            val cumAscents = FloatArray(count)
             for (i in 0 until count) {
                 distances[i] = buffer.float
                 altitudes[i] = buffer.float
+                cumAscents[i] = buffer.float
             }
             return Elevation(
                 distances,
                 altitudes,
+                cumAscents,
                 ascent = buffer.double,
                 descent = buffer.double,
                 minAltitude = buffer.int,

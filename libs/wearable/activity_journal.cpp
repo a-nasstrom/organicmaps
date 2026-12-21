@@ -38,6 +38,7 @@ enum class Type : uint8_t
   Anchor,
   Motion,
   Progress,
+  Shown,
 };
 
 // Read up to here. A 25th byte follows, the map's slope that nothing fills nor reads any more: written unknown (0xFF)
@@ -50,6 +51,7 @@ size_t constexpr kPlanSize = 2;
 size_t constexpr kAnchorSize = 9;
 size_t constexpr kMotionSize = 1;
 size_t constexpr kProgressSize = 4;
+size_t constexpr kShownSize = 8;
 
 uint8_t constexpr kUnknownU8 = 0xFF;
 uint16_t constexpr kUnknownU16 = 0xFFFF;
@@ -149,7 +151,8 @@ std::vector<uint8_t> EncodeHeader(Header const & header)
   e.Put(static_cast<uint16_t>(kFixedHeaderSize + routeSize));
   e.Put(static_cast<uint8_t>(header.m_kind));
   e.Put(static_cast<uint8_t>(header.m_vehicle));
-  e.Put(static_cast<uint8_t>((header.m_autoPause ? 1 : 0) | (header.m_isFree ? 2 : 0)));
+  e.Put(static_cast<uint8_t>((header.m_autoPause ? 1 : 0) | (header.m_isFree ? 2 : 0) |
+                             (header.m_waitsForRoute ? 4 : 0)));
   e.Put(header.m_wallStartMs);
   e.Put(static_cast<float>(header.m_lapUnitMeters));
   e.Put(ToUnsigned<uint16_t>(header.m_distanceFilterMeters, 10, kUnknownU16));
@@ -177,6 +180,8 @@ Type GetType(Record const & record)
       return Type::Motion;
     else if constexpr (std::is_same_v<T, Progress>)
       return Type::Progress;
+    else if constexpr (std::is_same_v<T, Shown>)
+      return Type::Shown;
     else
       return Type::Anchor;
   }, record.m_data);
@@ -233,6 +238,10 @@ void EncodeRecord(Record const & record, std::vector<uint8_t> & bytes)
     else if constexpr (std::is_same_v<T, Progress>)
     {
       e.Put(ToUnsigned<uint32_t>(data.m_passedMeters, 10, kUnknownU32));
+    }
+    else if constexpr (std::is_same_v<T, Shown>)
+    {
+      e.Put(data.m_movingSeconds);
     }
     else
     {
@@ -343,6 +352,13 @@ std::optional<Record> DecodeRecord(Type type, uint32_t timeMs, uint8_t const * p
     record.m_data = Progress{FromUnsigned(d.Get<uint32_t>(), 10, kUnknownU32).value_or(0)};
     return record;
   }
+  case Type::Shown:
+  {
+    if (!fits(kShownSize))
+      return {};
+    record.m_data = Shown{d.Get<double>()};
+    return record;
+  }
   case Type::Invalid: break;
   }
   return {};
@@ -391,11 +407,14 @@ std::optional<Contents> Parse(std::vector<uint8_t> const & bytes)
   auto const headerSize = d.Get<uint16_t>();
   Contents contents;
   Header & header = contents.m_header;
-  header.m_kind = static_cast<WorkoutKind>(d.Get<uint8_t>());
+  // 1 was the hike, retired: a walk now.
+  auto const kind = d.Get<uint8_t>();
+  header.m_kind = kind == 1 ? WorkoutKind::Walk : static_cast<WorkoutKind>(kind);
   header.m_vehicle = static_cast<routing::VehicleType>(d.Get<uint8_t>());
   auto const flags = d.Get<uint8_t>();
   header.m_autoPause = (flags & 1) != 0;
   header.m_isFree = (flags & 2) != 0;
+  header.m_waitsForRoute = (flags & 4) != 0;
   header.m_wallStartMs = d.Get<int64_t>();
   header.m_lapUnitMeters = d.Get<float>();
   header.m_distanceFilterMeters = FromUnsigned(d.Get<uint16_t>(), 10, kUnknownU16).value_or(0);
@@ -555,9 +574,10 @@ std::string DebugPrint(Header const & header)
 {
   std::ostringstream out;
   out << "Header(" << static_cast<int>(header.m_kind) << ", " << static_cast<int>(header.m_vehicle)
-      << (header.m_autoPause ? ", auto-pause" : "") << (header.m_isFree ? ", free" : "") << ", " << header.m_wallStartMs
-      << " ms, laps " << header.m_lapUnitMeters << " m, filter " << header.m_distanceFilterMeters << " m, \""
-      << header.m_routeId << "\")";
+      << (header.m_autoPause ? ", auto-pause" : "") << (header.m_isFree ? ", free" : "")
+      << (header.m_waitsForRoute ? ", waits for its route" : "") << ", " << header.m_wallStartMs << " ms, laps "
+      << header.m_lapUnitMeters << " m, filter " << header.m_distanceFilterMeters << " m, \"" << header.m_routeId
+      << "\")";
   return out.str();
 }
 
@@ -594,6 +614,8 @@ std::string DebugPrint(Record const & record)
       out << (!data.m_isStill ? "Motion unknown" : (*data.m_isStill ? "Motion still" : "Motion moving"));
     else if constexpr (std::is_same_v<T, Progress>)
       out << "Progress " << data.m_passedMeters;
+    else if constexpr (std::is_same_v<T, Shown>)
+      out << "Shown " << data.m_movingSeconds;
     else
       out << "Anchor " << data.m_wallMs << (data.m_isRelaunch ? " relaunch" : "");
   }, record.m_data);

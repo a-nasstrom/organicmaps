@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - master
+      # The fork's watch branches (no such branch upstream).
+      - 'wearables*'
     # Keep common paths in sync with android-beta.yaml, ios-check.yaml and ios-beta.yaml.
     # Keep Android paths in sync with android-beta.yaml, except CI workflow and action files.
     paths: &android-paths
@@ -38,6 +40,9 @@ on:
       - '!libs/platform/*_mac*'
       - '!libs/platform/*qt*'
       - '!libs/platform/*_win*'
+      # The Wear OS app's unit tests read the parity harness's fixtures (libs/wearable/wearable_tests/README.md).
+      - libs/wearable/wearable_tests/**
+      - data/test_data/wearable/**
   pull_request:
     paths: *android-paths
 

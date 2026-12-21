@@ -11,7 +11,7 @@
     <string name="download_maps">Descargar mapas</string>
     <!-- Settings/Downloader - info for country when download fails -->
     <string name="download_has_failed">Error durante la descarga. Toque para intentarlo de nuevo.</string>
-    <!-- Settings/Downloader - info for country which started downloading -->
+    <!-- Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on -->
     <string name="downloading">Descargando…</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Kilómetros</string>
@@ -33,7 +33,7 @@
     <string name="zoom_to_country">Mostrar en el mapa</string>
     <!-- Message to display at the center of the screen when the country download has failed -->
     <string name="country_status_download_failed">Error durante la descarga</string>
-    <!-- Button text for the button under the country_status_download_failed message -->
+    <!-- Button text for the button under the country_status_download_failed message; on the watches, under "no way back to the route found". -->
     <string name="try_again">Intentar otra vez</string>
     <string name="about_menu_title">Acerca de Organic Maps</string>
     <!-- Text in About screen -->

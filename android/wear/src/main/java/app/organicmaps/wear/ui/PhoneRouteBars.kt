@@ -17,7 +17,6 @@ import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
-import app.organicmaps.wear.PhoneRoute
 import app.organicmaps.wear.R
 import app.organicmaps.wear.protocol.WearNavigationDetails
 import app.organicmaps.wear.route.NavigationState
@@ -29,7 +28,7 @@ import kotlin.math.roundToInt
 /**
  * The phone's route taken to the watch, as PhoneRouteButtons in the watchOS app: the cross hides it on the watch (while
  * the phone navigates it asks whether to stop there too), what is left when the phone navigates, and the green way of
- * travel guides it on the watch (none for the phone's car route).
+ * travel guides it on the watch.
  */
 @Composable
 internal fun BoxScope.PhoneRouteBar(state: AppState, screen: Dp) {
@@ -49,10 +48,48 @@ internal fun BoxScope.PhoneRouteBar(state: AppState, screen: Dp) {
     RimButtons(
         screen,
         onClose = state::closePhoneRoute,
-        // A car route is the phone's to guide: shown here, not followed by the watch.
-        startIcon = PhoneRoute.type(route.router)?.icon,
+        startIcon = state.phoneRoute.type.icon,
         onStart = { state.followPhoneRoute(name) },
     )
+    PhoneLostDialog(state, name)
+}
+
+/**
+ * The phone that sent its route went quiet while it navigates (PhoneRoute.isPhoneLost): the watch goes on by itself
+ * along the same route, as a walk or a ride by its kind, or hides it. Asked once until the phone is back; when it comes
+ * back unanswered, the question goes and nothing else moves. A tap on the wrist tells it.
+ */
+@Composable
+private fun PhoneLostDialog(state: AppState, name: String) {
+    val phoneRoute = state.phoneRoute
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(phoneRoute.asksAboutLostPhone) {
+        if (phoneRoute.asksAboutLostPhone) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+    AlertDialog(
+        visible = phoneRoute.asksAboutLostPhone,
+        onDismissRequest = phoneRoute::answerLostPhone,
+        title = { Text(stringResource(R.string.watch_phone_not_connected), textAlign = TextAlign.Center) },
+        edgeButton = {
+            AlertDialogDefaults.EdgeButton(onClick = {
+                phoneRoute.answerLostPhone()
+                state.followPhoneRoute(name)
+            }) {
+                Text(stringResource(R.string.watch_go_on_with_watch))
+            }
+        },
+    ) {
+        item {
+            FilledTonalButton(
+                onClick = {
+                    phoneRoute.answerLostPhone()
+                    state.hidePhoneRoute()
+                },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.watch_hide_on_watch)) },
+            )
+        }
+    }
 }
 
 /** The cross while the phone navigates: hidden on the watch, the phone going on, or stopped on the phone. */

@@ -10,7 +10,7 @@
 "delete" = "हटाना";
 "download_maps" = "मानचित्र डाउनलोड करें";
 
-/* Settings/Downloader - info for country which started downloading */
+/* Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on */
 "downloading" = "डाउनलोड हो रहा है…";
 
 /* Choose measurement on first launch alert - choose metric system button */

@@ -38,6 +38,7 @@ internal class GmsWearNavigationPublisher(
     private val delivery =
         WearNavigationDeliveryState(
             nowMs = SystemClock::elapsedRealtime,
+            sendAlive = ::sendAliveToNodes,
             send = ::sendDetailsToNodes,
         )
 
@@ -180,6 +181,18 @@ internal class GmsWearNavigationPublisher(
                     requireMainThread()
                     // Membership remains authoritative across transient send failures.
                     logFailure("navigation details", exception)
+                }
+        }
+    }
+
+    // The phone is here, also without a position to tell (WearNavigationData.PATH_NAVIGATION_ALIVE).
+    private fun sendAliveToNodes(nodeIds: Set<String>) {
+        nodeIds.forEach { nodeId ->
+            messageClient
+                .sendMessage(nodeId, WearNavigationData.PATH_NAVIGATION_ALIVE, ByteArray(0))
+                .addOnFailureListener { exception ->
+                    requireMainThread()
+                    logFailure("navigation alive", exception)
                 }
         }
     }

@@ -23,6 +23,9 @@ struct ElevationProfile
   // As the phone counts them (ElevationInfo with kDefThresholdMWM): changes under 5 m are noise.
   uint32_t m_ascentMeters = 0;
   uint32_t m_descentMeters = 0;
+  // The climb from the start to each point of the chart, filtered once at full resolution as m_ascentMeters is (its
+  // last value): every climb along the route is told from it, between two places or left (D1, watchos F11).
+  std::vector<double> m_cumAscentMeters;
   geometry::Altitude m_minAltitude = 0;
   geometry::Altitude m_maxAltitude = 0;
 
@@ -36,6 +39,13 @@ ElevationProfile MakeElevationProfile(std::vector<geometry::PointWithAltitude> c
 // Valhalla's elevation does. The heights of the maps are sampled from the terrain at each point.
 ElevationProfile MakeElevationProfile(routing::Route const & route, size_t maxPoints,
                                       std::vector<bool> const & level = {});
+
+// The climb between two distances along a profile (its m_distancesMeters and m_cumAscentMeters): cum(to) - cum(from),
+// interpolated between the points; 0 backwards.
+double GetAscentBetween(std::vector<double> const & distances, std::vector<double> const & cumAscent, double from,
+                        double to);
+// The climb left from a distance along a profile to its end: the total less what was climbed.
+double GetAscentLeft(std::vector<double> const & distances, std::vector<double> const & cumAscent, double passed);
 
 // How hard a whole route is by its length and ascent, in five grades from 1, the easiest, to 5.
 

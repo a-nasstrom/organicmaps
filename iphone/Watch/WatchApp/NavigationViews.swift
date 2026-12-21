@@ -50,6 +50,31 @@ struct TurnPanel: View {
   }
 }
 
+/// The next turn while it is far: its sign and distance in a small pill under the clock, so that the map is seen; the
+/// panel tells it in full shortly before it (wearable::screen::IsTurnPanelDue), as on Wear OS.
+struct TurnSign: View {
+  let details: WatchNavigationDetails
+
+  var body: some View {
+    HStack(spacing: 4) {
+      Image(systemName: details.turn.systemImage)
+        .font(.system(size: 13, weight: .semibold))
+      if let distance = details.distanceToTurn {
+        Text(distance.formatted)
+          .font(.system(size: 14, weight: .semibold, design: .rounded).monospacedDigit())
+          .lineLimit(1)
+          .fixedSize()
+      }
+    }
+    .foregroundStyle(.white)
+    .padding(.horizontal, 9)
+    .frame(height: 24)
+    .background(Color.navigationPanel, in: Capsule())
+    .allowsHitTesting(false)
+    .accessibilityElement(children: .combine)
+  }
+}
+
 /// A state of the navigation instead of the next turn: off the route, recalculating.
 struct StatusPanel: View {
   let text: String
@@ -57,6 +82,8 @@ struct StatusPanel: View {
   let color: Color
   /// Turns the image, degrees clockwise: an arrow pointing a way.
   var imageRotation: Double = 0
+  /// A number after the text, never running with it nor cut (V-45): the distance back to the route.
+  var value: String?
 
   var body: some View {
     HStack(spacing: 6) {
@@ -69,6 +96,12 @@ struct StatusPanel: View {
       }
       MarqueeText(text: text)
       Spacer(minLength: 0)
+      if let value {
+        Text(value)
+          .monospacedDigit()
+          .lineLimit(1)
+          .fixedSize()
+      }
     }
     .font(.system(size: 13, weight: .semibold))
     .foregroundStyle(.white)
@@ -114,10 +147,13 @@ struct WorkoutPanel: View {
   var body: some View {
     HStack(spacing: 6) {
       if navigator.isPositionLost {
-        // No position for a while: not the user's stop.
+        // No position for a while: not the user's stop. Whole on 40 mm, before the distance.
         Label(L("watch_waiting_for_gps"), systemImage: "location.slash.fill")
           .font(.system(size: 13, weight: .semibold))
           .foregroundStyle(.orange)
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
+          .layoutPriority(1)
       } else if navigator.isPaused {
         // Auto-paused: the time stands.
         Label(L("watch_paused"), systemImage: "pause.fill")
@@ -181,21 +217,10 @@ struct AlwaysOnScreen: View {
   /// takes effect with the next date.
   private var interval: TimeInterval {
     guard navigator.phase == .navigating else { return 60 }
-    let isNear = details?.distanceToTurn.map(Self.isNear) ?? false
+    let isNear = details?.distanceToTurn.map { WatchPosition.isTurnNear($0.meters) } ?? false
     let tellsState = navigator.isRerouting || navigator.isRouteStarted || navigator.isStopReached
       || navigator.isWrongWay || navigator.isPositionLost || details?.distanceToRoute != nil
     return isNear || tellsState ? 1 : 10
-  }
-
-  /// Within some 200 m (our choice): the turn notices come from there on.
-  private static func isNear(_ distance: WatchDistance) -> Bool {
-    let meters = switch distance.unit {
-    case .meters: distance.value
-    case .kilometers: distance.value * 1000
-    case .feet: distance.value * 0.3048
-    case .miles: distance.value * 1609.344
-    }
-    return meters < 200
   }
 
   /// As the panel at the top of the map, without the arrow back to the route: the compass is off.
@@ -296,8 +321,20 @@ struct StartWorkoutScreen: View {
 
   var body: some View {
     List {
-      RouteTypeButtons { type in
-        app.startRecording(type: type)
+      HStack {
+        ForEach(WatchWorkoutKind.recorded, id: \.self) { kind in
+          Button {
+            navigator.rememberChosen(kind)
+            app.startRecording(kind: kind)
+          } label: {
+            Image(systemName: kind.systemImage)
+              .font(.title3)
+              .frame(maxWidth: .infinity, minHeight: 36)
+          }
+          // A row with several buttons needs a style, or a tap triggers all of them.
+          .buttonStyle(.bordered)
+          .accessibilityLabel(kind.title)
+        }
       }
       .listRowBackground(Color.clear)
       Text(L("watch_start_workout_hint"))
@@ -306,6 +343,25 @@ struct StartWorkoutScreen: View {
         .listRowBackground(Color.clear)
     }
     .navigationTitle(L("start_track_recording"))
+  }
+}
+
+extension WatchWorkoutKind {
+  /// What a recording is started as, in the menu's order, as on Wear OS.
+  static let recorded: [WatchWorkoutKind] = [.walk, .ride]
+
+  var systemImage: String {
+    switch self {
+    case .ride: "bicycle"
+    default: "figure.walk"
+    }
+  }
+
+  var title: String {
+    switch self {
+    case .ride: L("button_layer_cycling")
+    default: L("watch_workout_walk")
+    }
   }
 }
 
@@ -781,15 +837,17 @@ struct TypePicker: View {
 
   var body: some View {
     HStack(spacing: 4) {
-      // The phone's, in its order, without the car.
-      ForEach([WatchRouteType.pedestrian, .transit, .bicycle, .ruler], id: \.self) { type in
+      // The phone's on foot, by bicycle and the ruler, in its order.
+      ForEach([WatchRouteType.pedestrian, .bicycle, .ruler], id: \.self) { type in
         Button {
           action(type)
         } label: {
+          // A target of 44 points on 40 mm too, its whole cell, not the symbol only (F20).
           Image(systemName: type.systemImage)
-            .frame(maxWidth: .infinity, minHeight: 32)
+            .frame(maxWidth: .infinity, minHeight: 44)
             .foregroundStyle(type == selected ? Color.blue : .secondary)
             .background(type == selected ? Color.white.opacity(0.2) : Color.clear, in: Capsule())
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(type.title)
@@ -855,13 +913,9 @@ struct ElevationView: View {
     mark ?? elevation.entryDistance?.doubleValue
   }
 
-  /// How hard the way is for its activity, as the trails' dots; none by public transport.
+  /// How hard the way is for its activity, as the trails' dots.
   static func difficultyColor(_ elevation: WatchElevation, type: WatchRouteType) -> Color? {
-    let grade = switch type {
-    case .bicycle: elevation.cyclingGrade
-    case .transit: 0
-    default: elevation.hikingGrade
-    }
+    let grade = type == .bicycle ? elevation.cyclingGrade : elevation.hikingGrade
     return grade > 0 ? slopeColors[min(grade, slopeColors.count) - 1] : nil
   }
 
@@ -1122,7 +1176,7 @@ struct NavigationStatsScreen: View {
   private static let heartRatePage = 101
   private static let controlsPage = 102
 
-  private var kind: WatchWorkoutKind { navigator.workoutKind(outdoors: model.isOutdoors) }
+  private var kind: WatchWorkoutKind { navigator.workoutKind }
   private var isNavigating: Bool { navigator.phase == .navigating }
 
   /// The pages kept for the kind and whether navigating, or its defaults.
@@ -1275,13 +1329,14 @@ struct NavigationStatsScreen: View {
         WorkoutSummaryScreen.pace(distance: $0 * 60, duration: 60)
       } ?? "–")
     case .averagePace:
-      return MetricValue(metric.title, "timer", .cyan,
-                         WorkoutSummaryScreen.pace(distance: distance, duration: elapsed) ?? "–")
+      return MetricValue(metric.title, "timer", .cyan, navigator.averageSpeed(at: now).flatMap {
+        WorkoutSummaryScreen.pace(distance: $0 * 60, duration: 60)
+      } ?? "–")
     case .currentSpeed:
       return MetricValue(metric.title, "speedometer", .cyan, navigator.currentSpeed.map(Measurement.speed) ?? "–")
     case .averageSpeed:
       return MetricValue(metric.title, "speedometer", .cyan,
-                         elapsed > 0 ? Measurement.speed(distance / elapsed) : "–")
+                         navigator.averageSpeed(at: now).map(Measurement.speed) ?? "–")
     case .heartRate:
       return MetricValue(metric.title, "heart.fill", metrics.heartRate.map(workout.color(ofHeartRate:)) ?? .red,
                          metrics.heartRate.map { "\(Int($0.rounded()))" } ?? "–")
@@ -1650,41 +1705,51 @@ extension WatchMetric {
   }
 }
 
-/// The controls of the navigation, as the Workout app's: lock the screen against touches (water lock, until
-/// the Digital Crown turns), stop.
+/// The controls of the navigation, as the Workout app's, in the order of Wear OS's: Stop, the pause by hand or the
+/// way on from it, a lap by hand, the way back to the start. Each in its own place of a grid: the way back, which
+/// comes later, is last, so that nothing moves under the finger when it comes (U5). Under them, why the workout stands:
+/// the user's pause or the automatic one. The voice is in the settings only, as on Wear OS (the user's choice).
 struct NavigationControls: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
   @State private var isAskingWayBack = false
 
   var body: some View {
-    VStack(spacing: 10) {
-      buttons
-      // A lap by hand during a workout. The voice is in the settings only, as on Wear OS (the user's choice).
+    VStack(spacing: 8) {
       LazyVGrid(columns: [GridItem(.flexible(), alignment: .top), GridItem(.flexible(), alignment: .top)],
                 spacing: 10) {
+        StopNavigationButton { ask in
+          control(L("navigation_stop_button"), "xmark", .red, action: ask)
+        }
+        // Once the workout counts: on the approach to the route's start there is none to pause yet, as on Wear OS.
+        if let activity = navigator.activity, !activity.waitsForRoute {
+          if navigator.pause == .byUser {
+            control(L("continue_button"), "play.fill", .green) { navigator.setPausedByUser(false) }
+          } else {
+            control(L("watch_pause"), "pause.fill", .yellow) { navigator.setPausedByUser(true) }
+          }
+        }
         if navigator.startTime != nil, navigator.countsLaps {
           control(L("watch_lap"), "flag.2.crossed.fill", .yellow) {
             navigator.markLap()
           }
         }
-      }
-    }
-  }
-
-  private var buttons: some View {
-    HStack(alignment: .top, spacing: 12) {
-      StopNavigationButton { ask in
-        control(L("navigation_stop_button"), "xmark", .red, action: ask)
-      }
-      // As the Compass app's Backtrack.
-      if navigator.canGoBackToStart {
-        control(L("watch_back_to_start"), "arrow.uturn.backward", .green) {
-          isAskingWayBack = true
+        // As the Compass app's Backtrack.
+        if navigator.canGoBackToStart {
+          control(L("watch_back_to_start"), "arrow.uturn.backward", .green) {
+            isAskingWayBack = true
+          }
         }
       }
+      // Under the controls, which it would move under the finger when the automatic pause comes.
+      if let pause = navigator.pause {
+        Label(L(pause == .byUser ? "watch_paused" : "watch_auto_pause"), systemImage: "pause.fill")
+          .font(.footnote.weight(.semibold))
+          .foregroundStyle(.yellow)
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
+      }
     }
-    .frame(maxWidth: .infinity)
     .confirmationDialog(L("watch_back_to_start"), isPresented: $isAskingWayBack, titleVisibility: .visible) {
       Button(L("watch_back_same_way")) { goBack(sameWay: true) }
       Button(L("watch_back_by_route")) { goBack(sameWay: false) }
@@ -1870,7 +1935,7 @@ struct WayPreviewCard: View {
         app.path = [.navigation(summary.id)]
       } label: {
         HStack(spacing: 6) {
-          Image(systemName: summary.type.systemImage)
+          Image(systemName: summary.type.workoutImage)
             .foregroundStyle(summary.type.color)
           VStack(alignment: .leading, spacing: 0) {
             MarqueeText(text: preview.name)
@@ -1902,9 +1967,9 @@ struct WayPreviewButtons: View {
       Image(systemName: "xmark")
     }
     Spacer()
-    if let type = app.wayPreview?.summary.type {
+    if let preview = app.wayPreview {
       Button(action: app.followShownWay) {
-        Image(systemName: type.systemImage)
+        Image(systemName: preview.followedType.systemImage)
       }
       .tint(.green)
       .mainAction(app.path.isEmpty)
@@ -1969,14 +2034,33 @@ struct PhoneRouteButtons: View {
     } else {
       Spacer()
     }
-    // A car route is the phone's to guide: shown here, not followed by the watch.
-    if let type = phone.routeState.routeType {
-      Button(action: app.followPhoneRoute) {
-        Image(systemName: type.systemImage)
+    Button(action: app.followPhoneRoute) {
+      Image(systemName: phone.routeState.watchType.systemImage)
+    }
+    .tint(.green)
+    .accessibilityLabel(L("p2p_start"))
+    .mainAction(app.path.isEmpty)
+    // The iPhone that sent its route went quiet while it navigates (PhoneLink.isPhoneLost): the watch goes on by itself
+    // along the same route, as a walk or a ride by its kind, or hides it. Asked once until the iPhone is back; when it
+    // comes back unanswered, the question goes and nothing else moves.
+    .alert(L("watch_iphone_not_connected"), isPresented: Binding(get: { phone.asksAboutLostPhone }, set: {
+      if !$0 {
+        phone.answerLostPhone()
       }
-      .tint(.green)
-      .accessibilityLabel(L("p2p_start"))
-      .mainAction(app.path.isEmpty)
+    })) {
+      Button(L("watch_go_on_with_watch")) {
+        phone.answerLostPhone()
+        app.followPhoneRoute()
+      }
+      Button(L("watch_hide_on_watch"), role: .cancel) {
+        phone.answerLostPhone()
+        app.hidePhoneRoute()
+      }
+    }
+    .onChange(of: phone.asksAboutLostPhone) { _, isAsking in
+      if isAsking {
+        WKInterfaceDevice.current().play(.notification)
+      }
     }
   }
 
@@ -1993,14 +2077,16 @@ extension WatchRouteState {
     navigationId ?? 0
   }
 
-  /// The phone's way of travel as the watch's; the phone's ruler is followed on foot, its car route not at all.
+  /// The phone's way of travel as the watch's, as the core decides it for both watches (only on foot and by bicycle);
+  /// nil for the others, which the watch ignores (PhoneLink).
   var routeType: WatchRouteType? {
-    switch routerType {
-    case .vehicle: nil
-    case .bicycle: .bicycle
-    case .publicTransport: .transit
-    default: .pedestrian
-    }
+    guard let routerType, let type = WatchRouter.phoneRouteType(ofRouter: routerType.coreRouter) else { return nil }
+    return WatchRouteType(rawValue: type.intValue)
+  }
+
+  /// The way of travel of a route the watch took: on foot or by bicycle.
+  var watchType: WatchRouteType {
+    routeType ?? .pedestrian
   }
 }
 

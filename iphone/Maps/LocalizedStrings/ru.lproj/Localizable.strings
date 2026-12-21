@@ -10,7 +10,7 @@
 "delete" = "Удалить";
 "download_maps" = "Загрузить карты";
 
-/* Settings/Downloader - info for country which started downloading */
+/* Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on */
 "downloading" = "Загружается…";
 
 /* Choose measurement on first launch alert - choose metric system button */

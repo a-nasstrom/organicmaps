@@ -84,7 +84,8 @@ private fun Screens(state: AppState) {
         }
         RouteAlerts(state, navController)
         if (state.ambient == null) BackAtStartDialog(state.navigator)
-        RecoveryDialog(state.navigator)
+        RecoveryDialog(state)
+        if (state.ambient == null) RebuildFailureDialog(state.navigator)
         PhoneDialogs(state)
         // Dimmed, the arrival is told by the screen with the wrist down (AlwaysOnScreen).
         // Accepting the phone's route over another screen leads back to the map.
@@ -289,8 +290,8 @@ private fun NavGraphBuilder.routeScreens(state: AppState, navController: NavHost
         ) { navController.popBackStack(Screen.MAP, inclusive = false) }
     }
     composable(Screen.START_WORKOUT) {
-        StartWorkoutScreen { type ->
-            state.navigator.startWorkout(type)
+        StartWorkoutScreen { kind ->
+            state.navigator.startWorkout(kind, isMenuChoice = true)
             navController.popBackStack(Screen.MAP, inclusive = false)
         }
     }
@@ -352,6 +353,7 @@ private fun NavGraphBuilder.workoutScreens(state: AppState, navController: NavHo
         DisposableEffect(summary.id) {
             onDispose {
                 state.navigator.arrival = null
+                state.isRecoverySaved = false
                 state.navigator.summaryLeft(summary.id, isDeleted = false)
             }
         }

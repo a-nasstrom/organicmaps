@@ -28,18 +28,15 @@ class DataSource;
 namespace wear
 {
 // The ways of travel of the watch apps (MWMWatchRouteType), RouteType.code in Kotlin: the ruler is straight lines
-// timed as a walk. 2 was the car, gone from the watches.
+// timed as a walk. Kept in settings, journals and files: 2 was the car and 3 public transport, gone from the watches.
 enum class RouteType : int32_t
 {
   Pedestrian = 0,
   Bicycle = 1,
-  Transit = 3,
   Ruler = 4,
 };
 
 routing::VehicleType ToVehicle(RouteType type);
-// Trails and tracks are walked by public transport too, as on watchOS.
-routing::VehicleType ToTrackVehicle(RouteType type);
 
 // What MWMWatchRouter does on watchOS: builds a route through the points with wearable::RouteBuilder, the
 // approach to its start from the user, keeps it in a wearable::Guidance with the user's pace for its time and
@@ -68,7 +65,10 @@ public:
   routing::RouterResultCode FollowTrail(RouteType type, std::string const & map, uint32_t relation,
                                         m2::PointD const & user, std::optional<m2::PointD> const & entry,
                                         bool isReversed);
-  routing::RouterResultCode FollowTrack(RouteType type, std::vector<m2::PointD> const & track, m2::PointD const & user);
+  // Without an approach, the track is entered from the user straight at its first point: a recovered navigation's
+  // line from where it goes on (wearable::GetResumeLine), with no way back to a start behind (C0-1).
+  routing::RouterResultCode FollowTrack(RouteType type, std::vector<m2::PointD> const & track, m2::PointD const & user,
+                                        bool hasApproach);
   void Cancel() { m_builder.Cancel(); }
   // A new approach from where the user is, the route kept.
   routing::RouterResultCode BuildApproach(m2::PointD const & user);

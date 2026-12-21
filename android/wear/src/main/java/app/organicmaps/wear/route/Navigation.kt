@@ -70,6 +70,16 @@ internal data class NavigationState(
     val nextStreet: String,
     /** What to say now; empty for nothing. */
     val voiceText: String,
+    /** The approach ended here: the route begins, and a workout that waited for it, whatever the notice. */
+    val isRouteStarted: Boolean = false,
+    /** Off the way for sure where a new one is built (the approach, a route by the roads; not a track). */
+    val rebuilds: Boolean = false,
+    /** A close turn already told as the previous turn's "then", soon after a reroute: no voice, its side's tap. */
+    val isBrief: Boolean = false,
+    /** The next turn in full, not only its sign: near it, or a few seconds after it was told (the core's rule). */
+    val isTurnPanelDue: Boolean = false,
+    /** Where it rebuilds: the watch has the map there to build from (no later try is started without it). */
+    val hasMapHere: Boolean = true,
 ) {
     data class Snap(val lat: Double, val lon: Double, val course: Double)
 
@@ -106,6 +116,11 @@ internal data class NavigationState(
                 rejoinCourse = buffer.double,
                 nextStreet = buffer.text(),
                 voiceText = buffer.text(),
+                isRouteStarted = flag(ROUTE_STARTED),
+                rebuilds = flag(REBUILDS),
+                isBrief = flag(BRIEF),
+                isTurnPanelDue = flag(TURN_PANEL_DUE),
+                hasMapHere = flag(HAS_MAP_HERE),
             )
         }
 
@@ -116,5 +131,10 @@ internal data class NavigationState(
         private const val SNAPPED = 4
         private const val OFF_ROUTE = 5
         private const val ON_APPROACH = 6
+        private const val ROUTE_STARTED = 7
+        private const val REBUILDS = 8
+        private const val BRIEF = 9
+        private const val TURN_PANEL_DUE = 10
+        private const val HAS_MAP_HERE = 11
     }
 }

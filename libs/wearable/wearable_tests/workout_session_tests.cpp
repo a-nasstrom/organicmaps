@@ -1,6 +1,8 @@
 #include "testing/testing.hpp"
 
+#include "wearable/map_matching.hpp"
 #include "wearable/wearable_tests/gps_simulator.hpp"
+#include "wearable/workout_analysis.hpp"
 #include "wearable/workout_session.hpp"
 
 #include "platform/platform.hpp"
@@ -234,6 +236,15 @@ UNIT_TEST(WorkoutSession_ReplayEqualsLive)
   std::filesystem::remove(path);
 }
 
+// A replayed snapshot equals the live one; its shown time holds what each record would have shown, at least the live
+// one, which looked only at this time.
+void TestReplayed(WorkoutSession::Snapshot replayed, WorkoutSession::Snapshot const & live)
+{
+  TEST_GREATER_OR_EQUAL(replayed.m_shownMovingSeconds, live.m_shownMovingSeconds, ());
+  replayed.m_shownMovingSeconds = live.m_shownMovingSeconds;
+  TEST_EQUAL(replayed, live, ());
+}
+
 // Mid-walk, the journal's state equals the live one at the same time: snapshots are pure functions of the state.
 UNIT_TEST(WorkoutSession_ReplayEqualsLiveMidway)
 {
@@ -251,7 +262,7 @@ UNIT_TEST(WorkoutSession_ReplayEqualsLiveMidway)
     TEST(contents, ());
     auto const replay = WorkoutSession::Replay(*contents);
     // The replay's clock starts at 0.
-    TEST_EQUAL(replay->GetSnapshot(stop), liveSnapshot, (stop));
+    TestReplayed(replay->GetSnapshot(stop), liveSnapshot);
     TEST_EQUAL(replay->GetSummary().m_meters, liveSummary.m_meters, (stop));
     TEST_EQUAL(replay->GetSummary().m_samples, liveSummary.m_samples, (stop));
   }
@@ -287,7 +298,10 @@ UNIT_TEST(WorkoutSession_CutAndRecover)
     Feed(*session, inputs, std::floor(lastSeconds) + 1, 1200, mono - lastSeconds, kWallStart, rest);
     session->End(mono - lastSeconds + 1200, kWallStart + 1'200'000);
     auto const summary = session->GetSummary();
-    TEST_ALMOST_EQUAL_ABS(summary.m_totalSeconds, 1200.0, 1.0, (size));
+    // The last position 15 s before the end, as the silence's stop on foot: told at the last second or not, so the
+    // workout ends at the end or where that stop began.
+    TEST_LESS_OR_EQUAL(summary.m_totalSeconds, whole.m_totalSeconds + 1, (size));
+    TEST_GREATER_OR_EQUAL(summary.m_totalSeconds, whole.m_totalSeconds - 16, (size));
     TEST_LESS_OR_EQUAL(summary.m_movingSeconds, whole.m_movingSeconds + 1, (size));
     // The step over the relaunch is not counted: up to a minute of walking at most (the user's pause).
     TEST_ALMOST_EQUAL_ABS(summary.m_meters, whole.m_meters, 90.0, (size));
@@ -319,7 +333,11 @@ UNIT_TEST(WorkoutSession_RecoverGapIsPaused)
   TEST_EQUAL(snapshot.m_state, State::ManuallyPaused, ());
   TEST_ALMOST_EQUAL_ABS(snapshot.m_totalSeconds, 3900.0, 1.0, ());
   TEST_ALMOST_EQUAL_ABS(snapshot.m_movingSeconds, 300.0, 1.0, ());
-  TEST(session->TakeEvents().empty(), ());
+  // The relaunch's pause is told (finding R-2), from the last record before the kill.
+  auto const events = session->TakeEvents();
+  TEST_EQUAL(events.size(), 1, ());
+  TEST_EQUAL(events.front().m_type, WorkoutSession::Event::Type::Paused, ());
+  TEST_ALMOST_EQUAL_ABS(events.front().m_seconds, 300.0, 1.0, ());
   // Health's times by the relaunch's anchor.
   TEST_EQUAL(session->ToWallMs(snapshot.m_totalSeconds), relaunchWall, ());
   TEST_EQUAL(session->ToWallMs(100), kWallStart + 100'000, ());
@@ -423,6 +441,10 @@ UNIT_TEST(WorkoutSession_AutoPause)
   TEST_ALMOST_EQUAL_ABS(speedGoes, 72 + 40 / *session.GetSnapshot(80).m_currentSpeed, 1e-9, ());
   TEST(!session.GetSnapshot(speedGoes + 0.1).m_currentSpeed, ());
   TEST_ALMOST_EQUAL_ABS(*session.GetNextDeadline(speedGoes + 0.1), 140.0, 1e-9, ());
+  // The ticker of both watches: a little after the deadline; running, at least each kAliveSeconds.
+  TEST_ALMOST_EQUAL_ABS(session.GetTickDelay(100), WorkoutSession::kAliveSeconds, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(session.GetTickDelay(139), 1.05, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(session.GetTickDelay(141), 0.05, 1e-9, ());
   for (int t = 81; t < 140; ++t)
     session.Tick(t, kWallStart);
   TEST(session.TakeEvents().empty(), ());
@@ -455,6 +477,426 @@ UNIT_TEST(WorkoutSession_AutoPause)
   bike.OnFix(0, At(0, 0, 6));
   TEST_ALMOST_EQUAL_ABS(*bike.GetNextDeadline(0), 3.0, 1e-9, ());
   TEST_ALMOST_EQUAL_ABS(*bike.GetNextDeadline(4), 10.0, 1e-9, ());
+}
+
+// The kind is the way of travel chosen: a walk or a ride, both following the auto-pause setting.
+UNIT_TEST(WorkoutSession_KindIsTheWayOfTravel)
+{
+  using routing::VehicleType;
+  using workout_session::GetKind;
+  TEST_EQUAL(GetKind(VehicleType::Pedestrian), WorkoutKind::Walk, ());
+  TEST_EQUAL(GetKind(VehicleType::Bicycle), WorkoutKind::Ride, ());
+  // The numbers journals keep: 1 was the hike, retired.
+  TEST_EQUAL(static_cast<int>(WorkoutKind::Walk), 0, ());
+  TEST_EQUAL(static_cast<int>(WorkoutKind::Ride), 2, ());
+
+  // The hardware buttons start the kind last chosen in the menu; a walk before any and for the retired hike.
+  using workout_session::GetStartKind;
+  TEST_EQUAL(GetStartKind(-1), WorkoutKind::Walk, ());
+  TEST_EQUAL(GetStartKind(0), WorkoutKind::Walk, ());
+  TEST_EQUAL(GetStartKind(1), WorkoutKind::Walk, ());
+  TEST_EQUAL(GetStartKind(2), WorkoutKind::Ride, ());
+  TEST_EQUAL(GetStartKind(3), WorkoutKind::Walk, ());
+
+  for (auto const kind : {WorkoutKind::Walk, WorkoutKind::Ride})
+  {
+    auto config = WalkConfig();
+    config.m_kind = kind;
+    TEST(WorkoutSession(config, "", 0, kWallStart).GetHeader().m_autoPause, (kind));
+    config.m_autoPause = false;
+    TEST(!WorkoutSession(config, "", 0, kWallStart).GetHeader().m_autoPause, (kind));
+  }
+}
+
+// Killed on the approach to the route's start: the journal of the header alone keeps the outing, still waiting for
+// its route, nothing counted (C7).
+UNIT_TEST(WorkoutSession_KilledOnTheApproach)
+{
+  auto const path = TempPath("approach");
+  auto config = WalkConfig();
+  config.m_isFree = false;
+  config.m_routeId = "0;0;0;Hut";
+  TEST(WorkoutSession::JournalWaiting(config, path, kWallStart), ());
+  auto recovered = WorkoutSession::Recover(path, 100, kWallStart + 600'000);
+  TEST(recovered, ());
+  TEST(recovered->IsWaitingForRoute(), ());
+  TEST_EQUAL(recovered->GetHeader().m_routeId, "0;0;0;Hut", ());
+  TEST_EQUAL(recovered->GetSnapshot(100).m_meters, 0.0, ());
+  // The session from the route's start writes anew: not waiting.
+  {
+    WorkoutSession started(config, path, 200, kWallStart + 700'000);
+    started.OnFix(200, At(0, 0, 1.4));
+  }
+  auto again = WorkoutSession::Recover(path, 300, kWallStart + 800'000);
+  TEST(again && !again->IsWaitingForRoute(), ());
+}
+
+// A recovered workout saved the next morning ends where it was left, not at the relaunch: it is not a day long in
+// Health (review 2).
+UNIT_TEST(WorkoutSession_SavedAfterARecoveryEndsAtTheKill)
+{
+  auto const path = TempPath("saved");
+  auto config = WalkConfig();
+  config.m_autoPause = false;
+  {
+    WorkoutSession session(config, path, 0, kWallStart);
+    for (int t = 0; t <= 100; ++t)
+      session.OnFix(t, At(1.4 * t, 0, 1.4));
+  }
+  // Relaunched 10 h later, saved at once.
+  auto recovered = WorkoutSession::Recover(path, 50, kWallStart + 36'000'000);
+  TEST(recovered, ());
+  recovered->End(51, kWallStart + 36'001'000);
+  auto const summary = recovered->GetSummary();
+  TEST_ALMOST_EQUAL_ABS(static_cast<double>(summary.m_wallEndMs - summary.m_wallStartMs), 100'000.0, 1000.0, ());
+  TEST_ALMOST_EQUAL_ABS(summary.m_movingSeconds, 100.0, 1.0, ());
+  TEST_ALMOST_EQUAL_ABS(summary.m_totalSeconds, 100.0, 1.0, ());
+}
+
+// A stop told late is dated back to its start: the moving time drops by its wait, the shown one does not, and holds
+// until the moving time catches up (C0-8, wearos-2 N7).
+UNIT_TEST(WorkoutSession_ShownTimeNeverRunsBack)
+{
+  WorkoutSession session(WalkConfig(), "", 0, kWallStart);
+  for (int t = 0; t < 60; ++t)
+    session.OnFix(t, At(1.4 * t, 0, 1.4));
+  double lastShown = 0;
+  for (int t = 60; t <= 120; ++t)
+  {
+    session.OnFix(t, At(84 + (t < 90 ? 0.2 * (t - 60) : 6 + 1.4 * (t - 90)), 0, t < 90 ? 0.2 : 1.4));
+    auto const snapshot = session.GetSnapshot(t);
+    TEST_GREATER_OR_EQUAL(snapshot.m_shownMovingSeconds, lastShown, (t));
+    TEST_GREATER_OR_EQUAL(snapshot.m_shownMovingSeconds, snapshot.m_movingSeconds, (t));
+    lastShown = snapshot.m_shownMovingSeconds;
+  }
+  // Paused back at 60 s with a wait of some 8 s, resumed: the moving time has caught up with what was shown.
+  auto const end = session.GetSnapshot(120);
+  TEST_LESS(end.m_movingSeconds, 120.0 - 25, ());
+  TEST_ALMOST_EQUAL_ABS(end.m_shownMovingSeconds, end.m_movingSeconds, 1e-9, ());
+}
+
+// The same late stop, killed after it while standing and recovered: the shown time does not step back (review 5,
+// P2-2), it is derived from the journal as it was shown.
+UNIT_TEST(WorkoutSession_ShownTimeKeptAcrossARecovery)
+{
+  auto const path = TempPath("shown");
+  double shown = 0;
+  {
+    WorkoutSession session(WalkConfig(), path, 0, kWallStart);
+    for (int t = 0; t < 60; ++t)
+      session.OnFix(t, At(1.4 * t, 0, 1.4));
+    for (int t = 60; t <= 85; ++t)
+    {
+      session.OnFix(t, At(84 + 0.2 * (t - 60), 0, 0.2));
+      shown = session.GetSnapshot(t).m_shownMovingSeconds;
+    }
+    TEST_GREATER(shown, session.GetSnapshot(85).m_movingSeconds + 3, ());
+  }
+  auto recovered = WorkoutSession::Recover(path, 500, kWallStart + 400'000);
+  TEST(recovered, ());
+  auto const snapshot = recovered->GetSnapshot(500);
+  TEST_GREATER_OR_EQUAL(snapshot.m_shownMovingSeconds, shown - 1, ());
+}
+
+// A snapshot for a time ahead (watchOS's TimelineView draws a minute ahead with the wrist down) shows that time but
+// is not latched: the shown time now is not one from the future (review 5, P2-2).
+UNIT_TEST(WorkoutSession_FutureSnapshotIsNotLatched)
+{
+  auto config = WalkConfig();
+  config.m_autoPause = false;
+  WorkoutSession session(config, "", 0, kWallStart);
+  for (int t = 0; t <= 30; ++t)
+    session.OnFix(t, At(1.4 * t, 0, 1.4));
+  auto const ahead = session.GetSnapshot(36, false /* isNow */);
+  TEST_GREATER(ahead.m_shownMovingSeconds, 33, ());
+  TEST_LESS(session.GetSnapshot(31).m_shownMovingSeconds, 32, ());
+}
+
+// A bike at a 40 s red light, the 5 m filter giving no position while it stands and the motion still saying moving
+// (Wear OS's says still only 30-60 s after the last trigger): paused 10 s in by the silence, dated back to the
+// arrival, as before; the positions come back at the light, so the pause stays (review 6 P1-1).
+UNIT_TEST(WorkoutSession_RedLightWithTheMotionLagging)
+{
+  auto config = WalkConfig();
+  config.m_kind = WorkoutKind::Ride;
+  config.m_vehicle = routing::VehicleType::Bicycle;
+  WorkoutSession session(config, "", 0, kWallStart);
+  session.OnMotion(0, false);
+  for (int t = 0; t <= 60; ++t)
+    session.OnFix(t, At(5.0 * t, 0, 5.0));
+  for (int t = 61; t < 100; ++t)
+    session.Tick(t, kWallStart + t * 1000);
+  auto const waiting = session.GetSnapshot(71);
+  TEST_EQUAL(waiting.m_state, WorkoutSession::State::AutoPaused, ());
+  TEST_ALMOST_EQUAL_ABS(waiting.m_movingSeconds, 60.0, 1.0, ());
+  // Green: off again from the light.
+  for (int t = 100; t <= 130; ++t)
+    session.OnFix(t, At(300 + 5.0 * (t - 100), 0, 5.0));
+  auto const riding = session.GetSnapshot(130);
+  TEST_EQUAL(riding.m_state, WorkoutSession::State::Running, ());
+  TEST_LESS(riding.m_movingSeconds, 130.0 - 35, ());
+  TEST_EQUAL(session.GetSummary().m_pauses.size(), 1, ());
+}
+
+// A walk through a tunnel, the GPS silent for 2 min while the motion says walking: paused by the silence on the way
+// (the screens told so), and when positions come back 168 m on, that pause is withdrawn: none in the end, the moving
+// time and the way take the tunnel in (review 6 P1-1, finding P-1).
+UNIT_TEST(WorkoutSession_TunnelWalk)
+{
+  WorkoutSession session(WalkConfig(), "", 0, kWallStart);
+  session.OnMotion(0, false);
+  for (int t = 0; t <= 60; ++t)
+    session.OnFix(t, At(1.4 * t, 0, 1.4));
+  for (int t = 61; t < 180; ++t)
+    session.Tick(t, kWallStart + t * 1000);
+  TEST_EQUAL(session.GetSnapshot(179).m_state, WorkoutSession::State::AutoPaused, ());
+  for (int t = 180; t <= 240; ++t)
+    session.OnFix(t, At(1.4 * t, 0, 1.4));
+  auto const out = session.GetSnapshot(240);
+  TEST_EQUAL(out.m_state, WorkoutSession::State::Running, ());
+  TEST_ALMOST_EQUAL_ABS(out.m_movingSeconds, 240.0, 1.0, ());
+  TEST_ALMOST_EQUAL_ABS(out.m_meters, 1.4 * 240, 10.0, ());
+  TEST(session.GetSummary().m_pauses.empty(), ());
+  // Told: the pause, then its withdrawal (finding R-3).
+  auto const events = session.TakeEvents();
+  TEST_EQUAL(events.size(), 2, ());
+  TEST_EQUAL(events[0].m_type, WorkoutSession::Event::Type::Paused, ());
+  TEST_EQUAL(events[1].m_type, WorkoutSession::Event::Type::Withdrawn, ());
+  TEST_EQUAL(events[0].m_seconds, events[1].m_seconds, ());
+}
+
+// A bus taken during a walk: 3 km in 5 min with the GPS silent and the motion saying moving. Faster than a walk goes:
+// the gap stays a pause and its way is not counted; the walk goes on from where the bus left the user.
+UNIT_TEST(WorkoutSession_BusLegIsNotCounted)
+{
+  WorkoutSession session(WalkConfig(), "", 0, kWallStart);
+  session.OnMotion(0, false);
+  for (int t = 0; t <= 60; ++t)
+    session.OnFix(t, At(1.4 * t, 0, 1.4));
+  for (int t = 61; t < 360; ++t)
+    session.Tick(t, kWallStart + t * 1000);
+  for (int t = 360; t <= 420; ++t)
+    session.OnFix(t, At(3084 + 1.4 * (t - 360), 0, 1.4));
+  auto const out = session.GetSnapshot(420);
+  TEST_EQUAL(out.m_state, WorkoutSession::State::Running, ());
+  TEST_ALMOST_EQUAL_ABS(out.m_movingSeconds, 120.0, 2.0, ());
+  TEST_ALMOST_EQUAL_ABS(out.m_meters, 1.4 * 120, 10.0, ());
+  TEST_EQUAL(session.GetSummary().m_pauses.size(), 1, ());
+}
+
+// The user's pause (SetPaused): walking on does not resume it, nor does the auto-pause's end; it also holds over a stop
+// the auto-pause had begun; only the user's resume ends it. Killed while paused by the user, the recovery keeps it
+// the user's; killed while running, the relaunch's pause is not the user's (the recovery's question asks).
+UNIT_TEST(WorkoutSession_PausedByUser)
+{
+  auto const path = TempPath("byuser");
+  {
+    WorkoutSession session(WalkConfig(), path, 0, kWallStart);
+    for (int t = 0; t < 30; ++t)
+      session.OnFix(t, At(1.4 * t, 0, 1.4));
+    session.SetPaused(30, true);
+    TEST(session.IsPausedByUser(), ());
+    for (int t = 31; t < 60; ++t)
+      session.OnFix(t, At(1.4 * t, 0, 1.4));
+    auto const walked = session.GetSnapshot(60);
+    TEST_EQUAL(walked.m_state, WorkoutSession::State::ManuallyPaused, ());
+    TEST_ALMOST_EQUAL_ABS(walked.m_movingSeconds, 30.0, 1.0, ());
+    session.SetPaused(60, false);
+    TEST(!session.IsPausedByUser(), ());
+    TEST_EQUAL(session.GetSnapshot(60).m_state, WorkoutSession::State::Running, ());
+    // Standing: auto-paused; paused by the user then, walking on does not resume it.
+    for (int t = 61; t < 120; ++t)
+      session.OnFix(t, At(84, 0, 0));
+    TEST_EQUAL(session.GetSnapshot(120).m_state, WorkoutSession::State::AutoPaused, ());
+    session.SetPaused(120, true);
+    for (int t = 121; t < 150; ++t)
+      session.OnFix(t, At(84 + 1.4 * (t - 120), 0, 1.4));
+    TEST_EQUAL(session.GetSnapshot(150).m_state, WorkoutSession::State::ManuallyPaused, ());
+    TEST(session.IsPausedByUser(), ());
+  }
+  auto recovered = WorkoutSession::Recover(path, 500, kWallStart + 400'000);
+  TEST(recovered, ());
+  TEST_EQUAL(recovered->GetSnapshot(500).m_state, WorkoutSession::State::ManuallyPaused, ());
+  TEST(recovered->IsPausedByUser(), ());
+
+  auto const running = TempPath("running");
+  {
+    WorkoutSession session(WalkConfig(), running, 0, kWallStart);
+    for (int t = 0; t < 30; ++t)
+      session.OnFix(t, At(1.4 * t, 0, 1.4));
+  }
+  recovered = WorkoutSession::Recover(running, 500, kWallStart + 400'000);
+  TEST(recovered, ());
+  TEST_EQUAL(recovered->GetSnapshot(500).m_state, WorkoutSession::State::ManuallyPaused, ());
+  TEST(!recovered->IsPausedByUser(), ());
+  recovered->SetPaused(501, false);
+  TEST_EQUAL(recovered->GetSnapshot(501).m_state, WorkoutSession::State::Running, ());
+}
+
+// The summary describes what was walked: its distance is the sum of its splits and of its road types' lengths, also
+// after the position jumped 27 km away and back (watchos F10, watchos-2 N3).
+UNIT_TEST(WorkoutSession_SummaryAddsUp)
+{
+  auto config = WalkConfig();
+  config.m_autoPause = false;
+  WorkoutSession session(config, "", 0, kWallStart);
+  int t = 0;
+  for (; t < 300; ++t)
+    session.OnFix(t, At(1.4 * t, 0, 1.4));
+  // A jump of the position 27 km off, confirmed there by a few positions, and back.
+  for (int i = 0; i < 4; ++i, ++t)
+    session.OnFix(t, At(27'000 + i, 0, 1.4));
+  for (int i = 0; t < 640; ++t, ++i)
+    session.OnFix(t, At(420 + 1.4 * i, 0, 1.4));
+  session.End(640, kWallStart + 640'000);
+  auto const summary = session.GetSummary();
+  double splits = 0;
+  for (auto const & split : workout_analysis::GetSplits(summary.m_samples, 1000))
+    splits += split.m_meters;
+  TEST_ALMOST_EQUAL_ABS(splits, summary.m_meters, 1e-6, ());
+  std::vector<m2::PointD> track;
+  for (auto const & point : summary.m_track)
+    track.push_back(mercator::FromLatLon(point.m_lat, point.m_lon));
+  double pieces = 0;
+  for (auto const & piece : map_matching::MatchTrack(track, [](m2::RectD const &, auto const &) {}))
+    pieces += piece.m_meters;
+  TEST_LESS(summary.m_meters, 1500.0, ());
+  TEST_ALMOST_EQUAL_ABS(pieces, summary.m_meters, 0.05 * summary.m_meters, ());
+}
+
+// A pause by the silence while the motion says moving is provisional until it is settled: Health is not paused for it
+// meanwhile (it may be withdrawn, the tunnel); settled as a stop (the red light: the positions come back where they
+// stopped), Health takes it dated at the pause's start, as the core (review 6 follow-up).
+UNIT_TEST(WorkoutSession_ProvisionalPause)
+{
+  {
+    WorkoutSession session(WalkConfig(), "", 0, kWallStart);
+    session.OnMotion(0, false);
+    for (int t = 0; t <= 60; ++t)
+      session.OnFix(t, At(1.4 * t, 0, 1.4));
+    TEST(!session.IsPauseProvisional(), ());
+    for (int t = 61; t < 180; ++t)
+      session.Tick(t, kWallStart + t * 1000);
+    TEST_EQUAL(session.GetState(), WorkoutSession::State::AutoPaused, ());
+    TEST(session.IsPauseProvisional(), ());
+    TEST_ALMOST_EQUAL_ABS(*session.GetPauseStartSeconds(), 60.0, 1e-6, ());
+    // Withdrawn: never a pause for Health.
+    session.OnFix(180, At(1.4 * 180, 0, 1.4));
+    TEST(!session.IsPauseProvisional(), ());
+    TEST(!session.GetPauseStartSeconds(), ());
+  }
+  {
+    auto config = WalkConfig();
+    config.m_kind = WorkoutKind::Ride;
+    config.m_vehicle = routing::VehicleType::Bicycle;
+    WorkoutSession session(config, "", 0, kWallStart);
+    session.OnMotion(0, false);
+    for (int t = 0; t <= 60; ++t)
+      session.OnFix(t, At(5.0 * t, 0, 5.0));
+    for (int t = 61; t < 100; ++t)
+      session.Tick(t, kWallStart + t * 1000);
+    TEST(session.IsPauseProvisional(), ());
+    // Back at the light: a stop for sure, dated at the arrival.
+    session.OnFix(100, At(301, 0, 0.0));
+    TEST_EQUAL(session.GetState(), WorkoutSession::State::AutoPaused, ());
+    TEST(!session.IsPauseProvisional(), ());
+    TEST_ALMOST_EQUAL_ABS(*session.GetPauseStartSeconds(), 60.0, 1e-6, ());
+  }
+  {
+    // Still by the motion during the silence: a stop for sure at once.
+    WorkoutSession session(WalkConfig(), "", 0, kWallStart);
+    session.OnMotion(0, false);
+    for (int t = 0; t <= 60; ++t)
+      session.OnFix(t, At(1.4 * t, 0, 1.4));
+    for (int t = 61; t < 90; ++t)
+      session.Tick(t, kWallStart + t * 1000);
+    TEST(session.IsPauseProvisional(), ());
+    session.OnMotion(90, true);
+    TEST(!session.IsPauseProvisional(), ());
+  }
+}
+
+// Auto-pause off: a subway ride during a walk, the GPS silent 5 min and the position 2 km on (6.7 m/s). Faster than a
+// walk goes across a gap (3 m/s): the gap is a pause after all and its way is not counted; a lap taken by hand in it
+// gets none of its time (review 6 follow-up).
+UNIT_TEST(WorkoutSession_SubwayWithoutAutoPause)
+{
+  auto config = WalkConfig();
+  config.m_autoPause = false;
+  WorkoutSession session(config, "", 0, kWallStart);
+  for (int t = 0; t <= 60; ++t)
+    session.OnFix(t, At(1.4 * t, 0, 1.4));
+  auto const lap = session.MarkLap(200);
+  TEST_ALMOST_EQUAL_ABS(lap.m_seconds, 200.0, 1e-6, ("live, the lap ran on"));
+  for (int t = 360; t <= 420; ++t)
+    session.OnFix(t, At(2084 + 1.4 * (t - 360), 0, 1.4));
+  auto const snapshot = session.GetSnapshot(420);
+  TEST_ALMOST_EQUAL_ABS(snapshot.m_movingSeconds, 120.0, 1.0, ());
+  TEST_ALMOST_EQUAL_ABS(snapshot.m_meters, 1.4 * 120, 10.0, ());
+  session.End(420, kWallStart + 420'000);
+  auto const summary = session.GetSummary();
+  TEST_EQUAL(summary.m_pauses.size(), 1, ());
+  TEST_EQUAL(summary.m_handLaps.size(), 1, ());
+  TEST_ALMOST_EQUAL_ABS(summary.m_handLaps[0].m_seconds, 60.0, 1e-6, ("none of the gap"));
+}
+
+// A city bus at 5 m/s inside a gap, auto-pause on: not counted either.
+UNIT_TEST(WorkoutSession_CityBusIsNotCounted)
+{
+  WorkoutSession session(WalkConfig(), "", 0, kWallStart);
+  session.OnMotion(0, false);
+  for (int t = 0; t <= 60; ++t)
+    session.OnFix(t, At(1.4 * t, 0, 1.4));
+  for (int t = 61; t < 360; ++t)
+    session.Tick(t, kWallStart + t * 1000);
+  for (int t = 360; t <= 420; ++t)
+    session.OnFix(t, At(84 + 1500 + 1.4 * (t - 360), 0, 1.4));
+  auto const out = session.GetSnapshot(420);
+  TEST_ALMOST_EQUAL_ABS(out.m_movingSeconds, 120.0, 2.0, ());
+  TEST_ALMOST_EQUAL_ABS(out.m_meters, 1.4 * 120, 10.0, ());
+}
+
+// Running and standing with the GPS silent (auto-pause off), killed: the recovered moving time lacks at most
+// kAliveSeconds of what was shown (watchos-2 N2: 2:28 before the kill, 1:45 after).
+UNIT_TEST(WorkoutSession_KillLosesLittleTime)
+{
+  auto const path = TempPath("alive");
+  auto config = WalkConfig();
+  config.m_autoPause = false;
+  double shown = 0;
+  {
+    WorkoutSession session(config, path, 0, kWallStart);
+    for (int t = 0; t < 60; ++t)
+      session.OnFix(t, At(1.4 * t, 0, 1.4));
+    for (int t = 60; t <= 98; ++t)
+      session.Tick(t, kWallStart + t * 1000);
+    shown = session.GetSnapshot(99).m_shownMovingSeconds;
+  }
+  auto recovered = WorkoutSession::Recover(path, 500, kWallStart + 400'000);
+  TEST(recovered, ());
+  double const moving = recovered->GetSnapshot(500).m_movingSeconds;
+  TEST_GREATER_OR_EQUAL(moving, shown - WorkoutSession::kAliveSeconds - 1, (shown));
+  TEST_LESS_OR_EQUAL(moving, shown, ());
+}
+
+// watchos-2 N9: walking at 1.5 m/s far from any route and outside the maps, with the saving GPS's positions every
+// 20 m: never "Paused".
+UNIT_TEST(WorkoutSession_WalkingWithSparsePositionsIsNotPaused)
+{
+  auto config = WalkConfig();
+  config.m_distanceFilterMeters = 20;
+  WorkoutSession session(config, "", 0, kWallStart);
+  PowerPlan plan;
+  plan.m_distanceFilterMeters = 20;
+  session.OnPowerPlan(0, plan);
+  for (int i = 0; i * 13.3 < 600; ++i)
+  {
+    double const t = i * 13.3;
+    session.OnFix(t, At(20.0 * i, 0, 1.5, 10));
+    for (double tick = t + 1; tick < t + 13.3; ++tick)
+      session.Tick(tick, kWallStart);
+    TEST_EQUAL(session.GetSnapshot(t + 13).m_state, State::Running, (t));
+  }
 }
 
 // The way: no jitter counted standing, nothing while paused, the way from a stop added on resume, none for a
@@ -640,7 +1082,7 @@ Golden RunGolden(WorkoutSession::Config const & config, std::vector<Input> const
     TEST(contents, (name, probe));
     // A stop told by a Tick is not in the file until a later record: the snapshot shows it all the same.
     auto const replay = WorkoutSession::Replay(*contents);
-    TEST_EQUAL(replay->GetSnapshot(probe), liveSnapshot, (name, probe));
+    TestReplayed(replay->GetSnapshot(probe), liveSnapshot);
     TEST_EQUAL(replay->GetSummary().m_meters, liveSummary.m_meters, (name, probe));
     TEST_EQUAL(replay->GetSummary().m_samples, liveSummary.m_samples, (name, probe));
   }

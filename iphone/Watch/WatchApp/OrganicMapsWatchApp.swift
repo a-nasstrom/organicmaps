@@ -65,6 +65,11 @@ struct WayPreview {
   var name: String {
     summary.name.isEmpty ? summary.start.formatted(date: .abbreviated, time: .shortened) : summary.name
   }
+
+  /// Followed by its way of travel; an old one of a kind gone from the watches on foot, as on Wear OS.
+  var followedType: WatchRouteType {
+    summary.type ?? .pedestrian
+  }
 }
 
 struct SelectedPlace: Identifiable {
@@ -138,6 +143,8 @@ final class AppModel: ObservableObject {
     didSet {
       // The pin over the map's center marks the point instead.
       map.setSelection(selection?.routePoint == nil && pin == nil ? selection?.coordinate : nil)
+      // Clear of its card and buttons, which come with it (C3).
+      map.setFocus(selection?.coordinate)
       if selection == nil {
         pin = nil
       }
@@ -166,6 +173,12 @@ final class AppModel: ObservableObject {
   @Published private(set) var selectionElevation: Double?
   /// The selected place with its details, over the map.
   @Published var placeDetails: SelectedPlace?
+
+  /// Named by its coordinates only.
+  var isSelectionUnnamed: Bool {
+    guard let selection else { return false }
+    return selectionInfo.map(\.title.isEmpty) ?? true && selection.name == nil && selection.routePoint?.name == nil
+  }
 
   /// What the selected place is called: its name, its kind, the route point's name, or its coordinates.
   var selectionTitle: String {
@@ -239,9 +252,9 @@ final class AppModel: ObservableObject {
   private var subscriptions = Set<AnyCancellable>()
 
   /// A recording, as the menu's "Record Track": the map at the position.
-  func startRecording(type: WatchRouteType) {
+  func startRecording(kind: WatchWorkoutKind) {
     path.removeAll()
-    navigator.startWorkout(type: type)
+    navigator.startWorkout(kind: kind)
     map.showMyPosition()
   }
 
@@ -337,6 +350,10 @@ final class AppModel: ObservableObject {
     navigator.$approach
       .removeDuplicates()
       .sink { [weak self] approach in self?.map.setApproach(approach) }
+      .store(in: &subscriptions)
+    navigator.$resumedAt
+      .compactMap { $0 }
+      .sink { [weak self] coordinate in self?.map.follow(from: coordinate) }
       .store(in: &subscriptions)
     navigator.$workoutMark
       .removeDuplicates()
@@ -437,6 +454,8 @@ final class AppModel: ObservableObject {
   /// it, also after a relaunch.
   private static let hiddenRouteKey = "WatchPhoneRouteHidden"
 
+  /// The recovery question was answered with Save: the summary after it does not ask about a short workout again.
+  var isRecoverySaved = false
   /// The iPhone sent a route while the watch guides its own, records a workout or shows another screen: nothing is
   /// replaced before the user accepts it.
   @Published var isOfferingPhoneRoute = false
@@ -520,11 +539,19 @@ final class AppModel: ObservableObject {
   }
 
   /// The phone's route as the watch's own, guided by the watch, as a track is followed.
+  /// One tap: started once built (wearos F28), entered where the user is on the line the iPhone navigates; its numbers
+  /// stay until the watch's own navigation starts, also when the iPhone is lost (the watch's own GPS along the same
+  /// route, a walk or a ride by its kind).
   func followPhoneRoute() {
-    guard let polyline = phone.routeState.polyline, let type = phone.routeState.routeType else { return }
-    isShowingPhoneRoute = false
-    navigator.follow(track: [polyline], name: L("watch_route_from_iphone"), type: type,
-                     from: map.myLocation)
+    guard let polyline = phone.routeState.polyline else { return }
+    navigator.onNextStart = { [weak self] in self?.isShowingPhoneRoute = false }
+    // Also when the iPhone is lost: what it had left last is searched forward from.
+    navigator.takeOver(phoneRoute: polyline, name: L("watch_route_from_iphone"), type: phone.routeState.watchType,
+                       metersLeft: phone.details?.remainingDistance?.meters, from: map.myLocation)
+    if navigator.phase != .building {
+      navigator.onNextStart = nil
+      isShowingPhoneRoute = false
+    }
   }
 
   /// Runs a request to the phone; failures are logged, the lists show what was received.
@@ -781,7 +808,7 @@ final class AppModel: ObservableObject {
     guard let preview = wayPreview else { return }
     let track = WatchBookmarks.Track(name: preview.name, color: 0xFFFF_9800, parts: [preview.summary.track])
     hideShownWay()
-    follow(track, type: preview.summary.type)
+    follow(track, type: preview.followedType)
   }
 
   /// The link to share the user's position, as the phone's "Share my location".

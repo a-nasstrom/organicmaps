@@ -3,6 +3,7 @@
 #include "wearable/wearable_tests/gps_simulator.hpp"
 #include "wearable/workout_route.hpp"
 
+#include "geometry/distance_on_sphere.hpp"
 #include "geometry/mercator.hpp"
 
 #include <cmath>
@@ -106,6 +107,36 @@ UNIT_TEST(WorkoutRoute_Dropout)
   TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 300.0, 0.5, ());
 }
 
+// Across a gap of the GPS (10 s or more) the straight line is the way, unless faster than the workout goes on average
+// (3 m/s on foot, 15 m/s by bicycle): a subway, a bus, a train, whose way is no part of it (review 6 follow-up).
+UNIT_TEST(WorkoutRoute_GapFasterThanTheWorkoutIsNotCounted)
+{
+  WorkoutRouteFilter walk(VehicleType::Pedestrian);
+  TEST(walk.Add(Fix(East(0), 0)), ());
+  // 300 m in 2 min through a tunnel: counted.
+  TEST(walk.Add(Fix(East(300), 120)), ());
+  TEST_ALMOST_EQUAL_ABS(walk.GetDistanceMeters(), 300.0, 0.5, ());
+  // A city bus, 600 m in 2 min (5 m/s): not counted, the way goes on from there.
+  TEST(walk.Add(Fix(East(900), 240)), ());
+  TEST_ALMOST_EQUAL_ABS(walk.GetDistanceMeters(), 300.0, 0.5, ());
+  WorkoutRouteFilter ride(VehicleType::Bicycle);
+  TEST(ride.Add(Fix(East(0), 0)), ());
+  TEST(ride.Add(Fix(East(1500), 120)), ());
+  TEST_ALMOST_EQUAL_ABS(ride.GetDistanceMeters(), 1500.0, 5.0, ());
+  TEST(ride.Add(Fix(East(4500), 240)), ());
+  TEST_ALMOST_EQUAL_ABS(ride.GetDistanceMeters(), 1500.0, 5.0, ());
+}
+
+// A sprint at 7 m/s with a position each second: faster than the gap's bound, every step counted (review 6: 14 % was
+// lost when the bound held for every step).
+UNIT_TEST(WorkoutRoute_SprintIsCountedWhole)
+{
+  WorkoutRouteFilter run(VehicleType::Pedestrian);
+  for (int t = 0; t <= 20; ++t)
+    TEST(run.Add(Fix(East(7.0 * t), t)), (t));
+  TEST_ALMOST_EQUAL_ABS(run.GetDistanceMeters(), 140.0, 0.5, ());
+}
+
 UNIT_TEST(WorkoutRoute_SimulatedWalk)
 {
   // 1 km with the saving GPS's drift of up to 6 m and a fifth of the positions lost: the distance within 3%.
@@ -200,5 +231,58 @@ UNIT_TEST(WorkoutRoute_ResumeIndex)
   TEST_EQUAL(GetResumeIndex(outAndBack, 0, at(200, 2)), 2, ());
   // A line of one point is none.
   TEST_EQUAL(GetResumeIndex({at(0, 0), at(100, 0)}, 0, at(500, 0)), 0, ());
+
+  // A short out-and-back by two paths 4 m apart, killed 150 m out, the GPS 1 m from the way back: still on the way out,
+  // the first point ahead within 25 m, not the nearest of the window (review 2 R3-10).
+  std::vector<ms::LatLon> twoPaths;
+  for (int i = 0; i <= 8; ++i)
+    twoPaths.push_back(at(i * 50.0, 0));
+  for (int i = 7; i >= 0; --i)
+    twoPaths.push_back(at(i * 50.0, 4));
+  TEST_EQUAL(GetResumeIndex(twoPaths, 150, at(150, 3)), 3, ());
+  // Turned back already: the way back.
+  TEST_EQUAL(GetResumeIndex(twoPaths, 500, at(150, 3)), 13, ());
+}
+
+// The rest of the line begins at the user's point on it, the next vertex still ahead: its turn stays a turn.
+UNIT_TEST(WorkoutRoute_ResumeLine)
+{
+  ms::LatLon const a(46.62, 14.30), b(46.63, 14.30), c(46.63, 14.32);
+  // Halfway along the first leg, 5 m beside it: from there to the corner and on.
+  ms::LatLon const user(46.625, 14.30005);
+  auto const rest = GetResumeLine({a, b, c}, 500, user);
+  TEST_EQUAL(rest.size(), 3, ());
+  TEST_LESS(ms::DistanceOnEarth(rest[0], ms::LatLon(46.625, 14.30)), 1.0, ());
+  TEST_EQUAL(rest[1], b, ());
+  TEST_EQUAL(rest[2], c, ());
+  // At the corner itself: the corner once.
+  auto const atCorner = GetResumeLine({a, b, c}, 1100, b);
+  TEST_EQUAL(atCorner.size(), 2, ());
+  TEST_EQUAL(atCorner[1], c, ());
+  // Past the end: the last leg's end, two points still.
+  TEST_EQUAL(GetResumeLine({a, b}, 2000, ms::LatLon(46.64, 14.30)).size(), 2, ());
+}
+
+// How a recovered navigation goes on, the one decision both watches build from (review 5, core first).
+UNIT_TEST(WorkoutRoute_ResumeCourse)
+{
+  ms::LatLon const a(46.62, 14.30), b(46.63, 14.30), c(46.63, 14.32);
+  ms::LatLon const user(46.625, 14.30005);
+  // By the roads: built again from the user, as a reroute; killed on the approach, through the route's start.
+  auto course = GetResumeCourse({a, b, c}, true /* byRoads */, false /* waitsForRoute */, 500, user);
+  TEST(course.m_byRoads, ());
+  TEST(!course.m_start, ());
+  TEST(course.m_line.empty(), ());
+  course = GetResumeCourse({a, b, c}, true, true, 0, user);
+  TEST(course.m_byRoads, ());
+  TEST_EQUAL(course.m_start, a, ());
+  // A track: on from the user's point, no approach; killed on the approach, the whole line with the approach again.
+  course = GetResumeCourse({a, b, c}, false, false, 500, user);
+  TEST(!course.m_byRoads, ());
+  TEST(!course.m_hasApproach, ());
+  TEST_EQUAL(course.m_line, GetResumeLine({a, b, c}, 500, user), ());
+  course = GetResumeCourse({a, b, c}, false, true, 0, user);
+  TEST(course.m_hasApproach, ());
+  TEST_EQUAL(course.m_line, std::vector<ms::LatLon>({a, b, c}), ());
 }
 }  // namespace workout_route_tests

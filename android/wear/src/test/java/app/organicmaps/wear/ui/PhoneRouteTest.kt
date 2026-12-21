@@ -1,9 +1,7 @@
 package app.organicmaps.wear.ui
 
-import app.organicmaps.wear.PhoneRoute
 import app.organicmaps.wear.protocol.WearNavigationDetails
 import app.organicmaps.wear.protocol.WearRouter
-import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.Turn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -34,14 +32,15 @@ class PhoneRouteTest {
         assertNull(WearNavigationDetails(turn = 5).asState())
     }
 
+    /**
+     * Which of the phone's routes the watch takes is the core's (wearable::phone_route, tested there), read by
+     * WearRouter's ordinal as routing::RouterType: the order must stay the core's.
+     */
     @Test
-    fun thePhonesRulerIsFollowedOnFootItsCarRouteNot() {
-        assertNull(PhoneRoute.type(WearRouter.VEHICLE))
-        assertEquals(RouteType.BICYCLE, PhoneRoute.type(WearRouter.BICYCLE))
-        assertEquals(RouteType.TRANSIT, PhoneRoute.type(WearRouter.TRANSIT))
-        assertEquals(RouteType.PEDESTRIAN, PhoneRoute.type(WearRouter.RULER))
-        // Its car route's turns are still told in full near them, with the phone's guidance.
-        assertEquals(400.0, PhoneRoute.closeTurnMeters(WearRouter.VEHICLE), 0.0)
-        assertEquals(60.0, PhoneRoute.closeTurnMeters(WearRouter.PEDESTRIAN), 0.0)
+    fun thePhonesRoutersAreTheCoresInItsOrder() {
+        assertEquals(
+            listOf("VEHICLE" to 0, "PEDESTRIAN" to 1, "BICYCLE" to 2, "TRANSIT" to 3, "RULER" to 4),
+            WearRouter.entries.map { it.name to it.ordinal },
+        )
     }
 }

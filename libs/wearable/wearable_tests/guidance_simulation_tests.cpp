@@ -3,9 +3,11 @@
 #include "wearable/wearable_tests/gps_simulator.hpp"
 
 #include "wearable/guidance.hpp"
+#include "wearable/navigation_screen.hpp"
 #include "wearable/route_builder.hpp"
 #include "wearable/route_follower.hpp"
 #include "wearable/wearable_framework.hpp"
+#include "wearable/workout_route.hpp"
 
 #include "base/file_name_utils.hpp"
 
@@ -281,6 +283,7 @@ UNIT_TEST(GuidanceSimulation_ApproachThenRoute)
   {
     auto const state = guidance.Update(fix);
     starts += state.m_notice == RouteFollower::Notice::RouteStart ? 1 : 0;
+    TEST_EQUAL(state.m_routeStarted, state.m_notice == RouteFollower::Notice::RouteStart, ());
     if (state.m_onApproach)
     {
       wasOnApproach = true;
@@ -315,6 +318,641 @@ UNIT_TEST(GuidanceSimulation_StartReachedAnotherWay)
     starts += guidance.Update(fix).m_notice == RouteFollower::Notice::RouteStart ? 1 : 0;
   TEST_EQUAL(starts, 1, ());
   TEST(!guidance.IsOnApproach(), ());
+}
+
+// The user joins the route 300 m after its start from the side, not by its start: the approach ends there and the
+// route goes on from that point to its end (C0-1, the first run's U14).
+UNIT_TEST(GuidanceSimulation_JoinsTheRouteFromTheSide)
+{
+  auto const route = MakeWalk();
+  auto const approach = MakeTrack({Offset(-200, 300), Offset(-200, 0), kWalkStart});
+  Guidance guidance(route, VehicleType::Pedestrian, approach);
+  GpsSimulation simulation;
+  simulation.m_noiseMeters = 4;
+  auto fixes = Simulate(std::vector<m2::PointD>{Offset(-200, 300), Offset(0, 300)}, 1.4, simulation);
+  auto const along = Simulate(*route, simulation);
+  for (auto const & fix : along)
+    if (mercator::DistanceOnEarth(kWalkStart, mercator::FromLatLon(fix.m_latitude, fix.m_longitude)) > 320)
+      fixes.push_back(fix);
+  bool finished = false;
+  double completionAtJoin = -1;
+  size_t routeTurns = 0;
+  for (auto const & fix : fixes)
+  {
+    auto const state = guidance.Update(fix);
+    if (state.m_onApproach)
+      continue;
+    if (completionAtJoin < 0)
+      completionAtJoin = state.m_completion;
+    // Never back to the start: what is left shrinks from the joined point.
+    TEST(!guidance.IsOnApproach(), ());
+    routeTurns += state.m_notice == RouteFollower::Notice::Turn ? 1 : 0;
+    finished |= state.m_finished;
+  }
+  TEST_GREATER(completionAtJoin, 0.1, ());
+  TEST_EQUAL(routeTurns, 2, ());
+  TEST(finished, ());
+}
+
+// Nowhere near the route, the approach still leads to its far start, also when it crosses the route on the way.
+UNIT_TEST(GuidanceSimulation_ApproachAcrossTheRouteStillLeadsToTheStart)
+{
+  auto const route = MakeWalk();
+  auto const approach = MakeTrack({Offset(-300, 300), Offset(100, 300), Offset(100, 0), kWalkStart});
+  Guidance guidance(route, VehicleType::Pedestrian, approach);
+  GpsSimulation simulation;
+  simulation.m_noiseMeters = 4;
+  auto const fixes = Simulate(*approach, simulation);
+  for (size_t i = 0; i < fixes.size(); ++i)
+  {
+    auto const state = guidance.Update(fixes[i]);
+    m2::PointD const position = mercator::FromLatLon(fixes[i].m_latitude, fixes[i].m_longitude);
+    if (mercator::DistanceOnEarth(position, kWalkStart) > 40)
+      TEST(state.m_onApproach, (i));
+  }
+}
+
+// Where the approach ended on the way given (the user's positions), with the completion then; whether the route was
+// then walked to its end and finished only there.
+struct Entry
+{
+  bool m_joined = false;
+  double m_completion = -1;
+  m2::PointD m_at;
+};
+
+Entry Enter(Guidance & guidance, std::vector<m2::PointD> const & way)
+{
+  GpsSimulation simulation;
+  simulation.m_noiseMeters = 3;
+  Entry entry;
+  for (auto const & fix : Simulate(way, 1.4, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    if (state.m_onApproach)
+      continue;
+    entry = {true, state.m_completion, mercator::FromLatLon(fix.m_latitude, fix.m_longitude)};
+    TEST(!state.m_finished, ());
+    break;
+  }
+  return entry;
+}
+
+// Then on along the route to its end: finished there, not before.
+void WalkOn(Guidance & guidance, std::vector<m2::PointD> const & rest)
+{
+  GpsSimulation simulation;
+  simulation.m_noiseMeters = 3;
+  bool finished = false;
+  for (auto const & fix : Simulate(rest, 1.4, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    if (state.m_finished && !finished)
+      TEST_GREATER(state.m_completion, 0.9, ());
+    finished |= state.m_finished;
+  }
+  TEST(finished, ());
+}
+
+// A 2 km loop of four 500 m sides from a car park, the user coming along its last side, the way it comes back on,
+// from 300 m before the start: the approach goes on to the start and the whole loop is guided (review 5, P0-1).
+UNIT_TEST(GuidanceSimulation_LoopEnteredAlongItsWayBack)
+{
+  std::vector<m2::PointD> const loop = {kWalkStart, Offset(0, 500), Offset(500, 500), Offset(500, 0), kWalkStart};
+  auto const route = MakeTrack(loop);
+  Guidance guidance(route, VehicleType::Pedestrian, MakeTrack({Offset(300, 0), kWalkStart}));
+  auto const entry = Enter(guidance, {Offset(300, 0), kWalkStart, Offset(0, 50)});
+  TEST(entry.m_joined, ());
+  TEST_LESS(entry.m_completion, 0.05, ());
+  TEST_LESS(mercator::DistanceOnEarth(entry.m_at, kWalkStart), 30, ());
+  WalkOn(guidance, {Offset(0, 50), Offset(0, 500), Offset(500, 500), Offset(500, 0), kWalkStart});
+}
+
+// An out-and-back of 600 m whose way back runs 10 m beside the way out, within the corridor: joined from the side
+// on the way out where the user goes out, not on the way back beside it.
+UNIT_TEST(GuidanceSimulation_OutAndBackJoinedOnTheWayOut)
+{
+  std::vector<m2::PointD> const line = {kWalkStart, Offset(0, 600), Offset(10, 600), Offset(10, 0)};
+  auto const route = MakeTrack(line);
+  Guidance guidance(route, VehicleType::Pedestrian, MakeTrack({Offset(-200, 300), Offset(-200, 0), kWalkStart}));
+  auto const entry = Enter(guidance, {Offset(-200, 300), Offset(0, 300), Offset(0, 400)});
+  TEST(entry.m_joined, ());
+  // 300 m of 1210 along the way out; on the way back it would be some 0.75.
+  TEST_GREATER(entry.m_completion, 0.2, ());
+  TEST_LESS(entry.m_completion, 0.35, ());
+  WalkOn(guidance, {Offset(0, 400), Offset(0, 600), Offset(10, 600), Offset(10, 0)});
+}
+
+// The same out-and-back recovered past its turn (GetResumeLine: the rest of the line from the journaled progress),
+// with an approach from the side: joined on the way back, where the user goes.
+UNIT_TEST(GuidanceSimulation_OutAndBackJoinedOnTheWayBackAfterARecovery)
+{
+  std::vector<ms::LatLon> line;
+  for (auto const & point : {kWalkStart, Offset(0, 600), Offset(10, 600), Offset(10, 0)})
+    line.push_back(mercator::ToLatLon(point));
+  kml::TrackGeometry rest;
+  for (auto const & latLon : GetResumeLine(line, 700, mercator::ToLatLon(Offset(10, 520))))
+    rest.emplace_back(mercator::FromLatLon(latLon), geometry::kDefaultAltitudeMeters);
+  WearableFramework framework({});
+  RouteBuilder builder(framework.GetDataSource());
+  std::shared_ptr<Route> route;
+  TEST_EQUAL(builder.BuildTrack(VehicleType::Pedestrian, rest.front().GetPoint(), rest, route),
+             RouterResultCode::NoError, ());
+  Guidance guidance(route, VehicleType::Pedestrian,
+                    MakeTrack({Offset(-200, 300), Offset(-200, 520), rest.front().GetPoint()}));
+  auto const entry = Enter(guidance, {Offset(-200, 300), Offset(10, 300), Offset(10, 200)});
+  TEST(entry.m_joined, ());
+  TEST_GREATER(entry.m_completion, 0.3, ());
+  WalkOn(guidance, {Offset(10, 200), Offset(10, 0)});
+}
+
+// A figure-8 crossing at its start: a 1.2 km lobe west, then a 1.2 km lobe east. Entered along the west lobe's last
+// side toward the start: the approach goes on to the start, the west lobe is not skipped, and the crossing in the
+// middle is not the end.
+UNIT_TEST(GuidanceSimulation_FigureEightEnteredAlongItsMiddle)
+{
+  std::vector<m2::PointD> const eight = {kWalkStart,        Offset(0, 300), Offset(-300, 300),
+                                         Offset(-300, 0),   kWalkStart,     Offset(0, -300),
+                                         Offset(300, -300), Offset(300, 0), kWalkStart};
+  auto const route = MakeTrack(eight);
+  Guidance guidance(route, VehicleType::Pedestrian, MakeTrack({Offset(-200, 0), kWalkStart}));
+  auto const entry = Enter(guidance, {Offset(-200, 0), kWalkStart, Offset(0, 50)});
+  TEST(entry.m_joined, ());
+  TEST_LESS(entry.m_completion, 0.05, ());
+  WalkOn(guidance, {Offset(0, 50), Offset(0, 300), Offset(-300, 300), Offset(-300, 0), kWalkStart, Offset(0, -300),
+                    Offset(300, -300), Offset(300, 0), kWalkStart});
+}
+
+// A switchback up a slope 200 m after the start: legs of 300 m east, west and east 15 m apart, all within the corridor
+// of the middle one. Walking west on the middle leg joins it, not the first leg beside it going the other way; walking
+// east there joins the first leg, the first that goes that way.
+UNIT_TEST(GuidanceSimulation_SwitchbackJoinedOnTheLegWalked)
+{
+  std::vector<m2::PointD> const zigzag = {Offset(-200, 0), Offset(300, 0),  Offset(300, 15), Offset(0, 15),
+                                          Offset(0, 30),   Offset(300, 30), Offset(300, 300)};
+  double total = 0;
+  for (size_t i = 1; i < zigzag.size(); ++i)
+    total += mercator::DistanceOnEarth(zigzag[i - 1], zigzag[i]);
+  auto const approach = [] { return MakeTrack({Offset(150, -200), Offset(-200, -200), Offset(-200, 0)}); };
+  {
+    Guidance guidance(MakeTrack(zigzag), VehicleType::Pedestrian, approach());
+    auto const entry = Enter(guidance, {Offset(250, 120), Offset(250, 15), Offset(50, 15)});
+    TEST(entry.m_joined, ());
+    double const along = entry.m_completion * total;
+    TEST_GREATER(along, 515, (along));
+    TEST_LESS(along, 815, (along));
+  }
+  {
+    Guidance guidance(MakeTrack(zigzag), VehicleType::Pedestrian, approach());
+    auto const entry = Enter(guidance, {Offset(50, 120), Offset(50, 15), Offset(250, 15)});
+    TEST(entry.m_joined, ());
+    TEST_LESS(entry.m_completion * total, 500, ());
+  }
+}
+
+// The route joined from the side some 20 m before its turn: the turn is told rather than the start, and the route
+// still starts there, once, for the workout that waits for it (review 5, P1-1).
+UNIT_TEST(GuidanceSimulation_RouteStartsWithATurnDueThere)
+{
+  auto const route = MakeTrack({kWalkStart, Offset(0, 300), Offset(300, 300)});
+  Guidance guidance(route, VehicleType::Pedestrian, MakeTrack({Offset(-100, 255), Offset(-100, 0), kWalkStart}));
+  GpsSimulation simulation;
+  size_t starts = 0;
+  auto const way = std::vector<m2::PointD>{Offset(-100, 255), Offset(0, 275), Offset(0, 300), Offset(300, 300)};
+  for (auto const & fix : Simulate(way, 1.4, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    if (!state.m_routeStarted)
+      continue;
+    ++starts;
+    TEST(!state.m_onApproach, ());
+    TEST_EQUAL(state.m_notice, RouteFollower::Notice::Turn, (state.m_distanceToTurnMeters));
+  }
+  TEST_EQUAL(starts, 1, ());
+}
+
+// An out-and-back of 1 km whose way back, 200 m east of the way out, ends 200 m from its start (another bus stop),
+// entered along its way back: not joined there, which would arrive at once; on to the start (review 5 follow-up).
+UNIT_TEST(GuidanceSimulation_OutAndBackEndingAwayEnteredOnItsWayBack)
+{
+  auto const route = MakeTrack({kWalkStart, Offset(0, 1000), Offset(200, 1000), Offset(200, 0)});
+  Guidance guidance(route, VehicleType::Pedestrian, MakeTrack({Offset(400, 300), Offset(400, 0), kWalkStart}));
+  auto const entry = Enter(guidance, {Offset(400, 300), Offset(200, 300), Offset(200, 0), kWalkStart, Offset(0, 50)});
+  TEST(entry.m_joined, ());
+  TEST_LESS(entry.m_completion, 0.05, ());
+  TEST_LESS(mercator::DistanceOnEarth(entry.m_at, kWalkStart), 30, ());
+}
+
+// A straight route of 5 km joined from the side 4 km along: joined there, the way before it not walked.
+UNIT_TEST(GuidanceSimulation_LongStraightRouteJoinedFarAlong)
+{
+  auto const route = MakeTrack({kWalkStart, Offset(0, 5000)});
+  Guidance guidance(route, VehicleType::Pedestrian, MakeTrack({Offset(-150, 4000), Offset(-150, 0), kWalkStart}));
+  auto const entry = Enter(guidance, {Offset(-150, 4000), Offset(0, 4000), Offset(0, 4100)});
+  TEST(entry.m_joined, ());
+  TEST_GREATER(entry.m_completion, 0.75, ());
+}
+
+// A trail winding east, 1.6 times longer than the straight line, joined from the side halfway: joined there.
+UNIT_TEST(GuidanceSimulation_WindingTrailJoinedMidway)
+{
+  std::vector<m2::PointD> trail;
+  for (int i = 0; i <= 20; ++i)
+    trail.push_back(Offset(100 * i, i % 2 == 0 ? 0 : 120));
+  auto const route = MakeTrack(trail);
+  Guidance guidance(route, VehicleType::Pedestrian, MakeTrack({Offset(1000, -200), Offset(0, -200), kWalkStart}));
+  auto const entry = Enter(guidance, {Offset(1000, -200), Offset(1000, 0), Offset(1050, 60), Offset(1100, 120)});
+  TEST(entry.m_joined, ());
+  TEST_GREATER(entry.m_completion, 0.45, ());
+}
+
+// The turn panel (wearable::screen::IsTurnPanelDue), decided by the guidance for both watches: for 8 s from its first
+// state (the first instruction) and from the approaching notice ("in 250 m…"), by the positions' clock; else within
+// 60 m of the turn on foot (150 m by bicycle).
+UNIT_TEST(GuidanceSimulation_TurnPanelDue)
+{
+  // 600 m north, then right.
+  auto const route = MakeTrack({kWalkStart, Offset(0, 600), Offset(300, 600)});
+  Guidance guidance(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  simulation.m_stepMeters = 1.4;
+  double first = -1;
+  std::optional<double> approachingAt;
+  for (auto const & fix : Simulate(*route, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    if (first < 0)
+      first = fix.m_timestamp;
+    if (state.m_notice == RouteFollower::Notice::Approaching || state.m_notice == RouteFollower::Notice::Turn)
+      approachingAt = fix.m_timestamp;
+    if (state.m_completion > 0.95)
+      break;
+    double const sinceTold = approachingAt ? fix.m_timestamp - *approachingAt : fix.m_timestamp - first;
+    bool const told = sinceTold < screen::kTurnToldSeconds;
+    bool const close = state.m_distanceToTurnMeters <= screen::kCloseTurnWalkMeters;
+    if (state.m_distanceToTurnMeters > 0)
+      TEST_EQUAL(state.m_isTurnPanelDue, told || close, (fix.m_timestamp - first, state.m_distanceToTurnMeters));
+  }
+  TEST(approachingAt, ());
+}
+
+// The out-and-back of 600 m whose way back runs 10 m beside the way out, entered at (10, 450) heading south, on its
+// way back: not joined there (760 m along, 450 m from the start: the 2x+200 m rule let it in), on to the start
+// (review 6 P1-2).
+UNIT_TEST(GuidanceSimulation_OutAndBackEnteredOnItsWayBackFarOut)
+{
+  auto const route = MakeTrack({kWalkStart, Offset(0, 600), Offset(10, 600), Offset(10, 0)});
+  Guidance guidance(route, VehicleType::Pedestrian, MakeTrack({Offset(200, 450), Offset(200, 0), kWalkStart}));
+  auto const entry = Enter(guidance, {Offset(200, 470), Offset(10, 470), Offset(10, 0), kWalkStart, Offset(0, 50)});
+  TEST(entry.m_joined, ());
+  TEST_LESS(entry.m_completion, 0.05, ());
+}
+
+// A route up one bank of a river to a bridge 2.5 km on and back down the other, entered from the side on its first
+// bank 1 km up: joined there (the 2x+200 m rule refused such joins on the far bank and on a switchback).
+UNIT_TEST(GuidanceSimulation_RiverRouteJoinedOnItsFirstBank)
+{
+  auto const route = MakeTrack({kWalkStart, Offset(0, 2500), Offset(300, 2500), Offset(300, 0)});
+  Guidance guidance(route, VehicleType::Pedestrian, MakeTrack({Offset(-200, 1000), Offset(-200, 0), kWalkStart}));
+  auto const entry = Enter(guidance, {Offset(-200, 1000), Offset(0, 1000), Offset(0, 1100)});
+  TEST(entry.m_joined, ());
+  TEST_GREATER(entry.m_completion, 0.15, ());
+}
+
+// A round loop of 2 km entered from the side at 55 % of it: not joined (the second half of a loop), on to its start.
+UNIT_TEST(GuidanceSimulation_RoundLoopEnteredPastItsHalf)
+{
+  auto const route = MakeTrack({kWalkStart, Offset(0, 500), Offset(500, 500), Offset(500, 0), kWalkStart});
+  // 55 % is 1100 m along: on the third side, 400 m before its corner at (500, 0).
+  Guidance guidance(route, VehicleType::Pedestrian, MakeTrack({Offset(700, 400), Offset(700, -100), kWalkStart}));
+  auto const entry = Enter(
+      guidance, {Offset(700, 400), Offset(500, 400), Offset(500, 300), Offset(500, 0), kWalkStart, Offset(0, 50)});
+  TEST(entry.m_joined, ());
+  TEST_LESS(entry.m_completion, 0.05, ());
+}
+
+// The notice at a turn tells it too (review 6 P1-7): a fast bicycle hears the turn 150-250 m before it, and the panel
+// shows those 8 s. Here at 10 m/s the turn is passed 3 s after its notice; the next is 300 m on, far, and the panel
+// stays for the rest of the 8 s.
+UNIT_TEST(GuidanceSimulation_TurnPanelAfterTheNoticeAtATurn)
+{
+  auto const route = MakeTrack({kWalkStart, Offset(0, 600), Offset(300, 600), Offset(300, 1200)});
+  Guidance guidance(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  simulation.m_stepMeters = 5;
+  simulation.m_speedMps = 10;
+  double first = -1;
+  std::optional<double> toldAt;
+  size_t dueByTheTurnNotice = 0;
+  for (auto const & fix : Simulate(*route, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    if (first < 0)
+      first = toldAt.emplace(fix.m_timestamp);
+    bool const isTurn = state.m_notice == RouteFollower::Notice::Turn;
+    if (isTurn || state.m_notice == RouteFollower::Notice::Approaching)
+      toldAt = fix.m_timestamp;
+    if (state.m_completion > 0.95)
+      break;
+    bool const told = fix.m_timestamp - *toldAt < screen::kTurnToldSeconds;
+    bool const close = state.m_distanceToTurnMeters <= screen::kCloseTurnWalkMeters;
+    TEST_EQUAL(state.m_isTurnPanelDue, told || close, (fix.m_timestamp - first, state.m_distanceToTurnMeters));
+    dueByTheTurnNotice +=
+        state.m_isTurnPanelDue && !close && fix.m_timestamp - first >= screen::kTurnToldSeconds ? 1 : 0;
+  }
+  TEST_GREATER(dueByTheTurnNotice, 0, ());
+}
+
+// The position jumps 100 m off the route and stays there (the GPS back at a new place while the user waits): off the
+// route at once, with the way back in what is left, not after moving on (watchos F7). Within the GPS's drift it waits
+// as before.
+UNIT_TEST(GuidanceSimulation_JumpOffTheRouteStanding)
+{
+  auto const route = MakeWalk();
+  Guidance guidance(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  double last = 0;
+  for (auto const & fix : Simulate(std::vector<m2::PointD>{kWalkStart, Offset(0, 300)}, 1.4, simulation))
+  {
+    TEST(!guidance.Update(fix).m_offRoute, ());
+    last = fix.m_timestamp;
+  }
+  location::GpsInfo info;
+  auto const away = mercator::ToLatLon(Offset(100, 300));
+  info.m_latitude = away.m_lat;
+  info.m_longitude = away.m_lon;
+  info.m_horizontalAccuracy = 5;
+  info.m_timestamp = last + 3;
+  auto const state = guidance.Update(info);
+  TEST(state.m_offRoute, ());
+  TEST(state.m_rebuilds || route->IsTrack(), ());
+  TEST_GREATER(state.m_leftMeters, state.m_distanceToEndMeters + 90, ());
+  TEST_EQUAL(state.m_notice, RouteFollower::Notice::OffRoute, ());
+  // 30 m off: drift or a path beside, waited for as before.
+  Guidance near(MakeWalk(), VehicleType::Pedestrian);
+  for (auto const & fix : Simulate(std::vector<m2::PointD>{kWalkStart, Offset(0, 300)}, 1.4, simulation))
+    near.Update(fix);
+  auto const beside = mercator::ToLatLon(Offset(30, 300));
+  info.m_latitude = beside.m_lat;
+  info.m_longitude = beside.m_lon;
+  TEST(!near.Update(info).m_offRoute, ());
+}
+
+// A short straight route, 250 m end to end: no round however near its ends are, joined from the side past its half
+// (the round rule looked only at the ends, review 6 follow-up). A round of the same ends still refuses its second half
+// (GuidanceSimulation_OutAndBackEndingAwayEnteredOnItsWayBack).
+UNIT_TEST(GuidanceSimulation_ShortStraightRouteJoinedPastItsHalf)
+{
+  auto const route = MakeTrack({kWalkStart, Offset(0, 250)});
+  Guidance guidance(route, VehicleType::Pedestrian, MakeTrack({Offset(-150, 180), Offset(-150, 0), kWalkStart}));
+  auto const entry = Enter(guidance, {Offset(-150, 180), Offset(0, 180), Offset(0, 230)});
+  TEST(entry.m_joined, ());
+  TEST_GREATER(entry.m_completion, 0.6, ());
+}
+
+// A recovered navigation as both watches take it again (Navigator's resume): the rest of its line from the journaled
+// progress (GetResumeLine), from the user, with no approach to the line's first point (C0-1).
+Guidance Recover(std::vector<m2::PointD> const & line, double passedMeters, m2::PointD const & user)
+{
+  std::vector<ms::LatLon> latLons;
+  for (auto const & point : line)
+    latLons.push_back(mercator::ToLatLon(point));
+  kml::TrackGeometry track;
+  for (auto const & latLon : GetResumeLine(latLons, passedMeters, mercator::ToLatLon(user)))
+    track.emplace_back(mercator::FromLatLon(latLon), geometry::kDefaultAltitudeMeters);
+  WearableFramework framework({});
+  RouteBuilder builder(framework.GetDataSource());
+  std::shared_ptr<Route> route;
+  TEST_EQUAL(builder.BuildTrack(VehicleType::Pedestrian, user, track, route), RouterResultCode::NoError, ());
+  return Guidance(route, VehicleType::Pedestrian);
+}
+
+// After the recovery the user walks on to the finish: guided there and arriving, never sent back to a start.
+void WalkToTheEnd(Guidance & guidance, std::vector<m2::PointD> const & rest, size_t expectedTurns)
+{
+  GpsSimulation simulation;
+  simulation.m_noiseMeters = 4;
+  bool finished = false;
+  size_t turns = 0;
+  for (auto const & fix : Simulate(rest, 1.4, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    TEST(!state.m_onApproach, ());
+    TEST(state.m_notice != RouteFollower::Notice::TurnAround, ());
+    turns += state.m_notice == RouteFollower::Notice::Turn ? 1 : 0;
+    finished |= state.m_finished;
+  }
+  TEST(finished, ());
+  TEST_EQUAL(turns, expectedTurns, ());
+}
+
+std::vector<m2::PointD> const kWalkLine = {kWalkStart, kWalkStart + m2::PointD(0, 0.016),
+                                           kWalkStart + m2::PointD(0.0063, 0.016),
+                                           kWalkStart + m2::PointD(0.0063, 0.0232)};
+
+UNIT_TEST(GuidanceSimulation_RecoveredInTheMiddleOfARoute)
+{
+  // Killed 600 m along the first leg.
+  auto guidance = Recover(kWalkLine, 600, Offset(0, 600));
+  WalkToTheEnd(guidance, {Offset(0, 600), kWalkLine[1], kWalkLine[2], kWalkLine[3]}, 2);
+}
+
+UNIT_TEST(GuidanceSimulation_RecoveredInTheMiddleOfATrack)
+{
+  // Killed on the second leg, after the first turn, 5 m beside the line.
+  m2::PointD const user =
+      kWalkLine[1] + (kWalkLine[2] - kWalkLine[1]) * 0.5 + m2::PointD(0, mercator::MetersToMercator(5));
+  double const passed =
+      mercator::DistanceOnEarth(kWalkLine[0], kWalkLine[1]) + mercator::DistanceOnEarth(kWalkLine[1], kWalkLine[2]) / 2;
+  auto guidance = Recover(kWalkLine, passed, user);
+  WalkToTheEnd(guidance, {user, kWalkLine[2], kWalkLine[3]}, 1);
+}
+
+UNIT_TEST(GuidanceSimulation_RecoveredInTheMiddleOfALoop)
+{
+  // A 2 km loop of four 500 m sides, killed at the far corner: on to the start, which ends it.
+  std::vector<m2::PointD> const loop = {kWalkStart, Offset(0, 500), Offset(500, 500), Offset(500, 0), kWalkStart};
+  auto guidance = Recover(loop, 1000, Offset(500, 500));
+  WalkToTheEnd(guidance, {Offset(500, 500), Offset(500, 0), kWalkStart}, 1);
+}
+
+// watchos-2 N1: 200 m along the route, 27 km away and back to the route, killed there; Continue; on to the finish:
+// guided forward and arriving, not to a start behind.
+UNIT_TEST(GuidanceSimulation_RecoveredAfterAFarDetour)
+{
+  auto const route = MakeWalk();
+  Guidance guidance(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  simulation.m_noiseMeters = 4;
+  auto fixes = Simulate(std::vector<m2::PointD>{kWalkStart, Offset(0, 200)}, 1.4, simulation);
+  auto const detour =
+      Simulate(std::vector<m2::PointD>{Offset(0, 200), Offset(27000, 200), Offset(0, 260)}, 15, simulation);
+  fixes.insert(fixes.end(), detour.begin(), detour.end());
+  double passed = 0;
+  for (auto const & fix : fixes)
+  {
+    auto const state = guidance.Update(fix);
+    passed = route->GetTotalDistanceMeters() - state.m_distanceToEndMeters;
+  }
+  auto recovered = Recover(kWalkLine, passed, Offset(0, 260));
+  WalkToTheEnd(recovered, {Offset(0, 260), kWalkLine[1], kWalkLine[2], kWalkLine[3]}, 2);
+}
+
+// The notices told in the first seconds of a guidance (Guidance::kQuietSeconds) and after them.
+struct QuietRun
+{
+  size_t m_earlyApproaching = 0;
+  size_t m_earlyTurns = 0;
+  size_t m_laterApproaching = 0;
+  size_t m_laterTurns = 0;
+};
+
+QuietRun RunQuiet(Guidance & guidance, std::vector<location::GpsInfo> const & fixes)
+{
+  QuietRun run;
+  double first = -1;
+  for (auto const & fix : fixes)
+  {
+    auto const state = guidance.Update(fix);
+    if (first < 0)
+      first = fix.m_timestamp;
+    bool const early = fix.m_timestamp - first < Guidance::kQuietSeconds;
+    if (state.m_notice == RouteFollower::Notice::Approaching)
+      ++(early ? run.m_earlyApproaching : run.m_laterApproaching);
+    else if (state.m_notice == RouteFollower::Notice::Turn)
+      ++(early ? run.m_earlyTurns : run.m_laterTurns);
+  }
+  return run;
+}
+
+// A route rebuilt from the user that turns four times within its first 60 m (wearos-2 N3: four prompts in 6 s): the
+// first turn is spoken with its "then", each close turn after it, already shown as the "then" before, comes as a short
+// tap; no turn is silent (review 5 follow-up). The turn after them is told in full as usual.
+UNIT_TEST(GuidanceSimulation_CloseTurnsAfterARerouteAsTaps)
+{
+  auto const route = MakeTrack(
+      {kWalkStart, Offset(0, 10), Offset(20, 10), Offset(20, 30), Offset(0, 30), Offset(0, 300), Offset(300, 300)});
+  Guidance guidance(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  simulation.m_stepMeters = 1.4;
+  size_t spoken = 0, brief = 0, turns = 0;
+  double first = -1;
+  for (auto const & fix : Simulate(*route, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    if (first < 0)
+      first = fix.m_timestamp;
+    if (state.m_notice != RouteFollower::Notice::Turn)
+    {
+      TEST(!state.m_isBrief, ());
+      continue;
+    }
+    ++turns;
+    // Its own side's tap always (review 6 P1-3): the side is told with a brief turn too.
+    TEST(state.m_turn != turns::CarDirection::None || state.m_pedestrianTurn != turns::PedestrianDirection::None, ());
+    if (fix.m_timestamp - first >= Guidance::kQuietSeconds)
+    {
+      TEST(!state.m_isBrief, ());
+      continue;
+    }
+    (state.m_isBrief ? brief : spoken) += 1;
+  }
+  TEST_EQUAL(turns, 5, ());
+  TEST_EQUAL(spoken, 1, ());
+  TEST_GREATER_OR_EQUAL(brief, 1, ());
+}
+
+// A first notice ("in 200 m turn right") is spoken without its "then": the turn after it is not taken as told by it.
+// With positions 45 m apart the notice at the first turn falls between two of them; the second turn's is then spoken
+// in full, not left brief (review 6 P1-3).
+UNIT_TEST(GuidanceSimulation_ThenOfAnApproachingIsNotTold)
+{
+  // Right 220 m on, then left 15 m after it.
+  auto const route = MakeTrack({kWalkStart, Offset(0, 220), Offset(15, 220), Offset(15, 400)});
+  Guidance guidance(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  simulation.m_stepMeters = 45;
+  simulation.m_speedMps = 30;
+  size_t brief = 0, turns = 0;
+  for (auto const & fix : Simulate(*route, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    turns += state.m_notice == RouteFollower::Notice::Turn ? 1 : 0;
+    brief += state.m_isBrief ? 1 : 0;
+  }
+  TEST_GREATER(turns, 0, ());
+  TEST_EQUAL(brief, 0, ());
+}
+
+// A turn 10 m on, told at once, then the next one 200 m after it, whose first notice comes within the first seconds:
+// that one is left out, the burst after a reroute (wearos-2 N3); its notice at the turn comes.
+std::vector<m2::PointD> const kTurnThenFar = {Offset(0, 0), Offset(0, 10), Offset(200, 10), Offset(200, 300)};
+
+UNIT_TEST(GuidanceSimulation_QuietAfterAReroute)
+{
+  auto const route = MakeTrack(kTurnThenFar);
+  Guidance guidance(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  simulation.m_stepMeters = 1.4;
+  auto const run = RunQuiet(guidance, Simulate(*route, simulation));
+  TEST_EQUAL(run.m_earlyTurns, 1, ());
+  TEST_EQUAL(run.m_earlyApproaching, 0, ());
+  TEST_EQUAL(run.m_laterTurns, 1, ());
+}
+
+// The same after an approach rebuilt from the user well after the guidance began: the quiet seconds start again.
+UNIT_TEST(GuidanceSimulation_QuietAfterAnApproachRebuild)
+{
+  auto const route = MakeWalk();
+  auto const approach = MakeTrack({Offset(-300, -400), Offset(-300, 0), kWalkStart});
+  Guidance guidance(route, VehicleType::Pedestrian, approach);
+  GpsSimulation simulation;
+  simulation.m_stepMeters = 1.4;
+  auto fixes = Simulate(std::vector<m2::PointD>{Offset(-300, -400), Offset(-300, -370)}, 1.4, simulation);
+  for (auto const & fix : fixes)
+    guidance.Update(fix);
+  // Strayed to the east: the new approach turns 10 m on, then 200 m after it.
+  std::vector<m2::PointD> const way = {Offset(-200, -400), Offset(-200, -390), Offset(0, -390), Offset(0, -100)};
+  guidance.OnApproachBuilt(RouterResultCode::NoError, MakeTrack({way[0], way[1], way[2], way[3], kWalkStart}));
+  auto later = Simulate(way, 1.4, simulation);
+  for (auto & fix : later)
+    fix.m_timestamp += fixes.back().m_timestamp + 60;
+  auto const run = RunQuiet(guidance, later);
+  TEST_EQUAL(run.m_earlyTurns, 1, ());
+  TEST_EQUAL(run.m_earlyApproaching, 0, ());
+}
+
+// Which positions off the way build a new one (both watches only act on it): off the approach always, a new approach
+// from there; off a track or a trail never, the way back to it is shown (review 5, core first). A route by the roads,
+// rebuilt off it, is checked on the real map (GuidanceSimulation_RealMapWalk).
+UNIT_TEST(GuidanceSimulation_WhichWayOffIsRebuilt)
+{
+  auto const route = MakeWalk();
+  GpsSimulation simulation;
+  auto const away = Simulate(std::vector<m2::PointD>{Offset(-100, -400), Offset(-100, -700)}, 1.4, simulation);
+  {
+    Guidance guidance(route, VehicleType::Pedestrian, MakeTrack({Offset(-300, -200), Offset(-300, 0), kWalkStart}));
+    bool rebuilds = false;
+    for (auto const & fix : away)
+    {
+      auto const state = guidance.Update(fix);
+      TEST_EQUAL(state.m_rebuilds, state.m_offRoute, ());
+      rebuilds |= state.m_rebuilds;
+    }
+    TEST(rebuilds, ());
+  }
+  {
+    Guidance guidance(route, VehicleType::Pedestrian);
+    bool offRoute = false;
+    for (auto const & fix :
+         Simulate(std::vector<m2::PointD>{kWalkStart, Offset(0, 200), Offset(300, 200)}, 1.4, simulation))
+    {
+      auto const state = guidance.Update(fix);
+      TEST(!state.m_rebuilds, ());
+      offRoute |= state.m_offRoute;
+    }
+    TEST(offRoute, ());
+  }
 }
 
 UNIT_TEST(GuidanceSimulation_FailedApproachRebuildKeepsTheApproach)
@@ -619,5 +1257,62 @@ UNIT_TEST(GuidanceSimulation_RealMapWalk)
     TEST_LESS(run.m_maxOffRouteCount, 3, (seed));
     TEST(run.m_finished, (seed));
   }
+
+  // Off a route by the roads for sure, a new one is built (GuidanceSimulation_WhichWayOffIsRebuilt).
+  std::shared_ptr<Route> route;
+  TEST_EQUAL(builder.Build(VehicleType::Pedestrian, mercator::FromLatLon(46.6215, 14.2878),
+                           mercator::FromLatLon(46.6307, 14.2586), route),
+             RouterResultCode::NoError, ());
+  TEST(!route->IsTrack(), ());
+  Guidance guidance(route, VehicleType::Pedestrian);
+  auto const start = route->GetPoly().GetPoints().front();
+  bool rebuilds = false;
+  for (auto const & fix :
+       Simulate(std::vector<m2::PointD>{start, start + m2::PointD(0.004, -0.004)}, 1.4, GpsSimulation()))
+  {
+    auto const state = guidance.Update(fix);
+    TEST_EQUAL(state.m_rebuilds, state.m_offRoute, ());
+    rebuilds |= state.m_rebuilds;
+  }
+  TEST(rebuilds, ());
+}
+// Standing exactly on the chosen point arrives at the first position there, with no step after it (watchos F15: the
+// core arrives; the watches dropped a position that came while the last one was being guided).
+UNIT_TEST(GuidanceSimulation_ArrivesStandingOnThePin)
+{
+  char const * path = std::getenv("OMIM_ROUTE_MAP");
+  if (!path)
+    return;
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(path), ());
+  RouteBuilder builder(framework.GetDataSource());
+  std::string name = path;
+  base::GetNameFromFullPath(name);
+  base::GetNameWithoutExt(name);
+  builder.SetCountries({name});
+  std::shared_ptr<Route> route;
+  // The pin of watchos F15.
+  auto const pin = mercator::FromLatLon(46.61832, 14.30997);
+  TEST_EQUAL(builder.Build(VehicleType::Pedestrian, mercator::FromLatLon(46.6215, 14.3078), pin, route),
+             RouterResultCode::NoError, ());
+  Guidance guidance(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  simulation.m_stepMeters = 5;
+  double last = 0;
+  for (auto const & fix : Simulate(*route, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    last = fix.m_timestamp;
+    TEST(!state.m_finished, ());
+    if (state.m_distanceToEndMeters < 32)
+      break;
+  }
+  location::GpsInfo info;
+  auto const latLon = mercator::ToLatLon(pin);
+  info.m_latitude = latLon.m_lat;
+  info.m_longitude = latLon.m_lon;
+  info.m_horizontalAccuracy = 5;
+  info.m_timestamp = last + 20;
+  TEST(guidance.Update(info).m_finished, ());
 }
 }  // namespace guidance_simulation_tests

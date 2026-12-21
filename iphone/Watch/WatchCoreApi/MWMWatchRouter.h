@@ -8,12 +8,11 @@ NS_ASSUME_NONNULL_BEGIN
 
 @class MWMWatchAheadPoint;
 
-/// Kept in settings, followed routes and the history by these values: 2 was the car, gone from the watches.
+/// Kept in settings, followed routes and the history by these values: 2 was the car and 3 public transport, gone from
+/// the watches.
 typedef NS_ENUM(NSInteger, MWMWatchRouteType) {
   MWMWatchRouteTypePedestrian = 0,
   MWMWatchRouteTypeBicycle = 1,
-  /// Public transport with the walks to and from it, where the maps have its data.
-  MWMWatchRouteTypeTransit = 3,
   /// Straight lines through the points, as the phone's ruler: to measure, not to follow.
   MWMWatchRouteTypeRuler = 4,
 } NS_SWIFT_NAME(WatchRouteType);
@@ -80,6 +79,9 @@ NS_SWIFT_SENDABLE
 /// The chart: distances from the start in meters and heights in meters, of the same count.
 @property(nonatomic, readonly) NSArray<NSNumber *> * distances;
 @property(nonatomic, readonly) NSArray<NSNumber *> * altitudes;
+/// The climb from the start to each point, filtered once as `ascent` (its last value): every climb told along the
+/// route is from it (wearable::ElevationProfile::m_cumAscentMeters).
+@property(nonatomic, readonly) NSArray<NSNumber *> * cumAscents;
 @property(nonatomic, readonly) NSInteger ascent;
 @property(nonatomic, readonly) NSInteger descent;
 @property(nonatomic, readonly) NSInteger minAltitude;
@@ -160,6 +162,17 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) double rejoinCourse;
 /// On the approach to the route's start: the state is the approach's.
 @property(nonatomic, readonly) BOOL onApproach;
+/// The approach ended at this position: the route begins, and a workout that waited for it, whatever the notice.
+@property(nonatomic, readonly) BOOL routeStarted;
+/// Off the way for sure where a new one is built (the approach, a route by the roads; not a track or a trail).
+@property(nonatomic, readonly) BOOL rebuilds;
+/// Where it rebuilds: the watch has the map there to build from (no later try is started without it).
+@property(nonatomic, readonly) BOOL hasMapHere;
+/// A close turn already told as the previous turn's "then", soon after a reroute: no voice, its side's tap.
+@property(nonatomic, readonly) BOOL brief;
+/// The next turn in full, not only its sign: near it, or a few seconds after it was told (the first instruction,
+/// "in 250 m…"), by the positions' clock (wearable::Guidance, wearable::screen::IsTurnPanelDue).
+@property(nonatomic, readonly) BOOL turnPanelDue;
 /// What is shown as left: on the approach to the route's start, on the route to its end; off them for sure,
 /// with the way back to the point to rejoin them (wearable::Guidance).
 @property(nonatomic, readonly) double leftMeters;
@@ -177,6 +190,9 @@ NS_SWIFT_SENDABLE
 
 /// The roads routes of the type may avoid, and those they avoid, kept in the core's settings as on the
 /// phone.
+/// The way of travel (an MWMWatchRouteType) the watch takes the phone's route of this router as (routing::RouterType's
+/// number), nil when it does not take it: only on foot and by bicycle (wearable::phone_route::GetWatchVehicle).
++ (nullable NSNumber *)phoneRouteTypeOfRouter:(NSInteger)router NS_SWIFT_NAME(phoneRouteType(ofRouter:));
 + (MWMWatchRoads)supportedRoadsFor:(MWMWatchRouteType)type NS_SWIFT_NAME(supportedRoads(for:));
 + (MWMWatchRoads)avoidedRoadsFor:(MWMWatchRouteType)type NS_SWIFT_NAME(avoidedRoads(for:));
 + (void)setAvoidedRoads:(MWMWatchRoads)roads for:(MWMWatchRouteType)type NS_SWIFT_NAME(setAvoidedRoads(_:for:));
@@ -202,10 +218,12 @@ NS_SWIFT_SENDABLE
                                  type:(MWMWatchRouteType)type NS_SWIFT_NAME(buildRoute(from:via:to:type:));
 /// Keeps a route along the track for guidance, as the phone follows tracks: from its first point, with turn
 /// hints where the track bends; the way to it from afar (over 60 m) is the approach, guided before it and not
-/// counted in it, nearer it is straight.
+/// counted in it, nearer it is straight. Without `approach`, entered straight from `start` at its first point: a
+/// recovered navigation's line from where it goes on, with no way back to a start behind (C0-1).
 - (MWMWatchRouteResult)followTrackLatLons:(NSData *)latLons
                                      from:(CLLocationCoordinate2D)start
-                                     type:(MWMWatchRouteType)type NS_SWIFT_NAME(followTrack(latLons:from:type:));
+                                     type:(MWMWatchRouteType)type
+                                 approach:(BOOL)approach NS_SWIFT_NAME(followTrack(latLons:from:type:approach:));
 /// Keeps a route along the trail with its heights, as the phone follows a selected one: from the entry (a
 /// tap on the trail, kCLLocationCoordinate2DInvalid for none) in the trail's direction or `reverse`;
 /// without an entry, along its longest line from the end nearer to the start.
@@ -233,9 +251,13 @@ NS_SWIFT_SENDABLE
     NS_SWIFT_NAME(ahead(markLatLons:markNames:stops:));
 /// The climbing between two distances of an elevation profile.
 + (double)ascentWithDistances:(NSArray<NSNumber *> *)distances
-                    altitudes:(NSArray<NSNumber *> *)altitudes
+                   cumAscents:(NSArray<NSNumber *> *)cumAscents
                          from:(double)from
-                           to:(double)to NS_SWIFT_NAME(ascent(distances:altitudes:from:to:));
+                           to:(double)to NS_SWIFT_NAME(ascent(distances:cumAscents:from:to:));
+/// The climb left from a distance along a profile to its end (wearable::GetAscentLeft), as every climb shown.
++ (double)ascentLeftWithDistances:(NSArray<NSNumber *> *)distances
+                       cumAscents:(NSArray<NSNumber *> *)cumAscents
+                           passed:(double)passed NS_SWIFT_NAME(ascentLeft(distances:cumAscents:passed:));
 /// The approach to the kept route's start from the user (over 60 m, by the map for its way of travel): kept for
 /// guidance before the route, after leaving the last one or when starting from a start chosen on the map.
 /// None nearer: the route starts at the user.
@@ -309,6 +331,33 @@ typedef NS_ENUM(NSInteger, MWMWatchSex) {
   MWMWatchSexFemale,
   MWMWatchSexMale,
 } NS_SWIFT_NAME(WatchSex);
+
+/// What wearable::RouteRebuild tells about a position.
+typedef NS_ENUM(NSInteger, MWMWatchRebuildAction) {
+  MWMWatchRebuildActionNone,
+  /// Build anew from this position now, then `didBuild`.
+  MWMWatchRebuildActionBuild,
+  /// Six failures in a row: told once, to show it and offer `retry`; the tries go on, after the longest pause and
+  /// some way moved.
+  MWMWatchRebuildActionCouldNotRebuild,
+} NS_SWIFT_NAME(WatchRebuildAction);
+
+/// When a route followed by roads (or the approach to its start) is built anew from where the user is
+/// (wearable::RouteRebuild): off it for sure, after pauses growing with the failures in a row and some way moved,
+/// telling after six that none was found. Times are the monotonic clock's. Main thread.
+NS_SWIFT_NAME(WatchRouteRebuild)
+@interface MWMWatchRouteRebuild : NSObject
+/// A position while guided; `offRoute`: off the followed route (or the approach) for sure.
+/// `hasMap`: the watch has the map at the position; without it only the first try of a run is built (watchos F14).
+- (MWMWatchRebuildAction)actionAt:(CLLocationCoordinate2D)position offRoute:(BOOL)offRoute hasMap:(BOOL)hasMap;
+- (void)didBuild:(BOOL)success;
+/// A new route followed.
+- (void)reset;
+/// The user asks to try again: at the next position off the route, the failures counted anew.
+- (void)retry;
+/// Since the failures were told, until a route is found, the user is back on the route or retries.
+@property(nonatomic, readonly) BOOL couldNotRebuild;
+@end
 
 /// Active energy of a workout the watch does not measure, from the user's body and the way done, by
 /// published equations (wearable::WorkoutEnergy): the heart rate (Keytel et al. 2005), walking and
@@ -433,11 +482,11 @@ NS_SWIFT_NAME(WatchDaylight)
                                    now:(NSDate *)now NS_SWIFT_NAME(arrivalLight(at:arrival:now:));
 @end
 
-/// The kinds of workout the pages are set for (wearable::WorkoutKind).
+/// The kinds of workout, a walk or a ride (wearable::WorkoutKind, by its numbers): 1 was the hike, retired; the core
+/// reads it from an old journal as a walk.
 typedef NS_ENUM(NSInteger, MWMWatchWorkoutKind) {
-  MWMWatchWorkoutKindWalk,
-  MWMWatchWorkoutKindHike,
-  MWMWatchWorkoutKindRide,
+  MWMWatchWorkoutKindWalk = 0,
+  MWMWatchWorkoutKindRide = 2,
 } NS_SWIFT_NAME(WatchWorkoutKind);
 
 /// The kinds of what lies ahead on a route (wearable::AheadKind).
@@ -505,6 +554,8 @@ typedef NS_ENUM(NSInteger, MWMWatchWorkoutEventType) {
   MWMWatchWorkoutEventTypeResumed,
   MWMWatchWorkoutEventTypeLap,
   MWMWatchWorkoutEventTypeBackAtStart,
+  /// A pause the GPS's silence began, taken back: no stop after all; going on with no tap.
+  MWMWatchWorkoutEventTypeWithdrawn,
 } NS_SWIFT_NAME(WatchWorkoutEventType);
 
 NS_SWIFT_NAME(WatchWorkoutEvent)
@@ -522,10 +573,15 @@ NS_SWIFT_NAME(WatchWorkoutSnapshot)
 @interface MWMWatchWorkoutSnapshot : NSObject
 @property(nonatomic, readonly) MWMWatchWorkoutState state;
 @property(nonatomic, readonly) double movingSeconds;
+/// What the screens show of the moving time: never less than shown before, so that a stop dated back does not make it
+/// run backwards (wearable::WorkoutSession::Snapshot::m_shownMovingSeconds).
+@property(nonatomic, readonly) double shownMovingSeconds;
 @property(nonatomic, readonly) double totalSeconds;
 @property(nonatomic, readonly) double meters;
 /// Meters per second now, smoothed; nil when not known (no recent position).
 @property(nonatomic, readonly, nullable) NSNumber * currentSpeed;
+/// Meters per second over the moving time, as the summary; nil in the first seconds.
+@property(nonatomic, readonly, nullable) NSNumber * averageSpeed;
 /// No position for a while: the values and the guidance are not current; a stop may be the GPS's, not the user's.
 @property(nonatomic, readonly) BOOL positionLost;
 /// Moving by the workout's own stop, not stopped by the silence and not lost: the arrow of the way while navigating.
@@ -546,13 +602,33 @@ NS_SWIFT_NAME(WatchWorkoutSample)
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
+/// How a recovered navigation goes on (wearable::ResumeCourse).
+NS_SWIFT_NAME(WatchResumeCourse)
+@interface MWMWatchResumeCourse : NSObject
+/// Built anew by the roads from the user to the finish through the stops left; else `line` is followed.
+@property(nonatomic, readonly) BOOL byRoads;
+/// By the roads, killed on the approach: through the route's start first; invalid otherwise.
+@property(nonatomic, readonly) CLLocationCoordinate2D start;
+/// Followed: lat, lon pairs from its first point, with the approach to it or none.
+@property(nonatomic, readonly) NSArray<NSNumber *> * line;
+@property(nonatomic, readonly) BOOL hasApproach;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
 /// A workout's state from its inputs (wearable::WorkoutSession): the moving time with auto-pauses, the way,
 /// the laps, back at the start, the samples and the live values. Every input is journaled to a file first: a
 /// file left by a killed app is the workout to recover, replayed to the state it had. Its times are those of
 /// the monotonic clock, which a time sync from the phone does not move. Main thread.
 NS_SWIFT_NAME(WatchWorkout)
 @interface MWMWatchWorkout : NSObject
-/// A new workout writing its journal to `journalPath`; `routeId` tells the app what it followed.
+/// The kind of a workout by its way of travel (wearable::workout_session::GetKind): by bicycle a ride, on foot a walk;
+/// never the map's style.
++ (MWMWatchWorkoutKind)kindForType:(MWMWatchRouteType)type NS_SWIFT_NAME(kind(for:));
+/// What a hardware button starts (wearable::workout_session::GetStartKind): the kind last chosen in the recording
+/// menu, its number or -1 for none; a walk before any.
++ (MWMWatchWorkoutKind)startKindWithLastChosen:(NSInteger)lastChosen NS_SWIFT_NAME(startKind(lastChosen:));
+/// A new workout writing its journal to `journalPath`; `routeId` tells the app what it followed. `autoPause` is the
+/// user's setting.
 - (instancetype)initWithKind:(MWMWatchWorkoutKind)kind
                         type:(MWMWatchRouteType)type
                    autoPause:(BOOL)autoPause
@@ -562,10 +638,25 @@ NS_SWIFT_NAME(WatchWorkout)
                      routeId:(NSString *)routeId
                  journalPath:(NSString *)journalPath NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
+/// A navigation on the approach to its route's start, not counted: its journal of the header alone, so that a kill
+/// there keeps the outing (wearable::WorkoutSession::JournalWaiting). The workout itself begins at the route's start.
++ (BOOL)journalWaitingForKind:(MWMWatchWorkoutKind)kind
+                         type:(MWMWatchRouteType)type
+                      routeId:(NSString *)routeId
+                  journalPath:(NSString *)journalPath NS_SWIFT_NAME(journalWaiting(kind:type:routeId:journalPath:));
 /// The workout a killed app left, paused since its last record unless it had ended; nil without a usable journal.
 + (nullable instancetype)recoverFromJournal:(NSString *)journalPath NS_SWIFT_NAME(recover(journalPath:));
 
 @property(nonatomic, readonly) NSString * routeId;
+/// As journaled at its start.
+@property(nonatomic, readonly) MWMWatchWorkoutKind kind;
+/// Recovered from the journal of a navigation still on the approach to its route's start: led on to it.
+@property(nonatomic, readonly) BOOL waitsForRoute;
+/// Started without a route, as journaled at its start: a recovered one was a free recording, not a navigation (C0-3:
+/// the recovery question's wording).
+@property(nonatomic, readonly) BOOL isFree;
+/// The laps' length as journaled at its start, 0 for no laps: a recovered workout counts them as it began.
+@property(nonatomic, readonly) double lapMeters;
 @property(nonatomic, readonly) MWMWatchWorkoutState state;
 /// The position with the map's height there for a GPS that does not know its own well (NaN when unknown).
 - (void)addLocation:(CLLocation *)location demAltitude:(double)demAltitude NS_SWIFT_NAME(add(_:demAltitude:));
@@ -577,23 +668,42 @@ NS_SWIFT_NAME(WatchWorkout)
 - (void)setProgress:(double)passedMeters NS_SWIFT_NAME(setProgress(_:));
 /// The progress journaled last; nil for none.
 @property(nonatomic, readonly, nullable) NSNumber * passedMeters;
-/// Where a recovered navigation goes on along the line (lat, lon pairs): the point nearest to the user searched only
-/// forward from the progress, so that a loop or an out-and-back does not snap to its finish (wearable::GetResumeIndex).
-+ (NSInteger)resumeIndexOfLine:(NSArray<NSNumber *> *)latLons
-                  passedMeters:(double)passedMeters
-                          user:(CLLocationCoordinate2D)user NS_SWIFT_NAME(resumeIndex(line:passedMeters:user:));
+/// How a recovered navigation goes on, the core's one decision for both watches (wearable::GetResumeCourse): by the
+/// roads built again from the user, as a reroute; a trail or a track from where the user is on it, searched only
+/// forward from the progress, with no approach; killed on the approach (`waitsForRoute`), through the route's start or
+/// along the whole line again.
++ (MWMWatchResumeCourse *)resumeCourseOfLine:(NSArray<NSNumber *> *)latLons
+                                     byRoads:(BOOL)byRoads
+                               waitsForRoute:(BOOL)waitsForRoute
+                                passedMeters:(double)passedMeters
+                                        user:(CLLocationCoordinate2D)user
+    NS_SWIFT_NAME(resumeCourse(line:byRoads:waitsForRoute:passedMeters:user:));
+/// The phone's route the watch takes over (followed from the watch, or gone on with when the phone is lost): its rest
+/// forward from the user's point on it, searched from what the phone had left (`metersLeft`, negative when not known)
+/// or else from its start; entered there with no approach, started at once (wearable::phone_route::GetHandOverLine).
++ (NSArray<NSNumber *> *)handOverLineOfLine:(NSArray<NSNumber *> *)latLons
+                                 metersLeft:(double)metersLeft
+                                       user:(CLLocationCoordinate2D)user
+    NS_SWIFT_NAME(handOverLine(line:metersLeft:user:));
 /// The power plan's distance filter now, and whether the precise GPS rests (coarse positions, none passed on): with
 /// each position and whenever the plan changes.
 - (void)setDistanceFilter:(double)meters resting:(BOOL)resting NS_SWIFT_NAME(setPowerPlan(distanceFilter:resting:));
-/// By the user.
+/// By the user, journaled: the auto-pause never resumes it, only the user's resume; a recovery keeps it.
 - (void)setPaused:(BOOL)paused NS_SWIFT_NAME(setPaused(_:));
+/// Paused by the user's `setPaused`, not by itself (the auto-pause, a relaunch's gap before the recovery's question).
+@property(nonatomic, readonly) BOOL pausedByUser;
+/// Auto-paused by the GPS's silence while the motion says moving, not settled: it may be withdrawn. Health's pause is
+/// held back meanwhile, and applied from `pauseStartDate` once settled.
+@property(nonatomic, readonly) BOOL pauseProvisional;
+/// When the pause under way began, as the core dates it; nil while the workout goes on.
+@property(nonatomic, readonly, nullable) NSDate * pauseStartDate;
 - (MWMWatchLap *)markLap;
 - (void)end;
-/// The GPS silent: a stop is told by the time. Each second with the screen on, or at `nextCheck`.
+/// The GPS silent: a stop is told by the time. Each second with the screen on, or after `tickDelay`.
 - (void)tick;
-/// When the next change comes without a position (a stop by the silence, the speed gone, the position lost), for a
-/// tick and a new snapshot; nil when none is due.
-@property(nonatomic, readonly, nullable) NSDate * nextCheck;
+/// Seconds until the next tick (wearable::WorkoutSession::GetTickDelay): a little after the next change without a
+/// position (a stop by the silence, the speed gone, the position lost), at most 30 s; the ticker of both watches.
+@property(nonatomic, readonly) NSTimeInterval tickDelay;
 - (MWMWatchWorkoutSnapshot *)snapshotAt:(NSDate *)date NS_SWIFT_NAME(snapshot(at:));
 - (NSArray<MWMWatchWorkoutEvent *> *)takeEvents;
 

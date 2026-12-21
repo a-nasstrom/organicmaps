@@ -27,6 +27,17 @@ bool constexpr kRelaunchGapIsPause = true;
 // 5. After a relaunch the user is always asked: Resume, Save or Discard.
 // (2-5 are the platforms': Navigator.swift and Navigator.kt with their recovery notes.)
 
+namespace workout_session
+{
+// The kind is the way of travel the user chose, never the map's style (C0-7) nor a trail or a track followed: by
+// bicycle a ride, on foot a walk.
+WorkoutKind GetKind(routing::VehicleType vehicle);
+// What a hardware button starts a recording as (Wear OS's STEM button, the Ultra's Action button): the kind last chosen
+// in the recording menu, kept by the platform as its number; a walk before any, for the retired hike's number, or for
+// a number not known.
+WorkoutKind GetStartKind(int lastChosen);
+}  // namespace workout_session
+
 // A workout's state from its inputs: the time moving and paused, the way, the laps, the samples for the charts and
 // the live values. Every input becomes a journal record first, quantized as the file keeps it, and only that record
 // changes the state: replaying the file gives the same state, which is how a workout killed with its app is
@@ -39,6 +50,7 @@ public:
   {
     WorkoutKind m_kind = WorkoutKind::Walk;
     routing::VehicleType m_vehicle = routing::VehicleType::Pedestrian;
+    // The user's setting, for a walk and a ride alike.
     bool m_autoPause = false;
     // Without a route: back at the start is told.
     bool m_isFree = false;
@@ -64,6 +76,9 @@ public:
       Resumed,
       Lap,
       BackAtStart,
+      // A pause the GPS's silence began, taken back when positions came back far enough away while the motion said
+      // moving: no stop after all (its Paused told before). The watches go on, the Health session too, with no tap.
+      Withdrawn,
     };
 
     Type m_type = Type::Paused;
@@ -80,6 +95,10 @@ public:
   {
     State m_state = State::Running;
     double m_movingSeconds = 0;
+    // What the screens show of the moving time (C0-8): never less than shown before. A stop told late is dated back
+    // to its start, which takes seconds off the moving time; the shown one holds until the moving time catches up,
+    // rather than running backwards. The moving time itself, for the numbers, is m_movingSeconds.
+    double m_shownMovingSeconds = 0;
     double m_totalSeconds = 0;
     double m_meters = 0;
     // m/s; the pace is 1000 / v on the platform's label, none below workout_metrics::kMinPaceSpeed.
@@ -144,6 +163,11 @@ public:
   // the last record is a pause (kRelaunchGapIsPause): the session is ManuallyPaused unless it had ended. None
   // without a usable journal.
   static std::unique_ptr<WorkoutSession> Recover(std::string const & journalPath, double monoNow, int64_t wallNowMs);
+  // A navigation on the approach to its route's start, not counted: the journal of its header alone, marked so, for a
+  // kill on the approach to keep the outing (C7). The session itself begins at the route's start, writing anew.
+  static bool JournalWaiting(Config const & config, std::string const & journalPath, int64_t wallNowMs);
+  // Recovered from such a journal: still on the approach, to be led on to the route's start.
+  bool IsWaitingForRoute() const { return m_header.m_waitsForRoute; }
 
   void OnFix(double mono, activity_journal::Fix const & fix);
   void OnHeartRate(double mono, double bpm);
@@ -159,19 +183,39 @@ public:
   void OnProgress(double mono, double passedMeters);
   // The last progress journaled; none without a route followed.
   std::optional<double> GetPassedMeters() const { return m_passedMeters; }
-  // By the user.
+  // By the user, journaled: the auto-pause never resumes it, only the user's resume does; a recovery keeps it.
   void SetPaused(double mono, bool paused);
+  // ManuallyPaused by the user's SetPaused, not by a relaunch's gap (the recovery's question).
+  bool IsPausedByUser() const { return m_state == State::ManuallyPaused && m_isPausedByUser; }
+  // AutoPaused by the GPS's silence while the motion says moving, not settled yet: it may be withdrawn when positions
+  // come back (no stop after all). The watches hold Health's pause back meanwhile and apply it, dated at
+  // GetPauseStartSeconds, once settled as a stop.
+  bool IsPauseProvisional() const
+  {
+    return m_state == State::AutoPaused && m_silencePause && m_silencePause->m_isMovingThroughout;
+  }
+  // The session seconds the pause under way began at (dated back as the core dates it); none while going on.
+  std::optional<double> GetPauseStartSeconds() const { return m_pauseStart; }
   workout_events::Lap MarkLap(double mono);
   // Writes End and flushes; the platform deletes the file once the summary is saved.
   void End(double mono, int64_t wallNowMs);
   // Each second with the screen on, otherwise at GetNextDeadline: a stop told by the GPS's silence.
   void Tick(double monoNow, int64_t wallNowMs);
 
-  Snapshot GetSnapshot(double monoNow) const;
+  // `isNow`: the time is the present, and what is shown then is latched (Snapshot::m_shownMovingSeconds); a time
+  // ahead (a screen drawn in advance) only shows it.
+  Snapshot GetSnapshot(double monoNow, bool isNow = true) const;
   std::vector<Event> TakeEvents();
   // Monotonic seconds of the next change without an input, for a Tick and a new snapshot: a stop by the silence (due
   // until told), the current speed going, the position lost. None when nothing changes.
   std::optional<double> GetNextDeadline(double monoNow) const;
+  // The auto-pause ticker of both watches: seconds until the next Tick, a little after the next deadline, at most
+  // kFlushSeconds, so that the journal is on the disk at least that often.
+  static double constexpr kFlushSeconds = 30;
+  // While running, an anchor each this often, also with nothing else written (standing, the GPS silent): a kill loses
+  // no more of the moving time than this (watchos-2 N2: 2:28 before the kill, 1:45 after Continue).
+  static double constexpr kAliveSeconds = 5;
+  double GetTickDelay(double monoNow) const;
   Summary GetSummary() const;
   // So far, for the live charts and the energy estimate.
   std::vector<WorkoutPoint> const & GetSamples() const { return m_samples; }
@@ -213,6 +257,16 @@ private:
   // Records are not dated before this: the relaunch, or a silent stop told by Tick.
   uint32_t m_floorMs = 0;
   uint32_t m_lastTimeMs = 0;
+  // The moving time shown last (Snapshot::m_shownMovingSeconds); after a recovery as it was shown at each record
+  // replayed, so that it does not step back.
+  // The pause by hand is the user's (SetPaused), not a relaunch's.
+  bool m_isPausedByUser = false;
+  mutable double m_shownMovingSeconds = 0;
+  Snapshot GetSnapshotAt(double seconds, bool isNow) const;
+  // A stop told late, dated back, took seconds off the moving time: the moving time shown until then is journaled
+  // (activity_journal::Shown), once, so that a replay or a recovery shows what was shown (finding R-1).
+  void JournalShownIfBehind(uint32_t timeMs);
+  double m_journaledShownSeconds = 0;
   // The wall clock last told, for the periodic anchors.
   double m_wallSeconds = 0;
   int64_t m_wallMs = 0;
@@ -233,8 +287,29 @@ private:
   workout_events::Laps m_laps;
   std::optional<workout_events::BackAtStart> m_backAtStart;
   std::vector<workout_events::Lap> m_handLaps;
+  // When each lap by hand was taken, session seconds.
+  std::vector<double> m_handLapSeconds;
+  // A gap of the GPS crossed faster than the workout goes: a pause from its last position to the next.
+  void PauseTheGap(double from, double to);
 
   std::optional<double> m_lastFixSeconds;
+  m2::PointD m_lastFixPoint;
+  double m_lastFixAccuracy = -1;
+  // A stop told by the GPS's silence, from its last position: withdrawn by the next position if it was no stop (the
+  // motion said moving all through it and the way across the gap is a real one), ended there if the gap was crossed
+  // faster than the workout goes (a bus, a train).
+  struct SilencePause
+  {
+    m2::PointD m_point;
+    double m_accuracy = -1;
+    bool m_isMovingThroughout = false;
+    // The heart rates measured meanwhile: the average's, if it is withdrawn.
+    double m_heartRateSum = 0;
+    int m_heartRateCount = 0;
+  };
+  std::optional<SilencePause> m_silencePause;
+  // Whether the next position came after a silence pause that is no stop: withdraws it or ends it; true when it did.
+  bool SettleSilencePause(double seconds, m2::PointD const & point, location::GpsInfo const & info, bool & kept);
   std::optional<double> m_altitude;
   std::optional<double> m_heartRate;
   double m_heartRateSum = 0;

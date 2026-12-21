@@ -32,13 +32,12 @@ import app.organicmaps.wear.route.WorkoutKind
 import java.text.NumberFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
-/** What the workout is now: a hike with the outdoors map or along a trail. */
+/** What the workout is, as chosen at its start: the map's style has no say (C0-7). */
 internal val AppState.workoutKind: WorkoutKind
-    get() = navigator.workout.kind(navigator.isFollowingTrack, settings.outdoors)
+    get() = navigator.workout.kind
 
 /** The time now, told anew each second while it is on the screen. */
 @Composable
@@ -129,8 +128,8 @@ private fun speed(context: Context, state: AppState, metric: Metric): String? {
     val workout = state.navigator.workout
     val imperial = state.settings.imperialUnits
     val isCurrent = metric == Metric.CURRENT_PACE || metric == Metric.CURRENT_SPEED
-    val seconds = workout.seconds
-    val speed = (if (isCurrent) workout.values.speed else workout.values.meters / max(seconds, 1.0)) ?: return null
+    // The average over the moving time, as the summary (Snapshot::m_averageSpeed).
+    val speed = (if (isCurrent) workout.values.speed else workout.values.averageSpeed) ?: return null
     return when (metric) {
         Metric.CURRENT_PACE, Metric.AVERAGE_PACE -> WorkoutTexts.pace(context, speed, imperial)
         else -> WorkoutTexts.speed(context, speed, imperial)

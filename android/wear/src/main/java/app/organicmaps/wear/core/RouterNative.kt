@@ -7,6 +7,64 @@ internal object RouterNative {
         System.loadLibrary("organicmaps_wear")
     }
 
+    /**
+     * The way of travel (RouteType's code) the watch takes the phone's route of this router as (WearRouter's ordinal,
+     * routing::RouterType); -1 when it does not take it (wearable::phone_route::GetWatchVehicle).
+     */
+    @JvmStatic
+    external fun nativePhoneRouteType(router: Int): Int
+
+    /**
+     * The phone's route the watch takes over: its rest (lat, lon pairs) forward from the user's point on it, searched
+     * from what the phone had left ([metersLeft], negative when not known) or else from its start
+     * (wearable::phone_route::GetHandOverLine).
+     */
+    @JvmStatic
+    external fun nativeHandOverLine(latLons: FloatArray, metersLeft: Double, lat: Double, lon: Double): FloatArray
+
+    /**
+     * When a route is built anew from where the user is (wearable::RouteRebuild); destroyed by [nativeRebuildDestroy].
+     */
+    @JvmStatic
+    external fun nativeRebuildCreate(): Long
+
+    @JvmStatic
+    external fun nativeRebuildDestroy(rebuild: Long)
+
+    /** A position while guided, monotonic seconds: [REBUILD_NONE], [REBUILD_BUILD] or [REBUILD_COULD_NOT]. */
+    @JvmStatic
+    @Suppress("LongParameterList") // The JNI signature of RouteRebuild::OnPosition, which the bridge tests call as is.
+    external fun nativeRebuildOnPosition(
+        rebuild: Long,
+        mono: Double,
+        lat: Double,
+        lon: Double,
+        offRoute: Boolean,
+        hasMap: Boolean,
+    ): Int
+
+    @JvmStatic
+    external fun nativeRebuildOnBuilt(rebuild: Long, mono: Double, success: Boolean)
+
+    /** A new route followed. */
+    @JvmStatic
+    external fun nativeRebuildReset(rebuild: Long)
+
+    /** The user asks to try again: at the next position off the route, the failures counted anew. */
+    @JvmStatic
+    external fun nativeRebuildRetry(rebuild: Long)
+
+    /** Since the failures were told, until a route is found, the user is back on the route or retries. */
+    @JvmStatic
+    external fun nativeRebuildCouldNot(rebuild: Long): Boolean
+
+    // wearable::RouteRebuild::Action, in its order.
+    const val REBUILD_NONE = 0
+    const val REBUILD_BUILD = 1
+
+    /** Six failures in a row: told once; the tries go on, after the longest pause and some way moved. */
+    const val REBUILD_COULD_NOT = 2
+
     /** On the map's data (WearMapNative.nativeCreate's handle). */
     @JvmStatic
     external fun nativeCreate(map: Long): Long
@@ -61,9 +119,20 @@ internal object RouterNative {
         isReversed: Boolean,
     ): Int
 
-    /** Along a track of latitude and longitude pairs from its first point, with the approach to it. */
+    /**
+     * Along a track of latitude and longitude pairs from its first point, with the approach to it, or entered straight
+     * from the user without one (a recovered navigation's line).
+     */
+    @Suppress("LongParameterList")
     @JvmStatic
-    external fun nativeFollowTrack(router: Long, type: Int, track: FloatArray, userLat: Double, userLon: Double): Int
+    external fun nativeFollowTrack(
+        router: Long,
+        type: Int,
+        track: FloatArray,
+        userLat: Double,
+        userLon: Double,
+        hasApproach: Boolean,
+    ): Int
 
     /** The maps under a line that are not on the watch. */
     @JvmStatic
@@ -154,7 +223,7 @@ internal object RouterNative {
 
     /** The climbing between two distances of an elevation profile. */
     @JvmStatic
-    external fun nativeAscent(distances: FloatArray, altitudes: FloatArray, from: Double, to: Double): Double
+    external fun nativeAscent(distances: FloatArray, cumAscents: FloatArray, from: Double, to: Double): Double
 
     /** The pace learned (wearable::PersonalPace::ToString). */
     @JvmStatic

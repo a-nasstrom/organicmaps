@@ -50,6 +50,9 @@ std::string VoiceNotices::GetText(RouteFollower::State const & state, bool follo
                        GetSpokenDistance(state.m_distanceToTurnMeters, m_units), false /* then */);
   case Notice::Turn:
   {
+    // A close turn already told as the last one's "then": a short tap only.
+    if (state.m_isBrief)
+      return {};
     auto text = GetTurnText(state.m_turn, state.m_pedestrianTurn, static_cast<uint8_t>(state.m_exitNum),
                             0 /* distance */, false /* then */);
     // The turn after it when it follows soon, as the phone says "Then…".

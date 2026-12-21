@@ -11,6 +11,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace wearable
 {
@@ -49,6 +50,16 @@ public:
     // The turn after the next one when it follows soon, as the phone's "Then…".
     routing::turns::CarDirection m_thenTurn = routing::turns::CarDirection::None;
     routing::turns::PedestrianDirection m_thenPedestrianTurn = routing::turns::PedestrianDirection::None;
+    // The next turn's and that "then" turn's places in the route, to tell them apart.
+    uint32_t m_turnIndex = 0;
+    std::optional<uint32_t> m_thenTurnIndex;
+    // A notice at a turn the previous notice at a turn already told as its "then", within Guidance::kQuietSeconds: no
+    // voice, the tap of its own side still (a burst of close turns after a reroute, wearos-2 N3; review 6 P1-3).
+    bool m_isBrief = false;
+    // The next turn in full on the screen, not only its sign (Guidance, wearable::screen::IsTurnPanelDue): near it,
+    // or for a few seconds after it was told (the first instruction, "in 250 m…", the notice at it), by the positions'
+    // clock.
+    bool m_isTurnPanelDue = false;
     double m_distanceToEndMeters = 0;
     double m_timeToEndSeconds = 0;
     // Of the route passed, from 0 to 1.
@@ -71,6 +82,16 @@ public:
     bool m_wrongWay = false;
     // On the approach to the route's start (Guidance): the state is the approach's.
     bool m_onApproach = false;
+    // The approach ended at this position, at the route's start or joining it (Guidance): the route begins, and with
+    // it a workout that waited for it, whatever the notice (a turn due right there is told rather than the start).
+    bool m_routeStarted = false;
+    // Off the way for sure where a new one is built from the user, when RouteRebuild's pauses allow (Guidance): off
+    // the approach (a new approach) or off a route by the roads (a new route); off a track or a trail the way back to
+    // it is shown instead.
+    bool m_rebuilds = false;
+    // Where it rebuilds: whether the watch has the map there to build from (told by the router, which knows the maps;
+    // RouteRebuild starts no later try without it, watchos F14).
+    bool m_hasMapHere = true;
     // What is left to show (Guidance): on the approach to the route's start, on the route to its end; off them,
     // with the way back. The distances above stay those of the route itself, for the way done along it.
     double m_leftMeters = 0;
@@ -86,6 +107,11 @@ public:
   RouteFollower(std::shared_ptr<routing::Route> route, routing::VehicleType type);
 
   State Update(location::GpsInfo const & info);
+  // The route is entered here from this fix, partway along it (Guidance's join): matched on from this point.
+  void EnterAt(routing::FollowedPolyline::Iter const & iter, location::GpsInfo const & info)
+  {
+    m_route->EnterAt(iter, info);
+  }
   routing::Route const & GetRoute() const { return *m_route; }
   // Consecutive positions that did not match the route.
   uint32_t GetOffRouteCount() const { return m_offRouteCount; }
@@ -108,6 +134,9 @@ private:
   std::shared_ptr<routing::Route> m_route;
   routing::VehicleType m_type;
   double m_matchingThresholdMeters;
+  // A loop ends by the straight line to its end only past this far along it: half the way from where it last passed
+  // its start (a figure-8's middle) to its end, not at its start or the crossing.
+  std::optional<double> m_loopFinishMeters;
   uint32_t m_offRouteCount = 0;
   State m_last;
 
@@ -140,6 +169,10 @@ private:
   bool m_approachingGiven = false;
   bool m_turnGiven = false;
 };
+
+// Where the route comes back within `meters` of its start after leaving it, meters along it, in order: a loop's end, a
+// figure-8's middle.
+std::vector<double> GetStartReturns(routing::Route const & route, double meters);
 
 std::string DebugPrint(RouteFollower::Notice notice);
 }  // namespace wearable

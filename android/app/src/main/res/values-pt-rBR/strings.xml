@@ -7,7 +7,7 @@
     <string name="download_maps">Baixar mapas</string>
     <!-- Settings/Downloader - info for country when download fails -->
     <string name="download_has_failed">O download falhou. Toque para tentar de novo.</string>
-    <!-- Settings/Downloader - info for country which started downloading -->
+    <!-- Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on -->
     <string name="downloading">Baixando…</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Quilômetros</string>
@@ -23,7 +23,7 @@
     <string name="precise_location_is_disabled_long_text">Para garantir uma navegação precisa, ative a Localização Precisa nas configurações.</string>
     <!-- Message to display at the center of the screen when the country download has failed -->
     <string name="country_status_download_failed">O download falhou</string>
-    <!-- Button text for the button under the country_status_download_failed message -->
+    <!-- Button text for the button under the country_status_download_failed message; on the watches, under "no way back to the route found". -->
     <string name="try_again">Tente novamente</string>
     <string name="about_menu_title">Sobre Organic Maps</string>
     <!-- Text in About screen -->

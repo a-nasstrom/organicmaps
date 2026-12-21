@@ -1,6 +1,8 @@
 package app.organicmaps.wear.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -8,12 +10,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.AlertDialog
 import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.ButtonDefaults
@@ -25,6 +29,7 @@ import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.Workout
 
 /**
  * The navigation or the workout behind the map, as NavigationStatsScreen in the watchOS app, in one list rather than
@@ -42,6 +47,7 @@ internal fun NavigationScreen(state: AppState, onAhead: () -> Unit, onField: (Me
     val fields = state.pages.fields(state.workoutKind, isNavigating)
     ListScreen(navigator.destination?.name?.ifEmpty { null } ?: stringResource(R.string.watch_workout)) {
         plain { MetricTiles(state, fields.take(MAIN_FIELDS), onField) }
+        // Stop, the pause by hand, a lap, the way back to the start: the way back, which comes later, last.
         row { modifier, transformation ->
             FilledTonalButton(
                 onClick = { if (state.settings.stopConfirmation) isAsking = true else navigator.stop() },
@@ -52,8 +58,12 @@ internal fun NavigationScreen(state: AppState, onAhead: () -> Unit, onField: (Me
                 colors = ButtonDefaults.filledTonalButtonColors(contentColor = STOP_RED, iconColor = STOP_RED),
             )
         }
-        if (navigator.canGoBackToStart) backToStartRow { isAskingBack = true }
+        // Once the workout counts: on the approach to the route's start there is none to pause yet, as on watchOS.
+        if (isRunning && !navigator.workout.waitsForRoute) pauseRow(navigator)
         if (navigator.workout.events.countsLaps) lapRow(navigator)
+        if (navigator.canGoBackToStart) backToStartRow { isAskingBack = true }
+        // Why the workout stands, under its controls as on watchOS: above them it would move them under the finger.
+        navigator.workout.pause?.let { pause -> plain { PauseStatus(pause) } }
         aheadPart(state, onAhead, onMap)
         if (fields.size > MAIN_FIELDS) plain { MetricTiles(state, fields.drop(MAIN_FIELDS), onField) }
         navigator.route?.elevation?.let { elevation ->
@@ -96,6 +106,41 @@ internal fun StopDialog(visible: Boolean, isNavigating: Boolean, onDismiss: () -
         confirmButton = { AlertDialogDefaults.ConfirmButton(onClick = onStop) },
         dismissButton = { AlertDialogDefaults.DismissButton(onClick = onDismiss) },
     )
+}
+
+@Composable
+private fun PauseStatus(pause: Workout.WorkoutPause) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(R.drawable.ic_pause), contentDescription = null, tint = PAUSE_YELLOW)
+        Marquee(
+            stringResource(
+                if (pause == Workout.WorkoutPause.BY_USER) R.string.watch_paused else R.string.watch_auto_pause,
+            ),
+            style = MaterialTheme.typography.labelMedium,
+            color = PAUSE_YELLOW,
+        )
+    }
+}
+
+// The user's pause until the user goes on; Pause also over the automatic one, which then waits for the user.
+private fun ListRows.pauseRow(navigator: Navigator) {
+    val isPausedByUser = navigator.workout.pause == Workout.WorkoutPause.BY_USER
+    row { modifier, transformation ->
+        FilledTonalButton(
+            onClick = { navigator.setPausedByUser(!isPausedByUser) },
+            modifier = modifier,
+            transformation = transformation,
+            icon = {
+                Icon(
+                    painterResource(if (isPausedByUser) R.drawable.ic_play else R.drawable.ic_pause),
+                    contentDescription = null,
+                )
+            },
+            label = { Marquee(stringResource(if (isPausedByUser) R.string.continue_button else R.string.watch_pause)) },
+            colors =
+                ButtonDefaults.filledTonalButtonColors(iconColor = if (isPausedByUser) AHEAD_GREEN else PAUSE_YELLOW),
+        )
+    }
 }
 
 private fun ListRows.lapRow(navigator: Navigator) {
@@ -197,3 +242,4 @@ private const val HINT_WIDTH_SHARE = 0.85f
 private const val MAIN_FIELDS = 4
 internal val STOP_RED = Color(0xFFFF453A)
 private val AHEAD_GREEN = Color(0xFF30D158)
+private val PAUSE_YELLOW = Color(0xFFFFD60A)

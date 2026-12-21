@@ -16,9 +16,32 @@ object WearNavigationData {
     // MessageClient path for transient navigation details sent on source updates and resends.
     const val PATH_NAVIGATION_DETAILS = "/organicmaps/navigation/details"
 
+    // MessageClient path for the phone's "still here" while it navigates what it sent and has no fresh details to
+    // resend (no position): every 2 s at least the watch hears the details or this, with no payload.
+    const val PATH_NAVIGATION_ALIVE = "/organicmaps/navigation/alive"
+
+    // With nothing from a phone that sends PATH_NAVIGATION_ALIVE (KEY_PHONE_LINK 2) for this long while it navigates
+    // what it sent, the watch counts it as lost and offers to go on by itself; an older phone is never judged so. As
+    // WatchProtocol.phoneLostAfter on the Apple Watch.
+    const val PHONE_LOST_MS = 20_000L
+
     // Watch -> phone request: the phone ends its navigation named by stopRequest; an empty answer once it has, also
     // when another navigation runs, which it leaves.
     const val PATH_STOP_NAVIGATION = "/organicmaps/navigation/stop"
+
+    // A stop that reaches the phone later than STOP_ACCEPT_MS after the watch sent it is dropped; the watch waits
+    // STOP_WAIT_MS for the answer, then tells it could not reach the phone. The phone's limit is the shorter, so that
+    // a stop it still does is answered before the watch gives up: none lands after the watch said it failed. As
+    // WatchProtocol.stopAcceptAge and .stopWait on the Apple Watch.
+    const val STOP_ACCEPT_MS = 8_000L
+    const val STOP_WAIT_MS = 10_000L
+
+    // What the phone's side of the link knows, on its state item while it sent something; absent (1) from an older
+    // phone. 2: it takes a stop with the watch's time of sending it (16 bytes; an older phone reads exactly 8), and it
+    // says it is here every 2 s while it navigates (PATH_NAVIGATION_ALIVE).
+    const val KEY_PHONE_LINK = "phone_link"
+    const val PHONE_LINK_TIMED_STOP = 2
+    const val PHONE_LINK_ALIVE = 2
 
     // Bump only for incompatible changes. Decoders ignore unknown keys, so additive keys need no bump;
     // a bump makes peers on the previous version treat the payload as unavailable.
@@ -49,8 +72,32 @@ object WearNavigationData {
     const val KEY_METERS_LEFT = "meters_left"
     const val KEY_COMPLETION = "completion"
 
-    fun stopRequest(navigationId: Long): ByteArray = ByteBuffer.allocate(Long.SIZE_BYTES).putLong(navigationId).array()
+    /**
+     * A stop of the navigation the watch names, with the watch's time of sending it; without it (8 bytes, an older
+     * watch, or a watch talking to an older phone) the stop is taken as in time.
+     */
+    data class StopRequest(val navigationId: Long, val sentAtMillis: Long?) {
+        /** Still in time: later, the watch has told the user it could not reach the phone. */
+        fun isInTime(nowMillis: Long): Boolean = sentAtMillis == null || nowMillis - sentAtMillis <= STOP_ACCEPT_MS
+    }
 
-    /** The navigation a stop request names; null for a malformed one. */
-    fun stopRequestId(data: ByteArray): Long? = if (data.size == Long.SIZE_BYTES) ByteBuffer.wrap(data).long else null
+    /** 16 bytes with the time, 8 without it; the 8 are what a phone of any version reads. */
+    fun stopRequest(navigationId: Long, sentAtMillis: Long?): ByteArray {
+        val buffer = ByteBuffer.allocate(if (sentAtMillis == null) Long.SIZE_BYTES else 2 * Long.SIZE_BYTES)
+        buffer.putLong(navigationId)
+        sentAtMillis?.let(buffer::putLong)
+        return buffer.array()
+    }
+
+    /** The stop for this phone: timed only for one that takes it (`phoneLink`, KEY_PHONE_LINK). */
+    fun stopRequestFor(navigationId: Long, phoneLink: Int, nowMillis: Long): ByteArray =
+        stopRequest(navigationId, nowMillis.takeIf { phoneLink >= PHONE_LINK_TIMED_STOP })
+
+    /** The stop a request names, from 8 bytes or more (a later watch may add more); null for a shorter one. */
+    fun readStopRequest(data: ByteArray): StopRequest? {
+        if (data.size < Long.SIZE_BYTES) return null
+        val buffer = ByteBuffer.wrap(data)
+        val navigationId = buffer.long
+        return StopRequest(navigationId, if (buffer.remaining() >= Long.SIZE_BYTES) buffer.long else null)
+    }
 }

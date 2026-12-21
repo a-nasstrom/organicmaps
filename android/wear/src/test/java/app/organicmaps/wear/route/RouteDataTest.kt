@@ -22,7 +22,8 @@ class RouteDataTest {
                 putDouble(300.0)
                 putDouble(240.0)
                 putInt(2)
-                floats(0f, 1000f, 1200f, 1050f)
+                // Each point's distance, height and climb from the start.
+                floats(0f, 1000f, 0f, 1200f, 1050f, 60f)
                 putDouble(60.0)
                 putDouble(10.0)
                 ints(1000, 1050, 2, 3)
@@ -40,6 +41,7 @@ class RouteDataTest {
         val elevation = route.elevation!!
         assertArrayEquals(floatArrayOf(0f, 1200f), elevation.distances, 0f)
         assertArrayEquals(floatArrayOf(1000f, 1050f), elevation.altitudes, 0f)
+        assertArrayEquals(floatArrayOf(0f, 60f), elevation.cumAscents, 0f)
         assertEquals(1200f, elevation.length, 0f)
         assertEquals(60.0, elevation.ascent, 0.0)
         assertEquals(10.0, elevation.descent, 0.0)
@@ -82,13 +84,14 @@ class RouteDataTest {
     @Test
     fun ordinalsMatchTheCore() {
         assertEquals(
-            listOf("PEDESTRIAN" to 0, "BICYCLE" to 1, "TRANSIT" to 3, "RULER" to 4),
+            listOf("PEDESTRIAN" to 0, "BICYCLE" to 1, "RULER" to 4),
             RouteType.entries.map { it.name to it.code },
         )
         assertEquals(RouteType.entries.toSet(), RouteType.PICKER_ORDER.toSet())
-        // The car's code, kept by an older version, is no way of travel any more.
+        // The car's and public transport's codes, kept by an older version, are no ways of travel any more.
         assertNull(RouteType.of(2))
-        assertEquals(RouteType.TRANSIT, RouteType.of(3))
+        assertNull(RouteType.of(3))
+        assertEquals(RouteType.RULER, RouteType.of(4))
         // Every failure tells why, except the user's own cancel.
         val silent = RouteResult.entries.filter { it.messageKey == null }
         assertEquals(listOf(RouteResult.SUCCESS, RouteResult.CANCELLED), silent)

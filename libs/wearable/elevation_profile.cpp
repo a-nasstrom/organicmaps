@@ -40,6 +40,10 @@ ElevationProfile MakeProfile(std::vector<Sample> const & samples, size_t maxPoin
   geometry::Altitude previous = samples.front().m_altitude;
   geometry::Altitude reference = previous;
   profile.m_minAltitude = profile.m_maxAltitude = previous;
+  // The climb up to each sample, filtered and raw: the raw one for a line flat within the noise, as the totals.
+  std::vector<double> cumFiltered, cumRaw;
+  cumFiltered.reserve(samples.size());
+  cumRaw.reserve(samples.size());
   for (auto const & sample : samples)
   {
     geometry::Altitude const altitude = sample.m_altitude;
@@ -54,18 +58,23 @@ ElevationProfile MakeProfile(std::vector<Sample> const & samples, size_t maxPoin
       (filtered > 0 ? profile.m_ascentMeters : profile.m_descentMeters) += std::abs(filtered);
       reference = altitude;
     }
+    cumFiltered.push_back(profile.m_ascentMeters);
+    cumRaw.push_back(ascentRaw);
   }
-  if (profile.m_ascentMeters == 0 && profile.m_descentMeters == 0)
+  bool const isFlat = profile.m_ascentMeters == 0 && profile.m_descentMeters == 0;
+  if (isFlat)
   {
     profile.m_ascentMeters = ascentRaw;
     profile.m_descentMeters = descentRaw;
   }
+  auto const & cum = isFlat ? cumRaw : cumFiltered;
 
   // The chart at even steps of distance.
   double const length = samples.back().m_distance - samples.front().m_distance;
   size_t const count = length > 0 ? std::min(maxPoints, samples.size()) : 1;
   profile.m_distancesMeters.reserve(count);
   profile.m_altitudes.reserve(count);
+  profile.m_cumAscentMeters.reserve(count);
   size_t i = 1;
   for (size_t point = 0; point < count; ++point)
   {
@@ -81,6 +90,7 @@ ElevationProfile MakeProfile(std::vector<Sample> const & samples, size_t maxPoin
     profile.m_distancesMeters.push_back(distance);
     profile.m_altitudes.push_back(
         static_cast<geometry::Altitude>(std::lround(std::lerp(from.m_altitude, to.m_altitude, t))));
+    profile.m_cumAscentMeters.push_back(std::lerp(cum[i - 1], cum[i], t));
   }
   return profile;
 }
@@ -118,6 +128,38 @@ ElevationProfile MakeElevationProfile(routing::Route const & route, size_t maxPo
       samples.push_back({segment.GetDistFromBeginningMeters(), segment.GetJunction().GetAltitude()});
   }
   return MakeProfile(samples, maxPoints);
+}
+
+namespace
+{
+double CumAscentAt(std::vector<double> const & distances, std::vector<double> const & cumAscent, double distance)
+{
+  auto const it = std::lower_bound(distances.begin(), distances.end(), distance);
+  if (it == distances.begin())
+    return cumAscent.front();
+  if (it == distances.end())
+    return cumAscent.back();
+  size_t const i = static_cast<size_t>(it - distances.begin());
+  double const share = (distance - distances[i - 1]) / std::max(distances[i] - distances[i - 1], 1e-9);
+  return std::lerp(cumAscent[i - 1], cumAscent[i], share);
+}
+}  // namespace
+
+double GetAscentBetween(std::vector<double> const & distances, std::vector<double> const & cumAscent, double from,
+                        double to)
+{
+  ASSERT_EQUAL(distances.size(), cumAscent.size(), ());
+  if (distances.empty() || to <= from)
+    return 0;
+  return CumAscentAt(distances, cumAscent, to) - CumAscentAt(distances, cumAscent, from);
+}
+
+double GetAscentLeft(std::vector<double> const & distances, std::vector<double> const & cumAscent, double passed)
+{
+  ASSERT_EQUAL(distances.size(), cumAscent.size(), ());
+  if (distances.empty())
+    return 0;
+  return cumAscent.back() - CumAscentAt(distances, cumAscent, passed);
 }
 
 double GetDistanceAlong(std::vector<geometry::PointWithAltitude> const & line, m2::PointD const & point)

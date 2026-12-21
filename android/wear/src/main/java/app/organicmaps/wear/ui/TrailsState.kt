@@ -119,7 +119,7 @@ internal class TrailsState(
         show(null)
         way = workout
         updateHighlight()
-        model.showAll(workout.track.latLons)
+        model.showArea(workout.track.latLons)
     }
 
     /** Guidance along the way shown. */
@@ -151,7 +151,7 @@ internal class TrailsState(
             line.copyInto(all, at)
             at += line.size
         }
-        model.showAll(all)
+        model.showArea(all)
     }
 
     /** Guidance along the trail, from the tapped point when it was picked on the map. */

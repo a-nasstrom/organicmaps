@@ -25,6 +25,11 @@ internal data class TerrainBlock(val id: String, val sizeBytes: Long) {
 }
 
 /**
+ * What a download brings (wearable::MapsCatalog::DownloadSet): the files with their sizes, and the rest to download.
+ */
+internal data class DownloadSet(val sizes: Map<String, Long>, val restBytes: Long)
+
+/**
  * The maps the watch can download by itself, as MapDownloader's catalog on watchOS. Calls read files: off the main
  * thread.
  */
@@ -42,6 +47,9 @@ internal object Catalog {
 
     fun node(id: String): CatalogNode? = readNodes(CatalogNative.nativeNode(id)).firstOrNull()
 
+    /** A map's localized name; for a file the catalog does not know, its words. */
+    fun name(id: String): String = CatalogNative.nativeName(id)
+
     fun country(mapId: String): CatalogNode? = readNodes(CatalogNative.nativeCountry(mapId)).firstOrNull()
 
     /** The maps of a group, or the map itself. */
@@ -52,6 +60,31 @@ internal object Catalog {
     fun terrainBlocks(mapId: String): List<TerrainBlock> {
         val buffer = ByteBuffer.wrap(CatalogNative.nativeTerrainBlocks(mapId)).order(ByteOrder.LITTLE_ENDIAN)
         return List(buffer.int) { TerrainBlock(buffer.string(), buffer.double.toLong()) }
+    }
+
+    /**
+     * What a download of maps or terrain blocks (none being downloaded) brings: those, the world maps with a country
+     * map, the terrain of the maps not in `terrainDir`. `present`: download ids usable on the watch or being
+     * downloaded; `kept`: bytes of kept partial files.
+     */
+    fun downloadSet(ids: List<String>, present: Set<String>, kept: Map<String, Long>, terrainDir: String): DownloadSet {
+        val keptIds = kept.keys.toTypedArray()
+        val bytes =
+            CatalogNative.nativeDownloadSet(
+                ids.toTypedArray(),
+                present.toTypedArray(),
+                keptIds,
+                LongArray(keptIds.size) { kept.getValue(keptIds[it]) },
+                terrainDir,
+            )
+        val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        val sizes = LinkedHashMap<String, Long>()
+        repeat(buffer.int) {
+            val id = buffer.string()
+            sizes[id] = buffer.double.toLong()
+            buffer.double
+        }
+        return DownloadSet(sizes, buffer.double.toLong())
     }
 
     /** The layout of WearCatalogJni.cpp. */

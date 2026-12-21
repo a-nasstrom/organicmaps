@@ -54,6 +54,19 @@ uint32_t ClampToTimeMs(double ms)
 }
 }  // namespace
 
+namespace workout_session
+{
+WorkoutKind GetKind(routing::VehicleType vehicle)
+{
+  return vehicle == routing::VehicleType::Bicycle ? WorkoutKind::Ride : WorkoutKind::Walk;
+}
+
+WorkoutKind GetStartKind(int lastChosen)
+{
+  return lastChosen == static_cast<int>(WorkoutKind::Ride) ? WorkoutKind::Ride : WorkoutKind::Walk;
+}
+}  // namespace workout_session
+
 WorkoutSession::WorkoutSession(Header const & header)
   : m_header(header)
   , m_wallMs(header.m_wallStartMs)
@@ -79,7 +92,11 @@ std::unique_ptr<WorkoutSession> WorkoutSession::Replay(Contents const & contents
 {
   std::unique_ptr<WorkoutSession> session(new WorkoutSession(contents.m_header));
   for (auto const & record : contents.m_records)
+  {
     session->Apply(record);
+    // Shown then as now: a stop told late, dated back, took seconds off the moving time but not off the time shown.
+    session->GetSnapshotAt(record.m_timeMs / 1000.0, true /* isNow */);
+  }
   if (events)
     *events = std::move(session->m_events);
   session->m_events.clear();
@@ -106,9 +123,16 @@ std::unique_ptr<WorkoutSession> WorkoutSession::Recover(std::string const & jour
   session->m_monoOffset = monoNow - relaunchMs / 1000.0;
   session->m_wallSeconds = relaunchMs / 1000.0;
   session->m_wallMs = wallNowMs;
+  // The relaunch's pause is told to the app (finding R-2); the replay's own events were not.
   session->Input(relaunchMs, Anchor{wallNowMs, true /* isRelaunch */});
-  session->m_events.clear();
   return session;
+}
+
+bool WorkoutSession::JournalWaiting(Config const & config, std::string const & journalPath, int64_t wallNowMs)
+{
+  auto header = ToHeader(config, wallNowMs);
+  header.m_waitsForRoute = true;
+  return Writer::Create(journalPath, header) != nullptr;
 }
 
 uint32_t WorkoutSession::ToTimeMs(double mono) const
@@ -145,11 +169,22 @@ int64_t WorkoutSession::EstimateWallMs(double seconds) const
   return m_wallMs + std::llround((seconds - m_wallSeconds) * 1000);
 }
 
+void WorkoutSession::JournalShownIfBehind(uint32_t timeMs)
+{
+  if (!m_writer || m_shownMovingSeconds <= m_journaledShownSeconds ||
+      GetMovingSeconds(timeMs / 1000.0) >= m_shownMovingSeconds)
+    return;
+  m_journaledShownSeconds = m_shownMovingSeconds;
+  Apply(m_writer->Append({timeMs, Shown{m_shownMovingSeconds}}));
+}
+
 void WorkoutSession::Input(uint32_t timeMs, Record::Data const & data)
 {
   Record record{timeMs, data};
   record = m_writer ? m_writer->Append(record) : Quantize(record);
   Apply(record);
+  // A stop it told, dated back, took seconds off the moving time: what was shown is journaled after it.
+  JournalShownIfBehind(timeMs);
   if (!m_writer || !m_writer->IsFlushDue(record))
     return;
   // A periodic flush carries the wall time with it, for Health and for the gap of a relaunch.
@@ -244,9 +279,16 @@ void WorkoutSession::Tick(double monoNow, int64_t wallNowMs)
   // the quality's own stop without auto-pause (moving and lost, review 2 R3-7).
   if (CheckSilence(timeMs / 1000.0))
     m_floorMs = std::max(m_floorMs, timeMs);
-  // Standing with the GPS silent nothing else writes: the buffered records go to the disk with an anchor.
-  if (m_writer && m_writer->IsIntervalDue(timeMs))
+  JournalShownIfBehind(timeMs);
+  if (!m_writer)
+    return;
+  // Standing with the GPS silent nothing else writes: the buffered records go to the disk with an anchor. Running, an
+  // anchor each kAliveSeconds, so that a kill loses little of the moving time: written, not synced (the page cache
+  // outlives a killed app; only a power loss needs the sync, still each kFlushSeconds).
+  if (m_writer->IsIntervalDue(timeMs))
     Input(timeMs, Anchor{wallNowMs, false});
+  else if (m_state == State::Running && timeMs >= m_lastTimeMs + kAliveSeconds * 1000)
+    Apply(m_writer->Append({timeMs, Anchor{wallNowMs, false}}));
 }
 
 void WorkoutSession::Apply(Record const & record)
@@ -274,6 +316,11 @@ void WorkoutSession::Apply(Record const & record)
         m_heartRateSum += data.m_bpm;
         ++m_heartRateCount;
       }
+      else if (m_silencePause)
+      {
+        m_silencePause->m_heartRateSum += data.m_bpm;
+        ++m_silencePause->m_heartRateCount;
+      }
     }
     else if constexpr (std::is_same_v<T, Pressure>)
     {
@@ -292,12 +339,19 @@ void WorkoutSession::Apply(Record const & record)
     else if constexpr (std::is_same_v<T, Motion>)
     {
       m_isStill = data.m_isStill;
+      if (m_silencePause && data.m_isStill != false)
+        m_silencePause->m_isMovingThroughout = false;
       m_quality.SetMotion(data.m_isStill);
       m_route.SetMotion(data.m_isStill);
     }
     else if constexpr (std::is_same_v<T, Progress>)
     {
       m_passedMeters = data.m_passedMeters;
+    }
+    else if constexpr (std::is_same_v<T, Shown>)
+    {
+      m_shownMovingSeconds = std::max(m_shownMovingSeconds, data.m_movingSeconds);
+      m_journaledShownSeconds = std::max(m_journaledShownSeconds, data.m_movingSeconds);
     }
     else
     {
@@ -307,10 +361,14 @@ void WorkoutSession::Apply(Record const & record)
       m_floorMs = std::max(m_floorMs, record.m_timeMs);
       if (!kRelaunchGapIsPause || m_state == State::Ended || m_state == State::ManuallyPaused)
         return;
-      // From the last record before the kill: the user decides whether to go on.
+      // From the last record before the kill: the user decides whether to go on. Told, as any pause (finding R-2).
       if (m_state == State::Running)
+      {
         BeginPause(previousMs / 1000.0);
+        m_events.push_back({Event::Type::Paused, *m_pauseStart, false, {}});
+      }
       m_state = State::ManuallyPaused;
+      m_isPausedByUser = false;
     }
   }, record.m_data);
 }
@@ -330,12 +388,27 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
   info.m_horizontalAccuracy = fix.m_horizontalAccuracy.value_or(-1);
 
   // The way first: a stop is told by the speed along it, which the GPS's jitter standing does not make.
-  bool kept = m_route.Add(info, m_state != State::Running,
-                          PositionQuality::GetTrustedSpeed(fix.m_speed, fix.m_speedAccuracy).value_or(-1));
+  bool kept = false;
+  bool isSettled = SettleSilencePause(seconds, point, info, kept);
+  // Across a gap of the GPS faster than the workout goes, auto-pause on or off: the gap is a pause after all.
+  if (!isSettled && m_state == State::Running && m_lastFixSeconds && seconds - *m_lastFixSeconds >= kGapSeconds &&
+      mercator::DistanceOnEarth(m_lastFixPoint, point) >
+          GetGapSpeed(m_header.m_vehicle) * (seconds - *m_lastFixSeconds))
+  {
+    PauseTheGap(*m_lastFixSeconds, seconds);
+    m_quality.Restart(seconds);
+    kept = m_route.Resume(info, 0);
+    isSettled = true;
+  }
+  if (!isSettled)
+  {
+    kept = m_route.Add(info, m_state != State::Running,
+                       PositionQuality::GetTrustedSpeed(fix.m_speed, fix.m_speedAccuracy).value_or(-1));
+  }
   // The stop is told whether the workout pauses by it or not: it also tells whether the user moves.
   auto const result = m_quality.OnFix(point, seconds, info.m_horizontalAccuracy, fix.m_speed, fix.m_speedAccuracy,
                                       m_route.GetDistanceMeters());
-  if (m_header.m_autoPause)
+  if (m_header.m_autoPause && !isSettled)
   {
     if (result.m_event == workout_events::AutoPause::Event::Paused && m_state == State::Running)
     {
@@ -352,6 +425,8 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
     }
   }
   m_lastFixSeconds = seconds;
+  m_lastFixPoint = point;
+  m_lastFixAccuracy = info.m_horizontalAccuracy;
   m_altitude = GetAltitude(fix);
   if (kept)
   {
@@ -384,6 +459,7 @@ void WorkoutSession::ApplyUser(double seconds, UserAction action)
     if (m_state == State::Running)
       BeginPause(seconds);
     m_state = State::ManuallyPaused;
+    m_isPausedByUser = true;
     m_events.push_back({Event::Type::Paused, seconds, true, {}});
     return;
   case UserAction::ManualResume:
@@ -391,6 +467,7 @@ void WorkoutSession::ApplyUser(double seconds, UserAction action)
       return;
     EndPause(seconds);
     m_state = State::Running;
+    m_isPausedByUser = false;
     // As from a new start: the stop told again, the way going on from the next position, a new speed.
     m_route.Restart();
     m_quality.Restart(seconds);
@@ -400,12 +477,23 @@ void WorkoutSession::ApplyUser(double seconds, UserAction action)
   {
     auto const lap = m_laps.Mark(m_route.GetDistanceMeters(), GetMovingSeconds(seconds));
     m_handLaps.push_back(lap);
+    m_handLapSeconds.push_back(seconds);
     m_events.push_back({Event::Type::Lap, seconds, true, lap});
     return;
   }
   case UserAction::End:
-    m_endSeconds = std::max(seconds, m_lastTimeMs / 1000.0);
-    EndPause(*m_endSeconds);
+    // Ended while paused, it ends where the pause began: a recovered workout saved the next morning is not a day long
+    // in Health (review 2: Save of a recovered workout ended it at the relaunch), nor is any other trailing pause part
+    // of it.
+    if (m_pauseStart)
+    {
+      m_endSeconds = *m_pauseStart;
+      m_pauseStart.reset();
+    }
+    else
+    {
+      m_endSeconds = std::max(seconds, m_lastTimeMs / 1000.0);
+    }
     Sample(*m_endSeconds, true /* force */);
     m_state = State::Ended;
     return;
@@ -429,7 +517,74 @@ bool WorkoutSession::CheckSilence(double seconds)
   BeginPause(result.m_time);
   m_state = State::AutoPaused;
   m_events.push_back({Event::Type::Paused, *m_pauseStart, false, {}});
+  if (m_lastFixSeconds)
+    m_silencePause = SilencePause{m_lastFixPoint, m_lastFixAccuracy, m_isStill == false, 0, 0};
   return true;
+}
+
+bool WorkoutSession::SettleSilencePause(double seconds, m2::PointD const & point, location::GpsInfo const & info,
+                                        bool & kept)
+{
+  if (!m_silencePause || m_state != State::AutoPaused || !m_pauseStart)
+  {
+    m_silencePause.reset();
+    return false;
+  }
+  auto const pause = *m_silencePause;
+  m_silencePause.reset();
+  double const gap = seconds - *m_pauseStart;
+  double const straight = mercator::DistanceOnEarth(pause.m_point, point);
+  bool const isBicycle = m_header.m_vehicle == routing::VehicleType::Bicycle;
+  // Moved for real across the gap: farther than a stop's speed takes in that time and than the GPS's error.
+  bool const hasMoved = straight > workout_events::GetStopSpeed(isBicycle) * gap &&
+                        straight > std::max(pause.m_accuracy, info.m_horizontalAccuracy);
+  if (!hasMoved)
+    return false;
+  double away = 0;
+  if (straight > GetGapSpeed(m_header.m_vehicle) * gap)
+  {
+    // Faster than the workout goes: a bus, a train, a car. The gap stays a pause and its way is not counted; the
+    // workout goes on from here.
+    EndPause(seconds);
+  }
+  else if (pause.m_isMovingThroughout)
+  {
+    // The motion said moving all through the silence: the GPS was lost, the user went on. No stop: withdrawn, told so
+    // after its Paused (live and in a replay alike), and the moving time and the way take the gap in.
+    m_events.push_back({Event::Type::Withdrawn, *m_pauseStart, false, {}});
+    m_pauseStart.reset();
+    away = straight;
+    m_heartRateSum += pause.m_heartRateSum;
+    m_heartRateCount += pause.m_heartRateCount;
+  }
+  else
+  {
+    return false;
+  }
+  m_state = State::Running;
+  m_quality.Restart(seconds);
+  kept = m_route.Resume(info, away);
+  return true;
+}
+
+void WorkoutSession::PauseTheGap(double from, double to)
+{
+  double const movingAtFrom = GetMovingSeconds(from);
+  m_pauses.emplace_back(from, to);
+  m_pausedSeconds += to - from;
+  m_events.push_back({Event::Type::Paused, from, false, {}});
+  m_events.push_back({Event::Type::Resumed, to, false, {}});
+  // Laps by hand taken in the gap end where it began: each counted its time into the gap, less the lap before it there.
+  double counted = 0;
+  for (size_t i = 0; i < m_handLaps.size(); ++i)
+  {
+    if (m_handLapSeconds[i] <= from)
+      continue;
+    double const intoGap = m_handLapSeconds[i] - from;
+    m_handLaps[i].m_seconds -= intoGap - counted;
+    counted = intoGap;
+  }
+  m_laps.Rewind(movingAtFrom);
 }
 
 void WorkoutSession::BeginPause(double seconds)
@@ -482,9 +637,13 @@ void WorkoutSession::Sample(double seconds, bool force)
   m_samples = std::move(thinned);
 }
 
-WorkoutSession::Snapshot WorkoutSession::GetSnapshot(double monoNow) const
+WorkoutSession::Snapshot WorkoutSession::GetSnapshot(double monoNow, bool isNow) const
 {
-  double seconds = std::max(ToSessionSeconds(monoNow), m_lastTimeMs / 1000.0);
+  return GetSnapshotAt(std::max(ToSessionSeconds(monoNow), m_lastTimeMs / 1000.0), isNow);
+}
+
+WorkoutSession::Snapshot WorkoutSession::GetSnapshotAt(double seconds, bool isNow) const
+{
   if (m_endSeconds)
     seconds = *m_endSeconds;
   Snapshot snapshot;
@@ -505,6 +664,9 @@ WorkoutSession::Snapshot WorkoutSession::GetSnapshot(double monoNow) const
     snapshot.m_positionLost = m_quality.IsLost(seconds);
     snapshot.m_isMoving = m_quality.IsMoving(seconds);
   }
+  snapshot.m_shownMovingSeconds = std::max(m_shownMovingSeconds, snapshot.m_movingSeconds);
+  if (isNow)
+    m_shownMovingSeconds = snapshot.m_shownMovingSeconds;
   if (snapshot.m_movingSeconds >= kMinAverageSeconds)
     snapshot.m_averageSpeed = snapshot.m_meters / snapshot.m_movingSeconds;
   snapshot.m_altitude = m_altitude;
@@ -521,6 +683,17 @@ WorkoutSession::Snapshot WorkoutSession::GetSnapshot(double monoNow) const
 std::vector<WorkoutSession::Event> WorkoutSession::TakeEvents()
 {
   return std::move(m_events);
+}
+
+double WorkoutSession::GetTickDelay(double monoNow) const
+{
+  // Past the deadline, so that the Tick finds it due.
+  double constexpr kSlackSeconds = 0.05;
+  double const longest = m_state == State::Running ? kAliveSeconds : kFlushSeconds;
+  auto const deadline = GetNextDeadline(monoNow);
+  if (!deadline)
+    return longest;
+  return std::min(std::max(*deadline - monoNow, 0.0) + kSlackSeconds, longest);
 }
 
 std::optional<double> WorkoutSession::GetNextDeadline(double monoNow) const
@@ -591,6 +764,7 @@ std::string DebugPrint(WorkoutSession::Event::Type type)
   case WorkoutSession::Event::Type::Resumed: return "Resumed";
   case WorkoutSession::Event::Type::Lap: return "Lap";
   case WorkoutSession::Event::Type::BackAtStart: return "BackAtStart";
+  case WorkoutSession::Event::Type::Withdrawn: return "Withdrawn";
   }
   UNREACHABLE();
 }
@@ -605,6 +779,7 @@ std::string DebugPrint(WorkoutSession::Event const & event)
   case WorkoutSession::Event::Type::Resumed: out << "Resumed"; break;
   case WorkoutSession::Event::Type::Lap: out << "Lap " << event.m_lap.m_number; break;
   case WorkoutSession::Event::Type::BackAtStart: out << "BackAtStart"; break;
+  case WorkoutSession::Event::Type::Withdrawn: out << "Withdrawn"; break;
   }
   out << " at " << event.m_seconds << (event.m_byUser ? " by user" : "") << ")";
   return out.str();

@@ -21,19 +21,30 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -43,13 +54,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import app.organicmaps.wear.PhoneRoute
 import app.organicmaps.wear.R
+import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.MapSurfaceView
 import app.organicmaps.wear.map.MapTouches
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.RouteType
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /**
  * The map with its buttons, as the watchOS app's MapScreen: the menu at the top left, the position at the top right,
@@ -80,10 +93,15 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
             factory = { context -> MapSurfaceView(context, state.renderer, state.model, MapTouchHandler(state)) },
             modifier = Modifier.fillMaxSize(),
         )
+        val density = LocalDensity.current.density
+        val isRound = LocalConfiguration.current.isScreenRound
+        val controls = remember(density, isRound) { MapControls { state.model.setControls(it, density, isRound) } }
         if (state.ambient == null) {
-            MapButtons(state, maxWidth, maxHeight, links.menu)
-            state.longPressAt?.let { LongPressRing(it) }
-            MapCards(state, maxWidth, maxHeight, links)
+            CompositionLocalProvider(LocalMapControls provides controls) {
+                MapButtons(state, maxWidth, maxHeight, links.menu)
+                state.longPressAt?.let { LongPressRing(it) }
+                MapCards(state, maxWidth, maxHeight, links)
+            }
         }
     }
     // The crown's events go to the focused screen: back on top, the map takes them again (F3). The map stays composed
@@ -109,6 +127,7 @@ private fun BoxScope.MapCards(state: AppState, maxWidth: Dp, maxHeight: Dp, link
             .align(Alignment.BottomCenter)
             .padding(bottom = maxHeight * CARD_BOTTOM_SHARE)
             .width(maxWidth * CARD_WIDTH_SHARE)
+            .overMap()
     val navigator = state.navigator
     // As AppModel.updateMissingMap: a map to download is offered with no route on the way.
     val missingMap = state.missingMap.takeIf { navigator.phase == Navigator.Phase.IDLE }
@@ -122,7 +141,8 @@ private fun BoxScope.MapCards(state: AppState, maxWidth: Dp, maxHeight: Dp, link
                 Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = placeCardBottom(state, minOf(maxWidth, maxHeight)))
-                    .width(maxWidth * CARD_WIDTH_SHARE),
+                    .width(maxWidth * CARD_WIDTH_SHARE)
+                    .overMap(),
         )
         PlaceRimButtons(state, minOf(maxWidth, maxHeight))
     } else if (state.trails.preview != null && navigator.phase == Navigator.Phase.IDLE) {
@@ -166,24 +186,74 @@ private fun BoxScope.TopPanels(state: AppState, maxWidth: Dp, maxHeight: Dp) {
             .align(Alignment.TopCenter)
             .padding(top = maxHeight * GUIDANCE_TOP_SHARE)
             .width(maxWidth * GUIDANCE_WIDTH_SHARE)
+            .overMap()
+    val sign = Modifier.align(Alignment.TopCenter).padding(top = maxHeight * SIGN_TOP_SHARE).overMap()
     val lap = state.shownLap
-    if (lap != null) {
+    val isTellingRouteNotRestored = rememberRouteNotRestored(state.navigator)
+    if (isTellingRouteNotRestored) {
+        RouteNotRestoredPanel(guidance)
+    } else if (lap != null) {
         LapPanel(lap.first, lap.second, guidance)
     } else if (state.navigator.phase == Navigator.Phase.NAVIGATING) {
-        TurnSign(state, Modifier.align(Alignment.TopCenter).padding(top = maxHeight * SIGN_TOP_SHARE))
+        TurnSign(state, sign)
         GuidancePanel(state, guidance)
-    } else if (state.navigator.phase == Navigator.Phase.IDLE) {
+    } else if (state.navigator.phase == Navigator.Phase.IDLE || state.navigator.isStartingAtOnce) {
+        // The phone's numbers also while the watch builds its route to follow it at once: they do not freeze.
         state.phoneTurn?.let { turn ->
-            // Close as the watch's own turns are, by the phone's way of travel.
-            val closeMeters = state.phoneRoute.route?.router?.let(PhoneRoute::closeTurnMeters) ?: 0.0
-            val isClose = turn.metersToTurn <= closeMeters
-            TurnSign(turn, isClose, Modifier.align(Alignment.TopCenter).padding(top = maxHeight * SIGN_TOP_SHARE))
+            // Close as the watch's own turns are, by the phone's way of travel (wearable::screen::IsTurnPanelDue), as
+            // on watchOS: the phone tells no moment its voice spoke.
+            val isBicycle = state.phoneRoute.type == RouteType.BICYCLE
+            val isClose = WearMapNative.nativeIsTurnPanelDue(turn.metersToTurn, isBicycle, NOT_TOLD)
+            TurnSign(turn, isClose, sign)
             if (isClose) TurnPanel(turn, guidance)
         }
     }
     if (state.navigator.phase == Navigator.Phase.BUILDING) {
         PlanningPanel(state.navigator, Modifier.align(Alignment.Center))
     }
+}
+
+// Continue of a navigation whose route could not be read back: a recording now, told once for a while.
+@Composable
+private fun rememberRouteNotRestored(navigator: Navigator): Boolean {
+    var isTelling by remember { mutableStateOf(false) }
+    LaunchedEffect(navigator.recoveredWithoutRoute) {
+        if (navigator.recoveredWithoutRoute && navigator.takeRecoveredWithoutRoute()) {
+            isTelling = true
+            delay((WearMapNative.nativeOnceNoticeSeconds() * MS_PER_S).toLong())
+            isTelling = false
+        }
+    }
+    return isTelling
+}
+
+/**
+ * The frames of what lies over the map, as Compose lays them out, in the screen's pixels: the route's overview and a
+ * selected point keep clear of them (wearable::screen::GetFreeArea). Told to [onChange] as fours of left, top, right,
+ * bottom.
+ */
+internal class MapControls(private val onChange: (FloatArray) -> Unit) {
+    private val frames = mutableMapOf<Any, Rect>()
+
+    fun put(key: Any, frame: Rect) {
+        if (frames.put(key, frame) != frame) tell()
+    }
+
+    fun remove(key: Any) {
+        if (frames.remove(key) != null) tell()
+    }
+
+    private fun tell() = onChange(frames.values.flatMap { listOf(it.left, it.top, it.right, it.bottom) }.toFloatArray())
+}
+
+internal val LocalMapControls = staticCompositionLocalOf<MapControls?> { null }
+
+/** Lies over the map: what must stay seen keeps clear of it. */
+internal fun Modifier.overMap(): Modifier = composed {
+    val controls = LocalMapControls.current ?: return@composed Modifier
+    val key = remember { Any() }
+    DisposableEffect(controls) { onDispose { controls.remove(key) } }
+    Modifier.onGloballyPositioned { controls.put(key, it.boundsInRoot()) }
 }
 
 private class MapTouchHandler(private val state: AppState) : MapTouches {
@@ -312,6 +382,11 @@ private const val CARD_BOTTOM_SHARE = 0.15f
 
 // The next turn right under the clock and the buttons, where the round screen is nearly its full width.
 private const val GUIDANCE_TOP_SHARE = 0.28f
+
+private const val MS_PER_S = 1000.0
+
+// The phone tells no moment its voice spoke: its turn is close by the distance only.
+private const val NOT_TOLD = -1.0
 private const val GUIDANCE_WIDTH_SHARE = 0.86f
 
 // Right under the clock, between the menu and the compass.

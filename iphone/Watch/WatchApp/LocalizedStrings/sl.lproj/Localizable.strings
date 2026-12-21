@@ -10,6 +10,9 @@
 "delete" = "Izbriši";
 "download_maps" = "Prenesi zemljevide";
 
+/* Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on */
+"downloading" = "Prenašanje…";
+
 /* Choose measurement on first launch alert - choose metric system button */
 "kilometres" = "Kilometri";
 
@@ -21,6 +24,9 @@
 
 /* View and button titles for accessibility. Also used in iPhone home screen quick actions. */
 "search" = "Iskanje";
+
+/* Button text for the button under the country_status_download_failed message; on the watches, under "no way back to the route found". */
+"try_again" = "Poskusi znova";
 "close" = "Zapri";
 "download" = "Prenesi";
 
@@ -207,7 +213,6 @@
 "p2p_start" = "Začetek";
 "p2p_from_here" = "Pot od";
 "p2p_to_here" = "Pot do";
-"p2p_reroute_from_current" = "Ali želite načrtovati pot z vaše trenutne lokacije?";
 
 /* Text for allday switch. */
 "editor_time_allday" = "Ves dan (24 ur)";
@@ -303,7 +308,6 @@
 "opens_at" = "Odpira se ob %@";
 "closes_at" = "Zapira se ob %@";
 "general_settings" = "Splošne nastavitve";
-"then_turn" = "Nato";
 
 
 /********** Bookmark types used for sorting **********/
@@ -354,9 +358,6 @@
 
 /********** Qt UI strings **********/
 
-
-/* Public transport routing profile, including subway and trains. */
-"public_transport" = "Javni prevoz";
 "ruler" = "Ravnilo";
 
 
@@ -435,6 +436,9 @@
 /* Apple Watch app: shown while navigating instead of the next turn when the user is off the route, followed by the distance to it. */
 "watch_off_route" = "Zunaj poti";
 
+/* Apple Watch app: asked once while navigating when no way back to the route was found six times in a row, over the Try Again button (which tries at once) and OK. The watch keeps trying on its own as the user moves on. */
+"watch_could_not_rebuild" = "Poti nazaj na pot ni mogoče najti. Poskušamo naprej, medtem ko se premikate.";
+
 /* Apple Watch app: shown while navigating instead of the next turn when the user goes along the route the wrong way. */
 "watch_turn_around" = "Obrnite se";
 
@@ -474,7 +478,7 @@
 /* Apple Watch app: the short note before the system asks for Motion and Fitness access: what it is for and what comes next. */
 "watch_motion_access_text" = "Ura zazna, ko počivate, in začasno ustavi natančni GPS, da varčuje z baterijo. Nato bo vprašala ura.";
 
-/* Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording on foot. */
+/* Watch apps: a kind of workout a recording is started as (the recording menu, the Action button of Apple Watch Ultra): on foot. */
 "watch_workout_walk" = "Hoja";
 
 /* Apple Watch app: what the Action button of Apple Watch Ultra does during a workout: saves the current position to My Places. */
@@ -534,6 +538,9 @@
 /* Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. */
 "watch_paused" = "Premor";
 
+/* Apple Watch app: the button among the workout's controls that pauses its time and distance by hand until the user resumes it (Continue). */
+"watch_pause" = "Premor";
+
 /* Apple Watch app: a lap of a workout: the button that marks one by hand and the banner "Lap 3 · 5:12" when one ends. */
 "watch_lap" = "Krog";
 
@@ -542,6 +549,15 @@
 
 /* Apple Watch app: at a launch after the app was closed during a workout, asked over three buttons: Continue, Save and Delete. */
 "watch_workout_interrupted" = "Trening se je ustavil, ko se je aplikacija zaprla. Ga nadaljujem, shranim takšnega, kot je bil, ali izbrišem?";
+
+/* Apple Watch app: at a launch after the app was closed while following a route, asked over three buttons: Continue, Save and Delete. As watch_workout_interrupted, for a navigation. */
+"watch_navigation_interrupted" = "Navigacija se je ustavila, ko se je aplikacija zaprla. Jo nadaljujem, shranim takšno, kot je bila, ali izbrišem?";
+
+/* Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. */
+"watch_delete_interrupted_question" = "Izbrišem? Tega ni mogoče razveljaviti.";
+
+/* Apple Watch app: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. */
+"watch_route_not_restored" = "Poti ni bilo mogoče obnoviti; snemanje se nadaljuje.";
 
 /* Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. */
 "watch_short_workout" = "Kratek trening: obdržite ali izbrišite.";
@@ -617,6 +633,12 @@
 
 /* Apple Watch app: the short note before the system asks for Health access: what the data is for and what comes next. */
 "watch_health_access_text" = "Utrip, koraki in kalorije za povzetke vadb. Nato bo Zdravje vprašalo za dostop: dovolite ga, da jih vidite.";
+
+/* Apple Watch app: the iPhone sends nothing while it navigates the route it sent to the watch: out of reach, or without its position. */
+"watch_iphone_not_connected" = "iPhone ni povezan.";
+
+/* Watch apps: a button when the phone that sent its route is lost: the watch follows the same route by itself, with its own GPS, as a walk or a ride by the route's kind. */
+"watch_go_on_with_watch" = "Nadaljuj z uro";
 
 /* Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. */
 "watch_stop_navigation_question" = "Ustaviti navigacijo?";
@@ -758,6 +780,18 @@
 
 /* Watch apps: a button for a damaged map: deletes its file and downloads the map anew. */
 "watch_download_again" = "Znova prenesi";
+
+/* Watch apps: why a map download did not start or stopped: the watch has too little free space. The argument is how much to free, like 120 MB. */
+"watch_download_no_space" = "Ni dovolj prostora, sprostite %@";
+
+/* Watch apps: why a map download failed: the watch could not reach the internet. */
+"watch_download_no_network" = "Ni omrežja";
+
+/* Watch apps: why a map download failed: the download servers have no such file. Retrying will not help. */
+"watch_download_not_on_server" = "Ni na strežniku";
+
+/* Watch apps: why a map download failed: the connection broke off or the file came incomplete. A retry continues it. */
+"watch_download_interrupted" = "Prenos prekinjen";
 
 /* Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. */
 "watch_hide_on_watch" = "Skrij na uri";

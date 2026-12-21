@@ -47,6 +47,22 @@ NS_SWIFT_NAME(WatchPosition)
 /// Where the user goes: along the route while on it, else the course.
 + (double)wayCourse:(double)course routeCourse:(double)routeCourse NS_SWIFT_NAME(wayCourse(_:routeCourse:));
 
+/// The next turn in full, not only its small sign (wearable::screen::IsTurnPanelDue): shortly before it, or for a few
+/// seconds after the voice told it. `secondsSinceTold` negative when it was not told.
++ (BOOL)isTurnPanelDue:(double)metersToTurn
+               bicycle:(BOOL)bicycle
+      secondsSinceTold:(double)secondsSinceTold NS_SWIFT_NAME(isTurnPanelDue(metersToTurn:bicycle:secondsSinceTold:));
+
+/// How long a notice told once stays over the map (wearable::screen::kOnceNoticeSeconds).
+@property(class, nonatomic, readonly) double onceNoticeSeconds;
+
+/// Near the next turn, where the voice and the taps tell it: the dimmed screen is drawn each second
+/// (wearable::screen::IsTurnNear).
++ (BOOL)isTurnNear:(double)metersToTurn NS_SWIFT_NAME(isTurnNear(_:));
+
+/// A notice of passing may take the panel's place: the next turn is far, or none (a negative distance).
++ (BOOL)mayNoticeOverTurn:(double)metersToTurn NS_SWIFT_NAME(mayNoticeOverTurn(_:));
+
 @end
 
 NS_ASSUME_NONNULL_END

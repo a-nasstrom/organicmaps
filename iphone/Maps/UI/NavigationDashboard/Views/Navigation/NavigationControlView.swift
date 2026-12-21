@@ -38,6 +38,21 @@ final class NavigationControlView: SolidTouchView {
 
   @IBOutlet private var trackRecordingButton: MWMButton!
 
+  /// "Send to Apple Watch" during the navigation, as in the route preview: beside the other buttons of the extended
+  /// controls, made here so that the xib stays as it is; shown for a route on foot or by bicycle and a watch with the
+  /// app.
+  private lazy var sendToWatchButton: MWMButton = {
+    let button = MWMButton()
+    button.setImage(UIImage(systemName: "applewatch"), for: .normal)
+    button.setStyle(.black)
+    button.accessibilityLabel = L("watch_send_list")
+    button.addTarget(self, action: #selector(sendToWatchAction), for: .touchUpInside)
+    let square = button.widthAnchor.constraint(equalTo: button.heightAnchor)
+    square.priority = UILayoutPriority(999)
+    square.isActive = true
+    return button
+  }()
+
   private lazy var dimBackground: DimBackground = .init(mainView: self, tapAction: { [weak self] in
     self?.diminish()
   })
@@ -108,6 +123,9 @@ final class NavigationControlView: SolidTouchView {
     configureButton(settingsButton)
     configureButton(ttsButton)
     configureButton(trackRecordingButton)
+    (trackRecordingButton.superview as? UIStackView)?.addArrangedSubview(sendToWatchButton)
+    configureButton(sendToWatchButton)
+    sendToWatchButton.isHidden = true
     configureStopButton(stopButton)
 
     MWMTextToSpeech.add(self)
@@ -206,6 +224,7 @@ final class NavigationControlView: SolidTouchView {
   func onNavigationInfoUpdated(_ info: MWMNavigationDashboardEntity) {
     navigationInfo = info
     guard isVisible else { return }
+    sendToWatchButton.isHidden = !WatchService.shared.canSendRoute
     let routingNumberAttributes: [NSAttributedString.Key: Any] =
       [
         NSAttributedString.Key.foregroundColor: UIColor.blackPrimaryText,
@@ -302,6 +321,14 @@ final class NavigationControlView: SolidTouchView {
   @IBAction
   private func stopRoutingButtonAction(_: Any) {
     delegate.stopRoutingButtonDidTap()
+  }
+
+  /// Then the navigation keeps updating the watch until the route is closed.
+  @objc
+  private func sendToWatchAction() {
+    if WatchService.shared.sendRoute() {
+      Toast.show(withText: L("watch_list_sent"))
+    }
   }
 
   @IBAction

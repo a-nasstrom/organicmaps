@@ -11,7 +11,7 @@
     <string name="download_maps">मानचित्र डाउनलोड करें</string>
     <!-- Settings/Downloader - info for country when download fails -->
     <string name="download_has_failed">डाउनलोड विफल हो गया है. पुनः प्रयास करने के लिए स्पर्श करें.</string>
-    <!-- Settings/Downloader - info for country which started downloading -->
+    <!-- Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on -->
     <string name="downloading">डाउनलोड हो रहा है…</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">किलोमीटर</string>
@@ -33,7 +33,7 @@
     <string name="zoom_to_country">मानचित्र पर दिखाएँ</string>
     <!-- Message to display at the center of the screen when the country download has failed -->
     <string name="country_status_download_failed">डाउनलोड विफल हो गया है</string>
-    <!-- Button text for the button under the country_status_download_failed message -->
+    <!-- Button text for the button under the country_status_download_failed message; on the watches, under "no way back to the route found". -->
     <string name="try_again">पुनः प्रयास करें</string>
     <string name="about_menu_title">Organic Maps के बारे में</string>
     <!-- Text in About screen -->

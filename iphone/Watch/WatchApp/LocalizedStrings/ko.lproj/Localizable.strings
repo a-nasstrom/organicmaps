@@ -10,6 +10,9 @@
 "delete" = "삭제하기";
 "download_maps" = "지도 다운로드받기";
 
+/* Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on */
+"downloading" = "다운로드 중…";
+
 /* Choose measurement on first launch alert - choose metric system button */
 "kilometres" = "킬로미터";
 
@@ -21,6 +24,9 @@
 
 /* View and button titles for accessibility. Also used in iPhone home screen quick actions. */
 "search" = "검색하기";
+
+/* Button text for the button under the country_status_download_failed message; on the watches, under "no way back to the route found". */
+"try_again" = "다시 시도";
 "close" = "닫기";
 "download" = "다운로드";
 
@@ -207,7 +213,6 @@
 "p2p_start" = "시작";
 "p2p_from_here" = "출발지";
 "p2p_to_here" = "목적지";
-"p2p_reroute_from_current" = "현재 위치에서 경로를 계획하시겠습니까?";
 
 /* Text for allday switch. */
 "editor_time_allday" = "종일 영업(24시간)";
@@ -303,7 +308,6 @@
 "opens_at" = "%@에 열림";
 "closes_at" = "%@에서 닫힘";
 "general_settings" = "일반 설정";
-"then_turn" = "그 다음";
 
 
 /********** Bookmark types used for sorting **********/
@@ -354,9 +358,6 @@
 
 /********** Qt UI strings **********/
 
-
-/* Public transport routing profile, including subway and trains. */
-"public_transport" = "대중교통";
 "ruler" = "자";
 
 
@@ -435,6 +436,9 @@
 /* Apple Watch app: shown while navigating instead of the next turn when the user is off the route, followed by the distance to it. */
 "watch_off_route" = "경로 이탈";
 
+/* Apple Watch app: asked once while navigating when no way back to the route was found six times in a row, over the Try Again button (which tries at once) and OK. The watch keeps trying on its own as the user moves on. */
+"watch_could_not_rebuild" = "경로로 돌아가는 길을 찾지 못했습니다. 이동하는 동안 계속 시도합니다.";
+
 /* Apple Watch app: shown while navigating instead of the next turn when the user goes along the route the wrong way. */
 "watch_turn_around" = "돌아가세요";
 
@@ -474,7 +478,7 @@
 /* Apple Watch app: the short note before the system asks for Motion and Fitness access: what it is for and what comes next. */
 "watch_motion_access_text" = "휴식을 감지하면 배터리를 아끼기 위해 정밀 GPS를 일시 중지합니다. 다음에 워치가 묻습니다.";
 
-/* Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording on foot. */
+/* Watch apps: a kind of workout a recording is started as (the recording menu, the Action button of Apple Watch Ultra): on foot. */
 "watch_workout_walk" = "걷기";
 
 /* Apple Watch app: what the Action button of Apple Watch Ultra does during a workout: saves the current position to My Places. */
@@ -534,6 +538,9 @@
 /* Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. */
 "watch_paused" = "일시 정지됨";
 
+/* Apple Watch app: the button among the workout's controls that pauses its time and distance by hand until the user resumes it (Continue). */
+"watch_pause" = "일시정지";
+
 /* Apple Watch app: a lap of a workout: the button that marks one by hand and the banner "Lap 3 · 5:12" when one ends. */
 "watch_lap" = "랩";
 
@@ -542,6 +549,15 @@
 
 /* Apple Watch app: at a launch after the app was closed during a workout, asked over three buttons: Continue, Save and Delete. */
 "watch_workout_interrupted" = "앱이 닫히면서 운동이 멈췄습니다. 계속하거나, 그대로 저장하거나, 삭제할까요?";
+
+/* Apple Watch app: at a launch after the app was closed while following a route, asked over three buttons: Continue, Save and Delete. As watch_workout_interrupted, for a navigation. */
+"watch_navigation_interrupted" = "앱이 닫히면서 내비게이션이 멈췄습니다. 계속하거나, 그대로 저장하거나, 삭제할까요?";
+
+/* Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. */
+"watch_delete_interrupted_question" = "삭제할까요? 되돌릴 수 없습니다.";
+
+/* Apple Watch app: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. */
+"watch_route_not_restored" = "경로를 복원하지 못했습니다. 기록은 계속됩니다.";
 
 /* Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. */
 "watch_short_workout" = "짧은 운동: 유지하거나 삭제하세요.";
@@ -617,6 +633,12 @@
 
 /* Apple Watch app: the short note before the system asks for Health access: what the data is for and what comes next. */
 "watch_health_access_text" = "운동 요약에 심박수, 걸음 수, 칼로리를 사용합니다. 다음에 건강 앱이 접근을 요청합니다: 보려면 허용하세요.";
+
+/* Apple Watch app: the iPhone sends nothing while it navigates the route it sent to the watch: out of reach, or without its position. */
+"watch_iphone_not_connected" = "iPhone가 연결되지 않았습니다.";
+
+/* Watch apps: a button when the phone that sent its route is lost: the watch follows the same route by itself, with its own GPS, as a walk or a ride by the route's kind. */
+"watch_go_on_with_watch" = "워치로 계속";
 
 /* Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. */
 "watch_stop_navigation_question" = "내비게이션을 중지할까요?";
@@ -758,6 +780,18 @@
 
 /* Watch apps: a button for a damaged map: deletes its file and downloads the map anew. */
 "watch_download_again" = "다시 다운로드";
+
+/* Watch apps: why a map download did not start or stopped: the watch has too little free space. The argument is how much to free, like 120 MB. */
+"watch_download_no_space" = "공간 부족: %@ 확보 필요";
+
+/* Watch apps: why a map download failed: the watch could not reach the internet. */
+"watch_download_no_network" = "네트워크 없음";
+
+/* Watch apps: why a map download failed: the download servers have no such file. Retrying will not help. */
+"watch_download_not_on_server" = "서버에 없음";
+
+/* Watch apps: why a map download failed: the connection broke off or the file came incomplete. A retry continues it. */
+"watch_download_interrupted" = "다운로드 중단됨";
 
 /* Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. */
 "watch_hide_on_watch" = "워치에서 숨기기";

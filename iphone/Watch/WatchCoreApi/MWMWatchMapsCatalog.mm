@@ -4,7 +4,10 @@
 
 #include "geometry/mercator.hpp"
 
+#include <algorithm>
+#include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -57,8 +60,37 @@
 
 @end
 
+@implementation MWMWatchDownloadSet
+
+- (instancetype)initWithSet:(wearable::MapsCatalog::DownloadSet const &)set
+{
+  self = [super init];
+  if (self)
+  {
+    NSMutableArray<NSString *> * ids = [NSMutableArray arrayWithCapacity:set.m_files.size()];
+    NSMutableArray<NSNumber *> * sizes = [NSMutableArray arrayWithCapacity:set.m_files.size()];
+    for (auto const & file : set.m_files)
+    {
+      [ids addObject:@(file.m_downloadId.c_str())];
+      [sizes addObject:@(static_cast<int64_t>(file.m_sizeBytes))];
+    }
+    _downloadIds = ids;
+    _sizes = sizes;
+    _restBytes = static_cast<int64_t>(set.m_restBytes);
+  }
+  return self;
+}
+
+@end
+
 namespace
 {
+// Free bytes below 0 are unknown to the platform.
+uint64_t FreeBytes(int64_t freeBytes)
+{
+  return freeBytes < 0 ? wearable::map_download::kUnknownFreeBytes : static_cast<uint64_t>(freeBytes);
+}
+
 NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node> const & nodes)
 {
   NSMutableArray<MWMWatchCatalogNode *> * result = [NSMutableArray arrayWithCapacity:nodes.size()];
@@ -85,6 +117,100 @@ NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node
   for (auto const & server : wearable::MapsCatalog::GetServers(json))
     [servers addObject:@(server.c_str())];
   return servers;
+}
+
++ (int64_t)missingBytes:(int64_t)bytes freeBytes:(int64_t)freeBytes
+{
+  return static_cast<int64_t>(wearable::map_download::GetMissingBytes(
+      static_cast<uint64_t>(std::max<int64_t>(0, bytes)), FreeBytes(freeBytes)));
+}
+
++ (BOOL)stillFits:(int64_t)remainingBytes freeBytes:(int64_t)freeBytes
+{
+  return wearable::map_download::StillFits(static_cast<uint64_t>(std::max<int64_t>(0, remainingBytes)),
+                                           FreeBytes(freeBytes));
+}
+
++ (BOOL)isNewPercent:(int64_t)writtenBefore written:(int64_t)written total:(int64_t)total
+{
+  return wearable::map_download::IsNewPercent(static_cast<uint64_t>(std::max<int64_t>(0, writtenBefore)),
+                                              static_cast<uint64_t>(std::max<int64_t>(0, written)),
+                                              static_cast<uint64_t>(std::max<int64_t>(0, total)));
+}
+
++ (MWMWatchDownloadFailure)failureWithHTTPStatus:(NSInteger)status
+                                         offline:(BOOL)isOffline
+                                    missingBytes:(int64_t)missingBytes
+{
+  return static_cast<MWMWatchDownloadFailure>(wearable::map_download::GetFailure(
+      static_cast<int>(status), isOffline, static_cast<uint64_t>(std::max<int64_t>(0, missingBytes))));
+}
+
++ (MWMWatchDownloadAnswer)answerWithHTTPStatus:(NSInteger)status range:(BOOL)isRange
+{
+  return static_cast<MWMWatchDownloadAnswer>(wearable::map_download::GetAnswer(static_cast<int>(status), isRange));
+}
+
++ (BOOL)triesNextServer:(MWMWatchDownloadFailure)failure
+{
+  return wearable::map_download::TriesNextServer(static_cast<wearable::map_download::Failure>(failure));
+}
+
++ (MWMWatchDownloadFailure)combine:(MWMWatchDownloadFailure)previous withAttempt:(MWMWatchDownloadFailure)attempt
+{
+  using wearable::map_download::Failure;
+  return static_cast<MWMWatchDownloadFailure>(
+      wearable::map_download::Combine(static_cast<Failure>(previous), static_cast<Failure>(attempt)));
+}
+
++ (BOOL)canRetry:(MWMWatchDownloadFailure)failure
+{
+  return wearable::map_download::CanRetry(static_cast<wearable::map_download::Failure>(failure));
+}
+
++ (BOOL)keepsPartial:(MWMWatchDownloadFailure)failure
+{
+  return wearable::map_download::KeepsPartial(static_cast<wearable::map_download::Failure>(failure));
+}
+
++ (MWMWatchMapRow)localMapRowDamaged:(BOOL)isDamaged
+                               known:(MWMWatchKnown)known
+                            outdated:(BOOL)isOutdated
+                            download:(MWMWatchDownloadState)download
+{
+  using namespace wearable::map_download;
+  return static_cast<MWMWatchMapRow>(
+      GetLocalMapRow(isDamaged, static_cast<Known>(known), isOutdated, static_cast<DownloadState>(download)));
+}
+
++ (MWMWatchTap)localMapTapDamaged:(BOOL)isDamaged
+                            known:(MWMWatchKnown)known
+                         outdated:(BOOL)isOutdated
+                         download:(MWMWatchDownloadState)download
+                          failure:(MWMWatchDownloadFailure)failure
+{
+  using namespace wearable::map_download;
+  return static_cast<MWMWatchTap>(GetLocalMapTap(isDamaged, static_cast<Known>(known), isOutdated,
+                                                 static_cast<DownloadState>(download), static_cast<Failure>(failure)));
+}
+
++ (MWMWatchTap)downloadTap:(MWMWatchDownloadState)download
+                   failure:(MWMWatchDownloadFailure)failure
+                    stored:(BOOL)isStored
+{
+  using namespace wearable::map_download;
+  return static_cast<MWMWatchTap>(
+      GetDownloadTap(static_cast<DownloadState>(download), static_cast<Failure>(failure), isStored));
+}
+
++ (BOOL)offersUpdateAllWithCountryMaps:(BOOL)hasCountryMaps updates:(BOOL)hasUpdates updating:(BOOL)isUpdating
+{
+  return wearable::map_download::OffersUpdateAll(hasCountryMaps, hasUpdates, isUpdating);
+}
+
++ (NSString *)keyOfFailure:(MWMWatchDownloadFailure)failure
+{
+  return @(wearable::map_download::GetFailureKey(static_cast<wearable::map_download::Failure>(failure)).c_str());
 }
 
 - (instancetype)initWithLocale:(NSString *)locale
@@ -120,6 +246,11 @@ NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node
 {
   auto const node = _catalog->GetMap(mapId.UTF8String);
   return node ? [[MWMWatchCatalogNode alloc] initWithNode:*node] : nil;
+}
+
+- (NSString *)nameOf:(NSString *)mapId
+{
+  return @(_catalog->GetName(mapId.UTF8String).c_str());
 }
 
 - (NSString *)fileUrlOf:(NSString *)mapId
@@ -182,6 +313,35 @@ NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node
 {
   auto const block = _catalog->GetTerrainBlock(blockId.UTF8String);
   return block ? [[MWMWatchTerrainBlock alloc] initWithBlock:*block] : nil;
+}
+
+- (MWMWatchDownloadSet *)downloadSetOf:(NSArray<NSString *> *)downloadIds
+                               present:(NSSet<NSString *> *)present
+                                  kept:(NSDictionary<NSString *, NSNumber *> *)kept
+                      terrainDirectory:(NSString *)terrainDirectory
+{
+  std::vector<std::string> ids;
+  for (NSString * id in downloadIds)
+    ids.emplace_back(id.UTF8String);
+  std::set<std::string> presentIds;
+  for (NSString * id in present)
+    presentIds.emplace(id.UTF8String);
+  std::map<std::string, uint64_t> keptBytes;
+  for (NSString * id in kept)
+    keptBytes[id.UTF8String] = static_cast<uint64_t>(std::max<int64_t>(0, kept[id].longLongValue));
+  return [[MWMWatchDownloadSet alloc]
+      initWithSet:_catalog->GetDownloadSet(ids, presentIds, keptBytes, terrainDirectory.UTF8String)];
+}
+
+- (NSString *)partialNameOf:(NSString *)downloadId
+{
+  return @(_catalog->GetPartialName(downloadId.UTF8String).c_str());
+}
+
+- (NSString *)downloadIdOfPartial:(NSString *)name
+{
+  auto const id = _catalog->GetPartialDownloadId(name.UTF8String);
+  return id ? @(id->c_str()) : nil;
 }
 
 - (BOOL)checkTerrainFile:(NSString *)path block:(MWMWatchTerrainBlock *)block

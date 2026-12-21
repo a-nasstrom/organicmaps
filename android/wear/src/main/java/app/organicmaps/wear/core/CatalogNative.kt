@@ -60,4 +60,95 @@ internal object CatalogNative {
 
     @JvmStatic
     external fun nativeMetaServerUrl(): String
+
+    /** The name of a download's partial file, with the version and size of its file; empty for an unknown id. */
+    @JvmStatic
+    external fun nativePartialName(downloadId: String): String
+
+    /** The download id of a partial file of this catalog's files; empty for another name or a stale one. */
+    @JvmStatic
+    external fun nativePartialDownloadId(name: String): String
+
+    /** A map's localized name; for a file the catalog does not know, its words. */
+    @JvmStatic
+    external fun nativeName(id: String): String
+
+    /** Whether the id is a map of the catalog. */
+    @JvmStatic
+    external fun nativeIsMap(id: String): Boolean
+
+    /** The size of a terrain block like "N45E012", 0 for an unknown one. */
+    @JvmStatic
+    external fun nativeTerrainBlockSize(blockId: String): Long
+
+    /** The bytes to free so that downloads of `bytes` fit with the core's reserve; 0 when they fit. */
+    @JvmStatic
+    external fun nativeMissingBytes(bytes: Long, freeBytes: Long): Long
+
+    /** Whether `written` crossed a percent of `total` since `writtenBefore`: the space is checked then. */
+    @JvmStatic
+    external fun nativeIsNewPercent(writtenBefore: Long, written: Long, total: Long): Boolean
+
+    /** What a download of maps or terrain blocks brings: the layout of WearCatalogJni.cpp, read by Catalog.kt. */
+    @JvmStatic
+    external fun nativeDownloadSet(
+        downloadIds: Array<String>,
+        present: Array<String>,
+        keptIds: Array<String>,
+        keptBytes: LongArray,
+        terrainDir: String,
+    ): ByteArray
+
+    /** At the start of each attempt and once per percent: whether the download's own rest still fits. */
+    @JvmStatic
+    external fun nativeStillFits(remainingBytes: Long, freeBytes: Long): Boolean
+
+    /**
+     * The failure of one attempt, a [app.organicmaps.wear.maps.DownloadFailure] code; `httpStatus` 0 without one;
+     * `missingBytes` for a write failed as on a full disk: no space only when it is above 0.
+     */
+    @JvmStatic
+    external fun nativeFailure(httpStatus: Int, isOffline: Boolean, missingBytes: Long): Int
+
+    /** What the answer brings, a [app.organicmaps.wear.maps.DownloadAnswer] code; `isRange` for a resumed download. */
+    @JvmStatic
+    external fun nativeAnswer(httpStatus: Int, isRange: Boolean): Int
+
+    @JvmStatic
+    external fun nativeTriesNextServer(failure: Int): Boolean
+
+    @JvmStatic
+    external fun nativeCombineFailures(previous: Int, attempt: Int): Int
+
+    @JvmStatic
+    external fun nativeCanRetry(failure: Int): Boolean
+
+    /** Whether a failed download keeps its partial file to be continued. */
+    @JvmStatic
+    external fun nativeKeepsPartial(failure: Int): Boolean
+
+    /** The row of a map on the watch, a [app.organicmaps.wear.ui.MapRow] code; `known` and `download` codes too. */
+    @JvmStatic
+    external fun nativeLocalMapRow(isDamaged: Boolean, known: Int, isOutdated: Boolean, download: Int): Int
+
+    /** What a tap on the row of a map on the watch does, a [app.organicmaps.wear.ui.RowTap] code. */
+    @JvmStatic
+    external fun nativeLocalMapTap(
+        isDamaged: Boolean,
+        known: Int,
+        isOutdated: Boolean,
+        download: Int,
+        failure: Int,
+    ): Int
+
+    /** A tap on a map of the catalog or on a download's own row, a [app.organicmaps.wear.ui.RowTap] code. */
+    @JvmStatic
+    external fun nativeDownloadTap(download: Int, failure: Int, isStored: Boolean): Int
+
+    @JvmStatic
+    external fun nativeOffersUpdateAll(hasCountryMaps: Boolean, hasUpdates: Boolean, isUpdating: Boolean): Boolean
+
+    /** The string key of the failure's text. */
+    @JvmStatic
+    external fun nativeFailureKey(failure: Int): String
 }

@@ -7,6 +7,8 @@
     <!-- Button which deletes downloaded country -->
     <string name="delete">حذف</string>
     <string name="download_maps">دانلود نقشه‌ها</string>
+    <!-- Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on -->
+    <string name="downloading">در حال دانلود…</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">کیلومتر</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
@@ -15,6 +17,8 @@
     <string name="later">بعداً</string>
     <!-- View and button titles for accessibility. Also used in iPhone home screen quick actions. -->
     <string name="search">جست‌وجو</string>
+    <!-- Button text for the button under the country_status_download_failed message; on the watches, under "no way back to the route found". -->
+    <string name="try_again">تلاش مجدد</string>
     <string name="close">بستن</string>
     <string name="download">دانلود</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
@@ -314,6 +318,8 @@
     <string name="watch_rerouting">در حال محاسبهٔ دوبارهٔ مسیر…</string>
     <!-- Apple Watch app: shown while navigating instead of the next turn when the user is off the route, followed by the distance to it. -->
     <string name="watch_off_route">خارج از مسیر</string>
+    <!-- Apple Watch app: asked once while navigating when no way back to the route was found six times in a row, over the Try Again button (which tries at once) and OK. The watch keeps trying on its own as the user moves on. -->
+    <string name="watch_could_not_rebuild">راه بازگشت به مسیر پیدا نشد. هنگام حرکت شما تلاش ادامه دارد.</string>
     <!-- Apple Watch app: shown while navigating instead of the next turn when the user goes along the route the wrong way. -->
     <string name="watch_turn_around">برگردید</string>
     <!-- Apple Watch app: shown for a few seconds while navigating, instead of the next turn, when the user reaches a stop of the route; the guidance goes on to the next point. -->
@@ -336,6 +342,8 @@
     <string name="watch_location_access_title">مکان شما</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
     <string name="watch_location_access_text">برای جای شما روی نقشه، مسیرها از آن‌جا و مسیریابی؛ روی ساعت می‌ماند. سپس ساعت می‌پرسد: هنگام استفاده از برنامه اجازه دهید.</string>
+    <!-- Watch apps: a kind of workout a recording is started as (the recording menu, the Action button of Apple Watch Ultra): on foot. -->
+    <string name="watch_workout_walk">پیاده‌روی</string>
     <!-- Apple Watch app: a workout metric: the current pace, minutes per kilometer or mile over the last half minute. -->
     <string name="watch_pace">سرعت گام</string>
     <!-- Apple Watch app: a workout metric: the zone 1 to 5 the heart rate is in now. -->
@@ -372,12 +380,20 @@
     <string name="watch_auto_pause">توقف خودکار</string>
     <!-- Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. -->
     <string name="watch_paused">متوقف</string>
+    <!-- Apple Watch app: the button among the workout's controls that pauses its time and distance by hand until the user resumes it (Continue). -->
+    <string name="watch_pause">مکث</string>
     <!-- Apple Watch app: a lap of a workout: the button that marks one by hand and the banner "Lap 3 · 5:12" when one ends. -->
     <string name="watch_lap">دور</string>
     <!-- Apple Watch app: the section of the workout summary listing the laps marked by hand. -->
     <string name="watch_laps">دورها</string>
     <!-- Apple Watch app: at a launch after the app was closed during a workout, asked over three buttons: Continue, Save and Delete. -->
     <string name="watch_workout_interrupted">تمرین با بسته شدن برنامه متوقف شد. ادامه دهید، همان‌طور که بود ذخیره کنید یا حذف کنید؟</string>
+    <!-- Apple Watch app: at a launch after the app was closed while following a route, asked over three buttons: Continue, Save and Delete. As watch_workout_interrupted, for a navigation. -->
+    <string name="watch_navigation_interrupted">ناوبری با بسته شدن برنامه متوقف شد. ادامه دهید، همان‌طور که بود ذخیره کنید یا حذف کنید؟</string>
+    <!-- Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. -->
+    <string name="watch_delete_interrupted_question">حذف شود؟ این کار برگشت‌پذیر نیست.</string>
+    <!-- Apple Watch app: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. -->
+    <string name="watch_route_not_restored">بازیابی مسیر ممکن نشد؛ ضبط ادامه دارد.</string>
     <!-- Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. -->
     <string name="watch_short_workout">تمرین کوتاه: نگه دارید یا حذف کنید.</string>
     <!-- Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. -->
@@ -424,6 +440,8 @@
     <string name="watch_calories">کالری</string>
     <!-- Wear OS app: the paired phone cannot be reached, where the user was to allow something. -->
     <string name="watch_phone_not_connected">تلفن متصل نیست.</string>
+    <!-- Watch apps: a button when the phone that sent its route is lost: the watch follows the same route by itself, with its own GPS, as a walk or a ride by the route's kind. -->
+    <string name="watch_go_on_with_watch">ادامه با ساعت</string>
     <!-- Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. -->
     <string name="watch_stop_navigation_question">مسیریابی متوقف شود؟</string>
     <!-- Apple Watch app: the title of the summary of a navigation stopped before the destination. -->
@@ -510,6 +528,14 @@
     <string name="watch_map_damaged">آسیب‌دیده</string>
     <!-- Watch apps: a button for a damaged map: deletes its file and downloads the map anew. -->
     <string name="watch_download_again">دانلود دوباره</string>
+    <!-- Watch apps: why a map download did not start or stopped: the watch has too little free space. The argument is how much to free, like 120 MB. -->
+    <string name="watch_download_no_space">فضای کافی نیست، %s آزاد کنید</string>
+    <!-- Watch apps: why a map download failed: the watch could not reach the internet. -->
+    <string name="watch_download_no_network">شبکه در دسترس نیست</string>
+    <!-- Watch apps: why a map download failed: the download servers have no such file. Retrying will not help. -->
+    <string name="watch_download_not_on_server">در سرور نیست</string>
+    <!-- Watch apps: why a map download failed: the connection broke off or the file came incomplete. A retry continues it. -->
+    <string name="watch_download_interrupted">دانلود قطع شد</string>
     <!-- Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. -->
     <string name="watch_hide_on_watch">پنهان کردن روی ساعت</string>
     <!-- Wear OS app: a choice when the cross is tapped while the phone navigates: the phone stops navigating. -->

@@ -10,7 +10,7 @@
 "delete" = "Ta bort";
 "download_maps" = "Ladda ner kartor";
 
-/* Settings/Downloader - info for country which started downloading */
+/* Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on */
 "downloading" = "Laddar ner…";
 
 /* Choose measurement on first launch alert - choose metric system button */

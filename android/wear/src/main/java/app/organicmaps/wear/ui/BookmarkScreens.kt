@@ -123,7 +123,7 @@ internal fun CollectionScreen(state: AppState, id: Long, links: BookmarkLinks) {
         toggle(R.string.show, entry.isVisible) { library.setVisible(id, it) }
         showOnMapRow {
             library.setVisible(id, true)
-            state.model.showAll(list.latLons())
+            state.model.showArea(list.latLons())
             links.map()
         }
         if (list.bookmarks.isNotEmpty()) section(bookmarksTitle)
@@ -277,7 +277,7 @@ internal fun TrackScreen(state: AppState, id: Long, index: Int, onMap: () -> Uni
         }
         showOnMapRow {
             library.setVisible(id, true)
-            state.model.showAll(track.latLons())
+            state.model.showArea(track.latLons())
             onMap()
         }
         deleteRow { isDeleting = true }
@@ -333,7 +333,7 @@ private fun TypeButtons(onType: (RouteType) -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
-        RouteType.RECORDED.forEach { type ->
+        RouteType.TRAVELLED.forEach { type ->
             FilledTonalIconButton(onClick = {
                 onType(type)
             }) { Icon(painterResource(type.icon), contentDescription = null) }

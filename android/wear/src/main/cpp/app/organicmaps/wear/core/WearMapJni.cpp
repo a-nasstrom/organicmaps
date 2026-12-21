@@ -1,6 +1,7 @@
 #include "app/organicmaps/wear/core/WearMap.hpp"
 #include "app/organicmaps/wear/core/WearPlatform.hpp"
 
+#include "wearable/navigation_screen.hpp"
 #include "wearable/position_mark.hpp"
 #include "wearable/power_policy.hpp"
 #include "wearable/wearable_framework.hpp"
@@ -13,6 +14,7 @@
 
 #include "base/sunrise_sunset.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <ctime>
 #include <optional>
@@ -533,5 +535,122 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeWay
                                                                                        jdouble routeCourse)
 {
   return wearable::GetWayCourse(course, routeCourse);
+}
+
+// The next turn in full, not only its sign (wearable::screen::IsTurnPanelDue); secondsSinceTold negative when untold.
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsTurnPanelDue(JNIEnv *, jclass,
+                                                                                             jdouble metersToTurn,
+                                                                                             jboolean isBicycle,
+                                                                                             jdouble secondsSinceTold)
+{
+  return wearable::screen::IsTurnPanelDue(metersToTurn, isBicycle, secondsSinceTold);
+}
+
+// How long a notice told once stays over the map (wearable::screen::kOnceNoticeSeconds).
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeOnceNoticeSeconds(JNIEnv *, jclass)
+{
+  return wearable::screen::kOnceNoticeSeconds;
+}
+
+// Near the next turn: the dimmed screen is drawn anew at each position (wearable::screen::IsTurnNear).
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsTurnNear(JNIEnv *, jclass,
+                                                                                         jdouble metersToTurn)
+{
+  return wearable::screen::IsTurnNear(metersToTurn);
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMayNoticeOverTurn(JNIEnv *, jclass,
+                                                                                                jdouble metersToTurn)
+{
+  return wearable::screen::MayNoticeOverTurn(metersToTurn);
+}
+
+namespace
+{
+// The screen less the controls over the map: the controls as fours of left, top, right, bottom in pixels; the screen
+// as its width, height, round (1) or not and pixels per dp.
+wearable::screen::Screen MakeScreen(JNIEnv * env, jfloatArray controls, jfloatArray screenArray)
+{
+  std::vector<float> values(env->GetArrayLength(controls));
+  env->GetFloatArrayRegion(controls, 0, static_cast<jsize>(values.size()), values.data());
+  float screen[4];
+  env->GetFloatArrayRegion(screenArray, 0, 4, screen);
+  wearable::screen::Screen result{m2::RectD(0, 0, screen[0], screen[1]), screen[2] != 0, {}, screen[3]};
+  for (size_t i = 0; i + 3 < values.size(); i += 4)
+  {
+    result.m_controls.emplace_back(values[i], values[i + 1], std::max(values[i], values[i + 2]),
+                                   std::max(values[i + 1], values[i + 3]));
+  }
+  return result;
+}
+
+m2::RectD ToRect(JNIEnv * env, jfloatArray rect)
+{
+  float v[4];
+  env->GetFloatArrayRegion(rect, 0, 4, v);
+  return m2::RectD(v[0], v[1], std::max(v[0], v[2]), std::max(v[1], v[3]));
+}
+}  // namespace
+
+// The largest rectangle clear of the controls (wearable::screen::GetFreeArea): left, top, right, bottom in pixels.
+// Its search is long: found when the controls change, and kept.
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFreeArea(JNIEnv * env, jclass,
+                                                                                          jfloatArray controls,
+                                                                                          jfloatArray screen)
+{
+  auto const free = wearable::screen::GetFreeArea(MakeScreen(env, controls, screen));
+  float const result[] = {static_cast<float>(free.minX()), static_cast<float>(free.minY()),
+                          static_cast<float>(free.maxX()), static_cast<float>(free.maxY())};
+  jfloatArray array = env->NewFloatArray(4);
+  env->SetFloatArrayRegion(array, 0, 4, result);
+  return array;
+}
+
+// The camera that shows the area (south, west, north, east) whole, the marks (latitude and longitude pairs) clear of
+// the controls (wearable::screen::FitOnScreen): latitude, longitude, zoom. The screen's fifth number is the tiles'
+// size.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFitOnScreen(
+    JNIEnv * env, jclass, jdoubleArray bounds, jdoubleArray marks, jfloatArray controls, jfloatArray freeArea,
+    jfloatArray screen)
+{
+  double area[4];
+  env->GetDoubleArrayRegion(bounds, 0, 4, area);
+  std::vector<double> values(env->GetArrayLength(marks));
+  env->GetDoubleArrayRegion(marks, 0, static_cast<jsize>(values.size()), values.data());
+  std::vector<ms::LatLon> points;
+  for (size_t i = 0; i + 1 < values.size(); i += 2)
+    points.emplace_back(values[i], values[i + 1]);
+  float tileSizePx;
+  env->GetFloatArrayRegion(screen, 4, 1, &tileSizePx);
+  auto const camera =
+      wearable::screen::FitOnScreen({area[0], area[1]}, {area[2], area[3]}, points, MakeScreen(env, controls, screen),
+                                    ToRect(env, freeArea), tileSizePx, wearable::WearableFramework::kMinZoom);
+  double const result[] = {camera.m_center.m_lat, camera.m_center.m_lon, camera.m_zoom};
+  jdoubleArray array = env->NewDoubleArray(3);
+  env->SetDoubleArrayRegion(array, 0, 3, result);
+  return array;
+}
+
+// How far to move the map so that the point (x, y) comes clear of the controls, x and y in pixels: zero while it is
+// (wearable::screen::GetMoveClear).
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMoveClear(
+    JNIEnv * env, jclass, jfloatArray point, jfloatArray controls, jfloatArray freeArea, jfloatArray screen)
+{
+  float xy[2];
+  env->GetFloatArrayRegion(point, 0, 2, xy);
+  auto const move =
+      wearable::screen::GetMoveClear({xy[0], xy[1]}, MakeScreen(env, controls, screen), ToRect(env, freeArea));
+  float const result[] = {static_cast<float>(move.x), static_cast<float>(move.y)};
+  jfloatArray array = env->NewFloatArray(2);
+  env->SetFloatArrayRegion(array, 0, 2, result);
+  return array;
+}
+
+// A change of the controls this long after a view was shown moves the map to fit it again
+// (wearable::screen::FollowsControls).
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFollowsControls(JNIEnv *, jclass,
+                                                                                              jdouble seconds)
+{
+  return wearable::screen::FollowsControls(seconds);
 }
 }  // extern "C"

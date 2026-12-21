@@ -616,6 +616,13 @@ bool Route::MoveIterator(location::GpsInfo const & info)
   return m_poly.UpdateMatchingProjection(rect);
 }
 
+void Route::EnterAt(FollowedPolyline::Iter const & iter, location::GpsInfo const & info)
+{
+  m_poly.SetCurrentIter(iter);
+  if (IsTrack())
+    m_trackMatcher.EnterAt(mercator::FromLatLon(info.m_latitude, info.m_longitude), info.m_timestamp);
+}
+
 void Route::CopyTrackMatchingState(Route const & previous)
 {
   ASSERT(IsTrack() && previous.IsTrack(), ());

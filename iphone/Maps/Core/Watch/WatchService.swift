@@ -17,6 +17,9 @@ final class WatchService: NSObject {
   private var routeState = WatchRouteState()
   private var lastDetails: WatchNavigationDetails?
   private var lastDetailsDate = Date.distantPast
+  /// Says the iPhone is here while a sent navigation runs, whatever its position does: the watch counts the iPhone as
+  /// lost when nothing comes (`WatchProtocol.phoneLostAfter`).
+  private var heartbeat: Timer?
 
   @objc func start() {
     guard session == nil, WCSession.isSupported() else { return }
@@ -75,9 +78,20 @@ final class WatchService: NSObject {
   /// keep it, the next route needs a new send. The watch names it in its stop.
   private var sentId: Int64?
 
-  /// "Send to Apple Watch" in the route preview; false without a built route or a watch with the app.
+  /// "Send to Apple Watch" is offered: a watch with the app, and a route on foot or by bicycle.
+  @objc var canSendRoute: Bool {
+    canSend && Self.isForWatch(RoutingManager.routingManager.type)
+  }
+
+  /// The watch takes routes on foot and by bicycle only; the others are the iPhone's alone.
+  private static func isForWatch(_ type: MWMRouterType) -> Bool {
+    WatchRouterType(rawValue: Int(type.rawValue))?.isForWatch == true
+  }
+
+  /// "Send to Apple Watch" in the route preview; false without a built route on foot or by bicycle or a watch with the
+  /// app.
   @objc func sendRoute() -> Bool {
-    guard canSend, RoutingManager.routingManager.isRoutingActive, WatchDataSource.routePolyline() != nil else {
+    guard canSendRoute, RoutingManager.routingManager.isRoutingActive, WatchDataSource.routePolyline() != nil else {
       return false
     }
     sentId = Int64(Date().timeIntervalSince1970 * 1000)
@@ -89,7 +103,9 @@ final class WatchService: NSObject {
   /// watch is told there is nothing.
   private func updateRoute(polylineChanged: Bool, force: Bool = false) {
     let routing = RoutingManager.routingManager
-    if !routing.isRoutingActive {
+    // Closed, or another way of travel than the watch takes chosen after the send: the send ends, so that neither the
+    // route nor its guidance goes out; the next route needs a new send.
+    if !routing.isRoutingActive || !Self.isForWatch(routing.type) {
       sentId = nil
     }
     var state = routeState
@@ -100,6 +116,7 @@ final class WatchService: NSObject {
       state.routerType = WatchRouterType(rawValue: Int(routing.type.rawValue))
     }
     state.navigationId = sentId
+    state.phoneLink = sentId == nil ? nil : WatchProtocol.phoneLinkVersion
     state.isNavigating = state.polyline != nil && routing.isOnRoute
     let details = state.isNavigating ? routing.routeInfo.map(Self.details) : nil
     state.details = details
@@ -112,6 +129,7 @@ final class WatchService: NSObject {
     if routeChanged || force {
       sendRouteState()
     }
+    updateHeartbeat()
     if let details {
       sendDetails(details)
     }
@@ -123,6 +141,20 @@ final class WatchService: NSObject {
       try session.updateApplicationContext(WatchProtocol.message(.routeState, routeState))
     } catch {
       LOG(.warning, "Watch route state is not sent: \(error)")
+    }
+  }
+
+  private func updateHeartbeat() {
+    guard routeState.isNavigating else {
+      heartbeat?.invalidate()
+      heartbeat = nil
+      return
+    }
+    guard heartbeat == nil else { return }
+    heartbeat = Timer.scheduledTimer(withTimeInterval: WatchProtocol.aliveInterval, repeats: true) { [weak self] _ in
+      guard let self, canSend, let session, session.isReachable,
+            let message = try? WatchProtocol.message(.alive, [String]()) else { return }
+      session.sendMessage(message, replyHandler: nil)
     }
   }
 
@@ -187,13 +219,16 @@ final class WatchService: NSObject {
       try transfer(bookmarks)
       return [:]
     case .stopNavigation:
-      // "Stop on iPhone" on the watch, for the navigation it names; planning is not the watch's to end.
-      let id = WatchProtocol.payload([Int64].self, of: message)?.first
-      if let id, id == routeState.navigationId, RoutingManager.routingManager.isOnRoute {
+      // "Stop on iPhone" on the watch, for the navigation it names and in time; planning is not the watch's to end.
+      let payload = WatchProtocol.payload([Int64].self, of: message)
+      guard let stop = payload.flatMap({ WatchProtocol.StopRequest(payload: $0) }), stop.isInTime(now: Date()) else {
+        return [WatchProtocol.Key.error: "The stop came too late"]
+      }
+      if stop.navigationId == routeState.navigationId, RoutingManager.routingManager.isOnRoute {
         MWMNavigationDashboardManager.shared().stopRoutingButtonDidTap()
       }
       return [:]
-    case .routeState, .navigationDetails, .pushBookmarks:
+    case .routeState, .navigationDetails, .pushBookmarks, .mapTransferFailed, .alive:
       return [:]
     }
   }
@@ -284,9 +319,16 @@ extension WatchService: WCSessionDelegate {
     }
   }
 
-  func session(_: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: Error?) {
+  func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: Error?) {
     if let error {
       LOG(.warning, "Watch file transfer failed: \(error)")
+      // The watch learns of it only from here: it tells that the map did not come, queued until it can hear it.
+      let metadata = fileTransfer.file.metadata ?? [:]
+      if metadata[WatchProtocol.FileKey.kind] as? String == WatchProtocol.FileKind.map.rawValue,
+         let name = metadata[WatchProtocol.FileKey.name] as? String,
+         let message = try? WatchProtocol.message(.mapTransferFailed, [name]) {
+        session.transferUserInfo(message)
+      }
     }
     let url = fileTransfer.file.fileURL
     if url.path.contains("/\(Constants.transfersDirectory)/") {

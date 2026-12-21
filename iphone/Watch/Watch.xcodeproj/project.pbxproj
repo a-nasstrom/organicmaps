@@ -20,6 +20,8 @@
 		EAAA6F2BE6F8A80CD02BEC76 /* daylight.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 3986556AEB7D0662B01355D4 /* daylight.cpp */; };
 		B10FCAAC4359C87DCC0B825B /* voice_notices.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 887CD5A0DC89283AFF84EF52 /* voice_notices.cpp */; };
 		0D2B52E5BF5E7DF638474B9E /* personal_pace.cpp in Sources */ = {isa = PBXBuildFile; fileRef = DBE9863BE1ED5089D7DE20F5 /* personal_pace.cpp */; };
+		C1A0FE0000000000000000B1 /* phone_route.cpp in Sources */ = {isa = PBXBuildFile; fileRef = C1A0FE0000000000000000F1 /* phone_route.cpp */; };
+		C1A0FE0000000000000002B1 /* route_rebuild.cpp in Sources */ = {isa = PBXBuildFile; fileRef = C1A0FE0000000000000002F1 /* route_rebuild.cpp */; };
 		1995F86ED429C422EBC95AEA /* workout_metrics.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1ED43055BDEC6834B3882E87 /* workout_metrics.cpp */; };
 		961740AC814E730477484EFF /* transit_colors.txt in Resources */ = {isa = PBXBuildFile; fileRef = 37BE4E2B2EBD6954175B5F1C /* transit_colors.txt */; };
 		20749A1E61E0F0B03368A450 /* subway_layer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 001DA7EE4B69ECEAC143D2DC /* subway_layer.cpp */; };
@@ -27,6 +29,7 @@
 		FEAE813CEE30ED758C39897F /* MWMWatchPower.mm in Sources */ = {isa = PBXBuildFile; fileRef = F105A83D0F1BFD4D84310FB5 /* MWMWatchPower.mm */; };
 		7415B0C3928507E4CDD96532 /* power_policy.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0FAB48A74195C9CE88C7ADDD /* power_policy.cpp */; };
 		5BA73B88B90DAC3C9865A7FC /* position_mark.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5C191F06EF1B225C04841C77 /* position_mark.cpp */; };
+		B4C240C4D2ED2C2395F1FA48 /* navigation_screen.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0366F6C51867F999DF85DB5F /* navigation_screen.cpp */; };
 		76C9C236C9D95256FCD7EE81 /* MWMWatchPosition.mm in Sources */ = {isa = PBXBuildFile; fileRef = 6137B8062C427629C18E788B /* MWMWatchPosition.mm */; };
 		99979895B8CB48856A2E8C4C /* route_generator.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5E3BC3D97DBBB1066C5E7B8A /* route_generator.cpp */; };
 		3277A6E330185BE1474C66DA /* LoopScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C864B67ECC16931A6941EB37 /* LoopScreen.swift */; };
@@ -544,6 +547,10 @@
 		3986556AEB7D0662B01355D4 /* daylight.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = daylight.cpp; path = ../../libs/wearable/daylight.cpp; sourceTree = "<group>"; };
 		887CD5A0DC89283AFF84EF52 /* voice_notices.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = voice_notices.cpp; path = ../../libs/wearable/voice_notices.cpp; sourceTree = "<group>"; };
 		DBE9863BE1ED5089D7DE20F5 /* personal_pace.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = personal_pace.cpp; path = ../../libs/wearable/personal_pace.cpp; sourceTree = "<group>"; };
+		C1A0FE0000000000000000F1 /* phone_route.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = phone_route.cpp; path = ../../libs/wearable/phone_route.cpp; sourceTree = "<group>"; };
+		C1A0FE0000000000000002F1 /* route_rebuild.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = route_rebuild.cpp; path = ../../libs/wearable/route_rebuild.cpp; sourceTree = "<group>"; };
+		C1A0FE0000000000000002F2 /* route_rebuild.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = route_rebuild.hpp; path = ../../libs/wearable/route_rebuild.hpp; sourceTree = "<group>"; };
+		C1A0FE0000000000000000F2 /* phone_route.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = phone_route.hpp; path = ../../libs/wearable/phone_route.hpp; sourceTree = "<group>"; };
 		3B171995957F54D4FAED7C17 /* route_ahead.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = route_ahead.hpp; path = ../../libs/wearable/route_ahead.hpp; sourceTree = "<group>"; };
 		6A49EC88443A24E9A5728B7E /* workout_events.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = workout_events.hpp; path = ../../libs/wearable/workout_events.hpp; sourceTree = "<group>"; };
 		E77488B1C7C84DBB2B9498B9 /* daylight.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = daylight.hpp; path = ../../libs/wearable/daylight.hpp; sourceTree = "<group>"; };
@@ -561,6 +568,8 @@
 		0FAB48A74195C9CE88C7ADDD /* power_policy.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = power_policy.cpp; path = ../../libs/wearable/power_policy.cpp; sourceTree = "<group>"; };
 		C076A363A83557C3B93FD6A5 /* position_mark.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = position_mark.hpp; path = ../../libs/wearable/position_mark.hpp; sourceTree = "<group>"; };
 		5C191F06EF1B225C04841C77 /* position_mark.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = position_mark.cpp; path = ../../libs/wearable/position_mark.cpp; sourceTree = "<group>"; };
+		715FB8A51EE9CE058D717DFD /* navigation_screen.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = navigation_screen.hpp; path = ../../libs/wearable/navigation_screen.hpp; sourceTree = "<group>"; };
+		0366F6C51867F999DF85DB5F /* navigation_screen.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = navigation_screen.cpp; path = ../../libs/wearable/navigation_screen.cpp; sourceTree = "<group>"; };
 		E2E73F0FAC20C294397EDEBE /* MWMWatchPosition.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MWMWatchPosition.h; sourceTree = "<group>"; };
 		6137B8062C427629C18E788B /* MWMWatchPosition.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MWMWatchPosition.mm; sourceTree = "<group>"; };
 		BF76EBDABB83CDA69BAD781F /* route_generator.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = route_generator.hpp; path = ../../libs/wearable/route_generator.hpp; sourceTree = "<group>"; };
@@ -971,6 +980,8 @@
 				94186E51DFB26BFA9E3F5175 /* place_search.cpp */,
 				0FAB48A74195C9CE88C7ADDD /* power_policy.cpp */,
 				5C191F06EF1B225C04841C77 /* position_mark.cpp */,
+				715FB8A51EE9CE058D717DFD /* navigation_screen.hpp */,
+				0366F6C51867F999DF85DB5F /* navigation_screen.cpp */,
 				292754263EABDA1F8BED1DBE /* workout_energy.cpp */,
 				50E01111E1A673F9EF144003 /* workout_analysis.cpp */,
 				A4CC0ACB7F713CA8CE761C01 /* route_ahead.cpp */,
@@ -984,6 +995,8 @@
 				3986556AEB7D0662B01355D4 /* daylight.cpp */,
 				887CD5A0DC89283AFF84EF52 /* voice_notices.cpp */,
 				DBE9863BE1ED5089D7DE20F5 /* personal_pace.cpp */,
+				C1A0FE0000000000000000F1 /* phone_route.cpp */,
+				C1A0FE0000000000000002F1 /* route_rebuild.cpp */,
 				1ED43055BDEC6834B3882E87 /* workout_metrics.cpp */,
 				FA3F6E69BE125C092FC3A1E3 /* workout_energy.hpp */,
 				3048BF2664C546C2821A3A9C /* workout_route.cpp */,
@@ -994,6 +1007,8 @@
 				E77488B1C7C84DBB2B9498B9 /* daylight.hpp */,
 				39EADA842A5BED559CA8A1C9 /* voice_notices.hpp */,
 				6B0443FCE6A4829EF82833AE /* personal_pace.hpp */,
+				C1A0FE0000000000000000F2 /* phone_route.hpp */,
+				C1A0FE0000000000000002F2 /* route_rebuild.hpp */,
 				289F20DB4C16198985DC075F /* workout_metrics.hpp */,
 				B10864BBBAB26EEA667632BE /* ui2oh.cpp */,
 				907E54A5745803F25CB2712A /* opening_hours_ui.cpp */,
@@ -1701,6 +1716,7 @@
 				B5E3ACE2E249774694E25259 /* place_search.cpp in Sources */,
 				7415B0C3928507E4CDD96532 /* power_policy.cpp in Sources */,
 				5BA73B88B90DAC3C9865A7FC /* position_mark.cpp in Sources */,
+				B4C240C4D2ED2C2395F1FA48 /* navigation_screen.cpp in Sources */,
 				50ECE37C7D19B8A1979BA2CD /* workout_energy.cpp in Sources */,
 				BC1881F8187A6DA3C99DC489 /* workout_route.cpp in Sources */,
 				8C724DEF7AC06F2572649879 /* workout_analysis.cpp in Sources */,
@@ -1712,6 +1728,8 @@
 				EAAA6F2BE6F8A80CD02BEC76 /* daylight.cpp in Sources */,
 				B10FCAAC4359C87DCC0B825B /* voice_notices.cpp in Sources */,
 				0D2B52E5BF5E7DF638474B9E /* personal_pace.cpp in Sources */,
+				C1A0FE0000000000000000B1 /* phone_route.cpp in Sources */,
+				C1A0FE0000000000000002B1 /* route_rebuild.cpp in Sources */,
 				1995F86ED429C422EBC95AEA /* workout_metrics.cpp in Sources */,
 				38498069F294DA52F2581563 /* ui2oh.cpp in Sources */,
 				5928095C277EA170EBFBFD33 /* opening_hours_ui.cpp in Sources */,

@@ -618,7 +618,7 @@ extension NavigationDashboardViewController: NavigationDashboard.Rendering {
     searchButton.isHidden = isFollowTrackPlanning
     bookmarksButton.isHidden = isFollowTrackPlanning
     saveRouteAsTrackButton.isHidden = isFollowTrackPlanning
-    sendToWatchButton.isHidden = !WatchService.shared.canSendToWatch
+    sendToWatchButton.isHidden = !WatchService.shared.canSendRoute
     let actionWidthPriority: UILayoutPriority = isFollowTrackPlanning ? .defaultHigh : .required
     for constraint in actionButtonWidthConstraints where constraint.priority != actionWidthPriority {
       constraint.isActive = false

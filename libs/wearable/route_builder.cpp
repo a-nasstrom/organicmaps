@@ -151,6 +151,13 @@ std::vector<std::string> RouteBuilder::FindMissingMaps(std::vector<m2::PointD> c
   return {absent.begin(), absent.end()};
 }
 
+bool RouteBuilder::HasMapAt(m2::PointD const & point)
+{
+  LoadCountries();
+  std::string const id = m_countryInfo->GetRegionCountryId(point);
+  return !id.empty() && HasMap(id);
+}
+
 std::vector<std::string> RouteBuilder::FindMissingMapsAlong(std::vector<m2::PointD> const & line)
 {
   double constexpr kStepMeters = 200;
@@ -266,8 +273,7 @@ RouterResultCode RouteBuilder::BuildApproach(VehicleType type, m2::PointD const 
   approach.reset();
   if (mercator::DistanceOnEarth(user, start) <= kApproachMeters)
     return RouterResultCode::NoError;
-  // Public transport is not taken to a start: it is walked to.
-  return Build(type == VehicleType::Transit ? VehicleType::Pedestrian : type, user, start, approach);
+  return Build(type, user, start, approach);
 }
 
 RouterResultCode RouteBuilder::BuildTrackWithApproach(VehicleType type, m2::PointD const & user,

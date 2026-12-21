@@ -18,6 +18,8 @@ final class Navigator: ObservableObject {
   struct Activity {
     var start: Date
     var type: WatchRouteType
+    /// Chosen at the start, kept by the journal: its pages, Health kind and auto-pause, never the map's style (C0-7).
+    var kind: WatchWorkoutKind
     /// Where it started, to go back there; set at the first position when unknown at the start.
     var startCoordinate: CLLocationCoordinate2D?
     /// Started without a route, as the phone's track recording: its way may be saved as a track.
@@ -47,11 +49,6 @@ final class Navigator: ObservableObject {
   }
 
   private enum Constants {
-    /// The pause after a rebuild, by the rebuilds in a row that found no route, as Ferrostar backs off: where
-    /// there is no road, the battery is not spent on tries of up to 30 s each. A next try also waits for the
-    /// user to move on (our choice of the pauses and the distance).
-    static let rebuildPauses: [TimeInterval] = [10, 30, 60, 120]
-    static let retryMeters = 50.0
     /// "Stop reached" and "Route start" stay over the next turn this long.
     static let stopReachedSeconds = 4.0
     static let approachInWorkoutKey = "WatchApproachInWorkout"
@@ -62,7 +59,7 @@ final class Navigator: ObservableObject {
 
   /// The way of travel of the last route, for the next one.
   var preferredType: WatchRouteType {
-    WatchRouteType(stored: UserDefaults.standard.integer(forKey: Constants.routeTypeKey))
+    WatchRouteType(kept: UserDefaults.standard.integer(forKey: Constants.routeTypeKey)) ?? .pedestrian
   }
 
   /// Where the planned route starts from: the chosen point, or the user's position.
@@ -116,8 +113,14 @@ final class Navigator: ObservableObject {
   @Published private(set) var details: WatchNavigationDetails?
   /// A new route is being built from the user's position after leaving the route.
   @Published private(set) var isRerouting = false
+  /// No way back was found six times in a row (wearable::RouteRebuild): still tried after the longest pause and some
+  /// way moved; `retryRebuild` tries at once.
+  @Published private(set) var couldNotRebuild = false
   /// Going along the route the wrong way: "turn around" instead of the next turn.
   @Published private(set) var isWrongWay = false
+  /// The next turn in full, not only its sign: near it, or a few seconds after it was told (the core's rule, by the
+  /// guidance's state); false without guidance.
+  @Published private(set) var isTurnPanelDue = false
   /// Off the route for sure: the direction to the point of the route ahead to rejoin it, degrees clockwise from
   /// the north; nil on the route.
   @Published private(set) var rejoinCourse: Double?
@@ -171,15 +174,13 @@ final class Navigator: ObservableObject {
   @Published private(set) var traveledMeters = 0.0
   private var router: WatchRouter?
   private var isFollowingTrack = false
-  /// When the last rebuild ended, where, and the rebuilds in a row that found no route.
-  private var lastRebuild = Date.distantPast
-  private var lastRebuildLocation: CLLocation?
-  private var rebuildFailures = 0
+  /// When the route is built anew from where the user is: the core's pauses and give-up (wearable::RouteRebuild).
+  private let rebuildPolicy = WatchRouteRebuild()
   private var isUpdating = false
+  /// A position that came while the guidance was busy with the last one: guided by next.
+  private var waitingLocation: CLLocation?
   private var lastLocation: CLLocation?
   private var startDate = Date()
-  /// The length of the route at the start, for the summary.
-  private var startDistance = 0.0
   /// The workout's state from its journaled inputs (wearable::WorkoutSession): its time, way, laps, samples and
   /// live values; nil without a workout and on the approach it does not take in.
   private var core: WatchWorkout?
@@ -198,14 +199,35 @@ final class Navigator: ObservableObject {
   private var followedLength: Double?
   /// A workout the killed app left, paused until the user continues it, saves it or deletes it.
   @Published private(set) var recovered: RecoveredWorkout?
+  /// Continue of a recovered navigation found no route file and went on as a plain recording: told once by the screens
+  /// (`takeRecoveredWithoutRoute`), cleared when read or when the workout ends.
+  @Published private(set) var recoveredWithoutRoute = false
+
+  /// Whether Continue went on without the route (`recoveredWithoutRoute`); read once, then cleared.
+  func takeRecoveredWithoutRoute() -> Bool {
+    defer { recoveredWithoutRoute = false }
+    return recoveredWithoutRoute
+  }
+
   /// The recovered workout's route, taken again once the user's position is known.
   private var pendingRoute: FollowedRoute?
+  /// The recovered route being built again, and one whose build failed: tried again by the rebuilds' pauses
+  /// (wearable::RouteRebuild) while the workout goes on, as a route lost off it (review 5, P2-6).
+  private var resumingRoute: FollowedRoute?
+  private var failedResume: FollowedRoute?
+  private var isRetryingResume = false
   /// A route back to the start goes at once, without its preview.
   private var startsWhenBuilt = false
   private let logger = Logger(subsystem: "app.organicmaps.watch", category: "route")
 
   init() {
     workout.onHeartRate = { [weak self] bpm in self?.core?.add(heartRate: bpm) }
+    // Paused or resumed from outside the app: the user's, as a pause by hand (the core's), not undone.
+    workout.onPausedOutside = { [weak self] paused in
+      guard let self, let core else { return }
+      core.setPaused(paused)
+      refreshWorkout()
+    }
     Task {
       let history = await Task.detached(priority: .utility) { WorkoutSummary.loadAll() }.value
       self.history = history + (self.history ?? []).filter { new in !history.contains { $0.id == new.id } }
@@ -427,19 +449,49 @@ final class Navigator: ObservableObject {
   }
 
   /// Guidance along a track as the phone gives it: an approach to its first point, then hints where it bends.
-  func follow(track parts: [WatchPolyline], name: String, type: WatchRouteType, from location: CLLocation?) {
+  /// Without `approach`, entered straight from the user at its first point: a recovered navigation's line (C0-1).
+  /// `startsAtOnce` starts the navigation once built, with no second tap (the phone's route, wearos F28).
+  func follow(track parts: [WatchPolyline], name: String, type: WatchRouteType, from location: CLLocation?,
+              approach: Bool = true, startsAtOnce: Bool = false) {
     lastTrail = nil
     lastTrack = (parts, name)
     let latLons = parts.reduce(into: Data()) { $0.append($1.coordinates) }
     guard let last = parts.last?.latLons.last else { return }
     let destination = Destination(name: name, coordinate: CLLocationCoordinate2D(latitude: last.0, longitude: last.1),
                                   type: type)
-    retryBuild = { [weak self] in self?.follow(track: parts, name: name, type: type, from: location) }
+    retryBuild = { [weak self] in self?.follow(track: parts, name: name, type: type, from: location, approach: approach) }
     build(destination, isTrack: true, from: location, missing: { router, _ in
       router.missingMaps(alongLatLons: latLons)
     }) { router, start in
-      router.followTrack(latLons: latLons, from: start, type: type)
+      router.followTrack(latLons: latLons, from: start, type: type, approach: approach)
     }
+    if startsAtOnce {
+      startsWhenBuilt = phase == .building
+    }
+  }
+
+  /// Building a route that starts once built (a recovery, the phone's route): what was shown before stays.
+  var isStartingAtOnce: Bool {
+    phase == .building && startsWhenBuilt
+  }
+
+  /// Once, when the next navigation starts: the phone's route then goes from the map.
+  var onNextStart: (() -> Void)?
+
+  /// The phone's route taken over by the watch, followed from the watch or gone on with when the phone is lost: on
+  /// forward from the user's point on it, with no approach, started at once, recorded from now as a walk or a ride by
+  /// its kind (wearable::phone_route::GetHandOverLine; `metersLeft`: what the phone had left of it, when known).
+  func takeOver(phoneRoute line: WatchPolyline, name: String, type: WatchRouteType, metersLeft: Double?,
+                from user: CLLocation?) {
+    var rest = line
+    if let user {
+      let flat = line.latLons.flatMap { [NSNumber(value: $0.0), NSNumber(value: $0.1)] }
+      let numbers = WatchWorkout.handOverLine(line: flat, metersLeft: metersLeft ?? -1, user: user.coordinate)
+      rest = WatchPolyline(latLons: stride(from: 0, to: numbers.count - 1, by: 2).map {
+        (numbers[$0].doubleValue, numbers[$0 + 1].doubleValue)
+      })
+    }
+    follow(track: [rest], name: name, type: type, from: user, approach: false, startsAtOnce: true)
   }
 
   /// Guidance along the trail with its heights, as the phone follows a selected one: from the point the
@@ -589,12 +641,17 @@ final class Navigator: ObservableObject {
   /// not take in, its start.
   @Published private(set) var startTime: Date?
 
-  /// The moving time at a moment; it stands still while paused.
+  /// The moving time shown at a moment: it stands still while paused and never runs backwards (the core's).
   func elapsedSeconds(at now: Date) -> Double {
     if let core {
-      return core.snapshot(at: now).movingSeconds
+      return core.snapshot(at: now).shownMovingSeconds
     }
     return activity.map { max(now.timeIntervalSince($0.start), 0) } ?? 0
+  }
+
+  /// Meters per second over the moving time, as the summary (the core's); nil in the first seconds or without one.
+  func averageSpeed(at now: Date) -> Double? {
+    core?.snapshot(at: now).averageSpeed?.doubleValue
   }
 
   // MARK: Auto-pause, laps, back at the start
@@ -605,6 +662,12 @@ final class Navigator: ObservableObject {
   /// Laps counted in this workout: the Lap button shows.
   @Published private(set) var countsLaps = false
   @Published private(set) var isPaused = false
+  /// Health's session paused by the app, by the core's settled pauses; the pause under way was held back from it.
+  private var isHealthPaused = false
+  private var isHealthPauseHeld = false
+  /// Why the workout stands, for the screens: the user's pause or its own (the auto-pause, a recovered workout before
+  /// its question is answered); nil while it goes on.
+  @Published private(set) var pause: WorkoutPause?
   /// No position for a while (wearable::PositionQuality): the distances are the last ones known, and a stop may be
   /// the GPS's, not the user's (V-17).
   @Published private(set) var isPositionLost = false
@@ -630,20 +693,18 @@ final class Navigator: ObservableObject {
     return url
   }
 
-  /// The core's session of a workout, from here on: auto-pause walking and riding, not hiking (a trail or a track
-  /// followed: stops to look around are part of it, as Garmin's hiking leaves it off); as set.
-  private func startCore(type: WatchRouteType, isFree: Bool, name: String) {
+  /// The core's session of a workout, from here on: auto-pause as set.
+  private func startCore(type: WatchRouteType, kind: WatchWorkoutKind, isFree: Bool, name: String) {
     stopCore()
     isPaused = false
     isPositionLost = false
     lapNotice = nil
     isOfferingEndAtStart = false
-    let autoPause = (UserDefaults.standard.object(forKey: Self.autoPauseKey) as? Bool ?? true)
-      && (type == .bicycle || (type == .pedestrian && !isFollowingTrack))
+    let autoPause = UserDefaults.standard.object(forKey: Self.autoPauseKey) as? Bool ?? true
     countsLaps = UserDefaults.standard.bool(forKey: Self.lapsKey)
     coreType = type
-    let id = WorkoutRouteId(type: type, isFree: isFree, isOnTrack: isFollowingTrack, name: name)
-    core = WatchWorkout(kind: workoutKind(outdoors: MapModel.isOutdoorsSaved), type: type, autoPause: autoPause,
+    let id = WorkoutRouteId(type: type, isFree: isFree, name: name)
+    core = WatchWorkout(kind: kind, type: type, autoPause: autoPause,
                         isFree: isFree, lapMeters: countsLaps ? (MapModel.isImperial ? 1609.344 : 1000) : 0,
                         distanceFilterMeters: distanceFilterMeters, routeId: id.text,
                         journalPath: Self.journalURL.path)
@@ -659,8 +720,11 @@ final class Navigator: ObservableObject {
     coreTicker?.cancel()
     coreTicker = nil
     core = nil
+    isHealthPaused = false
+    isHealthPauseHeld = false
     isPositionLost = false
     workoutMark = nil
+    pause = nil
     wayLatLons = []
     samples = []
     lastSampleCount = -1
@@ -677,9 +741,8 @@ final class Navigator: ObservableObject {
     coreTicker?.cancel()
     coreTicker = Task { [weak self] in
       while !Task.isCancelled {
-        let maxWait = 30.0
-        let wait = self?.core?.nextCheck.map { max($0.timeIntervalSinceNow, 0) + 0.05 } ?? maxWait
-        try? await Task.sleep(for: .seconds(min(wait, maxWait)))
+        // The core's delay: a little after the next change without a position, at most 30 s.
+        try? await Task.sleep(for: .seconds(self?.core?.tickDelay ?? 30))
         guard !Task.isCancelled, let self, let core else { return }
         core.tick()
         refreshWorkout()
@@ -707,8 +770,11 @@ final class Navigator: ObservableObject {
   /// The core's events and live values after an input or a tick.
   private func refreshWorkout() {
     guard let core else { return }
+    var isWithdrawn = false
     for event in core.takeEvents() {
       switch event.type {
+      case .withdrawn:
+        isWithdrawn = true
       case .lap:
         if let lap = event.lap {
           tell(lap)
@@ -725,7 +791,14 @@ final class Navigator: ObservableObject {
     }
     let snapshot = core.snapshot(at: .now)
     if snapshot.state != .ended {
-      changePaused(snapshot.state != .running)
+      // A withdrawn pause: no tap (no stop after all).
+      changePaused(snapshot.state != .running, taps: !isWithdrawn)
+      syncHealthPause(core, state: snapshot.state)
+    }
+    let pause: WorkoutPause? = snapshot.state == .running || snapshot.state == .ended
+      ? nil : core.pausedByUser ? .byUser : .byItself
+    if pause != self.pause {
+      self.pause = pause
     }
     isPositionLost = snapshot.positionLost
     let mark = snapshot.state == .ended
@@ -738,7 +811,7 @@ final class Navigator: ObservableObject {
     currentAltitude = snapshot.altitude?.doubleValue
     climbs = snapshot.ascent.map { (Int($0.doubleValue.rounded()), Int((snapshot.descent?.doubleValue ?? 0).rounded())) }
     if !isPaused || startTime == nil {
-      startTime = Date.now.addingTimeInterval(-snapshot.movingSeconds)
+      startTime = Date.now.addingTimeInterval(-snapshot.shownMovingSeconds)
     }
     if core.sampleCount != lastSampleCount {
       lastSampleCount = core.sampleCount
@@ -752,15 +825,35 @@ final class Navigator: ObservableObject {
     }
   }
 
-  private func changePaused(_ paused: Bool) {
+  /// The user pauses or resumes the workout: the core's pause by hand, journaled, so that a recovery keeps it; Health's
+  /// session with it. The auto-pause never resumes it, the user's resume ends it; the guidance goes on meanwhile.
+  func setPausedByUser(_ paused: Bool) {
+    guard let core, recovered == nil else { return }
+    core.setPaused(paused)
+    refreshWorkout()
+  }
+
+  private func changePaused(_ paused: Bool, taps: Bool = true) {
     guard paused != isPaused else { return }
     isPaused = paused
+    if taps {
+      WKInterfaceDevice.current().play(paused ? .stop : .start)
+    }
+  }
+
+  /// Health's session follows the core's pauses once settled: a pause by the GPS's silence while the motion says moving
+  /// may be withdrawn (no stop after all) and is held back until it is a stop, then dated at its start as the core
+  /// dates it; withdrawn, Health never pauses (review 6 follow-up).
+  private func syncHealthPause(_ core: WatchWorkout, state: WatchWorkoutState) {
+    let isStanding = state != .running && state != .ended
+    isHealthPauseHeld = isStanding && (isHealthPauseHeld || core.pauseProvisional)
+    let paused = isStanding && !core.pauseProvisional
+    guard paused != isHealthPaused else { return }
+    isHealthPaused = paused
     if paused {
-      workout.pause()
-      WKInterfaceDevice.current().play(.stop)
+      workout.pause(since: isHealthPauseHeld ? core.pauseStartDate : nil)
     } else {
       workout.resume()
-      WKInterfaceDevice.current().play(.start)
     }
   }
 
@@ -793,6 +886,9 @@ final class Navigator: ObservableObject {
     // The guidance goes from the user: to a start chosen on the map by the approach.
     startPoint = nil
     phase = .navigating
+    failedResume = nil
+    onNextStart?()
+    onNextStart = nil
     // The finish after the sunset, as planned: told at the start.
     toldLight = .day
     checkDaylight(force: true)
@@ -802,7 +898,7 @@ final class Navigator: ObservableObject {
     // A route taken during a workout goes on with it. With an approach, the workout begins at the route's start
     // unless the user takes the approach in.
     if activity == nil {
-      beginActivity(type: destination.type, routeDistance: distanceMeters,
+      beginActivity(type: destination.type,
                     waitsForRoute: approach != nil && !includesApproachInWorkout)
     }
     keepFollowed()
@@ -812,35 +908,56 @@ final class Navigator: ObservableObject {
     }
   }
 
-  /// A workout without a route, as the Workout app's: its start is kept to go back there.
-  func startWorkout(type: WatchRouteType) {
-    guard activity == nil else { return }
-    cancel()
-    beginActivity(type: type, routeDistance: 0, isFree: true)
+  nonisolated static let chosenKindKey = "WatchChosenKind"
+
+  /// What the Action button starts, as Wear OS's STEM button: the kind last chosen in the recording menu, a walk
+  /// before any (wearable::workout_session::GetStartKind). Read by the intent off the main actor.
+  nonisolated static var startKind: WatchWorkoutKind {
+    WatchWorkout.startKind(lastChosen: UserDefaults.standard.object(forKey: chosenKindKey) as? Int ?? -1)
   }
 
-  private func beginActivity(type: WatchRouteType, routeDistance: Double, waitsForRoute: Bool = false,
+  /// The kind chosen in the recording menu, for the Action button's next start.
+  func rememberChosen(_ kind: WatchWorkoutKind) {
+    UserDefaults.standard.set(kind.rawValue, forKey: Self.chosenKindKey)
+  }
+
+  /// A walk or a ride without a route, as the Workout app's: its start is kept to go back there.
+  func startWorkout(kind: WatchWorkoutKind) {
+    guard activity == nil else { return }
+    cancel()
+    beginActivity(type: kind == .ride ? .bicycle : .pedestrian, isFree: true)
+  }
+
+  private func beginActivity(type: WatchRouteType, waitsForRoute: Bool = false,
                              isFree: Bool = false) {
     startDate = .now
-    activity = Activity(start: startDate, type: type, startCoordinate: lastLocation?.coordinate,
+    let kind = WatchWorkout.kind(for: type)
+    activity = Activity(start: startDate, type: type, kind: kind, startCoordinate: lastLocation?.coordinate,
                         isRecording: isFree, waitsForRoute: waitsForRoute)
-    startDistance = routeDistance
     // The Action button of Apple Watch Ultra marks a place during any workout of the app.
     RecordWorkoutIntent.offerMarkingPlaces()
     if waitsForRoute {
       stopCore()
       startTime = startDate
+      // On the approach, not counted: the journal of the header alone keeps the outing through a kill (C7).
+      let id = WorkoutRouteId(type: type, isFree: false, name: destination?.name ?? "")
+      WatchWorkout.journalWaiting(kind: kind, type: type, routeId: id.text, journalPath: Self.journalURL.path)
     } else {
-      startCore(type: type, isFree: isFree, name: destination?.name ?? "")
+      startCore(type: type, kind: kind, isFree: isFree, name: destination?.name ?? "")
       addToCore(lastLocation)
     }
     // The session keeps the guidance going with the wrist down; the measuring waits for the route's start.
-    workout.start(for: healthWorkoutKind, collecting: !waitsForRoute)
+    workout.start(for: kind, collecting: !waitsForRoute)
   }
 
   private func endActivity() {
+    recoveredWithoutRoute = false
+    resumingRoute = nil
+    failedResume = nil
+    isRetryingResume = false
     savePace(force: true)
-    workout.stop()
+    // Ended by the summary: where a pause began when ended while paused, as the summary.
+    workout.stop(at: core?.endDate ?? .now)
     activity = nil
     stopCore()
     startTime = nil
@@ -893,11 +1010,24 @@ final class Navigator: ObservableObject {
 
   // MARK: Recovery after a kill
 
+  /// Why a workout stands (`pause`).
+  enum WorkoutPause {
+    /// By the user (`setPausedByUser`): only the user's resume ends it.
+    case byUser
+    /// By itself: the auto-pause while the user stands, or a recovered workout before its question is answered.
+    case byItself
+  }
+
   /// A workout the killed app left: what it was, for the question.
   struct RecoveredWorkout: Equatable {
     var type: WatchRouteType
     var name: String
+    /// A navigation, not a free recording, as the journal tells: for the question's wording (C0-3), as on Wear OS.
+    var isNavigation: Bool
   }
+
+  /// Where a recovered workout went on from: its journal's last position, for the map to follow from (C0-4).
+  @Published private(set) var resumedAt: CLLocationCoordinate2D?
 
   /// The name of a recovered workout's route, for its summary.
   private var recoveredName = ""
@@ -914,13 +1044,22 @@ final class Navigator: ObservableObject {
     }
     let id = WorkoutRouteId(text: core.routeId)
     coreType = id.type
+    if core.waitsForRoute {
+      // Killed on the approach (C7): still waiting for the route's start, nothing counted; its journal stays.
+      recoveredName = id.name
+      startDate = .now
+      activity = Activity(start: startDate, type: id.type, kind: core.kind, isRecording: false, waitsForRoute: true)
+      isPaused = false
+      workout.recoverHealth(route: [])
+      recovered = RecoveredWorkout(type: id.type, name: id.name, isNavigation: true)
+      return
+    }
     self.core = core
     recoveredName = id.name
-    isFollowingTrack = id.isOnTrack
     startDate = core.startDate
-    startDistance = 0
     let start = core.track(from: 0).first?.coordinate
-    activity = Activity(start: core.startDate, type: id.type, startCoordinate: start, isRecording: id.isFree)
+    activity = Activity(start: core.startDate, type: id.type, kind: core.kind, startCoordinate: start,
+                        isRecording: core.isFree)
     // Told by the question, not by a tap.
     isPaused = core.state != .running
     refreshWorkout()
@@ -928,21 +1067,42 @@ final class Navigator: ObservableObject {
     if core.state == .ended {
       saveRecovered()
     } else {
-      recovered = RecoveredWorkout(type: id.type, name: id.name)
+      recovered = RecoveredWorkout(type: id.type, name: id.name, isNavigation: !core.isFree)
     }
   }
 
   /// The recovered workout goes on, with Health's session it had or a new one, and its route from where the
   /// user is.
   func continueRecovered() {
-    guard recovered != nil, let core, activity != nil else { return }
+    guard let wasRecovered = recovered, let activity else { return }
+    guard let core else {
+      // Killed on the approach: led on to the route's start, the workout begins there.
+      recovered = nil
+      workout.continueRecovered(kind: activity.kind)
+      pendingRoute = FollowedRoute.load(from: Self.followedURL).flatMap { $0.type.isNavigable ? $0 : nil }
+      recoveredWithoutRoute = wasRecovered.isNavigation && pendingRoute == nil
+      if let pendingRoute, lastLocation != nil {
+        resume(route: pendingRoute)
+      }
+      return
+    }
     recovered = nil
-    countsLaps = UserDefaults.standard.bool(forKey: Self.lapsKey)
-    core.setPaused(false)
-    workout.continueRecovered(kind: healthWorkoutKind)
+    resumedAt = core.track(from: 0).last?.coordinate
+    // As the workout began, from its journal, not as set now (review 2).
+    countsLaps = core.lapMeters > 0
+    // A pause the user made before the kill stays (the core keeps it); the relaunch's own ends.
+    let wasPausedByUser = core.pausedByUser
+    if !wasPausedByUser {
+      core.setPaused(false)
+    }
+    workout.continueRecovered(kind: activity.kind)
+    // Health's session as the core's state, from the next refresh: a user's pause stays one.
+    isHealthPaused = false
     startCoreTicker()
     refreshWorkout()
     pendingRoute = FollowedRoute.load(from: Self.followedURL).flatMap { $0.type.isNavigable ? $0 : nil }
+    // A navigation whose route file is gone goes on as a plain recording: the screens tell so.
+    recoveredWithoutRoute = wasRecovered.isNavigation && pendingRoute == nil
     if let pendingRoute, lastLocation != nil {
       resume(route: pendingRoute)
     }
@@ -956,6 +1116,9 @@ final class Navigator: ObservableObject {
     }
     if let core, recovered != nil || activity != nil {
       workout.recoverHealth(route: core.track(from: 0))
+    } else if activity?.waitsForRoute == true {
+      // Killed on the approach: Health's session of the navigation, not collecting yet.
+      workout.recoverHealth(route: [])
     } else {
       workout.endOrphanedSession()
     }
@@ -964,6 +1127,11 @@ final class Navigator: ObservableObject {
   /// Saved as it was at the kill, with Health's session when there is one; after a reboot there is none and the
   /// workout is kept in the app only (owner's choice 3).
   func saveRecovered() {
+    // Killed on the approach: nothing was counted to save.
+    if core == nil, activity?.waitsForRoute == true {
+      deleteRecovered()
+      return
+    }
     recovered = nil
     stop()
   }
@@ -971,9 +1139,10 @@ final class Navigator: ObservableObject {
   /// Not kept: nor its journal, its route or Health's session.
   func deleteRecovered() {
     recovered = nil
-    // Not the next free walk's name, kind or auto-pause.
+    recoveredWithoutRoute = false
+    failedResume = nil
+    // Not the next free walk's name.
     recoveredName = ""
-    isFollowingTrack = false
     workout.discard()
     activity = nil
     stopCore()
@@ -982,17 +1151,37 @@ final class Navigator: ObservableObject {
     try? FileManager.default.removeItem(at: Self.followedURL)
   }
 
-  /// Forward from the journal's progress, with the stops not passed yet (review 2 P1-6). Still as a track: a road
-  /// route is not built anew, so off it the way back is only the arrow.
+  /// A route by the roads is built anew from the user through its stops left (C1); a trail or a track goes on forward
+  /// from the journal's progress, with the stops not passed yet (review 2 P1-6), entered there with no approach to a
+  /// start behind (C0-1).
   private func resume(route: FollowedRoute) {
+    // Kept until the router and a position are there: the map loads after the launch (review 2 R3-10).
+    guard router != nil, let lastLocation else { return }
     pendingRoute = nil
-    guard let lastLocation else { return }
-    let passed = core?.passedMeters?.doubleValue ?? 0
-    follow(track: [route.line(fromProgress: passed, user: lastLocation)], name: route.name, type: route.type,
-           from: lastLocation)
-    if phase == .building {
-      stops = (route.stops ?? []).map {
-        Stop(name: $0.name, coordinate: CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude))
+    resumingRoute = route
+    let stopsLeft = (route.stops ?? []).map {
+      Stop(name: $0.name, coordinate: CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude))
+    }
+    guard let finish = route.line.latLons.last else { return }
+    // The core's decision (wearable::GetResumeCourse), with the stops not passed yet (review 2 P1-6).
+    let course = WatchWorkout.resumeCourse(line: route.line.latLons.flatMap { [NSNumber(value: $0.0), NSNumber(value: $0.1)] },
+                                           byRoads: route.isRoads, waitsForRoute: activity?.waitsForRoute == true,
+                                           passedMeters: core?.passedMeters?.doubleValue ?? 0,
+                                           user: lastLocation.coordinate)
+    if course.byRoads {
+      if CLLocationCoordinate2DIsValid(course.start) {
+        startPoint = Stop(name: "", coordinate: course.start)
+      }
+      build(to: Destination(name: route.name, coordinate: CLLocationCoordinate2D(latitude: finish.0, longitude: finish.1),
+                            type: route.type),
+            from: lastLocation, stops: stopsLeft)
+    } else {
+      let line = WatchPolyline(latLons: stride(from: 0, to: course.line.count - 1, by: 2).map {
+        (course.line[$0].doubleValue, course.line[$0 + 1].doubleValue)
+      })
+      follow(track: [line], name: route.name, type: route.type, from: lastLocation, approach: course.hasApproach)
+      if phase == .building {
+        stops = stopsLeft
       }
     }
     startsWhenBuilt = phase == .building
@@ -1005,7 +1194,8 @@ final class Navigator: ObservableObject {
     let stops = stops.map {
       FollowedRoute.Stop(name: $0.name, latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude)
     }
-    FollowedRoute(type: destination.type, name: destination.name, line: route, stops: stops).save(to: Self.followedURL)
+    FollowedRoute(type: destination.type, name: destination.name, line: route, stops: stops, isRoads: !isFollowingTrack)
+      .save(to: Self.followedURL)
     guard resetsProgress else { return }
     followedLength = zip(route.latLons, route.latLons.dropFirst()).reduce(0) {
       $0 + CLLocation(latitude: $1.0.0, longitude: $1.0.1).distance(from: CLLocation(latitude: $1.1.0, longitude: $1.1.1))
@@ -1030,8 +1220,9 @@ final class Navigator: ObservableObject {
     let summary = WorkoutSummary(reached: reached, name: destination?.name ?? recoveredName,
                                  routeType: (activity?.type ?? destination?.type ?? .pedestrian).rawValue,
                                  start: core?.startDate ?? startDate, end: core?.endDate ?? .now,
-                                 // Owner's choice 2: the app's own distance, as shown on the way.
-                                 distanceMeters: reached ? max(traveledMeters, startDistance) : traveledMeters,
+                                 // Owner's choice 2: the app's own distance, as shown on the way; what was walked, as
+                                 // its splits add up to, not the route's length (watchos F10).
+                                 distanceMeters: traveledMeters,
                                  ascentMeters: ascent, descentMeters: core?.descent.map { Int($0.doubleValue.rounded()) },
                                  steps: metrics.steps,
                                  energyKcal: metrics.energyKcal ?? samples.estimatedEnergyKcal(
@@ -1174,7 +1365,7 @@ final class Navigator: ObservableObject {
   func way(to point: WatchAheadPoint) -> (meters: Double, seconds: Double, ascent: Double)? {
     guard let passed = passedMeters, let router else { return nil }
     let ascent = elevation.map {
-      WatchRouter.ascent(distances: $0.distances, altitudes: $0.altitudes, from: passed, to: point.routeMeters)
+      WatchRouter.ascent(distances: $0.distances, cumAscents: $0.cumAscents, from: passed, to: point.routeMeters)
     } ?? 0
     return (point.routeMeters - passed, router.personalSeconds(from: passed, to: point.routeMeters), ascent)
   }
@@ -1187,17 +1378,10 @@ final class Navigator: ObservableObject {
   private(set) var currentAltitude: Double?
   private(set) var climbs: (ascent: Int, descent: Int)?
 
-  /// The pages' kind of workout: on foot along a trail or a track, or with the outdoors style, a hike.
-  func workoutKind(outdoors: Bool) -> WatchWorkoutKind {
-    switch activity?.type ?? destination?.type ?? .pedestrian {
-    case .bicycle: .ride
-    default: isFollowingTrack || outdoors ? .hike : .walk
-    }
+  /// The running workout's kind, for its pages; without one a walk, as on Wear OS (`Workout.kind`).
+  var workoutKind: WatchWorkoutKind {
+    activity?.kind ?? .walk
   }
-
-  /// The kind saved to Health as a workout, as on Wear OS: a hike only along a trail or a track, never by the map's
-  /// style (F9). The ruler only measures: it is never followed, so never measured.
-  var healthWorkoutKind: WatchWorkoutKind { workoutKind(outdoors: false) }
 
   /// The laps marked by hand, for the summary.
   private var handLaps: [WorkoutLap]? {
@@ -1235,7 +1419,11 @@ final class Navigator: ObservableObject {
 
   /// Drops the route and its start; a workout goes on until it stops.
   func cancel() {
+    onNextStart = nil
     savePace(force: true)
+    // The navigation is over: no route to take again after a kill. Not at the start of a build, which may be the
+    // rebuild of a recovered one (review 2 R3-10: a second kill then lost it).
+    try? FileManager.default.removeItem(at: Self.followedURL)
     dropRoute()
     dismissMissingMaps()
     startPoint = nil
@@ -1244,8 +1432,6 @@ final class Navigator: ObservableObject {
   }
 
   private func dropRoute() {
-    try? FileManager.default.removeItem(at: Self.followedURL)
-    // A walk after a trail is no hike (F9).
     isFollowingTrack = false
     voice.reset()
     daylightWarning = nil
@@ -1265,6 +1451,8 @@ final class Navigator: ObservableObject {
     details = nil
     isRerouting = false
     isWrongWay = false
+    isTurnPanelDue = false
+    waitingLocation = nil
     rejoinCourse = nil
     routeSnap = nil
     approach = nil
@@ -1275,9 +1463,15 @@ final class Navigator: ObservableObject {
     isRouteStarted = false
     stopReachedTask?.cancel()
     isStopReached = false
-    rebuildFailures = 0
-    lastRebuild = .distantPast
+    rebuildPolicy.reset()
+    couldNotRebuild = false
     stops = []
+  }
+
+  /// The user asks to try again after `couldNotRebuild`: at the next position off the route, from the first pause.
+  func retryRebuild() {
+    rebuildPolicy.retry()
+    couldNotRebuild = false
   }
 
   func update(_ location: CLLocation) {
@@ -1289,6 +1483,11 @@ final class Navigator: ObservableObject {
     lastLocation = location
     if let pendingRoute {
       resume(route: pendingRoute)
+    } else if let failedResume, activity != nil, phase == .idle, router != nil,
+              rebuildPolicy.action(at: location.coordinate, offRoute: true, hasMap: true) == .build {
+      self.failedResume = nil
+      isRetryingResume = true
+      resume(route: failedResume)
     }
     if measures {
       if activity?.startCoordinate == nil, location.horizontalAccuracy <= maxAccuracy {
@@ -1296,7 +1495,19 @@ final class Navigator: ObservableObject {
       }
       addToCore(location)
     }
-    guard phase == .navigating, let router, !isUpdating else { return }
+    guard phase == .navigating else { return }
+    guide(by: location)
+  }
+
+  /// The guidance at a position, one at a time on the router's queue. A position that comes meanwhile waits, the newest
+  /// only, and is guided by next: standing still no later one comes, and the last place, the pin reached, must not be
+  /// lost (watchos F15).
+  private func guide(by location: CLLocation) {
+    guard let router else { return }
+    guard !isUpdating else {
+      waitingLocation = location
+      return
+    }
     isUpdating = true
     let followsTrack = isFollowingTrack
     queue.async {
@@ -1304,8 +1515,15 @@ final class Navigator: ObservableObject {
       let state = router.update(with: location)
       DispatchQueue.main.async {
         self.isUpdating = false
-        guard self.phase == .navigating, let state else { return }
-        self.didUpdate(state, location: location)
+        if self.phase == .navigating, let state {
+          self.didUpdate(state, location: location)
+        }
+        if let next = self.waitingLocation {
+          self.waitingLocation = nil
+          if self.phase == .navigating {
+            self.guide(by: next)
+          }
+        }
       }
     }
   }
@@ -1322,7 +1540,16 @@ final class Navigator: ObservableObject {
   }
 
   private func didBuild(_ result: WatchRouteResult, route: Route, missing: [String]) {
+    let resumed = resumingRoute
+    resumingRoute = nil
+    if isRetryingResume {
+      isRetryingResume = false
+      rebuildPolicy.didBuild(result == .success)
+    }
     guard result == .success, let latLons = route.latLons else {
+      if let resumed, activity != nil, result != .cancelled {
+        failedResume = resumed
+      }
       if result == .needMoreMaps, !missing.isEmpty {
         missingMaps = MissingMaps(ids: missing, blocksRoute: true)
       } else if result != .cancelled {
@@ -1380,11 +1607,14 @@ final class Navigator: ObservableObject {
         self?.isStopReached = false
       }
     }
-    if state.notice == .routeStart {
+    if state.routeStarted {
       didReachRouteStart(at: location)
     }
     isOnApproach = state.onApproach
     isWrongWay = state.wrongWay
+    if isTurnPanelDue != state.turnPanelDue {
+      isTurnPanelDue = state.turnPanelDue
+    }
     rejoinCourse = state.offRoute && state.rejoinCourse >= 0 ? state.rejoinCourse : nil
     routeSnap = state.snapped
       ? RouteSnap(latitudeOffset: state.shownCoordinate.latitude - location.coordinate.latitude,
@@ -1392,6 +1622,7 @@ final class Navigator: ObservableObject {
                   course: state.wrongWay ? -1 : state.routeCourse)
       : nil
     let turn = WatchTurn(rawValue: state.turn) ?? .none
+    // A brief turn (wearable::Guidance) too: its side's tap, only its voice is left out.
     playNotice(state.notice, turn: turn)
     voice.say(state.voiceText)
     details = WatchNavigationDetails(turn: turn,
@@ -1420,40 +1651,32 @@ final class Navigator: ObservableObject {
       savePace()
       checkDaylight()
     }
-    // Off the approach for sure: a new approach from here, the route kept; tracks and trails too.
-    if state.onApproach, state.offRoute, !isRerouting, canRebuildNow(at: location) {
-      rebuildApproach(from: location)
-      return
+    // Off it for sure where the core builds anew (Guidance: off the approach a new approach from here, the route kept,
+    // tracks and trails too; off a route by the roads that route anew), as the phone rebuilds, when the core's pauses
+    // allow (wearable::RouteRebuild).
+    switch rebuildPolicy.action(at: location.coordinate, offRoute: state.rebuilds, hasMap: state.hasMapHere) {
+    case .build:
+      if state.onApproach {
+        rebuildApproach(from: location)
+      } else if let destination {
+        rebuild(to: destination, from: location)
+      } else {
+        rebuildPolicy.didBuild(false)
+      }
+    case .couldNotRebuild:
+      logger.info("No route back found six times: still trying after the longest pause and some way moved")
+    default:
+      break
     }
-    // Off the route for sure (the core's rule: some 10 s and some way off it, not drift), as the phone rebuilds.
-    if !isFollowingTrack, !isRerouting, state.offRoute, let destination,
-       Date().timeIntervalSince(lastRebuild) > Constants.rebuildPauses[min(rebuildFailures,
-                                                                           Constants.rebuildPauses.count - 1)],
-       rebuildFailures == 0 || lastRebuildLocation.map({ location.distance(from: $0) >= Constants.retryMeters }) ?? true {
-      rebuild(to: destination, from: location)
-    }
+    couldNotRebuild = rebuildPolicy.couldNotRebuild
   }
 
-  /// The climbing left on the route, by its elevation chart, counted as its total: changes under 5 m are
-  /// noise.
+  /// The climbing left on the route: the core's, as every climb told along it (wearable::GetAscentLeft; D1).
   private func remainingAscent(distanceToEnd: Double) -> Int? {
     guard let elevation, let total = elevation.distances.last?.doubleValue else { return nil }
-    let threshold = 5.0
-    let passed = total - distanceToEnd
-    var ascent = 0.0
-    var reference: Double?
-    for (distance, altitude) in zip(elevation.distances, elevation.altitudes) where distance.doubleValue >= passed {
-      let height = altitude.doubleValue
-      guard let ref = reference else {
-        reference = height
-        continue
-      }
-      if abs(height - ref) > threshold {
-        ascent += max(height - ref, 0)
-        reference = height
-      }
-    }
-    return Int(ascent.rounded())
+    let left = WatchRouter.ascentLeft(distances: elevation.distances, cumAscents: elevation.cumAscents,
+                                      passed: total - distanceToEnd)
+    return Int(left.rounded())
   }
 
   /// The taps before turns, instead of the phone's voice instructions.
@@ -1506,12 +1729,6 @@ final class Navigator: ObservableObject {
     }
   }
 
-  /// Whether the pause after the last rebuild is over, after failures longer and after some way.
-  private func canRebuildNow(at location: CLLocation) -> Bool {
-    Date().timeIntervalSince(lastRebuild) > Constants.rebuildPauses[min(rebuildFailures, Constants.rebuildPauses.count - 1)]
-      && (rebuildFailures == 0 || lastRebuildLocation.map { location.distance(from: $0) >= Constants.retryMeters } ?? true)
-  }
-
   /// At the route's start after the approach: told, the approach gone, the workout measured from here unless
   /// it took the approach in.
   private func didReachRouteStart(at location: CLLocation) {
@@ -1528,8 +1745,8 @@ final class Navigator: ObservableObject {
       activity?.start = startDate
       activity?.waitsForRoute = false
       activity?.startCoordinate = location.coordinate
-      if let type = activity?.type {
-        startCore(type: type, isFree: false, name: destination?.name ?? "")
+      if let activity {
+        startCore(type: activity.type, kind: activity.kind, isFree: false, name: destination?.name ?? "")
       }
       addToCore(location)
       workout.beginCollecting()
@@ -1540,7 +1757,10 @@ final class Navigator: ObservableObject {
 
   /// A new approach from where the user is to the route's start, the route kept.
   private func rebuildApproach(from location: CLLocation) {
-    guard let router else { return }
+    guard let router else {
+      rebuildPolicy.didBuild(false)
+      return
+    }
     let user = location.coordinate
     isRerouting = true
     voice.say(router.recalculatingVoiceText)
@@ -1550,21 +1770,21 @@ final class Navigator: ObservableObject {
       DispatchQueue.main.async {
         guard self.phase == .navigating else { return }
         self.isRerouting = false
-        self.lastRebuild = Date()
-        self.lastRebuildLocation = location
-        guard result == .success else {
-          self.rebuildFailures += 1
-          return
-        }
-        self.rebuildFailures = 0
+        self.rebuildPolicy.didBuild(result == .success)
+        guard result == .success else { return }
         self.approach = latLons.map { WatchPolyline(coordinates: $0) }
-        self.update(location)
+        // The latest position, not the one from before the build: an old one would begin the quiet seconds after a new
+        // approach in the past (review 5, P2-1).
+        self.update(self.lastLocation ?? location)
       }
     }
   }
 
   private func rebuild(to destination: Destination, from location: CLLocation) {
-    guard let router else { return }
+    guard let router else {
+      rebuildPolicy.didBuild(false)
+      return
+    }
     let start = location.coordinate
     let points = stops.map { CLLocation(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) }
     isRerouting = true
@@ -1577,20 +1797,19 @@ final class Navigator: ObservableObject {
       DispatchQueue.main.async {
         guard self.phase == .navigating else { return }
         self.isRerouting = false
-        self.lastRebuild = Date()
-        self.lastRebuildLocation = location
         guard result == .success, let latLons = route.latLons else {
-          self.rebuildFailures += 1
-          self.logger.info("No route back: \(result.rawValue), \(self.rebuildFailures) in a row")
+          self.rebuildPolicy.didBuild(false)
+          self.logger.info("No route back: \(result.rawValue)")
           return
         }
-        self.rebuildFailures = 0
+        self.rebuildPolicy.didBuild(true)
         self.route = WatchPolyline(coordinates: latLons)
         self.keepFollowed()
         self.findAhead()
         self.elevation = route.elevation
         self.composition = route.composition
-        self.update(location)
+        // The latest position, as after an approach rebuild.
+        self.update(self.lastLocation ?? location)
       }
     }
   }
@@ -1607,29 +1826,28 @@ final class Navigator: ObservableObject {
   }
 }
 
-/// What a workout was, as its journal's header keeps it: to take it again on a recovery.
+/// What a workout was, as its journal's header keeps it: to take it again on a recovery. Its third field, once whether
+/// it was along a trail or a track, then a hike, keeps its place, written 0 and not read.
 struct WorkoutRouteId {
   var type: WatchRouteType
   var isFree: Bool
-  var isOnTrack: Bool
   var name: String
 
-  init(type: WatchRouteType, isFree: Bool, isOnTrack: Bool, name: String) {
+  init(type: WatchRouteType, isFree: Bool, name: String) {
     self.type = type
     self.isFree = isFree
-    self.isOnTrack = isOnTrack
     self.name = name
   }
 
+  /// A drive or a ride on public transport of an older version is recovered as a walk, as on Wear OS.
   init(text: String) {
     let parts = text.split(separator: ";", maxSplits: 3, omittingEmptySubsequences: false).map(String.init)
-    type = WatchRouteType(stored: parts.first.flatMap(Int.init) ?? 0)
+    type = parts.first.flatMap(Int.init).flatMap(WatchRouteType.init(kept:)) ?? .pedestrian
     isFree = parts.count > 1 && parts[1] == "1"
-    isOnTrack = parts.count > 2 && parts[2] == "1"
     name = parts.count > 3 ? parts[3] : ""
   }
 
-  var text: String { "\(type.rawValue);\(isFree ? 1 : 0);\(isOnTrack ? 1 : 0);\(name)" }
+  var text: String { "\(type.rawValue);\(isFree ? 1 : 0);0;\(name)" }
 }
 
 /// The route a workout follows, kept beside its journal while it is followed: a workout recovered after the app was
@@ -1647,33 +1865,31 @@ struct FollowedRoute: Codable {
   var line: WatchPolyline
   /// The stops not passed yet; none in files from before they were kept.
   var stops: [Stop]?
+  /// By the roads to its stops and finish: recovered, built anew from the user by the roads, as before the kill (C1);
+  /// a trail, a track or a file from before it was kept (nil) goes on along its line.
+  var roads: Bool?
 
-  init(type: WatchRouteType, name: String, line: WatchPolyline, stops: [Stop]) {
+  init(type: WatchRouteType, name: String, line: WatchPolyline, stops: [Stop], isRoads: Bool) {
     routeType = type.rawValue
     self.name = name
     self.line = line
     self.stops = stops
+    roads = isRoads
   }
 
-  var type: WatchRouteType { WatchRouteType(stored: routeType) }
+  var isRoads: Bool { roads ?? false }
 
+  var type: WatchRouteType { WatchRouteType(kept: routeType) ?? .pedestrian }
+
+  /// None for a route by car or public transport of an older version, as on Wear OS: the watches follow neither.
   static func load(from url: URL) -> FollowedRoute? {
     guard let data = try? Data(contentsOf: url),
           let route = try? JSONDecoder().decode(FollowedRoute.self, from: data),
-          route.line.latLons.count > 1 else { return nil }
+          route.line.latLons.count > 1, WatchRouteType(kept: route.routeType) != nil else { return nil }
     return route
   }
 
   func save(to url: URL) {
     try? JSONEncoder().encode(self).write(to: url, options: .atomic)
-  }
-
-  /// From where the user is on, searched only forward from the journal's progress (wearable::GetResumeIndex), so that
-  /// a loop or an out-and-back killed near its start does not snap to its finish or its way back.
-  func line(fromProgress passedMeters: Double, user location: CLLocation) -> WatchPolyline {
-    let latLons = line.latLons
-    let flat = latLons.flatMap { [NSNumber(value: $0.0), NSNumber(value: $0.1)] }
-    let from = WatchWorkout.resumeIndex(line: flat, passedMeters: passedMeters, user: location.coordinate)
-    return WatchPolyline(latLons: Array(latLons[min(from, latLons.count - 2)...]))
   }
 }

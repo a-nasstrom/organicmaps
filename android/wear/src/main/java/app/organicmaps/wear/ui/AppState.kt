@@ -93,6 +93,9 @@ internal class AppState(
     var isDarkMap by mutableStateOf(false)
         private set
 
+    /** The recovery question was answered with Save: the summary after it does not ask about a short workout again. */
+    var isRecoverySaved = false
+
     /** The place selected on the map, shown by a card over it, as the phone's place page preview. */
     var selection by mutableStateOf<SelectedPlace?>(null)
         private set
@@ -128,6 +131,10 @@ internal class AppState(
 
     /** Where the ring of a long tap fills, in pixels of the map; null while there is none. */
     var longPressAt by mutableStateOf<Offset?>(null)
+
+    /** Named by its coordinates only. */
+    val isSelectionUnnamed: Boolean
+        get() = selection != null && selection?.name == null && selectionInfo?.title.isNullOrEmpty()
 
     /** What the selected place is called: its name, its kind, or its coordinates. */
     val selectionTitle: String
@@ -336,9 +343,16 @@ internal class AppState(
     /** The phone's route as the watch's own, guided by the watch, as a track is followed. */
     fun followPhoneRoute(name: String) {
         val route = phoneRoute.route ?: return
-        val type = PhoneRoute.type(route.router) ?: return
-        hidePhoneRoute()
-        navigator.follow(route.latLons, type, name)
+        val type = phoneRoute.type
+        // One tap: started once built (wearos F28), on forward from where the user is on it; its numbers stay until the
+        // watch's own navigation starts, also when the phone is lost (the watch's own GPS along the same route, a walk
+        // or a ride by its kind), what the phone had left last searched forward from.
+        navigator.onNextStart = ::hidePhoneRoute
+        navigator.takeOver(route.latLons, type, name, phoneRoute.details?.metersLeft)
+        if (navigator.phase != Navigator.Phase.BUILDING) {
+            navigator.onNextStart = null
+            hidePhoneRoute()
+        }
     }
 
     /** As the app opens: the route the phone sent is shown once it is read, unless the user hid it or does else. */
@@ -518,6 +532,8 @@ internal class AppState(
         selectionInfo = null
         selectionElevation = null
         if (place == null) model.pin = null
+        // Clear of its card and buttons, which come with it (C3).
+        model.setFocus(place?.let { it.lat to it.lon })
         updateMarks()
         if (place == null) return
         if (place.isObject) {

@@ -2,7 +2,9 @@ package app.organicmaps.sdk.wear
 
 import app.organicmaps.wear.protocol.WearBookmarkList
 
-/** The phone's bookmark lists for the watch. Called on the main thread, answers there; null when they cannot be read. */
+/**
+ * The phone's bookmark lists for the watch. Called on the main thread, answers there; null when they cannot be read.
+ */
 interface WearBookmarksSource {
     fun lists(onLists: (List<WearBookmarkList>?) -> Unit)
 
@@ -18,7 +20,9 @@ fun interface WearBookmarksSender {
 /** A map file of the phone to send. */
 class WearMapFile(val map: app.organicmaps.wear.protocol.WearPhoneMap, val path: String)
 
-/** The phone's downloaded maps for the watch. Called on the main thread, answers there; null when they cannot be read. */
+/**
+ * The phone's downloaded maps for the watch. Called on the main thread, answers there; null when they cannot be read.
+ */
 fun interface WearMapsSource {
     fun maps(onMaps: (List<WearMapFile>?) -> Unit)
 }

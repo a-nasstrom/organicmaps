@@ -19,6 +19,8 @@ set(SRC
   position_mark.hpp
   personal_pace.cpp
   personal_pace.hpp
+  phone_route.cpp
+  phone_route.hpp
   position_quality.cpp
   position_quality.hpp
   power_policy.cpp
@@ -28,9 +30,13 @@ set(SRC
   route_builder.cpp
   map_matching.cpp
   map_matching.hpp
+  navigation_screen.cpp
+  navigation_screen.hpp
   route_composition.cpp
   route_composition.hpp
   route_builder.hpp
+  route_rebuild.cpp
+  route_rebuild.hpp
   route_follower.cpp
   route_follower.hpp
   route_generator.cpp

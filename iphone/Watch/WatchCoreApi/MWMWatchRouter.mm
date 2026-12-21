@@ -6,8 +6,10 @@
 #include "wearable/elevation_profile.hpp"
 #include "wearable/guidance.hpp"
 #include "wearable/map_matching.hpp"
+#include "wearable/phone_route.hpp"
 #include "wearable/place_search.hpp"
 #include "wearable/route_ahead.hpp"
+#include "wearable/route_rebuild.hpp"
 #include "wearable/voice_notices.hpp"
 #include "wearable/workout_events.hpp"
 
@@ -200,18 +202,12 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
   {
   case MWMWatchRouteTypePedestrian: return routing::VehicleType::Pedestrian;
   case MWMWatchRouteTypeBicycle: return routing::VehicleType::Bicycle;
-  case MWMWatchRouteTypeTransit: return routing::VehicleType::Transit;
   // Its distance and time are a walk's, as on the phone.
   case MWMWatchRouteTypeRuler: return routing::VehicleType::Pedestrian;
   }
   return routing::VehicleType::Pedestrian;
 }
 
-/// Tracks and trails are followed on foot by public transport or with the ruler.
-routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
-{
-  return type == MWMWatchRouteTypeTransit ? routing::VehicleType::Pedestrian : ToVehicle(type);
-}
 }  // namespace
 
 @interface MWMWatchTrail ()
@@ -264,13 +260,16 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   {
     NSMutableArray<NSNumber *> * distances = [NSMutableArray arrayWithCapacity:profile.m_distancesMeters.size()];
     NSMutableArray<NSNumber *> * altitudes = [NSMutableArray arrayWithCapacity:profile.m_altitudes.size()];
+    NSMutableArray<NSNumber *> * cumAscents = [NSMutableArray arrayWithCapacity:profile.m_altitudes.size()];
     for (size_t i = 0; i < profile.m_altitudes.size(); ++i)
     {
       [distances addObject:@(profile.m_distancesMeters[i])];
       [altitudes addObject:@(profile.m_altitudes[i])];
+      [cumAscents addObject:@(profile.m_cumAscentMeters[i])];
     }
     _distances = distances;
     _altitudes = altitudes;
+    _cumAscents = cumAscents;
     _ascent = profile.m_ascentMeters;
     _descent = profile.m_descentMeters;
     _minAltitude = profile.m_minAltitude;
@@ -336,6 +335,11 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
     }
     _offRoute = state.m_offRoute;
     _onApproach = state.m_onApproach;
+    _routeStarted = state.m_routeStarted;
+    _rebuilds = state.m_rebuilds;
+    _hasMapHere = state.m_hasMapHere;
+    _brief = state.m_isBrief;
+    _turnPanelDue = state.m_isTurnPanelDue;
     _leftMeters = state.m_leftMeters;
     _leftSeconds = state.m_leftSeconds;
     ms::LatLon const rejoin = mercator::ToLatLon(state.m_rejoinPoint);
@@ -402,6 +406,23 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
 - (instancetype)initWithPoint:(wearable::AheadPoint const &)point seconds:(double)seconds;
 @end
 
+namespace
+{
+// A profile's distances and climbs, of the same count.
+std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *> * distances,
+                                                              NSArray<NSNumber *> * cumAscents)
+{
+  std::vector<double> d, c;
+  for (NSNumber * value in distances)
+    d.push_back(value.doubleValue);
+  for (NSNumber * value in cumAscents)
+    c.push_back(value.doubleValue);
+  d.resize(std::min(d.size(), c.size()));
+  c.resize(d.size());
+  return {d, c};
+}
+}  // namespace
+
 @implementation MWMWatchRouter
 {
   std::unique_ptr<wearable::RouteBuilder> _builder;
@@ -414,6 +435,14 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   wearable::PersonalPace::Bands _footPace;
   wearable::PersonalPace::Bands _bicyclePace;
   wearable::VoiceNotices _voice;
+}
+
++ (nullable NSNumber *)phoneRouteTypeOfRouter:(NSInteger)router
+{
+  auto const vehicle = wearable::phone_route::GetWatchVehicle(static_cast<routing::RouterType>(router));
+  if (!vehicle)
+    return nil;
+  return @(*vehicle == routing::VehicleType::Bicycle ? MWMWatchRouteTypeBicycle : MWMWatchRouteTypePedestrian);
 }
 
 + (MWMWatchRoads)supportedRoadsFor:(MWMWatchRouteType)type
@@ -549,8 +578,7 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
 {
   switch (type)
   {
-  case MWMWatchRouteTypePedestrian:
-  case MWMWatchRouteTypeTransit: return &_footPace;
+  case MWMWatchRouteTypePedestrian: return &_footPace;
   case MWMWatchRouteTypeBicycle: return &_bicyclePace;
   default: return nullptr;
   }
@@ -648,18 +676,20 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
 }
 
 + (double)ascentWithDistances:(NSArray<NSNumber *> *)distances
-                    altitudes:(NSArray<NSNumber *> *)altitudes
+                   cumAscents:(NSArray<NSNumber *> *)cumAscents
                          from:(double)from
                            to:(double)to
 {
-  std::vector<double> d, a;
-  for (NSNumber * value in distances)
-    d.push_back(value.doubleValue);
-  for (NSNumber * value in altitudes)
-    a.push_back(value.doubleValue);
-  d.resize(std::min(d.size(), a.size()));
-  a.resize(d.size());
-  return wearable::route_ahead::GetAscentBetween(d, a, from, to);
+  auto const [d, c] = ToProfile(distances, cumAscents);
+  return wearable::GetAscentBetween(d, c, from, to);
+}
+
++ (double)ascentLeftWithDistances:(NSArray<NSNumber *> *)distances
+                       cumAscents:(NSArray<NSNumber *> *)cumAscents
+                           passed:(double)passed
+{
+  auto const [d, c] = ToProfile(distances, cumAscents);
+  return wearable::GetAscentLeft(d, c, passed);
 }
 
 - (MWMWatchRouteResult)buildApproachFrom:(CLLocationCoordinate2D)user
@@ -694,6 +724,7 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
 - (MWMWatchRouteResult)followTrackLatLons:(NSData *)latLons
                                      from:(CLLocationCoordinate2D)start
                                      type:(MWMWatchRouteType)type
+                                 approach:(BOOL)approach
 {
   auto const * floats = static_cast<float const *>(latLons.bytes);
   size_t const count = latLons.length / sizeof(float) / 2;
@@ -702,10 +733,11 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   for (size_t i = 0; i < count; ++i)
     track.emplace_back(mercator::FromLatLon(floats[2 * i], floats[2 * i + 1]), geometry::kInvalidAltitude);
   std::shared_ptr<routing::Route> route;
-  std::shared_ptr<routing::Route> approach;
-  auto const code = _builder->BuildTrackWithApproach(
-      ToTrackVehicle(type), mercator::FromLatLon(start.latitude, start.longitude), track, route, approach);
-  [self keepRoute:std::move(route) approach:std::move(approach) type:type];
+  std::shared_ptr<routing::Route> way;
+  auto const user = mercator::FromLatLon(start.latitude, start.longitude);
+  auto const code = approach ? _builder->BuildTrackWithApproach(ToVehicle(type), user, track, route, way)
+                             : _builder->BuildTrack(ToVehicle(type), user, track, route);
+  [self keepRoute:std::move(route) approach:std::move(way) type:type];
   return ToResult(code);
 }
 
@@ -720,9 +752,8 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
     entryPoint = mercator::FromLatLon(entry.latitude, entry.longitude);
   std::shared_ptr<routing::Route> route;
   std::shared_ptr<routing::Route> approach;
-  auto const code =
-      _builder->BuildTrailRoute(ToTrackVehicle(type), mercator::FromLatLon(start.latitude, start.longitude),
-                                trail.relation, entryPoint, reverse, route, &approach);
+  auto const code = _builder->BuildTrailRoute(ToVehicle(type), mercator::FromLatLon(start.latitude, start.longitude),
+                                              trail.relation, entryPoint, reverse, route, &approach);
   [self keepRoute:std::move(route) approach:std::move(approach) type:type];
   return ToResult(code);
 }
@@ -865,7 +896,9 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   if (location.course >= 0)
     info.m_bearing = location.course;
   std::lock_guard lock(_paceMutex);
-  auto const state = _guidance->Update(info);
+  auto state = _guidance->Update(info);
+  if (state.m_rebuilds)
+    state.m_hasMapHere = _builder->HasMapAt(mercator::FromLatLon(info.m_latitude, info.m_longitude));
   // The pace learned is kept for the next routes of the way of travel.
   if (auto const * pace = _guidance->GetPace(); pace)
     if (auto * bands = [self paceBandsFor:_type])
@@ -895,9 +928,6 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   WorkoutEnergy::Activity activity = WorkoutEnergy::Activity::OnFoot;
   if (type == MWMWatchRouteTypeBicycle)
     activity = WorkoutEnergy::Activity::Cycling;
-  // Riding a bus or a tram burns as little as driving; its walks are short.
-  else if (type == MWMWatchRouteTypeTransit)
-    activity = WorkoutEnergy::Activity::Driving;
   WorkoutEnergy::Sex const coreSex = sex == MWMWatchSexMale   ? WorkoutEnergy::Sex::Male
                                    : sex == MWMWatchSexFemale ? WorkoutEnergy::Sex::Female
                                                               : WorkoutEnergy::Sex::Unknown;
@@ -1171,7 +1201,10 @@ double MonoNow()
 // A position's time on that clock: CLLocation has only a wall time, its age is taken from it (up to a few seconds).
 double MonoOf(NSDate * date)
 {
-  double constexpr kMaxAgeSeconds = 5;
+  // Fixes delivered late in a batch (the wrist down, a deferred delivery) keep their own times, as on Wear OS, which
+  // dates each by its own clock: clamped to 5 s they all came at about now - 5 s and the route filter dropped them
+  // (review 2). The session's floor keeps the order.
+  double constexpr kMaxAgeSeconds = 600;
   return MonoNow() - std::clamp(-date.timeIntervalSinceNow, 0.0, kMaxAgeSeconds);
 }
 
@@ -1191,6 +1224,38 @@ NSDate * ToDate(int64_t wallMs)
 }
 }  // namespace
 
+@implementation MWMWatchRouteRebuild
+{
+  wearable::RouteRebuild _rebuild;
+}
+
+- (MWMWatchRebuildAction)actionAt:(CLLocationCoordinate2D)position offRoute:(BOOL)offRoute hasMap:(BOOL)hasMap
+{
+  return static_cast<MWMWatchRebuildAction>(
+      _rebuild.OnPosition(MonoNow(), ms::LatLon(position.latitude, position.longitude), offRoute, hasMap));
+}
+
+- (void)didBuild:(BOOL)success
+{
+  _rebuild.OnBuilt(MonoNow(), success);
+}
+
+- (void)reset
+{
+  _rebuild.Reset();
+}
+
+- (void)retry
+{
+  _rebuild.Retry();
+}
+
+- (BOOL)couldNotRebuild
+{
+  return _rebuild.CouldNotRebuild();
+}
+@end
+
 @implementation MWMWatchWorkoutEvent
 
 - (instancetype)initWithEvent:(wearable::WorkoutSession::Event const &)event
@@ -1208,6 +1273,47 @@ NSDate * ToDate(int64_t wallMs)
 
 @end
 
+namespace
+{
+std::vector<ms::LatLon> ToLatLons(NSArray<NSNumber *> * latLons)
+{
+  std::vector<ms::LatLon> line;
+  line.reserve(latLons.count / 2);
+  for (NSUInteger i = 0; i + 1 < latLons.count; i += 2)
+    line.emplace_back(latLons[i].doubleValue, latLons[i + 1].doubleValue);
+  return line;
+}
+
+NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
+{
+  NSMutableArray<NSNumber *> * result = [NSMutableArray arrayWithCapacity:line.size() * 2];
+  for (auto const & point : line)
+  {
+    [result addObject:@(point.m_lat)];
+    [result addObject:@(point.m_lon)];
+  }
+  return result;
+}
+}  // namespace
+
+@implementation MWMWatchResumeCourse
+
+- (instancetype)initWithCourse:(wearable::ResumeCourse const &)course
+{
+  self = [super init];
+  if (self)
+  {
+    _byRoads = course.m_byRoads;
+    _start = course.m_start ? CLLocationCoordinate2DMake(course.m_start->m_lat, course.m_start->m_lon)
+                            : kCLLocationCoordinate2DInvalid;
+    _line = ToNumbers(course.m_line);
+    _hasApproach = course.m_hasApproach;
+  }
+  return self;
+}
+
+@end
+
 @implementation MWMWatchWorkoutSnapshot
 
 - (instancetype)initWithSnapshot:(wearable::WorkoutSession::Snapshot const &)snapshot
@@ -1217,9 +1323,11 @@ NSDate * ToDate(int64_t wallMs)
   {
     _state = static_cast<MWMWatchWorkoutState>(snapshot.m_state);
     _movingSeconds = snapshot.m_movingSeconds;
+    _shownMovingSeconds = snapshot.m_shownMovingSeconds;
     _totalSeconds = snapshot.m_totalSeconds;
     _meters = snapshot.m_meters;
     _currentSpeed = ToNumber(snapshot.m_currentSpeed);
+    _averageSpeed = ToNumber(snapshot.m_averageSpeed);
     _positionLost = snapshot.m_positionLost;
     _isMoving = snapshot.m_isMoving;
     _altitude = ToNumber(snapshot.m_altitude);
@@ -1272,7 +1380,7 @@ NSDate * ToDate(int64_t wallMs)
 {
   wearable::WorkoutSession::Config config;
   config.m_kind = static_cast<wearable::WorkoutKind>(kind);
-  config.m_vehicle = ToTrackVehicle(type);
+  config.m_vehicle = ToVehicle(type);
   config.m_autoPause = autoPause;
   config.m_isFree = isFree;
   config.m_lapUnitMeters = lapMeters;
@@ -1280,6 +1388,28 @@ NSDate * ToDate(int64_t wallMs)
   config.m_routeId = routeId.UTF8String;
   return [self initWithSession:std::make_unique<wearable::WorkoutSession>(config, journalPath.UTF8String, MonoNow(),
                                                                           WallMsNow())];
+}
+
++ (MWMWatchWorkoutKind)kindForType:(MWMWatchRouteType)type
+{
+  return static_cast<MWMWatchWorkoutKind>(wearable::workout_session::GetKind(ToVehicle(type)));
+}
+
++ (MWMWatchWorkoutKind)startKindWithLastChosen:(NSInteger)lastChosen
+{
+  return static_cast<MWMWatchWorkoutKind>(wearable::workout_session::GetStartKind(static_cast<int>(lastChosen)));
+}
+
++ (BOOL)journalWaitingForKind:(MWMWatchWorkoutKind)kind
+                         type:(MWMWatchRouteType)type
+                      routeId:(NSString *)routeId
+                  journalPath:(NSString *)journalPath
+{
+  wearable::WorkoutSession::Config config;
+  config.m_kind = static_cast<wearable::WorkoutKind>(kind);
+  config.m_vehicle = ToVehicle(type);
+  config.m_routeId = routeId.UTF8String;
+  return wearable::WorkoutSession::JournalWaiting(config, journalPath.UTF8String, WallMsNow());
 }
 
 + (nullable instancetype)recoverFromJournal:(NSString *)journalPath
@@ -1291,6 +1421,26 @@ NSDate * ToDate(int64_t wallMs)
 - (NSString *)routeId
 {
   return @(_session->GetHeader().m_routeId.c_str());
+}
+
+- (BOOL)waitsForRoute
+{
+  return _session->IsWaitingForRoute();
+}
+
+- (BOOL)isFree
+{
+  return _session->GetHeader().m_isFree;
+}
+
+- (double)lapMeters
+{
+  return _session->GetHeader().m_lapUnitMeters;
+}
+
+- (MWMWatchWorkoutKind)kind
+{
+  return static_cast<MWMWatchWorkoutKind>(_session->GetHeader().m_kind);
 }
 
 - (MWMWatchWorkoutState)state
@@ -1341,16 +1491,23 @@ NSDate * ToDate(int64_t wallMs)
   return ToNumber(_session->GetPassedMeters());
 }
 
-+ (NSInteger)resumeIndexOfLine:(NSArray<NSNumber *> *)latLons
-                  passedMeters:(double)passedMeters
-                          user:(CLLocationCoordinate2D)user
++ (MWMWatchResumeCourse *)resumeCourseOfLine:(NSArray<NSNumber *> *)latLons
+                                     byRoads:(BOOL)byRoads
+                               waitsForRoute:(BOOL)waitsForRoute
+                                passedMeters:(double)passedMeters
+                                        user:(CLLocationCoordinate2D)user
 {
-  std::vector<ms::LatLon> line;
-  line.reserve(latLons.count / 2);
-  for (NSUInteger i = 0; i + 1 < latLons.count; i += 2)
-    line.emplace_back(latLons[i].doubleValue, latLons[i + 1].doubleValue);
-  return static_cast<NSInteger>(
-      wearable::GetResumeIndex(line, passedMeters, ms::LatLon(user.latitude, user.longitude)));
+  return [[MWMWatchResumeCourse alloc]
+      initWithCourse:wearable::GetResumeCourse(ToLatLons(latLons), byRoads, waitsForRoute, passedMeters,
+                                               ms::LatLon(user.latitude, user.longitude))];
+}
+
++ (NSArray<NSNumber *> *)handOverLineOfLine:(NSArray<NSNumber *> *)latLons
+                                 metersLeft:(double)metersLeft
+                                       user:(CLLocationCoordinate2D)user
+{
+  return ToNumbers(wearable::phone_route::GetHandOverLine(ToLatLons(latLons), metersLeft,
+                                                          ms::LatLon(user.latitude, user.longitude)));
 }
 
 - (void)setDistanceFilter:(double)meters resting:(BOOL)resting
@@ -1364,6 +1521,22 @@ NSDate * ToDate(int64_t wallMs)
 - (void)setPaused:(BOOL)paused
 {
   _session->SetPaused(MonoNow(), paused);
+}
+
+- (BOOL)pauseProvisional
+{
+  return _session->IsPauseProvisional();
+}
+
+- (NSDate *)pauseStartDate
+{
+  auto const start = _session->GetPauseStartSeconds();
+  return start ? ToDate(_session->ToWallMs(*start)) : nil;
+}
+
+- (BOOL)pausedByUser
+{
+  return _session->IsPausedByUser();
 }
 
 - (MWMWatchLap *)markLap
@@ -1381,17 +1554,17 @@ NSDate * ToDate(int64_t wallMs)
   _session->Tick(MonoNow(), WallMsNow());
 }
 
-- (nullable NSDate *)nextCheck
+- (NSTimeInterval)tickDelay
 {
-  double const now = MonoNow();
-  auto const deadline = _session->GetNextDeadline(now);
-  return deadline ? [NSDate dateWithTimeIntervalSinceNow:*deadline - now] : nil;
+  return _session->GetTickDelay(MonoNow());
 }
 
 - (MWMWatchWorkoutSnapshot *)snapshotAt:(NSDate *)date
 {
-  return
-      [[MWMWatchWorkoutSnapshot alloc] initWithSnapshot:_session->GetSnapshot(MonoNow() + date.timeIntervalSinceNow)];
+  // TimelineView draws ahead, a minute with the wrist down: that time is shown but not latched as shown now (a second
+  // of the screen's own timing aside).
+  NSTimeInterval const ahead = date.timeIntervalSinceNow;
+  return [[MWMWatchWorkoutSnapshot alloc] initWithSnapshot:_session->GetSnapshot(MonoNow() + ahead, ahead <= 1)];
 }
 
 - (NSArray<MWMWatchWorkoutEvent *> *)takeEvents

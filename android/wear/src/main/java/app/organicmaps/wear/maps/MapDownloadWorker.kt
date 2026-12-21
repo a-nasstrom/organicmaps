@@ -8,9 +8,13 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.Build
+import android.system.ErrnoException
+import android.system.OsConstants
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.work.ForegroundInfo
+import androidx.work.WorkInfo
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
@@ -18,18 +22,26 @@ import app.organicmaps.wear.R
 import app.organicmaps.wear.core.CatalogNative
 import app.organicmaps.wear.core.WearCore
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.net.HttpURLConnection
+import java.net.SocketException
 import java.net.URL
+import java.net.UnknownHostException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
  * Downloads a map from the Organic Maps servers, without the phone, as MapDownloader on watchOS: from the servers the
- * meta server names, the next one when one fails; the file is checked against the catalog's size and hash before it
- * goes to the maps. It runs as a foreground service of the dataSync type, so that it goes on with the app closed, and
- * over Wi-Fi (or the watch's own mobile data, by the setting) rather than the phone's Bluetooth link: Wear OS gives
- * apps the slow link unless they ask for a fast network.
+ * meta server names, the next one when one has no such file or broke off; the file is checked against the catalog's
+ * size and hash before it goes to the maps. It runs as a foreground service of the dataSync type, so that it goes on
+ * with the app closed, and over Wi-Fi (or the watch's own mobile data, by the setting) rather than the phone's
+ * Bluetooth link: Wear OS gives apps the slow link unless they ask for a fast network.
+ *
+ * The core decides what a failure is and whether the next server is tried (wearable::map_download). A disk filled
+ * while downloading ends it before it is full and removes the partial file; a network lost keeps it, and the next
+ * attempt continues it with a range request.
  */
 internal class MapDownloadWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     private val id = inputData.getString(KEY_ID).orEmpty()
@@ -38,7 +50,12 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
     private val block = id.takeIf {
         it.startsWith(TerrainBlock.TERRAIN_PREFIX)
     }?.removePrefix(TerrainBlock.TERRAIN_PREFIX)
-    private var lastShare = -1
+    private var lastWritten = 0L
+
+    // What one attempt ended with: a failure code of the core, NONE for the file installed.
+    private class Attempt(val failure: Int, val missingBytes: Long = 0)
+
+    private class DiskFull(val missingBytes: Long) : IOException("ENOSPC")
 
     override fun doWork(): Result {
         WearCore.init(applicationContext)
@@ -51,23 +68,38 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
         }
         setForegroundAsync(foregroundInfo(name, null))
         val path = if (block != null) CatalogNative.nativeTerrainFileUrl(block) else CatalogNative.nativeFileUrl(id)
-        val downloads = File(applicationContext.cacheDir, DOWNLOADS_DIR).apply { mkdirs() }
-        val temp = File(downloads, id.replace('/', '_') + ".tmp")
+        val expected = if (block != null) CatalogNative.nativeTerrainBlockSize(block) else Catalog.node(id)?.sizeBytes
+        // This worker's own file, the kept partial file taken into it (PartialFiles).
+        val temp = PartialFiles.claim(applicationContext, id, getId())
         val network = FastNetwork(applicationContext, inputData.getBoolean(KEY_MOBILE_DATA, true))
+        var failure = DownloadFailure.NONE.code
+        var missingBytes = 0L
         try {
-            for (server in servers(appVersion())) {
-                if (isStopped) break
-                if (install(URL(server + path), temp, network.network, name)) {
-                    return Result.success(workDataOf(KEY_ID to id))
-                }
+            // Server after server while the failure lets the next one try (the core's rule) and the work goes on.
+            val servers = servers(appVersion()).iterator()
+            var triesNext = true
+            while (triesNext && servers.hasNext() && !isStopped) {
+                val attempt = install(URL(servers.next() + path), temp, network.network, name, expected ?: 0)
+                if (attempt.failure == DownloadFailure.NONE.code) return Result.success(workDataOf(KEY_ID to id))
+                failure = CatalogNative.nativeCombineFailures(failure, attempt.failure)
+                missingBytes = attempt.missingBytes
+                triesNext = CatalogNative.nativeTriesNextServer(attempt.failure)
             }
         } finally {
             network.release()
-            temp.delete()
         }
-        Log.w(TAG, "Cannot download $id")
-        return Result.failure(workDataOf(KEY_ID to id))
+        if (failure == DownloadFailure.NONE.code) failure = DownloadFailure.INTERRUPTED.code
+        // A partial file is kept only for a retry that can continue it (the core's rule); one the system stopped is
+        // kept for the rerun of this work, one the user cancelled is not.
+        val keep = if (isStopped) !isCancelledByUser() else CatalogNative.nativeKeepsPartial(failure)
+        PartialFiles.release(applicationContext, id, temp, keep)
+        Log.w(TAG, "Cannot download $id: ${DownloadFailure.of(failure)}")
+        return Result.failure(workDataOf(KEY_ID to id, KEY_FAILURE to failure, KEY_MISSING_BYTES to missingBytes))
     }
+
+    // Below Android 12 the reason is not known: the file is kept, a part of the same file to continue.
+    private fun isCancelledByUser(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && stopReason == WorkInfo.STOP_REASON_CANCELLED_BY_APP
 
     private fun isValid(file: File): Boolean = if (block != null) {
         CatalogNative.nativeCheckTerrainFile(block, file.path)
@@ -88,52 +120,105 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
         applicationContext.packageManager.getPackageInfo(applicationContext.packageName, 0).versionName.orEmpty()
 
     // Downloaded, checked against the catalog and moved to the maps.
-    private fun install(url: URL, temp: File, network: Network?, name: String): Boolean {
-        if (!download(url, temp, network, name)) return false
+    private fun install(url: URL, temp: File, network: Network?, name: String, expected: Long): Attempt {
+        val attempt = download(url, temp, network, name, expected)
+        if (attempt.failure != DownloadFailure.NONE.code) return attempt
         setProgressAsync(workDataOf(KEY_CHECKING to true))
-        // A map replaced while the app has it open stays readable to it until the app registers the new one.
-        if (isValid(temp) && temp.renameTo(destination())) return true
+        // A map replaced while the app has it open stays readable to it until the app registers the new one. Not after
+        // a stop: the work then ends unregistered, and the file would wait for the next launch.
+        val isChecked = isValid(temp)
+        if (isStopped) return Attempt(DownloadFailure.INTERRUPTED.code)
+        if (isChecked && temp.renameTo(destination())) return attempt
         Log.w(TAG, "$id from $url is not the catalog's file")
-        return false
+        // Not continued: the next attempt starts it again.
+        temp.delete()
+        return Attempt(CatalogNative.nativeFailure(HttpURLConnection.HTTP_OK, false, 0))
     }
 
-    // True when the whole file came.
-    private fun download(url: URL, file: File, network: Network?, name: String): Boolean {
-        Log.i(TAG, "Downloading $id from $url")
+    // The whole file in `file`: a partial one of an earlier attempt is continued.
+    @Suppress("CyclomaticComplexMethod", "LongMethod", "ReturnCount")
+    private fun download(url: URL, file: File, network: Network?, name: String, expected: Long): Attempt {
+        if (expected > 0 && file.length() > expected) file.delete()
+        val start = file.length()
+        if (expected > 0 && start == expected) return Attempt(DownloadFailure.NONE.code)
+        val rest = (expected - start).coerceAtLeast(0)
+        if (!CatalogNative.nativeStillFits(rest, freeBytes(file))) {
+            return Attempt(DownloadFailure.NO_SPACE.code, missingBytes(rest, file))
+        }
+        Log.i(TAG, "Downloading $id from $url" + if (start > 0) " from byte $start" else "")
         val connection = (network?.openConnection(url) ?: url.openConnection()) as HttpURLConnection
+        var status = 0
         return try {
             connection.connectTimeout = CONNECT_TIMEOUT_MS
             connection.readTimeout = READ_TIMEOUT_MS
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) return false
-            val total = connection.contentLengthLong
-            var written = 0L
+            if (start > 0) connection.setRequestProperty("Range", "bytes=$start-")
+            status = connection.responseCode
+            val answer = DownloadAnswer.of(CatalogNative.nativeAnswer(status, start > 0))
+            if (answer == DownloadAnswer.RESTART) {
+                // The partial file is no part of the server's file: dropped, and the file asked for from its start.
+                connection.disconnect()
+                file.delete()
+                return download(url, file, network, name, expected)
+            }
+            if (answer != DownloadAnswer.FROM_START && answer != DownloadAnswer.CONTINUES) {
+                return Attempt(CatalogNative.nativeFailure(status, false, 0))
+            }
+            val continues = answer == DownloadAnswer.CONTINUES
+            var written = if (continues) start else 0L
+            lastWritten = written
+            val length = connection.contentLengthLong
+            val total = if (length > 0) written + length else expected
+            // A worker stopped while it waited for the answer writes nothing.
+            if (isStopped) return Attempt(DownloadFailure.INTERRUPTED.code)
             connection.inputStream.use { input ->
-                file.outputStream().use { output ->
+                FileOutputStream(file, continues).use { output ->
                     val buffer = ByteArray(BUFFER_SIZE)
                     while (!isStopped) {
                         val read = input.read(buffer)
                         if (read < 0) break
                         output.write(buffer, 0, read)
                         written += read
-                        if (total > 0) report(written.toFloat() / total, name)
+                        if (total > 0) report(written, total, name, file)
                     }
                 }
             }
-            !isStopped && (total <= 0 || written == total)
+            when {
+                isStopped -> Attempt(DownloadFailure.INTERRUPTED.code)
+
+                total <= 0 || written == total -> Attempt(DownloadFailure.NONE.code)
+
+                // The answer ended early: the next attempt continues it.
+                else -> Attempt(CatalogNative.nativeFailure(status, false, 0))
+            }
+        } catch (e: DiskFull) {
+            Log.w(TAG, "The disk is full while downloading $id")
+            Attempt(DownloadFailure.NO_SPACE.code, e.missingBytes)
         } catch (e: IOException) {
             Log.w(TAG, "Download of $id failed", e)
-            false
+            val isDiskFull = e.isDiskFull()
+            // Told as no space only with bytes to free (the core's rule): never "free up 0 bytes".
+            val missing = if (isDiskFull) missingBytes(expected - file.length(), file) else 0
+            Attempt(CatalogNative.nativeFailure(status, !isDiskFull && e.isOffline(), missing), missing)
         } finally {
             connection.disconnect()
         }
     }
 
-    // Each percent to the screens, each fifth to the notification.
-    private fun report(progress: Float, name: String) {
+    private fun freeBytes(file: File): Long = (file.parentFile ?: file).usableSpace
+
+    private fun missingBytes(remaining: Long, file: File): Long =
+        CatalogNative.nativeMissingBytes(remaining.coerceAtLeast(0), freeBytes(file))
+
+    // Each percent to the screens with the bytes left, each fifth to the notification. Each percent the rest must
+    // still fit (the core's rule, as on watchOS): other apps may fill the disk meanwhile.
+    private fun report(written: Long, total: Long, name: String, file: File) {
+        if (!CatalogNative.nativeIsNewPercent(lastWritten, written, total)) return
+        lastWritten = written
+        val progress = written.toFloat() / total
         val share = (progress * PERCENT).toInt()
-        if (share == lastShare) return
-        lastShare = share
-        setProgressAsync(workDataOf(KEY_PROGRESS to progress))
+        val remaining = total - written
+        if (!CatalogNative.nativeStillFits(remaining, freeBytes(file))) throw DiskFull(missingBytes(remaining, file))
+        setProgressAsync(workDataOf(KEY_PROGRESS to progress, KEY_REMAINING_BYTES to remaining))
         if (share % NOTIFICATION_STEP == 0) setForegroundAsync(foregroundInfo(name, share))
     }
 
@@ -191,11 +276,13 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
         const val KEY_MOBILE_DATA = "mobileData"
         const val KEY_PROGRESS = "progress"
         const val KEY_CHECKING = "checking"
+        const val KEY_REMAINING_BYTES = "remainingBytes"
+        const val KEY_FAILURE = "failure"
+        const val KEY_MISSING_BYTES = "missingBytes"
         const val MAP_EXTENSION = ".mwm"
 
         private const val TAG = "MapDownload"
         private const val CHANNEL = "downloads"
-        private const val DOWNLOADS_DIR = "MapDownloads"
         private const val BUFFER_SIZE = 64 * 1024
         private const val PERCENT = 100
         private const val NOTIFICATION_STEP = 5
@@ -230,3 +317,12 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
         }
     }
 }
+
+// A write that failed on a full disk.
+private fun Throwable.isDiskFull(): Boolean = generateSequence(this) { it.cause }.any {
+    (it as? ErrnoException)?.errno == OsConstants.ENOSPC || it.message?.contains("ENOSPC") == true
+}
+
+// A network that cannot be reached, or one that broke off mid-file; a timeout too.
+private fun IOException.isOffline(): Boolean =
+    this is SocketException || this is UnknownHostException || this is InterruptedIOException

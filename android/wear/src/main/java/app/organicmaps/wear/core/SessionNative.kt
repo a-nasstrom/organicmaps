@@ -19,6 +19,9 @@ internal object SessionNative {
     const val EVENT_LAP = 2
     const val EVENT_BACK_AT_START = 3
 
+    /** A pause the GPS's silence began, taken back: no stop after all; going on with no tap. */
+    const val EVENT_WITHDRAWN = 4
+
     /** The layout of [nativeSnapshot]. */
     object Snapshot {
         const val STATE = 0
@@ -38,6 +41,9 @@ internal object SessionNative {
 
         /** 1 when the user moves by the workout's own stop (wearable::PositionQuality::IsMoving), 0 otherwise. */
         const val IS_MOVING = 12
+
+        /** What the screens show of the moving time: never less than shown before (Snapshot::m_shownMovingSeconds). */
+        const val SHOWN_MOVING_SECONDS = 13
     }
 
     /**
@@ -65,7 +71,21 @@ internal object SessionNative {
         System.loadLibrary("organicmaps_wear")
     }
 
-    /** The kind is wearable::WorkoutKind's ordinal, the type the RouteType's. */
+    /**
+     * The kind of a workout by its way of travel (wearable::workout_session::GetKind): by bicycle a ride, on foot a
+     * walk; never the map's style. wearable::WorkoutKind's number.
+     */
+    @JvmStatic
+    external fun nativeKindFor(type: Int): Int
+
+    /**
+     * What a hardware button starts (wearable::workout_session::GetStartKind): the kind last chosen in the recording
+     * menu, its number or -1 for none; a walk before any.
+     */
+    @JvmStatic
+    external fun nativeStartKind(lastChosen: Int): Int
+
+    /** The kind is wearable::WorkoutKind's number, the type the RouteType's; autoPause the user's setting. */
     @Suppress("LongParameterList")
     @JvmStatic
     external fun nativeCreate(
@@ -88,8 +108,31 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeDestroy(session: Long)
 
+    /** The kind journaled at the start, as wearable::WorkoutKind's number (the retired hike's read as a walk). */
+    @JvmStatic
+    external fun nativeKind(session: Long): Int
+
     @JvmStatic
     external fun nativeRouteId(session: Long): String
+
+    /**
+     * A navigation on the approach to its route's start, not counted: its journal of the header alone, so that a kill
+     * there keeps the outing (WorkoutSession::JournalWaiting). The workout itself begins at the route's start.
+     */
+    @JvmStatic
+    external fun nativeJournalWaiting(kind: Int, type: Int, routeId: String, path: String, wallMs: Long): Boolean
+
+    /** Recovered from the journal of a navigation still on the approach to its route's start. */
+    @JvmStatic
+    external fun nativeWaitsForRoute(session: Long): Boolean
+
+    /** Started without a route, as journaled at the start: a free recording, not a navigation. */
+    @JvmStatic
+    external fun nativeIsFree(session: Long): Boolean
+
+    /** The laps' length journaled at the start, 0 for no laps. */
+    @JvmStatic
+    external fun nativeLapMeters(session: Long): Double
 
     @Suppress("LongParameterList")
     @JvmStatic
@@ -118,9 +161,17 @@ internal object SessionNative {
     @JvmStatic
     external fun nativePassedMeters(session: Long): Double
 
-    /** Where a recovered navigation goes on along the line of lat, lon pairs (wearable::GetResumeIndex). */
+    /** How a recovered navigation goes on (wearable::GetResumeCourse), see FollowedRoute.resumeCourse. */
     @JvmStatic
-    external fun nativeResumeIndex(latLons: FloatArray, passedMeters: Double, userLat: Double, userLon: Double): Int
+    @Suppress("LongParameterList") // The JNI signature of wearable::GetResumeCourse, which the bridge tests call as is.
+    external fun nativeResumeCourse(
+        latLons: FloatArray,
+        byRoads: Boolean,
+        waitsForRoute: Boolean,
+        passedMeters: Double,
+        userLat: Double,
+        userLon: Double,
+    ): FloatArray
 
     /**
      * The significant motion sensor: still, or moving (a GPS silent while moving is lost, while still a stop), as
@@ -133,8 +184,20 @@ internal object SessionNative {
     @JvmStatic
     external fun nativePowerPlan(session: Long, mono: Double, meters: Double, resting: Boolean)
 
+    /** By the user, journaled: the auto-pause never resumes it, only the user's resume; a recovery keeps it. */
     @JvmStatic
     external fun nativeSetPaused(session: Long, mono: Double, paused: Boolean)
+
+    /** Paused by the user's [nativeSetPaused], not by itself (the auto-pause, a relaunch's gap). */
+    @JvmStatic
+    external fun nativeIsPausedByUser(session: Long): Boolean
+
+    /**
+     * Auto-paused by the GPS's silence while the motion says moving, not settled: it may be withdrawn. The exercise of
+     * Health Services is not paused meanwhile; Health Connect takes the summary's pauses, as the core dates them.
+     */
+    @JvmStatic
+    external fun nativeIsPauseProvisional(session: Long): Boolean
 
     /** The number, the meters and the moving seconds of the lap. */
     @JvmStatic
@@ -146,9 +209,9 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeTick(session: Long, mono: Double, wallMs: Long)
 
-    /** The next change without an input after [mono]: a stop by the silence, the speed gone, the position lost. */
+    /** Seconds until the next tick (wearable::WorkoutSession::GetTickDelay): the auto-pause ticker of both watches. */
     @JvmStatic
-    external fun nativeNextDeadline(session: Long, mono: Double): Double
+    external fun nativeTickDelay(session: Long, mono: Double): Double
 
     @JvmStatic
     external fun nativeSnapshot(session: Long, mono: Double): DoubleArray

@@ -40,6 +40,9 @@ UNIT_TEST(VoiceNotices_English)
   auto withThen = Turn(Notice::Turn, CarDirection::TurnRight, 10);
   withThen.m_thenTurn = CarDirection::TurnLeft;
   TEST_EQUAL(voice.GetText(withThen, false), "Turn right. Then Turn left.", ());
+  // A close turn already told as the last one's "then" (Guidance's brief notice): a tap, no voice.
+  withThen.m_isBrief = true;
+  TEST_EQUAL(voice.GetText(withThen, false), "", ());
   TEST_EQUAL(voice.GetText(Turn(Notice::TurnAround, CarDirection::None, 0), false), "Make a u-turn.", ());
   // Off a route the rebuild says it; off a track, the voice.
   TEST_EQUAL(voice.GetText(Turn(Notice::OffRoute, CarDirection::None, 0), false), "", ());

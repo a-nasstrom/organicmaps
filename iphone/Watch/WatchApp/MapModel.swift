@@ -302,6 +302,11 @@ final class MapModel: NSObject, ObservableObject {
   @Published var zoom: Double {
     didSet {
       if zoom != oldValue {
+        // Zoomed by the user (the crown, the buttons) or by the following: what was shown stays as it is now.
+        if !isFitting {
+          fitted = nil
+          focus = nil
+        }
         lastZoomChange = ProcessInfo.processInfo.systemUptime
         cameraMoves.send()
         requestRender()
@@ -477,6 +482,10 @@ final class MapModel: NSObject, ObservableObject {
         if !self.hasSavedCenter, self.myLocation == nil {
           self.center = mapsCenter
         }
+        // An area asked for before the map was there.
+        if self.fitted?.isPending == true {
+          self.fit()
+        }
         self.requestRender()
       }
     }
@@ -486,6 +495,10 @@ final class MapModel: NSObject, ObservableObject {
     let sizePx = CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
     guard sizePx != self.sizePx else { return }
     self.sizePx = sizePx
+    updateFreeArea()
+    if fitted?.isPending == true {
+      fit()
+    }
     requestRender()
   }
 
@@ -493,6 +506,10 @@ final class MapModel: NSObject, ObservableObject {
     guard let map else { return }
     isDragging = true
     isFollowing = false
+    if !isPanning {
+      fitted = nil
+      focus = nil
+    }
     returnToPositionLater()
     center = map.center(byDragging: center, zoom: zoom, heading: navigationView.heading,
                         deltaPx: CGPoint(x: translation.width * scale, y: translation.height * scale))
@@ -548,6 +565,8 @@ final class MapModel: NSObject, ObservableObject {
 
   /// Back to the position, the map following it: gliding there on a bright screen, as the phone's camera.
   func showMyPosition() {
+    fitted = nil
+    focus = nil
     let from = camera
     isFollowing = true
     returning = nil
@@ -572,8 +591,23 @@ final class MapModel: NSObject, ObservableObject {
     requestRender()
   }
 
+  /// A recovered workout goes on: the map follows the position at once, at the last position of its journal until the
+  /// first fix comes, not at a spot saved earlier (C0-4), as MapModel.followFrom on Wear OS.
+  func follow(from coordinate: CLLocationCoordinate2D) {
+    guard myLocation == nil else {
+      showMyPosition()
+      return
+    }
+    returning = nil
+    center = coordinate
+    zoom = max(zoom, Constants.myPositionZoom)
+    isFollowing = true
+    requestRender()
+  }
+
   /// Shows the point at a street zoom.
   func show(_ coordinate: CLLocationCoordinate2D) {
+    fitted = nil
     isFollowing = false
     center = coordinate
     zoom = max(zoom, Constants.myPositionZoom)
@@ -584,6 +618,8 @@ final class MapModel: NSObject, ObservableObject {
   /// Moves the map by the points smoothly, as a drag would: the last frame follows and new ones come at the
   /// drag's rate. `progress` gets the eased share moved, for what moves with the map.
   func animatePan(by translation: CGSize, duration: Double = 0.35, progress: @escaping (Double) -> Void) async {
+    isPanning = true
+    defer { isPanning = false }
     let start = Date.now
     var moved = CGSize.zero
     while !Task.isCancelled {
@@ -619,8 +655,13 @@ final class MapModel: NSObject, ObservableObject {
   /// Brings the point to the screen's middle smoothly, as a drag would.
   func slide(to coordinate: CLLocationCoordinate2D) async {
     guard let point = screenPoint(of: coordinate) else { return }
+    fitted = nil
     let center = screenCenter
     await animatePan(by: CGSize(width: center.x - point.x, height: center.y - point.y)) { _ in }
+    // The card that came meanwhile may cover the middle: only right after the selection.
+    if let focus, MWMWatchMap.followsControls(secondsAfter: ProcessInfo.processInfo.systemUptime - focus.setAt) {
+      keepFocusClear()
+    }
   }
 
   /// The middle of the map's view, in points.
@@ -628,18 +669,127 @@ final class MapModel: NSObject, ObservableObject {
     CGPoint(x: sizePx.width / scale / 2, y: sizePx.height / scale / 2)
   }
 
-  /// Shows the whole area of the points.
+  /// Shows a route whole, its start and finish (the first and the last point) clear of the controls over the map
+  /// (wearable::screen::FitOnScreen), also when they change right after (a route's buttons come with its overview).
+  func showRoute(_ latLons: [(Double, Double)]) {
+    guard let first = latLons.first, let last = latLons.last else { return }
+    show(latLons, ends: [first.0, first.1, last.0, last.1])
+  }
+
+  /// Shows bookmarks, a track or a trail whole, all of it clear of the controls (review 6 P1-8).
   func show(_ latLons: [(Double, Double)]) {
-    guard let map, !latLons.isEmpty, sizePx.width > 0 else { return }
+    show(latLons, ends: [])
+  }
+
+  private func show(_ latLons: [(Double, Double)], ends: [Double]) {
+    guard !latLons.isEmpty else { return }
     let lats = latLons.map(\.0), lons = latLons.map(\.1)
-    let southWest = CLLocationCoordinate2D(latitude: lats.min()!, longitude: lons.min()!)
-    let northEast = CLLocationCoordinate2D(latitude: lats.max()!, longitude: lons.max()!)
+    fitted = Fitted(southWest: CLLocationCoordinate2D(latitude: lats.min()!, longitude: lons.min()!),
+                    northEast: CLLocationCoordinate2D(latitude: lats.max()!, longitude: lons.max()!),
+                    ends: ends, shownAt: ProcessInfo.processInfo.systemUptime)
+    focus = nil
     isFollowing = false
-    center = CLLocationCoordinate2D(latitude: (southWest.latitude + northEast.latitude) / 2,
-                                    longitude: (southWest.longitude + northEast.longitude) / 2)
-    zoom = map.zoomToFit(southWest: southWest, northEast: northEast, sizePx: sizePx)
+    fit()
+  }
+
+  /// Before the map has its size and the controls have been laid out, the fit waits and is made once they are
+  /// (review 6 P1-9); the 1 s within which the controls fit it again starts then.
+  private func fit() {
+    guard let map, var fitted, sizePx.width > 0, hasControls else { return }
+    if fitted.isPending {
+      fitted.isPending = false
+      fitted.shownAt = ProcessInfo.processInfo.systemUptime
+      self.fitted = fitted
+    }
+    let camera = map.fit(southWest: fitted.southWest, northEast: fitted.northEast,
+                         marks: fitted.ends.map { NSNumber(value: $0) }, controls: controlsPx,
+                         freeAreaPx: freeAreaPx, sizePx: sizePx, pxPerPoint: scale)
+    isFitting = true
+    center = camera.center
+    zoom = camera.zoom
+    isFitting = false
     requestRender()
     saveState()
+  }
+
+  // MARK: - What lies over the map
+
+  /// The frames of what lies over the map, in points of the screen: what must stay seen keeps clear of them
+  /// (wearable::screen::Screen).
+  private var controlFrames: [CGRect] = []
+  /// The controls were laid out at least once.
+  private var hasControls = false
+
+  private struct Fitted {
+    var southWest: CLLocationCoordinate2D
+    var northEast: CLLocationCoordinate2D
+    /// The first and the last point, latitudes and longitudes: kept clear of the controls.
+    var ends: [Double]
+    var shownAt: TimeInterval
+    /// Not made yet: the map has no size or the controls are not laid out.
+    var isPending = true
+  }
+
+  /// The area last shown whole, until the map is moved or zoomed: shown again when the controls change right after,
+  /// never later (wearable::screen::FollowsControls).
+  private var fitted: Fitted?
+  private var isFitting = false
+  /// The selected place or the pin, until the user moves the map: clear of the controls that come with it.
+  private var focus: (coordinate: CLLocationCoordinate2D, setAt: TimeInterval)?
+  private var isPanning = false
+  private var focusTask: Task<Void, Never>?
+
+  func setControlFrames(_ frames: [CGRect]) {
+    let isFirst = !hasControls
+    hasControls = true
+    guard isFirst || frames != controlFrames else { return }
+    controlFrames = frames
+    updateFreeArea()
+    let now = ProcessInfo.processInfo.systemUptime
+    if let fitted, fitted.isPending {
+      fit()
+    } else if var fitted, MWMWatchMap.followsControls(secondsAfter: now - fitted.shownAt) {
+      // A layout still going on gets its time: the window starts again.
+      fitted.shownAt = now
+      self.fitted = fitted
+      fit()
+    } else if let focus, MWMWatchMap.followsControls(secondsAfter: now - focus.setAt) {
+      keepFocusClear()
+    }
+  }
+
+  func setFocus(_ coordinate: CLLocationCoordinate2D?) {
+    focus = coordinate.map { ($0, ProcessInfo.processInfo.systemUptime) }
+    if coordinate != nil {
+      fitted = nil
+    }
+    keepFocusClear()
+  }
+
+  /// The largest rectangle clear of the controls, in pixels: its search is long, so it is found when the controls or
+  /// the screen change and kept.
+  private var freeAreaPx = CGRect.zero
+
+  private func updateFreeArea() {
+    guard sizePx.width > 0 else { return }
+    freeAreaPx = MWMWatchMap.freeArea(controls: controlsPx, sizePx: sizePx, pxPerPoint: scale)
+  }
+
+  /// The controls' frames in pixels, four numbers each: left, top, right, bottom.
+  private var controlsPx: [NSNumber] {
+    controlFrames.flatMap { [$0.minX, $0.minY, $0.maxX, $0.maxY] }.map { NSNumber(value: $0 * scale) }
+  }
+
+  /// The focus comes clear of the controls when it is not, the map sliding as a drag would.
+  private func keepFocusClear() {
+    guard let focus, !isPanning, !isDragging, let point = screenPoint(of: focus.coordinate) else { return }
+    let move = MWMWatchMap.move(of: CGPoint(x: point.x * scale, y: point.y * scale), controls: controlsPx,
+                                freeAreaPx: freeAreaPx, sizePx: sizePx, pxPerPoint: scale)
+    guard move != .zero else { return }
+    focusTask?.cancel()
+    focusTask = Task {
+      await animatePan(by: CGSize(width: move.x / scale, height: move.y / scale)) { _ in }
+    }
   }
 
   /// The finger is lifted: the frame is drawn for where the map stopped.
@@ -678,7 +828,7 @@ final class MapModel: NSObject, ObservableObject {
       isNorthUpNavigating = false
       showMyPosition()
     } else if isNew, !state.isNavigating, let polyline = state.polyline {
-      show(polyline.latLons)
+      showRoute(polyline.latLons)
     }
     requestRender()
   }
@@ -1570,10 +1720,13 @@ extension MapModel {
       motion.startActivityUpdates(to: .main) { [weak self] activity in
         guard let self, let activity, activity.confidence != .low else { return }
         let isMoving = activity.walking || activity.running || activity.cycling || activity.automotive
-        power.motion(isStill: activity.stationary && !isMoving, time: ProcessInfo.processInfo.systemUptime)
-        positionTracker.setMotion(still: NSNumber(value: activity.stationary && !isMoving))
+        // An unknown activity tells neither (review 6): not moving for a stop or a loss of the GPS, as with no
+        // motion; the power plan keeps the precise GPS for it.
+        let isStill: Bool? = isMoving ? false : activity.stationary ? true : nil
+        power.motion(isStill: isStill == true, time: ProcessInfo.processInfo.systemUptime)
+        positionTracker.setMotion(still: isStill.map { NSNumber(value: $0) })
         updateTracker()
-        onMotion?(activity.stationary && !isMoving)
+        onMotion?(isStill)
         checkRest()
       }
       // Positions stop coming to a user standing still: the time goes on without them.

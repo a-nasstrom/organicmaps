@@ -258,7 +258,7 @@ internal class WorkoutSensors(private val context: Context) {
         private val RouteType.exercise: ExerciseType?
             get() =
                 when (this) {
-                    RouteType.PEDESTRIAN, RouteType.TRANSIT -> ExerciseType.WALKING
+                    RouteType.PEDESTRIAN -> ExerciseType.WALKING
                     RouteType.BICYCLE -> ExerciseType.BIKING
                     RouteType.RULER -> null
                 }

@@ -11,9 +11,12 @@ import app.organicmaps.wear.protocol.WearNavigationMode
  * - Late discovery results are ignored after stop/restart and after newer topology events.
  * - Discovery sends the latest details only to newly added recipients.
  * - Unchanged or empty membership does not trigger a send.
+ * - While navigating, an active watch hears from the phone every HEARTBEAT_INTERVAL_MS: the details when fresh, else
+ *   an alive packet with no instruction, so that a phone without a position is not taken for one out of reach.
  */
 internal class WearNavigationDeliveryState(
     private val nowMs: () -> Long,
+    private val sendAlive: (Set<String>) -> Unit = {},
     private val send: (Set<String>, WearNavigationDetails) -> Unit,
 ) {
     private var navigationActive = false
@@ -24,9 +27,10 @@ internal class WearNavigationDeliveryState(
     private var lastSourceAtMs = 0L
     private var lastSentDetails: WearNavigationDetails? = null
     private var lastSentAtMs: Long? = null
+    private var lastAliveAtMs: Long? = null
 
     val isActive: Boolean get() = navigationActive
-    val shouldHeartbeat: Boolean get() = navigationActive && activeNodes.isNotEmpty() && freshDetails() != null
+    val shouldHeartbeat: Boolean get() = navigationActive && activeNodes.isNotEmpty()
 
     fun setMode(mode: WearNavigationMode) {
         if (mode == WearNavigationMode.NAVIGATION) {
@@ -87,7 +91,16 @@ internal class WearNavigationDeliveryState(
 
     fun heartbeat() {
         if (!navigationActive || activeNodes.isEmpty()) return
-        val details = freshDetails() ?: return
+        val details = freshDetails()
+        if (details == null) {
+            // No instruction to resend: the phone is still here.
+            val lastAlive = lastAliveAtMs
+            if (lastAlive == null || nowMs() - lastAlive >= HEARTBEAT_INTERVAL_MS) {
+                lastAliveAtMs = nowMs()
+                sendAlive(activeNodes)
+            }
+            return
+        }
         val lastTime = lastSentAtMs
         if (lastTime == null || nowMs() - lastTime >= HEARTBEAT_INTERVAL_MS) {
             deliver(activeNodes, details)

@@ -5,17 +5,25 @@ set(SRC
   daylight_tests.cpp
   elevation_profile_tests.cpp
   maps_catalog_tests.cpp
+  navigation_screen_tests.cpp
   place_info_tests.cpp
   place_search_tests.cpp
   position_mark_tests.cpp
   power_policy_tests.cpp
   personal_pace_tests.cpp
+  phone_route_tests.cpp
+  recovery_flow_tests.cpp
+  resume_real_map_tests.cpp
   route_ahead_tests.cpp
   route_builder_tests.cpp
+  route_rebuild_tests.cpp
   gps_simulator.cpp
   gps_simulator.hpp
   guidance_simulation_tests.cpp
   map_matching_tests.cpp
+  parity_fixtures.cpp
+  parity_fixtures.hpp
+  parity_tests.cpp
   route_composition_tests.cpp
   route_follower_tests.cpp
   route_generator_tests.cpp
@@ -35,6 +43,41 @@ set(SRC
 omim_add_test(${PROJECT_NAME} ${SRC})
 
 target_link_libraries(${PROJECT_NAME} PRIVATE wearable)
+
+# The watchOS bridge's Objective-C++ built for the Mac (watch_bridge_tests.mm): its parity with the core without a
+# simulator. Foundation and CoreLocation are the same there.
+if (APPLE)
+  target_sources(${PROJECT_NAME} PRIVATE
+    watch_bridge_tests.mm
+    ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchRouter.mm
+  )
+  target_include_directories(${PROJECT_NAME} PRIVATE ${OMIM_ROOT}/iphone/Watch/WatchCoreApi)
+  target_link_libraries(${PROJECT_NAME} PRIVATE
+    "-framework Foundation" "-framework CoreLocation" "-framework CoreGraphics")
+endif()
+
+# The Wear OS bridge's C++ built for the host against the JDK's jni.h (wear_bridge_tests.cpp): the parity of its JNI
+# functions with the core without a device. Without a JDK it is left out with a warning, and in CI (the CI variable
+# set) the configuration fails.
+find_package(JNI QUIET)
+if (JAVA_INCLUDE_PATH AND JAVA_INCLUDE_PATH2)
+  set(WEAR_CORE ${OMIM_ROOT}/android/wear/src/main/cpp/app/organicmaps/wear/core)
+  target_sources(${PROJECT_NAME} PRIVATE
+    wear_bridge_tests.cpp
+    ${WEAR_CORE}/WearCatalog.cpp
+    ${WEAR_CORE}/WearMap.cpp
+    ${WEAR_CORE}/WearRouter.cpp
+    ${WEAR_CORE}/WearRouterJni.cpp
+    ${WEAR_CORE}/WearSessionJni.cpp
+  )
+  target_include_directories(${PROJECT_NAME} PRIVATE
+    ${OMIM_ROOT}/android/wear/src/main/cpp ${JAVA_INCLUDE_PATH} ${JAVA_INCLUDE_PATH2})
+  target_link_libraries(${PROJECT_NAME} PRIVATE cpu_render kml ge0)
+elseif (DEFINED ENV{CI})
+  message(FATAL_ERROR "No JDK headers (jni.h): the Wear OS bridge's parity test (wear_bridge_tests.cpp) must run in CI")
+else()
+  message(WARNING "No JDK headers (jni.h): the Wear OS bridge's parity test (wear_bridge_tests.cpp) is left out")
+endif()
 
 # Positions with the GPS's drift for the watch simulator (simctl location), by the tests' simulation.
 omim_add_executable(wearable_gps_simulator gps_simulator.cpp gps_simulator_tool.cpp)

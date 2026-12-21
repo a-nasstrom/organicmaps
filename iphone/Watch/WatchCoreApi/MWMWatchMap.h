@@ -6,6 +6,13 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// Where the map looks and how near.
+typedef struct NS_SWIFT_NAME(WatchCamera)
+{
+  CLLocationCoordinate2D center;
+  double zoom;
+} MWMWatchCamera;
+
 /// A track to draw: interleaved latitude and longitude 32-bit floats.
 NS_SWIFT_NAME(WatchMapTrack)
 NS_SWIFT_SENDABLE
@@ -141,10 +148,36 @@ NS_SWIFT_SENDABLE
 /// Whether the sun is down there now, for the automatic dark style.
 + (BOOL)isNightAt:(CLLocationCoordinate2D)coordinate NS_SWIFT_NAME(isNight(at:));
 
-/// The largest zoom showing the area between the corners on a screen of `sizePx`.
-- (double)zoomToFitSouthWest:(CLLocationCoordinate2D)southWest
-                   northEast:(CLLocationCoordinate2D)northEast
-                      sizePx:(CGSize)sizePx NS_SWIFT_NAME(zoomToFit(southWest:northEast:sizePx:));
+/// The largest rectangle of a screen of `sizePx` clear of the controls over the map, their frames four numbers each
+/// (left, top, right, bottom), in pixels with y down (wearable::screen::GetFreeArea): found when the controls change
+/// and kept, as its search is long.
++ (CGRect)freeAreaWithControls:(NSArray<NSNumber *> *)controls
+                        sizePx:(CGSize)sizePx
+                    pxPerPoint:(double)pxPerPoint NS_SWIFT_NAME(freeArea(controls:sizePx:pxPerPoint:));
+
+/// The camera, north up, that shows the area between the corners whole on a screen of `sizePx`: the marks (a route's
+/// start and finish, interleaved latitudes and longitudes) clear of the controls, or without marks the whole area
+/// within `freeAreaPx` (wearable::screen::FitOnScreen).
+- (MWMWatchCamera)fitSouthWest:(CLLocationCoordinate2D)southWest
+                     northEast:(CLLocationCoordinate2D)northEast
+                         marks:(NSArray<NSNumber *> *)marks
+                      controls:(NSArray<NSNumber *> *)controls
+                    freeAreaPx:(CGRect)freeAreaPx
+                        sizePx:(CGSize)sizePx
+                    pxPerPoint:(double)pxPerPoint
+    NS_SWIFT_NAME(fit(southWest:northEast:marks:controls:freeAreaPx:sizePx:pxPerPoint:));
+
+/// A change of the controls this long after a view was shown for the user moves the map to fit it again
+/// (wearable::screen::FollowsControls); later it never does.
++ (BOOL)followsControlsSecondsAfter:(double)seconds NS_SWIFT_NAME(followsControls(secondsAfter:));
+
+/// How far to move the map so that the point comes clear of the controls: zero while it is
+/// (wearable::screen::GetMoveClear).
++ (CGPoint)moveOfPoint:(CGPoint)point
+              controls:(NSArray<NSNumber *> *)controls
+            freeAreaPx:(CGRect)freeAreaPx
+                sizePx:(CGSize)sizePx
+            pxPerPoint:(double)pxPerPoint NS_SWIFT_NAME(move(of:controls:freeAreaPx:sizePx:pxPerPoint:));
 
 /// How the next frames show the map: the direction at the top of the screen in degrees clockwise from
 /// the north (0 is north up), and the pixels below the middle of the screen where the center goes, to

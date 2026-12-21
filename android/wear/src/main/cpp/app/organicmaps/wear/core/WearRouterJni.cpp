@@ -3,6 +3,8 @@
 
 #include "wearable/daylight.hpp"
 #include "wearable/elevation_profile.hpp"
+#include "wearable/phone_route.hpp"
+#include "wearable/route_rebuild.hpp"
 
 #include "routing/routing_options.hpp"
 #include "routing/routing_settings.hpp"
@@ -153,6 +155,83 @@ std::vector<std::string> FromJavaStrings(JNIEnv * env, jobjectArray strings)
 
 extern "C"
 {
+// When a route is built anew from where the user is (wearable::RouteRebuild): one per guidance.
+JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildCreate(JNIEnv *, jclass)
+{
+  return reinterpret_cast<jlong>(new wearable::RouteRebuild());
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildDestroy(JNIEnv *, jclass, jlong handle)
+{
+  delete reinterpret_cast<wearable::RouteRebuild *>(handle);
+}
+
+// RouteRebuild::Action's ordinal.
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildOnPosition(
+    JNIEnv *, jclass, jlong handle, jdouble mono, jdouble lat, jdouble lon, jboolean offRoute, jboolean hasMap)
+{
+  return static_cast<jint>(
+      reinterpret_cast<wearable::RouteRebuild *>(handle)->OnPosition(mono, ms::LatLon(lat, lon), offRoute, hasMap));
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildOnBuilt(JNIEnv *, jclass, jlong handle,
+                                                                                        jdouble mono, jboolean success)
+{
+  reinterpret_cast<wearable::RouteRebuild *>(handle)->OnBuilt(mono, success);
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildReset(JNIEnv *, jclass, jlong handle)
+{
+  reinterpret_cast<wearable::RouteRebuild *>(handle)->Reset();
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildRetry(JNIEnv *, jclass, jlong handle)
+{
+  reinterpret_cast<wearable::RouteRebuild *>(handle)->Retry();
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildCouldNot(JNIEnv *, jclass,
+                                                                                             jlong handle)
+{
+  return reinterpret_cast<wearable::RouteRebuild *>(handle)->CouldNotRebuild();
+}
+
+// The phone's route the watch takes over, the rest forward from the user (wearable::phone_route::GetHandOverLine):
+// lat, lon pairs; `metersLeft` negative when not known.
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeHandOverLine(
+    JNIEnv * env, jclass, jfloatArray latLons, jdouble metersLeft, jdouble userLat, jdouble userLon)
+{
+  jsize const size = env->GetArrayLength(latLons);
+  std::vector<float> values(static_cast<size_t>(size));
+  env->GetFloatArrayRegion(latLons, 0, size, values.data());
+  std::vector<ms::LatLon> line;
+  line.reserve(values.size() / 2);
+  for (size_t i = 0; i + 1 < values.size(); i += 2)
+    line.emplace_back(values[i], values[i + 1]);
+  auto const rest = wearable::phone_route::GetHandOverLine(line, metersLeft, ms::LatLon(userLat, userLon));
+  std::vector<float> out;
+  out.reserve(rest.size() * 2);
+  for (auto const & point : rest)
+  {
+    out.push_back(static_cast<float>(point.m_lat));
+    out.push_back(static_cast<float>(point.m_lon));
+  }
+  jfloatArray result = env->NewFloatArray(static_cast<jsize>(out.size()));
+  env->SetFloatArrayRegion(result, 0, static_cast<jsize>(out.size()), out.data());
+  return result;
+}
+
+// The way of travel the watch takes the phone's route of this router as (routing::RouterType, WearRouter's ordinal),
+// wear::RouteType's code; -1 for a route the watch does not take (wearable::phone_route::GetWatchVehicle).
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativePhoneRouteType(JNIEnv *, jclass, jint router)
+{
+  auto const vehicle = wearable::phone_route::GetWatchVehicle(static_cast<routing::RouterType>(router));
+  if (!vehicle)
+    return -1;
+  return static_cast<jint>(*vehicle == routing::VehicleType::Bicycle ? wear::RouteType::Bicycle
+                                                                     : wear::RouteType::Pedestrian);
+}
+
 // On the map's data, read by the router on its own thread.
 JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeCreate(JNIEnv *, jclass, jlong map)
 {
@@ -211,10 +290,12 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFollowT
 
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFollowTrack(JNIEnv * env, jclass, jlong handle,
                                                                                      jint type, jfloatArray track,
-                                                                                     jdouble userLat, jdouble userLon)
+                                                                                     jdouble userLat, jdouble userLon,
+                                                                                     jboolean hasApproach)
 {
-  return static_cast<jint>(router_jni::ToResult(router_jni::Router(handle).FollowTrack(
-      router_jni::Type(type), router_jni::FloatLatLonsToPoints(env, track), mercator::FromLatLon(userLat, userLon))));
+  return static_cast<jint>(router_jni::ToResult(
+      router_jni::Router(handle).FollowTrack(router_jni::Type(type), router_jni::FloatLatLonsToPoints(env, track),
+                                             mercator::FromLatLon(userLat, userLon), hasApproach)));
 }
 
 JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeMissingMapsAlong(JNIEnv * env, jclass,
@@ -326,17 +407,18 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSeco
   return router_jni::Router(handle).GetSeconds(fromMeters, toMeters);
 }
 
-// The climbing between two distances of an elevation profile.
+// The climbing between two distances of an elevation profile, by its climb from the start to each point
+// (wearable::GetAscentBetween; the climb left is up to the profile's length).
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeAscent(JNIEnv * env, jclass,
                                                                                    jfloatArray distances,
-                                                                                   jfloatArray altitudes, jdouble from,
+                                                                                   jfloatArray cumAscents, jdouble from,
                                                                                    jdouble to)
 {
-  jsize const count = env->GetArrayLength(distances);
-  std::vector<float> d(count), a(count);
+  jsize const count = std::min(env->GetArrayLength(distances), env->GetArrayLength(cumAscents));
+  std::vector<float> d(count), c(count);
   env->GetFloatArrayRegion(distances, 0, count, d.data());
-  env->GetFloatArrayRegion(altitudes, 0, count, a.data());
-  return wearable::route_ahead::GetAscentBetween({d.begin(), d.end()}, {a.begin(), a.end()}, from, to);
+  env->GetFloatArrayRegion(cumAscents, 0, count, c.data());
+  return wearable::GetAscentBetween({d.begin(), d.end()}, {c.begin(), c.end()}, from, to);
 }
 
 // The pace learned on foot or by bicycle, to keep for the next start of the app.

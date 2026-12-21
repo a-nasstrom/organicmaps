@@ -147,7 +147,7 @@ private fun ListRows.startButton(navigator: Navigator) {
     }
 }
 
-// The phone's five ways of travel, in its order; the chosen one highlighted.
+// On foot, by bicycle and the ruler, in the phone's order; the chosen one highlighted.
 @Composable
 private fun TypePicker(navigator: Navigator) {
     Row(
@@ -471,13 +471,12 @@ internal fun ElevationChart(elevation: Elevation, type: RouteType, passedMeters:
     }
 }
 
-/** How hard a way with these heights is to walk or ride, from green through yellow to red; nothing by transit. */
+/** How hard a way with these heights is to walk or ride, from green through yellow to red. */
 @Composable
 internal fun DifficultyDot(elevation: Elevation, type: RouteType) {
     val grade =
         when (type) {
             RouteType.BICYCLE -> elevation.cyclingGrade
-            RouteType.TRANSIT -> 0
             else -> elevation.hikingGrade
         }
     if (grade > 0) Box(Modifier.size(GRADE_DOT).background(gradeColor(grade), CircleShape))
@@ -611,7 +610,9 @@ private const val SLOPE_STRETCHES = 80f
 private const val MIN_STRETCH_M = 50f
 private const val PREFER_FLAT = 1
 private const val PREFER_PAVED = 2
-private val TYPE_HEIGHT = 32.dp
+
+// A target of 48 dp on the smallest watch too (only walk, ride and the ruler are left).
+private val TYPE_HEIGHT = 48.dp
 private val TYPE_ICON = 20.dp
 private val SPINNER = 24.dp
 private val LETTER = 22.dp

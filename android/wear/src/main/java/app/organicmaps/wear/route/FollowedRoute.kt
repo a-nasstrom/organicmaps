@@ -17,14 +17,35 @@ internal class FollowedRoute(
     val latLons: FloatArray,
     /** The stops not passed yet: told again on the way. */
     val stops: List<Navigator.Point> = emptyList(),
-) {
     /**
-     * From where the user is on, searched only forward from the journal's progress (wearable::GetResumeIndex): a loop
-     * or an out-and-back killed near its start does not snap to its finish or its way back.
+     * By the roads to its stops and finish: recovered, built anew from the user by the roads, as before the kill (C1);
+     * a trail, a track or a file of an older version goes on along its line.
      */
-    fun fromProgress(passedMeters: Double, userLat: Double, userLon: Double): FloatArray {
-        val from = SessionNative.nativeResumeIndex(latLons, passedMeters, userLat, userLon)
-        return latLons.copyOfRange(from * 2, latLons.size)
+    val isRoads: Boolean = false,
+) {
+    /** How a recovered navigation goes on (wearable::ResumeCourse): by the roads, through [start] first, or [line]. */
+    class ResumeCourse(
+        val byRoads: Boolean,
+        val start: Pair<Double, Double>?,
+        val line: FloatArray,
+        val hasApproach: Boolean,
+    )
+
+    /**
+     * The core's one decision for both watches (wearable::GetResumeCourse): by the roads built again from the user, as
+     * a reroute; a trail or a track from where the user is on it, searched only forward from the journal's progress,
+     * with no approach; killed on the approach ([waitsForRoute]), through the route's start or along the whole line
+     * again.
+     */
+    fun resumeCourse(waitsForRoute: Boolean, passedMeters: Double, userLat: Double, userLon: Double): ResumeCourse {
+        val values =
+            SessionNative.nativeResumeCourse(latLons, isRoads, waitsForRoute, passedMeters, userLat, userLon)
+        return ResumeCourse(
+            byRoads = values[BY_ROADS] != 0f,
+            start = if (values[HAS_START] != 0f) values[START_LAT].toDouble() to values[START_LON].toDouble() else null,
+            line = values.copyOfRange(LINE, values.size),
+            hasApproach = values[HAS_APPROACH] != 0f,
+        )
     }
 
     fun write(file: File) {
@@ -41,15 +62,24 @@ internal class FollowedRoute(
                     out.writeDouble(stop.lat)
                     out.writeDouble(stop.lon)
                 }
+                out.writeBoolean(isRoads)
             }
-        } catch (e: IOException) {
+        } catch (ignored: IOException) {
             // The workout is recovered without its route.
             file.delete()
         }
     }
 
     companion object {
-        private const val VERSION = 2
+        private const val VERSION = 3
+
+        // SessionNative.nativeResumeCourse's layout.
+        private const val BY_ROADS = 0
+        private const val HAS_START = 1
+        private const val START_LAT = 2
+        private const val START_LON = 3
+        private const val HAS_APPROACH = 4
+        private const val LINE = 5
 
         /** Null without a file or with one of another version. */
         fun read(file: File): FollowedRoute? {
@@ -70,9 +100,12 @@ internal class FollowedRoute(
                                 Navigator.Point(input.readUTF(), input.readDouble(), input.readDouble())
                             }
                         }
-                    FollowedRoute(type, name, latLons, stops).takeIf { latLons.size >= 4 }
+                    // Versions before 3 went on along the line.
+                    val isRoads = version >= 3 && input.readBoolean()
+                    FollowedRoute(type, name, latLons, stops, isRoads).takeIf { latLons.size >= 4 }
                 }
-            } catch (e: IOException) {
+            } catch (ignored: IOException) {
+                // Not readable: the workout goes on without its route.
                 null
             }
         }

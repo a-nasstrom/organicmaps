@@ -51,8 +51,9 @@ function android_code {
   # CC - the number of commits from the current day
   # 21_00_00_00_00 is the the greatest value Google Play allows for versionCode.
   # See https://developer.android.com/studio/publish/versioning for details.
+  # CC is capped at 99: a third digit would make the code smaller on the next day and overflow the Wear code.
   local cutYear=${DATE:2}
-  echo "${cutYear//./}$(printf %02d "$COUNT")"
+  echo "${cutYear//./}$(printf %02d $((COUNT > 99 ? 99 : COUNT)))"
 }
 
 function qt_int_version {

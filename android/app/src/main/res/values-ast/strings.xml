@@ -7,7 +7,7 @@
     <!-- Button which deletes downloaded country -->
     <string name="delete">Desaniciar</string>
     <string name="download_maps">Baxar mapes</string>
-    <!-- Settings/Downloader - info for country which started downloading -->
+    <!-- Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on -->
     <string name="downloading">Baxando…</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Quilómetros</string>
@@ -21,7 +21,7 @@
     <string name="search_map">Guetar nel mapa</string>
     <!-- View and button titles for accessibility -->
     <string name="zoom_to_country">Amosar nel mapa</string>
-    <!-- Button text for the button under the country_status_download_failed message -->
+    <!-- Button text for the button under the country_status_download_failed message; on the watches, under "no way back to the route found". -->
     <string name="try_again">Tentar de nueves</string>
     <string name="about_menu_title">Tocante a Organic Maps</string>
     <string name="close">Zarrar</string>

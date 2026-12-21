@@ -37,6 +37,50 @@ final class PhoneLink: NSObject, ObservableObject {
     guard let session else { return }
     session.delegate = self
     session.activate()
+    // Counted from the app coming to the front: behind, nothing comes and the phone is not lost for it; the count
+    // stops as the app leaves the front, so none is overdue on waking.
+    NotificationCenter.default.addObserver(forName: WKApplication.didBecomeActiveNotification, object: nil,
+                                           queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated { self?.heard() }
+    }
+    NotificationCenter.default.addObserver(forName: WKApplication.willResignActiveNotification, object: nil,
+                                           queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated {
+        self?.lostTimer?.invalidate()
+        self?.isPhoneLost = false
+      }
+    }
+  }
+
+  /// The phone navigates what it sent, but nothing came from it for `WatchProtocol.phoneLostAfter` since the app came
+  /// to the front: out of reach. Its `alive` comes every 2 s also without a position; an older iPhone, which sends
+  /// none (no `phoneLink`), is never judged so. The watch offers to go on by itself; anything from the phone ends it.
+  @Published private(set) var isPhoneLost = false
+  /// The user answered the lost phone's question: not asked again until the phone is back and lost anew.
+  @Published private(set) var isLostAnswered = false
+  private var lostTimer: Timer?
+
+  var asksAboutLostPhone: Bool {
+    isPhoneLost && !isLostAnswered
+  }
+
+  func answerLostPhone() {
+    isLostAnswered = true
+  }
+
+  /// Anything from the phone: it is back, and the time to count it lost starts again.
+  private func heard() {
+    isPhoneLost = false
+    isLostAnswered = false
+    lostTimer?.invalidate()
+    lostTimer = Timer.scheduledTimer(withTimeInterval: WatchProtocol.phoneLostAfter, repeats: false) { [weak self] _ in
+      MainActor.assumeIsolated {
+        guard let self, self.routeState.isNavigating,
+              (self.routeState.phoneLink ?? 1) >= WatchProtocol.phoneLinkVersion,
+              WKApplication.shared().applicationState == .active else { return }
+        self.isPhoneLost = true
+      }
+    }
   }
 
   func handle(_ task: WKWatchConnectivityRefreshBackgroundTask) {
@@ -66,13 +110,60 @@ final class PhoneLink: NSObject, ObservableObject {
     try await request(.listMaps, payload: [String](), reply: [WatchPhoneMap].self)
   }
 
-  func sendMaps(_ ids: [String]) async throws {
-    _ = try await send(.sendMaps, payload: ids)
+  /// Why a map asked from the iPhone did not come: the iPhone out of reach, no room on the watch (with the bytes to
+  /// free, as the core counts them for a download), or the transfer broken off; told as the downloads tell their
+  /// causes. As PhoneMapFailure on Wear OS.
+  struct MapFailure: Equatable {
+    enum Cause {
+      case phoneAway
+      case noSpace
+      case interrupted
+    }
+
+    let cause: Cause
+    var missingBytes: Int64 = 0
+
+    var text: String {
+      switch cause {
+      case .phoneAway: L("watch_iphone_not_connected")
+      case .noSpace: MapDownloader.Failure(reason: .noSpace, missingBytes: missingBytes).text
+      case .interrupted: MapDownloader.Failure(reason: .interrupted, missingBytes: 0).text
+      }
+    }
   }
 
-  /// The phone ends this navigation; throws when it cannot be reached.
+  /// The maps asked for that did not come, and why; asked again, the cause goes.
+  @Published private(set) var mapFailures: [String: MapFailure] = [:]
+
+  /// Maps that do not fit on the watch are not asked for: they fail at once with the bytes to free.
+  func refusesForSpace(_ maps: [WatchPhoneMap]) -> Bool {
+    let missing = WatchMapsCatalog.missingBytes(maps.reduce(0) { $0 + $1.sizeBytes }, free: MapDownloader.freeBytes)
+    guard missing > 0 else { return false }
+    for map in maps {
+      mapFailures[map.id] = MapFailure(cause: .noSpace, missingBytes: missing)
+    }
+    return true
+  }
+
+  func sendMaps(_ ids: [String]) async throws {
+    for id in ids {
+      mapFailures[id] = nil
+    }
+    do {
+      _ = try await send(.sendMaps, payload: ids)
+    } catch {
+      for id in ids {
+        mapFailures[id] = MapFailure(cause: .phoneAway)
+      }
+      throw error
+    }
+  }
+
+  /// The phone ends this navigation; throws when it cannot be reached within `WatchProtocol.stopWait`. The phone drops
+  /// a stop older than the shorter `stopAcceptAge`.
   func stopNavigation(_ id: Int64) async throws {
-    _ = try await send(.stopNavigation, payload: [id])
+    let stop = WatchProtocol.StopRequest(navigationId: id, sentAt: Date())
+    _ = try await send(.stopNavigation, payload: stop.payload, timeout: WatchProtocol.stopWait)
   }
 
   func listBookmarkCategories() async throws -> [WatchBookmarkCategory] {
@@ -91,7 +182,8 @@ final class PhoneLink: NSObject, ObservableObject {
     return value
   }
 
-  private func send(_ kind: WatchProtocol.Kind, payload: some Encodable) async throws -> [String: Any] {
+  private func send(_ kind: WatchProtocol.Kind, payload: some Encodable,
+                    timeout: TimeInterval = replyTimeout) async throws -> [String: Any] {
     guard let session, session.activationState == .activated, session.isReachable else {
       logger.warning("Phone is not reachable for \(kind.rawValue)")
       throw LinkError.unreachable
@@ -102,7 +194,7 @@ final class PhoneLink: NSObject, ObservableObject {
       let once = ResumeOnce(continuation)
       session.sendMessage(message, replyHandler: { once.resume(.success($0)) },
                           errorHandler: { once.resume(.failure($0)) })
-      DispatchQueue.main.asyncAfter(deadline: .now() + Self.replyTimeout) {
+      DispatchQueue.main.asyncAfter(deadline: .now() + timeout) {
         once.resume(.failure(LinkError.timeout))
       }
     }
@@ -117,10 +209,12 @@ final class PhoneLink: NSObject, ObservableObject {
     guard WatchProtocol.kind(of: context) == .routeState,
           let received = WatchProtocol.payload(WatchRouteState.self, of: context) else { return }
     // Only what the user sent from the iPhone (the owner's decision B3): an older iPhone app, which sends its route
-    // without that, counts as nothing.
-    let state = received.navigationId == nil ? WatchRouteState() : received
+    // without that, counts as nothing, and so does a route by car or public transport it still sends (C10).
+    let isOtherKind = received.polyline != nil && received.routeType == nil
+    let state = received.navigationId == nil || isOtherKind ? WatchRouteState() : received
     routeState = state
     details = state.isNavigating ? state.details : nil
+    heard()
   }
 
   private func updateReachability() {
@@ -160,18 +254,35 @@ extension PhoneLink: WCSessionDelegate {
       Task { @MainActor in
         if self.routeState.isNavigating {
           self.details = details
+          self.heard()
         }
       }
     case .pushBookmarks:
       receiveBookmarks(message)
+    case .alive:
+      Task { @MainActor in
+        if self.routeState.isNavigating {
+          self.heard()
+        }
+      }
     default:
       break
     }
   }
 
   nonisolated func session(_: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
-    if WatchProtocol.kind(of: userInfo) == .pushBookmarks {
+    switch WatchProtocol.kind(of: userInfo) {
+    case .pushBookmarks:
       receiveBookmarks(userInfo)
+    case .mapTransferFailed:
+      let ids = WatchProtocol.payload([String].self, of: userInfo) ?? []
+      Task { @MainActor in
+        for id in ids {
+          self.mapFailures[id] = MapFailure(cause: .interrupted)
+        }
+      }
+    default:
+      break
     }
     Task { @MainActor in self.completeConnectivityTasks() }
   }
@@ -198,9 +309,13 @@ extension PhoneLink: WCSessionDelegate {
         try FileManager.default.moveItem(at: file.fileURL, to: url)
       } catch {
         logger.error("Cannot keep the received map \(name): \(error.localizedDescription)")
+        Task { @MainActor in self.mapFailures[name] = MapFailure(cause: .interrupted) }
         return
       }
-      Task { @MainActor in self.onMapReceived?(url, name) }
+      Task { @MainActor in
+        self.mapFailures[name] = nil
+        self.onMapReceived?(url, name)
+      }
     case .bookmarks:
       guard let data = try? Data(contentsOf: file.fileURL),
             let bookmarks = try? WatchProtocol.decode(WatchBookmarks.self, from: data) else {

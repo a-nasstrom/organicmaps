@@ -8,18 +8,35 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.organicmaps.wear.R
 import app.organicmaps.wear.core.SessionNative
 import app.organicmaps.wear.core.motionCode
 import app.organicmaps.wear.map.WorkoutMark
 import app.organicmaps.wear.protocol.WearActivity
 import app.organicmaps.wear.protocol.WearWorkout
 import java.io.File
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** The kinds of workout the metric pages are set for (wearable::WorkoutKind, in its order). */
-internal enum class WorkoutKind { WALK, HIKE, RIDE }
+/**
+ * The kinds of workout, a walk or a ride (wearable::WorkoutKind, by its numbers: 1 was the hike, retired): the metric
+ * pages and the Health kind follow the one chosen.
+ */
+internal enum class WorkoutKind(val code: Int, val icon: Int, val title: Int) {
+    WALK(0, R.drawable.ic_route_pedestrian, R.string.watch_workout_walk),
+    RIDE(2, R.drawable.ic_route_bicycle, R.string.button_layer_cycling),
+    ;
+
+    /** Its way of travel. */
+    val type: RouteType get() = if (this == RIDE) RouteType.BICYCLE else RouteType.PEDESTRIAN
+
+    companion object {
+        /** By the core's number; the retired hike's comes as a walk from the core already. */
+        fun of(code: Int) = entries.first { it.code == code }
+
+        /** As the core chooses it (wearable::workout_session::GetKind): by the way of travel alone. */
+        fun of(type: RouteType) = of(SessionNative.nativeKindFor(type.code))
+    }
+}
 
 /**
  * The workout of a navigation or of a walk or a ride without a route, as the activity of Navigator.swift. Its state is
@@ -32,25 +49,44 @@ internal class Workout(
     private val taps: TurnTaps,
     val history: WorkoutHistory,
     private val journal: File,
-    /** The settings as the workout begins; null for no laps. */
-    private val autoPauses: () -> Boolean,
-    private val lapMeters: () -> Double?,
-    /** The GPS's distance filter of the power plan now. */
-    private val distanceFilter: () -> Double,
-    /** The precise GPS rests (the user stands still): no position comes, and none is missed. */
-    private val isGpsResting: () -> Boolean,
+    private val inputs: Inputs,
 ) {
+    /** What the workout reads as it goes. */
+    class Inputs(
+        /** The settings as the workout begins; null for no laps. */
+        val autoPauses: () -> Boolean,
+        val lapMeters: () -> Double?,
+        /** The GPS's distance filter of the power plan now. */
+        val distanceFilter: () -> Double,
+        /** The precise GPS rests (the user stands still): no position comes, and none is missed. */
+        val isGpsResting: () -> Boolean,
+    )
+
     /** What the positions tell so far; changed with them. */
     data class Values(
         val meters: Double = 0.0,
         /** Meters per second now, smoothed. */
         val speed: Double? = null,
+        /** Over the moving time, as the summary (Snapshot::m_averageSpeed); none in the first seconds. */
+        val averageSpeed: Double? = null,
         val altitude: Double? = null,
         val ascent: Double? = null,
     )
 
     /** A workout a killed app left, recovered paused: the user resumes it, saves it or deletes it. */
-    data class Recovered(val type: RouteType, val isFree: Boolean, val name: String, val isEnded: Boolean)
+    data class Recovered(
+        val type: RouteType,
+        val isFree: Boolean,
+        val name: String,
+        val isEnded: Boolean,
+        /** Killed on the approach to its route's start: Continue leads on to it. */
+        val waitsForRoute: Boolean = false,
+    ) {
+        /**
+         * A navigation, not a free recording, as the journal tells: for the question's wording (C0-3), as on watchOS.
+         */
+        val isNavigation: Boolean get() = !isFree
+    }
 
     val way = WayDone()
     val events = WorkoutEvents(taps::told)
@@ -70,6 +106,13 @@ internal class Workout(
     var type = RouteType.PEDESTRIAN
         private set
 
+    /**
+     * Chosen at the start, kept by the journal: its pages, Health kind and auto-pause. Without a workout a walk, as
+     * on watchOS (`Navigator.workoutKind`).
+     */
+    var kind by mutableStateOf(WorkoutKind.WALK)
+        private set
+
     /** Started without a route. */
     var isFree = false
         private set
@@ -80,6 +123,13 @@ internal class Workout(
 
     /** The user stands: the time does too. */
     var isPaused by mutableStateOf(false)
+        private set
+
+    /**
+     * Why the workout stands, for the screens: the user's pause or its own (the auto-pause, a recovered workout before
+     * its question is answered); null while it goes on.
+     */
+    var pause by mutableStateOf<WorkoutPause?>(null)
         private set
 
     /** No position came for a while: the distances are not current, a stop may be the GPS's (V-17). */
@@ -96,9 +146,6 @@ internal class Workout(
     /** Without a route and at its start again: its end is offered. */
     var isBackAtStart by mutableStateOf(false)
 
-    // Along a trail or a track the stops to look around are a part of it.
-    private var isOnTrack = false
-
     var values by mutableStateOf(Values())
         private set
 
@@ -107,30 +154,23 @@ internal class Workout(
     var samples by mutableStateOf<List<Sample>>(emptyList())
         private set
 
-    /** The moving time. */
+    /** The moving time shown: it never runs backwards (Snapshot::m_shownMovingSeconds). */
     val seconds: Double
         get() = if (session ==
             0L
         ) {
             0.0
         } else {
-            SessionNative.nativeSnapshot(session, now())[SessionNative.Snapshot.MOVING_SECONDS]
+            SessionNative.nativeSnapshot(session, now())[SessionNative.Snapshot.SHOWN_MOVING_SECONDS]
         }
 
     init {
         sensors.onHeartRate = { bpm -> if (session != 0L) SessionNative.nativeHeartRate(session, now(), bpm) }
     }
 
-    fun begin(
-        type: RouteType,
-        isFree: Boolean,
-        isOnTrack: Boolean,
-        waitsForRoute: Boolean,
-        at: Location?,
-        name: String,
-    ) {
-        this.isOnTrack = isOnTrack
+    fun begin(type: RouteType, isFree: Boolean, waitsForRoute: Boolean, at: Location?, name: String) {
         this.type = type
+        kind = WorkoutKind.of(type)
         this.isFree = isFree
         this.waitsForRoute = waitsForRoute
         this.name = name
@@ -153,6 +193,7 @@ internal class Workout(
     /** The workout is over, saved or not: its journal goes, or once the summary is saved when it [keepsJournal]. */
     fun end(keepsJournal: Boolean = false) {
         isRunning = false
+        kind = WorkoutKind.WALK
         waitsForRoute = false
         isPaused = false
         isPositionLost = false
@@ -167,7 +208,7 @@ internal class Workout(
         val handle = session
         if (!isRunning || handle == 0L) return
         this.isGuided = isGuided
-        SessionNative.nativePowerPlan(handle, now(), distanceFilter(), isGpsResting())
+        SessionNative.nativePowerPlan(handle, now(), inputs.distanceFilter(), inputs.isGpsResting())
         SessionNative.nativeFix(
             handle,
             location.elapsedRealtimeNanos / NANOS_PER_S,
@@ -211,7 +252,7 @@ internal class Workout(
     fun planChanged() {
         val handle = session
         if (!isRunning || handle == 0L) return
-        SessionNative.nativePowerPlan(handle, now(), distanceFilter(), isGpsResting())
+        SessionNative.nativePowerPlan(handle, now(), inputs.distanceFilter(), inputs.isGpsResting())
         update()
     }
 
@@ -231,7 +272,10 @@ internal class Workout(
         SessionNative.nativeEnd(handle, now(), System.currentTimeMillis())
         update()
         val values = SessionNative.nativeSummary(handle)
-        val meters = values[SessionNative.Summary.METERS].takeIf { it > 0 } ?: routeMeters ?: return null
+        // What was walked, as its splits add up to, not the route's length (watchos F10); nothing to save without a way
+        // nor a route.
+        val meters = values[SessionNative.Summary.METERS]
+        if (meters <= 0 && routeMeters == null) return null
         var at = SessionNative.Summary.PAUSE_COUNT
         pauses = List(values[at++].toInt()) { values[at++].toLong() to values[at++].toLong() }
         val laps = List(values[at++].toInt()) { Lap(values[at++], values[at++]) }
@@ -265,9 +309,8 @@ internal class Workout(
     /** The ended workout for the phone's health data. */
     fun forHealth(summary: WorkoutSummary): WearWorkout {
         val activity =
-            when (kind(isOnTrack, isOutdoors = false)) {
+            when (kind) {
                 WorkoutKind.WALK -> WearActivity.WALKING
-                WorkoutKind.HIKE -> WearActivity.HIKING
                 WorkoutKind.RIDE -> WearActivity.BIKING
             }
         return WearWorkout(
@@ -286,12 +329,6 @@ internal class Workout(
         )
     }
 
-    /** On foot along a trail or a track, or with the outdoors map, it is a hike. */
-    fun kind(isOnTrack: Boolean, isOutdoors: Boolean): WorkoutKind = when (type) {
-        RouteType.BICYCLE -> WorkoutKind.RIDE
-        else -> if (isOnTrack || isOutdoors) WorkoutKind.HIKE else WorkoutKind.WALK
-    }
-
     /** The workout a killed app left in its journal, paused since the kill; null for none. */
     fun recover(): Recovered? {
         if (session != 0L || !journal.exists()) return null
@@ -302,10 +339,25 @@ internal class Workout(
             return null
         }
         val route = RouteId.read(SessionNative.nativeRouteId(handle))
+        if (SessionNative.nativeWaitsForRoute(handle)) {
+            // Killed on the approach: still waiting for the route's start, nothing counted; its journal stays.
+            kind = WorkoutKind.of(SessionNative.nativeKind(handle))
+            SessionNative.nativeDestroy(handle)
+            type = route.type
+            isFree = false
+            name = route.name
+            waitsForRoute = true
+            isRunning = true
+            isPaused = false
+            events.begin(countsLaps = false)
+            way.clear()
+            return Recovered(type, isFree, name, isEnded = false, waitsForRoute = true)
+        }
         session = handle
         type = route.type
-        isFree = route.isFree
-        isOnTrack = route.isOnTrack
+        // As the journal's header tells, the core's.
+        isFree = SessionNative.nativeIsFree(handle)
+        kind = WorkoutKind.of(SessionNative.nativeKind(handle))
         name = route.name
         waitsForRoute = false
         isRunning = true
@@ -326,9 +378,25 @@ internal class Workout(
     /** The recovered workout goes on, with the exercise of Health Services the killed app had. */
     fun resume() {
         if (session == 0L) return
-        events.begin(countsLaps = (lapMeters() ?: 0.0) > 0)
-        SessionNative.nativeSetPaused(session, now(), false)
+        // As the workout began, from its journal, not as set now (review 2).
+        events.begin(countsLaps = SessionNative.nativeLapMeters(session) > 0)
+        // A pause the user made before the kill stays (the core keeps it); the relaunch's own ends.
+        val wasPausedByUser = SessionNative.nativeIsPausedByUser(session)
+        if (!wasPausedByUser) SessionNative.nativeSetPaused(session, now(), false)
         sensors.start(type, endsOther = isFree, adopts = true)
+        areSensorsPaused = false
+        if (wasPausedByUser) setSensorsPaused(true)
+        update()
+    }
+
+    /**
+     * The user pauses or resumes the workout: the core's pause by hand, journaled, so that a recovery keeps it; the
+     * exercise of Health Services with it. The auto-pause never resumes it, the user's resume ends it; the guidance
+     * goes on meanwhile.
+     */
+    fun setPausedByUser(paused: Boolean) {
+        if (session == 0L) return
+        SessionNative.nativeSetPaused(session, now(), paused)
         update()
     }
 
@@ -349,19 +417,28 @@ internal class Workout(
         isBackAtStart = false
         values = Values()
         samples = emptyList()
-        val laps = lapMeters() ?: 0.0
+        val laps = inputs.lapMeters() ?: 0.0
         events.begin(countsLaps = laps > 0)
-        if (waitsForRoute) return
-        val pauses = type == RouteType.BICYCLE || (type == RouteType.PEDESTRIAN && !isOnTrack)
+        if (waitsForRoute) {
+            // On the approach, not counted: the journal of the header alone keeps the outing through a kill (C7).
+            SessionNative.nativeJournalWaiting(
+                kind.code,
+                type.code,
+                RouteId(type, isFree, name).write(),
+                journal.path,
+                System.currentTimeMillis(),
+            )
+            return
+        }
         session =
             SessionNative.nativeCreate(
-                kind = kind(isOnTrack, isOutdoors = false).ordinal,
+                kind = kind.code,
                 type = type.code,
-                autoPause = pauses && autoPauses(),
+                autoPause = inputs.autoPauses(),
                 isFree = isFree,
                 lapMeters = laps,
-                distanceFilterMeters = distanceFilter(),
-                routeId = RouteId(type, isFree, isOnTrack, name).write(),
+                distanceFilterMeters = inputs.distanceFilter(),
+                routeId = RouteId(type, isFree, name).write(),
                 path = journal.path,
                 mono = now(),
                 wallMs = System.currentTimeMillis(),
@@ -380,6 +457,8 @@ internal class Workout(
 
     private fun closeSession(keepsJournal: Boolean = false) {
         setMark(null)
+        pause = null
+        areSensorsPaused = false
         main.removeCallbacks(tick)
         if (session != 0L) SessionNative.nativeDestroy(session)
         session = 0L
@@ -405,25 +484,17 @@ internal class Workout(
     private fun update() {
         val handle = session
         if (handle == 0L) return
-        val events = SessionNative.nativeTakeEvents(handle)
-        for (i in events.indices step SessionNative.EVENT_SIZE) {
-            when (events[i].toInt()) {
-                SessionNative.EVENT_LAP ->
-                    this.events.tell(
-                        events[i + EVENT_LAP_NUMBER].toInt(),
-                        Lap(events[i + EVENT_LAP_METERS], events[i + EVENT_LAP_SECONDS]),
-                    )
-
-                SessionNative.EVENT_BACK_AT_START ->
-                    if (isFree && !isGuided) {
-                        taps.told()
-                        isBackAtStart = true
-                    }
-            }
-        }
+        val isWithdrawn = tellEvents(handle)
         val snapshot = SessionNative.nativeSnapshot(handle, now())
         val state = snapshot[SessionNative.Snapshot.STATE].toInt()
-        if (state != SessionNative.ENDED) changePaused(state != SessionNative.RUNNING)
+        // A withdrawn pause: the exercise goes on, with no tap (no stop after all).
+        if (state != SessionNative.ENDED) {
+            changePaused(state != SessionNative.RUNNING, taps = !isWithdrawn)
+            // The exercise of Health Services by the core's settled pauses: one by the GPS's silence while the motion
+            // says moving may be withdrawn and is held back (Health Connect takes the summary's, dated by the core).
+            setSensorsPaused(state != SessionNative.RUNNING && !SessionNative.nativeIsPauseProvisional(handle))
+        }
+        pause = WorkoutPause.of(state, SessionNative.nativeIsPausedByUser(handle))
         isPositionLost = snapshot[SessionNative.Snapshot.POSITION_LOST] != 0.0
         setMark(
             if (state == SessionNative.ENDED) {
@@ -440,9 +511,41 @@ internal class Workout(
             Values(
                 meters = snapshot[SessionNative.Snapshot.METERS],
                 speed = snapshot[SessionNative.Snapshot.CURRENT_SPEED].known,
+                averageSpeed = snapshot[SessionNative.Snapshot.AVERAGE_SPEED].known,
                 altitude = snapshot[SessionNative.Snapshot.ALTITUDE].known,
                 ascent = snapshot[SessionNative.Snapshot.ASCENT].known,
             )
+        readSamplesAndWay(handle)
+        schedule(handle)
+    }
+
+    // The session's events since the last update: the laps and the way back at the start told; whether a pause was
+    // withdrawn.
+    private fun tellEvents(handle: Long): Boolean {
+        val events = SessionNative.nativeTakeEvents(handle)
+        var isWithdrawn = false
+        for (i in events.indices step SessionNative.EVENT_SIZE) {
+            when (events[i].toInt()) {
+                SessionNative.EVENT_WITHDRAWN -> isWithdrawn = true
+
+                SessionNative.EVENT_LAP ->
+                    this.events.tell(
+                        events[i + EVENT_LAP_NUMBER].toInt(),
+                        Lap(events[i + EVENT_LAP_METERS], events[i + EVENT_LAP_SECONDS]),
+                    )
+
+                SessionNative.EVENT_BACK_AT_START ->
+                    if (isFree && !isGuided) {
+                        taps.told()
+                        isBackAtStart = true
+                    }
+            }
+        }
+        return isWithdrawn
+    }
+
+    // The samples for the charts when there are new ones, and the way's new points.
+    private fun readSamplesAndWay(handle: Long) {
         val count = SessionNative.nativeSampleCount(handle)
         if (count != sampleCount) {
             sampleCount = count
@@ -459,7 +562,6 @@ internal class Workout(
                 way.add(track[at], track[at + 1], track[at + 2].known, track[at + 3].toLong())
             }
         }
-        schedule(handle)
     }
 
     // At the next change without a position (a stop by the GPS's silence, the speed gone, the position lost), and at
@@ -467,22 +569,49 @@ internal class Workout(
     private fun schedule(handle: Long) {
         main.removeCallbacks(tick)
         if (!isRunning) return
-        val deadline = SessionNative.nativeNextDeadline(handle, now())
-        val seconds = if (deadline.isNaN()) FLUSH_S else min(max(deadline - now(), 0.0) + TICK_SLACK_S, FLUSH_S)
-        main.postDelayed(tick, (seconds * MS_PER_S).toLong())
+        main.postDelayed(tick, (SessionNative.nativeTickDelay(handle, now()) * MS_PER_S).toLong())
     }
 
-    private fun changePaused(paused: Boolean) {
+    private fun changePaused(paused: Boolean, taps: Boolean = true) {
         if (paused == isPaused) return
         isPaused = paused
         Log.i(TAG, if (paused) "Paused" else "Resumed")
-        sensors.setPaused(paused)
-        taps.paused(paused)
+        if (taps) this.taps.paused(paused)
     }
 
-    /** What the workout was, as the journal's header keeps it: to take it again on a recovery. */
-    internal data class RouteId(val type: RouteType, val isFree: Boolean, val isOnTrack: Boolean, val name: String) {
-        fun write() = "${type.code};${if (isFree) 1 else 0};${if (isOnTrack) 1 else 0};$name"
+    // The exercise of Health Services paused by the app.
+    private var areSensorsPaused = false
+
+    private fun setSensorsPaused(paused: Boolean) {
+        if (paused == areSensorsPaused) return
+        areSensorsPaused = paused
+        sensors.setPaused(paused)
+    }
+
+    /** Why a workout stands ([pause]). */
+    enum class WorkoutPause {
+        /** By the user ([setPausedByUser]): only the user's resume ends it. */
+        BY_USER,
+
+        /** By itself: the auto-pause while the user stands, or a recovered workout before its question is answered. */
+        BY_ITSELF,
+        ;
+
+        companion object {
+            /** From the core's state (SessionNative's RUNNING, ...) and whether the user paused it. */
+            fun of(state: Int, isPausedByUser: Boolean): WorkoutPause? = when (state) {
+                SessionNative.RUNNING, SessionNative.ENDED -> null
+                else -> if (isPausedByUser) BY_USER else BY_ITSELF
+            }
+        }
+    }
+
+    /**
+     * What the workout was, as the journal's header keeps it: to take it again on a recovery. Its third field, once
+     * whether it was along a trail or a track, then a hike, keeps its place, written 0 and not read.
+     */
+    internal data class RouteId(val type: RouteType, val isFree: Boolean, val name: String) {
+        fun write() = "${type.code};${if (isFree) 1 else 0};0;$name"
 
         companion object {
             fun read(text: String): RouteId {
@@ -490,7 +619,6 @@ internal class Workout(
                 return RouteId(
                     type = RouteType.of(parts[0].toIntOrNull() ?: 0) ?: RouteType.PEDESTRIAN,
                     isFree = parts.getOrNull(1) == "1",
-                    isOnTrack = parts.getOrNull(2) == "1",
                     name = parts.getOrNull(3).orEmpty(),
                 )
             }
@@ -501,8 +629,6 @@ internal class Workout(
         const val TAG = "Workout"
         const val NANOS_PER_S = 1e9
         const val MS_PER_S = 1000.0
-        const val FLUSH_S = 30.0
-        const val TICK_SLACK_S = 0.05
         const val EVENT_LAP_NUMBER = 3
         const val EVENT_LAP_METERS = 4
         const val EVENT_LAP_SECONDS = 5

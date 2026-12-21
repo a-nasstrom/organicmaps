@@ -306,4 +306,60 @@ internal object WearMapNative {
     /** Where the user goes: along the route while on it, else the course (wearable::GetWayCourse). */
     @JvmStatic
     external fun nativeWayCourse(course: Double, routeCourse: Double): Double
+
+    /**
+     * The next turn in full, not only its sign (wearable::screen::IsTurnPanelDue): shortly before it, or a few seconds
+     * after the voice told it; [secondsSinceTold] negative when it was not told.
+     */
+    @JvmStatic
+    external fun nativeIsTurnPanelDue(metersToTurn: Double, isBicycle: Boolean, secondsSinceTold: Double): Boolean
+
+    /** How long a notice told once stays over the map (wearable::screen::kOnceNoticeSeconds). */
+    @JvmStatic
+    external fun nativeOnceNoticeSeconds(): Double
+
+    /** Near the next turn: the dimmed screen is drawn anew at each position (wearable::screen::IsTurnNear). */
+    @JvmStatic
+    external fun nativeIsTurnNear(metersToTurn: Double): Boolean
+
+    /** A notice of passing may take the panel's place: the next turn is far, or none (a negative distance). */
+    @JvmStatic
+    external fun nativeMayNoticeOverTurn(metersToTurn: Double): Boolean
+
+    /**
+     * The largest rectangle clear of the [controls] over the map, fours of left, top, right, bottom in pixels
+     * (wearable::screen::GetFreeArea): left, top, right, bottom. [screen]: width, height, round (1) or not, pixels per
+     * dp. Its search is long: found when the controls change.
+     */
+    @JvmStatic
+    external fun nativeFreeArea(controls: FloatArray, screen: FloatArray): FloatArray
+
+    /**
+     * The camera that shows the area ([bounds]: south, west, north, east) whole, the [marks] (latitude and longitude
+     * pairs) clear of the [controls] (wearable::screen::FitOnScreen): lat, lon, zoom. [screen] as for [nativeFreeArea],
+     * then the tiles' size.
+     */
+    @JvmStatic
+    external fun nativeFitOnScreen(
+        bounds: DoubleArray,
+        marks: DoubleArray,
+        controls: FloatArray,
+        freeArea: FloatArray,
+        screen: FloatArray,
+    ): DoubleArray
+
+    /**
+     * How far to move the map, x and y in pixels, so that the [point] comes clear of the [controls]; zero while it is.
+     */
+    @JvmStatic
+    external fun nativeMoveClear(
+        point: FloatArray,
+        controls: FloatArray,
+        freeArea: FloatArray,
+        screen: FloatArray,
+    ): FloatArray
+
+    /** A change of the controls this long after a view was shown fits it again (wearable::screen::FollowsControls). */
+    @JvmStatic
+    external fun nativeFollowsControls(seconds: Double): Boolean
 }

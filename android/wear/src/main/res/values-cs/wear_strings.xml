@@ -7,6 +7,8 @@
     <!-- Button which deletes downloaded country -->
     <string name="delete">Smazat</string>
     <string name="download_maps">Stáhnout mapy</string>
+    <!-- Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on -->
+    <string name="downloading">Stahování…</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Kilometry</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
@@ -15,6 +17,8 @@
     <string name="later">Později</string>
     <!-- View and button titles for accessibility. Also used in iPhone home screen quick actions. -->
     <string name="search">Hledat</string>
+    <!-- Button text for the button under the country_status_download_failed message; on the watches, under "no way back to the route found". -->
+    <string name="try_again">Zkusit znovu</string>
     <string name="close">Zavřít</string>
     <string name="download">Stáhnout</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
@@ -314,6 +318,8 @@
     <string name="watch_rerouting">Přepočítávání trasy…</string>
     <!-- Apple Watch app: shown while navigating instead of the next turn when the user is off the route, followed by the distance to it. -->
     <string name="watch_off_route">Mimo trasu</string>
+    <!-- Apple Watch app: asked once while navigating when no way back to the route was found six times in a row, over the Try Again button (which tries at once) and OK. The watch keeps trying on its own as the user moves on. -->
+    <string name="watch_could_not_rebuild">Cesta zpět na trasu nenalezena. Hledání pokračuje, zatímco se pohybujete.</string>
     <!-- Apple Watch app: shown while navigating instead of the next turn when the user goes along the route the wrong way. -->
     <string name="watch_turn_around">Otočte se</string>
     <!-- Apple Watch app: shown for a few seconds while navigating, instead of the next turn, when the user reaches a stop of the route; the guidance goes on to the next point. -->
@@ -336,6 +342,8 @@
     <string name="watch_location_access_title">Vaše poloha</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
     <string name="watch_location_access_text">Pro vaše místo na mapě, trasy z něj a navigaci; zůstává v hodinkách. Pak se zeptají hodinky: povolte to při používání aplikace.</string>
+    <!-- Watch apps: a kind of workout a recording is started as (the recording menu, the Action button of Apple Watch Ultra): on foot. -->
+    <string name="watch_workout_walk">Chůze</string>
     <!-- Apple Watch app: a workout metric: the current pace, minutes per kilometer or mile over the last half minute. -->
     <string name="watch_pace">Tempo</string>
     <!-- Apple Watch app: a workout metric: the zone 1 to 5 the heart rate is in now. -->
@@ -372,12 +380,20 @@
     <string name="watch_auto_pause">Automatické pozastavení</string>
     <!-- Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. -->
     <string name="watch_paused">Pozastaveno</string>
+    <!-- Apple Watch app: the button among the workout's controls that pauses its time and distance by hand until the user resumes it (Continue). -->
+    <string name="watch_pause">Pozastavit</string>
     <!-- Apple Watch app: a lap of a workout: the button that marks one by hand and the banner "Lap 3 · 5:12" when one ends. -->
     <string name="watch_lap">Kolo</string>
     <!-- Apple Watch app: the section of the workout summary listing the laps marked by hand. -->
     <string name="watch_laps">Kola</string>
     <!-- Apple Watch app: at a launch after the app was closed during a workout, asked over three buttons: Continue, Save and Delete. -->
     <string name="watch_workout_interrupted">Trénink se zastavil, když se aplikace zavřela. Pokračovat, uložit ho tak, jak byl, nebo ho smazat?</string>
+    <!-- Apple Watch app: at a launch after the app was closed while following a route, asked over three buttons: Continue, Save and Delete. As watch_workout_interrupted, for a navigation. -->
+    <string name="watch_navigation_interrupted">Navigace se zastavila, když se aplikace zavřela. Pokračovat, uložit ji tak, jak byla, nebo ji smazat?</string>
+    <!-- Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. -->
+    <string name="watch_delete_interrupted_question">Smazat? Tuto akci nelze vrátit.</string>
+    <!-- Apple Watch app: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. -->
+    <string name="watch_route_not_restored">Trasu se nepodařilo obnovit; záznam pokračuje.</string>
     <!-- Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. -->
     <string name="watch_short_workout">Krátký trénink: ponechte ho, nebo smažte.</string>
     <!-- Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. -->
@@ -424,6 +440,8 @@
     <string name="watch_calories">Kalorie</string>
     <!-- Wear OS app: the paired phone cannot be reached, where the user was to allow something. -->
     <string name="watch_phone_not_connected">Telefon není připojen.</string>
+    <!-- Watch apps: a button when the phone that sent its route is lost: the watch follows the same route by itself, with its own GPS, as a walk or a ride by the route's kind. -->
+    <string name="watch_go_on_with_watch">Pokračovat s hodinkami</string>
     <!-- Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. -->
     <string name="watch_stop_navigation_question">Ukončit navigaci?</string>
     <!-- Apple Watch app: the title of the summary of a navigation stopped before the destination. -->
@@ -510,6 +528,14 @@
     <string name="watch_map_damaged">Poškozená</string>
     <!-- Watch apps: a button for a damaged map: deletes its file and downloads the map anew. -->
     <string name="watch_download_again">Stáhnout znovu</string>
+    <!-- Watch apps: why a map download did not start or stopped: the watch has too little free space. The argument is how much to free, like 120 MB. -->
+    <string name="watch_download_no_space">Nedostatek místa, uvolněte %s</string>
+    <!-- Watch apps: why a map download failed: the watch could not reach the internet. -->
+    <string name="watch_download_no_network">Žádná síť</string>
+    <!-- Watch apps: why a map download failed: the download servers have no such file. Retrying will not help. -->
+    <string name="watch_download_not_on_server">Není na serveru</string>
+    <!-- Watch apps: why a map download failed: the connection broke off or the file came incomplete. A retry continues it. -->
+    <string name="watch_download_interrupted">Stahování přerušeno</string>
     <!-- Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. -->
     <string name="watch_hide_on_watch">Skrýt v hodinkách</string>
     <!-- Wear OS app: a choice when the cross is tapped while the phone navigates: the phone stops navigating. -->

@@ -46,6 +46,7 @@ internal fun MapButton(
             modifier =
                 Modifier
                     .size(CIRCLE)
+                    .overMap()
                     .background(Color.Black.copy(alpha = if (isDarkMap) DARK_ALPHA else LIGHT_ALPHA), CircleShape)
                     .border(1.dp, Color.White.copy(alpha = if (isDarkMap) DARK_RIM else LIGHT_RIM), CircleShape),
             contentAlignment = Alignment.Center,

@@ -43,6 +43,18 @@ jdoubleArray ToJava(JNIEnv * env, std::vector<double> const & values)
   return result;
 }
 
+// Six values each: the type, the effective session seconds, 1 by the user, the lap's number, meters and seconds.
+std::vector<double> ToJava(std::vector<WorkoutSession::Event> const & events)
+{
+  std::vector<double> values;
+  for (auto const & e : events)
+  {
+    values.insert(values.end(), {static_cast<double>(e.m_type), e.m_seconds, e.m_byUser ? 1.0 : 0.0,
+                                 static_cast<double>(e.m_lap.m_number), e.m_lap.m_meters, e.m_lap.m_seconds});
+  }
+  return values;
+}
+
 std::string ToNative(JNIEnv * env, jstring text)
 {
   if (!text)
@@ -56,6 +68,21 @@ std::string ToNative(JNIEnv * env, jstring text)
 
 extern "C"
 {
+using wearable::WorkoutSession;
+
+// The kind of a workout by its way of travel (wearable::workout_session::GetKind), as wearable::WorkoutKind's number.
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeKindFor(JNIEnv *, jclass, jint routeType)
+{
+  return static_cast<jint>(
+      wearable::workout_session::GetKind(wear::ToVehicle(static_cast<wear::RouteType>(routeType))));
+}
+
+// What a hardware button starts (wearable::workout_session::GetStartKind), as wearable::WorkoutKind's number.
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeStartKind(JNIEnv *, jclass, jint lastChosen)
+{
+  return static_cast<jint>(wearable::workout_session::GetStartKind(lastChosen));
+}
+
 // A new workout writing its journal to `path`; mono in seconds of elapsedRealtime, wall in ms since 1970.
 JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeCreate(
     JNIEnv * env, jclass, jint kind, jint routeType, jboolean autoPause, jboolean isFree, jdouble lapMeters,
@@ -63,7 +90,7 @@ JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeCreat
 {
   wearable::WorkoutSession::Config config;
   config.m_kind = static_cast<wearable::WorkoutKind>(kind);
-  config.m_vehicle = wear::ToTrackVehicle(static_cast<wear::RouteType>(routeType));
+  config.m_vehicle = wear::ToVehicle(static_cast<wear::RouteType>(routeType));
   config.m_autoPause = autoPause;
   config.m_isFree = isFree;
   config.m_lapUnitMeters = lapMeters;
@@ -83,6 +110,44 @@ JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeRecov
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeDestroy(JNIEnv *, jclass, jlong handle)
 {
   delete &session_jni::Get(handle);
+}
+
+// A navigation on the approach to its route's start: its journal of the header alone (WorkoutSession::JournalWaiting).
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeJournalWaiting(JNIEnv * env, jclass,
+                                                                                             jint kind, jint routeType,
+                                                                                             jstring routeId,
+                                                                                             jstring path, jlong wallMs)
+{
+  wearable::WorkoutSession::Config config;
+  config.m_kind = static_cast<wearable::WorkoutKind>(kind);
+  config.m_vehicle = wear::ToVehicle(static_cast<wear::RouteType>(routeType));
+  config.m_routeId = session_jni::ToNative(env, routeId);
+  return wearable::WorkoutSession::JournalWaiting(config, session_jni::ToNative(env, path), wallMs);
+}
+
+// Recovered from the journal of a navigation still on the approach to its route's start.
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeWaitsForRoute(JNIEnv *, jclass,
+                                                                                            jlong handle)
+{
+  return session_jni::Get(handle).IsWaitingForRoute();
+}
+
+// Started without a route, as journaled at the start: a free recording, not a navigation.
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeIsFree(JNIEnv *, jclass, jlong handle)
+{
+  return session_jni::Get(handle).GetHeader().m_isFree;
+}
+
+// The laps' length journaled at the start, 0 for no laps.
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeLapMeters(JNIEnv *, jclass, jlong handle)
+{
+  return session_jni::Get(handle).GetHeader().m_lapUnitMeters;
+}
+
+// The kind journaled at the start.
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeKind(JNIEnv *, jclass, jlong handle)
+{
+  return static_cast<jint>(session_jni::Get(handle).GetHeader().m_kind);
 }
 
 // The header's route id: the platform's description of what was followed.
@@ -128,11 +193,12 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativePas
   return session_jni::ToJava(session_jni::Get(handle).GetPassedMeters());
 }
 
-// lat, lon pairs of the followed line: where a recovered navigation goes on (wearable::GetResumeIndex).
-JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeResumeIndex(JNIEnv * env, jclass,
-                                                                                      jfloatArray latLons,
-                                                                                      jdouble passedMeters,
-                                                                                      jdouble userLat, jdouble userLon)
+// lat, lon pairs of the followed line: the rest of it a recovered navigation follows (wearable::GetResumeLine).
+// How a recovered navigation goes on (wearable::GetResumeCourse), see FollowedRoute.resumeCourse in Kotlin for the
+// layout: by the roads, through a start, its lat and lon, with an approach, then the line's lat, lon pairs.
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeResumeCourse(
+    JNIEnv * env, jclass, jfloatArray latLons, jboolean byRoads, jboolean waitsForRoute, jdouble passedMeters,
+    jdouble userLat, jdouble userLon)
 {
   jsize const size = env->GetArrayLength(latLons);
   std::vector<float> values(static_cast<size_t>(size));
@@ -141,7 +207,19 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeResume
   line.reserve(values.size() / 2);
   for (size_t i = 0; i + 1 < values.size(); i += 2)
     line.emplace_back(values[i], values[i + 1]);
-  return static_cast<jint>(wearable::GetResumeIndex(line, passedMeters, ms::LatLon(userLat, userLon)));
+  auto const course =
+      wearable::GetResumeCourse(line, byRoads, waitsForRoute, passedMeters, ms::LatLon(userLat, userLon));
+  auto const start = course.m_start.value_or(ms::LatLon());
+  std::vector<float> out = {course.m_byRoads ? 1.f : 0.f, course.m_start ? 1.f : 0.f, static_cast<float>(start.m_lat),
+                            static_cast<float>(start.m_lon), course.m_hasApproach ? 1.f : 0.f};
+  for (auto const & point : course.m_line)
+  {
+    out.push_back(static_cast<float>(point.m_lat));
+    out.push_back(static_cast<float>(point.m_lon));
+  }
+  jfloatArray result = env->NewFloatArray(static_cast<jsize>(out.size()));
+  env->SetFloatArrayRegion(result, 0, static_cast<jsize>(out.size()), out.data());
+  return result;
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeMotion(JNIEnv *, jclass, jlong handle,
@@ -167,6 +245,18 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeSetPau
   session_jni::Get(handle).SetPaused(mono, paused);
 }
 
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeIsPauseProvisional(JNIEnv *, jclass,
+                                                                                                 jlong handle)
+{
+  return session_jni::Get(handle).IsPauseProvisional();
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeIsPausedByUser(JNIEnv *, jclass,
+                                                                                             jlong handle)
+{
+  return session_jni::Get(handle).IsPausedByUser();
+}
+
 // The number, the meters and the moving seconds of the lap ended by hand.
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeMarkLap(JNIEnv * env, jclass,
                                                                                           jlong handle, jdouble mono)
@@ -188,11 +278,11 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeTick(J
 }
 
 // Monotonic seconds of the next change without an input (a stop by the silence, the speed gone, the position lost);
-// NaN for none.
-JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeNextDeadline(JNIEnv *, jclass,
-                                                                                          jlong handle, jdouble mono)
+// Seconds until the next Tick (wearable::WorkoutSession::GetTickDelay): the auto-pause ticker of both watches.
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeTickDelay(JNIEnv *, jclass, jlong handle,
+                                                                                       jdouble mono)
 {
-  return session_jni::ToJava(session_jni::Get(handle).GetNextDeadline(mono));
+  return session_jni::Get(handle).GetTickDelay(mono);
 }
 
 // See SessionNative.Snapshot for the layout.
@@ -204,20 +294,14 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nati
   return ToJava(env, {static_cast<double>(s.m_state), s.m_movingSeconds, s.m_totalSeconds, s.m_meters,
                       ToJava(s.m_currentSpeed), ToJava(s.m_averageSpeed), ToJava(s.m_altitude), ToJava(s.m_ascent),
                       ToJava(s.m_descent), ToJava(s.m_heartRate), static_cast<double>(s.m_lapCount),
-                      s.m_positionLost ? 1.0 : 0.0, s.m_isMoving ? 1.0 : 0.0});
+                      s.m_positionLost ? 1.0 : 0.0, s.m_isMoving ? 1.0 : 0.0, s.m_shownMovingSeconds});
 }
 
 // Six values each: the type, the effective session seconds, 1 by the user, the lap's number, meters and seconds.
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeTakeEvents(JNIEnv * env, jclass,
                                                                                              jlong handle)
 {
-  std::vector<double> values;
-  for (auto const & e : session_jni::Get(handle).TakeEvents())
-  {
-    values.insert(values.end(), {static_cast<double>(e.m_type), e.m_seconds, e.m_byUser ? 1.0 : 0.0,
-                                 static_cast<double>(e.m_lap.m_number), e.m_lap.m_meters, e.m_lap.m_seconds});
-  }
-  return session_jni::ToJava(env, values);
+  return session_jni::ToJava(env, session_jni::ToJava(session_jni::Get(handle).TakeEvents()));
 }
 
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeSampleCount(JNIEnv *, jclass, jlong handle)

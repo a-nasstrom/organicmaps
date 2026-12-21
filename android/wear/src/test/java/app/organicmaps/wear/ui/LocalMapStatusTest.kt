@@ -1,26 +1,49 @@
 package app.organicmaps.wear.ui
 
+import app.organicmaps.wear.maps.DownloadAnswer
+import app.organicmaps.wear.maps.DownloadFailure
+import app.organicmaps.wear.maps.MapDownloads
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/**
+ * The rows' rules are the core's (wearable::map_download, tested in maps_catalog_tests.cpp); here the codes that cross
+ * the bridge, which must be the core's values, as MWMWatchMapsCatalog.h's on watchOS.
+ */
 class LocalMapStatusTest {
     @Test
-    fun aDamagedMapIsDownloadedAgainEvenWhenOutdated() {
-        assertEquals(LocalMapStatus.DAMAGED, status(damaged = true))
-        assertEquals(LocalMapStatus.DAMAGED, status(damaged = true, outdated = true))
+    fun theRowsCodesAreTheCoresValues() {
+        assertEquals(
+            listOf("STORED", "OUTDATED", "DAMAGED", "DAMAGED_UNKNOWN", "DOWNLOADING", "CHECKING", "FAILED"),
+            MapRow.entries.map { it.name },
+        )
+        assertEquals(listOf("NONE", "DOWNLOAD", "CANCEL", "DISMISS", "ASK_DELETE"), RowTap.entries.map { it.name })
+        assertEquals(RowTap.ASK_DELETE, RowTap.of(4))
+        assertEquals(MapRow.CHECKING, MapRow.of(5))
     }
 
     @Test
-    fun anOutdatedMapIsUpdated() {
-        assertEquals(LocalMapStatus.OUTDATED, status(outdated = true))
-        assertEquals(LocalMapStatus.STORED, status())
+    fun aDownloadsStateIsTheCoresCode() {
+        assertEquals(0, (null as MapDownloads.State?).code())
+        assertEquals(1, MapDownloads.State.Downloading(0.4f, 1000).code())
+        assertEquals(2, MapDownloads.State.Checking.code())
+        assertEquals(3, MapDownloads.State.Failed.code())
     }
 
     @Test
-    fun aMapBeingDownloadedOffersNothingMore() {
-        assertEquals(LocalMapStatus.STORED, status(damaged = true, outdated = true, downloading = true))
+    fun onlyRunningDownloadsAreActive() {
+        assertTrue(MapDownloads.State.Downloading(0.4f, 1000).isActive())
+        assertTrue(MapDownloads.State.Checking.isActive())
+        assertFalse(MapDownloads.State.Failed.isActive())
+        assertFalse((null as MapDownloads.State?).isActive())
     }
 
-    private fun status(damaged: Boolean = false, outdated: Boolean = false, downloading: Boolean = false) =
-        localMapStatus(isDamaged = damaged, isOutdated = outdated, isDownloading = downloading)
+    @Test
+    fun failureAndAnswerCodesAreTheCoresValues() {
+        assertEquals(listOf(0, 1, 2, 3, 4), DownloadFailure.entries.map { it.code })
+        assertEquals(DownloadFailure.NOT_ON_SERVER, DownloadFailure.of(3))
+        assertEquals(listOf("FAILS", "FROM_START", "CONTINUES", "RESTART"), DownloadAnswer.entries.map { it.name })
+    }
 }

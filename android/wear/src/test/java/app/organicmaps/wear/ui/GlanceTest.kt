@@ -9,41 +9,44 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+// The near rule is the core's (wearable::screen::IsTurnNear, navigation_screen_tests.cpp); here as it is, 200 m.
+private val NEAR: (Double) -> Boolean = { it in 0.0..<200.0 }
+
 /** When the dimmed screen is lit anew: what has to be seen at once, and the rest now and then. */
 class GlanceTest {
     @Test
     fun farFromATurnTheDistanceChangesNowAndThen() {
         val shown = turn(meters = 800.0)
-        assertFalse(turn(meters = 780.0).isDue(shown, millisSince = 1000))
-        assertTrue(turn(meters = 700.0).isDue(shown, millisSince = 10_000))
+        assertFalse(turn(meters = 780.0).isDue(shown, millisSince = 1000, isNear = NEAR))
+        assertTrue(turn(meters = 700.0).isDue(shown, millisSince = 10_000, isNear = NEAR))
         // Nothing new is never drawn.
-        assertFalse(shown.isDue(shown, millisSince = 60_000))
+        assertFalse(shown.isDue(shown, millisSince = 60_000, isNear = NEAR))
     }
 
     @Test
     fun nearATurnEachPositionShows() {
-        assertTrue(turn(meters = 190.0).isDue(turn(meters = 205.0), millisSince = 1000))
+        assertTrue(turn(meters = 190.0).isDue(turn(meters = 205.0), millisSince = 1000, isNear = NEAR))
     }
 
     @Test
     fun aNewTurnOrStreetShowsAtOnce() {
         val shown = turn(meters = 800.0)
-        assertTrue(turn(meters = 790.0, turn = Turn.LEFT).isDue(shown, millisSince = 0))
-        assertTrue(turn(meters = 790.0, street = "Avinguda Meritxell").isDue(shown, millisSince = 0))
+        assertTrue(turn(meters = 790.0, turn = Turn.LEFT).isDue(shown, millisSince = 0, isNear = NEAR))
+        assertTrue(turn(meters = 790.0, street = "Avinguda Meritxell").isDue(shown, millisSince = 0, isNear = NEAR))
     }
 
     @Test
     fun aStateOfTheGuidanceShowsAtOnceAndSoDoesItsEnd() {
         val far = turn(meters = 800.0)
         val off = GlanceContent(GuidanceStep.OffRoute(60.0, -1.0), null)
-        assertTrue(off.isDue(far, millisSince = 0))
-        assertTrue(GlanceContent(GuidanceStep.Rerouting, null).isDue(off, millisSince = 0))
-        assertTrue(far.isDue(off, millisSince = 0))
+        assertTrue(off.isDue(far, millisSince = 0, isNear = NEAR))
+        assertTrue(GlanceContent(GuidanceStep.Rerouting, null).isDue(off, millisSince = 0, isNear = NEAR))
+        assertTrue(far.isDue(off, millisSince = 0, isNear = NEAR))
     }
 
     @Test
     fun theLastTurnStaysUntilTheGuidanceIsSure() {
-        assertFalse(GlanceContent(null, null).isDue(turn(meters = 50.0), millisSince = 20_000))
+        assertFalse(GlanceContent(null, null).isDue(turn(meters = 50.0), millisSince = 20_000, isNear = NEAR))
     }
 
     @Test

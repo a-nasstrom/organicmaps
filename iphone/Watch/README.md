@@ -28,7 +28,7 @@ It runs without the phone once maps are on the watch. Where the work stands and 
     the flag with a plus adds the place after its finish, as the phone's "Add destination". "Add destination" under the route's points asks for the next points on
     the map or by the search: "Route to" then adds each after the finish. The route's points are
     lettered: A the start, B, C and on the stops; a tap on one, the finish too, offers to remove it. The
-    start button shows the way of travel (a walker, a bike, a car) in green. Found places closed now
+    start button shows the way of travel (a walker or a bike) in green. Found places closed now
     are marked so. A tap on the card opens the place: whether it is open now, "Details" with the week of its hours, its phone to call,
     cuisine, wheelchair, Wi-Fi, ATM, level, operator, its OpenStreetMap and Wikipedia descriptions,
     its coordinates (a tap changes their format) and sharing it (`PlaceScreen.swift`).
@@ -56,7 +56,7 @@ It runs without the phone once maps are on the watch. Where the work stands and 
   - Navigation, as on the phone: "Route to" and "Route from" plan the route on the map, under the
     card of its length and Start; with only one end chosen the map asks for the other ("From" or
     "To"); the card of the route opens its overview, with the way
-    of travel (walk, bike, car; the last one is kept), the time (on foot and by bike at the user's own
+    of travel (walk, bike, the ruler; the last one is kept), the time (on foot and by bike at the user's own
     pace on the way's grades, learned while following routes), length and arrival, the points from
     the start (the user, or a place chosen with "Route from", then the finish is picked on the map)
     through the stops to the finish, each removed with its cross, the elevation profile, the swap of a
@@ -108,7 +108,8 @@ It runs without the phone once maps are on the watch. Where the work stands and 
     apps do; trails nearby and tracks are listed with their shapes too; a trail with its length, how far it is,
     and a dot from green to red of how hard it is in five grades: on foot by the U.S. National Park
     Service's hiking rating, by bicycle by British Cycling Grading, both by length and ascent. Record Track in the menu, as
-    the phone's track recording, runs as a workout without a route: the way is recorded with its
+    the phone's track recording, runs as a workout without a route, a walk or a ride as chosen (the kind sets
+    its pages and its Health kind): the way is recorded with its
     heights and heart rate, Back to start, as the Compass app's Backtrack, leads to where it began the
     way the user came or by the shortest route (during a navigation too), and at its end the way is
     saved as a track to My Places or deleted. The heart rate, steps and energy are measured and the workout saved to
