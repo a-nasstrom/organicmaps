@@ -87,6 +87,13 @@ public:
                                  std::string const & language);
   // At the user's pace between two distances of the route.
   double GetSeconds(double fromMeters, double toMeters) const;
+  // The same with the user's rests: the time to get there, as to a place ahead.
+  double GetSecondsWithRests(double fromMeters, double toMeters) const;
+  // The workout's outing so far, before each position (wearable::RestRatio::GetOuting): the rests the arrival counts,
+  // learned for the way of travel.
+  void SetOuting(wearable::RestRatio::Outing const & outing);
+  // Moving seconds of the kept route's way of travel with the user's rests: a route's arrival before it is followed.
+  double GetWithRests(double movingSeconds) const;
 
   // The route kept by the last build, see WriteRoute in WearRouterJni.cpp; empty without one.
   std::vector<uint8_t> GetRouteData() const;
@@ -118,6 +125,8 @@ private:
   void KeepTrack(std::shared_ptr<routing::Route> route, std::shared_ptr<routing::Route> approach, RouteType type);
   std::optional<FeatureID> GetRelation(std::string const & map, uint32_t relation) const;
   wearable::PersonalPace::Bands * GetPaceBands(RouteType type);
+  wearable::RestRatio * GetRests(RouteType type);
+  wearable::RestRatio const * GetRests(RouteType type) const;
 
   DataSource & m_dataSource;
   wearable::RouteBuilder m_builder;
@@ -129,5 +138,8 @@ private:
   bool m_followsTrack = false;
   wearable::PersonalPace::Bands m_footPace;
   wearable::PersonalPace::Bands m_bicyclePace;
+  // The rests on foot and by bicycle, under the guidance's lock.
+  wearable::RestRatio m_footRests;
+  wearable::RestRatio m_bicycleRests;
 };
 }  // namespace wear

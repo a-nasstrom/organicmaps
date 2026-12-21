@@ -196,6 +196,8 @@ public:
   }
   // The session seconds the pause under way began at (dated back as the core dates it); none while going on.
   std::optional<double> GetPauseStartSeconds() const { return m_pauseStart; }
+  // The pauses ended, from and to in session seconds, auto and by hand (a withdrawn one is not among them).
+  std::vector<std::pair<double, double>> const & GetPauses() const { return m_pauses; }
   workout_events::Lap MarkLap(double mono);
   // Writes End and flushes; the platform deletes the file once the summary is saved.
   void End(double mono, int64_t wallNowMs);

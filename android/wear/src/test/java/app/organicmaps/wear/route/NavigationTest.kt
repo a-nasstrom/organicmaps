@@ -30,6 +30,8 @@ class NavigationTest {
         assertEquals(NavigationState.Snap(42.5, 1.5, 90.0), state.snap)
         assertEquals("Carrer de la Cúria", state.nextStreet)
         assertEquals("Turn left.", state.voiceText)
+        // To the finish with the rests, last.
+        assertEquals(ARRIVAL, state.arrivalSeconds, 0.0)
     }
 
     @Test
@@ -104,12 +106,14 @@ class NavigationTest {
                 put(text)
                 putInt(VOICE.size)
                 put(VOICE)
+                putDouble(ARRIVAL)
             }.array()
     }
 
     private companion object {
         const val INTS = 7
-        const val DOUBLES = 10
+        const val DOUBLES = 11
+        const val ARRIVAL = 840.0
         val VOICE = "Turn left.".toByteArray()
         const val ON_ROUTE = 1
         const val WRONG_WAY = 1 shl 3

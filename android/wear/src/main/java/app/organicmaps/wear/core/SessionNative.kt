@@ -216,6 +216,20 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeSnapshot(session: Long, mono: Double): DoubleArray
 
+    /** The layout of [nativeOuting] (wearable::RestRatio::Outing). */
+    object Outing {
+        /** The outing's start, wall milliseconds: the same outing after a recovery. */
+        const val ID = 0
+        const val MOVING_SECONDS = 1
+
+        /** Its pauses, each up to a cap; a provisional one not yet. */
+        const val REST_SECONDS = 2
+    }
+
+    /** The outing so far for the arrival's rests (wearable::RestRatio::GetOuting); see [Outing]. */
+    @JvmStatic
+    external fun nativeOuting(session: Long, mono: Double): DoubleArray
+
     /** [EVENT_SIZE] values each: the type, the seconds, 1 by the user, the lap's number, meters and seconds. */
     @JvmStatic
     external fun nativeTakeEvents(session: Long): DoubleArray

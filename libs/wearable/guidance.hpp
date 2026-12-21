@@ -25,7 +25,8 @@ namespace wearable
 // What is left (State::m_leftMeters, m_leftSeconds), shown with the arrival, counts the way the user has to go:
 // off the route (or the approach) for sure, the way back to the point to rejoin it in a straight line, at the
 // user's pace on flat ground, plus the rest from that point, until a route rebuilt from where the user is
-// replaces it. Before that is sure, a position or two of drift, the user may still be on it: the route's own.
+// replaces it. Before that is sure, a position or two of drift, the user may still be on it: the route's own. The
+// arrival (State::m_arrivalSeconds) adds the user's rests to it, and on the approach the route after it.
 class Guidance
 {
 public:
@@ -58,6 +59,15 @@ public:
   // The user's seconds between two distances along the route; the router's without a pace.
   double GetSeconds(double fromMeters, double toMeters) const;
 
+  // The user's rests over the moving time (RestRatio::Get) the arrival counts; 0 until set (the ruler).
+  void SetRestRatio(double ratio) { m_restRatio = ratio; }
+  double GetRestRatio() const { return m_restRatio; }
+  // GetSeconds with the rests: the time to get there, as to a place ahead.
+  double GetSecondsWithRests(double fromMeters, double toMeters) const
+  {
+    return GetSeconds(fromMeters, toMeters) * (1 + m_restRatio);
+  }
+
 private:
   routing::VehicleType m_type;
   RouteFollower m_route;
@@ -77,6 +87,7 @@ private:
   bool IsWayBackToStart(double alongMeters) const;
 
   std::optional<PersonalPace> m_pace;
+  double m_restRatio = 0;
 
   std::optional<double> m_firstTime;
   bool m_quietNoticeGiven = false;

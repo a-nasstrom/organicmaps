@@ -421,6 +421,31 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeAsce
   return wearable::GetAscentBetween({d.begin(), d.end()}, {c.begin(), c.end()}, from, to);
 }
 
+// The workout's outing so far (SessionNative.nativeOuting), before each position: the rests the arrival counts.
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetOuting(JNIEnv *, jclass, jlong handle,
+                                                                                   jlong outingId,
+                                                                                   jdouble movingSeconds,
+                                                                                   jdouble restSeconds)
+{
+  router_jni::Router(handle).SetOuting({outingId, movingSeconds, restSeconds});
+}
+
+// Moving seconds of the kept route's way of travel with the user's rests; from any thread.
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeWithRests(JNIEnv *, jclass, jlong handle,
+                                                                                      jdouble movingSeconds)
+{
+  return router_jni::Router(handle).GetWithRests(movingSeconds);
+}
+
+// At the user's pace with the rests between two distances of the route, as to a place ahead; from any thread.
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSecondsWithRests(JNIEnv *, jclass,
+                                                                                             jlong handle,
+                                                                                             jdouble fromMeters,
+                                                                                             jdouble toMeters)
+{
+  return router_jni::Router(handle).GetSecondsWithRests(fromMeters, toMeters);
+}
+
 // The pace learned on foot or by bicycle, to keep for the next start of the app.
 JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_RouterNative_nativePace(JNIEnv * env, jclass, jlong handle,
                                                                                  jboolean bicycle)

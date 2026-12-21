@@ -176,7 +176,22 @@ NS_SWIFT_SENDABLE
 /// What is shown as left: on the approach to the route's start, on the route to its end; off them for sure,
 /// with the way back to the point to rejoin them (wearable::Guidance).
 @property(nonatomic, readonly) double leftMeters;
+/// Moving time, at the user's pace.
 @property(nonatomic, readonly) double leftSeconds;
+/// To the finish with the user's rests (wearable::RestRatio): `leftSeconds`, on the approach with the route's time
+/// after it, times 1 + the rests' ratio; the arrival is now + this.
+@property(nonatomic, readonly) double arrivalSeconds;
+@end
+
+/// An outing so far, for the rests the arrival counts (wearable::RestRatio::Outing): its start, its moving time and its
+/// pauses, each up to a cap.
+NS_SWIFT_NAME(WatchOuting)
+NS_SWIFT_SENDABLE
+@interface MWMWatchOuting : NSObject
+@property(nonatomic, readonly) int64_t outingId;
+@property(nonatomic, readonly) double movingSeconds;
+@property(nonatomic, readonly) double restSeconds;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 /// Builds routes on the watch and guides along them, without the phone. Not thread safe: call it from
@@ -301,6 +316,15 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) double routeTimeSeconds;
 /// The user's seconds between two distances along the kept route; may be called from any thread.
 - (double)personalSecondsFrom:(double)fromMeters to:(double)toMeters NS_SWIFT_NAME(personalSeconds(from:to:));
+/// The same with the user's rests: the time to get there, as to a place ahead; may be called from any thread.
+- (double)personalSecondsWithRestsFrom:(double)fromMeters
+                                    to:(double)toMeters NS_SWIFT_NAME(personalSecondsWithRests(from:to:));
+/// The workout's outing so far, before each position on the router's queue (nil without a workout): the rests the
+/// arrival counts, learned for the way of travel.
+- (void)setOuting:(nullable MWMWatchOuting *)outing NS_SWIFT_NAME(setOuting(_:));
+/// Moving seconds of the kept route's way of travel with the user's rests: the time to get there (the arrival of a
+/// route before it is followed, with its approach); may be called from any thread.
+- (double)secondsWithRests:(double)movingSeconds NS_SWIFT_NAME(secondsWithRests(_:));
 /// The voice's language: a locale of the bundled sound-strings ("en", "ru", "zh-Hant"); English without one.
 /// Set on the router's queue.
 - (void)setVoiceLocale:(NSString *)locale NS_SWIFT_NAME(setVoiceLocale(_:));
@@ -705,6 +729,8 @@ NS_SWIFT_NAME(WatchWorkout)
 /// position (a stop by the silence, the speed gone, the position lost), at most 30 s; the ticker of both watches.
 @property(nonatomic, readonly) NSTimeInterval tickDelay;
 - (MWMWatchWorkoutSnapshot *)snapshotAt:(NSDate *)date NS_SWIFT_NAME(snapshot(at:));
+/// The outing so far, now, for the arrival's rests (wearable::RestRatio::GetOuting): a provisional pause is no rest.
+@property(nonatomic, readonly) MWMWatchOuting * outing;
 - (NSArray<MWMWatchWorkoutEvent *> *)takeEvents;
 
 @property(nonatomic, readonly) NSInteger sampleCount;

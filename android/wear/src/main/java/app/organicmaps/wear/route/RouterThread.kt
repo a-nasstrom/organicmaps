@@ -77,10 +77,10 @@ internal class RouterThread(
     val arrivedText: String
         get() = liveRouter.takeIf { it != 0L }?.let(RouterNative::nativeArrivedText).orEmpty()
 
-    /** At the user's pace between two distances of the kept route. */
-    fun seconds(fromMeters: Double, toMeters: Double): Double {
+    /** At the user's pace with the rests between two distances of the kept route: the time to get there. */
+    fun secondsWithRests(fromMeters: Double, toMeters: Double): Double {
         val router = liveRouter
-        return if (router == 0L) 0.0 else RouterNative.nativeSeconds(router, fromMeters, toMeters)
+        return if (router == 0L) 0.0 else RouterNative.nativeSecondsWithRests(router, fromMeters, toMeters)
     }
 
     /** The paces learned on foot and by bicycle are kept for the next start of the app. */

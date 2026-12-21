@@ -2,13 +2,17 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace wearable
 {
+class WorkoutSession;
+
 // The user's own time on a route: the router's time on each stretch (on foot by Tobler's hiking function, by
 // bicycle with its climbing penalty) times the user's factor for the stretch's grade, learned from the moving
 // time against the router's on the way done and kept for the next routes. People differ more than the
@@ -96,4 +100,52 @@ private:
 };
 
 std::string DebugPrint(PersonalPace::Band const & band);
+
+// The user's rests on an outing, so that the arrival holds on a hike with stops: the time left at the user's pace is
+// moving time, the arrival is now + that * (1 + rho), where rho = (rho0 * T0 + T_rest) / (T0 + T_moving) is the
+// outing's rests over its moving time, drawn to the prior rho0 until its moving time outweighs T0
+// (docs/wearables_review/11_opus_specs.md, V-31).
+class RestRatio
+{
+public:
+  // The spec's prior (V-31, our own estimate, not a measurement): a tenth of the moving time, weighted as an hour of
+  // it.
+  static double constexpr kPrior = 0.10;
+  static double constexpr kPriorSeconds = 3600;
+  // Our choice: a pause counts as a rest up to 15 min. The rests of a walk or a ride recur (a drink, a look at the map,
+  // a red light, a rest of 5-15 min an hour or two); a longer pause, a lunch or a visit, is a one-off that does not
+  // come again each hour, and counted whole it would stretch all the time left: an hour's lunch after an hour's walk
+  // would add half of the way left to the arrival.
+  static double constexpr kMaxRestSeconds = 15 * 60;
+
+  struct Outing
+  {
+    // The outing's start (wall milliseconds, as journaled): the same outing again after a recovery.
+    int64_t m_id = 0;
+    double m_movingSeconds = 0;
+    // Its pauses, each counted up to kMaxRestSeconds.
+    double m_restSeconds = 0;
+
+    bool operator==(Outing const &) const = default;
+  };
+
+  // Each pause, from and to, counted up to kMaxRestSeconds.
+  static double GetRestSeconds(std::vector<std::pair<double, double>> const & pauses);
+  // The outing of a workout so far, from its journaled state (a replay gives the same): the moving time, the pauses
+  // auto and by hand, the one under way to now; not one the GPS's silence began while the motion says moving, not
+  // settled yet (WorkoutSession::IsPauseProvisional), nor one withdrawn afterwards: no stop after all.
+  static Outing GetOuting(WorkoutSession const & session, double monoNow);
+
+  // The outing under way.
+  void SetOuting(Outing const & outing);
+  // rho: the prior, or with the outing under way.
+  double Get() const;
+  // Moving seconds with the rests: the time to get there.
+  double WithRests(double movingSeconds) const { return movingSeconds * (1 + Get()); }
+
+private:
+  std::optional<Outing> m_outing;
+};
+
+std::string DebugPrint(RestRatio::Outing const & outing);
 }  // namespace wearable

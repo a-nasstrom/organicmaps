@@ -160,6 +160,13 @@ internal class Navigator(
     var daylight by mutableStateOf<Daylight?>(null)
         private set
 
+    /**
+     * To the finish with the user's rests, the approach included (wearable::Guidance's arrival; before the start the
+     * route's and the approach's time with them): the arrival is now + this.
+     */
+    var arrivalSeconds by mutableStateOf(0.0)
+        internal set
+
     /** The workout that just ended, until its summary is seen. */
     var arrival by mutableStateOf<WorkoutSummary?>(null)
 
@@ -757,7 +764,8 @@ internal class Navigator(
         missingMaps = if (result.missing.isEmpty()) null else MissingMaps(result.missing, blocksRoute = false)
         phase = Phase.PREVIEW
         renderer.setRoute(data.line, data.approach.line)
-        checkDaylight(data.timeSeconds + data.approach.timeSeconds)
+        arrivalSeconds = data.arrivalSeconds
+        checkDaylight()
         if (startsWhenBuilt) {
             start()
             return
@@ -766,15 +774,18 @@ internal class Navigator(
         onPointsChanged?.invoke()
     }
 
-    /** As Navigator.checkDaylight: an arrival after the sunset or in the dark, the way left at the user's pace. */
-    fun checkDaylight(secondsLeft: Double) {
+    /**
+     * As Navigator.checkDaylight: an arrival after the sunset or in the dark, by [arrivalSeconds] (the way left at the
+     * user's pace with the rests, the approach included).
+     */
+    fun checkDaylight() {
         val finish = destination
         if (type == RouteType.RULER || finish == null) {
             daylight = null
             return
         }
         val now = System.currentTimeMillis()
-        val arrival = now + (secondsLeft * MS_PER_S).toLong()
+        val arrival = now + (arrivalSeconds * MS_PER_S).toLong()
         val values = RouterNative.nativeArrivalLight(
             finish.lat,
             finish.lon,
@@ -794,6 +805,7 @@ internal class Navigator(
         if (route != null) renderer.setRoute(FloatArray(0), FloatArray(0))
         route = null
         daylight = null
+        arrivalSeconds = 0.0
         destination = null
         stops = emptyList()
         course = Course.Roads

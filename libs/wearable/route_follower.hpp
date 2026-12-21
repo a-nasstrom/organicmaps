@@ -95,7 +95,11 @@ public:
     // What is left to show (Guidance): on the approach to the route's start, on the route to its end; off them,
     // with the way back. The distances above stay those of the route itself, for the way done along it.
     double m_leftMeters = 0;
+    // Moving time, at the user's pace.
     double m_leftSeconds = 0;
+    // To the finish with the user's rests (RestRatio): m_leftSeconds, on the approach with the route's time after it,
+    // times 1 + rho; the arrival is now + this.
+    double m_arrivalSeconds = 0;
     // Where to show the user (mercator): on the route's line when the position is near enough that the GPS's
     // error explains the difference, the position itself otherwise.
     m2::PointD m_shownPoint;

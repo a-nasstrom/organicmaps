@@ -1,5 +1,7 @@
 #include "wearable/personal_pace.hpp"
 
+#include "wearable/workout_session.hpp"
+
 #include "base/assert.hpp"
 #include "base/string_utils.hpp"
 
@@ -186,6 +188,47 @@ std::string DebugPrint(PersonalPace::Band const & band)
 {
   std::ostringstream out;
   out << "Band [" << band.m_routeSeconds << " s by the router, " << band.m_seconds << " s by the user]";
+  return out.str();
+}
+
+double RestRatio::GetRestSeconds(std::vector<std::pair<double, double>> const & pauses)
+{
+  double rest = 0;
+  for (auto const & [from, to] : pauses)
+    rest += std::clamp(to - from, 0.0, kMaxRestSeconds);
+  return rest;
+}
+
+RestRatio::Outing RestRatio::GetOuting(WorkoutSession const & session, double monoNow)
+{
+  Outing outing;
+  outing.m_id = session.GetHeader().m_wallStartMs;
+  auto const snapshot = session.GetSnapshot(monoNow, false /* isNow */);
+  outing.m_movingSeconds = snapshot.m_movingSeconds;
+  outing.m_restSeconds = GetRestSeconds(session.GetPauses());
+  // To the snapshot's time, as the moving time.
+  if (auto const start = session.GetPauseStartSeconds(); start && !session.IsPauseProvisional())
+    outing.m_restSeconds += std::clamp(snapshot.m_totalSeconds - *start, 0.0, kMaxRestSeconds);
+  return outing;
+}
+
+void RestRatio::SetOuting(Outing const & outing)
+{
+  m_outing = outing;
+}
+
+double RestRatio::Get() const
+{
+  if (!m_outing)
+    return kPrior;
+  return (kPrior * kPriorSeconds + m_outing->m_restSeconds) / (kPriorSeconds + m_outing->m_movingSeconds);
+}
+
+std::string DebugPrint(RestRatio::Outing const & outing)
+{
+  std::ostringstream out;
+  out << "Outing [" << outing.m_id << ", " << outing.m_movingSeconds << " s moving, " << outing.m_restSeconds
+      << " s of rests]";
   return out.str();
 }
 }  // namespace wearable

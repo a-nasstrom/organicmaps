@@ -342,6 +342,7 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
     _turnPanelDue = state.m_isTurnPanelDue;
     _leftMeters = state.m_leftMeters;
     _leftSeconds = state.m_leftSeconds;
+    _arrivalSeconds = state.m_arrivalSeconds;
     ms::LatLon const rejoin = mercator::ToLatLon(state.m_rejoinPoint);
     _rejoinCoordinate = CLLocationCoordinate2DMake(rejoin.m_lat, rejoin.m_lon);
     _rejoinDistanceMeters = state.m_rejoinDistanceMeters;
@@ -423,6 +424,32 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
 }
 }  // namespace
 
+@interface MWMWatchOuting ()
+- (instancetype)initWithOuting:(wearable::RestRatio::Outing const &)outing;
+@property(nonatomic, readonly) wearable::RestRatio::Outing coreOuting;
+@end
+
+@implementation MWMWatchOuting
+
+- (instancetype)initWithOuting:(wearable::RestRatio::Outing const &)outing
+{
+  self = [super init];
+  if (self)
+  {
+    _outingId = outing.m_id;
+    _movingSeconds = outing.m_movingSeconds;
+    _restSeconds = outing.m_restSeconds;
+  }
+  return self;
+}
+
+- (wearable::RestRatio::Outing)coreOuting
+{
+  return {_outingId, _movingSeconds, _restSeconds};
+}
+
+@end
+
 @implementation MWMWatchRouter
 {
   std::unique_ptr<wearable::RouteBuilder> _builder;
@@ -434,6 +461,9 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   std::mutex _paceMutex;
   wearable::PersonalPace::Bands _footPace;
   wearable::PersonalPace::Bands _bicyclePace;
+  // The rests on foot and by bicycle, under the same lock.
+  wearable::RestRatio _footRests;
+  wearable::RestRatio _bicycleRests;
   wearable::VoiceNotices _voice;
 }
 
@@ -570,7 +600,39 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   _guidance.emplace(std::move(route), ToVehicle(type), std::move(approach));
   if (pace)
     _guidance->SetPace(std::move(*pace));
+  auto const * rests = [self restsFor:type];
+  _guidance->SetRestRatio(rests ? rests->Get() : 0);
   _type = type;
+}
+
+/// The rests of a way of travel: on foot or by bicycle; none for the ruler.
+- (wearable::RestRatio *)restsFor:(MWMWatchRouteType)type
+{
+  switch (type)
+  {
+  case MWMWatchRouteTypePedestrian: return &_footRests;
+  case MWMWatchRouteTypeBicycle: return &_bicycleRests;
+  default: return nullptr;
+  }
+}
+
+- (void)setOuting:(MWMWatchOuting *)outing
+{
+  std::lock_guard lock(_paceMutex);
+  auto * rests = [self restsFor:_type];
+  if (!rests)
+    return;
+  if (outing)
+    rests->SetOuting(outing.coreOuting);
+  if (_guidance)
+    _guidance->SetRestRatio(rests->Get());
+}
+
+- (double)secondsWithRests:(double)movingSeconds
+{
+  std::lock_guard lock(_paceMutex);
+  auto const * rests = [self restsFor:_type];
+  return rests ? rests->WithRests(movingSeconds) : movingSeconds;
 }
 
 /// The kept pace of a way of travel: on foot or by bicycle; none for the ruler.
@@ -618,6 +680,12 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
 {
   std::lock_guard lock(_paceMutex);
   return _guidance ? _guidance->GetSeconds(fromMeters, toMeters) : 0;
+}
+
+- (double)personalSecondsWithRestsFrom:(double)fromMeters to:(double)toMeters
+{
+  std::lock_guard lock(_paceMutex);
+  return _guidance ? _guidance->GetSecondsWithRests(fromMeters, toMeters) : 0;
 }
 
 - (NSArray<NSString *> *)missingMapsFrom:(CLLocationCoordinate2D)start
@@ -1565,6 +1633,11 @@ NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
   // of the screen's own timing aside).
   NSTimeInterval const ahead = date.timeIntervalSinceNow;
   return [[MWMWatchWorkoutSnapshot alloc] initWithSnapshot:_session->GetSnapshot(MonoNow() + ahead, ahead <= 1)];
+}
+
+- (MWMWatchOuting *)outing
+{
+  return [[MWMWatchOuting alloc] initWithOuting:wearable::RestRatio::GetOuting(*_session, MonoNow())];
 }
 
 - (NSArray<MWMWatchWorkoutEvent *> *)takeEvents
