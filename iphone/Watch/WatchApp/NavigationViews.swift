@@ -1707,7 +1707,7 @@ extension WatchMetric {
 
 /// The controls of the navigation, as the Workout app's, in the order of Wear OS's: Stop, the pause by hand or the
 /// way on from it, a lap by hand, the way back to the start. Each in its own place of a grid: the way back, which
-/// comes later, is last, so that nothing moves under the finger when it comes (U5). Over them, why the workout stands:
+/// comes later, is last, so that nothing moves under the finger when it comes (U5). Under them, why the workout stands:
 /// the user's pause or the automatic one. The voice is in the settings only, as on Wear OS (the user's choice).
 struct NavigationControls: View {
   @EnvironmentObject private var app: AppModel
@@ -1716,13 +1716,6 @@ struct NavigationControls: View {
 
   var body: some View {
     VStack(spacing: 8) {
-      if let pause = navigator.pause {
-        Label(L(pause == .byUser ? "watch_paused" : "watch_auto_pause"), systemImage: "pause.fill")
-          .font(.footnote.weight(.semibold))
-          .foregroundStyle(.yellow)
-          .lineLimit(1)
-          .minimumScaleFactor(0.7)
-      }
       LazyVGrid(columns: [GridItem(.flexible(), alignment: .top), GridItem(.flexible(), alignment: .top)],
                 spacing: 10) {
         StopNavigationButton { ask in
@@ -1746,6 +1739,14 @@ struct NavigationControls: View {
             isAskingWayBack = true
           }
         }
+      }
+      // Under the controls, which it would move under the finger when the automatic pause comes.
+      if let pause = navigator.pause {
+        Label(L(pause == .byUser ? "watch_paused" : "watch_auto_pause"), systemImage: "pause.fill")
+          .font(.footnote.weight(.semibold))
+          .foregroundStyle(.yellow)
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
       }
     }
     .confirmationDialog(L("watch_back_to_start"), isPresented: $isAskingWayBack, titleVisibility: .visible) {

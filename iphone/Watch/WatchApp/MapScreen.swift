@@ -964,27 +964,37 @@ private struct RecoveryNote: View {
   @State private var isAskingDelete = false
 
   var body: some View {
-    ScrollView {
-      VStack(spacing: 8) {
-        Text(L(navigator.recovered?.isNavigation == true ? "watch_navigation_interrupted" : "watch_workout_interrupted"))
-          .font(.footnote)
-          .multilineTextAlignment(.center)
-        Button { navigator.continueRecovered() } label: { answer(L("continue_button")) }
-          .buttonStyle(.borderedProminent)
-          .tint(.green)
-        Button(action: onSave) { answer(L("save")) }
-        // It cannot be undone: asked once more, as on Wear OS.
-        Button(role: .destructive) { isAskingDelete = true } label: { answer(L("delete")) }
-          .foregroundStyle(.red)
+    // Within the safe area and clipped to it: the text never scrolls under the clock (watchos-2 N4), with no bar and
+    // so no close button, which would leave the question unanswered.
+    GeometryReader { geometry in
+      ScrollView {
+        content
       }
+      .frame(width: geometry.size.width, height: geometry.size.height)
+      .clipped()
     }
+    .toolbar(.hidden, for: .navigationBar)
     .confirmationDialog(L("watch_delete_interrupted_question"), isPresented: $isAskingDelete,
                         titleVisibility: .visible) {
       Button(L("delete"), role: .destructive) { navigator.deleteRecovered() }
       Button(L("cancel"), role: .cancel) {}
     }
-    // The bar stays, without a close button: the text scrolls under it, never under the clock (watchos-2 N4).
     .interactiveDismissDisabled()
+  }
+
+  private var content: some View {
+    VStack(spacing: 8) {
+      Text(L(navigator.recovered?.isNavigation == true ? "watch_navigation_interrupted" : "watch_workout_interrupted"))
+        .font(.footnote)
+        .multilineTextAlignment(.center)
+      Button { navigator.continueRecovered() } label: { answer(L("continue_button")) }
+        .buttonStyle(.borderedProminent)
+        .tint(.green)
+      Button(action: onSave) { answer(L("save")) }
+      // It cannot be undone: asked once more, as on Wear OS.
+      Button(role: .destructive) { isAskingDelete = true } label: { answer(L("delete")) }
+        .foregroundStyle(.red)
+    }
   }
 
   private func answer(_ title: String) -> some View {

@@ -47,8 +47,6 @@ internal fun NavigationScreen(state: AppState, onAhead: () -> Unit, onField: (Me
     val fields = state.pages.fields(state.workoutKind, isNavigating)
     ListScreen(navigator.destination?.name?.ifEmpty { null } ?: stringResource(R.string.watch_workout)) {
         plain { MetricTiles(state, fields.take(MAIN_FIELDS), onField) }
-        // Why the workout stands, over its controls, as on watchOS: the user's pause or the automatic one.
-        navigator.workout.pause?.let { pause -> plain { PauseStatus(pause) } }
         // Stop, the pause by hand, a lap, the way back to the start: the way back, which comes later, last.
         row { modifier, transformation ->
             FilledTonalButton(
@@ -63,6 +61,8 @@ internal fun NavigationScreen(state: AppState, onAhead: () -> Unit, onField: (Me
         if (isRunning) pauseRow(navigator)
         if (navigator.workout.events.countsLaps) lapRow(navigator)
         if (navigator.canGoBackToStart) backToStartRow { isAskingBack = true }
+        // Why the workout stands, under its controls as on watchOS: above them it would move them under the finger.
+        navigator.workout.pause?.let { pause -> plain { PauseStatus(pause) } }
         aheadPart(state, onAhead, onMap)
         if (fields.size > MAIN_FIELDS) plain { MetricTiles(state, fields.drop(MAIN_FIELDS), onField) }
         navigator.route?.elevation?.let { elevation ->
