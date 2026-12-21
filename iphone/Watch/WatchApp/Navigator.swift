@@ -907,6 +907,9 @@ final class Navigator: ObservableObject {
     var name: String
   }
 
+  /// Where a recovered workout went on from: its journal's last position, for the map to follow from (C0-4).
+  @Published private(set) var resumedAt: CLLocationCoordinate2D?
+
   /// The name of a recovered workout's route, for its summary.
   private var recoveredName = ""
 
@@ -945,6 +948,7 @@ final class Navigator: ObservableObject {
   func continueRecovered() {
     guard recovered != nil, let core, let activity else { return }
     recovered = nil
+    resumedAt = core.track(from: 0).last?.coordinate
     countsLaps = UserDefaults.standard.bool(forKey: Self.lapsKey)
     core.setPaused(false)
     workout.continueRecovered(kind: activity.kind)

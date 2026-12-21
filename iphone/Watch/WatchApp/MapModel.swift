@@ -572,6 +572,20 @@ final class MapModel: NSObject, ObservableObject {
     requestRender()
   }
 
+  /// A recovered workout goes on: the map follows the position at once, at the last position of its journal until the
+  /// first fix comes, not at a spot saved earlier (C0-4), as MapModel.followFrom on Wear OS.
+  func follow(from coordinate: CLLocationCoordinate2D) {
+    guard myLocation == nil else {
+      showMyPosition()
+      return
+    }
+    returning = nil
+    center = coordinate
+    zoom = max(zoom, Constants.myPositionZoom)
+    isFollowing = true
+    requestRender()
+  }
+
   /// Shows the point at a street zoom.
   func show(_ coordinate: CLLocationCoordinate2D) {
     isFollowing = false

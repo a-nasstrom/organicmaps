@@ -32,6 +32,9 @@ internal class WayDone {
         times.add(millis)
     }
 
+    /** The last position kept, latitude and longitude; null for none. */
+    val last: Pair<Double, Double>? get() = if (lats.isEmpty()) null else lats.last() to lons.last()
+
     /** Latitude and longitude pairs from the start. */
     fun latLons() = FloatArray(lats.size * 2) { (if (it % 2 == 0) lats[it / 2] else lons[it / 2]).toFloat() }
 

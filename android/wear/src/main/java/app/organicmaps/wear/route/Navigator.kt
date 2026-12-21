@@ -324,6 +324,7 @@ internal class Navigator(
         if (!canLocate(::resumeRecovered)) return
         recovered = null
         workout.resume()
+        workout.way.last?.let { (lat, lon) -> model.followFrom(lat, lon) }
         updateActive()
         pendingRoute = FollowedRoute.read(followedFile)?.takeIf { it.type.isNavigable }
         pendingRoute?.let { route -> if (model.myPosition() != null) resumeRoute(route) }

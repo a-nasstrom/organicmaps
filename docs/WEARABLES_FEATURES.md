@@ -1025,6 +1025,26 @@ recording walked 350 m east and back at 2 m/s (some 6 min) asks to end there.
 
 History: step 11 of the plan.
 
+## Recovery after a kill
+
+What the user sees: a workout or a navigation the app lost to a kill comes back paused at the next launch, with
+Continue, Save and Delete; Continue goes on from where the user is.
+
+Rules:
+- After Continue the map follows the position at once, at the journal's last position until the first fix comes,
+  not at a spot saved earlier (C0-4).
+- The summary's road types and their lengths are of the way done: a jump of the position the workout did not
+  count (a step over 500 m) is not matched to the roads (C0-5, `map_matching::MatchTrack`).
+
+Core: `WorkoutSession::Recover`, `GetResumeLine`, `map_matching::MatchTrack`.
+
+watchOS: `Navigator.checkRecovery`, `continueRecovered` (`resumedAt`), `MapModel.follow(from:)`.
+
+Wear OS: `Navigator.checkRecovery`, `resumeRecovered`, `MapModel.followFrom`.
+
+Tests: `workout_session_tests.cpp` (`CutAndRecover`, `KillLosesLittleTime`), `MapMatching_JumpIsNoPiece`, the
+recoveries in `guidance_simulation_tests.cpp`.
+
 ## Round trip variants
 
 What the user sees: Menu → Routes → Round trip: the way of travel, the length, the difficulty and the direction

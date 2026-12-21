@@ -396,6 +396,24 @@ internal class MapModel(
     fun distanceTo(lat: Double, lon: Double): Double? =
         myLocation?.let { metersBetween(it.latitude, it.longitude, lat, lon) }
 
+    /**
+     * A recovered workout goes on: the map follows the position at once, at the last position of its journal until the
+     * first fix comes, not at a spot saved earlier (C0-4), as MapModel.follow(from:) on watchOS.
+     */
+    fun followFrom(lat: Double, lon: Double) {
+        if (myLocation != null) {
+            showMyPosition()
+            return
+        }
+        returning = null
+        slide = null
+        this.lat = lat
+        this.lon = lon
+        zoom = max(zoom, MY_POSITION_ZOOM)
+        isFollowing = true
+        publish()
+    }
+
     /** A found place in the middle, zoomed in to the position's zoom at least, as MapModel.show on watchOS. */
     fun show(lat: Double, lon: Double) {
         isFollowing = false
