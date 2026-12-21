@@ -352,7 +352,15 @@ internal class Navigator(
         startPoint = null
         val finish =
             Point(route.name, route.latLons[route.latLons.size - 2].toDouble(), route.latLons.last().toDouble())
-        if (route.isRoads) {
+        if (workout.waitsForRoute) {
+            // Killed on the approach (C7): led on to the route's start again, or onto the route where the user joins it.
+            if (route.isRoads) {
+                startPoint = Point("", route.latLons[0].toDouble(), route.latLons[1].toDouble())
+                build(finish, route.stops)
+            } else {
+                build(finish, route.stops, Course.OfTrack(route.latLons))
+            }
+        } else if (route.isRoads) {
             // The same kind of course (C1): by the roads from the user through the stops left, as a reroute; off it
             // rebuilt as before the kill.
             build(finish, route.stops)

@@ -67,7 +67,14 @@ internal class Workout(
     )
 
     /** A workout a killed app left, recovered paused: the user resumes it, saves it or deletes it. */
-    data class Recovered(val type: RouteType, val isFree: Boolean, val name: String, val isEnded: Boolean) {
+    data class Recovered(
+        val type: RouteType,
+        val isFree: Boolean,
+        val name: String,
+        val isEnded: Boolean,
+        /** Killed on the approach to its route's start: Continue leads on to it. */
+        val waitsForRoute: Boolean = false,
+    ) {
         /** A navigation, not a free recording, as the journal tells: for the question's wording (C0-3), as on watchOS. */
         val isNavigation: Boolean get() = !isFree
     }
@@ -313,6 +320,20 @@ internal class Workout(
             return null
         }
         val route = RouteId.read(SessionNative.nativeRouteId(handle))
+        if (SessionNative.nativeWaitsForRoute(handle)) {
+            // Killed on the approach: still waiting for the route's start, nothing counted; its journal stays.
+            kind = WorkoutKind.of(SessionNative.nativeKind(handle))
+            SessionNative.nativeDestroy(handle)
+            type = route.type
+            isFree = false
+            name = route.name
+            waitsForRoute = true
+            isRunning = true
+            isPaused = false
+            events.begin(countsLaps = false)
+            way.clear()
+            return Recovered(type, isFree, name, isEnded = false, waitsForRoute = true)
+        }
         session = handle
         type = route.type
         // As the journal's header tells, the core's.
@@ -364,7 +385,17 @@ internal class Workout(
         samples = emptyList()
         val laps = lapMeters() ?: 0.0
         events.begin(countsLaps = laps > 0)
-        if (waitsForRoute) return
+        if (waitsForRoute) {
+            // On the approach, not counted: the journal of the header alone keeps the outing through a kill (C7).
+            SessionNative.nativeJournalWaiting(
+                kind.code,
+                type.code,
+                RouteId(type, isFree, name).write(),
+                journal.path,
+                System.currentTimeMillis(),
+            )
+            return
+        }
         session =
             SessionNative.nativeCreate(
                 kind = kind.code,

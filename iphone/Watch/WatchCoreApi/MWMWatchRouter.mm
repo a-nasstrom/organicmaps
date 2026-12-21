@@ -1319,6 +1319,18 @@ NSDate * ToDate(int64_t wallMs)
   return static_cast<MWMWatchWorkoutKind>(wearable::workout_session::GetStartKind(static_cast<int>(lastChosen)));
 }
 
++ (BOOL)journalWaitingForKind:(MWMWatchWorkoutKind)kind
+                         type:(MWMWatchRouteType)type
+                      routeId:(NSString *)routeId
+                  journalPath:(NSString *)journalPath
+{
+  wearable::WorkoutSession::Config config;
+  config.m_kind = static_cast<wearable::WorkoutKind>(kind);
+  config.m_vehicle = ToVehicle(type);
+  config.m_routeId = routeId.UTF8String;
+  return wearable::WorkoutSession::JournalWaiting(config, journalPath.UTF8String, WallMsNow());
+}
+
 + (nullable instancetype)recoverFromJournal:(NSString *)journalPath
 {
   auto session = wearable::WorkoutSession::Recover(journalPath.UTF8String, MonoNow(), WallMsNow());
@@ -1328,6 +1340,11 @@ NSDate * ToDate(int64_t wallMs)
 - (NSString *)routeId
 {
   return @(_session->GetHeader().m_routeId.c_str());
+}
+
+- (BOOL)waitsForRoute
+{
+  return _session->IsWaitingForRoute();
 }
 
 - (BOOL)isFree

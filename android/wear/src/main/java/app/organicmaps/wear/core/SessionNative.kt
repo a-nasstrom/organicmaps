@@ -112,6 +112,17 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeRouteId(session: Long): String
 
+    /**
+     * A navigation on the approach to its route's start, not counted: its journal of the header alone, so that a kill
+     * there keeps the outing (WorkoutSession::JournalWaiting). The workout itself begins at the route's start.
+     */
+    @JvmStatic
+    external fun nativeJournalWaiting(kind: Int, type: Int, routeId: String, path: String, wallMs: Long): Boolean
+
+    /** Recovered from the journal of a navigation still on the approach to its route's start. */
+    @JvmStatic
+    external fun nativeWaitsForRoute(session: Long): Boolean
+
     /** Started without a route, as journaled at the start: a free recording, not a navigation. */
     @JvmStatic
     external fun nativeIsFree(session: Long): Boolean

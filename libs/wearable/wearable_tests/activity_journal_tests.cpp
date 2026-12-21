@@ -39,6 +39,7 @@ Header MakeHeader()
   header.m_vehicle = routing::VehicleType::Pedestrian;
   header.m_autoPause = true;
   header.m_isFree = false;
+  header.m_waitsForRoute = true;
   header.m_wallStartMs = 1'766'000'000'000;
   header.m_lapUnitMeters = 1000;
   header.m_distanceFilterMeters = 5;

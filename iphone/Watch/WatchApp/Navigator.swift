@@ -838,6 +838,9 @@ final class Navigator: ObservableObject {
     if waitsForRoute {
       stopCore()
       startTime = startDate
+      // On the approach, not counted: the journal of the header alone keeps the outing through a kill (C7).
+      let id = WorkoutRouteId(type: type, isFree: false, name: destination?.name ?? "")
+      WatchWorkout.journalWaiting(kind: kind, type: type, routeId: id.text, journalPath: Self.journalURL.path)
     } else {
       startCore(type: type, kind: kind, isFree: isFree, name: destination?.name ?? "")
       addToCore(lastLocation)
@@ -927,6 +930,16 @@ final class Navigator: ObservableObject {
     }
     let id = WorkoutRouteId(text: core.routeId)
     coreType = id.type
+    if core.waitsForRoute {
+      // Killed on the approach (C7): still waiting for the route's start, nothing counted; its journal stays.
+      recoveredName = id.name
+      startDate = .now
+      activity = Activity(start: startDate, type: id.type, kind: core.kind, isRecording: false, waitsForRoute: true)
+      isPaused = false
+      workout.recoverHealth(route: [])
+      recovered = RecoveredWorkout(type: id.type, name: id.name, isNavigation: true)
+      return
+    }
     self.core = core
     recoveredName = id.name
     startDate = core.startDate
@@ -948,7 +961,17 @@ final class Navigator: ObservableObject {
   /// The recovered workout goes on, with Health's session it had or a new one, and its route from where the
   /// user is.
   func continueRecovered() {
-    guard recovered != nil, let core, let activity else { return }
+    guard recovered != nil, let activity else { return }
+    guard let core else {
+      // Killed on the approach: led on to the route's start, the workout begins there.
+      recovered = nil
+      workout.continueRecovered(kind: activity.kind)
+      pendingRoute = FollowedRoute.load(from: Self.followedURL).flatMap { $0.type.isNavigable ? $0 : nil }
+      if let pendingRoute, lastLocation != nil {
+        resume(route: pendingRoute)
+      }
+      return
+    }
     recovered = nil
     resumedAt = core.track(from: 0).last?.coordinate
     // As the workout began, from its journal, not as set now (review 2).
@@ -971,6 +994,9 @@ final class Navigator: ObservableObject {
     }
     if let core, recovered != nil || activity != nil {
       workout.recoverHealth(route: core.track(from: 0))
+    } else if activity?.waitsForRoute == true {
+      // Killed on the approach: Health's session of the navigation, not collecting yet.
+      workout.recoverHealth(route: [])
     } else {
       workout.endOrphanedSession()
     }
@@ -979,6 +1005,11 @@ final class Navigator: ObservableObject {
   /// Saved as it was at the kill, with Health's session when there is one; after a reboot there is none and the
   /// workout is kept in the app only (owner's choice 3).
   func saveRecovered() {
+    // Killed on the approach: nothing was counted to save.
+    if core == nil, activity?.waitsForRoute == true {
+      deleteRecovered()
+      return
+    }
     recovered = nil
     stop()
   }
@@ -1006,7 +1037,21 @@ final class Navigator: ObservableObject {
     let stopsLeft = (route.stops ?? []).map {
       Stop(name: $0.name, coordinate: CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude))
     }
-    if route.isRoads, let finish = route.line.latLons.last {
+    if activity?.waitsForRoute == true, let first = route.line.latLons.first, let finish = route.line.latLons.last {
+      // Killed on the approach (C7): led on to the route's start again, or onto the route where the user joins it.
+      let destination = Destination(name: route.name,
+                                    coordinate: CLLocationCoordinate2D(latitude: finish.0, longitude: finish.1),
+                                    type: route.type)
+      if route.isRoads {
+        startPoint = Stop(name: "", coordinate: CLLocationCoordinate2D(latitude: first.0, longitude: first.1))
+        build(to: destination, from: lastLocation, stops: stopsLeft)
+      } else {
+        follow(track: [route.line], name: route.name, type: route.type, from: lastLocation)
+        if phase == .building {
+          stops = stopsLeft
+        }
+      }
+    } else if route.isRoads, let finish = route.line.latLons.last {
       // The same kind of course (C1): by the roads from the user through the stops left, as a reroute; off it rebuilt
       // as before the kill.
       build(to: Destination(name: route.name, coordinate: CLLocationCoordinate2D(latitude: finish.0, longitude: finish.1),

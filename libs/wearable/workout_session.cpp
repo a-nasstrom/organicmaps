@@ -124,6 +124,13 @@ std::unique_ptr<WorkoutSession> WorkoutSession::Recover(std::string const & jour
   return session;
 }
 
+bool WorkoutSession::JournalWaiting(Config const & config, std::string const & journalPath, int64_t wallNowMs)
+{
+  auto header = ToHeader(config, wallNowMs);
+  header.m_waitsForRoute = true;
+  return Writer::Create(journalPath, header) != nullptr;
+}
+
 uint32_t WorkoutSession::ToTimeMs(double mono) const
 {
   return std::max(m_floorMs, ClampToTimeMs(std::round((mono - m_monoOffset) * 1000)));
