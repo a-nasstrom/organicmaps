@@ -165,7 +165,8 @@ internal class Workout(
 
     /** The access to the sensors was given on the way. */
     fun startSensors() {
-        if (isRunning && !waitsForRoute) sensors.start(type, endsOther = isFree)
+        // The ruler only measures its lines.
+        if (isRunning && !waitsForRoute && type.isMeasured) sensors.start(kind, endsOther = isFree)
     }
 
     /** The workout is over, saved or not: its journal goes, or once the summary is saved when it [keepsJournal]. */
@@ -342,7 +343,7 @@ internal class Workout(
         if (session == 0L) return
         events.begin(countsLaps = (lapMeters() ?: 0.0) > 0)
         SessionNative.nativeSetPaused(session, now(), false)
-        sensors.start(type, endsOther = isFree, adopts = true)
+        if (type.isMeasured) sensors.start(kind, endsOther = isFree, adopts = true)
         update()
     }
 

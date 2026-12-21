@@ -1208,7 +1208,8 @@ passed on), `WorkoutSession` (`HKWorkoutRouteBuilder.insertRouteData`, `finishRo
 
 Wear OS: the same filter through JNI (`WayDone`); saved to Health Connect by the phone when the user turns it on in
 the watch's settings (`HealthLink`, `WearWorkout`; on the phone `sdk/wear/gms`: `WatchWorkoutService`,
-`HealthRecords`). Walking, hiking (chosen, or along a trail or a track), biking. Tests:
+`HealthRecords`). Walking, hiking (chosen, or along a trail or a track), biking. Health Services measures a hike
+as HIKING where the watch measures it as well as a walk, else as WALKING (`WorkoutSensors.choose`, logged). Tests:
 `WearWorkoutDataMapCodecTest`, `HealthRecordsTest`, `WorkoutClockTest`.
 
 No drives and no public transport (the owner's decisions B6 and C10, 2026-12-20): the watches route and record on
