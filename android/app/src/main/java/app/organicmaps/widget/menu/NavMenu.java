@@ -7,6 +7,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
@@ -17,6 +18,7 @@ import app.organicmaps.R;
 import app.organicmaps.sdk.routing.RoutingInfo;
 import app.organicmaps.sdk.sound.TtsPlayer;
 import app.organicmaps.sdk.util.StringUtils;
+import app.organicmaps.sdk.wear.WearBridge;
 import app.organicmaps.sdk.widgets.speedlimit.Mode;
 import app.organicmaps.sdk.widgets.speedlimit.SpeedThresholds;
 import app.organicmaps.util.Graphics;
@@ -35,6 +37,7 @@ public class NavMenu implements DefaultLifecycleObserver
 
   private final ImageView mTts;
   private final ImageView mTrackRecording;
+  private final View mSendToWatch;
   private final View mSpeedViewContainer;
   private final TextView mSpeedValue;
   private final TextView mSpeedUnits;
@@ -119,6 +122,8 @@ public class NavMenu implements DefaultLifecycleObserver
     mTts.setOnClickListener(v -> onTtsClicked());
     mTrackRecording = bottomFrame.findViewById(R.id.track_recording);
     mTrackRecording.setOnClickListener(v -> mNavMenuListener.onTrackRecordingClicked());
+    mSendToWatch = bottomFrame.findViewById(R.id.send_to_watch);
+    mSendToWatch.setOnClickListener(v -> sendToWatch());
     Button stop = bottomFrame.findViewById(R.id.stop);
     stop.setOnClickListener(v -> onStopClicked());
     UiUtils.updateRedButton(stop);
@@ -283,8 +288,16 @@ public class NavMenu implements DefaultLifecycleObserver
     mSpeedUnits.setText(speedAndUnits.second);
   }
 
+  // As the route preview's: the navigation and its route keep updating the watch until the route is closed.
+  private void sendToWatch()
+  {
+    if (WearBridge.sendRouteToWatch())
+      Toast.makeText(mActivity, R.string.watch_list_sent_android, Toast.LENGTH_SHORT).show();
+  }
+
   public void update(@NonNull RoutingInfo info)
   {
+    UiUtils.showIf(WearBridge.getCanSendRoute(), mSendToWatch);
     updateSpeedView(info);
     updateTime(info.totalTimeInSeconds);
     mDistanceValue.setText(info.distToTarget.mDistanceStr);
