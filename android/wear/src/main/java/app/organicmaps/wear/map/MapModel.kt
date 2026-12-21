@@ -84,6 +84,14 @@ internal class MapModel(
 
     private var widthPx = 0
     private var heightPx = 0
+    private var controls = FloatArray(0)
+    private var pxPerDp = 1f
+    private var isRoundScreen = true
+
+    // The area last shown whole (south, west, north, east) until the map is moved or zoomed: shown again when the
+    // controls change.
+    private var fitted: DoubleArray? = null
+    private var focus: Pair<Double, Double>? = null
     private var hasSavedCenter = false
     private var isDragging = false
     private var lastZoomChange = 0L
@@ -268,6 +276,7 @@ internal class MapModel(
         if (tileSize == 0) return
         isDragging = true
         slide = null
+        fitted = null
         isFollowing = false
         val moved = camera().dragged(dx, dy, tileSize)
         lat = moved.lat
@@ -290,6 +299,7 @@ internal class MapModel(
     /** The crown sets the zoom at once, as the Digital Crown does. */
     fun zoomBy(delta: Double) {
         zoomAnimation = null
+        fitted = null
         zoom = (zoom + delta).coerceIn(MapCamera.MIN_ZOOM, MapCamera.MAX_ZOOM)
         lastZoomChange = SystemClock.uptimeMillis()
         publish()
@@ -300,12 +310,14 @@ internal class MapModel(
 
     /** A double tap or the plus button: one level in, smoothly, as the phone's buttons zoom. */
     fun zoomIn() {
+        fitted = null
         val from = zoomAnimation?.to ?: zoom
         animateZoom(min(from.roundToInt() + 1.0, MapCamera.MAX_ZOOM))
     }
 
     /** The minus button: one level out, smoothly. */
     fun zoomOut() {
+        fitted = null
         val from = zoomAnimation?.to ?: zoom
         animateZoom(max(from.roundToInt() - 1.0, MapCamera.MIN_ZOOM))
     }
@@ -416,6 +428,7 @@ internal class MapModel(
 
     /** A found place in the middle, zoomed in to the position's zoom at least, as MapModel.show on watchOS. */
     fun show(lat: Double, lon: Double) {
+        fitted = null
         isFollowing = false
         slide = null
         this.lat = lat
@@ -426,41 +439,86 @@ internal class MapModel(
     }
 
     /**
-     * The whole line on the screen, as MapModel.show(latLons) on watchOS: its middle in the middle and zoomed to fit
-     * the square inside the round screen. `latLons` are latitude and longitude pairs.
+     * The whole line on the screen, as MapModel.show(latLons) on watchOS: inside the free area, its ends clear of the
+     * controls over the map, also when they change right after (a route's buttons come with its overview).
+     * `latLons` are latitude and longitude pairs.
      */
     fun showAll(latLons: FloatArray) {
-        val tileSize = renderer.tileSizePx
-        if (latLons.size < 2 || tileSize == 0 || widthPx == 0) return
-        var minLat = Double.MAX_VALUE
-        var maxLat = -Double.MAX_VALUE
-        var minLon = Double.MAX_VALUE
-        var maxLon = -Double.MAX_VALUE
+        if (latLons.size < 2) return
+        var south = Double.MAX_VALUE
+        var north = -Double.MAX_VALUE
+        var west = Double.MAX_VALUE
+        var east = -Double.MAX_VALUE
         for (i in latLons.indices step 2) {
-            minLat = min(minLat, latLons[i].toDouble())
-            maxLat = max(maxLat, latLons[i].toDouble())
-            minLon = min(minLon, latLons[i + 1].toDouble())
-            maxLon = max(maxLon, latLons[i + 1].toDouble())
+            south = min(south, latLons[i].toDouble())
+            north = max(north, latLons[i].toDouble())
+            west = min(west, latLons[i + 1].toDouble())
+            east = max(east, latLons[i + 1].toDouble())
         }
         isFollowing = false
         slide = null
-        lat = MapCamera.yToLat((MapCamera.latToY(minLat) + MapCamera.latToY(maxLat)) / 2)
-        lon = (minLon + maxLon) / 2
-        val side = min(widthPx, heightPx) * FIT_SHARE
-        val pxPerUnit =
-            min(
-                side / max(maxLon - minLon, FIT_MIN_SPAN),
-                side / max(MapCamera.latToY(maxLat) - MapCamera.latToY(minLat), FIT_MIN_SPAN),
+        fitted = doubleArrayOf(south, west, north, east)
+        fit()
+    }
+
+    private fun fit() {
+        val area = fitted ?: return
+        val tileSize = renderer.tileSizePx
+        if (tileSize == 0 || widthPx == 0) return
+        val camera =
+            WearMapNative.nativeFitIntoFreeArea(
+                area[0],
+                area[1],
+                area[2],
+                area[3],
+                freeArea(),
+                widthPx,
+                heightPx,
+                tileSize,
             )
-        zoom = log2(pxPerUnit / MapCamera.pxPerUnit(tileSize, 0.0)).coerceIn(MapCamera.MIN_ZOOM, MY_POSITION_ZOOM)
-        // Above the bar under it.
-        val shift = heightPx * FIT_SHIFT_SHARE / MapCamera.pxPerUnit(tileSize, zoom)
-        lat = MapCamera.yToLat(MapCamera.latToY(lat) - shift)
+        lat = camera[0]
+        lon = camera[1]
+        zoom = camera[2].coerceIn(MapCamera.MIN_ZOOM, MapCamera.MAX_ZOOM)
         publish()
+    }
+
+    /**
+     * The frames of what lies over the map, as Compose lays them out: fours of left, top, right, bottom in pixels. What
+     * must stay seen keeps clear of them (wearable::screen::GetFreeArea).
+     */
+    fun setControls(frames: FloatArray, pxPerDp: Float, isRound: Boolean) {
+        if (frames.contentEquals(controls) && pxPerDp == this.pxPerDp && isRound == isRoundScreen) return
+        controls = frames
+        this.pxPerDp = pxPerDp
+        isRoundScreen = isRound
+        if (fitted != null) fit() else keepFocusClear()
+    }
+
+    /** The selected place or the pin: kept clear of the controls, now and as they change; null for none. */
+    fun setFocus(point: Pair<Double, Double>?) {
+        focus = point
+        keepFocusClear()
+    }
+
+    private fun freeArea(): FloatArray =
+        WearMapNative.nativeFreeArea(widthPx, heightPx, isRoundScreen, controls, pxPerDp)
+
+    // The focus comes into the free area when it is not there, the map sliding to it.
+    private fun keepFocusClear() {
+        val (focusLat, focusLon) = focus ?: return
+        val tileSize = renderer.tileSizePx
+        if (tileSize == 0 || widthPx == 0 || slide != null || isDragging) return
+        val camera = camera()
+        val point = camera.toScreen(focusLat, focusLon, widthPx, heightPx, tileSize)
+        val move = WearMapNative.nativeMoveIntoFreeArea(point[0], point[1], freeArea())
+        if (move[0] == 0f && move[1] == 0f) return
+        val center = camera.fromScreen(widthPx / 2f - move[0], heightPx / 2f - move[1], widthPx, heightPx, tileSize)
+        slideTo(center[0], center[1])
     }
 
     /** The map moves to the point, as MapModel.slide on watchOS: the selected place in the middle. */
     fun slideTo(lat: Double, lon: Double) {
+        fitted = null
         isFollowing = false
         slide = Slide(this.lat, this.lon, lat, lon, SystemClock.uptimeMillis())
         startAnimating()
@@ -481,6 +539,7 @@ internal class MapModel(
 
     /** Back to the position, the map following it: gliding there on a bright screen, as the phone's camera. */
     fun showMyPosition() {
+        fitted = null
         val from = camera()
         isFollowing = true
         returning = null
@@ -662,6 +721,8 @@ internal class MapModel(
         lon = current.fromLon + (current.toLon - current.fromLon) * share
         if (time < 1) return false
         slide = null
+        // The card that came meanwhile may cover where it ended.
+        keepFocusClear()
         return true
     }
 
@@ -893,12 +954,6 @@ internal class MapModel(
         const val RETURN_DELAY_MS = 10_000L
         const val ZOOM_ANIMATION_MS = 300.0
         const val SLIDE_MS = 350.0
-
-        // The square inside the round screen, a little inside it; a line shorter than about 10 m is not zoomed past
-        // the position's zoom.
-        const val FIT_SHARE = 0.5
-        const val FIT_SHIFT_SHARE = 0.09
-        const val FIT_MIN_SPAN = 1e-4
         const val EASE_POWER = 3.0
 
         // Frames composed while dragging come at most every 1/15 s; the zoom settles after two of them.

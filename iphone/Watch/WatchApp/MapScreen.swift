@@ -1,4 +1,5 @@
 import SwiftUI
+import WatchKit
 
 func L(_ key: String) -> String {
   NSLocalizedString(key, comment: "")
@@ -214,6 +215,17 @@ struct MapScreen: View {
         .ignoresSafeArea()
         .allowsHitTesting(false)
     }
+    // The bars of the buttons at the top and the bottom, laid out by the system: what the safe area leaves out.
+    .overlay {
+      GeometryReader { geometry in
+        let safe = geometry.frame(in: .global)
+        Color.clear.preference(key: MapControlFrames.self, value: toolbarBands(safe: safe))
+      }
+      .allowsHitTesting(false)
+    }
+    .onPreferenceChange(MapControlFrames.self) { frames in
+      model.setControlFrames(isLuminanceReduced ? [] : frames)
+    }
     // With the wrist down the map shows where the user is, as the phone comes back to the position.
     .onChange(of: isLuminanceReduced) { _, reduced in
       if reduced, navigator.phase == .navigating || navigator.activity != nil {
@@ -233,6 +245,7 @@ struct MapScreen: View {
           zoomButton("plus", label: L("zoom_in"), action: model.zoomIn)
           zoomButton("minus", label: L("zoom_out"), action: model.zoomOut)
         }
+        .overMap()
         .padding(.trailing, 4)
         // Between the panel of the next turn and what is left at the bottom; above a card, not under it.
         .padding(.top, navigationDetails?.distanceToTurn != nil || navigator.isRerouting ? 46 : 0)
@@ -285,6 +298,7 @@ struct MapScreen: View {
           RoutePointHint()
         }
       }
+      .overMap()
       // Below the menu button and the clock: the safe area's top is under the bar of the buttons on every watch
       // (the Ultra's sits lower than a fixed offset).
       .padding(.horizontal, 4)
@@ -307,6 +321,7 @@ struct MapScreen: View {
           MissingMapCard(node: node)
         }
       }
+      .overMap()
       // Apart from the buttons under it.
       .padding(.horizontal, 6)
       .padding(.bottom, 6)
@@ -465,6 +480,19 @@ struct MapScreen: View {
     case .idle: app.selection != nil || app.trailPreview != nil || app.wayPreview != nil || navigator.activity != nil
       || app.isShowingPhoneRoute
     }
+  }
+
+  /// The bands of the screen above and below its safe area, where the system puts the bars of buttons.
+  private func toolbarBands(safe: CGRect) -> [CGRect] {
+    let screen = WKInterfaceDevice.current().screenBounds
+    var bands = [CGRect]()
+    if safe.minY > screen.minY {
+      bands.append(CGRect(x: screen.minX, y: screen.minY, width: screen.width, height: safe.minY - screen.minY))
+    }
+    if safe.maxY < screen.maxY {
+      bands.append(CGRect(x: screen.minX, y: safe.maxY, width: screen.width, height: screen.maxY - safe.maxY))
+    }
+    return bands
   }
 
   /// The route followed, the watch's or the phone's, is by bicycle: its turn is told in full sooner.
@@ -929,5 +957,26 @@ private struct RecoveryNote: View {
       .lineLimit(1)
       .minimumScaleFactor(0.7)
       .frame(maxWidth: .infinity)
+  }
+}
+
+/// The frames of what lies over the map, in the screen's points: the route's overview and a selected point keep clear
+/// of them (wearable::screen::GetFreeArea).
+struct MapControlFrames: PreferenceKey {
+  static let defaultValue: [CGRect] = []
+
+  static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) {
+    value += nextValue()
+  }
+}
+
+extension View {
+  /// Lies over the map: what must stay seen keeps clear of it.
+  func overMap() -> some View {
+    background {
+      GeometryReader { geometry in
+        Color.clear.preference(key: MapControlFrames.self, value: [geometry.frame(in: .global)])
+      }
+    }
   }
 }

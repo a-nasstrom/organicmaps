@@ -143,6 +143,8 @@ final class AppModel: ObservableObject {
     didSet {
       // The pin over the map's center marks the point instead.
       map.setSelection(selection?.routePoint == nil && pin == nil ? selection?.coordinate : nil)
+      // Clear of its card and buttons, which come with it (C3).
+      map.setFocus(selection?.coordinate)
       if selection == nil {
         pin = nil
       }

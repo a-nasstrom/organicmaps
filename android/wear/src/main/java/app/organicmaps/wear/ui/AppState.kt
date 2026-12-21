@@ -525,6 +525,8 @@ internal class AppState(
         selectionInfo = null
         selectionElevation = null
         if (place == null) model.pin = null
+        // Clear of its card and buttons, which come with it (C3).
+        model.setFocus(place?.let { it.lat to it.lon })
         updateMarks()
         if (place == null) return
         if (place.isObject) {
