@@ -427,9 +427,9 @@ showing where the north is by the watch's compass, whichever way the map is turn
 - Map moved: a tap brings it back to the position.
 - On the position, not navigating: a tap turns the map along the compass around the user (heading up),
   another back north up. Moving the map ends it.
-- Navigating: the map turns by the way (the course; standing, the last course is held, so the wrist's turns do not
-  turn the map; the compass only before the first course); a tap turns it north up, another back. Each navigation
-  starts turned by the way.
+- Navigating: the map turns by the way (the course; standing, the last course is held 8 s, so the wrist's turns do
+  not turn the map at each stop; then, and before the first course, the compass); a tap turns it north up, another
+  back. Each navigation starts turned by the way.
 - The Compass setting off: no compass at all (the sensor off), the button is the position's arrow, which
   turns only with the movement.
 
@@ -442,10 +442,13 @@ Rules:
   magnetometer's noise under 1°; a turn goes through when the mean of its last 0.25 s is 30° off or a smaller look is
   held a second (8° or more), 90 % of a quarter turn in 0.7 s. The course: a mean of 3 s, each course counting a
   second at most (rare ones, the power saved, as much as frequent ones); a turn when two courses in a row are 30° off,
-  90 % of a quarter turn in 1.7 s, one wild course moving it some 20°. The course is trusted from 1.0 m/s and until
-  below 0.5 m/s; under that the last trusted one is held, never a standing GPS's. Moving or standing for the arrow
-  stays the workout's (`PositionTracker`, the workout's `Snapshot`). Without the GPS's course, the course of the last
-  positions (10 m or their accuracy apart, fresh 20 s), now in the core too. The power plan's heading filter of 5°
+  90 % of a quarter turn in 1.7 s, one wild course moving it some 20°. While the workout's session (else the map's
+  `PositionTracker`, the same stop) says moving, the course is trusted from 0.5 m/s: a climb's switchbacks at
+  0.7 m/s are followed within 1.9 s of each hairpin (review 8 P0-1); where nothing tells the moving, from 1.0 m/s
+  until below 0.5 m/s. Slower or standing, the last trusted course is held 8 s, never a standing GPS's, then it is
+  gone; without any position, after 60 s (review 8 P1-3). Without the GPS's course, the course of the last positions:
+  two steps in a row the same way (within 45°), each beyond 10 m and both fixes' accuracies, trusted by the GPS's
+  speed when it gives one, never a single jump (review 8 P1-4). NaN in a reading or a fix is ignored. The power plan's heading filter of 5°
   is applied by the core on both (watchOS's system does it again before).
 - What each compass gives: watchOS's `CLHeading` is fused and tilt-compensated by the system, comes only on changes
   of the heading filter, with `headingAccuracy` (negative: no valid heading, not passed). Wear OS's rotation vector
