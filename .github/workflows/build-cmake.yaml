@@ -5,6 +5,8 @@ on:
   push:
     branches:
       - master
+      # The fork's watch branches (no such branch upstream).
+      - 'wearables*'
     paths-ignore:
       - .agents/**
       - .claude/**
@@ -37,6 +39,9 @@ on:
       - '!xcode/**'
       - .github/actions/setup-xcode/**
       - .github/workflows/build-cmake.yaml
+      # The watches' bridges, built for the host by wearable_tests.
+      - android/wear/src/main/cpp/**
+      - iphone/Watch/WatchCoreApi/**
       # CMake tool targets, build helpers and test dependencies.
       - tools/CMakeLists.txt
       - tools/macdeployqtfix/macdeployqtfix.py
@@ -137,6 +142,15 @@ jobs:
 
       - name: Parallel submodules checkout
         run: git submodule update --depth 1 --init --recursive --jobs=20
+
+      # wearable_tests builds the Wear OS bridge against the JDK's jni.h, and its configuration fails in CI without it.
+      # Not on Windows, which does not build libs/wearable.
+      - name: Set up JDK for the Wear OS bridge's tests
+        if: ${{ runner.os != 'Windows' }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
 
       - name: Install build tools and dependencies (Linux)
         if: ${{ runner.os == 'Linux' }}
