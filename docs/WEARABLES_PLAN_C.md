@@ -21,9 +21,9 @@ What follows from it, and orders the work:
 | Role | Model, effort | Does | Never does |
 |---|---|---|---|
 | Verifier | Fable, medium | research of causes, the specs given to coders, the split into lanes, the verdict on every report, how to fix | code |
-| Coder | Opus, high | one lane of one wave, on both watches, with its tests; a re-read of its own diff | boot devices; touch a file of another lane |
+| Coder | Opus, high | one lane of one wave, on both watches, with its tests; a re-read of its own diff; one smoke check on the smallest watches when told | test broadly; touch a file of another lane |
 | Reviewer | Opus, high | reads the wave's diff, read-only; findings with `file:line`, a scenario and a fix | edit |
-| Tester | Opus, medium (low for reruns and screenshots) | runs the wave's scenarios on the devices, fills the parity table, findings only | edit, commit |
+| Tester | Opus, medium (low for reruns and screenshots) | after all waves: every scenario on the devices, the parity table, findings only | edit, commit |
 
 Every result goes up: the coder's report, the reviewer's findings and the tester's report are read by the verifier, and
 only its verdict closes a wave.
@@ -41,8 +41,12 @@ only its verdict closes a wave.
   commits only that file; it regenerates in its worktree to build but does not commit the output. After the wave is
   merged, the regenerated files are committed once, as `[strings] Regenerated`. This keeps the generated files, which
   every lane would otherwise change, out of the merges.
-- **Devices.** Only testers boot them, one tester per platform, on the smallest and the largest watch (SE 40 mm and
-  Ultra 49 mm; `OM_Wear_small_round` and `OM_Wear_xl_round`), with the paired phone for the phone lane.
+- **Devices, to save tokens (the owner, 2026-12-21).** A coder does not test broadly. When its code and unit tests
+  are done it reports, and on the verifier's word (one coder at a time, so two builds never share a device) it runs
+  one smoke check: the smallest watch of each platform only (SE 40 mm, `OM_Wear_small_round`), only the paths it
+  changed, at most ten minutes of device time and a handful of screenshots. The full run of every scenario is one
+  separate session per platform after all waves, on the smallest and the largest watch, with the paired phone for
+  the phone lane.
 - **Branches.** `wearables-integration-3`, cut from `wearables`; each coder in its own worktree branch from it; merged
   there after the wave's gate; `wearables` only on the owner's word. Nothing is pushed.
 
@@ -110,25 +114,28 @@ and of a loop; the approach still leading to a far start when the user is nowher
 | **4A. Numbers that agree** | NAV | the summary's length against its splits and the road types of a walk (C4, C0-5 if left); the climb left as one value (`cumAscent`, D1); a position that jumps while standing (F7); the arrival at the chosen point (F15); "Recalculating" each minute outside the maps (F14) |
 | **4B. Style gate** | all Kotlin, alone, last | `detekt` green on `:wear` and `:sdk:wear:core` (C9-14); Opus at medium |
 
-Then the closing run: every scenario of both first reports on both sizes, each row of C9 closed or carried over by
-name, the parity table whole.
-
 Left for after C, as planned: the formulas D2–D5, steps 13–17, the upstream merge.
 
 ## The gate of a wave
 
-1. Each coder reports: commits, tests, what it could not do, what a device must show.
+1. Each coder reports: commits, tests, what it could not do, what a device must show; then, one after the other,
+   its smoke check on the smallest watches.
 2. The verifier merges the wave's branches into `wearables-integration-3`, commits the regenerated strings, and runs
    the core tests, the Wear checks and the watchOS build.
-3. In parallel: one tester per platform on the wave's scope, and the reviewer on the wave's diff.
-4. The testers fill the **parity table**, one row per behaviour of the wave:
+3. The reviewer reads the wave's diff.
+4. The verifier reads the reports and writes the verdict: what is closed, what goes back to the coder in the same
+   lane, what moves to a later wave. P0 and P1 are fixed before the next wave starts; P2 may move.
 
-   | Behaviour | watchOS | Wear OS | Same? | If not: why, and what is proposed |
-   |---|---|---|---|---|
+## The closing run, after wave 4
 
-5. The verifier reads the three reports and writes the verdict: what is closed, what goes back to the coder in the
-   same lane, what moves to a later wave. P0 and P1 are fixed before the next wave starts; P2 may move.
-6. The rows of C9 and C0 that the wave closed are marked in the plan with the run that showed it.
+One tester per platform runs every scenario of both first reports and of the waves on the smallest and the largest
+watch, and fills the **parity table**, one row per behaviour:
+
+| Behaviour | watchOS | Wear OS | Same? | If not: why, and what is proposed |
+|---|---|---|---|---|
+
+The verifier reads both reports; each row of C0 and C9 is then closed with the run that showed it, or carried over
+by name. What the run finds goes back to a coder in the lane it belongs to, and only those paths are rerun.
 
 ## To settle with the owner, not blocking wave 1
 
