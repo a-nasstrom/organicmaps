@@ -304,6 +304,11 @@ void WorkoutSession::Apply(Record const & record)
         m_heartRateSum += data.m_bpm;
         ++m_heartRateCount;
       }
+      else if (m_silencePause)
+      {
+        m_silencePause->m_heartRateSum += data.m_bpm;
+        ++m_silencePause->m_heartRateCount;
+      }
     }
     else if constexpr (std::is_same_v<T, Pressure>)
     {
@@ -322,7 +327,9 @@ void WorkoutSession::Apply(Record const & record)
     else if constexpr (std::is_same_v<T, Motion>)
     {
       m_isStill = data.m_isStill;
-      m_quality.SetMotion(data.m_isStill, seconds);
+      if (m_silencePause && data.m_isStill != false)
+        m_silencePause->m_isMovingThroughout = false;
+      m_quality.SetMotion(data.m_isStill);
       m_route.SetMotion(data.m_isStill);
     }
     else if constexpr (std::is_same_v<T, Progress>)
@@ -361,12 +368,17 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
   info.m_horizontalAccuracy = fix.m_horizontalAccuracy.value_or(-1);
 
   // The way first: a stop is told by the speed along it, which the GPS's jitter standing does not make.
-  bool kept = m_route.Add(info, m_state != State::Running,
-                          PositionQuality::GetTrustedSpeed(fix.m_speed, fix.m_speedAccuracy).value_or(-1));
+  bool kept = false;
+  bool const isSettled = SettleSilencePause(seconds, point, info, kept);
+  if (!isSettled)
+  {
+    kept = m_route.Add(info, m_state != State::Running,
+                       PositionQuality::GetTrustedSpeed(fix.m_speed, fix.m_speedAccuracy).value_or(-1));
+  }
   // The stop is told whether the workout pauses by it or not: it also tells whether the user moves.
   auto const result = m_quality.OnFix(point, seconds, info.m_horizontalAccuracy, fix.m_speed, fix.m_speedAccuracy,
                                       m_route.GetDistanceMeters());
-  if (m_header.m_autoPause)
+  if (m_header.m_autoPause && !isSettled)
   {
     if (result.m_event == workout_events::AutoPause::Event::Paused && m_state == State::Running)
     {
@@ -383,6 +395,8 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
     }
   }
   m_lastFixSeconds = seconds;
+  m_lastFixPoint = point;
+  m_lastFixAccuracy = info.m_horizontalAccuracy;
   m_altitude = GetAltitude(fix);
   if (kept)
   {
@@ -472,6 +486,57 @@ bool WorkoutSession::CheckSilence(double seconds)
   BeginPause(result.m_time);
   m_state = State::AutoPaused;
   m_events.push_back({Event::Type::Paused, *m_pauseStart, false, {}});
+  if (m_lastFixSeconds)
+    m_silencePause = SilencePause{m_lastFixPoint, m_lastFixAccuracy, m_isStill == false, 0, 0};
+  return true;
+}
+
+bool WorkoutSession::SettleSilencePause(double seconds, m2::PointD const & point, location::GpsInfo const & info,
+                                        bool & kept)
+{
+  if (!m_silencePause || m_state != State::AutoPaused || !m_pauseStart)
+  {
+    m_silencePause.reset();
+    return false;
+  }
+  auto const pause = *m_silencePause;
+  m_silencePause.reset();
+  double const gap = seconds - *m_pauseStart;
+  double const straight = mercator::DistanceOnEarth(pause.m_point, point);
+  bool const isBicycle = m_header.m_vehicle == routing::VehicleType::Bicycle;
+  // Moved for real across the gap: farther than a stop's speed takes in that time and than the GPS's error.
+  bool const hasMoved = straight > workout_events::GetStopSpeed(isBicycle) * gap &&
+                        straight > std::max(pause.m_accuracy, info.m_horizontalAccuracy);
+  if (!hasMoved)
+    return false;
+  double away = 0;
+  if (straight > GetPlausibleSpeed(m_header.m_vehicle) * gap)
+  {
+    // Faster than the workout goes: a bus, a train, a car. The gap stays a pause and its way is not counted; the
+    // workout goes on from here.
+    EndPause(seconds);
+  }
+  else if (pause.m_isMovingThroughout)
+  {
+    // The motion said moving all through the silence: the GPS was lost, the user went on. No stop: its Paused goes
+    // (when not taken yet), and the moving time and the way take the gap in.
+    double const start = *m_pauseStart;
+    m_pauseStart.reset();
+    auto const paused = std::find_if(m_events.begin(), m_events.end(), [start](Event const & e)
+    { return e.m_type == Event::Type::Paused && !e.m_byUser && e.m_seconds == start; });
+    if (paused != m_events.end())
+      m_events.erase(paused);
+    away = straight;
+    m_heartRateSum += pause.m_heartRateSum;
+    m_heartRateCount += pause.m_heartRateCount;
+  }
+  else
+  {
+    return false;
+  }
+  m_state = State::Running;
+  m_quality.Restart(seconds);
+  kept = m_route.Resume(info, away);
   return true;
 }
 

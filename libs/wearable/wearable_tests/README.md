@@ -43,6 +43,8 @@ Tests of the right behaviour that fail today run with `WEARABLE_FINDINGS=1`; wit
 - R-1 (`Finding_ShownTimeOfAReplay`): the moving time shown live is latched each second, a replay's (a recovery's) only
   at the records; after a stop told late, a recovery shows up to kAliveSeconds less than was shown.
 - R-2 (`Finding_RelaunchPauseIsTold`): the pause of a relaunch is told by a replay but never to the app.
+- R-3 (`Finding_WithdrawnPauseIsTold`): a pause the silence began and returning positions withdrew was told to the app
+  (Paused) and is never resumed or withdrawn by an event; it is not journaled, so a replay does not list it.
 
 ## Fixtures
 
@@ -60,7 +62,7 @@ millisecond.
 | `kill_recover` | a walk killed in the middle, relaunched two minutes later, continued |
 | `torn_tail` | a walk killed while a position was written: the last record torn |
 | `saving_stand` | battery saving: a walk, a stand of ten minutes with jitter then the GPS's rest, on again |
-| `gps_lost` | the GPS lost for four minutes while the motion says moving |
+| `gps_lost` | the GPS lost for four minutes while the motion says moving: auto-paused 15 s in, the pause withdrawn when positions come back |
 
 After a deliberate change of the core's rules, write them anew and read the diff of the `.expected` files before
 committing it. Nothing is written without the variable, which names the repository's root; with `OMIM_ROUTE_MAP` the

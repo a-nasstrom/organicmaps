@@ -606,25 +606,72 @@ UNIT_TEST(WorkoutSession_FutureSnapshotIsNotLatched)
   TEST_LESS(session.GetSnapshot(31).m_shownMovingSeconds, 32, ());
 }
 
-// The GPS lost while the motion says moving: no stop, the moving time runs on (finding P-1). When the motion says
-// still 5 min into the silence, the stop is dated a minute before it, its lag at most, not back to the last position.
-UNIT_TEST(WorkoutSession_StillAfterALostGps)
+// A bike at a 40 s red light, the 5 m filter giving no position while it stands and the motion still saying moving
+// (Wear OS's says still only 30-60 s after the last trigger): paused 10 s in by the silence, dated back to the
+// arrival, as before; the positions come back at the light, so the pause stays (review 6 P1-1).
+UNIT_TEST(WorkoutSession_RedLightWithTheMotionLagging)
+{
+  auto config = WalkConfig();
+  config.m_kind = WorkoutKind::Ride;
+  config.m_vehicle = routing::VehicleType::Bicycle;
+  WorkoutSession session(config, "", 0, kWallStart);
+  session.OnMotion(0, false);
+  for (int t = 0; t <= 60; ++t)
+    session.OnFix(t, At(5.0 * t, 0, 5.0));
+  for (int t = 61; t < 100; ++t)
+    session.Tick(t, kWallStart + t * 1000);
+  auto const waiting = session.GetSnapshot(71);
+  TEST_EQUAL(waiting.m_state, WorkoutSession::State::AutoPaused, ());
+  TEST_ALMOST_EQUAL_ABS(waiting.m_movingSeconds, 60.0, 1.0, ());
+  // Green: off again from the light.
+  for (int t = 100; t <= 130; ++t)
+    session.OnFix(t, At(300 + 5.0 * (t - 100), 0, 5.0));
+  auto const riding = session.GetSnapshot(130);
+  TEST_EQUAL(riding.m_state, WorkoutSession::State::Running, ());
+  TEST_LESS(riding.m_movingSeconds, 130.0 - 35, ());
+  TEST_EQUAL(session.GetSummary().m_pauses.size(), 1, ());
+}
+
+// A walk through a tunnel, the GPS silent for 2 min while the motion says walking: paused by the silence on the way
+// (the screens told so), and when positions come back 168 m on, that pause is withdrawn: none in the end, the moving
+// time and the way take the tunnel in (review 6 P1-1, finding P-1).
+UNIT_TEST(WorkoutSession_TunnelWalk)
 {
   WorkoutSession session(WalkConfig(), "", 0, kWallStart);
   session.OnMotion(0, false);
-  for (int t = 0; t < 60; ++t)
+  for (int t = 0; t <= 60; ++t)
     session.OnFix(t, At(1.4 * t, 0, 1.4));
-  for (int t = 60; t < 360; ++t)
+  for (int t = 61; t < 180; ++t)
     session.Tick(t, kWallStart + t * 1000);
-  auto const walking = session.GetSnapshot(359);
-  TEST_EQUAL(walking.m_state, WorkoutSession::State::Running, ());
-  TEST_GREATER(walking.m_movingSeconds, 358.0, ());
-  TEST(walking.m_positionLost, ());
-  session.OnMotion(360, true);
-  session.Tick(361, kWallStart + 361'000);
-  auto const stopped = session.GetSnapshot(400);
-  TEST_EQUAL(stopped.m_state, WorkoutSession::State::AutoPaused, ());
-  TEST_ALMOST_EQUAL_ABS(stopped.m_movingSeconds, 300.0, 1.0, ());
+  TEST_EQUAL(session.GetSnapshot(179).m_state, WorkoutSession::State::AutoPaused, ());
+  for (int t = 180; t <= 240; ++t)
+    session.OnFix(t, At(1.4 * t, 0, 1.4));
+  auto const out = session.GetSnapshot(240);
+  TEST_EQUAL(out.m_state, WorkoutSession::State::Running, ());
+  TEST_ALMOST_EQUAL_ABS(out.m_movingSeconds, 240.0, 1.0, ());
+  TEST_ALMOST_EQUAL_ABS(out.m_meters, 1.4 * 240, 10.0, ());
+  TEST(session.GetSummary().m_pauses.empty(), ());
+  for (auto const & event : session.TakeEvents())
+    TEST(event.m_type != WorkoutSession::Event::Type::Paused, ());
+}
+
+// A bus taken during a walk: 3 km in 5 min with the GPS silent and the motion saying moving. Faster than a walk goes:
+// the gap stays a pause and its way is not counted; the walk goes on from where the bus left the user.
+UNIT_TEST(WorkoutSession_BusLegIsNotCounted)
+{
+  WorkoutSession session(WalkConfig(), "", 0, kWallStart);
+  session.OnMotion(0, false);
+  for (int t = 0; t <= 60; ++t)
+    session.OnFix(t, At(1.4 * t, 0, 1.4));
+  for (int t = 61; t < 360; ++t)
+    session.Tick(t, kWallStart + t * 1000);
+  for (int t = 360; t <= 420; ++t)
+    session.OnFix(t, At(3084 + 1.4 * (t - 360), 0, 1.4));
+  auto const out = session.GetSnapshot(420);
+  TEST_EQUAL(out.m_state, WorkoutSession::State::Running, ());
+  TEST_ALMOST_EQUAL_ABS(out.m_movingSeconds, 120.0, 2.0, ());
+  TEST_ALMOST_EQUAL_ABS(out.m_meters, 1.4 * 120, 10.0, ());
+  TEST_EQUAL(session.GetSummary().m_pauses.size(), 1, ());
 }
 
 // The user's pause (SetPaused): walking on does not resume it, nor does the auto-pause's end; it also holds over a stop

@@ -149,7 +149,17 @@ UNIT_TEST(Parity_ReplayIsTheLiveRun)
                         [](auto const & e) { return e.m_type == WorkoutSession::Event::Type::Paused; }) == 0)
         TEST(false, (name, "no pause in the replay of a relaunch"));
     }
-    TEST_EQUAL(Compare(Select(expected, "event"), replayed), "", (name));
+    // A pause the silence began and the positions withdrew is finding R-3's: told live, never journaled.
+    auto liveEvents = Select(expected, "event");
+    auto const pauses = Select(expected, "pause");
+    liveEvents.erase(std::remove_if(liveEvents.begin(), liveEvents.end(),
+                                    [&](Line const & event)
+    {
+      return event.m_values[0] == 0.0 && std::none_of(pauses.begin(), pauses.end(), [&](Line const & pause)
+      { return pause.m_values[0] == event.m_values[1]; });
+    }),
+                     liveEvents.end());
+    TEST_EQUAL(Compare(liveEvents, replayed), "", (name));
     Lines final;
     for (auto const & line : SessionLines(expected))
       if (line.m_key != "kill" && line.m_key != "snapshot" && line.m_key != "event")
@@ -292,20 +302,48 @@ UNIT_TEST(Finding_RelaunchPauseIsTold)
   TEST(told, (ToText(events)));
 }
 
-// P-1, fixed (gps_lost): the GPS silent for 4 min while the motion says moving (review 2 R3-6) is a lost GPS, not a
-// stop: no auto-pause, the moving time runs through the gap, and the gap's way is the straight line to the next
-// position.
+// Fixed finding P-1 (gps_lost): the GPS silent for 4 min while the motion says moving (review 2 R3-6). The silence
+// pauses the workout 15 s in, as any silence (a short stop with the motion lagging is a stop, review 6 P1-1); when
+// positions come back 336 m on, the motion having said moving all through, that pause is withdrawn: none is left, the
+// moving time and the way take the gap in.
 UNIT_TEST(Parity_GpsLostWhileMovingIsNoStop)
 {
   auto const expected = Expected("gps_lost");
   TEST_EQUAL(Count(expected, "pause"), 0, ());
-  bool lost = false;
+  auto const summary = Select(expected, "summary").front().m_values;
+  TEST_ALMOST_EQUAL_ABS(*summary[2], *summary[3], 1.0, ("moving through the gap", ToText(Select(expected, "summary"))));
+  // Auto-paused in the gap, the moving time held; running again with it all counted once positions come back.
+  bool paused = false, back = false;
   for (auto const & snapshot : Select(expected, "snapshot"))
   {
-    // Running throughout; lost in the gap.
-    TEST_EQUAL(snapshot.m_values[1], static_cast<double>(WorkoutSession::State::Running), (ToText({snapshot})));
-    lost |= snapshot.m_values[13] == 1.0;
+    double const seconds = *snapshot.m_values[0];
+    bool const isRunning = snapshot.m_values[1] == static_cast<double>(WorkoutSession::State::Running);
+    paused |= seconds > 420 && seconds < 640 && !isRunning;
+    back |= seconds >= 650 && isRunning && *snapshot.m_values[2] > seconds - 1;
   }
-  TEST(lost, ());
+  TEST(paused && back, ());
+}
+
+// Finding R-3 (gps_lost): the pause the silence began is withdrawn when positions come back, but the watches were told
+// it (a Paused event at 398.6 s, taken at 413 s) and are told nothing when it goes: no Resumed, no withdrawal. A watch
+// that acts on the events (a Health session paused, a tap) stays paused by them while the snapshot runs. The pause is
+// never journaled either: a replay (a recovery in the gap) lists no such event.
+UNIT_TEST(Finding_WithdrawnPauseIsTold)
+{
+  auto const expected = Expected("gps_lost");
+  size_t paused = 0, resumed = 0;
+  for (auto const & event : Select(expected, "event"))
+  {
+    paused += event.m_values[0] == 0.0 ? 1 : 0;
+    resumed += event.m_values[0] == 1.0 ? 1 : 0;
+  }
+  bool const isRight = paused == resumed;
+  if (!CheckFindings())
+  {
+    if (!isRight)
+      LOG(LWARNING, ("Finding R-3:", paused, "pauses told and", resumed, "resumes, none withdrawn"));
+    return;
+  }
+  TEST(isRight, (ToText(Select(expected, "event"))));
 }
 }  // namespace parity_tests

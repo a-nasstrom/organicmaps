@@ -74,7 +74,7 @@ internal data class NavigationState(
     val isRouteStarted: Boolean = false,
     /** Off the way for sure where a new one is built (the approach, a route by the roads; not a track). */
     val rebuilds: Boolean = false,
-    /** A close turn already shown as the previous notice's "then", soon after a reroute: a short tap, no voice. */
+    /** A close turn already told as the previous turn's "then", soon after a reroute: no voice, its side's tap. */
     val isBrief: Boolean = false,
     /** The next turn in full, not only its sign: near it, or a few seconds after it was told (the core's rule). */
     val isTurnPanelDue: Boolean = false,

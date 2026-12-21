@@ -38,10 +38,8 @@ public:
 
   void SetPlan(double distanceFilterMeters, bool isResting, double seconds);
   // The motion coprocessor: the user is still, or walks, runs, rides or drives; none when not known (no sensor, no
-  // access, its updates stopped). While it says moving, the GPS's silence is no stop but a loss (finding P-1): the
-  // user walks on. When it says still at `seconds` after that, the stop is dated no earlier than kMotionLagSeconds
-  // before (its "still" comes late) nor than the last position.
-  void SetMotion(std::optional<bool> isStill, std::optional<double> seconds = {});
+  // access, its updates stopped).
+  void SetMotion(std::optional<bool> isStill) { m_isStill = isStill; }
   // A position in mercator at the time with its accuracy (negative when unknown), the GPS's speed and its accuracy
   // when it has them, and the way counted so far with it: a stop or moving off when it tells one.
   workout_events::AutoPause::Result OnFix(m2::PointD const & point, double seconds, double accuracy,
@@ -52,9 +50,8 @@ public:
   // Going on after the user's pause: a new speed and stop, the wait for a position counted from here.
   void Restart(double seconds);
 
-  // When Tick tells a stop by the silence; none when stopped, before the first position or while the motion says
-  // moving.
-  std::optional<double> GetSilentDeadline() const;
+  // When Tick tells a stop by the silence; none when stopped or before the first position.
+  std::optional<double> GetSilentDeadline() const { return m_stop.GetSilentDeadline(); }
   bool IsStopped() const { return m_stop.IsPaused(); }
   // Moved since the start or the last stop, not stopped since (by the silence due either) and not lost.
   bool IsMoving(double seconds) const;
@@ -83,8 +80,6 @@ private:
   // Stopped by slow positions, not by the silence.
   bool m_isSlowStop = false;
   std::optional<bool> m_isStill;
-  // When the motion last turned to still from moving.
-  std::optional<double> m_stillSince;
   double m_distanceFilterMeters;
   bool m_isResting = false;
   // The last position, or the start, the user's resume or the end of a rest when later.

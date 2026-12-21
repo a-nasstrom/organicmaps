@@ -19,6 +19,10 @@ namespace wearable
 // user), the first point within 25 m of the user, else the nearest one, so that a loop or an out-and-back killed near
 // its start or its turn does not snap to the finish or the way back, also when the way back passes a few meters
 // nearer (review 2 R3-10). An index from 0 up to the line's size - 2: a line of one point is none.
+// The fastest a workout of the way of travel plausibly goes: a quick run on foot (6 m/s, 2:47 min/km), a fast descent
+// by bicycle (20 m/s, 72 km/h); faster across a gap of the GPS is a bus, a train or a car, not the workout.
+double GetPlausibleSpeed(routing::VehicleType type);
+
 size_t GetResumeIndex(std::vector<ms::LatLon> const & line, double passedMeters, ms::LatLon const & user);
 // The rest of the line a recovered navigation follows from there (C0-1), with no approach to a start behind: it
 // begins at the point of the line nearest to the user around GetResumeIndex's vertex, so that a turn at that vertex,
