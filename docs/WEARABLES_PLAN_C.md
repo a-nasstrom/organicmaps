@@ -126,6 +126,29 @@ Left for after C, as planned: the formulas D2–D5, steps 13–17, the upstream 
 4. The verifier reads the reports and writes the verdict: what is closed, what goes back to the coder in the same
    lane, what moves to a later wave. P0 and P1 are fixed before the next wave starts; P2 may move.
 
+## State on 2026-12-21, and what is owed
+
+Waves 1–4 are built, reviewed and merged in `wearables-integration-3`; `detekt` (4B) is the last coding task.
+
+**The closing run is postponed by the owner (2026-12-21):** it is made once, after most of the tasks of the next
+stages (D, E) are closed, not after C alone. Until then nothing of C counts as seen on a device beyond each coder's
+one smoke check on the smallest watches. Owed to that run, by name:
+
+- every row of C0 and C9 in [WEARABLES_PLAN.md](WEARABLES_PLAN.md), none of them closed by a device yet;
+- the phone link: the manual "Send to watch" (route preview and running navigation), accept / not now, the X asking
+  hide or stop, the phone lost and the hand-over to the watch's own GPS, stop across app versions (the Apple side
+  needs a paired iPhone simulator);
+- the join onto a route (loop, out-and-back, lollipop, a river route), a recovery on each, and the rebuild giving up
+  and retrying;
+- a GPS gap while walking (pause, withdrawal, Health against the summary), a red light, a bus leg; "Waiting for
+  GPS…" in each GPS mode;
+- the maps: no space, resume after a lost network on watchOS (the 206 answer), a download finished while the app
+  was terminated, a damaged file;
+- the screen: the turn panel far and near, the manual pause, overviews of routes, lists, tracks and trails on the
+  smallest and the largest watch, the recovery question, taps in the Ultra's bottom area;
+- the largest watches: nothing of C was run on the Ultra 49 mm or `OM_Wear_xl_round`;
+- CI: the changed workflows have never run (they need a push), and whether the fork has the runners.
+
 ## The closing run, after wave 4
 
 One tester per platform runs every scenario of both first reports and of the waves on the smallest and the largest
