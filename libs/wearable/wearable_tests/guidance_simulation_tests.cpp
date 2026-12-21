@@ -530,6 +530,41 @@ UNIT_TEST(GuidanceSimulation_RouteStartsWithATurnDueThere)
   TEST_EQUAL(starts, 1, ());
 }
 
+// An out-and-back of 1 km whose way back, 200 m east of the way out, ends 200 m from its start (another bus stop),
+// entered along its way back: not joined there, which would arrive at once; on to the start (review 5 follow-up).
+UNIT_TEST(GuidanceSimulation_OutAndBackEndingAwayEnteredOnItsWayBack)
+{
+  auto const route = MakeTrack({kWalkStart, Offset(0, 1000), Offset(200, 1000), Offset(200, 0)});
+  Guidance guidance(route, VehicleType::Pedestrian, MakeTrack({Offset(400, 300), Offset(400, 0), kWalkStart}));
+  auto const entry = Enter(guidance, {Offset(400, 300), Offset(200, 300), Offset(200, 0), kWalkStart, Offset(0, 50)});
+  TEST(entry.m_joined, ());
+  TEST_LESS(entry.m_completion, 0.05, ());
+  TEST_LESS(mercator::DistanceOnEarth(entry.m_at, kWalkStart), 30, ());
+}
+
+// A straight route of 5 km joined from the side 4 km along: joined there, the way before it not walked.
+UNIT_TEST(GuidanceSimulation_LongStraightRouteJoinedFarAlong)
+{
+  auto const route = MakeTrack({kWalkStart, Offset(0, 5000)});
+  Guidance guidance(route, VehicleType::Pedestrian, MakeTrack({Offset(-150, 4000), Offset(-150, 0), kWalkStart}));
+  auto const entry = Enter(guidance, {Offset(-150, 4000), Offset(0, 4000), Offset(0, 4100)});
+  TEST(entry.m_joined, ());
+  TEST_GREATER(entry.m_completion, 0.75, ());
+}
+
+// A trail winding east, 1.6 times longer than the straight line, joined from the side halfway: joined there.
+UNIT_TEST(GuidanceSimulation_WindingTrailJoinedMidway)
+{
+  std::vector<m2::PointD> trail;
+  for (int i = 0; i <= 20; ++i)
+    trail.push_back(Offset(100 * i, i % 2 == 0 ? 0 : 120));
+  auto const route = MakeTrack(trail);
+  Guidance guidance(route, VehicleType::Pedestrian, MakeTrack({Offset(1000, -200), Offset(0, -200), kWalkStart}));
+  auto const entry = Enter(guidance, {Offset(1000, -200), Offset(1000, 0), Offset(1050, 60), Offset(1100, 120)});
+  TEST(entry.m_joined, ());
+  TEST_GREATER(entry.m_completion, 0.45, ());
+}
+
 // A recovered navigation as both watches take it again (Navigator's resume): the rest of its line from the journaled
 // progress (GetResumeLine), from the user, with no approach to the line's first point (C0-1).
 Guidance Recover(std::vector<m2::PointD> const & line, double passedMeters, m2::PointD const & user)
