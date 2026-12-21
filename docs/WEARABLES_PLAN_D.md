@@ -43,6 +43,7 @@ of it was built.
    [wearables_research/gps_between_fixes.md](wearables_research/gps_between_fixes.md), stage I of
    [WEARABLES_PLAN.md](WEARABLES_PLAN.md) and its references. A plan by waves and lanes is written before any coder
    starts; much of it only a real watch can settle.
-5. **The rest in the plan's order:** steps 13 and W6 (the watch face, tiles), 17 (safety without a server), stage H
-   (the Neon Blue and Roadster views), the upstream merge, step 18, W7. Steps 15, 16 and the phones' part of 19 are
-   to be confirmed or dropped by the owner; step 14 is dropped with the battery forecast.
+5. **The rest, stage H first (the owner, 2026-12-22):** stage H (the Neon Blue and Roadster views,
+   [wearables_research/neon_side.md](wearables_research/neon_side.md)), then steps 13 and W6 (the watch face, tiles),
+   17 (safety without a server), the upstream merge, step 18, W7. Steps 15, 16 and the phones' part of 19 are to be
+   confirmed or dropped by the owner; step 14 is dropped with the battery forecast.
