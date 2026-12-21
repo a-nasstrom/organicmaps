@@ -30,6 +30,11 @@ public:
   // Changes of the height within this are noise for the climb and the descent (the barometer's noise is a few
   // decimeters; the GPS's and the terrain's need 5 m, workout_analysis::kClimbThreshold).
   static double constexpr kDeadBandMeters = 2;
+  // While the user stands (the GPS's stop, a pause) the climb's reference holds (review 8 P1-1): the change since
+  // counts (with the dead band) once larger than weather makes in that time, kWeatherMetersPerHour (a front's 17 m/h
+  // with room), and the hold goes on from there; moving again, a change the weather can make is dropped. A slow steep
+  // climb, which the stop detector calls stopped, climbs 100 m/h or more.
+  static double constexpr kWeatherMetersPerHour = 20;
   // No pressure for this long: the barometer stopped, the heights are the GPS's or the terrain's again until it comes
   // back. A gap is harmless to the height itself: its change across the gap is in the next pressure.
   static double constexpr kStaleSeconds = 60;
@@ -52,8 +57,8 @@ public:
   static double constexpr kMaxVerticalAccuracy = 20;
   static double constexpr kTerrainHoldSeconds = 120;
 
-  // A pressure, Pa, and the air's temperature when measured. `counts`: the change is climbed or descended (the user
-  // moves); standing, paused or stopped the weather's drift is no climb.
+  // A pressure, Pa, and the air's temperature when measured. `counts`: the user moves; standing, paused or stopped the
+  // change is held until moving again, then counted only beyond the weather's (kWeatherMetersPerHour).
   void AddPressure(double seconds, double pascals, std::optional<double> celsius, bool counts);
   // A position's heights: the terrain's under it (the map's DEM) with the position's horizontal accuracy, the GPS's
   // with its vertical accuracy. Before the first pressure and while the barometer is stopped: nothing.
@@ -64,9 +69,9 @@ public:
   bool IsLive(double seconds) const;
   // Meters above the sea; none before a reference: then only the change is known.
   std::optional<double> GetAltitude() const;
-  // The height the climb and the descent are counted on: the change since the first pressure, with the offset's
-  // corrections since its start (the weather's drift goes from the climb too). Continuous: never steps when the offset
-  // becomes known. None before the first pressure.
+  // The height the climb and the descent are counted on: the pressure's own change since the first pressure. The
+  // offset's corrections are never climbed (review 8 P1-2): a front's drift while moving is, as on any barometric
+  // watch. None before the first pressure.
   std::optional<double> GetClimbHeight() const;
   // Counted with kDeadBandMeters while counting; none before two pressures.
   std::optional<workout_metrics::Climbs> GetClimbs() const { return m_climbs.Get(); }
@@ -83,11 +88,14 @@ private:
   std::optional<double> m_offset;
   std::optional<double> m_startSeconds;
   std::vector<double> m_startOffsets;
-  // The offset when its start ended: the corrections since count for the climb.
-  std::optional<double> m_startOffset;
   std::optional<double> m_lastReferenceSeconds;
   std::optional<double> m_lastTerrainSeconds;
 
   workout_metrics::ClimbCounter m_climbs{kDeadBandMeters};
+  // The pressure's time the climb's reference has been held since, while not counting.
+  std::optional<double> m_holdSince;
+  double m_holdHeight = 0;
+  double m_lastClimbSeconds = 0;
+  double m_lastClimbHeight = 0;
 };
 }  // namespace wearable

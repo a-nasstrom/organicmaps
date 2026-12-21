@@ -36,10 +36,49 @@ void Barometer::AddPressure(double seconds, double pascals, std::optional<double
     m_relative += kMetersPerKelvin * GetKelvin(celsius) * std::log(*m_median / median);
   m_median = median;
   m_lastPressureSeconds = seconds;
-  if (counts && !isGap)
-    m_climbs.Add(*GetClimbHeight());
+  double const height = *GetClimbHeight();
+  if (isGap)
+  {
+    m_climbs.Rebase(height);
+    m_holdSince.reset();
+  }
+  else if (counts && !m_holdSince)
+  {
+    m_climbs.Add(height);
+  }
   else
-    m_climbs.Rebase(*GetClimbHeight());
+  {
+    // Standing, or moving again after it: the change since the hold began is the user's once the weather cannot make
+    // it, counted then (a slow steep climb the stop detector calls stopped), and the hold goes on from there.
+    if (!m_holdSince)
+    {
+      m_holdSince = m_lastClimbSeconds;
+      m_holdHeight = m_lastClimbHeight;
+    }
+    double const change = height - m_holdHeight;
+    if (std::abs(change) > kWeatherMetersPerHour * (seconds - *m_holdSince) / 3600)
+    {
+      auto const reference = m_climbs.GetReference();
+      m_climbs.Add(height);
+      if (m_climbs.GetReference() != reference)
+      {
+        m_holdSince = seconds;
+        m_holdHeight = height;
+      }
+    }
+    else if (counts)
+    {
+      // Moving again: the weather's change while standing is no climb, the change before it still counts.
+      m_climbs.Rebase(m_climbs.GetReference().value_or(height) + change);
+    }
+    if (counts)
+      m_holdSince.reset();
+  }
+  if (!m_holdSince)
+  {
+    m_lastClimbSeconds = seconds;
+    m_lastClimbHeight = height;
+  }
 }
 
 void Barometer::AddReference(double seconds, std::optional<double> terrain, std::optional<double> horizontalAccuracy,
@@ -75,8 +114,6 @@ void Barometer::AddReference(double seconds, std::optional<double> terrain, std:
   }
   else
   {
-    if (!m_startOffset)
-      m_startOffset = m_offset;
     // Weighted by the reference's error against the terrain's best: a coarse one corrects as slowly as its square.
     double const weight = kTerrainSigmaMeters * kTerrainSigmaMeters / (sigma * sigma);
     double const gain = 1 - std::exp(-(seconds - *m_lastReferenceSeconds) * weight / kOffsetTauSeconds);
@@ -101,7 +138,7 @@ std::optional<double> Barometer::GetClimbHeight() const
 {
   if (!m_median)
     return {};
-  return m_relative + (m_startOffset ? *m_offset - *m_startOffset : 0);
+  return m_relative;
 }
 
 double Barometer::GetKelvin(std::optional<double> celsius) const

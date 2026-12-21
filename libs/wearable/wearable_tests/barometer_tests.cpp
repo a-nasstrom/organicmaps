@@ -151,7 +151,9 @@ UNIT_TEST(Barometer_WeatherFrontWhileStanding)
   TEST_LESS(r.m_maxStandingStep, 0.05, ());
 }
 
-// The same front while walking on the flat: the offset takes the drift off the climb after its lag.
+// The same front while walking on the flat: the offset takes the drift off the shown height after its lag, but only the
+// pressure's change is climbed (review 8 P1-2: an offset's correction never is), so the front's 17 m are, as on any
+// barometric watch.
 UNIT_TEST(Barometer_WeatherFrontWhileWalking)
 {
   Outing outing;
@@ -159,9 +161,8 @@ UNIT_TEST(Barometer_WeatherFrontWhileWalking)
   outing.m_seaPascals = [](double t) { return 101'325 - 200 * std::min(t / 3600, 1.0); };
   outing.m_seconds = 5400;
   auto const r = Run(outing);
-  // Without the terrain's correction it would be 17 m.
-  TEST_LESS(r.m_ascent, 10, ());
-  TEST_LESS(r.m_descent, 5, ());
+  TEST_LESS(std::abs(r.m_ascent - 17.6), 2.5, ());
+  TEST_LESS(r.m_descent, 1, ());
   TEST_LESS(r.m_maxError, 10, ());
   TEST_LESS(r.m_lastError, 5, ());
 }
@@ -279,17 +280,23 @@ int64_t constexpr kWall = 1'766'000'000'000;
 struct Walk
 {
   std::function<double(double t)> m_height;
-  std::function<bool(double t)> m_moves = [](double) { return true; };
+  // Along the way, m/s; 0 standing.
+  std::function<double(double t)> m_speed = [](double) { return 1.2; };
   std::function<double(double t)> m_seaPascals = [](double) { return 101'325.0; };
   std::function<bool(double t)> m_pressure = [](double) { return true; };
+  // Positions each 2 s while this holds.
+  std::function<bool(double t)> m_gps = [](double) { return true; };
+  routing::VehicleType m_vehicle = routing::VehicleType::Pedestrian;
   bool m_terrain = true;
   bool m_isFree = true;
   double m_seconds = 1800;
 };
 
-WorkoutSession::Config MakeConfig(bool isFree)
+WorkoutSession::Config MakeConfig(bool isFree, routing::VehicleType vehicle = routing::VehicleType::Pedestrian)
 {
   WorkoutSession::Config config;
+  config.m_vehicle = vehicle;
+  config.m_kind = wearable::workout_session::GetKind(vehicle);
   config.m_autoPause = true;
   config.m_isFree = isFree;
   config.m_distanceFilterMeters = 2;
@@ -297,30 +304,30 @@ WorkoutSession::Config MakeConfig(bool isFree)
   return config;
 }
 
-// Fed up to `until` (all of it by default); `path` empty: no journal.
+// Fed from `from` up to `until`.
 void Feed(WorkoutSession & session, Walk const & walk, double from, double until)
 {
   double east = 0;
   for (double t = 0; t < from; t += 1)
-    east += walk.m_moves(t) ? 1.2 : 0;
+    east += walk.m_speed(t);
   for (double t = from; t <= until; t += 1)
   {
-    bool const moves = walk.m_moves(t);
-    east += moves ? 1.2 : 0;
+    double const speed = walk.m_speed(t);
+    east += speed;
     double const height = walk.m_height(t);
     double const mono = kMono + t;
     if (walk.m_pressure(t))
       session.OnPressure(mono, Pascals(height, walk.m_seaPascals(t)) + 2 * std::sin(t * 1.7));
-    if (static_cast<int>(t) % 2 == 0)
+    if (static_cast<int>(t) % 2 == 0 && walk.m_gps(t))
     {
       Fix fix;
-      double const jitter = moves ? 0 : 1.5 * std::sin(t * 0.37);
+      double const jitter = speed > 0 ? 0 : 1.5 * std::sin(t * 0.37);
       fix.m_lat = 46.62;
       fix.m_lon = 14.30 + (east + jitter) / (111'320.0 * std::cos(46.62 * M_PI / 180));
       fix.m_horizontalAccuracy = 5;
       fix.m_altitude = height + 5 * std::sin(t / 90);
       fix.m_verticalAccuracy = 8;
-      fix.m_speed = moves ? 1.2 : 0;
+      fix.m_speed = speed;
       fix.m_speedAccuracy = 0.3;
       if (walk.m_terrain)
         fix.m_demAltitude = std::round(height + TerrainError(east / 1.2));
@@ -332,7 +339,7 @@ void Feed(WorkoutSession & session, Walk const & walk, double from, double until
 
 WorkoutSession::Snapshot Run(Walk const & walk, std::string const & path = {})
 {
-  WorkoutSession session(MakeConfig(walk.m_isFree), path, kMono, kWall);
+  WorkoutSession session(MakeConfig(walk.m_isFree, walk.m_vehicle), path, kMono, kWall);
   Feed(session, walk, 0, walk.m_seconds);
   auto const snapshot = session.GetSnapshot(kMono + walk.m_seconds);
   LOG(LINFO, ("altitude", snapshot.m_altitude, "ascent", snapshot.m_ascent, "descent", snapshot.m_descent));
@@ -360,16 +367,17 @@ UNIT_TEST(Barometer_SessionFreeAndNavigationAlike)
   TEST_LESS(*free.m_descent, 2, ());
 }
 
-// The weather falls 2 hPa in an hour while the user stands half of it (the stop told by the positions): no climb then.
+// The weather falls 2 hPa an hour while the user stands 50 min (the stop told by the positions): no climb.
 UNIT_TEST(Barometer_SessionFrontWhileStanding)
 {
   session::Walk walk;
   walk.m_seconds = 3600;
   walk.m_height = [](double) { return 450.0; };
-  walk.m_moves = [](double t) { return t < 300 || t > 3300; };
-  walk.m_seaPascals = [](double t) { return 101'325 - 200 * t / 3600; };
+  walk.m_speed = [](double t) { return t < 300 || t > 3300 ? 1.2 : 0.0; };
+  walk.m_seaPascals = [](double t) { return 101'325 - 200 * std::clamp(t - 300, 0.0, 3000.0) / 3600; };
   auto const snapshot = session::Run(walk);
-  TEST_LESS(*snapshot.m_ascent, 2.5, ());
+  TEST_EQUAL(*snapshot.m_ascent, 0, ());
+  TEST_EQUAL(*snapshot.m_descent, 0, ());
   // The terrain's error where the user stood (6.9 m) and the offset's lag (8.5 m at the most).
   TEST_LESS(std::abs(*snapshot.m_altitude - 450), 6.9 + 8.5, ());
 }
@@ -441,5 +449,58 @@ UNIT_TEST(Barometer_SessionReplayEqualsLive)
     TEST_LESS(std::abs(*recovered->GetSnapshot(session::kMono + walk.m_seconds).m_ascent - 200), 4, (stop));
   }
   std::filesystem::remove(path);
+}
+// Review 8 P1-1: the climb holds across the stop detector's "stopped". A 40% slope at 0.45 m/s (the stop's 0.5 m/s on
+// foot) climbs 650 m/h: 600 m.
+UNIT_TEST(Barometer_SessionSlowSteepClimb)
+{
+  session::Walk walk;
+  walk.m_seconds = 600 / (0.4 * 0.45);
+  walk.m_speed = [](double) { return 0.45; };
+  walk.m_height = [](double t) { return 1200 + 0.4 * 0.45 * t; };
+  auto const snapshot = session::Run(walk);
+  TEST_LESS(std::abs(*snapshot.m_ascent - 600), 6, ());
+  TEST_LESS(*snapshot.m_descent, 2, ());
+}
+
+// A 12% ramp by bicycle at 1.3 m/s (the stop's 1.5 m/s by bicycle) for 5 min: 47 m.
+UNIT_TEST(Barometer_SessionSlowRampByBicycle)
+{
+  session::Walk walk;
+  walk.m_vehicle = routing::VehicleType::Bicycle;
+  walk.m_seconds = 300;
+  walk.m_speed = [](double) { return 1.3; };
+  walk.m_height = [](double t) { return 400 + 0.12 * 1.3 * t; };
+  auto const snapshot = session::Run(walk);
+  TEST_LESS(std::abs(*snapshot.m_ascent - 0.12 * 1.3 * 300), 2.5, ());
+}
+
+// The GPS lost for 60 s under trees on a 15% climb at 1.2 m/s (a stop by the silence): its 11 m are climbed.
+UNIT_TEST(Barometer_SessionGpsLostOnAClimb)
+{
+  session::Walk walk;
+  walk.m_seconds = 300;
+  walk.m_gps = [](double t) { return t < 120 || t > 180; };
+  walk.m_height = [](double t) { return 700 + 0.15 * 1.2 * t; };
+  auto const snapshot = session::Run(walk);
+  TEST_LESS(std::abs(*snapshot.m_ascent - 0.15 * 1.2 * 300), 2.5, ());
+}
+
+// The weather's drift during a lunch of 45 min (review 8 P2): no descent when walking on, a usual day (1 hPa in 3 h) or
+// a front (2 hPa an hour, 13 m).
+UNIT_TEST(Barometer_SessionLunchDriftIsNoDescent)
+{
+  for (double const hpaPerHour : {1.0 / 3, 2.0})
+  {
+    session::Walk walk;
+    walk.m_seconds = 600 + 2700 + 600;
+    walk.m_speed = [](double t) { return t < 600 || t > 3300 ? 1.2 : 0.0; };
+    walk.m_height = [](double) { return 900.0; };
+    walk.m_seaPascals = [hpaPerHour](double t)
+    { return 101'325 - 100 * hpaPerHour * std::clamp((t - 600) / 3600, 0.0, 0.75); };
+    auto const snapshot = session::Run(walk);
+    TEST_EQUAL(*snapshot.m_ascent, 0, (hpaPerHour));
+    TEST_EQUAL(*snapshot.m_descent, 0, (hpaPerHour));
+  }
 }
 }  // namespace barometer_tests

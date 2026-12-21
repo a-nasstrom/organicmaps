@@ -808,7 +808,7 @@ Line OutingLine(double seconds, RestRatio::Outing const & outing)
   return MakeLine("outing", {D(seconds), D(outing.m_movingSeconds), D(outing.m_restSeconds)});
 }
 
-// A walk with the barometer (D-C): up a hill, a stand of ten minutes while the weather falls 1 hPa, down again with the
+// A walk with the barometer (D-C): up a hill, a stand of ten minutes in a front (2 hPa an hour), down again with the
 // sensor silent for 150 s on the way. The terrain's height is under each position, as both watches read it then.
 Lines BaroWalk(std::string const & path)
 {
@@ -848,7 +848,8 @@ Lines BaroWalk(std::string const & path)
   {
     if (second > go + 60 && second < go + 210)
       continue;
-    double const sea = 101'325 - 100 * std::clamp((second - stand) / 600, 0.0, 1.0);
+    // A front's 2 hPa an hour during the stand.
+    double const sea = 101'325 - 200 * std::clamp(second - stand, 0.0, 600.0) / 3600;
     // The standard atmosphere, with the sensor's noise of a few pascals.
     double const pascals = sea * std::pow(1 - 0.0065 * heightAt(second) / 288.15, 5.2559) + 3 * std::sin(second * 1.3);
     inputs.push_back({second, Input::Kind::Pressure, {}, pascals});
