@@ -200,9 +200,12 @@ final class WatchService: NSObject {
       try transfer(bookmarks)
       return [:]
     case .stopNavigation:
-      // "Stop on iPhone" on the watch, for the navigation it names; planning is not the watch's to end.
-      let id = WatchProtocol.payload([Int64].self, of: message)?.first
-      if let id, id == routeState.navigationId, RoutingManager.routingManager.isOnRoute {
+      // "Stop on iPhone" on the watch, for the navigation it names and in time; planning is not the watch's to end.
+      let payload = WatchProtocol.payload([Int64].self, of: message)
+      guard let stop = payload.flatMap({ WatchProtocol.StopRequest(payload: $0) }), stop.isInTime(now: Date()) else {
+        return [WatchProtocol.Key.error: "The stop came too late"]
+      }
+      if stop.navigationId == routeState.navigationId, RoutingManager.routingManager.isOnRoute {
         MWMNavigationDashboardManager.shared().stopRoutingButtonDidTap()
       }
       return [:]

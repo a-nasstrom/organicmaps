@@ -35,14 +35,21 @@ class WatchRequestService : WearableListenerService() {
     internal companion object {
         /**
          * The navigation the watch names ends on the main thread, as by the phone's own Stop; another one, started
-         * meanwhile, is left. Answered once done.
+         * meanwhile, is left, and a stop that came later than WearNavigationData.STOP_MAX_AGE_MS is dropped: the watch
+         * has told the user it could not reach the phone. Answered once done.
          */
-        fun stopNavigation(data: ByteArray, stopper: Runnable?, currentId: () -> Long): Task<ByteArray> {
+        fun stopNavigation(
+            data: ByteArray,
+            stopper: Runnable?,
+            nowMillis: () -> Long = System::currentTimeMillis,
+            currentId: () -> Long,
+        ): Task<ByteArray> {
             stopper ?: return Tasks.forException(IOException("No navigation in this process"))
-            val id = WearNavigationData.stopRequestId(data) ?: return Tasks.forException(IOException("No navigation"))
+            val stop = WearNavigationData.readStopRequest(data) ?: return Tasks.forException(IOException("No stop"))
+            if (!stop.isInTime(nowMillis())) return Tasks.forException(IOException("The stop came too late"))
             val answer = TaskCompletionSource<ByteArray>()
             Handler(Looper.getMainLooper()).post {
-                if (currentId() == id) stopper.run()
+                if (currentId() == stop.navigationId) stopper.run()
                 answer.setResult(ByteArray(0))
             }
             return answer.task

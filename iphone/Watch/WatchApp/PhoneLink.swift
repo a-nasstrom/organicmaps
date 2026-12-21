@@ -70,9 +70,11 @@ final class PhoneLink: NSObject, ObservableObject {
     _ = try await send(.sendMaps, payload: ids)
   }
 
-  /// The phone ends this navigation; throws when it cannot be reached.
+  /// The phone ends this navigation; throws when it cannot be reached within `WatchProtocol.stopMaxAge`, after which
+  /// the phone drops the stop too.
   func stopNavigation(_ id: Int64) async throws {
-    _ = try await send(.stopNavigation, payload: [id])
+    let stop = WatchProtocol.StopRequest(navigationId: id, sentAt: Date())
+    _ = try await send(.stopNavigation, payload: stop.payload, timeout: WatchProtocol.stopMaxAge)
   }
 
   func listBookmarkCategories() async throws -> [WatchBookmarkCategory] {
@@ -91,7 +93,8 @@ final class PhoneLink: NSObject, ObservableObject {
     return value
   }
 
-  private func send(_ kind: WatchProtocol.Kind, payload: some Encodable) async throws -> [String: Any] {
+  private func send(_ kind: WatchProtocol.Kind, payload: some Encodable,
+                    timeout: TimeInterval = replyTimeout) async throws -> [String: Any] {
     guard let session, session.activationState == .activated, session.isReachable else {
       logger.warning("Phone is not reachable for \(kind.rawValue)")
       throw LinkError.unreachable
@@ -102,7 +105,7 @@ final class PhoneLink: NSObject, ObservableObject {
       let once = ResumeOnce(continuation)
       session.sendMessage(message, replyHandler: { once.resume(.success($0)) },
                           errorHandler: { once.resume(.failure($0)) })
-      DispatchQueue.main.asyncAfter(deadline: .now() + Self.replyTimeout) {
+      DispatchQueue.main.asyncAfter(deadline: .now() + timeout) {
         once.resume(.failure(LinkError.timeout))
       }
     }

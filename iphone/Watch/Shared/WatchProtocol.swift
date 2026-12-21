@@ -33,9 +33,39 @@ enum WatchProtocol {
     /// reply: `WatchBookmarks`, or nothing when the list is
     /// too big for a reply and the phone transfers it as a file.
     case sendBookmarkCategory = "bookmarks.send"
-    /// Watch -> phone request with `[Int64]`, the `navigationId` of the navigation to end, as by the phone's own
-    /// Stop; another one, started meanwhile, goes on. An empty reply.
+    /// Watch -> phone request with `[Int64]`: the `navigationId` of the navigation to end, as by the phone's own
+    /// Stop, and the watch's time of sending it in milliseconds since 1970 (`StopRequest`). Another navigation,
+    /// started meanwhile, goes on; a stop older than `stopMaxAge` is dropped. An empty reply.
     case stopNavigation = "navigation.stop"
+  }
+
+  /// A stop not delivered within this is dropped by the phone, and the watch, which waits this long for the reply,
+  /// tells it could not reach the phone: no stop lands later. As `WearNavigationData.STOP_MAX_AGE_MS` on Wear OS.
+  static let stopMaxAge: TimeInterval = 10
+
+  /// A stop of the navigation the watch names, with the watch's time of sending it.
+  struct StopRequest: Equatable {
+    var navigationId: Int64
+    var sentAtMilliseconds: Int64
+
+    init(navigationId: Int64, sentAt: Date) {
+      self.navigationId = navigationId
+      sentAtMilliseconds = Int64(sentAt.timeIntervalSince1970 * 1000)
+    }
+
+    /// Nil for a malformed payload or one without its time (an older watch).
+    init?(payload: [Int64]) {
+      guard payload.count == 2 else { return nil }
+      navigationId = payload[0]
+      sentAtMilliseconds = payload[1]
+    }
+
+    var payload: [Int64] { [navigationId, sentAtMilliseconds] }
+
+    /// Still in time: later, the watch has told the user it could not reach the phone.
+    func isInTime(now: Date) -> Bool {
+      Double(Int64(now.timeIntervalSince1970 * 1000) - sentAtMilliseconds) <= WatchProtocol.stopMaxAge * 1000
+    }
   }
 
   /// Metadata of transferred files.

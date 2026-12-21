@@ -110,10 +110,15 @@ internal class PhoneRoute(context: Context) :
         activeUi.deactivate(this)
     }
 
-    /** The phone ends this navigation, as by its own Stop; told whether the phone could be reached. */
+    /**
+     * The phone ends this navigation, as by its own Stop; told whether the phone could be reached within
+     * WearNavigationData.STOP_MAX_AGE_MS, after which the phone drops the stop too.
+     */
     fun stopOnPhone(onDone: (Boolean) -> Unit) {
-        val request = WearNavigationData.stopRequest(navigationId)
-        link.request(WearNavigationData.PATH_STOP_NAVIGATION, request) { answer -> onDone(answer != null) }
+        val request = WearNavigationData.stopRequest(navigationId, System.currentTimeMillis())
+        link.request(WearNavigationData.PATH_STOP_NAVIGATION, request, WearNavigationData.STOP_MAX_AGE_MS) { answer ->
+            onDone(answer != null)
+        }
     }
 
     override fun onDataChanged(events: DataEventBuffer) {

@@ -13,3 +13,24 @@ final class WatchRouterTypeTests: XCTestCase {
     XCTAssertEqual(WatchRouterType.bicycle.rawValue, Int(MWMRouterType.bicycle.rawValue))
   }
 }
+
+/// The watch's "Stop on iPhone": a stop not delivered within `WatchProtocol.stopMaxAge` is dropped by the iPhone, as
+/// on Wear OS (`WearNavigationData.STOP_MAX_AGE_MS`).
+final class WatchStopRequestTests: XCTestCase {
+  func test_AStopNamesItsNavigationAndItsTime() {
+    let sentAt = Date(timeIntervalSince1970: 1_734_700_600)
+    let stop = WatchProtocol.StopRequest(navigationId: 1_734_700_000_000, sentAt: sentAt)
+    XCTAssertEqual(WatchProtocol.StopRequest(payload: stop.payload), stop)
+    // An older watch, without the time of its stop.
+    XCTAssertNil(WatchProtocol.StopRequest(payload: [1_734_700_000_000]))
+  }
+
+  func test_AStopThatComesTooLateIsDropped() {
+    let sentAt = Date(timeIntervalSince1970: 1_734_700_600)
+    let stop = WatchProtocol.StopRequest(navigationId: 1, sentAt: sentAt)
+    XCTAssertTrue(stop.isInTime(now: sentAt.addingTimeInterval(WatchProtocol.stopMaxAge)))
+    XCTAssertFalse(stop.isInTime(now: sentAt.addingTimeInterval(WatchProtocol.stopMaxAge + 1)))
+    // The watch's clock a little ahead of the iPhone's.
+    XCTAssertTrue(stop.isInTime(now: sentAt.addingTimeInterval(-3)))
+  }
+}
