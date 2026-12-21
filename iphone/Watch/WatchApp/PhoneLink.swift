@@ -100,8 +100,53 @@ final class PhoneLink: NSObject, ObservableObject {
     try await request(.listMaps, payload: [String](), reply: [WatchPhoneMap].self)
   }
 
+  /// Why a map asked from the iPhone did not come: the iPhone out of reach, no room on the watch (with the bytes to
+  /// free, as the core counts them for a download), or the transfer broken off; told as the downloads tell their
+  /// causes. As PhoneMapFailure on Wear OS.
+  struct MapFailure: Equatable {
+    enum Cause {
+      case phoneAway
+      case noSpace
+      case interrupted
+    }
+
+    let cause: Cause
+    var missingBytes: Int64 = 0
+
+    var text: String {
+      switch cause {
+      case .phoneAway: L("watch_iphone_not_connected")
+      case .noSpace: MapDownloader.Failure(reason: .noSpace, missingBytes: missingBytes).text
+      case .interrupted: MapDownloader.Failure(reason: .interrupted, missingBytes: 0).text
+      }
+    }
+  }
+
+  /// The maps asked for that did not come, and why; asked again, the cause goes.
+  @Published private(set) var mapFailures: [String: MapFailure] = [:]
+
+  /// Maps that do not fit on the watch are not asked for: they fail at once with the bytes to free.
+  func refusesForSpace(_ maps: [WatchPhoneMap]) -> Bool {
+    let missing = WatchMapsCatalog.missingBytes(maps.reduce(0) { $0 + $1.sizeBytes }, free: MapDownloader.freeBytes)
+    guard missing > 0 else { return false }
+    for map in maps {
+      mapFailures[map.id] = MapFailure(cause: .noSpace, missingBytes: missing)
+    }
+    return true
+  }
+
   func sendMaps(_ ids: [String]) async throws {
-    _ = try await send(.sendMaps, payload: ids)
+    for id in ids {
+      mapFailures[id] = nil
+    }
+    do {
+      _ = try await send(.sendMaps, payload: ids)
+    } catch {
+      for id in ids {
+        mapFailures[id] = MapFailure(cause: .phoneAway)
+      }
+      throw error
+    }
   }
 
   /// The phone ends this navigation; throws when it cannot be reached within `WatchProtocol.stopMaxAge`, after which
@@ -210,8 +255,18 @@ extension PhoneLink: WCSessionDelegate {
   }
 
   nonisolated func session(_: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
-    if WatchProtocol.kind(of: userInfo) == .pushBookmarks {
+    switch WatchProtocol.kind(of: userInfo) {
+    case .pushBookmarks:
       receiveBookmarks(userInfo)
+    case .mapTransferFailed:
+      let ids = WatchProtocol.payload([String].self, of: userInfo) ?? []
+      Task { @MainActor in
+        for id in ids {
+          self.mapFailures[id] = MapFailure(cause: .interrupted)
+        }
+      }
+    default:
+      break
     }
     Task { @MainActor in self.completeConnectivityTasks() }
   }
@@ -238,9 +293,13 @@ extension PhoneLink: WCSessionDelegate {
         try FileManager.default.moveItem(at: file.fileURL, to: url)
       } catch {
         logger.error("Cannot keep the received map \(name): \(error.localizedDescription)")
+        Task { @MainActor in self.mapFailures[name] = MapFailure(cause: .interrupted) }
         return
       }
-      Task { @MainActor in self.onMapReceived?(url, name) }
+      Task { @MainActor in
+        self.mapFailures[name] = nil
+        self.onMapReceived?(url, name)
+      }
     case .bookmarks:
       guard let data = try? Data(contentsOf: file.fileURL),
             let bookmarks = try? WatchProtocol.decode(WatchBookmarks.self, from: data) else {

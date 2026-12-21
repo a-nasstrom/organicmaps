@@ -229,7 +229,7 @@ final class WatchService: NSObject {
         MWMNavigationDashboardManager.shared().stopRoutingButtonDidTap()
       }
       return [:]
-    case .routeState, .navigationDetails, .pushBookmarks:
+    case .routeState, .navigationDetails, .pushBookmarks, .mapTransferFailed:
       return [:]
     }
   }
@@ -320,9 +320,16 @@ extension WatchService: WCSessionDelegate {
     }
   }
 
-  func session(_: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: Error?) {
+  func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: Error?) {
     if let error {
       LOG(.warning, "Watch file transfer failed: \(error)")
+      // The watch learns of it only from here: it tells that the map did not come, queued until it can hear it.
+      let metadata = fileTransfer.file.metadata ?? [:]
+      if metadata[WatchProtocol.FileKey.kind] as? String == WatchProtocol.FileKind.map.rawValue,
+         let name = metadata[WatchProtocol.FileKey.name] as? String,
+         let message = try? WatchProtocol.message(.mapTransferFailed, [name]) {
+        session.transferUserInfo(message)
+      }
     }
     let url = fileTransfer.file.fileURL
     if url.path.contains("/\(Constants.transfersDirectory)/") {

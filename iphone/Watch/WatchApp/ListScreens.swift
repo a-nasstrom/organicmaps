@@ -703,14 +703,23 @@ struct PhoneMapsScreen: View {
   var body: some View {
     PhoneList(load: { try await phone.listMaps() }) { map in
       Button {
+        // One that does not fit is not asked for: its row says what to free.
+        guard !phone.refusesForSpace([map]) else { return }
         Task { await app.perform { try await app.requestMaps([map]) } }
       } label: {
         HStack {
           VStack(alignment: .leading) {
             MarqueeText(text: map.name)
-            Text(map.sizeBytes.formatted(.byteCount(style: .file)))
-              .font(.footnote)
-              .foregroundStyle(.secondary)
+            // A map that did not come: why, as a download tells it; a tap asks again.
+            if let failure = phone.mapFailures[map.id] {
+              Text(failure.text)
+                .font(.footnote)
+                .foregroundStyle(.red)
+            } else {
+              Text(map.sizeBytes.formatted(.byteCount(style: .file)))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            }
           }
           Spacer()
           StatusIcon(status: status(of: map))
@@ -722,6 +731,10 @@ struct PhoneMapsScreen: View {
   }
 
   private func status(of map: WatchPhoneMap) -> StatusIcon.Status {
+    // Failed, it is asked for again from here.
+    if phone.mapFailures[map.id] != nil {
+      return .available
+    }
     if app.pendingMaps.contains(map.id) {
       return .pending
     }

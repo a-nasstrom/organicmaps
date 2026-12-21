@@ -37,6 +37,9 @@ enum WatchProtocol {
     /// Stop, and the watch's time of sending it in milliseconds since 1970 (`StopRequest`). Another navigation,
     /// started meanwhile, goes on; a stop older than `stopMaxAge` is dropped. An empty reply.
     case stopNavigation = "navigation.stop"
+    /// Phone -> watch user info with `[String]`, map ids whose file transfer failed on the phone's side: the watch
+    /// tells the map did not come. Only the sending side learns of a failed transfer.
+    case mapTransferFailed = "maps.failed"
   }
 
   /// While the phone navigates what it sent, its details come this often at least (resent when unchanged).

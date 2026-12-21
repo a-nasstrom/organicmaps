@@ -42,6 +42,7 @@ import app.organicmaps.wear.maps.DownloadFailure
 import app.organicmaps.wear.maps.FailedDownload
 import app.organicmaps.wear.maps.LocalMap
 import app.organicmaps.wear.maps.MapDownloads
+import app.organicmaps.wear.maps.PhoneMapFailure
 import app.organicmaps.wear.maps.TerrainBlock
 import app.organicmaps.wear.protocol.WearPhoneMap
 
@@ -649,17 +650,36 @@ internal fun PhoneMapsScreen(state: AppState) {
                 val isPending = map.id in maps.phone.pending
                 val isStored =
                     maps.maps.any { it.id == map.id && it.sizeBytes == map.sizeBytes } && !maps.isDamaged(map.id)
+                // A map that did not come: why, as a download tells it; a tap asks again.
+                val failure = maps.phone.failures[map.id]
                 row { modifier, transformation ->
                     FilledTonalButton(
-                        onClick = { maps.phone.ask(listOf(map.id)) },
+                        onClick = { maps.phone.ask(listOf(map)) },
                         enabled = !isPending,
                         modifier = modifier,
                         transformation = transformation,
                         label = { Marquee(map.name) },
-                        secondaryLabel = { Marquee(Formatter.formatShortFileSize(context, map.sizeBytes)) },
+                        secondaryLabel = {
+                            val text =
+                                when (failure?.cause) {
+                                    null -> Formatter.formatShortFileSize(context, map.sizeBytes)
+
+                                    PhoneMapFailure.Cause.PHONE_AWAY -> stringResource(
+                                        R.string.watch_phone_not_connected,
+                                    )
+
+                                    PhoneMapFailure.Cause.NO_SPACE ->
+                                        reasonText(context, DownloadFailure.NO_SPACE, failure.missingBytes)
+
+                                    PhoneMapFailure.Cause.INTERRUPTED ->
+                                        reasonText(context, DownloadFailure.INTERRUPTED, 0)
+                                }
+                            Marquee(text)
+                        },
                         icon = {
                             when {
                                 isPending -> CircularProgressIndicator(Modifier.size(STATUS_ICON))
+                                failure != null -> Icon(painterResource(R.drawable.ic_error), null, tint = FAILED_COLOR)
                                 isStored -> Icon(painterResource(R.drawable.ic_check), null, tint = STORED_GREEN)
                                 else -> Icon(painterResource(R.drawable.ic_download), contentDescription = null)
                             }
