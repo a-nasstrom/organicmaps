@@ -143,6 +143,9 @@
 /* Setting name which enables or disables zoom buttons on the map screen. */
 "pref_zoom_title" = "+ və - düymələri xəritədə";
 
+/* Generic «Off» string */
+"off" = "Bağlı";
+
 /* Generic «Auto» string */
 "auto" = "Avtomatik";
 
@@ -684,6 +687,9 @@
 
 /* Apple Watch app settings: the maximum heart rate the heart rate zones count from. */
 "watch_max_heart_rate" = "Maksimum nəbz";
+
+/* Apple Watch app settings: the weight the user carries on a walk (a backpack), from 0 (off) to 40 kg; it adds to the walk's energy from the next walk on. */
+"watch_backpack" = "Bel çantası";
 
 /* Apple Watch app settings, under Auto of the max heart rate: the value from the age in Health, %d is beats a minute. */
 "watch_by_age" = "Yaşa görə: %d";
