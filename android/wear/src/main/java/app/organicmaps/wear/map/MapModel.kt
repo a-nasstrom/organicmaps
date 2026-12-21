@@ -85,6 +85,7 @@ internal class MapModel(
     private var widthPx = 0
     private var heightPx = 0
     private var controls = FloatArray(0)
+    private var freeArea = FloatArray(FREE_AREA_SIZE)
     private var pxPerDp = 1f
     private var isRoundScreen = true
 
@@ -271,6 +272,7 @@ internal class MapModel(
     fun setScreenSize(width: Int, height: Int) {
         widthPx = width
         heightPx = height
+        updateFreeArea()
         publish()
     }
 
@@ -446,12 +448,31 @@ internal class MapModel(
     }
 
     /**
-     * The whole line on the screen, as MapModel.show(latLons) on watchOS: inside the free area, its ends clear of the
-     * controls over the map, also when they change right after (a route's buttons come with its overview).
-     * `latLons` are latitude and longitude pairs.
+     * A route on the screen, as MapModel.showRoute on watchOS: whole, its start and finish (the first and the last
+     * point) clear of the controls over the map, also when they change right after (a route's buttons come with its
+     * overview). `latLons` are latitude and longitude pairs.
      */
     fun showAll(latLons: FloatArray) {
         if (latLons.size < 2) return
+        val ends =
+            doubleArrayOf(
+                latLons[0].toDouble(),
+                latLons[1].toDouble(),
+                latLons[latLons.size - 2].toDouble(),
+                latLons[latLons.size - 1].toDouble(),
+            )
+        showBounds(latLons, ends)
+    }
+
+    /**
+     * Bookmarks, a track or a trail on the screen, as MapModel.show(latLons) on watchOS: all of it clear of the
+     * controls (review 6 P1-8). `latLons` are latitude and longitude pairs.
+     */
+    fun showArea(latLons: FloatArray) {
+        if (latLons.size >= 2) showBounds(latLons, DoubleArray(0))
+    }
+
+    private fun showBounds(latLons: FloatArray, ends: DoubleArray) {
         var south = Double.MAX_VALUE
         var north = -Double.MAX_VALUE
         var west = Double.MAX_VALUE
@@ -467,14 +488,7 @@ internal class MapModel(
         fitted = doubleArrayOf(south, west, north, east)
         fittedAt = SystemClock.uptimeMillis()
         focus = null
-        // The first and the last point, a route's start and finish: kept clear of the controls.
-        fittedEnds =
-            doubleArrayOf(
-                latLons[0].toDouble(),
-                latLons[1].toDouble(),
-                latLons[latLons.size - 2].toDouble(),
-                latLons[latLons.size - 1].toDouble(),
-            )
+        fittedEnds = ends
         fit()
     }
 
@@ -490,6 +504,7 @@ internal class MapModel(
                 area[3],
                 fittedEnds,
                 controls,
+                freeArea,
                 widthPx,
                 heightPx,
                 isRoundScreen,
@@ -511,6 +526,7 @@ internal class MapModel(
         controls = frames
         this.pxPerDp = pxPerDp
         isRoundScreen = isRound
+        updateFreeArea()
         // Only right after the view was shown (wearable::screen::FollowsControls): later the map stays where it is.
         if (fitted != null && followsControls(fittedAt)) {
             fit()
@@ -527,6 +543,11 @@ internal class MapModel(
         keepFocusClear()
     }
 
+    // The search of the free area is long: done when the controls or the screen change, not at each fit.
+    private fun updateFreeArea() {
+        if (widthPx > 0) freeArea = WearMapNative.nativeFreeArea(controls, widthPx, heightPx, isRoundScreen, pxPerDp)
+    }
+
     private fun followsControls(shownAt: Long) =
         WearMapNative.nativeFollowsControls((SystemClock.uptimeMillis() - shownAt) / MS_PER_S)
 
@@ -538,7 +559,16 @@ internal class MapModel(
         val camera = camera()
         val point = camera.toScreen(focusLat, focusLon, widthPx, heightPx, tileSize)
         val move =
-            WearMapNative.nativeMoveClear(point[0], point[1], controls, widthPx, heightPx, isRoundScreen, pxPerDp)
+            WearMapNative.nativeMoveClear(
+                point[0],
+                point[1],
+                controls,
+                freeArea,
+                widthPx,
+                heightPx,
+                isRoundScreen,
+                pxPerDp,
+            )
         if (move[0] == 0f && move[1] == 0f) return
         val center = camera.fromScreen(widthPx / 2f - move[0], heightPx / 2f - move[1], widthPx, heightPx, tileSize)
         slideTo(center[0], center[1])
@@ -983,6 +1013,7 @@ internal class MapModel(
         const val RETURN_DELAY_MS = 10_000L
         const val ZOOM_ANIMATION_MS = 300.0
         const val SLIDE_MS = 350.0
+        const val FREE_AREA_SIZE = 4
         const val EASE_POWER = 3.0
 
         // Frames composed while dragging come at most every 1/15 s; the zoom settles after two of them.

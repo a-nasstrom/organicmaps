@@ -491,6 +491,7 @@ final class MapModel: NSObject, ObservableObject {
     let sizePx = CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
     guard sizePx != self.sizePx else { return }
     self.sizePx = sizePx
+    updateFreeArea()
     requestRender()
   }
 
@@ -661,14 +662,24 @@ final class MapModel: NSObject, ObservableObject {
     CGPoint(x: sizePx.width / scale / 2, y: sizePx.height / scale / 2)
   }
 
-  /// Shows the whole area of the points, its ends (a route's start and finish) clear of the controls over the map
+  /// Shows a route whole, its start and finish (the first and the last point) clear of the controls over the map
   /// (wearable::screen::FitOnScreen), also when they change right after (a route's buttons come with its overview).
+  func showRoute(_ latLons: [(Double, Double)]) {
+    guard let first = latLons.first, let last = latLons.last else { return }
+    show(latLons, ends: [first.0, first.1, last.0, last.1])
+  }
+
+  /// Shows bookmarks, a track or a trail whole, all of it clear of the controls (review 6 P1-8).
   func show(_ latLons: [(Double, Double)]) {
-    guard map != nil, let first = latLons.first, let last = latLons.last, sizePx.width > 0 else { return }
+    show(latLons, ends: [])
+  }
+
+  private func show(_ latLons: [(Double, Double)], ends: [Double]) {
+    guard map != nil, !latLons.isEmpty, sizePx.width > 0 else { return }
     let lats = latLons.map(\.0), lons = latLons.map(\.1)
     fitted = Fitted(southWest: CLLocationCoordinate2D(latitude: lats.min()!, longitude: lons.min()!),
                     northEast: CLLocationCoordinate2D(latitude: lats.max()!, longitude: lons.max()!),
-                    ends: [first.0, first.1, last.0, last.1], shownAt: ProcessInfo.processInfo.systemUptime)
+                    ends: ends, shownAt: ProcessInfo.processInfo.systemUptime)
     focus = nil
     isFollowing = false
     fit()
@@ -677,8 +688,8 @@ final class MapModel: NSObject, ObservableObject {
   private func fit() {
     guard let map, let fitted, sizePx.width > 0 else { return }
     let camera = map.fit(southWest: fitted.southWest, northEast: fitted.northEast,
-                         marks: fitted.ends.map { NSNumber(value: $0) }, controls: controlsPx, sizePx: sizePx,
-                         pxPerPoint: scale)
+                         marks: fitted.ends.map { NSNumber(value: $0) }, controls: controlsPx,
+                         freeAreaPx: freeAreaPx, sizePx: sizePx, pxPerPoint: scale)
     isFitting = true
     center = camera.center
     zoom = camera.zoom
@@ -713,6 +724,7 @@ final class MapModel: NSObject, ObservableObject {
   func setControlFrames(_ frames: [CGRect]) {
     guard frames != controlFrames else { return }
     controlFrames = frames
+    updateFreeArea()
     let now = ProcessInfo.processInfo.systemUptime
     if let fitted, MWMWatchMap.followsControls(secondsAfter: now - fitted.shownAt) {
       fit()
@@ -729,6 +741,15 @@ final class MapModel: NSObject, ObservableObject {
     keepFocusClear()
   }
 
+  /// The largest rectangle clear of the controls, in pixels: its search is long, so it is found when the controls or
+  /// the screen change and kept.
+  private var freeAreaPx = CGRect.zero
+
+  private func updateFreeArea() {
+    guard sizePx.width > 0 else { return }
+    freeAreaPx = MWMWatchMap.freeArea(controls: controlsPx, sizePx: sizePx, pxPerPoint: scale)
+  }
+
   /// The controls' frames in pixels, four numbers each: left, top, right, bottom.
   private var controlsPx: [NSNumber] {
     controlFrames.flatMap { [$0.minX, $0.minY, $0.maxX, $0.maxY] }.map { NSNumber(value: $0 * scale) }
@@ -738,7 +759,7 @@ final class MapModel: NSObject, ObservableObject {
   private func keepFocusClear() {
     guard let focus, !isPanning, !isDragging, let point = screenPoint(of: focus.coordinate) else { return }
     let move = MWMWatchMap.move(of: CGPoint(x: point.x * scale, y: point.y * scale), controls: controlsPx,
-                                sizePx: sizePx, pxPerPoint: scale)
+                                freeAreaPx: freeAreaPx, sizePx: sizePx, pxPerPoint: scale)
     guard move != .zero else { return }
     focusTask?.cancel()
     focusTask = Task {
@@ -782,7 +803,7 @@ final class MapModel: NSObject, ObservableObject {
       isNorthUpNavigating = false
       showMyPosition()
     } else if isNew, !state.isNavigating, let polyline = state.polyline {
-      show(polyline.latLons)
+      showRoute(polyline.latLons)
     }
     requestRender()
   }

@@ -64,7 +64,8 @@ double constexpr kControlsSettleSeconds = 1;
 // A change of the controls this long after the view was shown fits it again.
 bool FollowsControls(double secondsSinceShown);
 
-// The largest rectangle where a mark is seen whole and clear of every control.
+// The largest rectangle where a mark is seen whole and clear of every control. Its search tries every rectangle on the
+// controls' edges: a platform finds it once the controls are laid out and keeps it until they change.
 m2::RectD GetFreeArea(Screen const & screen);
 
 // A mark at the point is seen whole and clear of every control.
@@ -76,14 +77,16 @@ struct Camera
   double m_zoom = 0;
 };
 
-// The camera, north up, that shows the area between the corners whole on the screen with the marks (a route's start
-// and finish) clear of the controls: as large as the screen allows, smaller only as far as the marks need, and never
-// smaller than the area's fit into the free area. Zoom as the watches' maps count it: pixels per mercator unit =
-// tileSizePx * 2^zoom / 360, from minZoom to kFitMaxZoom (a point is shown at it).
+// The camera, north up, that shows the area between the corners whole, zoom as the watches' maps count it: pixels per
+// mercator unit = tileSizePx * 2^zoom / 360, from minZoom to kFitMaxZoom (a point is shown at it). freeArea is
+// GetFreeArea(screen).
+// - With marks (a route's start and finish): as large as the screen allows, smaller only as far as the marks need to
+//   stand clear of the controls, and never smaller than the area within the free area.
+// - Without marks (bookmarks, a track, a trail): all of it within the free area, clear of the controls.
 Camera FitOnScreen(ms::LatLon const & southWest, ms::LatLon const & northEast, std::vector<ms::LatLon> const & marks,
-                   Screen const & screen, double tileSizePx, double minZoom);
+                   Screen const & screen, m2::RectD const & freeArea, double tileSizePx, double minZoom);
 
 // How far to move the map, in pixels, so that the point on the screen comes clear of the controls: nothing while it
 // is, else into the free area's middle.
-m2::PointD GetMoveClear(m2::PointD const & point, Screen const & screen);
+m2::PointD GetMoveClear(m2::PointD const & point, Screen const & screen, m2::RectD const & freeArea);
 }  // namespace wearable::screen

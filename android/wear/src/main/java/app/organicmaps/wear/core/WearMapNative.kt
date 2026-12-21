@@ -319,6 +319,19 @@ internal object WearMapNative {
     external fun nativeMayNoticeOverTurn(metersToTurn: Double): Boolean
 
     /**
+     * The largest rectangle clear of the [controls] over the map, fours of left, top, right, bottom in pixels
+     * (wearable::screen::GetFreeArea): left, top, right, bottom. Its search is long: found when the controls change.
+     */
+    @JvmStatic
+    external fun nativeFreeArea(
+        controls: FloatArray,
+        widthPx: Int,
+        heightPx: Int,
+        isRound: Boolean,
+        pxPerDp: Float,
+    ): FloatArray
+
+    /**
      * The camera that shows the area whole, the [marks] (latitude and longitude pairs) clear of the [controls] over the
      * map, fours of left, top, right, bottom in pixels (wearable::screen::FitOnScreen): lat, lon, zoom.
      */
@@ -330,6 +343,7 @@ internal object WearMapNative {
         east: Double,
         marks: DoubleArray,
         controls: FloatArray,
+        freeArea: FloatArray,
         widthPx: Int,
         heightPx: Int,
         isRound: Boolean,
@@ -343,6 +357,7 @@ internal object WearMapNative {
         x: Float,
         y: Float,
         controls: FloatArray,
+        freeArea: FloatArray,
         widthPx: Int,
         heightPx: Int,
         isRound: Boolean,

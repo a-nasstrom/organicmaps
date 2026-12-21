@@ -64,6 +64,13 @@ m2::PointD OnScreen(ms::LatLon const & point, Camera const & camera, m2::RectD c
 }
 
 double constexpr kTile = 256;
+
+// As the watches fit: the free area found once for the controls.
+Camera Fit(ms::LatLon const & sw, ms::LatLon const & ne, std::vector<ms::LatLon> const & marks, Screen const & screen,
+           double tileSizePx, double minZoom)
+{
+  return FitOnScreen(sw, ne, marks, screen, GetFreeArea(screen), tileSizePx, minZoom);
+}
 double constexpr kMinZoom = 2;
 
 // The zoom the watches fitted before the controls were counted: Wear OS a square of half the round screen, watchOS 70 %
@@ -150,7 +157,7 @@ UNIT_TEST(NavigationScreen_FitOnScreen)
   m2::RectD const screen(0, 0, 200, 240);
   Screen const plain{screen, false, {}, 1};
   ms::LatLon const southWest(46.60, 14.28), northEast(46.64, 14.33);
-  auto const camera = FitOnScreen(southWest, northEast, {}, plain, kTile, kMinZoom);
+  auto const camera = Fit(southWest, northEast, {}, plain, kTile, kMinZoom);
   // The area as large as the screen less the margin: one side spans it.
   auto const sw = OnScreen(southWest, camera, screen, kTile);
   auto const ne = OnScreen(northEast, camera, screen, kTile);
@@ -159,14 +166,14 @@ UNIT_TEST(NavigationScreen_FitOnScreen)
   TEST(spansX || spansY, (sw, ne));
 
   // A point at the largest zoom, in the middle.
-  auto const point = FitOnScreen(southWest, southWest, {southWest}, plain, kTile, kMinZoom);
+  auto const point = Fit(southWest, southWest, {southWest}, plain, kTile, kMinZoom);
   TEST_EQUAL(point.m_zoom, kFitMaxZoom, ());
   auto const shown = OnScreen(southWest, point, screen, kTile);
   TEST_ALMOST_EQUAL_ABS(shown.x, 100.0, 1e-6, ());
   TEST_ALMOST_EQUAL_ABS(shown.y, 120.0, 1e-6, ());
 
   // The whole world no farther than the framework's least zoom.
-  TEST_EQUAL(FitOnScreen({-80, -179}, {80, 179}, {}, plain, kTile, kMinZoom).m_zoom, kMinZoom, ());
+  TEST_EQUAL(Fit({-80, -179}, {80, 179}, {}, plain, kTile, kMinZoom).m_zoom, kMinZoom, ());
 }
 
 UNIT_TEST(NavigationScreen_FitMatchesFramework)
@@ -176,7 +183,7 @@ UNIT_TEST(NavigationScreen_FitMatchesFramework)
   m2::RectD const screen(0, 0, 400, 480);
   ms::LatLon const sw(53.89, 27.55), ne(53.91, 27.57);
   auto const camera =
-      FitOnScreen(sw, ne, {}, Screen{screen, false, {}, 1}, framework.GetTileSizePx(), WearableFramework::kMinZoom);
+      Fit(sw, ne, {}, Screen{screen, false, {}, 1}, framework.GetTileSizePx(), WearableFramework::kMinZoom);
   Viewport const viewport{mercator::FromLatLon(camera.m_center), camera.m_zoom, 400, 480};
   for (auto const & corner : {sw, ne})
   {
@@ -196,7 +203,7 @@ UNIT_TEST(NavigationScreen_FitWithControls)
   for (auto const & [screen, oldZoom] : {std::pair{WearPreview(), OldZoom(sw, ne, 192, 192, 0.5)},
                                          std::pair{WatchPreview(), OldZoom(sw, ne, 162, 197, 0.7)}})
   {
-    auto const camera = FitOnScreen(sw, ne, {west, east}, screen, kTile, kMinZoom);
+    auto const camera = Fit(sw, ne, {west, east}, screen, kTile, kMinZoom);
     TestMarksClear(screen, sw, ne, {west, east}, camera);
     TEST_GREATER_OR_EQUAL(camera.m_zoom, oldZoom, (screen.m_rect));
   }
@@ -207,9 +214,9 @@ UNIT_TEST(NavigationScreen_FitWithControls)
   ms::LatLon const sw2(46.60, 14.30), ne2(46.64, 14.301);
   for (auto const & screen : {WearPreview(), WatchPreview()})
   {
-    auto const camera = FitOnScreen(sw2, ne2, {south, north}, screen, kTile, kMinZoom);
+    auto const camera = Fit(sw2, ne2, {south, north}, screen, kTile, kMinZoom);
     TestMarksClear(screen, sw2, ne2, {south, north}, camera);
-    auto const inFree = FitOnScreen(sw2, ne2, {}, Screen{GetFreeArea(screen), false, {}, 0}, kTile, kMinZoom);
+    auto const inFree = Fit(sw2, ne2, {}, screen, kTile, kMinZoom);
     TEST_GREATER_OR_EQUAL(camera.m_zoom, inFree.m_zoom - 1e-9, (screen.m_rect));
   }
 
@@ -217,17 +224,38 @@ UNIT_TEST(NavigationScreen_FitWithControls)
   ms::LatLon const start(46.60, 14.28), finish(46.64, 14.33);
   for (auto const & screen : {WearPreview(), WatchPreview()})
     TestMarksClear(screen, start, finish, {start, finish},
-                   FitOnScreen(start, finish, {start, finish}, screen, kTile, kMinZoom));
+                   Fit(start, finish, {start, finish}, screen, kTile, kMinZoom));
+}
+
+UNIT_TEST(NavigationScreen_FitAreaClear)
+{
+  // Bookmarks, a track, a trail: no marks, the whole area clear of the controls, on both watches; its middle points
+  // too, which a route's ends alone would not keep clear (review 6 follow-up).
+  ms::LatLon const sw(46.60, 14.28), ne(46.64, 14.33);
+  for (auto const & screen : {WearPreview(), WatchPreview()})
+  {
+    auto const camera = Fit(sw, ne, {}, screen, kTile, kMinZoom);
+    m2::RectD const shown(OnScreen(sw, camera, screen.m_rect, kTile), OnScreen(ne, camera, screen.m_rect, kTile));
+    TEST(m2::Inflate(GetFreeArea(screen), 1e-6, 1e-6).IsRectInside(shown), (shown));
+    for (double i = 0; i <= 1; i += 0.25)
+    {
+      for (double j = 0; j <= 1; j += 0.25)
+      {
+        m2::PointD const p(shown.minX() + shown.SizeX() * i, shown.minY() + shown.SizeY() * j);
+        TEST(IsClear(p, screen), (p));
+      }
+    }
+  }
 }
 
 UNIT_TEST(NavigationScreen_MoveClear)
 {
   Screen const screen = WatchPreview();
   // A pin already clear of the controls stays where it was dropped.
-  TEST_EQUAL(GetMoveClear({81, 100}, screen), m2::PointD::Zero(), ());
+  TEST_EQUAL(GetMoveClear({81, 100}, screen, GetFreeArea(screen)), m2::PointD::Zero(), ());
   // Under the bottom bar: into the free area's middle.
   m2::PointD const under(81, 170);
-  auto const moved = under + GetMoveClear(under, screen);
+  auto const moved = under + GetMoveClear(under, screen, GetFreeArea(screen));
   TEST(IsClear(moved, screen), (moved));
   TEST_EQUAL(moved, GetFreeArea(screen).Center(), ());
 }
