@@ -1706,41 +1706,35 @@ extension WatchMetric {
   }
 }
 
-/// The controls of the navigation, as the Workout app's: lock the screen against touches (water lock, until
-/// the Digital Crown turns), stop.
+/// The controls of the navigation, as the Workout app's, in the order of Wear OS's: Stop, the way back to the start,
+/// a lap by hand. Each in its own place of a grid, so that Stop never moves under the finger when the way back comes
+/// (U5). The voice is in the settings only, as on Wear OS (the user's choice).
 struct NavigationControls: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
   @State private var isAskingWayBack = false
 
   var body: some View {
-    VStack(spacing: 10) {
-      buttons
-      // A lap by hand during a workout. The voice is in the settings only, as on Wear OS (the user's choice).
-      LazyVGrid(columns: [GridItem(.flexible(), alignment: .top), GridItem(.flexible(), alignment: .top)],
-                spacing: 10) {
-        if navigator.startTime != nil, navigator.countsLaps {
-          control(L("watch_lap"), "flag.2.crossed.fill", .yellow) {
-            navigator.markLap()
-          }
-        }
-      }
-    }
-  }
-
-  private var buttons: some View {
-    HStack(alignment: .top, spacing: 12) {
+    LazyVGrid(columns: [GridItem(.flexible(), alignment: .top), GridItem(.flexible(), alignment: .top)],
+              spacing: 10) {
       StopNavigationButton { ask in
         control(L("navigation_stop_button"), "xmark", .red, action: ask)
       }
-      // As the Compass app's Backtrack.
+      // As the Compass app's Backtrack; its place kept while it is not offered.
       if navigator.canGoBackToStart {
         control(L("watch_back_to_start"), "arrow.uturn.backward", .green) {
           isAskingWayBack = true
         }
+      } else {
+        Color.clear
+          .frame(height: 1)
+      }
+      if navigator.startTime != nil, navigator.countsLaps {
+        control(L("watch_lap"), "flag.2.crossed.fill", .yellow) {
+          navigator.markLap()
+        }
       }
     }
-    .frame(maxWidth: .infinity)
     .confirmationDialog(L("watch_back_to_start"), isPresented: $isAskingWayBack, titleVisibility: .visible) {
       Button(L("watch_back_same_way")) { goBack(sameWay: true) }
       Button(L("watch_back_by_route")) { goBack(sameWay: false) }
