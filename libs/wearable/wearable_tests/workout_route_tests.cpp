@@ -107,11 +107,14 @@ UNIT_TEST(WorkoutRoute_Dropout)
   TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 300.0, 0.5, ());
 }
 
-// Across a gap of the GPS (10 s or more) the straight line is the way, unless faster than the workout goes on average
-// (3 m/s on foot, 15 m/s by bicycle): a subway, a bus, a train, whose way is no part of it (review 6 follow-up).
+// Across a gap of the GPS (10 s or more) the straight line is the way, unless faster than the workout goes: a subway, a
+// bus, a train, whose way is no part of it (review 6 follow-up). The bound is the session's (kGapSpeedShare of the
+// user's speed before the gap, review 7 P1-1); without one, the way of travel's upper bound.
 UNIT_TEST(WorkoutRoute_GapFasterThanTheWorkoutIsNotCounted)
 {
   WorkoutRouteFilter walk(VehicleType::Pedestrian);
+  // A walker's: 1.5 x 1.4 m/s, kept at the lower bound.
+  walk.SetGapSpeed(GetGapSpeedBounds(VehicleType::Pedestrian).m_min);
   TEST(walk.Add(Fix(East(0), 0)), ());
   // 300 m in 2 min through a tunnel: counted.
   TEST(walk.Add(Fix(East(300), 120)), ());
@@ -119,7 +122,13 @@ UNIT_TEST(WorkoutRoute_GapFasterThanTheWorkoutIsNotCounted)
   // A city bus, 600 m in 2 min (5 m/s): not counted, the way goes on from there.
   TEST(walk.Add(Fix(East(900), 240)), ());
   TEST_ALMOST_EQUAL_ABS(walk.GetDistanceMeters(), 300.0, 0.5, ());
+  // Without the session's bound, 6 m/s on foot: a run of 5 m/s across the gap is counted.
+  WorkoutRouteFilter run(VehicleType::Pedestrian);
+  TEST(run.Add(Fix(East(0), 0)), ());
+  TEST(run.Add(Fix(East(600), 120)), ());
+  TEST_ALMOST_EQUAL_ABS(run.GetDistanceMeters(), 600.0, 2.0, ());
   WorkoutRouteFilter ride(VehicleType::Bicycle);
+  ride.SetGapSpeed(GetGapSpeedBounds(VehicleType::Bicycle).m_min);
   TEST(ride.Add(Fix(East(0), 0)), ());
   TEST(ride.Add(Fix(East(1500), 120)), ());
   TEST_ALMOST_EQUAL_ABS(ride.GetDistanceMeters(), 1500.0, 5.0, ());

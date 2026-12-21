@@ -400,12 +400,15 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
   info.m_horizontalAccuracy = fix.m_horizontalAccuracy.value_or(-1);
 
   // The way first: a stop is told by the speed along it, which the GPS's jitter standing does not make.
+  double const gapSpeed = GetGapSpeed();
+  m_route.SetGapSpeed(gapSpeed);
+  // Ended by this position's resume, a provisional pause was a stop after all.
+  bool const wasProvisional = IsPauseProvisional();
   bool kept = false;
   bool isSettled = SettleSilencePause(seconds, point, info, kept);
   // Across a gap of the GPS faster than the workout goes, auto-pause on or off: the gap is a pause after all.
   if (!isSettled && m_state == State::Running && m_lastFixSeconds && seconds - *m_lastFixSeconds >= kGapSeconds &&
-      mercator::DistanceOnEarth(m_lastFixPoint, point) >
-          GetGapSpeed(m_header.m_vehicle) * (seconds - *m_lastFixSeconds))
+      mercator::DistanceOnEarth(m_lastFixPoint, point) > gapSpeed * (seconds - *m_lastFixSeconds))
   {
     PauseTheGap(*m_lastFixSeconds, seconds);
     m_quality.Restart(seconds);
@@ -433,7 +436,10 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
       EndPause(result.m_time);
       m_state = State::Running;
       kept = m_route.Resume(info, result.m_awayMeters);
-      m_events.push_back({Event::Type::Resumed, m_pauses.back().second, false, {}});
+      Event resumed{Event::Type::Resumed, m_pauses.back().second, false, {}};
+      if (wasProvisional)
+        resumed.m_settledSince = m_pauses.back().first;
+      m_events.push_back(resumed);
     }
   }
   m_lastFixSeconds = seconds;
@@ -454,6 +460,9 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
     return;
   double const meters = m_route.GetDistanceMeters();
   double const moving = GetMovingSeconds(seconds);
+  m_speedHistory.emplace_back(moving, meters);
+  while (m_speedHistory.size() > 2 && m_speedHistory[1].first <= moving - kGapSpeedWindowSeconds)
+    m_speedHistory.pop_front();
   if (m_header.m_lapUnitMeters > 0)
     while (auto const lap = m_laps.Update(meters, moving))
       m_events.push_back({Event::Type::Lap, seconds, false, *lap});
@@ -556,11 +565,13 @@ bool WorkoutSession::SettleSilencePause(double seconds, m2::PointD const & point
   if (!hasMoved)
     return false;
   double away = 0;
-  if (straight > GetGapSpeed(m_header.m_vehicle) * gap)
+  if (straight > GetGapSpeed() * gap)
   {
     // Faster than the workout goes: a bus, a train, a car. The gap stays a pause and its way is not counted; the
-    // workout goes on from here.
+    // workout goes on from here. Provisional until now (the motion said moving), it is settled at its resume.
     EndPause(seconds);
+    if (pause.m_isMovingThroughout)
+      m_events.push_back({Event::Type::Resumed, seconds, false, {}, m_pauses.back().first});
   }
   else if (pause.m_isMovingThroughout)
   {
@@ -580,6 +591,19 @@ bool WorkoutSession::SettleSilencePause(double seconds, m2::PointD const & point
   m_quality.Restart(seconds);
   kept = m_route.Resume(info, away);
   return true;
+}
+
+double WorkoutSession::GetGapSpeed() const
+{
+  auto const bounds = GetGapSpeedBounds(m_header.m_vehicle);
+  if (m_speedHistory.size() < 2)
+    return bounds.m_max;
+  auto const & [fromSeconds, fromMeters] = m_speedHistory.front();
+  auto const & [toSeconds, toMeters] = m_speedHistory.back();
+  double const seconds = toSeconds - fromSeconds;
+  if (seconds < kGapSpeedMinHistorySeconds)
+    return bounds.m_max;
+  return std::clamp(kGapSpeedShare * (toMeters - fromMeters) / seconds, bounds.m_min, bounds.m_max);
 }
 
 void WorkoutSession::PauseTheGap(double from, double to)
@@ -825,7 +849,10 @@ std::string DebugPrint(WorkoutSession::Event const & event)
   case WorkoutSession::Event::Type::BackAtStart: out << "BackAtStart"; break;
   case WorkoutSession::Event::Type::Withdrawn: out << "Withdrawn"; break;
   }
-  out << " at " << event.m_seconds << (event.m_byUser ? " by user" : "") << ")";
+  out << " at " << event.m_seconds << (event.m_byUser ? " by user" : "");
+  if (event.m_settledSince)
+    out << ", settled since " << *event.m_settledSince;
+  out << ")";
   return out.str();
 }
 

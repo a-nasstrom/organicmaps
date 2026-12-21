@@ -809,6 +809,12 @@ final class Navigator: ObservableObject {
       switch event.type {
       case .withdrawn:
         isWithdrawn = true
+      case .resumed:
+        // A pause held back while provisional and settled only at its resume (a bus taken meanwhile): Health had none
+        // of it, the summary has it (review 7 P2).
+        if let since = event.settledSince, !isHealthPaused {
+          workout.addPause(from: since, to: event.date)
+        }
       case .lap:
         if let lap = event.lap {
           tell(lap)

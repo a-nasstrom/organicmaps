@@ -684,6 +684,80 @@ UNIT_TEST(WorkoutSession_BusLegIsNotCounted)
   TEST_EQUAL(session.GetSummary().m_pauses.size(), 1, ());
 }
 
+// Review 7 P1-1: runners record as a walk. A run at 4 m/s losing the GPS under trees (15 s) and in a tunnel (40 s) is
+// counted whole, auto-pause on and off: across a gap the bound is 1.5 x the user's own speed before it (6 m/s here),
+// not a walk's 3 m/s.
+UNIT_TEST(WorkoutSession_RunAcrossGapsIsCounted)
+{
+  for (bool const autoPause : {true, false})
+  {
+    for (int const gap : {15, 40})
+    {
+      auto config = WalkConfig();
+      config.m_autoPause = autoPause;
+      WorkoutSession session(config, "", 0, kWallStart);
+      session.OnMotion(0, false);
+      int const lost = 180;
+      int const end = lost + gap + 60;
+      for (int t = 0; t <= end; ++t)
+      {
+        if (t <= lost || t >= lost + gap)
+          session.OnFix(t, At(4.0 * t, 0, 4.0));
+        session.Tick(t, kWallStart + t * 1000);
+      }
+      auto const out = session.GetSnapshot(end);
+      TEST_EQUAL(out.m_state, State::Running, (autoPause, gap));
+      TEST_ALMOST_EQUAL_ABS(out.m_movingSeconds, static_cast<double>(end), 1.0, (autoPause, gap));
+      TEST_ALMOST_EQUAL_ABS(out.m_meters, 4.0 * end, 10.0, (autoPause, gap));
+      TEST(session.GetSummary().m_pauses.empty(), (autoPause, gap));
+    }
+  }
+}
+
+// Less than 30 s of history before the gap: the upper bound (6 m/s on foot), so a run that loses the GPS soon after
+// its start keeps its way too.
+UNIT_TEST(WorkoutSession_RunGapSoonAfterTheStart)
+{
+  WorkoutSession session(WalkConfig(), "", 0, kWallStart);
+  session.OnMotion(0, false);
+  for (int t = 0; t <= 80; ++t)
+  {
+    if (t <= 20 || t >= 40)
+      session.OnFix(t, At(5.0 * t, 0, 5.0));
+    session.Tick(t, kWallStart + t * 1000);
+  }
+  auto const out = session.GetSnapshot(80);
+  TEST_ALMOST_EQUAL_ABS(out.m_meters, 5.0 * 80, 10.0, ());
+  TEST(session.GetSummary().m_pauses.empty(), ());
+}
+
+// A fast descent by bicycle: 14 m/s, then 16 m/s across a 12 s gap. The bound is 1.5 x 14, capped at 20 m/s: counted.
+UNIT_TEST(WorkoutSession_FastDescentByBicycleIsCounted)
+{
+  for (bool const autoPause : {true, false})
+  {
+    auto config = WalkConfig();
+    config.m_kind = WorkoutKind::Ride;
+    config.m_vehicle = routing::VehicleType::Bicycle;
+    config.m_autoPause = autoPause;
+    WorkoutSession session(config, "", 0, kWallStart);
+    session.OnMotion(0, false);
+    double east = 0;
+    for (int t = 0; t <= 192; ++t)
+    {
+      double const speed = t <= 120 ? 14.0 : 16.0;
+      east += t == 0 ? 0 : speed;
+      if (t <= 140 || t >= 152)
+        session.OnFix(t, At(east, 0, speed));
+      session.Tick(t, kWallStart + t * 1000);
+    }
+    auto const out = session.GetSnapshot(192);
+    TEST_ALMOST_EQUAL_ABS(out.m_meters, east, 30.0, (autoPause));
+    TEST_ALMOST_EQUAL_ABS(out.m_movingSeconds, 192.0, 1.0, (autoPause));
+    TEST(session.GetSummary().m_pauses.empty(), (autoPause));
+  }
+}
+
 // The user's pause (SetPaused): walking on does not resume it, nor does the auto-pause's end; it also holds over a stop
 // the auto-pause had begun; only the user's resume ends it. Killed while paused by the user, the recovery keeps it
 // the user's; killed while running, the relaunch's pause is not the user's (the recovery's question asks).
@@ -814,6 +888,57 @@ UNIT_TEST(WorkoutSession_ProvisionalPause)
     session.OnMotion(90, true);
     TEST(!session.IsPauseProvisional(), ());
   }
+}
+
+// Review 7 P2: a pause by the GPS's silence while the motion still says moving (Wear OS's "still" comes 30-60 s late)
+// is provisional, and the watches hold Health's pause back meanwhile.
+// - A red light of 40 s: the first position after it settles the pause as a stop, one position before the walk
+//   resumes it (the watch then pauses Health dated back, then resumes it); the Resumed tells nothing more.
+// - A bus taken meanwhile: the position after it settles the pause and ends it at once. That Resumed tells the pause's
+//   start (m_settledSince): the watch adds the pause and the resume to Health, which had none of it.
+UNIT_TEST(WorkoutSession_ProvisionalPauseEndedByAResumeIsSettled)
+{
+  for (double const away : {16.0, 19.0})
+  {
+    WorkoutSession session(WalkConfig(), "", 0, kWallStart);
+    session.OnMotion(0, false);
+    for (int t = 0; t <= 60; ++t)
+      session.OnFix(t, At(1.4 * t, 0, 1.4));
+    for (int t = 61; t < 100; ++t)
+      session.Tick(t, kWallStart + t * 1000);
+    TEST(session.IsPauseProvisional(), ());
+    session.TakeEvents();
+    session.OnFix(100, At(84 + away, 0, 1.4));
+    TEST_EQUAL(session.GetState(), State::AutoPaused, (away));
+    TEST(!session.IsPauseProvisional(), (away));
+    TEST_ALMOST_EQUAL_ABS(*session.GetPauseStartSeconds(), 60.0, 1e-6, (away));
+    for (int t = 101; t <= 110; ++t)
+      session.OnFix(t, At(84 + away + 1.4 * (t - 100), 0, 1.4));
+    TEST_EQUAL(session.GetState(), State::Running, (away));
+    auto const events = session.TakeEvents();
+    TEST_EQUAL(events.size(), 1, (events));
+    TEST_EQUAL(events[0].m_type, EventType::Resumed, ());
+    TEST(!events[0].m_settledSince, ());
+  }
+
+  // A city bus at 5 m/s, the motion moving all along: settled at its resume.
+  WorkoutSession bus(WalkConfig(), "", 0, kWallStart);
+  bus.OnMotion(0, false);
+  for (int t = 0; t <= 60; ++t)
+    bus.OnFix(t, At(1.4 * t, 0, 1.4));
+  for (int t = 61; t < 360; ++t)
+    bus.Tick(t, kWallStart + t * 1000);
+  TEST(bus.IsPauseProvisional(), ());
+  bus.TakeEvents();
+  bus.OnFix(360, At(84 + 1500, 0, 1.4));
+  TEST_EQUAL(bus.GetState(), State::Running, ());
+  auto const events = bus.TakeEvents();
+  TEST_EQUAL(events.size(), 1, (events));
+  TEST_EQUAL(events[0].m_type, EventType::Resumed, ());
+  auto const pauses = bus.GetSummary().m_pauses;
+  TEST_EQUAL(pauses.size(), 1, ());
+  TEST_EQUAL(events[0].m_settledSince, std::optional<double>(pauses[0].first), ());
+  TEST_EQUAL(events[0].m_seconds, pauses[0].second, ());
 }
 
 // Auto-pause off: a subway ride during a walk, the GPS silent 5 min and the position 2 km on (6.7 m/s). Faster than a

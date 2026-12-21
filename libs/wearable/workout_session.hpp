@@ -10,6 +10,7 @@
 #include "wearable/workout_route.hpp"
 
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <optional>
 #include <string>
@@ -88,6 +89,9 @@ public:
     // A pause or a resume by the user, a lap by hand.
     bool m_byUser = false;
     workout_events::Lap m_lap;
+    // A Resumed that ends a pause provisional until then (IsPauseProvisional): it was a stop after all, from this
+    // session time. A watch that held Health's pause back adds the pause and the resume then (review 7 P2).
+    std::optional<double> m_settledSince;
 
     bool operator==(Event const &) const = default;
   };
@@ -299,6 +303,10 @@ private:
   std::vector<double> m_handLapSeconds;
   // A gap of the GPS crossed faster than the workout goes: a pause from its last position to the next.
   void PauseTheGap(double from, double to);
+  // The moving seconds and the way at each position while running, over kGapSpeedWindowSeconds and one before.
+  std::deque<std::pair<double, double>> m_speedHistory;
+  // The fastest way across a gap of the GPS that is the workout's: kGapSpeedShare of the moving speed before it.
+  double GetGapSpeed() const;
 
   std::optional<double> m_lastFixSeconds;
   m2::PointD m_lastFixPoint;

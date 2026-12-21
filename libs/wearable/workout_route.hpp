@@ -21,10 +21,22 @@ namespace wearable
 // nearer (review 2 R3-10). An index from 0 up to the line's size - 2: a line of one point is none.
 // A step this long or longer is a gap of the GPS, not one of its steps.
 double constexpr kGapSeconds = 10;
-// The fastest the workout's way across a gap of the GPS goes on average: a brisk jog on foot (3 m/s, 10.8 km/h), a
-// fast ride by bicycle (15 m/s, 54 km/h). Faster is a subway, a bus, a train or a car, even a city bus at 4-6 m/s: the
-// gap is no part of the workout, neither its way nor its time (review 6 follow-up).
-double GetGapSpeed(routing::VehicleType type);
+// The fastest the workout's way across a gap of the GPS goes on average: this share of the user's own moving speed over
+// the window before the gap (review 7 P1-1: runners record as a walk, at 3.5-5 m/s), kept between the bounds of the way
+// of travel, the upper one with less than kGapSpeedMinHistorySeconds of moving before it. Faster is a subway, a bus, a
+// train or a car, even a city bus at 4-6 m/s after a walk: the gap is no part of the workout, neither its way nor its
+// time (review 6 follow-up).
+double constexpr kGapSpeedShare = 1.5;
+double constexpr kGapSpeedWindowSeconds = 120;
+double constexpr kGapSpeedMinHistorySeconds = 30;
+struct GapSpeedBounds
+{
+  // A brisk jog on foot (3 m/s, 10.8 km/h), a fast ride by bicycle (15 m/s, 54 km/h).
+  double m_min = 0;
+  // A run (6 m/s, 21.6 km/h), a descent by bicycle (20 m/s, 72 km/h).
+  double m_max = 0;
+};
+GapSpeedBounds GetGapSpeedBounds(routing::VehicleType type);
 
 size_t GetResumeIndex(std::vector<ms::LatLon> const & line, double passedMeters, ms::LatLon const & user);
 // The rest of the line a recovered navigation follows from there (C0-1), with no approach to a start behind: it
@@ -72,6 +84,8 @@ public:
 
   // The motion coprocessor: still or moving, none when not known.
   void SetMotion(std::optional<bool> isStill) { m_isStill = isStill; }
+  // The fastest way across a gap of the GPS that counts (kGapSpeedShare of the user's speed before it).
+  void SetGapSpeed(double mps) { m_gapSpeedMps = mps; }
 
   // True when the position is kept for the way. While paused nothing is kept or added. The GPS's speed when it is
   // trusted (PositionQuality::GetTrustedSpeed), negative otherwise.
@@ -98,7 +112,8 @@ private:
   void ClearRecent();
 
   double m_maxSpeedMps;
-  // Across a gap of the GPS, a way faster than this is not counted (GetGapSpeed).
+  // Across a gap of the GPS, a way faster than this is not counted (kGapSpeedShare): the session's, else the upper
+  // bound.
   double m_gapSpeedMps;
   double const m_stopSpeedMps;
   std::optional<bool> m_isStill;

@@ -598,6 +598,11 @@ NS_SWIFT_NAME(WatchWorkoutEvent)
 @property(nonatomic, readonly) BOOL byUser;
 /// The lap that ended; nil for the other events.
 @property(nonatomic, readonly, nullable) MWMWatchLap * lap;
+/// A resume that ends a pause held back from Health while provisional (pauseProvisional): it was a stop after all,
+/// from this date to `date`. Health takes the pair then. Nil for the other events.
+@property(nonatomic, readonly, nullable) NSDate * settledSince;
+/// When the event took effect, as the core dates it.
+@property(nonatomic, readonly) NSDate * date;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
