@@ -30,6 +30,7 @@ import app.organicmaps.wear.core.RouterNative
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.WorkoutKind
 import app.organicmaps.wear.route.arrivalDayMark
+import app.organicmaps.wear.route.shownArrivalSeconds
 import java.text.NumberFormat
 import java.util.Date
 import java.util.Locale
@@ -158,6 +159,14 @@ private fun measured(state: AppState, metric: Metric): String? {
 }
 
 private fun remaining(context: Context, state: AppState, metric: Metric, now: Long): String? {
+    if (metric == Metric.ARRIVAL) {
+        // The watch's own arrival with the rests, else the phone's while its route is shown; "+1" on the next day.
+        val navigator = state.navigator
+        val own = navigator.guide.state
+        val seconds = shownArrivalSeconds(own, navigator.arrivalSeconds, state.phoneTurn) ?: return null
+        val arrival = now + (seconds * MS_PER_S).toLong()
+        return DateFormat.getTimeFormat(context).format(Date(arrival)) + arrivalDayMark(now, arrival)
+    }
     val left = state.navigator.guide.state ?: return null
     return when (metric) {
         Metric.REMAINING_DISTANCE -> PlaceTexts.distance(left.metersLeft)
@@ -165,11 +174,7 @@ private fun remaining(context: Context, state: AppState, metric: Metric, now: Lo
         Metric.REMAINING_TIME ->
             PlaceTexts.interval(context, (left.secondsLeft / WorkoutTexts.SECONDS_PER_MINUTE).roundToInt())
 
-        // With the user's rests and the route after the approach, not the moving time left; "+1" on the next day.
-        else -> {
-            val arrival = now + (left.arrivalSeconds * MS_PER_S).toLong()
-            DateFormat.getTimeFormat(context).format(Date(arrival)) + arrivalDayMark(now, arrival)
-        }
+        else -> null
     }
 }
 

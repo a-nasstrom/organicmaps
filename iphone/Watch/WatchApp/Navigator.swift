@@ -1354,6 +1354,12 @@ final class Navigator: ObservableObject {
     }
   }
 
+  /// The arrival shown, in seconds from now: the watch's own with the rests while it guides, else the phone's while its
+  /// route is shown (now + the time left it sent), else none. As shownArrivalSeconds on Wear OS.
+  func shownArrivalSeconds(phone: WatchNavigationDetails?) -> Double? {
+    details != nil ? arrivalSeconds : phone?.remainingTimeSeconds.map(Double.init)
+  }
+
   /// " +1" after an arrival's time when it is after today on the watch's clock (wearable::daylight::GetDaysAfter), as
   /// arrivalDayMark on Wear OS; empty today.
   static func arrivalDayMark(arrival: Date, now: Date) -> String {

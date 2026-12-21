@@ -1363,9 +1363,10 @@ struct NavigationStatsScreen: View {
       return MetricValue(metric.title, "hourglass", .white,
                          details?.remainingTimeSeconds.map { Duration.seconds($0).formattedForRoute } ?? "–")
     case .arrival:
-      // With the user's rests and the route after the approach, not the moving time left.
-      return MetricValue(metric.title, "clock", .white, details.map { _ in
-        let arrival = now.addingTimeInterval(navigator.arrivalSeconds)
+      // The watch's own arrival with the rests, else the phone's while its route is shown; "+1" on the next day.
+      let phone = navigator.phase == .idle && app.isShowingPhoneRoute ? app.phone.details : nil
+      return MetricValue(metric.title, "clock", .white, navigator.shownArrivalSeconds(phone: phone).map {
+        let arrival = now.addingTimeInterval($0)
         return arrival.formatted(date: .omitted, time: .shortened) + Navigator.arrivalDayMark(arrival: arrival, now: now)
       } ?? "–")
     case .clockTime:

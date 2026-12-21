@@ -241,7 +241,7 @@ internal class Guide(
             show(Passing.ROUTE_START, PASSING_MS)
         }
         state = newState
-        navigator.arrivalSeconds = newState.arrivalSeconds
+        newState.arrivalSeconds?.let { navigator.arrivalSeconds = it }
         model.setRouteSnap(newState.snap)
         // A brief turn (wearable::Guidance) too: its side's tap, only its voice is left out.
         taps.play(newState.notice, newState.turn)
