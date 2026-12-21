@@ -17,7 +17,6 @@ import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
-import app.organicmaps.wear.PhoneRoute
 import app.organicmaps.wear.R
 import app.organicmaps.wear.protocol.WearNavigationDetails
 import app.organicmaps.wear.route.NavigationState
@@ -29,7 +28,7 @@ import kotlin.math.roundToInt
 /**
  * The phone's route taken to the watch, as PhoneRouteButtons in the watchOS app: the cross hides it on the watch (while
  * the phone navigates it asks whether to stop there too), what is left when the phone navigates, and the green way of
- * travel guides it on the watch (none for the phone's car route).
+ * travel guides it on the watch.
  */
 @Composable
 internal fun BoxScope.PhoneRouteBar(state: AppState, screen: Dp) {
@@ -49,8 +48,7 @@ internal fun BoxScope.PhoneRouteBar(state: AppState, screen: Dp) {
     RimButtons(
         screen,
         onClose = state::closePhoneRoute,
-        // A car route is the phone's to guide: shown here, not followed by the watch.
-        startIcon = PhoneRoute.type(route.router)?.icon,
+        startIcon = state.phoneRoute.type.icon,
         onStart = { state.followPhoneRoute(name) },
     )
 }

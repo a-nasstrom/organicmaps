@@ -36,9 +36,9 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
-/** What the workout is now: a hike with the outdoors map or along a trail. */
+/** What the workout is, as chosen at its start: the map's style has no say (C0-7). */
 internal val AppState.workoutKind: WorkoutKind
-    get() = navigator.workout.kind(navigator.isFollowingTrack, settings.outdoors)
+    get() = navigator.workout.kind
 
 /** The time now, told anew each second while it is on the screen. */
 @Composable

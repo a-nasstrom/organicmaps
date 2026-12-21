@@ -136,16 +136,10 @@ routing::VehicleType ToVehicle(RouteType type)
   {
   case RouteType::Pedestrian: return routing::VehicleType::Pedestrian;
   case RouteType::Bicycle: return routing::VehicleType::Bicycle;
-  case RouteType::Transit: return routing::VehicleType::Transit;
   // Its distance and time are a walk's, as on the phone.
   case RouteType::Ruler: return routing::VehicleType::Pedestrian;
   }
   return routing::VehicleType::Pedestrian;
-}
-
-routing::VehicleType ToTrackVehicle(RouteType type)
-{
-  return type == RouteType::Transit ? routing::VehicleType::Pedestrian : ToVehicle(type);
 }
 
 WearRouter::WearRouter(DataSource & dataSource) : m_dataSource(dataSource), m_builder(dataSource) {}
@@ -254,7 +248,7 @@ routing::RouterResultCode WearRouter::FollowTrail(RouteType type, std::string co
   if (!id)
     return routing::RouterResultCode::RouteNotFound;
   std::shared_ptr<routing::Route> route, approach;
-  auto const code = m_builder.BuildTrailRoute(ToTrackVehicle(type), user, *id, entry, isReversed, route, &approach);
+  auto const code = m_builder.BuildTrailRoute(ToVehicle(type), user, *id, entry, isReversed, route, &approach);
   KeepTrack(std::move(route), std::move(approach), type);
   return code;
 }
@@ -267,7 +261,7 @@ routing::RouterResultCode WearRouter::FollowTrack(RouteType type, std::vector<m2
   for (auto const & point : track)
     line.emplace_back(point, geometry::kInvalidAltitude);
   std::shared_ptr<routing::Route> route, approach;
-  auto const code = m_builder.BuildTrackWithApproach(ToTrackVehicle(type), user, line, route, approach);
+  auto const code = m_builder.BuildTrackWithApproach(ToVehicle(type), user, line, route, approach);
   KeepTrack(std::move(route), std::move(approach), type);
   return code;
 }
@@ -353,8 +347,8 @@ routing::RouterResultCode WearRouter::BuildApproach(m2::PointD const & user)
   if (!m_guidance)
     return routing::RouterResultCode::InternalError;
   std::shared_ptr<routing::Route> approach;
-  auto const code = m_builder.BuildApproach(m_followsTrack ? ToTrackVehicle(m_type) : ToVehicle(m_type), user,
-                                            m_guidance->GetRoute().GetPoly().GetPoints().front(), approach);
+  auto const code =
+      m_builder.BuildApproach(ToVehicle(m_type), user, m_guidance->GetRoute().GetPoly().GetPoints().front(), approach);
   std::lock_guard lock(m_guidanceMutex);
   m_guidance->OnApproachBuilt(code, std::move(approach));
   return code;
@@ -435,8 +429,7 @@ wearable::PersonalPace::Bands * WearRouter::GetPaceBands(RouteType type)
 {
   switch (type)
   {
-  case RouteType::Pedestrian:
-  case RouteType::Transit: return &m_footPace;
+  case RouteType::Pedestrian: return &m_footPace;
   case RouteType::Bicycle: return &m_bicyclePace;
   default: return nullptr;
   }

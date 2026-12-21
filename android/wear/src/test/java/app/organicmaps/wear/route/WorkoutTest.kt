@@ -8,12 +8,15 @@ class WorkoutTest {
     /** The journal's header keeps what the workout was: a recovery takes it again, a name with ';' too. */
     @Test
     fun routeIdIsReadBack() {
-        val id = Workout.RouteId(RouteType.BICYCLE, isFree = false, isOnTrack = true, name = "Ridge; north")
+        val id = Workout.RouteId(RouteType.PEDESTRIAN, isFree = true, isHike = true, name = "Ridge; north")
         assertEquals(id, Workout.RouteId.read(id.write()))
         assertEquals(Workout.RouteId(RouteType.PEDESTRIAN, false, false, ""), Workout.RouteId.read(""))
         assertTrue(Workout.RouteId.read("1;1;0;").isFree)
-        // A drive of an older version, recovered: a walk.
+        // Along a track before the hike could be chosen: a hike.
+        assertTrue(Workout.RouteId.read("0;0;1;Ridge").isHike)
+        // A drive or a ride on public transport of an older version, recovered: a walk.
         assertEquals(RouteType.PEDESTRIAN, Workout.RouteId.read("2;1;0;").type)
+        assertEquals(RouteType.PEDESTRIAN, Workout.RouteId.read("3;0;0;").type)
     }
 
     /** The numbers are wearable::Metric's: a field moved in one of the enums would show another's value. */

@@ -34,14 +34,13 @@ class PhoneRouteTest {
         assertNull(WearNavigationDetails(turn = 5).asState())
     }
 
+    /** Only routes on foot and by bicycle reach the watch: an older phone app's others are as none sent (C10). */
     @Test
-    fun thePhonesRulerIsFollowedOnFootItsCarRouteNot() {
-        assertNull(PhoneRoute.type(WearRouter.VEHICLE))
+    fun onlyThePhonesRoutesOnFootAndByBicycleAreTaken() {
+        assertEquals(RouteType.PEDESTRIAN, PhoneRoute.type(WearRouter.PEDESTRIAN))
         assertEquals(RouteType.BICYCLE, PhoneRoute.type(WearRouter.BICYCLE))
-        assertEquals(RouteType.TRANSIT, PhoneRoute.type(WearRouter.TRANSIT))
-        assertEquals(RouteType.PEDESTRIAN, PhoneRoute.type(WearRouter.RULER))
-        // Its car route's turns are still told in full near them, with the phone's guidance.
-        assertEquals(400.0, PhoneRoute.closeTurnMeters(WearRouter.VEHICLE), 0.0)
-        assertEquals(60.0, PhoneRoute.closeTurnMeters(WearRouter.PEDESTRIAN), 0.0)
+        assertNull(PhoneRoute.type(WearRouter.VEHICLE))
+        assertNull(PhoneRoute.type(WearRouter.TRANSIT))
+        assertNull(PhoneRoute.type(WearRouter.RULER))
     }
 }

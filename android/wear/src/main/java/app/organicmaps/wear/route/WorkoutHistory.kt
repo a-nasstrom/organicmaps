@@ -110,7 +110,8 @@ internal class WorkoutHistory(private val dir: File) {
                 .put("reached", summary.isReached)
                 .put("free", summary.isFree)
                 .put("name", summary.name)
-                .put("type", summary.type.name)
+                // Only new workouts are kept, of the kinds the watches have.
+                .put("type", checkNotNull(summary.type).name)
                 .put("start", summary.startMillis)
                 .put("end", summary.endMillis)
                 .put("seconds", summary.seconds)
@@ -142,7 +143,7 @@ internal class WorkoutHistory(private val dir: File) {
                 isReached = json.getBoolean("reached"),
                 isFree = json.getBoolean("free"),
                 name = json.getString("name"),
-                type = RouteType.entries.firstOrNull { it.name == json.getString("type") } ?: RouteType.PEDESTRIAN,
+                type = RouteType.entries.firstOrNull { it.name == json.getString("type") },
                 startMillis = json.getLong("start"),
                 endMillis = json.getLong("end"),
                 seconds = json.getDouble("seconds"),

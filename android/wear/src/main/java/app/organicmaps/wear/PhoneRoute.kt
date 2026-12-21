@@ -31,7 +31,8 @@ import com.google.android.gms.wearable.Wearable
  * The phone's route and navigation, as PhoneLink's routeState and details on watchOS: the route of the phone's state
  * item and, while it navigates, the details it sends to the watches whose app is in front (the active UI capability).
  * Only what the user sent from the phone counts (the owner's decision B3): an older phone app, which sends without
- * that, is ignored. Listened to while the app is in front; the route is kept. Main thread.
+ * that, is ignored, and so is a route by car or public transport an older phone app still sends (C10). Listened to
+ * while the app is in front; the route is kept. Main thread.
  */
 internal class PhoneRoute(context: Context) :
     DataClient.OnDataChangedListener,
@@ -52,6 +53,9 @@ internal class PhoneRoute(context: Context) :
     /** The route the phone plans or follows, as sent; null without one or without the phone. */
     var route by mutableStateOf<WearRoute?>(null)
         private set
+
+    /** The route's way of travel, on foot or by bicycle, as the watch follows it. */
+    val type: RouteType get() = route?.router?.let { type(it) } ?: RouteType.PEDESTRIAN
 
     var isNavigating by mutableStateOf(false)
         private set
@@ -169,9 +173,11 @@ internal class PhoneRoute(context: Context) :
         }
     }
 
-    private fun apply(state: WearNavigationMode?, stateRoute: WearRoute?, newId: Long) {
+    private fun apply(state: WearNavigationMode?, stateRoute: WearRoute?, sentId: Long) {
         // The phone out of reach for a while, its state unreadable: what it sent stays until it says otherwise.
         if (state == null && navigationId != 0L) return
+        // Of a kind the watches do not have: as if nothing were sent.
+        val newId = if (stateRoute == null || type(stateRoute.router) != null) sentId else 0L
         navigationKey = phoneRouteKey(state, newId)
         // Unsent, there is nothing.
         val isSent = newId != 0L
@@ -195,21 +201,12 @@ internal class PhoneRoute(context: Context) :
     val isHidden: Boolean get() = memory.isHidden(navigationKey)
 
     companion object {
-        /**
-         * The watch's way of travel for the phone's; the phone's ruler is followed on foot, its car route not at all
-         * (shown with the phone's guidance only), as on watchOS.
-         */
+        /** The watch's way of travel for the phone's: only on foot and by bicycle, as on watchOS; null for others. */
         fun type(router: WearRouter): RouteType? = when (router) {
-            WearRouter.VEHICLE -> null
+            WearRouter.PEDESTRIAN -> RouteType.PEDESTRIAN
             WearRouter.BICYCLE -> RouteType.BICYCLE
-            WearRouter.TRANSIT -> RouteType.TRANSIT
-            else -> RouteType.PEDESTRIAN
+            WearRouter.VEHICLE, WearRouter.TRANSIT, WearRouter.RULER -> null
         }
-
-        /** A turn of the phone's route is told in full this near, as the watch's own; its car route's 30 s before. */
-        fun closeTurnMeters(router: WearRouter): Double = type(router)?.closeTurnMeters ?: CAR_CLOSE_TURN_METERS
-
-        private const val CAR_CLOSE_TURN_METERS = 400.0
 
         private const val TAG = "PhoneRoute"
 

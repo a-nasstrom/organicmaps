@@ -115,9 +115,7 @@ RouteFollower::RouteFollower(std::shared_ptr<routing::Route> route, routing::Veh
 
 double RouteFollower::GetLeadMeters(double speedMps) const
 {
-  // Public transport is guided on foot between its stops.
-  bool const onFoot = m_type == routing::VehicleType::Pedestrian || m_type == routing::VehicleType::Transit;
-  auto const & lead = onFoot ? kTurnLeadPedestrian : kTurnLeadBicycle;
+  auto const & lead = m_type == routing::VehicleType::Pedestrian ? kTurnLeadPedestrian : kTurnLeadBicycle;
   return std::clamp(kTurnLeadSeconds * speedMps, lead[0], lead[1]);
 }
 
@@ -359,7 +357,7 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
   {
     auto const iter = m_route->GetCurrentIter();
     auto const & points = m_route->GetPoly().GetPoints();
-    bool const onFoot = m_type == routing::VehicleType::Pedestrian || m_type == routing::VehicleType::Transit;
+    bool const onFoot = m_type == routing::VehicleType::Pedestrian;
     double const snapMeters =
         onFoot ? std::min(kWalkSnapMeters, std::max(info.m_horizontalAccuracy, 5.0)) : m_matchingThresholdMeters;
     if (iter.IsValid() && iter.m_ind + 1 < points.size() &&

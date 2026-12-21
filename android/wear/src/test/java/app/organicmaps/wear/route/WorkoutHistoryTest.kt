@@ -36,13 +36,18 @@ class WorkoutHistoryTest {
         assertFalse(bare.track.isShown)
     }
 
-    /** A drive saved by an older version still opens, as a walk: the watches record no drives any more. */
+    /**
+     * A drive or a ride on public transport saved by an older version still opens, of no kind the watches have: shown
+     * neutral, not as a walk.
+     */
     @Test
-    fun anOldDriveOpensAsAWalk() {
-        val drive = WorkoutHistory.write(workout(start = 1_000)).replace("\"BICYCLE\"", "\"CAR\"")
-        val read = WorkoutHistory.read(drive)
-        assertEquals(RouteType.PEDESTRIAN, read.type)
-        assertEquals(1_234.5, read.meters, 0.0)
+    fun anOldDriveOrTransitOpensOfNoKind() {
+        for (gone in listOf("CAR", "TRANSIT")) {
+            val old = WorkoutHistory.write(workout(start = 1_000)).replace("\"BICYCLE\"", "\"$gone\"")
+            val read = WorkoutHistory.read(old)
+            assertNull(read.type)
+            assertEquals(1_234.5, read.meters, 0.0)
+        }
     }
 
     /** The list opened after a workout ended has the earlier ones too. */

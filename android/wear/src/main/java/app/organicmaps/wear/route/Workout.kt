@@ -8,6 +8,7 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.organicmaps.wear.R
 import app.organicmaps.wear.core.SessionNative
 import app.organicmaps.wear.core.motionCode
 import app.organicmaps.wear.map.WorkoutMark
@@ -18,8 +19,24 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** The kinds of workout the metric pages are set for (wearable::WorkoutKind, in its order). */
-internal enum class WorkoutKind { WALK, HIKE, RIDE }
+/**
+ * The kinds of workout (wearable::WorkoutKind, in its order): the metric pages, the Health kind and auto-pause follow
+ * the one chosen.
+ */
+internal enum class WorkoutKind(val icon: Int, val title: Int) {
+    WALK(R.drawable.ic_route_pedestrian, R.string.watch_workout_walk),
+    HIKE(R.drawable.ic_hiking, R.string.button_layer_hiking),
+    RIDE(R.drawable.ic_route_bicycle, R.string.button_layer_cycling),
+    ;
+
+    /** Its way of travel. */
+    val type: RouteType get() = if (this == RIDE) RouteType.BICYCLE else RouteType.PEDESTRIAN
+
+    companion object {
+        /** As the core chooses it (wearable::workout_session::GetKind): never by the map's style. */
+        fun of(type: RouteType, isHike: Boolean) = entries[SessionNative.nativeKindFor(type.code, isHike)]
+    }
+}
 
 /**
  * The workout of a navigation or of a walk or a ride without a route, as the activity of Navigator.swift. Its state is
@@ -70,6 +87,10 @@ internal class Workout(
     var type = RouteType.PEDESTRIAN
         private set
 
+    /** Chosen at the start, kept by the journal: its pages, Health kind and auto-pause. */
+    var kind by mutableStateOf(WorkoutKind.WALK)
+        private set
+
     /** Started without a route. */
     var isFree = false
         private set
@@ -96,8 +117,8 @@ internal class Workout(
     /** Without a route and at its start again: its end is offered. */
     var isBackAtStart by mutableStateOf(false)
 
-    // Along a trail or a track the stops to look around are a part of it.
-    private var isOnTrack = false
+    // A hike: chosen as one, or on foot along a trail or a track.
+    private var isHike = false
 
     var values by mutableStateOf(Values())
         private set
@@ -121,16 +142,10 @@ internal class Workout(
         sensors.onHeartRate = { bpm -> if (session != 0L) SessionNative.nativeHeartRate(session, now(), bpm) }
     }
 
-    fun begin(
-        type: RouteType,
-        isFree: Boolean,
-        isOnTrack: Boolean,
-        waitsForRoute: Boolean,
-        at: Location?,
-        name: String,
-    ) {
-        this.isOnTrack = isOnTrack
+    fun begin(type: RouteType, isFree: Boolean, isHike: Boolean, waitsForRoute: Boolean, at: Location?, name: String) {
+        this.isHike = isHike
         this.type = type
+        kind = WorkoutKind.of(type, isHike)
         this.isFree = isFree
         this.waitsForRoute = waitsForRoute
         this.name = name
@@ -265,7 +280,7 @@ internal class Workout(
     /** The ended workout for the phone's health data. */
     fun forHealth(summary: WorkoutSummary): WearWorkout {
         val activity =
-            when (kind(isOnTrack, isOutdoors = false)) {
+            when (kind) {
                 WorkoutKind.WALK -> WearActivity.WALKING
                 WorkoutKind.HIKE -> WearActivity.HIKING
                 WorkoutKind.RIDE -> WearActivity.BIKING
@@ -286,12 +301,6 @@ internal class Workout(
         )
     }
 
-    /** On foot along a trail or a track, or with the outdoors map, it is a hike. */
-    fun kind(isOnTrack: Boolean, isOutdoors: Boolean): WorkoutKind = when (type) {
-        RouteType.BICYCLE -> WorkoutKind.RIDE
-        else -> if (isOnTrack || isOutdoors) WorkoutKind.HIKE else WorkoutKind.WALK
-    }
-
     /** The workout a killed app left in its journal, paused since the kill; null for none. */
     fun recover(): Recovered? {
         if (session != 0L || !journal.exists()) return null
@@ -305,7 +314,8 @@ internal class Workout(
         session = handle
         type = route.type
         isFree = route.isFree
-        isOnTrack = route.isOnTrack
+        isHike = route.isHike
+        kind = WorkoutKind.entries[SessionNative.nativeKind(handle)]
         name = route.name
         waitsForRoute = false
         isRunning = true
@@ -352,16 +362,15 @@ internal class Workout(
         val laps = lapMeters() ?: 0.0
         events.begin(countsLaps = laps > 0)
         if (waitsForRoute) return
-        val pauses = type == RouteType.BICYCLE || (type == RouteType.PEDESTRIAN && !isOnTrack)
         session =
             SessionNative.nativeCreate(
-                kind = kind(isOnTrack, isOutdoors = false).ordinal,
+                kind = kind.ordinal,
                 type = type.code,
-                autoPause = pauses && autoPauses(),
+                autoPause = autoPauses(),
                 isFree = isFree,
                 lapMeters = laps,
                 distanceFilterMeters = distanceFilter(),
-                routeId = RouteId(type, isFree, isOnTrack, name).write(),
+                routeId = RouteId(type, isFree, isHike, name).write(),
                 path = journal.path,
                 mono = now(),
                 wallMs = System.currentTimeMillis(),
@@ -480,9 +489,12 @@ internal class Workout(
         taps.paused(paused)
     }
 
-    /** What the workout was, as the journal's header keeps it: to take it again on a recovery. */
-    internal data class RouteId(val type: RouteType, val isFree: Boolean, val isOnTrack: Boolean, val name: String) {
-        fun write() = "${type.code};${if (isFree) 1 else 0};${if (isOnTrack) 1 else 0};$name"
+    /**
+     * What the workout was, as the journal's header keeps it: to take it again on a recovery. Its third field, a hike,
+     * was "along a trail or a track", which made a hike on foot before the hike could be chosen.
+     */
+    internal data class RouteId(val type: RouteType, val isFree: Boolean, val isHike: Boolean, val name: String) {
+        fun write() = "${type.code};${if (isFree) 1 else 0};${if (isHike) 1 else 0};$name"
 
         companion object {
             fun read(text: String): RouteId {
@@ -490,7 +502,7 @@ internal class Workout(
                 return RouteId(
                     type = RouteType.of(parts[0].toIntOrNull() ?: 0) ?: RouteType.PEDESTRIAN,
                     isFree = parts.getOrNull(1) == "1",
-                    isOnTrack = parts.getOrNull(2) == "1",
+                    isHike = parts.getOrNull(2) == "1",
                     name = parts.getOrNull(3).orEmpty(),
                 )
             }

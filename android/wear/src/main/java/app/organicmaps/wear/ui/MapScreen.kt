@@ -43,7 +43,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import app.organicmaps.wear.PhoneRoute
 import app.organicmaps.wear.R
 import app.organicmaps.wear.map.MapSurfaceView
 import app.organicmaps.wear.map.MapTouches
@@ -175,7 +174,7 @@ private fun BoxScope.TopPanels(state: AppState, maxWidth: Dp, maxHeight: Dp) {
     } else if (state.navigator.phase == Navigator.Phase.IDLE) {
         state.phoneTurn?.let { turn ->
             // Close as the watch's own turns are, by the phone's way of travel.
-            val closeMeters = state.phoneRoute.route?.router?.let(PhoneRoute::closeTurnMeters) ?: 0.0
+            val closeMeters = if (state.phoneRoute.route == null) 0.0 else state.phoneRoute.type.closeTurnMeters
             val isClose = turn.metersToTurn <= closeMeters
             TurnSign(turn, isClose, Modifier.align(Alignment.TopCenter).padding(top = maxHeight * SIGN_TOP_SHARE))
             if (isClose) TurnPanel(turn, guidance)

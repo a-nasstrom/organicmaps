@@ -83,7 +83,7 @@ public:
   routing::RouterResultCode BuildTrack(routing::VehicleType type, m2::PointD const & start,
                                        kml::TrackGeometry const & track, std::shared_ptr<routing::Route> & route);
   // The approach: the way from the user to the start of a route, a track or a trail when it is farther than
-  // 60 m, by the map's roads and paths for the way of travel (public transport walked to), guided before the
+  // 60 m, by the map's roads and paths for the way of travel, guided before the
   // route and not counted in it. Null nearer (the route starts at the user) or when no way is found.
   routing::RouterResultCode BuildApproach(routing::VehicleType type, m2::PointD const & user, m2::PointD const & start,
                                           std::shared_ptr<routing::Route> & approach);

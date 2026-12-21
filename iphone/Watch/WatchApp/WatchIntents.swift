@@ -4,18 +4,21 @@ import SwiftUI
 /// The kinds of the recording the Action button of Apple Watch Ultra starts, as the menu's "Record Track".
 enum WatchWorkoutStyle: String, AppEnum {
   case walk
+  case hike
   case bike
 
   static let typeDisplayRepresentation: TypeDisplayRepresentation = "start_track_recording"
   static let caseDisplayRepresentations: [WatchWorkoutStyle: DisplayRepresentation] = [
     .walk: DisplayRepresentation(title: "watch_workout_walk", image: .init(systemName: "figure.walk")),
+    .hike: DisplayRepresentation(title: "button_layer_hiking", image: .init(systemName: "figure.hiking")),
     .bike: DisplayRepresentation(title: "button_layer_cycling", image: .init(systemName: "bicycle")),
   ]
 
-  var routeType: WatchRouteType {
+  var kind: WatchWorkoutKind {
     switch self {
-    case .walk: .pedestrian
-    case .bike: .bicycle
+    case .walk: .walk
+    case .hike: .hike
+    case .bike: .ride
     }
   }
 }
@@ -25,7 +28,7 @@ enum WatchWorkoutStyle: String, AppEnum {
 struct RecordWorkoutIntent: StartWorkoutIntent {
   static let title: LocalizedStringResource = "start_track_recording"
   static var suggestedWorkouts: [RecordWorkoutIntent] {
-    [.init(style: .walk), .init(style: .bike)]
+    [.init(style: .walk), .init(style: .hike), .init(style: .bike)]
   }
 
   /// The system launches the app before the intent runs.
@@ -48,7 +51,7 @@ struct RecordWorkoutIntent: StartWorkoutIntent {
 
   @MainActor
   func perform() async throws -> some IntentResult {
-    AppModel.shared.startRecording(type: workoutStyle.routeType)
+    AppModel.shared.startRecording(kind: workoutStyle.kind)
     return .result(actionButtonIntent: MarkPlaceIntent())
   }
 

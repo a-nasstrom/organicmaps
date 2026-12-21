@@ -8,12 +8,12 @@ import kotlin.math.max
 
 /**
  * The ways of travel, as the watchOS app's WatchRouteType and in its order. The code crosses to the core
- * (wear::RouteType) and is kept in settings and the journal: 2 was the car, gone from the watches.
+ * (wear::RouteType) and is kept in settings and the journal: 2 was the car and 3 public transport, gone from the
+ * watches.
  */
 internal enum class RouteType(val code: Int, val icon: Int) {
     PEDESTRIAN(0, R.drawable.ic_route_pedestrian),
     BICYCLE(1, R.drawable.ic_route_bicycle),
-    TRANSIT(3, R.drawable.ic_route_transit),
 
     /** Straight lines through the points: its length, without roads, maps or time. */
     RULER(4, R.drawable.ic_route_ruler),
@@ -37,13 +37,13 @@ internal enum class RouteType(val code: Int, val icon: Int) {
     val isNavigable: Boolean get() = this != RULER
 
     companion object {
-        /** Without a route. */
-        val RECORDED = listOf(PEDESTRIAN, BICYCLE)
+        /** On foot or by bicycle, to a place or along a track. */
+        val TRAVELLED = listOf(PEDESTRIAN, BICYCLE)
 
         /** The watchOS picker's order. */
-        val PICKER_ORDER = listOf(PEDESTRIAN, TRANSIT, BICYCLE, RULER)
+        val PICKER_ORDER = listOf(PEDESTRIAN, BICYCLE, RULER)
 
-        /** A kept code: the car's, gone from the watches, or an unknown one is null. */
+        /** A kept code: the car's or public transport's, gone from the watches, or an unknown one is null. */
         fun of(code: Int): RouteType? = entries.firstOrNull { it.code == code }
     }
 }
