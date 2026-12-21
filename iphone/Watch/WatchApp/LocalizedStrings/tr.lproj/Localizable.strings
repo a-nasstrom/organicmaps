@@ -10,6 +10,9 @@
 "delete" = "Sil";
 "download_maps" = "Harita İndir";
 
+/* Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on */
+"downloading" = "İndiriliyor…";
+
 /* Choose measurement on first launch alert - choose metric system button */
 "kilometres" = "Kilometre";
 

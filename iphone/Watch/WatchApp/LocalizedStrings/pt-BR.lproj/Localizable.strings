@@ -10,6 +10,9 @@
 "delete" = "Apagar";
 "download_maps" = "Baixar mapas";
 
+/* Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on */
+"downloading" = "Baixando…";
+
 /* Choose measurement on first launch alert - choose metric system button */
 "kilometres" = "Quilômetros";
 

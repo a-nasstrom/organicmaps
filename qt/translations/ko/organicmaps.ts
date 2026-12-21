@@ -17,7 +17,7 @@
 <translation>지도 다운로드받기</translation>
 </message>
 <message id="downloading">
-<extracomment>Settings/Downloader - info for country which started downloading</extracomment>
+<extracomment>Settings/Downloader - info for country which started downloading; watch apps: &quot;Update All&quot; or &quot;Download All&quot; while their downloads go on</extracomment>
 <source>Downloading…</source>
 <translation>다운로드 중…</translation>
 </message>

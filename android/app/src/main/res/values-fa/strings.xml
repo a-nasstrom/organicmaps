@@ -11,7 +11,7 @@
     <string name="download_maps">دانلود نقشه‌ها</string>
     <!-- Settings/Downloader - info for country when download fails -->
     <string name="download_has_failed">دانلود ناموفق بود. برای تلاش مجدد لمس کنید.</string>
-    <!-- Settings/Downloader - info for country which started downloading -->
+    <!-- Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on -->
     <string name="downloading">در حال دانلود…</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">کیلومتر</string>

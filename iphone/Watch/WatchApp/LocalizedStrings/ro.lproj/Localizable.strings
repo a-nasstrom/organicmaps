@@ -10,6 +10,9 @@
 "delete" = "Șterge";
 "download_maps" = "Descarcă hărți";
 
+/* Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on */
+"downloading" = "Se descarcă…";
+
 /* Choose measurement on first launch alert - choose metric system button */
 "kilometres" = "Kilometri";
 

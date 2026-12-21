@@ -11,7 +11,7 @@
     <string name="download_maps">지도 다운로드받기</string>
     <!-- Settings/Downloader - info for country when download fails -->
     <string name="download_has_failed">다운로드에 실패하였습니다. 다시 시도하려면 터치하세요.</string>
-    <!-- Settings/Downloader - info for country which started downloading -->
+    <!-- Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on -->
     <string name="downloading">다운로드 중…</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">킬로미터</string>

@@ -8,6 +8,8 @@
     <string name="delete">Borrar</string>
     <!-- Settings/Downloader - info for country when download fails -->
     <string name="download_has_failed">La descarga ha fallado. Pulse para volver a intentarlo.</string>
+    <!-- Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on -->
+    <string name="downloading">Descargando…</string>
     <!-- Update maps later button text -->
     <string name="later">Más tarde</string>
     <!-- View and button titles for accessibility. Also used in iPhone home screen quick actions. -->

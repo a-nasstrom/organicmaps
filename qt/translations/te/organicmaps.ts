@@ -17,9 +17,9 @@
 <translation>Download Maps</translation>
 </message>
 <message id="downloading">
-<extracomment>Settings/Downloader - info for country which started downloading</extracomment>
+<extracomment>Settings/Downloader - info for country which started downloading; watch apps: &quot;Update All&quot; or &quot;Download All&quot; while their downloads go on</extracomment>
 <source>Downloading…</source>
-<translation>Downloading…</translation>
+<translation>డౌన్‌లోడ్ అవుతోంది…</translation>
 </message>
 <message id="kilometres">
 <extracomment>Choose measurement on first launch alert - choose metric system button</extracomment>

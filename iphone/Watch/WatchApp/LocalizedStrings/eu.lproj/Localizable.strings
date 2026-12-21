@@ -10,6 +10,9 @@
 "delete" = "Ezabatu";
 "download_maps" = "Deskargatu mapak";
 
+/* Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on */
+"downloading" = "Deskargatzen…";
+
 /* Choose measurement on first launch alert - choose metric system button */
 "kilometres" = "Kilometro";
 

@@ -10,6 +10,9 @@
 "delete" = "Eyða";
 "download_maps" = "Sækja landakort";
 
+/* Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on */
+"downloading" = "Sæki…";
+
 /* Choose measurement on first launch alert - choose metric system button */
 "kilometres" = "Kílómetrar";
 

@@ -10,6 +10,9 @@
 "delete" = "删除";
 "download_maps" = "下载地图";
 
+/* Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on */
+"downloading" = "正在下载…";
+
 /* Choose measurement on first launch alert - choose metric system button */
 "kilometres" = "公里";
 

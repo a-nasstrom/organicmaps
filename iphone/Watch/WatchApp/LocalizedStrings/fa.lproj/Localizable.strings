@@ -10,6 +10,9 @@
 "delete" = "حذف";
 "download_maps" = "دانلود نقشه‌ها";
 
+/* Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on */
+"downloading" = "در حال دانلود…";
+
 /* Choose measurement on first launch alert - choose metric system button */
 "kilometres" = "کیلومتر";
 

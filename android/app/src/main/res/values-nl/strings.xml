@@ -11,7 +11,7 @@
     <string name="download_maps">Download kaarten</string>
     <!-- Settings/Downloader - info for country when download fails -->
     <string name="download_has_failed">Downloaden is mislukt. Tik om het opnieuw te proberen.</string>
-    <!-- Settings/Downloader - info for country which started downloading -->
+    <!-- Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on -->
     <string name="downloading">Downloaden…</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Kilometers</string>

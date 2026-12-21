@@ -10,6 +10,9 @@
 "delete" = "삭제하기";
 "download_maps" = "지도 다운로드받기";
 
+/* Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on */
+"downloading" = "다운로드 중…";
+
 /* Choose measurement on first launch alert - choose metric system button */
 "kilometres" = "킬로미터";
 

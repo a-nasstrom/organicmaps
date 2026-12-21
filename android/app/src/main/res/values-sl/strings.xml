@@ -11,7 +11,7 @@
     <string name="download_maps">Prenesi zemljevide</string>
     <!-- Settings/Downloader - info for country when download fails -->
     <string name="download_has_failed">Prenos ni uspel. Dotaknite se za ponovni poskus.</string>
-    <!-- Settings/Downloader - info for country which started downloading -->
+    <!-- Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on -->
     <string name="downloading">Prenašanje…</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Kilometri</string>

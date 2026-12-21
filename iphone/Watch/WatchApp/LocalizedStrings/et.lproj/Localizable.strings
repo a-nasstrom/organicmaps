@@ -10,6 +10,9 @@
 "delete" = "Kustuta";
 "download_maps" = "Laadi kaarte";
 
+/* Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on */
+"downloading" = "Allalaadimisel…";
+
 /* Choose measurement on first launch alert - choose metric system button */
 "kilometres" = "Kilomeetrid";
 

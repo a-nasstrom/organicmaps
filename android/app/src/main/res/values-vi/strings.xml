@@ -11,7 +11,7 @@
     <string name="download_maps">Tải xuống Bản đồ</string>
     <!-- Settings/Downloader - info for country when download fails -->
     <string name="download_has_failed">Tải xuống thất bại, hãy chạm lại để thử một lần nữa</string>
-    <!-- Settings/Downloader - info for country which started downloading -->
+    <!-- Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on -->
     <string name="downloading">Đang tải xuống…</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Kilômét</string>

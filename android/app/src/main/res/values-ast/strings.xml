@@ -7,7 +7,7 @@
     <!-- Button which deletes downloaded country -->
     <string name="delete">Desaniciar</string>
     <string name="download_maps">Baxar mapes</string>
-    <!-- Settings/Downloader - info for country which started downloading -->
+    <!-- Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on -->
     <string name="downloading">Baxando…</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Quilómetros</string>

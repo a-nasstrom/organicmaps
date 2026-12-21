@@ -10,6 +10,9 @@
 "delete" = "हटवा";
 "download_maps" = "नकाशे डाउनलोड करा";
 
+/* Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on */
+"downloading" = "डाउनलोड करत आहे…";
+
 /* Choose measurement on first launch alert - choose metric system button */
 "kilometres" = "किलोमीटर";
 

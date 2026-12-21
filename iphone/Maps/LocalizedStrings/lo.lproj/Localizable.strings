@@ -10,7 +10,7 @@
 "delete" = "ລຶບ";
 "download_maps" = "ດາວໂຫລດແຜນທີ່";
 
-/* Settings/Downloader - info for country which started downloading */
+/* Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on */
 "downloading" = "ກຳລັງດາວໂຫລດ…";
 
 /* Choose measurement on first launch alert - choose metric system button */
