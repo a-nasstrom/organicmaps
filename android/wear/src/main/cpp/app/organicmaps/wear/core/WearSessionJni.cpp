@@ -98,6 +98,12 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeDestro
   delete &session_jni::Get(handle);
 }
 
+// Started without a route, as journaled at the start: a free recording, not a navigation.
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeIsFree(JNIEnv *, jclass, jlong handle)
+{
+  return session_jni::Get(handle).GetHeader().m_isFree;
+}
+
 // The laps' length journaled at the start, 0 for no laps.
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeLapMeters(JNIEnv *, jclass, jlong handle)
 {

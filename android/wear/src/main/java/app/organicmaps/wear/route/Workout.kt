@@ -67,7 +67,10 @@ internal class Workout(
     )
 
     /** A workout a killed app left, recovered paused: the user resumes it, saves it or deletes it. */
-    data class Recovered(val type: RouteType, val isFree: Boolean, val name: String, val isEnded: Boolean)
+    data class Recovered(val type: RouteType, val isFree: Boolean, val name: String, val isEnded: Boolean) {
+        /** A navigation, not a free recording, as the journal tells: for the question's wording (C0-3), as on watchOS. */
+        val isNavigation: Boolean get() = !isFree
+    }
 
     val way = WayDone()
     val events = WorkoutEvents(taps::told)
@@ -312,7 +315,8 @@ internal class Workout(
         val route = RouteId.read(SessionNative.nativeRouteId(handle))
         session = handle
         type = route.type
-        isFree = route.isFree
+        // As the journal's header tells, the core's.
+        isFree = SessionNative.nativeIsFree(handle)
         kind = WorkoutKind.of(SessionNative.nativeKind(handle))
         name = route.name
         waitsForRoute = false

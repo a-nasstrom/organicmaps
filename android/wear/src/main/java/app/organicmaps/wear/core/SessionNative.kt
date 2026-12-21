@@ -112,6 +112,10 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeRouteId(session: Long): String
 
+    /** Started without a route, as journaled at the start: a free recording, not a navigation. */
+    @JvmStatic
+    external fun nativeIsFree(session: Long): Boolean
+
     /** The laps' length journaled at the start, 0 for no laps. */
     @JvmStatic
     external fun nativeLapMeters(session: Long): Double

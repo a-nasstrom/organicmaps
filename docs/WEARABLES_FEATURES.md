@@ -1031,6 +1031,9 @@ What the user sees: a workout or a navigation the app lost to a kill comes back 
 Continue, Save and Delete; Continue goes on from where the user is.
 
 Rules:
+- The question can tell a navigation from a free recording (C0-3): the journal's header knows which it was
+  (`WatchWorkout.isFree`, `SessionNative.nativeIsFree`; `RecoveredWorkout.isNavigation`, `Recovered.isNavigation`).
+  The wording itself comes with the screens (wave 3).
 - After Continue the map follows the position at once, at the journal's last position until the first fix comes,
   not at a spot saved earlier (C0-4).
 - A navigation's line is entered again at the first point ahead of the journaled progress within 25 m of the user

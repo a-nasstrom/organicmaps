@@ -1330,6 +1330,11 @@ NSDate * ToDate(int64_t wallMs)
   return @(_session->GetHeader().m_routeId.c_str());
 }
 
+- (BOOL)isFree
+{
+  return _session->GetHeader().m_isFree;
+}
+
 - (double)lapMeters
 {
   return _session->GetHeader().m_lapUnitMeters;

@@ -603,6 +603,9 @@ NS_SWIFT_NAME(WatchWorkout)
 @property(nonatomic, readonly) NSString * routeId;
 /// As journaled at its start.
 @property(nonatomic, readonly) MWMWatchWorkoutKind kind;
+/// Started without a route, as journaled at its start: a recovered one was a free recording, not a navigation (C0-3:
+/// the recovery question's wording).
+@property(nonatomic, readonly) BOOL isFree;
 /// The laps' length as journaled at its start, 0 for no laps: a recovered workout counts them as it began.
 @property(nonatomic, readonly) double lapMeters;
 @property(nonatomic, readonly) MWMWatchWorkoutState state;

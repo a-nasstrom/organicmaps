@@ -905,6 +905,8 @@ final class Navigator: ObservableObject {
   struct RecoveredWorkout: Equatable {
     var type: WatchRouteType
     var name: String
+    /// A navigation, not a free recording, as the journal tells: for the question's wording (C0-3), as on Wear OS.
+    var isNavigation: Bool
   }
 
   /// Where a recovered workout went on from: its journal's last position, for the map to follow from (C0-4).
@@ -931,7 +933,7 @@ final class Navigator: ObservableObject {
     startDistance = 0
     let start = core.track(from: 0).first?.coordinate
     activity = Activity(start: core.startDate, type: id.type, kind: core.kind, startCoordinate: start,
-                        isRecording: id.isFree)
+                        isRecording: core.isFree)
     // Told by the question, not by a tap.
     isPaused = core.state != .running
     refreshWorkout()
@@ -939,7 +941,7 @@ final class Navigator: ObservableObject {
     if core.state == .ended {
       saveRecovered()
     } else {
-      recovered = RecoveredWorkout(type: id.type, name: id.name)
+      recovered = RecoveredWorkout(type: id.type, name: id.name, isNavigation: !core.isFree)
     }
   }
 
