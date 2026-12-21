@@ -616,4 +616,35 @@ UNIT_TEST(Barometer_SessionBridgeAndTunnel)
     TEST_LESS(*snapshot.m_descent, 2, (below));
   }
 }
+// Review 8 follow-up: the weather's allowance covers only the stop's last kHoldWindowSeconds. A slow steep climb made
+// before the stop detector says moving again is counted after a long stop too: after a lunch of 30 min, 35% for the
+// first 15 m (5 m up); after an hour, 15 m in 3 min; and after an hour in a front (17 m of drift), the same 15 m
+// without the drift.
+UNIT_TEST(Barometer_SessionSlowClimbAfterALongStop)
+{
+  struct Case
+  {
+    double m_stopSeconds;
+    double m_climbMeters;
+    double m_climbSeconds;
+    double m_hpaPerHour;
+  };
+  for (auto const & c : {Case{1800, 0.35 * 15, 15 / 0.45, 0}, Case{3600, 15, 180, 0}, Case{3600, 15, 180, 2}})
+  {
+    double const stop = 300;
+    double const climb = stop + c.m_stopSeconds;
+    double const flat = climb + c.m_climbSeconds;
+    session::Walk walk;
+    walk.m_seconds = flat + 300;
+    walk.m_speed = [=](double t) { return t < stop ? 1.2 : (t < climb ? 0.0 : (t < flat ? 0.45 : 1.2)); };
+    walk.m_height = [=](double t)
+    { return 700 + c.m_climbMeters * std::clamp((t - climb) / c.m_climbSeconds, 0.0, 1.0); };
+    walk.m_seaPascals = [=](double t)
+    { return 101'325 - 100 * c.m_hpaPerHour * std::clamp(t - stop, 0.0, c.m_stopSeconds) / 3600; };
+    auto const snapshot = session::Run(walk);
+    TEST_LESS(std::abs(*snapshot.m_ascent - c.m_climbMeters), wearable::Barometer::kDeadBandMeters,
+              (c.m_stopSeconds, c.m_climbMeters, c.m_hpaPerHour));
+    TEST_LESS(*snapshot.m_descent, 1, (c.m_stopSeconds, c.m_climbMeters, c.m_hpaPerHour));
+  }
+}
 }  // namespace barometer_tests

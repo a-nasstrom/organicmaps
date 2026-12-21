@@ -36,6 +36,11 @@ public:
   // with room), and the hold goes on from there; moving again, a change the weather can make is dropped. A slow steep
   // climb, which the stop detector calls stopped, climbs 100 m/h or more.
   static double constexpr kWeatherMetersPerHour = 20;
+  // The allowance covers only the stop's last this long (review 8 follow-up): what drifted before goes to the reference
+  // as the weather's, so that after a long stop a slow climb is not dropped under an allowance grown with the stop, nor
+  // the stop's drift counted with it. 5 min: an allowance of 1.7 m, and in a front at most 1.4 m of drift counted with
+  // a climb, both within the dead band.
+  static double constexpr kHoldWindowSeconds = 5 * 60;
   // No pressure for this long: the barometer stopped, the heights are the GPS's or the terrain's again until it comes
   // back. A gap is harmless to the height itself: its change across the gap is in the next pressure.
   static double constexpr kStaleSeconds = 60;
@@ -127,6 +132,9 @@ private:
   // The pressure's time the climb's reference has been held since, while not counting.
   std::optional<double> m_holdSince;
   double m_holdHeight = 0;
+  // (seconds, height) since m_holdSince while standing, for the window to slide.
+  std::deque<std::pair<double, double>> m_held;
+  void BeginHold(double seconds, double height);
   double m_lastClimbSeconds = 0;
   double m_lastClimbHeight = 0;
 };
