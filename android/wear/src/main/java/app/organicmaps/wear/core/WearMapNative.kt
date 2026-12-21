@@ -400,7 +400,10 @@ internal object WearMapNative {
         screen: FloatArray,
     ): FloatArray
 
-    /** A change of the controls this long after a view was shown fits it again (wearable::screen::FollowsControls). */
+    /**
+     * A change of the controls this long after the last fit, and after a view was shown, fits it again
+     * (wearable::screen::FollowsControls).
+     */
     @JvmStatic
-    external fun nativeFollowsControls(seconds: Double): Boolean
+    external fun nativeFollowsControls(sinceFit: Double, sinceShown: Double): Boolean
 }

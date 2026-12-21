@@ -35,6 +35,7 @@ internal class MapFit(private val host: Host) {
     private var fitted: DoubleArray? = null
     private var fittedEnds = DoubleArray(0)
     private var fittedAt = 0L
+    private var fitShownAt = 0L
     private var isFitPending = false
     private var hasControls = false
     private var focus: Pair<Double, Double>? = null
@@ -54,6 +55,7 @@ internal class MapFit(private val host: Host) {
         }
         fitted = doubleArrayOf(south, west, north, east)
         fittedAt = SystemClock.uptimeMillis()
+        fitShownAt = fittedAt
         focus = null
         fittedEnds = ends
         isFitPending = true
@@ -80,7 +82,7 @@ internal class MapFit(private val host: Host) {
 
     /** A slide ended: the card that came meanwhile may cover where it ended, only right after the selection. */
     fun slideEnded() {
-        if (focus != null && followsControls(focusAt)) keepFocusClear()
+        if (focus != null && followsControls(focusAt, focusAt)) keepFocusClear()
     }
 
     /**
@@ -94,6 +96,7 @@ internal class MapFit(private val host: Host) {
         if (isFitPending) {
             isFitPending = false
             fittedAt = SystemClock.uptimeMillis()
+            fitShownAt = fittedAt
         }
         val camera = WearMapNative.nativeFitOnScreen(area, fittedEnds, controls, freeArea, screen(tileSize))
         host.place(camera[0], camera[1], camera[2].coerceIn(MapCamera.MIN_ZOOM, MapCamera.MAX_ZOOM))
@@ -113,13 +116,13 @@ internal class MapFit(private val host: Host) {
         isRoundScreen = isRound
         updateFreeArea()
         // Only right after the view was shown (wearable::screen::FollowsControls): later the map stays where it is. A
-        // layout still going on gets its time: the second starts again.
+        // layout still going on gets its time: the second starts again, up to 3 s after it was shown.
         if (fitted != null && isFitPending) {
             fit()
-        } else if (fitted != null && followsControls(fittedAt)) {
+        } else if (fitted != null && followsControls(fittedAt, fitShownAt)) {
             fittedAt = SystemClock.uptimeMillis()
             fit()
-        } else if (focus != null && followsControls(focusAt)) {
+        } else if (focus != null && followsControls(focusAt, focusAt)) {
             keepFocusClear()
         }
     }
@@ -146,8 +149,10 @@ internal class MapFit(private val host: Host) {
         if (host.widthPx > 0) freeArea = WearMapNative.nativeFreeArea(controls, screen())
     }
 
-    private fun followsControls(shownAt: Long) =
-        WearMapNative.nativeFollowsControls((SystemClock.uptimeMillis() - shownAt) / MS_PER_S)
+    private fun followsControls(fitAt: Long, shownAt: Long): Boolean {
+        val now = SystemClock.uptimeMillis()
+        return WearMapNative.nativeFollowsControls((now - fitAt) / MS_PER_S, (now - shownAt) / MS_PER_S)
+    }
 
     // The focus comes into the free area when it is not there, the map sliding to it.
     private fun keepFocusClear() {

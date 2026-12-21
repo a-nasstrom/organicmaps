@@ -263,10 +263,26 @@ UNIT_TEST(NavigationScreen_MoveClear)
 UNIT_TEST(NavigationScreen_FollowsControls)
 {
   // The route's buttons coming with its overview fit it again; the turn sign's width changing later never moves it.
-  TEST(FollowsControls(0), ());
-  TEST(FollowsControls(kControlsSettleSeconds - 0.01), ());
-  TEST(!FollowsControls(kControlsSettleSeconds), ());
-  TEST(!FollowsControls(60), ());
-  TEST(!FollowsControls(-1), ());
+  TEST(FollowsControls(0, 0), ());
+  TEST(FollowsControls(kControlsSettleSeconds - 0.01, kControlsSettleSeconds - 0.01), ());
+  TEST(!FollowsControls(kControlsSettleSeconds, kControlsSettleSeconds), ());
+  TEST(!FollowsControls(60, 60), ());
+  TEST(!FollowsControls(-1, -1), ());
+
+  // Each fit again starts the second anew while a layout goes on, but the updates of the phone's turn sign, its width
+  // changing each second, stop moving the map 3 s after it was shown (review 7).
+  double shownAt = 0;
+  double fitAt = shownAt;
+  int fits = 0;
+  for (double t = 0.5; t < 60; t += 0.5)
+  {
+    if (FollowsControls(t - fitAt, t - shownAt))
+    {
+      fitAt = t;
+      ++fits;
+    }
+  }
+  TEST_EQUAL(fits, 5, ());
+  TEST_LESS(fitAt, kControlsMaxSeconds, ());
 }
 }  // namespace navigation_screen_tests
