@@ -271,6 +271,8 @@ public:
     {
       for (MWMWatchWorkoutEvent * event in [m_workout takeEvents])
       {
+        if (event.settledSince)
+          m_settled.emplace_back(Ms(event.settledSince), Ms(event.date));
         MWMWatchLap * lap = event.lap;
         lines.push_back(MakeLine(
             "event", {static_cast<double>(event.type), std::nullopt, event.byUser ? 1.0 : 0.0,
@@ -316,6 +318,9 @@ public:
     }
     return lines;
   }
+
+  // The pauses settled at their resume (settledSince, date), wall ms, as Navigator adds them to Health.
+  std::vector<std::pair<double, double>> m_settled;
 
 private:
   // The journal's wall time goes with its monotonic time.
@@ -496,6 +501,43 @@ UNIT_TEST(WatchBridge_RebuildIsTheCore)
   position(1412, true);
   ResetClock();
 }
+// Review 7 P2: a pause provisional until a bus ends it is settled at its resume; the bridge tells its dates as the core
+// dates the summary's pause, for Navigator to add the pair to Health.
+UNIT_TEST(WatchBridge_SettledPauseIsTheCore)
+{
+  WatchTarget target;
+  wearable::activity_journal::Header header;
+  header.m_autoPause = true;
+  header.m_isFree = true;
+  header.m_distanceFilterMeters = 5;
+  header.m_wallStartMs = 1'766'000'000'000;
+  target.Start(header, "", kMonoStart, header.m_wallStartMs);
+  target.Motion(kMonoStart, false);
+  auto const fix = [](double east)
+  {
+    wearable::activity_journal::Fix f;
+    f.m_lat = 46.62;
+    f.m_lon = 14.30 + east / (111'320.0 * std::cos(46.62 * M_PI / 180));
+    f.m_horizontalAccuracy = 5;
+    f.m_speed = 1.4;
+    f.m_speedAccuracy = 0.3;
+    return f;
+  };
+  for (int t = 0; t <= 360; ++t)
+  {
+    double const mono = kMonoStart + t;
+    if (t <= 60)
+      target.Fix(mono, fix(1.4 * t));
+    else if (t == 360)
+      target.Fix(mono, fix(84 + 1500));
+    target.Tick(mono, header.m_wallStartMs + t * 1000);
+    target.TakeEvents();
+  }
+  TEST_EQUAL(target.m_settled.size(), 1, ());
+  TEST_EQUAL(target.m_settled[0].first, header.m_wallStartMs + 60'000.0, ());
+  TEST_EQUAL(target.m_settled[0].second, header.m_wallStartMs + 360'000.0, ());
+}
+
 // The barometer's pressure asks for the terrain under the user, as Navigator.addToCore reads it before each position.
 UNIT_TEST(WatchBridge_WantsTerrainIsTheCore)
 {

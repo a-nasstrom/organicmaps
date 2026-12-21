@@ -890,6 +890,57 @@ UNIT_TEST(WorkoutSession_ProvisionalPause)
   }
 }
 
+// Review 7 P2: a pause by the GPS's silence while the motion still says moving (Wear OS's "still" comes 30-60 s late)
+// is provisional, and the watches hold Health's pause back meanwhile.
+// - A red light of 40 s: the first position after it settles the pause as a stop, one position before the walk
+//   resumes it (the watch then pauses Health dated back, then resumes it); the Resumed tells nothing more.
+// - A bus taken meanwhile: the position after it settles the pause and ends it at once. That Resumed tells the pause's
+//   start (m_settledSince): the watch adds the pause and the resume to Health, which had none of it.
+UNIT_TEST(WorkoutSession_ProvisionalPauseEndedByAResumeIsSettled)
+{
+  for (double const away : {16.0, 19.0})
+  {
+    WorkoutSession session(WalkConfig(), "", 0, kWallStart);
+    session.OnMotion(0, false);
+    for (int t = 0; t <= 60; ++t)
+      session.OnFix(t, At(1.4 * t, 0, 1.4));
+    for (int t = 61; t < 100; ++t)
+      session.Tick(t, kWallStart + t * 1000);
+    TEST(session.IsPauseProvisional(), ());
+    session.TakeEvents();
+    session.OnFix(100, At(84 + away, 0, 1.4));
+    TEST_EQUAL(session.GetState(), State::AutoPaused, (away));
+    TEST(!session.IsPauseProvisional(), (away));
+    TEST_ALMOST_EQUAL_ABS(*session.GetPauseStartSeconds(), 60.0, 1e-6, (away));
+    for (int t = 101; t <= 110; ++t)
+      session.OnFix(t, At(84 + away + 1.4 * (t - 100), 0, 1.4));
+    TEST_EQUAL(session.GetState(), State::Running, (away));
+    auto const events = session.TakeEvents();
+    TEST_EQUAL(events.size(), 1, (events));
+    TEST_EQUAL(events[0].m_type, EventType::Resumed, ());
+    TEST(!events[0].m_settledSince, ());
+  }
+
+  // A city bus at 5 m/s, the motion moving all along: settled at its resume.
+  WorkoutSession bus(WalkConfig(), "", 0, kWallStart);
+  bus.OnMotion(0, false);
+  for (int t = 0; t <= 60; ++t)
+    bus.OnFix(t, At(1.4 * t, 0, 1.4));
+  for (int t = 61; t < 360; ++t)
+    bus.Tick(t, kWallStart + t * 1000);
+  TEST(bus.IsPauseProvisional(), ());
+  bus.TakeEvents();
+  bus.OnFix(360, At(84 + 1500, 0, 1.4));
+  TEST_EQUAL(bus.GetState(), State::Running, ());
+  auto const events = bus.TakeEvents();
+  TEST_EQUAL(events.size(), 1, (events));
+  TEST_EQUAL(events[0].m_type, EventType::Resumed, ());
+  auto const pauses = bus.GetSummary().m_pauses;
+  TEST_EQUAL(pauses.size(), 1, ());
+  TEST_EQUAL(events[0].m_settledSince, std::optional<double>(pauses[0].first), ());
+  TEST_EQUAL(events[0].m_seconds, pauses[0].second, ());
+}
+
 // Auto-pause off: a subway ride during a walk, the GPS silent 5 min and the position 2 km on (6.7 m/s). Faster than a
 // walk goes across a gap (3 m/s): the gap is a pause after all and its way is not counted; a lap taken by hand in it
 // gets none of its time (review 6 follow-up).

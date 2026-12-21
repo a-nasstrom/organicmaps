@@ -89,6 +89,9 @@ public:
     // A pause or a resume by the user, a lap by hand.
     bool m_byUser = false;
     workout_events::Lap m_lap;
+    // A Resumed that ends a pause provisional until then (IsPauseProvisional): it was a stop after all, from this
+    // session time. A watch that held Health's pause back adds the pause and the resume then (review 7 P2).
+    std::optional<double> m_settledSince;
 
     bool operator==(Event const &) const = default;
   };

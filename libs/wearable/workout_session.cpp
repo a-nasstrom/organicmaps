@@ -402,6 +402,8 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
   // The way first: a stop is told by the speed along it, which the GPS's jitter standing does not make.
   double const gapSpeed = GetGapSpeed();
   m_route.SetGapSpeed(gapSpeed);
+  // Ended by this position's resume, a provisional pause was a stop after all.
+  bool const wasProvisional = IsPauseProvisional();
   bool kept = false;
   bool isSettled = SettleSilencePause(seconds, point, info, kept);
   // Across a gap of the GPS faster than the workout goes, auto-pause on or off: the gap is a pause after all.
@@ -434,7 +436,10 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
       EndPause(result.m_time);
       m_state = State::Running;
       kept = m_route.Resume(info, result.m_awayMeters);
-      m_events.push_back({Event::Type::Resumed, m_pauses.back().second, false, {}});
+      Event resumed{Event::Type::Resumed, m_pauses.back().second, false, {}};
+      if (wasProvisional)
+        resumed.m_settledSince = m_pauses.back().first;
+      m_events.push_back(resumed);
     }
   }
   m_lastFixSeconds = seconds;
@@ -563,8 +568,10 @@ bool WorkoutSession::SettleSilencePause(double seconds, m2::PointD const & point
   if (straight > GetGapSpeed() * gap)
   {
     // Faster than the workout goes: a bus, a train, a car. The gap stays a pause and its way is not counted; the
-    // workout goes on from here.
+    // workout goes on from here. Provisional until now (the motion said moving), it is settled at its resume.
     EndPause(seconds);
+    if (pause.m_isMovingThroughout)
+      m_events.push_back({Event::Type::Resumed, seconds, false, {}, m_pauses.back().first});
   }
   else if (pause.m_isMovingThroughout)
   {
@@ -842,7 +849,10 @@ std::string DebugPrint(WorkoutSession::Event const & event)
   case WorkoutSession::Event::Type::BackAtStart: out << "BackAtStart"; break;
   case WorkoutSession::Event::Type::Withdrawn: out << "Withdrawn"; break;
   }
-  out << " at " << event.m_seconds << (event.m_byUser ? " by user" : "") << ")";
+  out << " at " << event.m_seconds << (event.m_byUser ? " by user" : "");
+  if (event.m_settledSince)
+    out << ", settled since " << *event.m_settledSince;
+  out << ")";
   return out.str();
 }
 

@@ -1339,6 +1339,7 @@ NSDate * ToDate(int64_t wallMs)
 @implementation MWMWatchWorkoutEvent
 
 - (instancetype)initWithEvent:(wearable::WorkoutSession::Event const &)event
+                      session:(wearable::WorkoutSession const &)session
 {
   self = [super init];
   if (self)
@@ -1347,6 +1348,9 @@ NSDate * ToDate(int64_t wallMs)
     _byUser = event.m_byUser;
     if (event.m_type == wearable::WorkoutSession::Event::Type::Lap)
       _lap = [[MWMWatchLap alloc] initWithLap:event.m_lap];
+    _date = ToDate(session.ToWallMs(event.m_seconds));
+    if (event.m_settledSince)
+      _settledSince = ToDate(session.ToWallMs(*event.m_settledSince));
   }
   return self;
 }
@@ -1666,7 +1670,7 @@ NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
 {
   NSMutableArray<MWMWatchWorkoutEvent *> * events = [NSMutableArray array];
   for (auto const & event : _session->TakeEvents())
-    [events addObject:[[MWMWatchWorkoutEvent alloc] initWithEvent:event]];
+    [events addObject:[[MWMWatchWorkoutEvent alloc] initWithEvent:event session:*_session]];
   return events;
 }
 

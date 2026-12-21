@@ -229,14 +229,25 @@ final class WorkoutSession: NSObject, ObservableObject {
   private var requestedState: HKWorkoutSessionState?
 
   /// Auto-pause: the workout's time and Health's stop while the user stands. `since`: the pause began earlier, as the
-  /// app's workout dates it (a stop settled late): told to Health's builder as a pause event then, so that Health's
+  /// app's workout dates it (a stop settled late): its time until now is told to Health's builder as a pause and a
+  /// resume, before the session's own pause from now, so that each resume follows one pause (review 7 P2) and Health's
   /// time agrees with the summary's.
   func pause(since start: Date? = nil) {
+    if let start {
+      addPause(from: start, to: Date())
+    }
     wantsPaused = true
     reconcilePause()
-    guard let start, start < Date().addingTimeInterval(-1), let builder else { return }
-    let event = HKWorkoutEvent(type: .pause, dateInterval: DateInterval(start: start, duration: 0), metadata: nil)
-    builder.addWorkoutEvents([event]) { [logger] _, error in
+  }
+
+  /// A stop Health's session ran through (a pause settled only at its resume): told to its builder as a pause and a
+  /// resume at the core's dates.
+  func addPause(from start: Date, to end: Date) {
+    guard start < end.addingTimeInterval(-1), let builder else { return }
+    let events = [(HKWorkoutEventType.pause, start), (.resume, end)].map { type, date in
+      HKWorkoutEvent(type: type, dateInterval: DateInterval(start: date, duration: 0), metadata: nil)
+    }
+    builder.addWorkoutEvents(events) { [logger] _, error in
       if let error {
         logger.warning("Pause not dated back: \(error.localizedDescription)")
       }
