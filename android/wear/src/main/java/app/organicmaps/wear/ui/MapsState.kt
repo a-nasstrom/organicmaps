@@ -24,8 +24,10 @@ import java.util.concurrent.Executors
  * The maps on the watch and their downloads, as WatchLibrary and AppModel's downloads on watchOS: a downloaded map is
  * registered at once, the world maps come with the first country map and the terrain with every map, a deleted map
  * is forgotten before its file goes, with the terrain no other map needs. A map older than the catalog's is outdated,
- * as on the phone. A map whose file the core could not read is damaged: not on the map, downloaded again on a tap.
- * `onChanged` tells whether country maps are left.
+ * as on the phone. A map whose file the core could not read is damaged: not on the map, downloaded again on a tap,
+ * its file kept until the new one replaces it; a damaged file the catalog does not know can only be deleted.
+ * Downloads start only when all their files fit on the disk with the core's reserve. `onChanged` tells whether country
+ * maps are left.
  */
 @Suppress("TooManyFunctions")
 internal class MapsState(
@@ -68,6 +70,12 @@ internal class MapsState(
 
     /** Maps whose files the core could not read. */
     private var broken by mutableStateOf<Set<String>>(emptySet())
+
+    /** Of those, the maps of the catalog: the others cannot be downloaded again. */
+    private var knownBroken by mutableStateOf<Set<String>>(emptySet())
+
+    /** What the last "Update All" started: its row stays while they download, so that the rows below do not move. */
+    private var updating by mutableStateOf<Set<String>>(emptySet())
     private var catalogVersion by mutableLongStateOf(0L)
 
     init {
@@ -91,6 +99,12 @@ internal class MapsState(
 
     fun isDamaged(id: String) = id in broken
 
+    /** A damaged map that can be downloaded again: the catalog has it. */
+    fun isKnownMap(id: String) = id in knownBroken
+
+    /** Whether the downloads of the last "Update All" go on. */
+    val isUpdating: Boolean get() = updating.any { downloads.states[it].isActive() }
+
     /** The maps' versions from the core, once it has registered them. */
     fun refresh() = renderer.mapsInfo(::changed)
 
@@ -101,14 +115,37 @@ internal class MapsState(
     }
 
     /** A map of the catalog, with the world maps when they are missing; as the phone, its terrain comes with it. */
-    fun download(id: String) {
-        if (id !in Catalog.WORLD_MAPS) {
-            Catalog.WORLD_MAPS
-                .filter { !isOnWatch(it) && downloads.states[it] == null }
-                .forEach { downloads.download(it, allowsMobileData()) }
+    fun download(id: String) = download(listOf(id))
+
+    /**
+     * Maps or terrain blocks with the world maps and the terrain that come with them, when all of them fit with the
+     * downloads going on. Otherwise none starts: `onRefused` gets the bytes to free; without it the files are failed
+     * with the reason, to show on their rows.
+     */
+    fun download(ids: List<String>, onRefused: ((Long) -> Unit)? = null) {
+        val wanted = ids.filter(::isIdle).distinct()
+        if (wanted.isEmpty()) return
+        val world =
+            if (wanted.any { it !in Catalog.WORLD_MAPS && !it.startsWith(TerrainBlock.TERRAIN_PREFIX) }) {
+                Catalog.WORLD_MAPS.filter { !isOnWatch(it) && isIdle(it) }
+            } else {
+                emptyList()
+            }
+        val pending = downloads.remainingBytes
+        val downloading = downloads.states.filterValues { it.isActive() }.keys
+        withCatalog({
+            val mapIds = (wanted + world).distinct()
+            val terrain = missingTerrain(mapIds.filterNot { it.startsWith(TerrainBlock.TERRAIN_PREFIX) })
+            val sizes = (mapIds + terrain).filterNot { it in downloading }.associateWith(::sizeOf)
+            sizes to CatalogNative.nativeMissingBytes(sizes.values.sum() + pending, dir.usableSpace)
+        }) { (sizes, missingBytes) ->
+            if (missingBytes > 0) {
+                Log.w(TAG, "${sizes.keys} do not fit: $missingBytes bytes more are needed")
+                if (onRefused != null) onRefused(missingBytes) else downloads.refuse(wanted, missingBytes)
+                return@withCatalog
+            }
+            sizes.filterKeys(::isIdle).forEach { (id, size) -> downloads.download(id, allowsMobileData(), size) }
         }
-        downloads.download(id, allowsMobileData())
-        withCatalog({ missingTerrain(listOf(id)) }) { blocks -> blocks.forEach(::downloadIfIdle) }
     }
 
     /**
@@ -117,12 +154,22 @@ internal class MapsState(
      */
     fun downloadAgain(id: String) = download(id)
 
-    /** A failed map or terrain block, again. */
-    fun retry(id: String) = downloads.download(id, allowsMobileData())
+    /** A failed map or terrain block, again, when it fits now. */
+    fun retry(id: String) = download(id)
 
-    fun update(updates: Updates) {
-        updates.maps.forEach(::download)
-        updates.terrain.forEach(::downloadIfIdle)
+    /** What a tap on a row of a map or a terrain block does about its download. */
+    fun tap(id: String, tap: DownloadTap) {
+        when (tap) {
+            DownloadTap.DOWNLOAD -> download(id)
+            DownloadTap.RETRY -> retry(id)
+            DownloadTap.CANCEL -> downloads.cancel(id)
+            DownloadTap.DISMISS -> downloads.dismiss(id)
+        }
+    }
+
+    fun update(updates: Updates, onRefused: (Long) -> Unit) {
+        updating = (updates.maps + updates.terrain).toSet()
+        download(updates.maps + updates.terrain, onRefused)
     }
 
     /**
@@ -144,10 +191,9 @@ internal class MapsState(
             }
         }
         if (id !in Catalog.WORLD_MAPS) {
-            Catalog.WORLD_MAPS
-                .filter { !isOnWatch(it) && downloads.states[it] == null }
-                .forEach { downloads.download(it, allowsMobileData()) }
-            withCatalog({ missingTerrain(listOf(id)) }) { blocks -> blocks.forEach(::downloadIfIdle) }
+            withCatalog({ missingTerrain(listOf(id)) }) { blocks ->
+                download(Catalog.WORLD_MAPS.filterNot(::isOnWatch) + blocks)
+            }
         }
     }
 
@@ -178,14 +224,20 @@ internal class MapsState(
         }
     }
 
-    private fun downloadIfIdle(id: String) {
-        if (downloads.states[id] == null) downloads.download(id, allowsMobileData())
+    private fun isIdle(id: String): Boolean = !downloads.states[id].isActive()
+
+    // The size of a map or a terrain block, by download id.
+    private fun sizeOf(id: String): Long = if (id.startsWith(TerrainBlock.TERRAIN_PREFIX)) {
+        CatalogNative.nativeTerrainBlockSize(id.removePrefix(TerrainBlock.TERRAIN_PREFIX))
+    } else {
+        Catalog.node(id)?.sizeBytes ?: 0
     }
 
     private fun changed(info: MapRenderer.MapsInfo) {
         maps = read()
         versions = info.versions
         broken = info.broken
+        withCatalog({ info.broken.filter(CatalogNative::nativeIsMap).toSet() }) { knownBroken = it }
         onChanged(info.hasMaps)
         refreshUpdates()
     }
@@ -196,12 +248,12 @@ internal class MapsState(
             maps.map { it.id }.filter {
                 (isOutdated(it) || (it in Catalog.WORLD_MAPS && isDamaged(it))) && downloads.states[it] == null
             }
-        val worldMaps =
-            if (countryMaps.isEmpty()) {
-                emptyList()
-            } else {
-                Catalog.WORLD_MAPS.filter { !isOnWatch(it) && downloads.states[it] == null }
-            }
+        // Without a country map there is nothing to update, the world maps included: they come with the first map.
+        if (countryMaps.isEmpty()) {
+            updates = Updates()
+            return
+        }
+        val worldMaps = Catalog.WORLD_MAPS.filter { !isOnWatch(it) && downloads.states[it] == null }
         val ids = maps.map { it.id }
         val downloading = downloads.states.keys
         withCatalog({
@@ -212,7 +264,7 @@ internal class MapsState(
                 terrain = terrain.map { it.downloadId },
                 sizeBytes = mapIds.sumOf { Catalog.node(it)?.sizeBytes ?: 0 } + terrain.sumOf { it.sizeBytes },
             )
-        }) { updates = it }
+        }) { updates = if (countryMaps.isEmpty()) Updates() else it }
     }
 
     // The download ids of the blocks of the maps that are not on the watch.
@@ -235,3 +287,7 @@ internal class MapsState(
         const val TAG = "MapsState"
     }
 }
+
+/** Being downloaded or checked, not failed. */
+internal fun MapDownloads.State?.isActive(): Boolean =
+    this is MapDownloads.State.Downloading || this == MapDownloads.State.Checking

@@ -47,6 +47,8 @@ public:
   std::optional<Node> GetMap(std::string const & id) const;
   // A map or a group.
   std::optional<Node> GetNode(std::string const & id) const;
+  // The localized name of a map or a group; for a file name the catalog does not know, its words.
+  std::string GetName(std::string const & id) const { return MakeNode(id).m_name; }
   // The country of the map: its group under the root of the tree, or the map itself when it is a whole
   // country; nothing for an unknown map.
   std::optional<Node> GetCountry(std::string const & mapId) const;
@@ -93,4 +95,44 @@ private:
   std::unique_ptr<storage::TerrainGrid> m_terrain;
   int64_t m_dataVersion = 0;
 };
+
+// The rules of the watch's own downloads (maps, the world maps, terrain), the same on both watches.
+namespace map_download
+{
+// The free space downloads leave: for the outing recorded after them (its journal and track take a few MB a day),
+// the app's lists and settings, and the system, which fails to write and slows down on a nearly full disk. A file is
+// downloaded once and moved within the disk, so it needs no room twice.
+uint64_t constexpr kReserveBytes = 100 * 1024 * 1024;
+
+// The bytes to free so that downloads of `bytes` (those asked for and the rest of those going on) fit with the
+// reserve; 0 when they fit.
+uint64_t GetMissingBytes(uint64_t bytes, uint64_t freeBytes);
+// While a download runs: whether its rest still fits over half the reserve. Other apps can fill the disk meanwhile;
+// the download then ends before the disk is full.
+bool StillFits(uint64_t remainingBytes, uint64_t freeBytes);
+
+// Why a download failed, as both watches tell it. The values are those of the bridges' enums.
+enum class Failure : uint8_t
+{
+  None = 0,
+  NoSpace = 1,
+  NoNetwork = 2,
+  NotOnServer = 3,
+  Interrupted = 4,
+};
+
+// One attempt on one server, from what the platform saw: the HTTP status of the answer (0 without one), a write
+// that failed on a full disk, a network that could not be reached or that broke off (the partial file is kept to
+// continue). A whole answer whose file is not the catalog's is an interruption.
+Failure GetFailure(int httpStatus, bool isDiskFull, bool isOffline);
+// The next server can help when this one has no such file or broke off; not on a full disk or without a network.
+bool TriesNextServer(Failure failure);
+// The failure of a download from those of its attempts: what they agree on, a full disk, or an interruption.
+Failure Combine(Failure previous, Failure attempt);
+// Retry is offered unless the servers have no such file.
+bool CanRetry(Failure failure);
+// The string key of the failure's text; NoSpace's takes the bytes to free as its argument.
+std::string GetFailureKey(Failure failure);
+std::string DebugPrint(Failure failure);
+}  // namespace map_download
 }  // namespace wearable

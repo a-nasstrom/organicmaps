@@ -31,6 +31,15 @@ NS_SWIFT_SENDABLE
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
+/// Why a download failed: the values of wearable::map_download::Failure, as DownloadFailure on Wear OS.
+typedef NS_ENUM(NSInteger, MWMWatchDownloadFailure) {
+  MWMWatchDownloadFailureNone = 0,
+  MWMWatchDownloadFailureNoSpace = 1,
+  MWMWatchDownloadFailureNoNetwork = 2,
+  MWMWatchDownloadFailureNotOnServer = 3,
+  MWMWatchDownloadFailureInterrupted = 4,
+} NS_SWIFT_NAME(DownloadFailure);
+
 /// The maps the watch can download by itself, from countries.json of the app's data version. Not
 /// thread safe: use it from one queue; finding the map at a point loads the borders on the first call.
 NS_SWIFT_NAME(WatchMapsCatalog)
@@ -40,6 +49,23 @@ NS_SWIFT_SENDABLE
 @property(class, nonatomic, readonly) NSString * metaServerURL;
 /// Download servers from the meta server's answer, or the built-in ones without it.
 + (NSArray<NSString *> *)serversFromMetaAnswer:(nullable NSData *)answer NS_SWIFT_NAME(servers(fromMetaAnswer:));
+
+/// The rules of downloads, the same as on Wear OS (wearable::map_download); safe from any thread.
+/// The bytes to free so that downloads of `bytes` fit with the core's reserve; 0 when they fit.
++ (int64_t)missingBytes:(int64_t)bytes freeBytes:(int64_t)freeBytes NS_SWIFT_NAME(missingBytes(_:free:));
+/// While a download runs: whether its rest still fits.
++ (BOOL)stillFits:(int64_t)remainingBytes freeBytes:(int64_t)freeBytes NS_SWIFT_NAME(stillFits(_:free:));
+/// One attempt on one server: the HTTP status of the answer (0 without one), a full disk, a network unreachable or
+/// broken off.
++ (MWMWatchDownloadFailure)failureWithHTTPStatus:(NSInteger)status
+                                        diskFull:(BOOL)isDiskFull
+                                         offline:(BOOL)isOffline NS_SWIFT_NAME(failure(httpStatus:diskFull:offline:));
++ (BOOL)triesNextServer:(MWMWatchDownloadFailure)failure NS_SWIFT_NAME(triesNextServer(_:));
++ (MWMWatchDownloadFailure)combine:(MWMWatchDownloadFailure)previous
+                       withAttempt:(MWMWatchDownloadFailure)attempt NS_SWIFT_NAME(combine(_:_:));
++ (BOOL)canRetry:(MWMWatchDownloadFailure)failure NS_SWIFT_NAME(canRetry(_:));
+/// The string key of the failure's text; the one for no space takes the bytes to free.
++ (NSString *)keyOfFailure:(MWMWatchDownloadFailure)failure NS_SWIFT_NAME(key(of:));
 
 - (instancetype)initWithLocale:(NSString *)locale NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
@@ -60,6 +86,8 @@ NS_SWIFT_SENDABLE
 /// The borders of the map's region: rings of interleaved latitude and longitude 32-bit floats.
 - (NSArray<NSData *> *)bordersOf:(NSString *)mapId NS_SWIFT_NAME(borders(of:));
 - (nullable MWMWatchCatalogNode *)mapWithId:(NSString *)mapId NS_SWIFT_NAME(map(id:));
+/// A map's localized name; for a file the catalog does not know, its words.
+- (NSString *)nameOf:(NSString *)mapId NS_SWIFT_NAME(name(of:));
 
 /// The file of the map relative to a server.
 - (NSString *)fileUrlOf:(NSString *)mapId NS_SWIFT_NAME(fileUrl(of:));

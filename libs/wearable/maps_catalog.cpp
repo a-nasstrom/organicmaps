@@ -11,6 +11,7 @@
 
 #include "coding/blake3.hpp"
 
+#include "base/assert.hpp"
 #include "base/file_name_utils.hpp"
 #include "base/logging.hpp"
 #include "base/string_utils.hpp"
@@ -258,4 +259,77 @@ std::string MapsCatalog::GetMetaServerUrl()
 {
   return GetPlatform().MetaServerUrl();
 }
+
+namespace map_download
+{
+uint64_t GetMissingBytes(uint64_t bytes, uint64_t freeBytes)
+{
+  uint64_t const needed = bytes + kReserveBytes;
+  return needed > freeBytes ? needed - freeBytes : 0;
+}
+
+bool StillFits(uint64_t remainingBytes, uint64_t freeBytes)
+{
+  return remainingBytes + kReserveBytes / 2 <= freeBytes;
+}
+
+Failure GetFailure(int httpStatus, bool isDiskFull, bool isOffline)
+{
+  if (isDiskFull)
+    return Failure::NoSpace;
+  if (isOffline)
+    return Failure::NoNetwork;
+  // The servers answer 403 for a file they do not have, as 404.
+  if (httpStatus == 403 || httpStatus == 404 || httpStatus == 410)
+    return Failure::NotOnServer;
+  return Failure::Interrupted;
+}
+
+bool TriesNextServer(Failure failure)
+{
+  return failure == Failure::NotOnServer || failure == Failure::Interrupted;
+}
+
+Failure Combine(Failure previous, Failure attempt)
+{
+  if (previous == Failure::None || previous == attempt)
+    return attempt;
+  if (attempt == Failure::None)
+    return previous;
+  if (previous == Failure::NoSpace || attempt == Failure::NoSpace)
+    return Failure::NoSpace;
+  return Failure::Interrupted;
+}
+
+bool CanRetry(Failure failure)
+{
+  return failure != Failure::NotOnServer && failure != Failure::None;
+}
+
+std::string GetFailureKey(Failure failure)
+{
+  switch (failure)
+  {
+  case Failure::None: return {};
+  case Failure::NoSpace: return "watch_download_no_space";
+  case Failure::NoNetwork: return "watch_download_no_network";
+  case Failure::NotOnServer: return "watch_download_not_on_server";
+  case Failure::Interrupted: return "watch_download_interrupted";
+  }
+  UNREACHABLE();
+}
+
+std::string DebugPrint(Failure failure)
+{
+  switch (failure)
+  {
+  case Failure::None: return "None";
+  case Failure::NoSpace: return "NoSpace";
+  case Failure::NoNetwork: return "NoNetwork";
+  case Failure::NotOnServer: return "NotOnServer";
+  case Failure::Interrupted: return "Interrupted";
+  }
+  UNREACHABLE();
+}
+}  // namespace map_download
 }  // namespace wearable
