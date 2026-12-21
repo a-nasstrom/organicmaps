@@ -176,6 +176,9 @@ NS_SWIFT_SENDABLE
 
 /// The roads routes of the type may avoid, and those they avoid, kept in the core's settings as on the
 /// phone.
+/// The way of travel (an MWMWatchRouteType) the watch takes the phone's route of this router as (routing::RouterType's
+/// number), nil when it does not take it: only on foot and by bicycle (wearable::phone_route::GetWatchVehicle).
++ (nullable NSNumber *)phoneRouteTypeOfRouter:(NSInteger)router NS_SWIFT_NAME(phoneRouteType(ofRouter:));
 + (MWMWatchRoads)supportedRoadsFor:(MWMWatchRouteType)type NS_SWIFT_NAME(supportedRoads(for:));
 + (MWMWatchRoads)avoidedRoadsFor:(MWMWatchRouteType)type NS_SWIFT_NAME(avoidedRoads(for:));
 + (void)setAvoidedRoads:(MWMWatchRoads)roads for:(MWMWatchRouteType)type NS_SWIFT_NAME(setAvoidedRoads(_:for:));
@@ -432,11 +435,11 @@ NS_SWIFT_NAME(WatchDaylight)
                                    now:(NSDate *)now NS_SWIFT_NAME(arrivalLight(at:arrival:now:));
 @end
 
-/// The kinds of workout the pages are set for (wearable::WorkoutKind).
+/// The kinds of workout, a walk or a ride (wearable::WorkoutKind, by its numbers): 1 was the hike, retired; the core
+/// reads it from an old journal as a walk.
 typedef NS_ENUM(NSInteger, MWMWatchWorkoutKind) {
-  MWMWatchWorkoutKindWalk,
-  MWMWatchWorkoutKindHike,
-  MWMWatchWorkoutKindRide,
+  MWMWatchWorkoutKindWalk = 0,
+  MWMWatchWorkoutKindRide = 2,
 } NS_SWIFT_NAME(WatchWorkoutKind);
 
 /// The kinds of what lies ahead on a route (wearable::AheadKind).
@@ -551,11 +554,14 @@ NS_SWIFT_NAME(WatchWorkoutSample)
 /// the monotonic clock, which a time sync from the phone does not move. Main thread.
 NS_SWIFT_NAME(WatchWorkout)
 @interface MWMWatchWorkout : NSObject
-/// The kind of a workout the user chose (wearable::workout_session::GetKind): by bicycle a ride, on foot a hike when
-/// chosen as one or along a trail or a track, else a walk; never the map's style.
-+ (MWMWatchWorkoutKind)kindForType:(MWMWatchRouteType)type hike:(BOOL)isHike NS_SWIFT_NAME(kind(for:hike:));
+/// The kind of a workout by its way of travel (wearable::workout_session::GetKind): by bicycle a ride, on foot a walk;
+/// never the map's style.
++ (MWMWatchWorkoutKind)kindForType:(MWMWatchRouteType)type NS_SWIFT_NAME(kind(for:));
+/// What a hardware button starts (wearable::workout_session::GetStartKind): the kind last chosen in the recording
+/// menu, its number or -1 for none; a walk before any.
++ (MWMWatchWorkoutKind)startKindWithLastChosen:(NSInteger)lastChosen NS_SWIFT_NAME(startKind(lastChosen:));
 /// A new workout writing its journal to `journalPath`; `routeId` tells the app what it followed. `autoPause` is the
-/// user's setting: a hike does not pause by itself.
+/// user's setting.
 - (instancetype)initWithKind:(MWMWatchWorkoutKind)kind
                         type:(MWMWatchRouteType)type
                    autoPause:(BOOL)autoPause

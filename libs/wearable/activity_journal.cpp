@@ -391,7 +391,9 @@ std::optional<Contents> Parse(std::vector<uint8_t> const & bytes)
   auto const headerSize = d.Get<uint16_t>();
   Contents contents;
   Header & header = contents.m_header;
-  header.m_kind = static_cast<WorkoutKind>(d.Get<uint8_t>());
+  // 1 was the hike, retired: a walk now.
+  auto const kind = d.Get<uint8_t>();
+  header.m_kind = kind == 1 ? WorkoutKind::Walk : static_cast<WorkoutKind>(kind);
   header.m_vehicle = static_cast<routing::VehicleType>(d.Get<uint8_t>());
   auto const flags = d.Get<uint8_t>();
   header.m_autoPause = (flags & 1) != 0;

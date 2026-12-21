@@ -29,12 +29,13 @@ bool constexpr kRelaunchGapIsPause = true;
 
 namespace workout_session
 {
-// The kind is what the user chose, never the map's style (C0-7): by bicycle a ride; on foot a hike when chosen as one
-// or along a trail or a track, else a walk.
-WorkoutKind GetKind(routing::VehicleType vehicle, bool isHike);
-// A walk and a ride pause by themselves when the user stands; a hike does not, its stops to look around being part of
-// it, as Garmin's hiking leaves auto-pause off.
-bool PausesByItself(WorkoutKind kind);
+// The kind is the way of travel the user chose, never the map's style (C0-7) nor a trail or a track followed: by
+// bicycle a ride, on foot a walk.
+WorkoutKind GetKind(routing::VehicleType vehicle);
+// What a hardware button starts a recording as (Wear OS's STEM button, the Ultra's Action button): the kind last chosen
+// in the recording menu, kept by the platform as its number; a walk before any, for the retired hike's number, or for
+// a number not known.
+WorkoutKind GetStartKind(int lastChosen);
 }  // namespace workout_session
 
 // A workout's state from its inputs: the time moving and paused, the way, the laps, the samples for the charts and
@@ -49,7 +50,7 @@ public:
   {
     WorkoutKind m_kind = WorkoutKind::Walk;
     routing::VehicleType m_vehicle = routing::VehicleType::Pedestrian;
-    // The user's setting: the session pauses by itself only for a kind that does (PausesByItself).
+    // The user's setting, for a walk and a ride alike.
     bool m_autoPause = false;
     // Without a route: back at the start is told.
     bool m_isFree = false;

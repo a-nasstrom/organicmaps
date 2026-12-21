@@ -41,7 +41,7 @@ internal class MetricPages(context: Context) {
     fun choices(metric: Metric, kind: WorkoutKind, isNavigating: Boolean): List<Metric> {
         val shown = fields(kind, isNavigating)
         return MetricsNative
-            .nativeChoices(kind.ordinal, isNavigating)
+            .nativeChoices(kind.code, isNavigating)
             .map { Metric.entries[it] }
             .filter { it == metric || it !in shown }
     }
@@ -53,7 +53,7 @@ internal class MetricPages(context: Context) {
 
     private fun text(kind: WorkoutKind, isNavigating: Boolean): String {
         val kept = prefs.getString(key(kind, isNavigating), null).orEmpty()
-        return MetricsNative.nativePages(kept, kind.ordinal, isNavigating)
+        return MetricsNative.nativePages(kept, kind.code, isNavigating)
     }
 
     companion object {

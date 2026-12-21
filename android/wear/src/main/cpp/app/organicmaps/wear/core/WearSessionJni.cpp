@@ -56,12 +56,17 @@ std::string ToNative(JNIEnv * env, jstring text)
 
 extern "C"
 {
-// The kind of a workout the user chose (wearable::workout_session::GetKind), as wearable::WorkoutKind's ordinal.
-JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeKindFor(JNIEnv *, jclass, jint routeType,
-                                                                                  jboolean isHike)
+// The kind of a workout by its way of travel (wearable::workout_session::GetKind), as wearable::WorkoutKind's number.
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeKindFor(JNIEnv *, jclass, jint routeType)
 {
   return static_cast<jint>(
-      wearable::workout_session::GetKind(wear::ToVehicle(static_cast<wear::RouteType>(routeType)), isHike));
+      wearable::workout_session::GetKind(wear::ToVehicle(static_cast<wear::RouteType>(routeType))));
+}
+
+// What a hardware button starts (wearable::workout_session::GetStartKind), as wearable::WorkoutKind's number.
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeStartKind(JNIEnv *, jclass, jint lastChosen)
+{
+  return static_cast<jint>(wearable::workout_session::GetStartKind(lastChosen));
 }
 
 // A new workout writing its journal to `path`; mono in seconds of elapsedRealtime, wall in ms since 1970.

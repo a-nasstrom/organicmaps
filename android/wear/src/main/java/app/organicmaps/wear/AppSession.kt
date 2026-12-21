@@ -185,14 +185,14 @@ internal class AppSession private constructor(private val app: Context, platform
         navigator.workout.startSensors()
     }
 
-    /** A recording of the last kind; during any workout the place is marked, named by its time. */
+    /** A recording of the kind last chosen in the menu; during any workout the place is marked, named by its time. */
     fun recordOrMark() {
         if (navigator.workout.isRunning) {
             val name = DateUtils.formatDateTime(app, System.currentTimeMillis(), MARK_NAME)
             if (state.markPosition(name)) taps.told()
         } else {
             state.clearSelection()
-            navigator.startWorkout(navigator.recordedKind)
+            navigator.startWorkout(navigator.startKind)
         }
     }
 

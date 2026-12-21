@@ -655,9 +655,10 @@ What the user sees:
   | Navigating, recording | open the workout's metrics |
   | Lists, the metrics, the summary | the system's: scroll |
 
-- The Action button of Apple Watch Ultra (Settings → Action Button → Workout → Organic Maps, with Walking,
-  Hiking or Cycling): a press starts a recording of that kind, as the menu's "Record Track", the map at the
-  position;
+- The Action button of Apple Watch Ultra (Settings → Action Button → Workout → Organic Maps, "Record Track"): a
+  press starts a recording of the kind last chosen in the menu's "Record Track" (a walk before any), the map at the
+  position; an Action button set to Walking or Cycling before keeps that kind (the system keeps an intent the user
+  configured);
   during any workout of the app (a navigation or a recording) a press saves the position to My Places,
   named by its time, with a tap.
 
@@ -674,8 +675,8 @@ Core: none.
 
 Wear OS: the same table by the double pinch (Wear OS 7) and by the press of the watch's first extra button, where it has
 one, while the app is in front: `MainAction.kt` (`rememberMainAction`, `MainActions`), `MapActivity.onKeyDown`. Held,
-that button starts a recording of the last kind (a ride after the bicycle, otherwise the last recording's walk or
-hike) or, during a workout, marks the place; the second extra
+that button starts a recording of the kind last chosen in "Record Track", a walk before any, as the Action button
+(`workout_session::GetStartKind`), or, during a workout, marks the place; the second extra
 button's press too (`AppSession.recordOrMark`). Test: `MainActionsTest`; by hand
 `adb shell cmd IWearGestureService gesture DoublePinch`, `adb shell input keyevent [--longpress] KEYCODE_STEM_1`.
 
@@ -684,7 +685,7 @@ watchOS: `WatchIntents.swift` (`WatchWorkoutStyle`, `RecordWorkoutIntent: StartW
 `Navigator.beginActivity` (the donation), the `.mainAction` of `MapScreen.locationButton`, `PlaceButtons`,
 `RoutePreview`, `RouteOverviewScreen`, `WayPreviewButtons`, `TrailPreviewButtons`, `PhoneRouteButtons`,
 the bottom bar's metrics buttons; strings `watch_workout_walk`, `watch_mark_place`
-(hiking: `button_layer_hiking`, cycling: `button_layer_cycling`).
+(cycling: `button_layer_cycling`).
 
 Tests: none in the core; the built app's `Metadata.appintents` lists `RecordWorkoutIntent` with the
 StartWorkout system protocol and `MarkPlaceIntent`.
@@ -710,16 +711,18 @@ navigating or not.
 
 | Kind | Recording: pages | Navigating: pages |
 |---|---|---|
-| Walk | time, distance, pace, heart rate · heart rate zone, average pace, steps, energy | time, distance left, arrival, pace · distance, heart rate, time left, average pace · zone, steps, energy |
-| Hike | time, distance, ascent, heart rate · altitude, average pace, zone, energy | time, distance left, arrival, ascent · distance, heart rate, time left, altitude · average pace, zone, energy, until sunset |
+| Walk | time, distance, pace, heart rate · ascent, altitude, average pace, zone · steps, energy | time, distance left, arrival, pace · distance, heart rate, time left, average pace · ascent, altitude, until sunset, zone · steps, energy |
 | Ride | time, distance, speed, heart rate · average speed, ascent, zone, energy | time, distance left, arrival, speed · distance, heart rate, time left, ascent · average speed, zone, energy, until sunset |
 
 Rules:
-- The kind is chosen with the workout and kept with it (its journal), the same for its pages, its Health kind and
-  auto-pause; the map's style has no say (C0-7). A hike: chosen as one ("Record Track" offers a walk, a hike or a
-  ride, and so do the Action button and, as the last kind, Wear OS's button), or on foot along a trail or a track;
-  else a walk; by bicycle a ride. The core decides it: `workout_session::GetKind`. The presets are our choice after the Workout app (time, distance, pace, heart rate first) and
-  the hiking watches (ascent and altitude); navigating, the way ahead first, as the navigation apps' bottom bar
+- Two kinds, a walk and a ride (the owner, 2026-12-21: a walk is a hike too, and the walk has what the hike had).
+  The kind is the way of travel, kept with the workout (its journal): on foot a walk, by bicycle a ride, also along a
+  trail or a track; the map's style has no say (C0-7). "Record Track" offers both; the Action button and Wear OS's
+  button start the one last chosen there. The core decides it: `workout_session::GetKind`, and one definition of the
+  pages serves both watches (`workout_metrics::GetDefaultPages`). Number 1 was the hike: retired, an old journal's
+  hike recovers as a walk, and an old hike in the history was kept as on foot, so it opens as a walk with its
+  numbers. The presets are our choice after the Workout app (time, distance, pace, heart rate first) and
+  the hiking watches (ascent, altitude, the time to the sunset); navigating, the way ahead first, as the navigation apps' bottom bar
   (time on the way, distance left, arrival, how fast), then the way done and the heart.
 - Pace on foot, speed by bicycle; steps on foot; the route's fields only while navigating.
 - The current pace and speed are over the last 30 s of the samples (our choice, as the sports watches smooth
@@ -893,7 +896,7 @@ What the user sees: on the route overview, under the arrival, "Arrival after sun
 or "Arrival after dark · sunset 16:17" in red when the finish at the user's pace comes after the sunset or after
 dusk; navigating, the same over the map for 8 s with a tap at the start, and again only when it gets worse
 (after the sunset, then in the dark), never over a turn closer than 150 m. A metric field "Until sunset" (by
-default on the hike's and ride's third page while navigating, and a choice of every kind).
+default on the walk's and ride's third page while navigating, and a choice of every kind).
 
 Rules:
 - The arrival is the route's time left at the user's own pace (see Personal time on the route), with the
@@ -919,7 +922,7 @@ Wear OS: the same core through JNI.
 Tests: `daylight_tests.cpp` (a December evening in Klagenfurt, arrivals before the sunset, in the dusk, after
 dark and on the next day, a start at night, the polar day and night, a Tokyo morning of the day before in UTC);
 `base_tests` `SunriseSunsetAlgorithm_CivilDusk` (Moscow, Tromsø's polar night and white night, Longyearbyen);
-`workout_metrics_tests` (the field on the hike's and ride's pages).
+`workout_metrics_tests` (the field on the walk's and ride's pages).
 
 Regression checks: with `Navigator.now` moved to the early afternoon (only for the check), a walk Klagenfurt to
 Villach shows "Arrival after dark · sunset 16:17" in red on the overview and over the map at the start, a ride
@@ -971,9 +974,8 @@ Rules:
   1.5 m/s for 4 s (a traffic light); moving again faster than twice that for 2 positions, or 15 m (1.5 times the
   accuracy, up to 50 m) from where it stopped, so that the drift standing does not resume it. The watch's GPS
   gives no position while standing (a 5 m distance filter, then 20 m): no position for 15 s on foot, 10 s by
-  bicycle, is a stop too (checked each 2 s). Not for a hike (chosen, or a trail or a track followed: the stops are
-  part of it, as Garmin's hiking leaves it off), whatever the setting: the core's session decides it from the
-  workout's kind (`workout_session::PausesByItself`). The Health workout is paused with it.
+  bicycle, is a stop too (checked each 2 s). A walk and a ride follow the setting alike, along a trail or a track
+  too. The Health workout is paused with it.
 - Laps: of the splits' unit (a kilometer, a mile with imperial units), the next counted from a lap by hand;
   times are moving times; the part beyond the unit goes to the next lap.
 - Short: under 400 m (the plan's "about 400 m", a lap of a track; our choice).
@@ -1144,10 +1146,13 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic):
   when it ends. The line is simplified to 1 m (MWMWatchDataSource). A turn is close as the watch's own (60 m on
   foot, 150 m by bicycle). The phone's guidance is old after 5 s without news.
 - Only routes on foot and by bicycle reach the watch (C10, the owner, 2026-12-20). The phones offer the send only
-  for them, and a sent route whose way of travel is changed on the phone to another reaches the watch as none until
-  it is on foot or by bicycle again (`WearBridge.publishRoute`, `WatchService.updateRoute`). A route by car, public
+  for them, and a sent route whose way of travel is changed on the phone to another ends the send, as closing it
+  does: neither that route nor its guidance goes out, and the next route needs a new send (`WearBridge.publishRoute`,
+  `WatchService.updateRoute`). A route by car, public
   transport or the ruler that an older phone app still sends counts as nothing sent on the watch (`PhoneRoute.type`,
-  `PhoneLink.apply`). A map from the phone replaces the watch's; its world maps and terrain come from the servers.
+  `PhoneLink.apply`). The rule is the core's, for both watches (`wearable::phone_route::GetWatchVehicle`); the phones,
+  which do not link the core, keep a one-line mirror pinned by a test to the same numbers (`WearRouter.isForWatch`,
+  `WatchRouterType.isForWatch`). Whether the phone's ruler may be sent awaits the owner: left out until then. A map from the phone replaces the watch's; its world maps and terrain come from the servers.
 
 Core: none of its own: the phone's routing (`RoutingManager`), the watch's `wearable::UserLayer` route line.
 
@@ -1192,7 +1197,7 @@ Rules:
 - A jump that 3 positions in a row confirm (each reachable from the one before) is where the user is:
   the way goes on from there, the jump not counted (a wrong first fix, a long tunnel).
 - The distance is along the kept positions; the route saved has the same positions.
-- The workout's activity: on foot hiking, by bike cycling, otherwise other; outdoor.
+- The workout's activity: on foot walking, by bike cycling; outdoor.
 - The route is saved only when Health allows sharing workout routes (asked with the workouts, after the
   app's note); without it the workout is still kept by the app.
 - With an approach to the route's start, the workout is measured from the route's start unless the user
@@ -1207,11 +1212,11 @@ passed on), `WorkoutSession` (`HKWorkoutRouteBuilder.insertRouteData`, `finishRo
 
 Wear OS: the same filter through JNI (`WayDone`); saved to Health Connect by the phone when the user turns it on in
 the watch's settings (`HealthLink`, `WearWorkout`; on the phone `sdk/wear/gms`: `WatchWorkoutService`,
-`HealthRecords`). Walking, hiking (chosen, or along a trail or a track), biking. Tests:
+`HealthRecords`). Walking and biking. Tests:
 `WearWorkoutDataMapCodecTest`, `HealthRecordsTest`, `WorkoutClockTest`.
 
 No drives and no public transport (the owner's decisions B6 and C10, 2026-12-20): the watches route and record on
-foot, hiking and by bicycle only. The ways of travel are kept by their codes, 0 on foot, 1 by bicycle, 4 the ruler
+foot and by bicycle only. The ways of travel are kept by their codes, 0 on foot, 1 by bicycle, 4 the ruler
 (2 was the car, 3 public transport), so the settings, a followed route and a journal keep their meaning:
 `WatchRouteType(kept:)`, `RouteType.of`. What an older version saved:
 - The history: a drive or a ride on public transport still opens, of no kind (`WorkoutSummary.type` nil or null):

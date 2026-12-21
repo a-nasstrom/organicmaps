@@ -1,23 +1,25 @@
 import AppIntents
 import SwiftUI
 
-/// The kinds of the recording the Action button of Apple Watch Ultra starts, as the menu's "Record Track".
+/// What the Action button of Apple Watch Ultra starts, as the menu's "Record Track": the kind last chosen in that menu,
+/// as Wear OS's STEM button (wearable::workout_session::GetStartKind). Only that is offered; a walk or a ride set up
+/// before keeps its kind, as the system keeps an intent the user configured and the app cannot change it.
 enum WatchWorkoutStyle: String, AppEnum {
+  case chosen
   case walk
-  case hike
   case bike
 
   static let typeDisplayRepresentation: TypeDisplayRepresentation = "start_track_recording"
   static let caseDisplayRepresentations: [WatchWorkoutStyle: DisplayRepresentation] = [
+    .chosen: DisplayRepresentation(title: "start_track_recording", image: .init(systemName: "record.circle")),
     .walk: DisplayRepresentation(title: "watch_workout_walk", image: .init(systemName: "figure.walk")),
-    .hike: DisplayRepresentation(title: "button_layer_hiking", image: .init(systemName: "figure.hiking")),
     .bike: DisplayRepresentation(title: "button_layer_cycling", image: .init(systemName: "bicycle")),
   ]
 
   var kind: WatchWorkoutKind {
     switch self {
+    case .chosen: Navigator.startKind
     case .walk: .walk
-    case .hike: .hike
     case .bike: .ride
     }
   }
@@ -28,7 +30,7 @@ enum WatchWorkoutStyle: String, AppEnum {
 struct RecordWorkoutIntent: StartWorkoutIntent {
   static let title: LocalizedStringResource = "start_track_recording"
   static var suggestedWorkouts: [RecordWorkoutIntent] {
-    [.init(style: .walk), .init(style: .hike), .init(style: .bike)]
+    [.init(style: .chosen)]
   }
 
   /// The system launches the app before the intent runs.
@@ -38,7 +40,7 @@ struct RecordWorkoutIntent: StartWorkoutIntent {
   var workoutStyle: WatchWorkoutStyle
 
   init() {
-    workoutStyle = .walk
+    workoutStyle = .chosen
   }
 
   init(style: WatchWorkoutStyle) {

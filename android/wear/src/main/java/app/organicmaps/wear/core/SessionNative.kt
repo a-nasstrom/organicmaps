@@ -66,16 +66,20 @@ internal object SessionNative {
     }
 
     /**
-     * The kind of a workout the user chose (wearable::workout_session::GetKind): by bicycle a ride, on foot a hike when
-     * chosen as one or along a trail or a track, else a walk; never the map's style. wearable::WorkoutKind's ordinal.
+     * The kind of a workout by its way of travel (wearable::workout_session::GetKind): by bicycle a ride, on foot a
+     * walk; never the map's style. wearable::WorkoutKind's number.
      */
     @JvmStatic
-    external fun nativeKindFor(type: Int, isHike: Boolean): Int
+    external fun nativeKindFor(type: Int): Int
 
     /**
-     * The kind is wearable::WorkoutKind's ordinal, the type the RouteType's; autoPause the user's setting, which a
-     * hike does not follow.
+     * What a hardware button starts (wearable::workout_session::GetStartKind): the kind last chosen in the recording
+     * menu, its number or -1 for none; a walk before any.
      */
+    @JvmStatic
+    external fun nativeStartKind(lastChosen: Int): Int
+
+    /** The kind is wearable::WorkoutKind's number, the type the RouteType's; autoPause the user's setting. */
     @Suppress("LongParameterList")
     @JvmStatic
     external fun nativeCreate(
@@ -98,7 +102,7 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeDestroy(session: Long)
 
-    /** The kind journaled at the start, as wearable::WorkoutKind's ordinal. */
+    /** The kind journaled at the start, as wearable::WorkoutKind's number (the retired hike's read as a walk). */
     @JvmStatic
     external fun nativeKind(session: Long): Int
 

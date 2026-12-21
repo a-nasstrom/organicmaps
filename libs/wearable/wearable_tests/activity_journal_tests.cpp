@@ -35,7 +35,7 @@ void WriteBytes(std::string const & path, std::vector<uint8_t> const & bytes)
 Header MakeHeader()
 {
   Header header;
-  header.m_kind = WorkoutKind::Hike;
+  header.m_kind = WorkoutKind::Ride;
   header.m_vehicle = routing::VehicleType::Pedestrian;
   header.m_autoPause = true;
   header.m_isFree = false;
@@ -286,6 +286,15 @@ UNIT_TEST(ActivityJournal_Header)
   auto later = bytes;
   later[4] = kVersion + 1;
   TEST(!Parse(later), ());
+
+  // The kind at byte 7: the retired hike (1) reads as a walk, the retired drive (3) is no journal.
+  TEST_EQUAL(bytes[7], static_cast<uint8_t>(WorkoutKind::Ride), ());
+  auto hike = bytes;
+  hike[7] = 1;
+  TEST_EQUAL(Parse(hike)->m_header.m_kind, WorkoutKind::Walk, ());
+  auto drive = bytes;
+  drive[7] = 3;
+  TEST(!Parse(drive), ());
 
   // Cut inside the header: made as the app was killed.
   TEST(!Parse({bytes.begin(), bytes.begin() + 20}), ());

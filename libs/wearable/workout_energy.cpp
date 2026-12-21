@@ -86,6 +86,8 @@ std::optional<double> WorkoutEnergy::GetActiveKcal(Activity activity, Profile co
     }
     if (activity == Activity::OnFoot)
     {
+      // The mass carried is the body's alone for now; a backpack's weight planned for walks would be one more input
+      // here (and only here), as the walking equations take the load on top of the body.
       double const grade = segment.m_meters > 0 ? segment.m_climbMeters / segment.m_meters : 0;
       kcal += GetAcsmOnFootKcalPerMinute(profile.m_weightKg, speed, grade) * minutes;
     }

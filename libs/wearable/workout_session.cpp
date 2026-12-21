@@ -32,7 +32,7 @@ Header ToHeader(WorkoutSession::Config const & config, int64_t wallNowMs)
   Header header;
   header.m_kind = config.m_kind;
   header.m_vehicle = config.m_vehicle;
-  header.m_autoPause = config.m_autoPause && workout_session::PausesByItself(config.m_kind);
+  header.m_autoPause = config.m_autoPause;
   header.m_isFree = config.m_isFree;
   header.m_wallStartMs = wallNowMs;
   header.m_lapUnitMeters = config.m_lapUnitMeters;
@@ -56,16 +56,14 @@ uint32_t ClampToTimeMs(double ms)
 
 namespace workout_session
 {
-WorkoutKind GetKind(routing::VehicleType vehicle, bool isHike)
+WorkoutKind GetKind(routing::VehicleType vehicle)
 {
-  if (vehicle == routing::VehicleType::Bicycle)
-    return WorkoutKind::Ride;
-  return isHike ? WorkoutKind::Hike : WorkoutKind::Walk;
+  return vehicle == routing::VehicleType::Bicycle ? WorkoutKind::Ride : WorkoutKind::Walk;
 }
 
-bool PausesByItself(WorkoutKind kind)
+WorkoutKind GetStartKind(int lastChosen)
 {
-  return kind != WorkoutKind::Hike;
+  return lastChosen == static_cast<int>(WorkoutKind::Ride) ? WorkoutKind::Ride : WorkoutKind::Walk;
 }
 }  // namespace workout_session
 

@@ -108,8 +108,8 @@ It runs without the phone once maps are on the watch. Where the work stands and 
     apps do; trails nearby and tracks are listed with their shapes too; a trail with its length, how far it is,
     and a dot from green to red of how hard it is in five grades: on foot by the U.S. National Park
     Service's hiking rating, by bicycle by British Cycling Grading, both by length and ascent. Record Track in the menu, as
-    the phone's track recording, runs as a workout without a route, a walk, a hike or a ride as chosen (the
-    kind sets its pages, its Health kind and whether it pauses by itself; a hike does not): the way is recorded with its
+    the phone's track recording, runs as a workout without a route, a walk or a ride as chosen (the kind sets
+    its pages and its Health kind): the way is recorded with its
     heights and heart rate, Back to start, as the Compass app's Backtrack, leads to where it began the
     way the user came or by the shortest route (during a navigation too), and at its end the way is
     saved as a track to My Places or deleted. The heart rate, steps and energy are measured and the workout saved to

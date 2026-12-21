@@ -8,15 +8,22 @@ class WorkoutTest {
     /** The journal's header keeps what the workout was: a recovery takes it again, a name with ';' too. */
     @Test
     fun routeIdIsReadBack() {
-        val id = Workout.RouteId(RouteType.PEDESTRIAN, isFree = true, isHike = true, name = "Ridge; north")
+        val id = Workout.RouteId(RouteType.BICYCLE, isFree = true, name = "Ridge; north")
         assertEquals(id, Workout.RouteId.read(id.write()))
-        assertEquals(Workout.RouteId(RouteType.PEDESTRIAN, false, false, ""), Workout.RouteId.read(""))
+        assertEquals(Workout.RouteId(RouteType.PEDESTRIAN, false, ""), Workout.RouteId.read(""))
         assertTrue(Workout.RouteId.read("1;1;0;").isFree)
-        // Along a track before the hike could be chosen: a hike.
-        assertTrue(Workout.RouteId.read("0;0;1;Ridge").isHike)
+        // The third field (on a track, then a hike) keeps its place, written 0 and not read: an old hike is a walk.
+        assertEquals("1;1;0;Ridge; north", id.write())
+        assertEquals(Workout.RouteId(RouteType.PEDESTRIAN, false, "Ridge"), Workout.RouteId.read("0;0;1;Ridge"))
         // A drive or a ride on public transport of an older version, recovered: a walk.
         assertEquals(RouteType.PEDESTRIAN, Workout.RouteId.read("2;1;0;").type)
         assertEquals(RouteType.PEDESTRIAN, Workout.RouteId.read("3;0;0;").type)
+    }
+
+    /** The kinds by wearable::WorkoutKind's numbers: 1 was the hike, retired and never reused. */
+    @Test
+    fun kindsAreTheCoresNumbers() {
+        assertEquals(listOf("WALK" to 0, "RIDE" to 2), WorkoutKind.entries.map { it.name to it.code })
     }
 
     /** The numbers are wearable::Metric's: a field moved in one of the enums would show another's value. */

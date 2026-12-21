@@ -110,8 +110,8 @@ internal class WorkoutHistory(private val dir: File) {
                 .put("reached", summary.isReached)
                 .put("free", summary.isFree)
                 .put("name", summary.name)
-                // Only new workouts are kept, of the kinds the watches have.
-                .put("type", checkNotNull(summary.type).name)
+                // Of no kind the watches have: kept so, and read back as the neutral entry.
+                .put("type", summary.type?.name.orEmpty())
                 .put("start", summary.startMillis)
                 .put("end", summary.endMillis)
                 .put("seconds", summary.seconds)

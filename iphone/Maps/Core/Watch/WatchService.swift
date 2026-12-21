@@ -82,7 +82,7 @@ final class WatchService: NSObject {
 
   /// The watch takes routes on foot and by bicycle only; the others are the iPhone's alone.
   private static func isForWatch(_ type: MWMRouterType) -> Bool {
-    type == .pedestrian || type == .bicycle
+    WatchRouterType(rawValue: Int(type.rawValue))?.isForWatch == true
   }
 
   /// "Send to Apple Watch" in the route preview; false without a built route on foot or by bicycle or a watch with the
@@ -100,17 +100,17 @@ final class WatchService: NSObject {
   /// watch is told there is nothing.
   private func updateRoute(polylineChanged: Bool, force: Bool = false) {
     let routing = RoutingManager.routingManager
-    if !routing.isRoutingActive {
+    // Closed, or another way of travel than the watch takes chosen after the send: the send ends, so that neither the
+    // route nor its guidance goes out; the next route needs a new send.
+    if !routing.isRoutingActive || !Self.isForWatch(routing.type) {
       sentId = nil
     }
     var state = routeState
     if sentId == nil {
       state = WatchRouteState()
     } else if polylineChanged {
-      // Another way of travel chosen after the send: the watch has no route until one on foot or by bicycle comes.
-      let isForWatch = Self.isForWatch(routing.type)
-      state.polyline = isForWatch ? WatchDataSource.routePolyline().map { WatchPolyline(coordinates: $0) } : nil
-      state.routerType = isForWatch ? WatchRouterType(rawValue: Int(routing.type.rawValue)) : nil
+      state.polyline = WatchDataSource.routePolyline().map { WatchPolyline(coordinates: $0) }
+      state.routerType = WatchRouterType(rawValue: Int(routing.type.rawValue))
     }
     state.navigationId = sentId
     state.isNavigating = state.polyline != nil && routing.isOnRoute

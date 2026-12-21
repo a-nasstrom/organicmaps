@@ -6,6 +6,7 @@
 #include "wearable/elevation_profile.hpp"
 #include "wearable/guidance.hpp"
 #include "wearable/map_matching.hpp"
+#include "wearable/phone_route.hpp"
 #include "wearable/place_search.hpp"
 #include "wearable/route_ahead.hpp"
 #include "wearable/voice_notices.hpp"
@@ -408,6 +409,14 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
   wearable::PersonalPace::Bands _footPace;
   wearable::PersonalPace::Bands _bicyclePace;
   wearable::VoiceNotices _voice;
+}
+
++ (nullable NSNumber *)phoneRouteTypeOfRouter:(NSInteger)router
+{
+  auto const vehicle = wearable::phone_route::GetWatchVehicle(static_cast<routing::RouterType>(router));
+  if (!vehicle)
+    return nil;
+  return @(*vehicle == routing::VehicleType::Bicycle ? MWMWatchRouteTypeBicycle : MWMWatchRouteTypePedestrian);
 }
 
 + (MWMWatchRoads)supportedRoadsFor:(MWMWatchRouteType)type
@@ -1271,9 +1280,14 @@ NSDate * ToDate(int64_t wallMs)
                                                                           WallMsNow())];
 }
 
-+ (MWMWatchWorkoutKind)kindForType:(MWMWatchRouteType)type hike:(BOOL)isHike
++ (MWMWatchWorkoutKind)kindForType:(MWMWatchRouteType)type
 {
-  return static_cast<MWMWatchWorkoutKind>(wearable::workout_session::GetKind(ToVehicle(type), isHike));
+  return static_cast<MWMWatchWorkoutKind>(wearable::workout_session::GetKind(ToVehicle(type)));
+}
+
++ (MWMWatchWorkoutKind)startKindWithLastChosen:(NSInteger)lastChosen
+{
+  return static_cast<MWMWatchWorkoutKind>(wearable::workout_session::GetStartKind(static_cast<int>(lastChosen)));
 }
 
 + (nullable instancetype)recoverFromJournal:(NSString *)journalPath
