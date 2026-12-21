@@ -1,0 +1,414 @@
+#include "testing/testing.hpp"
+
+#include "wearable/position_heading.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <functional>
+#include <numbers>
+#include <optional>
+#include <random>
+#include <vector>
+
+namespace position_heading_tests
+{
+using namespace wearable;
+
+double constexpr kCompassRate = 16;  // Wear OS's rotation vector at SENSOR_DELAY_UI.
+double constexpr kPowerPlanFilter = 5;
+
+double Difference(double a, double b)
+{
+  return std::remainder(a - b, 360.0);
+}
+
+// Gaussian noise of the same numbers on every platform (std::normal_distribution is not).
+class Noise
+{
+public:
+  explicit Noise(double sigma) : m_sigma(sigma) {}
+  double operator()()
+  {
+    double const u1 = static_cast<double>(m_random() - m_random.min()) / (m_random.max() - m_random.min() + 1.0);
+    double const u2 = static_cast<double>(m_random() - m_random.min()) / (m_random.max() - m_random.min() + 1.0);
+    return m_sigma * std::sqrt(-2 * std::log(std::max(u1, 1e-12))) * std::cos(2 * std::numbers::pi * u2);
+  }
+
+private:
+  double m_sigma;
+  std::mt19937 m_random{20261221};
+};
+
+struct Trace
+{
+  std::vector<double> m_seconds;
+  std::vector<double> m_degrees;
+
+  // The largest distance from the angle after the time.
+  double MaxOff(double angle, double fromSeconds) const
+  {
+    double result = 0;
+    for (size_t i = 0; i < m_seconds.size(); ++i)
+      if (m_seconds[i] >= fromSeconds)
+        result = std::max(result, std::abs(Difference(m_degrees[i], angle)));
+    return result;
+  }
+
+  // The standard deviation around the angle after the time.
+  double Spread(double angle, double fromSeconds) const
+  {
+    double sum = 0;
+    int count = 0;
+    for (size_t i = 0; i < m_seconds.size(); ++i)
+    {
+      if (m_seconds[i] < fromSeconds)
+        continue;
+      double const off = Difference(m_degrees[i], angle);
+      sum += off * off;
+      ++count;
+    }
+    return std::sqrt(sum / count);
+  }
+
+  // Seconds after the start until the trace stays within the degrees of the angle.
+  double TimeToReach(double angle, double degrees, double fromSeconds) const
+  {
+    double reached = -1;
+    for (size_t i = 0; i < m_seconds.size(); ++i)
+    {
+      if (m_seconds[i] < fromSeconds)
+        continue;
+      bool const within = std::abs(Difference(m_degrees[i], angle)) <= degrees;
+      if (within && reached < 0)
+        reached = m_seconds[i];
+      else if (!within)
+        reached = -1;
+    }
+    return reached < 0 ? 1e9 : reached - fromSeconds;
+  }
+};
+
+// The look of a compass read kCompassRate times a second, through the power plan's filter as on the watches, drawn at
+// 60 frames a second.
+Trace Look(std::function<double(double)> const & compass, double seconds)
+{
+  PositionHeading heading;
+  heading.SetCompassFilter(kPowerPlanFilter);
+  Trace trace;
+  double nextReading = 0;
+  for (double t = 0; t <= seconds; t += 1.0 / 60)
+  {
+    if (t >= nextReading)
+    {
+      heading.OnCompass(std::fmod(compass(nextReading) + 720, 360), nextReading);
+      nextReading += 1 / kCompassRate;
+    }
+    heading.Advance(t);
+    trace.m_seconds.push_back(t);
+    trace.m_degrees.push_back(*heading.GetLook());
+  }
+  return trace;
+}
+
+// The trusted course of GPS courses at the times, drawn at 60 frames a second.
+Trace Course(std::function<std::optional<double>(double)> const & course, double interval, double seconds,
+             double speed = 1.4)
+{
+  PositionHeading heading;
+  Trace trace;
+  double nextFix = 0;
+  for (double t = 0; t <= seconds; t += 1.0 / 60)
+  {
+    if (t >= nextFix)
+    {
+      if (auto const degrees = course(nextFix))
+        heading.OnFix(46.62, 14.30, 5, std::fmod(*degrees + 720, 360), speed, nextFix);
+      nextFix += interval;
+    }
+    heading.Advance(t);
+    if (auto const shown = heading.GetCourse())
+    {
+      trace.m_seconds.push_back(t);
+      trace.m_degrees.push_back(*shown);
+    }
+  }
+  return trace;
+}
+
+UNIT_TEST(PositionHeading_CompassNoise)
+{
+  // Magnetometer noise of 5 degrees around a steady heading.
+  Noise noise(5);
+  auto const trace = Look([&](double) { return 70 + noise(); }, 60);
+  LOG(LINFO, ("Compass noise 5°: spread", trace.Spread(70, 5), "most off", trace.MaxOff(70, 5)));
+  TEST_LESS(trace.Spread(70, 5), 1.5, ());
+  TEST_LESS(trace.MaxOff(70, 5), 4.0, ());
+}
+
+UNIT_TEST(PositionHeading_CourseNoise)
+{
+  // The GPS course of a walk at 1.4 m/s, 10 degrees of noise, once a second.
+  Noise noise(10);
+  auto const trace = Course([&](double) { return 200 + noise(); }, 1, 120);
+  LOG(LINFO, ("Course noise 10°: spread", trace.Spread(200, 10), "most off", trace.MaxOff(200, 10)));
+  TEST_LESS(trace.Spread(200, 10), 5.0, ());
+  TEST_LESS(trace.MaxOff(200, 10), 15.0, ());
+}
+
+UNIT_TEST(PositionHeading_WrapAtNorth)
+{
+  HeadingMean mean(HeadingMean::Compass());
+  mean.Add(359, 0);
+  mean.Add(1, 0.5);
+  mean.Advance(10);
+  TEST_LESS(std::abs(Difference(*mean.Get(), 0)), 1.0, (*mean.Get()));
+
+  // Noise across north: the mean stays at north, never thrown to the south as an average of numbers would.
+  Noise noise(5);
+  auto const trace = Look([&](double) { return noise(); }, 60);
+  TEST_LESS(trace.MaxOff(0, 5), 4.0, ());
+  auto const course = Course([&](double t) { return (static_cast<int>(t) % 2 ? 355.0 : 5.0); }, 1, 30);
+  TEST_LESS(course.MaxOff(0, 5), 5.0, ());
+}
+
+UNIT_TEST(PositionHeading_WristSwing)
+{
+  // Walking, the wrist swings ±30° with each pair of steps (0.9 Hz), with 2° of noise: the triangle stays put.
+  for (double hz : {0.6, 0.9, 1.1})
+  {
+    Noise noise(2);
+    auto const trace = Look([&](double t) { return 70 + 30 * std::sin(2 * std::numbers::pi * hz * t) + noise(); }, 60);
+    LOG(LINFO, ("Wrist swing ±30° at", hz, "Hz: most off", trace.MaxOff(70, 5)));
+    TEST_LESS(trace.MaxOff(70, 5), 7.0, (hz));
+  }
+}
+
+UNIT_TEST(PositionHeading_CompassTurns)
+{
+  // The user turns a quarter: at once, and in half a second.
+  auto const step = Look([](double t) { return t < 10 ? 0.0 : 90.0; }, 20);
+  auto const turn = Look([](double t) { return t < 10 ? 0.0 : std::min(t - 10, 0.5) / 0.5 * 90; }, 20);
+  LOG(LINFO, ("Compass 90° step: 90 % after", step.TimeToReach(90, 9, 10),
+              "s; turned in 0.5 s:", turn.TimeToReach(90, 9, 10), "s"));
+  TEST_LESS(step.TimeToReach(90, 9, 10), 0.8, ());
+  TEST_LESS(turn.TimeToReach(90, 9, 10), 1.2, ());
+
+  // Turning around in a second, and a half turn at once: it glides, it does not stall.
+  auto const around = Look([](double t) { return t < 10 ? 0.0 : std::min(t - 10, 1.0) * 180; }, 20);
+  auto const flip = Look([](double t) { return t < 10 ? 10.0 : 190.0; }, 20);
+  LOG(LINFO, ("Compass 180° in 1 s: 90 % after", around.TimeToReach(180, 18, 10),
+              "s; at once:", flip.TimeToReach(190, 18, 10), "s"));
+  TEST_LESS(around.TimeToReach(180, 18, 10), 1.6, ());
+  TEST_LESS(flip.TimeToReach(190, 18, 10), 1.0, ());
+
+  // A small turn held: the look follows within some seconds, not the slow mean's.
+  auto const small = Look([](double t) { return t < 10 ? 0.0 : 20.0; }, 20);
+  LOG(LINFO, ("Compass 20° held: 90 % after", small.TimeToReach(20, 2, 10), "s"));
+  TEST_LESS(small.TimeToReach(20, 2, 10), 2.5, ());
+}
+
+UNIT_TEST(PositionHeading_CourseTurns)
+{
+  auto const quarter = Course([](double t) { return t < 30 ? 0.0 : 90.0; }, 1, 60);
+  auto const half = Course([](double t) { return t < 30 ? 0.0 : 180.0; }, 1, 60);
+  LOG(LINFO,
+      ("Course 90°: 90 % after", quarter.TimeToReach(90, 9, 30), "s; 180°:", half.TimeToReach(180, 18, 30), "s"));
+  TEST_LESS(quarter.TimeToReach(90, 9, 30), 2.5, ());
+  TEST_LESS(half.TimeToReach(180, 18, 30), 2.5, ());
+
+  // A single wild course does not turn the map: two in a row do.
+  auto const outlier = Course([](double t) { return t == 30 ? 90.0 : 0.0; }, 1, 60);
+  LOG(LINFO, ("Course outlier of 90°: most off", outlier.MaxOff(0, 0)));
+  TEST_LESS(outlier.MaxOff(0, 0), 25.0, ());
+}
+
+UNIT_TEST(PositionHeading_SparseCourses)
+{
+  // Saving the power, a position every 20 m: at 1.4 m/s one each 14 s.
+  Noise noise(5);
+  auto const steady = Course([&](double) { return 0 + noise(); }, 14, 300);
+  TEST_LESS(steady.MaxOff(0, 30), 8.0, ());
+  // A turn shows from the second position after it.
+  auto const turn = Course([](double t) { return t < 140 ? 0.0 : 90.0; }, 14, 300);
+  double const reached = turn.TimeToReach(90, 9, 140);
+  LOG(LINFO, ("Sparse courses, 90°: 90 % after", reached, "s"));
+  TEST_LESS(reached, 14 + 2.0, ());
+  // One wild course among them turns the way a little, for a while.
+  auto const outlier = Course([](double t) { return t == 140 ? 90.0 : 0.0; }, 14, 300);
+  LOG(LINFO, ("Sparse courses, one wild: most off", outlier.MaxOff(0, 0)));
+  TEST_LESS(outlier.MaxOff(0, 0), 25.0, ());
+  TEST_LESS(outlier.MaxOff(0, 200), 10.0, ());
+}
+
+UNIT_TEST(PositionHeading_SpeedHysteresis)
+{
+  PositionHeading heading;
+  double t = 0;
+  auto const fix = [&](double course, double speed)
+  {
+    heading.OnFix(46.62, 14.30, 5, course, speed, t);
+    t += 1;
+    heading.Advance(t);
+  };
+  // Slower than 1 m/s from the start: no course to trust.
+  fix(10, 0.8);
+  TEST(!heading.GetCourse(), ());
+  TEST(!heading.IsCourseTrusted(), ());
+  // Up to 1.0 m/s: trusted.
+  for (int i = 0; i < 5; ++i)
+    fix(90, 1.0);
+  TEST(heading.IsCourseTrusted(), ());
+  TEST_LESS(std::abs(Difference(*heading.GetCourse(), 90)), 5.0, ());
+  // Slowing to 0.6 m/s: still trusted, the courses still taken.
+  for (int i = 0; i < 10; ++i)
+    fix(100, 0.6);
+  TEST(heading.IsCourseTrusted(), ());
+  TEST_LESS(std::abs(Difference(*heading.GetCourse(), 100)), 2.0, ());
+  // Below 0.5 m/s: the last trusted course is held, the standing GPS's courses go nowhere.
+  for (int i = 0; i < 10; ++i)
+    fix(i * 37, 0.4);
+  TEST(!heading.IsCourseTrusted(), ());
+  TEST_LESS(std::abs(Difference(*heading.GetCourse(), 100)), 2.0, ());
+  // Back to 0.8 m/s: not yet.
+  for (int i = 0; i < 5; ++i)
+    fix(300, 0.8);
+  TEST(!heading.IsCourseTrusted(), ());
+  TEST_LESS(std::abs(Difference(*heading.GetCourse(), 100)), 2.0, ());
+  // From 1.0 m/s again: the new way, as a turn.
+  for (int i = 0; i < 5; ++i)
+    fix(300, 1.0);
+  TEST(heading.IsCourseTrusted(), ());
+  TEST_LESS(std::abs(Difference(*heading.GetCourse(), 300)), 9.0, ());
+  // An unknown speed keeps the trust as it is.
+  fix(300, -1);
+  TEST(heading.IsCourseTrusted(), ());
+}
+
+UNIT_TEST(PositionHeading_StandingWithTheWristTurning)
+{
+  PositionHeading heading;
+  heading.SetCompassFilter(kPowerPlanFilter);
+  double map = 0;
+  double t = 0;
+  // Walking east, navigating: the map along the way.
+  for (; t < 30; t += 1)
+  {
+    heading.OnFix(46.62, 14.30 + t * 1.4 / 76'480.0, 5, 90, 1.4, t);
+    heading.OnCompass(80, t);
+    heading.Advance(t);
+    map = TurnMap(MapTurn::AlongWay, map, *heading.GetCourse(), *heading.GetLook(), false);
+  }
+  TEST_LESS(std::abs(Difference(map, 90)), 1.0, ());
+  // Standing, looking around with the wrist, the standing GPS's course wandering: the map stays, the triangle turns.
+  for (; t < 60; t += 1.0 / kCompassRate)
+  {
+    if (std::floor(t) == t)
+      heading.OnFix(46.62, 14.30, 5, std::fmod(t * 47, 360), 0.2, t);
+    double const look = std::fmod(80 + (t - 30) * 12, 360);
+    heading.OnCompass(look, t);
+    heading.Advance(t);
+    map = TurnMap(MapTurn::AlongWay, map, *heading.GetCourse(), *heading.GetLook(), false);
+    TEST_LESS(std::abs(Difference(map, 90)), 1.0, (t));
+  }
+  TEST_LESS(std::abs(Difference(*heading.GetLook(), 80 + 30 * 12)), 15.0, ());
+
+  // Before the first course, the compass: which way to go from the start.
+  PositionHeading start;
+  start.OnCompass(250, 0);
+  start.Advance(1);
+  TEST(!start.GetCourse(), ());
+  TEST_ALMOST_EQUAL_ABS(TurnMap(MapTurn::AlongWay, 0, -1, *start.GetLook(), false), 250.0, 1e-9, ());
+}
+
+UNIT_TEST(PositionHeading_NoCompass)
+{
+  // The setting off or no sensor (the simulators): no look, the map north up or along the way as before.
+  PositionHeading heading;
+  for (double t = 0; t < 10; t += 1)
+  {
+    heading.OnFix(46.62, 14.30, 5, 45, 1.4, t);
+    heading.Advance(t);
+  }
+  TEST(!heading.GetLook(), ());
+  TEST_EQUAL(TurnMap(MapTurn::NorthUp, 30, 45, -1, false), 0, ());
+  TEST_EQUAL(TurnMap(MapTurn::AlongWay, 0, *heading.GetCourse(), -1, false), *heading.GetCourse(), ());
+  TEST_EQUAL(TurnMap(MapTurn::AlongCompass, 0, 45, -1, false), 45, ());
+  // Nothing known: the map stays as it is.
+  TEST_EQUAL(TurnMap(MapTurn::AlongWay, 30, -1, -1, false), 30, ());
+
+  // The compass stopped: its old look goes.
+  PositionHeading stopped;
+  stopped.OnCompass(10, 0);
+  stopped.StopCompass();
+  TEST(!stopped.GetLook(), ());
+}
+
+UNIT_TEST(PositionHeading_MapTurnsBySteps)
+{
+  TEST_EQUAL(TurnMap(MapTurn::AlongWay, 90, 93, -1, false), 90, ());
+  TEST_EQUAL(TurnMap(MapTurn::AlongWay, 90, 95, -1, false), 95, ());
+  TEST_EQUAL(TurnMap(MapTurn::AlongWay, 358, 2, -1, false), 358, ());
+  TEST_EQUAL(TurnMap(MapTurn::AlongWay, 90, 93, -1, true), 93, ());
+  TEST_EQUAL(TurnMap(MapTurn::AlongCompass, 90, 200, 120, false), 120, ());
+}
+
+UNIT_TEST(PositionHeading_CompassFilter)
+{
+  // The power plan's filter: the compass's changes under 5° are not taken, as watchOS's headingFilter.
+  PositionHeading heading;
+  heading.SetCompassFilter(kPowerPlanFilter);
+  heading.OnCompass(100, 0);
+  heading.OnCompass(103, 0.1);
+  heading.Advance(30);
+  TEST_LESS(std::abs(Difference(*heading.GetLook(), 100)), 0.1, ());
+  heading.OnCompass(106, 30);
+  heading.Advance(60);
+  TEST_LESS(std::abs(Difference(*heading.GetLook(), 106)), 0.1, ());
+}
+
+UNIT_TEST(PositionHeading_DerivedCourse)
+{
+  // No GPS course (positions from the phone): the course and the speed of the last positions, ten meters apart.
+  PositionHeading heading;
+  double t = 0;
+  for (; t <= 20; t += 1)
+  {
+    heading.OnFix(46.62, 14.30 + t * 1.4 / 76'480.0, 5, -1, -1, t);
+    heading.Advance(t);
+  }
+  TEST(heading.IsCourseTrusted(), ());
+  TEST_LESS(std::abs(Difference(*heading.GetCourse(), 90)), 2.0, (*heading.GetCourse()));
+  TEST_LESS(std::abs(heading.GetSpeed() - 1.4), 0.1, ());
+  // Standing for longer than the course is fresh: no speed.
+  for (; t <= 50; t += 1)
+    heading.OnFix(46.62, 14.30 + 20 * 1.4 / 76'480.0, 5, -1, -1, t);
+  TEST_LESS(heading.GetSpeed(), 0, ());
+  // The GPS's own speed when it has one.
+  heading.OnFix(46.62, 14.30, 5, -1, 0.3, t);
+  TEST_EQUAL(heading.GetSpeed(), 0.3, ());
+}
+
+UNIT_TEST(PositionHeading_Settles)
+{
+  HeadingMean look(HeadingMean::Compass());
+  look.Add(0, 0);
+  TEST(look.IsSettled(), ());
+  look.Add(90, 1);
+  look.Advance(1.1);
+  TEST(!look.IsSettled(), ());
+  look.Advance(10);
+  TEST(look.IsSettled(), ());
+
+  // A course counts for a second: then nothing moves until the next one.
+  HeadingMean course(HeadingMean::Course());
+  course.Add(0, 0);
+  course.Add(20, 10);
+  course.Advance(10.5);
+  TEST(!course.IsSettled(), ());
+  course.Advance(11.5);
+  TEST(course.IsSettled(), ());
+  double const held = *course.Get();
+  course.Advance(100);
+  TEST_EQUAL(*course.Get(), held, ());
+}
+}  // namespace position_heading_tests
