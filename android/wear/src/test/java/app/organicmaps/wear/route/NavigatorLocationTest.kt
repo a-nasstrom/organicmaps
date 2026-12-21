@@ -40,13 +40,13 @@ class NavigatorLocationTest {
 
     @Test
     fun workoutWaitsForTheLocationAccess() {
-        navigator.startWorkout(RouteType.PEDESTRIAN)
+        navigator.startWorkout(WorkoutKind.WALK)
         assertEquals(1, asked)
         assertEquals(0, begun())
 
         shadowOf(ApplicationProvider.getApplicationContext<Application>())
             .grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
-        navigator.startWorkout(RouteType.PEDESTRIAN)
+        navigator.startWorkout(WorkoutKind.WALK)
         assertEquals(1, asked)
         assertEquals(1, begun())
     }
@@ -54,7 +54,7 @@ class NavigatorLocationTest {
     // F12: given the access, what asked for it goes on without a second press.
     @Test
     fun workoutStartsOnceTheAccessIsGiven() {
-        navigator.startWorkout(RouteType.BICYCLE)
+        navigator.startWorkout(WorkoutKind.RIDE)
         assertEquals(0, begun())
         shadowOf(ApplicationProvider.getApplicationContext<Application>())
             .grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)

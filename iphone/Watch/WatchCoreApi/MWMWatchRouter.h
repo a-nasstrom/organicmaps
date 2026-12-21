@@ -8,12 +8,11 @@ NS_ASSUME_NONNULL_BEGIN
 
 @class MWMWatchAheadPoint;
 
-/// Kept in settings, followed routes and the history by these values: 2 was the car, gone from the watches.
+/// Kept in settings, followed routes and the history by these values: 2 was the car and 3 public transport, gone from
+/// the watches.
 typedef NS_ENUM(NSInteger, MWMWatchRouteType) {
   MWMWatchRouteTypePedestrian = 0,
   MWMWatchRouteTypeBicycle = 1,
-  /// Public transport with the walks to and from it, where the maps have its data.
-  MWMWatchRouteTypeTransit = 3,
   /// Straight lines through the points, as the phone's ruler: to measure, not to follow.
   MWMWatchRouteTypeRuler = 4,
 } NS_SWIFT_NAME(WatchRouteType);
@@ -552,7 +551,11 @@ NS_SWIFT_NAME(WatchWorkoutSample)
 /// the monotonic clock, which a time sync from the phone does not move. Main thread.
 NS_SWIFT_NAME(WatchWorkout)
 @interface MWMWatchWorkout : NSObject
-/// A new workout writing its journal to `journalPath`; `routeId` tells the app what it followed.
+/// The kind of a workout the user chose (wearable::workout_session::GetKind): by bicycle a ride, on foot a hike when
+/// chosen as one or along a trail or a track, else a walk; never the map's style.
++ (MWMWatchWorkoutKind)kindForType:(MWMWatchRouteType)type hike:(BOOL)isHike NS_SWIFT_NAME(kind(for:hike:));
+/// A new workout writing its journal to `journalPath`; `routeId` tells the app what it followed. `autoPause` is the
+/// user's setting: a hike does not pause by itself.
 - (instancetype)initWithKind:(MWMWatchWorkoutKind)kind
                         type:(MWMWatchRouteType)type
                    autoPause:(BOOL)autoPause
@@ -566,6 +569,8 @@ NS_SWIFT_NAME(WatchWorkout)
 + (nullable instancetype)recoverFromJournal:(NSString *)journalPath NS_SWIFT_NAME(recover(journalPath:));
 
 @property(nonatomic, readonly) NSString * routeId;
+/// As journaled at its start.
+@property(nonatomic, readonly) MWMWatchWorkoutKind kind;
 @property(nonatomic, readonly) MWMWatchWorkoutState state;
 /// The position with the map's height there for a GPS that does not know its own well (NaN when unknown).
 - (void)addLocation:(CLLocation *)location demAltitude:(double)demAltitude NS_SWIFT_NAME(add(_:demAltitude:));

@@ -82,13 +82,14 @@ class RouteDataTest {
     @Test
     fun ordinalsMatchTheCore() {
         assertEquals(
-            listOf("PEDESTRIAN" to 0, "BICYCLE" to 1, "TRANSIT" to 3, "RULER" to 4),
+            listOf("PEDESTRIAN" to 0, "BICYCLE" to 1, "RULER" to 4),
             RouteType.entries.map { it.name to it.code },
         )
         assertEquals(RouteType.entries.toSet(), RouteType.PICKER_ORDER.toSet())
-        // The car's code, kept by an older version, is no way of travel any more.
+        // The car's and public transport's codes, kept by an older version, are no ways of travel any more.
         assertNull(RouteType.of(2))
-        assertEquals(RouteType.TRANSIT, RouteType.of(3))
+        assertNull(RouteType.of(3))
+        assertEquals(RouteType.RULER, RouteType.of(4))
         // Every failure tells why, except the user's own cancel.
         val silent = RouteResult.entries.filter { it.messageKey == null }
         assertEquals(listOf(RouteResult.SUCCESS, RouteResult.CANCELLED), silent)

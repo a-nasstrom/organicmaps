@@ -288,16 +288,26 @@ struct AlwaysOnScreen: View {
   }
 }
 
-/// Records the way without a route, as the phone's track recording, measured as a workout: a walk or a ride;
+/// Records the way without a route, as the phone's track recording, measured as a workout: a walk, a hike or a ride;
 /// its start is kept to go back, and at the end the way may be saved as a track.
 struct StartWorkoutScreen: View {
   @EnvironmentObject private var app: AppModel
-  @EnvironmentObject private var navigator: Navigator
 
   var body: some View {
     List {
-      RouteTypeButtons { type in
-        app.startRecording(type: type)
+      HStack {
+        ForEach(WatchWorkoutKind.recorded, id: \.self) { kind in
+          Button {
+            app.startRecording(kind: kind)
+          } label: {
+            Image(systemName: kind.systemImage)
+              .font(.title3)
+              .frame(maxWidth: .infinity, minHeight: 36)
+          }
+          // A row with several buttons needs a style, or a tap triggers all of them.
+          .buttonStyle(.bordered)
+          .accessibilityLabel(kind.title)
+        }
       }
       .listRowBackground(Color.clear)
       Text(L("watch_start_workout_hint"))
@@ -306,6 +316,27 @@ struct StartWorkoutScreen: View {
         .listRowBackground(Color.clear)
     }
     .navigationTitle(L("start_track_recording"))
+  }
+}
+
+extension WatchWorkoutKind {
+  /// What a recording is started as, in the menu's order, as on Wear OS.
+  static let recorded: [WatchWorkoutKind] = [.walk, .hike, .ride]
+
+  var systemImage: String {
+    switch self {
+    case .hike: "figure.hiking"
+    case .ride: "bicycle"
+    default: "figure.walk"
+    }
+  }
+
+  var title: String {
+    switch self {
+    case .hike: L("button_layer_hiking")
+    case .ride: L("button_layer_cycling")
+    default: L("watch_workout_walk")
+    }
   }
 }
 
@@ -781,8 +812,8 @@ struct TypePicker: View {
 
   var body: some View {
     HStack(spacing: 4) {
-      // The phone's, in its order, without the car.
-      ForEach([WatchRouteType.pedestrian, .transit, .bicycle, .ruler], id: \.self) { type in
+      // The phone's on foot, by bicycle and the ruler, in its order.
+      ForEach([WatchRouteType.pedestrian, .bicycle, .ruler], id: \.self) { type in
         Button {
           action(type)
         } label: {
@@ -855,13 +886,9 @@ struct ElevationView: View {
     mark ?? elevation.entryDistance?.doubleValue
   }
 
-  /// How hard the way is for its activity, as the trails' dots; none by public transport.
+  /// How hard the way is for its activity, as the trails' dots.
   static func difficultyColor(_ elevation: WatchElevation, type: WatchRouteType) -> Color? {
-    let grade = switch type {
-    case .bicycle: elevation.cyclingGrade
-    case .transit: 0
-    default: elevation.hikingGrade
-    }
+    let grade = type == .bicycle ? elevation.cyclingGrade : elevation.hikingGrade
     return grade > 0 ? slopeColors[min(grade, slopeColors.count) - 1] : nil
   }
 
@@ -1122,7 +1149,7 @@ struct NavigationStatsScreen: View {
   private static let heartRatePage = 101
   private static let controlsPage = 102
 
-  private var kind: WatchWorkoutKind { navigator.workoutKind(outdoors: model.isOutdoors) }
+  private var kind: WatchWorkoutKind { navigator.workoutKind }
   private var isNavigating: Bool { navigator.phase == .navigating }
 
   /// The pages kept for the kind and whether navigating, or its defaults.
@@ -1870,7 +1897,7 @@ struct WayPreviewCard: View {
         app.path = [.navigation(summary.id)]
       } label: {
         HStack(spacing: 6) {
-          Image(systemName: summary.type.systemImage)
+          Image(systemName: summary.type.workoutImage)
             .foregroundStyle(summary.type.color)
           VStack(alignment: .leading, spacing: 0) {
             MarqueeText(text: preview.name)
@@ -1902,9 +1929,9 @@ struct WayPreviewButtons: View {
       Image(systemName: "xmark")
     }
     Spacer()
-    if let type = app.wayPreview?.summary.type {
+    if let preview = app.wayPreview {
       Button(action: app.followShownWay) {
-        Image(systemName: type.systemImage)
+        Image(systemName: preview.followedType.systemImage)
       }
       .tint(.green)
       .mainAction(app.path.isEmpty)
@@ -1969,15 +1996,12 @@ struct PhoneRouteButtons: View {
     } else {
       Spacer()
     }
-    // A car route is the phone's to guide: shown here, not followed by the watch.
-    if let type = phone.routeState.routeType {
-      Button(action: app.followPhoneRoute) {
-        Image(systemName: type.systemImage)
-      }
-      .tint(.green)
-      .accessibilityLabel(L("p2p_start"))
-      .mainAction(app.path.isEmpty)
+    Button(action: app.followPhoneRoute) {
+      Image(systemName: phone.routeState.watchType.systemImage)
     }
+    .tint(.green)
+    .accessibilityLabel(L("p2p_start"))
+    .mainAction(app.path.isEmpty)
   }
 
   /// The iPhone navigates and ends it on the watch's word; an older iPhone app does not.
@@ -1993,14 +2017,19 @@ extension WatchRouteState {
     navigationId ?? 0
   }
 
-  /// The phone's way of travel as the watch's; the phone's ruler is followed on foot, its car route not at all.
+  /// The phone's way of travel as the watch's: on foot or by bicycle only, as on Wear OS; nil for the others, which the
+  /// watch ignores (PhoneLink).
   var routeType: WatchRouteType? {
     switch routerType {
-    case .vehicle: nil
+    case .pedestrian: .pedestrian
     case .bicycle: .bicycle
-    case .publicTransport: .transit
-    default: .pedestrian
+    case .vehicle, .publicTransport, .ruler, nil: nil
     }
+  }
+
+  /// The way of travel of a route the watch took: on foot or by bicycle.
+  var watchType: WatchRouteType {
+    routeType ?? .pedestrian
   }
 }
 

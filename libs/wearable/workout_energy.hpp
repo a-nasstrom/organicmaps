@@ -14,7 +14,7 @@ namespace wearable
 // - cycling: the MET values of the Compendium of Physical Activities (Ainsworth B.E. et al., Med Sci Sports
 //   Exerc 43(8), 2011) by speed.
 // Active means above rest, as the watch's Active Energy: 1 MET (3.5 ml O2/kg/min, about 1 kcal/kg/h) is
-// taken off. Driving is not estimated.
+// taken off.
 class WorkoutEnergy
 {
 public:
@@ -22,7 +22,6 @@ public:
   {
     OnFoot,
     Cycling,
-    Driving,
   };
 
   enum class Sex

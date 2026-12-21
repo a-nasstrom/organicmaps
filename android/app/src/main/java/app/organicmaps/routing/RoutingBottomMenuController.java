@@ -272,8 +272,8 @@ final class RoutingBottomMenuController
 
   void updateSaveButton()
   {
-    // The watch gets the route only from here; the variants without the Wear link have no watch to send to.
-    UiUtils.showIf(WearBridge.getCanSendToWatch(), mSendToWatchButton);
+    // The watch gets the route only from here, on foot or by bicycle; the variants without the Wear link have no watch.
+    UiUtils.showIf(WatchRoute.INSTANCE.canSend(), mSendToWatchButton);
     mSendToWatchButton.setEnabled(RoutingController.get().isBuilt());
     mSendToWatchButton.setAlpha(RoutingController.get().isBuilt() ? 1.0f : SAVE_BUTTON_DISABLED_ALPHA);
     // A followed track is already a saved track: don't offer saving it as another one (the core

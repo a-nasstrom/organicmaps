@@ -18,6 +18,8 @@ final class Navigator: ObservableObject {
   struct Activity {
     var start: Date
     var type: WatchRouteType
+    /// Chosen at the start, kept by the journal: its pages, Health kind and auto-pause, never the map's style (C0-7).
+    var kind: WatchWorkoutKind
     /// Where it started, to go back there; set at the first position when unknown at the start.
     var startCoordinate: CLLocationCoordinate2D?
     /// Started without a route, as the phone's track recording: its way may be saved as a track.
@@ -62,7 +64,7 @@ final class Navigator: ObservableObject {
 
   /// The way of travel of the last route, for the next one.
   var preferredType: WatchRouteType {
-    WatchRouteType(stored: UserDefaults.standard.integer(forKey: Constants.routeTypeKey))
+    WatchRouteType(kept: UserDefaults.standard.integer(forKey: Constants.routeTypeKey)) ?? .pedestrian
   }
 
   /// Where the planned route starts from: the chosen point, or the user's position.
@@ -630,20 +632,18 @@ final class Navigator: ObservableObject {
     return url
   }
 
-  /// The core's session of a workout, from here on: auto-pause walking and riding, not hiking (a trail or a track
-  /// followed: stops to look around are part of it, as Garmin's hiking leaves it off); as set.
-  private func startCore(type: WatchRouteType, isFree: Bool, name: String) {
+  /// The core's session of a workout, from here on: auto-pause as set, which the core leaves off on a hike.
+  private func startCore(type: WatchRouteType, kind: WatchWorkoutKind, isFree: Bool, name: String) {
     stopCore()
     isPaused = false
     isPositionLost = false
     lapNotice = nil
     isOfferingEndAtStart = false
-    let autoPause = (UserDefaults.standard.object(forKey: Self.autoPauseKey) as? Bool ?? true)
-      && (type == .bicycle || (type == .pedestrian && !isFollowingTrack))
+    let autoPause = UserDefaults.standard.object(forKey: Self.autoPauseKey) as? Bool ?? true
     countsLaps = UserDefaults.standard.bool(forKey: Self.lapsKey)
     coreType = type
-    let id = WorkoutRouteId(type: type, isFree: isFree, isOnTrack: isFollowingTrack, name: name)
-    core = WatchWorkout(kind: workoutKind(outdoors: MapModel.isOutdoorsSaved), type: type, autoPause: autoPause,
+    let id = WorkoutRouteId(type: type, isFree: isFree, isHike: kind == .hike, name: name)
+    core = WatchWorkout(kind: kind, type: type, autoPause: autoPause,
                         isFree: isFree, lapMeters: countsLaps ? (MapModel.isImperial ? 1609.344 : 1000) : 0,
                         distanceFilterMeters: distanceFilterMeters, routeId: id.text,
                         journalPath: Self.journalURL.path)
@@ -802,7 +802,8 @@ final class Navigator: ObservableObject {
     // A route taken during a workout goes on with it. With an approach, the workout begins at the route's start
     // unless the user takes the approach in.
     if activity == nil {
-      beginActivity(type: destination.type, routeDistance: distanceMeters,
+      // On foot along a trail or a track, a hike.
+      beginActivity(type: destination.type, isHike: isFollowingTrack, routeDistance: distanceMeters,
                     waitsForRoute: approach != nil && !includesApproachInWorkout)
     }
     keepFollowed()
@@ -812,17 +813,18 @@ final class Navigator: ObservableObject {
     }
   }
 
-  /// A workout without a route, as the Workout app's: its start is kept to go back there.
-  func startWorkout(type: WatchRouteType) {
+  /// A walk, a hike or a ride without a route, as the Workout app's: its start is kept to go back there.
+  func startWorkout(kind: WatchWorkoutKind) {
     guard activity == nil else { return }
     cancel()
-    beginActivity(type: type, routeDistance: 0, isFree: true)
+    beginActivity(type: kind == .ride ? .bicycle : .pedestrian, isHike: kind == .hike, routeDistance: 0, isFree: true)
   }
 
-  private func beginActivity(type: WatchRouteType, routeDistance: Double, waitsForRoute: Bool = false,
+  private func beginActivity(type: WatchRouteType, isHike: Bool, routeDistance: Double, waitsForRoute: Bool = false,
                              isFree: Bool = false) {
     startDate = .now
-    activity = Activity(start: startDate, type: type, startCoordinate: lastLocation?.coordinate,
+    let kind = WatchWorkout.kind(for: type, hike: isHike)
+    activity = Activity(start: startDate, type: type, kind: kind, startCoordinate: lastLocation?.coordinate,
                         isRecording: isFree, waitsForRoute: waitsForRoute)
     startDistance = routeDistance
     // The Action button of Apple Watch Ultra marks a place during any workout of the app.
@@ -831,11 +833,11 @@ final class Navigator: ObservableObject {
       stopCore()
       startTime = startDate
     } else {
-      startCore(type: type, isFree: isFree, name: destination?.name ?? "")
+      startCore(type: type, kind: kind, isFree: isFree, name: destination?.name ?? "")
       addToCore(lastLocation)
     }
     // The session keeps the guidance going with the wrist down; the measuring waits for the route's start.
-    workout.start(for: healthWorkoutKind, collecting: !waitsForRoute)
+    workout.start(for: kind, collecting: !waitsForRoute)
   }
 
   private func endActivity() {
@@ -916,11 +918,11 @@ final class Navigator: ObservableObject {
     coreType = id.type
     self.core = core
     recoveredName = id.name
-    isFollowingTrack = id.isOnTrack
     startDate = core.startDate
     startDistance = 0
     let start = core.track(from: 0).first?.coordinate
-    activity = Activity(start: core.startDate, type: id.type, startCoordinate: start, isRecording: id.isFree)
+    activity = Activity(start: core.startDate, type: id.type, kind: core.kind, startCoordinate: start,
+                        isRecording: id.isFree)
     // Told by the question, not by a tap.
     isPaused = core.state != .running
     refreshWorkout()
@@ -935,11 +937,11 @@ final class Navigator: ObservableObject {
   /// The recovered workout goes on, with Health's session it had or a new one, and its route from where the
   /// user is.
   func continueRecovered() {
-    guard recovered != nil, let core, activity != nil else { return }
+    guard recovered != nil, let core, let activity else { return }
     recovered = nil
     countsLaps = UserDefaults.standard.bool(forKey: Self.lapsKey)
     core.setPaused(false)
-    workout.continueRecovered(kind: healthWorkoutKind)
+    workout.continueRecovered(kind: activity.kind)
     startCoreTicker()
     refreshWorkout()
     pendingRoute = FollowedRoute.load(from: Self.followedURL).flatMap { $0.type.isNavigable ? $0 : nil }
@@ -971,9 +973,8 @@ final class Navigator: ObservableObject {
   /// Not kept: nor its journal, its route or Health's session.
   func deleteRecovered() {
     recovered = nil
-    // Not the next free walk's name, kind or auto-pause.
+    // Not the next free walk's name.
     recoveredName = ""
-    isFollowingTrack = false
     workout.discard()
     activity = nil
     stopCore()
@@ -1187,17 +1188,10 @@ final class Navigator: ObservableObject {
   private(set) var currentAltitude: Double?
   private(set) var climbs: (ascent: Int, descent: Int)?
 
-  /// The pages' kind of workout: on foot along a trail or a track, or with the outdoors style, a hike.
-  func workoutKind(outdoors: Bool) -> WatchWorkoutKind {
-    switch activity?.type ?? destination?.type ?? .pedestrian {
-    case .bicycle: .ride
-    default: isFollowingTrack || outdoors ? .hike : .walk
-    }
+  /// The running workout's kind, for its pages.
+  var workoutKind: WatchWorkoutKind {
+    activity?.kind ?? .walk
   }
-
-  /// The kind saved to Health as a workout, as on Wear OS: a hike only along a trail or a track, never by the map's
-  /// style (F9). The ruler only measures: it is never followed, so never measured.
-  var healthWorkoutKind: WatchWorkoutKind { workoutKind(outdoors: false) }
 
   /// The laps marked by hand, for the summary.
   private var handLaps: [WorkoutLap]? {
@@ -1245,7 +1239,6 @@ final class Navigator: ObservableObject {
 
   private func dropRoute() {
     try? FileManager.default.removeItem(at: Self.followedURL)
-    // A walk after a trail is no hike (F9).
     isFollowingTrack = false
     voice.reset()
     daylightWarning = nil
@@ -1528,8 +1521,8 @@ final class Navigator: ObservableObject {
       activity?.start = startDate
       activity?.waitsForRoute = false
       activity?.startCoordinate = location.coordinate
-      if let type = activity?.type {
-        startCore(type: type, isFree: false, name: destination?.name ?? "")
+      if let activity {
+        startCore(type: activity.type, kind: activity.kind, isFree: false, name: destination?.name ?? "")
       }
       addToCore(location)
       workout.beginCollecting()
@@ -1607,29 +1600,31 @@ final class Navigator: ObservableObject {
   }
 }
 
-/// What a workout was, as its journal's header keeps it: to take it again on a recovery.
+/// What a workout was, as its journal's header keeps it: to take it again on a recovery. Its third field, a hike, was
+/// "along a trail or a track", which made a hike on foot before the hike could be chosen.
 struct WorkoutRouteId {
   var type: WatchRouteType
   var isFree: Bool
-  var isOnTrack: Bool
+  var isHike: Bool
   var name: String
 
-  init(type: WatchRouteType, isFree: Bool, isOnTrack: Bool, name: String) {
+  init(type: WatchRouteType, isFree: Bool, isHike: Bool, name: String) {
     self.type = type
     self.isFree = isFree
-    self.isOnTrack = isOnTrack
+    self.isHike = isHike
     self.name = name
   }
 
+  /// A drive or a ride on public transport of an older version is recovered as a walk, as on Wear OS.
   init(text: String) {
     let parts = text.split(separator: ";", maxSplits: 3, omittingEmptySubsequences: false).map(String.init)
-    type = WatchRouteType(stored: parts.first.flatMap(Int.init) ?? 0)
+    type = parts.first.flatMap(Int.init).flatMap(WatchRouteType.init(kept:)) ?? .pedestrian
     isFree = parts.count > 1 && parts[1] == "1"
-    isOnTrack = parts.count > 2 && parts[2] == "1"
+    isHike = parts.count > 2 && parts[2] == "1"
     name = parts.count > 3 ? parts[3] : ""
   }
 
-  var text: String { "\(type.rawValue);\(isFree ? 1 : 0);\(isOnTrack ? 1 : 0);\(name)" }
+  var text: String { "\(type.rawValue);\(isFree ? 1 : 0);\(isHike ? 1 : 0);\(name)" }
 }
 
 /// The route a workout follows, kept beside its journal while it is followed: a workout recovered after the app was
@@ -1655,12 +1650,13 @@ struct FollowedRoute: Codable {
     self.stops = stops
   }
 
-  var type: WatchRouteType { WatchRouteType(stored: routeType) }
+  var type: WatchRouteType { WatchRouteType(kept: routeType) ?? .pedestrian }
 
+  /// None for a route by car or public transport of an older version, as on Wear OS: the watches follow neither.
   static func load(from url: URL) -> FollowedRoute? {
     guard let data = try? Data(contentsOf: url),
           let route = try? JSONDecoder().decode(FollowedRoute.self, from: data),
-          route.line.latLons.count > 1 else { return nil }
+          route.line.latLons.count > 1, WatchRouteType(kept: route.routeType) != nil else { return nil }
     return route
   }
 

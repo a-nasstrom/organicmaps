@@ -59,9 +59,8 @@ UNIT_TEST(WorkoutEnergy_Workout)
   TEST(byWay, ());
   TEST_ALMOST_EQUAL_ABS(*byWay, 28.0, kEps, ());
 
-  // Not estimated: without the weight, driving, nothing done.
+  // Not estimated: without the weight, nothing done.
   TEST(!WorkoutEnergy::GetActiveKcal(Activity::OnFoot, {}, {{600, 800, 0, 0}}), ());
-  TEST(!WorkoutEnergy::GetActiveKcal(Activity::Driving, man, {{600, 8000, 0, 0}}), ());
   TEST(!WorkoutEnergy::GetActiveKcal(Activity::OnFoot, man, {{600, 0, 0, 0}}), ());
 }
 }  // namespace workout_energy_tests

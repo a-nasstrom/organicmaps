@@ -60,8 +60,9 @@ struct WorkoutSummary: Codable, Identifiable {
 
   /// The moving time.
   var duration: TimeInterval { max(end.timeIntervalSince(start) - (pausedSeconds ?? 0), 0) }
-  /// A drive of an older version opens as a walk, as on Wear OS.
-  var type: WatchRouteType { WatchRouteType(stored: routeType) }
+  /// Nil for a drive or a ride on public transport of an older version: a kind gone from the watches, shown neutral, as
+  /// on Wear OS.
+  var type: WatchRouteType? { WatchRouteType(kept: routeType) }
 
   /// The zones, the way up and down, the lowest and highest points, the splits of the unit and the fastest
   /// speed (WatchWorkoutAnalysis).
@@ -150,42 +151,51 @@ struct WorkoutSummary: Codable, Identifiable {
 }
 
 extension WatchRouteType {
-  /// A kept value: the car's (2), gone from the watches, or an unknown one is a walk.
-  init(stored value: Int) {
-    self = [.pedestrian, .bicycle, .transit, .ruler].first { $0.rawValue == value } ?? .pedestrian
+  /// A kept value; nil for the car's (2) or public transport's (3), gone from the watches, or an unknown one.
+  init?(kept value: Int) {
+    guard let type = [WatchRouteType.pedestrian, .bicycle, .ruler].first(where: { $0.rawValue == value }) else {
+      return nil
+    }
+    self = type
   }
 
   var systemImage: String {
     switch self {
     case .bicycle: "bicycle"
-    case .transit: "tram.fill"
     case .ruler: "ruler"
     default: "figure.walk"
     }
   }
 
-  /// Its name for VoiceOver, not the symbol's ("Wagon" for transit).
+  /// Its name for VoiceOver, not the symbol's.
   var title: String {
     switch self {
     case .bicycle: L("routing_options_cycling")
-    case .transit: L("public_transport")
     case .ruler: L("ruler")
     default: L("routing_options_walking")
-    }
-  }
-
-  /// Of its workouts in the lists, as the Fitness app colors them by activity.
-  var color: Color {
-    switch self {
-    case .bicycle: .purple
-    case .transit: .orange
-    default: .green
     }
   }
 
   /// Followed with guidance; the ruler only measures, as on the phone.
   var isNavigable: Bool {
     self != .ruler
+  }
+}
+
+extension WatchRouteType? {
+  /// A workout's in the lists; an old one of a kind gone from the watches (nil) has the history's, as on Wear OS.
+  var workoutImage: String {
+    self?.systemImage ?? "clock.arrow.circlepath"
+  }
+
+  /// Of its workouts in the lists, as the Fitness app colors them by activity; an old one of a kind gone from the
+  /// watches gray.
+  var color: Color {
+    switch self {
+    case .bicycle: .purple
+    case nil: .gray
+    default: .green
+    }
   }
 }
 
@@ -272,7 +282,7 @@ private struct NavigationRow: View {
       RouteThumbnail(lines: [summary.track.latLons], color: summary.type.color)
       VStack(alignment: .leading, spacing: 1) {
         HStack(spacing: 3) {
-          Image(systemName: summary.type.systemImage)
+          Image(systemName: summary.type.workoutImage)
             .foregroundStyle(summary.type.color)
           Text(summary.name.isEmpty ? L("watch_workout") : summary.name)
         }
@@ -331,7 +341,21 @@ struct WorkoutSummaryScreen: View {
   @State private var composition: WatchRouteComposition?
   @State private var isDeleting = false
 
+  /// An old workout of a kind gone from the watches is a workout, as on Wear OS.
+  private var title: (key: String, image: String) {
+    if summary.reached {
+      ("trip_finished", "flag.checkered")
+    } else if offersSaving {
+      ("track_recording_title", "record.circle")
+    } else if summary.type == nil {
+      ("watch_workout", "clock.arrow.circlepath")
+    } else {
+      ("watch_navigation_stopped", "stop.circle")
+    }
+  }
+
   var body: some View {
+    // The pace on foot only: an old drive is told by its speed too.
     let isPedestrian = summary.type == .pedestrian
     let unitMeters = MapModel.isImperial ? 1609.344 : 1000
     // The zones need the age, as the watch's own workouts do.
@@ -351,9 +375,7 @@ struct WorkoutSummaryScreen: View {
       }
       Section {
         VStack(alignment: .leading, spacing: 4) {
-          MarqueeLabel(L(summary.reached ? "trip_finished"
-                         : offersSaving ? "track_recording_title" : "watch_navigation_stopped"),
-          systemImage: summary.reached ? "flag.checkered" : offersSaving ? "record.circle" : "stop.circle")
+          MarqueeLabel(L(title.key), systemImage: title.image)
             .font(.headline)
             .foregroundStyle(summary.reached ? .green : .orange)
             .fixedSize(horizontal: false, vertical: true)

@@ -200,18 +200,12 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
   {
   case MWMWatchRouteTypePedestrian: return routing::VehicleType::Pedestrian;
   case MWMWatchRouteTypeBicycle: return routing::VehicleType::Bicycle;
-  case MWMWatchRouteTypeTransit: return routing::VehicleType::Transit;
   // Its distance and time are a walk's, as on the phone.
   case MWMWatchRouteTypeRuler: return routing::VehicleType::Pedestrian;
   }
   return routing::VehicleType::Pedestrian;
 }
 
-/// Tracks and trails are followed on foot by public transport or with the ruler.
-routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
-{
-  return type == MWMWatchRouteTypeTransit ? routing::VehicleType::Pedestrian : ToVehicle(type);
-}
 }  // namespace
 
 @interface MWMWatchTrail ()
@@ -549,8 +543,7 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
 {
   switch (type)
   {
-  case MWMWatchRouteTypePedestrian:
-  case MWMWatchRouteTypeTransit: return &_footPace;
+  case MWMWatchRouteTypePedestrian: return &_footPace;
   case MWMWatchRouteTypeBicycle: return &_bicyclePace;
   default: return nullptr;
   }
@@ -704,7 +697,7 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   std::shared_ptr<routing::Route> route;
   std::shared_ptr<routing::Route> approach;
   auto const code = _builder->BuildTrackWithApproach(
-      ToTrackVehicle(type), mercator::FromLatLon(start.latitude, start.longitude), track, route, approach);
+      ToVehicle(type), mercator::FromLatLon(start.latitude, start.longitude), track, route, approach);
   [self keepRoute:std::move(route) approach:std::move(approach) type:type];
   return ToResult(code);
 }
@@ -720,9 +713,8 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
     entryPoint = mercator::FromLatLon(entry.latitude, entry.longitude);
   std::shared_ptr<routing::Route> route;
   std::shared_ptr<routing::Route> approach;
-  auto const code =
-      _builder->BuildTrailRoute(ToTrackVehicle(type), mercator::FromLatLon(start.latitude, start.longitude),
-                                trail.relation, entryPoint, reverse, route, &approach);
+  auto const code = _builder->BuildTrailRoute(ToVehicle(type), mercator::FromLatLon(start.latitude, start.longitude),
+                                              trail.relation, entryPoint, reverse, route, &approach);
   [self keepRoute:std::move(route) approach:std::move(approach) type:type];
   return ToResult(code);
 }
@@ -895,9 +887,6 @@ routing::VehicleType ToTrackVehicle(MWMWatchRouteType type)
   WorkoutEnergy::Activity activity = WorkoutEnergy::Activity::OnFoot;
   if (type == MWMWatchRouteTypeBicycle)
     activity = WorkoutEnergy::Activity::Cycling;
-  // Riding a bus or a tram burns as little as driving; its walks are short.
-  else if (type == MWMWatchRouteTypeTransit)
-    activity = WorkoutEnergy::Activity::Driving;
   WorkoutEnergy::Sex const coreSex = sex == MWMWatchSexMale   ? WorkoutEnergy::Sex::Male
                                    : sex == MWMWatchSexFemale ? WorkoutEnergy::Sex::Female
                                                               : WorkoutEnergy::Sex::Unknown;
@@ -1272,7 +1261,7 @@ NSDate * ToDate(int64_t wallMs)
 {
   wearable::WorkoutSession::Config config;
   config.m_kind = static_cast<wearable::WorkoutKind>(kind);
-  config.m_vehicle = ToTrackVehicle(type);
+  config.m_vehicle = ToVehicle(type);
   config.m_autoPause = autoPause;
   config.m_isFree = isFree;
   config.m_lapUnitMeters = lapMeters;
@@ -1280,6 +1269,11 @@ NSDate * ToDate(int64_t wallMs)
   config.m_routeId = routeId.UTF8String;
   return [self initWithSession:std::make_unique<wearable::WorkoutSession>(config, journalPath.UTF8String, MonoNow(),
                                                                           WallMsNow())];
+}
+
++ (MWMWatchWorkoutKind)kindForType:(MWMWatchRouteType)type hike:(BOOL)isHike
+{
+  return static_cast<MWMWatchWorkoutKind>(wearable::workout_session::GetKind(ToVehicle(type), isHike));
 }
 
 + (nullable instancetype)recoverFromJournal:(NSString *)journalPath
@@ -1291,6 +1285,11 @@ NSDate * ToDate(int64_t wallMs)
 - (NSString *)routeId
 {
   return @(_session->GetHeader().m_routeId.c_str());
+}
+
+- (MWMWatchWorkoutKind)kind
+{
+  return static_cast<MWMWatchWorkoutKind>(_session->GetHeader().m_kind);
 }
 
 - (MWMWatchWorkoutState)state

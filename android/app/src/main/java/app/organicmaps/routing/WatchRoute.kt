@@ -5,6 +5,7 @@ import app.organicmaps.sdk.routing.RoutingController
 import app.organicmaps.sdk.wear.WearBridge
 import app.organicmaps.wear.protocol.WearRoute
 import app.organicmaps.wear.protocol.WearRouter
+import app.organicmaps.wear.protocol.isForWatch
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -21,6 +22,9 @@ internal object WatchRoute {
 
     // Junctions only, never points between them.
     private const val NO_SPLITTING_METERS = 1e9
+
+    /** "Send to watch" is offered: a watch to send to, and a route on foot or by bicycle (the watches take no other). */
+    fun canSend(): Boolean = WearBridge.canSendToWatch && router(RoutingController.get()).isForWatch
 
     fun publish() {
         val routing = RoutingController.get()
@@ -39,8 +43,10 @@ internal object WatchRoute {
             latLons[i * 2] = lats[index].toFloat()
             latLons[i * 2 + 1] = lons[index].toFloat()
         }
-        return WearRoute(latLons, WearRouter.entries[routing.lastRouterType.ordinal])
+        return WearRoute(latLons, router(routing))
     }
+
+    private fun router(routing: RoutingController) = WearRouter.entries[routing.lastRouterType.ordinal]
 
     // Douglas-Peucker on a local flat projection: the indices of the points kept.
     internal fun simplified(lats: DoubleArray, lons: DoubleArray): List<Int> {

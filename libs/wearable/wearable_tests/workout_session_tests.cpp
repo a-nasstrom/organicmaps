@@ -457,6 +457,33 @@ UNIT_TEST(WorkoutSession_AutoPause)
   TEST_ALMOST_EQUAL_ABS(*bike.GetNextDeadline(4), 10.0, 1e-9, ());
 }
 
+// The kind is the user's choice; a hike does not pause by itself, with the setting on too (C0-7).
+UNIT_TEST(WorkoutSession_KindDecidesAutoPause)
+{
+  using routing::VehicleType;
+  using workout_session::GetKind;
+  TEST_EQUAL(GetKind(VehicleType::Pedestrian, false), WorkoutKind::Walk, ());
+  TEST_EQUAL(GetKind(VehicleType::Pedestrian, true), WorkoutKind::Hike, ());
+  TEST_EQUAL(GetKind(VehicleType::Bicycle, false), WorkoutKind::Ride, ());
+  TEST_EQUAL(GetKind(VehicleType::Bicycle, true), WorkoutKind::Ride, ());
+  TEST(workout_session::PausesByItself(WorkoutKind::Walk), ());
+  TEST(workout_session::PausesByItself(WorkoutKind::Ride), ());
+
+  auto config = WalkConfig();
+  config.m_kind = WorkoutKind::Hike;
+  WorkoutSession hike(config, "", 0, kWallStart);
+  TEST(!hike.GetHeader().m_autoPause, ());
+  for (int t = 0; t < 60; ++t)
+    hike.OnFix(t, At(1.4 * t, 0, 1.4));
+  for (int t = 60; t <= 200; ++t)
+  {
+    hike.OnFix(t, At(84 + 0.2 * (t - 60), 0, 0.2));
+    hike.Tick(t, kWallStart);
+  }
+  TEST(hike.TakeEvents().empty(), ());
+  TEST_EQUAL(hike.GetState(), State::Running, ());
+}
+
 // The way: no jitter counted standing, nothing while paused, the way from a stop added on resume, none for a
 // manual pause.
 UNIT_TEST(WorkoutSession_Distance)

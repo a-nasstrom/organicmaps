@@ -117,8 +117,9 @@ final class PhoneLink: NSObject, ObservableObject {
     guard WatchProtocol.kind(of: context) == .routeState,
           let received = WatchProtocol.payload(WatchRouteState.self, of: context) else { return }
     // Only what the user sent from the iPhone (the owner's decision B3): an older iPhone app, which sends its route
-    // without that, counts as nothing.
-    let state = received.navigationId == nil ? WatchRouteState() : received
+    // without that, counts as nothing, and so does a route by car or public transport it still sends (C10).
+    let isOtherKind = received.polyline != nil && received.routeType == nil
+    let state = received.navigationId == nil || isOtherKind ? WatchRouteState() : received
     routeState = state
     details = state.isNavigating ? state.details : nil
   }

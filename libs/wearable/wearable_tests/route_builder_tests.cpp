@@ -64,29 +64,6 @@ UNIT_TEST(RouteBuilder_Ruler)
   auto const & polyline = route->GetPoly().GetPoints();
   TEST(std::find(polyline.begin(), polyline.end(), points[1]) != polyline.end(), ());
 }
-// Not a test: whether public transport is routed on a real map, given by OMIM_ROUTE_MAP as the path to an
-// .mwm with its transit section; skipped without it.
-UNIT_TEST(RouteBuilder_TransitRealMap)
-{
-  char const * path = std::getenv("OMIM_ROUTE_MAP");
-  if (!path)
-    return;
-  WearableFramework framework({});
-  TEST(framework.RegisterMap(path), ());
-  RouteBuilder builder(framework.GetDataSource());
-  std::string name = path;
-  base::GetNameFromFullPath(name);
-  base::GetNameWithoutExt(name);
-  builder.SetCountries({name});
-  // Klagenfurt: the main station to the university.
-  std::shared_ptr<routing::Route> route;
-  auto const code = builder.Build(routing::VehicleType::Transit, mercator::FromLatLon(46.6153, 14.3108),
-                                  mercator::FromLatLon(46.6167, 14.2650), route);
-  LOG(LINFO, ("Transit", code, route ? route->GetTotalDistanceMeters() : 0.0, "m",
-              route ? route->GetTotalTimeSec() : 0.0, "s"));
-  TEST_EQUAL(code, routing::RouterResultCode::NoError, ());
-}
-
 // Not a test: what a walk over the Kreuzbergl in Klagenfurt goes along, on the map given by OMIM_ROUTE_MAP.
 // The way to a track from afar is an approach of its own by the map's roads and paths, not straight across the
 // rails, and the track's route starts at its first point; nearby, or without maps, straight from the user as the

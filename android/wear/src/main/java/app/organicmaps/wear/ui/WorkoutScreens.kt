@@ -31,30 +31,37 @@ import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.Navigator
-import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.Workout
+import app.organicmaps.wear.route.WorkoutKind
 import kotlin.math.roundToInt
 
-/** Records the way without a route, measured as a workout, as StartWorkoutScreen in the watchOS app. */
+/**
+ * Records the way without a route, measured as a workout of the kind chosen (a walk, a hike or a ride), as
+ * StartWorkoutScreen in the watchOS app.
+ */
 @Composable
-internal fun StartWorkoutScreen(onStart: (RouteType) -> Unit) {
+internal fun StartWorkoutScreen(onStart: (WorkoutKind) -> Unit) {
     ListScreen(stringResource(R.string.start_track_recording)) {
         plain {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
             ) {
-                RouteType.RECORDED.forEach { type ->
+                WorkoutKind.entries.forEach { kind ->
                     Box(
                         modifier =
                             Modifier
                                 .size(TYPE_BUTTON)
                                 .clip(CircleShape)
                                 .background(START_GREEN)
-                                .clickable(role = Role.Button) { onStart(type) },
+                                .clickable(role = Role.Button) { onStart(kind) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(painterResource(type.icon), contentDescription = null, modifier = Modifier.size(TYPE_ICON))
+                        Icon(
+                            painterResource(kind.icon),
+                            contentDescription = stringResource(kind.title),
+                            modifier = Modifier.size(TYPE_ICON),
+                        )
                     }
                 }
             }
@@ -158,7 +165,7 @@ internal fun BoxScope.WayPreviewBar(state: AppState, screen: Dp, onOpen: () -> U
     val below = PlaceTexts.distance(way.meters) + way.ascent?.let { "  ↗ " + PlaceTexts.altitudeValue(it) }.orEmpty()
     BottomLens(onOpen, Modifier.align(Alignment.BottomCenter), below = below) {
         Icon(
-            painterResource(way.type.icon),
+            painterResource(way.type.workoutIcon),
             contentDescription = null,
             tint = way.type.color,
             modifier = Modifier.size(KIND_ICON),
@@ -168,7 +175,7 @@ internal fun BoxScope.WayPreviewBar(state: AppState, screen: Dp, onOpen: () -> U
     RimButtons(
         screen,
         onClose = { state.trails.show(null) },
-        startIcon = way.type.icon,
+        startIcon = way.followedType.icon,
         onStart = { state.trails.followWay(name) },
     )
 }
@@ -233,6 +240,8 @@ internal fun RecoveryDialog(navigator: Navigator) {
 private val PAUSE_ICON = 14.dp
 private val NO_POSITION_COLOR = Color(0xFFFF9F0A)
 private val KIND_ICON = 16.dp
-private val TYPE_BUTTON = 52.dp
-private val TYPE_ICON = 26.dp
+
+// Three in a row on the smallest round screen.
+private val TYPE_BUTTON = 46.dp
+private val TYPE_ICON = 24.dp
 private const val HINT_WIDTH_SHARE = 0.85f

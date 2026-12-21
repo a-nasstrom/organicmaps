@@ -333,7 +333,7 @@ private fun TypeButtons(onType: (RouteType) -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
-        RouteType.RECORDED.forEach { type ->
+        RouteType.TRAVELLED.forEach { type ->
             FilledTonalIconButton(onClick = {
                 onType(type)
             }) { Icon(painterResource(type.icon), contentDescription = null) }

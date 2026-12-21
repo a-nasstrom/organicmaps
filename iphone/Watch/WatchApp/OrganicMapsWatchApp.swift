@@ -65,6 +65,11 @@ struct WayPreview {
   var name: String {
     summary.name.isEmpty ? summary.start.formatted(date: .abbreviated, time: .shortened) : summary.name
   }
+
+  /// Followed by its way of travel; an old one of a kind gone from the watches on foot, as on Wear OS.
+  var followedType: WatchRouteType {
+    summary.type ?? .pedestrian
+  }
 }
 
 struct SelectedPlace: Identifiable {
@@ -239,9 +244,9 @@ final class AppModel: ObservableObject {
   private var subscriptions = Set<AnyCancellable>()
 
   /// A recording, as the menu's "Record Track": the map at the position.
-  func startRecording(type: WatchRouteType) {
+  func startRecording(kind: WatchWorkoutKind) {
     path.removeAll()
-    navigator.startWorkout(type: type)
+    navigator.startWorkout(kind: kind)
     map.showMyPosition()
   }
 
@@ -521,9 +526,9 @@ final class AppModel: ObservableObject {
 
   /// The phone's route as the watch's own, guided by the watch, as a track is followed.
   func followPhoneRoute() {
-    guard let polyline = phone.routeState.polyline, let type = phone.routeState.routeType else { return }
+    guard let polyline = phone.routeState.polyline else { return }
     isShowingPhoneRoute = false
-    navigator.follow(track: [polyline], name: L("watch_route_from_iphone"), type: type,
+    navigator.follow(track: [polyline], name: L("watch_route_from_iphone"), type: phone.routeState.watchType,
                      from: map.myLocation)
   }
 
@@ -781,7 +786,7 @@ final class AppModel: ObservableObject {
     guard let preview = wayPreview else { return }
     let track = WatchBookmarks.Track(name: preview.name, color: 0xFFFF_9800, parts: [preview.summary.track])
     hideShownWay()
-    follow(track, type: preview.summary.type)
+    follow(track, type: preview.followedType)
   }
 
   /// The link to share the user's position, as the phone's "Share my location".

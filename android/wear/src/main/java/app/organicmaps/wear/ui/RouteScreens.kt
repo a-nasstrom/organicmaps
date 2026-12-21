@@ -147,7 +147,7 @@ private fun ListRows.startButton(navigator: Navigator) {
     }
 }
 
-// The phone's five ways of travel, in its order; the chosen one highlighted.
+// On foot, by bicycle and the ruler, in the phone's order; the chosen one highlighted.
 @Composable
 private fun TypePicker(navigator: Navigator) {
     Row(
@@ -471,13 +471,12 @@ internal fun ElevationChart(elevation: Elevation, type: RouteType, passedMeters:
     }
 }
 
-/** How hard a way with these heights is to walk or ride, from green through yellow to red; nothing by transit. */
+/** How hard a way with these heights is to walk or ride, from green through yellow to red. */
 @Composable
 internal fun DifficultyDot(elevation: Elevation, type: RouteType) {
     val grade =
         when (type) {
             RouteType.BICYCLE -> elevation.cyclingGrade
-            RouteType.TRANSIT -> 0
             else -> elevation.hikingGrade
         }
     if (grade > 0) Box(Modifier.size(GRADE_DOT).background(gradeColor(grade), CircleShape))

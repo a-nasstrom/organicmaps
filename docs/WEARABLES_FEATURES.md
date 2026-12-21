@@ -40,8 +40,7 @@ light one some hundreds of meters before it ("In 300 meters turn right") and the
 Rules:
 - The approaching notice comes 35 s before the turn at the route's planned speed, clamped to 200–2000 m,
   plus the turn notice's lead. Source: Valhalla's early pre-transition alert (35 s).
-- The turn notice comes 10 s before the turn, clamped on foot (and public transport, walked between its
-  stops) to 30–50 m and by bicycle to 40–250 m. Source: Valhalla's final alert (10 s, at least 40 m);
+- The turn notice comes 10 s before the turn, clamped on foot to 30–50 m and by bicycle to 40–250 m. Source: Valhalla's final alert (10 s, at least 40 m);
   the 30 m minimum on foot is our choice: with the saving GPS a position comes every 20 m, one of them
   must fall before the turn.
 - The speed is the route's own to the turn (distance / the route's time to it), not the GPS speed, which
@@ -195,7 +194,7 @@ What the user sees: while navigating, the arrow on the route's line, pointing al
 error explains the difference; elsewhere, where the user is.
 
 Rules:
-- On foot (and public transport): only within the fix's accuracy (at least 5 m) and at most 10 m, so that
+- On foot: only within the fix's accuracy (at least 5 m) and at most 10 m, so that
   a path beside the route, on trails often a few meters away, is not hidden by the line (our choice; the
   phone moves a walker onto the route within its 20 m matching, `Route::MatchLocationToRoute`, keeping only
   the walker's direction).
@@ -348,8 +347,8 @@ Rules (the user's decisions, December 2026):
 - Everything before the route's start is the approach: a start chosen on the map ("Route from"), a track's or
   a trail's first point. Starting at the user, there is none: within 60 m of the start the route starts at the
   user (as OsmAnd rejoins a track by a route only beyond 60 m).
-- The approach is the shortest way by the map for the route's way of travel (on foot, by bike; public
-  transport walked to), built when the route is planned, so it is in sight before the start.
+- The approach is the shortest way by the map for the route's way of travel (on foot, by bike), built when the
+  route is planned, so it is in sight before the start.
 - The route's length, time, heights, difficulty, surfaces and progress are its own; the arrival in the
   overview counts the approach's time too.
 - The approach ends within 25 m of the route's start, also reached another way than the approach's.
@@ -656,8 +655,9 @@ What the user sees:
   | Navigating, recording | open the workout's metrics |
   | Lists, the metrics, the summary | the system's: scroll |
 
-- The Action button of Apple Watch Ultra (Settings → Action Button → Workout → Organic Maps, with Walking
-  or Cycling): a press starts a recording, as the menu's "Record Track", the map at the position;
+- The Action button of Apple Watch Ultra (Settings → Action Button → Workout → Organic Maps, with Walking,
+  Hiking or Cycling): a press starts a recording of that kind, as the menu's "Record Track", the map at the
+  position;
   during any workout of the app (a navigation or a recording) a press saves the position to My Places,
   named by its time, with a tap.
 
@@ -674,7 +674,8 @@ Core: none.
 
 Wear OS: the same table by the double pinch (Wear OS 7) and by the press of the watch's first extra button, where it has
 one, while the app is in front: `MainAction.kt` (`rememberMainAction`, `MainActions`), `MapActivity.onKeyDown`. Held,
-that button starts a recording by the last way of travel or, during a workout, marks the place; the second extra
+that button starts a recording of the last kind (a ride after the bicycle, otherwise the last recording's walk or
+hike) or, during a workout, marks the place; the second extra
 button's press too (`AppSession.recordOrMark`). Test: `MainActionsTest`; by hand
 `adb shell cmd IWearGestureService gesture DoublePinch`, `adb shell input keyevent [--longpress] KEYCODE_STEM_1`.
 
@@ -683,7 +684,7 @@ watchOS: `WatchIntents.swift` (`WatchWorkoutStyle`, `RecordWorkoutIntent: StartW
 `Navigator.beginActivity` (the donation), the `.mainAction` of `MapScreen.locationButton`, `PlaceButtons`,
 `RoutePreview`, `RouteOverviewScreen`, `WayPreviewButtons`, `TrailPreviewButtons`, `PhoneRouteButtons`,
 the bottom bar's metrics buttons; strings `watch_workout_walk`, `watch_mark_place`
-(cycling: `button_layer_cycling`).
+(hiking: `button_layer_hiking`, cycling: `button_layer_cycling`).
 
 Tests: none in the core; the built app's `Metadata.appintents` lists `RecordWorkoutIntent` with the
 StartWorkout system protocol and `MarkPlaceIntent`.
@@ -714,8 +715,10 @@ navigating or not.
 | Ride | time, distance, speed, heart rate · average speed, ascent, zone, energy | time, distance left, arrival, speed · distance, heart rate, time left, ascent · average speed, zone, energy, until sunset |
 
 Rules:
-- A hike: on foot (or by public transport, walked) along a trail or a track, or with the outdoors style;
-  else a walk. The presets are our choice after the Workout app (time, distance, pace, heart rate first) and
+- The kind is chosen with the workout and kept with it (its journal), the same for its pages, its Health kind and
+  auto-pause; the map's style has no say (C0-7). A hike: chosen as one ("Record Track" offers a walk, a hike or a
+  ride, and so do the Action button and, as the last kind, Wear OS's button), or on foot along a trail or a track;
+  else a walk; by bicycle a ride. The core decides it: `workout_session::GetKind`. The presets are our choice after the Workout app (time, distance, pace, heart rate first) and
   the hiking watches (ascent and altitude); navigating, the way ahead first, as the navigation apps' bottom bar
   (time on the way, distance left, arrival, how fast), then the way done and the heart.
 - Pace on foot, speed by bicycle; steps on foot; the route's fields only while navigating.
@@ -968,8 +971,9 @@ Rules:
   1.5 m/s for 4 s (a traffic light); moving again faster than twice that for 2 positions, or 15 m (1.5 times the
   accuracy, up to 50 m) from where it stopped, so that the drift standing does not resume it. The watch's GPS
   gives no position while standing (a 5 m distance filter, then 20 m): no position for 15 s on foot, 10 s by
-  bicycle, is a stop too (checked each 2 s). Not for a hike (a trail or a track followed: the stops are part of
-  it, as Garmin's hiking leaves it off). The Health workout is paused with it.
+  bicycle, is a stop too (checked each 2 s). Not for a hike (chosen, or a trail or a track followed: the stops are
+  part of it, as Garmin's hiking leaves it off), whatever the setting: the core's session decides it from the
+  workout's kind (`workout_session::PausesByItself`). The Health workout is paused with it.
 - Laps: of the splits' unit (a kilometer, a mile with imperial units), the next counted from a lap by hand;
   times are moving times; the part beyond the unit goes to the next lap.
 - Short: under 400 m (the plan's "about 400 m", a lap of a track; our choice).
@@ -1116,7 +1120,7 @@ History: W5.1.
 
 What the user sees: nothing comes to the watch by itself. The user plans a route on the phone and taps the watch
 button of the route preview ("Send to watch", next to Save on Android and to Save as track on the iPhone; shown when
-a watch with the app is there). Then the watch's menu has "Route from phone": its route on the watch's map, the
+a watch with the app is there and the route is on foot or by bicycle). Then the watch's menu has "Route from phone": its route on the watch's map, the
 cross, and the green way of travel that follows it with the watch's own guidance. While the phone navigates what it
 sent, its next turn comes as the watch's own does (the sign far, the panel close) and what is left at the bottom.
 Maps > From phone lists the maps downloaded on the phone with their sizes: a tap brings one, marked on its way, then
@@ -1137,11 +1141,13 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic):
   send, so the phone ends only that navigation, and tells nothing when the phone has ended it already. A route the
   user hid or put off is not shown again by itself until the phone ends it, also after a relaunch of the watch app.
 - The phone's route goes when the phone closes it; a route of the watch's own is drawn instead, the phone's back
-  when it ends. The line is simplified to 1 m (MWMWatchDataSource). The phone's ruler is followed on foot. The phone's car route is
-shown with the phone's guidance only: no Start, so the watch neither follows it nor records a workout (the owner's
-decision B6, 2026-12-20: the watches route and record on foot, hiking and by bicycle only). A turn is close as the
-watch's own (60 m on foot, 150 m by bicycle; 400 m on the phone's car route). The phone's guidance is old after 5 s
-without news. A map from the phone replaces the watch's; its world maps and terrain come from the servers.
+  when it ends. The line is simplified to 1 m (MWMWatchDataSource). A turn is close as the watch's own (60 m on
+  foot, 150 m by bicycle). The phone's guidance is old after 5 s without news.
+- Only routes on foot and by bicycle reach the watch (C10, the owner, 2026-12-20). The phones offer the send only
+  for them, and a sent route whose way of travel is changed on the phone to another reaches the watch as none until
+  it is on foot or by bicycle again (`WearBridge.publishRoute`, `WatchService.updateRoute`). A route by car, public
+  transport or the ruler that an older phone app still sends counts as nothing sent on the watch (`PhoneRoute.type`,
+  `PhoneLink.apply`). A map from the phone replaces the watch's; its world maps and terrain come from the servers.
 
 Core: none of its own: the phone's routing (`RoutingManager`), the watch's `wearable::UserLayer` route line.
 
@@ -1201,15 +1207,20 @@ passed on), `WorkoutSession` (`HKWorkoutRouteBuilder.insertRouteData`, `finishRo
 
 Wear OS: the same filter through JNI (`WayDone`); saved to Health Connect by the phone when the user turns it on in
 the watch's settings (`HealthLink`, `WearWorkout`; on the phone `sdk/wear/gms`: `WatchWorkoutService`,
-`HealthRecords`). Walking, hiking along a trail or a track, biking. Tests:
+`HealthRecords`). Walking, hiking (chosen, or along a trail or a track), biking. Tests:
 `WearWorkoutDataMapCodecTest`, `HealthRecordsTest`, `WorkoutClockTest`.
 
-No drives (the owner's decision B6, 2026-12-20): the watches route and record on foot, hiking and by bicycle only.
-A drive saved by an older version still opens in the history, as a walk; a drive killed on the way is not
-recovered after the update (its journal's kind is gone). The ways of travel are kept by their codes, 0 on foot,
-1 by bicycle, 3 public transport, 4 the ruler (2 was the car), so the settings, a followed route and a journal
-keep their meaning: `WatchRouteType(stored:)`, `RouteType.of`. Tests: `WorkoutHistoryTest.anOldDriveOpensAsAWalk`,
-`WorkoutTest`, `RouteDataTest`.
+No drives and no public transport (the owner's decisions B6 and C10, 2026-12-20): the watches route and record on
+foot, hiking and by bicycle only. The ways of travel are kept by their codes, 0 on foot, 1 by bicycle, 4 the ruler
+(2 was the car, 3 public transport), so the settings, a followed route and a journal keep their meaning:
+`WatchRouteType(kept:)`, `RouteType.of`. What an older version saved:
+- The history: a drive or a ride on public transport still opens, of no kind (`WorkoutSummary.type` nil or null):
+  the history's icon, gray, "Workout" as its title, its speed (not a pace); its way is followed on foot.
+- A drive killed on the way is not recovered (its journal's kind is gone); one on public transport is recovered as a
+  walk, its followed route dropped (the watches follow neither).
+- An Action button set to the car no longer starts anything; it is set again in the watch's settings.
+
+Tests: `WorkoutHistoryTest.anOldDriveOrTransitOpensOfNoKind`, `WorkoutTest`, `RouteDataTest`.
 
 Tests: `workout_route_tests.cpp`: `WorkoutRoute_SteadyWalk`, `WorkoutRoute_InaccurateAndLatePositions`,
 `WorkoutRoute_OutlierDropped`, `WorkoutRoute_ConfirmedJump`, `WorkoutRoute_SpeedByWayOfTravel`,

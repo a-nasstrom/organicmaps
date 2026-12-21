@@ -12,7 +12,8 @@ internal data class WorkoutSummary(
     /** Recorded without a route. */
     val isFree: Boolean,
     val name: String,
-    val type: RouteType,
+    /** Null for a drive or a ride on public transport of an older version: a kind gone from the watches. */
+    val type: RouteType?,
     val startMillis: Long,
     val endMillis: Long,
     /** The moving time. */
@@ -28,6 +29,9 @@ internal data class WorkoutSummary(
     val laps: List<Lap>,
 ) {
     val id: Long get() = startMillis
+
+    /** Its way followed again by its way of travel; an old one of a kind gone from the watches on foot, as on watchOS. */
+    val followedType: RouteType get() = type ?: RouteType.PEDESTRIAN
     val isShort: Boolean get() = meters < SHORT_METERS
 
     /** Steps a minute over the whole workout, as the fitness apps' average cadence. */

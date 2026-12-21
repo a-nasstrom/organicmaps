@@ -266,8 +266,7 @@ RouterResultCode RouteBuilder::BuildApproach(VehicleType type, m2::PointD const 
   approach.reset();
   if (mercator::DistanceOnEarth(user, start) <= kApproachMeters)
     return RouterResultCode::NoError;
-  // Public transport is not taken to a start: it is walked to.
-  return Build(type == VehicleType::Transit ? VehicleType::Pedestrian : type, user, start, approach);
+  return Build(type, user, start, approach);
 }
 
 RouterResultCode RouteBuilder::BuildTrackWithApproach(VehicleType type, m2::PointD const & user,

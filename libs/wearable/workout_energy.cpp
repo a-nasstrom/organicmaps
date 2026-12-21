@@ -66,7 +66,7 @@ double WorkoutEnergy::GetCyclingMet(double metersPerSecond)
 std::optional<double> WorkoutEnergy::GetActiveKcal(Activity activity, Profile const & profile,
                                                    std::vector<Segment> const & segments)
 {
-  if (activity == Activity::Driving || profile.m_weightKg <= 0)
+  if (profile.m_weightKg <= 0)
     return {};
 
   bool const usesHeartRate = profile.m_sex != Sex::Unknown && profile.m_ageYears > 0;

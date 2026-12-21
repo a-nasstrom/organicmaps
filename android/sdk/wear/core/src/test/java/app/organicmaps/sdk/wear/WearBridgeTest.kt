@@ -85,6 +85,22 @@ class WearBridgeTest {
         assertEquals("NORMAL 0 0", events.last())
     }
 
+    /** Only routes on foot and by bicycle reach the watch: the others cannot be sent (C10). */
+    @Test
+    fun onlyRoutesOnFootAndByBicycleAreSent() {
+        val events = mutableListOf<String>()
+        WearBridge.register(RecordingPublisher(events))
+        for (router in listOf(WearRouter.VEHICLE, WearRouter.TRANSIT, WearRouter.RULER)) {
+            WearBridge.publishRoute(WearRoute(route.latLons, router), isRouteOpen = true)
+            assertFalse(WearBridge.sendRouteToWatch())
+        }
+        WearBridge.publishRoute(WearRoute(route.latLons, WearRouter.BICYCLE), isRouteOpen = true)
+        assertTrue(WearBridge.sendRouteToWatch())
+        // Another way of travel chosen after the send: the watch has no route until one on foot or by bicycle comes.
+        WearBridge.publishRoute(WearRoute(route.latLons, WearRouter.VEHICLE), isRouteOpen = true)
+        assertEquals("NORMAL 0 ${WearBridge.navigationId}", events.last())
+    }
+
     @Test
     fun theWatchsStopReachesTheApp() {
         var stops = 0

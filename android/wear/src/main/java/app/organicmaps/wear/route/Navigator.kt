@@ -234,7 +234,8 @@ internal class Navigator(
             workout.begin(
                 type,
                 isFree = false,
-                isFollowingTrack,
+                // On foot along a trail or a track, a hike.
+                isHike = isFollowingTrack,
                 waitsForRoute,
                 model.lastLocation,
                 destination?.name.orEmpty(),
@@ -248,12 +249,29 @@ internal class Navigator(
         guide.start()
     }
 
-    /** A walk or a ride without a route; its start is kept to go back there. */
-    fun startWorkout(type: RouteType) {
-        if (workout.isRunning || !canLocate { startWorkout(type) }) return
+    /** The kind a recording starts with by the STEM button: the last way of travel, a hike if the last was one. */
+    val recordedKind: WorkoutKind
+        get() =
+            when {
+                type == RouteType.BICYCLE -> WorkoutKind.RIDE
+                prefs.getBoolean(KEY_HIKES, false) -> WorkoutKind.HIKE
+                else -> WorkoutKind.WALK
+            }
+
+    /** A walk, a hike or a ride without a route; its start is kept to go back there. */
+    fun startWorkout(kind: WorkoutKind) {
+        if (workout.isRunning || !canLocate { startWorkout(kind) }) return
         cancel()
-        keepType(type)
-        workout.begin(type, isFree = true, isOnTrack = false, waitsForRoute = false, at = model.lastLocation, name = "")
+        keepType(kind.type)
+        prefs.edit().putBoolean(KEY_HIKES, kind == WorkoutKind.HIKE).apply()
+        workout.begin(
+            kind.type,
+            isFree = true,
+            isHike = kind == WorkoutKind.HIKE,
+            waitsForRoute = false,
+            at = model.lastLocation,
+            name = "",
+        )
         updateActive()
         model.showMyPosition()
     }
@@ -442,7 +460,7 @@ internal class Navigator(
 
     /** Along the way of an earlier workout, from its end nearer to the user. */
     fun follow(way: WorkoutSummary, name: String) {
-        if (way.track.isShown) follow(way.track.latLons, way.type, name)
+        if (way.track.isShown) follow(way.track.latLons, way.followedType, name)
     }
 
     /** Along a line of latitude and longitude pairs, a track, from its end nearer to the user. */
@@ -785,6 +803,7 @@ internal class Navigator(
     private companion object {
         const val PREFS = "route"
         const val KEY_TYPE = "type"
+        const val KEY_HIKES = "hikes"
         const val KEY_APPROACH_IN_WORKOUT = "approachInWorkout"
         const val FOLLOWED_FILE = "workout.route"
         const val SAME_START_M = 30.0

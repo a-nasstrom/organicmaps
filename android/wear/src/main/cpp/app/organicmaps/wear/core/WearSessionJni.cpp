@@ -56,6 +56,14 @@ std::string ToNative(JNIEnv * env, jstring text)
 
 extern "C"
 {
+// The kind of a workout the user chose (wearable::workout_session::GetKind), as wearable::WorkoutKind's ordinal.
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeKindFor(JNIEnv *, jclass, jint routeType,
+                                                                                  jboolean isHike)
+{
+  return static_cast<jint>(
+      wearable::workout_session::GetKind(wear::ToVehicle(static_cast<wear::RouteType>(routeType)), isHike));
+}
+
 // A new workout writing its journal to `path`; mono in seconds of elapsedRealtime, wall in ms since 1970.
 JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeCreate(
     JNIEnv * env, jclass, jint kind, jint routeType, jboolean autoPause, jboolean isFree, jdouble lapMeters,
@@ -63,7 +71,7 @@ JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeCreat
 {
   wearable::WorkoutSession::Config config;
   config.m_kind = static_cast<wearable::WorkoutKind>(kind);
-  config.m_vehicle = wear::ToTrackVehicle(static_cast<wear::RouteType>(routeType));
+  config.m_vehicle = wear::ToVehicle(static_cast<wear::RouteType>(routeType));
   config.m_autoPause = autoPause;
   config.m_isFree = isFree;
   config.m_lapUnitMeters = lapMeters;
@@ -83,6 +91,12 @@ JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeRecov
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeDestroy(JNIEnv *, jclass, jlong handle)
 {
   delete &session_jni::Get(handle);
+}
+
+// The kind journaled at the start.
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeKind(JNIEnv *, jclass, jlong handle)
+{
+  return static_cast<jint>(session_jni::Get(handle).GetHeader().m_kind);
 }
 
 // The header's route id: the platform's description of what was followed.

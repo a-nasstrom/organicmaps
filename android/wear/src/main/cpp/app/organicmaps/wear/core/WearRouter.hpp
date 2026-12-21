@@ -28,18 +28,15 @@ class DataSource;
 namespace wear
 {
 // The ways of travel of the watch apps (MWMWatchRouteType), RouteType.code in Kotlin: the ruler is straight lines
-// timed as a walk. 2 was the car, gone from the watches.
+// timed as a walk. Kept in settings, journals and files: 2 was the car and 3 public transport, gone from the watches.
 enum class RouteType : int32_t
 {
   Pedestrian = 0,
   Bicycle = 1,
-  Transit = 3,
   Ruler = 4,
 };
 
 routing::VehicleType ToVehicle(RouteType type);
-// Trails and tracks are walked by public transport too, as on watchOS.
-routing::VehicleType ToTrackVehicle(RouteType type);
 
 // What MWMWatchRouter does on watchOS: builds a route through the points with wearable::RouteBuilder, the
 // approach to its start from the user, keeps it in a wearable::Guidance with the user's pace for its time and

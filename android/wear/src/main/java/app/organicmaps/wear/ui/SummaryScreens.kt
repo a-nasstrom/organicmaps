@@ -71,7 +71,7 @@ internal fun WorkoutsScreen(state: AppState, onOpen: (WorkoutSummary) -> Unit) {
                         if (summary.track.isShown) {
                             Outline(listOf(summary.track.latLons), summary.type.color, Modifier.size(THUMBNAIL))
                         } else {
-                            Icon(painterResource(summary.type.icon), contentDescription = null)
+                            Icon(painterResource(summary.type.workoutIcon), contentDescription = null)
                         }
                     },
                     label = { Marquee(summary.name.ifEmpty { stringResource(R.string.watch_workout) }) },
@@ -181,11 +181,12 @@ private fun ListRows.saveRow(state: AppState, summary: WorkoutSummary) {
     }
 }
 
-// As the watchOS summary: a recording that just ended is one, an earlier free workout a workout.
+// As the watchOS summary: a recording that just ended is one, an earlier free workout a workout, and so is an old one
+// of a kind gone from the watches.
 private fun title(summary: WorkoutSummary, isJustEnded: Boolean) = when {
     summary.isReached -> R.string.trip_finished
     summary.offersSaving(isJustEnded) -> R.string.track_recording_title
-    summary.isFree -> R.string.watch_workout
+    summary.isFree || summary.type == null -> R.string.watch_workout
     else -> R.string.watch_navigation_stopped
 }
 
@@ -237,7 +238,8 @@ private fun Totals(summary: WorkoutSummary, analysis: WorkoutAnalysis, imperial:
     val context = LocalContext.current
     val number = NumberFormat.getIntegerInstance()
     val readings = summary.readings
-    val isRide = summary.type == RouteType.BICYCLE
+    // The pace on foot only: an old drive is told by its speed too.
+    val isSpeed = summary.type != RouteType.PEDESTRIAN
     val average = summary.meters / max(summary.seconds, 1.0)
     val pace = { speed: Double -> WorkoutTexts.pace(context, speed, imperial) }
     val speed = { value: Double -> WorkoutTexts.speed(context, value, imperial) }
@@ -248,12 +250,12 @@ private fun Totals(summary: WorkoutSummary, analysis: WorkoutAnalysis, imperial:
         listOf(
             Triple(R.string.watch_elapsed_time, Metric.Tone.TIME, WorkoutTexts.elapsed(summary.seconds)),
             Triple(R.string.placepage_distance, Metric.Tone.DISTANCE, PlaceTexts.distance(summary.meters)),
-            if (isRide) {
+            if (isSpeed) {
                 Triple(R.string.watch_average_speed, Metric.Tone.SPEED, speed(average))
             } else {
                 Triple(R.string.watch_average_pace, Metric.Tone.SPEED, pace(average))
             },
-            if (isRide) {
+            if (isSpeed) {
                 Triple(R.string.watch_max_speed, Metric.Tone.SPEED, fastest?.let(speed))
             } else {
                 Triple(R.string.watch_best_pace, Metric.Tone.SPEED, fastest?.let(pace))
@@ -343,8 +345,8 @@ private fun LapsTable(laps: List<Lap>) {
 
 // Each kilometer or mile, the rest by its share of one, with its pace or speed and heart rate; the fastest in orange.
 @Composable
-private fun SplitsTable(splits: List<WorkoutAnalysis.Split>, type: RouteType, unitMeters: Double, maxHeartRate: Int) {
-    val isRide = type == RouteType.BICYCLE
+private fun SplitsTable(splits: List<WorkoutAnalysis.Split>, type: RouteType?, unitMeters: Double, maxHeartRate: Int) {
+    val isSpeed = type != RouteType.PEDESTRIAN
     Table(R.string.watch_splits) {
         splits.forEachIndexed { index, split ->
             val color = if (split.isFastest) FASTEST else Color.White
@@ -354,7 +356,7 @@ private fun SplitsTable(splits: List<WorkoutAnalysis.Split>, type: RouteType, un
                     Modifier.width(NUMBER_WIDTH),
                     if (split.isFastest) FASTEST else MUTED,
                 )
-                Cell(splitPace(split, isRide, unitMeters), Modifier.weight(1f), color)
+                Cell(splitPace(split, isSpeed, unitMeters), Modifier.weight(1f), color)
                 split.heartRate?.let { Cell("♥ ${it.roundToInt()}", color = heartColor(it, maxHeartRate)) }
             }
         }
@@ -369,9 +371,9 @@ private fun splitNumber(split: WorkoutAnalysis.Split, index: Int, unitMeters: Do
     }
 
 // The speed of a ride, else the time a whole unit takes, of the rest too.
-private fun splitPace(split: WorkoutAnalysis.Split, isRide: Boolean, unitMeters: Double): String = when {
+private fun splitPace(split: WorkoutAnalysis.Split, isSpeed: Boolean, unitMeters: Double): String = when {
     split.meters <= 0 || split.seconds <= 0 -> WorkoutTexts.NOTHING
-    isRide -> String.format(Locale.getDefault(), "%.1f", split.meters / split.seconds * SECONDS_PER_HOUR / unitMeters)
+    isSpeed -> String.format(Locale.getDefault(), "%.1f", split.meters / split.seconds * SECONDS_PER_HOUR / unitMeters)
     else -> WorkoutTexts.elapsed(split.seconds / split.meters * unitMeters)
 }
 
@@ -391,14 +393,20 @@ private fun Cell(text: String, modifier: Modifier = Modifier, color: Color = Col
     Text(text, modifier = modifier, style = MaterialTheme.typography.bodySmall, color = color, maxLines = 1)
 }
 
-/** Of the workouts in the list and on the map, as the watchOS app colors them by the way of travel. */
-internal val RouteType.color: Color
+/**
+ * Of the workouts in the list and on the map, as the watchOS app colors them by the way of travel; an old one of a kind
+ * gone from the watches (null) gray.
+ */
+internal val RouteType?.color: Color
     get() =
         when (this) {
             RouteType.BICYCLE -> Color(0xFFBF5AF2)
-            RouteType.TRANSIT -> Color(0xFFFF9F0A)
+            null -> Color(0xFF8E8E93)
             else -> Color(0xFF30D158)
         }
+
+/** The way of travel's icon; an old workout of a kind gone from the watches has the history's, as on watchOS. */
+internal val RouteType?.workoutIcon: Int get() = this?.icon ?: R.drawable.ic_history
 
 private const val DATE_AND_TIME =
     DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH or

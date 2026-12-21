@@ -34,6 +34,18 @@ std::string DebugPrint(Metric metric)
   UNREACHABLE();
 }
 
+std::string DebugPrint(WorkoutKind kind)
+{
+  switch (kind)
+  {
+  case WorkoutKind::Walk: return "Walk";
+  case WorkoutKind::Hike: return "Hike";
+  case WorkoutKind::Ride: return "Ride";
+  case WorkoutKind::Count: break;
+  }
+  UNREACHABLE();
+}
+
 namespace workout_metrics
 {
 namespace

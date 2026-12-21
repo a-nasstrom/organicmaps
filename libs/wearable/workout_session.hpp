@@ -27,6 +27,16 @@ bool constexpr kRelaunchGapIsPause = true;
 // 5. After a relaunch the user is always asked: Resume, Save or Discard.
 // (2-5 are the platforms': Navigator.swift and Navigator.kt with their recovery notes.)
 
+namespace workout_session
+{
+// The kind is what the user chose, never the map's style (C0-7): by bicycle a ride; on foot a hike when chosen as one
+// or along a trail or a track, else a walk.
+WorkoutKind GetKind(routing::VehicleType vehicle, bool isHike);
+// A walk and a ride pause by themselves when the user stands; a hike does not, its stops to look around being part of
+// it, as Garmin's hiking leaves auto-pause off.
+bool PausesByItself(WorkoutKind kind);
+}  // namespace workout_session
+
 // A workout's state from its inputs: the time moving and paused, the way, the laps, the samples for the charts and
 // the live values. Every input becomes a journal record first, quantized as the file keeps it, and only that record
 // changes the state: replaying the file gives the same state, which is how a workout killed with its app is
@@ -39,6 +49,7 @@ public:
   {
     WorkoutKind m_kind = WorkoutKind::Walk;
     routing::VehicleType m_vehicle = routing::VehicleType::Pedestrian;
+    // The user's setting: the session pauses by itself only for a kind that does (PausesByItself).
     bool m_autoPause = false;
     // Without a route: back at the start is told.
     bool m_isFree = false;

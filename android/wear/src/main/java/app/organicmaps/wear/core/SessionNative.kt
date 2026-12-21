@@ -65,7 +65,17 @@ internal object SessionNative {
         System.loadLibrary("organicmaps_wear")
     }
 
-    /** The kind is wearable::WorkoutKind's ordinal, the type the RouteType's. */
+    /**
+     * The kind of a workout the user chose (wearable::workout_session::GetKind): by bicycle a ride, on foot a hike when
+     * chosen as one or along a trail or a track, else a walk; never the map's style. wearable::WorkoutKind's ordinal.
+     */
+    @JvmStatic
+    external fun nativeKindFor(type: Int, isHike: Boolean): Int
+
+    /**
+     * The kind is wearable::WorkoutKind's ordinal, the type the RouteType's; autoPause the user's setting, which a
+     * hike does not follow.
+     */
     @Suppress("LongParameterList")
     @JvmStatic
     external fun nativeCreate(
@@ -87,6 +97,10 @@ internal object SessionNative {
 
     @JvmStatic
     external fun nativeDestroy(session: Long)
+
+    /** The kind journaled at the start, as wearable::WorkoutKind's ordinal. */
+    @JvmStatic
+    external fun nativeKind(session: Long): Int
 
     @JvmStatic
     external fun nativeRouteId(session: Long): String
