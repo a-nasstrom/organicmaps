@@ -174,13 +174,13 @@ final class AppModel: ObservableObject {
   /// The selected place with its details, over the map.
   @Published var placeDetails: SelectedPlace?
 
-  /// What the selected place is called: its name, its kind, the route point's name, or its coordinates.
   /// Named by its coordinates only.
   var isSelectionUnnamed: Bool {
     guard let selection else { return false }
     return selectionInfo.map(\.title.isEmpty) ?? true && selection.name == nil && selection.routePoint?.name == nil
   }
 
+  /// What the selected place is called: its name, its kind, the route point's name, or its coordinates.
   var selectionTitle: String {
     guard let selection else { return "" }
     if let info = selectionInfo, !info.title.isEmpty {
@@ -454,10 +454,10 @@ final class AppModel: ObservableObject {
   /// it, also after a relaunch.
   private static let hiddenRouteKey = "WatchPhoneRouteHidden"
 
-  /// The iPhone sent a route while the watch guides its own, records a workout or shows another screen: nothing is
-  /// replaced before the user accepts it.
   /// The recovery question was answered with Save: the summary after it does not ask about a short workout again.
   var isRecoverySaved = false
+  /// The iPhone sent a route while the watch guides its own, records a workout or shows another screen: nothing is
+  /// replaced before the user accepts it.
   @Published var isOfferingPhoneRoute = false
 
   /// The app came to the front: a route sent meanwhile arrives now.

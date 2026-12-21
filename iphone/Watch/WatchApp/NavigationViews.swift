@@ -217,8 +217,7 @@ struct AlwaysOnScreen: View {
   /// takes effect with the next date.
   private var interval: TimeInterval {
     guard navigator.phase == .navigating else { return 60 }
-    // Within some 200 m (our choice): the turn notices come from there on.
-    let isNear = details?.distanceToTurn.map { $0.meters < 200 } ?? false
+    let isNear = details?.distanceToTurn.map { WatchPosition.isTurnNear($0.meters) } ?? false
     let tellsState = navigator.isRerouting || navigator.isRouteStarted || navigator.isStopReached
       || navigator.isWrongWay || navigator.isPositionLost || details?.distanceToRoute != nil
     return isNear || tellsState ? 1 : 10
@@ -1706,33 +1705,48 @@ extension WatchMetric {
   }
 }
 
-/// The controls of the navigation, as the Workout app's, in the order of Wear OS's: Stop, the way back to the start,
-/// a lap by hand. Each in its own place of a grid, so that Stop never moves under the finger when the way back comes
-/// (U5). The voice is in the settings only, as on Wear OS (the user's choice).
+/// The controls of the navigation, as the Workout app's, in the order of Wear OS's: Stop, the pause by hand or the
+/// way on from it, a lap by hand, the way back to the start. Each in its own place of a grid: the way back, which
+/// comes later, is last, so that nothing moves under the finger when it comes (U5). Under them, why the workout stands:
+/// the user's pause or the automatic one. The voice is in the settings only, as on Wear OS (the user's choice).
 struct NavigationControls: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
   @State private var isAskingWayBack = false
 
   var body: some View {
-    LazyVGrid(columns: [GridItem(.flexible(), alignment: .top), GridItem(.flexible(), alignment: .top)],
-              spacing: 10) {
-      StopNavigationButton { ask in
-        control(L("navigation_stop_button"), "xmark", .red, action: ask)
-      }
-      // As the Compass app's Backtrack; its place kept while it is not offered.
-      if navigator.canGoBackToStart {
-        control(L("watch_back_to_start"), "arrow.uturn.backward", .green) {
-          isAskingWayBack = true
+    VStack(spacing: 8) {
+      LazyVGrid(columns: [GridItem(.flexible(), alignment: .top), GridItem(.flexible(), alignment: .top)],
+                spacing: 10) {
+        StopNavigationButton { ask in
+          control(L("navigation_stop_button"), "xmark", .red, action: ask)
         }
-      } else {
-        Color.clear
-          .frame(height: 1)
-      }
-      if navigator.startTime != nil, navigator.countsLaps {
-        control(L("watch_lap"), "flag.2.crossed.fill", .yellow) {
-          navigator.markLap()
+        if navigator.activity != nil {
+          if navigator.pause == .byUser {
+            control(L("continue_button"), "play.fill", .green) { navigator.setPausedByUser(false) }
+          } else {
+            control(L("watch_pause"), "pause.fill", .yellow) { navigator.setPausedByUser(true) }
+          }
         }
+        if navigator.startTime != nil, navigator.countsLaps {
+          control(L("watch_lap"), "flag.2.crossed.fill", .yellow) {
+            navigator.markLap()
+          }
+        }
+        // As the Compass app's Backtrack.
+        if navigator.canGoBackToStart {
+          control(L("watch_back_to_start"), "arrow.uturn.backward", .green) {
+            isAskingWayBack = true
+          }
+        }
+      }
+      // Under the controls, which it would move under the finger when the automatic pause comes.
+      if let pause = navigator.pause {
+        Label(L(pause == .byUser ? "watch_paused" : "watch_auto_pause"), systemImage: "pause.fill")
+          .font(.footnote.weight(.semibold))
+          .foregroundStyle(.yellow)
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
       }
     }
     .confirmationDialog(L("watch_back_to_start"), isPresented: $isAskingWayBack, titleVisibility: .visible) {

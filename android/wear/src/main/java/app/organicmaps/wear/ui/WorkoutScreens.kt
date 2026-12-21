@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -210,8 +214,29 @@ internal fun BackAtStartDialog(navigator: Navigator) {
 internal fun RecoveryDialog(state: AppState) {
     val navigator = state.navigator
     val recovered = navigator.recovered
+    var isAskingDelete by remember { mutableStateOf(false) }
+    // It cannot be undone: asked once more, as on watchOS.
     AlertDialog(
-        visible = recovered != null,
+        visible = recovered != null && isAskingDelete,
+        onDismissRequest = { isAskingDelete = false },
+        title = {
+            Text(
+                stringResource(R.string.watch_delete_interrupted_question),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                maxLines = Int.MAX_VALUE,
+            )
+        },
+        confirmButton = {
+            AlertDialogDefaults.ConfirmButton(onClick = {
+                isAskingDelete = false
+                navigator.deleteRecovered()
+            })
+        },
+        dismissButton = { AlertDialogDefaults.DismissButton(onClick = { isAskingDelete = false }) },
+    )
+    AlertDialog(
+        visible = recovered != null && !isAskingDelete,
         // Only an answer ends it: the workout stays paused until then.
         onDismissRequest = {},
         title = {
@@ -251,7 +276,7 @@ internal fun RecoveryDialog(state: AppState) {
         }
         item {
             FilledTonalButton(
-                onClick = navigator::deleteRecovered,
+                onClick = { isAskingDelete = true },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.delete)) },
                 colors = ButtonDefaults.filledTonalButtonColors(contentColor = STOP_RED),

@@ -19,6 +19,11 @@ bool IsTurnPanelDue(double metersToTurn, bool isBicycle, double secondsSinceTold
   return metersToTurn <= GetCloseTurnMeters(isBicycle);
 }
 
+bool IsTurnNear(double metersToTurn)
+{
+  return metersToTurn >= 0 && metersToTurn < kNearTurnMeters;
+}
+
 bool MayNoticeOverTurn(double metersToTurn)
 {
   return metersToTurn < 0 || metersToTurn > kNoticeTurnMeters;
@@ -37,67 +42,211 @@ m2::RectD MakeRect(double left, double top, double right, double bottom)
   return left < right && top < bottom ? m2::RectD(left, top, right, bottom) : m2::RectD();
 }
 
+// The square inside the circle of a round screen, the screen otherwise, less the inset.
+m2::RectD Inner(Screen const & screen, double inset)
+{
+  m2::RectD const & r = screen.m_rect;
+  if (!screen.m_isRound)
+    return MakeRect(r.minX() + inset, r.minY() + inset, r.maxX() - inset, r.maxY() - inset);
+  m2::PointD const center = r.Center();
+  double const half = (std::min(r.SizeX(), r.SizeY()) / 2 - inset) / std::sqrt(2.0);
+  return MakeRect(center.x - half, center.y - half, center.x + half, center.y + half);
+}
+
+double Margin(Screen const & screen)
+{
+  return kMarkMarginPoints * screen.m_pxPerPoint;
+}
+
+// Where a mark may be: inside the screen's inner area, its margin kept.
+m2::RectD Allowed(Screen const & screen)
+{
+  return Inner(screen, Margin(screen));
+}
+
+// The controls as what a mark keeps off: their part inside the inner area (a rim button's part on the rim does not
+// count), grown by the margin. A control of no size is none.
+std::vector<m2::RectD> Obstacles(Screen const & screen)
+{
+  m2::RectD const inner = Inner(screen, 0);
+  double const margin = Margin(screen);
+  std::vector<m2::RectD> obstacles;
+  for (auto control : screen.m_controls)
+  {
+    if (Area(control) == 0 || !control.Intersect(inner) || Area(control) == 0)
+      continue;
+    control.Inflate(margin, margin);
+    obstacles.push_back(control);
+  }
+  return obstacles;
+}
+
+bool Overlaps(m2::RectD const & a, m2::RectD const & b)
+{
+  return a.minX() < b.maxX() && b.minX() < a.maxX() && a.minY() < b.maxY() && b.minY() < a.maxY();
+}
+
+// On an edge is clear of a control and inside the screen, whatever the rounding of the coordinates.
+double constexpr kEpsPx = 1e-6;
+
+bool IsStrictlyInside(m2::PointD const & p, m2::RectD const & r)
+{
+  return r.minX() + kEpsPx < p.x && p.x < r.maxX() - kEpsPx && r.minY() + kEpsPx < p.y && p.y < r.maxY() - kEpsPx;
+}
+
+bool IsClear(m2::PointD const & point, m2::RectD const & allowed, std::vector<m2::RectD> const & obstacles)
+{
+  if (!m2::Inflate(allowed, kEpsPx, kEpsPx).IsPointInside(point))
+    return false;
+  for (auto const & o : obstacles)
+    if (IsStrictlyInside(point, o))
+      return false;
+  return true;
+}
+
+// The largest rectangle of the allowed area that overlaps no obstacle: its sides lie on the obstacles' and the area's
+// edges, so these are all tried (a few controls: some tens of thousands of rectangles at most). Of two as large, the
+// one nearer the middle.
+m2::RectD LargestEmpty(m2::RectD const & allowed, std::vector<m2::RectD> const & grown)
+{
+  if (Area(allowed) == 0)
+    return allowed;
+  std::vector<m2::RectD> obstacles;
+  for (auto o : grown)
+    if (o.Intersect(allowed) && Area(o) > 0)
+      obstacles.push_back(o);
+  std::vector<double> xs = {allowed.minX(), allowed.maxX()};
+  std::vector<double> ys = {allowed.minY(), allowed.maxY()};
+  for (auto const & o : obstacles)
+  {
+    xs.insert(xs.end(), {o.minX(), o.maxX()});
+    ys.insert(ys.end(), {o.minY(), o.maxY()});
+  }
+  for (auto * v : {&xs, &ys})
+  {
+    std::sort(v->begin(), v->end());
+    v->erase(std::unique(v->begin(), v->end()), v->end());
+  }
+  m2::PointD const middle = allowed.Center();
+  m2::RectD best;
+  for (size_t x1 = 0; x1 < xs.size(); ++x1)
+  {
+    for (size_t x2 = x1 + 1; x2 < xs.size(); ++x2)
+    {
+      for (size_t y1 = 0; y1 < ys.size(); ++y1)
+      {
+        for (size_t y2 = y1 + 1; y2 < ys.size(); ++y2)
+        {
+          m2::RectD const r(xs[x1], ys[y1], xs[x2], ys[y2]);
+          double const area = Area(r);
+          if (area < Area(best) || (area == Area(best) && r.Center().Length(middle) >= best.Center().Length(middle)))
+            continue;
+          if (std::none_of(obstacles.begin(), obstacles.end(), [&](auto const & o) { return Overlaps(r, o); }))
+            best = r;
+        }
+      }
+    }
+  }
+  return best;
+}
+
+// The offsets from the middle to try, by how far: the middle first.
+std::vector<double> Offsets(double slack)
+{
+  int constexpr kSteps = 4;
+  std::vector<double> offsets = {0};
+  for (int i = 1; i <= kSteps; ++i)
+    offsets.insert(offsets.end(), {slack * i / kSteps, -slack * i / kSteps});
+  return offsets;
+}
 }  // namespace
 
-m2::RectD GetFreeArea(m2::RectD const & screen, bool isRound, std::vector<m2::RectD> const & controls,
-                      double pxPerPoint)
+bool FollowsControls(double secondsSinceShown)
 {
-  double const margin = kMarkMarginPoints * pxPerPoint;
-  // A round screen from the square inside its circle: the buttons along the rim then cut little of it.
-  m2::PointD const center = screen.Center();
-  double const half = isRound ? (std::min(screen.SizeX(), screen.SizeY()) / 2 - margin) / std::sqrt(2.0) : 0;
-  m2::RectD free = isRound ? MakeRect(center.x - half, center.y - half, center.x + half, center.y + half)
-                           : MakeRect(screen.minX() + margin, screen.minY() + margin, screen.maxX() - margin,
-                                      screen.maxY() - margin);
-  if (Area(free) == 0)
-    return m2::RectD(center, center);
-  // The large ones first: a bar along an edge takes that edge, a button beside it then cuts what is left.
-  std::vector<m2::RectD> sorted = controls;
-  std::sort(sorted.begin(), sorted.end(), [](auto const & a, auto const & b) { return Area(a) > Area(b); });
-  for (auto control : sorted)
-  {
-    control.Inflate(margin, margin);
-    // Clipped to what is left, so that each side cut away lies within it.
-    if (!control.Intersect(free) || Area(control) == 0)
-      continue;
-    m2::RectD best;
-    for (auto const & candidate : {MakeRect(free.minX(), control.maxY(), free.maxX(), free.maxY()),
-                                   MakeRect(free.minX(), free.minY(), free.maxX(), control.minY()),
-                                   MakeRect(control.maxX(), free.minY(), free.maxX(), free.maxY()),
-                                   MakeRect(free.minX(), free.minY(), control.minX(), free.maxY())})
-      if (Area(candidate) > Area(best))
-        best = candidate;
-    // A control over the whole of it leaves it as it is: better a mark under a button than none shown.
-    if (Area(best) > 0)
-      free = best;
-  }
-  return free;
+  return secondsSinceShown >= 0 && secondsSinceShown < kControlsSettleSeconds;
 }
 
-Camera FitIntoFreeArea(ms::LatLon const & southWest, ms::LatLon const & northEast, m2::RectD const & freeArea,
-                       m2::RectD const & screen, double tileSizePx)
+m2::RectD GetFreeArea(Screen const & screen)
+{
+  return LargestEmpty(Allowed(screen), Obstacles(screen));
+}
+
+bool IsClear(m2::PointD const & point, Screen const & screen)
+{
+  return IsClear(point, Allowed(screen), Obstacles(screen));
+}
+
+Camera FitOnScreen(ms::LatLon const & southWest, ms::LatLon const & northEast, std::vector<ms::LatLon> const & marks,
+                   Screen const & screen, double tileSizePx, double minZoom)
 {
   m2::RectD const rect(mercator::FromLatLon(southWest), mercator::FromLatLon(northEast));
-  m2::RectD const & free = Area(freeArea) > 0 ? freeArea : screen;
-  double zoom = kFitMaxZoom;
-  if (rect.SizeX() > 0)
-    zoom = std::min(zoom, std::log2(free.SizeX() * mercator::Bounds::kRangeX / (tileSizePx * rect.SizeX())));
-  if (rect.SizeY() > 0)
-    zoom = std::min(zoom, std::log2(free.SizeY() * mercator::Bounds::kRangeX / (tileSizePx * rect.SizeY())));
-  zoom = std::max(zoom, 0.0);
-  double const pxPerUnit = tileSizePx * std::exp2(zoom) / mercator::Bounds::kRangeX;
-  // The area's middle at the free area's middle: the screen's middle, where the camera is, that far from it (the
-  // screen's y goes down, mercator's up).
   m2::PointD const middle = rect.Center();
-  m2::PointD const center(middle.x + (screen.Center().x - free.Center().x) / pxPerUnit,
-                          middle.y + (free.Center().y - screen.Center().y) / pxPerUnit);
-  return {mercator::ToLatLon(center), zoom};
+  m2::PointD const screenMiddle = screen.m_rect.Center();
+  m2::RectD const allowed = Allowed(screen);
+  auto const obstacles = Obstacles(screen);
+
+  auto const zoomFor = [&](m2::RectD const & area)
+  {
+    double zoom = kFitMaxZoom;
+    if (rect.SizeX() > 0)
+      zoom = std::min(zoom, std::log2(area.SizeX() * mercator::Bounds::kRangeX / (tileSizePx * rect.SizeX())));
+    if (rect.SizeY() > 0)
+      zoom = std::min(zoom, std::log2(area.SizeY() * mercator::Bounds::kRangeX / (tileSizePx * rect.SizeY())));
+    return std::max(zoom, minZoom);
+  };
+  // The area's middle at the point of the screen: the camera, at the screen's middle, that far from it (the screen's
+  // y goes down, mercator's up).
+  auto const camera = [&](m2::PointD const & at, double zoom)
+  {
+    double const pxPerUnit = tileSizePx * std::exp2(zoom) / mercator::Bounds::kRangeX;
+    m2::PointD const center(middle.x + (screenMiddle.x - at.x) / pxPerUnit,
+                            middle.y + (at.y - screenMiddle.y) / pxPerUnit);
+    return Camera{mercator::ToLatLon(center), zoom};
+  };
+
+  if (Area(allowed) == 0)
+    return camera(screenMiddle, zoomFor(screen.m_rect));
+  m2::RectD const free = LargestEmpty(allowed, obstacles);
+  double const freeZoom = zoomFor(Area(free) > 0 ? free : allowed);
+  std::vector<m2::PointD> markPoints;
+  for (auto const & mark : marks)
+    markPoints.push_back(mercator::FromLatLon(mark));
+
+  // From the largest zoom down to the free area's: the first at which the area, moved within the screen, has its
+  // marks clear; nearest the middle.
+  for (double zoom = zoomFor(allowed); zoom > freeZoom; zoom -= kFitZoomStep)
+  {
+    double const pxPerUnit = tileSizePx * std::exp2(zoom) / mercator::Bounds::kRangeX;
+    double const slackX = std::max(0.0, (allowed.SizeX() - rect.SizeX() * pxPerUnit) / 2);
+    double const slackY = std::max(0.0, (allowed.SizeY() - rect.SizeY() * pxPerUnit) / 2);
+    std::vector<m2::PointD> ats;
+    for (double const dx : Offsets(slackX))
+      for (double const dy : Offsets(slackY))
+        ats.emplace_back(allowed.Center().x + dx, allowed.Center().y + dy);
+    std::stable_sort(ats.begin(), ats.end(), [&](auto const & a, auto const & b)
+    { return a.Length(allowed.Center()) < b.Length(allowed.Center()); });
+    for (auto const & at : ats)
+    {
+      bool const isClear = std::all_of(markPoints.begin(), markPoints.end(), [&](m2::PointD const & m)
+      {
+        m2::PointD const p(at.x + (m.x - middle.x) * pxPerUnit, at.y - (m.y - middle.y) * pxPerUnit);
+        return IsClear(p, allowed, obstacles);
+      });
+      if (isClear)
+        return camera(at, zoom);
+    }
+  }
+  // The whole area within the free one: its marks clear too.
+  return camera(Area(free) > 0 ? free.Center() : allowed.Center(), freeZoom);
 }
 
-m2::PointD GetMoveIntoFreeArea(m2::PointD const & point, m2::RectD const & freeArea)
+m2::PointD GetMoveClear(m2::PointD const & point, Screen const & screen)
 {
-  if (freeArea.IsPointInside(point))
+  m2::RectD const allowed = Allowed(screen);
+  auto const obstacles = Obstacles(screen);
+  if (IsClear(point, allowed, obstacles))
     return m2::PointD::Zero();
-  return freeArea.Center() - point;
+  m2::RectD const free = LargestEmpty(allowed, obstacles);
+  return (Area(free) > 0 ? free.Center() : allowed.Center()) - point;
 }
 }  // namespace wearable::screen

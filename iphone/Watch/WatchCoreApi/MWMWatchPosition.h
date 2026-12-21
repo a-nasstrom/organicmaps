@@ -53,6 +53,10 @@ NS_SWIFT_NAME(WatchPosition)
                bicycle:(BOOL)bicycle
       secondsSinceTold:(double)secondsSinceTold NS_SWIFT_NAME(isTurnPanelDue(metersToTurn:bicycle:secondsSinceTold:));
 
+/// Near the next turn, where the voice and the taps tell it: the dimmed screen is drawn each second
+/// (wearable::screen::IsTurnNear).
++ (BOOL)isTurnNear:(double)metersToTurn NS_SWIFT_NAME(isTurnNear(_:));
+
 /// A notice of passing may take the panel's place: the next turn is far, or none (a negative distance).
 + (BOOL)mayNoticeOverTurn:(double)metersToTurn NS_SWIFT_NAME(mayNoticeOverTurn(_:));
 

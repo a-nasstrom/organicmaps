@@ -58,24 +58,6 @@ UNIT_TEST(WearableFramework_ViewportMath)
   TEST_EQUAL(WearableFramework::ClampZoom(25), WearableFramework::kMaxZoom, ());
 }
 
-UNIT_TEST(WearableFramework_ZoomToFit)
-{
-  WearableFramework framework({});
-  m2::PointD const center = mercator::FromLatLon(53.9, 27.56);
-  m2::RectD const rect = mercator::RectByCenterXYAndSizeInMeters(center, 1000);
-  double const zoom = framework.GetZoomToFit(rect, 400, 480);
-  // The rect fits at this zoom and does not at the next one.
-  Viewport viewport{center, zoom, 400, 480};
-  m2::RectF const screen(0, 0, 400, 480);
-  TEST(screen.IsPointInside(framework.ToScreen(viewport, {rect.minX(), rect.minY()})), (zoom));
-  TEST(screen.IsPointInside(framework.ToScreen(viewport, {rect.maxX(), rect.maxY()})), (zoom));
-  viewport.m_zoom = zoom + 1;
-  TEST(!screen.IsPointInside(framework.ToScreen(viewport, {rect.maxX(), rect.maxY()})), (zoom));
-
-  TEST_EQUAL(framework.GetZoomToFit(m2::RectD(center, center), 400, 480), 16, ());
-  TEST_EQUAL(framework.GetZoomToFit(mercator::Bounds::FullRect(), 400, 480), WearableFramework::kMinZoom, ());
-}
-
 UNIT_TEST(WearableFramework_VisibleTiles)
 {
   WearableFramework framework({});

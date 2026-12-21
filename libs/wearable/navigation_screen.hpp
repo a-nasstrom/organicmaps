@@ -27,22 +27,48 @@ double GetCloseTurnMeters(bool isBicycle);
 // negative when it did not.
 bool IsTurnPanelDue(double metersToTurn, bool isBicycle, double secondsSinceTold);
 
+// Within this of the next turn the voice and the taps tell it (our choice, some half a minute ahead): the dimmed
+// screen is drawn anew each second from there on, farther now and then.
+double constexpr kNearTurnMeters = 200;
+
+bool IsTurnNear(double metersToTurn);
+
 // A notice of passing may show instead of the next turn: the turn is far, or there is none (a negative distance).
 bool MayNoticeOverTurn(double metersToTurn);
 
 // What must stay seen when the map shows an area or a point for the user (the route's start and finish in its
-// overview, a dropped pin, a selected place) lies in the free area: the screen, or the square inside the circle of a
-// round one, less the controls over the map (the menu, the compass, the zoom buttons, Go, the bottom bar, a card), each
-// cut away from the side of the screen it lies on. Frames are the platform's, in pixels with y down, as it lays them
-// out; pxPerPoint is the screen's density (points on watchOS, dp on Wear OS).
-//
-// The marks (a flag, a pin) stay whole: this far from the controls and the screen's edge.
+// overview, a dropped pin, a selected place) keeps clear of the controls over the map (the menu, the compass, the zoom
+// buttons, Go, the bottom bar, a card), with a margin that keeps the marks (a flag, a pin) whole. Frames are the
+// platform's, in pixels with y down, as it lays them out; pxPerPoint is the screen's density (points on watchOS, dp on
+// Wear OS). On a round screen only what is inside the square within its circle counts: a button on the rim cuts only
+// its part inside it.
+struct Screen
+{
+  m2::RectD m_rect;
+  bool m_isRound = false;
+  std::vector<m2::RectD> m_controls;
+  double m_pxPerPoint = 1;
+};
+
 double constexpr kMarkMarginPoints = 14;
 // An area shown whole comes at most this near: a short route is not shown house by house.
 double constexpr kFitMaxZoom = 17;
+// The search for a fit that keeps the marks clear: zoomed out by this much at a time.
+double constexpr kFitZoomStep = 0.1;
 
-m2::RectD GetFreeArea(m2::RectD const & screen, bool isRound, std::vector<m2::RectD> const & controls,
-                      double pxPerPoint);
+// The controls laid out with a view the map was moved to for the user (a route's buttons with its overview, a place's
+// card with its pin) come within this: until then a change of the controls fits the view again; later the map is
+// never moved by them, nor once the user moved it.
+double constexpr kControlsSettleSeconds = 1;
+
+// A change of the controls this long after the view was shown fits it again.
+bool FollowsControls(double secondsSinceShown);
+
+// The largest rectangle where a mark is seen whole and clear of every control.
+m2::RectD GetFreeArea(Screen const & screen);
+
+// A mark at the point is seen whole and clear of every control.
+bool IsClear(m2::PointD const & point, Screen const & screen);
 
 struct Camera
 {
@@ -50,13 +76,14 @@ struct Camera
   double m_zoom = 0;
 };
 
-// The camera, north up, that shows the area between the corners whole inside the free area of the screen: the largest
-// zoom up to kFitMaxZoom (a point is shown at it), the area's middle in the free area's middle. Zoom as the watches'
-// maps count it: pixels per mercator unit = tileSizePx * 2^zoom / 360.
-Camera FitIntoFreeArea(ms::LatLon const & southWest, ms::LatLon const & northEast, m2::RectD const & freeArea,
-                       m2::RectD const & screen, double tileSizePx);
+// The camera, north up, that shows the area between the corners whole on the screen with the marks (a route's start
+// and finish) clear of the controls: as large as the screen allows, smaller only as far as the marks need, and never
+// smaller than the area's fit into the free area. Zoom as the watches' maps count it: pixels per mercator unit =
+// tileSizePx * 2^zoom / 360, from minZoom to kFitMaxZoom (a point is shown at it).
+Camera FitOnScreen(ms::LatLon const & southWest, ms::LatLon const & northEast, std::vector<ms::LatLon> const & marks,
+                   Screen const & screen, double tileSizePx, double minZoom);
 
-// How far to move the map, in pixels, so that the point on the screen comes into the free area: nothing while it is
-// inside, else to the free area's middle.
-m2::PointD GetMoveIntoFreeArea(m2::PointD const & point, m2::RectD const & freeArea);
+// How far to move the map, in pixels, so that the point on the screen comes clear of the controls: nothing while it
+// is, else into the free area's middle.
+m2::PointD GetMoveClear(m2::PointD const & point, Screen const & screen);
 }  // namespace wearable::screen

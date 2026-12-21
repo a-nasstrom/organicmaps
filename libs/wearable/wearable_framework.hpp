@@ -114,9 +114,6 @@ public:
   m2::PointD FromScreen(Viewport const & viewport, m2::PointF const & px) const;
   // Tiles of the tile space of the viewport.
   std::vector<VisibleTile> GetVisibleTiles(Viewport const & viewport) const;
-  // The largest zoom at which the rect fits into the screen with a margin; for an empty rect the zoom
-  // of a street.
-  double GetZoomToFit(m2::RectD const & rect, uint32_t widthPx, uint32_t heightPx) const;
 
   // Renders a tile and keeps its overlays for PlaceOverlays.
   cpu_render::DisplayList RenderTile(cpu_render::TileKey const & key);

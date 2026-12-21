@@ -89,9 +89,12 @@ internal class MapModel(
     private var isRoundScreen = true
 
     // The area last shown whole (south, west, north, east) until the map is moved or zoomed: shown again when the
-    // controls change.
+    // controls change right after, never later.
     private var fitted: DoubleArray? = null
+    private var fittedEnds = DoubleArray(0)
+    private var fittedAt = 0L
     private var focus: Pair<Double, Double>? = null
+    private var focusAt = 0L
     private var hasSavedCenter = false
     private var isDragging = false
     private var lastZoomChange = 0L
@@ -277,6 +280,7 @@ internal class MapModel(
         isDragging = true
         slide = null
         fitted = null
+        focus = null
         isFollowing = false
         val moved = camera().dragged(dx, dy, tileSize)
         lat = moved.lat
@@ -300,6 +304,7 @@ internal class MapModel(
     fun zoomBy(delta: Double) {
         zoomAnimation = null
         fitted = null
+        focus = null
         zoom = (zoom + delta).coerceIn(MapCamera.MIN_ZOOM, MapCamera.MAX_ZOOM)
         lastZoomChange = SystemClock.uptimeMillis()
         publish()
@@ -311,6 +316,7 @@ internal class MapModel(
     /** A double tap or the plus button: one level in, smoothly, as the phone's buttons zoom. */
     fun zoomIn() {
         fitted = null
+        focus = null
         val from = zoomAnimation?.to ?: zoom
         animateZoom(min(from.roundToInt() + 1.0, MapCamera.MAX_ZOOM))
     }
@@ -318,6 +324,7 @@ internal class MapModel(
     /** The minus button: one level out, smoothly. */
     fun zoomOut() {
         fitted = null
+        focus = null
         val from = zoomAnimation?.to ?: zoom
         animateZoom(max(from.roundToInt() - 1.0, MapCamera.MIN_ZOOM))
     }
@@ -458,6 +465,16 @@ internal class MapModel(
         isFollowing = false
         slide = null
         fitted = doubleArrayOf(south, west, north, east)
+        fittedAt = SystemClock.uptimeMillis()
+        focus = null
+        // The first and the last point, a route's start and finish: kept clear of the controls.
+        fittedEnds =
+            doubleArrayOf(
+                latLons[0].toDouble(),
+                latLons[1].toDouble(),
+                latLons[latLons.size - 2].toDouble(),
+                latLons[latLons.size - 1].toDouble(),
+            )
         fit()
     }
 
@@ -466,14 +483,17 @@ internal class MapModel(
         val tileSize = renderer.tileSizePx
         if (tileSize == 0 || widthPx == 0) return
         val camera =
-            WearMapNative.nativeFitIntoFreeArea(
+            WearMapNative.nativeFitOnScreen(
                 area[0],
                 area[1],
                 area[2],
                 area[3],
-                freeArea(),
+                fittedEnds,
+                controls,
                 widthPx,
                 heightPx,
+                isRoundScreen,
+                pxPerDp,
                 tileSize,
             )
         lat = camera[0]
@@ -484,24 +504,31 @@ internal class MapModel(
 
     /**
      * The frames of what lies over the map, as Compose lays them out: fours of left, top, right, bottom in pixels. What
-     * must stay seen keeps clear of them (wearable::screen::GetFreeArea).
+     * must stay seen keeps clear of them (wearable::screen::Screen).
      */
     fun setControls(frames: FloatArray, pxPerDp: Float, isRound: Boolean) {
         if (frames.contentEquals(controls) && pxPerDp == this.pxPerDp && isRound == isRoundScreen) return
         controls = frames
         this.pxPerDp = pxPerDp
         isRoundScreen = isRound
-        if (fitted != null) fit() else keepFocusClear()
+        // Only right after the view was shown (wearable::screen::FollowsControls): later the map stays where it is.
+        if (fitted != null && followsControls(fittedAt)) {
+            fit()
+        } else if (focus != null && followsControls(focusAt)) {
+            keepFocusClear()
+        }
     }
 
-    /** The selected place or the pin: kept clear of the controls, now and as they change; null for none. */
+    /** The selected place or the pin, until the user moves the map: clear of the controls that come with it. */
     fun setFocus(point: Pair<Double, Double>?) {
         focus = point
+        focusAt = SystemClock.uptimeMillis()
+        if (point != null) fitted = null
         keepFocusClear()
     }
 
-    private fun freeArea(): FloatArray =
-        WearMapNative.nativeFreeArea(widthPx, heightPx, isRoundScreen, controls, pxPerDp)
+    private fun followsControls(shownAt: Long) =
+        WearMapNative.nativeFollowsControls((SystemClock.uptimeMillis() - shownAt) / MS_PER_S)
 
     // The focus comes into the free area when it is not there, the map sliding to it.
     private fun keepFocusClear() {
@@ -510,7 +537,8 @@ internal class MapModel(
         if (tileSize == 0 || widthPx == 0 || slide != null || isDragging) return
         val camera = camera()
         val point = camera.toScreen(focusLat, focusLon, widthPx, heightPx, tileSize)
-        val move = WearMapNative.nativeMoveIntoFreeArea(point[0], point[1], freeArea())
+        val move =
+            WearMapNative.nativeMoveClear(point[0], point[1], controls, widthPx, heightPx, isRoundScreen, pxPerDp)
         if (move[0] == 0f && move[1] == 0f) return
         val center = camera.fromScreen(widthPx / 2f - move[0], heightPx / 2f - move[1], widthPx, heightPx, tileSize)
         slideTo(center[0], center[1])
@@ -540,6 +568,7 @@ internal class MapModel(
     /** Back to the position, the map following it: gliding there on a bright screen, as the phone's camera. */
     fun showMyPosition() {
         fitted = null
+        focus = null
         val from = camera()
         isFollowing = true
         returning = null
@@ -721,8 +750,8 @@ internal class MapModel(
         lon = current.fromLon + (current.toLon - current.fromLon) * share
         if (time < 1) return false
         slide = null
-        // The card that came meanwhile may cover where it ended.
-        keepFocusClear()
+        // The card that came meanwhile may cover where it ended: only right after the selection.
+        if (focus != null && followsControls(focusAt)) keepFocusClear()
         return true
     }
 

@@ -97,6 +97,11 @@ double Now()
   return wearable::screen::IsTurnPanelDue(metersToTurn, bicycle, secondsSinceTold);
 }
 
++ (BOOL)isTurnNear:(double)metersToTurn
+{
+  return wearable::screen::IsTurnNear(metersToTurn);
+}
+
 + (BOOL)mayNoticeOverTurn:(double)metersToTurn
 {
   return wearable::screen::MayNoticeOverTurn(metersToTurn);
