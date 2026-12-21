@@ -392,6 +392,8 @@
     <string name="watch_navigation_interrupted">Navigarea s-a oprit când aplicația a fost închisă. O continuați, o salvați așa cum era sau o ștergeți?</string>
     <!-- Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. -->
     <string name="watch_delete_interrupted_question">Ștergeți? Acțiunea nu poate fi anulată.</string>
+    <!-- Apple Watch app: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. -->
+    <string name="watch_route_not_restored">Traseul nu a putut fi restaurat; înregistrarea continuă.</string>
     <!-- Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. -->
     <string name="watch_short_workout">Un antrenament scurt: păstrați-l sau ștergeți-l.</string>
     <!-- Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. -->

@@ -392,6 +392,8 @@
     <string name="watch_navigation_interrupted">अ‍ॅप बंद झाल्यावर नेव्हिगेशन थांबले. ते सुरू ठेवायचे, आहे तसे जतन करायचे की हटवायचे?</string>
     <!-- Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. -->
     <string name="watch_delete_interrupted_question">हटवायचे? हे पूर्ववत करता येणार नाही.</string>
+    <!-- Apple Watch app: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. -->
+    <string name="watch_route_not_restored">मार्ग पुनर्संचयित करता आला नाही; रेकॉर्डिंग सुरू आहे.</string>
     <!-- Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. -->
     <string name="watch_short_workout">छोटा व्यायाम: ठेवा किंवा हटवा.</string>
     <!-- Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. -->

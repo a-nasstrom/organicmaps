@@ -556,6 +556,9 @@
 /* Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. */
 "watch_delete_interrupted_question" = "Verwijderen? Dit kan niet ongedaan worden gemaakt.";
 
+/* Apple Watch app: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. */
+"watch_route_not_restored" = "De route kon niet worden hersteld; de opname gaat door.";
+
 /* Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. */
 "watch_short_workout" = "Een korte training: houd hem of verwijder hem.";
 

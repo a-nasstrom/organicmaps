@@ -392,6 +392,8 @@
     <string name="watch_navigation_interrupted">應用程式關閉時導航已停止。繼續、按原樣儲存還是刪除？</string>
     <!-- Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. -->
     <string name="watch_delete_interrupted_question">刪除嗎？此操作無法復原。</string>
+    <!-- Apple Watch app: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. -->
+    <string name="watch_route_not_restored">無法還原路線；記錄繼續。</string>
     <!-- Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. -->
     <string name="watch_short_workout">短時訓練：保留或刪除。</string>
     <!-- Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. -->

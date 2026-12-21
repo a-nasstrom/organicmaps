@@ -556,6 +556,9 @@
 /* Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. */
 "watch_delete_interrupted_question" = "Löschen? Das kann nicht rückgängig gemacht werden.";
 
+/* Apple Watch app: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. */
+"watch_route_not_restored" = "Die Route konnte nicht wiederhergestellt werden; die Aufzeichnung läuft weiter.";
+
 /* Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. */
 "watch_short_workout" = "Kurzes Training: behalten oder löschen.";
 

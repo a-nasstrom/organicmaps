@@ -392,6 +392,8 @@
     <string name="watch_navigation_interrupted">Navigationen stoppede, da appen blev lukket. Vil du fortsætte, gemme den, som den var, eller slette den?</string>
     <!-- Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. -->
     <string name="watch_delete_interrupted_question">Slet det? Det kan ikke fortrydes.</string>
+    <!-- Apple Watch app: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. -->
+    <string name="watch_route_not_restored">Ruten kunne ikke gendannes; optagelsen fortsætter.</string>
     <!-- Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. -->
     <string name="watch_short_workout">En kort træning: behold eller slet den.</string>
     <!-- Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. -->
