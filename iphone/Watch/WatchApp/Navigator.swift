@@ -118,6 +118,9 @@ final class Navigator: ObservableObject {
   @Published private(set) var couldNotRebuild = false
   /// Going along the route the wrong way: "turn around" instead of the next turn.
   @Published private(set) var isWrongWay = false
+  /// The next turn in full, not only its sign: near it, or a few seconds after it was told (the core's rule, by the
+  /// guidance's state); false without guidance.
+  @Published private(set) var isTurnPanelDue = false
   /// Off the route for sure: the direction to the point of the route ahead to rejoin it, degrees clockwise from
   /// the north; nil on the route.
   @Published private(set) var rejoinCourse: Double?
@@ -649,6 +652,9 @@ final class Navigator: ObservableObject {
   /// Laps counted in this workout: the Lap button shows.
   @Published private(set) var countsLaps = false
   @Published private(set) var isPaused = false
+  /// Why the workout stands, for the screens: the user's pause or its own (the auto-pause, a recovered workout before
+  /// its question is answered); nil while it goes on.
+  @Published private(set) var pause: WorkoutPause?
   /// No position for a while (wearable::PositionQuality): the distances are the last ones known, and a stop may be
   /// the GPS's, not the user's (V-17).
   @Published private(set) var isPositionLost = false
@@ -703,6 +709,7 @@ final class Navigator: ObservableObject {
     core = nil
     isPositionLost = false
     workoutMark = nil
+    pause = nil
     wayLatLons = []
     samples = []
     lastSampleCount = -1
@@ -768,6 +775,11 @@ final class Navigator: ObservableObject {
     if snapshot.state != .ended {
       changePaused(snapshot.state != .running)
     }
+    let pause: WorkoutPause? = snapshot.state == .running || snapshot.state == .ended
+      ? nil : core.pausedByUser ? .byUser : .byItself
+    if pause != self.pause {
+      self.pause = pause
+    }
     isPositionLost = snapshot.positionLost
     let mark = snapshot.state == .ended
       ? nil : WorkoutMark(isMoving: snapshot.isMoving, isLost: snapshot.positionLost, isBicycle: coreType == .bicycle)
@@ -791,6 +803,14 @@ final class Navigator: ObservableObject {
     if core.trackCount > wayLatLons.count {
       wayLatLons += core.track(from: wayLatLons.count).map { ($0.coordinate.latitude, $0.coordinate.longitude) }
     }
+  }
+
+  /// The user pauses or resumes the workout: the core's pause by hand, journaled, so that a recovery keeps it; Health's
+  /// session with it. The auto-pause never resumes it, the user's resume ends it; the guidance goes on meanwhile.
+  func setPausedByUser(_ paused: Bool) {
+    guard let core, recovered == nil else { return }
+    core.setPaused(paused)
+    refreshWorkout()
   }
 
   private func changePaused(_ paused: Bool) {
@@ -958,6 +978,14 @@ final class Navigator: ObservableObject {
 
   // MARK: Recovery after a kill
 
+  /// Why a workout stands (`pause`).
+  enum WorkoutPause {
+    /// By the user (`setPausedByUser`): only the user's resume ends it.
+    case byUser
+    /// By itself: the auto-pause while the user stands, or a recovered workout before its question is answered.
+    case byItself
+  }
+
   /// A workout the killed app left: what it was, for the question.
   struct RecoveredWorkout: Equatable {
     var type: WatchRouteType
@@ -1030,8 +1058,15 @@ final class Navigator: ObservableObject {
     resumedAt = core.track(from: 0).last?.coordinate
     // As the workout began, from its journal, not as set now (review 2).
     countsLaps = core.lapMeters > 0
-    core.setPaused(false)
+    // A pause the user made before the kill stays (the core keeps it); the relaunch's own ends.
+    let wasPausedByUser = core.pausedByUser
+    if !wasPausedByUser {
+      core.setPaused(false)
+    }
     workout.continueRecovered(kind: activity.kind)
+    if wasPausedByUser {
+      workout.pause()
+    }
     startCoreTicker()
     refreshWorkout()
     pendingRoute = FollowedRoute.load(from: Self.followedURL).flatMap { $0.type.isNavigable ? $0 : nil }
@@ -1381,6 +1416,7 @@ final class Navigator: ObservableObject {
     details = nil
     isRerouting = false
     isWrongWay = false
+    isTurnPanelDue = false
     rejoinCourse = nil
     routeSnap = nil
     approach = nil
@@ -1521,6 +1557,9 @@ final class Navigator: ObservableObject {
     }
     isOnApproach = state.onApproach
     isWrongWay = state.wrongWay
+    if isTurnPanelDue != state.turnPanelDue {
+      isTurnPanelDue = state.turnPanelDue
+    }
     rejoinCourse = state.offRoute && state.rejoinCourse >= 0 ? state.rejoinCourse : nil
     routeSnap = state.snapped
       ? RouteSnap(latitudeOffset: state.shownCoordinate.latitude - location.coordinate.latitude,

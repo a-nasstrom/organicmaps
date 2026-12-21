@@ -180,8 +180,10 @@ public:
   void OnProgress(double mono, double passedMeters);
   // The last progress journaled; none without a route followed.
   std::optional<double> GetPassedMeters() const { return m_passedMeters; }
-  // By the user.
+  // By the user, journaled: the auto-pause never resumes it, only the user's resume does; a recovery keeps it.
   void SetPaused(double mono, bool paused);
+  // ManuallyPaused by the user's SetPaused, not by a relaunch's gap (the recovery's question).
+  bool IsPausedByUser() const { return m_state == State::ManuallyPaused && m_isPausedByUser; }
   workout_events::Lap MarkLap(double mono);
   // Writes End and flushes; the platform deletes the file once the summary is saved.
   void End(double mono, int64_t wallNowMs);
@@ -245,6 +247,8 @@ private:
   uint32_t m_lastTimeMs = 0;
   // The moving time shown last (Snapshot::m_shownMovingSeconds); after a recovery as it was shown at each record
   // replayed, so that it does not step back.
+  // The pause by hand is the user's (SetPaused), not a relaunch's.
+  bool m_isPausedByUser = false;
   mutable double m_shownMovingSeconds = 0;
   Snapshot GetSnapshotAt(double seconds, bool isNow) const;
   // The wall clock last told, for the periodic anchors.

@@ -180,8 +180,13 @@ internal object SessionNative {
     @JvmStatic
     external fun nativePowerPlan(session: Long, mono: Double, meters: Double, resting: Boolean)
 
+    /** By the user, journaled: the auto-pause never resumes it, only the user's resume; a recovery keeps it. */
     @JvmStatic
     external fun nativeSetPaused(session: Long, mono: Double, paused: Boolean)
+
+    /** Paused by the user's [nativeSetPaused], not by itself (the auto-pause, a relaunch's gap). */
+    @JvmStatic
+    external fun nativeIsPausedByUser(session: Long): Boolean
 
     /** The number, the meters and the moving seconds of the lap. */
     @JvmStatic

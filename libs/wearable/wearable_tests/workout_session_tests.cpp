@@ -627,6 +627,55 @@ UNIT_TEST(WorkoutSession_StillAfterALostGps)
   TEST_ALMOST_EQUAL_ABS(stopped.m_movingSeconds, 300.0, 1.0, ());
 }
 
+// The user's pause (SetPaused): walking on does not resume it, nor does the auto-pause's end; it also holds over a stop
+// the auto-pause had begun; only the user's resume ends it. Killed while paused by the user, the recovery keeps it
+// the user's; killed while running, the relaunch's pause is not the user's (the recovery's question asks).
+UNIT_TEST(WorkoutSession_PausedByUser)
+{
+  auto const path = TempPath("byuser");
+  {
+    WorkoutSession session(WalkConfig(), path, 0, kWallStart);
+    for (int t = 0; t < 30; ++t)
+      session.OnFix(t, At(1.4 * t, 0, 1.4));
+    session.SetPaused(30, true);
+    TEST(session.IsPausedByUser(), ());
+    for (int t = 31; t < 60; ++t)
+      session.OnFix(t, At(1.4 * t, 0, 1.4));
+    auto const walked = session.GetSnapshot(60);
+    TEST_EQUAL(walked.m_state, WorkoutSession::State::ManuallyPaused, ());
+    TEST_ALMOST_EQUAL_ABS(walked.m_movingSeconds, 30.0, 1.0, ());
+    session.SetPaused(60, false);
+    TEST(!session.IsPausedByUser(), ());
+    TEST_EQUAL(session.GetSnapshot(60).m_state, WorkoutSession::State::Running, ());
+    // Standing: auto-paused; paused by the user then, walking on does not resume it.
+    for (int t = 61; t < 120; ++t)
+      session.OnFix(t, At(84, 0, 0));
+    TEST_EQUAL(session.GetSnapshot(120).m_state, WorkoutSession::State::AutoPaused, ());
+    session.SetPaused(120, true);
+    for (int t = 121; t < 150; ++t)
+      session.OnFix(t, At(84 + 1.4 * (t - 120), 0, 1.4));
+    TEST_EQUAL(session.GetSnapshot(150).m_state, WorkoutSession::State::ManuallyPaused, ());
+    TEST(session.IsPausedByUser(), ());
+  }
+  auto recovered = WorkoutSession::Recover(path, 500, kWallStart + 400'000);
+  TEST(recovered, ());
+  TEST_EQUAL(recovered->GetSnapshot(500).m_state, WorkoutSession::State::ManuallyPaused, ());
+  TEST(recovered->IsPausedByUser(), ());
+
+  auto const running = TempPath("running");
+  {
+    WorkoutSession session(WalkConfig(), running, 0, kWallStart);
+    for (int t = 0; t < 30; ++t)
+      session.OnFix(t, At(1.4 * t, 0, 1.4));
+  }
+  recovered = WorkoutSession::Recover(running, 500, kWallStart + 400'000);
+  TEST(recovered, ());
+  TEST_EQUAL(recovered->GetSnapshot(500).m_state, WorkoutSession::State::ManuallyPaused, ());
+  TEST(!recovered->IsPausedByUser(), ());
+  recovered->SetPaused(501, false);
+  TEST_EQUAL(recovered->GetSnapshot(501).m_state, WorkoutSession::State::Running, ());
+}
+
 // Running and standing with the GPS silent (auto-pause off), killed: the recovered moving time lacks at most
 // kAliveSeconds of what was shown (watchos-2 N2: 2:28 before the kill, 1:45 after).
 UNIT_TEST(WorkoutSession_KillLosesLittleTime)

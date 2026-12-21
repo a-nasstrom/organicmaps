@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.organicmaps.wear.core.RouterNative
+import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.MapModel
 import java.util.Locale
 import kotlin.math.max
@@ -43,13 +44,12 @@ internal class Guide(
     var passing by mutableStateOf<Passing?>(null)
         private set
 
-    /** The turn was just told, by the voice and a tap: shown in full a few seconds however far it is. */
-    private var isTurnTold by mutableStateOf(false)
-    private val endTurnTold = Runnable { isTurnTold = false }
-
-    /** The next turn in full, not only its sign. */
+    /**
+     * The next turn in full, not only its sign: near it, or a few seconds after it was told (the core's rule,
+     * wearable::screen::IsTurnPanelDue, by the guidance's state).
+     */
     val isTurnClose: Boolean
-        get() = isTurnTold || (state?.metersToTurn ?: 0.0) <= navigator.type.closeTurnMeters
+        get() = state?.isTurnPanelDue == true
 
     /** What lies ahead on the route, found once it is followed or built again. */
     var ahead by mutableStateOf(Ahead())
@@ -94,7 +94,7 @@ internal class Guide(
             now.isOffRoute -> GuidanceStep.OffRoute(now.rejoinMeters, now.rejoinCourse)
 
             // Never over a turn that is close.
-            told != null && now.metersToTurn > CLOSE_TURN_M -> told
+            told != null && WearMapNative.nativeMayNoticeOverTurn(now.metersToTurn) -> told
 
             now.onRoute -> GuidanceStep.NextTurn(now)
 
@@ -151,8 +151,6 @@ internal class Guide(
         isRerouting = false
         passing = null
         main.removeCallbacks(endPassing)
-        isTurnTold = false
-        main.removeCallbacks(endTurnTold)
         if (rebuild != 0L) RouterNative.nativeRebuildReset(rebuild)
         couldNotRebuild = false
         toldDark = false
@@ -202,13 +200,10 @@ internal class Guide(
             navigator.didReachRouteStart()
             show(Passing.ROUTE_START, PASSING_MS)
         }
-        val isFirst = state == null
         state = newState
         model.setRouteSnap(newState.snap)
         taps.play(newState.notice, newState.turn, newState.isBrief)
         voice.say(newState.voiceText)
-        // Also the first instruction, right after the start.
-        if (isFirst || newState.notice == Notice.APPROACHING) tellTurn()
         if (!newState.isOnApproach) {
             checkEachMinute(newState)
             tellNearAhead()
@@ -339,12 +334,6 @@ internal class Guide(
         show(Passing.DAYLIGHT, DAYLIGHT_MS)
     }
 
-    private fun tellTurn() {
-        isTurnTold = true
-        main.removeCallbacks(endTurnTold)
-        main.postDelayed(endTurnTold, TURN_TOLD_MS)
-    }
-
     private fun show(what: Passing, millis: Long) {
         passing = what
         main.removeCallbacks(endPassing)
@@ -354,7 +343,6 @@ internal class Guide(
     private companion object {
         const val TAG = "Guide"
         const val UNKNOWN = -1.0
-        const val CLOSE_TURN_M = 150.0
         const val MS_PER_S = 1000.0
         const val MINUTE_MS = 60_000L
 
@@ -362,6 +350,5 @@ internal class Guide(
         const val PASSING_MS = 4000L
         const val DAYLIGHT_MS = 8000L
         const val AHEAD_MS = 6000L
-        const val TURN_TOLD_MS = 8000L
     }
 }

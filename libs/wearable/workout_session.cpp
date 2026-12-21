@@ -341,6 +341,7 @@ void WorkoutSession::Apply(Record const & record)
       if (m_state == State::Running)
         BeginPause(previousMs / 1000.0);
       m_state = State::ManuallyPaused;
+      m_isPausedByUser = false;
     }
   }, record.m_data);
 }
@@ -414,6 +415,7 @@ void WorkoutSession::ApplyUser(double seconds, UserAction action)
     if (m_state == State::Running)
       BeginPause(seconds);
     m_state = State::ManuallyPaused;
+    m_isPausedByUser = true;
     m_events.push_back({Event::Type::Paused, seconds, true, {}});
     return;
   case UserAction::ManualResume:
@@ -421,6 +423,7 @@ void WorkoutSession::ApplyUser(double seconds, UserAction action)
       return;
     EndPause(seconds);
     m_state = State::Running;
+    m_isPausedByUser = false;
     // As from a new start: the stop told again, the way going on from the next position, a new speed.
     m_route.Restart();
     m_quality.Restart(seconds);

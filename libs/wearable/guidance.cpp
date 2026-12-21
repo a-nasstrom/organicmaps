@@ -1,5 +1,6 @@
 #include "wearable/guidance.hpp"
 
+#include "wearable/navigation_screen.hpp"
 #include "wearable/route_ahead.hpp"
 
 #include "routing/routing_settings.hpp"
@@ -76,6 +77,7 @@ void Guidance::SetApproach(std::shared_ptr<routing::Route> approach)
   m_firstTime.reset();
   m_quietNoticeGiven = false;
   m_shownThenTurn.reset();
+  m_turnToldTime.reset();
   if (approach && approach->IsValid())
     m_approach.emplace(std::move(approach), m_type);
   else
@@ -111,6 +113,11 @@ RouteFollower::State Guidance::Update(location::GpsInfo const & info)
   }
   if (state.m_notice == RouteFollower::Notice::Approaching || state.m_notice == RouteFollower::Notice::Turn)
     m_shownThenTurn = state.m_thenTurnIndex;
+  // The first instruction and "in 250 m…": the turn shown in full a few seconds however far it is.
+  if (!m_turnToldTime || state.m_notice == RouteFollower::Notice::Approaching)
+    m_turnToldTime = info.m_timestamp;
+  state.m_isTurnPanelDue = screen::IsTurnPanelDue(state.m_distanceToTurnMeters, m_type == routing::VehicleType::Bicycle,
+                                                  info.m_timestamp - *m_turnToldTime);
   return state;
 }
 

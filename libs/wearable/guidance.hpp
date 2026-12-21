@@ -74,6 +74,8 @@ private:
   bool m_quietNoticeGiven = false;
   // The "then" turn of the last turn notice, shown with it.
   std::optional<uint32_t> m_shownThenTurn;
+  // When the next turn was last told for the screen (State::m_isTurnPanelDue): the first instruction, "in 250 m…".
+  std::optional<double> m_turnToldTime;
 
   RouteFollower::State Follow(location::GpsInfo const & info);
   // Learns the pace from a position on the route and tells the time to its end at it.

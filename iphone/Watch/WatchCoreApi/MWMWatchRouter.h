@@ -165,6 +165,9 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) BOOL rebuilds;
 /// A close turn already shown as the previous notice's "then", soon after a reroute: a short tap, no voice.
 @property(nonatomic, readonly) BOOL brief;
+/// The next turn in full, not only its sign: near it, or a few seconds after it was told (the first instruction,
+/// "in 250 m…"), by the positions' clock (wearable::Guidance, wearable::screen::IsTurnPanelDue).
+@property(nonatomic, readonly) BOOL turnPanelDue;
 /// What is shown as left: on the approach to the route's start, on the route to its end; off them for sure,
 /// with the way back to the point to rejoin them (wearable::Guidance).
 @property(nonatomic, readonly) double leftMeters;
@@ -684,8 +687,10 @@ NS_SWIFT_NAME(WatchWorkout)
 /// The power plan's distance filter now, and whether the precise GPS rests (coarse positions, none passed on): with
 /// each position and whenever the plan changes.
 - (void)setDistanceFilter:(double)meters resting:(BOOL)resting NS_SWIFT_NAME(setPowerPlan(distanceFilter:resting:));
-/// By the user.
+/// By the user, journaled: the auto-pause never resumes it, only the user's resume; a recovery keeps it.
 - (void)setPaused:(BOOL)paused NS_SWIFT_NAME(setPaused(_:));
+/// Paused by the user's `setPaused`, not by itself (the auto-pause, a relaunch's gap before the recovery's question).
+@property(nonatomic, readonly) BOOL pausedByUser;
 - (MWMWatchLap *)markLap;
 - (void)end;
 /// The GPS silent: a stop is told by the time. Each second with the screen on, or after `tickDelay`.

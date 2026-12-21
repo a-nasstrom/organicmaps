@@ -56,6 +56,9 @@ public:
     // A notice at a turn the previous notice already showed as its "then", within Guidance::kQuietSeconds: a short
     // tap and no voice, not the turn's own pattern (a burst of close turns after a reroute, wearos-2 N3).
     bool m_isBrief = false;
+    // The next turn in full on the screen, not only its sign (Guidance, wearable::screen::IsTurnPanelDue): near it,
+    // or for a few seconds after it was told (the first instruction, "in 250 m…"), by the positions' clock.
+    bool m_isTurnPanelDue = false;
     double m_distanceToEndMeters = 0;
     double m_timeToEndSeconds = 0;
     // Of the route passed, from 0 to 1.

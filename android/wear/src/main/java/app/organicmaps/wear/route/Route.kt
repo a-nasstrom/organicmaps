@@ -19,17 +19,6 @@ internal enum class RouteType(val code: Int, val icon: Int) {
     RULER(4, R.drawable.ic_route_ruler),
     ;
 
-    /**
-     * The next turn is told in full, with its street, from this near on: some half a minute before it (our choice);
-     * farther its small sign is enough, the map is what is looked at.
-     */
-    val closeTurnMeters: Double
-        get() =
-            when (this) {
-                BICYCLE -> 150.0
-                else -> 60.0
-            }
-
     /** The heart rate, the steps and the calories are measured on it: the ruler only measures its lines. */
     val isMeasured: Boolean get() = this != RULER
 
