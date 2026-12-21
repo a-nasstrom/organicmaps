@@ -204,6 +204,12 @@ final class Navigator: ObservableObject {
 
   init() {
     workout.onHeartRate = { [weak self] bpm in self?.core?.add(heartRate: bpm) }
+    // Paused or resumed from outside the app: the user's, as a pause by hand (the core's), not undone.
+    workout.onPausedOutside = { [weak self] paused in
+      guard let self, let core else { return }
+      core.setPaused(paused)
+      refreshWorkout()
+    }
     Task {
       let history = await Task.detached(priority: .utility) { WorkoutSummary.loadAll() }.value
       self.history = history + (self.history ?? []).filter { new in !history.contains { $0.id == new.id } }
