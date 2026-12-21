@@ -1276,6 +1276,11 @@ NSDate * ToDate(int64_t wallMs)
   return static_cast<MWMWatchWorkoutKind>(wearable::workout_session::GetKind(ToVehicle(type), isHike));
 }
 
++ (MWMWatchWorkoutKind)startKindWithLastChosen:(NSInteger)lastChosen
+{
+  return static_cast<MWMWatchWorkoutKind>(wearable::workout_session::GetStartKind(static_cast<int>(lastChosen)));
+}
+
 + (nullable instancetype)recoverFromJournal:(NSString *)journalPath
 {
   auto session = wearable::WorkoutSession::Recover(journalPath.UTF8String, MonoNow(), WallMsNow());

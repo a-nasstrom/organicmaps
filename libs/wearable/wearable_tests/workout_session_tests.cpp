@@ -469,6 +469,13 @@ UNIT_TEST(WorkoutSession_KindDecidesAutoPause)
   TEST(workout_session::PausesByItself(WorkoutKind::Walk), ());
   TEST(workout_session::PausesByItself(WorkoutKind::Ride), ());
 
+  // The hardware buttons start the kind last chosen in the menu; a walk before any.
+  using workout_session::GetStartKind;
+  TEST_EQUAL(GetStartKind(-1), WorkoutKind::Walk, ());
+  TEST_EQUAL(GetStartKind(static_cast<int>(WorkoutKind::Hike)), WorkoutKind::Hike, ());
+  TEST_EQUAL(GetStartKind(static_cast<int>(WorkoutKind::Ride)), WorkoutKind::Ride, ());
+  TEST_EQUAL(GetStartKind(static_cast<int>(WorkoutKind::Count)), WorkoutKind::Walk, ());
+
   auto config = WalkConfig();
   config.m_kind = WorkoutKind::Hike;
   WorkoutSession hike(config, "", 0, kWallStart);

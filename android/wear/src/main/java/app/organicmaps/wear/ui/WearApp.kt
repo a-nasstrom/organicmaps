@@ -290,7 +290,7 @@ private fun NavGraphBuilder.routeScreens(state: AppState, navController: NavHost
     }
     composable(Screen.START_WORKOUT) {
         StartWorkoutScreen { kind ->
-            state.navigator.startWorkout(kind)
+            state.navigator.startWorkout(kind, isMenuChoice = true)
             navController.popBackStack(Screen.MAP, inclusive = false)
         }
     }

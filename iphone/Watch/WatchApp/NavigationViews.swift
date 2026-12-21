@@ -292,12 +292,14 @@ struct AlwaysOnScreen: View {
 /// its start is kept to go back, and at the end the way may be saved as a track.
 struct StartWorkoutScreen: View {
   @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var navigator: Navigator
 
   var body: some View {
     List {
       HStack {
         ForEach(WatchWorkoutKind.recorded, id: \.self) { kind in
           Button {
+            navigator.rememberChosen(kind)
             app.startRecording(kind: kind)
           } label: {
             Image(systemName: kind.systemImage)

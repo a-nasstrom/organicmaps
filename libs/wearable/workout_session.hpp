@@ -35,6 +35,9 @@ WorkoutKind GetKind(routing::VehicleType vehicle, bool isHike);
 // A walk and a ride pause by themselves when the user stands; a hike does not, its stops to look around being part of
 // it, as Garmin's hiking leaves auto-pause off.
 bool PausesByItself(WorkoutKind kind);
+// What a hardware button starts a recording as (Wear OS's STEM button, the Ultra's Action button): the kind last chosen
+// in the recording menu, kept by the platform as its number; a walk before any, or for a number not known.
+WorkoutKind GetStartKind(int lastChosen);
 }  // namespace workout_session
 
 // A workout's state from its inputs: the time moving and paused, the way, the laps, the samples for the charts and

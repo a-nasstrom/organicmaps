@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.RouterNative
+import app.organicmaps.wear.core.SessionNative
 import app.organicmaps.wear.library.Bookmark
 import app.organicmaps.wear.map.MapModel
 import app.organicmaps.wear.map.MapRenderer
@@ -249,21 +250,20 @@ internal class Navigator(
         guide.start()
     }
 
-    /** The kind a recording starts with by the STEM button: the last way of travel, a hike if the last was one. */
-    val recordedKind: WorkoutKind
-        get() =
-            when {
-                type == RouteType.BICYCLE -> WorkoutKind.RIDE
-                prefs.getBoolean(KEY_HIKES, false) -> WorkoutKind.HIKE
-                else -> WorkoutKind.WALK
-            }
+    /**
+     * What the STEM button starts, as the Ultra's Action button on watchOS: the kind last chosen in the recording menu,
+     * a walk before any (wearable::workout_session::GetStartKind).
+     */
+    val startKind: WorkoutKind
+        get() = WorkoutKind.entries[SessionNative.nativeStartKind(prefs.getInt(KEY_CHOSEN_KIND, -1))]
 
     /** A walk, a hike or a ride without a route; its start is kept to go back there. */
-    fun startWorkout(kind: WorkoutKind) {
-        if (workout.isRunning || !canLocate { startWorkout(kind) }) return
+    fun startWorkout(kind: WorkoutKind, isMenuChoice: Boolean = false) {
+        if (workout.isRunning) return
+        if (isMenuChoice) prefs.edit().putInt(KEY_CHOSEN_KIND, kind.ordinal).apply()
+        if (!canLocate { startWorkout(kind) }) return
         cancel()
         keepType(kind.type)
-        prefs.edit().putBoolean(KEY_HIKES, kind == WorkoutKind.HIKE).apply()
         workout.begin(
             kind.type,
             isFree = true,
@@ -803,7 +803,7 @@ internal class Navigator(
     private companion object {
         const val PREFS = "route"
         const val KEY_TYPE = "type"
-        const val KEY_HIKES = "hikes"
+        const val KEY_CHOSEN_KIND = "chosenKind"
         const val KEY_APPROACH_IN_WORKOUT = "approachInWorkout"
         const val FOLLOWED_FILE = "workout.route"
         const val SAME_START_M = 30.0

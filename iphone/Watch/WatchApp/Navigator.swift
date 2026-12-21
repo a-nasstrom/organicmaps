@@ -813,6 +813,19 @@ final class Navigator: ObservableObject {
     }
   }
 
+  nonisolated static let chosenKindKey = "WatchChosenKind"
+
+  /// What the Action button starts, as Wear OS's STEM button: the kind last chosen in the recording menu, a walk
+  /// before any (wearable::workout_session::GetStartKind). Read by the intent off the main actor.
+  nonisolated static var startKind: WatchWorkoutKind {
+    WatchWorkout.startKind(lastChosen: UserDefaults.standard.object(forKey: chosenKindKey) as? Int ?? -1)
+  }
+
+  /// The kind chosen in the recording menu, for the Action button's next start.
+  func rememberChosen(_ kind: WatchWorkoutKind) {
+    UserDefaults.standard.set(kind.rawValue, forKey: Self.chosenKindKey)
+  }
+
   /// A walk, a hike or a ride without a route, as the Workout app's: its start is kept to go back there.
   func startWorkout(kind: WatchWorkoutKind) {
     guard activity == nil else { return }

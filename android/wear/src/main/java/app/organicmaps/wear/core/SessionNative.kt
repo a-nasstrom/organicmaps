@@ -73,6 +73,13 @@ internal object SessionNative {
     external fun nativeKindFor(type: Int, isHike: Boolean): Int
 
     /**
+     * What a hardware button starts (wearable::workout_session::GetStartKind): the kind last chosen in the recording
+     * menu, its ordinal or -1 for none; a walk before any.
+     */
+    @JvmStatic
+    external fun nativeStartKind(lastChosen: Int): Int
+
+    /**
      * The kind is wearable::WorkoutKind's ordinal, the type the RouteType's; autoPause the user's setting, which a
      * hike does not follow.
      */

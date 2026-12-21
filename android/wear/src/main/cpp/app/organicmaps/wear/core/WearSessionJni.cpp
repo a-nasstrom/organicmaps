@@ -64,6 +64,12 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeKindFo
       wearable::workout_session::GetKind(wear::ToVehicle(static_cast<wear::RouteType>(routeType)), isHike));
 }
 
+// What a hardware button starts (wearable::workout_session::GetStartKind), as wearable::WorkoutKind's ordinal.
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeStartKind(JNIEnv *, jclass, jint lastChosen)
+{
+  return static_cast<jint>(wearable::workout_session::GetStartKind(lastChosen));
+}
+
 // A new workout writing its journal to `path`; mono in seconds of elapsedRealtime, wall in ms since 1970.
 JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeCreate(
     JNIEnv * env, jclass, jint kind, jint routeType, jboolean autoPause, jboolean isFree, jdouble lapMeters,

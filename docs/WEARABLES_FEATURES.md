@@ -655,9 +655,10 @@ What the user sees:
   | Navigating, recording | open the workout's metrics |
   | Lists, the metrics, the summary | the system's: scroll |
 
-- The Action button of Apple Watch Ultra (Settings → Action Button → Workout → Organic Maps, with Walking,
-  Hiking or Cycling): a press starts a recording of that kind, as the menu's "Record Track", the map at the
-  position;
+- The Action button of Apple Watch Ultra (Settings → Action Button → Workout → Organic Maps, "Record Track"): a
+  press starts a recording of the kind last chosen in the menu's "Record Track" (a walk before any), the map at the
+  position; an Action button set to Walking or Cycling before keeps that kind (the system keeps an intent the user
+  configured);
   during any workout of the app (a navigation or a recording) a press saves the position to My Places,
   named by its time, with a tap.
 
@@ -674,8 +675,8 @@ Core: none.
 
 Wear OS: the same table by the double pinch (Wear OS 7) and by the press of the watch's first extra button, where it has
 one, while the app is in front: `MainAction.kt` (`rememberMainAction`, `MainActions`), `MapActivity.onKeyDown`. Held,
-that button starts a recording of the last kind (a ride after the bicycle, otherwise the last recording's walk or
-hike) or, during a workout, marks the place; the second extra
+that button starts a recording of the kind last chosen in "Record Track", a walk before any, as the Action button
+(`workout_session::GetStartKind`), or, during a workout, marks the place; the second extra
 button's press too (`AppSession.recordOrMark`). Test: `MainActionsTest`; by hand
 `adb shell cmd IWearGestureService gesture DoublePinch`, `adb shell input keyevent [--longpress] KEYCODE_STEM_1`.
 
@@ -717,7 +718,7 @@ navigating or not.
 Rules:
 - The kind is chosen with the workout and kept with it (its journal), the same for its pages, its Health kind and
   auto-pause; the map's style has no say (C0-7). A hike: chosen as one ("Record Track" offers a walk, a hike or a
-  ride, and so do the Action button and, as the last kind, Wear OS's button), or on foot along a trail or a track;
+  ride; the Action button and Wear OS's button start the one last chosen there), or on foot along a trail or a track;
   else a walk; by bicycle a ride. The core decides it: `workout_session::GetKind`. The presets are our choice after the Workout app (time, distance, pace, heart rate first) and
   the hiking watches (ascent and altitude); navigating, the way ahead first, as the navigation apps' bottom bar
   (time on the way, distance left, arrival, how fast), then the way done and the heart.

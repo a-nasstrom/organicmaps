@@ -67,6 +67,13 @@ bool PausesByItself(WorkoutKind kind)
 {
   return kind != WorkoutKind::Hike;
 }
+
+WorkoutKind GetStartKind(int lastChosen)
+{
+  if (lastChosen < 0 || lastChosen >= static_cast<int>(WorkoutKind::Count))
+    return WorkoutKind::Walk;
+  return static_cast<WorkoutKind>(lastChosen);
+}
 }  // namespace workout_session
 
 WorkoutSession::WorkoutSession(Header const & header)

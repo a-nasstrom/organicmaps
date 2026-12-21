@@ -554,6 +554,9 @@ NS_SWIFT_NAME(WatchWorkout)
 /// The kind of a workout the user chose (wearable::workout_session::GetKind): by bicycle a ride, on foot a hike when
 /// chosen as one or along a trail or a track, else a walk; never the map's style.
 + (MWMWatchWorkoutKind)kindForType:(MWMWatchRouteType)type hike:(BOOL)isHike NS_SWIFT_NAME(kind(for:hike:));
+/// What a hardware button starts (wearable::workout_session::GetStartKind): the kind last chosen in the recording
+/// menu, its number or -1 for none; a walk before any.
++ (MWMWatchWorkoutKind)startKindWithLastChosen:(NSInteger)lastChosen NS_SWIFT_NAME(startKind(lastChosen:));
 /// A new workout writing its journal to `journalPath`; `routeId` tells the app what it followed. `autoPause` is the
 /// user's setting: a hike does not pause by itself.
 - (instancetype)initWithKind:(MWMWatchWorkoutKind)kind
