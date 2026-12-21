@@ -95,6 +95,8 @@ internal fun MapsScreen(state: AppState, onDownload: () -> Unit, onPhone: () -> 
 private class MapsLabels(
     val updateAll: String,
     val downloading: String,
+    // A batch row while its downloads go on: "Downloading…", not the section's "Downloading:".
+    val busy: String,
     val onWatch: String,
     val noMaps: String,
     val download: String,
@@ -105,6 +107,7 @@ private class MapsLabels(
 private fun MapsLabels() = MapsLabels(
     updateAll = stringResource(R.string.downloader_update_all_button),
     downloading = stringResource(R.string.downloader_downloading),
+    busy = stringResource(R.string.downloading),
     onWatch = stringResource(R.string.watch_on_watch),
     noMaps = stringResource(R.string.downloader_no_downloaded_maps_title),
     download = stringResource(R.string.download),
@@ -131,7 +134,7 @@ private fun ListRows.updateAll(maps: MapsState, labels: MapsLabels, refused: Lon
                 Marquee(
                     when {
                         refused != null -> noSpaceText(context, refused)
-                        updates.isEmpty -> labels.downloading
+                        updates.isEmpty -> labels.busy
                         else -> Formatter.formatShortFileSize(context, updates.sizeBytes)
                     },
                 )
@@ -375,7 +378,8 @@ private fun rememberSearch(state: AppState): CatalogSearch {
 
 private class DownloadLabels(
     val downloadAll: String,
-    val downloading: String,
+    // While its downloads go on: "Downloading…".
+    val busy: String,
     val near: String,
     val searchHint: String,
     val notFound: String,
@@ -384,7 +388,7 @@ private class DownloadLabels(
 @Composable
 private fun DownloadLabels() = DownloadLabels(
     downloadAll = stringResource(R.string.downloader_download_all_button),
-    downloading = stringResource(R.string.downloader_downloading),
+    busy = stringResource(R.string.downloading),
     near = stringResource(R.string.downloader_near_me_subtitle),
     searchHint = stringResource(R.string.downloader_search_field_hint),
     notFound = stringResource(R.string.search_not_found),
@@ -414,7 +418,7 @@ private fun ListRows.downloadAll(
                 Marquee(
                     when {
                         refused != null -> noSpaceText(context, refused)
-                        missing.isEmpty() -> labels.downloading
+                        missing.isEmpty() -> labels.busy
                         else -> Formatter.formatShortFileSize(context, missing.sumOf { it.sizeBytes })
                     },
                 )

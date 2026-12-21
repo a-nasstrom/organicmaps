@@ -242,7 +242,8 @@ struct MapsScreen: View {
     if let refused {
       return MapDownloader.Failure(reason: .noSpace, missingBytes: refused).text
     }
-    return updates.isEmpty ? L("downloader_downloading") : updates.sizeBytes.formatted(.byteCount(style: .file))
+    // While its downloads go on: "Downloading…", not the section's "Downloading:".
+    return updates.isEmpty ? L("downloading") : updates.sizeBytes.formatted(.byteCount(style: .file))
   }
 }
 
@@ -583,7 +584,7 @@ struct DownloadScreen: View {
     if let refused {
       return MapDownloader.Failure(reason: .noSpace, missingBytes: refused).text
     }
-    return missing.isEmpty ? L("downloader_downloading")
+    return missing.isEmpty ? L("downloading")
       : missing.reduce(0) { $0 + $1.sizeBytes }.formatted(.byteCount(style: .file))
   }
 }
