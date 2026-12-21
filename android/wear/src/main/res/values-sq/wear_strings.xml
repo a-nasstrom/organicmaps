@@ -336,6 +336,8 @@
     <string name="watch_location_access_title">Vendndodhja juaj</string>
     <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
     <string name="watch_location_access_text">Për vendin tuaj në hartë, rrugët prej andej dhe navigimin; mbetet në orë. Pastaj ora do të pyesë: lejojeni gjatë përdorimit të aplikacionit.</string>
+    <!-- Watch apps: a kind of workout a recording is started as (the recording menu, the Action button of Apple Watch Ultra): on foot. -->
+    <string name="watch_workout_walk">Ecje</string>
     <!-- Apple Watch app: a workout metric: the current pace, minutes per kilometer or mile over the last half minute. -->
     <string name="watch_pace">Ritmi</string>
     <!-- Apple Watch app: a workout metric: the zone 1 to 5 the heart rate is in now. -->
@@ -510,6 +512,14 @@
     <string name="watch_map_damaged">E dëmtuar</string>
     <!-- Watch apps: a button for a damaged map: deletes its file and downloads the map anew. -->
     <string name="watch_download_again">Shkarko përsëri</string>
+    <!-- Watch apps: why a map download did not start or stopped: the watch has too little free space. The argument is how much to free, like 120 MB. -->
+    <string name="watch_download_no_space">Nuk ka hapësirë të mjaftueshme, lironi %s</string>
+    <!-- Watch apps: why a map download failed: the watch could not reach the internet. -->
+    <string name="watch_download_no_network">Nuk ka rrjet</string>
+    <!-- Watch apps: why a map download failed: the download servers have no such file. Retrying will not help. -->
+    <string name="watch_download_not_on_server">Nuk është në server</string>
+    <!-- Watch apps: why a map download failed: the connection broke off or the file came incomplete. A retry continues it. -->
+    <string name="watch_download_interrupted">Shkarkimi u ndërpre</string>
     <!-- Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. -->
     <string name="watch_hide_on_watch">Fshihe në orë</string>
     <!-- Wear OS app: a choice when the cross is tapped while the phone navigates: the phone stops navigating. -->

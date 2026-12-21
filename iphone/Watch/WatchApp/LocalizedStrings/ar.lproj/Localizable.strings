@@ -207,7 +207,6 @@
 "p2p_start" = "ابدأ";
 "p2p_from_here" = "الطريق من هنا";
 "p2p_to_here" = "الطريق إلى";
-"p2p_reroute_from_current" = "هل ترغب في أن نرسم مسار لك من موقعك الحالي؟";
 
 /* Text for allday switch. */
 "editor_time_allday" = "طوال اليوم (٢٤ ساعة)";
@@ -303,7 +302,6 @@
 "opens_at" = "يفتح في %@";
 "closes_at" = "يغلق في %@";
 "general_settings" = "الإعدادات العامة";
-"then_turn" = "ثم";
 
 
 /********** Bookmark types used for sorting **********/
@@ -354,9 +352,6 @@
 
 /********** Qt UI strings **********/
 
-
-/* Public transport routing profile, including subway and trains. */
-"public_transport" = "النقل العام";
 "ruler" = "المسطرة";
 
 
@@ -474,7 +469,7 @@
 /* Apple Watch app: the short note before the system asks for Motion and Fitness access: what it is for and what comes next. */
 "watch_motion_access_text" = "تلاحظ الساعة متى تستريح وتوقف GPS الدقيق مؤقتًا لتوفير البطارية. ستسأل الساعة بعد ذلك.";
 
-/* Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording on foot. */
+/* Watch apps: a kind of workout a recording is started as (the recording menu, the Action button of Apple Watch Ultra): on foot. */
 "watch_workout_walk" = "المشي";
 
 /* Apple Watch app: what the Action button of Apple Watch Ultra does during a workout: saves the current position to My Places. */
@@ -758,6 +753,18 @@
 
 /* Watch apps: a button for a damaged map: deletes its file and downloads the map anew. */
 "watch_download_again" = "التنزيل مجددًا";
+
+/* Watch apps: why a map download did not start or stopped: the watch has too little free space. The argument is how much to free, like 120 MB. */
+"watch_download_no_space" = "لا توجد مساحة كافية، حرّر %@";
+
+/* Watch apps: why a map download failed: the watch could not reach the internet. */
+"watch_download_no_network" = "لا توجد شبكة";
+
+/* Watch apps: why a map download failed: the download servers have no such file. Retrying will not help. */
+"watch_download_not_on_server" = "غير موجود على الخادم";
+
+/* Watch apps: why a map download failed: the connection broke off or the file came incomplete. A retry continues it. */
+"watch_download_interrupted" = "توقف التنزيل";
 
 /* Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. */
 "watch_hide_on_watch" = "إخفاء على الساعة";
