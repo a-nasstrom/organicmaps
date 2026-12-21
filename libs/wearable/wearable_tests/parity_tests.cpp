@@ -125,41 +125,14 @@ UNIT_TEST(Parity_ReplayIsTheLiveRun)
         if (record.m_timeMs <= seconds * 1000 && !IsEnd(record))
           truncated.m_records.push_back(record);
       auto const replay = WorkoutSession::Replay(truncated);
-      // The moving time shown is finding R-1's (Finding_ShownTimeOfAReplay).
-      Untold const shown = {{}, {{"snapshot", {3}}}};
-      TEST_EQUAL(Compare({probe}, {SnapshotLine(seconds, replay->GetSnapshot(seconds))}, shown), "", (name, seconds));
+      TEST_EQUAL(Compare({probe}, {SnapshotLine(seconds, replay->GetSnapshot(seconds))}), "", (name, seconds));
     }
     std::vector<WorkoutSession::Event> events;
     auto const replay = WorkoutSession::Replay(*contents, &events);
     Lines replayed;
     for (auto const & event : events)
       replayed.push_back(EventLine(event));
-    // The pause of a relaunch is finding R-2's (Finding_RelaunchPauseIsTold).
-    bool const relaunched = std::any_of(contents->m_records.begin(), contents->m_records.end(), [](auto const & record)
-    {
-      auto const * anchor = std::get_if<wearable::activity_journal::Anchor>(&record.m_data);
-      return anchor && anchor->m_isRelaunch;
-    });
-    if (auto const kill = KillSeconds(expected); kill && relaunched)
-    {
-      replayed.erase(std::remove_if(replayed.begin(), replayed.end(), [&](Line const & line)
-      { return line.m_values[0] == 0.0 && *line.m_values[1] <= *kill + 1; }),
-                     replayed.end());
-      if (std::count_if(events.begin(), events.end(),
-                        [](auto const & e) { return e.m_type == WorkoutSession::Event::Type::Paused; }) == 0)
-        TEST(false, (name, "no pause in the replay of a relaunch"));
-    }
-    // A pause the silence began and the positions withdrew is finding R-3's: told live, never journaled.
-    auto liveEvents = Select(expected, "event");
-    auto const pauses = Select(expected, "pause");
-    liveEvents.erase(std::remove_if(liveEvents.begin(), liveEvents.end(),
-                                    [&](Line const & event)
-    {
-      return event.m_values[0] == 0.0 && std::none_of(pauses.begin(), pauses.end(), [&](Line const & pause)
-      { return pause.m_values[0] == event.m_values[1]; });
-    }),
-                     liveEvents.end());
-    TEST_EQUAL(Compare(liveEvents, replayed), "", (name));
+    TEST_EQUAL(Compare(Select(expected, "event"), replayed), "", (name));
     Lines final;
     for (auto const & line : SessionLines(expected))
       if (line.m_key != "kill" && line.m_key != "snapshot" && line.m_key != "event")
@@ -250,56 +223,21 @@ bool CheckFindings()
   return std::getenv("WEARABLE_FINDINGS") != nullptr;
 }
 
-// Finding R-1 (walk_stops, 620 s): the moving time shown live is latched each second, the replay's (a recovery's) only
-// at the records. After a stop told late and dated back, the live screen kept 614 s while the replay of the same
-// journal shows 610 s: after a kill the shown moving time steps back by up to the records' spacing (kAliveSeconds).
-UNIT_TEST(Finding_ShownTimeOfAReplay)
-{
-  size_t differences = 0;
-  std::string first;
-  for (auto const & name : FixtureNames())
-  {
-    auto const contents = Read(FixturePath(name, ".journal"));
-    for (auto const & probe : Select(Expected(name), "snapshot"))
-    {
-      double const seconds = *probe.m_values[0];
-      auto truncated = *contents;
-      truncated.m_records.clear();
-      for (auto const & record : contents->m_records)
-        if (record.m_timeMs <= seconds * 1000 && !IsEnd(record))
-          truncated.m_records.push_back(record);
-      auto const error =
-          Compare({probe}, {SnapshotLine(seconds, WorkoutSession::Replay(truncated)->GetSnapshot(seconds))});
-      if (!error.empty() && differences++ == 0)
-        first = name + " at " + std::to_string(seconds) + " s: " + error;
-    }
-  }
-  if (!CheckFindings())
-  {
-    if (differences > 0)
-      LOG(LWARNING, ("Finding R-1:", differences, "probes show another moving time after a replay; first", first));
-    return;
-  }
-  TEST_EQUAL(differences, 0, (first));
-}
+// Fixed finding R-1: the moving time shown live is latched each second, a replay's (a recovery's) at the records; a
+// stop told late, dated back, is preceded in the journal by the time shown until then (activity_journal::Shown), so
+// that a replay cut anywhere shows what was shown (Parity_ReplayIsTheLiveRun compares every probe with nothing left
+// out). After a kill, the time shown since the last record (at most kAliveSeconds) is the only part not journaled.
 
-// Finding R-2 (kill_recover): the gap of a relaunch is a pause (kRelaunchGapIsPause), and a replay of the journal tells
-// it as a Paused event at the kill; the recovered session does not (Replay drops its events), so the app hears only
-// the user's Resume of a pause it was never told of.
-UNIT_TEST(Finding_RelaunchPauseIsTold)
+// Fixed finding R-2 (kill_recover): the gap of a relaunch is a pause (kRelaunchGapIsPause), told to the app as a Paused
+// event at the kill, as the replay of the journal tells it.
+UNIT_TEST(Parity_RelaunchPauseIsTold)
 {
   auto const expected = Expected("kill_recover");
   auto const kill = *KillSeconds(expected);
   auto const events = Select(expected, "event");
-  bool const told = std::any_of(events.begin(), events.end(), [&](Line const & line)
-  { return line.m_values[0] == 0.0 && std::abs(*line.m_values[1] - kill) < 1; });
-  if (!CheckFindings())
-  {
-    if (!told)
-      LOG(LWARNING, ("Finding R-2: the pause of a relaunch is never told as an event"));
-    return;
-  }
-  TEST(told, (ToText(events)));
+  TEST(std::any_of(events.begin(), events.end(), [&](Line const & line)
+  { return line.m_values[0] == 0.0 && std::abs(*line.m_values[1] - kill) < 1; }),
+       (ToText(events)));
 }
 
 // Fixed finding P-1 (gps_lost): the GPS silent for 4 min while the motion says moving (review 2 R3-6). The silence
@@ -324,26 +262,20 @@ UNIT_TEST(Parity_GpsLostWhileMovingIsNoStop)
   TEST(paused && back, ());
 }
 
-// Finding R-3 (gps_lost): the pause the silence began is withdrawn when positions come back, but the watches were told
-// it (a Paused event at 398.6 s, taken at 413 s) and are told nothing when it goes: no Resumed, no withdrawal. A watch
-// that acts on the events (a Health session paused, a tap) stays paused by them while the snapshot runs. The pause is
-// never journaled either: a replay (a recovery in the gap) lists no such event.
-UNIT_TEST(Finding_WithdrawnPauseIsTold)
+// Fixed finding R-3 (gps_lost): the pause the silence began is withdrawn when positions come back, and the watches are
+// told so by an event of its own (Withdrawn), after the Paused they took: each pause told is resumed or withdrawn. The
+// replay tells the same (Parity_ReplayIsTheLiveRun, with nothing left out).
+UNIT_TEST(Parity_WithdrawnPauseIsTold)
 {
   auto const expected = Expected("gps_lost");
-  size_t paused = 0, resumed = 0;
+  size_t paused = 0, ended = 0, withdrawn = 0;
   for (auto const & event : Select(expected, "event"))
   {
     paused += event.m_values[0] == 0.0 ? 1 : 0;
-    resumed += event.m_values[0] == 1.0 ? 1 : 0;
+    ended += event.m_values[0] == 1.0 || event.m_values[0] == 4.0 ? 1 : 0;
+    withdrawn += event.m_values[0] == 4.0 ? 1 : 0;
   }
-  bool const isRight = paused == resumed;
-  if (!CheckFindings())
-  {
-    if (!isRight)
-      LOG(LWARNING, ("Finding R-3:", paused, "pauses told and", resumed, "resumes, none withdrawn"));
-    return;
-  }
-  TEST(isRight, (ToText(Select(expected, "event"))));
+  TEST_EQUAL(paused, ended, (ToText(Select(expected, "event"))));
+  TEST_EQUAL(withdrawn, 1, (ToText(Select(expected, "event"))));
 }
 }  // namespace parity_tests

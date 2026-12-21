@@ -38,6 +38,7 @@ enum class Type : uint8_t
   Anchor,
   Motion,
   Progress,
+  Shown,
 };
 
 // Read up to here. A 25th byte follows, the map's slope that nothing fills nor reads any more: written unknown (0xFF)
@@ -50,6 +51,7 @@ size_t constexpr kPlanSize = 2;
 size_t constexpr kAnchorSize = 9;
 size_t constexpr kMotionSize = 1;
 size_t constexpr kProgressSize = 4;
+size_t constexpr kShownSize = 8;
 
 uint8_t constexpr kUnknownU8 = 0xFF;
 uint16_t constexpr kUnknownU16 = 0xFFFF;
@@ -178,6 +180,8 @@ Type GetType(Record const & record)
       return Type::Motion;
     else if constexpr (std::is_same_v<T, Progress>)
       return Type::Progress;
+    else if constexpr (std::is_same_v<T, Shown>)
+      return Type::Shown;
     else
       return Type::Anchor;
   }, record.m_data);
@@ -234,6 +238,10 @@ void EncodeRecord(Record const & record, std::vector<uint8_t> & bytes)
     else if constexpr (std::is_same_v<T, Progress>)
     {
       e.Put(ToUnsigned<uint32_t>(data.m_passedMeters, 10, kUnknownU32));
+    }
+    else if constexpr (std::is_same_v<T, Shown>)
+    {
+      e.Put(data.m_movingSeconds);
     }
     else
     {
@@ -342,6 +350,13 @@ std::optional<Record> DecodeRecord(Type type, uint32_t timeMs, uint8_t const * p
     if (!fits(kProgressSize))
       return {};
     record.m_data = Progress{FromUnsigned(d.Get<uint32_t>(), 10, kUnknownU32).value_or(0)};
+    return record;
+  }
+  case Type::Shown:
+  {
+    if (!fits(kShownSize))
+      return {};
+    record.m_data = Shown{d.Get<double>()};
     return record;
   }
   case Type::Invalid: break;
@@ -599,6 +614,8 @@ std::string DebugPrint(Record const & record)
       out << (!data.m_isStill ? "Motion unknown" : (*data.m_isStill ? "Motion still" : "Motion moving"));
     else if constexpr (std::is_same_v<T, Progress>)
       out << "Progress " << data.m_passedMeters;
+    else if constexpr (std::is_same_v<T, Shown>)
+      out << "Shown " << data.m_movingSeconds;
     else
       out << "Anchor " << data.m_wallMs << (data.m_isRelaunch ? " relaunch" : "");
   }, record.m_data);

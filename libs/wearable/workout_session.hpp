@@ -76,6 +76,9 @@ public:
       Resumed,
       Lap,
       BackAtStart,
+      // A pause the GPS's silence began, taken back when positions came back far enough away while the motion said
+      // moving: no stop after all (its Paused told before). The watches go on, the Health session too, with no tap.
+      Withdrawn,
     };
 
     Type m_type = Type::Paused;
@@ -251,6 +254,10 @@ private:
   bool m_isPausedByUser = false;
   mutable double m_shownMovingSeconds = 0;
   Snapshot GetSnapshotAt(double seconds, bool isNow) const;
+  // A stop told late, dated back, took seconds off the moving time: the moving time shown until then is journaled
+  // (activity_journal::Shown), once, so that a replay or a recovery shows what was shown (finding R-1).
+  void JournalShownIfBehind(uint32_t timeMs);
+  double m_journaledShownSeconds = 0;
   // The wall clock last told, for the periodic anchors.
   double m_wallSeconds = 0;
   int64_t m_wallMs = 0;

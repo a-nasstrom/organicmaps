@@ -63,23 +63,27 @@ class NavigationTest {
         assertEquals(left.size, Turn.entries.count { it.side == Turn.Side.RIGHT })
     }
 
+    /** WriteElevation's layout: each point's distance, height and climb from the start, then the totals. */
     @Test
-    fun ascentLeftCountsTheWayAhead() {
-        val elevation =
-            Elevation(
-                distances = floatArrayOf(0f, 100f, 200f, 300f, 400f),
-                // Up 20, down 10, 3 of noise, up 30.
-                altitudes = floatArrayOf(100f, 120f, 110f, 113f, 140f),
-                ascent = 50.0,
-                descent = 10.0,
-                minAltitude = 100,
-                maxAltitude = 140,
-                hikingGrade = 1,
-                cyclingGrade = 1,
-            )
-        assertEquals(50.0, elevation.ascentLeft(400.0), 0.0)
-        assertEquals(30.0, elevation.ascentLeft(200.0), 0.0)
-        assertEquals(0.0, elevation.ascentLeft(0.0), 0.0)
+    fun elevationIsReadWithItsClimb() {
+        val buffer = ByteBuffer.allocate(4 + 3 * 3 * 4 + 8 + 8 + 4 * 4).order(ByteOrder.LITTLE_ENDIAN)
+        buffer.putInt(3)
+        for ((distance, altitude, climb) in listOf(
+            Triple(0f, 100f, 0f),
+            Triple(100f, 120f, 20f),
+            Triple(200f, 110f, 20f),
+        )) {
+            buffer.putFloat(distance).putFloat(altitude).putFloat(climb)
+        }
+        buffer.putDouble(20.0).putDouble(10.0).putInt(100).putInt(120).putInt(1).putInt(2)
+        buffer.flip()
+        val elevation = Elevation.read(buffer)!!
+        assertEquals(listOf(0f, 100f, 200f), elevation.distances.toList())
+        assertEquals(listOf(100f, 120f, 110f), elevation.altitudes.toList())
+        assertEquals(listOf(0f, 20f, 20f), elevation.cumAscents.toList())
+        assertEquals(20.0, elevation.ascent, 0.0)
+        assertEquals(2, elevation.cyclingGrade)
+        assertEquals(0, buffer.remaining())
     }
 
     @Test

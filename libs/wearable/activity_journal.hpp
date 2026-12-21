@@ -110,6 +110,15 @@ struct Progress
   bool operator==(Progress const &) const = default;
 };
 
+// The moving time the screens showed up to here (WorkoutSession's latch), written when a stop told late is about to
+// take seconds off the moving time: a replay (a recovery) shows what was shown, not less (finding R-1). Kept whole.
+// Older readers skip this record type.
+struct Shown
+{
+  double m_movingSeconds = 0;
+  bool operator==(Shown const &) const = default;
+};
+
 // The wall time at a record time: written with each periodic flush and at a relaunch.
 struct Anchor
 {
@@ -120,7 +129,7 @@ struct Anchor
 
 struct Record
 {
-  using Data = std::variant<Fix, HeartRate, Pressure, UserAction, Plan, Anchor, Motion, Progress>;
+  using Data = std::variant<Fix, HeartRate, Pressure, UserAction, Plan, Anchor, Motion, Progress, Shown>;
 
   // Milliseconds since the workout's start on the monotonic clock.
   uint32_t m_timeMs = 0;

@@ -120,6 +120,7 @@ class SessionParityTest {
                     SessionNative.EVENT_RESUMED,
                     SessionNative.EVENT_LAP,
                     SessionNative.EVENT_BACK_AT_START,
+                    SessionNative.EVENT_WITHDRAWN,
                 )
             events.zip(nativeEvents).forEachIndexed { i, (core, native) ->
                 assertEquals(name, SessionNative.EVENT_SIZE, native.values.size)

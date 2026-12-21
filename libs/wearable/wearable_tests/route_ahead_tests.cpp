@@ -49,20 +49,6 @@ UNIT_TEST(RouteAhead_MarksStopsFinish)
   TEST(FindAhead(framework.GetDataSource(), {At(0, 0)}, marks, {}, StringUtf8Multilang::kDefaultCode).empty(), ());
 }
 
-UNIT_TEST(RouteAhead_AscentBetween)
-{
-  // Up 20, down 10, up 30 over 400 m.
-  std::vector<double> const distances = {0, 100, 200, 300, 400};
-  std::vector<double> const altitudes = {500, 520, 510, 540, 540};
-  TEST_ALMOST_EQUAL_ABS(GetAscentBetween(distances, altitudes, 0, 400), 50.0, 1e-9, ());
-  // From the middle of the first rise: half of it.
-  TEST_ALMOST_EQUAL_ABS(GetAscentBetween(distances, altitudes, 50, 400), 40.0, 1e-9, ());
-  // Within a descent and a rise: the rise's part.
-  TEST_ALMOST_EQUAL_ABS(GetAscentBetween(distances, altitudes, 150, 250), 15.0, 1e-9, ());
-  TEST_EQUAL(GetAscentBetween(distances, altitudes, 300, 100), 0, ());
-  TEST_EQUAL(GetAscentBetween({}, {}, 0, 100), 0, ());
-}
-
 // On the real map: a walk through Klagenfurt's west finds the map's places along it, each within the corridor,
 // ordered, the time by the route's.
 UNIT_TEST(RouteAhead_RealMap)

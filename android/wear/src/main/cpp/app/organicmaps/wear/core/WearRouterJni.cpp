@@ -167,13 +167,11 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuild
 }
 
 // RouteRebuild::Action's ordinal.
-JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildOnPosition(JNIEnv *, jclass,
-                                                                                           jlong handle, jdouble mono,
-                                                                                           jdouble lat, jdouble lon,
-                                                                                           jboolean offRoute)
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildOnPosition(
+    JNIEnv *, jclass, jlong handle, jdouble mono, jdouble lat, jdouble lon, jboolean offRoute, jboolean hasMap)
 {
   return static_cast<jint>(
-      reinterpret_cast<wearable::RouteRebuild *>(handle)->OnPosition(mono, ms::LatLon(lat, lon), offRoute));
+      reinterpret_cast<wearable::RouteRebuild *>(handle)->OnPosition(mono, ms::LatLon(lat, lon), offRoute, hasMap));
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildOnBuilt(JNIEnv *, jclass, jlong handle,
@@ -409,17 +407,18 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSeco
   return router_jni::Router(handle).GetSeconds(fromMeters, toMeters);
 }
 
-// The climbing between two distances of an elevation profile.
+// The climbing between two distances of an elevation profile, by its climb from the start to each point
+// (wearable::GetAscentBetween; the climb left is up to the profile's length).
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeAscent(JNIEnv * env, jclass,
                                                                                    jfloatArray distances,
-                                                                                   jfloatArray altitudes, jdouble from,
+                                                                                   jfloatArray cumAscents, jdouble from,
                                                                                    jdouble to)
 {
-  jsize const count = env->GetArrayLength(distances);
-  std::vector<float> d(count), a(count);
+  jsize const count = std::min(env->GetArrayLength(distances), env->GetArrayLength(cumAscents));
+  std::vector<float> d(count), c(count);
   env->GetFloatArrayRegion(distances, 0, count, d.data());
-  env->GetFloatArrayRegion(altitudes, 0, count, a.data());
-  return wearable::route_ahead::GetAscentBetween({d.begin(), d.end()}, {a.begin(), a.end()}, from, to);
+  env->GetFloatArrayRegion(cumAscents, 0, count, c.data());
+  return wearable::GetAscentBetween({d.begin(), d.end()}, {c.begin(), c.end()}, from, to);
 }
 
 // The pace learned on foot or by bicycle, to keep for the next start of the app.

@@ -89,6 +89,9 @@ public:
     // the approach (a new approach) or off a route by the roads (a new route); off a track or a trail the way back to
     // it is shown instead.
     bool m_rebuilds = false;
+    // Where it rebuilds: whether the watch has the map there to build from (told by the router, which knows the maps;
+    // RouteRebuild starts no later try without it, watchos F14).
+    bool m_hasMapHere = true;
     // What is left to show (Guidance): on the approach to the route's start, on the route to its end; off them,
     // with the way back. The distances above stay those of the route itself, for the way done along it.
     double m_leftMeters = 0;

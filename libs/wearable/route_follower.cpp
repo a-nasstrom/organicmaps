@@ -54,6 +54,11 @@ double constexpr kWrongWayMeters = 20;
 double constexpr kOffRouteSeconds = 10;
 uint32_t constexpr kOffRoutePositions = 2;
 double constexpr kOffRouteMovedMeters = 10;
+// A position this many times the matching distance off the route, and this many times its own error, is no drift: off
+// the route at once, also standing there with no position after it (the GPS back at a new place, watchos F7; our
+// choice: 80 m on foot, 120 m by bicycle).
+double constexpr kFarOffThresholdFactor = 4;
+double constexpr kFarOffAccuracyFactor = 3;
 // Positions less accurate than this tell nothing about being on the route or off it, as OsmAnd's 50 m for
 // routing and Ferrostar's accuracy limit.
 double constexpr kMaxOffRouteAccuracyMeters = 50;
@@ -255,7 +260,9 @@ void RouteFollower::UpdateOffRoute(location::GpsInfo const & info, m2::PointD co
       bool const moved = mercator::DistanceOnEarth(m_offRouteRun->m_startPoint, position) >= kOffRouteMovedMeters ||
                          state.m_distanceToRouteMeters >= 2 * threshold;
       m_backOnRoutePositions = 0;
-      if (!m_offRouteConfirmed && lasted && moved)
+      bool const isFarOff = state.m_distanceToRouteMeters >= kFarOffThresholdFactor * m_matchingThresholdMeters &&
+                            state.m_distanceToRouteMeters >= kFarOffAccuracyFactor * info.m_horizontalAccuracy;
+      if (!m_offRouteConfirmed && ((lasted && moved) || isFarOff))
       {
         m_offRouteConfirmed = true;
         if (!m_backOnRouteTime || now - *m_backOnRouteTime >= kOffRouteRepeatSeconds)

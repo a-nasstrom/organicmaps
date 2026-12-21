@@ -31,7 +31,14 @@ internal object RouterNative {
 
     /** A position while guided, monotonic seconds: [REBUILD_NONE], [REBUILD_BUILD] or [REBUILD_COULD_NOT]. */
     @JvmStatic
-    external fun nativeRebuildOnPosition(rebuild: Long, mono: Double, lat: Double, lon: Double, offRoute: Boolean): Int
+    external fun nativeRebuildOnPosition(
+        rebuild: Long,
+        mono: Double,
+        lat: Double,
+        lon: Double,
+        offRoute: Boolean,
+        hasMap: Boolean,
+    ): Int
 
     @JvmStatic
     external fun nativeRebuildOnBuilt(rebuild: Long, mono: Double, success: Boolean)
@@ -213,7 +220,7 @@ internal object RouterNative {
 
     /** The climbing between two distances of an elevation profile. */
     @JvmStatic
-    external fun nativeAscent(distances: FloatArray, altitudes: FloatArray, from: Double, to: Double): Double
+    external fun nativeAscent(distances: FloatArray, cumAscents: FloatArray, from: Double, to: Double): Double
 
     /** The pace learned (wearable::PersonalPace::ToString). */
     @JvmStatic

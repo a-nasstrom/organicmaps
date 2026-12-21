@@ -113,6 +113,8 @@ public:
   // (routing::AbsentRegionsFinder: the regions of the points and those the route between them crosses, by
   // the world map's graph of the roads across borders). Empty when all are there.
   std::vector<std::string> FindMissingMaps(std::vector<m2::PointD> const & checkpoints);
+  // Whether the watch has the map of the region at the point: a route from there can be built (none at sea).
+  bool HasMapAt(m2::PointD const & point);
   // The maps under a line (a track or a trail) that are not on the watch, in the order the line reaches
   // them; its points every 200 m at least are looked up (our choice: a track's points are dense, a region
   // narrower than that is not missed by the way on it).

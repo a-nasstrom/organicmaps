@@ -61,7 +61,8 @@ struct Split
   std::optional<double> m_averageHeartRate;
 };
 
-// The time of each whole unit (a kilometer or a mile) and of the rest, when it is not a few steps.
+// The time of each whole unit (a kilometer or a mile) and of the rest; a rest of a few steps goes to the last split, so
+// that the splits add up to the way.
 std::vector<Split> GetSplits(std::vector<WorkoutPoint> const & points, double unitMeters);
 // The fastest whole split, as the fitness apps mark it; none without two whole splits.
 std::optional<size_t> GetFastestSplit(std::vector<Split> const & splits, double unitMeters);

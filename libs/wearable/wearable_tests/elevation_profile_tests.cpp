@@ -53,6 +53,36 @@ UNIT_TEST(ElevationProfile_BridgeGoesStraight)
   TEST_EQUAL(bridge.m_altitudes.size(), 3, ());
 }
 
+// The climb along the profile, one value everywhere (watchos F11: 5, 6 and 12 m at once): filtered once at full
+// resolution as the total, cumulated at the chart's points; between two places the difference, left the rest.
+UNIT_TEST(ElevationProfile_CumulativeAscent)
+{
+  // 100 m between points: up 20 with a 2 m dip, down 30, up 3 (noise), up 30.
+  auto const profile = MakeElevationProfile(MakeLine({100, 103, 110, 108, 120, 90, 93, 123}), 100);
+  TEST_EQUAL(profile.m_cumAscentMeters.size(), profile.m_distancesMeters.size(), ());
+  TEST_EQUAL(profile.m_cumAscentMeters.front(), 0, ());
+  TEST_ALMOST_EQUAL_ABS(profile.m_cumAscentMeters.back(), static_cast<double>(profile.m_ascentMeters), 1e-9, ());
+  TEST_EQUAL(profile.m_ascentMeters, 53, ());
+  auto const & d = profile.m_distancesMeters;
+  auto const & cum = profile.m_cumAscentMeters;
+  double const length = d.back();
+  // Ahead to the finish from the start, left at the start and the total agree.
+  TEST_ALMOST_EQUAL_ABS(GetAscentBetween(d, cum, 0, length), 53.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(GetAscentLeft(d, cum, 0), 53.0, 1e-9, ());
+  // Halfway: what was climbed and what is left add up to the total, whatever the place.
+  for (double passed = 0; passed <= length; passed += 37)
+  {
+    TEST_ALMOST_EQUAL_ABS(GetAscentBetween(d, cum, 0, passed) + GetAscentLeft(d, cum, passed), 53.0, 1e-9, (passed));
+    TEST_ALMOST_EQUAL_ABS(GetAscentBetween(d, cum, passed, length), GetAscentLeft(d, cum, passed), 1e-9, (passed));
+  }
+  // Monotonic, never a descent counted.
+  for (size_t i = 1; i < cum.size(); ++i)
+    TEST_GREATER_OR_EQUAL(cum[i], cum[i - 1], (i));
+  TEST_EQUAL(GetAscentBetween(d, cum, 300, 100), 0, ());
+  TEST_EQUAL(GetAscentBetween({}, {}, 0, 100), 0, ());
+  TEST_EQUAL(GetAscentLeft({}, {}, 0), 0, ());
+}
+
 UNIT_TEST(ElevationProfile_Totals)
 {
   // Changes within 5 m are noise: 100 -> 110 -> 120 climbs 20 m, the 2 m dip is ignored.

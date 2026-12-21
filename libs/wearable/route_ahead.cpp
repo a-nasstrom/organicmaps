@@ -213,33 +213,5 @@ double GetTimeAt(routing::Route const & route, double routeMeters)
   return prevTime;
 }
 
-double GetAscentBetween(std::vector<double> const & distances, std::vector<double> const & altitudes, double from,
-                        double to)
-{
-  ASSERT_EQUAL(distances.size(), altitudes.size(), ());
-  if (distances.size() < 2 || to <= from)
-    return 0;
-  auto const altitudeAt = [&](double distance)
-  {
-    auto const it = std::lower_bound(distances.begin(), distances.end(), distance);
-    if (it == distances.begin())
-      return altitudes.front();
-    if (it == distances.end())
-      return altitudes.back();
-    size_t const i = static_cast<size_t>(it - distances.begin());
-    double const share = (distance - distances[i - 1]) / std::max(distances[i] - distances[i - 1], 1e-9);
-    return altitudes[i - 1] + (altitudes[i] - altitudes[i - 1]) * share;
-  };
-  double ascent = 0;
-  double previous = altitudeAt(from);
-  for (size_t i = 0; i < distances.size(); ++i)
-  {
-    if (distances[i] <= from || distances[i] >= to)
-      continue;
-    ascent += std::max(altitudes[i] - previous, 0.0);
-    previous = altitudes[i];
-  }
-  return ascent + std::max(altitudeAt(to) - previous, 0.0);
-}
 }  // namespace route_ahead
 }  // namespace wearable

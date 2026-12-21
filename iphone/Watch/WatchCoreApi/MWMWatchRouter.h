@@ -79,6 +79,9 @@ NS_SWIFT_SENDABLE
 /// The chart: distances from the start in meters and heights in meters, of the same count.
 @property(nonatomic, readonly) NSArray<NSNumber *> * distances;
 @property(nonatomic, readonly) NSArray<NSNumber *> * altitudes;
+/// The climb from the start to each point, filtered once as `ascent` (its last value): every climb told along the
+/// route is from it (wearable::ElevationProfile::m_cumAscentMeters).
+@property(nonatomic, readonly) NSArray<NSNumber *> * cumAscents;
 @property(nonatomic, readonly) NSInteger ascent;
 @property(nonatomic, readonly) NSInteger descent;
 @property(nonatomic, readonly) NSInteger minAltitude;
@@ -163,6 +166,8 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) BOOL routeStarted;
 /// Off the way for sure where a new one is built (the approach, a route by the roads; not a track or a trail).
 @property(nonatomic, readonly) BOOL rebuilds;
+/// Where it rebuilds: the watch has the map there to build from (no later try is started without it).
+@property(nonatomic, readonly) BOOL hasMapHere;
 /// A close turn already told as the previous turn's "then", soon after a reroute: no voice, its side's tap.
 @property(nonatomic, readonly) BOOL brief;
 /// The next turn in full, not only its sign: near it, or a few seconds after it was told (the first instruction,
@@ -246,9 +251,13 @@ NS_SWIFT_SENDABLE
     NS_SWIFT_NAME(ahead(markLatLons:markNames:stops:));
 /// The climbing between two distances of an elevation profile.
 + (double)ascentWithDistances:(NSArray<NSNumber *> *)distances
-                    altitudes:(NSArray<NSNumber *> *)altitudes
+                   cumAscents:(NSArray<NSNumber *> *)cumAscents
                          from:(double)from
-                           to:(double)to NS_SWIFT_NAME(ascent(distances:altitudes:from:to:));
+                           to:(double)to NS_SWIFT_NAME(ascent(distances:cumAscents:from:to:));
+/// The climb left from a distance along a profile to its end (wearable::GetAscentLeft), as every climb shown.
++ (double)ascentLeftWithDistances:(NSArray<NSNumber *> *)distances
+                       cumAscents:(NSArray<NSNumber *> *)cumAscents
+                           passed:(double)passed NS_SWIFT_NAME(ascentLeft(distances:cumAscents:passed:));
 /// The approach to the kept route's start from the user (over 60 m, by the map for its way of travel): kept for
 /// guidance before the route, after leaving the last one or when starting from a start chosen on the map.
 /// None nearer: the route starts at the user.
@@ -339,7 +348,8 @@ typedef NS_ENUM(NSInteger, MWMWatchRebuildAction) {
 NS_SWIFT_NAME(WatchRouteRebuild)
 @interface MWMWatchRouteRebuild : NSObject
 /// A position while guided; `offRoute`: off the followed route (or the approach) for sure.
-- (MWMWatchRebuildAction)actionAt:(CLLocationCoordinate2D)position offRoute:(BOOL)offRoute;
+/// `hasMap`: the watch has the map at the position; without it only the first try of a run is built (watchos F14).
+- (MWMWatchRebuildAction)actionAt:(CLLocationCoordinate2D)position offRoute:(BOOL)offRoute hasMap:(BOOL)hasMap;
 - (void)didBuild:(BOOL)success;
 /// A new route followed.
 - (void)reset;
@@ -544,6 +554,8 @@ typedef NS_ENUM(NSInteger, MWMWatchWorkoutEventType) {
   MWMWatchWorkoutEventTypeResumed,
   MWMWatchWorkoutEventTypeLap,
   MWMWatchWorkoutEventTypeBackAtStart,
+  /// A pause the GPS's silence began, taken back: no stop after all; going on with no tap.
+  MWMWatchWorkoutEventTypeWithdrawn,
 } NS_SWIFT_NAME(WatchWorkoutEventType);
 
 NS_SWIFT_NAME(WatchWorkoutEvent)
