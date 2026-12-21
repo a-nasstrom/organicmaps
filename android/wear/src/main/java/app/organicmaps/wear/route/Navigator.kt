@@ -57,8 +57,11 @@ internal class Navigator(
             val isReversed: Boolean = false,
         ) : Course
 
-        /** Latitude and longitude pairs in the direction to go. */
-        class OfTrack(val latLons: FloatArray) : Course
+        /**
+         * Latitude and longitude pairs in the direction to go; without an approach, entered straight from the user at
+         * its first point (a recovered navigation's line, C0-1).
+         */
+        class OfTrack(val latLons: FloatArray, val hasApproach: Boolean = true) : Course
     }
 
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -321,6 +324,7 @@ internal class Navigator(
         if (!canLocate(::resumeRecovered)) return
         recovered = null
         workout.resume()
+        workout.way.last?.let { (lat, lon) -> model.followFrom(lat, lon) }
         updateActive()
         pendingRoute = FollowedRoute.read(followedFile)?.takeIf { it.type.isNavigable }
         pendingRoute?.let { route -> if (model.myPosition() != null) resumeRoute(route) }
@@ -346,21 +350,25 @@ internal class Navigator(
         val user = model.myPosition() ?: return
         keepType(route.type)
         startPoint = null
-        // Forward from the journal's progress, with the stops not passed yet (review 2 P1-6). Still as a track: a road
-        // route is not built anew, so off it the way back is only the arrow.
-        val line = route.fromProgress(workout.passedMeters ?: 0.0, user.first, user.second)
-        build(
-            Point(route.name, line[line.size - 2].toDouble(), line[line.size - 1].toDouble()),
-            route.stops,
-            Course.OfTrack(line),
-        )
+        val finish =
+            Point(route.name, route.latLons[route.latLons.size - 2].toDouble(), route.latLons.last().toDouble())
+        if (route.isRoads) {
+            // The same kind of course (C1): by the roads from the user through the stops left, as a reroute; off it
+            // rebuilt as before the kill.
+            build(finish, route.stops)
+        } else {
+            // A trail, a track: forward from the journal's progress, with the stops not passed yet (review 2 P1-6),
+            // entered there with no approach to a start behind (C0-1).
+            val line = route.fromProgress(workout.passedMeters ?: 0.0, user.first, user.second)
+            build(finish, route.stops, Course.OfTrack(line, hasApproach = false))
+        }
         startsWhenBuilt = phase == Phase.BUILDING
     }
 
     // The line followed now and its stops left, for a recovered navigation; its progress starts anew with it.
     private fun keepFollowed(data: RouteData) {
         if (phase != Phase.NAVIGATING) return
-        FollowedRoute(type, destination?.name.orEmpty(), data.line, stops).write(followedFile)
+        FollowedRoute(type, destination?.name.orEmpty(), data.line, stops, course == Course.Roads).write(followedFile)
         workout.progress(0.0)
     }
 
@@ -382,7 +390,9 @@ internal class Navigator(
         stops = stops.drop(1)
         onPointsChanged?.invoke()
         // Not told again after a recovery; the progress along the line stays.
-        route?.let { FollowedRoute(type, destination?.name.orEmpty(), it.line, stops).write(followedFile) }
+        route?.let {
+            FollowedRoute(type, destination?.name.orEmpty(), it.line, stops, course == Course.Roads).write(followedFile)
+        }
         return true
     }
 
@@ -711,7 +721,14 @@ internal class Navigator(
                     )
 
                 is Course.OfTrack ->
-                    RouterNative.nativeFollowTrack(router, type.code, by.latLons, user.first, user.second)
+                    RouterNative.nativeFollowTrack(
+                        router,
+                        type.code,
+                        by.latLons,
+                        user.first,
+                        user.second,
+                        by.hasApproach,
+                    )
 
                 Course.Roads -> RouteResult.ERROR.ordinal
             }

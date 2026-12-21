@@ -228,19 +228,27 @@ Rules:
   position of 1 Hz GPS each second), and a few drifting positions could rebuild the route.
 - The pause after a rebuild ends: 10 s; after rebuilds in a row that found no route 30, 60, 120 s, and a
   next try only after 50 m of way (as Ferrostar backs off; our choice of the pauses). A build gives up
-  after 30 s.
+  after 30 s. After six failures in a row the rebuilds stop until the user is back on the route or a new route is
+  followed (C1). One state machine in the core for both watches, fed with the time and the positions, telling
+  only "build now from here" and "give up" (`wearable::RouteRebuild`).
+- After a reroute, one prompt: a new route's first 10 s give one turn notice, not one for each of the close turns
+  of the way back (wearos-2 N3: four in 6 s) (`Guidance::kQuietSeconds`).
+- A recovered navigation is the same kind of course it was (C1): by the roads, built anew from the user through
+  its stops left, as a reroute, and rebuilt off it as before the kill; a trail or a track along its line from the
+  journaled progress. The followed route keeps which it was (`FollowedRoute`, older files: the line).
 - The new route leaves in no particular direction: the phone gives one by car only
   (`m_useDirectionForRouteBuilding`), and the watches have no car.
 
-Core: `RouteBuilder::Build(type, checkpoints, route)`.
+Core: `RouteBuilder::Build(type, checkpoints, route)`, `RouteRebuild`, `Guidance`'s quiet start.
 
-watchOS: `Navigator.didUpdate`, `rebuild(to:from:)`, `Constants.rebuildPauses`, `retryMeters`;
-`MWMWatchRouter` feeds `routing::PositionAccumulator`.
+watchOS: `Navigator.update` asks `WatchRouteRebuild` and builds on its word, `rebuild(to:from:)`; `MWMWatchRouter`
+feeds `routing::PositionAccumulator`.
 
-Wear OS: the same rules; the backoff belongs to the app (it owns the background queue).
+Wear OS: the same, `Guide.update` with `RouterNative.nativeRebuild*`.
 
 Tests: `GuidanceSimulation_DetourLeavesTheRoute` (a detour is taken as off the route), the noisy walks
-(the drift never is). The backoff and the direction: regression checks only.
+(the drift never is), `GuidanceSimulation_OnePromptAfterAReroute`, `route_rebuild_tests.cpp` (the pauses, the 50 m,
+the give-up), `FollowedRouteTest.keepsTheCourse`.
 
 Regression checks: walk 100 m off a route: "Recalculating" once, a new route from the position.
 
@@ -352,6 +360,12 @@ Rules (the user's decisions, December 2026):
 - The route's length, time, heights, difficulty, surfaces and progress are its own; the arrival in the
   overview counts the approach's time too.
 - The approach ends within 25 m of the route's start, also reached another way than the approach's.
+- It also ends on the route itself, wherever the user joins it (C0-1): positions within the route's matching corridor
+  (20 m on foot, 30 m by bicycle, wider by a worse fix) going at least 10 m along it, and farther than the fix's
+  error, for at least 70 % of the way between them; the route goes on from there. Crossing the route, a jump or
+  standing beside it does not end it, so an approach to a far start still leads there (`Guidance::JoinsRoute`).
+- A recovered navigation's line goes on from its journaled progress (`GetResumeLine`: from the user's point on the
+  line, the next turn still a turn), entered from the user with no approach to a start behind.
 - Off the approach for sure, a new approach from the position (the same pauses as rebuilding a route); the
   route is kept.
 - The workout: by default measured from the route's start (the session runs from the start of the guidance,
@@ -975,7 +989,11 @@ Rules:
   accuracy, up to 50 m) from where it stopped, so that the drift standing does not resume it. The watch's GPS
   gives no position while standing (a 5 m distance filter, then 20 m): no position for 15 s on foot, 10 s by
   bicycle, is a stop too (checked each 2 s). A walk and a ride follow the setting alike, along a trail or a track
-  too. The Health workout is paused with it.
+  too. The Health workout is paused with it, from the state it is in (watchOS: never resumed while running).
+- The time shown never runs backwards (C0-8): a stop told late is dated back to its start, which takes seconds off
+  the moving time; the shown time holds until the moving time catches up (`Snapshot::m_shownMovingSeconds`). While
+  running, the journal gets an anchor each 5 s, also standing with the GPS silent, so that a kill loses no more than
+  that of the moving time; the ticker of both watches waits at most that long (`WorkoutSession::GetTickDelay`).
 - Laps: of the splits' unit (a kilometer, a mile with imperial units), the next counted from a lap by hand;
   times are moving times; the part beyond the unit goes to the next lap.
 - Short: under 400 m (the plan's "about 400 m", a lap of a track; our choice).
@@ -1006,6 +1024,36 @@ map (with Laps on); stop under 400 m: the summary offers to delete it and lists 
 recording walked 350 m east and back at 2 m/s (some 6 min) asks to end there.
 
 History: step 11 of the plan.
+
+## Recovery after a kill
+
+What the user sees: a workout or a navigation the app lost to a kill comes back paused at the next launch, with
+Continue, Save and Delete; Continue goes on from where the user is.
+
+Rules:
+- The question can tell a navigation from a free recording (C0-3): the journal's header knows which it was
+  (`WatchWorkout.isFree`, `SessionNative.nativeIsFree`; `RecoveredWorkout.isNavigation`, `Recovered.isNavigation`).
+  The wording itself comes with the screens (wave 3).
+- After Continue the map follows the position at once, at the journal's last position until the first fix comes,
+  not at a spot saved earlier (C0-4).
+- A navigation's line is entered again at the first point ahead of the journaled progress within 25 m of the user
+  (else the nearest in the window): a short loop or an out-and-back killed near its turn goes on along the right leg
+  (`GetResumeIndex`). The followed route stays on the disk through a rebuild, so a second kill does not lose it; it
+  waits for the map's router after the launch.
+- Saved as it was, a recovered workout ends where it was left, not at the relaunch; any workout ended while paused
+  ends where the pause began. Its laps are counted as it began (the journal's header), not as set now. Positions
+  delivered late keep their own times on both watches (watchOS took at most 5 s of a position's age).
+- The summary's road types and their lengths are of the way done: a jump of the position the workout did not
+  count (a step over 500 m) is not matched to the roads (C0-5, `map_matching::MatchTrack`).
+
+Core: `WorkoutSession::Recover`, `GetResumeLine`, `map_matching::MatchTrack`.
+
+watchOS: `Navigator.checkRecovery`, `continueRecovered` (`resumedAt`), `MapModel.follow(from:)`.
+
+Wear OS: `Navigator.checkRecovery`, `resumeRecovered`, `MapModel.followFrom`.
+
+Tests: `workout_session_tests.cpp` (`CutAndRecover`, `KillLosesLittleTime`), `MapMatching_JumpIsNoPiece`, the
+recoveries in `guidance_simulation_tests.cpp`.
 
 ## Round trip variants
 

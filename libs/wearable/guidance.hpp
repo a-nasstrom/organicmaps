@@ -13,7 +13,9 @@ namespace wearable
 // Guidance along a route with the approach to its start (RouteBuilder::BuildApproach): the approach first,
 // as a route of its own, then the route from its start. The approach is not part of the route: the route's
 // length, time, heights and progress are its own. It ends at the route's start (within 25 m of it), with
-// Notice::RouteStart; a user who reaches the start another way ends it as well.
+// Notice::RouteStart; a user who reaches the start another way ends it as well, and so does one who joins the
+// route anywhere along it (two positions in a row within its matching corridor, going along it): the route then
+// goes on from there (C0-1).
 //
 // What is left (State::m_leftMeters, m_leftSeconds), shown with the arrival, counts the way the user has to go:
 // off the route (or the approach) for sure, the way back to the point to rejoin it in a straight line, at the
@@ -24,6 +26,11 @@ class Guidance
 public:
   Guidance(std::shared_ptr<routing::Route> route, routing::VehicleType type,
            std::shared_ptr<routing::Route> approach = nullptr);
+
+  // In the first kQuietSeconds of a guidance, a route just built or rebuilt, only one turn notice is given: the way
+  // back to a route often turns several times within a few meters, which made a burst of prompts after a reroute
+  // (wearos-2 N3: four in 6 s). The next turn's notices come as usual after it.
+  static double constexpr kQuietSeconds = 10;
 
   RouteFollower::State Update(location::GpsInfo const & info);
 
@@ -48,8 +55,22 @@ private:
   routing::VehicleType m_type;
   RouteFollower m_route;
   std::optional<RouteFollower> m_approach;
+  // On the approach, the last position within the route's corridor and how far along the route it was.
+  struct JoinCandidate
+  {
+    m2::PointD m_position;
+    double m_alongMeters = 0;
+  };
+  std::optional<JoinCandidate> m_joinCandidate;
+
+  // Whether this position, with the last one, joins the route itself while on the approach.
+  bool JoinsRoute(location::GpsInfo const & info, m2::PointD const & position);
   std::optional<PersonalPace> m_pace;
 
+  std::optional<double> m_firstTime;
+  bool m_quietNoticeGiven = false;
+
+  RouteFollower::State Follow(location::GpsInfo const & info);
   // Learns the pace from a position on the route and tells the time to its end at it.
   void ApplyPace(location::GpsInfo const & info, RouteFollower::State & state);
   // What is left of the followed route (the approach or the route), with the way back when off it; the seconds

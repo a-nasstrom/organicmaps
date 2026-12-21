@@ -343,6 +343,10 @@ final class AppModel: ObservableObject {
       .removeDuplicates()
       .sink { [weak self] approach in self?.map.setApproach(approach) }
       .store(in: &subscriptions)
+    navigator.$resumedAt
+      .compactMap { $0 }
+      .sink { [weak self] coordinate in self?.map.follow(from: coordinate) }
+      .store(in: &subscriptions)
     navigator.$workoutMark
       .removeDuplicates()
       .sink { [weak self] mark in self?.map.setWorkoutMark(mark) }

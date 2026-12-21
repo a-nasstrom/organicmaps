@@ -254,14 +254,15 @@ routing::RouterResultCode WearRouter::FollowTrail(RouteType type, std::string co
 }
 
 routing::RouterResultCode WearRouter::FollowTrack(RouteType type, std::vector<m2::PointD> const & track,
-                                                  m2::PointD const & user)
+                                                  m2::PointD const & user, bool hasApproach)
 {
   kml::TrackGeometry line;
   line.reserve(track.size());
   for (auto const & point : track)
     line.emplace_back(point, geometry::kInvalidAltitude);
   std::shared_ptr<routing::Route> route, approach;
-  auto const code = m_builder.BuildTrackWithApproach(ToVehicle(type), user, line, route, approach);
+  auto const code = hasApproach ? m_builder.BuildTrackWithApproach(ToVehicle(type), user, line, route, approach)
+                                : m_builder.BuildTrack(ToVehicle(type), user, line, route);
   KeepTrack(std::move(route), std::move(approach), type);
   return code;
 }

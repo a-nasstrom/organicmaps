@@ -15,8 +15,6 @@ import app.organicmaps.wear.map.WorkoutMark
 import app.organicmaps.wear.protocol.WearActivity
 import app.organicmaps.wear.protocol.WearWorkout
 import java.io.File
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
@@ -69,7 +67,10 @@ internal class Workout(
     )
 
     /** A workout a killed app left, recovered paused: the user resumes it, saves it or deletes it. */
-    data class Recovered(val type: RouteType, val isFree: Boolean, val name: String, val isEnded: Boolean)
+    data class Recovered(val type: RouteType, val isFree: Boolean, val name: String, val isEnded: Boolean) {
+        /** A navigation, not a free recording, as the journal tells: for the question's wording (C0-3), as on watchOS. */
+        val isNavigation: Boolean get() = !isFree
+    }
 
     val way = WayDone()
     val events = WorkoutEvents(taps::told)
@@ -130,14 +131,14 @@ internal class Workout(
     var samples by mutableStateOf<List<Sample>>(emptyList())
         private set
 
-    /** The moving time. */
+    /** The moving time shown: it never runs backwards (Snapshot::m_shownMovingSeconds). */
     val seconds: Double
         get() = if (session ==
             0L
         ) {
             0.0
         } else {
-            SessionNative.nativeSnapshot(session, now())[SessionNative.Snapshot.MOVING_SECONDS]
+            SessionNative.nativeSnapshot(session, now())[SessionNative.Snapshot.SHOWN_MOVING_SECONDS]
         }
 
     init {
@@ -314,7 +315,8 @@ internal class Workout(
         val route = RouteId.read(SessionNative.nativeRouteId(handle))
         session = handle
         type = route.type
-        isFree = route.isFree
+        // As the journal's header tells, the core's.
+        isFree = SessionNative.nativeIsFree(handle)
         kind = WorkoutKind.of(SessionNative.nativeKind(handle))
         name = route.name
         waitsForRoute = false
@@ -336,7 +338,8 @@ internal class Workout(
     /** The recovered workout goes on, with the exercise of Health Services the killed app had. */
     fun resume() {
         if (session == 0L) return
-        events.begin(countsLaps = (lapMeters() ?: 0.0) > 0)
+        // As the workout began, from its journal, not as set now (review 2).
+        events.begin(countsLaps = SessionNative.nativeLapMeters(session) > 0)
         SessionNative.nativeSetPaused(session, now(), false)
         sensors.start(type, endsOther = isFree, adopts = true)
         update()
@@ -476,9 +479,7 @@ internal class Workout(
     private fun schedule(handle: Long) {
         main.removeCallbacks(tick)
         if (!isRunning) return
-        val deadline = SessionNative.nativeNextDeadline(handle, now())
-        val seconds = if (deadline.isNaN()) FLUSH_S else min(max(deadline - now(), 0.0) + TICK_SLACK_S, FLUSH_S)
-        main.postDelayed(tick, (seconds * MS_PER_S).toLong())
+        main.postDelayed(tick, (SessionNative.nativeTickDelay(handle, now()) * MS_PER_S).toLong())
     }
 
     private fun changePaused(paused: Boolean) {
@@ -512,8 +513,6 @@ internal class Workout(
         const val TAG = "Workout"
         const val NANOS_PER_S = 1e9
         const val MS_PER_S = 1000.0
-        const val FLUSH_S = 30.0
-        const val TICK_SLACK_S = 0.05
         const val EVENT_LAP_NUMBER = 3
         const val EVENT_LAP_METERS = 4
         const val EVENT_LAP_SECONDS = 5

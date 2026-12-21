@@ -14,6 +14,29 @@ internal object RouterNative {
     @JvmStatic
     external fun nativePhoneRouteType(router: Int): Int
 
+    /** When a route is built anew from where the user is (wearable::RouteRebuild); destroyed by [nativeRebuildDestroy]. */
+    @JvmStatic
+    external fun nativeRebuildCreate(): Long
+
+    @JvmStatic
+    external fun nativeRebuildDestroy(rebuild: Long)
+
+    /** A position while guided, monotonic seconds: [REBUILD_NONE], [REBUILD_BUILD] or [REBUILD_GIVE_UP]. */
+    @JvmStatic
+    external fun nativeRebuildOnPosition(rebuild: Long, mono: Double, lat: Double, lon: Double, offRoute: Boolean): Int
+
+    @JvmStatic
+    external fun nativeRebuildOnBuilt(rebuild: Long, mono: Double, success: Boolean)
+
+    /** A new route followed. */
+    @JvmStatic
+    external fun nativeRebuildReset(rebuild: Long)
+
+    // wearable::RouteRebuild::Action, in its order.
+    const val REBUILD_NONE = 0
+    const val REBUILD_BUILD = 1
+    const val REBUILD_GIVE_UP = 2
+
     /** On the map's data (WearMapNative.nativeCreate's handle). */
     @JvmStatic
     external fun nativeCreate(map: Long): Long
@@ -68,9 +91,20 @@ internal object RouterNative {
         isReversed: Boolean,
     ): Int
 
-    /** Along a track of latitude and longitude pairs from its first point, with the approach to it. */
+    /**
+     * Along a track of latitude and longitude pairs from its first point, with the approach to it, or entered straight
+     * from the user without one (a recovered navigation's line).
+     */
+    @Suppress("LongParameterList")
     @JvmStatic
-    external fun nativeFollowTrack(router: Long, type: Int, track: FloatArray, userLat: Double, userLon: Double): Int
+    external fun nativeFollowTrack(
+        router: Long,
+        type: Int,
+        track: FloatArray,
+        userLat: Double,
+        userLon: Double,
+        hasApproach: Boolean,
+    ): Int
 
     /** The maps under a line that are not on the watch. */
     @JvmStatic

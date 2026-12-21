@@ -38,6 +38,9 @@ internal object SessionNative {
 
         /** 1 when the user moves by the workout's own stop (wearable::PositionQuality::IsMoving), 0 otherwise. */
         const val IS_MOVING = 12
+
+        /** What the screens show of the moving time: never less than shown before (Snapshot::m_shownMovingSeconds). */
+        const val SHOWN_MOVING_SECONDS = 13
     }
 
     /**
@@ -109,6 +112,14 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeRouteId(session: Long): String
 
+    /** Started without a route, as journaled at the start: a free recording, not a navigation. */
+    @JvmStatic
+    external fun nativeIsFree(session: Long): Boolean
+
+    /** The laps' length journaled at the start, 0 for no laps. */
+    @JvmStatic
+    external fun nativeLapMeters(session: Long): Double
+
     @Suppress("LongParameterList")
     @JvmStatic
     external fun nativeFix(
@@ -136,9 +147,14 @@ internal object SessionNative {
     @JvmStatic
     external fun nativePassedMeters(session: Long): Double
 
-    /** Where a recovered navigation goes on along the line of lat, lon pairs (wearable::GetResumeIndex). */
+    /** The rest of the line of lat, lon pairs a recovered navigation follows (wearable::GetResumeLine). */
     @JvmStatic
-    external fun nativeResumeIndex(latLons: FloatArray, passedMeters: Double, userLat: Double, userLon: Double): Int
+    external fun nativeResumeLine(
+        latLons: FloatArray,
+        passedMeters: Double,
+        userLat: Double,
+        userLon: Double,
+    ): FloatArray
 
     /**
      * The significant motion sensor: still, or moving (a GPS silent while moving is lost, while still a stop), as
@@ -164,9 +180,9 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeTick(session: Long, mono: Double, wallMs: Long)
 
-    /** The next change without an input after [mono]: a stop by the silence, the speed gone, the position lost. */
+    /** Seconds until the next tick (wearable::WorkoutSession::GetTickDelay): the auto-pause ticker of both watches. */
     @JvmStatic
-    external fun nativeNextDeadline(session: Long, mono: Double): Double
+    external fun nativeTickDelay(session: Long, mono: Double): Double
 
     @JvmStatic
     external fun nativeSnapshot(session: Long, mono: Double): DoubleArray

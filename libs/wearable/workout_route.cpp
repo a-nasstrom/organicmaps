@@ -4,6 +4,7 @@
 
 #include "geometry/distance_on_sphere.hpp"
 #include "geometry/mercator.hpp"
+#include "geometry/parametrized_segment.hpp"
 
 #include <algorithm>
 
@@ -67,11 +68,13 @@ size_t GetResumeIndex(std::vector<ms::LatLon> const & line, double passedMeters,
       fromMeters = meters;
     }
   }
+  // Near enough to be where the user is, beyond the GPS's error (our choice).
+  double constexpr kNearMeters = 25;
   double const window = std::max(kMinWindowMeters, 2 * ms::DistanceOnEarth(line[from], user));
   size_t best = from;
   double bestDistance = ms::DistanceOnEarth(line[from], user);
   meters = fromMeters;
-  for (size_t i = from + 1; i < line.size(); ++i)
+  for (size_t i = from + 1; i < line.size() && bestDistance > kNearMeters; ++i)
   {
     meters += ms::DistanceOnEarth(line[i - 1], line[i]);
     if (meters > fromMeters + window)
@@ -83,6 +86,39 @@ size_t GetResumeIndex(std::vector<ms::LatLon> const & line, double passedMeters,
     }
   }
   return std::min(best, line.size() - 2);
+}
+
+std::vector<ms::LatLon> GetResumeLine(std::vector<ms::LatLon> const & line, double passedMeters,
+                                      ms::LatLon const & user)
+{
+  if (line.size() < 2)
+    return line;
+  size_t const index = GetResumeIndex(line, passedMeters, user);
+  m2::PointD const point = mercator::FromLatLon(user);
+  auto const closest = [&](size_t i)
+  {
+    return m2::ParametrizedSegment<m2::PointD>(mercator::FromLatLon(line[i]), mercator::FromLatLon(line[i + 1]))
+        .ClosestPointTo(point);
+  };
+  // On the way to the vertex (from the one before) or past it: the nearer of the two segments around it.
+  size_t segment = index;
+  m2::PointD entry = closest(index);
+  if (index > 0)
+  {
+    m2::PointD const before = closest(index - 1);
+    if (mercator::DistanceOnEarth(point, before) < mercator::DistanceOnEarth(point, entry))
+    {
+      segment = index - 1;
+      entry = before;
+    }
+  }
+  // The entry on a vertex is that vertex, not a point twice.
+  size_t next = segment + 1;
+  if (next + 1 < line.size() && mercator::DistanceOnEarth(entry, mercator::FromLatLon(line[next])) < 1)
+    ++next;
+  std::vector<ms::LatLon> rest = {mercator::ToLatLon(entry)};
+  rest.insert(rest.end(), line.begin() + next, line.end());
+  return rest;
 }
 
 WorkoutRouteFilter::WorkoutRouteFilter(routing::VehicleType type)

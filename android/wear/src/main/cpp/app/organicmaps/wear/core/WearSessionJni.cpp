@@ -98,6 +98,18 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeDestro
   delete &session_jni::Get(handle);
 }
 
+// Started without a route, as journaled at the start: a free recording, not a navigation.
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeIsFree(JNIEnv *, jclass, jlong handle)
+{
+  return session_jni::Get(handle).GetHeader().m_isFree;
+}
+
+// The laps' length journaled at the start, 0 for no laps.
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeLapMeters(JNIEnv *, jclass, jlong handle)
+{
+  return session_jni::Get(handle).GetHeader().m_lapUnitMeters;
+}
+
 // The kind journaled at the start.
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeKind(JNIEnv *, jclass, jlong handle)
 {
@@ -147,11 +159,9 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativePas
   return session_jni::ToJava(session_jni::Get(handle).GetPassedMeters());
 }
 
-// lat, lon pairs of the followed line: where a recovered navigation goes on (wearable::GetResumeIndex).
-JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeResumeIndex(JNIEnv * env, jclass,
-                                                                                      jfloatArray latLons,
-                                                                                      jdouble passedMeters,
-                                                                                      jdouble userLat, jdouble userLon)
+// lat, lon pairs of the followed line: the rest of it a recovered navigation follows (wearable::GetResumeLine).
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeResumeLine(
+    JNIEnv * env, jclass, jfloatArray latLons, jdouble passedMeters, jdouble userLat, jdouble userLon)
 {
   jsize const size = env->GetArrayLength(latLons);
   std::vector<float> values(static_cast<size_t>(size));
@@ -160,7 +170,17 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeResume
   line.reserve(values.size() / 2);
   for (size_t i = 0; i + 1 < values.size(); i += 2)
     line.emplace_back(values[i], values[i + 1]);
-  return static_cast<jint>(wearable::GetResumeIndex(line, passedMeters, ms::LatLon(userLat, userLon)));
+  auto const rest = wearable::GetResumeLine(line, passedMeters, ms::LatLon(userLat, userLon));
+  std::vector<float> out;
+  out.reserve(rest.size() * 2);
+  for (auto const & point : rest)
+  {
+    out.push_back(static_cast<float>(point.m_lat));
+    out.push_back(static_cast<float>(point.m_lon));
+  }
+  jfloatArray result = env->NewFloatArray(static_cast<jsize>(out.size()));
+  env->SetFloatArrayRegion(result, 0, static_cast<jsize>(out.size()), out.data());
+  return result;
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeMotion(JNIEnv *, jclass, jlong handle,
@@ -207,11 +227,11 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeTick(J
 }
 
 // Monotonic seconds of the next change without an input (a stop by the silence, the speed gone, the position lost);
-// NaN for none.
-JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeNextDeadline(JNIEnv *, jclass,
-                                                                                          jlong handle, jdouble mono)
+// Seconds until the next Tick (wearable::WorkoutSession::GetTickDelay): the auto-pause ticker of both watches.
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeTickDelay(JNIEnv *, jclass, jlong handle,
+                                                                                       jdouble mono)
 {
-  return session_jni::ToJava(session_jni::Get(handle).GetNextDeadline(mono));
+  return session_jni::Get(handle).GetTickDelay(mono);
 }
 
 // See SessionNative.Snapshot for the layout.
@@ -223,7 +243,7 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nati
   return ToJava(env, {static_cast<double>(s.m_state), s.m_movingSeconds, s.m_totalSeconds, s.m_meters,
                       ToJava(s.m_currentSpeed), ToJava(s.m_averageSpeed), ToJava(s.m_altitude), ToJava(s.m_ascent),
                       ToJava(s.m_descent), ToJava(s.m_heartRate), static_cast<double>(s.m_lapCount),
-                      s.m_positionLost ? 1.0 : 0.0, s.m_isMoving ? 1.0 : 0.0});
+                      s.m_positionLost ? 1.0 : 0.0, s.m_isMoving ? 1.0 : 0.0, s.m_shownMovingSeconds});
 }
 
 // Six values each: the type, the effective session seconds, 1 by the user, the lap's number, meters and seconds.

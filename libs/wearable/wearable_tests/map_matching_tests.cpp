@@ -100,6 +100,20 @@ UNIT_TEST(MapMatching_OffTheRoads)
   TEST_ALMOST_EQUAL_ABS(MetersOn(pieces, std::nullopt), 200.0, 1.0, ());
 }
 
+// A jump of the position the workout did not count (watchos-2 N3: 27 km off and back): no piece, the way before and
+// after it are matched apart.
+UNIT_TEST(MapMatching_JumpIsNoPiece)
+{
+  std::vector<m2::PointD> track;
+  for (int i = 0; i <= 10; ++i)
+    track.push_back(At(200, 100 + i * 10.0));
+  track.push_back(At(27'200, 200));
+  for (int i = 0; i <= 10; ++i)
+    track.push_back(At(200, 200 + i * 10.0));
+  auto const pieces = MatchTrack(track, kInRect);
+  TEST_ALMOST_EQUAL_ABS(MetersOn(pieces, std::nullopt), 200.0, 1.0, ());
+}
+
 UNIT_TEST(MapMatching_ShortTracks)
 {
   TEST(MatchTrack({}, kInRect).empty(), ());

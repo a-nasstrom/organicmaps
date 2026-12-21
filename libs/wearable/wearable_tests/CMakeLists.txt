@@ -13,6 +13,7 @@ set(SRC
   phone_route_tests.cpp
   route_ahead_tests.cpp
   route_builder_tests.cpp
+  route_rebuild_tests.cpp
   gps_simulator.cpp
   gps_simulator.hpp
   guidance_simulation_tests.cpp

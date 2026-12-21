@@ -65,7 +65,10 @@ public:
   routing::RouterResultCode FollowTrail(RouteType type, std::string const & map, uint32_t relation,
                                         m2::PointD const & user, std::optional<m2::PointD> const & entry,
                                         bool isReversed);
-  routing::RouterResultCode FollowTrack(RouteType type, std::vector<m2::PointD> const & track, m2::PointD const & user);
+  // Without an approach, the track is entered from the user straight at its first point: a recovered navigation's
+  // line from where it goes on (wearable::GetResumeLine), with no way back to a start behind (C0-1).
+  routing::RouterResultCode FollowTrack(RouteType type, std::vector<m2::PointD> const & track, m2::PointD const & user,
+                                        bool hasApproach);
   void Cancel() { m_builder.Cancel(); }
   // A new approach from where the user is, the route kept.
   routing::RouterResultCode BuildApproach(m2::PointD const & user);

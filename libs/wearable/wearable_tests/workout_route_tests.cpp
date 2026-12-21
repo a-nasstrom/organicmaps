@@ -3,6 +3,7 @@
 #include "wearable/wearable_tests/gps_simulator.hpp"
 #include "wearable/workout_route.hpp"
 
+#include "geometry/distance_on_sphere.hpp"
 #include "geometry/mercator.hpp"
 
 #include <cmath>
@@ -200,5 +201,35 @@ UNIT_TEST(WorkoutRoute_ResumeIndex)
   TEST_EQUAL(GetResumeIndex(outAndBack, 0, at(200, 2)), 2, ());
   // A line of one point is none.
   TEST_EQUAL(GetResumeIndex({at(0, 0), at(100, 0)}, 0, at(500, 0)), 0, ());
+
+  // A short out-and-back by two paths 4 m apart, killed 150 m out, the GPS 1 m from the way back: still on the way out,
+  // the first point ahead within 25 m, not the nearest of the window (review 2 R3-10).
+  std::vector<ms::LatLon> twoPaths;
+  for (int i = 0; i <= 8; ++i)
+    twoPaths.push_back(at(i * 50.0, 0));
+  for (int i = 7; i >= 0; --i)
+    twoPaths.push_back(at(i * 50.0, 4));
+  TEST_EQUAL(GetResumeIndex(twoPaths, 150, at(150, 3)), 3, ());
+  // Turned back already: the way back.
+  TEST_EQUAL(GetResumeIndex(twoPaths, 500, at(150, 3)), 13, ());
+}
+
+// The rest of the line begins at the user's point on it, the next vertex still ahead: its turn stays a turn.
+UNIT_TEST(WorkoutRoute_ResumeLine)
+{
+  ms::LatLon const a(46.62, 14.30), b(46.63, 14.30), c(46.63, 14.32);
+  // Halfway along the first leg, 5 m beside it: from there to the corner and on.
+  ms::LatLon const user(46.625, 14.30005);
+  auto const rest = GetResumeLine({a, b, c}, 500, user);
+  TEST_EQUAL(rest.size(), 3, ());
+  TEST_LESS(ms::DistanceOnEarth(rest[0], ms::LatLon(46.625, 14.30)), 1.0, ());
+  TEST_EQUAL(rest[1], b, ());
+  TEST_EQUAL(rest[2], c, ());
+  // At the corner itself: the corner once.
+  auto const atCorner = GetResumeLine({a, b, c}, 1100, b);
+  TEST_EQUAL(atCorner.size(), 2, ());
+  TEST_EQUAL(atCorner[1], c, ());
+  // Past the end: the last leg's end, two points still.
+  TEST_EQUAL(GetResumeLine({a, b}, 2000, ms::LatLon(46.64, 14.30)).size(), 2, ());
 }
 }  // namespace workout_route_tests

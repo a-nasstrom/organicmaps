@@ -17,15 +17,19 @@ internal class FollowedRoute(
     val latLons: FloatArray,
     /** The stops not passed yet: told again on the way. */
     val stops: List<Navigator.Point> = emptyList(),
+    /**
+     * By the roads to its stops and finish: recovered, built anew from the user by the roads, as before the kill (C1);
+     * a trail, a track or a file of an older version goes on along its line.
+     */
+    val isRoads: Boolean = false,
 ) {
     /**
-     * From where the user is on, searched only forward from the journal's progress (wearable::GetResumeIndex): a loop
-     * or an out-and-back killed near its start does not snap to its finish or its way back.
+     * The rest of the line from where the user is on, searched only forward from the journal's progress
+     * (wearable::GetResumeLine): a loop or an out-and-back killed near its start does not snap to its finish or its way
+     * back, and a turn still ahead stays a turn.
      */
-    fun fromProgress(passedMeters: Double, userLat: Double, userLon: Double): FloatArray {
-        val from = SessionNative.nativeResumeIndex(latLons, passedMeters, userLat, userLon)
-        return latLons.copyOfRange(from * 2, latLons.size)
-    }
+    fun fromProgress(passedMeters: Double, userLat: Double, userLon: Double): FloatArray =
+        SessionNative.nativeResumeLine(latLons, passedMeters, userLat, userLon)
 
     fun write(file: File) {
         try {
@@ -41,6 +45,7 @@ internal class FollowedRoute(
                     out.writeDouble(stop.lat)
                     out.writeDouble(stop.lon)
                 }
+                out.writeBoolean(isRoads)
             }
         } catch (e: IOException) {
             // The workout is recovered without its route.
@@ -49,7 +54,7 @@ internal class FollowedRoute(
     }
 
     companion object {
-        private const val VERSION = 2
+        private const val VERSION = 3
 
         /** Null without a file or with one of another version. */
         fun read(file: File): FollowedRoute? {
@@ -70,7 +75,9 @@ internal class FollowedRoute(
                                 Navigator.Point(input.readUTF(), input.readDouble(), input.readDouble())
                             }
                         }
-                    FollowedRoute(type, name, latLons, stops).takeIf { latLons.size >= 4 }
+                    // Versions before 3 went on along the line.
+                    val isRoads = version >= 3 && input.readBoolean()
+                    FollowedRoute(type, name, latLons, stops, isRoads).takeIf { latLons.size >= 4 }
                 }
             } catch (e: IOException) {
                 null

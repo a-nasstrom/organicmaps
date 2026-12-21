@@ -11,6 +11,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.mockingDetails
+import org.mockito.Mockito.`when`
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -18,7 +19,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class NavigatorLocationTest {
-    private val workout = mock(Workout::class.java)
+    private val workout = mock(Workout::class.java).also { `when`(it.way).thenReturn(WayDone()) }
     private var asked = 0
     private var retry: (() -> Unit)? = null
     private val navigator =

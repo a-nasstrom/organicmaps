@@ -9,6 +9,7 @@
 #include "wearable/phone_route.hpp"
 #include "wearable/place_search.hpp"
 #include "wearable/route_ahead.hpp"
+#include "wearable/route_rebuild.hpp"
 #include "wearable/voice_notices.hpp"
 #include "wearable/workout_events.hpp"
 
@@ -696,6 +697,7 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
 - (MWMWatchRouteResult)followTrackLatLons:(NSData *)latLons
                                      from:(CLLocationCoordinate2D)start
                                      type:(MWMWatchRouteType)type
+                                 approach:(BOOL)approach
 {
   auto const * floats = static_cast<float const *>(latLons.bytes);
   size_t const count = latLons.length / sizeof(float) / 2;
@@ -704,10 +706,11 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
   for (size_t i = 0; i < count; ++i)
     track.emplace_back(mercator::FromLatLon(floats[2 * i], floats[2 * i + 1]), geometry::kInvalidAltitude);
   std::shared_ptr<routing::Route> route;
-  std::shared_ptr<routing::Route> approach;
-  auto const code = _builder->BuildTrackWithApproach(
-      ToVehicle(type), mercator::FromLatLon(start.latitude, start.longitude), track, route, approach);
-  [self keepRoute:std::move(route) approach:std::move(approach) type:type];
+  std::shared_ptr<routing::Route> way;
+  auto const user = mercator::FromLatLon(start.latitude, start.longitude);
+  auto const code = approach ? _builder->BuildTrackWithApproach(ToVehicle(type), user, track, route, way)
+                             : _builder->BuildTrack(ToVehicle(type), user, track, route);
+  [self keepRoute:std::move(route) approach:std::move(way) type:type];
   return ToResult(code);
 }
 
@@ -1169,7 +1172,10 @@ double MonoNow()
 // A position's time on that clock: CLLocation has only a wall time, its age is taken from it (up to a few seconds).
 double MonoOf(NSDate * date)
 {
-  double constexpr kMaxAgeSeconds = 5;
+  // Fixes delivered late in a batch (the wrist down, a deferred delivery) keep their own times, as on Wear OS, which
+  // dates each by its own clock: clamped to 5 s they all came at about now - 5 s and the route filter dropped them
+  // (review 2). The session's floor keeps the order.
+  double constexpr kMaxAgeSeconds = 600;
   return MonoNow() - std::clamp(-date.timeIntervalSinceNow, 0.0, kMaxAgeSeconds);
 }
 
@@ -1188,6 +1194,28 @@ NSDate * ToDate(int64_t wallMs)
   return [NSDate dateWithTimeIntervalSince1970:wallMs / 1000.0];
 }
 }  // namespace
+
+@implementation MWMWatchRouteRebuild
+{
+  wearable::RouteRebuild _rebuild;
+}
+
+- (MWMWatchRebuildAction)actionAt:(CLLocationCoordinate2D)position offRoute:(BOOL)offRoute
+{
+  return static_cast<MWMWatchRebuildAction>(
+      _rebuild.OnPosition(MonoNow(), ms::LatLon(position.latitude, position.longitude), offRoute));
+}
+
+- (void)didBuild:(BOOL)success
+{
+  _rebuild.OnBuilt(MonoNow(), success);
+}
+
+- (void)reset
+{
+  _rebuild.Reset();
+}
+@end
 
 @implementation MWMWatchWorkoutEvent
 
@@ -1215,6 +1243,7 @@ NSDate * ToDate(int64_t wallMs)
   {
     _state = static_cast<MWMWatchWorkoutState>(snapshot.m_state);
     _movingSeconds = snapshot.m_movingSeconds;
+    _shownMovingSeconds = snapshot.m_shownMovingSeconds;
     _totalSeconds = snapshot.m_totalSeconds;
     _meters = snapshot.m_meters;
     _currentSpeed = ToNumber(snapshot.m_currentSpeed);
@@ -1301,6 +1330,16 @@ NSDate * ToDate(int64_t wallMs)
   return @(_session->GetHeader().m_routeId.c_str());
 }
 
+- (BOOL)isFree
+{
+  return _session->GetHeader().m_isFree;
+}
+
+- (double)lapMeters
+{
+  return _session->GetHeader().m_lapUnitMeters;
+}
+
 - (MWMWatchWorkoutKind)kind
 {
   return static_cast<MWMWatchWorkoutKind>(_session->GetHeader().m_kind);
@@ -1354,16 +1393,22 @@ NSDate * ToDate(int64_t wallMs)
   return ToNumber(_session->GetPassedMeters());
 }
 
-+ (NSInteger)resumeIndexOfLine:(NSArray<NSNumber *> *)latLons
-                  passedMeters:(double)passedMeters
-                          user:(CLLocationCoordinate2D)user
++ (NSArray<NSNumber *> *)resumeLineOfLine:(NSArray<NSNumber *> *)latLons
+                             passedMeters:(double)passedMeters
+                                     user:(CLLocationCoordinate2D)user
 {
   std::vector<ms::LatLon> line;
   line.reserve(latLons.count / 2);
   for (NSUInteger i = 0; i + 1 < latLons.count; i += 2)
     line.emplace_back(latLons[i].doubleValue, latLons[i + 1].doubleValue);
-  return static_cast<NSInteger>(
-      wearable::GetResumeIndex(line, passedMeters, ms::LatLon(user.latitude, user.longitude)));
+  auto const rest = wearable::GetResumeLine(line, passedMeters, ms::LatLon(user.latitude, user.longitude));
+  NSMutableArray<NSNumber *> * result = [NSMutableArray arrayWithCapacity:rest.size() * 2];
+  for (auto const & point : rest)
+  {
+    [result addObject:@(point.m_lat)];
+    [result addObject:@(point.m_lon)];
+  }
+  return result;
 }
 
 - (void)setDistanceFilter:(double)meters resting:(BOOL)resting
@@ -1394,11 +1439,9 @@ NSDate * ToDate(int64_t wallMs)
   _session->Tick(MonoNow(), WallMsNow());
 }
 
-- (nullable NSDate *)nextCheck
+- (NSTimeInterval)tickDelay
 {
-  double const now = MonoNow();
-  auto const deadline = _session->GetNextDeadline(now);
-  return deadline ? [NSDate dateWithTimeIntervalSinceNow:*deadline - now] : nil;
+  return _session->GetTickDelay(MonoNow());
 }
 
 - (MWMWatchWorkoutSnapshot *)snapshotAt:(NSDate *)date
