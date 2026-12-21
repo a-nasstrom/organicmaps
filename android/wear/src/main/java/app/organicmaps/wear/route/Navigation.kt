@@ -148,8 +148,8 @@ internal data class NavigationState(
 
 /**
  * The arrival shown, in seconds from now: the watch's own while it guides ([own] its state, [ownArrival] the arrival
- * with the rests), else the phone's while its route is shown ([phone] its turn: now + the time left it sent), else
- * none. As Navigator.shownArrivalSeconds on watchOS.
+ * with the rests), else the phone's while its route is shown ([phoneArrival]: the time left it sent), else none. As
+ * Navigator.shownArrivalSeconds on watchOS.
  */
-internal fun shownArrivalSeconds(own: NavigationState?, ownArrival: Double, phone: NavigationState?): Double? =
-    if (own != null) ownArrival else phone?.arrivalSeconds
+internal fun shownArrivalSeconds(own: NavigationState?, ownArrival: Double, phoneArrival: Double?): Double? =
+    if (own != null) ownArrival else phoneArrival

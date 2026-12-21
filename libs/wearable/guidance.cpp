@@ -101,7 +101,7 @@ RouteFollower::State Guidance::Update(location::GpsInfo const & info)
 {
   auto state = Follow(info);
   state.m_rebuilds = state.m_offRoute && (state.m_onApproach || !GetRoute().IsTrack());
-  m_toFinishSeconds = 0;
+  m_toFinishSeconds = 0.0;
   if (!state.m_finished)
   {
     m_toFinishSeconds =

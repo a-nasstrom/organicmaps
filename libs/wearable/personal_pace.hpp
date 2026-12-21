@@ -128,6 +128,9 @@ public:
   // or a ride but a recording left on (at home, at a meal), and three times the moving time would make every arrival
   // and sunset warning absurd. An outing over it teaches the next ones nothing; a kept text over it is not read.
   static double constexpr kMaxRatio = 1;
+  // Our choice (review 8): the prior weighs T0 plus the moving time of the outings kept, at most 3 h, against the
+  // outing under way: a stop of 15 min 5 min into a walk moves the arrival less when the user's rests are known.
+  static double constexpr kMaxPriorWeightSeconds = 3 * 3600;
 
   struct Outing
   {

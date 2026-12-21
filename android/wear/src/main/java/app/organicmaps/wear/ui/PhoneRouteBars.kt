@@ -158,6 +158,13 @@ internal val AppState.phoneTurn: NavigationState?
         return if (isShown) details.asState() else null
     }
 
+/** The phone's time left while it navigates and its route is shown, the watch's own aside: its arrival, as on iOS. */
+internal val AppState.phoneArrivalSeconds: Double?
+    get() {
+        val isShown = isShowingPhoneRoute && navigator.route == null && phoneRoute.isNavigating
+        return phoneRoute.details?.remainingTimeSeconds?.takeIf { isShown }?.toDouble()
+    }
+
 /** The phone's details as the watch's own navigation state, for the same sign and panel. */
 internal fun WearNavigationDetails.asState(): NavigationState? {
     val meters = metersToTurn ?: return null

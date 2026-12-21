@@ -248,8 +248,9 @@ double RestRatio::Get() const
   double const prior = GetPrior();
   if (!m_isCurrent)
     return prior;
-  return std::min((prior * kPriorSeconds + m_outing->m_restSeconds) / (kPriorSeconds + m_outing->m_movingSeconds),
-                  kMaxRatio);
+  // A prior learned from outings weighs more than the first one's: one stop early in an outing moves it less.
+  double const weight = std::min(kPriorSeconds + m_kept.m_movingSeconds, kMaxPriorWeightSeconds);
+  return std::min((prior * weight + m_outing->m_restSeconds) / (weight + m_outing->m_movingSeconds), kMaxRatio);
 }
 
 std::string RestRatio::ToString() const

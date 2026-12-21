@@ -838,6 +838,8 @@ final class Navigator: ObservableObject {
     // While paused no position comes: the arrival counts the pause as it grows (each second with the screen on).
     if phase == .navigating, snapshot.state != .running, snapshot.state != .ended, let router {
       arrivalSeconds = router.arrivalSeconds(outing: core.outing)
+      // The sunset against the arrival that grows with the pause, each minute as on the way.
+      checkDaylight()
     }
     let pause: WorkoutPause? = snapshot.state == .running || snapshot.state == .ended
       ? nil : core.pausedByUser ? .byUser : .byItself

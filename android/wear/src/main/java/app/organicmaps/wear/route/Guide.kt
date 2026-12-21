@@ -143,6 +143,8 @@ internal class Guide(
                 if (navigator.phase != Navigator.Phase.NAVIGATING) return
                 if (navigator.workout.isPaused) {
                     navigator.workout.outing()?.let(router::arrivalSeconds)?.let { navigator.arrivalSeconds = it }
+                    // The sunset against the arrival that grows with the pause, each minute as on the way.
+                    checkEachMinute()
                 }
                 main.postDelayed(this, REST_TICK_MS)
             }
