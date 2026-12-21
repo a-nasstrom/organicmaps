@@ -85,6 +85,10 @@ internal object CatalogNative {
     @JvmStatic
     external fun nativeFailure(httpStatus: Int, isDiskFull: Boolean, isOffline: Boolean): Int
 
+    /** What the answer brings, a [app.organicmaps.wear.maps.DownloadAnswer] code; `isRange` for a resumed download. */
+    @JvmStatic
+    external fun nativeAnswer(httpStatus: Int, isRange: Boolean): Int
+
     @JvmStatic
     external fun nativeTriesNextServer(failure: Int): Boolean
 

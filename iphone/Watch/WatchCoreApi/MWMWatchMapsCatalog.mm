@@ -104,6 +104,11 @@ NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node
       wearable::map_download::GetFailure(static_cast<int>(status), isDiskFull, isOffline));
 }
 
++ (MWMWatchDownloadAnswer)answerWithHTTPStatus:(NSInteger)status range:(BOOL)isRange
+{
+  return static_cast<MWMWatchDownloadAnswer>(wearable::map_download::GetAnswer(static_cast<int>(status), isRange));
+}
+
 + (BOOL)triesNextServer:(MWMWatchDownloadFailure)failure
 {
   return wearable::map_download::TriesNextServer(static_cast<wearable::map_download::Failure>(failure));

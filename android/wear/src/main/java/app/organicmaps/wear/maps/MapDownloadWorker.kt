@@ -139,10 +139,11 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
             connection.readTimeout = READ_TIMEOUT_MS
             if (start > 0) connection.setRequestProperty("Range", "bytes=$start-")
             status = connection.responseCode
-            val continues = start > 0 && status == HttpURLConnection.HTTP_PARTIAL
-            if (status != HttpURLConnection.HTTP_OK && !continues) {
+            val answer = DownloadAnswer.of(CatalogNative.nativeAnswer(status, start > 0))
+            if (answer != DownloadAnswer.FROM_START && answer != DownloadAnswer.CONTINUES) {
                 return Attempt(CatalogNative.nativeFailure(status, false, false))
             }
+            val continues = answer == DownloadAnswer.CONTINUES
             var written = if (continues) start else 0L
             val length = connection.contentLengthLong
             val total = if (length > 0) written + length else expected

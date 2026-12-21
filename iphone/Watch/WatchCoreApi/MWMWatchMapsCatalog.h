@@ -40,6 +40,14 @@ typedef NS_ENUM(NSInteger, MWMWatchDownloadFailure) {
   MWMWatchDownloadFailureInterrupted = 4,
 } NS_SWIFT_NAME(DownloadFailure);
 
+/// What the answer to a download request brings: the values of wearable::map_download::Answer.
+typedef NS_ENUM(NSInteger, MWMWatchDownloadAnswer) {
+  MWMWatchDownloadAnswerFails = 0,
+  MWMWatchDownloadAnswerFromStart = 1,
+  MWMWatchDownloadAnswerContinues = 2,
+  MWMWatchDownloadAnswerRestart = 3,
+} NS_SWIFT_NAME(DownloadAnswer);
+
 /// The maps the watch can download by itself, from countries.json of the app's data version. Not
 /// thread safe: use it from one queue; finding the map at a point loads the borders on the first call.
 NS_SWIFT_NAME(WatchMapsCatalog)
@@ -60,6 +68,9 @@ NS_SWIFT_SENDABLE
 + (MWMWatchDownloadFailure)failureWithHTTPStatus:(NSInteger)status
                                         diskFull:(BOOL)isDiskFull
                                          offline:(BOOL)isOffline NS_SWIFT_NAME(failure(httpStatus:diskFull:offline:));
+/// Whether the answer brings the file: whole, or its rest to a request for a range (a resumed download).
++ (MWMWatchDownloadAnswer)answerWithHTTPStatus:(NSInteger)status
+                                         range:(BOOL)isRange NS_SWIFT_NAME(answer(httpStatus:range:));
 + (BOOL)triesNextServer:(MWMWatchDownloadFailure)failure NS_SWIFT_NAME(triesNextServer(_:));
 + (MWMWatchDownloadFailure)combine:(MWMWatchDownloadFailure)previous
                        withAttempt:(MWMWatchDownloadFailure)attempt NS_SWIFT_NAME(combine(_:_:));

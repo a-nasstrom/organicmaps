@@ -88,6 +88,8 @@ final class MapDownloader: NSObject, ObservableObject {
     }
   }
 
+  /// Tasks continued from resume data: they ask for a range, so their answer is 206, not 200.
+  private nonisolated let resumedTasks = OSAllocatedUnfairLock(initialState: Set<Int>())
   private var backgroundTasks: [WKURLSessionRefreshBackgroundTask] = []
   private let logger = Logger(subsystem: "app.organicmaps.watch", category: "download")
 
@@ -338,13 +340,21 @@ final class MapDownloader: NSObject, ObservableObject {
     return servers
   }
 
-  private func didDownload(_ id: String, file: URL?, httpStatus: Int) {
+  private func didDownload(_ id: String, file: URL?, httpStatus: Int, answer: DownloadAnswer) {
     guard isActive(id) else {
       file.map { try? FileManager.default.removeItem(at: $0) }
       return
     }
     guard let file else {
-      attemptFailed(id, WatchMapsCatalog.failure(httpStatus: httpStatus, diskFull: false, offline: false))
+      if answer == .restart {
+        // The resume data was not a part of the server's file: from the start, on the same server.
+        resumeData[id] = nil
+        writtenBytes[id] = 0
+        states[id] = .downloading(progress: 0)
+        Task { await start(id) }
+      } else {
+        attemptFailed(id, WatchMapsCatalog.failure(httpStatus: httpStatus, diskFull: false, offline: false))
+      }
       return
     }
     states[id] = .checking
@@ -456,7 +466,9 @@ extension MapDownloader: URLSessionDownloadDelegate {
     // The file is deleted when this method returns.
     var file: URL?
     let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0
-    if status == 200 {
+    let isRange = resumedTasks.withLock { $0.remove(downloadTask.taskIdentifier) != nil }
+    let answer = WatchMapsCatalog.answer(httpStatus: status, range: isRange)
+    if answer == .fromStart || answer == .continues {
       let directory = FileManager.default.temporaryDirectory
         .appendingPathComponent(Constants.downloadsDirectory, isDirectory: true)
       let url = directory.appendingPathComponent(id.replacingOccurrences(of: "/", with: "_")).appendingPathExtension("tmp")
@@ -470,10 +482,17 @@ extension MapDownloader: URLSessionDownloadDelegate {
           .error("Cannot keep the downloaded \(id): \(error.localizedDescription)")
       }
     }
-    Task { @MainActor in self.didDownload(id, file: file, httpStatus: status) }
+    Task { @MainActor in self.didDownload(id, file: file, httpStatus: status, answer: answer) }
+  }
+
+  nonisolated func urlSession(_: URLSession, downloadTask: URLSessionDownloadTask, didResumeAtOffset fileOffset: Int64,
+                              expectedTotalBytes _: Int64) {
+    guard fileOffset > 0 else { return }
+    resumedTasks.withLock { _ = $0.insert(downloadTask.taskIdentifier) }
   }
 
   nonisolated func urlSession(_: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+    resumedTasks.withLock { _ = $0.remove(task.taskIdentifier) }
     guard let id = task.taskDescription, let error else { return }
     if (error as? URLError)?.code == .cancelled {
       return

@@ -125,6 +125,17 @@ enum class Failure : uint8_t
 // that failed on a full disk, a network that could not be reached or that broke off (the partial file is kept to
 // continue). A whole answer whose file is not the catalog's is an interruption.
 Failure GetFailure(int httpStatus, bool isDiskFull, bool isOffline);
+// What the answer to a download request brings: the file from its start, the rest of a partial file (when a range was
+// asked for), a partial file that is not a part of the server's file (it is dropped, and the file asked for again from
+// its start), or a failure (GetFailure tells which).
+enum class Answer : uint8_t
+{
+  Fails = 0,
+  FromStart = 1,
+  Continues = 2,
+  Restart = 3,
+};
+Answer GetAnswer(int httpStatus, bool isRange);
 // The next server can help when this one has no such file or broke off; not on a full disk or without a network.
 bool TriesNextServer(Failure failure);
 // The failure of a download from those of its attempts: what they agree on, a full disk, or an interruption.
@@ -134,5 +145,6 @@ bool CanRetry(Failure failure);
 // The string key of the failure's text; NoSpace's takes the bytes to free as its argument.
 std::string GetFailureKey(Failure failure);
 std::string DebugPrint(Failure failure);
+std::string DebugPrint(Answer answer);
 }  // namespace map_download
 }  // namespace wearable

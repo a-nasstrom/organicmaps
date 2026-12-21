@@ -220,6 +220,16 @@ UNIT_TEST(MapDownload_Failures)
   TEST_EQUAL(GetFailure(503, false, false), Failure::Interrupted, ());
   TEST_EQUAL(GetFailure(200, false, false), Failure::Interrupted, ("A whole answer that is not the catalog's file"));
 
+  // Which answers bring the file: the whole of it, or its rest when a range was asked for (a resumed download).
+  TEST_EQUAL(GetAnswer(200, false), Answer::FromStart, ());
+  TEST_EQUAL(GetAnswer(200, true), Answer::FromStart, ("A server that ignores the range sends it all"));
+  TEST_EQUAL(GetAnswer(206, true), Answer::Continues, ());
+  TEST_EQUAL(GetAnswer(206, false), Answer::Fails, ("A part not asked for is not the file"));
+  TEST_EQUAL(GetAnswer(416, true), Answer::Restart, ("The partial file is not a part of the server's file"));
+  TEST_EQUAL(GetAnswer(416, false), Answer::Fails, ());
+  TEST_EQUAL(GetAnswer(404, true), Answer::Fails, ());
+  TEST_EQUAL(GetAnswer(503, false), Answer::Fails, ());
+
   // The next server for a missing or broken file only.
   TEST(TriesNextServer(Failure::NotOnServer), ());
   TEST(TriesNextServer(Failure::Interrupted), ());

@@ -285,6 +285,18 @@ Failure GetFailure(int httpStatus, bool isDiskFull, bool isOffline)
   return Failure::Interrupted;
 }
 
+Answer GetAnswer(int httpStatus, bool isRange)
+{
+  switch (httpStatus)
+  {
+  case 200: return Answer::FromStart;
+  case 206: return isRange ? Answer::Continues : Answer::Fails;
+  // The partial file is as long as the server's file or longer.
+  case 416: return isRange ? Answer::Restart : Answer::Fails;
+  default: return Answer::Fails;
+  }
+}
+
 bool TriesNextServer(Failure failure)
 {
   return failure == Failure::NotOnServer || failure == Failure::Interrupted;
@@ -328,6 +340,17 @@ std::string DebugPrint(Failure failure)
   case Failure::NoNetwork: return "NoNetwork";
   case Failure::NotOnServer: return "NotOnServer";
   case Failure::Interrupted: return "Interrupted";
+  }
+  UNREACHABLE();
+}
+std::string DebugPrint(Answer answer)
+{
+  switch (answer)
+  {
+  case Answer::Fails: return "Fails";
+  case Answer::FromStart: return "FromStart";
+  case Answer::Continues: return "Continues";
+  case Answer::Restart: return "Restart";
   }
   UNREACHABLE();
 }

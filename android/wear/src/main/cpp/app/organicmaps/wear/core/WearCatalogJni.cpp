@@ -270,6 +270,12 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeFailur
   return static_cast<jint>(wearable::map_download::GetFailure(httpStatus, isDiskFull, isOffline));
 }
 
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeAnswer(JNIEnv *, jclass, jint httpStatus,
+                                                                                 jboolean isRange)
+{
+  return static_cast<jint>(wearable::map_download::GetAnswer(httpStatus, isRange));
+}
+
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeTriesNextServer(JNIEnv *, jclass,
                                                                                               jint failure)
 {
