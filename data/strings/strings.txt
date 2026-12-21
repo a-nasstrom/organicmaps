@@ -50490,7 +50490,7 @@ zh-Hans = 删除吗？此操作无法撤销。
 zh-Hant = 刪除嗎？此操作無法復原。
 
 [watch_route_not_restored]
-comment = Apple Watch app: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording.
+comment = Watch apps: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording.
 tags = android-wear,apple-watch
 en = The route could not be restored; the recording goes on.
 af = Die roete kon nie herstel word nie; die opname gaan voort.
