@@ -71,23 +71,20 @@ final class MapDownloader: NSObject, ObservableObject {
   /// The sizes of the files and what came of them, for the space the downloads going on still need.
   private var expectedBytes: [String: Int64] = [:]
   private var writtenBytes: [String: Int64] = [:]
-  /// Of a download that lost its network: where the session continues it. Kept in a file as well, so that a
-  /// retry after the app was closed continues it too.
-  private var resumeData: [String: Data] = [:] {
-    didSet {
-      for id in Set(oldValue.keys).union(resumeData.keys) where oldValue[id] != resumeData[id] {
-        let file = Self.resumeFile(id)
-        if let data = resumeData[id] {
-          try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
-                                                   withIntermediateDirectories: true)
-          try? data.write(to: file)
-        } else {
-          try? FileManager.default.removeItem(at: file)
-        }
-      }
-    }
+  /// Of a download that lost its network: where the session continues it and how much had come. Kept in a file
+  /// named by the core's partial name, which holds the version and the size of the file it belongs to, so that a
+  /// retry after the app was closed continues it too and one of another catalog's file is never used. It is read
+  /// once: deleted as it is read.
+  private struct Resume: Codable {
+    let data: Data
+    let writtenBytes: Int64
   }
 
+  /// The partial name of each download, from the catalog.
+  private var partialNames: [String: String] = [:]
+
+  /// Tasks continued from resume data: they ask for a range, so their answer is 206, not 200.
+  private nonisolated let resumedTasks = OSAllocatedUnfairLock(initialState: Set<Int>())
   private var backgroundTasks: [WKURLSessionRefreshBackgroundTask] = []
   private let logger = Logger(subsystem: "app.organicmaps.watch", category: "download")
 
@@ -111,6 +108,7 @@ final class MapDownloader: NSObject, ObservableObject {
           self.expectedBytes[id] = expected
           self.writtenBytes[id] = received
         }
+        await self.findKeptDownloads(running: Set(running.map(\.0)))
       }
     }
   }
@@ -201,9 +199,7 @@ final class MapDownloader: NSObject, ObservableObject {
   /// A map, or a terrain block by its download id; a failed one again, continued where it can be.
   func download(_ id: String) {
     guard !isActive(id) else { return }
-    let written = resumeData[id] == nil ? 0 : writtenBytes[id] ?? 0
-    let expected = expectedBytes[id] ?? 0
-    states[id] = .downloading(progress: expected > 0 ? Double(written) / Double(expected) : 0)
+    states[id] = .downloading(progress: 0)
     failures[id] = nil
     attempts[id] = nil
     serverIndex[id] = 0
@@ -231,27 +227,55 @@ final class MapDownloader: NSObject, ObservableObject {
     }
   }
 
-  /// The bytes to free so that these downloads (map ids and terrain download ids) fit with those going on and
-  /// the core's reserve; 0 when they fit.
-  func missingBytes(for ids: [String]) async -> Int64 {
+  /// What a download of maps or terrain blocks brings (the core's download set) and the bytes to free so that it
+  /// fits with the rest of the downloads going on; 0 when it fits. `present`: the maps usable on the watch.
+  func downloadSet(_ ids: [String], present: Set<String>) async -> (WatchDownloadSet, Int64) {
+    let asked = ids.filter { !isActive($0) }
+    let busy = present.union(states.keys.filter(isActive))
+    let kept = keptBytes()
     let pending = remainingBytes()
-    let ids = Array(Set(ids.filter { !isActive($0) }))
-    let bytes = await withCatalog { catalog in ids.reduce(Int64(0)) { $0 + Self.size(of: $1, in: catalog) } }
-    return WatchMapsCatalog.missingBytes(bytes + pending, free: Self.freeBytes)
+    let set = await withCatalog { catalog in
+      catalog.downloadSet(of: asked, present: busy, kept: kept, terrainDirectory: WatchLibrary.terrainDirectory.path)
+    }
+    return (set, WatchMapsCatalog.missingBytes(set.restBytes + pending, free: Self.freeBytes))
+  }
+
+  /// Starts the files of a download set that are not being downloaded.
+  func start(_ set: WatchDownloadSet) {
+    for (id, size) in zip(set.downloadIds, set.sizes) where !isActive(id) {
+      expectedBytes[id] = size.int64Value
+      download(id)
+    }
   }
 
   /// What the downloads going on have left to download: they need it on the disk too.
-  private func remainingBytes(excluding excluded: String? = nil) -> Int64 {
+  private func remainingBytes() -> Int64 {
     states.reduce(0) { sum, entry in
-      guard entry.key != excluded, case .downloading = entry.value else { return sum }
+      guard case .downloading = entry.value else { return sum }
       return sum + max(0, (expectedBytes[entry.key] ?? 0) - (writtenBytes[entry.key] ?? 0))
     }
   }
 
-  /// The free bytes of the disk the maps go to.
+  /// The bytes the kept resume data of failed downloads already holds: a retry downloads only the rest.
+  private func keptBytes() -> [String: NSNumber] {
+    var kept: [String: NSNumber] = [:]
+    for (id, name) in partialNames where states[id] == .failed && !name.isEmpty {
+      let resume = (try? Data(contentsOf: Self.resumeFile(named: name)))
+        .flatMap { try? PropertyListDecoder().decode(Resume.self, from: $0) }
+      if let resume {
+        kept[id] = NSNumber(value: resume.writtenBytes)
+      }
+    }
+    return kept
+  }
+
+  /// The free bytes of the disk the maps go to; -1 when they cannot be read (unknown to the core: the downloads go
+  /// on, guarded by their check once per percent). The key for content the user asked for, important usage, is not
+  /// available on watchOS.
   nonisolated static var freeBytes: Int64 {
     let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-    return Int64((try? documents.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity) ?? 0)
+    let capacity = try? documents.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity
+    return capacity.map(Int64.init) ?? -1
   }
 
   private nonisolated static func size(of id: String, in catalog: WatchMapsCatalog) -> Int64 {
@@ -261,16 +285,60 @@ final class MapDownloader: NSObject, ObservableObject {
     return catalog.map(id: id)?.sizeBytes ?? 0
   }
 
-  private static func resumeFile(_ id: String) -> URL {
+  private static var downloadsDirectory: URL {
     FileManager.default.temporaryDirectory.appendingPathComponent(Constants.downloadsDirectory, isDirectory: true)
-      .appendingPathComponent(id.replacingOccurrences(of: "/", with: "_")).appendingPathExtension("resume")
+  }
+
+  private static func resumeFile(named name: String) -> URL {
+    downloadsDirectory.appendingPathComponent(name).appendingPathExtension("resume")
+  }
+
+  private func keepResume(_ id: String, _ data: Data) {
+    guard let name = partialNames[id], !name.isEmpty,
+          let encoded = try? PropertyListEncoder().encode(Resume(data: data, writtenBytes: writtenBytes[id] ?? 0))
+    else { return }
+    try? FileManager.default.createDirectory(at: Self.downloadsDirectory, withIntermediateDirectories: true)
+    try? encoded.write(to: Self.resumeFile(named: name))
+  }
+
+  /// The resume data kept for the download, deleted as it is read: it continues one attempt only.
+  private func takeResume(_ id: String) -> Resume? {
+    guard let name = partialNames[id], !name.isEmpty else { return nil }
+    let file = Self.resumeFile(named: name)
+    defer { try? FileManager.default.removeItem(at: file) }
+    return (try? Data(contentsOf: file)).flatMap { try? PropertyListDecoder().decode(Resume.self, from: $0) }
+  }
+
+  private func dropResume(_ id: String) {
+    if let name = partialNames[id], !name.isEmpty {
+      try? FileManager.default.removeItem(at: Self.resumeFile(named: name))
+    }
+  }
+
+  /// Downloads that lost their network before the app was closed: offered to be continued. Resume data of another
+  /// catalog's file, or of a download that goes on, is deleted.
+  private func findKeptDownloads(running: Set<String>) async {
+    let files = (try? FileManager.default.contentsOfDirectory(at: Self.downloadsDirectory,
+                                                              includingPropertiesForKeys: nil)) ?? []
+    for file in files where file.pathExtension == "resume" {
+      let name = file.deletingPathExtension().lastPathComponent
+      let id = await withCatalog { $0.downloadId(ofPartial: name) }
+      guard let id, !running.contains(id), states[id] == nil else {
+        try? FileManager.default.removeItem(at: file)
+        continue
+      }
+      partialNames[id] = name
+      states[id] = .failed
+      failures[id] = Failure(reason: .interrupted, missingBytes: 0)
+    }
   }
 
   private func forget(_ id: String) {
     states[id] = nil
     failures[id] = nil
     attempts[id] = nil
-    resumeData[id] = nil
+    dropResume(id)
+    partialNames[id] = nil
     expectedBytes[id] = nil
     writtenBytes[id] = nil
   }
@@ -284,10 +352,10 @@ final class MapDownloader: NSObject, ObservableObject {
       fail(id, attempts[id] ?? .interrupted)
       return
     }
-    let (path, size) = await withCatalog { catalog in
+    let (path, size, partialName) = await withCatalog { catalog in
       (id.hasPrefix(Self.terrainPrefix)
         ? catalog.terrainBlock(id: String(id.dropFirst(Self.terrainPrefix.count)))?.fileUrl
-        : catalog.fileUrl(of: id), Self.size(of: id, in: catalog))
+        : catalog.fileUrl(of: id), Self.size(of: id, in: catalog), catalog.partialName(of: id))
     }
     guard isActive(id) else { return }
     guard let path, let url = URL(string: servers[index] + path) else {
@@ -295,20 +363,25 @@ final class MapDownloader: NSObject, ObservableObject {
       return
     }
     expectedBytes[id] = size
-    let resume = resumeData[id] ?? (try? Data(contentsOf: Self.resumeFile(id)))
-    resumeData[id] = nil
+    partialNames[id] = partialName
+    let resume = takeResume(id)
+    if let resume {
+      writtenBytes[id] = resume.writtenBytes
+    }
+    // As each attempt starts: the download's own rest, the core's rule on both watches.
     let rest = resume == nil ? size : max(0, size - (writtenBytes[id] ?? 0))
-    let missing = WatchMapsCatalog.missingBytes(rest + remainingBytes(excluding: id), free: Self.freeBytes)
-    guard missing == 0 else {
+    let free = Self.freeBytes
+    guard WatchMapsCatalog.stillFits(rest, free: free) else {
+      let missing = WatchMapsCatalog.missingBytes(rest, free: free)
       // A task made of the resume data and cancelled makes the session delete the partial file.
-      resume.map { session.downloadTask(withResumeData: $0).cancel() }
+      resume.map { session.downloadTask(withResumeData: $0.data).cancel() }
       fail(id, .noSpace, missingBytes: missing)
       return
     }
     let task: URLSessionDownloadTask
     if let resume {
       logger.info("Continuing \(id)")
-      task = session.downloadTask(withResumeData: resume)
+      task = session.downloadTask(withResumeData: resume.data)
     } else {
       logger.info("Downloading \(id) from \(url.absoluteString)")
       writtenBytes[id] = 0
@@ -338,13 +411,21 @@ final class MapDownloader: NSObject, ObservableObject {
     return servers
   }
 
-  private func didDownload(_ id: String, file: URL?, httpStatus: Int) {
+  private func didDownload(_ id: String, file: URL?, httpStatus: Int, answer: DownloadAnswer) {
     guard isActive(id) else {
       file.map { try? FileManager.default.removeItem(at: $0) }
       return
     }
     guard let file else {
-      attemptFailed(id, WatchMapsCatalog.failure(httpStatus: httpStatus, diskFull: false, offline: false))
+      if answer == .restart {
+        // The resume data was not a part of the server's file: from the start, on the same server.
+        dropResume(id)
+        writtenBytes[id] = 0
+        states[id] = .downloading(progress: 0)
+        Task { await start(id) }
+      } else {
+        attemptFailed(id, WatchMapsCatalog.failure(httpStatus: httpStatus, offline: false, missingBytes: 0))
+      }
       return
     }
     states[id] = .checking
@@ -370,7 +451,7 @@ final class MapDownloader: NSObject, ObservableObject {
       } else {
         // A whole answer that is not the catalog's file: the next server, from the start.
         try? FileManager.default.removeItem(at: file)
-        attemptFailed(id, WatchMapsCatalog.failure(httpStatus: 200, diskFull: false, offline: false))
+        attemptFailed(id, WatchMapsCatalog.failure(httpStatus: 200, offline: false, missingBytes: 0))
       }
     }
   }
@@ -378,7 +459,7 @@ final class MapDownloader: NSObject, ObservableObject {
   /// The next server when the core says it can help; otherwise the download fails, kept to be continued when
   /// its network was lost.
   private func attemptFailed(_ id: String, _ attempt: DownloadFailure, resumeData data: Data? = nil,
-                             missingBytes: Int64 = 0) {
+                             receivedBytes: Int64? = nil, missingBytes: Int64 = 0) {
     guard isActive(id) else { return }
     let failure = WatchMapsCatalog.combine(attempts[id] ?? .none, attempt)
     attempts[id] = failure
@@ -390,11 +471,15 @@ final class MapDownloader: NSObject, ObservableObject {
       Task { await start(id) }
       return
     }
-    if attempt == .noSpace {
-      // A task made of the resume data and cancelled makes the session delete the partial file.
-      data.map { session.downloadTask(withResumeData: $0).cancel() }
+    // The core's rule, as on Wear OS: kept to continue after a lost network or an interruption only. A task made of
+    // the resume data and cancelled makes the session delete the partial file.
+    if WatchMapsCatalog.keepsPartial(attempt), let data {
+      if let receivedBytes {
+        writtenBytes[id] = receivedBytes
+      }
+      keepResume(id, data)
     } else {
-      resumeData[id] = data
+      data.map { session.downloadTask(withResumeData: $0).cancel() }
     }
     fail(id, failure, missingBytes: missingBytes)
   }
@@ -429,10 +514,9 @@ extension MapDownloader: URLSessionDownloadDelegate {
     guard let id = downloadTask.taskDescription, totalBytesExpectedToWrite > 0 else { return }
     let progress = Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)
     // Each percent the rest must still fit: other apps may fill the disk meanwhile.
-    let share = totalBytesWritten * 100 / totalBytesExpectedToWrite
-    let previousShare = (totalBytesWritten - bytesWritten) * 100 / totalBytesExpectedToWrite
     let remaining = totalBytesExpectedToWrite - totalBytesWritten
-    if share != previousShare {
+    if WatchMapsCatalog.isNewPercent(totalBytesWritten - bytesWritten, written: totalBytesWritten,
+                                     total: totalBytesExpectedToWrite) {
       let free = Self.freeBytes
       if !WatchMapsCatalog.stillFits(remaining, free: free) {
         downloadTask.cancel()
@@ -456,7 +540,9 @@ extension MapDownloader: URLSessionDownloadDelegate {
     // The file is deleted when this method returns.
     var file: URL?
     let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0
-    if status == 200 {
+    let isRange = resumedTasks.withLock { $0.remove(downloadTask.taskIdentifier) != nil }
+    let answer = WatchMapsCatalog.answer(httpStatus: status, range: isRange)
+    if answer == .fromStart || answer == .continues {
       let directory = FileManager.default.temporaryDirectory
         .appendingPathComponent(Constants.downloadsDirectory, isDirectory: true)
       let url = directory.appendingPathComponent(id.replacingOccurrences(of: "/", with: "_")).appendingPathExtension("tmp")
@@ -470,10 +556,17 @@ extension MapDownloader: URLSessionDownloadDelegate {
           .error("Cannot keep the downloaded \(id): \(error.localizedDescription)")
       }
     }
-    Task { @MainActor in self.didDownload(id, file: file, httpStatus: status) }
+    Task { @MainActor in self.didDownload(id, file: file, httpStatus: status, answer: answer) }
+  }
+
+  nonisolated func urlSession(_: URLSession, downloadTask: URLSessionDownloadTask, didResumeAtOffset fileOffset: Int64,
+                              expectedTotalBytes _: Int64) {
+    guard fileOffset > 0 else { return }
+    resumedTasks.withLock { _ = $0.insert(downloadTask.taskIdentifier) }
   }
 
   nonisolated func urlSession(_: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+    resumedTasks.withLock { _ = $0.remove(task.taskIdentifier) }
     guard let id = task.taskDescription, let error else { return }
     if (error as? URLError)?.code == .cancelled {
       return
@@ -483,11 +576,15 @@ extension MapDownloader: URLSessionDownloadDelegate {
     let nsError = error as NSError
     let resume = nsError.userInfo[NSURLSessionDownloadTaskResumeData] as? Data
     let isDiskFull = Self.isDiskFull(nsError)
-    let attempt = WatchMapsCatalog.failure(httpStatus: (task.response as? HTTPURLResponse)?.statusCode ?? 0,
-                                           diskFull: isDiskFull, offline: !isDiskFull && Self.isOffline(nsError))
     let remaining = max(0, task.countOfBytesExpectedToReceive - task.countOfBytesReceived)
+    // Told as no space only with bytes to free (the core's rule): a write error with room on the disk is not.
     let missing = isDiskFull ? WatchMapsCatalog.missingBytes(remaining, free: Self.freeBytes) : 0
-    Task { @MainActor in self.attemptFailed(id, attempt, resumeData: resume, missingBytes: missing) }
+    let attempt = WatchMapsCatalog.failure(httpStatus: (task.response as? HTTPURLResponse)?.statusCode ?? 0,
+                                           offline: !isDiskFull && Self.isOffline(nsError), missingBytes: missing)
+    let received = task.countOfBytesReceived
+    Task { @MainActor in
+      self.attemptFailed(id, attempt, resumeData: resume, receivedBytes: received, missingBytes: missing)
+    }
   }
 
   /// A write that failed on a full disk.

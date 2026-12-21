@@ -13,6 +13,7 @@
 #include "base/file_name_utils.hpp"
 
 #include <algorithm>
+#include <limits>
 
 namespace maps_catalog_tests
 {
@@ -178,6 +179,175 @@ UNIT_TEST(MapsCatalog_NameOfUnknownFile)
   TEST(!catalog.GetMap("Austria_Styria"), ());
 }
 
+UNIT_TEST(MapsCatalog_PartialNames)
+{
+  MapsCatalog const catalog("en");
+  auto const map = catalog.GetMap("Belarus_Minsk Region");
+  TEST(map, ());
+  auto const version = std::to_string(catalog.GetDataVersion());
+
+  // A map's partial file carries the data version and the size of the file it is a part of.
+  auto const name = catalog.GetPartialName("Belarus_Minsk Region");
+  TEST_EQUAL(name, "Belarus_Minsk Region." + version + "." + std::to_string(map->m_sizeBytes), ());
+  TEST_EQUAL(catalog.GetPartialDownloadId(name), std::optional<std::string>("Belarus_Minsk Region"), ());
+
+  // A terrain block's carries the block's own version; the slash of its download id is not in the name.
+  auto const block = catalog.GetTerrainBlocks("Austria_Carinthia").front();
+  auto const terrainId = std::string(map_download::kTerrainPrefix) + block.m_id;
+  auto const terrainName = catalog.GetPartialName(terrainId);
+  TEST_EQUAL(terrainName,
+             "terrain~" + block.m_id + "." + std::to_string(block.m_version) + "." + std::to_string(block.m_sizeBytes),
+             ());
+  TEST_EQUAL(catalog.GetPartialDownloadId(terrainName), std::optional<std::string>(terrainId), ());
+
+  // A part of another version or size, or of a file the catalog does not have, is not continued.
+  auto const sizeText = std::to_string(map->m_sizeBytes);
+  TEST(!catalog.GetPartialDownloadId("Belarus_Minsk Region.1." + sizeText), ());
+  TEST(!catalog.GetPartialDownloadId("Belarus_Minsk Region." + version + ".12"), ());
+  TEST(!catalog.GetPartialDownloadId("My_Own_Region." + version + ".12"), ());
+  for (auto const * junk : {"", ".", "..", "Belarus_Minsk Region", "a.b.c", ".1.2", "x..2", "x.1."})
+    TEST(!catalog.GetPartialDownloadId(junk), (junk));
+  TEST(catalog.GetPartialName("My_Own_Region").empty(), ());
+  TEST(catalog.GetPartialName("terrain/N91E000").empty(), ());
+}
+
+UNIT_TEST(MapsCatalog_DownloadSet)
+{
+  MapsCatalog const catalog("en");
+  std::string const terrainPrefix = map_download::kTerrainPrefix;
+  auto const ids = [](MapsCatalog::DownloadSet const & set)
+  {
+    std::vector<std::string> result;
+    for (auto const & file : set.m_files)
+      result.push_back(file.m_downloadId);
+    return result;
+  };
+  auto const sum = [](MapsCatalog::DownloadSet const & set)
+  {
+    uint64_t bytes = 0;
+    for (auto const & file : set.m_files)
+      bytes += file.m_sizeBytes - file.m_keptBytes;
+    return bytes;
+  };
+  auto const emptyDir = base::JoinPath(GetPlatform().WritableDir(), "no-terrain-here");
+
+  // A country map brings the world maps and its terrain, as the phone downloads it.
+  auto const blocks = catalog.GetTerrainBlocks("Austria_Carinthia");
+  auto set = catalog.GetDownloadSet({"Austria_Carinthia"}, {}, {}, emptyDir);
+  auto files = ids(set);
+  TEST_EQUAL(files.size(), 3 + blocks.size(), (files));
+  TEST_EQUAL(files[0], "Austria_Carinthia", ());
+  TEST_EQUAL(files[1], "WorldCoasts", ());
+  TEST_EQUAL(files[2], "World", ());
+  TEST_EQUAL(files[3], terrainPrefix + blocks[0].m_id, ());
+  TEST_EQUAL(set.m_restBytes, sum(set), ());
+  TEST_EQUAL(set.m_files[0].m_sizeBytes, catalog.GetMap("Austria_Carinthia")->m_sizeBytes, ());
+
+  // What is on the watch or being downloaded comes no more; the map asked for comes even when it is on the watch
+  // (an update, a damaged map: "Download again").
+  std::set<std::string> present = {"Austria_Carinthia", "World", "WorldCoasts"};
+  for (auto const & block : blocks)
+    present.insert(terrainPrefix + block.m_id);
+  set = catalog.GetDownloadSet({"Austria_Carinthia"}, present, {}, emptyDir);
+  TEST_EQUAL(ids(set), std::vector<std::string>{"Austria_Carinthia"}, ());
+
+  // A terrain file on the disk is not downloaded again.
+  auto const terrainDir = base::JoinPath(GetPlatform().WritableDir(), "download-set-terrain");
+  auto const blockPath = base::JoinPath(terrainDir, MapsCatalog::GetTerrainLocalPath(blocks[0]));
+  TEST(Platform::MkDirRecursively(base::GetDirectory(blockPath)), ());
+  {
+    FileWriter writer(blockPath);
+  }
+  set = catalog.GetDownloadSet({"Austria_Carinthia"}, {"World", "WorldCoasts"}, {}, terrainDir);
+  files = ids(set);
+  TEST(std::find(files.begin(), files.end(), terrainPrefix + blocks[0].m_id) == files.end(), (files));
+  TEST_EQUAL(files.size(), blocks.size(), (files));
+  TEST(Platform::RmDirRecursively(terrainDir), ());
+
+  // The world maps alone, a terrain block alone: nothing more.
+  TEST_EQUAL(ids(catalog.GetDownloadSet({"World"}, {}, {}, emptyDir)), std::vector<std::string>{"World"}, ());
+  auto const blockId = terrainPrefix + blocks[0].m_id;
+  set = catalog.GetDownloadSet({blockId}, {}, {}, emptyDir);
+  TEST_EQUAL(ids(set), std::vector<std::string>{blockId}, ());
+  TEST_EQUAL(set.m_restBytes, blocks[0].m_sizeBytes, ());
+
+  // A kept partial file counts once: a retry of a map broken at 90 % needs its last 10 % only.
+  uint64_t const size = catalog.GetMap("Austria_Carinthia")->m_sizeBytes;
+  set = catalog.GetDownloadSet({"Austria_Carinthia"}, present, {{"Austria_Carinthia", size * 9 / 10}}, emptyDir);
+  TEST_EQUAL(set.m_restBytes, size - size * 9 / 10, ());
+  TEST_EQUAL(set.m_files[0].m_keptBytes, size * 9 / 10, ());
+  // A kept file longer than the map is not more than the map.
+  set = catalog.GetDownloadSet({"Austria_Carinthia"}, present, {{"Austria_Carinthia", size * 2}}, emptyDir);
+  TEST_EQUAL(set.m_restBytes, 0, ());
+
+  // Two maps of one country: the world maps and shared terrain blocks come once; unknown ids bring nothing.
+  set = catalog.GetDownloadSet({"Austria_Carinthia", "Austria_Tyrol", "My_Own_Region"}, {}, {}, emptyDir);
+  files = ids(set);
+  std::set<std::string> const unique(files.begin(), files.end());
+  TEST_EQUAL(unique.size(), files.size(), (files));
+  TEST(std::find(files.begin(), files.end(), "My_Own_Region") == files.end(), ());
+  TEST_EQUAL(std::count(files.begin(), files.end(), "World"), 1, ());
+}
+
+UNIT_TEST(MapDownload_Rows)
+{
+  using namespace map_download;
+  auto const row = [](bool damaged, Known known, bool outdated, DownloadState download)
+  { return GetLocalMapRow(damaged, known, outdated, download); };
+  auto const tap = [](bool damaged, Known known, bool outdated, DownloadState download, Failure failure = Failure::None)
+  { return GetLocalMapTap(damaged, known, outdated, download, failure); };
+  auto constexpr kNone = DownloadState::None;
+
+  // Fine, outdated: delete after asking, update.
+  TEST_EQUAL(row(false, Known::Yes, false, kNone), MapRow::Stored, ());
+  TEST_EQUAL(tap(false, Known::Yes, false, kNone), Tap::AskDelete, ());
+  TEST_EQUAL(row(false, Known::Yes, true, kNone), MapRow::Outdated, ());
+  TEST_EQUAL(tap(false, Known::Yes, true, kNone), Tap::Download, ());
+  // Not damaged, a file the catalog does not know is a map like the others.
+  TEST_EQUAL(row(false, Known::No, false, kNone), MapRow::Stored, ());
+
+  // Damaged comes before outdated: downloaded again when the catalog has it, only deleted when it does not, nothing
+  // until that is known (not "unknown, Delete only" while the catalog loads).
+  TEST_EQUAL(row(true, Known::Yes, true, kNone), MapRow::Damaged, ());
+  TEST_EQUAL(tap(true, Known::Yes, true, kNone), Tap::Download, ());
+  TEST_EQUAL(row(true, Known::No, false, kNone), MapRow::DamagedUnknown, ());
+  TEST_EQUAL(tap(true, Known::No, false, kNone), Tap::AskDelete, ());
+  TEST_EQUAL(row(true, Known::NotYet, false, kNone), MapRow::Damaged, ());
+  TEST_EQUAL(tap(true, Known::NotYet, false, kNone), Tap::None, ());
+
+  // Its download first, in its row: cancelled while it downloads, not while it is checked, retried or dropped.
+  TEST_EQUAL(row(true, Known::Yes, true, DownloadState::Downloading), MapRow::Downloading, ());
+  TEST_EQUAL(tap(true, Known::Yes, true, DownloadState::Downloading), Tap::Cancel, ());
+  TEST_EQUAL(row(false, Known::Yes, false, DownloadState::Checking), MapRow::Checking, ());
+  TEST_EQUAL(tap(false, Known::Yes, false, DownloadState::Checking), Tap::None, ());
+  TEST_EQUAL(row(true, Known::No, false, DownloadState::Failed), MapRow::Failed, ());
+  TEST_EQUAL(tap(false, Known::Yes, true, DownloadState::Failed, Failure::NoNetwork), Tap::Download, ());
+  TEST_EQUAL(tap(true, Known::Yes, false, DownloadState::Failed, Failure::NotOnServer), Tap::Dismiss, ());
+
+  // A map of the catalog, or a download's own row.
+  TEST_EQUAL(GetDownloadTap(kNone, Failure::None, false), Tap::Download, ());
+  TEST_EQUAL(GetDownloadTap(kNone, Failure::None, true), Tap::None, ("Stored"));
+  TEST_EQUAL(GetDownloadTap(DownloadState::Downloading, Failure::None, false), Tap::Cancel, ());
+  TEST_EQUAL(GetDownloadTap(DownloadState::Checking, Failure::None, false), Tap::None, ());
+  TEST_EQUAL(GetDownloadTap(DownloadState::Failed, Failure::NoSpace, false), Tap::Download, ());
+  TEST_EQUAL(GetDownloadTap(DownloadState::Failed, Failure::Interrupted, false), Tap::Download, ());
+  TEST_EQUAL(GetDownloadTap(DownloadState::Failed, Failure::NotOnServer, false), Tap::Dismiss, ());
+
+  // "Update All" only with a country map; kept while its downloads go on.
+  TEST(!OffersUpdateAll(false, true, false), ("The world maps alone are not offered"));
+  TEST(!OffersUpdateAll(false, true, true), ());
+  TEST(OffersUpdateAll(true, true, false), ());
+  TEST(OffersUpdateAll(true, false, true), ());
+  TEST(!OffersUpdateAll(true, false, false), ());
+
+  // A partial file is kept to continue after a lost network or an interruption only.
+  TEST(KeepsPartial(Failure::NoNetwork), ());
+  TEST(KeepsPartial(Failure::Interrupted), ());
+  TEST(!KeepsPartial(Failure::NoSpace), ());
+  TEST(!KeepsPartial(Failure::NotOnServer), ());
+  TEST(!KeepsPartial(Failure::None), ());
+}
+
 UNIT_TEST(MapDownload_Space)
 {
   using namespace map_download;
@@ -199,6 +369,20 @@ UNIT_TEST(MapDownload_Space)
   // Sizes of a big country on a big disk do not overflow.
   TEST_EQUAL(GetMissingBytes(40'000 * kMB, 64'000 * kMB), 0, ());
 
+  // The 400 MB map broken at 90 % with 150 MB free: its retry needs its rest only and fits.
+  TEST_EQUAL(GetMissingBytes(40 * kMB, 150 * kMB), 0, ());
+
+  // Unknown free space (the platform could not read it): downloads go on.
+  TEST_EQUAL(GetMissingBytes(400 * kMB, kUnknownFreeBytes), 0, ());
+  TEST(StillFits(400 * kMB, kUnknownFreeBytes), ());
+
+  // The space is checked once per percent of a download.
+  TEST(IsNewPercent(0, 10, 1000), ());
+  TEST(!IsNewPercent(10, 19, 1000), ());
+  TEST(IsNewPercent(19, 20, 1000), ());
+  TEST(IsNewPercent(990, 1000, 1000), ());
+  TEST(!IsNewPercent(0, 10, 0), ("An unknown size"));
+
   // While a download runs, its rest must fit over half the reserve.
   TEST(StillFits(10 * kMB, 60 * kMB), ());
   TEST(!StillFits(10 * kMB, 60 * kMB - 1), ());
@@ -209,16 +393,27 @@ UNIT_TEST(MapDownload_Failures)
 {
   using namespace map_download;
   // What the platform saw on one server.
-  TEST_EQUAL(GetFailure(0, true, false), Failure::NoSpace, ());
-  TEST_EQUAL(GetFailure(200, true, false), Failure::NoSpace, ("A full disk wins over the answer"));
-  TEST_EQUAL(GetFailure(0, false, true), Failure::NoNetwork, ());
-  TEST_EQUAL(GetFailure(200, false, true), Failure::NoNetwork, ("The connection broke off mid-file"));
-  TEST_EQUAL(GetFailure(0, false, false), Failure::Interrupted, ());
-  TEST_EQUAL(GetFailure(404, false, false), Failure::NotOnServer, ());
-  TEST_EQUAL(GetFailure(403, false, false), Failure::NotOnServer, ());
-  TEST_EQUAL(GetFailure(410, false, false), Failure::NotOnServer, ());
-  TEST_EQUAL(GetFailure(503, false, false), Failure::Interrupted, ());
-  TEST_EQUAL(GetFailure(200, false, false), Failure::Interrupted, ("A whole answer that is not the catalog's file"));
+  TEST_EQUAL(GetFailure(0, false, 1), Failure::NoSpace, ());
+  TEST_EQUAL(GetFailure(200, true, 1), Failure::NoSpace, ("A full disk wins over the answer and the network"));
+  // A write failed as on a full disk, but the disk has room: never "free up 0 bytes".
+  TEST_EQUAL(GetFailure(0, false, 0), Failure::Interrupted, ());
+  TEST_EQUAL(GetFailure(0, true, 0), Failure::NoNetwork, ());
+  TEST_EQUAL(GetFailure(200, true, 0), Failure::NoNetwork, ("The connection broke off mid-file"));
+  TEST_EQUAL(GetFailure(404, false, 0), Failure::NotOnServer, ());
+  TEST_EQUAL(GetFailure(403, false, 0), Failure::NotOnServer, ());
+  TEST_EQUAL(GetFailure(410, false, 0), Failure::NotOnServer, ());
+  TEST_EQUAL(GetFailure(503, false, 0), Failure::Interrupted, ());
+  TEST_EQUAL(GetFailure(200, false, 0), Failure::Interrupted, ("A whole answer that is not the catalog's file"));
+
+  // Which answers bring the file: the whole of it, or its rest when a range was asked for (a resumed download).
+  TEST_EQUAL(GetAnswer(200, false), Answer::FromStart, ());
+  TEST_EQUAL(GetAnswer(200, true), Answer::FromStart, ("A server that ignores the range sends it all"));
+  TEST_EQUAL(GetAnswer(206, true), Answer::Continues, ());
+  TEST_EQUAL(GetAnswer(206, false), Answer::Fails, ("A part not asked for is not the file"));
+  TEST_EQUAL(GetAnswer(416, true), Answer::Restart, ("The partial file is not a part of the server's file"));
+  TEST_EQUAL(GetAnswer(416, false), Answer::Fails, ());
+  TEST_EQUAL(GetAnswer(404, true), Answer::Fails, ());
+  TEST_EQUAL(GetAnswer(503, false), Answer::Fails, ());
 
   // The next server for a missing or broken file only.
   TEST(TriesNextServer(Failure::NotOnServer), ());

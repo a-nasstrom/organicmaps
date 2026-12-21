@@ -146,7 +146,9 @@ struct MapsScreen: View {
   /// The bytes to free when "Update All" did not fit.
   @State private var refused: Int64?
   /// The maps of the catalog among those on the watch, and the names of all of them; nil until looked up.
-  @State private var knownMaps: Set<String>?
+  @State private var knownMaps: Set<String> = []
+  /// The maps looked up in the catalog: whether the catalog has another one is not known yet.
+  @State private var checkedMaps: Set<String> = []
   @State private var names: [String: String] = [:]
 
   private var isUpdating: Bool {
@@ -157,13 +159,14 @@ struct MapsScreen: View {
     List {
       // As the phone's downloader: the outdated maps and the missing terrain at once, with their size. Without a
       // country map there is nothing to update: the world maps come with the first one.
-      if !library.countryMaps.isEmpty, !updates.isEmpty || isUpdating {
+      if WatchMapsCatalog.offersUpdateAll(countryMaps: !library.countryMaps.isEmpty, updates: !updates.isEmpty,
+                                          updating: isUpdating) {
         Section {
           Button {
             let updates = updates
             updating = Set(updates.maps + updates.terrain.map(MapDownloader.terrainId))
             refused = nil
-            Task { refused = await app.updateIfFits(updates) }
+            Task { refused = await app.downloadIfFits(updates.maps + updates.terrain.map(MapDownloader.terrainId)) }
           } label: {
             HStack {
               VStack(alignment: .leading) {
@@ -198,7 +201,7 @@ struct MapsScreen: View {
         // As the phone's downloader, without the world maps.
         ForEach(library.countryMaps) { map in
           LocalMapRow(map: map, name: map.name == map.id ? names[map.id] ?? map.name : map.name,
-                      isKnown: knownMaps?.contains(map.id) ?? false)
+                      known: !checkedMaps.contains(map.id) ? .notYet : knownMaps.contains(map.id) ? .yes : .no)
             .swipeActions {
               Button(role: .destructive) {
                 app.deleteMap(map)
@@ -230,6 +233,7 @@ struct MapsScreen: View {
       let names = await downloader.names(of: ids)
       guard !Task.isCancelled else { return }
       knownMaps = known
+      checkedMaps = Set(ids)
       self.names = names
     }
   }
@@ -238,54 +242,44 @@ struct MapsScreen: View {
     if let refused {
       return MapDownloader.Failure(reason: .noSpace, missingBytes: refused).text
     }
-    return updates.isEmpty ? L("downloader_downloading") : updates.sizeBytes.formatted(.byteCount(style: .file))
-  }
-}
-
-/// What a row of a map on the watch shows and offers on a tap: its download first, in the row; a damaged map
-/// before an outdated one; a damaged file the catalog does not know only to delete. As LocalMapStatus on Wear OS.
-private enum LocalMapStatus {
-  case stored, outdated, damaged, damagedUnknown, downloading, failed
-
-  init(isDamaged: Bool, isKnown: Bool, isOutdated: Bool, download: MapDownloader.State?) {
-    switch download {
-    case .downloading, .checking: self = .downloading
-    case .failed: self = .failed
-    case nil: self = isDamaged ? (isKnown ? .damaged : .damagedUnknown) : (isOutdated ? .outdated : .stored)
-    }
+    // While its downloads go on: "Downloading…", not the section's "Downloading:".
+    return updates.isEmpty ? L("downloading") : updates.sizeBytes.formatted(.byteCount(style: .file))
   }
 }
 
 /// A map on the watch in one row whose lines run along rather than break: its name, then its size, its state or
-/// its download. A tap downloads a damaged map again (its file stays until the new one replaces it), updates an
-/// outdated one, cancels or retries its download, or asks to delete a damaged file the catalog does not know.
+/// its download. The core decides what it shows and what a tap does, as on Wear OS: a damaged map downloaded again
+/// (its file stays until the new one replaces it), an outdated one updated, its download cancelled or retried, a
+/// stored map or a damaged file the catalog does not know offered to delete.
 private struct LocalMapRow: View {
   let map: WatchLibrary.LocalMap
   let name: String
-  let isKnown: Bool
+  let known: CatalogKnows
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var downloader: MapDownloader
   @State private var isDeleting = false
 
   var body: some View {
     let download = downloader.states[map.id]
-    let status = LocalMapStatus(isDamaged: app.isDamaged(map.id), isKnown: isKnown, isOutdated: app.isOutdated(map.id),
-                                download: download)
+    let failure = downloader.failures[map.id]?.reason ?? .none
+    let isDamaged = app.isDamaged(map.id), isOutdated = app.isOutdated(map.id)
+    let status = WatchMapsCatalog.localMapRow(damaged: isDamaged, known: known, outdated: isOutdated,
+                                              download: download.core)
+    let tap = WatchMapsCatalog.localMapTap(damaged: isDamaged, known: known, outdated: isOutdated,
+                                           download: download.core, failure: failure)
     Button {
-      switch status {
-      case .damaged: Task { await app.downloadIfFits([map.id]) { app.downloadAgain(map) } }
-      case .outdated: Task { await app.downloadIfFits([map.id]) { app.update(map: map.id) } }
-      case .damagedUnknown: isDeleting = true
-      case .downloading, .failed: downloader.tap(map.id, app: app)
-      case .stored: break
+      if tap == .askDelete {
+        isDeleting = true
+      } else {
+        downloader.perform(tap, on: map.id, app: app)
       }
     } label: {
       HStack {
         VStack(alignment: .leading) {
           MarqueeText(text: name)
-          MarqueeText(text: subtitle(status))
+          MarqueeText(text: subtitle(status, tap: tap))
             .font(.footnote)
-            .foregroundStyle(status == .damaged || status == .damagedUnknown || status == .failed ? .red : .secondary)
+            .foregroundStyle([.damaged, .damagedUnknown, .failed].contains(status) ? .red : .secondary)
         }
         Spacer()
         switch status {
@@ -293,10 +287,12 @@ private struct LocalMapRow: View {
           Image(systemName: "exclamationmark.triangle").foregroundStyle(.red)
         case .outdated:
           Image(systemName: "arrow.triangle.2.circlepath")
-        case .downloading, .failed:
+        case .downloading, .checking, .failed:
           DownloadStatusIcon(download: download, failure: downloader.failures[map.id], isStored: false,
                              isOutdated: false, cancels: true)
         case .stored:
+          EmptyView()
+        @unknown default:
           EmptyView()
         }
       }
@@ -304,18 +300,22 @@ private struct LocalMapRow: View {
     .confirmationDialog(name, isPresented: $isDeleting) {
       Button(L("delete"), role: .destructive) { app.deleteMap(map) }
     } message: {
-      Text(L("watch_map_damaged"))
+      if isDamaged {
+        Text(L("watch_map_damaged"))
+      }
     }
   }
 
-  private func subtitle(_ status: LocalMapStatus) -> String {
+  private func subtitle(_ status: MapRow, tap: RowTap) -> String {
     let size = map.sizeBytes.formatted(.byteCount(style: .file))
     switch status {
-    case .damaged: return "\(L("watch_map_damaged")) • \(L("watch_download_again"))"
+    case .damaged: return tap == .download ? "\(L("watch_map_damaged")) • \(L("watch_download_again"))"
+      : L("watch_map_damaged")
     case .damagedUnknown: return "\(L("watch_map_damaged")) • \(L("delete"))"
     case .outdated: return "\(size) • \(L("downloader_status_outdated"))"
     case .stored: return size
-    case .downloading, .failed: return downloader.statusText(of: map.id)
+    case .downloading, .checking, .failed: return downloader.statusText(of: map.id)
+    @unknown default: return size
     }
   }
 }
@@ -330,7 +330,9 @@ private struct DownloadingRow: View {
 
   var body: some View {
     Button {
-      downloader.tap(id, app: app)
+      downloader.perform(WatchMapsCatalog.downloadTap(downloader.states[id].core,
+                                                      failure: downloader.failures[id]?.reason ?? .none, stored: false),
+                         on: id, app: app)
     } label: {
       HStack {
         VStack(alignment: .leading) {
@@ -368,13 +370,9 @@ private struct DownloadStatusIcon: View {
       }
       .frame(width: 24, height: 24)
     case .checking:
-      ZStack {
-        ProgressView()
-        if cancels {
-          cancelMark
-        }
-      }
-      .frame(width: 24, height: 24)
+      // Moments from being installed: not cancelled (the core's tap), so without the cross.
+      ProgressView()
+        .frame(width: 24, height: 24)
     case .failed:
       Image(systemName: failure?.canRetry == false ? "xmark.circle" : "exclamationmark.triangle")
         .foregroundStyle(.red)
@@ -397,6 +395,18 @@ private struct DownloadStatusIcon: View {
   }
 }
 
+extension MapDownloader.State? {
+  /// The code of wearable::map_download::DownloadState.
+  var core: DownloadState {
+    switch self {
+    case .downloading: .downloading
+    case .checking: .checking
+    case .failed: .failed
+    case nil: .none
+    }
+  }
+}
+
 extension MapDownloader {
   /// The progress, or why it failed and whether a tap retries.
   func statusText(of id: String) -> String {
@@ -410,12 +420,15 @@ extension MapDownloader {
     }
   }
 
-  /// A tap on a row of a download: cancels it, retries it when it fits now, or drops it when a retry cannot help.
-  func tap(_ id: String, app: AppModel) {
-    switch states[id] {
-    case .downloading, .checking: cancel(id)
-    case .failed where failures[id]?.canRetry == false: dismiss(id)
-    case .failed, nil: Task { await app.downloadIfFits([id]) { self.download(id) } }
+  /// What the core's tap on a row does: download (also a retry, when it fits now), cancel, or drop; asking to delete
+  /// is the row's.
+  func perform(_ tap: RowTap, on id: String, app: AppModel) {
+    switch tap {
+    case .download: Task { await app.downloadOrRefuse([id]) }
+    case .cancel: cancel(id)
+    case .dismiss: dismiss(id)
+    case .none, .askDelete: break
+    @unknown default: break
     }
   }
 
@@ -439,42 +452,28 @@ extension MapDownloader {
 }
 
 extension AppModel {
-  /// The download ids that come with the maps: the maps, the world maps they lack and their missing terrain.
-  private func downloadIds(with ids: [String]) async -> [String] {
-    let maps = ids.filter { !$0.hasPrefix(MapDownloader.terrainPrefix) }
-    var all = ids
-    if maps.contains(where: { !Self.worldMaps.contains($0) }) {
-      all += Self.worldMaps.filter { !hasMap($0) }
-    }
-    all += await missingTerrain(of: maps).map(MapDownloader.terrainId)
-    return all
+  /// Starts maps or terrain blocks with what comes with them (the core's download set: the world maps, the missing
+  /// terrain, as on Wear OS) when all of it fits with the downloads going on; otherwise starts nothing and gives the
+  /// bytes to free.
+  func downloadIfFits(_ ids: [String]) async -> Int64? {
+    let present = Set(library.maps.map(\.id).filter(hasMap))
+    let (set, missing) = await downloader.downloadSet(ids, present: present)
+    guard missing == 0 else { return missing }
+    downloader.start(set)
+    return nil
   }
 
-  /// Runs `start` when the maps (or terrain blocks) and what comes with them fit with the downloads going on;
-  /// otherwise fails them with the bytes to free, to show on their rows.
-  func downloadIfFits(_ ids: [String], start: () -> Void) async {
-    let missing = await downloader.missingBytes(for: downloadIds(with: ids))
-    if missing > 0 {
+  /// As downloadIfFits; when it does not fit, the rows of the files asked for tell the bytes to free.
+  func downloadOrRefuse(_ ids: [String]) async {
+    if let missing = await downloadIfFits(ids) {
       downloader.refuse(ids, missingBytes: missing)
-    } else {
-      start()
     }
   }
 
-  /// All the maps at once when all of them fit; otherwise none, and the bytes to free.
-  func downloadAllIfFits(_ nodes: [WatchCatalogNode]) async -> Int64? {
-    let missing = await downloader.missingBytes(for: downloadIds(with: nodes.map(\.nodeId)))
-    guard missing == 0 else { return missing }
-    nodes.forEach(download)
-    return nil
-  }
-
-  /// "Update All" when all of it fits; otherwise nothing, and the bytes to free.
-  func updateIfFits(_ updates: MapUpdates) async -> Int64? {
-    let missing = await downloader.missingBytes(for: updates.maps + updates.terrain.map(MapDownloader.terrainId))
-    guard missing == 0 else { return missing }
-    update(updates)
-    return nil
+  /// Maps of the catalog, their names kept for the list of maps on the watch.
+  func downloadIfFits(_ nodes: [WatchCatalogNode]) async -> Int64? {
+    nodes.forEach { library.rememberName($0.name, of: $0.nodeId) }
+    return await downloadIfFits(nodes.map(\.nodeId))
   }
 }
 
@@ -504,7 +503,7 @@ struct DownloadScreen: View {
         Section {
           Button {
             refused = nil
-            Task { refused = await app.downloadAllIfFits(missing) }
+            Task { refused = await app.downloadIfFits(missing) }
           } label: {
             HStack {
               VStack(alignment: .leading) {
@@ -585,7 +584,7 @@ struct DownloadScreen: View {
     if let refused {
       return MapDownloader.Failure(reason: .noSpace, missingBytes: refused).text
     }
-    return missing.isEmpty ? L("downloader_downloading")
+    return missing.isEmpty ? L("downloading")
       : missing.reduce(0) { $0 + $1.sizeBytes }.formatted(.byteCount(style: .file))
   }
 }
@@ -599,11 +598,18 @@ private struct CatalogMapRow: View {
 
   var body: some View {
     let download = downloader.states[node.nodeId]
+    let tap = WatchMapsCatalog.downloadTap(download.core, failure: downloader.failures[node.nodeId]?.reason ?? .none,
+                                           stored: isStored)
     Button {
-      if download == nil {
-        Task { await app.downloadIfFits([node.nodeId]) { app.download(node) } }
+      if tap == .download {
+        // With its name kept for the list of maps on the watch.
+        Task {
+          if let missing = await app.downloadIfFits([node]) {
+            downloader.refuse([node.nodeId], missingBytes: missing)
+          }
+        }
       } else {
-        downloader.tap(node.nodeId, app: app)
+        downloader.perform(tap, on: node.nodeId, app: app)
       }
     } label: {
       HStack {

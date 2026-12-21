@@ -1,6 +1,8 @@
 package app.organicmaps.wear.maps
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,7 +15,9 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import app.organicmaps.wear.core.CatalogNative
+import app.organicmaps.wear.core.WearCore
 import java.util.UUID
+import java.util.concurrent.Executors
 
 /**
  * The maps being downloaded, as MapDownloader's states on watchOS: one unique work per map (MapDownloadWorker), so a
@@ -57,6 +61,14 @@ internal class MapDownloads(private val context: Context) {
     // Downloads that did not fit, never started.
     private var refused = mapOf<String, FailedDownload>()
 
+    // Downloads interrupted before the app was closed: their kept partial files are offered to continue.
+    private var interrupted = mapOf<String, FailedDownload>()
+    private var scanned = false
+
+    // Partial files are found through the core: off the main thread, the answer on it.
+    private val files = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+
     // The sizes of downloads started here, until their workers tell what is left.
     private val sizes = HashMap<String, Long>()
 
@@ -69,7 +81,14 @@ internal class MapDownloads(private val context: Context) {
     }
 
     fun observe(owner: LifecycleOwner) {
-        work.getWorkInfosByTagLiveData(TAG).observe(owner, ::update)
+        work.getWorkInfosByTagLiveData(TAG).observe(owner) { infos ->
+            // The first answer tells which works go on, and so which partial files no work owns.
+            if (!scanned) {
+                scanned = true
+                findKeptFiles(infos)
+            }
+            update(infos)
+        }
     }
 
     /** A map of `sizeBytes`, unless it is being downloaded; again when it failed. */
@@ -90,6 +109,7 @@ internal class MapDownloads(private val context: Context) {
                 .build()
         sizes[id] = sizeBytes
         refused = refused - id
+        interrupted = interrupted - id
         failures = failures - id
         states = states + (id to State.Downloading(0f, sizeBytes))
         work.enqueueUniqueWork(WORK_PREFIX + id, ExistingWorkPolicy.REPLACE, request)
@@ -123,11 +143,38 @@ internal class MapDownloads(private val context: Context) {
         update(infos)
     }
 
+    // The worker deletes its own file when it ends; the kept partial file goes here.
     private fun forget(id: String) {
         refused = refused - id
+        interrupted = interrupted - id
         failures = failures - id
         sizes.remove(id)
-        MapDownloadWorker.tempFile(context, id).delete()
+        files.execute {
+            WearCore.init(context)
+            PartialFiles.kept(context, id)?.delete()
+        }
+    }
+
+    // After a launch, once the works going on are known.
+    private fun findKeptFiles(infos: List<WorkInfo>) {
+        val active = infos.filter { !it.state.isFinished }
+        val activeWorks = active.map { it.id }.toSet()
+        val activeIds =
+            active.mapNotNull { info -> info.tags.firstOrNull { it.startsWith(ID_TAG) }?.removePrefix(ID_TAG) }
+        files.execute {
+            WearCore.init(context)
+            val offered = PartialFiles.clean(context, activeWorks, activeIds.toSet())
+            main.post {
+                val failure =
+                    FailedDownload(
+                        DownloadFailure.INTERRUPTED,
+                        0,
+                        CatalogNative.nativeCanRetry(DownloadFailure.INTERRUPTED.code),
+                    )
+                interrupted = offered.associateWith { failure }
+                update(this.infos)
+            }
+        }
     }
 
     private fun update(infos: List<WorkInfo>) {
@@ -167,8 +214,8 @@ internal class MapDownloads(private val context: Context) {
                 WorkInfo.State.CANCELLED -> Unit
             }
         }
-        // A refusal is newer than an old failure, never than a download going on.
-        for ((id, failure) in refused) {
+        // A refusal or an interruption found after a launch is newer than an old failure, never than a download going on.
+        for ((id, failure) in interrupted + refused) {
             if (next[id] == null || next[id] == State.Failed) {
                 next[id] = State.Failed
                 reasons[id] = failure

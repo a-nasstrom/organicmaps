@@ -16,5 +16,18 @@ internal enum class DownloadFailure {
     }
 }
 
+/** What the answer to a download request brings: the codes of wearable::map_download::Answer. */
+internal enum class DownloadAnswer {
+    FAILS,
+    FROM_START,
+    CONTINUES,
+    RESTART,
+    ;
+
+    companion object {
+        fun of(code: Int): DownloadAnswer = entries[code]
+    }
+}
+
 /** A failed download: why, the bytes to free for a full disk, and whether the core offers a retry. */
 internal data class FailedDownload(val failure: DownloadFailure, val missingBytes: Long, val canRetry: Boolean)
