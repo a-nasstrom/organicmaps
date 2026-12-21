@@ -328,48 +328,33 @@ internal object WearMapNative {
 
     /**
      * The largest rectangle clear of the [controls] over the map, fours of left, top, right, bottom in pixels
-     * (wearable::screen::GetFreeArea): left, top, right, bottom. Its search is long: found when the controls change.
+     * (wearable::screen::GetFreeArea): left, top, right, bottom. [screen]: width, height, round (1) or not, pixels per dp.
+     * Its search is long: found when the controls change.
      */
     @JvmStatic
-    external fun nativeFreeArea(
-        controls: FloatArray,
-        widthPx: Int,
-        heightPx: Int,
-        isRound: Boolean,
-        pxPerDp: Float,
-    ): FloatArray
+    external fun nativeFreeArea(controls: FloatArray, screen: FloatArray): FloatArray
 
     /**
-     * The camera that shows the area whole, the [marks] (latitude and longitude pairs) clear of the [controls] over the
-     * map, fours of left, top, right, bottom in pixels (wearable::screen::FitOnScreen): lat, lon, zoom.
+     * The camera that shows the area ([bounds]: south, west, north, east) whole, the [marks] (latitude and longitude
+     * pairs) clear of the [controls] (wearable::screen::FitOnScreen): lat, lon, zoom. [screen] as for [nativeFreeArea],
+     * then the tiles' size.
      */
     @JvmStatic
     external fun nativeFitOnScreen(
-        south: Double,
-        west: Double,
-        north: Double,
-        east: Double,
+        bounds: DoubleArray,
         marks: DoubleArray,
         controls: FloatArray,
         freeArea: FloatArray,
-        widthPx: Int,
-        heightPx: Int,
-        isRound: Boolean,
-        pxPerDp: Float,
-        tileSizePx: Int,
+        screen: FloatArray,
     ): DoubleArray
 
-    /** How far to move the map, x and y in pixels, so that the point comes clear of the [controls]; zero while it is. */
+    /** How far to move the map, x and y in pixels, so that the [point] comes clear of the [controls]; zero while it is. */
     @JvmStatic
     external fun nativeMoveClear(
-        x: Float,
-        y: Float,
+        point: FloatArray,
         controls: FloatArray,
         freeArea: FloatArray,
-        widthPx: Int,
-        heightPx: Int,
-        isRound: Boolean,
-        pxPerDp: Float,
+        screen: FloatArray,
     ): FloatArray
 
     /** A change of the controls this long after a view was shown fits it again (wearable::screen::FollowsControls). */

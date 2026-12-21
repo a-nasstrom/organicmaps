@@ -729,80 +729,6 @@ internal class Navigator(
         }
     }
 
-    private class BuildResult(val code: RouteResult, val route: RouteData?, val missing: List<String>)
-
-    private fun buildOnThread(
-        router: Long,
-        type: RouteType,
-        points: List<Pair<Double, Double>>,
-        user: Pair<Double, Double>?,
-    ): BuildResult {
-        val code = buildRoute(router, type, points, user)
-        return when (code) {
-            RouteResult.SUCCESS ->
-                BuildResult(
-                    code,
-                    RouteData.read(RouterNative.nativeRouteData(router)),
-                    RouterNative.nativeMissingMapsAlongRoute(router).toList(),
-                )
-
-            RouteResult.NEED_MORE_MAPS ->
-                BuildResult(
-                    code,
-                    null,
-                    RouterNative
-                        .nativeMissingMaps(
-                            router,
-                            DoubleArray(points.size) { points[it].first },
-                            DoubleArray(points.size) { points[it].second },
-                        ).toList(),
-                )
-
-            else -> BuildResult(code, null, emptyList())
-        }
-    }
-
-    private fun followOnThread(router: Long, type: RouteType, by: Course, user: Pair<Double, Double>): BuildResult {
-        val code =
-            when (by) {
-                is Course.OfTrail ->
-                    RouterNative.nativeFollowTrail(
-                        router,
-                        type.code,
-                        by.trail.map,
-                        by.trail.relation,
-                        user.first,
-                        user.second,
-                        by.entry != null,
-                        by.entry?.first ?: 0.0,
-                        by.entry?.second ?: 0.0,
-                        by.isReversed,
-                    )
-
-                is Course.OfTrack ->
-                    RouterNative.nativeFollowTrack(
-                        router,
-                        type.code,
-                        by.latLons,
-                        user.first,
-                        user.second,
-                        by.hasApproach,
-                    )
-
-                Course.Roads -> RouteResult.ERROR.ordinal
-            }
-        return when (val result = RouteResult.entries[code]) {
-            RouteResult.SUCCESS ->
-                BuildResult(
-                    result,
-                    RouteData.read(RouterNative.nativeRouteData(router)),
-                    RouterNative.nativeMissingMapsAlongRoute(router).toList(),
-                )
-
-            else -> BuildResult(result, null, emptyList())
-        }
-    }
-
     private fun didBuild(result: BuildResult) {
         val data = result.route
         val resumed = resumingRoute
@@ -873,29 +799,27 @@ internal class Navigator(
         course = Course.Roads
         phase = Phase.IDLE
     }
+}
 
-    private fun metersBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-        val result = FloatArray(1)
-        Location.distanceBetween(lat1, lon1, lat2, lon2, result)
-        return result[0].toDouble()
-    }
+private const val PREFS = "route"
+private const val KEY_TYPE = "type"
+private const val KEY_CHOSEN_KIND = "chosenKind"
+private const val KEY_APPROACH_IN_WORKOUT = "approachInWorkout"
+private const val FOLLOWED_FILE = "workout.route"
+private const val SAME_START_M = 30.0
+private const val BACK_FROM_M = 50.0
+private const val STOP_LETTERS = "BCDEFGHIJKLMNOPQRSTUVWXYZ"
+private const val MS_PER_S = 1000.0
+private const val MS_PER_S_LONG = 1000L
 
-    private companion object {
-        const val PREFS = "route"
-        const val KEY_TYPE = "type"
-        const val KEY_CHOSEN_KIND = "chosenKind"
-        const val KEY_APPROACH_IN_WORKOUT = "approachInWorkout"
-        const val FOLLOWED_FILE = "workout.route"
-        const val SAME_START_M = 30.0
-        const val BACK_FROM_M = 50.0
-        const val STOP_LETTERS = "BCDEFGHIJKLMNOPQRSTUVWXYZ"
-        const val MS_PER_S = 1000.0
-        const val MS_PER_S_LONG = 1000L
+// wearable::daylight::Light.
+private const val LIGHT_DAY = 0L
+private const val LIGHT_DARK = 2L
 
-        // wearable::daylight::Light.
-        const val LIGHT_DAY = 0L
-        const val LIGHT_DARK = 2L
-    }
+private fun metersBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+    val result = FloatArray(1)
+    Location.distanceBetween(lat1, lon1, lat2, lon2, result)
+    return result[0].toDouble()
 }
 
 /** A recovered navigation whose route file is gone goes on as a plain recording: the screens tell so. */
