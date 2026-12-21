@@ -534,7 +534,12 @@ from the planned trail. See the [design, evidence and experiments](wearables_res
    prediction when confidence falls. Check how long it takes to obtain the real positions needed
    by RouteFollower to confirm a departure. Never feed an animated point back as a fix, trigger arrival from
    it, or let it suppress GPS loss or off-route alerts.
-5. **Verify the trade-off.** Replay 25 m and 80 m switchbacks, stops, signal loss, late fixes and wrong
+5. **Measure the cost on real watches.** Follow the [watch test plan](wearables_research/gps_between_fixes.md#нагрузка-на-часы)
+   on an older and a recent device per platform. Start with system step totals and an event-driven
+   filter. Measure the extra cost of raw motion sensors, map matching and animation separately. Check
+   background delivery, wake-up latency, CPU time, peak memory and heat. Keep guidance working with the
+   wrist down, a metrics page over the map, delayed steps or a hot watch.
+6. **Verify the trade-off.** Replay 25 m and 80 m switchbacks, stops, signal loss, late fixes and wrong
    turns on both platforms. Repeat the same walk on real watches. Report battery use per hour, frame
    times, freezes and jumps, position and distance errors, track shape, missed turns, false alarms and
    time to detect a departure. Decide separately for each platform and test cycling without step inputs.
