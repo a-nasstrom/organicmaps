@@ -106,7 +106,8 @@ internal class MapFit(private val host: Host) {
     fun setControls(frames: FloatArray, pxPerDp: Float, isRound: Boolean) {
         val isFirst = !hasControls
         hasControls = true
-        if (!isFirst && frames.contentEquals(controls) && pxPerDp == this.pxPerDp && isRound == isRoundScreen) return
+        val isSame = frames.contentEquals(controls) && pxPerDp == this.pxPerDp && isRound == isRoundScreen
+        if (!isFirst && isSame) return
         controls = frames
         this.pxPerDp = pxPerDp
         isRoundScreen = isRound

@@ -328,8 +328,8 @@ internal object WearMapNative {
 
     /**
      * The largest rectangle clear of the [controls] over the map, fours of left, top, right, bottom in pixels
-     * (wearable::screen::GetFreeArea): left, top, right, bottom. [screen]: width, height, round (1) or not, pixels per dp.
-     * Its search is long: found when the controls change.
+     * (wearable::screen::GetFreeArea): left, top, right, bottom. [screen]: width, height, round (1) or not, pixels per
+     * dp. Its search is long: found when the controls change.
      */
     @JvmStatic
     external fun nativeFreeArea(controls: FloatArray, screen: FloatArray): FloatArray
@@ -348,7 +348,9 @@ internal object WearMapNative {
         screen: FloatArray,
     ): DoubleArray
 
-    /** How far to move the map, x and y in pixels, so that the [point] comes clear of the [controls]; zero while it is. */
+    /**
+     * How far to move the map, x and y in pixels, so that the [point] comes clear of the [controls]; zero while it is.
+     */
     @JvmStatic
     external fun nativeMoveClear(
         point: FloatArray,

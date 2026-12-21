@@ -32,9 +32,10 @@ internal class FollowedRoute(
     )
 
     /**
-     * The core's one decision for both watches (wearable::GetResumeCourse): by the roads built again from the user, as a
-     * reroute; a trail or a track from where the user is on it, searched only forward from the journal's progress, with
-     * no approach; killed on the approach ([waitsForRoute]), through the route's start or along the whole line again.
+     * The core's one decision for both watches (wearable::GetResumeCourse): by the roads built again from the user, as
+     * a reroute; a trail or a track from where the user is on it, searched only forward from the journal's progress,
+     * with no approach; killed on the approach ([waitsForRoute]), through the route's start or along the whole line
+     * again.
      */
     fun resumeCourse(waitsForRoute: Boolean, passedMeters: Double, userLat: Double, userLon: Double): ResumeCourse {
         val values =
@@ -63,7 +64,7 @@ internal class FollowedRoute(
                 }
                 out.writeBoolean(isRoads)
             }
-        } catch (e: IOException) {
+        } catch (ignored: IOException) {
             // The workout is recovered without its route.
             file.delete()
         }
@@ -103,7 +104,8 @@ internal class FollowedRoute(
                     val isRoads = version >= 3 && input.readBoolean()
                     FollowedRoute(type, name, latLons, stops, isRoads).takeIf { latLons.size >= 4 }
                 }
-            } catch (e: IOException) {
+            } catch (ignored: IOException) {
+                // Not readable: the workout goes on without its route.
                 null
             }
         }

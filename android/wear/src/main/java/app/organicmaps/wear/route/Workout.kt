@@ -49,14 +49,19 @@ internal class Workout(
     private val taps: TurnTaps,
     val history: WorkoutHistory,
     private val journal: File,
-    /** The settings as the workout begins; null for no laps. */
-    private val autoPauses: () -> Boolean,
-    private val lapMeters: () -> Double?,
-    /** The GPS's distance filter of the power plan now. */
-    private val distanceFilter: () -> Double,
-    /** The precise GPS rests (the user stands still): no position comes, and none is missed. */
-    private val isGpsResting: () -> Boolean,
+    private val inputs: Inputs,
 ) {
+    /** What the workout reads as it goes. */
+    class Inputs(
+        /** The settings as the workout begins; null for no laps. */
+        val autoPauses: () -> Boolean,
+        val lapMeters: () -> Double?,
+        /** The GPS's distance filter of the power plan now. */
+        val distanceFilter: () -> Double,
+        /** The precise GPS rests (the user stands still): no position comes, and none is missed. */
+        val isGpsResting: () -> Boolean,
+    )
+
     /** What the positions tell so far; changed with them. */
     data class Values(
         val meters: Double = 0.0,
@@ -77,7 +82,9 @@ internal class Workout(
         /** Killed on the approach to its route's start: Continue leads on to it. */
         val waitsForRoute: Boolean = false,
     ) {
-        /** A navigation, not a free recording, as the journal tells: for the question's wording (C0-3), as on watchOS. */
+        /**
+         * A navigation, not a free recording, as the journal tells: for the question's wording (C0-3), as on watchOS.
+         */
         val isNavigation: Boolean get() = !isFree
     }
 
@@ -201,7 +208,7 @@ internal class Workout(
         val handle = session
         if (!isRunning || handle == 0L) return
         this.isGuided = isGuided
-        SessionNative.nativePowerPlan(handle, now(), distanceFilter(), isGpsResting())
+        SessionNative.nativePowerPlan(handle, now(), inputs.distanceFilter(), inputs.isGpsResting())
         SessionNative.nativeFix(
             handle,
             location.elapsedRealtimeNanos / NANOS_PER_S,
@@ -245,7 +252,7 @@ internal class Workout(
     fun planChanged() {
         val handle = session
         if (!isRunning || handle == 0L) return
-        SessionNative.nativePowerPlan(handle, now(), distanceFilter(), isGpsResting())
+        SessionNative.nativePowerPlan(handle, now(), inputs.distanceFilter(), inputs.isGpsResting())
         update()
     }
 
@@ -410,7 +417,7 @@ internal class Workout(
         isBackAtStart = false
         values = Values()
         samples = emptyList()
-        val laps = lapMeters() ?: 0.0
+        val laps = inputs.lapMeters() ?: 0.0
         events.begin(countsLaps = laps > 0)
         if (waitsForRoute) {
             // On the approach, not counted: the journal of the header alone keeps the outing through a kill (C7).
@@ -427,10 +434,10 @@ internal class Workout(
             SessionNative.nativeCreate(
                 kind = kind.code,
                 type = type.code,
-                autoPause = autoPauses(),
+                autoPause = inputs.autoPauses(),
                 isFree = isFree,
                 lapMeters = laps,
-                distanceFilterMeters = distanceFilter(),
+                distanceFilterMeters = inputs.distanceFilter(),
                 routeId = RouteId(type, isFree, name).write(),
                 path = journal.path,
                 mono = now(),
@@ -477,25 +484,7 @@ internal class Workout(
     private fun update() {
         val handle = session
         if (handle == 0L) return
-        val events = SessionNative.nativeTakeEvents(handle)
-        var isWithdrawn = false
-        for (i in events.indices step SessionNative.EVENT_SIZE) {
-            when (events[i].toInt()) {
-                SessionNative.EVENT_WITHDRAWN -> isWithdrawn = true
-
-                SessionNative.EVENT_LAP ->
-                    this.events.tell(
-                        events[i + EVENT_LAP_NUMBER].toInt(),
-                        Lap(events[i + EVENT_LAP_METERS], events[i + EVENT_LAP_SECONDS]),
-                    )
-
-                SessionNative.EVENT_BACK_AT_START ->
-                    if (isFree && !isGuided) {
-                        taps.told()
-                        isBackAtStart = true
-                    }
-            }
-        }
+        val isWithdrawn = tellEvents(handle)
         val snapshot = SessionNative.nativeSnapshot(handle, now())
         val state = snapshot[SessionNative.Snapshot.STATE].toInt()
         // A withdrawn pause: the exercise goes on, with no tap (no stop after all).
@@ -526,6 +515,37 @@ internal class Workout(
                 altitude = snapshot[SessionNative.Snapshot.ALTITUDE].known,
                 ascent = snapshot[SessionNative.Snapshot.ASCENT].known,
             )
+        readSamplesAndWay(handle)
+        schedule(handle)
+    }
+
+    // The session's events since the last update: the laps and the way back at the start told; whether a pause was
+    // withdrawn.
+    private fun tellEvents(handle: Long): Boolean {
+        val events = SessionNative.nativeTakeEvents(handle)
+        var isWithdrawn = false
+        for (i in events.indices step SessionNative.EVENT_SIZE) {
+            when (events[i].toInt()) {
+                SessionNative.EVENT_WITHDRAWN -> isWithdrawn = true
+
+                SessionNative.EVENT_LAP ->
+                    this.events.tell(
+                        events[i + EVENT_LAP_NUMBER].toInt(),
+                        Lap(events[i + EVENT_LAP_METERS], events[i + EVENT_LAP_SECONDS]),
+                    )
+
+                SessionNative.EVENT_BACK_AT_START ->
+                    if (isFree && !isGuided) {
+                        taps.told()
+                        isBackAtStart = true
+                    }
+            }
+        }
+        return isWithdrawn
+    }
+
+    // The samples for the charts when there are new ones, and the way's new points.
+    private fun readSamplesAndWay(handle: Long) {
         val count = SessionNative.nativeSampleCount(handle)
         if (count != sampleCount) {
             sampleCount = count
@@ -542,7 +562,6 @@ internal class Workout(
                 way.add(track[at], track[at + 1], track[at + 2].known, track[at + 3].toLong())
             }
         }
-        schedule(handle)
     }
 
     // At the next change without a position (a stop by the GPS's silence, the speed gone, the position lost), and at

@@ -166,9 +166,9 @@ internal class Guide(
     }
 
     /**
-     * The guidance at a position, one at a time on the router's thread. A position that comes meanwhile waits, the newest
-     * only, and is guided by next: standing still no later one comes, and the last place, the pin reached, must not be
-     * lost (watchos F15).
+     * The guidance at a position, one at a time on the router's thread. A position that comes meanwhile waits, the
+     * newest only, and is guided by next: standing still no later one comes, and the last place, the pin reached, must
+     * not be lost (watchos F15).
      */
     fun update(location: Location) {
         if (navigator.phase != Navigator.Phase.NAVIGATING) return
@@ -226,8 +226,8 @@ internal class Guide(
             checkEachMinute(newState)
             tellNearAhead()
         }
-        // Off it for sure where the core builds anew (Guidance: the approach, a route by the roads; a trail or a track is
-        // followed, the panel leads back to it), as the phone rebuilds, when the core's pauses allow
+        // Off it for sure where the core builds anew (Guidance: the approach, a route by the roads; a trail or a track
+        // is followed, the panel leads back to it), as the phone rebuilds, when the core's pauses allow
         // (wearable::RouteRebuild).
         if (rebuild == 0L) rebuild = RouterNative.nativeRebuildCreate()
         val action =

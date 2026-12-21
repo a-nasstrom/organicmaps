@@ -8,8 +8,9 @@ import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.core.motionCode
 
 /**
- * Moving and lost for the position's mark, by the workout's own stop (wearable::PositionTracker): before a workout runs;
- * while it does, its session's (review 2 R3-9). Checked again when they change without a position: [onCheck] then.
+ * Moving and lost for the position's mark, by the workout's own stop (wearable::PositionTracker): before a workout
+ * runs; while it does, its session's (review 2 R3-9). Checked again when they change without a position: [onCheck]
+ * then.
  */
 internal class MarkTracker(
     private val motion: Motion,

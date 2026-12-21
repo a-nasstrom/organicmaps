@@ -521,9 +521,9 @@ internal class Navigator(
 
     /**
      * The phone's route taken over by the watch, followed from the watch or gone on with when the phone is lost: on
-     * forward from the user's point on it, with no approach, started once built with no second tap (wearos F28), recorded
-     * from then as a walk or a ride by its kind (wearable::phone_route::GetHandOverLine; [metersLeft]: what the phone had
-     * left of it, when known).
+     * forward from the user's point on it, with no approach, started once built with no second tap (wearos F28),
+     * recorded from then as a walk or a ride by its kind (wearable::phone_route::GetHandOverLine; [metersLeft]: what
+     * the phone had left of it, when known).
      */
     fun takeOver(line: FloatArray, type: RouteType, name: String, metersLeft: Double?) {
         if (!canChangeRoute || line.size < 4) return

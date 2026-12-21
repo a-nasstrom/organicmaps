@@ -30,7 +30,9 @@ internal data class WorkoutSummary(
 ) {
     val id: Long get() = startMillis
 
-    /** Its way followed again by its way of travel; an old one of a kind gone from the watches on foot, as on watchOS. */
+    /**
+     * Its way followed again by its way of travel; an old one of a kind gone from the watches on foot, as on watchOS.
+     */
     val followedType: RouteType get() = type ?: RouteType.PEDESTRIAN
     val isShort: Boolean get() = meters < SHORT_METERS
 
