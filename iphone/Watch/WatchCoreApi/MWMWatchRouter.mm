@@ -337,6 +337,7 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
     _onApproach = state.m_onApproach;
     _routeStarted = state.m_routeStarted;
     _rebuilds = state.m_rebuilds;
+    _hasMapHere = state.m_hasMapHere;
     _brief = state.m_isBrief;
     _turnPanelDue = state.m_isTurnPanelDue;
     _leftMeters = state.m_leftMeters;
@@ -895,7 +896,9 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   if (location.course >= 0)
     info.m_bearing = location.course;
   std::lock_guard lock(_paceMutex);
-  auto const state = _guidance->Update(info);
+  auto state = _guidance->Update(info);
+  if (state.m_rebuilds)
+    state.m_hasMapHere = _builder->HasMapAt(mercator::FromLatLon(info.m_latitude, info.m_longitude));
   // The pace learned is kept for the next routes of the way of travel.
   if (auto const * pace = _guidance->GetPace(); pace)
     if (auto * bands = [self paceBandsFor:_type])
@@ -1226,10 +1229,10 @@ NSDate * ToDate(int64_t wallMs)
   wearable::RouteRebuild _rebuild;
 }
 
-- (MWMWatchRebuildAction)actionAt:(CLLocationCoordinate2D)position offRoute:(BOOL)offRoute
+- (MWMWatchRebuildAction)actionAt:(CLLocationCoordinate2D)position offRoute:(BOOL)offRoute hasMap:(BOOL)hasMap
 {
   return static_cast<MWMWatchRebuildAction>(
-      _rebuild.OnPosition(MonoNow(), ms::LatLon(position.latitude, position.longitude), offRoute));
+      _rebuild.OnPosition(MonoNow(), ms::LatLon(position.latitude, position.longitude), offRoute, hasMap));
 }
 
 - (void)didBuild:(BOOL)success

@@ -663,6 +663,41 @@ UNIT_TEST(GuidanceSimulation_TurnPanelAfterTheNoticeAtATurn)
   TEST_GREATER(dueByTheTurnNotice, 0, ());
 }
 
+// The position jumps 100 m off the route and stays there (the GPS back at a new place while the user waits): off the
+// route at once, with the way back in what is left, not after moving on (watchos F7). Within the GPS's drift it waits
+// as before.
+UNIT_TEST(GuidanceSimulation_JumpOffTheRouteStanding)
+{
+  auto const route = MakeWalk();
+  Guidance guidance(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  double last = 0;
+  for (auto const & fix : Simulate(std::vector<m2::PointD>{kWalkStart, Offset(0, 300)}, 1.4, simulation))
+  {
+    TEST(!guidance.Update(fix).m_offRoute, ());
+    last = fix.m_timestamp;
+  }
+  location::GpsInfo info;
+  auto const away = mercator::ToLatLon(Offset(100, 300));
+  info.m_latitude = away.m_lat;
+  info.m_longitude = away.m_lon;
+  info.m_horizontalAccuracy = 5;
+  info.m_timestamp = last + 3;
+  auto const state = guidance.Update(info);
+  TEST(state.m_offRoute, ());
+  TEST(state.m_rebuilds || route->IsTrack(), ());
+  TEST_GREATER(state.m_leftMeters, state.m_distanceToEndMeters + 90, ());
+  TEST_EQUAL(state.m_notice, RouteFollower::Notice::OffRoute, ());
+  // 30 m off: drift or a path beside, waited for as before.
+  Guidance near(MakeWalk(), VehicleType::Pedestrian);
+  for (auto const & fix : Simulate(std::vector<m2::PointD>{kWalkStart, Offset(0, 300)}, 1.4, simulation))
+    near.Update(fix);
+  auto const beside = mercator::ToLatLon(Offset(30, 300));
+  info.m_latitude = beside.m_lat;
+  info.m_longitude = beside.m_lon;
+  TEST(!near.Update(info).m_offRoute, ());
+}
+
 // A recovered navigation as both watches take it again (Navigator's resume): the rest of its line from the journaled
 // progress (GetResumeLine), from the user, with no approach to the line's first point (C0-1).
 Guidance Recover(std::vector<m2::PointD> const & line, double passedMeters, m2::PointD const & user)
@@ -1228,5 +1263,44 @@ UNIT_TEST(GuidanceSimulation_RealMapWalk)
     rebuilds |= state.m_rebuilds;
   }
   TEST(rebuilds, ());
+}
+// Standing exactly on the chosen point arrives at the first position there, with no step after it (watchos F15: the
+// core arrives; the watches dropped a position that came while the last one was being guided).
+UNIT_TEST(GuidanceSimulation_ArrivesStandingOnThePin)
+{
+  char const * path = std::getenv("OMIM_ROUTE_MAP");
+  if (!path)
+    return;
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(path), ());
+  RouteBuilder builder(framework.GetDataSource());
+  std::string name = path;
+  base::GetNameFromFullPath(name);
+  base::GetNameWithoutExt(name);
+  builder.SetCountries({name});
+  std::shared_ptr<Route> route;
+  // The pin of watchos F15.
+  auto const pin = mercator::FromLatLon(46.61832, 14.30997);
+  TEST_EQUAL(builder.Build(VehicleType::Pedestrian, mercator::FromLatLon(46.6215, 14.3078), pin, route),
+             RouterResultCode::NoError, ());
+  Guidance guidance(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  simulation.m_stepMeters = 5;
+  double last = 0;
+  for (auto const & fix : Simulate(*route, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    last = fix.m_timestamp;
+    TEST(!state.m_finished, ());
+    if (state.m_distanceToEndMeters < 32)
+      break;
+  }
+  location::GpsInfo info;
+  auto const latLon = mercator::ToLatLon(pin);
+  info.m_latitude = latLon.m_lat;
+  info.m_longitude = latLon.m_lon;
+  info.m_horizontalAccuracy = 5;
+  info.m_timestamp = last + 20;
+  TEST(guidance.Update(info).m_finished, ());
 }
 }  // namespace guidance_simulation_tests

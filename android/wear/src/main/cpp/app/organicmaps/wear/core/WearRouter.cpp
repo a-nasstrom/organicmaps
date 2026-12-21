@@ -362,17 +362,19 @@ std::vector<uint8_t> WearRouter::Update(location::GpsInfo const & info)
   if (!m_guidance)
     return w.Take();
   std::unique_lock lock(m_guidanceMutex);
-  auto const state = m_guidance->Update(info);
+  auto state = m_guidance->Update(info);
   // The pace learned is kept for the next routes of the way of travel.
   if (auto const * pace = m_guidance->GetPace())
     if (auto * bands = GetPaceBands(m_type))
       *bands = pace->GetBands();
   lock.unlock();
+  if (state.m_rebuilds)
+    state.m_hasMapHere = m_builder.HasMapAt(mercator::FromLatLon(info.m_latitude, info.m_longitude));
 
   bool const onFoot = m_type != RouteType::Bicycle;
-  bool const flags[] = {state.m_onRoute,  state.m_finished, state.m_stopReached,   state.m_wrongWay,
-                        state.m_snapped,  state.m_offRoute, state.m_onApproach,    state.m_routeStarted,
-                        state.m_rebuilds, state.m_isBrief,  state.m_isTurnPanelDue};
+  bool const flags[] = {state.m_onRoute,  state.m_finished, state.m_stopReached,    state.m_wrongWay,
+                        state.m_snapped,  state.m_offRoute, state.m_onApproach,     state.m_routeStarted,
+                        state.m_rebuilds, state.m_isBrief,  state.m_isTurnPanelDue, state.m_hasMapHere};
   int32_t mask = 0;
   for (size_t i = 0; i < std::size(flags); ++i)
     mask |= flags[i] ? 1 << i : 0;

@@ -121,6 +121,9 @@ internal class Guide(
     private var session = 0
     private var isUpdating = false
 
+    // A position that came while the guidance was busy with the last one: guided by next.
+    private var waitingLocation: Location? = null
+
     // When the route is built anew (wearable::RouteRebuild): one for the app's life, as the guide's, made at the first
     // guided position; 0 before.
     private var rebuild = 0L
@@ -148,6 +151,7 @@ internal class Guide(
         if (state != null) router.savePaces()
         ++session
         state = null
+        waitingLocation = null
         isRerouting = false
         passing = null
         main.removeCallbacks(endPassing)
@@ -161,8 +165,17 @@ internal class Guide(
         model.setRouteSnap(null)
     }
 
+    /**
+     * The guidance at a position, one at a time on the router's thread. A position that comes meanwhile waits, the newest
+     * only, and is guided by next: standing still no later one comes, and the last place, the pin reached, must not be
+     * lost (watchos F15).
+     */
     fun update(location: Location) {
-        if (navigator.phase != Navigator.Phase.NAVIGATING || isUpdating) return
+        if (navigator.phase != Navigator.Phase.NAVIGATING) return
+        if (isUpdating) {
+            waitingLocation = location
+            return
+        }
         isUpdating = true
         val number = session
         router.run({ handle ->
@@ -180,6 +193,10 @@ internal class Guide(
         }) { newState ->
             isUpdating = false
             if (number == session && newState != null) didUpdate(newState, location)
+            waitingLocation?.let {
+                waitingLocation = null
+                if (number == session) update(it)
+            }
         }
     }
 
@@ -220,6 +237,7 @@ internal class Guide(
                 location.latitude,
                 location.longitude,
                 newState.rebuilds,
+                newState.hasMapHere,
             )
         when (action) {
             RouterNative.REBUILD_BUILD -> rebuild(newState.isOnApproach, location)
@@ -242,6 +260,7 @@ internal class Guide(
             monoNow(),
             location.latitude,
             location.longitude,
+            true,
             true,
         )
         return action == RouterNative.REBUILD_BUILD

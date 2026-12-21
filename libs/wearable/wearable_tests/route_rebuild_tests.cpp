@@ -91,4 +91,25 @@ UNIT_TEST(RouteRebuild_RetryByTheUser)
   // One failure since the retry: the 30 s pause.
   TEST_EQUAL(rebuild.OnPosition(now + 33, At(460), true), Action::Build, ());
 }
+// Out of the maps (watchos F14): the first try of a run off the route is built (and "Recalculating" said, as with any
+// build); later ones where the position has no map are not started, so nothing is said, each a failure for the
+// pauses; once back in the maps a try starts again.
+UNIT_TEST(RouteRebuild_OutOfTheMapsToldOnce)
+{
+  RouteRebuild rebuild;
+  TEST_EQUAL(rebuild.OnPosition(0, At(0), true, false /* hasMap */), Action::Build, ());
+  rebuild.OnBuilt(1, false);
+  size_t builds = 0;
+  double now = 1;
+  for (int i = 0; i < 10; ++i)
+  {
+    now += 130;
+    builds += rebuild.OnPosition(now, At(100.0 * (i + 1)), true, false) == Action::Build ? 1 : 0;
+  }
+  TEST_EQUAL(builds, 0, ());
+  // Back in the maps, moved on, after the longest pause: built.
+  TEST_EQUAL(rebuild.OnPosition(now + 130, At(2000), true, true), Action::Build, ());
+  rebuild.OnBuilt(now + 131, false);
+  TEST_EQUAL(rebuild.OnPosition(now + 300, At(2200), true, true), Action::Build, ());
+}
 }  // namespace route_rebuild_tests

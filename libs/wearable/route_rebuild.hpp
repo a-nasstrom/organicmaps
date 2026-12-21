@@ -33,7 +33,9 @@ public:
   };
 
   // A position while guided; `offRoute`: off the followed route (or the approach) for sure.
-  Action OnPosition(double monoNow, ms::LatLon const & position, bool offRoute);
+  // `hasMap`: the watch has the map at the position. Without it only the first try of a run off the route is built (its
+  // "Recalculating" said once); later ones are not started nor told, each a failure for the pauses (watchos F14).
+  Action OnPosition(double monoNow, ms::LatLon const & position, bool offRoute, bool hasMap = true);
   void OnBuilt(double monoNow, bool success);
   // A new route followed: as before any build.
   void Reset();

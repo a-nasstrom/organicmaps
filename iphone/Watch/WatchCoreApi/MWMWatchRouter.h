@@ -166,6 +166,8 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) BOOL routeStarted;
 /// Off the way for sure where a new one is built (the approach, a route by the roads; not a track or a trail).
 @property(nonatomic, readonly) BOOL rebuilds;
+/// Where it rebuilds: the watch has the map there to build from (no later try is started without it).
+@property(nonatomic, readonly) BOOL hasMapHere;
 /// A close turn already told as the previous turn's "then", soon after a reroute: no voice, its side's tap.
 @property(nonatomic, readonly) BOOL brief;
 /// The next turn in full, not only its sign: near it, or a few seconds after it was told (the first instruction,
@@ -346,7 +348,8 @@ typedef NS_ENUM(NSInteger, MWMWatchRebuildAction) {
 NS_SWIFT_NAME(WatchRouteRebuild)
 @interface MWMWatchRouteRebuild : NSObject
 /// A position while guided; `offRoute`: off the followed route (or the approach) for sure.
-- (MWMWatchRebuildAction)actionAt:(CLLocationCoordinate2D)position offRoute:(BOOL)offRoute;
+/// `hasMap`: the watch has the map at the position; without it only the first try of a run is built (watchos F14).
+- (MWMWatchRebuildAction)actionAt:(CLLocationCoordinate2D)position offRoute:(BOOL)offRoute hasMap:(BOOL)hasMap;
 - (void)didBuild:(BOOL)success;
 /// A new route followed.
 - (void)reset;

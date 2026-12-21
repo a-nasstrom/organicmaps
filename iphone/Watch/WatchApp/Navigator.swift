@@ -177,6 +177,8 @@ final class Navigator: ObservableObject {
   /// When the route is built anew from where the user is: the core's pauses and give-up (wearable::RouteRebuild).
   private let rebuildPolicy = WatchRouteRebuild()
   private var isUpdating = false
+  /// A position that came while the guidance was busy with the last one: guided by next.
+  private var waitingLocation: CLLocation?
   private var lastLocation: CLLocation?
   private var startDate = Date()
   /// The workout's state from its journaled inputs (wearable::WorkoutSession): its time, way, laps, samples and
@@ -1419,6 +1421,7 @@ final class Navigator: ObservableObject {
     isRerouting = false
     isWrongWay = false
     isTurnPanelDue = false
+    waitingLocation = nil
     rejoinCourse = nil
     routeSnap = nil
     approach = nil
@@ -1450,7 +1453,7 @@ final class Navigator: ObservableObject {
     if let pendingRoute {
       resume(route: pendingRoute)
     } else if let failedResume, activity != nil, phase == .idle, router != nil,
-              rebuildPolicy.action(at: location.coordinate, offRoute: true) == .build {
+              rebuildPolicy.action(at: location.coordinate, offRoute: true, hasMap: true) == .build {
       self.failedResume = nil
       isRetryingResume = true
       resume(route: failedResume)
@@ -1461,7 +1464,19 @@ final class Navigator: ObservableObject {
       }
       addToCore(location)
     }
-    guard phase == .navigating, let router, !isUpdating else { return }
+    guard phase == .navigating else { return }
+    guide(by: location)
+  }
+
+  /// The guidance at a position, one at a time on the router's queue. A position that comes meanwhile waits, the newest
+  /// only, and is guided by next: standing still no later one comes, and the last place, the pin reached, must not be
+  /// lost (watchos F15).
+  private func guide(by location: CLLocation) {
+    guard let router else { return }
+    guard !isUpdating else {
+      waitingLocation = location
+      return
+    }
     isUpdating = true
     let followsTrack = isFollowingTrack
     queue.async {
@@ -1469,8 +1484,15 @@ final class Navigator: ObservableObject {
       let state = router.update(with: location)
       DispatchQueue.main.async {
         self.isUpdating = false
-        guard self.phase == .navigating, let state else { return }
-        self.didUpdate(state, location: location)
+        if self.phase == .navigating, let state {
+          self.didUpdate(state, location: location)
+        }
+        if let next = self.waitingLocation {
+          self.waitingLocation = nil
+          if self.phase == .navigating {
+            self.guide(by: next)
+          }
+        }
       }
     }
   }
@@ -1601,7 +1623,7 @@ final class Navigator: ObservableObject {
     // Off it for sure where the core builds anew (Guidance: off the approach a new approach from here, the route kept,
     // tracks and trails too; off a route by the roads that route anew), as the phone rebuilds, when the core's pauses
     // allow (wearable::RouteRebuild).
-    switch rebuildPolicy.action(at: location.coordinate, offRoute: state.rebuilds) {
+    switch rebuildPolicy.action(at: location.coordinate, offRoute: state.rebuilds, hasMap: state.hasMapHere) {
     case .build:
       if state.onApproach {
         rebuildApproach(from: location)

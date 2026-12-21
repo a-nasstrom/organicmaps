@@ -7,7 +7,7 @@
 
 namespace wearable
 {
-RouteRebuild::Action RouteRebuild::OnPosition(double monoNow, ms::LatLon const & position, bool offRoute)
+RouteRebuild::Action RouteRebuild::OnPosition(double monoNow, ms::LatLon const & position, bool offRoute, bool hasMap)
 {
   if (!offRoute)
   {
@@ -30,6 +30,14 @@ RouteRebuild::Action RouteRebuild::OnPosition(double monoNow, ms::LatLon const &
       return Action::None;
     if (m_failures > 0 && m_lastPosition && ms::DistanceOnEarth(*m_lastPosition, position) < kRetryMeters)
       return Action::None;
+  }
+  if (!hasMap && m_failures > 0)
+  {
+    // It could not find a way here: not started, not said; a failure for the pauses.
+    m_lastEnd = monoNow;
+    m_lastPosition = position;
+    ++m_failures;
+    return Action::None;
   }
   m_isBuilding = true;
   m_buildPosition = position;

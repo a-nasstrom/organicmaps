@@ -151,6 +151,13 @@ std::vector<std::string> RouteBuilder::FindMissingMaps(std::vector<m2::PointD> c
   return {absent.begin(), absent.end()};
 }
 
+bool RouteBuilder::HasMapAt(m2::PointD const & point)
+{
+  LoadCountries();
+  std::string const id = m_countryInfo->GetRegionCountryId(point);
+  return !id.empty() && HasMap(id);
+}
+
 std::vector<std::string> RouteBuilder::FindMissingMapsAlong(std::vector<m2::PointD> const & line)
 {
   double constexpr kStepMeters = 200;

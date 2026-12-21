@@ -447,7 +447,9 @@ UNIT_TEST(WatchBridge_RebuildIsTheCore)
     ++moved;
     ms::LatLon const point(46.62 + north * moved, 14.30);
     SetClock(kMonoStart + seconds, 0);
-    auto const action = [bridge actionAt:CLLocationCoordinate2DMake(point.m_lat, point.m_lon) offRoute:offRoute];
+    auto const action = [bridge actionAt:CLLocationCoordinate2DMake(point.m_lat, point.m_lon)
+                                offRoute:offRoute
+                                  hasMap:YES];
     TEST_EQUAL(static_cast<int>(action), static_cast<int>(core.OnPosition(kMonoStart + seconds, point, offRoute)),
                (seconds));
     TEST_EQUAL(static_cast<bool>(bridge.couldNotRebuild), core.CouldNotRebuild(), (seconds));

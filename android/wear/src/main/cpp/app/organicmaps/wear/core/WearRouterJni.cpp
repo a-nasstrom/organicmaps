@@ -167,13 +167,11 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuild
 }
 
 // RouteRebuild::Action's ordinal.
-JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildOnPosition(JNIEnv *, jclass,
-                                                                                           jlong handle, jdouble mono,
-                                                                                           jdouble lat, jdouble lon,
-                                                                                           jboolean offRoute)
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildOnPosition(
+    JNIEnv *, jclass, jlong handle, jdouble mono, jdouble lat, jdouble lon, jboolean offRoute, jboolean hasMap)
 {
   return static_cast<jint>(
-      reinterpret_cast<wearable::RouteRebuild *>(handle)->OnPosition(mono, ms::LatLon(lat, lon), offRoute));
+      reinterpret_cast<wearable::RouteRebuild *>(handle)->OnPosition(mono, ms::LatLon(lat, lon), offRoute, hasMap));
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildOnBuilt(JNIEnv *, jclass, jlong handle,

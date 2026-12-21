@@ -78,6 +78,8 @@ internal data class NavigationState(
     val isBrief: Boolean = false,
     /** The next turn in full, not only its sign: near it, or a few seconds after it was told (the core's rule). */
     val isTurnPanelDue: Boolean = false,
+    /** Where it rebuilds: the watch has the map there to build from (no later try is started without it). */
+    val hasMapHere: Boolean = true,
 ) {
     data class Snap(val lat: Double, val lon: Double, val course: Double)
 
@@ -118,6 +120,7 @@ internal data class NavigationState(
                 rebuilds = flag(REBUILDS),
                 isBrief = flag(BRIEF),
                 isTurnPanelDue = flag(TURN_PANEL_DUE),
+                hasMapHere = flag(HAS_MAP_HERE),
             )
         }
 
@@ -132,5 +135,6 @@ internal data class NavigationState(
         private const val REBUILDS = 8
         private const val BRIEF = 9
         private const val TURN_PANEL_DUE = 10
+        private const val HAS_MAP_HERE = 11
     }
 }

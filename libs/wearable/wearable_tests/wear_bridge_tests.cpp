@@ -88,7 +88,7 @@ JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuil
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildDestroy(JNIEnv *, jclass, jlong);
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildOnPosition(JNIEnv *, jclass, jlong,
                                                                                            jdouble, jdouble, jdouble,
-                                                                                           jboolean);
+                                                                                           jboolean, jboolean);
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildOnBuilt(JNIEnv *, jclass, jlong,
                                                                                         jdouble, jboolean);
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildReset(JNIEnv *, jclass, jlong);
@@ -633,7 +633,7 @@ UNIT_TEST(WearBridge_RebuildIsTheCore)
       ++moved;
       double const north = lat + stepDegrees * static_cast<double>(moved);
       auto const action = Java_app_organicmaps_wear_core_RouterNative_nativeRebuildOnPosition(
-          env, nullptr, handle, step.m_seconds, north, lon, step.m_flag);
+          env, nullptr, handle, step.m_seconds, north, lon, step.m_flag, true /* hasMap */);
       TEST_EQUAL(action, static_cast<jint>(core.OnPosition(step.m_seconds, ms::LatLon(north, lon), step.m_flag)),
                  (step.m_seconds));
       break;
