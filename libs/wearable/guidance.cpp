@@ -27,8 +27,11 @@ double constexpr kJoinAlongMeters = 10;
 double constexpr kJoinAlongShare = 0.7;
 // The last positions within the corridor kept for it: a minute on foot with a fix each second.
 size_t constexpr kJoinPositions = 60;
-// A route ending this near its start is a round: no join in its second half, the way back (review 6 P1-2).
+// A route ending this near its start, and this many times longer than the way between its ends, is a round: no join
+// in its second half, the way back (review 6 P1-2). The length keeps a short straight route out, which may be joined
+// anywhere: a round goes out and comes back, many times its ends' distance (our choice: 4).
 double constexpr kRoundMeters = 300;
+double constexpr kRoundLengthFactor = 4;
 
 // The nearest point of the route's segments [first, last) to the point.
 struct Projection
@@ -64,7 +67,8 @@ Guidance::Guidance(std::shared_ptr<routing::Route> route, routing::VehicleType t
   , m_startReturns(GetStartReturns(m_route.GetRoute(), kStartReachedMeters))
 {
   auto const & points = GetRoute().GetPoly().GetPoints();
-  m_isRound = mercator::DistanceOnEarth(points.front(), points.back()) <= kRoundMeters;
+  double const ends = mercator::DistanceOnEarth(points.front(), points.back());
+  m_isRound = ends <= kRoundMeters && GetRoute().GetTotalDistanceMeters() >= kRoundLengthFactor * ends;
   SetApproach(std::move(approach));
 }
 

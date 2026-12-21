@@ -19,8 +19,8 @@ namespace wearable
 // route along it (two positions in a row within its matching corridor, going along it): the route then goes on
 // from there (C0-1). Joined only where the route first passes the user going that way, searching forward from its
 // progress, and never on a way back to its start (the second half of a part of the route that ends there, as a loop's
-// return, or of a route that ends within 300 m of it): a loop, a figure-8 or an out-and-back entered along its way
-// back still leads to its start.
+// return, or of a route that ends within 300 m of it and is 4 times longer than that): a loop, a figure-8 or an
+// out-and-back entered along its way back still leads to its start.
 //
 // What is left (State::m_leftMeters, m_leftSeconds), shown with the arrival, counts the way the user has to go:
 // off the route (or the approach) for sure, the way back to the point to rejoin it in a straight line, at the
@@ -66,7 +66,7 @@ private:
   std::deque<m2::PointD> m_nearPositions;
   // Where the route comes back to its start after leaving it, meters along it.
   std::vector<double> m_startReturns;
-  // The route ends within kRoundMeters of its start.
+  // The route ends within kRoundMeters of its start and is kRoundLengthFactor times longer than that.
   bool m_isRound = false;
 
   // Where this position, with the last one, joins the route itself while on the approach.
