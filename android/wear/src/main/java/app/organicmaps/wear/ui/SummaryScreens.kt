@@ -113,7 +113,8 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
     val surfaces = WearStrings.localizedType("psurface")
     ListScreen(stringResource(title(summary, isJustEnded))) {
         plain { Header(summary) }
-        if (isJustEnded && summary.isShort) {
+        // Not when the user has just chosen to save it, answering the recovery question.
+        if (isJustEnded && summary.isShort && !state.isRecoverySaved) {
             plain { Hint(R.string.watch_short_workout) }
             deleteRow { actions.onDelete() }
         }

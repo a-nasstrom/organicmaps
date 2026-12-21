@@ -73,7 +73,14 @@ struct RootScreen: View {
     }
     // A workout the killed app left: only an answer ends the question, the workout paused until then.
     .sheet(isPresented: Binding(get: { navigator.recovered != nil }, set: { _ in })) {
-      RecoveryNote(navigator: navigator)
+      RecoveryNote(navigator: navigator) {
+        // Kept by the user's choice: its summary does not ask again whether to keep a short one.
+        app.isRecoverySaved = true
+        navigator.saveRecovered()
+        if navigator.arrival == nil {
+          app.isRecoverySaved = false
+        }
+      }
     }
     .sheet(isPresented: Binding(get: { model.isAskingLocation }, set: {
       if !$0 {
@@ -338,9 +345,13 @@ struct MapScreen: View {
       Button(L("navigation_stop_button"), role: .destructive) { navigator.stop() }
       Button(L("cancel"), role: .cancel) {}
     }
-    .sheet(item: $navigator.arrival, onDismiss: { navigator.recording = nil }) { summary in
+    .sheet(item: $navigator.arrival, onDismiss: {
+      navigator.recording = nil
+      app.isRecoverySaved = false
+    }) { summary in
       WorkoutSummaryScreen(summary: summary, onShowMap: { navigator.arrival = nil },
-                           offersSaving: navigator.recording?.id == summary.id)
+                           offersSaving: navigator.recording?.id == summary.id,
+                           asksAboutShort: !app.isRecoverySaved)
     }
     .toolbar {
       // The menu and the position together at the top, as the bottom holds what is left of the route.
@@ -929,26 +940,27 @@ struct CompassNeedle: View {
 }
 
 /// A workout the killed app left: going on with it, saving it as it was or deleting it (owner's choice 5: always
-/// asked).
+/// asked). A navigation is called so, as the journal tells. In the same order as on Wear OS: Continue first and
+/// prominent, Delete last and red, away from it.
 private struct RecoveryNote: View {
   @ObservedObject var navigator: Navigator
+  let onSave: () -> Void
 
   var body: some View {
     ScrollView {
       VStack(spacing: 8) {
-        Image(systemName: "figure.walk.motion")
-          .font(.title2)
-          .foregroundStyle(.green)
-        Text(L("watch_workout_interrupted"))
+        Text(L(navigator.recovered?.isNavigation == true ? "watch_navigation_interrupted" : "watch_workout_interrupted"))
           .font(.footnote)
           .multilineTextAlignment(.center)
         Button { navigator.continueRecovered() } label: { answer(L("continue_button")) }
+          .buttonStyle(.borderedProminent)
           .tint(.green)
-        Button { navigator.saveRecovered() } label: { answer(L("save")) }
+        Button(action: onSave) { answer(L("save")) }
         Button(role: .destructive) { navigator.deleteRecovered() } label: { answer(L("delete")) }
+          .foregroundStyle(.red)
       }
     }
-    .toolbar(.hidden, for: .navigationBar)
+    // The bar stays, without a close button: the text scrolls under it, never under the clock (watchos-2 N4).
     .interactiveDismissDisabled()
   }
 

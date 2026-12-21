@@ -450,6 +450,8 @@ final class AppModel: ObservableObject {
 
   /// The iPhone sent a route while the watch guides its own, records a workout or shows another screen: nothing is
   /// replaced before the user accepts it.
+  /// The recovery question was answered with Save: the summary after it does not ask about a short workout again.
+  var isRecoverySaved = false
   @Published var isOfferingPhoneRoute = false
 
   /// The app came to the front: a route sent meanwhile arrives now.

@@ -93,6 +93,9 @@ internal class AppState(
     var isDarkMap by mutableStateOf(false)
         private set
 
+    /** The recovery question was answered with Save: the summary after it does not ask about a short workout again. */
+    var isRecoverySaved = false
+
     /** The place selected on the map, shown by a card over it, as the phone's place page preview. */
     var selection by mutableStateOf<SelectedPlace?>(null)
         private set
