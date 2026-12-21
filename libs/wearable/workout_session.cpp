@@ -20,8 +20,6 @@ using namespace activity_journal;
 double constexpr kSampleSeconds = 5;
 double constexpr kSampleMeters = 25;
 size_t constexpr kMaxSamples = 2000;
-// The GPS's height when it measures it this well, otherwise the map's.
-double constexpr kMaxVerticalAccuracy = 20;
 // The progress along a followed line is journaled each this many meters.
 double constexpr kProgressStepMeters = 25;
 // The average speed once the workout moved this long.
@@ -41,9 +39,10 @@ Header ToHeader(WorkoutSession::Config const & config, int64_t wallNowMs)
   return header;
 }
 
+// Without the barometer: the GPS's height when it measures it well, otherwise the map's.
 std::optional<double> GetAltitude(Fix const & fix)
 {
-  if (fix.m_altitude && fix.m_verticalAccuracy && *fix.m_verticalAccuracy <= kMaxVerticalAccuracy)
+  if (fix.m_altitude && fix.m_verticalAccuracy && *fix.m_verticalAccuracy <= Barometer::kMaxVerticalAccuracy)
     return fix.m_altitude;
   return fix.m_demAltitude;
 }
@@ -329,6 +328,15 @@ void WorkoutSession::Apply(Record const & record)
     else if constexpr (std::is_same_v<T, Pressure>)
     {
       m_lastPressureMs = record.m_timeMs;
+      if (m_state == State::Ended)
+        return;
+      // The weather moves the pressure of a user who stands: no climb then.
+      m_barometer.AddPressure(seconds, data.m_pascals, data.m_celsius,
+                              m_state == State::Running && !m_quality.IsStopped());
+      m_altitude = GetShownAltitude(seconds);
+      // Should the barometer stop, the GPS's or the map's heights count from here, not from when it is seen stopped.
+      if (m_fixAltitude)
+        m_climbs.Rebase(*m_fixAltitude);
     }
     else if constexpr (std::is_same_v<T, UserAction>)
     {
@@ -431,7 +439,10 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
   m_lastFixSeconds = seconds;
   m_lastFixPoint = point;
   m_lastFixAccuracy = info.m_horizontalAccuracy;
-  m_altitude = GetAltitude(fix);
+  m_fixAltitude = GetAltitude(fix);
+  m_barometer.AddReference(seconds, fix.m_demAltitude, fix.m_horizontalAccuracy, fix.m_altitude,
+                           fix.m_verticalAccuracy);
+  m_altitude = GetShownAltitude(seconds);
   if (kept)
   {
     m_track.push_back({fix.m_lat, fix.m_lon, m_altitude, seconds});
@@ -629,8 +640,9 @@ void WorkoutSession::Sample(double seconds, bool force)
       return;
   }
   m_samples.push_back(point);
-  if (point.m_altitude)
-    m_climbs.Add(*point.m_altitude);
+  // The barometer counts its own while it gives pressure.
+  if (m_fixAltitude && !m_barometer.IsLive(seconds))
+    m_climbs.Add(*m_fixAltitude);
   if (m_samples.size() <= kMaxSamples)
     return;
   std::vector<WorkoutPoint> thinned;
@@ -674,7 +686,7 @@ WorkoutSession::Snapshot WorkoutSession::GetSnapshotAt(double seconds, bool isNo
   if (snapshot.m_movingSeconds >= kMinAverageSeconds)
     snapshot.m_averageSpeed = snapshot.m_meters / snapshot.m_movingSeconds;
   snapshot.m_altitude = m_altitude;
-  if (auto const climbs = m_climbs.Get())
+  if (auto const climbs = GetClimbs())
   {
     snapshot.m_ascent = climbs->m_ascent;
     snapshot.m_descent = climbs->m_descent;
@@ -682,6 +694,34 @@ WorkoutSession::Snapshot WorkoutSession::GetSnapshotAt(double seconds, bool isNo
   snapshot.m_heartRate = m_heartRate;
   snapshot.m_lapCount = m_laps.GetCount();
   return snapshot;
+}
+
+bool WorkoutSession::WantsTerrain(double monoNow) const
+{
+  return m_barometer.IsLive(std::max(ToSessionSeconds(monoNow), m_lastTimeMs / 1000.0));
+}
+
+std::optional<double> WorkoutSession::GetShownAltitude(double seconds) const
+{
+  return m_barometer.IsLive(seconds) ? m_barometer.GetAltitude() : m_fixAltitude;
+}
+
+std::optional<workout_metrics::Climbs> WorkoutSession::GetClimbs() const
+{
+  auto const byFixes = m_climbs.Get();
+  auto const byPressure = m_barometer.GetClimbs();
+  if (!byFixes && !byPressure)
+    return {};
+  workout_metrics::Climbs climbs;
+  for (auto const & part : {byFixes, byPressure})
+  {
+    if (part)
+    {
+      climbs.m_ascent += part->m_ascent;
+      climbs.m_descent += part->m_descent;
+    }
+  }
+  return climbs;
 }
 
 std::vector<WorkoutSession::Event> WorkoutSession::TakeEvents()
@@ -723,7 +763,7 @@ WorkoutSession::Summary WorkoutSession::GetSummary() const
   summary.m_movingSeconds = GetMovingSeconds(end);
   summary.m_totalSeconds = end;
   summary.m_meters = m_route.GetDistanceMeters();
-  if (auto const climbs = m_climbs.Get())
+  if (auto const climbs = GetClimbs())
   {
     summary.m_ascent = climbs->m_ascent;
     summary.m_descent = climbs->m_descent;

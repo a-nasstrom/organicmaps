@@ -94,8 +94,6 @@ public:
   void Add(double altitude);
   // A height that does not count: the next change is from it (standing, the weather moves the barometer's).
   void Rebase(double altitude);
-  // The next height is the first again: across a gap, or while another source counts.
-  void Restart() { m_reference.reset(); }
   // None without two heights.
   std::optional<Climbs> Get() const;
 

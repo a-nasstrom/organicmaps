@@ -1,11 +1,13 @@
 #include "testing/testing.hpp"
 
 #include "wearable/barometer.hpp"
+#include "wearable/workout_session.hpp"
 
 #include "base/logging.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <functional>
 #include <optional>
 #include <random>
@@ -13,6 +15,7 @@
 namespace barometer_tests
 {
 using wearable::Barometer;
+using wearable::WorkoutSession;
 
 // The ICAO standard atmosphere: the pressure at a height, Pa, with the sea's pressure p0 and the air `warmer` than the
 // standard's by kelvins (its lapse rate kept).
@@ -262,5 +265,181 @@ UNIT_TEST(Barometer_Gap)
     barometer.AddPressure(t, Pascals(160), {}, true);
   TEST_LESS(std::abs(*barometer.GetClimbHeight() - 60), 0.5, ());
   TEST_EQUAL(barometer.GetClimbs()->m_ascent, 0, ());
+}
+
+// The session: positions each 2 s walking east at 1.2 m/s or standing, with the GPS's height (vertical accuracy 8 m),
+// the terrain's under it when `terrain`, and the pressure each second while `pressure` is on.
+namespace session
+{
+using wearable::activity_journal::Fix;
+
+double constexpr kMono = 1000;
+int64_t constexpr kWall = 1'766'000'000'000;
+
+struct Walk
+{
+  std::function<double(double t)> m_height;
+  std::function<bool(double t)> m_moves = [](double) { return true; };
+  std::function<double(double t)> m_seaPascals = [](double) { return 101'325.0; };
+  std::function<bool(double t)> m_pressure = [](double) { return true; };
+  bool m_terrain = true;
+  bool m_isFree = true;
+  double m_seconds = 1800;
+};
+
+WorkoutSession::Config MakeConfig(bool isFree)
+{
+  WorkoutSession::Config config;
+  config.m_autoPause = true;
+  config.m_isFree = isFree;
+  config.m_distanceFilterMeters = 2;
+  config.m_routeId = isFree ? "" : "route";
+  return config;
+}
+
+// Fed up to `until` (all of it by default); `path` empty: no journal.
+void Feed(WorkoutSession & session, Walk const & walk, double from, double until)
+{
+  double east = 0;
+  for (double t = 0; t < from; t += 1)
+    east += walk.m_moves(t) ? 1.2 : 0;
+  for (double t = from; t <= until; t += 1)
+  {
+    bool const moves = walk.m_moves(t);
+    east += moves ? 1.2 : 0;
+    double const height = walk.m_height(t);
+    double const mono = kMono + t;
+    if (walk.m_pressure(t))
+      session.OnPressure(mono, Pascals(height, walk.m_seaPascals(t)) + 2 * std::sin(t * 1.7));
+    if (static_cast<int>(t) % 2 == 0)
+    {
+      Fix fix;
+      double const jitter = moves ? 0 : 1.5 * std::sin(t * 0.37);
+      fix.m_lat = 46.62;
+      fix.m_lon = 14.30 + (east + jitter) / (111'320.0 * std::cos(46.62 * M_PI / 180));
+      fix.m_horizontalAccuracy = 5;
+      fix.m_altitude = height + 5 * std::sin(t / 90);
+      fix.m_verticalAccuracy = 8;
+      fix.m_speed = moves ? 1.2 : 0;
+      fix.m_speedAccuracy = 0.3;
+      if (walk.m_terrain)
+        fix.m_demAltitude = std::round(height + TerrainError(east / 1.2));
+      session.OnFix(mono, fix);
+    }
+    session.Tick(mono, kWall + static_cast<int64_t>(t * 1000));
+  }
+}
+
+WorkoutSession::Snapshot Run(Walk const & walk, std::string const & path = {})
+{
+  WorkoutSession session(MakeConfig(walk.m_isFree), path, kMono, kWall);
+  Feed(session, walk, 0, walk.m_seconds);
+  auto const snapshot = session.GetSnapshot(kMono + walk.m_seconds);
+  LOG(LINFO, ("altitude", snapshot.m_altitude, "ascent", snapshot.m_ascent, "descent", snapshot.m_descent));
+  return snapshot;
+}
+
+double Up(double t)
+{
+  return 500 + 200 * std::min(t / 1200, 1.0);
+}
+}  // namespace session
+
+// A recording without a route and a navigation show the same height and climb from the same inputs: one filter.
+UNIT_TEST(Barometer_SessionFreeAndNavigationAlike)
+{
+  session::Walk walk;
+  walk.m_height = session::Up;
+  auto const free = session::Run(walk);
+  walk.m_isFree = false;
+  auto const navigation = session::Run(walk);
+  TEST_EQUAL(free.m_altitude, navigation.m_altitude, ());
+  TEST_EQUAL(free.m_ascent, navigation.m_ascent, ());
+  TEST_LESS(std::abs(*free.m_ascent - 200), 4, ());
+  TEST_LESS(std::abs(*free.m_altitude - 700), 5, ());
+  TEST_LESS(*free.m_descent, 2, ());
+}
+
+// The weather falls 2 hPa in an hour while the user stands half of it (the stop told by the positions): no climb then.
+UNIT_TEST(Barometer_SessionFrontWhileStanding)
+{
+  session::Walk walk;
+  walk.m_seconds = 3600;
+  walk.m_height = [](double) { return 450.0; };
+  walk.m_moves = [](double t) { return t < 300 || t > 3300; };
+  walk.m_seaPascals = [](double t) { return 101'325 - 200 * t / 3600; };
+  auto const snapshot = session::Run(walk);
+  TEST_LESS(*snapshot.m_ascent, 2.5, ());
+  // The terrain's error where the user stood (6.9 m) and the offset's lag (8.5 m at the most).
+  TEST_LESS(std::abs(*snapshot.m_altitude - 450), 6.9 + 8.5, ());
+}
+
+// The sensor stops in the middle and comes back: the GPS's heights count meanwhile, from the last pressure, the
+// barometer's around them; the climb is the walk's, not twice its middle nor without it. Without terrain the height
+// shown is the GPS's meanwhile.
+UNIT_TEST(Barometer_SessionSensorStopsMidway)
+{
+  session::Walk walk;
+  walk.m_height = session::Up;
+  walk.m_terrain = false;
+  walk.m_pressure = [](double t) { return t < 400 || t > 800; };
+  auto const snapshot = session::Run(walk);
+  TEST_LESS(std::abs(*snapshot.m_ascent - 200), 4, ());
+  TEST_LESS(*snapshot.m_descent, 2, ());
+
+  WorkoutSession midway(session::MakeConfig(true), {}, session::kMono, session::kWall);
+  session::Feed(midway, walk, 0, 600);
+  TEST(!midway.WantsTerrain(session::kMono + 600), ());
+  // The GPS's last height (an even second's position).
+  TEST_ALMOST_EQUAL_ABS(*midway.GetSnapshot(session::kMono + 600).m_altitude,
+                        session::Up(600) + 5 * std::sin(600.0 / 90), 0.01, ());
+  session::Feed(midway, walk, 601, 900);
+  TEST(midway.WantsTerrain(session::kMono + 900), ());
+}
+
+// Without a sensor (some watches, the simulators and emulators) the heights and the climb are the GPS's and the map's,
+// with the 5 m dead band, as before the barometer: the session's own tests and fixtures hold them.
+UNIT_TEST(Barometer_SessionWithoutSensor)
+{
+  session::Walk walk;
+  walk.m_height = session::Up;
+  walk.m_pressure = [](double) { return false; };
+  WorkoutSession session(session::MakeConfig(true), {}, session::kMono, session::kWall);
+  session::Feed(session, walk, 0, walk.m_seconds);
+  TEST(!session.WantsTerrain(session::kMono + walk.m_seconds), ());
+  auto const snapshot = session.GetSnapshot(session::kMono + walk.m_seconds);
+  // The last position's GPS height (vertical accuracy 8 m).
+  TEST_ALMOST_EQUAL_ABS(*snapshot.m_altitude, 700 + 5 * std::sin(1800.0 / 90), 0.01, ());
+  auto const climbs = wearable::workout_metrics::GetClimbs(session.GetSummary().m_samples);
+  TEST_EQUAL(snapshot.m_ascent, climbs->m_ascent, ());
+}
+
+// A kill in the middle: the journal's replay shows what the live session showed, the barometer's state included.
+UNIT_TEST(Barometer_SessionReplayEqualsLive)
+{
+  auto const path = (std::filesystem::temp_directory_path() / "wearable_barometer_replay.journal").string();
+  session::Walk walk;
+  walk.m_height = session::Up;
+  for (double const stop : {20.0, 700.0, 1500.0})
+  {
+    std::filesystem::remove(path);
+    auto live = std::make_unique<WorkoutSession>(session::MakeConfig(true), path, session::kMono, session::kWall);
+    session::Feed(*live, walk, 0, stop);
+    auto const snapshot = live->GetSnapshot(session::kMono + stop);
+    live.reset();
+    auto const contents = wearable::activity_journal::Read(path);
+    TEST(contents, ());
+    auto const replay = WorkoutSession::Replay(*contents);
+    auto const replayed = replay->GetSnapshot(stop);
+    TEST_EQUAL(replayed.m_altitude, snapshot.m_altitude, (stop));
+    TEST_EQUAL(replayed.m_ascent, snapshot.m_ascent, (stop));
+    TEST_EQUAL(replayed.m_descent, snapshot.m_descent, (stop));
+    // Recovered and fed the rest: the climb of the whole walk.
+    auto recovered = WorkoutSession::Recover(path, session::kMono + stop + 1, session::kWall + 1000 * (stop + 1));
+    recovered->SetPaused(session::kMono + stop + 1, false);
+    session::Feed(*recovered, walk, stop + 1, walk.m_seconds);
+    TEST_LESS(std::abs(*recovered->GetSnapshot(session::kMono + walk.m_seconds).m_ascent - 200), 4, (stop));
+  }
+  std::filesystem::remove(path);
 }
 }  // namespace barometer_tests
