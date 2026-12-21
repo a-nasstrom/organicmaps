@@ -122,6 +122,16 @@ UNIT_TEST(WorkoutRoute_GapBoundedByAPlausibleSpeed)
   TEST_ALMOST_EQUAL_ABS(ride.GetDistanceMeters(), 2400.0, 0.5, ());
 }
 
+// A sprint at 7 m/s with a position each second: faster than the gap's bound, every step counted (review 6: 14 % was
+// lost when the bound held for every step).
+UNIT_TEST(WorkoutRoute_SprintIsCountedWhole)
+{
+  WorkoutRouteFilter run(VehicleType::Pedestrian);
+  for (int t = 0; t <= 20; ++t)
+    TEST(run.Add(Fix(East(7.0 * t), t)), (t));
+  TEST_ALMOST_EQUAL_ABS(run.GetDistanceMeters(), 140.0, 0.5, ());
+}
+
 UNIT_TEST(WorkoutRoute_SimulatedWalk)
 {
   // 1 km with the saving GPS's drift of up to 6 m and a fifth of the positions lost: the distance within 3%.

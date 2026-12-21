@@ -19,9 +19,11 @@ double constexpr kMaxAccuracyMeters = 30;
 // foot, a descent's 30 m/s by bike).
 double constexpr kMaxSpeedOnFootMps = 12;
 double constexpr kMaxSpeedCyclingMps = 30;
-// A step counts the straight line at most at this speed for its time: after the GPS was lost while the user moved on
-// (finding P-1), the gap's way is the straight line from the last position to the next one, but no faster than a
-// quick run (6 m/s, 2:47 min/km) or a fast descent by bicycle (20 m/s, 72 km/h). Steps of a second never reach it.
+// A step across a gap of the GPS (this long at least) counts the straight line at most at GetPlausibleSpeed for its
+// time: after the GPS was lost while the user moved on (finding P-1), the gap's way is the straight line from the last
+// position to the next one, but no faster than the workout goes. Shorter steps count whole: a sprint at 7 m/s with a
+// position each second, or each 3 s with the saving GPS, is not cut (review 6).
+double constexpr kGapSeconds = 10;
 double constexpr kPlausibleSpeedOnFootMps = 6;
 double constexpr kPlausibleSpeedCyclingMps = 20;
 // Positions in a row after a jump that agree with each other: the user is there, the earlier ones were off.
@@ -215,8 +217,8 @@ bool WorkoutRouteFilter::Add(location::GpsInfo const & info, bool paused, double
     if (meters < std::max(kMinStepMeters, kMinStepAccuracyShare * info.m_horizontalAccuracy) ||
         (!isSurelyMoving && (isStill || IsJitter())))
       return false;
-    m_lastAddedMeters =
-        std::min(meters, m_plausibleSpeedMps * std::max(fix.m_time - m_last->m_time, kMinIntervalSeconds));
+    double const seconds = fix.m_time - m_last->m_time;
+    m_lastAddedMeters = seconds >= kGapSeconds ? std::min(meters, m_plausibleSpeedMps * seconds) : meters;
     m_distanceMeters += m_lastAddedMeters;
     m_last = fix;
     m_jump.reset();

@@ -1650,10 +1650,13 @@ extension MapModel {
       motion.startActivityUpdates(to: .main) { [weak self] activity in
         guard let self, let activity, activity.confidence != .low else { return }
         let isMoving = activity.walking || activity.running || activity.cycling || activity.automotive
-        power.motion(isStill: activity.stationary && !isMoving, time: ProcessInfo.processInfo.systemUptime)
-        positionTracker.setMotion(still: NSNumber(value: activity.stationary && !isMoving))
+        // An unknown activity tells neither (review 6): not moving for a stop or a loss of the GPS, as with no
+        // motion; the power plan keeps the precise GPS for it.
+        let isStill: Bool? = isMoving ? false : activity.stationary ? true : nil
+        power.motion(isStill: isStill == true, time: ProcessInfo.processInfo.systemUptime)
+        positionTracker.setMotion(still: isStill.map { NSNumber(value: $0) })
         updateTracker()
-        onMotion?(activity.stationary && !isMoving)
+        onMotion?(isStill)
         checkRest()
       }
       // Positions stop coming to a user standing still: the time goes on without them.
