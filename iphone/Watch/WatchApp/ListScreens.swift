@@ -163,7 +163,7 @@ struct MapsScreen: View {
             let updates = updates
             updating = Set(updates.maps + updates.terrain.map(MapDownloader.terrainId))
             refused = nil
-            Task { refused = await app.updateIfFits(updates) }
+            Task { refused = await app.downloadIfFits(updates.maps + updates.terrain.map(MapDownloader.terrainId)) }
           } label: {
             HStack {
               VStack(alignment: .leading) {
@@ -273,8 +273,8 @@ private struct LocalMapRow: View {
                                 download: download)
     Button {
       switch status {
-      case .damaged: Task { await app.downloadIfFits([map.id]) { app.downloadAgain(map) } }
-      case .outdated: Task { await app.downloadIfFits([map.id]) { app.update(map: map.id) } }
+      // As on Wear OS, the terrain the map lacks comes with it; the damaged file stays until the new one replaces it.
+      case .damaged, .outdated: Task { await app.downloadOrRefuse([map.id]) }
       case .damagedUnknown: isDeleting = true
       case .downloading, .failed: downloader.tap(map.id, app: app)
       case .stored: break
@@ -415,7 +415,7 @@ extension MapDownloader {
     switch states[id] {
     case .downloading, .checking: cancel(id)
     case .failed where failures[id]?.canRetry == false: dismiss(id)
-    case .failed, nil: Task { await app.downloadIfFits([id]) { self.download(id) } }
+    case .failed, nil: Task { await app.downloadOrRefuse([id]) }
     }
   }
 
@@ -439,42 +439,28 @@ extension MapDownloader {
 }
 
 extension AppModel {
-  /// The download ids that come with the maps: the maps, the world maps they lack and their missing terrain.
-  private func downloadIds(with ids: [String]) async -> [String] {
-    let maps = ids.filter { !$0.hasPrefix(MapDownloader.terrainPrefix) }
-    var all = ids
-    if maps.contains(where: { !Self.worldMaps.contains($0) }) {
-      all += Self.worldMaps.filter { !hasMap($0) }
-    }
-    all += await missingTerrain(of: maps).map(MapDownloader.terrainId)
-    return all
+  /// Starts maps or terrain blocks with what comes with them (the core's download set: the world maps, the missing
+  /// terrain, as on Wear OS) when all of it fits with the downloads going on; otherwise starts nothing and gives the
+  /// bytes to free.
+  func downloadIfFits(_ ids: [String]) async -> Int64? {
+    let present = Set(library.maps.map(\.id).filter(hasMap))
+    let (set, missing) = await downloader.downloadSet(ids, present: present)
+    guard missing == 0 else { return missing }
+    downloader.start(set)
+    return nil
   }
 
-  /// Runs `start` when the maps (or terrain blocks) and what comes with them fit with the downloads going on;
-  /// otherwise fails them with the bytes to free, to show on their rows.
-  func downloadIfFits(_ ids: [String], start: () -> Void) async {
-    let missing = await downloader.missingBytes(for: downloadIds(with: ids))
-    if missing > 0 {
+  /// As downloadIfFits; when it does not fit, the rows of the files asked for tell the bytes to free.
+  func downloadOrRefuse(_ ids: [String]) async {
+    if let missing = await downloadIfFits(ids) {
       downloader.refuse(ids, missingBytes: missing)
-    } else {
-      start()
     }
   }
 
-  /// All the maps at once when all of them fit; otherwise none, and the bytes to free.
-  func downloadAllIfFits(_ nodes: [WatchCatalogNode]) async -> Int64? {
-    let missing = await downloader.missingBytes(for: downloadIds(with: nodes.map(\.nodeId)))
-    guard missing == 0 else { return missing }
-    nodes.forEach(download)
-    return nil
-  }
-
-  /// "Update All" when all of it fits; otherwise nothing, and the bytes to free.
-  func updateIfFits(_ updates: MapUpdates) async -> Int64? {
-    let missing = await downloader.missingBytes(for: updates.maps + updates.terrain.map(MapDownloader.terrainId))
-    guard missing == 0 else { return missing }
-    update(updates)
-    return nil
+  /// Maps of the catalog, their names kept for the list of maps on the watch.
+  func downloadIfFits(_ nodes: [WatchCatalogNode]) async -> Int64? {
+    nodes.forEach { library.rememberName($0.name, of: $0.nodeId) }
+    return await downloadIfFits(nodes.map(\.nodeId))
   }
 }
 
@@ -504,7 +490,7 @@ struct DownloadScreen: View {
         Section {
           Button {
             refused = nil
-            Task { refused = await app.downloadAllIfFits(missing) }
+            Task { refused = await app.downloadIfFits(missing) }
           } label: {
             HStack {
               VStack(alignment: .leading) {
@@ -601,7 +587,11 @@ private struct CatalogMapRow: View {
     let download = downloader.states[node.nodeId]
     Button {
       if download == nil {
-        Task { await app.downloadIfFits([node.nodeId]) { app.download(node) } }
+        Task {
+          if let missing = await app.downloadIfFits([node]) {
+            downloader.refuse([node.nodeId], missingBytes: missing)
+          }
+        }
       } else {
         downloader.tap(node.nodeId, app: app)
       }

@@ -227,21 +227,46 @@ final class MapDownloader: NSObject, ObservableObject {
     }
   }
 
-  /// The bytes to free so that these downloads (map ids and terrain download ids) fit with those going on and
-  /// the core's reserve; 0 when they fit.
-  func missingBytes(for ids: [String]) async -> Int64 {
+  /// What a download of maps or terrain blocks brings (the core's download set) and the bytes to free so that it
+  /// fits with the rest of the downloads going on; 0 when it fits. `present`: the maps usable on the watch.
+  func downloadSet(_ ids: [String], present: Set<String>) async -> (WatchDownloadSet, Int64) {
+    let asked = ids.filter { !isActive($0) }
+    let busy = present.union(states.keys.filter(isActive))
+    let kept = keptBytes()
     let pending = remainingBytes()
-    let ids = Array(Set(ids.filter { !isActive($0) }))
-    let bytes = await withCatalog { catalog in ids.reduce(Int64(0)) { $0 + Self.size(of: $1, in: catalog) } }
-    return WatchMapsCatalog.missingBytes(bytes + pending, free: Self.freeBytes)
+    let set = await withCatalog { catalog in
+      catalog.downloadSet(of: asked, present: busy, kept: kept, terrainDirectory: WatchLibrary.terrainDirectory.path)
+    }
+    return (set, WatchMapsCatalog.missingBytes(set.restBytes + pending, free: Self.freeBytes))
+  }
+
+  /// Starts the files of a download set that are not being downloaded.
+  func start(_ set: WatchDownloadSet) {
+    for (id, size) in zip(set.downloadIds, set.sizes) where !isActive(id) {
+      expectedBytes[id] = size.int64Value
+      download(id)
+    }
   }
 
   /// What the downloads going on have left to download: they need it on the disk too.
-  private func remainingBytes(excluding excluded: String? = nil) -> Int64 {
+  private func remainingBytes() -> Int64 {
     states.reduce(0) { sum, entry in
-      guard entry.key != excluded, case .downloading = entry.value else { return sum }
+      guard case .downloading = entry.value else { return sum }
       return sum + max(0, (expectedBytes[entry.key] ?? 0) - (writtenBytes[entry.key] ?? 0))
     }
+  }
+
+  /// The bytes the kept resume data of failed downloads already holds: a retry downloads only the rest.
+  private func keptBytes() -> [String: NSNumber] {
+    var kept: [String: NSNumber] = [:]
+    for (id, name) in partialNames where states[id] == .failed && !name.isEmpty {
+      let resume = (try? Data(contentsOf: Self.resumeFile(named: name)))
+        .flatMap { try? PropertyListDecoder().decode(Resume.self, from: $0) }
+      if let resume {
+        kept[id] = NSNumber(value: resume.writtenBytes)
+      }
+    }
+    return kept
   }
 
   /// The free bytes of the disk the maps go to.
@@ -340,9 +365,11 @@ final class MapDownloader: NSObject, ObservableObject {
     if let resume {
       writtenBytes[id] = resume.writtenBytes
     }
+    // As each attempt starts: the download's own rest, the core's rule on both watches.
     let rest = resume == nil ? size : max(0, size - (writtenBytes[id] ?? 0))
-    let missing = WatchMapsCatalog.missingBytes(rest + remainingBytes(excluding: id), free: Self.freeBytes)
-    guard missing == 0 else {
+    let free = Self.freeBytes
+    guard WatchMapsCatalog.stillFits(rest, free: free) else {
+      let missing = WatchMapsCatalog.missingBytes(rest, free: free)
       // A task made of the resume data and cancelled makes the session delete the partial file.
       resume.map { session.downloadTask(withResumeData: $0.data).cancel() }
       fail(id, .noSpace, missingBytes: missing)
@@ -480,10 +507,9 @@ extension MapDownloader: URLSessionDownloadDelegate {
     guard let id = downloadTask.taskDescription, totalBytesExpectedToWrite > 0 else { return }
     let progress = Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)
     // Each percent the rest must still fit: other apps may fill the disk meanwhile.
-    let share = totalBytesWritten * 100 / totalBytesExpectedToWrite
-    let previousShare = (totalBytesWritten - bytesWritten) * 100 / totalBytesExpectedToWrite
     let remaining = totalBytesExpectedToWrite - totalBytesWritten
-    if share != previousShare {
+    if WatchMapsCatalog.isNewPercent(totalBytesWritten - bytesWritten, written: totalBytesWritten,
+                                     total: totalBytesExpectedToWrite) {
       let free = Self.freeBytes
       if !WatchMapsCatalog.stillFits(remaining, free: free) {
         downloadTask.cancel()

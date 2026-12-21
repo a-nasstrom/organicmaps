@@ -263,6 +263,50 @@ std::optional<std::pair<int64_t, uint64_t>> MapsCatalog::GetFileVersion(std::str
   return std::make_pair(m_dataVersion, node->Value().GetFile().GetRemoteSize());
 }
 
+MapsCatalog::DownloadSet MapsCatalog::GetDownloadSet(std::vector<std::string> const & downloadIds,
+                                                     std::set<std::string> const & present,
+                                                     std::map<std::string, uint64_t> const & kept,
+                                                     std::string const & terrainDir) const
+{
+  std::string_view const prefix = map_download::kTerrainPrefix;
+  DownloadSet set;
+  std::set<std::string> added;
+  auto const add = [&](std::string const & id)
+  {
+    auto const file = GetFileVersion(id);
+    if (!file || !added.insert(id).second)
+      return;
+    auto const it = kept.find(id);
+    uint64_t const keptBytes = it == kept.end() ? 0 : std::min(it->second, file->second);
+    set.m_files.push_back({id, file->second, keptBytes});
+    set.m_restBytes += file->second - keptBytes;
+  };
+
+  bool withCountry = false;
+  for (auto const & id : downloadIds)
+  {
+    add(id);
+    withCountry = withCountry || (!id.starts_with(prefix) && id != WORLD_FILE_NAME && id != WORLD_COASTS_FILE_NAME);
+  }
+  if (withCountry)
+    for (auto const * world : {WORLD_COASTS_FILE_NAME, WORLD_FILE_NAME})
+      if (!present.contains(world))
+        add(world);
+  for (auto const & id : downloadIds)
+  {
+    if (id.starts_with(prefix))
+      continue;
+    for (auto const & block : GetTerrainBlocks(id))
+    {
+      auto const blockId = std::string(prefix) + block.m_id;
+      if (!present.contains(blockId) &&
+          !Platform::IsFileExistsByFullPath(base::JoinPath(terrainDir, GetTerrainLocalPath(block))))
+        add(blockId);
+    }
+  }
+  return set;
+}
+
 namespace
 {
 // A file name cannot hold the slash of a terrain download id.
@@ -325,6 +369,11 @@ uint64_t GetMissingBytes(uint64_t bytes, uint64_t freeBytes)
 bool StillFits(uint64_t remainingBytes, uint64_t freeBytes)
 {
   return remainingBytes + kReserveBytes / 2 <= freeBytes;
+}
+
+bool IsNewPercent(uint64_t writtenBefore, uint64_t written, uint64_t total)
+{
+  return total > 0 && writtenBefore * 100 / total != written * 100 / total;
 }
 
 Failure GetFailure(int httpStatus, bool isDiskFull, bool isOffline)

@@ -3,8 +3,10 @@
 #include "geometry/point2d.hpp"
 
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -80,6 +82,26 @@ public:
   static std::string GetTerrainLocalPath(TerrainBlock const & block);
   bool CheckTerrainFile(TerrainBlock const & block, std::string const & path) const;
 
+  // A file a download brings: its download id, its size, and how much of it a kept partial file already holds.
+  struct DownloadFile
+  {
+    std::string m_downloadId;
+    uint64_t m_sizeBytes = 0;
+    uint64_t m_keptBytes = 0;
+  };
+  struct DownloadSet
+  {
+    std::vector<DownloadFile> m_files;
+    // What is left to download of them: a kept partial file is counted once.
+    uint64_t m_restBytes = 0;
+  };
+  // What a download of `downloadIds` (maps or terrain blocks, none of them being downloaded) brings, as the phone
+  // downloads a map: the files asked for, even those on the watch (an update, a damaged map); with a country map, the
+  // world maps; the terrain blocks of the maps asked for whose files are not in `terrainDir`. `present` holds the
+  // download ids that need nothing: usable on the watch, or being downloaded. `kept`: the bytes of kept partial files.
+  DownloadSet GetDownloadSet(std::vector<std::string> const & downloadIds, std::set<std::string> const & present,
+                             std::map<std::string, uint64_t> const & kept, std::string const & terrainDir) const;
+
   // The name of a download's partial file, kept between attempts and launches to continue it: the download id (see
   // map_download::kTerrainPrefix) with the version and the size of the file it is a part of, so that a part of
   // another catalog's file is never continued. Empty for an unknown id.
@@ -116,12 +138,15 @@ char constexpr kTerrainPrefix[] = "terrain/";
 // downloaded once and moved within the disk, so it needs no room twice.
 uint64_t constexpr kReserveBytes = 100 * 1024 * 1024;
 
-// The bytes to free so that downloads of `bytes` (those asked for and the rest of those going on) fit with the
-// reserve; 0 when they fit.
+// When downloads are asked for: the bytes to free so that `bytes` fit with the reserve; 0 when they fit. `bytes` are
+// the rest of the files asked for (MapsCatalog::DownloadSet) and the rest of the downloads going on.
 uint64_t GetMissingBytes(uint64_t bytes, uint64_t freeBytes);
-// While a download runs: whether its rest still fits over half the reserve. Other apps can fill the disk meanwhile;
-// the download then ends before the disk is full.
+// At the start of each attempt and once per percent (IsNewPercent) of a download: whether its own rest still fits over
+// half the reserve. Other apps can fill the disk meanwhile; the download then ends before the disk is full. The other
+// downloads check their own rest; that they fit together was checked when they were asked for.
 bool StillFits(uint64_t remainingBytes, uint64_t freeBytes);
+// Whether `written` crossed a percent of `total` since `writtenBefore`.
+bool IsNewPercent(uint64_t writtenBefore, uint64_t written, uint64_t total);
 
 // Why a download failed, as both watches tell it. The values are those of the bridges' enums.
 enum class Failure : uint8_t

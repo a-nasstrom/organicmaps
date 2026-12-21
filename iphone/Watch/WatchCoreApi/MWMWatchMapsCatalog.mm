@@ -4,7 +4,10 @@
 
 #include "geometry/mercator.hpp"
 
+#include <algorithm>
+#include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -57,6 +60,29 @@
 
 @end
 
+@implementation MWMWatchDownloadSet
+
+- (instancetype)initWithSet:(wearable::MapsCatalog::DownloadSet const &)set
+{
+  self = [super init];
+  if (self)
+  {
+    NSMutableArray<NSString *> * ids = [NSMutableArray arrayWithCapacity:set.m_files.size()];
+    NSMutableArray<NSNumber *> * sizes = [NSMutableArray arrayWithCapacity:set.m_files.size()];
+    for (auto const & file : set.m_files)
+    {
+      [ids addObject:@(file.m_downloadId.c_str())];
+      [sizes addObject:@(static_cast<int64_t>(file.m_sizeBytes))];
+    }
+    _downloadIds = ids;
+    _sizes = sizes;
+    _restBytes = static_cast<int64_t>(set.m_restBytes);
+  }
+  return self;
+}
+
+@end
+
 namespace
 {
 NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node> const & nodes)
@@ -96,6 +122,13 @@ NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node
 + (BOOL)stillFits:(int64_t)remainingBytes freeBytes:(int64_t)freeBytes
 {
   return wearable::map_download::StillFits(static_cast<uint64_t>(remainingBytes), static_cast<uint64_t>(freeBytes));
+}
+
++ (BOOL)isNewPercent:(int64_t)writtenBefore written:(int64_t)written total:(int64_t)total
+{
+  return wearable::map_download::IsNewPercent(static_cast<uint64_t>(std::max<int64_t>(0, writtenBefore)),
+                                              static_cast<uint64_t>(std::max<int64_t>(0, written)),
+                                              static_cast<uint64_t>(std::max<int64_t>(0, total)));
 }
 
 + (MWMWatchDownloadFailure)failureWithHTTPStatus:(NSInteger)status diskFull:(BOOL)isDiskFull offline:(BOOL)isOffline
@@ -231,6 +264,24 @@ NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node
 {
   auto const block = _catalog->GetTerrainBlock(blockId.UTF8String);
   return block ? [[MWMWatchTerrainBlock alloc] initWithBlock:*block] : nil;
+}
+
+- (MWMWatchDownloadSet *)downloadSetOf:(NSArray<NSString *> *)downloadIds
+                               present:(NSSet<NSString *> *)present
+                                  kept:(NSDictionary<NSString *, NSNumber *> *)kept
+                      terrainDirectory:(NSString *)terrainDirectory
+{
+  std::vector<std::string> ids;
+  for (NSString * id in downloadIds)
+    ids.emplace_back(id.UTF8String);
+  std::set<std::string> presentIds;
+  for (NSString * id in present)
+    presentIds.emplace(id.UTF8String);
+  std::map<std::string, uint64_t> keptBytes;
+  for (NSString * id in kept)
+    keptBytes[id.UTF8String] = static_cast<uint64_t>(std::max<int64_t>(0, kept[id].longLongValue));
+  return [[MWMWatchDownloadSet alloc]
+      initWithSet:_catalog->GetDownloadSet(ids, presentIds, keptBytes, terrainDirectory.UTF8String)];
 }
 
 - (NSString *)partialNameOf:(NSString *)downloadId

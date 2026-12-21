@@ -77,7 +77,21 @@ internal object CatalogNative {
     @JvmStatic
     external fun nativeMissingBytes(bytes: Long, freeBytes: Long): Long
 
-    /** While a download runs: whether its rest still fits. */
+    /** Whether `written` crossed a percent of `total` since `writtenBefore`: the space is checked then. */
+    @JvmStatic
+    external fun nativeIsNewPercent(writtenBefore: Long, written: Long, total: Long): Boolean
+
+    /** What a download of maps or terrain blocks brings: the layout of WearCatalogJni.cpp, read by Catalog.kt. */
+    @JvmStatic
+    external fun nativeDownloadSet(
+        downloadIds: Array<String>,
+        present: Array<String>,
+        keptIds: Array<String>,
+        keptBytes: LongArray,
+        terrainDir: String,
+    ): ByteArray
+
+    /** At the start of each attempt and once per percent: whether the download's own rest still fits. */
     @JvmStatic
     external fun nativeStillFits(remainingBytes: Long, freeBytes: Long): Boolean
 

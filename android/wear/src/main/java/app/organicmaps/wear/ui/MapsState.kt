@@ -125,26 +125,21 @@ internal class MapsState(
     fun download(ids: List<String>, onRefused: ((Long) -> Unit)? = null) {
         val wanted = ids.filter(::isIdle).distinct()
         if (wanted.isEmpty()) return
-        val world =
-            if (wanted.any { it !in Catalog.WORLD_MAPS && !it.startsWith(TerrainBlock.TERRAIN_PREFIX) }) {
-                Catalog.WORLD_MAPS.filter { !isOnWatch(it) && isIdle(it) }
-            } else {
-                emptyList()
-            }
+        val present =
+            maps.map { it.id }.filter(::isOnWatch).toSet() + downloads.states.filterValues { it.isActive() }.keys
         val pending = downloads.remainingBytes
-        val downloading = downloads.states.filterValues { it.isActive() }.keys
+        val kept = wanted.associateWith { MapDownloadWorker.tempFile(app, it).length() }.filterValues { it > 0 }
         withCatalog({
-            val mapIds = (wanted + world).distinct()
-            val terrain = missingTerrain(mapIds.filterNot { it.startsWith(TerrainBlock.TERRAIN_PREFIX) })
-            val sizes = (mapIds + terrain).filterNot { it in downloading }.associateWith(::sizeOf)
-            sizes to CatalogNative.nativeMissingBytes(sizes.values.sum() + pending, dir.usableSpace)
-        }) { (sizes, missingBytes) ->
+            // The core's download set, as on watchOS: the world maps and the missing terrain come with a map.
+            val set = Catalog.downloadSet(wanted, present, kept, terrainDir.path)
+            set to CatalogNative.nativeMissingBytes(set.restBytes + pending, dir.usableSpace)
+        }) { (set, missingBytes) ->
             if (missingBytes > 0) {
-                Log.w(TAG, "${sizes.keys} do not fit: $missingBytes bytes more are needed")
+                Log.w(TAG, "${set.sizes.keys} do not fit: $missingBytes bytes more are needed")
                 if (onRefused != null) onRefused(missingBytes) else downloads.refuse(wanted, missingBytes)
                 return@withCatalog
             }
-            sizes.filterKeys(::isIdle).forEach { (id, size) -> downloads.download(id, allowsMobileData(), size) }
+            set.sizes.filterKeys(::isIdle).forEach { (id, size) -> downloads.download(id, allowsMobileData(), size) }
         }
     }
 
@@ -225,13 +220,6 @@ internal class MapsState(
     }
 
     private fun isIdle(id: String): Boolean = !downloads.states[id].isActive()
-
-    // The size of a map or a terrain block, by download id.
-    private fun sizeOf(id: String): Long = if (id.startsWith(TerrainBlock.TERRAIN_PREFIX)) {
-        CatalogNative.nativeTerrainBlockSize(id.removePrefix(TerrainBlock.TERRAIN_PREFIX))
-    } else {
-        Catalog.node(id)?.sizeBytes ?: 0
-    }
 
     private fun changed(info: MapRenderer.MapsInfo) {
         maps = read()

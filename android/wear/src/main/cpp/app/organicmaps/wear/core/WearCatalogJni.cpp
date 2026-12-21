@@ -4,9 +4,12 @@
 
 #include <jni.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -268,6 +271,67 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeFailur
                                                                                   jboolean isOffline)
 {
   return static_cast<jint>(wearable::map_download::GetFailure(httpStatus, isDiskFull, isOffline));
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeIsNewPercent(JNIEnv *, jclass,
+                                                                                           jlong writtenBefore,
+                                                                                           jlong written, jlong total)
+{
+  return wearable::map_download::IsNewPercent(static_cast<uint64_t>(std::max<jlong>(0, writtenBefore)),
+                                              static_cast<uint64_t>(std::max<jlong>(0, written)),
+                                              static_cast<uint64_t>(std::max<jlong>(0, total)));
+}
+
+// What a download brings (wearable::MapsCatalog::DownloadSet), for Kotlin's DownloadSet: the count of files, each its
+// download id, its size and its kept bytes as doubles, then the rest to download as a double.
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeDownloadSet(
+    JNIEnv * env, jclass, jobjectArray downloadIds, jobjectArray present, jobjectArray keptIds, jlongArray keptBytes,
+    jstring terrainDir)
+{
+  auto const strings = [env](jobjectArray array)
+  {
+    std::vector<std::string> result;
+    jsize const count = env->GetArrayLength(array);
+    for (jsize i = 0; i < count; ++i)
+    {
+      auto const s = static_cast<jstring>(env->GetObjectArrayElement(array, i));
+      result.push_back(CatalogString(env, s));
+      env->DeleteLocalRef(s);
+    }
+    return result;
+  };
+  auto const ids = strings(downloadIds);
+  auto const presentList = strings(present);
+  std::set<std::string> const presentIds(presentList.begin(), presentList.end());
+  auto const keptList = strings(keptIds);
+  std::vector<jlong> keptValues(keptList.size());
+  if (!keptList.empty())
+    env->GetLongArrayRegion(keptBytes, 0, static_cast<jsize>(keptList.size()), keptValues.data());
+  std::map<std::string, uint64_t> kept;
+  for (size_t i = 0; i < keptList.size(); ++i)
+    kept[keptList[i]] = static_cast<uint64_t>(std::max<jlong>(0, keptValues[i]));
+  auto const dir = CatalogString(env, terrainDir);
+  auto const set =
+      With([&](wearable::MapsCatalog & catalog) { return catalog.GetDownloadSet(ids, presentIds, kept, dir); });
+
+  std::vector<uint8_t> bytes;
+  auto const add = [&bytes](auto value)
+  {
+    auto const * p = reinterpret_cast<uint8_t const *>(&value);
+    bytes.insert(bytes.end(), p, p + sizeof(value));
+  };
+  add(static_cast<int32_t>(set.m_files.size()));
+  for (auto const & file : set.m_files)
+  {
+    add(static_cast<int32_t>(file.m_downloadId.size()));
+    bytes.insert(bytes.end(), file.m_downloadId.begin(), file.m_downloadId.end());
+    add(static_cast<double>(file.m_sizeBytes));
+    add(static_cast<double>(file.m_keptBytes));
+  }
+  add(static_cast<double>(set.m_restBytes));
+  jbyteArray array = env->NewByteArray(static_cast<jsize>(bytes.size()));
+  env->SetByteArrayRegion(array, 0, static_cast<jsize>(bytes.size()), reinterpret_cast<jbyte const *>(bytes.data()));
+  return array;
 }
 
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeAnswer(JNIEnv *, jclass, jint httpStatus,

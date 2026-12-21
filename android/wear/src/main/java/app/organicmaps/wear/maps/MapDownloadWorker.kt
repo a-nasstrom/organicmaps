@@ -48,7 +48,7 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
     private val block = id.takeIf {
         it.startsWith(TerrainBlock.TERRAIN_PREFIX)
     }?.removePrefix(TerrainBlock.TERRAIN_PREFIX)
-    private var lastShare = -1
+    private var lastWritten = 0L
 
     // What one attempt ended with: a failure code of the core, NONE for the file installed.
     private class Attempt(val failure: Int, val missingBytes: Long = 0)
@@ -145,6 +145,7 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
             }
             val continues = answer == DownloadAnswer.CONTINUES
             var written = if (continues) start else 0L
+            lastWritten = written
             val length = connection.contentLengthLong
             val total = if (length > 0) written + length else expected
             connection.inputStream.use { input ->
@@ -186,12 +187,12 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
         CatalogNative.nativeMissingBytes(remaining.coerceAtLeast(0), freeBytes(file))
 
     // Each percent to the screens with the bytes left, each fifth to the notification. Each percent the rest must
-    // still fit: other apps may fill the disk meanwhile.
+    // still fit (the core's rule, as on watchOS): other apps may fill the disk meanwhile.
     private fun report(written: Long, total: Long, name: String, file: File) {
+        if (!CatalogNative.nativeIsNewPercent(lastWritten, written, total)) return
+        lastWritten = written
         val progress = written.toFloat() / total
         val share = (progress * PERCENT).toInt()
-        if (share == lastShare) return
-        lastShare = share
         val remaining = total - written
         if (!CatalogNative.nativeStillFits(remaining, freeBytes(file))) throw DiskFull(missingBytes(remaining, file))
         setProgressAsync(workDataOf(KEY_PROGRESS to progress, KEY_REMAINING_BYTES to remaining))

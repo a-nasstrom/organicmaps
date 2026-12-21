@@ -13,6 +13,7 @@
 #include "base/file_name_utils.hpp"
 
 #include <algorithm>
+#include <limits>
 
 namespace maps_catalog_tests
 {
@@ -210,6 +211,84 @@ UNIT_TEST(MapsCatalog_PartialNames)
   TEST(catalog.GetPartialName("terrain/N91E000").empty(), ());
 }
 
+UNIT_TEST(MapsCatalog_DownloadSet)
+{
+  MapsCatalog const catalog("en");
+  std::string const terrainPrefix = map_download::kTerrainPrefix;
+  auto const ids = [](MapsCatalog::DownloadSet const & set)
+  {
+    std::vector<std::string> result;
+    for (auto const & file : set.m_files)
+      result.push_back(file.m_downloadId);
+    return result;
+  };
+  auto const sum = [](MapsCatalog::DownloadSet const & set)
+  {
+    uint64_t bytes = 0;
+    for (auto const & file : set.m_files)
+      bytes += file.m_sizeBytes - file.m_keptBytes;
+    return bytes;
+  };
+  auto const emptyDir = base::JoinPath(GetPlatform().WritableDir(), "no-terrain-here");
+
+  // A country map brings the world maps and its terrain, as the phone downloads it.
+  auto const blocks = catalog.GetTerrainBlocks("Austria_Carinthia");
+  auto set = catalog.GetDownloadSet({"Austria_Carinthia"}, {}, {}, emptyDir);
+  auto files = ids(set);
+  TEST_EQUAL(files.size(), 3 + blocks.size(), (files));
+  TEST_EQUAL(files[0], "Austria_Carinthia", ());
+  TEST_EQUAL(files[1], "WorldCoasts", ());
+  TEST_EQUAL(files[2], "World", ());
+  TEST_EQUAL(files[3], terrainPrefix + blocks[0].m_id, ());
+  TEST_EQUAL(set.m_restBytes, sum(set), ());
+  TEST_EQUAL(set.m_files[0].m_sizeBytes, catalog.GetMap("Austria_Carinthia")->m_sizeBytes, ());
+
+  // What is on the watch or being downloaded comes no more; the map asked for comes even when it is on the watch
+  // (an update, a damaged map: "Download again").
+  std::set<std::string> present = {"Austria_Carinthia", "World", "WorldCoasts"};
+  for (auto const & block : blocks)
+    present.insert(terrainPrefix + block.m_id);
+  set = catalog.GetDownloadSet({"Austria_Carinthia"}, present, {}, emptyDir);
+  TEST_EQUAL(ids(set), std::vector<std::string>{"Austria_Carinthia"}, ());
+
+  // A terrain file on the disk is not downloaded again.
+  auto const terrainDir = base::JoinPath(GetPlatform().WritableDir(), "download-set-terrain");
+  auto const blockPath = base::JoinPath(terrainDir, MapsCatalog::GetTerrainLocalPath(blocks[0]));
+  TEST(Platform::MkDirRecursively(base::GetDirectory(blockPath)), ());
+  {
+    FileWriter writer(blockPath);
+  }
+  set = catalog.GetDownloadSet({"Austria_Carinthia"}, {"World", "WorldCoasts"}, {}, terrainDir);
+  files = ids(set);
+  TEST(std::find(files.begin(), files.end(), terrainPrefix + blocks[0].m_id) == files.end(), (files));
+  TEST_EQUAL(files.size(), blocks.size(), (files));
+  TEST(Platform::RmDirRecursively(terrainDir), ());
+
+  // The world maps alone, a terrain block alone: nothing more.
+  TEST_EQUAL(ids(catalog.GetDownloadSet({"World"}, {}, {}, emptyDir)), std::vector<std::string>{"World"}, ());
+  auto const blockId = terrainPrefix + blocks[0].m_id;
+  set = catalog.GetDownloadSet({blockId}, {}, {}, emptyDir);
+  TEST_EQUAL(ids(set), std::vector<std::string>{blockId}, ());
+  TEST_EQUAL(set.m_restBytes, blocks[0].m_sizeBytes, ());
+
+  // A kept partial file counts once: a retry of a map broken at 90 % needs its last 10 % only.
+  uint64_t const size = catalog.GetMap("Austria_Carinthia")->m_sizeBytes;
+  set = catalog.GetDownloadSet({"Austria_Carinthia"}, present, {{"Austria_Carinthia", size * 9 / 10}}, emptyDir);
+  TEST_EQUAL(set.m_restBytes, size - size * 9 / 10, ());
+  TEST_EQUAL(set.m_files[0].m_keptBytes, size * 9 / 10, ());
+  // A kept file longer than the map is not more than the map.
+  set = catalog.GetDownloadSet({"Austria_Carinthia"}, present, {{"Austria_Carinthia", size * 2}}, emptyDir);
+  TEST_EQUAL(set.m_restBytes, 0, ());
+
+  // Two maps of one country: the world maps and shared terrain blocks come once; unknown ids bring nothing.
+  set = catalog.GetDownloadSet({"Austria_Carinthia", "Austria_Tyrol", "My_Own_Region"}, {}, {}, emptyDir);
+  files = ids(set);
+  std::set<std::string> const unique(files.begin(), files.end());
+  TEST_EQUAL(unique.size(), files.size(), (files));
+  TEST(std::find(files.begin(), files.end(), "My_Own_Region") == files.end(), ());
+  TEST_EQUAL(std::count(files.begin(), files.end(), "World"), 1, ());
+}
+
 UNIT_TEST(MapDownload_Space)
 {
   using namespace map_download;
@@ -230,6 +309,20 @@ UNIT_TEST(MapDownload_Space)
   TEST_EQUAL(GetMissingBytes(all, 10'000 * kMB), 0, ());
   // Sizes of a big country on a big disk do not overflow.
   TEST_EQUAL(GetMissingBytes(40'000 * kMB, 64'000 * kMB), 0, ());
+
+  // The 400 MB map broken at 90 % with 150 MB free: its retry needs its rest only and fits.
+  TEST_EQUAL(GetMissingBytes(40 * kMB, 150 * kMB), 0, ());
+
+  // Unknown free space (the platform could not read it): downloads go on.
+  TEST_EQUAL(GetMissingBytes(400 * kMB, std::numeric_limits<uint64_t>::max()), 0, ());
+  TEST(StillFits(400 * kMB, std::numeric_limits<uint64_t>::max()), ());
+
+  // The space is checked once per percent of a download.
+  TEST(IsNewPercent(0, 10, 1000), ());
+  TEST(!IsNewPercent(10, 19, 1000), ());
+  TEST(IsNewPercent(19, 20, 1000), ());
+  TEST(IsNewPercent(990, 1000, 1000), ());
+  TEST(!IsNewPercent(0, 10, 0), ("An unknown size"));
 
   // While a download runs, its rest must fit over half the reserve.
   TEST(StillFits(10 * kMB, 60 * kMB), ());
