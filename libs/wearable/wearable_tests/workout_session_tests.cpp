@@ -331,7 +331,11 @@ UNIT_TEST(WorkoutSession_RecoverGapIsPaused)
   TEST_EQUAL(snapshot.m_state, State::ManuallyPaused, ());
   TEST_ALMOST_EQUAL_ABS(snapshot.m_totalSeconds, 3900.0, 1.0, ());
   TEST_ALMOST_EQUAL_ABS(snapshot.m_movingSeconds, 300.0, 1.0, ());
-  TEST(session->TakeEvents().empty(), ());
+  // The relaunch's pause is told (finding R-2), from the last record before the kill.
+  auto const events = session->TakeEvents();
+  TEST_EQUAL(events.size(), 1, ());
+  TEST_EQUAL(events.front().m_type, WorkoutSession::Event::Type::Paused, ());
+  TEST_ALMOST_EQUAL_ABS(events.front().m_seconds, 300.0, 1.0, ());
   // Health's times by the relaunch's anchor.
   TEST_EQUAL(session->ToWallMs(snapshot.m_totalSeconds), relaunchWall, ());
   TEST_EQUAL(session->ToWallMs(100), kWallStart + 100'000, ());

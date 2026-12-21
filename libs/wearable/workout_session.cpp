@@ -123,8 +123,8 @@ std::unique_ptr<WorkoutSession> WorkoutSession::Recover(std::string const & jour
   session->m_monoOffset = monoNow - relaunchMs / 1000.0;
   session->m_wallSeconds = relaunchMs / 1000.0;
   session->m_wallMs = wallNowMs;
+  // The relaunch's pause is told to the app (finding R-2); the replay's own events were not.
   session->Input(relaunchMs, Anchor{wallNowMs, true /* isRelaunch */});
-  session->m_events.clear();
   return session;
 }
 
@@ -169,11 +169,22 @@ int64_t WorkoutSession::EstimateWallMs(double seconds) const
   return m_wallMs + std::llround((seconds - m_wallSeconds) * 1000);
 }
 
+void WorkoutSession::JournalShownIfBehind(uint32_t timeMs)
+{
+  if (!m_writer || m_shownMovingSeconds <= m_journaledShownSeconds ||
+      GetMovingSeconds(timeMs / 1000.0) >= m_shownMovingSeconds)
+    return;
+  m_journaledShownSeconds = m_shownMovingSeconds;
+  Apply(m_writer->Append({timeMs, Shown{m_shownMovingSeconds}}));
+}
+
 void WorkoutSession::Input(uint32_t timeMs, Record::Data const & data)
 {
   Record record{timeMs, data};
   record = m_writer ? m_writer->Append(record) : Quantize(record);
   Apply(record);
+  // A stop it told, dated back, took seconds off the moving time: what was shown is journaled after it.
+  JournalShownIfBehind(timeMs);
   if (!m_writer || !m_writer->IsFlushDue(record))
     return;
   // A periodic flush carries the wall time with it, for Health and for the gap of a relaunch.
@@ -268,6 +279,7 @@ void WorkoutSession::Tick(double monoNow, int64_t wallNowMs)
   // the quality's own stop without auto-pause (moving and lost, review 2 R3-7).
   if (CheckSilence(timeMs / 1000.0))
     m_floorMs = std::max(m_floorMs, timeMs);
+  JournalShownIfBehind(timeMs);
   if (!m_writer)
     return;
   // Standing with the GPS silent nothing else writes: the buffered records go to the disk with an anchor. Running, an
@@ -336,6 +348,11 @@ void WorkoutSession::Apply(Record const & record)
     {
       m_passedMeters = data.m_passedMeters;
     }
+    else if constexpr (std::is_same_v<T, Shown>)
+    {
+      m_shownMovingSeconds = std::max(m_shownMovingSeconds, data.m_movingSeconds);
+      m_journaledShownSeconds = std::max(m_journaledShownSeconds, data.m_movingSeconds);
+    }
     else
     {
       m_anchors.emplace_back(record.m_timeMs, data.m_wallMs);
@@ -344,9 +361,12 @@ void WorkoutSession::Apply(Record const & record)
       m_floorMs = std::max(m_floorMs, record.m_timeMs);
       if (!kRelaunchGapIsPause || m_state == State::Ended || m_state == State::ManuallyPaused)
         return;
-      // From the last record before the kill: the user decides whether to go on.
+      // From the last record before the kill: the user decides whether to go on. Told, as any pause (finding R-2).
       if (m_state == State::Running)
+      {
         BeginPause(previousMs / 1000.0);
+        m_events.push_back({Event::Type::Paused, *m_pauseStart, false, {}});
+      }
       m_state = State::ManuallyPaused;
       m_isPausedByUser = false;
     }

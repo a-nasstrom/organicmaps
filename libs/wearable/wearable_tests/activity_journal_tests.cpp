@@ -86,6 +86,7 @@ std::vector<Record> AllTypes()
       {5800, Motion{}},
       {6000, Anchor{1'766'000'006'000, false}},
       {7000, Anchor{1'766'000'900'000, true}},
+      {7500, Shown{614.25}},
       {8000, UserAction::End},
   };
 }
@@ -152,7 +153,7 @@ UNIT_TEST(ActivityJournal_RecordSizes)
   auto const headerBytes = Bytes(path).size();
   // The header is on the disk at once.
   TEST_EQUAL(headerBytes, 26 + MakeHeader().m_routeId.size(), ());
-  std::vector<size_t> const sizes = {31, 31, 31, 8, 10, 7, 7, 7, 9, 9, 7, 7, 15, 15, 7};
+  std::vector<size_t> const sizes = {31, 31, 31, 8, 10, 7, 7, 7, 9, 9, 7, 7, 15, 15, 14, 7};
   auto const records = AllTypes();
   size_t expected = headerBytes;
   for (size_t i = 0; i < records.size(); ++i)
@@ -190,17 +191,17 @@ UNIT_TEST(ActivityJournal_TornTail)
   auto const path = TempPath("torn");
   auto const written = WriteJournal(path, AllTypes());
   auto const full = Bytes(path);
-  // The last two records: an Anchor of 15 bytes and an End of 7.
-  size_t const lastTwo = full.size() - 22;
+  // The last two records: a Shown of 14 bytes and an End of 7.
+  size_t const lastTwo = full.size() - 21;
   for (size_t size = lastTwo; size < full.size(); ++size)
   {
     WriteBytes(path, {full.begin(), full.begin() + size});
     auto const contents = Read(path);
     TEST(contents, (size));
-    size_t const whole = size < lastTwo + 15 ? written.size() - 2 : written.size() - 1;
+    size_t const whole = size < lastTwo + 14 ? written.size() - 2 : written.size() - 1;
     TEST_EQUAL(contents->m_records.size(), whole, (size));
     TEST_EQUAL(contents->m_records, std::vector<Record>(written.begin(), written.begin() + whole), (size));
-    TEST_EQUAL(contents->m_validBytes, whole == written.size() - 2 ? lastTwo : lastTwo + 15, (size));
+    TEST_EQUAL(contents->m_validBytes, whole == written.size() - 2 ? lastTwo : lastTwo + 14, (size));
     TEST_EQUAL(contents->m_hasTornTail, size != contents->m_validBytes, (size));
   }
   std::filesystem::remove(path);
