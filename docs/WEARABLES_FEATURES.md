@@ -1144,8 +1144,9 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic):
   when it ends. The line is simplified to 1 m (MWMWatchDataSource). A turn is close as the watch's own (60 m on
   foot, 150 m by bicycle). The phone's guidance is old after 5 s without news.
 - Only routes on foot and by bicycle reach the watch (C10, the owner, 2026-12-20). The phones offer the send only
-  for them, and a sent route whose way of travel is changed on the phone to another reaches the watch as none until
-  it is on foot or by bicycle again (`WearBridge.publishRoute`, `WatchService.updateRoute`). A route by car, public
+  for them, and a sent route whose way of travel is changed on the phone to another ends the send, as closing it
+  does: neither that route nor its guidance goes out, and the next route needs a new send (`WearBridge.publishRoute`,
+  `WatchService.updateRoute`). A route by car, public
   transport or the ruler that an older phone app still sends counts as nothing sent on the watch (`PhoneRoute.type`,
   `PhoneLink.apply`). A map from the phone replaces the watch's; its world maps and terrain come from the servers.
 
