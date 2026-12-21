@@ -94,8 +94,9 @@ final class WorkoutSession: NSObject, ObservableObject {
   private var hasRecovered = false
   /// Asked for, the answer not come yet.
   private var isRecovering = false
-  /// What the user chose for the recovered workout before Health's session came back: done to it then.
-  private enum RecoveredOutcome { case save, discard }
+  /// What the user chose for the recovered workout before Health's session came back: done to it then, saved with
+  /// the end the core gave it.
+  private enum RecoveredOutcome { case save(Date), discard }
   private var recoveredOutcome: RecoveredOutcome?
   /// The system ended the workout (another app's began, or it failed): what was measured is saved to Health,
   /// the navigation goes on, its metrics along the GPS as without Health.
@@ -241,15 +242,17 @@ final class WorkoutSession: NSObject, ObservableObject {
     }
   }
 
-  func stop() {
+  /// Ends Health's workout at `end`: the core's end (WatchWorkout.endDate), where a pause began when it was ended
+  /// while paused, as the summary shows and Wear saves.
+  func stop(at end: Date) {
     guard let session else {
       // A recovered workout saved before Health's session came back: saved when it comes.
       if isRecovering {
-        recoveredOutcome = .save
+        recoveredOutcome = .save(end)
       }
       return
     }
-    finish(session, at: Date())
+    finish(session, at: end)
   }
 
   private func finish(_ session: HKWorkoutSession, at end: Date) {
@@ -339,8 +342,8 @@ final class WorkoutSession: NSObject, ObservableObject {
       }
     }
     switch recoveredOutcome {
-    case .save:
-      finish(session, at: Date())
+    case .save(let end):
+      finish(session, at: end)
     case .discard:
       discard()
     case nil:

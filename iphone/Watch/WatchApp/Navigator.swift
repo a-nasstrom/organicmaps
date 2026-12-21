@@ -882,7 +882,8 @@ final class Navigator: ObservableObject {
 
   private func endActivity() {
     savePace(force: true)
-    workout.stop()
+    // Ended by the summary: where a pause began when ended while paused, as the summary.
+    workout.stop(at: core?.endDate ?? .now)
     activity = nil
     stopCore()
     startTime = nil
