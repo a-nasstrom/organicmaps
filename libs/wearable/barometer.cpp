@@ -38,9 +38,24 @@ void Barometer::AddPressure(double seconds, double pascals, std::optional<double
   m_lastPressureSeconds = seconds;
   double const height = *GetClimbHeight();
   if (isGap)
+    m_recent.clear();
+  m_recent.emplace_back(seconds, height);
+  while (m_recent.size() > 2 && m_recent[1].first <= seconds - kClimbSpeedSeconds)
+    m_recent.pop_front();
+  if (isGap)
   {
     m_climbs.Rebase(height);
     m_holdSince.reset();
+  }
+  else if (IsTooFast())
+  {
+    // A lift's height is no climb: counted from its top, a hold too.
+    m_climbs.Rebase(height);
+    if (m_holdSince)
+    {
+      m_holdSince = seconds;
+      m_holdHeight = height;
+    }
   }
   else if (counts && !m_holdSince)
   {
@@ -133,6 +148,16 @@ void Barometer::AddReference(double seconds, double height, double sigma, double
   double const elapsed = std::min(seconds - *m_lastReferenceSeconds, kMaxReferenceSeconds);
   *m_offset += (1 - std::exp(-elapsed * weight / kOffsetTauSeconds)) * (offset - *m_offset);
   m_lastReferenceSeconds = seconds;
+}
+
+bool Barometer::IsTooFast() const
+{
+  // Over less than half the span (after a gap, at the start) not judged.
+  double const span = m_recent.back().first - m_recent.front().first;
+  if (span < kClimbSpeedSeconds / 2)
+    return false;
+  double const speed = (m_recent.back().second - m_recent.front().second) / span;
+  return speed > kMaxClimbSpeed || -speed > (m_isBicycle ? kMaxDescentSpeedByBicycle : kMaxDescentSpeedOnFoot);
 }
 
 bool Barometer::IsLive(double seconds) const

@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <deque>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace wearable
@@ -67,6 +68,18 @@ public:
   static double constexpr kOutlierMeters = 15;
   static double constexpr kOutlierSeconds = 10 * 60;
 
+  // Height gained or lost faster than a person climbs, over kClimbSpeedSeconds, is no climb (review 8 P2: a lift, a
+  // gondola, a car to the trailhead), while the height shown follows it. Up: on foot and by bicycle 0.6 m/s (2160 m/h),
+  // above a vertical kilometre's best pace (some 0.55 m/s) and a professional's climb by bicycle (some 0.5 m/s); a
+  // chairlift goes 1-1.5 m/s up, a gondola 2-5. Down: on foot 1 m/s, a running descent; by bicycle 3 m/s, a descent at
+  // 90 km/h on 12%.
+  static double constexpr kClimbSpeedSeconds = 10;
+  static double constexpr kMaxClimbSpeed = 0.6;
+  static double constexpr kMaxDescentSpeedOnFoot = 1;
+  static double constexpr kMaxDescentSpeedByBicycle = 3;
+
+  explicit Barometer(bool isBicycle = false) : m_isBicycle(isBicycle) {}
+
   // A pressure, Pa, and the air's temperature when measured. `counts`: the user moves; standing, paused or stopped the
   // change is held until moving again, then counted only beyond the weather's (kWeatherMetersPerHour).
   void AddPressure(double seconds, double pascals, std::optional<double> celsius, bool counts);
@@ -89,9 +102,14 @@ public:
 
 private:
   double GetKelvin(std::optional<double> celsius) const;
+  // Over the last kClimbSpeedSeconds the height went faster than a person climbs or descends.
+  bool IsTooFast() const;
   void AddReference(double seconds, double height, double sigma, double accuracy);
 
+  bool m_isBicycle;
   std::deque<double> m_window;
+  // (seconds, the change of the height) over the last kClimbSpeedSeconds and one before.
+  std::deque<std::pair<double, double>> m_recent;
   std::optional<double> m_median;
   std::optional<double> m_lastPressureSeconds;
   // The change of the height since the first pressure.

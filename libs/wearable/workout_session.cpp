@@ -73,6 +73,7 @@ WorkoutSession::WorkoutSession(Header const & header)
   , m_distanceFilterMeters(header.m_distanceFilterMeters)
   , m_route(header.m_vehicle)
   , m_laps(header.m_lapUnitMeters)
+  , m_barometer(header.m_vehicle == routing::VehicleType::Bicycle)
   , m_quality(header.m_vehicle, header.m_distanceFilterMeters)
 {}
 

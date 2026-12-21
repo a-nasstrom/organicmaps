@@ -167,16 +167,14 @@ UNIT_TEST(Barometer_WeatherFrontWhileWalking)
   TEST_LESS(r.m_lastError, 5, ());
 }
 
-// A cable car: 600 m in 5 min. The height follows within the median's lag, the climb is all of it, the offset stays.
+// A cable car: 600 m in 5 min. The height follows within the median's lag and the offset stays; the lift's height is
+// no climb (review 8 P2: faster than a person climbs, Barometer::kMaxClimbSpeed).
 UNIT_TEST(Barometer_CableCar)
 {
-  Outing outing;
-  outing.m_seconds = 1200;
-  outing.m_height = [](double t) { return 1000 + 600 * std::clamp((t - 300) / 300, 0.0, 1.0); };
   Barometer barometer;
-  for (double t = 0; t <= outing.m_seconds; t += 1)
+  for (double t = 0; t <= 1200; t += 1)
   {
-    double const height = outing.m_height(t);
+    double const height = 1000 + 600 * std::clamp((t - 300) / 300, 0.0, 1.0);
     barometer.AddPressure(t, Pascals(height), {}, true /* counts */);
     if (static_cast<int>(t) % 4 == 0)
       barometer.AddTerrain(t, std::round(height + TerrainError(t)), 5);
@@ -184,8 +182,34 @@ UNIT_TEST(Barometer_CableCar)
     if (t > 60)
       TEST_LESS(std::abs(*barometer.GetAltitude() - height), 4 + 2 * 2 + 0.5, (t));
   }
-  TEST_LESS(std::abs(barometer.GetClimbs()->m_ascent - 600), 6, ());
+  // Its first 3 s, before 10 s of it are faster than a person: 4 m.
+  TEST_LESS(barometer.GetClimbs()->m_ascent, 6, ());
   TEST_LESS(std::abs(*barometer.GetAltitude() - 1600), 5, ());
+}
+
+// The bounds of a person's climb: on foot a vertical kilometre's pace (0.55 m/s) is climbed, a chairlift's 1.2 m/s is
+// not; by bicycle a fast descent (2.5 m/s down) is, a car's 1 m/s up a pass is not.
+UNIT_TEST(Barometer_ClimbSpeedBounds)
+{
+  struct Case
+  {
+    bool m_isBicycle;
+    double m_metersPerSecond;
+    bool m_counts;
+  };
+  for (auto const & c : {Case{false, 0.55, true}, Case{false, 1.2, false}, Case{false, -0.9, true},
+                         Case{true, -2.5, true}, Case{true, 1.0, false}, Case{true, 0.5, true}})
+  {
+    Barometer barometer(c.m_isBicycle);
+    for (double t = 0; t <= 300; t += 1)
+      barometer.AddPressure(t, Pascals(1000 + c.m_metersPerSecond * t), {}, true);
+    auto const climbs = *barometer.GetClimbs();
+    double const counted = c.m_metersPerSecond > 0 ? climbs.m_ascent : climbs.m_descent;
+    double const expected = c.m_counts ? std::abs(c.m_metersPerSecond) * 300 : 0;
+    // The dead band at the end, the median's two samples at the start.
+    TEST_LESS(std::abs(counted - expected), 2 + 2.5 * std::abs(c.m_metersPerSecond),
+              (c.m_isBicycle, c.m_metersPerSecond));
+  }
 }
 
 // The air 15 K warmer than the standard's and not measured: the change reads 5% short; measured, right.
@@ -560,7 +584,8 @@ UNIT_TEST(Barometer_SessionCableCarWithTheGpsLost)
   auto const snapshot = session.GetSnapshot(session::kMono + walk.m_seconds);
   TEST_LESS(std::abs(*snapshot.m_altitude - 1500), 8, ());
   TEST_LESS(*snapshot.m_descent, 2, ());
-  TEST_LESS(std::abs(*snapshot.m_ascent - 600), 4, ("the lift's own, not counted from D-C's P2 on"));
+  // The walks before and after are flat: the lift's height is no climb, but its first 3 s (4 m).
+  TEST_LESS(*snapshot.m_ascent, 6, ());
 }
 
 // A terrain that is not the ground under the user: a bridge 30 m over a valley for 3 min, a tunnel 100 m under a hill
