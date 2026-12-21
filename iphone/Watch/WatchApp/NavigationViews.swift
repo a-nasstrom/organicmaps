@@ -1512,13 +1512,17 @@ private struct AheadRow: View {
   }
 }
 
-/// The finish after the sunset or in the dark: its words and color.
+/// The finish close to the sunset (within the estimate's margin), after it or in the dark: its words and color.
 struct DaylightWarning: Equatable {
   let light: WatchArrivalLight
   let sunset: Date?
 
   var text: String {
-    let words = L(light == .afterDark ? "watch_arrival_after_dark" : "watch_arrival_after_sunset")
+    let words = switch light {
+    case .afterDark: L("watch_arrival_after_dark")
+    case .nearSunset: L("watch_arrival_near_sunset")
+    default: L("watch_arrival_after_sunset")
+    }
     guard let sunset else { return words }
     return "\(words) · \(L("watch_sunset")) \(sunset.formatted(date: .omitted, time: .shortened))"
   }

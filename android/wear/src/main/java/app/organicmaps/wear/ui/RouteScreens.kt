@@ -240,7 +240,11 @@ private fun Summary(navigator: Navigator) {
 
 internal fun daylightText(context: Context, daylight: Navigator.Daylight): String {
     val warning = context.getString(
-        if (daylight.isDark) R.string.watch_arrival_after_dark else R.string.watch_arrival_after_sunset,
+        when (daylight.light) {
+            Navigator.Light.AFTER_DARK -> R.string.watch_arrival_after_dark
+            Navigator.Light.NEAR_SUNSET -> R.string.watch_arrival_near_sunset
+            else -> R.string.watch_arrival_after_sunset
+        },
     )
     if (daylight.sunsetMillis <= 0) return warning
     return warning + SEPARATOR + context.getString(R.string.watch_sunset) + " " +

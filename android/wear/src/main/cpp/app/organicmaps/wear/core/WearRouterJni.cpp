@@ -534,8 +534,8 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetPref
   routing::RoutePreferences::SaveToSettings(vehicle, saved);
 }
 
-// The light at the arrival (wearable::daylight::Light: 0 day, 1 after the sunset, 2 dark) and the sunset there in
-// seconds since 1970, 0 when the sun does not set.
+// The light at the arrival (wearable::daylight::Light: 0 day, 1 close to the sunset, 2 after it, 3 dark) and the sunset
+// there in seconds since 1970, 0 when the sun does not set.
 JNIEXPORT jlongArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeArrivalLight(JNIEnv * env, jclass,
                                                                                             jdouble lat, jdouble lon,
                                                                                             jlong now, jlong arrival)

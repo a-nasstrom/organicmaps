@@ -491,6 +491,7 @@ NS_SWIFT_SENDABLE
 /// How light it is at an arrival (wearable::daylight::Light).
 typedef NS_ENUM(NSInteger, MWMWatchArrivalLight) {
   MWMWatchArrivalLightDay,
+  MWMWatchArrivalLightNearSunset,
   MWMWatchArrivalLightAfterSunset,
   MWMWatchArrivalLightAfterDark,
 } NS_SWIFT_NAME(WatchArrivalLight);

@@ -27,13 +27,14 @@ UNIT_TEST(Daylight_Evening)
   TEST_ALMOST_EQUAL_ABS(*GetSecondsToSunset(now, kLat, kLon), static_cast<double>(evening->m_sunset - now), 1e-9, ());
 }
 
-// Weighed with the margin of max(20 min, 0.1 * the time left): an arrival a minute before the sunset is warned of now.
+// Weighed with the margin of max(20 min, 0.1 * the time left): an arrival a minute before the sunset is close to it, a
+// minute after it after it.
 UNIT_TEST(Daylight_Arrival)
 {
   time_t const now = base::TimeGM(2026, 12, 14, 13, 0, 0);
   auto const evening = *GetEvening(now, kLat, kLon);
   TEST_EQUAL(GetArrivalLight(now, evening.m_sunset - 21 * 60, kLat, kLon), Light::Day, ());
-  TEST_EQUAL(GetArrivalLight(now, evening.m_sunset - 60, kLat, kLon), Light::AfterSunset, ());
+  TEST_EQUAL(GetArrivalLight(now, evening.m_sunset - 60, kLat, kLon), Light::NearSunset, ());
   TEST_EQUAL(GetArrivalLight(now, evening.m_sunset + 60, kLat, kLon), Light::AfterSunset, ());
   // The dark by the arrival itself.
   TEST_EQUAL(GetArrivalLight(now, evening.m_dark - 60, kLat, kLon), Light::AfterSunset, ());
@@ -54,11 +55,11 @@ UNIT_TEST(Daylight_Margin)
   time_t const evening = GetEvening(base::TimeGM(2026, 12, 14, 13, 0, 0), kLat, kLon)->m_sunset;
   time_t const late = evening - 3600;
   TEST_EQUAL(GetArrivalLight(late, evening - 20 * 60 - 30, kLat, kLon), Light::Day, ());
-  TEST_EQUAL(GetArrivalLight(late, evening - 20 * 60 + 30, kLat, kLon), Light::AfterSunset, ());
+  TEST_EQUAL(GetArrivalLight(late, evening - 20 * 60 + 30, kLat, kLon), Light::NearSunset, ());
   // Long: from the morning, some 7 h ahead, about 40 min.
   time_t const morning = base::TimeGM(2026, 12, 14, 8, 0, 0);
   TEST_EQUAL(GetArrivalLight(morning, evening - 45 * 60, kLat, kLon), Light::Day, ());
-  TEST_EQUAL(GetArrivalLight(morning, evening - 35 * 60, kLat, kLon), Light::AfterSunset, ());
+  TEST_EQUAL(GetArrivalLight(morning, evening - 35 * 60, kLat, kLon), Light::NearSunset, ());
 }
 
 // Other dates and latitudes: a southern summer, a northern summer with a late sunset, a Tokyo morning of the day before
@@ -74,11 +75,12 @@ UNIT_TEST(Daylight_MarginElsewhere)
     {
       double const margin = GetMargin(now, arrival);
       Light const expected = arrival <= evening->m_sunset - margin ? Light::Day
+                           : arrival <= evening->m_sunset          ? Light::NearSunset
                            : arrival <= evening->m_dark            ? Light::AfterSunset
                                                                    : Light::AfterDark;
       TEST_EQUAL(GetArrivalLight(now, arrival, lat, lon), expected, (now, lat, lon, arrival));
     }
-    TEST_EQUAL(GetArrivalLight(now, evening->m_sunset - 600, lat, lon), Light::AfterSunset, (now, lat, lon));
+    TEST_EQUAL(GetArrivalLight(now, evening->m_sunset - 600, lat, lon), Light::NearSunset, (now, lat, lon));
   };
   // Cape Town in December, Tromsø in August, Tokyo at 08:00 local (23:00 UTC the day before).
   check(base::TimeGM(2026, 12, 21, 12, 0, 0), -33.92, 18.42);
@@ -87,7 +89,7 @@ UNIT_TEST(Daylight_MarginElsewhere)
   // Tokyo: 10 h ahead, 30 min before the sunset, within its hour's margin.
   time_t const morning = base::TimeGM(2026, 6, 20, 23, 0, 0);
   time_t const sunset = GetEvening(morning, 35.68, 139.69)->m_sunset;
-  TEST_EQUAL(GetArrivalLight(morning, sunset - 30 * 60, 35.68, 139.69), Light::AfterSunset, ());
+  TEST_EQUAL(GetArrivalLight(morning, sunset - 30 * 60, 35.68, 139.69), Light::NearSunset, ());
   TEST_EQUAL(GetArrivalLight(morning, sunset - 3 * 3600, 35.68, 139.69), Light::Day, ());
 }
 

@@ -134,8 +134,7 @@ internal class Guide(
     private var lastMinute = 0L
 
     // The worst light told on this way: at its start, then only a worse one.
-    private var toldDark = false
-    private var toldSunset = false
+    private var toldLight = Navigator.Light.DAY
 
     // While the workout is paused no position comes: the arrival counts the pause as it grows, each second.
     private val restTick =
@@ -172,8 +171,7 @@ internal class Guide(
         main.removeCallbacks(restTick)
         if (rebuild != 0L) RouterNative.nativeRebuildReset(rebuild)
         couldNotRebuild = false
-        toldDark = false
-        toldSunset = false
+        toldLight = Navigator.Light.DAY
         ahead = Ahead()
         nearPoint = null
         voice.reset()
@@ -373,9 +371,8 @@ internal class Guide(
 
     private fun tellDaylight() {
         val daylight = navigator.daylight ?: return
-        if (if (daylight.isDark) toldDark else toldSunset || toldDark) return
-        toldSunset = true
-        toldDark = daylight.isDark
+        if (daylight.light <= toldLight) return
+        toldLight = daylight.light
         taps.attention()
         show(Passing.DAYLIGHT, DAYLIGHT_MS)
     }

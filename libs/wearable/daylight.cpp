@@ -19,6 +19,7 @@ std::string DebugPrint(Light light)
   switch (light)
   {
   case Light::Day: return "Day";
+  case Light::NearSunset: return "NearSunset";
   case Light::AfterSunset: return "AfterSunset";
   case Light::AfterDark: return "AfterDark";
   }
@@ -55,6 +56,8 @@ Light GetArrivalLight(time_t now, time_t arrival, double latitude, double longit
   auto const evening = GetEvening(now, latitude, longitude);
   if (!evening || static_cast<double>(arrival) <= evening->m_sunset - GetMargin(now, arrival))
     return Light::Day;
+  if (arrival <= evening->m_sunset)
+    return Light::NearSunset;
   return arrival <= evening->m_dark ? Light::AfterSunset : Light::AfterDark;
 }
 

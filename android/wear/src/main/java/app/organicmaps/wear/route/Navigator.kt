@@ -41,8 +41,13 @@ internal class Navigator(
     /** The maps a route needs that are not on the watch: blocking it, or only along a route built without them. */
     data class MissingMaps(val ids: List<String>, val blocksRoute: Boolean)
 
-    /** Arriving after the sunset or in the dark, and when the sun sets there. */
-    data class Daylight(val isDark: Boolean, val sunsetMillis: Long)
+    /** The light at the arrival, wearable::daylight::Light in its order: each later one is worse. */
+    enum class Light { DAY, NEAR_SUNSET, AFTER_SUNSET, AFTER_DARK }
+
+    /** The finish close to the sunset (within the estimate's margin), after it or in the dark; the sunset's time. */
+    data class Daylight(val light: Light, val sunsetMillis: Long) {
+        val isDark: Boolean get() = light == Light.AFTER_DARK
+    }
 
     enum class PointKind { START, STOP, FINISH }
 
@@ -792,7 +797,8 @@ internal class Navigator(
             now / MS_PER_S_LONG,
             arrival / MS_PER_S_LONG,
         )
-        daylight = if (values[0] == LIGHT_DAY) null else Daylight(values[0] == LIGHT_DARK, values[1] * MS_PER_S_LONG)
+        val light = Light.entries[values[0].toInt()]
+        daylight = if (light == Light.DAY) null else Daylight(light, values[1] * MS_PER_S_LONG)
     }
 
     private fun dropRoute() {
@@ -825,8 +831,6 @@ private const val MS_PER_S = 1000.0
 private const val MS_PER_S_LONG = 1000L
 
 // wearable::daylight::Light.
-private const val LIGHT_DAY = 0L
-private const val LIGHT_DARK = 2L
 
 private fun metersBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
     val result = FloatArray(1)

@@ -1205,6 +1205,10 @@ wearable::WorkoutKind ToKind(MWMWatchWorkoutKind kind)
 
 @end
 
+// The light is passed by its number: the same order as the core's.
+static_assert(static_cast<NSInteger>(wearable::daylight::Light::NearSunset) == MWMWatchArrivalLightNearSunset);
+static_assert(static_cast<NSInteger>(wearable::daylight::Light::AfterDark) == MWMWatchArrivalLightAfterDark);
+
 @implementation MWMWatchDaylight
 
 + (NSNumber *)secondsToSunsetAt:(CLLocationCoordinate2D)coordinate now:(NSDate *)now

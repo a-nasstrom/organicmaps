@@ -23,6 +23,8 @@ enum class Light : uint8_t
 {
   // Arriving before the sunset, or already in the dark or the polar day: nothing to warn of.
   Day,
+  // Before the sunset, but within the margin of the estimate's error (GetMargin): close to it.
+  NearSunset,
   // After the sunset, still in the dusk.
   AfterSunset,
   // After the end of civil dusk (the sun 6 degrees below the horizon): in the dark.
@@ -45,8 +47,9 @@ std::optional<Evening> GetEvening(time_t now, double latitude, double longitude)
 // Seconds from `now` to the sunset there; none as GetEvening.
 std::optional<double> GetSecondsToSunset(time_t now, double latitude, double longitude);
 
-// How light it is at an arrival, the evening taken at the finish: after the sunset when the arrival is later than the
-// sunset less the margin (GetMargin), in the dark when later than the end of the dusk.
+// How light it is at an arrival, the evening taken at the finish: close to the sunset when the arrival is later than
+// the sunset less the margin (GetMargin), after it when later than the sunset, in the dark when later than the end of
+// the dusk. Ordered: each later state is worse.
 Light GetArrivalLight(time_t now, time_t arrival, double latitude, double longitude);
 // The margin of an arrival: max(kMinMarginSeconds, kMarginShare * (arrival - now)).
 double GetMargin(time_t now, time_t arrival);
