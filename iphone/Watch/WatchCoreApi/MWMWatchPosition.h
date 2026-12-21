@@ -65,4 +65,46 @@ NS_SWIFT_NAME(WatchPosition)
 
 @end
 
+/// Where the map turns to (wearable::MapTurn).
+typedef NS_ENUM(NSInteger, MWMWatchMapTurn) {
+  /// North up: as asked, and off navigation unless asked otherwise.
+  MWMWatchMapTurnNorthUp,
+  /// Along the compass around the user, by the position button off navigation.
+  MWMWatchMapTurnAlongCompass,
+  /// Along the way while navigating.
+  MWMWatchMapTurnAlongWay,
+} NS_SWIFT_NAME(WatchMapTurn);
+
+/// The watch's look and the user's way, smoothed by the core as on Wear OS (wearable::PositionHeading): a
+/// time-weighted circular mean of the compass and of the GPS course, the course trusted from 1.0 m/s until below
+/// 0.5 m/s and held under that, the course of the last positions when the GPS gives none. Each read is of the means at
+/// the time now. Angles in degrees clockwise from the true north, negative when not known. Main thread.
+NS_SWIFT_NAME(WatchHeading)
+@interface MWMWatchHeading : NSObject
+
+/// The power plan's heading filter: smaller changes of the compass are not taken.
+- (void)setCompassFilter:(double)degrees;
+/// A valid reading of the compass, now.
+- (void)addCompass:(double)degrees NS_SWIFT_NAME(addCompass(_:));
+/// The compass stopped: its old look goes.
+- (void)stopCompass;
+- (void)addLocation:(CLLocation *)location NS_SWIFT_NAME(add(_:));
+/// Where the watch looks, for the triangle and the needle.
+@property(nonatomic, readonly) double look;
+/// The last trusted course, held while slower.
+@property(nonatomic, readonly) double course;
+/// The GPS's speed, else the speed of the last positions while fresh; negative when not known.
+@property(nonatomic, readonly) double speed;
+/// Nothing glides until the next reading: no more steps are worth drawing.
+@property(nonatomic, readonly) BOOL isSettled;
+
+/// The map's heading after a change: turned only by 5° or more unless forced (wearable::TurnMap).
++ (double)turnMap:(MWMWatchMapTurn)turn
+          current:(double)current
+        wayCourse:(double)wayCourse
+             look:(double)look
+            force:(BOOL)force NS_SWIFT_NAME(turnMap(_:current:wayCourse:look:force:));
+
+@end
+
 NS_ASSUME_NONNULL_END

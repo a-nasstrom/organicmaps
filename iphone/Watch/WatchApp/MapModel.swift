@@ -91,10 +91,9 @@ final class MapModel: NSObject, ObservableObject {
     static let autoZoomMax = 17.0
     static let autoZoomMin = 14.0
     static let autoZoomBaseSpeed = 2.5
-    /// A course from the positions tells nothing after this long without a new one.
-    static let derivedMotionLifetime: TimeInterval = 20
     /// On a bright screen the position, the map's turn and the arrow glide to their new values rather than jump:
-    /// the share left falls as e^(-t/τ) (our choice: the position within a second, a turn within some 0.4 s).
+    /// the share left falls as e^(-t/τ) (our choice: the position within a second, a turn within some 0.4 s). The
+    /// directions themselves are smoothed by the core (WatchHeading); this only animates between its values.
     /// Farther jumps than this are a position fixed anew.
     static let positionSmoothingSeconds = 0.3
     static let turnSmoothingSeconds = 0.12
@@ -334,10 +333,14 @@ final class MapModel: NSObject, ObservableObject {
   var onLocation: ((CLLocation) -> Void)?
   var onMapsChanged: ((WatchMapCore) -> Void)?
   private var isNavigating = false
-  /// The compass direction in degrees clockwise from the north, when the watch has a compass.
-  private var heading: CLLocationDirection?
-  private var derivedMotion: (course: Double, speed: Double, time: Date)?
-  private var motionAnchor: CLLocation?
+  /// The compass's look and the course of the way, smoothed by the core as on Wear OS.
+  private let positionHeading = WatchHeading()
+  /// Where the watch looks in degrees clockwise from the north, when the watch has a compass.
+  private var heading: CLLocationDirection? {
+    let look = positionHeading.look
+    return look >= 0 ? look : nil
+  }
+
   /// Moving by the workout's own stop (wearable::PositionTracker): the course is used for the arrow of the way and the
   /// map.
   private var isMoving = false {
@@ -1250,8 +1253,12 @@ final class MapModel: NSObject, ObservableObject {
     } else {
       shownPosition = shownCoordinate
     }
+    // The core's look and course glide between the compass's and the GPS's steps themselves: the map's turn follows
+    // them by its steps of 5°, the triangle as they are.
+    updateMapHeading()
     let (heading, headingDone) = Self.turn(shownMapHeading, toward: mapHeading, share: turn)
     shownMapHeading = heading
+    let bearing = bearing
     if bearing < 0 || shownBearing < 0 {
       shownBearing = bearing
     } else {
@@ -1259,15 +1266,8 @@ final class MapModel: NSObject, ObservableObject {
       shownBearing = arrow
       done = done && arrowDone
     }
-    // The compass tells turns of a few degrees: the triangle glides between them, following the wrist.
-    if let target = self.heading, let current = shownLook {
-      let (look, lookDone) = Self.turn(current, toward: target, share: turn)
-      shownLook = look
-      done = done && lookDone
-    } else {
-      shownLook = self.heading
-    }
-    return done && headingDone
+    shownLook = self.heading
+    return done && headingDone && positionHeading.isSettled
   }
 
   /// An angle turned by a share of the shortest way toward another; whether it is there.
@@ -1278,29 +1278,23 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   private func updateMapHeading(force: Bool = false) {
-    // North up, as asked or outside navigation: the map turns there and is not redrawn by the wrist's turns.
-    if isNavigating ? isNorthUpNavigating : !isHeadingUp {
-      // Set once: each set would redraw the views watching it.
-      if mapHeading != 0 {
-        mapHeading = 0
-      }
-      return
-    }
-    let minChange = 5.0
-    // Along the compass, as asked; navigating, the way the user goes.
-    let target = isHeadingUp && !isNavigating ? (heading ?? bearing) : bearing
-    guard target >= 0 else { return }
-    let diff = abs((target - mapHeading + 540).truncatingRemainder(dividingBy: 360) - 180)
-    if force || diff >= minChange {
+    // North up, as asked or outside navigation; along the compass, as asked; navigating, the way the user goes, held
+    // while standing (wearable::TurnMap).
+    let turn: WatchMapTurn = isNavigating ? (isNorthUpNavigating ? .northUp : .alongWay)
+      : (isHeadingUp ? .alongCompass : .northUp)
+    let target = WatchHeading.turnMap(turn, current: mapHeading, wayCourse: bearing, look: heading ?? -1, force: force)
+    // Set once: each set would redraw the views watching it.
+    if target != mapHeading {
       mapHeading = target
     }
   }
 
-  /// Where the map turns along the way: the way while moving, the compass otherwise; negative when neither is known.
+  /// Where the user goes: the last trusted course, held while standing; on the route, along it, as the phone's arrow.
+  /// Negative before the first course.
   private var bearing: Double {
-    guard let moving = movingCourse else { return heading ?? -1 }
-    // On the route, along it, as the phone's arrow.
-    return WatchPosition.wayCourse(moving, routeCourse: routeSnap?.course ?? -1)
+    let course = positionHeading.course
+    guard course >= 0 else { return -1 }
+    return WatchPosition.wayCourse(course, routeCourse: routeSnap?.course ?? -1)
   }
 
   /// The running workout's moving and lost, nil once it ends; its way of travel for the tracker too.
@@ -1339,64 +1333,16 @@ final class MapModel: NSObject, ObservableObject {
     }
   }
 
-  /// The course while moving: the watch's, or from the last positions.
+  /// The course while moving, smoothed by the core; none while standing.
   private var movingCourse: Double? {
-    guard isMoving, let location = myLocation else { return nil }
-    if location.course >= 0, location.speed >= 0 {
-      return location.course
-    }
-    if let derived = derivedMotion, location.timestamp.timeIntervalSince(derived.time) < Constants.derivedMotionLifetime {
-      return derived.course
-    }
-    return nil
+    guard isMoving else { return nil }
+    let course = positionHeading.course
+    return course >= 0 ? course : nil
   }
 
   /// The speed for the auto zoom: the watch's, or from the last positions when it gives none.
   private var speed: Double {
-    if let location = myLocation, location.speed >= 0 {
-      return location.speed
-    }
-    if let derived = derivedMotion, let location = myLocation,
-       location.timestamp.timeIntervalSince(derived.time) < Constants.derivedMotionLifetime {
-      return derived.speed
-    }
-    return -1
-  }
-
-  /// The course and speed from the last positions when the watch gives none, as positions from the phone
-  /// or of ten meters often come: the arrow of the way points the way walked.
-  private func updateDerivedMotion(_ location: CLLocation) {
-    guard location.course < 0 || location.speed < 0 else {
-      derivedMotion = nil
-      motionAnchor = location
-      return
-    }
-    guard let anchor = motionAnchor else {
-      motionAnchor = location
-      return
-    }
-    let meters = location.distance(from: anchor)
-    let seconds = location.timestamp.timeIntervalSince(anchor.timestamp)
-    // Beyond the positions' noise (our choice: their accuracy, at least ten meters).
-    guard meters >= max(10, location.horizontalAccuracy), seconds > 0 else {
-      if seconds > Constants.derivedMotionLifetime {
-        motionAnchor = location
-      }
-      return
-    }
-    // Slow ones too: whether the user moves is told by the core's hysteresis.
-    derivedMotion = (course: Self.course(from: anchor.coordinate, to: location.coordinate),
-                     speed: meters / seconds, time: location.timestamp)
-    motionAnchor = location
-  }
-
-  /// The initial great-circle bearing in degrees clockwise from the north.
-  private static func course(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D) -> Double {
-    let lat1 = from.latitude * .pi / 180, lat2 = to.latitude * .pi / 180
-    let dLon = (to.longitude - from.longitude) * .pi / 180
-    let y = sin(dLon) * cos(lat2)
-    let x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dLon)
-    return (atan2(y, x) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360)
+    positionHeading.speed
   }
 
   // MARK: Frames
@@ -1585,7 +1531,7 @@ final class MapModel: NSObject, ObservableObject {
       }
     }
     let isFirst = myLocation == nil
-    updateDerivedMotion(location)
+    positionHeading.add(location)
     myLocation = location
     positionTracker.add(location)
     updateTracker()
@@ -1680,6 +1626,7 @@ extension MapModel {
       }
     }
 
+    positionHeading.setCompassFilter(plan.headingFilterDegrees)
     if plan.compass, usesCompass, CLLocationManager.headingAvailable() {
       locationManager.headingFilter = plan.headingFilterDegrees
       if !isHeadingRunning {
@@ -1690,7 +1637,7 @@ extension MapModel {
       locationManager.stopUpdatingHeading()
       isHeadingRunning = false
       // An old direction would point wrong: the triangle goes, the dot stays.
-      heading = nil
+      positionHeading.stopCompass()
       shownLook = nil
     }
 
@@ -1820,7 +1767,7 @@ extension MapModel: CLLocationManagerDelegate {
     let heading = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
     Task { @MainActor in
       guard self.isHeadingRunning else { return }
-      self.heading = heading
+      self.positionHeading.addCompass(heading)
       self.updateMapHeading()
       self.moveShown()
     }
