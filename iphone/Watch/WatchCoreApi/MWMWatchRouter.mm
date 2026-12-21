@@ -1391,6 +1391,31 @@ NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
   return session ? [[self alloc] initWithSession:std::move(session)] : nil;
 }
 
+#ifdef DEBUG
++ (nullable instancetype)replayJournal:(NSString *)journalPath
+                                events:(NSArray<MWMWatchWorkoutEvent *> * _Nullable __autoreleasing * _Nullable)events
+{
+  auto const contents = wearable::activity_journal::Read(journalPath.UTF8String);
+  if (!contents)
+    return nil;
+  std::vector<wearable::WorkoutSession::Event> replayed;
+  auto session = wearable::WorkoutSession::Replay(*contents, &replayed);
+  if (events)
+  {
+    NSMutableArray<MWMWatchWorkoutEvent *> * converted = [NSMutableArray array];
+    for (auto const & event : replayed)
+      [converted addObject:[[MWMWatchWorkoutEvent alloc] initWithEvent:event]];
+    *events = converted;
+  }
+  return [[self alloc] initWithSession:std::move(session)];
+}
+
+- (MWMWatchWorkoutSnapshot *)snapshotAtJournalSeconds:(double)seconds
+{
+  return [[MWMWatchWorkoutSnapshot alloc] initWithSnapshot:_session->GetSnapshot(seconds)];
+}
+#endif
+
 - (NSString *)routeId
 {
   return @(_session->GetHeader().m_routeId.c_str());
