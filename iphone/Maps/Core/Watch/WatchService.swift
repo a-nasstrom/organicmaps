@@ -17,8 +17,8 @@ final class WatchService: NSObject {
   private var routeState = WatchRouteState()
   private var lastDetails: WatchNavigationDetails?
   private var lastDetailsDate = Date.distantPast
-  /// Resends the details while a sent navigation runs, also when the iPhone stands still: the watch counts the
-  /// iPhone as lost when nothing comes (`WatchProtocol.phoneLostAfter`).
+  /// Says the iPhone is here while a sent navigation runs, whatever its position does: the watch counts the iPhone as
+  /// lost when nothing comes (`WatchProtocol.phoneLostAfter`).
   private var heartbeat: Timer?
 
   @objc func start() {
@@ -116,6 +116,7 @@ final class WatchService: NSObject {
       state.routerType = WatchRouterType(rawValue: Int(routing.type.rawValue))
     }
     state.navigationId = sentId
+    state.phoneLink = sentId == nil ? nil : WatchProtocol.phoneLinkVersion
     state.isNavigating = state.polyline != nil && routing.isOnRoute
     let details = state.isNavigating ? routing.routeInfo.map(Self.details) : nil
     state.details = details
@@ -150,19 +151,17 @@ final class WatchService: NSObject {
       return
     }
     guard heartbeat == nil else { return }
-    heartbeat = Timer.scheduledTimer(withTimeInterval: WatchProtocol.detailsHeartbeat, repeats: true) { [weak self] _ in
-      guard let self, let details = lastDetails else { return }
-      sendDetails(details)
+    heartbeat = Timer.scheduledTimer(withTimeInterval: WatchProtocol.aliveInterval, repeats: true) { [weak self] _ in
+      guard let self, canSend, let session, session.isReachable,
+            let message = try? WatchProtocol.message(.alive, [String]()) else { return }
+      session.sendMessage(message, replyHandler: nil)
     }
   }
 
   private func sendDetails(_ details: WatchNavigationDetails) {
     guard canSend, let session, session.isReachable else { return }
     let now = Date()
-    let sinceLast = now.timeIntervalSince(lastDetailsDate)
-    // Unchanged details go again after the heartbeat's interval.
-    guard sinceLast >= Constants.detailsInterval, details != lastDetails || sinceLast >= WatchProtocol.detailsHeartbeat
-    else { return }
+    guard details != lastDetails, now.timeIntervalSince(lastDetailsDate) >= Constants.detailsInterval else { return }
     lastDetails = details
     lastDetailsDate = now
     guard let message = try? WatchProtocol.message(.navigationDetails, details) else { return }
@@ -229,7 +228,7 @@ final class WatchService: NSObject {
         MWMNavigationDashboardManager.shared().stopRoutingButtonDidTap()
       }
       return [:]
-    case .routeState, .navigationDetails, .pushBookmarks, .mapTransferFailed:
+    case .routeState, .navigationDetails, .pushBookmarks, .mapTransferFailed, .alive:
       return [:]
     }
   }

@@ -35,45 +35,59 @@ enum WatchProtocol {
     case sendBookmarkCategory = "bookmarks.send"
     /// Watch -> phone request with `[Int64]`: the `navigationId` of the navigation to end, as by the phone's own
     /// Stop, and the watch's time of sending it in milliseconds since 1970 (`StopRequest`). Another navigation,
-    /// started meanwhile, goes on; a stop older than `stopMaxAge` is dropped. An empty reply.
+    /// started meanwhile, goes on; a stop older than `stopAcceptAge` is dropped. An empty reply.
     case stopNavigation = "navigation.stop"
     /// Phone -> watch user info with `[String]`, map ids whose file transfer failed on the phone's side: the watch
     /// tells the map did not come. Only the sending side learns of a failed transfer.
     case mapTransferFailed = "maps.failed"
+    /// Phone -> watch live message with no payload while the phone navigates what it sent: it is here, also without a
+    /// position, every `aliveInterval`. An older watch ignores it.
+    case alive = "navigation.alive"
   }
 
-  /// While the phone navigates what it sent, its details come this often at least (resent when unchanged).
-  static let detailsHeartbeat: TimeInterval = 2
-  /// With nothing from the phone for this long while it navigates what it sent, the watch counts it as lost and
-  /// offers to go on by itself. As `WearNavigationData.PHONE_LOST_MS` on Wear OS.
+  /// What the phone's side of the link knows, in `WatchRouteState.phoneLink` while it sent something; nil (1) from an
+  /// older iPhone. 2: it sends `alive` every `aliveInterval`, so the watch may judge it by silence. As
+  /// `WearNavigationData.KEY_PHONE_LINK` on Wear OS.
+  static let phoneLinkVersion = 2
+
+  /// While the phone navigates what it sent, its `alive` comes this often.
+  static let aliveInterval: TimeInterval = 2
+  /// With nothing from a phone that sends `alive` for this long while it navigates what it sent, the watch counts it
+  /// as lost and offers to go on by itself; an older iPhone is never judged so. As `WearNavigationData.PHONE_LOST_MS`
+  /// on Wear OS.
   static let phoneLostAfter: TimeInterval = 20
 
-  /// A stop not delivered within this is dropped by the phone, and the watch, which waits this long for the reply,
-  /// tells it could not reach the phone: no stop lands later. As `WearNavigationData.STOP_MAX_AGE_MS` on Wear OS.
-  static let stopMaxAge: TimeInterval = 10
+  /// A stop that reaches the phone later than `stopAcceptAge` after the watch sent it is dropped; the watch waits
+  /// `stopWait` for the reply, then tells it could not reach the phone. The phone's limit is the shorter, so that a
+  /// stop it still does is answered before the watch gives up. As `WearNavigationData.STOP_ACCEPT_MS` and
+  /// `STOP_WAIT_MS` on Wear OS.
+  static let stopAcceptAge: TimeInterval = 8
+  static let stopWait: TimeInterval = 10
 
-  /// A stop of the navigation the watch names, with the watch's time of sending it.
+  /// A stop of the navigation the watch names, with the watch's time of sending it. The payload is `[id, time]`: an
+  /// older iPhone reads only its first number, and an older watch sends `[id]`, which is taken as in time.
   struct StopRequest: Equatable {
     var navigationId: Int64
-    var sentAtMilliseconds: Int64
+    var sentAtMilliseconds: Int64?
 
     init(navigationId: Int64, sentAt: Date) {
       self.navigationId = navigationId
       sentAtMilliseconds = Int64(sentAt.timeIntervalSince1970 * 1000)
     }
 
-    /// Nil for a malformed payload or one without its time (an older watch).
+    /// From one number or more (a later watch may add more); nil for an empty payload.
     init?(payload: [Int64]) {
-      guard payload.count == 2 else { return nil }
-      navigationId = payload[0]
-      sentAtMilliseconds = payload[1]
+      guard let id = payload.first else { return nil }
+      navigationId = id
+      sentAtMilliseconds = payload.count > 1 ? payload[1] : nil
     }
 
-    var payload: [Int64] { [navigationId, sentAtMilliseconds] }
+    var payload: [Int64] { [navigationId] + (sentAtMilliseconds.map { [$0] } ?? []) }
 
-    /// Still in time: later, the watch has told the user it could not reach the phone.
+    /// Still in time: later, the watch has told the user it could not reach the phone. Untimed, it is.
     func isInTime(now: Date) -> Bool {
-      Double(Int64(now.timeIntervalSince1970 * 1000) - sentAtMilliseconds) <= WatchProtocol.stopMaxAge * 1000
+      guard let sentAtMilliseconds else { return true }
+      return Double(Int64(now.timeIntervalSince1970 * 1000) - sentAtMilliseconds) <= WatchProtocol.stopAcceptAge * 1000
     }
   }
 
@@ -189,6 +203,8 @@ struct WatchRouteState: Codable, Equatable {
   /// The phone's navigation: its start in milliseconds since 1970, kept through reroutes until the route closes. A
   /// phone that sends it ends the navigation on `stopNavigation`; an older one sends none.
   var navigationId: Int64?
+  /// `WatchProtocol.phoneLinkVersion` from an iPhone that says it is here every 2 s; nil from an older one.
+  var phoneLink: Int?
   var details: WatchNavigationDetails?
 }
 

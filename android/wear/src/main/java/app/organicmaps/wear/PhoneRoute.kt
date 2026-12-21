@@ -49,7 +49,12 @@ internal class PhoneRoute(context: Context) :
     private val ui = WearNavigationUiState()
     private val main = Handler(Looper.getMainLooper())
     private val expire = Runnable { if (ui.expireDetails()) details = null }
-    private val lose = Runnable { if (ui.resumed && isNavigating) isPhoneLost = true }
+
+    // Only a phone that says it is here every 2 s, also without a position, is judged by silence: an older one is not.
+    private val lose =
+        Runnable {
+            if (ui.resumed && isNavigating && phoneLink >= WearNavigationData.PHONE_LINK_ALIVE) isPhoneLost = true
+        }
     private var refreshes = 0
 
     /** The route the phone plans or follows, as sent; null without one or without the phone. */
@@ -70,6 +75,9 @@ internal class PhoneRoute(context: Context) :
     var navigationKey: Long? = null
         private set
 
+    /** What the phone's side of the link knows (WearNavigationData.KEY_PHONE_LINK); 1 from an older phone. */
+    private var phoneLink = 1
+
     /** The phone navigates what it sent, and ends it on the watch's word. */
     val canStopOnPhone: Boolean get() = isNavigating && navigationId != 0L
 
@@ -78,7 +86,8 @@ internal class PhoneRoute(context: Context) :
 
     /**
      * The phone navigates what it sent, but nothing came from it for WearNavigationData.PHONE_LOST_MS since the app came
-     * to the front: out of reach, or without its position. The watch offers to go on by itself; anything from the
+     * to the front: out of reach. Its details or its alive packet come every 2 s also without a position; an older
+     * phone, which sends no alive packet, is never judged so. The watch offers to go on by itself; anything from the
      * phone ends it.
      */
     var isPhoneLost by mutableStateOf(false)
@@ -134,11 +143,12 @@ internal class PhoneRoute(context: Context) :
 
     /**
      * The phone ends this navigation, as by its own Stop; told whether the phone could be reached within
-     * WearNavigationData.STOP_MAX_AGE_MS, after which the phone drops the stop too.
+     * WearNavigationData.STOP_WAIT_MS; the phone drops a stop older than the shorter STOP_ACCEPT_MS.
      */
     fun stopOnPhone(onDone: (Boolean) -> Unit) {
-        val request = WearNavigationData.stopRequest(navigationId, System.currentTimeMillis())
-        link.request(WearNavigationData.PATH_STOP_NAVIGATION, request, WearNavigationData.STOP_MAX_AGE_MS) { answer ->
+        // Timed only for a phone that reads it: an older one takes exactly 8 bytes.
+        val request = WearNavigationData.stopRequestFor(navigationId, phoneLink, System.currentTimeMillis())
+        link.request(WearNavigationData.PATH_STOP_NAVIGATION, request, WearNavigationData.STOP_WAIT_MS) { answer ->
             onDone(answer != null)
         }
     }
@@ -152,6 +162,10 @@ internal class PhoneRoute(context: Context) :
     }
 
     override fun onMessageReceived(event: MessageEvent) {
+        if (event.path == WearNavigationData.PATH_NAVIGATION_ALIVE) {
+            if (ui.resumed && isNavigating) heard()
+            return
+        }
         if (event.path != WearNavigationData.PATH_NAVIGATION_DETAILS) return
         val received =
             try {
@@ -197,14 +211,16 @@ internal class PhoneRoute(context: Context) :
                     map?.let(WearNavigationDataMapCodec::decode),
                     map?.let(WearNavigationDataMapCodec::decodeRoute),
                     map?.let(WearNavigationDataMapCodec::decodeNavigationId) ?: 0L,
+                    map?.let(WearNavigationDataMapCodec::decodePhoneLink) ?: 1,
                 )
             }
         }
     }
 
-    private fun apply(state: WearNavigationMode?, stateRoute: WearRoute?, sentId: Long) {
+    private fun apply(state: WearNavigationMode?, stateRoute: WearRoute?, sentId: Long, link: Int = 1) {
         // The phone out of reach for a while, its state unreadable: what it sent stays until it says otherwise.
         if (state == null && navigationId != 0L) return
+        phoneLink = link
         // Of a kind the watches do not have: as if nothing were sent.
         val newId = if (stateRoute == null || type(stateRoute.router) != null) sentId else 0L
         navigationKey = phoneRouteKey(state, newId)

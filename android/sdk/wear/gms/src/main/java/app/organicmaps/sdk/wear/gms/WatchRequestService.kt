@@ -35,7 +35,7 @@ class WatchRequestService : WearableListenerService() {
     internal companion object {
         /**
          * The navigation the watch names ends on the main thread, as by the phone's own Stop; another one, started
-         * meanwhile, is left, and a stop that came later than WearNavigationData.STOP_MAX_AGE_MS is dropped: the watch
+         * meanwhile, is left, and a stop that came later than WearNavigationData.STOP_ACCEPT_MS is dropped: the watch
          * has told the user it could not reach the phone. Answered once done.
          */
         fun stopNavigation(
