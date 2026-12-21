@@ -43,7 +43,7 @@ the Wikipedia texts of `descriptions`. Never on `map` or `drape`.
 - `workout_events.*`: what a workout notices on its own: a stop (auto-pause), a lap of a distance or by hand,
   a way back at its start; the length of a workout too short to keep.
 - `elevation_profile.*`: the elevation chart of a route or a trail with its ascent and descent, and how hard
-  it is in five grades: a hike by the U.S. National Park Service's hiking difficulty rating, a ride by
+  it is in five grades: on foot by the U.S. National Park Service's hiking difficulty rating, by bicycle by
   British Cycling Grading.
 - `maps_catalog.*`: maps the watch downloads by itself: countries tree, names, borders, hashes, servers, and
   the terrain blocks of each map (`twm_grid.json`).
