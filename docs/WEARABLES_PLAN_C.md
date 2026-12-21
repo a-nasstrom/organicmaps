@@ -137,6 +137,11 @@ watch, and fills the **parity table**, one row per behaviour:
 The verifier reads both reports; each row of C0 and C9 is then closed with the run that showed it, or carried over
 by name. What the run finds goes back to a coder in the lane it belongs to, and only those paths are rerun.
 
+## Decided by the owner on 2026-12-21
+
+- Two workout kinds only: a walk and a ride. No hike as a kind (its menu entry, preset, Health kind and the
+  auto-pause exception go); following a hiking trail or a track on foot is a walk. Hiking trails as map content stay.
+
 ## To settle with the owner, not blocking wave 1
 
 - The ruler stays (a measuring tool, not a route) unless told otherwise.
