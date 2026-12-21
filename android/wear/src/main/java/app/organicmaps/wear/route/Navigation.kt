@@ -70,6 +70,8 @@ internal data class NavigationState(
     val nextStreet: String,
     /** What to say now; empty for nothing. */
     val voiceText: String,
+    /** The approach ended here: the route begins, and a workout that waited for it, whatever the notice. */
+    val isRouteStarted: Boolean = false,
 ) {
     data class Snap(val lat: Double, val lon: Double, val course: Double)
 
@@ -106,6 +108,7 @@ internal data class NavigationState(
                 rejoinCourse = buffer.double,
                 nextStreet = buffer.text(),
                 voiceText = buffer.text(),
+                isRouteStarted = flag(ROUTE_STARTED),
             )
         }
 
@@ -116,5 +119,6 @@ internal data class NavigationState(
         private const val SNAPPED = 4
         private const val OFF_ROUTE = 5
         private const val ON_APPROACH = 6
+        private const val ROUTE_STARTED = 7
     }
 }

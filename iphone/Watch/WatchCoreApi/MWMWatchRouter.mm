@@ -332,6 +332,7 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
     }
     _offRoute = state.m_offRoute;
     _onApproach = state.m_onApproach;
+    _routeStarted = state.m_routeStarted;
     _leftMeters = state.m_leftMeters;
     _leftSeconds = state.m_leftSeconds;
     ms::LatLon const rejoin = mercator::ToLatLon(state.m_rejoinPoint);

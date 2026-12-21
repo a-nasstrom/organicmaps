@@ -1473,7 +1473,7 @@ final class Navigator: ObservableObject {
         self?.isStopReached = false
       }
     }
-    if state.notice == .routeStart {
+    if state.routeStarted {
       didReachRouteStart(at: location)
     }
     isOnApproach = state.onApproach

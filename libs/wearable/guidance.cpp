@@ -130,6 +130,7 @@ RouteFollower::State Guidance::Follow(location::GpsInfo const & info)
     if (join)
       m_route.EnterAt(*join, info);
     auto routeState = m_route.Update(info);
+    routeState.m_routeStarted = true;
     ApplyPace(info, routeState);
     // The start told, unless a turn is due right there.
     if (routeState.m_notice != RouteFollower::Notice::Turn)

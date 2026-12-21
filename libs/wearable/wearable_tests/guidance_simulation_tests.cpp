@@ -282,6 +282,7 @@ UNIT_TEST(GuidanceSimulation_ApproachThenRoute)
   {
     auto const state = guidance.Update(fix);
     starts += state.m_notice == RouteFollower::Notice::RouteStart ? 1 : 0;
+    TEST_EQUAL(state.m_routeStarted, state.m_notice == RouteFollower::Notice::RouteStart, ());
     if (state.m_onApproach)
     {
       wasOnApproach = true;
@@ -506,6 +507,27 @@ UNIT_TEST(GuidanceSimulation_SwitchbackJoinedOnTheLegWalked)
     TEST(entry.m_joined, ());
     TEST_LESS(entry.m_completion * total, 500, ());
   }
+}
+
+// The route joined from the side some 20 m before its turn: the turn is told rather than the start, and the route
+// still starts there, once, for the workout that waits for it (review 5, P1-1).
+UNIT_TEST(GuidanceSimulation_RouteStartsWithATurnDueThere)
+{
+  auto const route = MakeTrack({kWalkStart, Offset(0, 300), Offset(300, 300)});
+  Guidance guidance(route, VehicleType::Pedestrian, MakeTrack({Offset(-100, 255), Offset(-100, 0), kWalkStart}));
+  GpsSimulation simulation;
+  size_t starts = 0;
+  auto const way = std::vector<m2::PointD>{Offset(-100, 255), Offset(0, 275), Offset(0, 300), Offset(300, 300)};
+  for (auto const & fix : Simulate(way, 1.4, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    if (!state.m_routeStarted)
+      continue;
+    ++starts;
+    TEST(!state.m_onApproach, ());
+    TEST_EQUAL(state.m_notice, RouteFollower::Notice::Turn, (state.m_distanceToTurnMeters));
+  }
+  TEST_EQUAL(starts, 1, ());
 }
 
 // A recovered navigation as both watches take it again (Navigator's resume): the rest of its line from the journaled

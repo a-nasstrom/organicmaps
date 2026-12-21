@@ -72,6 +72,9 @@ public:
     bool m_wrongWay = false;
     // On the approach to the route's start (Guidance): the state is the approach's.
     bool m_onApproach = false;
+    // The approach ended at this position, at the route's start or joining it (Guidance): the route begins, and with
+    // it a workout that waited for it, whatever the notice (a turn due right there is told rather than the start).
+    bool m_routeStarted = false;
     // What is left to show (Guidance): on the approach to the route's start, on the route to its end; off them,
     // with the way back. The distances above stay those of the route itself, for the way done along it.
     double m_leftMeters = 0;

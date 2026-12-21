@@ -190,7 +190,7 @@ internal class Guide(
             taps.arrival()
             show(Passing.STOP_REACHED, PASSING_MS)
         }
-        if (newState.notice == Notice.ROUTE_START) {
+        if (newState.isRouteStarted) {
             navigator.didReachRouteStart()
             show(Passing.ROUTE_START, PASSING_MS)
         }

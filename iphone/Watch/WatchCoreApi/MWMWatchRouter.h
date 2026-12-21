@@ -159,6 +159,8 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) double rejoinCourse;
 /// On the approach to the route's start: the state is the approach's.
 @property(nonatomic, readonly) BOOL onApproach;
+/// The approach ended at this position: the route begins, and a workout that waited for it, whatever the notice.
+@property(nonatomic, readonly) BOOL routeStarted;
 /// What is shown as left: on the approach to the route's start, on the route to its end; off them for sure,
 /// with the way back to the point to rejoin them (wearable::Guidance).
 @property(nonatomic, readonly) double leftMeters;
