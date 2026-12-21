@@ -221,6 +221,21 @@ internal object RouterNative {
     @JvmStatic
     external fun nativeSeconds(router: Long, fromMeters: Double, toMeters: Double): Double
 
+    /** The same with the user's rests (wearable::RestRatio): the time to get there; from any thread. */
+    @JvmStatic
+    external fun nativeSecondsWithRests(router: Long, fromMeters: Double, toMeters: Double): Double
+
+    /**
+     * The workout's outing so far ([SessionNative.nativeOuting]), before each position on the router's thread: the
+     * rests the arrival counts, learned for the way of travel.
+     */
+    @JvmStatic
+    external fun nativeSetOuting(router: Long, outingId: Long, movingSeconds: Double, restSeconds: Double)
+
+    /** Moving seconds of the kept route's way of travel with the user's rests; from any thread. */
+    @JvmStatic
+    external fun nativeWithRests(router: Long, movingSeconds: Double): Double
+
     /** The climbing between two distances of an elevation profile. */
     @JvmStatic
     external fun nativeAscent(distances: FloatArray, cumAscents: FloatArray, from: Double, to: Double): Double

@@ -1,3 +1,4 @@
+#include "wearable/personal_pace.hpp"
 #include "wearable/workout_route.hpp"
 #include "wearable/workout_session.hpp"
 
@@ -295,6 +296,15 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nati
                       ToJava(s.m_currentSpeed), ToJava(s.m_averageSpeed), ToJava(s.m_altitude), ToJava(s.m_ascent),
                       ToJava(s.m_descent), ToJava(s.m_heartRate), static_cast<double>(s.m_lapCount),
                       s.m_positionLost ? 1.0 : 0.0, s.m_isMoving ? 1.0 : 0.0, s.m_shownMovingSeconds});
+}
+
+// The outing so far for the arrival's rests (wearable::RestRatio::GetOuting): its start (wall ms), its moving seconds
+// and its rests' seconds.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeOuting(JNIEnv * env, jclass,
+                                                                                         jlong handle, jdouble mono)
+{
+  auto const outing = wearable::RestRatio::GetOuting(session_jni::Get(handle), mono);
+  return session_jni::ToJava(env, {static_cast<double>(outing.m_id), outing.m_movingSeconds, outing.m_restSeconds});
 }
 
 // Six values each: the type, the effective session seconds, 1 by the user, the lap's number, meters and seconds.

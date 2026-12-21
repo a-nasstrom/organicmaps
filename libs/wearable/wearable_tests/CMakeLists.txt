@@ -13,6 +13,7 @@ set(SRC
   personal_pace_tests.cpp
   phone_route_tests.cpp
   recovery_flow_tests.cpp
+  rest_ratio_tests.cpp
   resume_real_map_tests.cpp
   route_ahead_tests.cpp
   route_builder_tests.cpp

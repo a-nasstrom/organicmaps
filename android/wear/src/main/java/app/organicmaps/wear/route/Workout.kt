@@ -164,6 +164,9 @@ internal class Workout(
             SessionNative.nativeSnapshot(session, now())[SessionNative.Snapshot.SHOWN_MOVING_SECONDS]
         }
 
+    /** The outing so far for the arrival's rests ([SessionNative.Outing]); null without a session. */
+    fun outing(): DoubleArray? = session.takeIf { it != 0L }?.let { SessionNative.nativeOuting(it, now()) }
+
     init {
         sensors.onHeartRate = { bpm -> if (session != 0L) SessionNative.nativeHeartRate(session, now(), bpm) }
     }

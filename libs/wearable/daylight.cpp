@@ -3,6 +3,8 @@
 #include "base/assert.hpp"
 #include "base/sunrise_sunset.hpp"
 
+#include <algorithm>
+
 namespace wearable
 {
 namespace daylight
@@ -51,9 +53,14 @@ std::optional<double> GetSecondsToSunset(time_t now, double latitude, double lon
 Light GetArrivalLight(time_t now, time_t arrival, double latitude, double longitude)
 {
   auto const evening = GetEvening(now, latitude, longitude);
-  if (!evening || arrival <= evening->m_sunset)
+  if (!evening || static_cast<double>(arrival) <= evening->m_sunset - GetMargin(now, arrival))
     return Light::Day;
   return arrival <= evening->m_dark ? Light::AfterSunset : Light::AfterDark;
+}
+
+double GetMargin(time_t now, time_t arrival)
+{
+  return std::max(kMinMarginSeconds, kMarginShare * std::max(static_cast<double>(arrival - now), 0.0));
 }
 }  // namespace daylight
 }  // namespace wearable

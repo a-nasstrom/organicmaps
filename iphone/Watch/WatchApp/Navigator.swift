@@ -103,7 +103,11 @@ final class Navigator: ObservableObject {
 
   /// What is left as shown, off the route with the way back to it.
   @Published private(set) var distanceMeters = 0.0
+  /// Moving time, at the user's pace.
   @Published private(set) var timeSeconds = 0.0
+  /// To the finish with the user's rests, the approach included (wearable::Guidance's arrival; before the start the
+  /// route's and the approach's time with them): the arrival is now + this.
+  @Published private(set) var arrivalSeconds = 0.0
   /// Of the route itself from the user's point on it: the way done along it.
   private var routeLeftMeters = 0.0
   /// Heights along the route, when the maps have them.
@@ -566,7 +570,8 @@ final class Navigator: ObservableObject {
       let route = Route(latLons: router.routeLatLons, distance: router.routeDistanceMeters,
                         time: router.routeTimeSeconds, elevation: router.routeElevation,
                         composition: router.routeComposition, approachLatLons: router.approachLatLons,
-                        approachDistance: router.approachDistanceMeters, approachTime: router.approachTimeSeconds)
+                        approachDistance: router.approachDistanceMeters, approachTime: router.approachTimeSeconds,
+                        arrival: router.secondsWithRests(router.routeTimeSeconds + router.approachTimeSeconds))
       DispatchQueue.main.async {
         guard self.destination == destination, self.phase == .building else { return }
         self.didBuild(result, route: route, missing: missingIds)
@@ -1315,8 +1320,9 @@ final class Navigator: ObservableObject {
     lastLocation?.coordinate
   }
 
-  /// Weighs the arrival against the sunset at the finish: when a route is kept and each minute on the way. On
-  /// the way a worse one is told once (our choice: a tap and 8 s over the map, as a place ahead).
+  /// Weighs the arrival with the rests, the approach included, against the sunset at the finish: when a route is kept
+  /// and each minute on the way. On the way a worse one is told once (our choice: a tap and 8 s over the map, as a
+  /// place ahead).
   private func checkDaylight(force: Bool = false) {
     guard force || Date().timeIntervalSince(lastDaylightCheck) >= 60 else { return }
     lastDaylightCheck = Date()
@@ -1325,9 +1331,8 @@ final class Navigator: ObservableObject {
       return
     }
     let coordinate = CLLocationCoordinate2D(latitude: finish.0, longitude: finish.1)
-    let left = timeSeconds + (phase == .preview ? approachTimeSeconds : 0)
     let now = Self.now
-    let light = WatchDaylight.arrivalLight(at: coordinate, arrival: now.addingTimeInterval(left), now: now)
+    let light = WatchDaylight.arrivalLight(at: coordinate, arrival: now.addingTimeInterval(arrivalSeconds), now: now)
     let warning = light == .day ? nil
       : DaylightWarning(light: light, sunset: WatchDaylight.sunset(at: coordinate, now: now))
     daylightWarning = warning
@@ -1360,14 +1365,14 @@ final class Navigator: ObservableObject {
     }
   }
 
-  /// The way to a place ahead from the position: meters, seconds at the user's pace on the way's grades, and
-  /// the climbing.
+  /// The way to a place ahead from the position: meters, seconds at the user's pace on the way's grades with the
+  /// rests, and the climbing.
   func way(to point: WatchAheadPoint) -> (meters: Double, seconds: Double, ascent: Double)? {
     guard let passed = passedMeters, let router else { return nil }
     let ascent = elevation.map {
       WatchRouter.ascent(distances: $0.distances, cumAscents: $0.cumAscents, from: passed, to: point.routeMeters)
     } ?? 0
-    return (point.routeMeters - passed, router.personalSeconds(from: passed, to: point.routeMeters), ascent)
+    return (point.routeMeters - passed, router.personalSecondsWithRests(from: passed, to: point.routeMeters), ascent)
   }
 
   /// The workout's samples so far, for its live charts.
@@ -1437,6 +1442,7 @@ final class Navigator: ObservableObject {
     daylightWarning = nil
     daylightNotice = nil
     toldLight = .day
+    arrivalSeconds = 0
     ahead = []
     nearAhead = nil
     startsWhenBuilt = false
@@ -1510,8 +1516,11 @@ final class Navigator: ObservableObject {
     }
     isUpdating = true
     let followsTrack = isFollowingTrack
+    // The rests so far, as the workout's journal has them, for the arrival.
+    let outing = core?.outing
     queue.async {
       router.followsTrack = followsTrack
+      router.setOuting(outing)
       let state = router.update(with: location)
       DispatchQueue.main.async {
         self.isUpdating = false
@@ -1537,6 +1546,8 @@ final class Navigator: ObservableObject {
     var approachLatLons: Data?
     var approachDistance = 0.0
     var approachTime = 0.0
+    /// The route's and the approach's time with the user's rests.
+    var arrival = 0.0
   }
 
   private func didBuild(_ result: WatchRouteResult, route: Route, missing: [String]) {
@@ -1577,6 +1588,7 @@ final class Navigator: ObservableObject {
     approach = route.approachLatLons.map { WatchPolyline(coordinates: $0) }
     approachDistanceMeters = route.approachDistance
     approachTimeSeconds = route.approachTime
+    arrivalSeconds = route.arrival
     phase = .preview
     if startsWhenBuilt {
       startsWhenBuilt = false
@@ -1612,6 +1624,7 @@ final class Navigator: ObservableObject {
     }
     isOnApproach = state.onApproach
     isWrongWay = state.wrongWay
+    arrivalSeconds = state.arrivalSeconds
     if isTurnPanelDue != state.turnPanelDue {
       isTurnPanelDue = state.turnPanelDue
     }

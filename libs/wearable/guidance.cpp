@@ -101,6 +101,12 @@ RouteFollower::State Guidance::Update(location::GpsInfo const & info)
 {
   auto state = Follow(info);
   state.m_rebuilds = state.m_offRoute && (state.m_onApproach || !GetRoute().IsTrack());
+  if (!state.m_finished)
+  {
+    double const toFinish =
+        state.m_leftSeconds + (state.m_onApproach ? GetSeconds(0, GetRoute().GetTotalDistanceMeters()) : 0);
+    state.m_arrivalSeconds = toFinish * (1 + m_restRatio);
+  }
   if (!m_firstTime)
     m_firstTime = info.m_timestamp;
   bool const isTurnNotice =

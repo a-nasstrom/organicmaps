@@ -57,6 +57,7 @@ internal data class NavigationState(
     val metersToTurn: Double,
     /** What is shown as left: to the route's end, on the approach to its start; off them with the way back. */
     val metersLeft: Double,
+    /** Moving time, at the user's pace. */
     val secondsLeft: Double,
     /** Of the route itself from the user's point on it, without the way back: for the way done along it. */
     val routeMetersLeft: Double,
@@ -80,6 +81,11 @@ internal data class NavigationState(
     val isTurnPanelDue: Boolean = false,
     /** Where it rebuilds: the watch has the map there to build from (no later try is started without it). */
     val hasMapHere: Boolean = true,
+    /**
+     * To the finish with the user's rests (wearable::RestRatio): [secondsLeft], on the approach with the route's time
+     * after it, with the rests; the arrival is now + this.
+     */
+    val arrivalSeconds: Double = secondsLeft,
 ) {
     data class Snap(val lat: Double, val lon: Double, val course: Double)
 
@@ -121,6 +127,7 @@ internal data class NavigationState(
                 isBrief = flag(BRIEF),
                 isTurnPanelDue = flag(TURN_PANEL_DUE),
                 hasMapHere = flag(HAS_MAP_HERE),
+                arrivalSeconds = buffer.double,
             )
         }
 

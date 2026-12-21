@@ -141,6 +141,10 @@ internal class RouteData(
     val elevation: Elevation?,
     val composition: Composition?,
 ) {
+    /** The route's and the approach's time with the user's rests (wearable::RestRatio): the arrival is now + this. */
+    var arrivalSeconds = timeSeconds + approach.timeSeconds
+        private set
+
     companion object {
         /** The layout of WearRouter::GetRouteData; null for an empty buffer. */
         fun read(bytes: ByteArray): RouteData? {
@@ -151,7 +155,9 @@ internal class RouteData(
             val time = buffer.double
             val approach = Approach(buffer.latLons(), distanceMeters = buffer.double, timeSeconds = buffer.double)
             val elevation = Elevation.read(buffer)
-            return RouteData(line, distance, time, approach, elevation, Composition.read(buffer))
+            return RouteData(line, distance, time, approach, elevation, Composition.read(buffer)).apply {
+                arrivalSeconds = buffer.double
+            }
         }
     }
 }

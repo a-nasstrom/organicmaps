@@ -250,6 +250,15 @@ public:
                                    s.positionLost ? 1.0 : 0.0, s.isMoving ? 1.0 : 0.0});
     }
   }
+  wearable::RestRatio::Outing Outing(double mono) override
+  {
+    Clock(mono);
+    @autoreleasepool
+    {
+      MWMWatchOuting * o = m_workout.outing;
+      return {o.outingId, o.movingSeconds, o.restSeconds};
+    }
+  }
   Lines TakeEvents() override
   {
     Lines lines;
@@ -322,14 +331,7 @@ UNIT_TEST(WatchBridge_FixturesDrivenAsTheCore)
     auto const contents = wearable::activity_journal::Read(FixturePath(name, ".journal"));
     TEST(contents, (name));
     auto const path = TempPath(name + ".journal");
-    {
-      WatchTarget target;
-      TEST_EQUAL(Compare(SessionLines(expected), Drive(target, *contents, path, KillSeconds(expected)), kUntold), "",
-                 (name));
-    }
-    std::filesystem::remove(path);
-
-    // The guidance's states as the bridge gives them to Swift.
+    // The guidance's states as the bridge gives them to Swift, fed with the outing the bridge's workout tells.
     Lines nav;
     auto walk = GuidedWalk::Make(name, [&](double seconds, wearable::RouteFollower::State const & state)
     {
@@ -359,14 +361,24 @@ UNIT_TEST(WatchBridge_FixturesDrivenAsTheCore)
                                        s.completion,
                                        s.rejoinDistanceMeters,
                                        s.rejoinCourse}));
+        nav.push_back(MakeLine("arrival", {seconds, s.arrivalSeconds}));
       }
     });
+    {
+      WatchTarget target;
+      auto const onFix = [&](double seconds, Fix const & fix)
+      {
+        if (walk)
+          walk->OnFix(seconds, fix, target.Outing(kMonoStart + seconds));
+      };
+      TEST_EQUAL(Compare(SessionLines(expected), Drive(target, *contents, path, KillSeconds(expected), onFix), kUntold),
+                 "", (name));
+    }
+    std::filesystem::remove(path);
     if (!walk)
       continue;
-    for (auto const & record : contents->m_records)
-      if (auto const * fix = std::get_if<Fix>(&record.m_data))
-        walk->OnFix(record.m_timeMs / 1000.0, *fix);
-    TEST_EQUAL(Compare(Select(expected, "nav"), nav), "", (name));
+    TEST_EQUAL(Compare(Select(expected, "nav"), Select(nav, "nav")), "", (name));
+    TEST_EQUAL(Compare(Select(expected, "arrival"), Select(nav, "arrival")), "", (name));
   }
 }
 

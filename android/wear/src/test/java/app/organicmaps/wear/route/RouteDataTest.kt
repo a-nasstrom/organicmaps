@@ -30,6 +30,8 @@ class RouteDataTest {
                 put(1)
                 doubles(800.0, 400.0)
                 doubles(1200.0)
+                // The route's and the approach's time with the rests.
+                putDouble(1250.0)
             }
         val route = RouteData.read(bytes)!!
         assertArrayEquals(floatArrayOf(42.5f, 1.5f, 42.6f, 1.6f), route.line, 0f)
@@ -52,6 +54,7 @@ class RouteDataTest {
             },
         )
         assertEquals(Composition(listOf(800.0, 400.0), listOf(1200.0)), route.composition)
+        assertEquals(1250.0, route.arrivalSeconds, 0.0)
     }
 
     @Test
@@ -69,6 +72,7 @@ class RouteDataTest {
                 putDouble(0.0)
                 ints(0, 0, 0, 0)
                 put(0)
+                putDouble(500.0)
             }
         val route = RouteData.read(bytes)
         assertNotNull(route)

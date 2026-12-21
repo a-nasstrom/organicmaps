@@ -840,19 +840,42 @@ Rules:
 - Our choices: the factor is drawn to 1 until 10 min of the router's time are walked or ridden, a band's to the
   whole factor until 5 min; at most 4 h are kept, scaled down so that the recent way counts as much; factors
   stay within 0.4 to 3. Kept apart on foot and by bicycle.
+- The rests: the time left stays moving time; the arrival is now + the time left * (1 + rho), with the approach
+  while on it (`Navigator.arrivalSeconds` on both watches: the route overview's arrival, the Arrival field, Ahead's
+  times and the sunset check; the time left and Always On's minutes stay moving time). rho = (rho0 * T0 + rests) / (T0 +
+  moving) of the outing so far, rho0 = 0.10 and T0 = 1 h (the V-31 spec, `wearables_review/11_opus_specs.md`; an
+  estimate of ours, not a measurement): a steady walker goes from 0.10 to 0.05 after an hour, a walker resting
+  10 min an hour comes to 0.2. The rests are the workout's pauses, auto and by hand, each counted up to 15 min (our
+  choice: a lunch is a one-off; whole, an hour's lunch after an hour's walk would add half of the way left); a pause
+  the GPS's silence began while the motion says moving counts only once settled, and not if withdrawn. They come from
+  the workout's journaled state, so a recovery gives the same arrival.
+- rho0 is drawn to the outings before, kept on foot and by bicycle beside the pace (our choices: an outing under
+  30 min moving teaches nothing; at most 10 h kept, scaled down). The last outing is kept by its start: saved each
+  minute or recovered, it never counts twice. Only outings that follow a route teach, as the pace.
 
 Core: `personal_pace.*` (`PersonalPace`: `SetRoute`, `Update`, `GetSeconds`, `GetFactor`, `ToString`,
-`FromString`); `Guidance::SetPace`, `GetSeconds`, the time to the end at the user's pace in its state.
+`FromString`; `RestRatio`: `GetOuting`, `GetRestSeconds`, `SetOuting`, `GetPrior`, `Get`, `WithRests`, `ToString`,
+`FromString`; `ToKeptText`, `FromKeptText`: the pace's text, then "|" and the rests'); `Guidance::SetPace`,
+`GetSeconds`, `SetRestRatio`, `GetSecondsWithRests`, the time to the end at the user's pace in its state and
+`m_arrivalSeconds` with the rests; `WorkoutSession::GetPauses`.
 
 watchOS: `MWMWatchRouter.setPace(_:bicycle:)`, `pace(bicycle:)`, `personalSeconds(from:to:)`, `routeTimeSeconds`
 at the user's pace, the pace made with each kept route under a lock (read from the main thread);
 `Navigator.savePace` (each minute and at the end, UserDefaults `WatchPace.foot`, `WatchPace.bicycle`), `way(to:)`.
+The rests: `MWMWatchWorkout.outing` (`MWMWatchOuting`), `MWMWatchRouter.setOuting(_:)` before each position,
+`secondsWithRests(_:)`, `personalSecondsWithRests(from:to:)`, `MWMWatchNavigationState.arrivalSeconds`;
+`Navigator.arrivalSeconds` (the screens' arrival).
 
-Wear OS: the same core through JNI; the pace kept in the app's preferences.
+Wear OS: the same core through JNI; the pace kept in the app's preferences. The rests: `SessionNative.nativeOuting`,
+`RouterNative.nativeSetOuting` (in `Guide.update`), `nativeWithRests`, `nativeSecondsWithRests`,
+`NavigationState.arrivalSeconds`, `RouteData.arrivalSeconds`, `Navigator.arrivalSeconds`.
 
 Tests: `personal_pace_tests.cpp` (the bands, the router's time without a history, a slower walker, slower only
 uphill, stops, gaps and jumps not counted, kept and faded, and on the real map the router's time along the
-route and through `Guidance`).
+route and through `Guidance`); `rest_ratio_tests.cpp` (a steady walker, regular rests converging: the arrival's error
+-26, -2.4 and +2.8 min after 30, 60 and 120 min against -40, -30 and -20 by the moving time alone; a long lunch, the
+GPS lost, a recovery, kept between outings and across a relaunch, a ride, the kept text, the guidance's arrival);
+`WearBridge_RestsAreTheCore`; the parity fixture `walk_rests`.
 
 Regression checks: a route of 770 m in Klagenfurt (10 min by the router); walked at 0.7 m/s
 (`simctl location start --speed=0.7`) the time left grows past the router's after some minutes; a new route
@@ -913,9 +936,12 @@ dusk; navigating, the same over the map for 8 s with a tap at the start, and aga
 default on the walk's and ride's third page while navigating, and a choice of every kind).
 
 Rules:
-- The arrival is the route's time left at the user's own pace (see Personal time on the route), with the
-  approach while planning; the evening is the finish's: the next sunset after now and the end of civil dusk
+- The arrival is the route's time left at the user's own pace with the rests (see Personal time on the route), with
+  the approach, also while on it; the evening is the finish's: the next sunset after now and the end of civil dusk
   (the sun 6 degrees below the horizon, `base/sunrise_sunset` `GetCivilDuskTime`).
+- After the sunset when the arrival is later than the sunset less max(20 min, 0.1 * the time left) (the V-31 spec:
+  the estimate's error grows with the way left); after dark only when the arrival itself is after the dusk (our
+  choice: a long way's margin would call an arrival before the sunset dark).
 - No warning when the way begins at night (the user knows it is dark), in the polar day (no sunset) or the polar
   night; an arrival on the next day is after dark.
 - The sunsets are of UTC days: the next one after now is taken from yesterday's, today's and tomorrow's, so that
@@ -923,7 +949,7 @@ Rules:
 - Checked when a route is kept and each minute on the way. Garmin's "Til Sunset" warns at a set time before the
   sunset whatever is left of the way; this one weighs the way left (our choice).
 
-Core: `daylight.*` (`daylight::GetEvening`, `GetSecondsToSunset`, `GetArrivalLight`); `base/sunrise_sunset`
+Core: `daylight.*` (`daylight::GetEvening`, `GetSecondsToSunset`, `GetArrivalLight`, `GetMargin`); `base/sunrise_sunset`
 `GetCivilDuskTime`; `workout_metrics` `Metric::TimeToSunset`.
 
 watchOS: `MWMWatchDaylight` (`secondsToSunset(at:now:)`, `sunset(at:now:)`, `arrivalLight(at:arrival:now:)`),
@@ -934,7 +960,8 @@ watchOS: `MWMWatchDaylight` (`secondsToSunset(at:now:)`, `sunset(at:now:)`, `arr
 Wear OS: the same core through JNI.
 
 Tests: `daylight_tests.cpp` (a December evening in Klagenfurt, arrivals before the sunset, in the dusk, after
-dark and on the next day, a start at night, the polar day and night, a Tokyo morning of the day before in UTC);
+dark and on the next day, a start at night, the polar day and night, a Tokyo morning of the day before in UTC; the
+margin for a short and a long way, in Cape Town, Tromsø in August and Tokyo);
 `base_tests` `SunriseSunsetAlgorithm_CivilDusk` (Moscow, Tromsø's polar night and white night, Longyearbyen);
 `workout_metrics_tests` (the field on the walk's and ride's pages).
 

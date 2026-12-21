@@ -9,9 +9,16 @@ namespace wearable
 {
 // Whether a way ends in the daylight, as the outdoor apps' sunset warnings: Garmin's "Til Sunset" warns at a set
 // time before the sunset whatever is left of the way; here the arrival, by the route's time left at the user's
-// pace, is weighed against the sunset and the end of civil dusk at the finish.
+// pace with the rests, is weighed against the sunset and the end of civil dusk at the finish, with a margin for the
+// estimate's error that grows with the way left.
 namespace daylight
 {
+// The margin before the sunset: max(20 min, 0.1 * the time left), from the V-31 spec
+// (docs/wearables_review/11_opus_specs.md, our own choice there, not a measurement). The dark is told only when the
+// arrival itself is after the dusk: a long way's margin would otherwise call an arrival before the sunset dark.
+double constexpr kMinMarginSeconds = 20 * 60;
+double constexpr kMarginShare = 0.1;
+
 enum class Light : uint8_t
 {
   // Arriving before the sunset, or already in the dark or the polar day: nothing to warn of.
@@ -38,7 +45,10 @@ std::optional<Evening> GetEvening(time_t now, double latitude, double longitude)
 // Seconds from `now` to the sunset there; none as GetEvening.
 std::optional<double> GetSecondsToSunset(time_t now, double latitude, double longitude);
 
-// How light it is at an arrival, the evening taken at the finish.
+// How light it is at an arrival, the evening taken at the finish: after the sunset when the arrival is later than the
+// sunset less the margin (GetMargin), in the dark when later than the end of the dusk.
 Light GetArrivalLight(time_t now, time_t arrival, double latitude, double longitude);
+// The margin of an arrival: max(kMinMarginSeconds, kMarginShare * (arrival - now)).
+double GetMargin(time_t now, time_t arrival);
 }  // namespace daylight
 }  // namespace wearable

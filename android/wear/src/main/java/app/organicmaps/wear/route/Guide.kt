@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.organicmaps.wear.core.RouterNative
+import app.organicmaps.wear.core.SessionNative
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.MapModel
 import java.util.Locale
@@ -63,7 +64,7 @@ internal class Guide(
             return navigator.route?.let { it.distanceMeters - now.routeMetersLeft }
         }
 
-    /** The way from the user to a place ahead: at the user's pace, with its climbing. */
+    /** The way from the user to a place ahead: at the user's pace with the rests, and its climbing. */
     data class Way(val meters: Double, val seconds: Double, val ascent: Double)
 
     fun wayTo(point: AheadPoint): Way? {
@@ -72,7 +73,7 @@ internal class Guide(
             navigator.route?.elevation?.let {
                 RouterNative.nativeAscent(it.distances, it.cumAscents, passed, point.routeMeters)
             } ?: 0.0
-        return Way(max(point.routeMeters - passed, 0.0), router.seconds(passed, point.routeMeters), ascent)
+        return Way(max(point.routeMeters - passed, 0.0), router.secondsWithRests(passed, point.routeMeters), ascent)
     }
 
     /** The state, the next turn or the way changed: for what shows the navigation outside the app. */
@@ -178,7 +179,17 @@ internal class Guide(
         }
         isUpdating = true
         val number = session
+        // The rests so far, as the workout's journal has them, for the arrival.
+        val outing = navigator.workout.outing()
         router.run({ handle ->
+            if (outing != null) {
+                RouterNative.nativeSetOuting(
+                    handle,
+                    outing[SessionNative.Outing.ID].toLong(),
+                    outing[SessionNative.Outing.MOVING_SECONDS],
+                    outing[SessionNative.Outing.REST_SECONDS],
+                )
+            }
             NavigationState.read(
                 RouterNative.nativeUpdate(
                     handle,
@@ -218,12 +229,13 @@ internal class Guide(
             show(Passing.ROUTE_START, PASSING_MS)
         }
         state = newState
+        navigator.arrivalSeconds = newState.arrivalSeconds
         model.setRouteSnap(newState.snap)
         // A brief turn (wearable::Guidance) too: its side's tap, only its voice is left out.
         taps.play(newState.notice, newState.turn)
         voice.say(newState.voiceText)
         if (!newState.isOnApproach) {
-            checkEachMinute(newState)
+            checkEachMinute()
             tellNearAhead()
         }
         // Off it for sure where the core builds anew (Guidance: the approach, a route by the roads; a trail or a track
@@ -310,12 +322,12 @@ internal class Guide(
     }
 
     // The finish against the sunset, at the user's pace.
-    private fun checkEachMinute(newState: NavigationState) {
+    private fun checkEachMinute() {
         val now = SystemClock.elapsedRealtime()
         if (now - lastMinute < MINUTE_MS) return
         lastMinute = now
         router.savePaces()
-        navigator.checkDaylight(newState.secondsLeft)
+        navigator.checkDaylight()
         tellDaylight()
     }
 

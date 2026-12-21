@@ -1,5 +1,7 @@
 #include "wearable/personal_pace.hpp"
 
+#include "wearable/workout_session.hpp"
+
 #include "base/assert.hpp"
 #include "base/string_utils.hpp"
 
@@ -186,6 +188,127 @@ std::string DebugPrint(PersonalPace::Band const & band)
 {
   std::ostringstream out;
   out << "Band [" << band.m_routeSeconds << " s by the router, " << band.m_seconds << " s by the user]";
+  return out.str();
+}
+
+double RestRatio::GetRestSeconds(std::vector<std::pair<double, double>> const & pauses)
+{
+  double rest = 0;
+  for (auto const & [from, to] : pauses)
+    rest += std::clamp(to - from, 0.0, kMaxRestSeconds);
+  return rest;
+}
+
+RestRatio::Outing RestRatio::GetOuting(WorkoutSession const & session, double monoNow)
+{
+  Outing outing;
+  outing.m_id = session.GetHeader().m_wallStartMs;
+  auto const snapshot = session.GetSnapshot(monoNow, false /* isNow */);
+  outing.m_movingSeconds = snapshot.m_movingSeconds;
+  outing.m_restSeconds = GetRestSeconds(session.GetPauses());
+  // To the snapshot's time, as the moving time.
+  if (auto const start = session.GetPauseStartSeconds(); start && !session.IsPauseProvisional())
+    outing.m_restSeconds += std::clamp(snapshot.m_totalSeconds - *start, 0.0, kMaxRestSeconds);
+  return outing;
+}
+
+void RestRatio::SetOuting(Outing const & outing)
+{
+  if (m_outing && m_outing->m_id != outing.m_id)
+    Keep(*m_outing);
+  m_outing = outing;
+  m_isCurrent = true;
+}
+
+void RestRatio::Keep(Outing const & outing)
+{
+  if (outing.m_movingSeconds < kMinOutingSeconds)
+    return;
+  m_kept.m_movingSeconds += outing.m_movingSeconds;
+  m_kept.m_restSeconds += outing.m_restSeconds;
+  if (m_kept.m_movingSeconds > kMaxKeptSeconds)
+  {
+    double const scale = kMaxKeptSeconds / m_kept.m_movingSeconds;
+    m_kept.m_movingSeconds *= scale;
+    m_kept.m_restSeconds *= scale;
+  }
+}
+
+double RestRatio::GetPrior() const
+{
+  RestRatio kept = *this;
+  if (m_outing && !m_isCurrent)
+    kept.Keep(*m_outing);
+  return (kPrior * kPriorSeconds + kept.m_kept.m_restSeconds) / (kPriorSeconds + kept.m_kept.m_movingSeconds);
+}
+
+double RestRatio::Get() const
+{
+  double const prior = GetPrior();
+  if (!m_isCurrent)
+    return prior;
+  return (prior * kPriorSeconds + m_outing->m_restSeconds) / (kPriorSeconds + m_outing->m_movingSeconds);
+}
+
+std::string RestRatio::ToString() const
+{
+  std::ostringstream out;
+  out << std::fixed << std::setprecision(1) << m_kept.m_movingSeconds << "," << m_kept.m_restSeconds;
+  if (m_outing)
+    out << ";" << m_outing->m_id << "," << m_outing->m_movingSeconds << "," << m_outing->m_restSeconds;
+  return out.str();
+}
+
+std::optional<RestRatio> RestRatio::FromString(std::string_view text)
+{
+  auto const parts = strings::Tokenize(text, ";");
+  if (parts.empty() || parts.size() > 2)
+    return {};
+  RestRatio rests;
+  auto const kept = strings::Tokenize(parts[0], ",");
+  if (kept.size() != 2 || !strings::to_double(kept[0], rests.m_kept.m_movingSeconds) ||
+      !strings::to_double(kept[1], rests.m_kept.m_restSeconds) || rests.m_kept.m_movingSeconds < 0 ||
+      rests.m_kept.m_restSeconds < 0)
+  {
+    return {};
+  }
+  if (parts.size() == 2)
+  {
+    auto const last = strings::Tokenize(parts[1], ",");
+    Outing outing;
+    if (last.size() != 3 || !strings::to_int(last[0], outing.m_id) ||
+        !strings::to_double(last[1], outing.m_movingSeconds) || !strings::to_double(last[2], outing.m_restSeconds) ||
+        outing.m_movingSeconds < 0 || outing.m_restSeconds < 0)
+    {
+      return {};
+    }
+    rests.m_outing = outing;
+  }
+  return rests;
+}
+
+std::string ToKeptText(PersonalPace::Bands const & bands, RestRatio const & rests)
+{
+  return PersonalPace::ToString(bands) + "|" + rests.ToString();
+}
+
+std::optional<std::pair<PersonalPace::Bands, RestRatio>> FromKeptText(std::string_view text)
+{
+  auto const bar = text.find('|');
+  auto const bands = PersonalPace::FromString(text.substr(0, bar));
+  if (!bands)
+    return {};
+  std::optional<RestRatio> rests;
+  if (bar != std::string_view::npos)
+    rests = RestRatio::FromString(text.substr(bar + 1));
+  return std::make_pair(*bands, rests.value_or(RestRatio()));
+}
+
+std::string DebugPrint(RestRatio::Outing const & outing)
+{
+  std::ostringstream out;
+  out << "Outing [" << outing.m_id << ", " << outing.m_movingSeconds << " s moving, " << outing.m_restSeconds
+      << " s of rests]";
   return out.str();
 }
 }  // namespace wearable
