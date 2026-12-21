@@ -38,10 +38,8 @@ class NavigationTest {
     @Test
     fun arrivalShownIsTheWatchsElseThePhones() {
         val own = NavigationState.read(state(flags = ON_ROUTE))!!
-        val phone = own.copy(secondsLeft = 600.0, arrivalSeconds = 600.0)
-        assertEquals(1200.0, shownArrivalSeconds(own, 1200.0, phone)!!, 0.0)
-        assertEquals(600.0, shownArrivalSeconds(null, 0.0, phone)!!, 0.0)
-        assertNull(shownArrivalSeconds(null, 0.0, phone.copy(arrivalSeconds = null)))
+        assertEquals(1200.0, shownArrivalSeconds(own, 1200.0, 600.0)!!, 0.0)
+        assertEquals(600.0, shownArrivalSeconds(null, 0.0, 600.0)!!, 0.0)
         assertNull(shownArrivalSeconds(null, 0.0, null))
     }
 

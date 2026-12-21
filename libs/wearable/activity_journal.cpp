@@ -25,6 +25,8 @@ namespace
 char constexpr kMagic[4] = {'O', 'M', 'A', 'J'};
 // Up to the route id's size; the route id follows.
 size_t constexpr kFixedHeaderSize = 26;
+// After the route id: the load, a float of kilograms.
+size_t constexpr kLoadSize = 4;
 size_t constexpr kRecordPrefixSize = 6;
 
 enum class Type : uint8_t
@@ -152,7 +154,7 @@ std::vector<uint8_t> EncodeHeader(Header const & header)
     e.Put(static_cast<uint8_t>(c));
   e.Put(kVersion);
   auto const routeSize = static_cast<uint16_t>(std::min<size_t>(header.m_routeId.size(), 0xFFFF));
-  e.Put(static_cast<uint16_t>(kFixedHeaderSize + routeSize));
+  e.Put(static_cast<uint16_t>(kFixedHeaderSize + routeSize + kLoadSize));
   e.Put(static_cast<uint8_t>(header.m_kind));
   e.Put(static_cast<uint8_t>(header.m_vehicle));
   e.Put(static_cast<uint8_t>((header.m_autoPause ? 1 : 0) | (header.m_isFree ? 2 : 0) |
@@ -162,6 +164,7 @@ std::vector<uint8_t> EncodeHeader(Header const & header)
   e.Put(ToUnsigned<uint16_t>(header.m_distanceFilterMeters, 10, kUnknownU16));
   e.Put(routeSize);
   bytes.insert(bytes.end(), header.m_routeId.begin(), header.m_routeId.begin() + routeSize);
+  e.Put(static_cast<float>(header.m_loadKg));
   return bytes;
 }
 
@@ -454,6 +457,12 @@ std::optional<Contents> Parse(std::vector<uint8_t> const & bytes)
     return {};
   }
   header.m_routeId.assign(bytes.begin() + kFixedHeaderSize, bytes.begin() + kFixedHeaderSize + routeSize);
+  if (headerSize >= kFixedHeaderSize + routeSize + kLoadSize)
+  {
+    Decoder load(bytes.data() + kFixedHeaderSize + routeSize, kLoadSize);
+    double const kg = load.Get<float>();
+    header.m_loadKg = std::isfinite(kg) && kg > 0 ? kg : 0;
+  }
 
   size_t pos = headerSize;
   while (pos + kRecordPrefixSize <= bytes.size())
@@ -605,7 +614,7 @@ std::string DebugPrint(Header const & header)
       << (header.m_autoPause ? ", auto-pause" : "") << (header.m_isFree ? ", free" : "")
       << (header.m_waitsForRoute ? ", waits for its route" : "") << ", " << header.m_wallStartMs << " ms, laps "
       << header.m_lapUnitMeters << " m, filter " << header.m_distanceFilterMeters << " m, \"" << header.m_routeId
-      << "\")";
+      << "\", load " << header.m_loadKg << " kg)";
   return out.str();
 }
 

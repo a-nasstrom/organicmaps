@@ -71,6 +71,7 @@ internal class AppSession private constructor(private val app: Context, platform
                         lapMeters = { state.settings.lapMeters },
                         distanceFilter = { model.distanceFilterMeters },
                         isGpsResting = { model.isGpsResting },
+                        loadKg = { state.settings.loadKg },
                     ),
             )
         model.onPlanChanged = workout::planChanged

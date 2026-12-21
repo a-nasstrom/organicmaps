@@ -62,6 +62,9 @@ public:
     double m_lapUnitMeters = 0;
     double m_distanceFilterMeters = 0;
     std::string m_routeId;
+    // Kilograms carried on foot (the Backpack setting at the start), journaled for the energy; 0 for none, and for a
+    // ride.
+    double m_loadKg = 0;
   };
 
   enum class State : uint8_t

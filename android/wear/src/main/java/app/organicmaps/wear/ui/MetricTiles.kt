@@ -163,7 +163,7 @@ private fun remaining(context: Context, state: AppState, metric: Metric, now: Lo
         // The watch's own arrival with the rests, else the phone's while its route is shown; "+1" on the next day.
         val navigator = state.navigator
         val own = navigator.guide.state
-        val seconds = shownArrivalSeconds(own, navigator.arrivalSeconds, state.phoneTurn) ?: return null
+        val seconds = shownArrivalSeconds(own, navigator.arrivalSeconds, state.phoneArrivalSeconds) ?: return null
         val arrival = now + (seconds * MS_PER_S).toLong()
         return DateFormat.getTimeFormat(context).format(Date(arrival)) + arrivalDayMark(now, arrival)
     }

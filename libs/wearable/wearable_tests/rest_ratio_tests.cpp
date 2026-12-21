@@ -356,6 +356,25 @@ UNIT_TEST(RestRatio_AbsurdKeptText)
   TEST_ALMOST_EQUAL_ABS(rests->GetPrior(), (0.1 * kHour + 1440) / (3 * kHour), 1e-12, ());
 }
 
+// A stop of 15 min 5 min into a walk: with the user's rests known from 10 h of outings the prior weighs 3 h, not 1, and
+// the stop moves the ratio less (review 8). A first outing is as before.
+UNIT_TEST(RestRatio_PriorWeighsTheOutingsKept)
+{
+  RestRatio first;
+  first.SetOuting({1, 5 * kMinute, RestRatio::kMaxRestSeconds});
+  TEST_ALMOST_EQUAL_ABS(first.Get(), (0.1 * kHour + 15 * kMinute) / (kHour + 5 * kMinute), 1e-12, ());
+
+  RestRatio known;
+  for (int64_t id = 10; id < 15; ++id)
+    known.SetOuting({id, 2 * kHour, 12 * kMinute});
+  known.SetOuting({20, 5 * kMinute, RestRatio::kMaxRestSeconds});
+  double const prior = known.GetPrior();
+  TEST_ALMOST_EQUAL_ABS(prior, (0.1 * kHour + 60 * kMinute) / (11 * kHour), 1e-9, ());
+  double const weight = RestRatio::kMaxPriorWeightSeconds;
+  TEST_ALMOST_EQUAL_ABS(known.Get(), (prior * weight + 15 * kMinute) / (weight + 5 * kMinute), 1e-9, ());
+  TEST_LESS(known.Get(), first.Get() - 0.1, ());
+}
+
 // The kept text: the pace's, then the rests'; a pace's text alone, kept before, has a first outing's rests.
 UNIT_TEST(RestRatio_KeptText)
 {
@@ -432,6 +451,8 @@ UNIT_TEST(RestRatio_GuidanceArrival)
   TEST_ALMOST_EQUAL_ABS(guidance.GetPlannedArrivalSeconds(), (routeSeconds + approachSeconds) * 1.2, 1e-9, ());
   guidance.SetRestRatio(0);
 
+  // Before the first position: the planned one, not 0 (review 8: "now" on a relaunch indoors).
+  TEST_ALMOST_EQUAL_ABS(guidance.GetArrivalSeconds(), routeSeconds + approachSeconds, 1e-9, ());
   auto state = guidance.Update(Info(Point(-300, 0), 0));
   TEST(state.m_onApproach, ());
   // Without a ratio (the ruler): no rests.

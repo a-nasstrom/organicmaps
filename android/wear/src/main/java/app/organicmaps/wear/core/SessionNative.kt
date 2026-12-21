@@ -96,6 +96,7 @@ internal object SessionNative {
         lapMeters: Double,
         distanceFilterMeters: Double,
         routeId: String,
+        loadKg: Double,
         path: String,
         mono: Double,
         wallMs: Long,
@@ -129,6 +130,10 @@ internal object SessionNative {
     /** Started without a route, as journaled at the start: a free recording, not a navigation. */
     @JvmStatic
     external fun nativeIsFree(session: Long): Boolean
+
+    /** Kilograms carried as journaled at the start (the Backpack setting), 0 for none and for a ride. */
+    @JvmStatic
+    external fun nativeLoadKg(session: Long): Double
 
     /** The laps' length journaled at the start, 0 for no laps. */
     @JvmStatic

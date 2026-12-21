@@ -65,7 +65,11 @@ public:
   // The arrival (State::m_arrivalSeconds) of the last position with the rest ratio set since: while the user stands,
   // no position comes, and the pause under way, set as it grows, is counted second by second. At the next position the
   // same, less the way done: no jump when the user moves off.
-  double GetArrivalSeconds() const { return m_toFinishSeconds * (1 + m_restRatio); }
+  // Before the first position, the planned one.
+  double GetArrivalSeconds() const
+  {
+    return m_toFinishSeconds ? *m_toFinishSeconds * (1 + m_restRatio) : GetPlannedArrivalSeconds();
+  }
   // The arrival of the route before it is followed: its time at the user's pace and the approach's by the router's,
   // with the rests (the route's overview, the sunset at the start).
   double GetPlannedArrivalSeconds() const;
@@ -95,8 +99,9 @@ private:
 
   std::optional<PersonalPace> m_pace;
   double m_restRatio = 0;
-  // Moving seconds to the finish at the last position, the route after the approach included; 0 once finished.
-  double m_toFinishSeconds = 0;
+  // Moving seconds to the finish at the last position, the route after the approach included; 0 once finished, none
+  // before the first position.
+  std::optional<double> m_toFinishSeconds;
 
   std::optional<double> m_firstTime;
   bool m_quietNoticeGiven = false;
