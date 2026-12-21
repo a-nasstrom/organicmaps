@@ -7,6 +7,7 @@ import android.view.inputmethod.EditorInfo
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -93,27 +95,24 @@ internal fun MapsScreen(state: AppState, onDownload: () -> Unit, onPhone: () -> 
     DeleteMapDialog(deleting, names, onDelete = maps::delete, onDismiss = { deleting = null })
 }
 
-private class MapsLabels(
-    val updateAll: String,
-    val downloading: String,
+private class MapsLabels(text: (Int) -> String) {
+    val updateAll = text(R.string.downloader_update_all_button)
+    val downloading = text(R.string.downloader_downloading)
+
     // A batch row while its downloads go on: "Downloading…", not the section's "Downloading:".
-    val busy: String,
-    val onWatch: String,
-    val noMaps: String,
-    val download: String,
-    val outdated: String,
-)
+    val busy = text(R.string.downloading)
+    val onWatch = text(R.string.watch_on_watch)
+    val noMaps = text(R.string.downloader_no_downloaded_maps_title)
+    val download = text(R.string.download)
+    val outdated = text(R.string.downloader_status_outdated)
+}
 
 @Composable
-private fun MapsLabels() = MapsLabels(
-    updateAll = stringResource(R.string.downloader_update_all_button),
-    downloading = stringResource(R.string.downloader_downloading),
-    busy = stringResource(R.string.downloading),
-    onWatch = stringResource(R.string.watch_on_watch),
-    noMaps = stringResource(R.string.downloader_no_downloaded_maps_title),
-    download = stringResource(R.string.download),
-    outdated = stringResource(R.string.downloader_status_outdated),
-)
+private fun MapsLabels(): MapsLabels {
+    // As stringResource reads them, anew with the configuration.
+    LocalConfiguration.current
+    return MapsLabels(LocalContext.current::getString)
+}
 
 // As the phone's downloader: the outdated maps and the missing terrain at once, with their size; the bytes to free
 // when they do not fit; while they download, the row stays without a tap.
@@ -224,7 +223,6 @@ private fun ListRows.localMap(
 ) {
     row { modifier, transformation ->
         val context = LocalContext.current
-        val damaged = stringResource(R.string.watch_map_damaged)
         val download = maps.downloads.states[map.id]
         val failure = maps.downloads.failures[map.id]
         // The core's row and tap, as on watchOS.
@@ -237,25 +235,7 @@ private fun ListRows.localMap(
             RowTap.of(CatalogNative.nativeLocalMapTap(isDamaged, known, isOutdated, download.code(), failureCode))
         val size = Formatter.formatShortFileSize(context, map.sizeBytes)
         val downloadText = download?.let { statusText(context, it, failure) }.orEmpty()
-        val secondary =
-            when (status) {
-                MapRow.DAMAGED ->
-                    if (tap ==
-                        RowTap.DOWNLOAD
-                    ) {
-                        damaged + " • " + stringResource(R.string.watch_download_again)
-                    } else {
-                        damaged
-                    }
-
-                MapRow.DAMAGED_UNKNOWN -> damaged + " • " + stringResource(R.string.delete)
-
-                MapRow.OUTDATED -> "$size • $outdated"
-
-                MapRow.STORED -> size
-
-                MapRow.DOWNLOADING, MapRow.CHECKING, MapRow.FAILED -> downloadText
-            }
+        val secondary = localMapText(status, tap, size, outdated, downloadText)
         FilledTonalButton(
             onClick = { if (tap == RowTap.ASK_DELETE) onDelete() else maps.tap(map.id, tap) },
             onLongClick = onDelete,
@@ -263,24 +243,48 @@ private fun ListRows.localMap(
             transformation = transformation,
             label = { Marquee(names[map.id] ?: map.id) },
             secondaryLabel = { Marquee(secondary) },
-            icon =
-                when (status) {
-                    MapRow.DAMAGED, MapRow.DAMAGED_UNKNOWN -> {
-                        { Icon(painterResource(R.drawable.ic_error), contentDescription = null, tint = FAILED_COLOR) }
-                    }
-
-                    MapRow.OUTDATED -> {
-                        { Icon(painterResource(R.drawable.ic_update), contentDescription = null) }
-                    }
-
-                    MapRow.DOWNLOADING, MapRow.CHECKING, MapRow.FAILED -> {
-                        { StatusIcon(download, isStored = false, failure = failure, cancels = true) }
-                    }
-
-                    MapRow.STORED -> null
-                },
+            icon = localMapIcon(status, download, failure),
         )
     }
+}
+
+// The second line of a map's row by the core's state of it.
+@Composable
+private fun localMapText(status: MapRow, tap: RowTap, size: String, outdated: String, downloadText: String): String {
+    val damaged = stringResource(R.string.watch_map_damaged)
+    return when (status) {
+        MapRow.DAMAGED ->
+            if (tap == RowTap.DOWNLOAD) damaged + " • " + stringResource(R.string.watch_download_again) else damaged
+
+        MapRow.DAMAGED_UNKNOWN -> damaged + " • " + stringResource(R.string.delete)
+
+        MapRow.OUTDATED -> "$size • $outdated"
+
+        MapRow.STORED -> size
+
+        MapRow.DOWNLOADING, MapRow.CHECKING, MapRow.FAILED -> downloadText
+    }
+}
+
+// The icon of a map's row by the core's state of it; none for a map stored and current.
+private fun localMapIcon(
+    status: MapRow,
+    download: MapDownloads.State?,
+    failure: FailedDownload?,
+): (@Composable BoxScope.() -> Unit)? = when (status) {
+    MapRow.DAMAGED, MapRow.DAMAGED_UNKNOWN -> {
+        { Icon(painterResource(R.drawable.ic_error), contentDescription = null, tint = FAILED_COLOR) }
+    }
+
+    MapRow.OUTDATED -> {
+        { Icon(painterResource(R.drawable.ic_update), contentDescription = null) }
+    }
+
+    MapRow.DOWNLOADING, MapRow.CHECKING, MapRow.FAILED -> {
+        { StatusIcon(download, isStored = false, failure = failure, cancels = true) }
+    }
+
+    MapRow.STORED -> null
 }
 
 /**
@@ -646,52 +650,48 @@ internal fun PhoneMapsScreen(state: AppState) {
     ListScreen(stringResource(R.string.watch_from_phone)) {
         val list = found
         when {
-            list != null -> list.forEach { map ->
-                val isPending = map.id in maps.phone.pending
-                val isStored =
-                    maps.maps.any { it.id == map.id && it.sizeBytes == map.sizeBytes } && !maps.isDamaged(map.id)
-                // A map that did not come: why, as a download tells it; a tap asks again.
-                val failure = maps.phone.failures[map.id]
-                row { modifier, transformation ->
-                    FilledTonalButton(
-                        onClick = { maps.phone.ask(listOf(map)) },
-                        enabled = !isPending,
-                        modifier = modifier,
-                        transformation = transformation,
-                        label = { Marquee(map.name) },
-                        secondaryLabel = {
-                            val text =
-                                when (failure?.cause) {
-                                    null -> Formatter.formatShortFileSize(context, map.sizeBytes)
-
-                                    PhoneMapFailure.Cause.PHONE_AWAY -> stringResource(
-                                        R.string.watch_phone_not_connected,
-                                    )
-
-                                    PhoneMapFailure.Cause.NO_SPACE ->
-                                        reasonText(context, DownloadFailure.NO_SPACE, failure.missingBytes)
-
-                                    PhoneMapFailure.Cause.INTERRUPTED ->
-                                        reasonText(context, DownloadFailure.INTERRUPTED, 0)
-                                }
-                            Marquee(text)
-                        },
-                        icon = {
-                            when {
-                                isPending -> CircularProgressIndicator(Modifier.size(STATUS_ICON))
-                                failure != null -> Icon(painterResource(R.drawable.ic_error), null, tint = FAILED_COLOR)
-                                isStored -> Icon(painterResource(R.drawable.ic_check), null, tint = STORED_GREEN)
-                                else -> Icon(painterResource(R.drawable.ic_download), contentDescription = null)
-                            }
-                        },
-                    )
-                }
-            }
-
+            list != null -> list.forEach { map -> phoneMap(maps, map, context) }
             isAway -> awayRows(load)
-
             else -> plain { Progress() }
         }
+    }
+}
+
+// A map on the phone: its size, or why it did not come, as a download tells it; a tap asks for it (again).
+private fun ListRows.phoneMap(maps: MapsState, map: WearPhoneMap, context: Context) {
+    val isPending = map.id in maps.phone.pending
+    val isStored = maps.maps.any { it.id == map.id && it.sizeBytes == map.sizeBytes } && !maps.isDamaged(map.id)
+    val failure = maps.phone.failures[map.id]
+    row { modifier, transformation ->
+        FilledTonalButton(
+            onClick = { maps.phone.ask(listOf(map)) },
+            enabled = !isPending,
+            modifier = modifier,
+            transformation = transformation,
+            label = { Marquee(map.name) },
+            secondaryLabel = {
+                val text =
+                    when (failure?.cause) {
+                        null -> Formatter.formatShortFileSize(context, map.sizeBytes)
+
+                        PhoneMapFailure.Cause.PHONE_AWAY -> stringResource(R.string.watch_phone_not_connected)
+
+                        PhoneMapFailure.Cause.NO_SPACE ->
+                            reasonText(context, DownloadFailure.NO_SPACE, failure.missingBytes)
+
+                        PhoneMapFailure.Cause.INTERRUPTED -> reasonText(context, DownloadFailure.INTERRUPTED, 0)
+                    }
+                Marquee(text)
+            },
+            icon = {
+                when {
+                    isPending -> CircularProgressIndicator(Modifier.size(STATUS_ICON))
+                    failure != null -> Icon(painterResource(R.drawable.ic_error), null, tint = FAILED_COLOR)
+                    isStored -> Icon(painterResource(R.drawable.ic_check), null, tint = STORED_GREEN)
+                    else -> Icon(painterResource(R.drawable.ic_download), contentDescription = null)
+                }
+            },
+        )
     }
 }
 

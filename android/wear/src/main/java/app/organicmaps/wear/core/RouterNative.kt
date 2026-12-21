@@ -22,7 +22,9 @@ internal object RouterNative {
     @JvmStatic
     external fun nativeHandOverLine(latLons: FloatArray, metersLeft: Double, lat: Double, lon: Double): FloatArray
 
-    /** When a route is built anew from where the user is (wearable::RouteRebuild); destroyed by [nativeRebuildDestroy]. */
+    /**
+     * When a route is built anew from where the user is (wearable::RouteRebuild); destroyed by [nativeRebuildDestroy].
+     */
     @JvmStatic
     external fun nativeRebuildCreate(): Long
 
@@ -31,6 +33,7 @@ internal object RouterNative {
 
     /** A position while guided, monotonic seconds: [REBUILD_NONE], [REBUILD_BUILD] or [REBUILD_COULD_NOT]. */
     @JvmStatic
+    @Suppress("LongParameterList") // The JNI signature of RouteRebuild::OnPosition, which the bridge tests call as is.
     external fun nativeRebuildOnPosition(
         rebuild: Long,
         mono: Double,

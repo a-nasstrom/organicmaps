@@ -51,7 +51,9 @@ internal enum class RouteResult(val messageKey: Int?) {
 internal data class Elevation(
     val distances: FloatArray,
     val altitudes: FloatArray,
-    /** The climb from the start to each point, filtered once as [ascent] (its last value): every climb told along it. */
+    /**
+     * The climb from the start to each point, filtered once as [ascent] (its last value): every climb told along it.
+     */
     val cumAscents: FloatArray,
     val ascent: Double,
     val descent: Double,

@@ -85,8 +85,8 @@ internal class PhoneRoute(context: Context) :
     var onArrived: (() -> Unit)? = null
 
     /**
-     * The phone navigates what it sent, but nothing came from it for WearNavigationData.PHONE_LOST_MS since the app came
-     * to the front: out of reach. Its details or its alive packet come every 2 s also without a position; an older
+     * The phone navigates what it sent, but nothing came from it for WearNavigationData.PHONE_LOST_MS since the app
+     * came to the front: out of reach. Its details or its alive packet come every 2 s also without a position; an older
      * phone, which sends no alive packet, is never judged so. The watch offers to go on by itself; anything from the
      * phone ends it.
      */

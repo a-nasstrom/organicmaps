@@ -164,6 +164,8 @@ struct MapScreen: View {
   /// The wrist is down: the screen stays on dimmed while the navigation's workout runs (Always On).
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
   @State private var lastDrag: CGSize = .zero
+  /// The route of a recovered navigation could not be restored: told for a while.
+  @State private var isTellingRouteNotRestored = false
   @StateObject private var press = LongPress()
   /// The crown zooms the map: it gets the focus from the first frame's view (RootScreen).
   @FocusState private var hasCrown: Bool
@@ -255,6 +257,14 @@ struct MapScreen: View {
     .onPreferenceChange(MapControlFrames.self) { frames in
       model.setControlFrames(isLuminanceReduced ? [] : frames)
     }
+    .onChange(of: navigator.recoveredWithoutRoute, initial: true) { _, isWithout in
+      guard isWithout, navigator.takeRecoveredWithoutRoute() else { return }
+      isTellingRouteNotRestored = true
+      Task {
+        try? await Task.sleep(for: .seconds(WatchPosition.onceNoticeSeconds))
+        isTellingRouteNotRestored = false
+      }
+    }
     // With the wrist down the map shows where the user is, as the phone comes back to the position.
     .onChange(of: isLuminanceReduced) { _, reduced in
       if reduced, navigator.phase == .navigating || navigator.activity != nil {
@@ -284,7 +294,11 @@ struct MapScreen: View {
     }
     .overlay(alignment: .top) {
       Group {
-        if navigator.isRerouting {
+        if isTellingRouteNotRestored {
+          // Continue of a navigation whose route could not be read back: a recording now, told once.
+          StatusPanel(text: L("watch_route_not_restored"), systemImage: "exclamationmark.triangle.fill",
+                      color: .orange)
+        } else if navigator.isRerouting {
           StatusPanel(text: L("watch_rerouting"), systemImage: nil, color: .orange)
         } else if navigator.isPositionLost, navigationDetails != nil {
           // The turn and its distance are the last position's: not told as current.

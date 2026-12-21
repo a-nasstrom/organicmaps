@@ -27,6 +27,9 @@ double GetCloseTurnMeters(bool isBicycle);
 // negative when it did not.
 bool IsTurnPanelDue(double metersToTurn, bool isBicycle, double secondsSinceTold);
 
+// A notice told once over the map (the route of a recovered navigation could not be restored) stays this long.
+double constexpr kOnceNoticeSeconds = 8;
+
 // Within this of the next turn the voice and the taps tell it (our choice, some half a minute ahead): the dimmed
 // screen is drawn anew each second from there on, farther now and then.
 double constexpr kNearTurnMeters = 200;

@@ -72,7 +72,9 @@ internal class MapsState(
     /** Maps whose files the core could not read. */
     private var broken by mutableStateOf<Set<String>>(emptySet())
 
-    /** Of those, the ones looked up in the catalog, and the catalog's maps among them: the others cannot be had again. */
+    /**
+     * Of those, the ones looked up in the catalog, and the catalog's maps among them: the others cannot be had again.
+     */
     private var checkedBroken by mutableStateOf<Set<String>>(emptySet())
     private var knownBroken by mutableStateOf<Set<String>>(emptySet())
 

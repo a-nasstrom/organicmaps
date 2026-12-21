@@ -187,19 +187,7 @@ internal class MapDownloads(private val context: Context) {
                 WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING, WorkInfo.State.BLOCKED -> {
                     seenActive.add(info.id)
                     reasons.remove(id)
-                    next[id] =
-                        when {
-                            info.progress.getBoolean(MapDownloadWorker.KEY_CHECKING, false) -> State.Checking
-
-                            // Waiting again for its network: where it stopped, as it is continued from there.
-                            MapDownloadWorker.KEY_PROGRESS !in info.progress.keyValueMap ->
-                                states[id] as? State.Downloading ?: State.Downloading(0f, sizes[id] ?: 0)
-
-                            else -> State.Downloading(
-                                info.progress.getFloat(MapDownloadWorker.KEY_PROGRESS, 0f),
-                                info.progress.getLong(MapDownloadWorker.KEY_REMAINING_BYTES, 0),
-                            )
-                        }
+                    next[id] = activeState(id, info)
                 }
 
                 WorkInfo.State.FAILED -> if (info.id in seenActive && info.id !in dismissed && id !in next) {
@@ -214,17 +202,35 @@ internal class MapDownloads(private val context: Context) {
                 WorkInfo.State.CANCELLED -> Unit
             }
         }
-        // A refusal or an interruption found after a launch is newer than an old failure, never than a download going on.
+        addKept(next, reasons)
+        val changed = next.keys != states.keys
+        states = next
+        failures = reasons
+        if (changed) onChanged?.invoke()
+    }
+
+    // A download going on: checked, waiting again for its network, or how far.
+    private fun activeState(id: String, info: WorkInfo): State = when {
+        info.progress.getBoolean(MapDownloadWorker.KEY_CHECKING, false) -> State.Checking
+
+        // Waiting again for its network: where it stopped, as it is continued from there.
+        MapDownloadWorker.KEY_PROGRESS !in info.progress.keyValueMap ->
+            states[id] as? State.Downloading ?: State.Downloading(0f, sizes[id] ?: 0)
+
+        else -> State.Downloading(
+            info.progress.getFloat(MapDownloadWorker.KEY_PROGRESS, 0f),
+            info.progress.getLong(MapDownloadWorker.KEY_REMAINING_BYTES, 0),
+        )
+    }
+
+    // A refusal or an interruption found after a launch is newer than an old failure, never than a download going on.
+    private fun addKept(next: HashMap<String, State>, reasons: HashMap<String, FailedDownload>) {
         for ((id, failure) in interrupted + refused) {
             if (next[id] == null || next[id] == State.Failed) {
                 next[id] = State.Failed
                 reasons[id] = failure
             }
         }
-        val changed = next.keys != states.keys
-        states = next
-        failures = reasons
-        if (changed) onChanged?.invoke()
     }
 
     private fun failure(info: WorkInfo): FailedDownload {

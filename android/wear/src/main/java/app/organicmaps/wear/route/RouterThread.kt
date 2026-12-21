@@ -7,6 +7,7 @@ import android.os.Looper
 import android.os.PowerManager
 import app.organicmaps.wear.core.RouterNative
 import app.organicmaps.wear.map.MapRenderer
+import app.organicmaps.wear.route.Navigator.Course
 import java.util.concurrent.Executors
 
 /** The native router on its own thread, one work at a time; made with the first one, on the map's data. */
@@ -154,3 +155,80 @@ internal fun buildRoute(
         user?.second ?: 0.0,
     ),
 ]
+
+/** What a build of a route gave: its result, the route and the maps it lacks. */
+internal class BuildResult(val code: RouteResult, val route: RouteData?, val missing: List<String>)
+
+/** A route by the roads through the points, on the router's thread. */
+internal fun buildOnThread(
+    router: Long,
+    type: RouteType,
+    points: List<Pair<Double, Double>>,
+    user: Pair<Double, Double>?,
+): BuildResult {
+    val code = buildRoute(router, type, points, user)
+    return when (code) {
+        RouteResult.SUCCESS ->
+            BuildResult(
+                code,
+                RouteData.read(RouterNative.nativeRouteData(router)),
+                RouterNative.nativeMissingMapsAlongRoute(router).toList(),
+            )
+
+        RouteResult.NEED_MORE_MAPS ->
+            BuildResult(
+                code,
+                null,
+                RouterNative
+                    .nativeMissingMaps(
+                        router,
+                        DoubleArray(points.size) { points[it].first },
+                        DoubleArray(points.size) { points[it].second },
+                    ).toList(),
+            )
+
+        else -> BuildResult(code, null, emptyList())
+    }
+}
+
+/** A trail or a track followed from the user, on the router's thread. */
+internal fun followOnThread(router: Long, type: RouteType, by: Course, user: Pair<Double, Double>): BuildResult {
+    val code =
+        when (by) {
+            is Course.OfTrail ->
+                RouterNative.nativeFollowTrail(
+                    router,
+                    type.code,
+                    by.trail.map,
+                    by.trail.relation,
+                    user.first,
+                    user.second,
+                    by.entry != null,
+                    by.entry?.first ?: 0.0,
+                    by.entry?.second ?: 0.0,
+                    by.isReversed,
+                )
+
+            is Course.OfTrack ->
+                RouterNative.nativeFollowTrack(
+                    router,
+                    type.code,
+                    by.latLons,
+                    user.first,
+                    user.second,
+                    by.hasApproach,
+                )
+
+            Course.Roads -> RouteResult.ERROR.ordinal
+        }
+    return when (val result = RouteResult.entries[code]) {
+        RouteResult.SUCCESS ->
+            BuildResult(
+                result,
+                RouteData.read(RouterNative.nativeRouteData(router)),
+                RouterNative.nativeMissingMapsAlongRoute(router).toList(),
+            )
+
+        else -> BuildResult(result, null, emptyList())
+    }
+}

@@ -149,8 +149,8 @@ NS_SWIFT_SENDABLE
 + (BOOL)isNightAt:(CLLocationCoordinate2D)coordinate NS_SWIFT_NAME(isNight(at:));
 
 /// The largest rectangle of a screen of `sizePx` clear of the controls over the map, their frames four numbers each
-/// (left, top, right, bottom), in pixels with y down (wearable::screen::GetFreeArea): found when the controls change and
-/// kept, as its search is long.
+/// (left, top, right, bottom), in pixels with y down (wearable::screen::GetFreeArea): found when the controls change
+/// and kept, as its search is long.
 + (CGRect)freeAreaWithControls:(NSArray<NSNumber *> *)controls
                         sizePx:(CGSize)sizePx
                     pxPerPoint:(double)pxPerPoint NS_SWIFT_NAME(freeArea(controls:sizePx:pxPerPoint:));

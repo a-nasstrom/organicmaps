@@ -60,15 +60,25 @@ internal object PartialFiles {
      */
     fun clean(context: Context, activeWorks: Set<UUID>, activeIds: Set<String>): List<String> {
         val dir = dir(context)
+        keepStoppedWorks(dir, activeWorks)
+        return offerKept(dir, activeIds)
+    }
+
+    // A work's own file with no work running: kept as the map's partial file when there is none, else deleted.
+    private fun keepStoppedWorks(dir: File, activeWorks: Set<UUID>) {
         for (file in dir.listFiles().orEmpty()) {
             val (name, work) = ownParts(file.name) ?: continue
-            if (work in activeWorks) continue
-            val kept = File(dir, name + PART)
-            if (name == UNKNOWN || kept.exists() || !file.renameTo(kept)) file.delete()
+            if (work !in activeWorks) {
+                val kept = File(dir, name + PART)
+                if (name == UNKNOWN || kept.exists() || !file.renameTo(kept)) file.delete()
+            }
         }
+    }
+
+    // The kept partial files of maps not downloading: offered; any other file deleted.
+    private fun offerKept(dir: File, activeIds: Set<String>): List<String> {
         val offered = ArrayList<String>()
-        for (file in dir.listFiles().orEmpty()) {
-            if (ownParts(file.name) != null) continue
+        for (file in dir.listFiles().orEmpty().filter { ownParts(it.name) == null }) {
             val id = if (file.name.endsWith(PART)) downloadId(file.name.removeSuffix(PART)) else null
             when {
                 id == null -> file.delete()

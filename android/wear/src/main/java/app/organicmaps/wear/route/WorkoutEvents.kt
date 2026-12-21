@@ -9,7 +9,9 @@ import androidx.compose.runtime.setValue
 /** A lap of a workout: its length and its moving time. */
 internal data class Lap(val meters: Double, val seconds: Double)
 
-/** The laps a workout tells, as the core's session finds them: the one that just ended shown a few seconds. Main thread. */
+/**
+ * The laps a workout tells, as the core's session finds them: the one that just ended shown a few seconds. Main thread.
+ */
 internal class WorkoutEvents(private val onLap: () -> Unit) {
     /** The lap that just ended: its number and itself. */
     var lapNotice by mutableStateOf<Pair<Int, Lap>?>(null)

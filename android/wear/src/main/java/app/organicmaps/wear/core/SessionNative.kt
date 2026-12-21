@@ -163,6 +163,7 @@ internal object SessionNative {
 
     /** How a recovered navigation goes on (wearable::GetResumeCourse), see FollowedRoute.resumeCourse. */
     @JvmStatic
+    @Suppress("LongParameterList") // The JNI signature of wearable::GetResumeCourse, which the bridge tests call as is.
     external fun nativeResumeCourse(
         latLons: FloatArray,
         byRoads: Boolean,

@@ -65,10 +65,13 @@ internal class AppSession private constructor(private val app: Context, platform
                 taps = taps,
                 history = history,
                 journal = File(app.filesDir, JOURNAL),
-                autoPauses = { state.settings.autoPause },
-                lapMeters = { state.settings.lapMeters },
-                distanceFilter = { model.distanceFilterMeters },
-                isGpsResting = { model.isGpsResting },
+                inputs =
+                    Workout.Inputs(
+                        autoPauses = { state.settings.autoPause },
+                        lapMeters = { state.settings.lapMeters },
+                        distanceFilter = { model.distanceFilterMeters },
+                        isGpsResting = { model.isGpsResting },
+                    ),
             )
         model.onPlanChanged = workout::planChanged
         model.onMotion = workout::motion

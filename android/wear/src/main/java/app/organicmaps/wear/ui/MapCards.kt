@@ -48,11 +48,10 @@ internal fun PlaceCard(state: AppState, onOpen: () -> Unit, modifier: Modifier =
         ).joinToString(SEPARATOR)
     val title = state.selectionTitle
     BottomCard(
-        title,
+        CardTitle(title, isCoordinates = state.isSelectionUnnamed),
         onClose = state::clearSelection,
         modifier = modifier,
         onOpen = onOpen,
-        isCoordinates = state.isSelectionUnnamed,
     ) {
         // A point of the route with its mark, as on the map: the start's A, a stop's letter, the finish's flag.
         place.pointKind?.let { kind ->
@@ -97,7 +96,7 @@ internal fun MissingMapCard(
 ) {
     val size = Formatter.formatShortFileSize(LocalContext.current, map.sizeBytes)
     val offered = download == null || download == MapDownloads.State.Failed
-    BottomCard(map.name, onClose = onClose, modifier = modifier) {
+    BottomCard(CardTitle(map.name), onClose = onClose, modifier = modifier) {
         Box(Modifier.weight(1f)) {
             when (download) {
                 is MapDownloads.State.Downloading -> Progress(download.progress)
@@ -125,7 +124,7 @@ internal fun MissingMapCard(
 internal fun RoutePointHint(navigator: Navigator, onSearch: () -> Unit, modifier: Modifier = Modifier) {
     val asksStart = navigator.wantedPoint == Navigator.PointKind.START
     BottomCard(
-        stringResource(if (asksStart) R.string.choose_start_location else R.string.choose_destination),
+        CardTitle(stringResource(if (asksStart) R.string.choose_start_location else R.string.choose_destination)),
         onClose = navigator::stopAsking,
         modifier = modifier,
     ) {
@@ -179,11 +178,10 @@ internal fun NoMapsHint(onMaps: () -> Unit, modifier: Modifier = Modifier) {
 // than cut; under it what it tells, its actions and the cross.
 @Composable
 private fun BottomCard(
-    title: String,
+    title: CardTitle,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     onOpen: (() -> Unit)? = null,
-    isCoordinates: Boolean = false,
     details: @Composable RowScope.() -> Unit,
 ) {
     val open =
@@ -195,7 +193,7 @@ private fun BottomCard(
                 .then(open)
                 .padding(start = 12.dp, end = 4.dp, top = 6.dp),
     ) {
-        CardTitle(title, isCoordinates)
+        Title(title)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             details()
             Box(
@@ -222,8 +220,9 @@ internal fun Modifier.keepTouches() = pointerInput(Unit) {}
 
 // A long name runs along its line, rather than cut; coordinates read at a glance on two lines, at font scale 1.3 too.
 @Composable
-private fun CardTitle(text: String, isCoordinates: Boolean) {
-    if (isCoordinates) {
+private fun Title(title: CardTitle) {
+    val text = title.text
+    if (title.isCoordinates) {
         Text(
             text.replace(", ", ",\n"),
             style = MaterialTheme.typography.labelSmall,
@@ -240,6 +239,9 @@ private fun CardTitle(text: String, isCoordinates: Boolean) {
         modifier = Modifier.padding(end = 8.dp).marquee(),
     )
 }
+
+/** A card's title; coordinates are read at a glance on two lines. */
+private class CardTitle(val text: String, val isCoordinates: Boolean = false)
 
 @Composable
 private fun Subtitle(text: String) {

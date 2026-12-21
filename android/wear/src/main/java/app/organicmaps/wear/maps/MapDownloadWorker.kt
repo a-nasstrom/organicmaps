@@ -75,13 +75,15 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
         var failure = DownloadFailure.NONE.code
         var missingBytes = 0L
         try {
-            for (server in servers(appVersion())) {
-                if (isStopped) break
-                val attempt = install(URL(server + path), temp, network.network, name, expected ?: 0)
+            // Server after server while the failure lets the next one try (the core's rule) and the work goes on.
+            val servers = servers(appVersion()).iterator()
+            var triesNext = true
+            while (triesNext && servers.hasNext() && !isStopped) {
+                val attempt = install(URL(servers.next() + path), temp, network.network, name, expected ?: 0)
                 if (attempt.failure == DownloadFailure.NONE.code) return Result.success(workDataOf(KEY_ID to id))
                 failure = CatalogNative.nativeCombineFailures(failure, attempt.failure)
                 missingBytes = attempt.missingBytes
-                if (!CatalogNative.nativeTriesNextServer(attempt.failure)) break
+                triesNext = CatalogNative.nativeTriesNextServer(attempt.failure)
             }
         } finally {
             network.release()
@@ -122,8 +124,8 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
         val attempt = download(url, temp, network, name, expected)
         if (attempt.failure != DownloadFailure.NONE.code) return attempt
         setProgressAsync(workDataOf(KEY_CHECKING to true))
-        // A map replaced while the app has it open stays readable to it until the app registers the new one. Not after a
-        // stop: the work then ends unregistered, and the file would wait for the next launch.
+        // A map replaced while the app has it open stays readable to it until the app registers the new one. Not after
+        // a stop: the work then ends unregistered, and the file would wait for the next launch.
         val isChecked = isValid(temp)
         if (isStopped) return Attempt(DownloadFailure.INTERRUPTED.code)
         if (isChecked && temp.renameTo(destination())) return attempt
