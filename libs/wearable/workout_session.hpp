@@ -160,6 +160,11 @@ public:
   // the last record is a pause (kRelaunchGapIsPause): the session is ManuallyPaused unless it had ended. None
   // without a usable journal.
   static std::unique_ptr<WorkoutSession> Recover(std::string const & journalPath, double monoNow, int64_t wallNowMs);
+  // A navigation on the approach to its route's start, not counted: the journal of its header alone, marked so, for a
+  // kill on the approach to keep the outing (C7). The session itself begins at the route's start, writing anew.
+  static bool JournalWaiting(Config const & config, std::string const & journalPath, int64_t wallNowMs);
+  // Recovered from such a journal: still on the approach, to be led on to the route's start.
+  bool IsWaitingForRoute() const { return m_header.m_waitsForRoute; }
 
   void OnFix(double mono, activity_journal::Fix const & fix);
   void OnHeartRate(double mono, double bpm);

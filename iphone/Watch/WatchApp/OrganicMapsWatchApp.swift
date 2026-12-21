@@ -529,11 +529,22 @@ final class AppModel: ObservableObject {
   }
 
   /// The phone's route as the watch's own, guided by the watch, as a track is followed.
+  /// One tap: started once built (wearos F28), entered where the user is on the line the iPhone navigates; its numbers
+  /// stay until the watch's own navigation starts, also when the iPhone is lost (the watch's own GPS along the same
+  /// route, a walk or a ride by its kind).
   func followPhoneRoute() {
     guard let polyline = phone.routeState.polyline else { return }
-    isShowingPhoneRoute = false
-    navigator.follow(track: [polyline], name: L("watch_route_from_iphone"), type: phone.routeState.watchType,
-                     from: map.myLocation)
+    var line = polyline
+    if phone.routeState.isNavigating, let user = map.myLocation, let left = phone.details?.remainingDistance {
+      line = Navigator.rest(of: polyline, metersLeft: left.meters, user: user)
+    }
+    navigator.onNextStart = { [weak self] in self?.isShowingPhoneRoute = false }
+    navigator.follow(track: [line], name: L("watch_route_from_iphone"), type: phone.routeState.watchType,
+                     from: map.myLocation, startsAtOnce: true)
+    if navigator.phase != .building {
+      navigator.onNextStart = nil
+      isShowingPhoneRoute = false
+    }
   }
 
   /// Runs a request to the phone; failures are logged, the lists show what was received.

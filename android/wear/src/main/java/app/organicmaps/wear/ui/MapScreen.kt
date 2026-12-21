@@ -171,7 +171,8 @@ private fun BoxScope.TopPanels(state: AppState, maxWidth: Dp, maxHeight: Dp) {
     } else if (state.navigator.phase == Navigator.Phase.NAVIGATING) {
         TurnSign(state, Modifier.align(Alignment.TopCenter).padding(top = maxHeight * SIGN_TOP_SHARE))
         GuidancePanel(state, guidance)
-    } else if (state.navigator.phase == Navigator.Phase.IDLE) {
+    } else if (state.navigator.phase == Navigator.Phase.IDLE || state.navigator.isStartingAtOnce) {
+        // The phone's numbers also while the watch builds its route to follow it at once: they do not freeze.
         state.phoneTurn?.let { turn ->
             // Close as the watch's own turns are, by the phone's way of travel.
             val closeMeters = if (state.phoneRoute.route == null) 0.0 else state.phoneRoute.type.closeTurnMeters

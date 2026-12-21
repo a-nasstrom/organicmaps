@@ -597,12 +597,20 @@ NS_SWIFT_NAME(WatchWorkout)
                      routeId:(NSString *)routeId
                  journalPath:(NSString *)journalPath NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
+/// A navigation on the approach to its route's start, not counted: its journal of the header alone, so that a kill
+/// there keeps the outing (wearable::WorkoutSession::JournalWaiting). The workout itself begins at the route's start.
++ (BOOL)journalWaitingForKind:(MWMWatchWorkoutKind)kind
+                         type:(MWMWatchRouteType)type
+                      routeId:(NSString *)routeId
+                  journalPath:(NSString *)journalPath NS_SWIFT_NAME(journalWaiting(kind:type:routeId:journalPath:));
 /// The workout a killed app left, paused since its last record unless it had ended; nil without a usable journal.
 + (nullable instancetype)recoverFromJournal:(NSString *)journalPath NS_SWIFT_NAME(recover(journalPath:));
 
 @property(nonatomic, readonly) NSString * routeId;
 /// As journaled at its start.
 @property(nonatomic, readonly) MWMWatchWorkoutKind kind;
+/// Recovered from the journal of a navigation still on the approach to its route's start: led on to it.
+@property(nonatomic, readonly) BOOL waitsForRoute;
 /// Started without a route, as journaled at its start: a recovered one was a free recording, not a navigation (C0-3:
 /// the recovery question's wording).
 @property(nonatomic, readonly) BOOL isFree;

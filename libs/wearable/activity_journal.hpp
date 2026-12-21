@@ -31,6 +31,9 @@ struct Header
   bool m_autoPause = false;
   // Without a route.
   bool m_isFree = false;
+  // A navigation on the approach to its route's start, which the workout does not count: the header alone, so that a
+  // kill there keeps the outing (C7). A bit of the flags byte older versions leave 0.
+  bool m_waitsForRoute = false;
   // Unix ms at t = 0.
   int64_t m_wallStartMs = 0;
   // 0: no laps by distance.

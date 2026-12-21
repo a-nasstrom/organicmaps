@@ -493,6 +493,29 @@ UNIT_TEST(WorkoutSession_KindIsTheWayOfTravel)
   }
 }
 
+// Killed on the approach to the route's start: the journal of the header alone keeps the outing, still waiting for
+// its route, nothing counted (C7).
+UNIT_TEST(WorkoutSession_KilledOnTheApproach)
+{
+  auto const path = TempPath("approach");
+  auto config = WalkConfig();
+  config.m_isFree = false;
+  config.m_routeId = "0;0;0;Hut";
+  TEST(WorkoutSession::JournalWaiting(config, path, kWallStart), ());
+  auto recovered = WorkoutSession::Recover(path, 100, kWallStart + 600'000);
+  TEST(recovered, ());
+  TEST(recovered->IsWaitingForRoute(), ());
+  TEST_EQUAL(recovered->GetHeader().m_routeId, "0;0;0;Hut", ());
+  TEST_EQUAL(recovered->GetSnapshot(100).m_meters, 0.0, ());
+  // The session from the route's start writes anew: not waiting.
+  {
+    WorkoutSession started(config, path, 200, kWallStart + 700'000);
+    started.OnFix(200, At(0, 0, 1.4));
+  }
+  auto again = WorkoutSession::Recover(path, 300, kWallStart + 800'000);
+  TEST(again && !again->IsWaitingForRoute(), ());
+}
+
 // A recovered workout saved the next morning ends where it was left, not at the relaunch: it is not a day long in
 // Health (review 2).
 UNIT_TEST(WorkoutSession_SavedAfterARecoveryEndsAtTheKill)

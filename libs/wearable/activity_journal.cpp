@@ -149,7 +149,8 @@ std::vector<uint8_t> EncodeHeader(Header const & header)
   e.Put(static_cast<uint16_t>(kFixedHeaderSize + routeSize));
   e.Put(static_cast<uint8_t>(header.m_kind));
   e.Put(static_cast<uint8_t>(header.m_vehicle));
-  e.Put(static_cast<uint8_t>((header.m_autoPause ? 1 : 0) | (header.m_isFree ? 2 : 0)));
+  e.Put(static_cast<uint8_t>((header.m_autoPause ? 1 : 0) | (header.m_isFree ? 2 : 0) |
+                             (header.m_waitsForRoute ? 4 : 0)));
   e.Put(header.m_wallStartMs);
   e.Put(static_cast<float>(header.m_lapUnitMeters));
   e.Put(ToUnsigned<uint16_t>(header.m_distanceFilterMeters, 10, kUnknownU16));
@@ -398,6 +399,7 @@ std::optional<Contents> Parse(std::vector<uint8_t> const & bytes)
   auto const flags = d.Get<uint8_t>();
   header.m_autoPause = (flags & 1) != 0;
   header.m_isFree = (flags & 2) != 0;
+  header.m_waitsForRoute = (flags & 4) != 0;
   header.m_wallStartMs = d.Get<int64_t>();
   header.m_lapUnitMeters = d.Get<float>();
   header.m_distanceFilterMeters = FromUnsigned(d.Get<uint16_t>(), 10, kUnknownU16).value_or(0);
@@ -557,9 +559,10 @@ std::string DebugPrint(Header const & header)
 {
   std::ostringstream out;
   out << "Header(" << static_cast<int>(header.m_kind) << ", " << static_cast<int>(header.m_vehicle)
-      << (header.m_autoPause ? ", auto-pause" : "") << (header.m_isFree ? ", free" : "") << ", " << header.m_wallStartMs
-      << " ms, laps " << header.m_lapUnitMeters << " m, filter " << header.m_distanceFilterMeters << " m, \""
-      << header.m_routeId << "\")";
+      << (header.m_autoPause ? ", auto-pause" : "") << (header.m_isFree ? ", free" : "")
+      << (header.m_waitsForRoute ? ", waits for its route" : "") << ", " << header.m_wallStartMs << " ms, laps "
+      << header.m_lapUnitMeters << " m, filter " << header.m_distanceFilterMeters << " m, \"" << header.m_routeId
+      << "\")";
   return out.str();
 }
 

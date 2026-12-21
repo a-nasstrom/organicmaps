@@ -98,6 +98,26 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeDestro
   delete &session_jni::Get(handle);
 }
 
+// A navigation on the approach to its route's start: its journal of the header alone (WorkoutSession::JournalWaiting).
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeJournalWaiting(JNIEnv * env, jclass,
+                                                                                             jint kind, jint routeType,
+                                                                                             jstring routeId,
+                                                                                             jstring path, jlong wallMs)
+{
+  wearable::WorkoutSession::Config config;
+  config.m_kind = static_cast<wearable::WorkoutKind>(kind);
+  config.m_vehicle = wear::ToVehicle(static_cast<wear::RouteType>(routeType));
+  config.m_routeId = session_jni::ToNative(env, routeId);
+  return wearable::WorkoutSession::JournalWaiting(config, session_jni::ToNative(env, path), wallMs);
+}
+
+// Recovered from the journal of a navigation still on the approach to its route's start.
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeWaitsForRoute(JNIEnv *, jclass,
+                                                                                            jlong handle)
+{
+  return session_jni::Get(handle).IsWaitingForRoute();
+}
+
 // Started without a route, as journaled at the start: a free recording, not a navigation.
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeIsFree(JNIEnv *, jclass, jlong handle)
 {
