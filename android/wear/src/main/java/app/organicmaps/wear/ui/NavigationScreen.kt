@@ -58,7 +58,8 @@ internal fun NavigationScreen(state: AppState, onAhead: () -> Unit, onField: (Me
                 colors = ButtonDefaults.filledTonalButtonColors(contentColor = STOP_RED, iconColor = STOP_RED),
             )
         }
-        if (isRunning) pauseRow(navigator)
+        // Once the workout counts: on the approach to the route's start there is none to pause yet, as on watchOS.
+        if (isRunning && !navigator.workout.waitsForRoute) pauseRow(navigator)
         if (navigator.workout.events.countsLaps) lapRow(navigator)
         if (navigator.canGoBackToStart) backToStartRow { isAskingBack = true }
         // Why the workout stands, under its controls as on watchOS: above them it would move them under the finger.
