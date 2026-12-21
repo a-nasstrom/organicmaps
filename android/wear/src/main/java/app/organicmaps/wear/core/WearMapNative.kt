@@ -327,6 +327,10 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeHeadingStopCompass(heading: Long)
 
+    /** Whether the user moves: moving, the course is trusted from 0.5 m/s; standing, held 8 s, then gone. */
+    @JvmStatic
+    external fun nativeHeadingMoving(heading: Long, isMoving: Boolean, seconds: Double)
+
     /** NaN for an unknown accuracy, course or speed. */
     @Suppress("LongParameterList")
     @JvmStatic

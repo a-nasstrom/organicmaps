@@ -39,6 +39,9 @@ private:
   std::mt19937 m_random{20261221};
 };
 
+// In a trace: no value.
+double constexpr kNone = -1000;
+
 struct Trace
 {
   std::vector<double> m_seconds;
@@ -68,6 +71,15 @@ struct Trace
       ++count;
     }
     return std::sqrt(sum / count);
+  }
+
+  // Seconds after the start until the trace stays without a value (kNone).
+  double TimeToLose(double fromSeconds) const
+  {
+    for (size_t i = 0; i < m_seconds.size(); ++i)
+      if (m_seconds[i] >= fromSeconds && m_degrees[i] == kNone)
+        return m_seconds[i] - fromSeconds;
+    return 1e9;
   }
 
   // Seconds after the start until the trace stays within the degrees of the angle.
@@ -264,16 +276,20 @@ UNIT_TEST(PositionHeading_SpeedHysteresis)
     fix(100, 0.6);
   TEST(heading.IsCourseTrusted(), ());
   TEST_LESS(std::abs(Difference(*heading.GetCourse(), 100)), 2.0, ());
-  // Below 0.5 m/s: the last trusted course is held, the standing GPS's courses go nowhere.
-  for (int i = 0; i < 10; ++i)
+  // Below 0.5 m/s: the last trusted course is held for kHeldCourseSeconds, the standing GPS's courses go nowhere.
+  for (int i = 0; i < 5; ++i)
     fix(i * 37, 0.4);
   TEST(!heading.IsCourseTrusted(), ());
   TEST_LESS(std::abs(Difference(*heading.GetCourse(), 100)), 2.0, ());
-  // Back to 0.8 m/s: not yet.
+  // Then it is gone (review 8 P0-1, P1-3).
+  for (int i = 0; i < 5; ++i)
+    fix(i * 37, 0.4);
+  TEST(!heading.GetCourse(), ());
+  // Back to 0.8 m/s: not yet, without a session telling the user moves.
   for (int i = 0; i < 5; ++i)
     fix(300, 0.8);
   TEST(!heading.IsCourseTrusted(), ());
-  TEST_LESS(std::abs(Difference(*heading.GetCourse(), 100)), 2.0, ());
+  TEST(!heading.GetCourse(), ());
   // From 1.0 m/s again: the new way, as a turn.
   for (int i = 0; i < 5; ++i)
     fix(300, 1.0);
@@ -282,6 +298,100 @@ UNIT_TEST(PositionHeading_SpeedHysteresis)
   // An unknown speed keeps the trust as it is.
   fix(300, -1);
   TEST(heading.IsCourseTrusted(), ());
+}
+
+// While the session says the user moves, the course is trusted from 0.5 m/s (review 8 P0-1).
+struct SessionWalk
+{
+  PositionHeading m_heading;
+  double m_seconds = 0;
+  double m_lat = 46.62;
+  double m_lon = 14.30;
+  Trace m_trace;
+
+  // A second of the walk at the speed and course, its GPS course with it, the session saying moving or not.
+  void Second(double course, double speed, bool isMoving = true)
+  {
+    double const radians = course * std::numbers::pi / 180;
+    m_lat += speed * std::cos(radians) / 111'200.0;
+    m_lon += speed * std::sin(radians) / 76'480.0;
+    m_heading.SetMoving(isMoving, m_seconds);
+    m_heading.OnFix(m_lat, m_lon, 5, course, speed, m_seconds);
+    for (int frame = 0; frame < 60; ++frame)
+    {
+      m_seconds += 1.0 / 60;
+      m_heading.Advance(m_seconds);
+      m_trace.m_seconds.push_back(m_seconds);
+      m_trace.m_degrees.push_back(m_heading.GetCourse().value_or(kNone));
+    }
+  }
+};
+
+UNIT_TEST(PositionHeading_SlowSwitchbacks)
+{
+  // A steep climb at 0.7 m/s in legs of 25 m, each a hairpin back: every leg is followed, not the one before.
+  SessionWalk walk;
+  for (int leg = 0; leg < 6; ++leg)
+  {
+    double const course = leg % 2 ? 210 : 30;
+    double const start = walk.m_seconds;
+    for (int i = 0; i < 36; ++i)
+      walk.Second(course, 0.7);
+    Trace legTrace;
+    for (size_t i = 0; i < walk.m_trace.m_seconds.size(); ++i)
+    {
+      if (walk.m_trace.m_seconds[i] > start)
+      {
+        legTrace.m_seconds.push_back(walk.m_trace.m_seconds[i]);
+        legTrace.m_degrees.push_back(walk.m_trace.m_degrees[i]);
+      }
+    }
+    double const reached = legTrace.TimeToReach(course, 9, start);
+    LOG(LINFO, ("Switchback leg", leg, "at 0.7 m/s: 90 % after", reached, "s"));
+    TEST_LESS(reached, 3.0, (leg));
+  }
+}
+
+UNIT_TEST(PositionHeading_SlowTurnBack)
+{
+  // Back after a missed turn at 0.8 m/s: the arrow turns round with the user.
+  SessionWalk walk;
+  for (int i = 0; i < 30; ++i)
+    walk.Second(0, 0.8);
+  double const back = walk.m_seconds;
+  for (int i = 0; i < 20; ++i)
+    walk.Second(180, 0.8);
+  double const reached = walk.m_trace.TimeToReach(180, 18, back);
+  LOG(LINFO, ("Turn back at 0.8 m/s: 90 % after", reached, "s"));
+  TEST_LESS(reached, 3.0, ());
+}
+
+UNIT_TEST(PositionHeading_SlowFixesAndStops)
+{
+  // A slow stretch below 0.5 m/s holds the course for kHeldCourseSeconds, then it is gone.
+  SessionWalk slow;
+  for (int i = 0; i < 20; ++i)
+    slow.Second(90, 0.7);
+  double const slowing = slow.m_seconds;
+  for (int i = 0; i < 12; ++i)
+    slow.Second(i * 47, 0.3);
+  TEST_LESS(slow.m_trace.TimeToLose(slowing), kHeldCourseSeconds + 1.0, ());
+  TEST_GREATER(slow.m_trace.TimeToLose(slowing), kHeldCourseSeconds - 1.0, ());
+
+  // A real stop: the session ends moving (the arrow goes with it, GetPositionMark), and the course after the hold.
+  SessionWalk stop;
+  for (int i = 0; i < 20; ++i)
+    stop.Second(90, 1.4);
+  double const stopped = stop.m_seconds;
+  for (int i = 0; i < 12; ++i)
+    stop.Second(i * 47, 0.6, false /* isMoving */);
+  TEST_LESS(stop.m_trace.TimeToLose(stopped), kHeldCourseSeconds + 1.0, ());
+
+  // Going again in a new direction at 0.6 m/s: taken as it is, with nothing of the old course to turn from.
+  double const again = stop.m_seconds;
+  for (int i = 0; i < 5; ++i)
+    stop.Second(300, 0.6);
+  TEST_LESS(stop.m_trace.TimeToReach(300, 1, again), 1.1, ());
 }
 
 UNIT_TEST(PositionHeading_StandingWithTheWristTurning)
@@ -299,7 +409,8 @@ UNIT_TEST(PositionHeading_StandingWithTheWristTurning)
     map = TurnMap(MapTurn::AlongWay, map, *heading.GetCourse(), *heading.GetLook(), false);
   }
   TEST_LESS(std::abs(Difference(map, 90)), 1.0, ());
-  // Standing, looking around with the wrist, the standing GPS's course wandering: the map stays, the triangle turns.
+  // Standing, looking around with the wrist, the standing GPS's course wandering: the map stays for the course's hold,
+  // the triangle turns; then the map follows the compass, as before a course (review 8 P1-3).
   for (; t < 60; t += 1.0 / kCompassRate)
   {
     if (std::floor(t) == t)
@@ -307,9 +418,12 @@ UNIT_TEST(PositionHeading_StandingWithTheWristTurning)
     double const look = std::fmod(80 + (t - 30) * 12, 360);
     heading.OnCompass(look, t);
     heading.Advance(t);
-    map = TurnMap(MapTurn::AlongWay, map, *heading.GetCourse(), *heading.GetLook(), false);
-    TEST_LESS(std::abs(Difference(map, 90)), 1.0, (t));
+    map = TurnMap(MapTurn::AlongWay, map, heading.GetCourse().value_or(-1), *heading.GetLook(), false);
+    if (t < 30 + kHeldCourseSeconds)
+      TEST_LESS(std::abs(Difference(map, 90)), 1.0, (t));
   }
+  TEST(!heading.GetCourse(), ());
+  TEST_LESS(std::abs(Difference(map, *heading.GetLook())), kMapTurnDegrees, ());
   TEST_LESS(std::abs(Difference(*heading.GetLook(), 80 + 30 * 12)), 15.0, ());
 
   // Before the first course, the compass: which way to go from the start.

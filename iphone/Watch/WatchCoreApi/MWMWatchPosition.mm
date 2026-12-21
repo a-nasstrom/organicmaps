@@ -140,6 +140,11 @@ double Seconds(CLLocation * location)
   _heading.StopCompass();
 }
 
+- (void)setMoving:(BOOL)isMoving
+{
+  _heading.SetMoving(static_cast<bool>(isMoving), Now());
+}
+
 - (void)addLocation:(CLLocation *)location
 {
   _heading.OnFix(location.coordinate.latitude, location.coordinate.longitude, location.horizontalAccuracy,

@@ -90,9 +90,11 @@ enum class MapTurn
 };
 
 // The watch's look (the compass) and the user's way (the GPS course, or the course of the last positions when the GPS
-// gives none), each smoothed by its HeadingMean. The course is trusted from kCourseTrustedSpeed and until below
-// kCourseUntrustedSpeed (the course of a slow or standing GPS is noise): under that the last trusted course is held.
-// Moving or standing itself is the workout's (PositionTracker, WorkoutSession), not decided here.
+// gives none), each smoothed by its HeadingMean. Moving or standing itself is the workout's (WorkoutSession, else the
+// map's PositionTracker with the same stop), told by SetMoving: while it says moving, the course is trusted from
+// kCourseUntrustedSpeed, so that a slow climb's switchbacks are followed (review 8 P0-1); not moving, never. Where
+// nothing says, from kCourseTrustedSpeed until below kCourseUntrustedSpeed. Untrusted, the last course is held for
+// kHeldCourseSeconds, then it is gone (no direction for the arrow; the map turns as before a course).
 class PositionHeading
 {
 public:
@@ -105,6 +107,8 @@ public:
   void OnCompass(double degrees, double seconds);
   // The compass stopped: an old look would point wrong.
   void StopCompass();
+  // Whether the user moves, by the session; none where nothing says.
+  void SetMoving(std::optional<bool> isMoving, double seconds);
   // A position, with the GPS's course and speed when it has them (negative when not).
   void OnFix(double lat, double lon, double accuracy, double course, double speed, double seconds);
   // The time goes on: the means glide toward their last samples.
@@ -112,8 +116,8 @@ public:
 
   // Where the watch looks, for the triangle and the needle.
   std::optional<double> GetLook() const { return m_look.Get(); }
-  // The last trusted course, held while slower; none before the first.
-  std::optional<double> GetCourse() const { return m_course.Get(); }
+  // The last trusted course, held for a while when slower; none before the first and once it is too old.
+  std::optional<double> GetCourse() const;
   bool IsCourseTrusted() const { return m_isCourseTrusted; }
   // The GPS's speed, else the speed of the last positions while their course is fresh; negative when not known.
   double GetSpeed() const;
@@ -121,12 +125,17 @@ public:
 
 private:
   void OnCourse(double course, double speed, double seconds);
+  bool IsCourseGone(double seconds) const;
 
   HeadingMean m_look;
   HeadingMean m_course;
   double m_compassFilterDegrees = 0;
   std::optional<double> m_lastCompass;
   bool m_isCourseTrusted = false;
+  std::optional<bool> m_isMoving;
+  // Since when no trusted course came while slower or standing.
+  std::optional<double> m_untrustedSince;
+  double m_seconds = 0;
 
   // The course of the last positions when the GPS gives none (positions from the phone, or ten meters apart).
   struct Anchor
@@ -152,5 +161,7 @@ double TurnMap(MapTurn turn, double current, double wayCourse, double look, bool
 double constexpr kMapTurnDegrees = 5;
 double constexpr kCourseTrustedSpeed = 1.0;
 double constexpr kCourseUntrustedSpeed = 0.5;
+// Slower or standing, the last course is held this long: a hairpin's slowest steps, not a stop (review 8).
+double constexpr kHeldCourseSeconds = 8;
 double constexpr kTurnEndDegrees = 2;
 }  // namespace wearable

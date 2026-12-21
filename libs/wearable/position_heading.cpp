@@ -219,8 +219,17 @@ void PositionHeading::StopCompass()
   m_lastCompass.reset();
 }
 
+void PositionHeading::SetMoving(std::optional<bool> isMoving, double seconds)
+{
+  m_isMoving = isMoving;
+  m_seconds = std::max(m_seconds, seconds);
+  if (isMoving == false && !m_untrustedSince)
+    m_untrustedSince = seconds;
+}
+
 void PositionHeading::OnFix(double lat, double lon, double accuracy, double course, double speed, double seconds)
 {
+  m_seconds = std::max(m_seconds, seconds);
   m_fixSpeed = speed;
   m_fixSeconds = seconds;
   if (course >= 0 && speed >= 0)
@@ -253,16 +262,41 @@ void PositionHeading::OnFix(double lat, double lon, double accuracy, double cour
 
 void PositionHeading::OnCourse(double course, double speed, double seconds)
 {
-  if (speed >= kCourseTrustedSpeed)
+  if (m_isMoving)
+    m_isCourseTrusted = *m_isMoving && speed >= kCourseUntrustedSpeed;
+  else if (speed >= kCourseTrustedSpeed)
     m_isCourseTrusted = true;
   else if (speed >= 0 && speed < kCourseUntrustedSpeed)
     m_isCourseTrusted = false;
-  if (m_isCourseTrusted)
-    m_course.Add(course, seconds);
+
+  if (!m_isCourseTrusted)
+  {
+    if (!m_untrustedSince)
+      m_untrustedSince = seconds;
+    return;
+  }
+  // A course gone is not turned from: the new one is taken as it is.
+  if (IsCourseGone(seconds))
+    m_course.Reset();
+  m_untrustedSince.reset();
+  m_course.Add(course, seconds);
+}
+
+bool PositionHeading::IsCourseGone(double seconds) const
+{
+  return m_untrustedSince && seconds - *m_untrustedSince > kHeldCourseSeconds;
+}
+
+std::optional<double> PositionHeading::GetCourse() const
+{
+  if (IsCourseGone(m_seconds))
+    return {};
+  return m_course.Get();
 }
 
 void PositionHeading::Advance(double seconds)
 {
+  m_seconds = std::max(m_seconds, seconds);
   m_look.Advance(seconds);
   m_course.Advance(seconds);
 }
