@@ -2,6 +2,7 @@ package app.organicmaps.wear.route
 
 import app.organicmaps.wear.core.SessionNative
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -39,6 +40,15 @@ class WorkoutTest {
             Workout.WorkoutPause.BY_ITSELF,
             Workout.WorkoutPause.of(SessionNative.MANUALLY_PAUSED, isPausedByUser = false),
         )
+    }
+
+    /** Continue of a recovered navigation without its route file goes on as a plain recording, which is told. */
+    @Test
+    fun recoveredWithoutRoute() {
+        assertTrue(isWithoutRoute(wasNavigation = true, hasRouteFile = false))
+        assertFalse(isWithoutRoute(wasNavigation = true, hasRouteFile = true))
+        // A free recording has no route to miss.
+        assertFalse(isWithoutRoute(wasNavigation = false, hasRouteFile = false))
     }
 
     /** The kinds by wearable::WorkoutKind's numbers: 1 was the hike, retired and never reused. */

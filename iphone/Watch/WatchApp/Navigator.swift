@@ -199,6 +199,16 @@ final class Navigator: ObservableObject {
   private var followedLength: Double?
   /// A workout the killed app left, paused until the user continues it, saves it or deletes it.
   @Published private(set) var recovered: RecoveredWorkout?
+  /// Continue of a recovered navigation found no route file and went on as a plain recording: told once by the screens
+  /// (`takeRecoveredWithoutRoute`), cleared when read or when the workout ends.
+  @Published private(set) var recoveredWithoutRoute = false
+
+  /// Whether Continue went on without the route (`recoveredWithoutRoute`); read once, then cleared.
+  func takeRecoveredWithoutRoute() -> Bool {
+    defer { recoveredWithoutRoute = false }
+    return recoveredWithoutRoute
+  }
+
   /// The recovered workout's route, taken again once the user's position is known.
   private var pendingRoute: FollowedRoute?
   /// The recovered route being built again, and one whose build failed: tried again by the rebuilds' pauses
@@ -941,6 +951,7 @@ final class Navigator: ObservableObject {
   }
 
   private func endActivity() {
+    recoveredWithoutRoute = false
     resumingRoute = nil
     failedResume = nil
     isRetryingResume = false
@@ -1063,12 +1074,13 @@ final class Navigator: ObservableObject {
   /// The recovered workout goes on, with Health's session it had or a new one, and its route from where the
   /// user is.
   func continueRecovered() {
-    guard recovered != nil, let activity else { return }
+    guard let wasRecovered = recovered, let activity else { return }
     guard let core else {
       // Killed on the approach: led on to the route's start, the workout begins there.
       recovered = nil
       workout.continueRecovered(kind: activity.kind)
       pendingRoute = FollowedRoute.load(from: Self.followedURL).flatMap { $0.type.isNavigable ? $0 : nil }
+      recoveredWithoutRoute = wasRecovered.isNavigation && pendingRoute == nil
       if let pendingRoute, lastLocation != nil {
         resume(route: pendingRoute)
       }
@@ -1089,6 +1101,8 @@ final class Navigator: ObservableObject {
     startCoreTicker()
     refreshWorkout()
     pendingRoute = FollowedRoute.load(from: Self.followedURL).flatMap { $0.type.isNavigable ? $0 : nil }
+    // A navigation whose route file is gone goes on as a plain recording: the screens tell so.
+    recoveredWithoutRoute = wasRecovered.isNavigation && pendingRoute == nil
     if let pendingRoute, lastLocation != nil {
       resume(route: pendingRoute)
     }
@@ -1125,6 +1139,7 @@ final class Navigator: ObservableObject {
   /// Not kept: nor its journal, its route or Health's session.
   func deleteRecovered() {
     recovered = nil
+    recoveredWithoutRoute = false
     failedResume = nil
     // Not the next free walk's name.
     recoveredName = ""
