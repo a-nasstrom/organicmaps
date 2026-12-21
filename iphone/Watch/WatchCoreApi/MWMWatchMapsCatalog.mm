@@ -87,6 +87,45 @@ NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node
   return servers;
 }
 
++ (int64_t)missingBytes:(int64_t)bytes freeBytes:(int64_t)freeBytes
+{
+  return static_cast<int64_t>(
+      wearable::map_download::GetMissingBytes(static_cast<uint64_t>(bytes), static_cast<uint64_t>(freeBytes)));
+}
+
++ (BOOL)stillFits:(int64_t)remainingBytes freeBytes:(int64_t)freeBytes
+{
+  return wearable::map_download::StillFits(static_cast<uint64_t>(remainingBytes), static_cast<uint64_t>(freeBytes));
+}
+
++ (MWMWatchDownloadFailure)failureWithHTTPStatus:(NSInteger)status diskFull:(BOOL)isDiskFull offline:(BOOL)isOffline
+{
+  return static_cast<MWMWatchDownloadFailure>(
+      wearable::map_download::GetFailure(static_cast<int>(status), isDiskFull, isOffline));
+}
+
++ (BOOL)triesNextServer:(MWMWatchDownloadFailure)failure
+{
+  return wearable::map_download::TriesNextServer(static_cast<wearable::map_download::Failure>(failure));
+}
+
++ (MWMWatchDownloadFailure)combine:(MWMWatchDownloadFailure)previous withAttempt:(MWMWatchDownloadFailure)attempt
+{
+  using wearable::map_download::Failure;
+  return static_cast<MWMWatchDownloadFailure>(
+      wearable::map_download::Combine(static_cast<Failure>(previous), static_cast<Failure>(attempt)));
+}
+
++ (BOOL)canRetry:(MWMWatchDownloadFailure)failure
+{
+  return wearable::map_download::CanRetry(static_cast<wearable::map_download::Failure>(failure));
+}
+
++ (NSString *)keyOfFailure:(MWMWatchDownloadFailure)failure
+{
+  return @(wearable::map_download::GetFailureKey(static_cast<wearable::map_download::Failure>(failure)).c_str());
+}
+
 - (instancetype)initWithLocale:(NSString *)locale
 {
   self = [super init];
@@ -120,6 +159,11 @@ NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node
 {
   auto const node = _catalog->GetMap(mapId.UTF8String);
   return node ? [[MWMWatchCatalogNode alloc] initWithNode:*node] : nil;
+}
+
+- (NSString *)nameOf:(NSString *)mapId
+{
+  return @(_catalog->GetName(mapId.UTF8String).c_str());
 }
 
 - (NSString *)fileUrlOf:(NSString *)mapId
