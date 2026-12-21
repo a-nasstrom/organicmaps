@@ -538,6 +538,9 @@
 /* Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. */
 "watch_paused" = "En posa";
 
+/* Apple Watch app: the button among the workout's controls that pauses its time and distance by hand until the user resumes it (Continue). */
+"watch_pause" = "Posar";
+
 /* Apple Watch app: a lap of a workout: the button that marks one by hand and the banner "Lap 3 · 5:12" when one ends. */
 "watch_lap" = "Vuelta";
 
@@ -549,6 +552,9 @@
 
 /* Apple Watch app: at a launch after the app was closed while following a route, asked over three buttons: Continue, Save and Delete. As watch_workout_interrupted, for a navigation. */
 "watch_navigation_interrupted" = "La navegación paró al zarrar l'aplicación. ¿Siguila, guardala como taba o desaniciala?";
+
+/* Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. */
+"watch_delete_interrupted_question" = "¿Desaniciala? Nun se pue desfacer.";
 
 /* Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. */
 "watch_short_workout" = "Un entrenamientu curtiu: guárdalu o desaníciulu.";

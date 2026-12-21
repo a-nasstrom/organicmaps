@@ -380,6 +380,8 @@
     <string name="watch_auto_pause">Automatické pozastavenie</string>
     <!-- Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. -->
     <string name="watch_paused">Pozastavené</string>
+    <!-- Apple Watch app: the button among the workout's controls that pauses its time and distance by hand until the user resumes it (Continue). -->
+    <string name="watch_pause">Pozastaviť</string>
     <!-- Apple Watch app: a lap of a workout: the button that marks one by hand and the banner "Lap 3 · 5:12" when one ends. -->
     <string name="watch_lap">Kolo</string>
     <!-- Apple Watch app: the section of the workout summary listing the laps marked by hand. -->
@@ -388,6 +390,8 @@
     <string name="watch_workout_interrupted">Tréning sa zastavil, keď sa aplikácia zatvorila. Pokračovať, uložiť ho tak, ako bol, alebo ho vymazať?</string>
     <!-- Apple Watch app: at a launch after the app was closed while following a route, asked over three buttons: Continue, Save and Delete. As watch_workout_interrupted, for a navigation. -->
     <string name="watch_navigation_interrupted">Navigácia sa zastavila, keď sa aplikácia zatvorila. Pokračovať, uložiť ju tak, ako bola, alebo ju vymazať?</string>
+    <!-- Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. -->
+    <string name="watch_delete_interrupted_question">Vymazať? Túto akciu nemožno vrátiť.</string>
     <!-- Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. -->
     <string name="watch_short_workout">Krátky tréning: ponechajte ho alebo vymažte.</string>
     <!-- Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. -->
