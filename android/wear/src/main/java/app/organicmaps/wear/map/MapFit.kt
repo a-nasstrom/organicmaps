@@ -62,6 +62,9 @@ internal class MapFit(private val host: Host) {
         fit()
     }
 
+    /** An area is shown whole, or waits to be: the first position does not take the map from it. */
+    val isShowing: Boolean get() = fitted != null
+
     /** The user moved the camera: what was shown stays as it is now. */
     fun dropAll() {
         fitted = null

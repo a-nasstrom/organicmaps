@@ -702,13 +702,16 @@ internal class MapModel(
             applyStyle()
             if (wasDark != isDarkMap) onButtonChanged?.invoke()
         }
-        if (isFollowing || (isFirst && !hasSavedCenter)) {
+        if (isFollowing || followsFirst(isFirst)) {
             if (!isFollowing) isFollowing = true
             val speed = positionHeading.speed
             if (isNavigating && settings.autoZoom && speed >= 0) autoZoom(speed, zoom)?.let { zoom = it }
         }
         moveShown()
     }
+
+    // The first position on a fresh install follows, unless an overview waits for its fit (review 7).
+    private fun followsFirst(isFirst: Boolean) = isFirst && !hasSavedCenter && !fit.isShowing
 
     private fun didUpdateCompass(degrees: Double) {
         positionHeading.onCompass(degrees)

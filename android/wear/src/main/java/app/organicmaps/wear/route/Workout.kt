@@ -117,8 +117,8 @@ internal class Workout(
     var isFree = false
         private set
 
-    /** On the way to the route's start: the workout begins there. */
-    var waitsForRoute = false
+    /** On the way to the route's start: the workout begins there. Watched by the screens: Pause comes then. */
+    var waitsForRoute by mutableStateOf(false)
         private set
 
     /** The user stands: the time does too. */

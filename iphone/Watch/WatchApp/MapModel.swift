@@ -1548,7 +1548,8 @@ final class MapModel: NSObject, ObservableObject {
       lastAppearanceCheck = .now
       applyStyle()
     }
-    if isFollowing || (isFirst && !hasSavedCenter) {
+    // The first position on a fresh install follows, unless an overview waits for its fit (review 7).
+    if isFollowing || (isFirst && !hasSavedCenter && fitted == nil) {
       isFollowing = true
       if isNavigating, autoZoom, speed >= 0 {
         let target = Constants.autoZoomMax - log2(max(speed, Constants.autoZoomBaseSpeed) /
