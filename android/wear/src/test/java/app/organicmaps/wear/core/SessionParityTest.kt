@@ -73,111 +73,126 @@ class SessionParityTest {
             val expected = read(name, ".expected")
             val wear = read(name, ".wear")
 
-            // wearable::WorkoutSession::Snapshot in the core's order (after its second), SessionNative.Snapshot in the
-            // bridge's, each 10 s of the outing.
-            val layout =
-                listOf(
-                    SessionNative.Snapshot.STATE,
-                    SessionNative.Snapshot.MOVING_SECONDS,
-                    SessionNative.Snapshot.SHOWN_MOVING_SECONDS,
-                    SessionNative.Snapshot.TOTAL_SECONDS,
-                    SessionNative.Snapshot.METERS,
-                    SessionNative.Snapshot.CURRENT_SPEED,
-                    SessionNative.Snapshot.AVERAGE_SPEED,
-                    SessionNative.Snapshot.ALTITUDE,
-                    SessionNative.Snapshot.ASCENT,
-                    SessionNative.Snapshot.DESCENT,
-                    SessionNative.Snapshot.HEART_RATE,
-                    SessionNative.Snapshot.LAP_COUNT,
-                    SessionNative.Snapshot.POSITION_LOST,
-                    SessionNative.Snapshot.IS_MOVING,
-                )
-            val snapshots = expected.all("snapshot")
-            val nativeSnapshots = wear.all("snapshot")
-            assertEquals(name, snapshots.size, nativeSnapshots.size)
-            snapshots.zip(nativeSnapshots).forEach { (core, native) ->
-                val at = core.values[0]
-                same("$name snapshot time", at, native.values[0])
-                layout.forEachIndexed { i, index ->
-                    same(
-                        "$name snapshot $at value $i",
-                        core.values[i + 1],
-                        native.values[
-                            index +
-                                1,
-                        ],
-                    )
-                }
-            }
-
-            // The events, as the app reads them: SessionNative.EVENT_SIZE values, the types its EVENT_ constants.
-            val events = expected.all("event")
-            val nativeEvents = wear.all("event")
-            assertEquals(name, events.size, nativeEvents.size)
-            val types =
-                setOf(
-                    SessionNative.EVENT_PAUSED,
-                    SessionNative.EVENT_RESUMED,
-                    SessionNative.EVENT_LAP,
-                    SessionNative.EVENT_BACK_AT_START,
-                    SessionNative.EVENT_WITHDRAWN,
-                )
-            events.zip(nativeEvents).forEachIndexed { i, (core, native) ->
-                assertEquals(name, SessionNative.EVENT_SIZE, native.values.size)
-                assertTrue(name, native.values[0]!!.toInt() in types)
-                core.values.forEachIndexed { j, value -> same("$name event $i.$j", value, native.values[j]) }
-            }
-
-            // The summary, its pauses' wall times and its laps by hand.
-            val summary = expected.one("summary")
-            val values = wear.one("summary")
-            listOf(
-                SessionNative.Summary.WALL_START,
-                SessionNative.Summary.WALL_END,
-                SessionNative.Summary.MOVING_SECONDS,
-                SessionNative.Summary.TOTAL_SECONDS,
-                SessionNative.Summary.METERS,
-                SessionNative.Summary.ASCENT,
-                SessionNative.Summary.DESCENT,
-                SessionNative.Summary.AVERAGE_HEART_RATE,
-                SessionNative.Summary.MAX_HEART_RATE,
-            ).forEachIndexed { i, index -> same("$name summary $i", summary[i], values[index]) }
-            val pauses = expected.all("pause")
-            var at = SessionNative.Summary.PAUSE_COUNT
-            assertEquals(name, pauses.size, values[at++]!!.toInt())
-            for (pause in pauses) {
-                same("$name pause from", pause.values[2], values[at++])
-                same("$name pause to", pause.values[3], values[at++])
-            }
-            val laps = expected.all("hand_lap")
-            assertEquals(name, laps.size, values[at++]!!.toInt())
-            for (lap in laps) {
-                same("$name lap meters", lap.values[0], values[at++])
-                same("$name lap seconds", lap.values[1], values[at++])
-            }
-            assertEquals(name, values.size, at)
-
-            // Every sample and every point of the way, SAMPLE_SIZE and TRACK_SIZE values each.
-            for ((key, size) in listOf("sample" to SessionNative.SAMPLE_SIZE, "track" to SessionNative.TRACK_SIZE)) {
-                val core = expected.all(key)
-                val native = wear.all(key)
-                assertEquals("$name $key", core.size, native.size)
-                core.zip(native).forEachIndexed { i, (c, n) ->
-                    assertEquals("$name $key $i", size, n.values.size)
-                    c.values.forEachIndexed { j, value -> same("$name $key $i.$j", value, n.values[j]) }
-                }
-            }
-
-            same("$name passed", expected.one("passed")[0], wear.one("passed")[0])
-            assertEquals(name, expected.first { it.key == "route_id" }.text, wear.first { it.key == "route_id" }.text)
-            // The kind, the free recording, the approach, the laps: header values 0, 3, 4 and 5.
-            val header = expected.one("header")
-            val nativeHeader = wear.one("header")
-            listOf(0, 3, 4, 5).forEachIndexed { i, index ->
-                same("$name header $index", header[index], nativeHeader[i])
-            }
-
+            checkSnapshots(name, expected, wear)
+            checkEvents(name, expected, wear)
+            checkSummary(name, expected, wear)
+            checkSamplesAndWay(name, expected, wear)
+            checkPassedAndHeader(name, expected, wear)
             checkGuidance(name, expected.all("nav"), wear.all("nav"))
+        }
+    }
+
+    // wearable::WorkoutSession::Snapshot in the core's order (after its second), SessionNative.Snapshot in the
+    // bridge's, each 10 s of the outing.
+    private fun checkSnapshots(name: String, expected: List<Line>, wear: List<Line>) {
+        val layout =
+            listOf(
+                SessionNative.Snapshot.STATE,
+                SessionNative.Snapshot.MOVING_SECONDS,
+                SessionNative.Snapshot.SHOWN_MOVING_SECONDS,
+                SessionNative.Snapshot.TOTAL_SECONDS,
+                SessionNative.Snapshot.METERS,
+                SessionNative.Snapshot.CURRENT_SPEED,
+                SessionNative.Snapshot.AVERAGE_SPEED,
+                SessionNative.Snapshot.ALTITUDE,
+                SessionNative.Snapshot.ASCENT,
+                SessionNative.Snapshot.DESCENT,
+                SessionNative.Snapshot.HEART_RATE,
+                SessionNative.Snapshot.LAP_COUNT,
+                SessionNative.Snapshot.POSITION_LOST,
+                SessionNative.Snapshot.IS_MOVING,
+            )
+        val snapshots = expected.all("snapshot")
+        val nativeSnapshots = wear.all("snapshot")
+        assertEquals(name, snapshots.size, nativeSnapshots.size)
+        snapshots.zip(nativeSnapshots).forEach { (core, native) ->
+            val at = core.values[0]
+            same("$name snapshot time", at, native.values[0])
+            layout.forEachIndexed { i, index ->
+                same(
+                    "$name snapshot $at value $i",
+                    core.values[i + 1],
+                    native.values[
+                        index +
+                            1,
+                    ],
+                )
+            }
+        }
+    }
+
+    // The events, as the app reads them: SessionNative.EVENT_SIZE values, the types its EVENT_ constants.
+    private fun checkEvents(name: String, expected: List<Line>, wear: List<Line>) {
+        val events = expected.all("event")
+        val nativeEvents = wear.all("event")
+        assertEquals(name, events.size, nativeEvents.size)
+        val types =
+            setOf(
+                SessionNative.EVENT_PAUSED,
+                SessionNative.EVENT_RESUMED,
+                SessionNative.EVENT_LAP,
+                SessionNative.EVENT_BACK_AT_START,
+                SessionNative.EVENT_WITHDRAWN,
+            )
+        events.zip(nativeEvents).forEachIndexed { i, (core, native) ->
+            assertEquals(name, SessionNative.EVENT_SIZE, native.values.size)
+            assertTrue(name, native.values[0]!!.toInt() in types)
+            core.values.forEachIndexed { j, value -> same("$name event $i.$j", value, native.values[j]) }
+        }
+    }
+
+    // The summary, its pauses' wall times and its laps by hand.
+    private fun checkSummary(name: String, expected: List<Line>, wear: List<Line>) {
+        val summary = expected.one("summary")
+        val values = wear.one("summary")
+        listOf(
+            SessionNative.Summary.WALL_START,
+            SessionNative.Summary.WALL_END,
+            SessionNative.Summary.MOVING_SECONDS,
+            SessionNative.Summary.TOTAL_SECONDS,
+            SessionNative.Summary.METERS,
+            SessionNative.Summary.ASCENT,
+            SessionNative.Summary.DESCENT,
+            SessionNative.Summary.AVERAGE_HEART_RATE,
+            SessionNative.Summary.MAX_HEART_RATE,
+        ).forEachIndexed { i, index -> same("$name summary $i", summary[i], values[index]) }
+        val pauses = expected.all("pause")
+        var at = SessionNative.Summary.PAUSE_COUNT
+        assertEquals(name, pauses.size, values[at++]!!.toInt())
+        for (pause in pauses) {
+            same("$name pause from", pause.values[2], values[at++])
+            same("$name pause to", pause.values[3], values[at++])
+        }
+        val laps = expected.all("hand_lap")
+        assertEquals(name, laps.size, values[at++]!!.toInt())
+        for (lap in laps) {
+            same("$name lap meters", lap.values[0], values[at++])
+            same("$name lap seconds", lap.values[1], values[at++])
+        }
+        assertEquals(name, values.size, at)
+    }
+
+    // Every sample and every point of the way, SAMPLE_SIZE and TRACK_SIZE values each.
+    private fun checkSamplesAndWay(name: String, expected: List<Line>, wear: List<Line>) {
+        for ((key, size) in listOf("sample" to SessionNative.SAMPLE_SIZE, "track" to SessionNative.TRACK_SIZE)) {
+            val core = expected.all(key)
+            val native = wear.all(key)
+            assertEquals("$name $key", core.size, native.size)
+            core.zip(native).forEachIndexed { i, (c, n) ->
+                assertEquals("$name $key $i", size, n.values.size)
+                c.values.forEachIndexed { j, value -> same("$name $key $i.$j", value, n.values[j]) }
+            }
+        }
+    }
+
+    private fun checkPassedAndHeader(name: String, expected: List<Line>, wear: List<Line>) {
+        same("$name passed", expected.one("passed")[0], wear.one("passed")[0])
+        assertEquals(name, expected.first { it.key == "route_id" }.text, wear.first { it.key == "route_id" }.text)
+        // The kind, the free recording, the approach, the laps: header values 0, 3, 4 and 5.
+        val header = expected.one("header")
+        val nativeHeader = wear.one("header")
+        listOf(0, 3, 4, 5).forEachIndexed { i, index ->
+            same("$name header $index", header[index], nativeHeader[i])
         }
     }
 

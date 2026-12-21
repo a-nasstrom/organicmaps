@@ -207,33 +207,21 @@ internal fun BackAtStartDialog(navigator: Navigator) {
 
 /**
  * A workout the killed app left: going on with it, saving it as it was or deleting it (owner's choice 5: always asked).
- * A navigation is called so, as the journal tells. In the same order as on watchOS: Continue first and prominent, Delete
- * last and red, away from it.
+ * A navigation is called so, as the journal tells. In the same order as on watchOS: Continue first and prominent,
+ * Delete last and red, away from it.
  */
 @Composable
 internal fun RecoveryDialog(state: AppState) {
     val navigator = state.navigator
     val recovered = navigator.recovered
     var isAskingDelete by remember { mutableStateOf(false) }
-    // It cannot be undone: asked once more, as on watchOS.
-    AlertDialog(
+    DeleteRecoveredDialog(
         visible = recovered != null && isAskingDelete,
-        onDismissRequest = { isAskingDelete = false },
-        title = {
-            Text(
-                stringResource(R.string.watch_delete_interrupted_question),
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-                maxLines = Int.MAX_VALUE,
-            )
+        onDelete = {
+            isAskingDelete = false
+            navigator.deleteRecovered()
         },
-        confirmButton = {
-            AlertDialogDefaults.ConfirmButton(onClick = {
-                isAskingDelete = false
-                navigator.deleteRecovered()
-            })
-        },
-        dismissButton = { AlertDialogDefaults.DismissButton(onClick = { isAskingDelete = false }) },
+        onDismiss = { isAskingDelete = false },
     )
     AlertDialog(
         visible = recovered != null && !isAskingDelete,
@@ -283,6 +271,25 @@ internal fun RecoveryDialog(state: AppState) {
             )
         }
     }
+}
+
+// Deleting a recovered workout cannot be undone: asked once more, as on watchOS.
+@Composable
+private fun DeleteRecoveredDialog(visible: Boolean, onDelete: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        visible = visible,
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                stringResource(R.string.watch_delete_interrupted_question),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                maxLines = Int.MAX_VALUE,
+            )
+        },
+        confirmButton = { AlertDialogDefaults.ConfirmButton(onClick = onDelete) },
+        dismissButton = { AlertDialogDefaults.DismissButton(onClick = onDismiss) },
+    )
 }
 
 private val PAUSE_ICON = 14.dp

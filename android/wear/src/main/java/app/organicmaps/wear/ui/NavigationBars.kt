@@ -66,32 +66,35 @@ internal fun GuidancePanel(state: AppState, modifier: Modifier = Modifier) {
         // Far from the turn its sign is enough (TurnSign).
         is GuidanceStep.NextTurn -> if (state.navigator.guide.isTurnClose) TurnPanel(step.state, modifier)
 
-        else -> {
-            // An arrow to the point of the route ahead to rejoin it at, turning as the compass's north does.
-            val offRoute = step as? GuidanceStep.OffRoute
-            val course = offRoute?.course?.takeIf { it >= 0 }
-            // The distance back apart from the running text, never cut (V-45).
-            val text =
-                if (offRoute != null) stringResource(R.string.watch_off_route) else step.text(LocalContext.current)
-            StatusPanel(
-                text = text,
-                value = offRoute?.let { PlaceTexts.distance(it.meters) },
-                sign =
-                    Sign(
-                        icon =
-                            when {
-                                step == GuidanceStep.Rerouting -> null
-                                course != null -> R.drawable.ic_way_arrow
-                                else -> step.icon
-                            },
-                        color = (step as? GuidanceStep.Near)?.let { aheadColor(it.point.kind) } ?: Color.White,
-                        rotation = course?.let { it.toFloat() + state.north } ?: 0f,
-                    ),
-                color = panelColor(step.tone),
-                modifier = modifier,
-            )
-        }
+        else -> StepPanel(step, state.north, modifier)
     }
+}
+
+// A state of the guidance instead of the next turn: off the route with an arrow to the point of the route ahead to
+// rejoin it at, turning as the compass's north does; the wrong way, a new route, a place ahead.
+@Composable
+private fun StepPanel(step: GuidanceStep, north: Float, modifier: Modifier) {
+    val offRoute = step as? GuidanceStep.OffRoute
+    val course = offRoute?.course?.takeIf { it >= 0 }
+    // The distance back apart from the running text, never cut (V-45).
+    val text = if (offRoute != null) stringResource(R.string.watch_off_route) else step.text(LocalContext.current)
+    StatusPanel(
+        text = text,
+        value = offRoute?.let { PlaceTexts.distance(it.meters) },
+        sign =
+            Sign(
+                icon =
+                    when {
+                        step == GuidanceStep.Rerouting -> null
+                        course != null -> R.drawable.ic_way_arrow
+                        else -> step.icon
+                    },
+                color = (step as? GuidanceStep.Near)?.let { aheadColor(it.point.kind) } ?: Color.White,
+                rotation = course?.let { it.toFloat() + north } ?: 0f,
+            ),
+        color = panelColor(step.tone),
+        modifier = modifier,
+    )
 }
 
 /**
