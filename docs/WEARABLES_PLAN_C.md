@@ -83,6 +83,17 @@ starts from a spec, not from a search.
 | **2A. Recovery and the rebuild policy in the core** | NAV (alone in it) and the shared files | C0-1, C0-2, C0-4, C0-5, C0-8; C1 (the same kind of route after a recovery; the pauses 10/30/60/120 s, the 50 m before a retry and the give-up, and the auto-pause ticker, moved from `Navigator.swift` and `Navigator.kt` into the core); one prompt after a reroute, not four (wearos-2 N3); the C7 remainders (a short loop resumed on the way back, the second kill, the age of a position, the end of a recovered workout, laps after a recovery, the approach journaled) |
 | **2B. The link to the phone** | PHONE | "Send to watch" during a running navigation on both phones (C9-5), offered only on foot and by bicycle; the phone lost mid-navigation told, the watch's own GPS offered (F31); a failed map transfer told (F29); "Stop on phone" with the phone away (N6); one tap to follow the phone's route (F28) |
 
+The cause of C0-1, found by the verifier in the code before the wave: `Guidance::Update`
+(`libs/wearable/guidance.cpp`) ends the approach only within 25 m of the route's first point
+(`kStartReachedMeters`) or at the approach's own end. A recovered navigation follows its line as a track, and a track
+is guided by "an approach to its first point"; that point lies behind the user, so walking on along the route moves
+away from it: "To the start" grows, "turn around" is spoken and the route is never entered. The same rule holds
+anyone who joins a route somewhere after its start on the approach forever (first run, watchOS U14). The fix for 2A,
+in the core: the approach also ends when the position is matched onto the route itself and moves along it, and the
+route goes on from that point; a recovered line is entered at its journaled progress with no approach to its first
+point. Tests: joining the route 300 m after its start from the side; a recovery in the middle of a route, of a track
+and of a loop; the approach still leading to a far start when the user is nowhere near the route.
+
 2B does not edit `Navigator.*`; what it needs there it describes, and 2A or wave 3 adds it.
 
 ### Wave 3: a calm screen, and the proof of parity
