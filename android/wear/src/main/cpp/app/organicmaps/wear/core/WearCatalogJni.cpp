@@ -229,6 +229,23 @@ JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeMet
   return env->NewStringUTF(wearable::MapsCatalog::GetMetaServerUrl().c_str());
 }
 
+// The name of a download's partial file (MapsCatalog::GetPartialName); empty for an unknown id.
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativePartialName(JNIEnv * env, jclass,
+                                                                                         jstring downloadId)
+{
+  auto const id = CatalogString(env, downloadId);
+  return env->NewStringUTF(With([&](wearable::MapsCatalog & catalog) { return catalog.GetPartialName(id); }).c_str());
+}
+
+// The download id of a partial file of this catalog's files; empty for another or a stale one.
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativePartialDownloadId(JNIEnv * env, jclass,
+                                                                                               jstring name)
+{
+  auto const partial = CatalogString(env, name);
+  auto const id = With([&](wearable::MapsCatalog & catalog) { return catalog.GetPartialDownloadId(partial); });
+  return env->NewStringUTF(id ? id->c_str() : "");
+}
+
 // A map's localized name; for a file the catalog does not know, its words.
 JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeName(JNIEnv * env, jclass, jstring id)
 {

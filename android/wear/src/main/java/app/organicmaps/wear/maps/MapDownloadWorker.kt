@@ -8,11 +8,13 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.Build
 import android.system.ErrnoException
 import android.system.OsConstants
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.work.ForegroundInfo
+import androidx.work.WorkInfo
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
@@ -67,7 +69,8 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
         setForegroundAsync(foregroundInfo(name, null))
         val path = if (block != null) CatalogNative.nativeTerrainFileUrl(block) else CatalogNative.nativeFileUrl(id)
         val expected = if (block != null) CatalogNative.nativeTerrainBlockSize(block) else Catalog.node(id)?.sizeBytes
-        val temp = tempFile(applicationContext, id)
+        // This worker's own file, the kept partial file taken into it (PartialFiles).
+        val temp = PartialFiles.claim(applicationContext, id, getId())
         val network = FastNetwork(applicationContext, inputData.getBoolean(KEY_MOBILE_DATA, true))
         var failure = DownloadFailure.NONE.code
         var missingBytes = 0L
@@ -84,11 +87,17 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
             network.release()
         }
         if (failure == DownloadFailure.NONE.code) failure = DownloadFailure.INTERRUPTED.code
-        // A partial file is kept only for a retry that can continue it.
-        if (!CatalogNative.nativeKeepsPartial(failure)) temp.delete()
+        // A partial file is kept only for a retry that can continue it (the core's rule); one the system stopped is
+        // kept for the rerun of this work, one the user cancelled is not.
+        val keep = if (isStopped) !isCancelledByUser() else CatalogNative.nativeKeepsPartial(failure)
+        PartialFiles.release(applicationContext, id, temp, keep)
         Log.w(TAG, "Cannot download $id: ${DownloadFailure.of(failure)}")
         return Result.failure(workDataOf(KEY_ID to id, KEY_FAILURE to failure, KEY_MISSING_BYTES to missingBytes))
     }
+
+    // Below Android 12 the reason is not known: the file is kept, a part of the same file to continue.
+    private fun isCancelledByUser(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && stopReason == WorkInfo.STOP_REASON_CANCELLED_BY_APP
 
     private fun isValid(file: File): Boolean = if (block != null) {
         CatalogNative.nativeCheckTerrainFile(block, file.path)
@@ -113,8 +122,11 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
         val attempt = download(url, temp, network, name, expected)
         if (attempt.failure != DownloadFailure.NONE.code) return attempt
         setProgressAsync(workDataOf(KEY_CHECKING to true))
-        // A map replaced while the app has it open stays readable to it until the app registers the new one.
-        if (isValid(temp) && temp.renameTo(destination())) return attempt
+        // A map replaced while the app has it open stays readable to it until the app registers the new one. Not after a
+        // stop: the work then ends unregistered, and the file would wait for the next launch.
+        val isChecked = isValid(temp)
+        if (isStopped) return Attempt(DownloadFailure.INTERRUPTED.code)
+        if (isChecked && temp.renameTo(destination())) return attempt
         Log.w(TAG, "$id from $url is not the catalog's file")
         // Not continued: the next attempt starts it again.
         temp.delete()
@@ -140,6 +152,12 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
             if (start > 0) connection.setRequestProperty("Range", "bytes=$start-")
             status = connection.responseCode
             val answer = DownloadAnswer.of(CatalogNative.nativeAnswer(status, start > 0))
+            if (answer == DownloadAnswer.RESTART) {
+                // The partial file is no part of the server's file: dropped, and the file asked for from its start.
+                connection.disconnect()
+                file.delete()
+                return download(url, file, network, name, expected)
+            }
             if (answer != DownloadAnswer.FROM_START && answer != DownloadAnswer.CONTINUES) {
                 return Attempt(CatalogNative.nativeFailure(status, false, 0))
             }
@@ -148,6 +166,8 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
             lastWritten = written
             val length = connection.contentLengthLong
             val total = if (length > 0) written + length else expected
+            // A worker stopped while it waited for the answer writes nothing.
+            if (isStopped) return Attempt(DownloadFailure.INTERRUPTED.code)
             connection.inputStream.use { input ->
                 FileOutputStream(file, continues).use { output ->
                     val buffer = ByteArray(BUFFER_SIZE)
@@ -259,13 +279,8 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
         const val KEY_MISSING_BYTES = "missingBytes"
         const val MAP_EXTENSION = ".mwm"
 
-        /** Where a map or a terrain block is downloaded to, kept between attempts to continue it. */
-        fun tempFile(context: Context, id: String): File =
-            File(File(context.cacheDir, DOWNLOADS_DIR).apply { mkdirs() }, id.replace('/', '_') + ".tmp")
-
         private const val TAG = "MapDownload"
         private const val CHANNEL = "downloads"
-        private const val DOWNLOADS_DIR = "MapDownloads"
         private const val BUFFER_SIZE = 64 * 1024
         private const val PERCENT = 100
         private const val NOTIFICATION_STEP = 5

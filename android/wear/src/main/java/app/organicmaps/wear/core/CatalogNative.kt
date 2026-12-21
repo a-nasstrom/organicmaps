@@ -61,6 +61,14 @@ internal object CatalogNative {
     @JvmStatic
     external fun nativeMetaServerUrl(): String
 
+    /** The name of a download's partial file, with the version and size of its file; empty for an unknown id. */
+    @JvmStatic
+    external fun nativePartialName(downloadId: String): String
+
+    /** The download id of a partial file of this catalog's files; empty for another name or a stale one. */
+    @JvmStatic
+    external fun nativePartialDownloadId(name: String): String
+
     /** A map's localized name; for a file the catalog does not know, its words. */
     @JvmStatic
     external fun nativeName(id: String): String

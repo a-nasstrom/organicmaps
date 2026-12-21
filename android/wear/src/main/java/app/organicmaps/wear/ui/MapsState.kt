@@ -15,6 +15,7 @@ import app.organicmaps.wear.maps.Catalog
 import app.organicmaps.wear.maps.LocalMap
 import app.organicmaps.wear.maps.MapDownloadWorker
 import app.organicmaps.wear.maps.MapDownloads
+import app.organicmaps.wear.maps.PartialFiles
 import app.organicmaps.wear.maps.PhoneMaps
 import app.organicmaps.wear.maps.TerrainBlock
 import java.io.File
@@ -133,10 +134,10 @@ internal class MapsState(
         val present =
             maps.map { it.id }.filter(::isOnWatch).toSet() + downloads.states.filterValues { it.isActive() }.keys
         val pending = downloads.remainingBytes
-        val kept = wanted.associateWith { MapDownloadWorker.tempFile(app, it).length() }.filterValues { it > 0 }
         withCatalog({
-            // The core's download set, as on watchOS: the world maps and the missing terrain come with a map.
-            val set = Catalog.downloadSet(wanted, present, kept, terrainDir.path)
+            // The core's download set, as on watchOS: the world maps and the missing terrain come with a map, and a
+            // kept partial file counts once.
+            val set = Catalog.downloadSet(wanted, present, PartialFiles.keptBytes(app), terrainDir.path)
             set to CatalogNative.nativeMissingBytes(set.restBytes + pending, dir.usableSpace)
         }) { (set, missingBytes) ->
             if (missingBytes > 0) {
