@@ -4,6 +4,7 @@ import android.location.Location
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -11,7 +12,6 @@ import app.organicmaps.wear.core.RouterNative
 import app.organicmaps.wear.map.MapModel
 import java.util.Locale
 import kotlin.math.max
-import kotlin.math.min
 
 /**
  * Follows the route of the [Navigator], as Navigator.swift does after the start: each position goes to the core's
@@ -113,9 +113,13 @@ internal class Guide(
     // Tells this guidance's results from an earlier one's.
     private var session = 0
     private var isUpdating = false
-    private var lastRebuild = 0L
-    private var lastRebuildLocation: Location? = null
-    private var rebuildFailures = 0
+
+    // When the route is built anew (wearable::RouteRebuild): one for the app's life, as the guide's, made at the first
+    // guided position; 0 before.
+    private var rebuild = 0L
+
+    // The clock of the rebuilds' pauses, seconds.
+    private fun monoNow() = SystemClock.elapsedRealtime() / MS_PER_S
     private var lastMinute = 0L
 
     // The worst light told on this way: at its start, then only a worse one.
@@ -142,9 +146,7 @@ internal class Guide(
         main.removeCallbacks(endPassing)
         isTurnTold = false
         main.removeCallbacks(endTurnTold)
-        rebuildFailures = 0
-        lastRebuild = 0
-        lastRebuildLocation = null
+        if (rebuild != 0L) RouterNative.nativeRebuildReset(rebuild)
         toldDark = false
         toldSunset = false
         ahead = Ahead()
@@ -203,26 +205,26 @@ internal class Guide(
             checkEachMinute(newState)
             tellNearAhead()
         }
-        // Off it for sure (the core's rule: some 10 s and some way off, not drift), as the phone rebuilds.
-        // A trail or a track is followed, not built again: the panel leads back to it.
+        // Off it for sure (the core's rule: some 10 s and some way off, not drift), as the phone rebuilds, when the
+        // core's pauses allow (wearable::RouteRebuild). A trail or a track is followed, not built again: the panel
+        // leads back to it.
         val isRebuilt = newState.isOffRoute && (newState.isOnApproach || !navigator.isFollowingTrack)
-        if (isRebuilt && !isRerouting && canRebuildNow(location)) {
-            rebuild(newState.isOnApproach, location)
+        if (rebuild == 0L) rebuild = RouterNative.nativeRebuildCreate()
+        val action =
+            RouterNative.nativeRebuildOnPosition(rebuild, monoNow(), location.latitude, location.longitude, isRebuilt)
+        when (action) {
+            RouterNative.REBUILD_BUILD -> rebuild(newState.isOnApproach, location)
+            RouterNative.REBUILD_GIVE_UP -> Log.i(TAG, "No route back found: the rebuilds stop until back on the route")
         }
         onProgress?.invoke()
     }
 
-    // Whether the pause after the last rebuild is over, after failures longer and after some way: where there is no
-    // road, the battery is not spent on tries of up to 30 s each (Navigator.swift's pauses).
-    private fun canRebuildNow(location: Location): Boolean {
-        val last = lastRebuildLocation ?: return true
-        val pause = REBUILD_PAUSES_MS[min(rebuildFailures, REBUILD_PAUSES_MS.size - 1)]
-        return SystemClock.elapsedRealtime() - lastRebuild > pause &&
-            (rebuildFailures == 0 || location.distanceTo(last) >= RETRY_METERS)
-    }
-
     private fun rebuild(onlyApproach: Boolean, location: Location) {
-        val finish = navigator.destination ?: return
+        val finish =
+            navigator.destination ?: run {
+                RouterNative.nativeRebuildOnBuilt(rebuild, monoNow(), false)
+                return
+            }
         isRerouting = true
         voice.say(router.recalculatingText)
         val number = session
@@ -240,13 +242,8 @@ internal class Guide(
         }) { route ->
             if (number != session) return@run
             isRerouting = false
-            lastRebuild = SystemClock.elapsedRealtime()
-            lastRebuildLocation = location
-            if (route == null) {
-                ++rebuildFailures
-                return@run
-            }
-            rebuildFailures = 0
+            RouterNative.nativeRebuildOnBuilt(rebuild, monoNow(), route != null)
+            if (route == null) return@run
             navigator.didRebuild(route)
             if (!onlyApproach) findAhead()
             update(location)
@@ -311,17 +308,16 @@ internal class Guide(
     }
 
     private companion object {
+        const val TAG = "Guide"
         const val UNKNOWN = -1.0
         const val CLOSE_TURN_M = 150.0
         const val MS_PER_S = 1000.0
         const val MINUTE_MS = 60_000L
-        const val RETRY_METERS = 50f
 
         // "Stop reached" and "Route start" stay over the next turn this long, the daylight longer.
         const val PASSING_MS = 4000L
         const val DAYLIGHT_MS = 8000L
         const val AHEAD_MS = 6000L
         const val TURN_TOLD_MS = 8000L
-        val REBUILD_PAUSES_MS = longArrayOf(10_000, 30_000, 60_000, 120_000)
     }
 }

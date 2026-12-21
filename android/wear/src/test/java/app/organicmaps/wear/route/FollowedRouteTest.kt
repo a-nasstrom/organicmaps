@@ -2,7 +2,9 @@ package app.organicmaps.wear.route
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -64,5 +66,17 @@ class FollowedRouteTest {
         val read = FollowedRoute.read(file)
         assertEquals(RouteType.BICYCLE, read?.type)
         assertEquals(emptyList<Navigator.Point>(), read?.stops)
+        // Older versions went on along the line.
+        assertFalse(read!!.isRoads)
+    }
+
+    /** A route by the roads is kept so: recovered, it is built anew by the roads (C1). */
+    @Test
+    fun keepsTheCourse() {
+        val file = folder.newFile("roads.route")
+        FollowedRoute(RouteType.PEDESTRIAN, "Hut", floatArrayOf(1f, 2f, 3f, 4f), isRoads = true).write(file)
+        assertTrue(FollowedRoute.read(file)!!.isRoads)
+        FollowedRoute(RouteType.PEDESTRIAN, "Track", floatArrayOf(1f, 2f, 3f, 4f)).write(file)
+        assertFalse(FollowedRoute.read(file)!!.isRoads)
     }
 }

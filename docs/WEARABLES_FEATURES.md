@@ -228,19 +228,27 @@ Rules:
   position of 1 Hz GPS each second), and a few drifting positions could rebuild the route.
 - The pause after a rebuild ends: 10 s; after rebuilds in a row that found no route 30, 60, 120 s, and a
   next try only after 50 m of way (as Ferrostar backs off; our choice of the pauses). A build gives up
-  after 30 s.
+  after 30 s. After six failures in a row the rebuilds stop until the user is back on the route or a new route is
+  followed (C1). One state machine in the core for both watches, fed with the time and the positions, telling
+  only "build now from here" and "give up" (`wearable::RouteRebuild`).
+- After a reroute, one prompt: a new route's first 10 s give one turn notice, not one for each of the close turns
+  of the way back (wearos-2 N3: four in 6 s) (`Guidance::kQuietSeconds`).
+- A recovered navigation is the same kind of course it was (C1): by the roads, built anew from the user through
+  its stops left, as a reroute, and rebuilt off it as before the kill; a trail or a track along its line from the
+  journaled progress. The followed route keeps which it was (`FollowedRoute`, older files: the line).
 - The new route leaves in no particular direction: the phone gives one by car only
   (`m_useDirectionForRouteBuilding`), and the watches have no car.
 
-Core: `RouteBuilder::Build(type, checkpoints, route)`.
+Core: `RouteBuilder::Build(type, checkpoints, route)`, `RouteRebuild`, `Guidance`'s quiet start.
 
-watchOS: `Navigator.didUpdate`, `rebuild(to:from:)`, `Constants.rebuildPauses`, `retryMeters`;
-`MWMWatchRouter` feeds `routing::PositionAccumulator`.
+watchOS: `Navigator.update` asks `WatchRouteRebuild` and builds on its word, `rebuild(to:from:)`; `MWMWatchRouter`
+feeds `routing::PositionAccumulator`.
 
-Wear OS: the same rules; the backoff belongs to the app (it owns the background queue).
+Wear OS: the same, `Guide.update` with `RouterNative.nativeRebuild*`.
 
 Tests: `GuidanceSimulation_DetourLeavesTheRoute` (a detour is taken as off the route), the noisy walks
-(the drift never is). The backoff and the direction: regression checks only.
+(the drift never is), `GuidanceSimulation_OnePromptAfterAReroute`, `route_rebuild_tests.cpp` (the pauses, the 50 m,
+the give-up), `FollowedRouteTest.keepsTheCourse`.
 
 Regression checks: walk 100 m off a route: "Recalculating" once, a new route from the position.
 

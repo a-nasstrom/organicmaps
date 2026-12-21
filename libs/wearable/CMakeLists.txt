@@ -33,6 +33,8 @@ set(SRC
   route_composition.cpp
   route_composition.hpp
   route_builder.hpp
+  route_rebuild.cpp
+  route_rebuild.hpp
   route_follower.cpp
   route_follower.hpp
   route_generator.cpp

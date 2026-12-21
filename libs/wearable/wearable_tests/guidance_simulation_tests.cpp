@@ -458,6 +458,29 @@ UNIT_TEST(GuidanceSimulation_RecoveredAfterAFarDetour)
   WalkToTheEnd(recovered, {Offset(0, 260), kWalkLine[1], kWalkLine[2], kWalkLine[3]}, 2);
 }
 
+// A route rebuilt from the user that turns four times within its first 60 m: one prompt, not a burst (wearos-2 N3);
+// the turns after the first seconds are told as usual.
+UNIT_TEST(GuidanceSimulation_OnePromptAfterAReroute)
+{
+  auto const route = MakeTrack(
+      {kWalkStart, Offset(0, 15), Offset(15, 15), Offset(15, 30), Offset(0, 30), Offset(0, 300), Offset(300, 300)});
+  Guidance guidance(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  size_t early = 0, later = 0;
+  double first = -1;
+  for (auto const & fix : Simulate(*route, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    if (first < 0)
+      first = fix.m_timestamp;
+    bool const told =
+        state.m_notice == RouteFollower::Notice::Approaching || state.m_notice == RouteFollower::Notice::Turn;
+    (fix.m_timestamp - first < Guidance::kQuietSeconds ? early : later) += told ? 1 : 0;
+  }
+  TEST_EQUAL(early, 1, ());
+  TEST_GREATER(later, 0, ());
+}
+
 UNIT_TEST(GuidanceSimulation_FailedApproachRebuildKeepsTheApproach)
 {
   auto const route = MakeWalk();

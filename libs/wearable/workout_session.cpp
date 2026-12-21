@@ -536,6 +536,16 @@ std::vector<WorkoutSession::Event> WorkoutSession::TakeEvents()
   return std::move(m_events);
 }
 
+double WorkoutSession::GetTickDelay(double monoNow) const
+{
+  // Past the deadline, so that the Tick finds it due.
+  double constexpr kSlackSeconds = 0.05;
+  auto const deadline = GetNextDeadline(monoNow);
+  if (!deadline)
+    return kFlushSeconds;
+  return std::min(std::max(*deadline - monoNow, 0.0) + kSlackSeconds, kFlushSeconds);
+}
+
 std::optional<double> WorkoutSession::GetNextDeadline(double monoNow) const
 {
   auto deadline = GetSilentDeadlineSeconds();

@@ -27,6 +27,11 @@ public:
   Guidance(std::shared_ptr<routing::Route> route, routing::VehicleType type,
            std::shared_ptr<routing::Route> approach = nullptr);
 
+  // In the first kQuietSeconds of a guidance, a route just built or rebuilt, only one turn notice is given: the way
+  // back to a route often turns several times within a few meters, which made a burst of prompts after a reroute
+  // (wearos-2 N3: four in 6 s). The next turn's notices come as usual after it.
+  static double constexpr kQuietSeconds = 10;
+
   RouteFollower::State Update(location::GpsInfo const & info);
 
   // A new approach from where the user is, after leaving the last one; null: the route starts here.
@@ -62,6 +67,10 @@ private:
   bool JoinsRoute(location::GpsInfo const & info, m2::PointD const & position);
   std::optional<PersonalPace> m_pace;
 
+  std::optional<double> m_firstTime;
+  bool m_quietNoticeGiven = false;
+
+  RouteFollower::State Follow(location::GpsInfo const & info);
   // Learns the pace from a position on the route and tells the time to its end at it.
   void ApplyPace(location::GpsInfo const & info, RouteFollower::State & state);
   // What is left of the followed route (the approach or the route), with the way back when off it; the seconds

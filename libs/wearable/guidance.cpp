@@ -79,6 +79,22 @@ uint32_t Guidance::GetOffRouteCount() const
 
 RouteFollower::State Guidance::Update(location::GpsInfo const & info)
 {
+  auto state = Follow(info);
+  if (!m_firstTime)
+    m_firstTime = info.m_timestamp;
+  bool const isTurnNotice =
+      state.m_notice == RouteFollower::Notice::Approaching || state.m_notice == RouteFollower::Notice::Turn;
+  if (isTurnNotice && info.m_timestamp - *m_firstTime < kQuietSeconds)
+  {
+    if (m_quietNoticeGiven)
+      state.m_notice = RouteFollower::Notice::None;
+    m_quietNoticeGiven = true;
+  }
+  return state;
+}
+
+RouteFollower::State Guidance::Follow(location::GpsInfo const & info)
+{
   if (m_approach)
   {
     auto state = m_approach->Update(info);

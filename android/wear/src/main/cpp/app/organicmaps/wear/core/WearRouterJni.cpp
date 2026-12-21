@@ -4,6 +4,7 @@
 #include "wearable/daylight.hpp"
 #include "wearable/elevation_profile.hpp"
 #include "wearable/phone_route.hpp"
+#include "wearable/route_rebuild.hpp"
 
 #include "routing/routing_options.hpp"
 #include "routing/routing_settings.hpp"
@@ -154,6 +155,38 @@ std::vector<std::string> FromJavaStrings(JNIEnv * env, jobjectArray strings)
 
 extern "C"
 {
+// When a route is built anew from where the user is (wearable::RouteRebuild): one per guidance.
+JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildCreate(JNIEnv *, jclass)
+{
+  return reinterpret_cast<jlong>(new wearable::RouteRebuild());
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildDestroy(JNIEnv *, jclass, jlong handle)
+{
+  delete reinterpret_cast<wearable::RouteRebuild *>(handle);
+}
+
+// RouteRebuild::Action's ordinal.
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildOnPosition(JNIEnv *, jclass,
+                                                                                           jlong handle, jdouble mono,
+                                                                                           jdouble lat, jdouble lon,
+                                                                                           jboolean offRoute)
+{
+  return static_cast<jint>(
+      reinterpret_cast<wearable::RouteRebuild *>(handle)->OnPosition(mono, ms::LatLon(lat, lon), offRoute));
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildOnBuilt(JNIEnv *, jclass, jlong handle,
+                                                                                        jdouble mono, jboolean success)
+{
+  reinterpret_cast<wearable::RouteRebuild *>(handle)->OnBuilt(mono, success);
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildReset(JNIEnv *, jclass, jlong handle)
+{
+  reinterpret_cast<wearable::RouteRebuild *>(handle)->Reset();
+}
+
 // The way of travel the watch takes the phone's route of this router as (routing::RouterType, WearRouter's ordinal),
 // wear::RouteType's code; -1 for a route the watch does not take (wearable::phone_route::GetWatchVehicle).
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativePhoneRouteType(JNIEnv *, jclass, jint router)

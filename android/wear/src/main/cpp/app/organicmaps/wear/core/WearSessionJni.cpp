@@ -215,11 +215,11 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeTick(J
 }
 
 // Monotonic seconds of the next change without an input (a stop by the silence, the speed gone, the position lost);
-// NaN for none.
-JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeNextDeadline(JNIEnv *, jclass,
-                                                                                          jlong handle, jdouble mono)
+// Seconds until the next Tick (wearable::WorkoutSession::GetTickDelay): the auto-pause ticker of both watches.
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeTickDelay(JNIEnv *, jclass, jlong handle,
+                                                                                       jdouble mono)
 {
-  return session_jni::ToJava(session_jni::Get(handle).GetNextDeadline(mono));
+  return session_jni::Get(handle).GetTickDelay(mono);
 }
 
 // See SessionNative.Snapshot for the layout.

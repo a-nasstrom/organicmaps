@@ -49,11 +49,6 @@ final class Navigator: ObservableObject {
   }
 
   private enum Constants {
-    /// The pause after a rebuild, by the rebuilds in a row that found no route, as Ferrostar backs off: where
-    /// there is no road, the battery is not spent on tries of up to 30 s each. A next try also waits for the
-    /// user to move on (our choice of the pauses and the distance).
-    static let rebuildPauses: [TimeInterval] = [10, 30, 60, 120]
-    static let retryMeters = 50.0
     /// "Stop reached" and "Route start" stay over the next turn this long.
     static let stopReachedSeconds = 4.0
     static let approachInWorkoutKey = "WatchApproachInWorkout"
@@ -173,10 +168,8 @@ final class Navigator: ObservableObject {
   @Published private(set) var traveledMeters = 0.0
   private var router: WatchRouter?
   private var isFollowingTrack = false
-  /// When the last rebuild ended, where, and the rebuilds in a row that found no route.
-  private var lastRebuild = Date.distantPast
-  private var lastRebuildLocation: CLLocation?
-  private var rebuildFailures = 0
+  /// When the route is built anew from where the user is: the core's pauses and give-up (wearable::RouteRebuild).
+  private let rebuildPolicy = WatchRouteRebuild()
   private var isUpdating = false
   private var lastLocation: CLLocation?
   private var startDate = Date()
@@ -679,9 +672,8 @@ final class Navigator: ObservableObject {
     coreTicker?.cancel()
     coreTicker = Task { [weak self] in
       while !Task.isCancelled {
-        let maxWait = 30.0
-        let wait = self?.core?.nextCheck.map { max($0.timeIntervalSinceNow, 0) + 0.05 } ?? maxWait
-        try? await Task.sleep(for: .seconds(min(wait, maxWait)))
+        // The core's delay: a little after the next change without a position, at most 30 s.
+        try? await Task.sleep(for: .seconds(self?.core?.tickDelay ?? 30))
         guard !Task.isCancelled, let self, let core else { return }
         core.tick()
         refreshWorkout()
@@ -997,18 +989,27 @@ final class Navigator: ObservableObject {
     try? FileManager.default.removeItem(at: Self.followedURL)
   }
 
-  /// Forward from the journal's progress, with the stops not passed yet (review 2 P1-6), entered there with no approach
-  /// to a start behind (C0-1). Still as a track: a road route is not built anew, so off it the way back is only the
-  /// arrow.
+  /// A route by the roads is built anew from the user through its stops left (C1); a trail or a track goes on forward
+  /// from the journal's progress, with the stops not passed yet (review 2 P1-6), entered there with no approach to a
+  /// start behind (C0-1).
   private func resume(route: FollowedRoute) {
     pendingRoute = nil
     guard let lastLocation else { return }
-    let passed = core?.passedMeters?.doubleValue ?? 0
-    follow(track: [route.line(fromProgress: passed, user: lastLocation)], name: route.name, type: route.type,
-           from: lastLocation, approach: false)
-    if phase == .building {
-      stops = (route.stops ?? []).map {
-        Stop(name: $0.name, coordinate: CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude))
+    let stopsLeft = (route.stops ?? []).map {
+      Stop(name: $0.name, coordinate: CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude))
+    }
+    if route.isRoads, let finish = route.line.latLons.last {
+      // The same kind of course (C1): by the roads from the user through the stops left, as a reroute; off it rebuilt
+      // as before the kill.
+      build(to: Destination(name: route.name, coordinate: CLLocationCoordinate2D(latitude: finish.0, longitude: finish.1),
+                            type: route.type),
+            from: lastLocation, stops: stopsLeft)
+    } else {
+      let passed = core?.passedMeters?.doubleValue ?? 0
+      follow(track: [route.line(fromProgress: passed, user: lastLocation)], name: route.name, type: route.type,
+             from: lastLocation, approach: false)
+      if phase == .building {
+        stops = stopsLeft
       }
     }
     startsWhenBuilt = phase == .building
@@ -1021,7 +1022,8 @@ final class Navigator: ObservableObject {
     let stops = stops.map {
       FollowedRoute.Stop(name: $0.name, latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude)
     }
-    FollowedRoute(type: destination.type, name: destination.name, line: route, stops: stops).save(to: Self.followedURL)
+    FollowedRoute(type: destination.type, name: destination.name, line: route, stops: stops, isRoads: !isFollowingTrack)
+      .save(to: Self.followedURL)
     guard resetsProgress else { return }
     followedLength = zip(route.latLons, route.latLons.dropFirst()).reduce(0) {
       $0 + CLLocation(latitude: $1.0.0, longitude: $1.0.1).distance(from: CLLocation(latitude: $1.1.0, longitude: $1.1.1))
@@ -1283,8 +1285,7 @@ final class Navigator: ObservableObject {
     isRouteStarted = false
     stopReachedTask?.cancel()
     isStopReached = false
-    rebuildFailures = 0
-    lastRebuild = .distantPast
+    rebuildPolicy.reset()
     stops = []
   }
 
@@ -1428,17 +1429,23 @@ final class Navigator: ObservableObject {
       savePace()
       checkDaylight()
     }
-    // Off the approach for sure: a new approach from here, the route kept; tracks and trails too.
-    if state.onApproach, state.offRoute, !isRerouting, canRebuildNow(at: location) {
-      rebuildApproach(from: location)
-      return
-    }
-    // Off the route for sure (the core's rule: some 10 s and some way off it, not drift), as the phone rebuilds.
-    if !isFollowingTrack, !isRerouting, state.offRoute, let destination,
-       Date().timeIntervalSince(lastRebuild) > Constants.rebuildPauses[min(rebuildFailures,
-                                                                           Constants.rebuildPauses.count - 1)],
-       rebuildFailures == 0 || lastRebuildLocation.map({ location.distance(from: $0) >= Constants.retryMeters }) ?? true {
-      rebuild(to: destination, from: location)
+    // Off the route for sure (the core's rule: some 10 s and some way off it, not drift), as the phone rebuilds, when
+    // the core's pauses allow (wearable::RouteRebuild): off the approach a new approach from here, the route kept
+    // (tracks and trails too); off a route by the roads that route anew.
+    let isRebuilt = state.offRoute && (state.onApproach || !isFollowingTrack)
+    switch rebuildPolicy.action(at: location.coordinate, offRoute: isRebuilt) {
+    case .build:
+      if state.onApproach {
+        rebuildApproach(from: location)
+      } else if let destination {
+        rebuild(to: destination, from: location)
+      } else {
+        rebuildPolicy.didBuild(false)
+      }
+    case .giveUp:
+      logger.info("No route back found: the rebuilds stop until back on the route")
+    default:
+      break
     }
   }
 
@@ -1514,12 +1521,6 @@ final class Navigator: ObservableObject {
     }
   }
 
-  /// Whether the pause after the last rebuild is over, after failures longer and after some way.
-  private func canRebuildNow(at location: CLLocation) -> Bool {
-    Date().timeIntervalSince(lastRebuild) > Constants.rebuildPauses[min(rebuildFailures, Constants.rebuildPauses.count - 1)]
-      && (rebuildFailures == 0 || lastRebuildLocation.map { location.distance(from: $0) >= Constants.retryMeters } ?? true)
-  }
-
   /// At the route's start after the approach: told, the approach gone, the workout measured from here unless
   /// it took the approach in.
   private func didReachRouteStart(at location: CLLocation) {
@@ -1548,7 +1549,10 @@ final class Navigator: ObservableObject {
 
   /// A new approach from where the user is to the route's start, the route kept.
   private func rebuildApproach(from location: CLLocation) {
-    guard let router else { return }
+    guard let router else {
+      rebuildPolicy.didBuild(false)
+      return
+    }
     let user = location.coordinate
     isRerouting = true
     voice.say(router.recalculatingVoiceText)
@@ -1558,13 +1562,8 @@ final class Navigator: ObservableObject {
       DispatchQueue.main.async {
         guard self.phase == .navigating else { return }
         self.isRerouting = false
-        self.lastRebuild = Date()
-        self.lastRebuildLocation = location
-        guard result == .success else {
-          self.rebuildFailures += 1
-          return
-        }
-        self.rebuildFailures = 0
+        self.rebuildPolicy.didBuild(result == .success)
+        guard result == .success else { return }
         self.approach = latLons.map { WatchPolyline(coordinates: $0) }
         self.update(location)
       }
@@ -1572,7 +1571,10 @@ final class Navigator: ObservableObject {
   }
 
   private func rebuild(to destination: Destination, from location: CLLocation) {
-    guard let router else { return }
+    guard let router else {
+      rebuildPolicy.didBuild(false)
+      return
+    }
     let start = location.coordinate
     let points = stops.map { CLLocation(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) }
     isRerouting = true
@@ -1585,14 +1587,12 @@ final class Navigator: ObservableObject {
       DispatchQueue.main.async {
         guard self.phase == .navigating else { return }
         self.isRerouting = false
-        self.lastRebuild = Date()
-        self.lastRebuildLocation = location
         guard result == .success, let latLons = route.latLons else {
-          self.rebuildFailures += 1
-          self.logger.info("No route back: \(result.rawValue), \(self.rebuildFailures) in a row")
+          self.rebuildPolicy.didBuild(false)
+          self.logger.info("No route back: \(result.rawValue)")
           return
         }
-        self.rebuildFailures = 0
+        self.rebuildPolicy.didBuild(true)
         self.route = WatchPolyline(coordinates: latLons)
         self.keepFollowed()
         self.findAhead()
@@ -1654,13 +1654,19 @@ struct FollowedRoute: Codable {
   var line: WatchPolyline
   /// The stops not passed yet; none in files from before they were kept.
   var stops: [Stop]?
+  /// By the roads to its stops and finish: recovered, built anew from the user by the roads, as before the kill (C1);
+  /// a trail, a track or a file from before it was kept (nil) goes on along its line.
+  var roads: Bool?
 
-  init(type: WatchRouteType, name: String, line: WatchPolyline, stops: [Stop]) {
+  init(type: WatchRouteType, name: String, line: WatchPolyline, stops: [Stop], isRoads: Bool) {
     routeType = type.rawValue
     self.name = name
     self.line = line
     self.stops = stops
+    roads = isRoads
   }
+
+  var isRoads: Bool { roads ?? false }
 
   var type: WatchRouteType { WatchRouteType(kept: routeType) ?? .pedestrian }
 

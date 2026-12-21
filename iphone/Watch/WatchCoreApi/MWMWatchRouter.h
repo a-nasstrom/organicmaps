@@ -314,6 +314,27 @@ typedef NS_ENUM(NSInteger, MWMWatchSex) {
   MWMWatchSexMale,
 } NS_SWIFT_NAME(WatchSex);
 
+/// What wearable::RouteRebuild tells about a position.
+typedef NS_ENUM(NSInteger, MWMWatchRebuildAction) {
+  MWMWatchRebuildActionNone,
+  /// Build anew from this position now, then `didBuild`.
+  MWMWatchRebuildActionBuild,
+  /// No more tries until back on the route or a new route: told once.
+  MWMWatchRebuildActionGiveUp,
+} NS_SWIFT_NAME(WatchRebuildAction);
+
+/// When a route followed by roads (or the approach to its start) is built anew from where the user is
+/// (wearable::RouteRebuild): off it for sure, after pauses growing with the failures in a row and some way moved,
+/// giving up after six. Times are the monotonic clock's. Main thread.
+NS_SWIFT_NAME(WatchRouteRebuild)
+@interface MWMWatchRouteRebuild : NSObject
+/// A position while guided; `offRoute`: off the followed route (or the approach) for sure.
+- (MWMWatchRebuildAction)actionAt:(CLLocationCoordinate2D)position offRoute:(BOOL)offRoute;
+- (void)didBuild:(BOOL)success;
+/// A new route followed.
+- (void)reset;
+@end
+
 /// Active energy of a workout the watch does not measure, from the user's body and the way done, by
 /// published equations (wearable::WorkoutEnergy): the heart rate (Keytel et al. 2005), walking and
 /// running (ACSM), cycling (the Compendium of Physical Activities).
@@ -604,11 +625,11 @@ NS_SWIFT_NAME(WatchWorkout)
 - (void)setPaused:(BOOL)paused NS_SWIFT_NAME(setPaused(_:));
 - (MWMWatchLap *)markLap;
 - (void)end;
-/// The GPS silent: a stop is told by the time. Each second with the screen on, or at `nextCheck`.
+/// The GPS silent: a stop is told by the time. Each second with the screen on, or after `tickDelay`.
 - (void)tick;
-/// When the next change comes without a position (a stop by the silence, the speed gone, the position lost), for a
-/// tick and a new snapshot; nil when none is due.
-@property(nonatomic, readonly, nullable) NSDate * nextCheck;
+/// Seconds until the next tick (wearable::WorkoutSession::GetTickDelay): a little after the next change without a
+/// position (a stop by the silence, the speed gone, the position lost), at most 30 s; the ticker of both watches.
+@property(nonatomic, readonly) NSTimeInterval tickDelay;
 - (MWMWatchWorkoutSnapshot *)snapshotAt:(NSDate *)date NS_SWIFT_NAME(snapshot(at:));
 - (NSArray<MWMWatchWorkoutEvent *> *)takeEvents;
 

@@ -169,9 +169,9 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeTick(session: Long, mono: Double, wallMs: Long)
 
-    /** The next change without an input after [mono]: a stop by the silence, the speed gone, the position lost. */
+    /** Seconds until the next tick (wearable::WorkoutSession::GetTickDelay): the auto-pause ticker of both watches. */
     @JvmStatic
-    external fun nativeNextDeadline(session: Long, mono: Double): Double
+    external fun nativeTickDelay(session: Long, mono: Double): Double
 
     @JvmStatic
     external fun nativeSnapshot(session: Long, mono: Double): DoubleArray

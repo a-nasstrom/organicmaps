@@ -184,6 +184,10 @@ public:
   // Monotonic seconds of the next change without an input, for a Tick and a new snapshot: a stop by the silence (due
   // until told), the current speed going, the position lost. None when nothing changes.
   std::optional<double> GetNextDeadline(double monoNow) const;
+  // The auto-pause ticker of both watches: seconds until the next Tick, a little after the next deadline, at most
+  // kFlushSeconds, so that the journal is on the disk at least that often.
+  static double constexpr kFlushSeconds = 30;
+  double GetTickDelay(double monoNow) const;
   Summary GetSummary() const;
   // So far, for the live charts and the energy estimate.
   std::vector<WorkoutPoint> const & GetSamples() const { return m_samples; }

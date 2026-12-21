@@ -9,6 +9,7 @@
 #include "wearable/phone_route.hpp"
 #include "wearable/place_search.hpp"
 #include "wearable/route_ahead.hpp"
+#include "wearable/route_rebuild.hpp"
 #include "wearable/voice_notices.hpp"
 #include "wearable/workout_events.hpp"
 
@@ -1191,6 +1192,28 @@ NSDate * ToDate(int64_t wallMs)
 }
 }  // namespace
 
+@implementation MWMWatchRouteRebuild
+{
+  wearable::RouteRebuild _rebuild;
+}
+
+- (MWMWatchRebuildAction)actionAt:(CLLocationCoordinate2D)position offRoute:(BOOL)offRoute
+{
+  return static_cast<MWMWatchRebuildAction>(
+      _rebuild.OnPosition(MonoNow(), ms::LatLon(position.latitude, position.longitude), offRoute));
+}
+
+- (void)didBuild:(BOOL)success
+{
+  _rebuild.OnBuilt(MonoNow(), success);
+}
+
+- (void)reset
+{
+  _rebuild.Reset();
+}
+@end
+
 @implementation MWMWatchWorkoutEvent
 
 - (instancetype)initWithEvent:(wearable::WorkoutSession::Event const &)event
@@ -1402,11 +1425,9 @@ NSDate * ToDate(int64_t wallMs)
   _session->Tick(MonoNow(), WallMsNow());
 }
 
-- (nullable NSDate *)nextCheck
+- (NSTimeInterval)tickDelay
 {
-  double const now = MonoNow();
-  auto const deadline = _session->GetNextDeadline(now);
-  return deadline ? [NSDate dateWithTimeIntervalSinceNow:*deadline - now] : nil;
+  return _session->GetTickDelay(MonoNow());
 }
 
 - (MWMWatchWorkoutSnapshot *)snapshotAt:(NSDate *)date

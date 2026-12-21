@@ -15,8 +15,6 @@ import app.organicmaps.wear.map.WorkoutMark
 import app.organicmaps.wear.protocol.WearActivity
 import app.organicmaps.wear.protocol.WearWorkout
 import java.io.File
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
@@ -476,9 +474,7 @@ internal class Workout(
     private fun schedule(handle: Long) {
         main.removeCallbacks(tick)
         if (!isRunning) return
-        val deadline = SessionNative.nativeNextDeadline(handle, now())
-        val seconds = if (deadline.isNaN()) FLUSH_S else min(max(deadline - now(), 0.0) + TICK_SLACK_S, FLUSH_S)
-        main.postDelayed(tick, (seconds * MS_PER_S).toLong())
+        main.postDelayed(tick, (SessionNative.nativeTickDelay(handle, now()) * MS_PER_S).toLong())
     }
 
     private fun changePaused(paused: Boolean) {
@@ -512,8 +508,6 @@ internal class Workout(
         const val TAG = "Workout"
         const val NANOS_PER_S = 1e9
         const val MS_PER_S = 1000.0
-        const val FLUSH_S = 30.0
-        const val TICK_SLACK_S = 0.05
         const val EVENT_LAP_NUMBER = 3
         const val EVENT_LAP_METERS = 4
         const val EVENT_LAP_SECONDS = 5

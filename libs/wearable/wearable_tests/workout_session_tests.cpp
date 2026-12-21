@@ -423,6 +423,11 @@ UNIT_TEST(WorkoutSession_AutoPause)
   TEST_ALMOST_EQUAL_ABS(speedGoes, 72 + 40 / *session.GetSnapshot(80).m_currentSpeed, 1e-9, ());
   TEST(!session.GetSnapshot(speedGoes + 0.1).m_currentSpeed, ());
   TEST_ALMOST_EQUAL_ABS(*session.GetNextDeadline(speedGoes + 0.1), 140.0, 1e-9, ());
+  // The ticker of both watches: a little after the deadline, never longer than the journal's flush.
+  TEST_ALMOST_EQUAL_ABS(session.GetTickDelay(speedGoes + 0.1), 140 - (speedGoes + 0.1) + 0.05, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(session.GetTickDelay(100), 30.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(session.GetTickDelay(139), 1.05, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(session.GetTickDelay(141), 0.05, 1e-9, ());
   for (int t = 81; t < 140; ++t)
     session.Tick(t, kWallStart);
   TEST(session.TakeEvents().empty(), ());
