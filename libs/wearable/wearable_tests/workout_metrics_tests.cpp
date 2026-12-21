@@ -19,9 +19,9 @@ UNIT_TEST(WorkoutMetrics_DefaultPages)
 {
   for (auto const navigating : {false, true})
   {
-    for (uint8_t k = 0; k < static_cast<uint8_t>(WorkoutKind::Count); ++k)
+    for (auto const kind : {WorkoutKind::Walk, WorkoutKind::Ride})
     {
-      auto const kind = static_cast<WorkoutKind>(k);
+      auto const k = static_cast<int>(kind);
       auto const pages = GetDefaultPages(kind, navigating);
       TEST(!pages.empty(), ());
       // The time first, as the Workout app; every field available and no page over four.
@@ -40,9 +40,8 @@ UNIT_TEST(WorkoutMetrics_DefaultPages)
         TEST_EQUAL(pages[0][2], Metric::Arrival, ());
         TEST(Contains({pages[1]}, Metric::RemainingTime), ());
       }
-      // Hiking and riding a route, the time to the sunset at hand.
-      bool const outdoors = kind == WorkoutKind::Hike || kind == WorkoutKind::Ride;
-      TEST_EQUAL(Contains(pages, Metric::TimeToSunset), navigating && outdoors, (k));
+      // Walking or riding a route, the time to the sunset at hand.
+      TEST_EQUAL(Contains(pages, Metric::TimeToSunset), navigating, (k));
       // No metric twice.
       std::vector<Metric> all;
       for (auto const & page : pages)
@@ -51,10 +50,16 @@ UNIT_TEST(WorkoutMetrics_DefaultPages)
       TEST(std::adjacent_find(all.begin(), all.end()) == all.end(), (all));
     }
   }
-  // Pace on foot, speed on wheels; a hike shows the climbing first.
+  // Pace on foot, speed on wheels; a walk is a hike too: the climb and the height on its second page.
   TEST(Contains(GetDefaultPages(WorkoutKind::Walk, false), Metric::CurrentPace), ());
   TEST(Contains(GetDefaultPages(WorkoutKind::Ride, false), Metric::CurrentSpeed), ());
-  TEST_EQUAL(GetDefaultPages(WorkoutKind::Hike, false)[0][2], Metric::Ascent, ());
+  for (auto const navigating : {false, true})
+  {
+    auto const walk = GetDefaultPages(WorkoutKind::Walk, navigating);
+    TEST(Contains({walk[0]}, Metric::CurrentPace), ());
+    TEST(Contains({walk[navigating ? 2 : 1]}, Metric::Ascent), ());
+    TEST(Contains({walk[navigating ? 2 : 1]}, Metric::Altitude), ());
+  }
 }
 
 UNIT_TEST(WorkoutMetrics_Choices)
@@ -80,9 +85,9 @@ UNIT_TEST(WorkoutMetrics_LargeType)
 
 UNIT_TEST(WorkoutMetrics_KeptPages)
 {
-  auto const pages = GetDefaultPages(WorkoutKind::Hike, true);
+  auto const pages = GetDefaultPages(WorkoutKind::Walk, true);
   auto const text = ToString(pages);
-  TEST_EQUAL(FromString(text, WorkoutKind::Hike, true), pages, (text));
+  TEST_EQUAL(FromString(text, WorkoutKind::Walk, true), pages, (text));
   // Broken text, a metric out of the catalog or not for the kind, a page too long: none.
   TEST(!FromString("", WorkoutKind::Walk, false), ());
   TEST(!FromString("0,x", WorkoutKind::Walk, false), ());
@@ -90,8 +95,8 @@ UNIT_TEST(WorkoutMetrics_KeptPages)
   TEST(!FromString(ToString({{Metric::CurrentSpeed}}), WorkoutKind::Walk, false), ());
   TEST(!FromString("0,1,2,3,6", WorkoutKind::Walk, false), ());
   // A navigation's pages are not a recording's, and the other way round.
-  TEST(!FromString(text, WorkoutKind::Hike, false), ());
-  TEST(!FromString(ToString(GetDefaultPages(WorkoutKind::Hike, false)), WorkoutKind::Hike, true), ());
+  TEST(!FromString(text, WorkoutKind::Walk, false), ());
+  TEST(!FromString(ToString(GetDefaultPages(WorkoutKind::Walk, false)), WorkoutKind::Walk, true), ());
 }
 
 UNIT_TEST(WorkoutMetrics_Zone)

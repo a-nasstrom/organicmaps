@@ -235,8 +235,6 @@ internal class Navigator(
             workout.begin(
                 type,
                 isFree = false,
-                // On foot along a trail or a track, a hike.
-                isHike = isFollowingTrack,
                 waitsForRoute,
                 model.lastLocation,
                 destination?.name.orEmpty(),
@@ -255,19 +253,18 @@ internal class Navigator(
      * a walk before any (wearable::workout_session::GetStartKind).
      */
     val startKind: WorkoutKind
-        get() = WorkoutKind.entries[SessionNative.nativeStartKind(prefs.getInt(KEY_CHOSEN_KIND, -1))]
+        get() = WorkoutKind.of(SessionNative.nativeStartKind(prefs.getInt(KEY_CHOSEN_KIND, -1)))
 
-    /** A walk, a hike or a ride without a route; its start is kept to go back there. */
+    /** A walk or a ride without a route; its start is kept to go back there. */
     fun startWorkout(kind: WorkoutKind, isMenuChoice: Boolean = false) {
         if (workout.isRunning) return
-        if (isMenuChoice) prefs.edit().putInt(KEY_CHOSEN_KIND, kind.ordinal).apply()
+        if (isMenuChoice) prefs.edit().putInt(KEY_CHOSEN_KIND, kind.code).apply()
         if (!canLocate { startWorkout(kind) }) return
         cancel()
         keepType(kind.type)
         workout.begin(
             kind.type,
             isFree = true,
-            isHike = kind == WorkoutKind.HIKE,
             waitsForRoute = false,
             at = model.lastLocation,
             name = "",

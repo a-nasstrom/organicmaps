@@ -50,7 +50,7 @@ public:
     double m_heartRate = 0;
   };
 
-  // Kilocalories; nothing without the weight, for driving, or without any way done.
+  // Kilocalories; nothing without the weight or without any way done.
   static std::optional<double> GetActiveKcal(Activity activity, Profile const & profile,
                                              std::vector<Segment> const & segments);
 

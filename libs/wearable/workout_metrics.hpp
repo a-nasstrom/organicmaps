@@ -36,13 +36,13 @@ enum class Metric : uint8_t
 
 std::string DebugPrint(Metric metric);
 
-// The kinds of workout: the pages, the Health kind and auto-pause follow it (workout_session::GetKind). Kept as
-// numbers in journals: never reordered.
+// The kinds of workout, a walk or a ride (the owner, 2026-12-21: no other): the pages and the Health kind follow it
+// (workout_session::GetKind). Kept as numbers in journals: 1 was the hike, retired and never reused; a journal
+// written with it reads as a walk.
 enum class WorkoutKind : uint8_t
 {
-  Walk,
-  Hike,
-  Ride,
+  Walk = 0,
+  Ride = 2,
   Count
 };
 

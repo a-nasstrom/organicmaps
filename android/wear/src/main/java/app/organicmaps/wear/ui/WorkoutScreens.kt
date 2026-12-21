@@ -36,7 +36,7 @@ import app.organicmaps.wear.route.WorkoutKind
 import kotlin.math.roundToInt
 
 /**
- * Records the way without a route, measured as a workout of the kind chosen (a walk, a hike or a ride), as
+ * Records the way without a route, measured as a workout of the kind chosen (a walk or a ride), as
  * StartWorkoutScreen in the watchOS app.
  */
 @Composable
@@ -45,7 +45,7 @@ internal fun StartWorkoutScreen(onStart: (WorkoutKind) -> Unit) {
         plain {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             ) {
                 WorkoutKind.entries.forEach { kind ->
                     Box(
@@ -241,7 +241,6 @@ private val PAUSE_ICON = 14.dp
 private val NO_POSITION_COLOR = Color(0xFFFF9F0A)
 private val KIND_ICON = 16.dp
 
-// Three in a row on the smallest round screen.
-private val TYPE_BUTTON = 46.dp
-private val TYPE_ICON = 24.dp
+private val TYPE_BUTTON = 52.dp
+private val TYPE_ICON = 26.dp
 private const val HINT_WIDTH_SHARE = 0.85f

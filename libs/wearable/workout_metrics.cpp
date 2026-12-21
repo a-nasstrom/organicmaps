@@ -39,7 +39,6 @@ std::string DebugPrint(WorkoutKind kind)
   switch (kind)
   {
   case WorkoutKind::Walk: return "Walk";
-  case WorkoutKind::Hike: return "Hike";
   case WorkoutKind::Ride: return "Ride";
   case WorkoutKind::Count: break;
   }
@@ -56,10 +55,10 @@ bool IsRoute(Metric metric)
 }
 }  // namespace
 
-// Our choice after the Workout app (time, distance, pace, heart rate first) and the hiking watches (ascent and
-// altitude for a hike): the most looked at on the first page. Navigating, the way ahead first, as the
-// navigation apps' bottom bar: the time on the way, the distance left, the arrival and how fast; then the way
-// done and the heart.
+// Our choice after the Workout app (time, distance, pace, heart rate first) and the hiking watches (the climb, the
+// height and the time to the sunset; a walk is a hike too): the most looked at on the first page. Navigating, the
+// way ahead first, as the navigation apps' bottom bar: the time on the way, the distance left, the arrival and how
+// fast; then the way done and the heart.
 MetricPages GetDefaultPages(WorkoutKind kind, bool navigating)
 {
   if (navigating)
@@ -69,11 +68,8 @@ MetricPages GetDefaultPages(WorkoutKind kind, bool navigating)
     case WorkoutKind::Walk:
       return {{Metric::ElapsedTime, Metric::RemainingDistance, Metric::Arrival, Metric::CurrentPace},
               {Metric::Distance, Metric::HeartRate, Metric::RemainingTime, Metric::AveragePace},
-              {Metric::HeartRateZone, Metric::Steps, Metric::Energy}};
-    case WorkoutKind::Hike:
-      return {{Metric::ElapsedTime, Metric::RemainingDistance, Metric::Arrival, Metric::Ascent},
-              {Metric::Distance, Metric::HeartRate, Metric::RemainingTime, Metric::Altitude},
-              {Metric::AveragePace, Metric::HeartRateZone, Metric::Energy, Metric::TimeToSunset}};
+              {Metric::Ascent, Metric::Altitude, Metric::TimeToSunset, Metric::HeartRateZone},
+              {Metric::Steps, Metric::Energy}};
     case WorkoutKind::Ride:
       return {{Metric::ElapsedTime, Metric::RemainingDistance, Metric::Arrival, Metric::CurrentSpeed},
               {Metric::Distance, Metric::HeartRate, Metric::RemainingTime, Metric::Ascent},
@@ -86,11 +82,8 @@ MetricPages GetDefaultPages(WorkoutKind kind, bool navigating)
   {
   case WorkoutKind::Walk:
     pages = {{Metric::ElapsedTime, Metric::Distance, Metric::CurrentPace, Metric::HeartRate},
-             {Metric::HeartRateZone, Metric::AveragePace, Metric::Steps, Metric::Energy}};
-    break;
-  case WorkoutKind::Hike:
-    pages = {{Metric::ElapsedTime, Metric::Distance, Metric::Ascent, Metric::HeartRate},
-             {Metric::Altitude, Metric::AveragePace, Metric::HeartRateZone, Metric::Energy}};
+             {Metric::Ascent, Metric::Altitude, Metric::AveragePace, Metric::HeartRateZone},
+             {Metric::Steps, Metric::Energy}};
     break;
   case WorkoutKind::Ride:
     pages = {{Metric::ElapsedTime, Metric::Distance, Metric::CurrentSpeed, Metric::HeartRate},
@@ -103,7 +96,7 @@ MetricPages GetDefaultPages(WorkoutKind kind, bool navigating)
 
 bool IsAvailable(Metric metric, WorkoutKind kind, bool navigating)
 {
-  bool const onFoot = kind == WorkoutKind::Walk || kind == WorkoutKind::Hike;
+  bool const onFoot = kind == WorkoutKind::Walk;
   switch (metric)
   {
   case Metric::CurrentPace:

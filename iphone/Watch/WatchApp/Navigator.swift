@@ -632,7 +632,7 @@ final class Navigator: ObservableObject {
     return url
   }
 
-  /// The core's session of a workout, from here on: auto-pause as set, which the core leaves off on a hike.
+  /// The core's session of a workout, from here on: auto-pause as set.
   private func startCore(type: WatchRouteType, kind: WatchWorkoutKind, isFree: Bool, name: String) {
     stopCore()
     isPaused = false
@@ -642,7 +642,7 @@ final class Navigator: ObservableObject {
     let autoPause = UserDefaults.standard.object(forKey: Self.autoPauseKey) as? Bool ?? true
     countsLaps = UserDefaults.standard.bool(forKey: Self.lapsKey)
     coreType = type
-    let id = WorkoutRouteId(type: type, isFree: isFree, isHike: kind == .hike, name: name)
+    let id = WorkoutRouteId(type: type, isFree: isFree, name: name)
     core = WatchWorkout(kind: kind, type: type, autoPause: autoPause,
                         isFree: isFree, lapMeters: countsLaps ? (MapModel.isImperial ? 1609.344 : 1000) : 0,
                         distanceFilterMeters: distanceFilterMeters, routeId: id.text,
@@ -802,8 +802,7 @@ final class Navigator: ObservableObject {
     // A route taken during a workout goes on with it. With an approach, the workout begins at the route's start
     // unless the user takes the approach in.
     if activity == nil {
-      // On foot along a trail or a track, a hike.
-      beginActivity(type: destination.type, isHike: isFollowingTrack, routeDistance: distanceMeters,
+      beginActivity(type: destination.type, routeDistance: distanceMeters,
                     waitsForRoute: approach != nil && !includesApproachInWorkout)
     }
     keepFollowed()
@@ -826,17 +825,17 @@ final class Navigator: ObservableObject {
     UserDefaults.standard.set(kind.rawValue, forKey: Self.chosenKindKey)
   }
 
-  /// A walk, a hike or a ride without a route, as the Workout app's: its start is kept to go back there.
+  /// A walk or a ride without a route, as the Workout app's: its start is kept to go back there.
   func startWorkout(kind: WatchWorkoutKind) {
     guard activity == nil else { return }
     cancel()
-    beginActivity(type: kind == .ride ? .bicycle : .pedestrian, isHike: kind == .hike, routeDistance: 0, isFree: true)
+    beginActivity(type: kind == .ride ? .bicycle : .pedestrian, routeDistance: 0, isFree: true)
   }
 
-  private func beginActivity(type: WatchRouteType, isHike: Bool, routeDistance: Double, waitsForRoute: Bool = false,
+  private func beginActivity(type: WatchRouteType, routeDistance: Double, waitsForRoute: Bool = false,
                              isFree: Bool = false) {
     startDate = .now
-    let kind = WatchWorkout.kind(for: type, hike: isHike)
+    let kind = WatchWorkout.kind(for: type)
     activity = Activity(start: startDate, type: type, kind: kind, startCoordinate: lastLocation?.coordinate,
                         isRecording: isFree, waitsForRoute: waitsForRoute)
     startDistance = routeDistance
@@ -1613,18 +1612,16 @@ final class Navigator: ObservableObject {
   }
 }
 
-/// What a workout was, as its journal's header keeps it: to take it again on a recovery. Its third field, a hike, was
-/// "along a trail or a track", which made a hike on foot before the hike could be chosen.
+/// What a workout was, as its journal's header keeps it: to take it again on a recovery. Its third field, once whether
+/// it was along a trail or a track, then a hike, keeps its place, written 0 and not read.
 struct WorkoutRouteId {
   var type: WatchRouteType
   var isFree: Bool
-  var isHike: Bool
   var name: String
 
-  init(type: WatchRouteType, isFree: Bool, isHike: Bool, name: String) {
+  init(type: WatchRouteType, isFree: Bool, name: String) {
     self.type = type
     self.isFree = isFree
-    self.isHike = isHike
     self.name = name
   }
 
@@ -1633,11 +1630,10 @@ struct WorkoutRouteId {
     let parts = text.split(separator: ";", maxSplits: 3, omittingEmptySubsequences: false).map(String.init)
     type = parts.first.flatMap(Int.init).flatMap(WatchRouteType.init(kept:)) ?? .pedestrian
     isFree = parts.count > 1 && parts[1] == "1"
-    isHike = parts.count > 2 && parts[2] == "1"
     name = parts.count > 3 ? parts[3] : ""
   }
 
-  var text: String { "\(type.rawValue);\(isFree ? 1 : 0);\(isHike ? 1 : 0);\(name)" }
+  var text: String { "\(type.rawValue);\(isFree ? 1 : 0);0;\(name)" }
 }
 
 /// The route a workout follows, kept beside its journal while it is followed: a workout recovered after the app was

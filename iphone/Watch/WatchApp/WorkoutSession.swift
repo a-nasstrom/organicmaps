@@ -141,7 +141,6 @@ final class WorkoutSession: NSObject, ObservableObject {
   static func activityType(of kind: WatchWorkoutKind) -> HKWorkoutActivityType {
     switch kind {
     case .walk: .walking
-    case .hike: .hiking
     case .ride: .cycling
     @unknown default: .walking
     }
@@ -191,7 +190,7 @@ final class WorkoutSession: NSObject, ObservableObject {
           store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized else { return }
     let builder = session.associatedWorkoutBuilder()
     let dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: session.workoutConfiguration)
-    // Steps are not collected for hiking by default.
+    // Steps, as the walk's pages show them, whatever the activity collects by default.
     dataSource.enableCollection(for: HKQuantityType(.stepCount), predicate: nil)
     builder.dataSource = dataSource
     builder.delegate = self

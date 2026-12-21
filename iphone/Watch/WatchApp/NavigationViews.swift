@@ -288,7 +288,7 @@ struct AlwaysOnScreen: View {
   }
 }
 
-/// Records the way without a route, as the phone's track recording, measured as a workout: a walk, a hike or a ride;
+/// Records the way without a route, as the phone's track recording, measured as a workout: a walk or a ride;
 /// its start is kept to go back, and at the end the way may be saved as a track.
 struct StartWorkoutScreen: View {
   @EnvironmentObject private var app: AppModel
@@ -323,11 +323,10 @@ struct StartWorkoutScreen: View {
 
 extension WatchWorkoutKind {
   /// What a recording is started as, in the menu's order, as on Wear OS.
-  static let recorded: [WatchWorkoutKind] = [.walk, .hike, .ride]
+  static let recorded: [WatchWorkoutKind] = [.walk, .ride]
 
   var systemImage: String {
     switch self {
-    case .hike: "figure.hiking"
     case .ride: "bicycle"
     default: "figure.walk"
     }
@@ -335,7 +334,6 @@ extension WatchWorkoutKind {
 
   var title: String {
     switch self {
-    case .hike: L("button_layer_hiking")
     case .ride: L("button_layer_cycling")
     default: L("watch_workout_walk")
     }
