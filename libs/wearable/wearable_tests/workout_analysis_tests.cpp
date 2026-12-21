@@ -89,6 +89,18 @@ UNIT_TEST(WorkoutAnalysis_Splits)
   // The rest is not a whole kilometer: the second is the fastest.
   TEST_EQUAL(GetFastestSplit(splits, 1000), 1, ());
 
+  // A rest of a few steps (30 m) is no split of its own: it goes to the last one, and the splits add up to the way
+  // (watchos F10: a summary of 930 m beside splits of 0.74 km).
+  std::vector<WorkoutPoint> const steps = {{0, 0, {}, {}}, {600, 1000, {}, {}}, {620, 1030, {}, {}}};
+  auto const stepSplits = GetSplits(steps, 1000);
+  TEST_EQUAL(stepSplits.size(), 1, ());
+  TEST_ALMOST_EQUAL_ABS(stepSplits[0].m_meters, 1030.0, 1e-6, ());
+  TEST_ALMOST_EQUAL_ABS(stepSplits[0].m_seconds, 620.0, 1e-6, ());
+  // Shorter than a few steps in all: one split of it.
+  auto const shortSplits = GetSplits({{0, 0, {}, {}}, {20, 30, {}, {}}}, 1000);
+  TEST_EQUAL(shortSplits.size(), 1, ());
+  TEST_ALMOST_EQUAL_ABS(shortSplits[0].m_meters, 30.0, 1e-6, ());
+
   // A split crossing two samples: the heart rate weighted by time.
   std::vector<WorkoutPoint> const mixed = {{0, 0, {}, 100.0}, {300, 500, {}, 140.0}, {600, 1000, {}, {}}};
   auto const mixedSplits = GetSplits(mixed, 1000);

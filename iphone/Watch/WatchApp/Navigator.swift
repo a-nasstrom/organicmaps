@@ -179,8 +179,6 @@ final class Navigator: ObservableObject {
   private var isUpdating = false
   private var lastLocation: CLLocation?
   private var startDate = Date()
-  /// The length of the route at the start, for the summary.
-  private var startDistance = 0.0
   /// The workout's state from its journaled inputs (wearable::WorkoutSession): its time, way, laps, samples and
   /// live values; nil without a workout and on the approach it does not take in.
   private var core: WatchWorkout?
@@ -871,7 +869,7 @@ final class Navigator: ObservableObject {
     // A route taken during a workout goes on with it. With an approach, the workout begins at the route's start
     // unless the user takes the approach in.
     if activity == nil {
-      beginActivity(type: destination.type, routeDistance: distanceMeters,
+      beginActivity(type: destination.type,
                     waitsForRoute: approach != nil && !includesApproachInWorkout)
     }
     keepFollowed()
@@ -898,16 +896,15 @@ final class Navigator: ObservableObject {
   func startWorkout(kind: WatchWorkoutKind) {
     guard activity == nil else { return }
     cancel()
-    beginActivity(type: kind == .ride ? .bicycle : .pedestrian, routeDistance: 0, isFree: true)
+    beginActivity(type: kind == .ride ? .bicycle : .pedestrian, isFree: true)
   }
 
-  private func beginActivity(type: WatchRouteType, routeDistance: Double, waitsForRoute: Bool = false,
+  private func beginActivity(type: WatchRouteType, waitsForRoute: Bool = false,
                              isFree: Bool = false) {
     startDate = .now
     let kind = WatchWorkout.kind(for: type)
     activity = Activity(start: startDate, type: type, kind: kind, startCoordinate: lastLocation?.coordinate,
                         isRecording: isFree, waitsForRoute: waitsForRoute)
-    startDistance = routeDistance
     // The Action button of Apple Watch Ultra marks a place during any workout of the app.
     RecordWorkoutIntent.offerMarkingPlaces()
     if waitsForRoute {
@@ -1030,7 +1027,6 @@ final class Navigator: ObservableObject {
     self.core = core
     recoveredName = id.name
     startDate = core.startDate
-    startDistance = 0
     let start = core.track(from: 0).first?.coordinate
     activity = Activity(start: core.startDate, type: id.type, kind: core.kind, startCoordinate: start,
                         isRecording: core.isFree)
@@ -1191,8 +1187,9 @@ final class Navigator: ObservableObject {
     let summary = WorkoutSummary(reached: reached, name: destination?.name ?? recoveredName,
                                  routeType: (activity?.type ?? destination?.type ?? .pedestrian).rawValue,
                                  start: core?.startDate ?? startDate, end: core?.endDate ?? .now,
-                                 // Owner's choice 2: the app's own distance, as shown on the way.
-                                 distanceMeters: reached ? max(traveledMeters, startDistance) : traveledMeters,
+                                 // Owner's choice 2: the app's own distance, as shown on the way; what was walked, as
+                                 // its splits add up to, not the route's length (watchos F10).
+                                 distanceMeters: traveledMeters,
                                  ascentMeters: ascent, descentMeters: core?.descent.map { Int($0.doubleValue.rounded()) },
                                  steps: metrics.steps,
                                  energyKcal: metrics.energyKcal ?? samples.estimatedEnergyKcal(

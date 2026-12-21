@@ -1,6 +1,8 @@
 #include "testing/testing.hpp"
 
+#include "wearable/map_matching.hpp"
 #include "wearable/wearable_tests/gps_simulator.hpp"
+#include "wearable/workout_analysis.hpp"
 #include "wearable/workout_session.hpp"
 
 #include "platform/platform.hpp"
@@ -729,6 +731,37 @@ UNIT_TEST(WorkoutSession_PausedByUser)
   TEST(!recovered->IsPausedByUser(), ());
   recovered->SetPaused(501, false);
   TEST_EQUAL(recovered->GetSnapshot(501).m_state, WorkoutSession::State::Running, ());
+}
+
+// The summary describes what was walked: its distance is the sum of its splits and of its road types' lengths, also
+// after the position jumped 27 km away and back (watchos F10, watchos-2 N3).
+UNIT_TEST(WorkoutSession_SummaryAddsUp)
+{
+  auto config = WalkConfig();
+  config.m_autoPause = false;
+  WorkoutSession session(config, "", 0, kWallStart);
+  int t = 0;
+  for (; t < 300; ++t)
+    session.OnFix(t, At(1.4 * t, 0, 1.4));
+  // A jump of the position 27 km off, confirmed there by a few positions, and back.
+  for (int i = 0; i < 4; ++i, ++t)
+    session.OnFix(t, At(27'000 + i, 0, 1.4));
+  for (int i = 0; t < 640; ++t, ++i)
+    session.OnFix(t, At(420 + 1.4 * i, 0, 1.4));
+  session.End(640, kWallStart + 640'000);
+  auto const summary = session.GetSummary();
+  double splits = 0;
+  for (auto const & split : workout_analysis::GetSplits(summary.m_samples, 1000))
+    splits += split.m_meters;
+  TEST_ALMOST_EQUAL_ABS(splits, summary.m_meters, 1e-6, ());
+  std::vector<m2::PointD> track;
+  for (auto const & point : summary.m_track)
+    track.push_back(mercator::FromLatLon(point.m_lat, point.m_lon));
+  double pieces = 0;
+  for (auto const & piece : map_matching::MatchTrack(track, [](m2::RectD const &, auto const &) {}))
+    pieces += piece.m_meters;
+  TEST_LESS(summary.m_meters, 1500.0, ());
+  TEST_ALMOST_EQUAL_ABS(pieces, summary.m_meters, 0.05 * summary.m_meters, ());
 }
 
 // Running and standing with the GPS silent (auto-pause off), killed: the recovered moving time lacks at most

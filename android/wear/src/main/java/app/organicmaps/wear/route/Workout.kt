@@ -265,7 +265,10 @@ internal class Workout(
         SessionNative.nativeEnd(handle, now(), System.currentTimeMillis())
         update()
         val values = SessionNative.nativeSummary(handle)
-        val meters = values[SessionNative.Summary.METERS].takeIf { it > 0 } ?: routeMeters ?: return null
+        // What was walked, as its splits add up to, not the route's length (watchos F10); nothing to save without a way
+        // nor a route.
+        val meters = values[SessionNative.Summary.METERS]
+        if (meters <= 0 && routeMeters == null) return null
         var at = SessionNative.Summary.PAUSE_COUNT
         pauses = List(values[at++].toInt()) { values[at++].toLong() to values[at++].toLong() }
         val laps = List(values[at++].toInt()) { Lap(values[at++], values[at++]) }

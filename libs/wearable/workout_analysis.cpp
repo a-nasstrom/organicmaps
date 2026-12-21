@@ -122,9 +122,26 @@ std::vector<Split> GetSplits(std::vector<WorkoutPoint> const & points, double un
       beatsTime += to.m_time - segmentStart;
     }
   }
-  // The rest, when it is not a few steps.
-  if (points.back().m_distance - startDistance > unitMeters * 0.05)
+  // The rest: a split of its own unless it is a few steps, which go to the last split; the splits add up to the way
+  // (watchos F10).
+  double const rest = points.back().m_distance - startDistance;
+  if (rest > unitMeters * 0.05 || (splits.empty() && rest > 0))
+  {
     close(points.back().m_time, points.back().m_distance);
+  }
+  else if (rest > 0)
+  {
+    auto & last = splits.back();
+    // The heart rate over the last split's time and the rest's, by their times.
+    if (beatsTime > 0)
+    {
+      double const lastBeats = last.m_averageHeartRate.value_or(0) * last.m_seconds;
+      double const lastTime = last.m_averageHeartRate ? last.m_seconds : 0;
+      last.m_averageHeartRate = (lastBeats + beats) / (lastTime + beatsTime);
+    }
+    last.m_meters += rest;
+    last.m_seconds += points.back().m_time - startTime;
+  }
   return splits;
 }
 
