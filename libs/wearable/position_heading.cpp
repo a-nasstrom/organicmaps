@@ -279,12 +279,15 @@ void PositionHeading::OnCourse(double course, double speed, double seconds)
   if (IsCourseGone(seconds))
     m_course.Reset();
   m_untrustedSince.reset();
+  m_trustedSeconds = seconds;
   m_course.Add(course, seconds);
 }
 
 bool PositionHeading::IsCourseGone(double seconds) const
 {
-  return m_untrustedSince && seconds - *m_untrustedSince > kHeldCourseSeconds;
+  if (m_untrustedSince && seconds - *m_untrustedSince > kHeldCourseSeconds)
+    return true;
+  return m_course.Get() && seconds - m_trustedSeconds > kCourseLifetimeSeconds;
 }
 
 std::optional<double> PositionHeading::GetCourse() const

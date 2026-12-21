@@ -394,6 +394,36 @@ UNIT_TEST(PositionHeading_SlowFixesAndStops)
   TEST_LESS(stop.m_trace.TimeToReach(300, 1, again), 1.1, ());
 }
 
+UNIT_TEST(PositionHeading_HeldCourseAges)
+{
+  // No position for longer than the GPS's rarest ones take (20 m at 0.5 m/s): the course is gone (review 8 P1-3).
+  SessionWalk silent;
+  for (int i = 0; i < 20; ++i)
+    silent.Second(90, 1.4);
+  double const last = silent.m_seconds - 1;
+  silent.m_heading.Advance(last + kCourseLifetimeSeconds - 1);
+  TEST(silent.m_heading.GetCourse(), ());
+  silent.m_heading.Advance(last + kCourseLifetimeSeconds + 1);
+  TEST(!silent.m_heading.GetCourse(), ());
+
+  // A route started after ten minutes standing turns the map along the compass, not along the old way; then the new
+  // way is taken as it is.
+  SessionWalk start;
+  start.m_heading.OnCompass(250, 0);
+  for (int i = 0; i < 20; ++i)
+    start.Second(90, 1.4);
+  for (int i = 0; i < 600; ++i)
+    start.Second(-1, 0, false /* isMoving */);
+  TEST(!start.m_heading.GetCourse(), ());
+  TEST_ALMOST_EQUAL_ABS(TurnMap(MapTurn::AlongWay, 90, start.m_heading.GetCourse().value_or(-1),
+                                start.m_heading.GetLook().value_or(-1), true /* force */),
+                        250.0, 1e-6, ());
+  double const off = start.m_seconds;
+  for (int i = 0; i < 3; ++i)
+    start.Second(0, 1.4);
+  TEST_LESS(start.m_trace.TimeToReach(0, 1, off), 1.1, ());
+}
+
 UNIT_TEST(PositionHeading_StandingWithTheWristTurning)
 {
   PositionHeading heading;

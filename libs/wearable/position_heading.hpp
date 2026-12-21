@@ -94,7 +94,8 @@ enum class MapTurn
 // map's PositionTracker with the same stop), told by SetMoving: while it says moving, the course is trusted from
 // kCourseUntrustedSpeed, so that a slow climb's switchbacks are followed (review 8 P0-1); not moving, never. Where
 // nothing says, from kCourseTrustedSpeed until below kCourseUntrustedSpeed. Untrusted, the last course is held for
-// kHeldCourseSeconds, then it is gone (no direction for the arrow; the map turns as before a course).
+// kHeldCourseSeconds, then it is gone (no direction for the arrow; the map turns as before a course); without any
+// position, for kCourseLifetimeSeconds (review 8 P1-3).
 class PositionHeading
 {
 public:
@@ -135,6 +136,7 @@ private:
   std::optional<bool> m_isMoving;
   // Since when no trusted course came while slower or standing.
   std::optional<double> m_untrustedSince;
+  double m_trustedSeconds = 0;
   double m_seconds = 0;
 
   // The course of the last positions when the GPS gives none (positions from the phone, or ten meters apart).
@@ -152,7 +154,8 @@ private:
 };
 
 // The map's heading after a change: 0 north up; along the compass, else the way; along the way, else the compass (the
-// course is held while standing, so the wrist's turns do not turn the map; the compass only before the first course).
+// course is held a while when standing, so the wrist's turns do not turn the map at each stop; the compass before the
+// first course and once it is gone).
 // `wayCourse` and `look` negative when not known; the map is kept as it is when neither is. It turns only by
 // kMapTurnDegrees or more (fewer frames), unless forced.
 double TurnMap(MapTurn turn, double current, double wayCourse, double look, bool force);
@@ -163,5 +166,7 @@ double constexpr kCourseTrustedSpeed = 1.0;
 double constexpr kCourseUntrustedSpeed = 0.5;
 // Slower or standing, the last course is held this long: a hairpin's slowest steps, not a stop (review 8).
 double constexpr kHeldCourseSeconds = 8;
+// Without any position, longer than the rarest ones take (the power saved: 20 m at 0.5 m/s, 40 s).
+double constexpr kCourseLifetimeSeconds = 60;
 double constexpr kTurnEndDegrees = 2;
 }  // namespace wearable
