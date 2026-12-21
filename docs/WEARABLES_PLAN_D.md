@@ -31,8 +31,10 @@ of it was built.
 
 ## After D: the order set by the owner (2026-12-22)
 
-1. **A carried load for walks.** The weight of a backpack as one input of the walk's energy (the place is marked in
-   the core's formula); a setting on both watches; journaled, so a summary replays the same.
+1. ~~A carried load for walks.~~ Built and then removed by the owner (2026-12-22): both platforms measure a
+   workout's energy mainly from the heart rate, so a pack already shows in their own figure; a setting would change
+   only a fallback. If it returns, it is as a forecast before the outing (the route's time and arrival with a
+   pack), not as calories.
 2. **Fixes and discomforts of the screens**, whatever is found while using the apps: collected as a list first, then
    built by lane as in section C.
 3. **The full run and fixing.** Every scenario on the smallest and the largest watch of each platform, the parity
