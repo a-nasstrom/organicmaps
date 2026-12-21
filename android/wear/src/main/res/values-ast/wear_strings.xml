@@ -368,8 +368,6 @@
     <string name="watch_heart_rate_zones">Zones de pulsu</string>
     <!-- Apple Watch app settings: the maximum heart rate the heart rate zones count from. -->
     <string name="watch_max_heart_rate">Pulsu máximu</string>
-    <!-- Apple Watch app settings: the weight the user carries on a walk (a backpack), from 0 (off) to 40 kg; it adds to the walk's energy from the next walk on. -->
-    <string name="watch_backpack">Mochila</string>
     <!-- Apple Watch app, under the heart rate chart of a workout without zones: where to set the max heart rate. -->
     <string name="watch_heart_zones_hint">Configura\'l pulsu máximu nos axustes pa ver les zones.</string>
     <!-- Apple Watch app: in a workout's summary, the distance of the way that went uphill. -->

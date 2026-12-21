@@ -51,8 +51,6 @@
     <string name="share_my_location">Compartilhar a minha localização</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
     <string name="pref_zoom_title">Botões \"+\" e \"-\" no mapa</string>
-    <!-- Generic «Off» string -->
-    <string name="off">Desligar</string>
     <!-- Generic «Auto» string -->
     <string name="auto">Automotivo</string>
     <!-- Settings «Map» category: «3D buildings» title -->
@@ -369,8 +367,6 @@
     <string name="watch_heart_rate_zones">Zonas de frequência cardíaca</string>
     <!-- Apple Watch app settings: the maximum heart rate the heart rate zones count from. -->
     <string name="watch_max_heart_rate">Frequência cardíaca máx.</string>
-    <!-- Apple Watch app settings: the weight the user carries on a walk (a backpack), from 0 (off) to 40 kg; it adds to the walk's energy from the next walk on. -->
-    <string name="watch_backpack">Mochila</string>
     <!-- Apple Watch app, under the heart rate chart of a workout without zones: where to set the max heart rate. -->
     <string name="watch_heart_zones_hint">Defina a frequência cardíaca máx. nos ajustes para ver as zonas.</string>
     <!-- Apple Watch app: in a workout's summary, the distance of the way that went uphill. -->
