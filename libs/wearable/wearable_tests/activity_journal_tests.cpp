@@ -3,6 +3,7 @@
 #include "wearable/activity_journal.hpp"
 
 #include <cmath>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -151,8 +152,8 @@ UNIT_TEST(ActivityJournal_RecordSizes)
   auto const path = TempPath("sizes");
   auto writer = Writer::Create(path, MakeHeader());
   auto const headerBytes = Bytes(path).size();
-  // The header is on the disk at once.
-  TEST_EQUAL(headerBytes, 26 + MakeHeader().m_routeId.size(), ());
+  // The header is on the disk at once: its fixed part, the route id, the load.
+  TEST_EQUAL(headerBytes, 26 + MakeHeader().m_routeId.size() + 4, ());
   std::vector<size_t> const sizes = {31, 31, 31, 8, 10, 7, 7, 7, 9, 9, 7, 7, 15, 15, 14, 7};
   auto const records = AllTypes();
   size_t expected = headerBytes;
@@ -248,7 +249,8 @@ UNIT_TEST(ActivityJournal_FixReadByOlderReader)
   auto const path = TempPath("older_reader");
   WriteJournal(path, {{1000, MakeFix(53.9045398, 27.5615244)}});
   auto const bytes = Bytes(path);
-  size_t const record = 26 + MakeHeader().m_routeId.size();
+  // After the header: its fixed part, the route id, the load.
+  size_t const record = 26 + MakeHeader().m_routeId.size() + 4;
   TEST_EQUAL(bytes.size(), record + 6 + 25, ());
   // The payload's size and the type (1, a position), as the older reader checks them.
   TEST_EQUAL(bytes[record], 25, ());
@@ -265,7 +267,8 @@ UNIT_TEST(ActivityJournal_PressureWithTemperature)
   auto const written = WriteJournal(
       path, {{1000, Pressure{101'325.04}}, {2000, Pressure{90'000, 12.345}}, {3000, Pressure{90'000, -41}}});
   auto const bytes = Bytes(path);
-  size_t const record = 26 + MakeHeader().m_routeId.size();
+  // After the header: its fixed part, the route id, the load.
+  size_t const record = 26 + MakeHeader().m_routeId.size() + 4;
   TEST_EQUAL(bytes.size(), record + 10 + 12 + 12, ());
   TEST_EQUAL(bytes[record], 4, ());
   TEST_EQUAL(bytes[record + 10], 6, ());
@@ -294,6 +297,48 @@ UNIT_TEST(ActivityJournal_UnknownTypeSkipped)
   TEST(contents, ());
   TEST_EQUAL(contents->m_records, written, ());
   TEST(!contents->m_hasTornTail, ());
+  std::filesystem::remove(path);
+}
+
+// The load carried (the Backpack setting) after the route id, inside the header's size: an older reader, which takes
+// the records from the header's size, skips it; an older journal without it reads as no load.
+UNIT_TEST(ActivityJournal_Load)
+{
+  auto header = MakeHeader();
+  header.m_loadKg = 17.5;
+  auto const path = TempPath("load");
+  {
+    auto writer = Writer::Create(path, header);
+    TEST(writer, ());
+    writer->Append({1000, HeartRate{100}});
+  }
+  auto const bytes = Bytes(path);
+  auto const contents = Parse(bytes);
+  TEST(contents, ());
+  TEST_EQUAL(contents->m_header, header, ());
+  TEST_EQUAL(contents->m_records.size(), 1, ());
+
+  size_t const headerSize = bytes[5] | (bytes[6] << 8);
+  size_t const routeSize = header.m_routeId.size();
+  TEST_EQUAL(headerSize, 26 + routeSize + 4, ("the load within the header"));
+  float load = 0;
+  std::memcpy(&load, bytes.data() + 26 + routeSize, sizeof(load));
+  TEST_EQUAL(load, 17.5f, ());
+
+  // As an older app wrote it: no load, records right after the route id.
+  auto older = bytes;
+  older.erase(older.begin() + 26 + routeSize, older.begin() + headerSize);
+  older[5] = static_cast<uint8_t>(headerSize - 4);
+  auto const old = Parse(older);
+  TEST(old, ());
+  TEST_EQUAL(old->m_header.m_loadKg, 0.0, ());
+  TEST_EQUAL(old->m_records, contents->m_records, ());
+
+  // Not a load: none.
+  auto broken = bytes;
+  float const nan = std::numeric_limits<float>::quiet_NaN();
+  std::memcpy(broken.data() + 26 + routeSize, &nan, sizeof(nan));
+  TEST_EQUAL(Parse(broken)->m_header.m_loadKg, 0.0, ());
   std::filesystem::remove(path);
 }
 

@@ -647,7 +647,7 @@ final class Navigator: ObservableObject {
   /// The active energy so far: measured by the watch, otherwise estimated from the way done.
   var energyKcal: Double? {
     workout.metrics.energyKcal ?? samples.estimatedEnergyKcal(
-      type: activity?.type ?? destination?.type ?? .pedestrian, profile: workout.profile
+      type: activity?.type ?? destination?.type ?? .pedestrian, profile: workout.profile, loadKg: core?.loadKg ?? 0
     )
   }
 
@@ -741,6 +741,8 @@ final class Navigator: ObservableObject {
     core = WatchWorkout(kind: kind, type: type, autoPause: autoPause,
                         isFree: isFree, lapMeters: countsLaps ? (MapModel.isImperial ? 1609.344 : 1000) : 0,
                         distanceFilterMeters: distanceFilterMeters, routeId: id.text,
+                        // The Backpack setting now: a change on the way counts from the next walk.
+                        loadKg: UserDefaults.standard.double(forKey: Self.loadKey),
                         journalPath: Self.journalURL.path)
     if let isMotionStill {
       core?.setMotion(still: NSNumber(value: isMotionStill))
@@ -1293,14 +1295,15 @@ final class Navigator: ObservableObject {
                                  steps: metrics.steps,
                                  energyKcal: metrics.energyKcal ?? samples.estimatedEnergyKcal(
                                    type: activity?.type ?? destination?.type ?? .pedestrian,
-                                   profile: workout.profile
+                                   profile: workout.profile, loadKg: core?.loadKg ?? 0
                                  ),
                                  averageHeartRate: metrics.averageHeartRate ?? core?.averageHeartRate?.doubleValue
                                    ?? (heartRates.isEmpty ? nil : heartRates.reduce(0, +) / Double(heartRates.count)),
                                  maxHeartRate: metrics.maxHeartRate ?? core?.maxHeartRate?.doubleValue ?? heartRates.max(),
                                  samples: samples, track: WatchPolyline(latLons: wayLatLons),
                                  pausedSeconds: core?.pausedSeconds,
-                                 laps: handLaps)
+                                 laps: handLaps,
+                                 loadKg: core.flatMap { $0.loadKg > 0 ? $0.loadKg : nil })
     summary.save()
     history?.insert(summary, at: 0)
     recording = activity?.isRecording == true && summary.track.latLons.count > 1 ? summary : nil

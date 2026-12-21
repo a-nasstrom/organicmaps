@@ -219,6 +219,22 @@ UNIT_TEST(Parity_FixturesShowWhatTheyAreFor)
   TEST(KillSeconds(Expected("torn_tail")), ());
   TEST_GREATER_OR_EQUAL(Count(Expected("saving_stand"), "pause"), 1, ("the stand"));
 
+  // A walk with 15 kg: journaled; its energy is the samples' with the load, more than without it by Pandolf's cost.
+  auto const load = Expected("walk_load");
+  TEST_EQUAL(Select(load, "load").front().m_values[0], 15.0, ());
+  std::vector<wearable::WorkoutPoint> samples;
+  for (auto const & line : Select(load, "sample"))
+    samples.push_back({*line.m_values[0], *line.m_values[1], line.m_values[2], line.m_values[3]});
+  double const energy = *Select(load, "energy").front().m_values[0];
+  auto const bodyOnly = GetEnergy(wearable::WorkoutKind::Walk, 0, samples);
+  TEST(bodyOnly, ());
+  TEST_ALMOST_EQUAL_ABS(energy, *GetEnergy(wearable::WorkoutKind::Walk, 15, samples), 1e-6, ());
+  LOG(LINFO, ("walk_load: 2 km up and down 8% in", samples.back().m_time / 60, "min:", energy, "kcal with 15 kg,",
+              *bodyOnly, "without"));
+  TEST_GREATER(energy, *bodyOnly + 20, ());
+  for (auto const * name : {"walk_stops", "ride", "kill_recover"})
+    TEST_EQUAL(Select(Expected(name), "load").front().m_values[0], 0.0, (name));
+
   // The rests: two pauses by hand (5 min, a lunch of 20 counted 15) and a stop at a corner; the arrival counts them,
   // more of them as the walk goes on; the GPS lost while moving is no rest.
   auto const rests = Expected("walk_rests");
@@ -247,6 +263,47 @@ UNIT_TEST(Parity_FixturesShowWhatTheyAreFor)
   TEST_GREATER(last, 0.3, ());
   for (auto const & outing : Select(Expected("gps_lost"), "outing"))
     TEST_EQUAL(outing.m_values[2], 0.0, ("withdrawn: no rest"));
+}
+
+// A walk with a backpack killed in the middle and recovered from its journal: the same load, the same energy; a ride
+// journals none.
+UNIT_TEST(Parity_LoadSurvivesARecovery)
+{
+  auto const path = TempPath("load_recovery.journal");
+  WorkoutSession::Config config;
+  config.m_autoPause = true;
+  config.m_isFree = true;
+  config.m_distanceFilterMeters = 5;
+  config.m_loadKg = 20;
+  std::optional<double> live;
+  {
+    WorkoutSession session(config, path, kMonoStart, 1'766'000'000'000);
+    for (int t = 0; t <= 900; ++t)
+    {
+      wearable::activity_journal::Fix fix;
+      fix.m_lat = 46.62 + 1.2 * t / 111'320.0;
+      fix.m_lon = 14.30;
+      fix.m_horizontalAccuracy = 5;
+      fix.m_altitude = 500 + 0.1 * 1.2 * t;
+      fix.m_verticalAccuracy = 5;
+      fix.m_speed = 1.2;
+      fix.m_speedAccuracy = 0.3;
+      session.OnFix(kMonoStart + t, fix);
+    }
+    TEST_EQUAL(session.GetHeader().m_loadKg, 20.0, ());
+    live = GetEnergy(wearable::WorkoutKind::Walk, session.GetHeader().m_loadKg, session.GetSamples());
+    TEST(live, ());
+  }
+  auto const recovered = WorkoutSession::Recover(path, kMonoStart + 960, 1'766'000'960'000);
+  TEST(recovered, ());
+  TEST_EQUAL(recovered->GetHeader().m_loadKg, 20.0, ());
+  TEST_EQUAL(GetEnergy(wearable::WorkoutKind::Walk, recovered->GetHeader().m_loadKg, recovered->GetSamples()), live,
+             ());
+  std::filesystem::remove(path);
+
+  config.m_kind = wearable::WorkoutKind::Ride;
+  config.m_vehicle = routing::VehicleType::Bicycle;
+  TEST_EQUAL(WorkoutSession(config, "", kMonoStart, 1'766'000'000'000).GetHeader().m_loadKg, 0.0, ("a ride"));
 }
 
 // Findings: tests of the right behaviour that fail today, run with WEARABLE_FINDINGS set; without it they only log.

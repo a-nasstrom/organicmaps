@@ -60,6 +60,8 @@ internal class Workout(
         val distanceFilter: () -> Double,
         /** The precise GPS rests (the user stands still): no position comes, and none is missed. */
         val isGpsResting: () -> Boolean,
+        /** Kilograms carried on a walk (the Backpack setting) as the workout begins, 0 for none. */
+        val loadKg: () -> Double = { 0.0 },
     )
 
     /** What the positions tell so far; changed with them. */
@@ -326,6 +328,7 @@ internal class Workout(
             samples = samples,
             track = WorkoutSummary.Track(way.latLons()),
             laps = laps,
+            loadKg = SessionNative.nativeLoadKg(handle),
         )
     }
 
@@ -462,6 +465,7 @@ internal class Workout(
                 lapMeters = laps,
                 distanceFilterMeters = inputs.distanceFilter(),
                 routeId = RouteId(type, isFree, name).write(),
+                loadKg = inputs.loadKg(),
                 path = journal.path,
                 mono = now(),
                 wallMs = System.currentTimeMillis(),

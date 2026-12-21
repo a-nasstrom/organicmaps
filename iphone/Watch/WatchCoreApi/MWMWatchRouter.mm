@@ -1011,6 +1011,7 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
                                 weightKg:(double)weightKg
                                 ageYears:(double)ageYears
                                      sex:(MWMWatchSex)sex
+                                  loadKg:(double)loadKg
                                    times:(NSArray<NSNumber *> *)times
                                distances:(NSArray<NSNumber *> *)distances
                                altitudes:(NSArray<NSNumber *> *)altitudes
@@ -1033,7 +1034,7 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
                         distances[i].doubleValue - distances[i - 1].doubleValue,
                         std::isnan(from) || std::isnan(to) ? 0 : to - from, heartRates[i].doubleValue});
   }
-  auto const kcal = WorkoutEnergy::GetActiveKcal(activity, {weightKg, ageYears, coreSex}, segments);
+  auto const kcal = WorkoutEnergy::GetActiveKcal(activity, {weightKg, ageYears, coreSex, loadKg}, segments);
   return kcal ? @(*kcal) : nil;
 }
 
@@ -1484,6 +1485,7 @@ NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
                    lapMeters:(double)lapMeters
         distanceFilterMeters:(double)distanceFilterMeters
                      routeId:(NSString *)routeId
+                      loadKg:(double)loadKg
                  journalPath:(NSString *)journalPath
 {
   wearable::WorkoutSession::Config config;
@@ -1494,6 +1496,7 @@ NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
   config.m_lapUnitMeters = lapMeters;
   config.m_distanceFilterMeters = distanceFilterMeters;
   config.m_routeId = routeId.UTF8String;
+  config.m_loadKg = loadKg;
   return [self initWithSession:std::make_unique<wearable::WorkoutSession>(config, journalPath.UTF8String, MonoNow(),
                                                                           WallMsNow())];
 }
@@ -1544,6 +1547,11 @@ NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
 - (double)lapMeters
 {
   return _session->GetHeader().m_lapUnitMeters;
+}
+
+- (double)loadKg
+{
+  return _session->GetHeader().m_loadKg;
 }
 
 - (MWMWatchWorkoutKind)kind

@@ -43,6 +43,9 @@ struct Header
   double m_distanceFilterMeters = 0;
   // The platform's name of what is followed, to take it again on a recovery; empty for a free workout.
   std::string m_routeId;
+  // Kilograms carried on foot (the Backpack setting at the start), for the energy; 0 for none. After the route id, in
+  // the header's size: older readers skip it, and read from an older journal it is 0.
+  double m_loadKg = 0;
 
   bool operator==(Header const &) const = default;
 };

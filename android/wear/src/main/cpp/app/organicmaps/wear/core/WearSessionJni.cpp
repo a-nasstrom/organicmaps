@@ -87,7 +87,7 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeStartK
 // A new workout writing its journal to `path`; mono in seconds of elapsedRealtime, wall in ms since 1970.
 JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeCreate(
     JNIEnv * env, jclass, jint kind, jint routeType, jboolean autoPause, jboolean isFree, jdouble lapMeters,
-    jdouble distanceFilterMeters, jstring routeId, jstring path, jdouble mono, jlong wallMs)
+    jdouble distanceFilterMeters, jstring routeId, jdouble loadKg, jstring path, jdouble mono, jlong wallMs)
 {
   wearable::WorkoutSession::Config config;
   config.m_kind = static_cast<wearable::WorkoutKind>(kind);
@@ -97,6 +97,7 @@ JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeCreat
   config.m_lapUnitMeters = lapMeters;
   config.m_distanceFilterMeters = distanceFilterMeters;
   config.m_routeId = session_jni::ToNative(env, routeId);
+  config.m_loadKg = loadKg;
   return reinterpret_cast<jlong>(new wearable::WorkoutSession(config, session_jni::ToNative(env, path), mono, wallMs));
 }
 
@@ -143,6 +144,12 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeIs
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeLapMeters(JNIEnv *, jclass, jlong handle)
 {
   return session_jni::Get(handle).GetHeader().m_lapUnitMeters;
+}
+
+// Kilograms carried as journaled at the start (the Backpack setting), 0 for none and for a ride.
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeLoadKg(JNIEnv *, jclass, jlong handle)
+{
+  return session_jni::Get(handle).GetHeader().m_loadKg;
 }
 
 // The kind journaled at the start.
