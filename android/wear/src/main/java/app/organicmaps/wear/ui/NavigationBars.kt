@@ -281,6 +281,12 @@ internal val AppState.shownLap: Pair<Int, Lap>?
         return navigator.workout.events.lapNotice.takeIf { isFree }
     }
 
+/** The route of a recovered navigation could not be restored: the workout goes on as a recording. */
+@Composable
+internal fun RouteNotRestoredPanel(modifier: Modifier) {
+    StatusPanel(stringResource(R.string.watch_route_not_restored), Sign(R.drawable.ic_error), ORANGE, modifier)
+}
+
 @Composable
 internal fun LapPanel(number: Int, lap: Lap, modifier: Modifier) {
     val text = stringResource(R.string.watch_lap) + " $number • " + WorkoutTexts.elapsed(lap.seconds)

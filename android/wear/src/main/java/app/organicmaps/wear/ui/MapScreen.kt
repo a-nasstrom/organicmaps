@@ -24,7 +24,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +62,7 @@ import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.RouteType
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /**
  * The map with its buttons, as the watchOS app's MapScreen: the menu at the top left, the position at the top right,
@@ -185,7 +189,10 @@ private fun BoxScope.TopPanels(state: AppState, maxWidth: Dp, maxHeight: Dp) {
             .overMap()
     val sign = Modifier.align(Alignment.TopCenter).padding(top = maxHeight * SIGN_TOP_SHARE).overMap()
     val lap = state.shownLap
-    if (lap != null) {
+    val isTellingRouteNotRestored = rememberRouteNotRestored(state.navigator)
+    if (isTellingRouteNotRestored) {
+        RouteNotRestoredPanel(guidance)
+    } else if (lap != null) {
         LapPanel(lap.first, lap.second, guidance)
     } else if (state.navigator.phase == Navigator.Phase.NAVIGATING) {
         TurnSign(state, sign)
@@ -204,6 +211,20 @@ private fun BoxScope.TopPanels(state: AppState, maxWidth: Dp, maxHeight: Dp) {
     if (state.navigator.phase == Navigator.Phase.BUILDING) {
         PlanningPanel(state.navigator, Modifier.align(Alignment.Center))
     }
+}
+
+// Continue of a navigation whose route could not be read back: a recording now, told once for a while.
+@Composable
+private fun rememberRouteNotRestored(navigator: Navigator): Boolean {
+    var isTelling by remember { mutableStateOf(false) }
+    LaunchedEffect(navigator.recoveredWithoutRoute) {
+        if (navigator.recoveredWithoutRoute && navigator.takeRecoveredWithoutRoute()) {
+            isTelling = true
+            delay((WearMapNative.nativeOnceNoticeSeconds() * MS_PER_S).toLong())
+            isTelling = false
+        }
+    }
+    return isTelling
 }
 
 /**
@@ -361,6 +382,8 @@ private const val CARD_BOTTOM_SHARE = 0.15f
 
 // The next turn right under the clock and the buttons, where the round screen is nearly its full width.
 private const val GUIDANCE_TOP_SHARE = 0.28f
+
+private const val MS_PER_S = 1000.0
 
 // The phone tells no moment its voice spoke: its turn is close by the distance only.
 private const val NOT_TOLD = -1.0

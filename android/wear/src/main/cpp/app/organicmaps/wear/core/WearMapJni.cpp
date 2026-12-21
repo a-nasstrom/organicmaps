@@ -546,6 +546,12 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIs
   return wearable::screen::IsTurnPanelDue(metersToTurn, isBicycle, secondsSinceTold);
 }
 
+// How long a notice told once stays over the map (wearable::screen::kOnceNoticeSeconds).
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeOnceNoticeSeconds(JNIEnv *, jclass)
+{
+  return wearable::screen::kOnceNoticeSeconds;
+}
+
 // Near the next turn: the dimmed screen is drawn anew at each position (wearable::screen::IsTurnNear).
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsTurnNear(JNIEnv *, jclass,
                                                                                          jdouble metersToTurn)

@@ -314,6 +314,10 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeIsTurnPanelDue(metersToTurn: Double, isBicycle: Boolean, secondsSinceTold: Double): Boolean
 
+    /** How long a notice told once stays over the map (wearable::screen::kOnceNoticeSeconds). */
+    @JvmStatic
+    external fun nativeOnceNoticeSeconds(): Double
+
     /** Near the next turn: the dimmed screen is drawn anew at each position (wearable::screen::IsTurnNear). */
     @JvmStatic
     external fun nativeIsTurnNear(metersToTurn: Double): Boolean

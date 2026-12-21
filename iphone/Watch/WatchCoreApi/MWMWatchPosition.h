@@ -53,6 +53,9 @@ NS_SWIFT_NAME(WatchPosition)
                bicycle:(BOOL)bicycle
       secondsSinceTold:(double)secondsSinceTold NS_SWIFT_NAME(isTurnPanelDue(metersToTurn:bicycle:secondsSinceTold:));
 
+/// How long a notice told once stays over the map (wearable::screen::kOnceNoticeSeconds).
+@property(class, nonatomic, readonly) double onceNoticeSeconds;
+
 /// Near the next turn, where the voice and the taps tell it: the dimmed screen is drawn each second
 /// (wearable::screen::IsTurnNear).
 + (BOOL)isTurnNear:(double)metersToTurn NS_SWIFT_NAME(isTurnNear(_:));
