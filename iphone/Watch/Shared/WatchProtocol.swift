@@ -35,7 +35,7 @@ enum WatchProtocol {
     case sendBookmarkCategory = "bookmarks.send"
     /// Watch -> phone request with `[Int64]`: the `navigationId` of the navigation to end, as by the phone's own
     /// Stop, and the watch's time of sending it in milliseconds since 1970 (`StopRequest`). Another navigation,
-    /// started meanwhile, goes on; a stop older than `stopMaxAge` is dropped. An empty reply.
+    /// started meanwhile, goes on; a stop older than `stopAcceptAge` is dropped. An empty reply.
     case stopNavigation = "navigation.stop"
     /// Phone -> watch user info with `[String]`, map ids whose file transfer failed on the phone's side: the watch
     /// tells the map did not come. Only the sending side learns of a failed transfer.
@@ -48,9 +48,12 @@ enum WatchProtocol {
   /// offers to go on by itself. As `WearNavigationData.PHONE_LOST_MS` on Wear OS.
   static let phoneLostAfter: TimeInterval = 20
 
-  /// A stop not delivered within this is dropped by the phone, and the watch, which waits this long for the reply,
-  /// tells it could not reach the phone: no stop lands later. As `WearNavigationData.STOP_MAX_AGE_MS` on Wear OS.
-  static let stopMaxAge: TimeInterval = 10
+  /// A stop that reaches the phone later than `stopAcceptAge` after the watch sent it is dropped; the watch waits
+  /// `stopWait` for the reply, then tells it could not reach the phone. The phone's limit is the shorter, so that a
+  /// stop it still does is answered before the watch gives up. As `WearNavigationData.STOP_ACCEPT_MS` and
+  /// `STOP_WAIT_MS` on Wear OS.
+  static let stopAcceptAge: TimeInterval = 8
+  static let stopWait: TimeInterval = 10
 
   /// A stop of the navigation the watch names, with the watch's time of sending it. The payload is `[id, time]`: an
   /// older iPhone reads only its first number, and an older watch sends `[id]`, which is taken as in time.
@@ -75,7 +78,7 @@ enum WatchProtocol {
     /// Still in time: later, the watch has told the user it could not reach the phone. Untimed, it is.
     func isInTime(now: Date) -> Bool {
       guard let sentAtMilliseconds else { return true }
-      return Double(Int64(now.timeIntervalSince1970 * 1000) - sentAtMilliseconds) <= WatchProtocol.stopMaxAge * 1000
+      return Double(Int64(now.timeIntervalSince1970 * 1000) - sentAtMilliseconds) <= WatchProtocol.stopAcceptAge * 1000
     }
   }
 

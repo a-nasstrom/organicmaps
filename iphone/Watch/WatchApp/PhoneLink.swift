@@ -149,11 +149,11 @@ final class PhoneLink: NSObject, ObservableObject {
     }
   }
 
-  /// The phone ends this navigation; throws when it cannot be reached within `WatchProtocol.stopMaxAge`, after which
-  /// the phone drops the stop too.
+  /// The phone ends this navigation; throws when it cannot be reached within `WatchProtocol.stopWait`. The phone drops
+  /// a stop older than the shorter `stopAcceptAge`.
   func stopNavigation(_ id: Int64) async throws {
     let stop = WatchProtocol.StopRequest(navigationId: id, sentAt: Date())
-    _ = try await send(.stopNavigation, payload: stop.payload, timeout: WatchProtocol.stopMaxAge)
+    _ = try await send(.stopNavigation, payload: stop.payload, timeout: WatchProtocol.stopWait)
   }
 
   func listBookmarkCategories() async throws -> [WatchBookmarkCategory] {

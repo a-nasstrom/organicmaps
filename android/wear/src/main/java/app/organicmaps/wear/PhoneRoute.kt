@@ -137,12 +137,12 @@ internal class PhoneRoute(context: Context) :
 
     /**
      * The phone ends this navigation, as by its own Stop; told whether the phone could be reached within
-     * WearNavigationData.STOP_MAX_AGE_MS, after which the phone drops the stop too.
+     * WearNavigationData.STOP_WAIT_MS; the phone drops a stop older than the shorter STOP_ACCEPT_MS.
      */
     fun stopOnPhone(onDone: (Boolean) -> Unit) {
         // Timed only for a phone that reads it: an older one takes exactly 8 bytes.
         val request = WearNavigationData.stopRequestFor(navigationId, phoneLink, System.currentTimeMillis())
-        link.request(WearNavigationData.PATH_STOP_NAVIGATION, request, WearNavigationData.STOP_MAX_AGE_MS) { answer ->
+        link.request(WearNavigationData.PATH_STOP_NAVIGATION, request, WearNavigationData.STOP_WAIT_MS) { answer ->
             onDone(answer != null)
         }
     }

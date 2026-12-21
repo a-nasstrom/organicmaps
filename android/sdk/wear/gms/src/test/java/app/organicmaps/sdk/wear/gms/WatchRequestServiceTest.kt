@@ -42,7 +42,9 @@ class WatchRequestServiceTest {
     @Test
     fun aStopThatCameTooLateIsDropped() {
         var stops = 0
-        val late = SENT_AT + WearNavigationData.STOP_MAX_AGE_MS + 1
+        // Past the phone's limit, still within the watch's wait: the watch says it failed, so the phone must not stop.
+        assertTrue(WearNavigationData.STOP_ACCEPT_MS < WearNavigationData.STOP_WAIT_MS)
+        val late = SENT_AT + WearNavigationData.STOP_ACCEPT_MS + 1
         val answer = WatchRequestService.stopNavigation(stop(), { ++stops }, { late }) { NAVIGATION }
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(0, stops)

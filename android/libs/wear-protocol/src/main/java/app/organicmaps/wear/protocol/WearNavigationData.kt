@@ -25,9 +25,12 @@ object WearNavigationData {
     // when another navigation runs, which it leaves.
     const val PATH_STOP_NAVIGATION = "/organicmaps/navigation/stop"
 
-    // A stop not delivered within this is dropped by the phone, and the watch, which waits this long for the answer,
-    // tells it could not reach the phone: no stop lands minutes later. As WatchProtocol.stopMaxAge on the Apple Watch.
-    const val STOP_MAX_AGE_MS = 10_000L
+    // A stop that reaches the phone later than STOP_ACCEPT_MS after the watch sent it is dropped; the watch waits
+    // STOP_WAIT_MS for the answer, then tells it could not reach the phone. The phone's limit is the shorter, so that
+    // a stop it still does is answered before the watch gives up: none lands after the watch said it failed. As
+    // WatchProtocol.stopAcceptAge and .stopWait on the Apple Watch.
+    const val STOP_ACCEPT_MS = 8_000L
+    const val STOP_WAIT_MS = 10_000L
 
     // What the phone's side of the link knows, on its state item while it sent something; absent (1) from an older
     // phone. 2: it takes a stop with the watch's time of sending it (16 bytes); an older phone reads exactly 8.
@@ -69,7 +72,7 @@ object WearNavigationData {
      */
     data class StopRequest(val navigationId: Long, val sentAtMillis: Long?) {
         /** Still in time: later, the watch has told the user it could not reach the phone. */
-        fun isInTime(nowMillis: Long): Boolean = sentAtMillis == null || nowMillis - sentAtMillis <= STOP_MAX_AGE_MS
+        fun isInTime(nowMillis: Long): Boolean = sentAtMillis == null || nowMillis - sentAtMillis <= STOP_ACCEPT_MS
     }
 
     /** 16 bytes with the time, 8 without it; the 8 are what a phone of any version reads. */
