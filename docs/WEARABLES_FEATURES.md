@@ -841,8 +841,8 @@ Rules:
   whole factor until 5 min; at most 4 h are kept, scaled down so that the recent way counts as much; factors
   stay within 0.4 to 3. Kept apart on foot and by bicycle.
 - The rests: the time left stays moving time; the arrival is now + the time left * (1 + rho), with the approach
-  while on it (`Navigator.arrivalSeconds` on both watches; Ahead's times and the sunset check use it; the screens'
-  arrival fields still show now + the moving time until they read it, D1). rho = (rho0 * T0 + rests) / (T0 +
+  while on it (`Navigator.arrivalSeconds` on both watches: the route overview's arrival, the Arrival field, Ahead's
+  times and the sunset check; the time left and Always On's minutes stay moving time). rho = (rho0 * T0 + rests) / (T0 +
   moving) of the outing so far, rho0 = 0.10 and T0 = 1 h (the V-31 spec, `wearables_review/11_opus_specs.md`; an
   estimate of ours, not a measurement): a steady walker goes from 0.10 to 0.05 after an hour, a walker resting
   10 min an hour comes to 0.2. The rests are the workout's pauses, auto and by hand, each counted up to 15 min (our

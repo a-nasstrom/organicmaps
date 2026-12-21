@@ -216,8 +216,8 @@ private fun Summary(navigator: Navigator) {
                     modifier = Modifier.marquee(),
                     maxLines = 1,
                 )
-                val arrival =
-                    System.currentTimeMillis() + ((route.timeSeconds + route.approach.timeSeconds) * MS_PER_S).toLong()
+                // After the approach too, with the user's rests.
+                val arrival = System.currentTimeMillis() + (navigator.arrivalSeconds * MS_PER_S).toLong()
                 Text(
                     DateFormat.getTimeFormat(context).format(Date(arrival)),
                     style = MaterialTheme.typography.bodySmall,

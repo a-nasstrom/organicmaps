@@ -164,7 +164,8 @@ private fun remaining(context: Context, state: AppState, metric: Metric, now: Lo
         Metric.REMAINING_TIME ->
             PlaceTexts.interval(context, (left.secondsLeft / WorkoutTexts.SECONDS_PER_MINUTE).roundToInt())
 
-        else -> DateFormat.getTimeFormat(context).format(Date(now + (left.secondsLeft * MS_PER_S).toLong()))
+        // With the user's rests and the route after the approach, not the moving time left.
+        else -> DateFormat.getTimeFormat(context).format(Date(now + (left.arrivalSeconds * MS_PER_S).toLong()))
     }
 }
 
