@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <numbers>
 #include <optional>
 #include <random>
@@ -566,6 +567,24 @@ UNIT_TEST(PositionHeading_DriftIsNoCourse)
   walk.OnFix(46.62 + 21 * 1.4 / 111'200.0, 14.30 + kJump, 5, -1, 1.4, 21);
   walk.Advance(21.5);
   TEST_LESS(std::abs(Difference(*walk.GetCourse(), 0)), 2.0, ());
+}
+
+UNIT_TEST(PositionHeading_NotANumber)
+{
+  // A reading or a fix with NaN in it (review 8): ignored, or the part read as not known; nothing turns to NaN.
+  double const nan = std::numeric_limits<double>::quiet_NaN();
+  PositionHeading heading;
+  heading.SetMoving(true, 0);
+  heading.OnCompass(100, 0);
+  heading.OnCompass(nan, 0.5);
+  heading.OnFix(46.62, 14.30, 5, 90, 1.4, 1);
+  heading.OnFix(46.62 + 1.4 / 111'200.0, 14.30, nan, nan, 1.4, 2);
+  heading.OnFix(nan, 14.30, 5, 0, 1.4, 3);
+  heading.OnFix(46.62, nan, 5, 0, nan, 4);
+  heading.Advance(5);
+  TEST_LESS(std::abs(Difference(*heading.GetLook(), 100)), 0.1, ());
+  TEST_LESS(std::abs(Difference(*heading.GetCourse(), 90)), 0.1, ());
+  TEST_GREATER_OR_EQUAL(heading.GetSpeed(), 0, ());
 }
 
 UNIT_TEST(PositionHeading_Settles)

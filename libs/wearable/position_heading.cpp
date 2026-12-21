@@ -5,7 +5,9 @@
 #include "base/math.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 
 namespace wearable
 {
@@ -24,6 +26,18 @@ double constexpr kMinDerivedMeters = 10;
 double constexpr kDerivedLifetimeSeconds = 20;
 // Two steps of the last positions the same way within this are a way walked; a jump and its way back are not.
 double constexpr kSameWayDegrees = 45;
+
+// Not NaN nor infinite, told by the bits: -ffast-math lets std::isnan fold to false (review 8).
+bool IsFinite(double value)
+{
+  return ((std::bit_cast<uint64_t>(value) >> 52) & 0x7ff) != 0x7ff;
+}
+
+// A value from a platform, negative (not known) when it is not a number.
+double Known(double value)
+{
+  return IsFinite(value) ? value : -1;
+}
 
 double Degrees(double radians)
 {
@@ -209,6 +223,8 @@ PositionHeading::PositionHeading() : m_look(HeadingMean::Compass()), m_course(He
 
 void PositionHeading::OnCompass(double degrees, double seconds)
 {
+  if (!IsFinite(degrees))
+    return;
   if (m_lastCompass && std::abs(std::remainder(degrees - *m_lastCompass, 360.0)) < m_compassFilterDegrees)
     return;
   m_lastCompass = degrees;
@@ -231,6 +247,11 @@ void PositionHeading::SetMoving(std::optional<bool> isMoving, double seconds)
 
 void PositionHeading::OnFix(double lat, double lon, double accuracy, double course, double speed, double seconds)
 {
+  if (!IsFinite(lat) || !IsFinite(lon))
+    return;
+  accuracy = Known(accuracy);
+  course = Known(course);
+  speed = Known(speed);
   m_seconds = std::max(m_seconds, seconds);
   m_fixSpeed = speed;
   m_fixSeconds = seconds;
