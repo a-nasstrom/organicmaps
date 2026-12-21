@@ -53,5 +53,10 @@ std::optional<double> GetSecondsToSunset(time_t now, double latitude, double lon
 Light GetArrivalLight(time_t now, time_t arrival, double latitude, double longitude);
 // The margin of an arrival: max(kMinMarginSeconds, kMarginShare * (arrival - now)).
 double GetMargin(time_t now, time_t arrival);
+
+// The days an arrival is after today, in local time (each instant with its offset from UTC, so that a change of the
+// clock in between counts as the clock shows it): 0 today, 1 tomorrow; shown as "+1" after the arrival's time. Never
+// negative.
+int GetDaysAfter(time_t now, int32_t nowUtcOffsetSeconds, time_t arrival, int32_t arrivalUtcOffsetSeconds);
 }  // namespace daylight
 }  // namespace wearable

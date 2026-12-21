@@ -508,6 +508,8 @@ NS_SWIFT_NAME(WatchDaylight)
 + (MWMWatchArrivalLight)arrivalLightAt:(CLLocationCoordinate2D)finish
                                arrival:(NSDate *)arrival
                                    now:(NSDate *)now NS_SWIFT_NAME(arrivalLight(at:arrival:now:));
+/// The days an arrival is after today on the watch's clock (wearable::daylight::GetDaysAfter): 0 today, 1 tomorrow.
++ (NSInteger)daysAfterTodayOfArrival:(NSDate *)arrival now:(NSDate *)now NS_SWIFT_NAME(daysAfterToday(arrival:now:));
 @end
 
 /// The kinds of workout, a walk or a ride (wearable::WorkoutKind, by its numbers): 1 was the hike, retired; the core

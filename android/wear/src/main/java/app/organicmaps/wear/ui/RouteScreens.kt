@@ -53,6 +53,7 @@ import app.organicmaps.wear.route.Elevation
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.RouteData
 import app.organicmaps.wear.route.RouteType
+import app.organicmaps.wear.route.arrivalDayMark
 import java.util.Date
 import kotlin.math.max
 import kotlin.math.min
@@ -216,10 +217,11 @@ private fun Summary(navigator: Navigator) {
                     modifier = Modifier.marquee(),
                     maxLines = 1,
                 )
-                // After the approach too, with the user's rests.
-                val arrival = System.currentTimeMillis() + (navigator.arrivalSeconds * MS_PER_S).toLong()
+                // After the approach too, with the user's rests; "+1" on the next day.
+                val now = System.currentTimeMillis()
+                val arrival = now + (navigator.arrivalSeconds * MS_PER_S).toLong()
                 Text(
-                    DateFormat.getTimeFormat(context).format(Date(arrival)),
+                    DateFormat.getTimeFormat(context).format(Date(arrival)) + arrivalDayMark(now, arrival),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -450,6 +452,7 @@ internal fun ElevationChart(elevation: Elevation, type: RouteType, passedMeters:
             val length = elevation.length
             val low = elevation.altitudes.min()
             val span = max(elevation.altitudes.max() - low, MIN_SPAN)
+
             fun point(i: Int) = Offset(
                 size.width * elevation.distances[i] / length,
                 size.height * (1 - (elevation.altitudes[i] - low) / span),

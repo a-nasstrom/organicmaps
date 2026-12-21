@@ -1354,6 +1354,13 @@ final class Navigator: ObservableObject {
     }
   }
 
+  /// " +1" after an arrival's time when it is after today on the watch's clock (wearable::daylight::GetDaysAfter), as
+  /// arrivalDayMark on Wear OS; empty today.
+  static func arrivalDayMark(arrival: Date, now: Date) -> String {
+    let days = WatchDaylight.daysAfterToday(arrival: arrival, now: now)
+    return days > 0 ? " +\(days)" : ""
+  }
+
   /// The pace learned on the way, kept for the next routes: saved each minute and at the end.
   private static func paceKey(bicycle: Bool) -> String {
     bicycle ? "WatchPace.bicycle" : "WatchPace.foot"

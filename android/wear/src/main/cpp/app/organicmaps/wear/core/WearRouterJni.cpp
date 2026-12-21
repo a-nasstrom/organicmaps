@@ -542,6 +542,15 @@ JNIEXPORT jlongArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeA
   return array;
 }
 
+// The days an arrival is after today in local time, each instant with its offset from UTC in seconds.
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeDaysAfter(JNIEnv *, jclass, jlong now,
+                                                                                   jint nowUtcOffset, jlong arrival,
+                                                                                   jint arrivalUtcOffset)
+{
+  return wearable::daylight::GetDaysAfter(static_cast<time_t>(now), nowUtcOffset, static_cast<time_t>(arrival),
+                                          arrivalUtcOffset);
+}
+
 // How steep a grade is for the way of travel, 1 flat to 5 steep (wearable::GetHikingSlopeGrade, GetCyclingSlopeGrade).
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSlopeGrade(JNIEnv *, jclass, jboolean cycling,
                                                                                     jdouble grade)

@@ -124,4 +124,31 @@ UNIT_TEST(Daylight_LocalDay)
   TEST_GREATER(*toSunset, 10 * 3600, (*toSunset));
   TEST_LESS(*toSunset, 12 * 3600, (*toSunset));
 }
+// The days after today of an arrival, in local time: tomorrow after the local midnight, not the UTC one.
+UNIT_TEST(Daylight_DaysAfter)
+{
+  int32_t constexpr kVienna = 3600;
+  int32_t constexpr kTokyo = 9 * 3600;
+  int32_t constexpr kNewYork = -5 * 3600;
+  // 21:00 in Vienna (20:00 UTC): 23:50 is today, 00:20 tomorrow, two days on +2.
+  time_t const evening = base::TimeGM(2026, 12, 14, 20, 0, 0);
+  TEST_EQUAL(GetDaysAfter(evening, kVienna, evening + 170 * 60, kVienna), 0, ());
+  TEST_EQUAL(GetDaysAfter(evening, kVienna, evening + 200 * 60, kVienna), 1, ());
+  TEST_EQUAL(GetDaysAfter(evening, kVienna, evening + 47 * 3600, kVienna), 2, ());
+  // Tokyo at 08:00 (23:00 UTC the day before): the evening is still today.
+  time_t const morning = base::TimeGM(2026, 6, 20, 23, 0, 0);
+  TEST_EQUAL(GetDaysAfter(morning, kTokyo, morning + 14 * 3600, kTokyo), 0, ());
+  TEST_EQUAL(GetDaysAfter(morning, kTokyo, morning + 17 * 3600, kTokyo), 1, ());
+  // New York at 22:00 (03:00 UTC the next day): 23:30 is today though its UTC day is the same, 00:30 tomorrow.
+  time_t const night = base::TimeGM(2026, 12, 15, 3, 0, 0);
+  TEST_EQUAL(GetDaysAfter(night, kNewYork, night + 90 * 60, kNewYork), 0, ());
+  TEST_EQUAL(GetDaysAfter(night, kNewYork, night + 150 * 60, kNewYork), 1, ());
+  // Each instant by its own offset: 23:00 in summer time (+2), the arrival 1:45 later is 00:45 by the same clock but
+  // 23:45 by the clock set back an hour in between (+1): today.
+  time_t const october = base::TimeGM(2026, 10, 24, 21, 0, 0);
+  TEST_EQUAL(GetDaysAfter(october, 2 * 3600, october + 105 * 60, 2 * 3600), 1, ());
+  TEST_EQUAL(GetDaysAfter(october, 2 * 3600, october + 105 * 60, kVienna), 0, ());
+  // Before now (a finish passed): 0.
+  TEST_EQUAL(GetDaysAfter(evening, kVienna, evening - 3600 * 30, kVienna), 0, ());
+}
 }  // namespace daylight_tests

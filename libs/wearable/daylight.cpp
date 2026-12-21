@@ -61,6 +61,16 @@ Light GetArrivalLight(time_t now, time_t arrival, double latitude, double longit
   return arrival <= evening->m_dark ? Light::AfterSunset : Light::AfterDark;
 }
 
+int GetDaysAfter(time_t now, int32_t nowUtcOffsetSeconds, time_t arrival, int32_t arrivalUtcOffsetSeconds)
+{
+  auto const day = [](time_t t, int32_t offset)
+  {
+    int64_t const local = static_cast<int64_t>(t) + offset;
+    return local >= 0 ? local / kDaySeconds : (local - kDaySeconds + 1) / kDaySeconds;
+  };
+  return static_cast<int>(std::max<int64_t>(day(arrival, arrivalUtcOffsetSeconds) - day(now, nowUtcOffsetSeconds), 0));
+}
+
 double GetMargin(time_t now, time_t arrival)
 {
   return std::max(kMinMarginSeconds, kMarginShare * std::max(static_cast<double>(arrival - now), 0.0));

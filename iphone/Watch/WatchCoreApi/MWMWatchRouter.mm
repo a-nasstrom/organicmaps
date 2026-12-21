@@ -1231,6 +1231,14 @@ static_assert(static_cast<NSInteger>(wearable::daylight::Light::AfterDark) == MW
       finish.latitude, finish.longitude));
 }
 
++ (NSInteger)daysAfterTodayOfArrival:(NSDate *)arrival now:(NSDate *)now
+{
+  NSTimeZone * zone = NSTimeZone.localTimeZone;
+  return wearable::daylight::GetDaysAfter(
+      static_cast<time_t>(now.timeIntervalSince1970), static_cast<int32_t>([zone secondsFromGMTForDate:now]),
+      static_cast<time_t>(arrival.timeIntervalSince1970), static_cast<int32_t>([zone secondsFromGMTForDate:arrival]));
+}
+
 @end
 
 @implementation MWMWatchMetrics

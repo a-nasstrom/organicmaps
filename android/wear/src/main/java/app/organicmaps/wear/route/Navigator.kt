@@ -15,6 +15,7 @@ import app.organicmaps.wear.protocol.WearWorkout
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.TimeZone
 import java.util.UUID
 
 /**
@@ -840,3 +841,19 @@ private fun metersBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double
 
 /** A recovered navigation whose route file is gone goes on as a plain recording: the screens tell so. */
 internal fun isWithoutRoute(wasNavigation: Boolean, hasRouteFile: Boolean): Boolean = wasNavigation && !hasRouteFile
+
+/**
+ * " +1" after an arrival's time when it is after today on the watch's clock (wearable::daylight::GetDaysAfter), as
+ * Navigator.arrivalDayMark on watchOS; empty today.
+ */
+internal fun arrivalDayMark(nowMillis: Long, arrivalMillis: Long): String {
+    val zone = TimeZone.getDefault()
+    val days =
+        RouterNative.nativeDaysAfter(
+            nowMillis / MS_PER_S_LONG,
+            (zone.getOffset(nowMillis) / MS_PER_S_LONG).toInt(),
+            arrivalMillis / MS_PER_S_LONG,
+            (zone.getOffset(arrivalMillis) / MS_PER_S_LONG).toInt(),
+        )
+    return if (days > 0) " +$days" else ""
+}

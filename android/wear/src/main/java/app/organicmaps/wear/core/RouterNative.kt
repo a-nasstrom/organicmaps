@@ -286,7 +286,14 @@ internal object RouterNative {
     @JvmStatic
     external fun nativeSlopeGrade(cycling: Boolean, grade: Double): Int
 
-    /** The light at the arrival (0 day, 1 after the sunset, 2 dark) and the sunset there, seconds since 1970. */
+    /**
+     * The light at the arrival (Navigator.Light's number: 0 day, 1 close to the sunset, 2 after it, 3 dark) and the
+     * sunset there, seconds since 1970.
+     */
     @JvmStatic
     external fun nativeArrivalLight(lat: Double, lon: Double, nowSeconds: Long, arrivalSeconds: Long): LongArray
+
+    /** The days an arrival is after today in local time (wearable::daylight::GetDaysAfter): 0 today, 1 tomorrow. */
+    @JvmStatic
+    external fun nativeDaysAfter(nowSeconds: Long, nowUtcOffset: Int, arrivalSeconds: Long, arrivalUtcOffset: Int): Int
 }

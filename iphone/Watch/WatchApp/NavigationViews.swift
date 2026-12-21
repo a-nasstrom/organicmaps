@@ -714,8 +714,9 @@ struct RouteOverviewScreen: View {
           Text("• " + WatchDistance(value: navigator.distanceMeters, unit: .meters).formatted)
             .foregroundStyle(.secondary)
         }
-        // The arrival after the approach too, with the user's rests.
-        Text(Date.now.addingTimeInterval(navigator.arrivalSeconds), style: .time)
+        // The arrival after the approach too, with the user's rests; "+1" on the next day.
+        let arrival = Date.now.addingTimeInterval(navigator.arrivalSeconds)
+        Text(arrival, style: .time) + Text(Navigator.arrivalDayMark(arrival: arrival, now: .now))
           .font(.footnote)
           .foregroundStyle(.secondary)
         // As planning a hike: the finish after the sunset or in the dark, with the sunset's time.
@@ -1364,7 +1365,8 @@ struct NavigationStatsScreen: View {
     case .arrival:
       // With the user's rests and the route after the approach, not the moving time left.
       return MetricValue(metric.title, "clock", .white, details.map { _ in
-        now.addingTimeInterval(navigator.arrivalSeconds).formatted(date: .omitted, time: .shortened)
+        let arrival = now.addingTimeInterval(navigator.arrivalSeconds)
+        return arrival.formatted(date: .omitted, time: .shortened) + Navigator.arrivalDayMark(arrival: arrival, now: now)
       } ?? "–")
     case .clockTime:
       return MetricValue(metric.title, "clock", .white, now.formatted(date: .omitted, time: .shortened))
