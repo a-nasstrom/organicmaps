@@ -34,8 +34,8 @@ public:
 
   // In the first kQuietSeconds of a guidance (from its first position after a route or an approach was built or
   // rebuilt), after the first turn notice no other turn's first notice ("in 200 m…") is given, and a notice at a turn
-  // the previous notice already showed as its "then" is brief (State::m_isBrief: a short tap, no voice): the way back
-  // to a route often turns several times within a few meters, which made a burst of prompts after a reroute
+  // the previous notice at a turn already told as its "then" is brief (State::m_isBrief: no voice, its side's tap): the
+  // way back to a route often turns several times within a few meters, which made a burst of prompts after a reroute
   // (wearos-2 N3: four in 6 s). No turn goes untold (review 5, P2-1).
   static double constexpr kQuietSeconds = 10;
 

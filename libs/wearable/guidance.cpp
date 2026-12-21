@@ -109,7 +109,8 @@ RouteFollower::State Guidance::Update(location::GpsInfo const & info)
       state.m_isBrief = true;
     m_quietNoticeGiven = true;
   }
-  if (state.m_notice == RouteFollower::Notice::Approaching || state.m_notice == RouteFollower::Notice::Turn)
+  // Told as a "then" only by a notice at a turn: the first notice is spoken without it.
+  if (state.m_notice == RouteFollower::Notice::Turn)
     m_shownThenTurn = state.m_thenTurnIndex;
   // The first instruction and "in 250 m…": the turn shown in full a few seconds however far it is.
   if (!m_turnToldTime || state.m_notice == RouteFollower::Notice::Approaching)

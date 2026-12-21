@@ -53,8 +53,8 @@ public:
     // The next turn's and that "then" turn's places in the route, to tell them apart.
     uint32_t m_turnIndex = 0;
     std::optional<uint32_t> m_thenTurnIndex;
-    // A notice at a turn the previous notice already showed as its "then", within Guidance::kQuietSeconds: a short
-    // tap and no voice, not the turn's own pattern (a burst of close turns after a reroute, wearos-2 N3).
+    // A notice at a turn the previous notice at a turn already told as its "then", within Guidance::kQuietSeconds: no
+    // voice, the tap of its own side still (a burst of close turns after a reroute, wearos-2 N3; review 6 P1-3).
     bool m_isBrief = false;
     // The next turn in full on the screen, not only its sign (Guidance, wearable::screen::IsTurnPanelDue): near it,
     // or for a few seconds after it was told (the first instruction, "in 250 m…"), by the positions' clock.

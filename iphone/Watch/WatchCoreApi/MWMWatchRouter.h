@@ -163,7 +163,7 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) BOOL routeStarted;
 /// Off the way for sure where a new one is built (the approach, a route by the roads; not a track or a trail).
 @property(nonatomic, readonly) BOOL rebuilds;
-/// A close turn already shown as the previous notice's "then", soon after a reroute: a short tap, no voice.
+/// A close turn already told as the previous turn's "then", soon after a reroute: no voice, its side's tap.
 @property(nonatomic, readonly) BOOL brief;
 /// The next turn in full, not only its sign: near it, or a few seconds after it was told (the first instruction,
 /// "in 250 m…"), by the positions' clock (wearable::Guidance, wearable::screen::IsTurnPanelDue).

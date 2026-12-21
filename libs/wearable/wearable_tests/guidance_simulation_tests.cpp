@@ -769,6 +769,8 @@ UNIT_TEST(GuidanceSimulation_CloseTurnsAfterARerouteAsTaps)
       continue;
     }
     ++turns;
+    // Its own side's tap always (review 6 P1-3): the side is told with a brief turn too.
+    TEST(state.m_turn != turns::CarDirection::None || state.m_pedestrianTurn != turns::PedestrianDirection::None, ());
     if (fix.m_timestamp - first >= Guidance::kQuietSeconds)
     {
       TEST(!state.m_isBrief, ());
@@ -779,6 +781,28 @@ UNIT_TEST(GuidanceSimulation_CloseTurnsAfterARerouteAsTaps)
   TEST_EQUAL(turns, 5, ());
   TEST_EQUAL(spoken, 1, ());
   TEST_GREATER_OR_EQUAL(brief, 1, ());
+}
+
+// A first notice ("in 200 m turn right") is spoken without its "then": the turn after it is not taken as told by it.
+// With positions 45 m apart the notice at the first turn falls between two of them; the second turn's is then spoken
+// in full, not left brief (review 6 P1-3).
+UNIT_TEST(GuidanceSimulation_ThenOfAnApproachingIsNotTold)
+{
+  // Right 220 m on, then left 15 m after it.
+  auto const route = MakeTrack({kWalkStart, Offset(0, 220), Offset(15, 220), Offset(15, 400)});
+  Guidance guidance(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  simulation.m_stepMeters = 45;
+  simulation.m_speedMps = 30;
+  size_t brief = 0, turns = 0;
+  for (auto const & fix : Simulate(*route, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    turns += state.m_notice == RouteFollower::Notice::Turn ? 1 : 0;
+    brief += state.m_isBrief ? 1 : 0;
+  }
+  TEST_GREATER(turns, 0, ());
+  TEST_EQUAL(brief, 0, ());
 }
 
 // A turn 10 m on, told at once, then the next one 200 m after it, whose first notice comes within the first seconds:
