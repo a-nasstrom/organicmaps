@@ -233,6 +233,17 @@ NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node
   return block ? [[MWMWatchTerrainBlock alloc] initWithBlock:*block] : nil;
 }
 
+- (NSString *)partialNameOf:(NSString *)downloadId
+{
+  return @(_catalog->GetPartialName(downloadId.UTF8String).c_str());
+}
+
+- (NSString *)downloadIdOfPartial:(NSString *)name
+{
+  auto const id = _catalog->GetPartialDownloadId(name.UTF8String);
+  return id ? @(id->c_str()) : nil;
+}
+
 - (BOOL)checkTerrainFile:(NSString *)path block:(MWMWatchTerrainBlock *)block
 {
   return _catalog->CheckTerrainFile(block.block, path.UTF8String);

@@ -108,6 +108,11 @@ NS_SWIFT_SENDABLE
 /// The terrain blocks of a map, as the phone downloads them with it; empty for maps without terrain.
 - (NSArray<MWMWatchTerrainBlock *> *)terrainBlocksOf:(NSString *)mapId NS_SWIFT_NAME(terrainBlocks(of:));
 - (nullable MWMWatchTerrainBlock *)terrainBlockWithId:(NSString *)blockId NS_SWIFT_NAME(terrainBlock(id:));
+/// The name of a download's partial file (a map id, or "terrain/" and a block id): with the version and the size of the
+/// file it is a part of. Empty for an unknown id.
+- (NSString *)partialNameOf:(NSString *)downloadId NS_SWIFT_NAME(partialName(of:));
+/// The download id of a partial file of this catalog's files; nil for a part of another version or size.
+- (nullable NSString *)downloadIdOfPartial:(NSString *)name NS_SWIFT_NAME(downloadId(ofPartial:));
 /// Whether the file is the block: its size and hash. Reads the whole file.
 - (BOOL)checkTerrainFile:(NSString *)path block:(MWMWatchTerrainBlock *)block NS_SWIFT_NAME(check(terrainFile:block:));
 

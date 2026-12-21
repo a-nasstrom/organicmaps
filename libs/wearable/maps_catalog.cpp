@@ -247,6 +247,60 @@ bool MapsCatalog::CheckTerrainFile(TerrainBlock const & block, std::string const
   return CheckDownloadedFile(block.m_id, path, block.m_sizeBytes, block.m_hash);
 }
 
+std::optional<std::pair<int64_t, uint64_t>> MapsCatalog::GetFileVersion(std::string const & downloadId) const
+{
+  std::string_view const prefix = map_download::kTerrainPrefix;
+  if (downloadId.starts_with(prefix))
+  {
+    auto const block = GetTerrainBlock(downloadId.substr(prefix.size()));
+    if (!block)
+      return {};
+    return std::make_pair(block->m_version, block->m_sizeBytes);
+  }
+  auto const * node = m_tree->FindFirstLeaf(downloadId);
+  if (!node)
+    return {};
+  return std::make_pair(m_dataVersion, node->Value().GetFile().GetRemoteSize());
+}
+
+namespace
+{
+// A file name cannot hold the slash of a terrain download id.
+char constexpr kSlashInName = '~';
+}  // namespace
+
+std::string MapsCatalog::GetPartialName(std::string const & downloadId) const
+{
+  auto const file = GetFileVersion(downloadId);
+  if (!file)
+    return {};
+  std::string name = downloadId;
+  std::replace(name.begin(), name.end(), '/', kSlashInName);
+  return name + '.' + strings::to_string(file->first) + '.' + strings::to_string(file->second);
+}
+
+std::optional<std::string> MapsCatalog::GetPartialDownloadId(std::string const & name) const
+{
+  // From the end: a map's id may hold dots.
+  auto const sizeDot = name.rfind('.');
+  if (sizeDot == std::string::npos || sizeDot == 0)
+    return {};
+  auto const versionDot = name.rfind('.', sizeDot - 1);
+  if (versionDot == std::string::npos || versionDot == 0)
+    return {};
+  int64_t version = 0;
+  uint64_t size = 0;
+  if (!strings::to_int(name.substr(versionDot + 1, sizeDot - versionDot - 1), version) ||
+      !strings::to_uint64(name.substr(sizeDot + 1), size))
+    return {};
+  std::string id = name.substr(0, versionDot);
+  std::replace(id.begin(), id.end(), kSlashInName, '/');
+  auto const file = GetFileVersion(id);
+  if (!file || file->first != version || file->second != size)
+    return {};
+  return id;
+}
+
 std::vector<std::string> MapsCatalog::GetServers(std::string const & metaServerAnswer)
 {
   auto config = downloader::ParseMetaConfig(metaServerAnswer);

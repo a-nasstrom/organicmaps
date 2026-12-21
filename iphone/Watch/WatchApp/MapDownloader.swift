@@ -71,22 +71,17 @@ final class MapDownloader: NSObject, ObservableObject {
   /// The sizes of the files and what came of them, for the space the downloads going on still need.
   private var expectedBytes: [String: Int64] = [:]
   private var writtenBytes: [String: Int64] = [:]
-  /// Of a download that lost its network: where the session continues it. Kept in a file as well, so that a
-  /// retry after the app was closed continues it too.
-  private var resumeData: [String: Data] = [:] {
-    didSet {
-      for id in Set(oldValue.keys).union(resumeData.keys) where oldValue[id] != resumeData[id] {
-        let file = Self.resumeFile(id)
-        if let data = resumeData[id] {
-          try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
-                                                   withIntermediateDirectories: true)
-          try? data.write(to: file)
-        } else {
-          try? FileManager.default.removeItem(at: file)
-        }
-      }
-    }
+  /// Of a download that lost its network: where the session continues it and how much had come. Kept in a file
+  /// named by the core's partial name, which holds the version and the size of the file it belongs to, so that a
+  /// retry after the app was closed continues it too and one of another catalog's file is never used. It is read
+  /// once: deleted as it is read.
+  private struct Resume: Codable {
+    let data: Data
+    let writtenBytes: Int64
   }
+
+  /// The partial name of each download, from the catalog.
+  private var partialNames: [String: String] = [:]
 
   /// Tasks continued from resume data: they ask for a range, so their answer is 206, not 200.
   private nonisolated let resumedTasks = OSAllocatedUnfairLock(initialState: Set<Int>())
@@ -113,6 +108,7 @@ final class MapDownloader: NSObject, ObservableObject {
           self.expectedBytes[id] = expected
           self.writtenBytes[id] = received
         }
+        await self.findKeptDownloads(running: Set(running.map(\.0)))
       }
     }
   }
@@ -203,9 +199,7 @@ final class MapDownloader: NSObject, ObservableObject {
   /// A map, or a terrain block by its download id; a failed one again, continued where it can be.
   func download(_ id: String) {
     guard !isActive(id) else { return }
-    let written = resumeData[id] == nil ? 0 : writtenBytes[id] ?? 0
-    let expected = expectedBytes[id] ?? 0
-    states[id] = .downloading(progress: expected > 0 ? Double(written) / Double(expected) : 0)
+    states[id] = .downloading(progress: 0)
     failures[id] = nil
     attempts[id] = nil
     serverIndex[id] = 0
@@ -263,16 +257,60 @@ final class MapDownloader: NSObject, ObservableObject {
     return catalog.map(id: id)?.sizeBytes ?? 0
   }
 
-  private static func resumeFile(_ id: String) -> URL {
+  private static var downloadsDirectory: URL {
     FileManager.default.temporaryDirectory.appendingPathComponent(Constants.downloadsDirectory, isDirectory: true)
-      .appendingPathComponent(id.replacingOccurrences(of: "/", with: "_")).appendingPathExtension("resume")
+  }
+
+  private static func resumeFile(named name: String) -> URL {
+    downloadsDirectory.appendingPathComponent(name).appendingPathExtension("resume")
+  }
+
+  private func keepResume(_ id: String, _ data: Data) {
+    guard let name = partialNames[id], !name.isEmpty,
+          let encoded = try? PropertyListEncoder().encode(Resume(data: data, writtenBytes: writtenBytes[id] ?? 0))
+    else { return }
+    try? FileManager.default.createDirectory(at: Self.downloadsDirectory, withIntermediateDirectories: true)
+    try? encoded.write(to: Self.resumeFile(named: name))
+  }
+
+  /// The resume data kept for the download, deleted as it is read: it continues one attempt only.
+  private func takeResume(_ id: String) -> Resume? {
+    guard let name = partialNames[id], !name.isEmpty else { return nil }
+    let file = Self.resumeFile(named: name)
+    defer { try? FileManager.default.removeItem(at: file) }
+    return (try? Data(contentsOf: file)).flatMap { try? PropertyListDecoder().decode(Resume.self, from: $0) }
+  }
+
+  private func dropResume(_ id: String) {
+    if let name = partialNames[id], !name.isEmpty {
+      try? FileManager.default.removeItem(at: Self.resumeFile(named: name))
+    }
+  }
+
+  /// Downloads that lost their network before the app was closed: offered to be continued. Resume data of another
+  /// catalog's file, or of a download that goes on, is deleted.
+  private func findKeptDownloads(running: Set<String>) async {
+    let files = (try? FileManager.default.contentsOfDirectory(at: Self.downloadsDirectory,
+                                                              includingPropertiesForKeys: nil)) ?? []
+    for file in files where file.pathExtension == "resume" {
+      let name = file.deletingPathExtension().lastPathComponent
+      let id = await withCatalog { $0.downloadId(ofPartial: name) }
+      guard let id, !running.contains(id), states[id] == nil else {
+        try? FileManager.default.removeItem(at: file)
+        continue
+      }
+      partialNames[id] = name
+      states[id] = .failed
+      failures[id] = Failure(reason: .interrupted, missingBytes: 0)
+    }
   }
 
   private func forget(_ id: String) {
     states[id] = nil
     failures[id] = nil
     attempts[id] = nil
-    resumeData[id] = nil
+    dropResume(id)
+    partialNames[id] = nil
     expectedBytes[id] = nil
     writtenBytes[id] = nil
   }
@@ -286,10 +324,10 @@ final class MapDownloader: NSObject, ObservableObject {
       fail(id, attempts[id] ?? .interrupted)
       return
     }
-    let (path, size) = await withCatalog { catalog in
+    let (path, size, partialName) = await withCatalog { catalog in
       (id.hasPrefix(Self.terrainPrefix)
         ? catalog.terrainBlock(id: String(id.dropFirst(Self.terrainPrefix.count)))?.fileUrl
-        : catalog.fileUrl(of: id), Self.size(of: id, in: catalog))
+        : catalog.fileUrl(of: id), Self.size(of: id, in: catalog), catalog.partialName(of: id))
     }
     guard isActive(id) else { return }
     guard let path, let url = URL(string: servers[index] + path) else {
@@ -297,20 +335,23 @@ final class MapDownloader: NSObject, ObservableObject {
       return
     }
     expectedBytes[id] = size
-    let resume = resumeData[id] ?? (try? Data(contentsOf: Self.resumeFile(id)))
-    resumeData[id] = nil
+    partialNames[id] = partialName
+    let resume = takeResume(id)
+    if let resume {
+      writtenBytes[id] = resume.writtenBytes
+    }
     let rest = resume == nil ? size : max(0, size - (writtenBytes[id] ?? 0))
     let missing = WatchMapsCatalog.missingBytes(rest + remainingBytes(excluding: id), free: Self.freeBytes)
     guard missing == 0 else {
       // A task made of the resume data and cancelled makes the session delete the partial file.
-      resume.map { session.downloadTask(withResumeData: $0).cancel() }
+      resume.map { session.downloadTask(withResumeData: $0.data).cancel() }
       fail(id, .noSpace, missingBytes: missing)
       return
     }
     let task: URLSessionDownloadTask
     if let resume {
       logger.info("Continuing \(id)")
-      task = session.downloadTask(withResumeData: resume)
+      task = session.downloadTask(withResumeData: resume.data)
     } else {
       logger.info("Downloading \(id) from \(url.absoluteString)")
       writtenBytes[id] = 0
@@ -348,7 +389,7 @@ final class MapDownloader: NSObject, ObservableObject {
     guard let file else {
       if answer == .restart {
         // The resume data was not a part of the server's file: from the start, on the same server.
-        resumeData[id] = nil
+        dropResume(id)
         writtenBytes[id] = 0
         states[id] = .downloading(progress: 0)
         Task { await start(id) }
@@ -403,8 +444,8 @@ final class MapDownloader: NSObject, ObservableObject {
     if attempt == .noSpace {
       // A task made of the resume data and cancelled makes the session delete the partial file.
       data.map { session.downloadTask(withResumeData: $0).cancel() }
-    } else {
-      resumeData[id] = data
+    } else if let data {
+      keepResume(id, data)
     }
     fail(id, failure, missingBytes: missingBytes)
   }

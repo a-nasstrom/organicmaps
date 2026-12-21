@@ -80,12 +80,22 @@ public:
   static std::string GetTerrainLocalPath(TerrainBlock const & block);
   bool CheckTerrainFile(TerrainBlock const & block, std::string const & path) const;
 
+  // The name of a download's partial file, kept between attempts and launches to continue it: the download id (see
+  // map_download::kTerrainPrefix) with the version and the size of the file it is a part of, so that a part of
+  // another catalog's file is never continued. Empty for an unknown id.
+  std::string GetPartialName(std::string const & downloadId) const;
+  // The download id of a partial file of this catalog's files; nothing for another name, or for a part of another
+  // version or size: such a file is deleted.
+  std::optional<std::string> GetPartialDownloadId(std::string const & name) const;
+
   // Download servers from the meta server's answer, or the built-in ones when it cannot be parsed.
   static std::vector<std::string> GetServers(std::string const & metaServerAnswer);
   static std::string GetMetaServerUrl();
 
 private:
   Node MakeNode(std::string const & id) const;
+  // The version and the size of a map's or a terrain block's file, by download id.
+  std::optional<std::pair<int64_t, uint64_t>> GetFileVersion(std::string const & downloadId) const;
 
   std::unique_ptr<storage::CountryTree> m_tree;
   std::unique_ptr<storage::CountryNameGetter> m_names;
@@ -99,6 +109,8 @@ private:
 // The rules of the watch's own downloads (maps, the world maps, terrain), the same on both watches.
 namespace map_download
 {
+// The download id of a terrain block is this and the block's id, like "terrain/N45E012"; a map's is its file name.
+char constexpr kTerrainPrefix[] = "terrain/";
 // The free space downloads leave: for the outing recorded after them (its journal and track take a few MB a day),
 // the app's lists and settings, and the system, which fails to write and slows down on a nearly full disk. A file is
 // downloaded once and moved within the disk, so it needs no room twice.

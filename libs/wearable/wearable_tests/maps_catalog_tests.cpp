@@ -178,6 +178,38 @@ UNIT_TEST(MapsCatalog_NameOfUnknownFile)
   TEST(!catalog.GetMap("Austria_Styria"), ());
 }
 
+UNIT_TEST(MapsCatalog_PartialNames)
+{
+  MapsCatalog const catalog("en");
+  auto const map = catalog.GetMap("Belarus_Minsk Region");
+  TEST(map, ());
+  auto const version = std::to_string(catalog.GetDataVersion());
+
+  // A map's partial file carries the data version and the size of the file it is a part of.
+  auto const name = catalog.GetPartialName("Belarus_Minsk Region");
+  TEST_EQUAL(name, "Belarus_Minsk Region." + version + "." + std::to_string(map->m_sizeBytes), ());
+  TEST_EQUAL(catalog.GetPartialDownloadId(name), std::optional<std::string>("Belarus_Minsk Region"), ());
+
+  // A terrain block's carries the block's own version; the slash of its download id is not in the name.
+  auto const block = catalog.GetTerrainBlocks("Austria_Carinthia").front();
+  auto const terrainId = std::string(map_download::kTerrainPrefix) + block.m_id;
+  auto const terrainName = catalog.GetPartialName(terrainId);
+  TEST_EQUAL(terrainName,
+             "terrain~" + block.m_id + "." + std::to_string(block.m_version) + "." + std::to_string(block.m_sizeBytes),
+             ());
+  TEST_EQUAL(catalog.GetPartialDownloadId(terrainName), std::optional<std::string>(terrainId), ());
+
+  // A part of another version or size, or of a file the catalog does not have, is not continued.
+  auto const sizeText = std::to_string(map->m_sizeBytes);
+  TEST(!catalog.GetPartialDownloadId("Belarus_Minsk Region.1." + sizeText), ());
+  TEST(!catalog.GetPartialDownloadId("Belarus_Minsk Region." + version + ".12"), ());
+  TEST(!catalog.GetPartialDownloadId("My_Own_Region." + version + ".12"), ());
+  for (auto const * junk : {"", ".", "..", "Belarus_Minsk Region", "a.b.c", ".1.2", "x..2", "x.1."})
+    TEST(!catalog.GetPartialDownloadId(junk), (junk));
+  TEST(catalog.GetPartialName("My_Own_Region").empty(), ());
+  TEST(catalog.GetPartialName("terrain/N91E000").empty(), ());
+}
+
 UNIT_TEST(MapDownload_Space)
 {
   using namespace map_download;
