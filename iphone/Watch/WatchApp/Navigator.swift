@@ -423,8 +423,9 @@ final class Navigator: ObservableObject {
 
   /// Guidance along a track as the phone gives it: an approach to its first point, then hints where it bends.
   /// Without `approach`, entered straight from the user at its first point: a recovered navigation's line (C0-1).
+  /// `startsAtOnce` starts the navigation once built, with no second tap (the phone's route, wearos F28).
   func follow(track parts: [WatchPolyline], name: String, type: WatchRouteType, from location: CLLocation?,
-              approach: Bool = true) {
+              approach: Bool = true, startsAtOnce: Bool = false) {
     lastTrail = nil
     lastTrack = (parts, name)
     let latLons = parts.reduce(into: Data()) { $0.append($1.coordinates) }
@@ -437,6 +438,31 @@ final class Navigator: ObservableObject {
     }) { router, start in
       router.followTrack(latLons: latLons, from: start, type: type, approach: approach)
     }
+    if startsAtOnce {
+      startsWhenBuilt = phase == .building
+    }
+  }
+
+  /// Building a route that starts once built (a recovery, the phone's route): what was shown before stays.
+  var isStartingAtOnce: Bool {
+    phase == .building && startsWhenBuilt
+  }
+
+  /// Once, when the next navigation starts: the phone's route then goes from the map.
+  var onNextStart: (() -> Void)?
+
+  /// The rest of a line the phone navigates from where the user is on it, by what the phone has left of it: entered
+  /// there, not led back to its start.
+  static func rest(of line: WatchPolyline, metersLeft: Double, user: CLLocation) -> WatchPolyline {
+    let latLons = line.latLons
+    let length = zip(latLons, latLons.dropFirst()).reduce(0) {
+      $0 + CLLocation(latitude: $1.0.0, longitude: $1.0.1).distance(from: CLLocation(latitude: $1.1.0, longitude: $1.1.1))
+    }
+    let flat = latLons.flatMap { [NSNumber(value: $0.0), NSNumber(value: $0.1)] }
+    let rest = WatchWorkout.resumeLine(line: flat, passedMeters: max(length - metersLeft, 0), user: user.coordinate)
+    return WatchPolyline(latLons: stride(from: 0, to: rest.count - 1, by: 2).map {
+      (rest[$0].doubleValue, rest[$0 + 1].doubleValue)
+    })
   }
 
   /// Guidance along the trail with its heights, as the phone follows a selected one: from the point the
@@ -787,6 +813,8 @@ final class Navigator: ObservableObject {
     // The guidance goes from the user: to a start chosen on the map by the approach.
     startPoint = nil
     phase = .navigating
+    onNextStart?()
+    onNextStart = nil
     // The finish after the sunset, as planned: told at the start.
     toldLight = .day
     checkDaylight(force: true)
@@ -1299,6 +1327,7 @@ final class Navigator: ObservableObject {
 
   /// Drops the route and its start; a workout goes on until it stops.
   func cancel() {
+    onNextStart = nil
     savePace(force: true)
     // The navigation is over: no route to take again after a kill. Not at the start of a build, which may be the
     // rebuild of a recovered one (review 2 R3-10: a second kill then lost it).

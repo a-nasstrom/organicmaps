@@ -244,6 +244,8 @@ internal class Navigator(
             )
         }
         phase = Phase.NAVIGATING
+        onNextStart?.invoke()
+        onNextStart = null
         keepFollowed(data)
         onPointsChanged?.invoke()
         model.setNavigating(true, isBicycle = type == RouteType.BICYCLE)
@@ -478,8 +480,18 @@ internal class Navigator(
         if (way.track.isShown) follow(way.track.latLons, way.followedType, name)
     }
 
-    /** Along a line of latitude and longitude pairs, a track, from its end nearer to the user. */
-    fun follow(line: FloatArray, type: RouteType, name: String) {
+    /**
+     * Along a line of latitude and longitude pairs, a track, from its end nearer to the user. A line the phone navigates
+     * ([metersLeft] of it left there) is entered where the user is on it, not led back to its start; [startsAtOnce]
+     * starts the navigation once built, with no second tap (wearos F28).
+     */
+    fun follow(
+        line: FloatArray,
+        type: RouteType,
+        name: String,
+        startsAtOnce: Boolean = false,
+        metersLeft: Double? = null,
+    ) {
         val user = model.myPosition()
         if (!canChangeRoute || line.size < 4) return
 
@@ -487,9 +499,33 @@ internal class Navigator(
             user?.let { metersBetween(it.first, it.second, line[i].toDouble(), line[i + 1].toDouble()) } ?: 0.0
         startPoint = null
         keepType(type)
-        val isReversed = metersTo(line.size - 2) < metersTo(0)
-        build(Point(name, 0.0, 0.0), emptyList(), Course.OfTrack(if (isReversed) reversed(line) else line))
+        val course =
+            if (metersLeft != null && user != null) {
+                var length = 0.0
+                for (i in 2 until line.size step 2) {
+                    length +=
+                        metersBetween(
+                            line[i - 2].toDouble(),
+                            line[i - 1].toDouble(),
+                            line[i].toDouble(),
+                            line[i + 1].toDouble(),
+                        )
+                }
+                val passed = (length - metersLeft).coerceAtLeast(0.0)
+                Course.OfTrack(SessionNative.nativeResumeLine(line, passed, user.first, user.second))
+            } else {
+                val isReversed = metersTo(line.size - 2) < metersTo(0)
+                Course.OfTrack(if (isReversed) reversed(line) else line)
+            }
+        build(Point(name, 0.0, 0.0), emptyList(), course)
+        if (startsAtOnce) startsWhenBuilt = phase == Phase.BUILDING
     }
+
+    /** Building a route that starts once built (a recovery, the phone's route): what was shown before stays. */
+    val isStartingAtOnce: Boolean get() = phase == Phase.BUILDING && startsWhenBuilt
+
+    /** Once, when the next navigation starts: the phone's route then goes from the map. */
+    var onNextStart: (() -> Unit)? = null
 
     /** Back to where the navigation began: the same way or by the shortest route; followed at once. */
     fun backToStart(isSameWay: Boolean, name: String) {
@@ -599,6 +635,7 @@ internal class Navigator(
 
     /** Drops the route; a workout goes on until it is stopped. */
     fun cancel() {
+        onNextStart = null
         dropRoute()
         // The route is no longer followed: a recovery does not take it again.
         followedFile.delete()

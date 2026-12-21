@@ -452,7 +452,9 @@ struct MapScreen: View {
 
   /// Of the route on the watch, or of the phone's navigation.
   private var navigationDetails: WatchNavigationDetails? {
-    navigator.phase == .idle ? (app.isShowingPhoneRoute ? phone.details : nil) : navigator.details
+    // The phone's also while the watch builds its route to follow it at once: they do not freeze.
+    navigator.phase == .idle || navigator.isStartingAtOnce
+      ? (app.isShowingPhoneRoute ? phone.details : nil) : navigator.details
   }
 
   private var isShowingError: Binding<Bool> {
@@ -540,6 +542,16 @@ private struct NoMapsHint: View {
 }
 
 extension WatchDistance {
+  /// In meters, whatever the unit the phone sent.
+  var meters: Double {
+    switch unit {
+    case .meters: value
+    case .kilometers: value * 1000
+    case .feet: value * 0.3048
+    case .miles: value * 1609.344
+    }
+  }
+
   var formatted: String {
     let unit: UnitLength = switch self.unit {
     case .meters: .meters
