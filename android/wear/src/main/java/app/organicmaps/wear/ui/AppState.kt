@@ -337,12 +337,11 @@ internal class AppState(
     fun followPhoneRoute(name: String) {
         val route = phoneRoute.route ?: return
         val type = phoneRoute.type
-        // One tap: started once built (wearos F28), entered where the user is on the line the phone navigates; its
-        // numbers stay until the watch's own navigation starts, also when the phone is lost (the watch's own GPS
-        // along the same route, a walk or a ride by its kind).
-        val metersLeft = if (phoneRoute.isNavigating) phoneRoute.details?.metersLeft else null
+        // One tap: started once built (wearos F28), on forward from where the user is on it; its numbers stay until the
+        // watch's own navigation starts, also when the phone is lost (the watch's own GPS along the same route, a walk
+        // or a ride by its kind), what the phone had left last searched forward from.
         navigator.onNextStart = ::hidePhoneRoute
-        navigator.follow(route.latLons, type, name, startsAtOnce = true, metersLeft = metersLeft)
+        navigator.takeOver(route.latLons, type, name, phoneRoute.details?.metersLeft)
         if (navigator.phase != Navigator.Phase.BUILDING) {
             navigator.onNextStart = null
             hidePhoneRoute()

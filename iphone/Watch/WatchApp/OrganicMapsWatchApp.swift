@@ -534,13 +534,10 @@ final class AppModel: ObservableObject {
   /// route, a walk or a ride by its kind).
   func followPhoneRoute() {
     guard let polyline = phone.routeState.polyline else { return }
-    var line = polyline
-    if phone.routeState.isNavigating, let user = map.myLocation, let left = phone.details?.remainingDistance {
-      line = Navigator.rest(of: polyline, metersLeft: left.meters, user: user)
-    }
     navigator.onNextStart = { [weak self] in self?.isShowingPhoneRoute = false }
-    navigator.follow(track: [line], name: L("watch_route_from_iphone"), type: phone.routeState.watchType,
-                     from: map.myLocation, startsAtOnce: true)
+    // Also when the iPhone is lost: what it had left last is searched forward from.
+    navigator.takeOver(phoneRoute: polyline, name: L("watch_route_from_iphone"), type: phone.routeState.watchType,
+                       metersLeft: phone.details?.remainingDistance?.meters, from: map.myLocation)
     if navigator.phase != .building {
       navigator.onNextStart = nil
       isShowingPhoneRoute = false

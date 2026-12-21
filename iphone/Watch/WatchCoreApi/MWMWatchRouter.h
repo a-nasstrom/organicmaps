@@ -641,6 +641,13 @@ NS_SWIFT_NAME(WatchWorkout)
                              passedMeters:(double)passedMeters
                                      user:(CLLocationCoordinate2D)user
     NS_SWIFT_NAME(resumeLine(line:passedMeters:user:));
+/// The phone's route the watch takes over (followed from the watch, or gone on with when the phone is lost): its rest
+/// forward from the user's point on it, searched from what the phone had left (`metersLeft`, negative when not known)
+/// or else from its start; entered there with no approach, started at once (wearable::phone_route::GetHandOverLine).
++ (NSArray<NSNumber *> *)handOverLineOfLine:(NSArray<NSNumber *> *)latLons
+                                 metersLeft:(double)metersLeft
+                                       user:(CLLocationCoordinate2D)user
+    NS_SWIFT_NAME(handOverLine(line:metersLeft:user:));
 /// The power plan's distance filter now, and whether the precise GPS rests (coarse positions, none passed on): with
 /// each position and whenever the plan changes.
 - (void)setDistanceFilter:(double)meters resting:(BOOL)resting NS_SWIFT_NAME(setPowerPlan(distanceFilter:resting:));

@@ -14,6 +14,14 @@ internal object RouterNative {
     @JvmStatic
     external fun nativePhoneRouteType(router: Int): Int
 
+    /**
+     * The phone's route the watch takes over: its rest (lat, lon pairs) forward from the user's point on it, searched
+     * from what the phone had left ([metersLeft], negative when not known) or else from its start
+     * (wearable::phone_route::GetHandOverLine).
+     */
+    @JvmStatic
+    external fun nativeHandOverLine(latLons: FloatArray, metersLeft: Double, lat: Double, lon: Double): FloatArray
+
     /** When a route is built anew from where the user is (wearable::RouteRebuild); destroyed by [nativeRebuildDestroy]. */
     @JvmStatic
     external fun nativeRebuildCreate(): Long

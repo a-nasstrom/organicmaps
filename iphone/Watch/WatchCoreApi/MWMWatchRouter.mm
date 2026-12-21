@@ -1421,22 +1421,43 @@ NSDate * ToDate(int64_t wallMs)
   return ToNumber(_session->GetPassedMeters());
 }
 
-+ (NSArray<NSNumber *> *)resumeLineOfLine:(NSArray<NSNumber *> *)latLons
-                             passedMeters:(double)passedMeters
-                                     user:(CLLocationCoordinate2D)user
+namespace
+{
+std::vector<ms::LatLon> ToLatLons(NSArray<NSNumber *> * latLons)
 {
   std::vector<ms::LatLon> line;
   line.reserve(latLons.count / 2);
   for (NSUInteger i = 0; i + 1 < latLons.count; i += 2)
     line.emplace_back(latLons[i].doubleValue, latLons[i + 1].doubleValue);
-  auto const rest = wearable::GetResumeLine(line, passedMeters, ms::LatLon(user.latitude, user.longitude));
-  NSMutableArray<NSNumber *> * result = [NSMutableArray arrayWithCapacity:rest.size() * 2];
-  for (auto const & point : rest)
+  return line;
+}
+
+NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
+{
+  NSMutableArray<NSNumber *> * result = [NSMutableArray arrayWithCapacity:line.size() * 2];
+  for (auto const & point : line)
   {
     [result addObject:@(point.m_lat)];
     [result addObject:@(point.m_lon)];
   }
   return result;
+}
+}  // namespace
+
++ (NSArray<NSNumber *> *)resumeLineOfLine:(NSArray<NSNumber *> *)latLons
+                             passedMeters:(double)passedMeters
+                                     user:(CLLocationCoordinate2D)user
+{
+  return ToNumbers(
+      wearable::GetResumeLine(ToLatLons(latLons), passedMeters, ms::LatLon(user.latitude, user.longitude)));
+}
+
++ (NSArray<NSNumber *> *)handOverLineOfLine:(NSArray<NSNumber *> *)latLons
+                                 metersLeft:(double)metersLeft
+                                       user:(CLLocationCoordinate2D)user
+{
+  return ToNumbers(wearable::phone_route::GetHandOverLine(ToLatLons(latLons), metersLeft,
+                                                          ms::LatLon(user.latitude, user.longitude)));
 }
 
 - (void)setDistanceFilter:(double)meters resting:(BOOL)resting

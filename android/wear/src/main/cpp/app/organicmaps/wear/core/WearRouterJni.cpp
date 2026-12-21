@@ -198,6 +198,31 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeReb
   return reinterpret_cast<wearable::RouteRebuild *>(handle)->CouldNotRebuild();
 }
 
+// The phone's route the watch takes over, the rest forward from the user (wearable::phone_route::GetHandOverLine):
+// lat, lon pairs; `metersLeft` negative when not known.
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeHandOverLine(
+    JNIEnv * env, jclass, jfloatArray latLons, jdouble metersLeft, jdouble userLat, jdouble userLon)
+{
+  jsize const size = env->GetArrayLength(latLons);
+  std::vector<float> values(static_cast<size_t>(size));
+  env->GetFloatArrayRegion(latLons, 0, size, values.data());
+  std::vector<ms::LatLon> line;
+  line.reserve(values.size() / 2);
+  for (size_t i = 0; i + 1 < values.size(); i += 2)
+    line.emplace_back(values[i], values[i + 1]);
+  auto const rest = wearable::phone_route::GetHandOverLine(line, metersLeft, ms::LatLon(userLat, userLon));
+  std::vector<float> out;
+  out.reserve(rest.size() * 2);
+  for (auto const & point : rest)
+  {
+    out.push_back(static_cast<float>(point.m_lat));
+    out.push_back(static_cast<float>(point.m_lon));
+  }
+  jfloatArray result = env->NewFloatArray(static_cast<jsize>(out.size()));
+  env->SetFloatArrayRegion(result, 0, static_cast<jsize>(out.size()), out.data());
+  return result;
+}
+
 // The way of travel the watch takes the phone's route of this router as (routing::RouterType, WearRouter's ordinal),
 // wear::RouteType's code; -1 for a route the watch does not take (wearable::phone_route::GetWatchVehicle).
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativePhoneRouteType(JNIEnv *, jclass, jint router)

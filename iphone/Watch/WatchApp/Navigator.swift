@@ -454,18 +454,20 @@ final class Navigator: ObservableObject {
   /// Once, when the next navigation starts: the phone's route then goes from the map.
   var onNextStart: (() -> Void)?
 
-  /// The rest of a line the phone navigates from where the user is on it, by what the phone has left of it: entered
-  /// there, not led back to its start.
-  static func rest(of line: WatchPolyline, metersLeft: Double, user: CLLocation) -> WatchPolyline {
-    let latLons = line.latLons
-    let length = zip(latLons, latLons.dropFirst()).reduce(0) {
-      $0 + CLLocation(latitude: $1.0.0, longitude: $1.0.1).distance(from: CLLocation(latitude: $1.1.0, longitude: $1.1.1))
+  /// The phone's route taken over by the watch, followed from the watch or gone on with when the phone is lost: on
+  /// forward from the user's point on it, with no approach, started at once, recorded from now as a walk or a ride by
+  /// its kind (wearable::phone_route::GetHandOverLine; `metersLeft`: what the phone had left of it, when known).
+  func takeOver(phoneRoute line: WatchPolyline, name: String, type: WatchRouteType, metersLeft: Double?,
+                from user: CLLocation?) {
+    var rest = line
+    if let user {
+      let flat = line.latLons.flatMap { [NSNumber(value: $0.0), NSNumber(value: $0.1)] }
+      let numbers = WatchWorkout.handOverLine(line: flat, metersLeft: metersLeft ?? -1, user: user.coordinate)
+      rest = WatchPolyline(latLons: stride(from: 0, to: numbers.count - 1, by: 2).map {
+        (numbers[$0].doubleValue, numbers[$0 + 1].doubleValue)
+      })
     }
-    let flat = latLons.flatMap { [NSNumber(value: $0.0), NSNumber(value: $0.1)] }
-    let rest = WatchWorkout.resumeLine(line: flat, passedMeters: max(length - metersLeft, 0), user: user.coordinate)
-    return WatchPolyline(latLons: stride(from: 0, to: rest.count - 1, by: 2).map {
-      (rest[$0].doubleValue, rest[$0 + 1].doubleValue)
-    })
+    follow(track: [rest], name: name, type: type, from: user, approach: false, startsAtOnce: true)
   }
 
   /// Guidance along the trail with its heights, as the phone follows a selected one: from the point the
