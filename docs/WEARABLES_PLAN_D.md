@@ -29,8 +29,20 @@ of it was built.
 | **D-C. The barometric height** | core `workout_session`, `activity_journal`, `workout_metrics`, a new `barometer.*`; the workout bridges; the altimeter of each platform | Δh = 29.27·T·ln(p_ref / p), a 2 m dead band, the offset tied to the terrain with a slow correction; the height and the climb in a recording without a route ("Height —" today). Pressure is a journaled input. Only a real watch can show it: the emulators have no sensor. |
 | **D-D. A calm heading** | core `position_mark` and what turns the map; `MapModel.*` | The heading as a circular mean with the 1.0 / 0.5 m/s hysteresis, for the map's turn and the compass triangle. |
 
-## After D
+## After D: the order set by the owner (2026-12-22)
 
-The owner goes through the remaining stages (E: steps 13–17, 19 on the phones; H: the Neon Blue and Roadster views;
-the carried load for walks; the upstream merge) before any of them starts: several fit the hiking app less than
-others.
+1. **A carried load for walks.** The weight of a backpack as one input of the walk's energy (the place is marked in
+   the core's formula); a setting on both watches; journaled, so a summary replays the same.
+2. **Fixes and discomforts of the screens**, whatever is found while using the apps: collected as a list first, then
+   built by lane as in section C.
+3. **The full run and fixing.** Every scenario on the smallest and the largest watch of each platform, the parity
+   table, each owed row of C0 and C9 and of [WEARABLES_PLAN_C.md](WEARABLES_PLAN_C.md) closed or carried over by
+   name; what it finds is fixed and only those paths are rerun.
+4. **Saving the battery: the way between GPS fixes by the sensors.** The GPS asked less often, the position and the
+   track between its fixes from the steps, the heading and the motion, each fix a correction. The study exists:
+   [wearables_research/gps_between_fixes.md](wearables_research/gps_between_fixes.md), stage I of
+   [WEARABLES_PLAN.md](WEARABLES_PLAN.md) and its references. A plan by waves and lanes is written before any coder
+   starts; much of it only a real watch can settle.
+5. **The rest in the plan's order:** steps 13 and W6 (the watch face, tiles), 17 (safety without a server), stage H
+   (the Neon Blue and Roadster views), the upstream merge, step 18, W7. Steps 15, 16 and the phones' part of 19 are
+   to be confirmed or dropped by the owner; step 14 is dropped with the battery forecast.
