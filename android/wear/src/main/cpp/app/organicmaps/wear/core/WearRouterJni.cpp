@@ -439,13 +439,6 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeArri
   return router_jni::Router(handle).GetArrivalSeconds({outingId, movingSeconds, restSeconds});
 }
 
-// Moving seconds of the kept route's way of travel with the user's rests; from any thread.
-JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeWithRests(JNIEnv *, jclass, jlong handle,
-                                                                                      jdouble movingSeconds)
-{
-  return router_jni::Router(handle).GetWithRests(movingSeconds);
-}
-
 // At the user's pace with the rests between two distances of the route, as to a place ahead; from any thread.
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSecondsWithRests(JNIEnv *, jclass,
                                                                                              jlong handle,

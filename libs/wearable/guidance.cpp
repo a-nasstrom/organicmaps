@@ -287,6 +287,12 @@ void Guidance::ApplyPace(location::GpsInfo const & info, RouteFollower::State & 
   state.m_timeToEndSeconds = m_pace->GetSeconds(passed, total);
 }
 
+double Guidance::GetPlannedArrivalSeconds() const
+{
+  double const approach = m_approach ? m_approach->GetRoute().GetTotalTimeSec() : 0;
+  return (GetSeconds(0, GetRoute().GetTotalDistanceMeters()) + approach) * (1 + m_restRatio);
+}
+
 double Guidance::GetSeconds(double fromMeters, double toMeters) const
 {
   if (m_pace)

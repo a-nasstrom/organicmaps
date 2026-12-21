@@ -66,6 +66,9 @@ public:
   // no position comes, and the pause under way, set as it grows, is counted second by second. At the next position the
   // same, less the way done: no jump when the user moves off.
   double GetArrivalSeconds() const { return m_toFinishSeconds * (1 + m_restRatio); }
+  // The arrival of the route before it is followed: its time at the user's pace and the approach's by the router's,
+  // with the rests (the route's overview, the sunset at the start).
+  double GetPlannedArrivalSeconds() const;
   // GetSeconds with the rests: the time to get there, as to a place ahead.
   double GetSecondsWithRests(double fromMeters, double toMeters) const
   {

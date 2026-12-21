@@ -641,11 +641,10 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
     _guidance->SetRestRatio(rests->Get());
 }
 
-- (double)secondsWithRests:(double)movingSeconds
+- (double)plannedArrivalSeconds
 {
   std::lock_guard lock(_paceMutex);
-  auto const * rests = [self restsFor:_type];
-  return rests ? rests->WithRests(movingSeconds) : movingSeconds;
+  return _guidance ? _guidance->GetPlannedArrivalSeconds() : 0;
 }
 
 /// The kept pace of a way of travel: on foot or by bicycle; none for the ruler.

@@ -425,6 +425,13 @@ UNIT_TEST(RestRatio_GuidanceArrival)
   double const routeSeconds = guidance.GetSeconds(0, route->GetTotalDistanceMeters());
   TEST_GREATER(routeSeconds, 0, ());
 
+  // Before it is followed: the route's and the approach's time, with the rests (both bridges' route overview).
+  double const approachSeconds = approach->GetTotalTimeSec();
+  TEST_ALMOST_EQUAL_ABS(guidance.GetPlannedArrivalSeconds(), routeSeconds + approachSeconds, 1e-9, ());
+  guidance.SetRestRatio(0.2);
+  TEST_ALMOST_EQUAL_ABS(guidance.GetPlannedArrivalSeconds(), (routeSeconds + approachSeconds) * 1.2, 1e-9, ());
+  guidance.SetRestRatio(0);
+
   auto state = guidance.Update(Info(Point(-300, 0), 0));
   TEST(state.m_onApproach, ());
   // Without a ratio (the ruler): no rests.

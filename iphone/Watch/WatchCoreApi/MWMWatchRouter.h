@@ -325,9 +325,9 @@ NS_SWIFT_SENDABLE
 /// The arrival with the rests now, the outing so far set first (wearable::Guidance::GetArrivalSeconds): each second
 /// while the workout is paused, as no position comes then; 0 without a route. May be called from any thread.
 - (double)arrivalSecondsWithOuting:(nullable MWMWatchOuting *)outing NS_SWIFT_NAME(arrivalSeconds(outing:));
-/// Moving seconds of the kept route's way of travel with the user's rests: the time to get there (the arrival of a
-/// route before it is followed, with its approach); may be called from any thread.
-- (double)secondsWithRests:(double)movingSeconds NS_SWIFT_NAME(secondsWithRests(_:));
+/// The kept route's arrival before it is followed: its time and the approach's with the user's rests
+/// (wearable::Guidance::GetPlannedArrivalSeconds); 0 without a route. May be read from any thread.
+@property(nonatomic, readonly) double plannedArrivalSeconds;
 /// The voice's language: a locale of the bundled sound-strings ("en", "ru", "zh-Hant"); English without one.
 /// Set on the router's queue.
 - (void)setVoiceLocale:(NSString *)locale NS_SWIFT_NAME(setVoiceLocale(_:));

@@ -239,10 +239,6 @@ internal object RouterNative {
     @JvmStatic
     external fun nativeArrivalSeconds(router: Long, outingId: Long, movingSeconds: Double, restSeconds: Double): Double
 
-    /** Moving seconds of the kept route's way of travel with the user's rests; from any thread. */
-    @JvmStatic
-    external fun nativeWithRests(router: Long, movingSeconds: Double): Double
-
     /** The climbing between two distances of an elevation profile. */
     @JvmStatic
     external fun nativeAscent(distances: FloatArray, cumAscents: FloatArray, from: Double, to: Double): Double
