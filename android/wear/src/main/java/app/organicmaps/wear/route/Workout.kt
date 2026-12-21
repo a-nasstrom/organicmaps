@@ -1,6 +1,8 @@
 package app.organicmaps.wear.route
 
+import android.annotation.SuppressLint
 import android.location.Location
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -210,42 +212,38 @@ internal class Workout(
     /** Reads the terrain's height under a position, answering on the main thread (MapRenderer.elevation). */
     var readTerrain: ((lat: Double, lon: Double, onResult: (Double?) -> Unit) -> Unit)? = null
 
-    // The terrain's height under the last position, read meanwhile, while the barometer measures.
-    private var terrainHeight: Double? = null
-
     /**
      * A position, with the route's height there for a GPS that does not know its own well; while the barometer
-     * measures, the terrain's under the user for its offset instead.
+     * measures, the terrain's under it is read for it too (the barometer's offset).
      */
     fun add(location: Location, isGuided: Boolean, routeAltitude: () -> Double?) {
         val handle = session
         if (!isRunning || handle == 0L) return
         this.isGuided = isGuided
-        val demAltitude =
-            if (SessionNative.nativeWantsTerrain(handle, now())) {
-                // The last position's, read meanwhile; this one's for the next.
-                val height = terrainHeight
-                terrainHeight = null
-                readTerrain?.invoke(location.latitude, location.longitude) { terrainHeight = it }
-                height
-            } else {
-                routeAltitude()
-            }
         SessionNative.nativePowerPlan(handle, now(), inputs.distanceFilter(), inputs.isGpsResting())
+        val (height, verticalAccuracy) = gpsHeight(location)
         SessionNative.nativeFix(
             handle,
             location.elapsedRealtimeNanos / NANOS_PER_S,
             location.latitude,
             location.longitude,
-            if (location.hasAltitude()) location.altitude else Double.NaN,
+            height,
             if (location.hasAccuracy()) location.accuracy.toDouble() else Double.NaN,
-            if (location.hasVerticalAccuracy()) location.verticalAccuracyMeters.toDouble() else Double.NaN,
+            verticalAccuracy,
             if (location.hasSpeed()) location.speed.toDouble() else Double.NaN,
             if (location.hasSpeedAccuracy()) location.speedAccuracyMetersPerSecond.toDouble() else Double.NaN,
             if (location.hasBearing()) location.bearing.toDouble() else Double.NaN,
-            demAltitude ?: Double.NaN,
+            routeAltitude() ?: Double.NaN,
         )
+        if (SessionNative.nativeWantsTerrain(handle, now())) askTerrain(handle, location.latitude, location.longitude)
         update()
+    }
+
+    // The core takes it only while the position is the last one.
+    private fun askTerrain(handle: Long, lat: Double, lon: Double) {
+        readTerrain?.invoke(lat, lon) { meters ->
+            if (meters != null && session == handle) SessionNative.nativeTerrain(handle, now(), lat, lon, meters)
+        }
     }
 
     /** How far along the followed route's line, 0 for a new line: journaled for a recovered navigation. */
@@ -648,17 +646,31 @@ internal class Workout(
         }
     }
 
-    private companion object {
-        const val TAG = "Workout"
-        const val NANOS_PER_S = 1e9
-        const val MS_PER_S = 1000.0
-        const val EVENT_LAP_NUMBER = 3
-        const val EVENT_LAP_METERS = 4
-        const val EVENT_LAP_SECONDS = 5
+    internal companion object {
+        private const val TAG = "Workout"
+        private const val NANOS_PER_S = 1e9
+        private const val MS_PER_S = 1000.0
+        private const val EVENT_LAP_NUMBER = 3
+        private const val EVENT_LAP_METERS = 4
+        private const val EVENT_LAP_SECONDS = 5
 
         // The monotonic clock that counts in sleep, as the positions' times.
-        fun now() = SystemClock.elapsedRealtimeNanos() / NANOS_PER_S
+        private fun now() = SystemClock.elapsedRealtimeNanos() / NANOS_PER_S
 
-        val Double.known: Double? get() = takeUnless { it.isNaN() }
+        private val Double.known: Double? get() = takeUnless { it.isNaN() }
+
+        /**
+         * The GPS's height and its vertical accuracy, NaN when not known: above the sea when the platform tells it (API
+         * 34), as watchOS's; else Location.altitude, above the WGS84 ellipsoid (some 47 m higher in central Europe).
+         */
+        @SuppressLint("NewApi") // Checked by `sdk`, the platform's: a parameter for the tests.
+        fun gpsHeight(location: Location, sdk: Int = Build.VERSION.SDK_INT): Pair<Double, Double> =
+            if (sdk >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && location.hasMslAltitude()) {
+                val accuracy = location.takeIf { it.hasMslAltitudeAccuracy() }?.mslAltitudeAccuracyMeters
+                location.mslAltitudeMeters to (accuracy?.toDouble() ?: Double.NaN)
+            } else {
+                (if (location.hasAltitude()) location.altitude else Double.NaN) to
+                    (if (location.hasVerticalAccuracy()) location.verticalAccuracyMeters.toDouble() else Double.NaN)
+            }
     }
 }

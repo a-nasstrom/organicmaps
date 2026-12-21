@@ -73,6 +73,7 @@ WorkoutSession::WorkoutSession(Header const & header)
   , m_distanceFilterMeters(header.m_distanceFilterMeters)
   , m_route(header.m_vehicle)
   , m_laps(header.m_lapUnitMeters)
+  , m_barometer(header.m_vehicle == routing::VehicleType::Bicycle)
   , m_quality(header.m_vehicle, header.m_distanceFilterMeters)
 {}
 
@@ -212,6 +213,12 @@ void WorkoutSession::OnPressure(double mono, double pascals, std::optional<doubl
   if (m_lastPressureMs && timeMs < *m_lastPressureMs + kPressureIntervalMs)
     return;
   Input(timeMs, Pressure{pascals, celsius});
+}
+
+void WorkoutSession::OnTerrain(double mono, double lat, double lon, double meters)
+{
+  if (m_state != State::Ended)
+    Input(ToTimeMs(mono), Terrain{lat, lon, meters});
 }
 
 void WorkoutSession::OnPowerPlan(double mono, PowerPlan const & plan)
@@ -360,6 +367,15 @@ void WorkoutSession::Apply(Record const & record)
     {
       m_passedMeters = data.m_passedMeters;
     }
+    else if constexpr (std::is_same_v<T, Terrain>)
+    {
+      // Read for a position since followed by another: another place's.
+      if (m_state != State::Ended && m_lastFixLatLon && m_lastFixLatLon->m_lat == data.m_lat &&
+          m_lastFixLatLon->m_lon == data.m_lon)
+      {
+        m_barometer.AddTerrain(seconds, data.m_meters, m_lastFixAccuracy);
+      }
+    }
     else if constexpr (std::is_same_v<T, Shown>)
     {
       m_shownMovingSeconds = std::max(m_shownMovingSeconds, data.m_movingSeconds);
@@ -377,7 +393,7 @@ void WorkoutSession::Apply(Record const & record)
       if (m_state == State::Running)
       {
         BeginPause(previousMs / 1000.0);
-        m_events.push_back({Event::Type::Paused, *m_pauseStart, false, {}});
+        m_events.push_back({Event::Type::Paused, *m_pauseStart, false, {}, {}});
       }
       m_state = State::ManuallyPaused;
       m_isPausedByUser = false;
@@ -429,14 +445,14 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
     {
       BeginPause(result.m_time);
       m_state = State::AutoPaused;
-      m_events.push_back({Event::Type::Paused, *m_pauseStart, false, {}});
+      m_events.push_back({Event::Type::Paused, *m_pauseStart, false, {}, {}});
     }
     else if (result.m_event == workout_events::AutoPause::Event::Resumed && m_state == State::AutoPaused)
     {
       EndPause(result.m_time);
       m_state = State::Running;
       kept = m_route.Resume(info, result.m_awayMeters);
-      Event resumed{Event::Type::Resumed, m_pauses.back().second, false, {}};
+      Event resumed{Event::Type::Resumed, m_pauses.back().second, false, {}, {}};
       if (wasProvisional)
         resumed.m_settledSince = m_pauses.back().first;
       m_events.push_back(resumed);
@@ -446,8 +462,8 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
   m_lastFixPoint = point;
   m_lastFixAccuracy = info.m_horizontalAccuracy;
   m_fixAltitude = GetAltitude(fix);
-  m_barometer.AddReference(seconds, fix.m_demAltitude, fix.m_horizontalAccuracy, fix.m_altitude,
-                           fix.m_verticalAccuracy);
+  m_lastFixLatLon = ms::LatLon(fix.m_lat, fix.m_lon);
+  m_barometer.AddGps(seconds, fix.m_altitude, fix.m_verticalAccuracy);
   m_altitude = GetShownAltitude(seconds);
   if (kept)
   {
@@ -465,9 +481,9 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
     m_speedHistory.pop_front();
   if (m_header.m_lapUnitMeters > 0)
     while (auto const lap = m_laps.Update(meters, moving))
-      m_events.push_back({Event::Type::Lap, seconds, false, *lap});
+      m_events.push_back({Event::Type::Lap, seconds, false, *lap, {}});
   if (m_backAtStart && m_backAtStart->Update(point, moving))
-    m_events.push_back({Event::Type::BackAtStart, seconds, false, {}});
+    m_events.push_back({Event::Type::BackAtStart, seconds, false, {}, {}});
   Sample(seconds, false /* force */);
 }
 
@@ -484,7 +500,7 @@ void WorkoutSession::ApplyUser(double seconds, UserAction action)
       BeginPause(seconds);
     m_state = State::ManuallyPaused;
     m_isPausedByUser = true;
-    m_events.push_back({Event::Type::Paused, seconds, true, {}});
+    m_events.push_back({Event::Type::Paused, seconds, true, {}, {}});
     return;
   case UserAction::ManualResume:
     if (m_state != State::ManuallyPaused)
@@ -495,14 +511,14 @@ void WorkoutSession::ApplyUser(double seconds, UserAction action)
     // As from a new start: the stop told again, the way going on from the next position, a new speed.
     m_route.Restart();
     m_quality.Restart(seconds);
-    m_events.push_back({Event::Type::Resumed, seconds, true, {}});
+    m_events.push_back({Event::Type::Resumed, seconds, true, {}, {}});
     return;
   case UserAction::Lap:
   {
     auto const lap = m_laps.Mark(m_route.GetDistanceMeters(), GetMovingSeconds(seconds));
     m_handLaps.push_back(lap);
     m_handLapSeconds.push_back(seconds);
-    m_events.push_back({Event::Type::Lap, seconds, true, lap});
+    m_events.push_back({Event::Type::Lap, seconds, true, lap, {}});
     return;
   }
   case UserAction::End:
@@ -540,7 +556,7 @@ bool WorkoutSession::CheckSilence(double seconds)
     return true;
   BeginPause(result.m_time);
   m_state = State::AutoPaused;
-  m_events.push_back({Event::Type::Paused, *m_pauseStart, false, {}});
+  m_events.push_back({Event::Type::Paused, *m_pauseStart, false, {}, {}});
   if (m_lastFixSeconds)
     m_silencePause = SilencePause{m_lastFixPoint, m_lastFixAccuracy, m_isStill == false, 0, 0};
   return true;
@@ -577,7 +593,7 @@ bool WorkoutSession::SettleSilencePause(double seconds, m2::PointD const & point
   {
     // The motion said moving all through the silence: the GPS was lost, the user went on. No stop: withdrawn, told so
     // after its Paused (live and in a replay alike), and the moving time and the way take the gap in.
-    m_events.push_back({Event::Type::Withdrawn, *m_pauseStart, false, {}});
+    m_events.push_back({Event::Type::Withdrawn, *m_pauseStart, false, {}, {}});
     m_pauseStart.reset();
     away = straight;
     m_heartRateSum += pause.m_heartRateSum;
@@ -611,8 +627,8 @@ void WorkoutSession::PauseTheGap(double from, double to)
   double const movingAtFrom = GetMovingSeconds(from);
   m_pauses.emplace_back(from, to);
   m_pausedSeconds += to - from;
-  m_events.push_back({Event::Type::Paused, from, false, {}});
-  m_events.push_back({Event::Type::Resumed, to, false, {}});
+  m_events.push_back({Event::Type::Paused, from, false, {}, {}});
+  m_events.push_back({Event::Type::Resumed, to, false, {}, {}});
   // Laps by hand taken in the gap end where it began: each counted its time into the gap, less the lap before it there.
   double counted = 0;
   for (size_t i = 0; i < m_handLaps.size(); ++i)

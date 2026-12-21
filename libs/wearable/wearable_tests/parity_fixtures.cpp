@@ -97,6 +97,8 @@ struct Input
     HeartRate,
     // m_value Pa.
     Pressure,
+    // m_value meters under m_fix's position.
+    Terrain,
     Plan,
     // The plan of a rest: coarse positions, none passed on.
     RestPlan,
@@ -233,6 +235,7 @@ public:
           break;
         case Input::Kind::HeartRate: m_target->HeartRate(mono, input.m_value); break;
         case Input::Kind::Pressure: m_target->Pressure(mono, input.m_value); break;
+        case Input::Kind::Terrain: m_target->Terrain(mono, input.m_fix.m_lat, input.m_fix.m_lon, input.m_value); break;
         case Input::Kind::Plan:
         case Input::Kind::RestPlan: m_target->Plan(mono, {input.m_value, input.m_kind == Input::Kind::RestPlan}); break;
         case Input::Kind::Motion:
@@ -719,6 +722,10 @@ public:
   void Fix(double mono, activity_journal::Fix const & fix) override { m_session->OnFix(mono, fix); }
   void HeartRate(double mono, double bpm) override { m_session->OnHeartRate(mono, bpm); }
   void Pressure(double mono, double pascals) override { m_session->OnPressure(mono, pascals); }
+  void Terrain(double mono, double lat, double lon, double meters) override
+  {
+    m_session->OnTerrain(mono, lat, lon, meters);
+  }
   void Plan(double mono, activity_journal::Plan const & plan) override
   {
     PowerPlan power;
@@ -808,8 +815,8 @@ Line OutingLine(double seconds, RestRatio::Outing const & outing)
   return MakeLine("outing", {D(seconds), D(outing.m_movingSeconds), D(outing.m_restSeconds)});
 }
 
-// A walk with the barometer (D-C): up a hill, a stand of ten minutes while the weather falls 1 hPa, down again with the
-// sensor silent for 150 s on the way. The terrain's height is under each position, as both watches read it then.
+// A walk with the barometer (D-C): up a hill, a stand of ten minutes in a front (2 hPa an hour), down again with the
+// sensor silent for 150 s on the way. The terrain's height is read for each position, as both watches read it.
 Lines BaroWalk(std::string const & path)
 {
   std::vector<Input> inputs = {{0, Input::Kind::Motion, {}, 0}};
@@ -827,13 +834,17 @@ Lines BaroWalk(std::string const & path)
   Sort(inputs);
   // The true height each second between the positions' heights; the terrain's with its error, to the meter.
   std::vector<std::pair<double, double>> heights;
-  for (auto & input : inputs)
+  std::vector<Input> terrain;
+  for (auto const & input : inputs)
   {
     if (input.m_kind != Input::Kind::Fix)
       continue;
     heights.emplace_back(input.m_seconds, *input.m_fix.m_altitude);
-    input.m_fix.m_demAltitude = std::round(*input.m_fix.m_altitude + 3 * std::sin(input.m_seconds / 200));
+    // Read for the position a moment after it, as both watches read it.
+    terrain.push_back({input.m_seconds, Input::Kind::Terrain, input.m_fix,
+                       std::round(*input.m_fix.m_altitude + 3 * std::sin(input.m_seconds / 200))});
   }
+  inputs.insert(inputs.end(), terrain.begin(), terrain.end());
   auto const heightAt = [&](double seconds)
   {
     auto const next = std::lower_bound(heights.begin(), heights.end(), std::make_pair(seconds, -1e9));
@@ -848,7 +859,8 @@ Lines BaroWalk(std::string const & path)
   {
     if (second > go + 60 && second < go + 210)
       continue;
-    double const sea = 101'325 - 100 * std::clamp((second - stand) / 600, 0.0, 1.0);
+    // A front's 2 hPa an hour during the stand.
+    double const sea = 101'325 - 200 * std::clamp(second - stand, 0.0, 600.0) / 3600;
     // The standard atmosphere, with the sensor's noise of a few pascals.
     double const pascals = sea * std::pow(1 - 0.0065 * heightAt(second) / 288.15, 5.2559) + 3 * std::sin(second * 1.3);
     inputs.push_back({second, Input::Kind::Pressure, {}, pascals});
@@ -1183,6 +1195,10 @@ Lines Drive(Target & target, activity_journal::Contents const & journal, std::st
         else if constexpr (std::is_same_v<T, activity_journal::Pressure>)
         {
           target.Pressure(mono, data.m_pascals);
+        }
+        else if constexpr (std::is_same_v<T, activity_journal::Terrain>)
+        {
+          target.Terrain(mono, data.m_lat, data.m_lon, data.m_meters);
         }
         else if constexpr (std::is_same_v<T, activity_journal::Plan>)
         {

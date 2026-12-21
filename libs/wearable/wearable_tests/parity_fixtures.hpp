@@ -104,6 +104,8 @@ public:
   virtual void HeartRate(double mono, double bpm) = 0;
   // The barometer's, Pa; no watch gives the air's temperature.
   virtual void Pressure(double mono, double pascals) = 0;
+  // The terrain's height read for the position at these coordinates.
+  virtual void Terrain(double mono, double lat, double lon, double meters) = 0;
   virtual void Plan(double mono, wearable::activity_journal::Plan const & plan) = 0;
   virtual void Motion(double mono, std::optional<bool> isStill) = 0;
   virtual void Progress(double mono, double passedMeters) = 0;

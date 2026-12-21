@@ -1594,6 +1594,11 @@ NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
   return _session->WantsTerrain(MonoNow());
 }
 
+- (void)addTerrain:(double)meters latitude:(double)latitude longitude:(double)longitude
+{
+  _session->OnTerrain(MonoNow(), latitude, longitude, meters);
+}
+
 - (void)setMotionStill:(nullable NSNumber *)isStill
 {
   _session->OnMotion(MonoNow(), isStill ? std::optional<bool>(isStill.boolValue) : std::nullopt);

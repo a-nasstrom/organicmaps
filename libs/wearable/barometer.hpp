@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <deque>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace wearable
@@ -30,6 +31,11 @@ public:
   // Changes of the height within this are noise for the climb and the descent (the barometer's noise is a few
   // decimeters; the GPS's and the terrain's need 5 m, workout_analysis::kClimbThreshold).
   static double constexpr kDeadBandMeters = 2;
+  // While the user stands (the GPS's stop, a pause) the climb's reference holds (review 8 P1-1): the change since
+  // counts (with the dead band) once larger than weather makes in that time, kWeatherMetersPerHour (a front's 17 m/h
+  // with room), and the hold goes on from there; moving again, a change the weather can make is dropped. A slow steep
+  // climb, which the stop detector calls stopped, climbs 100 m/h or more.
+  static double constexpr kWeatherMetersPerHour = 20;
   // No pressure for this long: the barometer stopped, the heights are the GPS's or the terrain's again until it comes
   // back. A gap is harmless to the height itself: its change across the gap is in the next pressure.
   static double constexpr kStaleSeconds = 60;
@@ -51,30 +57,59 @@ public:
   // no terrain under the user for kTerrainHoldSeconds: its own errors last minutes.
   static double constexpr kMaxVerticalAccuracy = 20;
   static double constexpr kTerrainHoldSeconds = 120;
+  // The first offset only from references this good (V-11: an indoor start's coarse positions tie it to another floor).
+  static double constexpr kMaxStartAccuracy = 15;
+  // A reference weighs at most this long of the time since the last one (review 8 P1-2: after a gap or a stop one
+  // reading carried most of the offset): 0.5% of the way to it.
+  static double constexpr kMaxReferenceSeconds = 10;
+  // A reference this far off the offset, max(kOutlierSigmas * sigma, kOutlierMeters), is another place's (a bridge, a
+  // tunnel, a gondola over the ground, a stale reading) unless it stays so for kOutlierSeconds.
+  static double constexpr kOutlierSigmas = 3;
+  static double constexpr kOutlierMeters = 15;
+  static double constexpr kOutlierSeconds = 10 * 60;
 
-  // A pressure, Pa, and the air's temperature when measured. `counts`: the change is climbed or descended (the user
-  // moves); standing, paused or stopped the weather's drift is no climb.
+  // Height gained or lost faster than a person climbs, over kClimbSpeedSeconds, is no climb (review 8 P2: a lift, a
+  // gondola, a car to the trailhead), while the height shown follows it. Up: on foot and by bicycle 0.6 m/s (2160 m/h),
+  // above a vertical kilometre's best pace (some 0.55 m/s) and a professional's climb by bicycle (some 0.5 m/s); a
+  // chairlift goes 1-1.5 m/s up, a gondola 2-5. Down: on foot 1 m/s, a running descent; by bicycle 3 m/s, a descent at
+  // 90 km/h on 12%.
+  static double constexpr kClimbSpeedSeconds = 10;
+  static double constexpr kMaxClimbSpeed = 0.6;
+  static double constexpr kMaxDescentSpeedOnFoot = 1;
+  static double constexpr kMaxDescentSpeedByBicycle = 3;
+
+  explicit Barometer(bool isBicycle = false) : m_isBicycle(isBicycle) {}
+
+  // A pressure, Pa, and the air's temperature when measured. `counts`: the user moves; standing, paused or stopped the
+  // change is held until moving again, then counted only beyond the weather's (kWeatherMetersPerHour).
   void AddPressure(double seconds, double pascals, std::optional<double> celsius, bool counts);
-  // A position's heights: the terrain's under it (the map's DEM) with the position's horizontal accuracy, the GPS's
-  // with its vertical accuracy. Before the first pressure and while the barometer is stopped: nothing.
-  void AddReference(double seconds, std::optional<double> terrain, std::optional<double> horizontalAccuracy,
-                    std::optional<double> gps, std::optional<double> verticalAccuracy);
+  // The terrain's height under a position (the map's DEM), read for it, with the position's horizontal accuracy
+  // (negative: not known). Before the first pressure and while the barometer is stopped: nothing.
+  void AddTerrain(double seconds, double meters, double horizontalAccuracy);
+  // A position's GPS height with its vertical accuracy: a reference only without the terrain under the user.
+  void AddGps(double seconds, std::optional<double> gps, std::optional<double> verticalAccuracy);
 
   // A pressure within kStaleSeconds.
   bool IsLive(double seconds) const;
   // Meters above the sea; none before a reference: then only the change is known.
   std::optional<double> GetAltitude() const;
-  // The height the climb and the descent are counted on: the change since the first pressure, with the offset's
-  // corrections since its start (the weather's drift goes from the climb too). Continuous: never steps when the offset
-  // becomes known. None before the first pressure.
+  // The height the climb and the descent are counted on: the pressure's own change since the first pressure. The
+  // offset's corrections are never climbed (review 8 P1-2): a front's drift while moving is, as on any barometric
+  // watch. None before the first pressure.
   std::optional<double> GetClimbHeight() const;
   // Counted with kDeadBandMeters while counting; none before two pressures.
   std::optional<workout_metrics::Climbs> GetClimbs() const { return m_climbs.Get(); }
 
 private:
   double GetKelvin(std::optional<double> celsius) const;
+  // Over the last kClimbSpeedSeconds the height went faster than a person climbs or descends.
+  bool IsTooFast() const;
+  void AddReference(double seconds, double height, double sigma, double accuracy);
 
+  bool m_isBicycle;
   std::deque<double> m_window;
+  // (seconds, the change of the height) over the last kClimbSpeedSeconds and one before.
+  std::deque<std::pair<double, double>> m_recent;
   std::optional<double> m_median;
   std::optional<double> m_lastPressureSeconds;
   // The change of the height since the first pressure.
@@ -83,11 +118,16 @@ private:
   std::optional<double> m_offset;
   std::optional<double> m_startSeconds;
   std::vector<double> m_startOffsets;
-  // The offset when its start ended: the corrections since count for the climb.
-  std::optional<double> m_startOffset;
   std::optional<double> m_lastReferenceSeconds;
   std::optional<double> m_lastTerrainSeconds;
+  // Since when the references are all outliers.
+  std::optional<double> m_outliersSince;
 
   workout_metrics::ClimbCounter m_climbs{kDeadBandMeters};
+  // The pressure's time the climb's reference has been held since, while not counting.
+  std::optional<double> m_holdSince;
+  double m_holdHeight = 0;
+  double m_lastClimbSeconds = 0;
+  double m_lastClimbHeight = 0;
 };
 }  // namespace wearable

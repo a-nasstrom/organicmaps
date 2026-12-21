@@ -158,11 +158,15 @@ internal object SessionNative {
     external fun nativePressure(session: Long, mono: Double, pascals: Double)
 
     /**
-     * The barometer measures: the next position's height of the map is the terrain's under the user (the offset of the
-     * barometer's height), not the route's chart at the progress (wearable::WorkoutSession::WantsTerrain).
+     * The barometer measures: the terrain's height under each position is read for it and told by [nativeTerrain] (the
+     * offset of the barometer's height; wearable::WorkoutSession::WantsTerrain).
      */
     @JvmStatic
     external fun nativeWantsTerrain(session: Long, mono: Double): Boolean
+
+    /** The terrain's height under the position at these coordinates, read for it: taken for the last position. */
+    @JvmStatic
+    external fun nativeTerrain(session: Long, mono: Double, lat: Double, lon: Double, meters: Double)
 
     /** Meters along the followed route's line, 0 for a new line: a recovered navigation goes on from there. */
     @JvmStatic

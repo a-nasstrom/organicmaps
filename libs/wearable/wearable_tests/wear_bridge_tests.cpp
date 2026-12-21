@@ -27,11 +27,11 @@
 // here for the host against the JDK's jni.h and called as Kotlin calls it, through a JNIEnv that keeps the arrays and
 // strings in memory (a call it does not know crashes the test). Each fixture's journal is driven record by record
 // through the session's JNI functions as Workout.kt calls them, with their own Float and NaN conversions: create, the
-// power plan before each position, the position, the heart, the pressure, the motion, the progress, pause, lap, tick,
-// snapshot each second, events, end, kill and recover. What they return is read by the layout of SessionNative.kt and
-// compared with what the core showed live; it is also kept in <name>.wear, which the Kotlin tests read with the app's
-// own constants and NavigationState.read. track_walk is also driven through the router's JNI functions as Guide.kt
-// calls them.
+// power plan before each position, the position, the heart, the pressure, the terrain, the motion, the progress, pause,
+// lap, tick, snapshot each second, events, end, kill and recover. What they return is read by the layout of
+// SessionNative.kt and compared with what the core showed live; it is also kept in <name>.wear, which the Kotlin tests
+// read with the app's own constants and NavigationState.read. track_walk is also driven through the router's JNI
+// functions as Guide.kt calls them.
 //
 // Mutations tried, each failing these tests (2026-12-21): the motion flag inverted in nativeMotion; the latitude and
 // the longitude swapped in nativeFix; nativeTick not ticking; ascent and altitude swapped in nativeSnapshot; the
@@ -53,6 +53,8 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativePressu
                                                                                    jdouble);
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeWantsTerrain(JNIEnv *, jclass, jlong,
                                                                                            jdouble);
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeTerrain(JNIEnv *, jclass, jlong, jdouble,
+                                                                                  jdouble, jdouble, jdouble);
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeProgress(JNIEnv *, jclass, jlong, jdouble,
                                                                                    jdouble);
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeMotion(JNIEnv *, jclass, jlong, jdouble,
@@ -296,6 +298,10 @@ public:
   void Pressure(double mono, double pascals) override
   {
     Java_app_organicmaps_wear_core_SessionNative_nativePressure(Env(), nullptr, m_handle, mono, pascals);
+  }
+  void Terrain(double mono, double lat, double lon, double meters) override
+  {
+    Java_app_organicmaps_wear_core_SessionNative_nativeTerrain(Env(), nullptr, m_handle, mono, lat, lon, meters);
   }
   void Plan(double mono, wearable::activity_journal::Plan const & plan) override
   {

@@ -701,9 +701,13 @@ NS_SWIFT_NAME(WatchWorkout)
 - (void)addHeartRate:(double)bpm NS_SWIFT_NAME(add(heartRate:));
 /// The barometer's air pressure, Pa, as the altimeter gives it: the height and the climb (wearable::Barometer).
 - (void)addPressure:(double)pascals NS_SWIFT_NAME(add(pressure:));
-/// The barometer measures: the next position's demAltitude is the terrain's height under the user (the offset of the
-/// barometer's height), not the route's chart at the progress (wearable::WorkoutSession::WantsTerrain).
+/// The barometer measures: the terrain's height under each position is read for it and told by addTerrain (the offset
+/// of the barometer's height; wearable::WorkoutSession::WantsTerrain).
 @property(nonatomic, readonly) BOOL wantsTerrain;
+/// The terrain's height under the position at these coordinates (the location's), read for it: taken for the last one.
+- (void)addTerrain:(double)meters
+          latitude:(double)latitude
+         longitude:(double)longitude NS_SWIFT_NAME(addTerrain(_:latitude:longitude:));
 /// The motion coprocessor: still, or walking, running, riding or driving (a GPS silent while moving is lost, while
 /// still it is a stop); nil once its updates stop.
 - (void)setMotionStill:(nullable NSNumber *)isStill NS_SWIFT_NAME(setMotion(still:));

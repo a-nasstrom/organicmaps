@@ -36,53 +36,128 @@ void Barometer::AddPressure(double seconds, double pascals, std::optional<double
     m_relative += kMetersPerKelvin * GetKelvin(celsius) * std::log(*m_median / median);
   m_median = median;
   m_lastPressureSeconds = seconds;
-  if (counts && !isGap)
-    m_climbs.Add(*GetClimbHeight());
+  double const height = *GetClimbHeight();
+  if (isGap)
+    m_recent.clear();
+  m_recent.emplace_back(seconds, height);
+  while (m_recent.size() > 2 && m_recent[1].first <= seconds - kClimbSpeedSeconds)
+    m_recent.pop_front();
+  if (isGap)
+  {
+    m_climbs.Rebase(height);
+    m_holdSince.reset();
+  }
+  else if (IsTooFast())
+  {
+    // A lift's height is no climb: counted from its top, a hold too.
+    m_climbs.Rebase(height);
+    if (m_holdSince)
+    {
+      m_holdSince = seconds;
+      m_holdHeight = height;
+    }
+  }
+  else if (counts && !m_holdSince)
+  {
+    m_climbs.Add(height);
+  }
   else
-    m_climbs.Rebase(*GetClimbHeight());
+  {
+    // Standing, or moving again after it: the change since the hold began is the user's once the weather cannot make
+    // it, counted then (a slow steep climb the stop detector calls stopped), and the hold goes on from there.
+    if (!m_holdSince)
+    {
+      m_holdSince = m_lastClimbSeconds;
+      m_holdHeight = m_lastClimbHeight;
+    }
+    double const change = height - m_holdHeight;
+    if (std::abs(change) > kWeatherMetersPerHour * (seconds - *m_holdSince) / 3600)
+    {
+      auto const reference = m_climbs.GetReference();
+      m_climbs.Add(height);
+      if (m_climbs.GetReference() != reference)
+      {
+        m_holdSince = seconds;
+        m_holdHeight = height;
+      }
+    }
+    else if (counts)
+    {
+      // Moving again: the weather's change while standing is no climb, the change before it still counts.
+      m_climbs.Rebase(m_climbs.GetReference().value_or(height) + change);
+    }
+    if (counts)
+      m_holdSince.reset();
+  }
+  if (!m_holdSince)
+  {
+    m_lastClimbSeconds = seconds;
+    m_lastClimbHeight = height;
+  }
 }
 
-void Barometer::AddReference(double seconds, std::optional<double> terrain, std::optional<double> horizontalAccuracy,
-                             std::optional<double> gps, std::optional<double> verticalAccuracy)
+void Barometer::AddTerrain(double seconds, double meters, double horizontalAccuracy)
 {
-  // Stopped, the barometer's height does not follow the user: the offset would take the change.
-  if (!IsLive(seconds))
+  if (horizontalAccuracy < 0 || horizontalAccuracy > kMaxTerrainAccuracy || !IsLive(seconds))
     return;
-  std::optional<double> height;
-  double sigma = 0;
-  if (terrain && horizontalAccuracy && *horizontalAccuracy <= kMaxTerrainAccuracy)
-  {
-    height = terrain;
-    sigma = std::hypot(kTerrainSigmaMeters, kSlope * *horizontalAccuracy);
-    m_lastTerrainSeconds = seconds;
-  }
-  else if (gps && verticalAccuracy && *verticalAccuracy <= kMaxVerticalAccuracy &&
-           !(m_lastTerrainSeconds && seconds - *m_lastTerrainSeconds < kTerrainHoldSeconds))
-  {
-    height = gps;
-    sigma = std::max(*verticalAccuracy, kTerrainSigmaMeters);
-  }
-  if (!height)
-    return;
+  m_lastTerrainSeconds = seconds;
+  AddReference(seconds, meters, std::hypot(kTerrainSigmaMeters, kSlope * horizontalAccuracy), horizontalAccuracy);
+}
 
-  double const offset = *height - m_relative;
+void Barometer::AddGps(double seconds, std::optional<double> gps, std::optional<double> verticalAccuracy)
+{
+  if (!gps || !verticalAccuracy || *verticalAccuracy > kMaxVerticalAccuracy || !IsLive(seconds) ||
+      (m_lastTerrainSeconds && seconds - *m_lastTerrainSeconds < kTerrainHoldSeconds))
+  {
+    return;
+  }
+  AddReference(seconds, *gps, std::max(*verticalAccuracy, kTerrainSigmaMeters), *verticalAccuracy);
+}
+
+void Barometer::AddReference(double seconds, double height, double sigma, double accuracy)
+{
+  double const offset = height - m_relative;
   if (!m_startSeconds)
+  {
+    if (accuracy > kMaxStartAccuracy)
+      return;
     m_startSeconds = seconds;
+  }
   if (seconds - *m_startSeconds <= kStartSeconds)
   {
+    if (accuracy > kMaxStartAccuracy)
+      return;
     m_startOffsets.push_back(offset);
     m_offset = Median(m_startOffsets);
+    m_lastReferenceSeconds = seconds;
+    return;
+  }
+  if (std::abs(offset - *m_offset) > std::max(kOutlierSigmas * sigma, kOutlierMeters))
+  {
+    if (!m_outliersSince)
+      m_outliersSince = seconds;
+    if (seconds - *m_outliersSince < kOutlierSeconds)
+      return;
   }
   else
   {
-    if (!m_startOffset)
-      m_startOffset = m_offset;
-    // Weighted by the reference's error against the terrain's best: a coarse one corrects as slowly as its square.
-    double const weight = kTerrainSigmaMeters * kTerrainSigmaMeters / (sigma * sigma);
-    double const gain = 1 - std::exp(-(seconds - *m_lastReferenceSeconds) * weight / kOffsetTauSeconds);
-    *m_offset += gain * (offset - *m_offset);
+    m_outliersSince.reset();
   }
+  // Weighted by the reference's error against the terrain's best: a coarse one corrects as slowly as its square.
+  double const weight = kTerrainSigmaMeters * kTerrainSigmaMeters / (sigma * sigma);
+  double const elapsed = std::min(seconds - *m_lastReferenceSeconds, kMaxReferenceSeconds);
+  *m_offset += (1 - std::exp(-elapsed * weight / kOffsetTauSeconds)) * (offset - *m_offset);
   m_lastReferenceSeconds = seconds;
+}
+
+bool Barometer::IsTooFast() const
+{
+  // Over less than half the span (after a gap, at the start) not judged.
+  double const span = m_recent.back().first - m_recent.front().first;
+  if (span < kClimbSpeedSeconds / 2)
+    return false;
+  double const speed = (m_recent.back().second - m_recent.front().second) / span;
+  return speed > kMaxClimbSpeed || -speed > (m_isBicycle ? kMaxDescentSpeedByBicycle : kMaxDescentSpeedOnFoot);
 }
 
 bool Barometer::IsLive(double seconds) const
@@ -101,7 +176,7 @@ std::optional<double> Barometer::GetClimbHeight() const
 {
   if (!m_median)
     return {};
-  return m_relative + (m_startOffset ? *m_offset - *m_startOffset : 0);
+  return m_relative;
 }
 
 double Barometer::GetKelvin(std::optional<double> celsius) const
