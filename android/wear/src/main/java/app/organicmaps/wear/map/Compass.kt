@@ -10,7 +10,10 @@ import android.location.Location
 
 /**
  * The watch's compass for the map: where it looks, degrees clockwise from the true north, as the watchOS app takes
- * trueHeading. Each reading goes to [onHeading] while it runs.
+ * trueHeading. Each reading goes to [onHeading] while it runs, raw: the core smooths them (wearable::PositionHeading).
+ * The rotation vector fuses the magnetometer with the gyroscope and the accelerometer, some 16 readings a second; the
+ * readings the system calls unreliable (an uncalibrated magnetometer) are not passed, as watchOS gives no valid
+ * heading then (a negative headingAccuracy).
  */
 internal class Compass(
     context: Context,
@@ -48,7 +51,7 @@ internal class Compass(
     }
 
     private fun didUpdate(event: SensorEvent) {
-        if (!isRunning) return
+        if (!isRunning || event.accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE) return
         SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
         SensorManager.getOrientation(rotationMatrix, orientation)
         var degrees = Math.toDegrees(orientation[0].toDouble())

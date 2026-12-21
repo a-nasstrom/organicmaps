@@ -12,13 +12,13 @@ import app.organicmaps.wear.core.motionCode
  * runs; while it does, its session's (review 2 R3-9). Checked again when they change without a position: [onCheck]
  * then.
  */
-internal class MarkTracker(
-    private val motion: Motion,
-    private val onMovingChanged: () -> Unit,
-    private val onCheck: () -> Unit,
-) {
+internal class MarkTracker(private val onMovingChanged: () -> Unit, private val onCheck: () -> Unit) {
     private val tracker = WearMapNative.nativeTrackerCreate()
     private var workoutMark: WorkoutMark? = null
+
+    /** Moving now, by the workout's own stop: the course is the arrow's only then. */
+    var isMoving = false
+        private set
     var isPositionLost = false
         private set
     private val handler = Handler(Looper.getMainLooper())
@@ -63,11 +63,11 @@ internal class MarkTracker(
     // counts in sleep, as the positions'.
     fun update() {
         val state = WearMapNative.nativeTrackerState(tracker, now())
-        val wasMoving = motion.isMoving
+        val wasMoving = isMoving
         val mark = workoutMark
-        motion.isMoving = mark?.isMoving ?: (state[0] != 0.0)
+        isMoving = mark?.isMoving ?: (state[0] != 0.0)
         isPositionLost = mark?.isLost ?: (state[1] != 0.0)
-        if (motion.isMoving != wasMoving) onMovingChanged()
+        if (isMoving != wasMoving) onMovingChanged()
         handler.removeCallbacks(check)
         val next = state[2]
         if (!next.isNaN()) {

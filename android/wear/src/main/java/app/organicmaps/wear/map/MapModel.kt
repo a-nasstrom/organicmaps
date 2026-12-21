@@ -109,8 +109,12 @@ internal class MapModel(
 
     /** The user's last position. */
     val lastLocation: Location? get() = myLocation
-    private var heading: Double? = null
-    private val motion = Motion()
+
+    // The compass's look and the course of the way, smoothed by the core as on watchOS.
+    private val positionHeading = PositionHeading()
+
+    // Where the watch looks, degrees clockwise from the north; null without a compass.
+    private val heading: Double? get() = positionHeading.look
 
     private var mapHeading = 0.0
     private var shownLat: Double? = null
@@ -154,7 +158,7 @@ internal class MapModel(
     private val settle = Runnable { publish() }
     private val returnToPosition = Runnable { if (isNavigating && !isFollowing) showMyPosition() }
 
-    private val markTracker = MarkTracker(motion, onMovingChanged = { updateMapHeading() }, onCheck = { moveShown() })
+    private val markTracker = MarkTracker(onMovingChanged = { updateMapHeading() }, onCheck = { moveShown() })
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
     private data class Returning(val from: MapCamera, val start: Long, val millis: Long)
@@ -521,6 +525,7 @@ internal class MapModel(
 
     // The drawn position, heading and arrow go to the latest ones: at once, or gliding on a bright screen.
     private fun moveShown() {
+        positionHeading.update()
         val target = shownCoordinate()
         val current = shownLat
         val jumps =
@@ -592,6 +597,9 @@ internal class MapModel(
 
     // One step of the glide; true once the drawn values are at the latest ones.
     private fun stepShown(seconds: Double): Boolean {
+        // The core's look and course glide between the compass's and the GPS's steps themselves: the map's turn follows
+        // them by its steps of 5°, the triangle as they are.
+        updateMapHeading()
         val position = 1 - exp(-seconds / POSITION_SMOOTHING_S)
         val turnShare = 1 - exp(-seconds / TURN_SMOOTHING_S)
         var done = true
@@ -623,17 +631,8 @@ internal class MapModel(
             shownBearing = arrow
             done = done && arrowDone
         }
-        // The compass tells turns of a few degrees: the triangle glides between them, following the wrist.
-        val look = heading
-        val currentLook = shownLook
-        if (look != null && currentLook != null) {
-            val (lookNow, lookDone) = turn(currentLook, look, turnShare)
-            shownLook = lookNow
-            done = done && lookDone
-        } else {
-            shownLook = look
-        }
-        return done && headingDone
+        shownLook = heading
+        return done && headingDone && positionHeading.isSettled
     }
 
     // Ease out over the pan's time; true once the map is there.
@@ -666,22 +665,23 @@ internal class MapModel(
     }
 
     private fun updateMapHeading(force: Boolean = false) {
-        // North up, as asked or outside navigation: the map turns there and is not redrawn by the wrist's turns.
-        if (if (isNavigating) isNorthUpNavigating else !isHeadingUp) {
-            mapHeading = 0.0
-            return
-        }
-        // Along the compass, as asked; navigating, the way the user goes.
-        val target = if (isHeadingUp && !isNavigating) heading ?: bearing() else bearing()
-        if (target < 0) return
-        if (force || abs(MapCamera.angleDifference(mapHeading, target)) >= MIN_HEADING_CHANGE) mapHeading = target
+        positionHeading.update()
+        // North up, as asked or outside navigation; along the compass, as asked; navigating, the way the user goes,
+        // held while standing (wearable::TurnMap).
+        val turn =
+            when {
+                isNavigating -> if (isNorthUpNavigating) TURN_NORTH_UP else TURN_ALONG_WAY
+                isHeadingUp -> TURN_ALONG_COMPASS
+                else -> TURN_NORTH_UP
+            }
+        mapHeading = WearMapNative.nativeTurnMap(turn, mapHeading, bearing(), heading ?: -1.0, force)
     }
 
-    // Where the map turns along the way: the way while moving, the compass otherwise; negative if neither. On the
-    // route, along it, as the phone's arrow.
+    // Where the user goes: the last trusted course, held while standing; on the route, along it, as the phone's arrow.
+    // Negative before the first course.
     private fun bearing(): Double {
-        val moving = motion.course(myLocation) ?: return heading ?: -1.0
-        return WearMapNative.nativeWayCourse(moving, routeSnap?.course ?: -1.0)
+        val course = positionHeading.course ?: return -1.0
+        return WearMapNative.nativeWayCourse(course, routeSnap?.course ?: -1.0)
     }
 
     private fun didUpdate(location: Location) {
@@ -689,7 +689,7 @@ internal class MapModel(
         // On a rest the positions only tell when the user leaves: drifting, they would move the guidance off the way.
         if (isResting) return
         val isFirst = myLocation == null
-        motion.update(location)
+        positionHeading.onFix(location)
         markTracker.onFix(location)
         myLocation = location
         markTracker.update()
@@ -704,16 +704,14 @@ internal class MapModel(
         }
         if (isFollowing || (isFirst && !hasSavedCenter)) {
             if (!isFollowing) isFollowing = true
-            val speed = motion.speed(location)
+            val speed = positionHeading.speed
             if (isNavigating && settings.autoZoom && speed >= 0) autoZoom(speed, zoom)?.let { zoom = it }
         }
         moveShown()
     }
 
     private fun didUpdateCompass(degrees: Double) {
-        val previous = heading
-        if (previous != null && abs(MapCamera.angleDifference(previous, degrees)) < plan.headingFilterDegrees) return
-        heading = degrees
+        positionHeading.onCompass(degrees)
         updateMapHeading()
         moveShown()
     }
@@ -725,6 +723,7 @@ internal class MapModel(
         power = power.copy(isStationary = isResting)
         val old = plan
         plan = PowerPlan.of(power, context.getSystemService(PowerManager::class.java))
+        positionHeading.setCompassFilter(plan.headingFilterDegrees)
         updateLocation()
         updateCompass()
         publish()
@@ -756,7 +755,7 @@ internal class MapModel(
 
     private fun updateCompass() {
         // Stopped, an old direction would point wrong: the triangle goes, the dot stays.
-        if (compass.run(plan.compass && usesCompass && compass.isAvailable)) heading = null
+        if (compass.run(plan.compass && usesCompass && compass.isAvailable)) positionHeading.stopCompass()
     }
 
     // The scene of the camera now: the position over the map and the needle's north, as updateLayer.
@@ -785,7 +784,12 @@ internal class MapModel(
         val shown = shownLat?.let { it to shownLon } ?: shownCoordinate() ?: return null
         val look = shownLook.takeIf { compass.isRunning } ?: -1.0
         val mark =
-            WearMapNative.nativePositionMark(motion.course(location) != null, isNavigating, shownBearing, look)
+            WearMapNative.nativePositionMark(
+                markTracker.isMoving && positionHeading.course != null,
+                isNavigating,
+                shownBearing,
+                look,
+            )
         val angle = mark[1]
         return PositionMark(
             lat = shown.first,
@@ -821,7 +825,6 @@ private const val GLIDE_DONE_DEGREES = 0.5
 private const val RETURN_SCREENS_PER_S = 7.0
 private const val RETURN_MIN_S = 0.35
 private const val RETURN_MAX_S = 1.5
-private const val MIN_HEADING_CHANGE = 5.0
 private const val RETURN_DELAY_MS = 10_000L
 private const val ZOOM_ANIMATION_MS = 300.0
 private const val SLIDE_MS = 350.0
@@ -838,6 +841,11 @@ private const val APPEARANCE_CHECK_MS = 60_000L
 // Between positions; on a rest seldom (our choice: the user is back on the guidance some steps after it).
 private const val INTERVAL_MS = 1000L
 private const val REST_INTERVAL_MS = 15_000L
+
+// wearable::MapTurn.
+private const val TURN_NORTH_UP = 0
+private const val TURN_ALONG_COMPASS = 1
+private const val TURN_ALONG_WAY = 2
 
 /** An angle turned by a share of the shortest way toward another; whether it is there. */
 private fun turn(angle: Double, target: Double, share: Double): Pair<Double, Boolean> {

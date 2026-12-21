@@ -308,6 +308,47 @@ internal object WearMapNative {
     external fun nativeWayCourse(course: Double, routeCourse: Double): Double
 
     /**
+     * The watch's look and the user's way, smoothed by the core as on watchOS (wearable::PositionHeading): a
+     * time-weighted circular mean of the compass and of the GPS course, the course trusted from 1.0 m/s until below
+     * 0.5 m/s and held under that, the course of the last positions when the GPS gives none; never freed.
+     */
+    @JvmStatic
+    external fun nativeHeadingCreate(): Long
+
+    /** The power plan's heading filter: smaller changes of the compass are not taken. */
+    @JvmStatic
+    external fun nativeHeadingCompassFilter(heading: Long, degrees: Double)
+
+    /** A reliable reading of the compass, degrees from the true north. */
+    @JvmStatic
+    external fun nativeHeadingCompass(heading: Long, degrees: Double, seconds: Double)
+
+    /** The compass stopped: its old look goes. */
+    @JvmStatic
+    external fun nativeHeadingStopCompass(heading: Long)
+
+    /** NaN for an unknown accuracy, course or speed. */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeHeadingFix(
+        heading: Long,
+        lat: Double,
+        lon: Double,
+        accuracy: Double,
+        course: Double,
+        speed: Double,
+        seconds: Double,
+    )
+
+    /** At the time: the look, the trusted course, the speed (each negative when not known), 1 when settled. */
+    @JvmStatic
+    external fun nativeHeadingState(heading: Long, seconds: Double): DoubleArray
+
+    /** The map's heading after a change (wearable::TurnMap): turned only by 5° or more unless forced. */
+    @JvmStatic
+    external fun nativeTurnMap(turn: Int, current: Double, wayCourse: Double, look: Double, force: Boolean): Double
+
+    /**
      * The next turn in full, not only its sign (wearable::screen::IsTurnPanelDue): shortly before it, or a few seconds
      * after the voice told it; [secondsSinceTold] negative when it was not told.
      */
