@@ -489,3 +489,52 @@ of its own and rerun the three builds and the guidance simulations before it goe
 ### G. After the parity
 
 When both apps do the same from the same core: the user cuts both alike for the own navigation app.
+
+### H. Neon Blue and Roadster on the wrist
+
+After G. Both views are planned for offline cycling navigation. Keep the existing view as the default.
+See the [study](wearables_research/neon_side.md) for the firmware, palettes, camera positions and test cases.
+
+1. [Neon Blue](wearables_research/screens/popka_neon_blue.png) on round Wear OS watches. Use the Side layout.
+   Show the next turn and distance, speed and distance left in the left panel. Shift the rider into the map on
+   the right. Highlight the route in green over blue streets. Show the current street below the rider when known.
+2. [Roadster](wearables_research/screens/popka_roadster.png) on the same ride. Fill the screen with a dark map,
+   red streets and a pale route with a red outline. Center the rider, facing up. Hide the permanent panel and
+   street label. Keep turn alerts, GPS loss and off-route warnings available.
+3. Adapt both views to Apple Watch. Switching views must preserve guidance, route progress and recording.
+   Replay the same ride offline on two sizes per platform. Check taps, turns, stops, rerouting and arrival.
+   Compare readability, frame times and battery use against the default view on real watches. Record the
+   results and update the specs and parity table.
+
+An ESP32-S3 device with a route prepared by the phone is a separate possibility covered in the study.
+
+### I. Walking between GPS fixes
+
+**Open research task.** On Apple Watch and Wear OS, keep the position mark moving smoothly and accurately
+between sparse fixes. A walker on a straight trail should see steady progress without requesting precise
+GPS every few seconds. The mark should stop with the walker and follow real turns, including a departure
+from the planned trail. See the [design, evidence and experiments](wearables_research/gps_between_fixes.md).
+
+1. **Measure the baseline.** Compare all GPS modes with the watch's distance estimate and calibrated
+   steps. Time the gap between each sensor reading and its delivery, including wrist down and wake.
+   The current 20 m filter can leave the mark waiting about 15 s after a short glide at 1.2 m/s.
+2. **Estimate travel in the shared core.** Compare step distance and course with a short speed-only
+   prediction. Try [Breadcrumb Trek](wearables_research/gps_between_fixes.md#breadcrumb-trek) to separate
+   walking direction from wrist rotation. Check stops, reversals, poles and magnetic interference.
+   Keep independent estimates for free recording and for detecting a departure from the route.
+   In [navigation experiments](wearables_research/gps_between_fixes.md#алгоритм-навигации-для-trilvo),
+   compare step-and-heading PDR with and without an extended Kalman filter for GPS corrections.
+   Test ambiguous matches against RouteFollower, keeping an off-route option at every fork.
+3. **Move the mark and camera.** Try [PopkaStudio](wearables_research/gps_between_fixes.md#popkastudio)
+   along-route motion when the route match is reliable. Advance in meters along the line, ease small
+   corrections, smooth rotation separately and prepare the next map image ahead of the walker. Compare
+   the default view and the views from H. Stop animating when the map is hidden.
+4. **Adapt GPS requests.** Try 15–30 s on a clear straight and 1–3 s near turns as experiments. Request
+   precision before a fork, allowing for fix latency, or when motion conflicts with the route. Limit
+   prediction when confidence falls. Check how long it takes to obtain the real positions needed
+   by RouteFollower to confirm a departure. Never feed an animated point back as a fix, trigger arrival from
+   it, or let it suppress GPS loss or off-route alerts.
+5. **Verify the trade-off.** Replay 25 m and 80 m switchbacks, stops, signal loss, late fixes and wrong
+   turns on both platforms. Repeat the same walk on real watches. Report battery use per hour, frame
+   times, freezes and jumps, position and distance errors, track shape, missed turns, false alarms and
+   time to detect a departure. Decide separately for each platform and test cycling without step inputs.
