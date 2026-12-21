@@ -1,6 +1,7 @@
 #pragma once
 
 #include "wearable/activity_journal.hpp"
+#include "wearable/barometer.hpp"
 #include "wearable/position_quality.hpp"
 #include "wearable/power_policy.hpp"
 #include "wearable/workout_analysis.hpp"
@@ -171,7 +172,9 @@ public:
 
   void OnFix(double mono, activity_journal::Fix const & fix);
   void OnHeartRate(double mono, double bpm);
-  void OnPressure(double mono, double pascals);
+  // The barometer's air pressure, Pa, at the rate the watch gives it, and the air's temperature when the watch
+  // measures one: at most one each activity_journal::kPressureIntervalMs is journaled.
+  void OnPressure(double mono, double pascals, std::optional<double> celsius = {});
   // Only the distance filter and a rest of the GPS (coarse positions) are used and journaled, when they change. Told
   // with each position and whenever the plan changes: on a rest no position comes to tell it.
   void OnPowerPlan(double mono, PowerPlan const & plan);
@@ -181,6 +184,9 @@ public:
   // How far along the followed route's line, in meters from its start; zero for a new line. Journaled when it comes
   // on or goes back by 25 m, or goes back to 0: a recovered navigation goes on from there (review 2 P1-6).
   void OnProgress(double mono, double passedMeters);
+  // The barometer gives the heights now: the platform reads the terrain's height under each position for its offset
+  // (Fix::m_demAltitude), not the route's chart at the progress. Without it, the heights are as before (D-C).
+  bool WantsTerrain(double monoNow) const;
   // The last progress journaled; none without a route followed.
   std::optional<double> GetPassedMeters() const { return m_passedMeters; }
   // By the user, journaled: the auto-pause never resumes it, only the user's resume does; a recovery keeps it.
@@ -317,7 +323,14 @@ private:
   double m_heartRateSum = 0;
   int m_heartRateCount = 0;
   std::optional<double> m_maxHeartRate;
-  std::optional<double> m_pressure;
+  // The last pressure journaled, for the rate.
+  std::optional<uint32_t> m_lastPressureMs;
+  // The heights of the barometer while it gives pressure, else the GPS's or the map's of the last position
+  // (m_fixAltitude) as before, the climb counted on them by m_climbs: never both in one series.
+  Barometer m_barometer;
+  std::optional<double> m_fixAltitude;
+  std::optional<double> GetShownAltitude(double seconds) const;
+  std::optional<workout_metrics::Climbs> GetClimbs() const;
 
   PositionQuality m_quality;
 

@@ -95,6 +95,8 @@ struct Input
   {
     Fix,
     HeartRate,
+    // m_value Pa.
+    Pressure,
     Plan,
     // The plan of a rest: coarse positions, none passed on.
     RestPlan,
@@ -230,6 +232,7 @@ public:
             onFix(input.m_seconds, input.m_fix);
           break;
         case Input::Kind::HeartRate: m_target->HeartRate(mono, input.m_value); break;
+        case Input::Kind::Pressure: m_target->Pressure(mono, input.m_value); break;
         case Input::Kind::Plan:
         case Input::Kind::RestPlan: m_target->Plan(mono, {input.m_value, input.m_kind == Input::Kind::RestPlan}); break;
         case Input::Kind::Motion:
@@ -715,6 +718,7 @@ public:
   }
   void Fix(double mono, activity_journal::Fix const & fix) override { m_session->OnFix(mono, fix); }
   void HeartRate(double mono, double bpm) override { m_session->OnHeartRate(mono, bpm); }
+  void Pressure(double mono, double pascals) override { m_session->OnPressure(mono, pascals); }
   void Plan(double mono, activity_journal::Plan const & plan) override
   {
     PowerPlan power;
@@ -804,11 +808,59 @@ Line OutingLine(double seconds, RestRatio::Outing const & outing)
   return MakeLine("outing", {D(seconds), D(outing.m_movingSeconds), D(outing.m_restSeconds)});
 }
 
+// A walk with the barometer (D-C): up a hill, a stand of ten minutes while the weather falls 1 hPa, down again with the
+// sensor silent for 150 s on the way. The terrain's height is under each position, as both watches read it then.
+Lines BaroWalk(std::string const & path)
+{
+  std::vector<Input> inputs = {{0, Input::Kind::Motion, {}, 0}};
+  wearable_tests::GpsSimulation simulation;
+  simulation.m_stepMeters = 4;
+  simulation.m_noiseMeters = 2;
+  double t = Move(inputs, {At(0, 0), At(600, 0)}, 1.3, 0, simulation, 610, 0.08);
+  double const stand = std::ceil(t);
+  inputs.push_back({stand + 2, Input::Kind::Motion, {}, 1});
+  Stand(inputs, At(600, 0), stand, stand + 600, 5, 2, 5, 658);
+  double const go = stand + 600;
+  inputs.push_back({go, Input::Kind::Motion, {}, 0});
+  simulation.m_seed = 9;
+  double const end = Move(inputs, {At(600, 0), At(600, 500)}, 1.3, go, simulation, 658, -0.06);
+  Sort(inputs);
+  // The true height each second between the positions' heights; the terrain's with its error, to the meter.
+  std::vector<std::pair<double, double>> heights;
+  for (auto & input : inputs)
+  {
+    if (input.m_kind != Input::Kind::Fix)
+      continue;
+    heights.emplace_back(input.m_seconds, *input.m_fix.m_altitude);
+    input.m_fix.m_demAltitude = std::round(*input.m_fix.m_altitude + 3 * std::sin(input.m_seconds / 200));
+  }
+  auto const heightAt = [&](double seconds)
+  {
+    auto const next = std::lower_bound(heights.begin(), heights.end(), std::make_pair(seconds, -1e9));
+    if (next == heights.begin())
+      return next->second;
+    if (next == heights.end())
+      return heights.back().second;
+    auto const prev = std::prev(next);
+    return std::lerp(prev->second, next->second, (seconds - prev->first) / (next->first - prev->first));
+  };
+  for (double second = 0; second <= end; second += 1)
+  {
+    if (second > go + 60 && second < go + 210)
+      continue;
+    double const sea = 101'325 - 100 * std::clamp((second - stand) / 600, 0.0, 1.0);
+    // The standard atmosphere, with the sensor's noise of a few pascals.
+    double const pascals = sea * std::pow(1 - 0.0065 * heightAt(second) / 288.15, 5.2559) + 3 * std::sin(second * 1.3);
+    inputs.push_back({second, Input::Kind::Pressure, {}, pascals});
+  }
+  return Run(WalkConfig(), inputs, std::ceil(end) + 5, path);
+}
+
 std::vector<std::string> const & FixtureNames()
 {
   static std::vector<std::string> const kNames = {"walk_stops", "ride",         "route_walk", "road_reroute",
                                                   "track_walk", "kill_recover", "torn_tail",  "saving_stand",
-                                                  "gps_lost",   "walk_rests"};
+                                                  "gps_lost",   "walk_rests",   "baro_walk"};
   return kNames;
 }
 
@@ -843,7 +895,8 @@ std::optional<Lines> RunLive(std::string const & name, std::string const & path)
       {"route_walk", RouteWalk},     {"road_reroute", RoadReroute},
       {"track_walk", TrackWalk},     {"kill_recover", KilledAndRecovered},
       {"torn_tail", TornTail},       {"saving_stand", SavingStand},
-      {"gps_lost", GpsLost},         {"walk_rests", WalkRests}};
+      {"gps_lost", GpsLost},         {"walk_rests", WalkRests},
+      {"baro_walk", BaroWalk}};
   auto const outing = kOutings.find(name);
   if (outing == kOutings.end())
     return {};
@@ -1127,6 +1180,10 @@ Lines Drive(Target & target, activity_journal::Contents const & journal, std::st
         {
           target.HeartRate(mono, data.m_bpm);
         }
+        else if constexpr (std::is_same_v<T, activity_journal::Pressure>)
+        {
+          target.Pressure(mono, data.m_pascals);
+        }
         else if constexpr (std::is_same_v<T, activity_journal::Plan>)
         {
           target.Plan(mono, data);
@@ -1146,7 +1203,7 @@ Lines Drive(Target & target, activity_journal::Contents const & journal, std::st
           else if (data == UserAction::Lap)
             target.Lap(mono);
         }
-        // Anchors are the session's own writing; pressure is in no fixture yet.
+        // Anchors are the session's own writing.
       }, record.m_data);
     }
     if (!alive)

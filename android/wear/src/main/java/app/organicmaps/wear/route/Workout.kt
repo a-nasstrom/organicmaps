@@ -169,6 +169,7 @@ internal class Workout(
 
     init {
         sensors.onHeartRate = { bpm -> if (session != 0L) SessionNative.nativeHeartRate(session, now(), bpm) }
+        sensors.onPressure = { pascals -> if (session != 0L) SessionNative.nativePressure(session, now(), pascals) }
     }
 
     fun begin(type: RouteType, isFree: Boolean, waitsForRoute: Boolean, at: Location?, name: String) {
@@ -206,11 +207,30 @@ internal class Workout(
         sensors.stop()
     }
 
-    /** A position, with the route's height there for a GPS that does not know its own well. */
+    /** Reads the terrain's height under a position, answering on the main thread (MapRenderer.elevation). */
+    var readTerrain: ((lat: Double, lon: Double, onResult: (Double?) -> Unit) -> Unit)? = null
+
+    // The terrain's height under the last position, read meanwhile, while the barometer measures.
+    private var terrainHeight: Double? = null
+
+    /**
+     * A position, with the route's height there for a GPS that does not know its own well; while the barometer
+     * measures, the terrain's under the user for its offset instead.
+     */
     fun add(location: Location, isGuided: Boolean, routeAltitude: () -> Double?) {
         val handle = session
         if (!isRunning || handle == 0L) return
         this.isGuided = isGuided
+        val demAltitude =
+            if (SessionNative.nativeWantsTerrain(handle, now())) {
+                // The last position's, read meanwhile; this one's for the next.
+                val height = terrainHeight
+                terrainHeight = null
+                readTerrain?.invoke(location.latitude, location.longitude) { terrainHeight = it }
+                height
+            } else {
+                routeAltitude()
+            }
         SessionNative.nativePowerPlan(handle, now(), inputs.distanceFilter(), inputs.isGpsResting())
         SessionNative.nativeFix(
             handle,
@@ -223,7 +243,7 @@ internal class Workout(
             if (location.hasSpeed()) location.speed.toDouble() else Double.NaN,
             if (location.hasSpeedAccuracy()) location.speedAccuracyMetersPerSecond.toDouble() else Double.NaN,
             if (location.hasBearing()) location.bearing.toDouble() else Double.NaN,
-            routeAltitude() ?: Double.NaN,
+            demAltitude ?: Double.NaN,
         )
         update()
     }

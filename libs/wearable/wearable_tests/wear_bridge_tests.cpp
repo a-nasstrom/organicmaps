@@ -27,10 +27,11 @@
 // here for the host against the JDK's jni.h and called as Kotlin calls it, through a JNIEnv that keeps the arrays and
 // strings in memory (a call it does not know crashes the test). Each fixture's journal is driven record by record
 // through the session's JNI functions as Workout.kt calls them, with their own Float and NaN conversions: create, the
-// power plan before each position, the position, the heart, the motion, the progress, pause, lap, tick, snapshot each
-// second, events, end, kill and recover. What they return is read by the layout of SessionNative.kt and compared with
-// what the core showed live; it is also kept in <name>.wear, which the Kotlin tests read with the app's own constants
-// and NavigationState.read. track_walk is also driven through the router's JNI functions as Guide.kt calls them.
+// power plan before each position, the position, the heart, the pressure, the motion, the progress, pause, lap, tick,
+// snapshot each second, events, end, kill and recover. What they return is read by the layout of SessionNative.kt and
+// compared with what the core showed live; it is also kept in <name>.wear, which the Kotlin tests read with the app's
+// own constants and NavigationState.read. track_walk is also driven through the router's JNI functions as Guide.kt
+// calls them.
 //
 // Mutations tried, each failing these tests (2026-12-21): the motion flag inverted in nativeMotion; the latitude and
 // the longitude swapped in nativeFix; nativeTick not ticking; ascent and altitude swapped in nativeSnapshot; the
@@ -48,6 +49,10 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeFix(JN
                                                                               jdouble, jdouble, jdouble, jdouble);
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeHeartRate(JNIEnv *, jclass, jlong, jdouble,
                                                                                     jdouble);
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativePressure(JNIEnv *, jclass, jlong, jdouble,
+                                                                                   jdouble);
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeWantsTerrain(JNIEnv *, jclass, jlong,
+                                                                                           jdouble);
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeProgress(JNIEnv *, jclass, jlong, jdouble,
                                                                                    jdouble);
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeMotion(JNIEnv *, jclass, jlong, jdouble,
@@ -285,6 +290,10 @@ public:
   void HeartRate(double mono, double bpm) override
   {
     Java_app_organicmaps_wear_core_SessionNative_nativeHeartRate(Env(), nullptr, m_handle, mono, bpm);
+  }
+  void Pressure(double mono, double pascals) override
+  {
+    Java_app_organicmaps_wear_core_SessionNative_nativePressure(Env(), nullptr, m_handle, mono, pascals);
   }
   void Plan(double mono, wearable::activity_journal::Plan const & plan) override
   {
@@ -789,5 +798,21 @@ UNIT_TEST(WearBridge_RestsAreTheCore)
   std::memcpy(&arrival, bytes.data() + bytes.size() - sizeof(double), sizeof(double));
   TEST_GREATER(leftSeconds, 0, ());
   TEST_ALMOST_EQUAL_ABS(arrival, leftSeconds * (1 + rides.Get()), 1e-6, ());
+}
+// The barometer's pressure asks for the terrain under the user, as Workout.kt reads it before each position.
+UNIT_TEST(WearBridge_WantsTerrainIsTheCore)
+{
+  FakeJni jni;
+  JNIEnv * env = jni.Env();
+  auto const session = Java_app_organicmaps_wear_core_SessionNative_nativeCreate(
+      env, nullptr, 0 /* walk */, 0 /* on foot */, true, true, 0, 5, jni.String(""), jni.String(""), 0,
+      1'766'000'000'000);
+  TEST(!Java_app_organicmaps_wear_core_SessionNative_nativeWantsTerrain(env, nullptr, session, 0), ());
+  Java_app_organicmaps_wear_core_SessionNative_nativePressure(env, nullptr, session, 1, 95'000);
+  TEST(Java_app_organicmaps_wear_core_SessionNative_nativeWantsTerrain(env, nullptr, session, 1), ());
+  TEST(!Java_app_organicmaps_wear_core_SessionNative_nativeWantsTerrain(env, nullptr, session,
+                                                                        2 + wearable::Barometer::kStaleSeconds),
+       ("The barometer stopped"));
+  Java_app_organicmaps_wear_core_SessionNative_nativeDestroy(env, nullptr, session);
 }
 }  // namespace wear_bridge_tests

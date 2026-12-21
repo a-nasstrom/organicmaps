@@ -204,6 +204,12 @@ void ClimbCounter::Add(double altitude)
   m_reference = altitude;
 }
 
+void ClimbCounter::Rebase(double altitude)
+{
+  ++m_count;
+  m_reference = altitude;
+}
+
 std::optional<Climbs> ClimbCounter::Get() const
 {
   if (m_count < 2)

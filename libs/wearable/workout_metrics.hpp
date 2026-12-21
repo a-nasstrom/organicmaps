@@ -92,6 +92,8 @@ public:
   explicit ClimbCounter(double deadBand = workout_analysis::kClimbThreshold) : m_deadBand(deadBand) {}
 
   void Add(double altitude);
+  // A height that does not count: the next change is from it (standing, the weather moves the barometer's).
+  void Rebase(double altitude);
   // None without two heights.
   std::optional<Climbs> Get() const;
 

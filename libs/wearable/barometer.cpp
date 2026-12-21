@@ -1,0 +1,114 @@
+#include "wearable/barometer.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace wearable
+{
+namespace
+{
+double constexpr kKelvinAtZeroCelsius = 273.15;
+// The standard atmosphere's lapse rate holds up to the tropopause.
+double constexpr kMinStandardAltitude = -500;
+double constexpr kMaxStandardAltitude = 11'000;
+
+double Median(std::vector<double> values)
+{
+  std::sort(values.begin(), values.end());
+  size_t const half = values.size() / 2;
+  return values.size() % 2 == 1 ? values[half] : (values[half - 1] + values[half]) / 2;
+}
+}  // namespace
+
+void Barometer::AddPressure(double seconds, double pascals, std::optional<double> celsius, bool counts)
+{
+  // After a gap the samples before it are another place's: the change across it is taken whole, but not climbed: the
+  // GPS's and the map's heights counted meanwhile (WorkoutSession).
+  bool const isGap = !IsLive(seconds);
+  if (isGap)
+    m_window.clear();
+  m_window.push_back(pascals);
+  if (m_window.size() > kMedianSamples)
+    m_window.pop_front();
+  double const median = Median({m_window.begin(), m_window.end()});
+  // Step by step, so that a change of the temperature scales only the changes after it.
+  if (m_median)
+    m_relative += kMetersPerKelvin * GetKelvin(celsius) * std::log(*m_median / median);
+  m_median = median;
+  m_lastPressureSeconds = seconds;
+  if (counts && !isGap)
+    m_climbs.Add(*GetClimbHeight());
+  else
+    m_climbs.Rebase(*GetClimbHeight());
+}
+
+void Barometer::AddReference(double seconds, std::optional<double> terrain, std::optional<double> horizontalAccuracy,
+                             std::optional<double> gps, std::optional<double> verticalAccuracy)
+{
+  // Stopped, the barometer's height does not follow the user: the offset would take the change.
+  if (!IsLive(seconds))
+    return;
+  std::optional<double> height;
+  double sigma = 0;
+  if (terrain && horizontalAccuracy && *horizontalAccuracy <= kMaxTerrainAccuracy)
+  {
+    height = terrain;
+    sigma = std::hypot(kTerrainSigmaMeters, kSlope * *horizontalAccuracy);
+    m_lastTerrainSeconds = seconds;
+  }
+  else if (gps && verticalAccuracy && *verticalAccuracy <= kMaxVerticalAccuracy &&
+           !(m_lastTerrainSeconds && seconds - *m_lastTerrainSeconds < kTerrainHoldSeconds))
+  {
+    height = gps;
+    sigma = std::max(*verticalAccuracy, kTerrainSigmaMeters);
+  }
+  if (!height)
+    return;
+
+  double const offset = *height - m_relative;
+  if (!m_startSeconds)
+    m_startSeconds = seconds;
+  if (seconds - *m_startSeconds <= kStartSeconds)
+  {
+    m_startOffsets.push_back(offset);
+    m_offset = Median(m_startOffsets);
+  }
+  else
+  {
+    if (!m_startOffset)
+      m_startOffset = m_offset;
+    // Weighted by the reference's error against the terrain's best: a coarse one corrects as slowly as its square.
+    double const weight = kTerrainSigmaMeters * kTerrainSigmaMeters / (sigma * sigma);
+    double const gain = 1 - std::exp(-(seconds - *m_lastReferenceSeconds) * weight / kOffsetTauSeconds);
+    *m_offset += gain * (offset - *m_offset);
+  }
+  m_lastReferenceSeconds = seconds;
+}
+
+bool Barometer::IsLive(double seconds) const
+{
+  return m_lastPressureSeconds && seconds - *m_lastPressureSeconds <= kStaleSeconds;
+}
+
+std::optional<double> Barometer::GetAltitude() const
+{
+  if (!m_median || !m_offset)
+    return {};
+  return m_relative + *m_offset;
+}
+
+std::optional<double> Barometer::GetClimbHeight() const
+{
+  if (!m_median)
+    return {};
+  return m_relative + (m_startOffset ? *m_offset - *m_startOffset : 0);
+}
+
+double Barometer::GetKelvin(std::optional<double> celsius) const
+{
+  if (celsius)
+    return *celsius + kKelvinAtZeroCelsius;
+  double const altitude = std::clamp(GetAltitude().value_or(0), kMinStandardAltitude, kMaxStandardAltitude);
+  return kSeaLevelKelvin - kLapseKelvinPerMeter * altitude;
+}
+}  // namespace wearable

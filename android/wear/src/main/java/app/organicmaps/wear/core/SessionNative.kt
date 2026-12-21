@@ -153,6 +153,17 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeHeartRate(session: Long, mono: Double, bpm: Double)
 
+    /** The barometer's air pressure, Pa: the height and the climb (wearable::Barometer). */
+    @JvmStatic
+    external fun nativePressure(session: Long, mono: Double, pascals: Double)
+
+    /**
+     * The barometer measures: the next position's height of the map is the terrain's under the user (the offset of the
+     * barometer's height), not the route's chart at the progress (wearable::WorkoutSession::WantsTerrain).
+     */
+    @JvmStatic
+    external fun nativeWantsTerrain(session: Long, mono: Double): Boolean
+
     /** Meters along the followed route's line, 0 for a new line: a recovered navigation goes on from there. */
     @JvmStatic
     external fun nativeProgress(session: Long, mono: Double, meters: Double)

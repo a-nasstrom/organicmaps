@@ -1,4 +1,5 @@
 import CoreLocation
+import CoreMotion
 import os
 import WatchKit
 
@@ -187,7 +188,15 @@ final class Navigator: ObservableObject {
   private var startDate = Date()
   /// The workout's state from its journaled inputs (wearable::WorkoutSession): its time, way, laps, samples and
   /// live values; nil without a workout and on the approach it does not take in.
-  private var core: WatchWorkout?
+  private var core: WatchWorkout? {
+    didSet { updateAltimeter() }
+  }
+
+  /// The barometer's air pressure for the core's height and climb (wearable::Barometer), while the core records.
+  private let altimeter = CMAltimeter()
+  private var isAltimeterRunning = false
+  /// The terrain's height under the last position, the barometer's offset: read on the router's queue meanwhile.
+  private var terrainHeight: Double?
   /// The core's check of a stop by the GPS's silence, and the journal's flush each half minute.
   private var coreTicker: Task<Void, Never>?
   /// The positions the core kept for the way, to go back along them.
@@ -758,9 +767,29 @@ final class Navigator: ObservableObject {
   /// The motion coprocessor: still or moving, for a silent GPS to be a stop or lost; nil once its updates stop.
   func motionChanged(isStill: Bool?) {
     isMotionStill = isStill
+    // The motion's access, which the altimeter needs too, may have come with it.
+    updateAltimeter()
     guard let core else { return }
     core.setMotion(still: isStill.map { NSNumber(value: $0) })
     refreshWorkout()
+  }
+
+  /// The altimeter runs with the core's workout and the motion's access, which the app asks for with its note (the
+  /// system would ask without it). Without the sensor (the simulators) the heights are the GPS's and the map's.
+  private func updateAltimeter() {
+    let wants = core != nil && CMAltimeter.isRelativeAltitudeAvailable()
+      && CMAltimeter.authorizationStatus() == .authorized
+    guard wants != isAltimeterRunning else { return }
+    isAltimeterRunning = wants
+    guard wants else {
+      altimeter.stopRelativeAltitudeUpdates()
+      return
+    }
+    altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] data, _ in
+      // kPa.
+      guard let self, let data else { return }
+      core?.add(pressure: data.pressure.doubleValue * 1000)
+    }
   }
 
   /// The power plan changed: on a rest no position comes to tell it.
@@ -1395,7 +1424,8 @@ final class Navigator: ObservableObject {
   }
 
   /// A position for the core's session: the GPS's height when it measures it well, otherwise the route's
-  /// elevation chart's at the position (the core chooses).
+  /// elevation chart's at the position (the core chooses); while the barometer measures, the terrain's under the user
+  /// for its offset instead.
   private func addToCore(_ location: CLLocation?) {
     guard let location, let core else { return }
     core.setPowerPlan(distanceFilter: distanceFilterMeters, resting: isGpsResting)
@@ -1403,12 +1433,30 @@ final class Navigator: ObservableObject {
       core.setProgress(max(followedLength - routeLeftMeters, 0))
     }
     let kept = core.trackCount
-    core.add(location, demAltitude: passedMeters.flatMap { routeAltitude(at: $0) } ?? .nan)
+    let demAltitude: Double?
+    if core.wantsTerrain {
+      // The terrain under the last position, read meanwhile; this one's for the next.
+      demAltitude = terrainHeight
+      terrainHeight = nil
+      readTerrain(at: location.coordinate)
+    } else {
+      demAltitude = passedMeters.flatMap { routeAltitude(at: $0) }
+    }
+    core.add(location, demAltitude: demAltitude ?? .nan)
     // A position kept for the way: the route saved with the workout too.
     if core.trackCount > kept {
       workout.addRoute(location)
     }
     refreshWorkout()
+  }
+
+  /// The terrain's height under the user while the barometer measures, read on the queue as the router reads the maps.
+  private func readTerrain(at coordinate: CLLocationCoordinate2D) {
+    guard let router else { return }
+    queue.async { [weak self] in
+      let height = router.elevation(at: coordinate)?.doubleValue
+      Task { @MainActor in self?.terrainHeight = height }
+    }
   }
 
   private func routeAltitude(at distance: Double) -> Double? {

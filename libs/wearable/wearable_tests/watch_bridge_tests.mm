@@ -21,12 +21,12 @@
 // its Objective-C++ bridge (iphone/Watch/WatchCoreApi/MWMWatchRouter.mm) is built here for the Mac, where Foundation
 // and CoreLocation are the same. Each fixture's journal is driven record by record through MWMWatchWorkout's calls as
 // Navigator.swift makes them: init, the power plan before each position, addLocation: with a CLLocation,
-// addHeartRate:, setMotionStill:, setProgress:, setPaused:, markLap, tick, snapshotAt: (with its conversion of the
-// date and its latch), takeEvents, end, a release for a kill and recoverFromJournal:. The bridge reads its own clocks
-// (the monotonic clock_gettime_nsec_np and NSDate); this test sets both to the journal's time, from outside the bridge.
-// What it tells is compared with what the core showed live. The guidance needs a map object (MWMWatchMap) to build a
-// router; the state's conversion (MWMWatchNavigationState) is compared on the guided fixtures, the router's own
-// update: is not. The Swift code that reads all this is not covered.
+// addHeartRate:, addPressure:, setMotionStill:, setProgress:, setPaused:, markLap, tick, snapshotAt: (with its
+// conversion of the date and its latch), takeEvents, end, a release for a kill and recoverFromJournal:. The bridge
+// reads its own clocks (the monotonic clock_gettime_nsec_np and NSDate); this test sets both to the journal's time,
+// from outside the bridge. What it tells is compared with what the core showed live. The guidance needs a map object
+// (MWMWatchMap) to build a router; the state's conversion (MWMWatchNavigationState) is compared on the guided fixtures,
+// the router's own update: is not. The Swift code that reads all this is not covered.
 //
 // Mutations tried, each failing these tests (2026-12-21): the motion flag inverted in setMotionStill:; the latitude
 // and the longitude swapped in addLocation:; tick not ticking; ascent and descent swapped in the snapshot; the
@@ -198,6 +198,11 @@ public:
   {
     Clock(mono);
     [m_workout addHeartRate:bpm];
+  }
+  void Pressure(double mono, double pascals) override
+  {
+    Clock(mono);
+    [m_workout addPressure:pascals];
   }
   void Plan(double mono, wearable::activity_journal::Plan const & plan) override
   {
@@ -490,5 +495,25 @@ UNIT_TEST(WatchBridge_RebuildIsTheCore)
   core.Reset();
   position(1412, true);
   ResetClock();
+}
+// The barometer's pressure asks for the terrain under the user, as Navigator.addToCore reads it before each position.
+UNIT_TEST(WatchBridge_WantsTerrainIsTheCore)
+{
+  SwizzleClocks();
+  SetClock(kMonoStart, 1'766'000'000'000);
+  MWMWatchWorkout * workout = [[MWMWatchWorkout alloc] initWithKind:MWMWatchWorkoutKindWalk
+                                                               type:MWMWatchRouteTypePedestrian
+                                                          autoPause:YES
+                                                             isFree:YES
+                                                          lapMeters:0
+                                               distanceFilterMeters:5
+                                                            routeId:@""
+                                                        journalPath:@""];
+  TEST(!workout.wantsTerrain, ());
+  SetClock(kMonoStart + 1, 1'766'000'001'000);
+  [workout addPressure:95'000];
+  TEST(workout.wantsTerrain, ());
+  SetClock(kMonoStart + 2 + wearable::Barometer::kStaleSeconds, 1'766'000'000'000);
+  TEST(!workout.wantsTerrain, ("The barometer stopped"));
 }
 }  // namespace watch_bridge_tests

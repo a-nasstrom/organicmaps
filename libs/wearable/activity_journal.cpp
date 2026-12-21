@@ -46,6 +46,8 @@ enum class Type : uint8_t
 size_t constexpr kFixSize = 24;
 size_t constexpr kHeartRateSize = 2;
 size_t constexpr kPressureSize = 4;
+// With the temperature: 0.01 °C.
+size_t constexpr kPressureWithTemperatureSize = 6;
 size_t constexpr kUserSize = 1;
 size_t constexpr kPlanSize = 2;
 size_t constexpr kAnchorSize = 9;
@@ -220,6 +222,8 @@ void EncodeRecord(Record const & record, std::vector<uint8_t> & bytes)
     else if constexpr (std::is_same_v<T, Pressure>)
     {
       e.Put(ToUnsigned<uint32_t>(data.m_pascals, 10, kUnknownU32));
+      if (data.m_celsius && !std::isnan(*data.m_celsius))
+        e.Put(static_cast<int16_t>(std::clamp(std::round(*data.m_celsius * 100), -32767.0, 32767.0)));
     }
     else if constexpr (std::is_same_v<T, UserAction>)
     {
@@ -304,7 +308,10 @@ std::optional<Record> DecodeRecord(Type type, uint32_t timeMs, uint8_t const * p
     auto const pascals = FromUnsigned(d.Get<uint32_t>(), 10, kUnknownU32);
     if (!pascals)
       return {};
-    record.m_data = Pressure{*pascals};
+    Pressure pressure{*pascals};
+    if (size >= kPressureWithTemperatureSize)
+      pressure.m_celsius = d.Get<int16_t>() / 100.0;
+    record.m_data = pressure;
     return record;
   }
   case Type::User:
@@ -605,7 +612,7 @@ std::string DebugPrint(Record const & record)
     else if constexpr (std::is_same_v<T, HeartRate>)
       out << "HeartRate " << data.m_bpm;
     else if constexpr (std::is_same_v<T, Pressure>)
-      out << "Pressure " << data.m_pascals;
+      out << "Pressure " << data.m_pascals << " " << (data.m_celsius ? std::to_string(*data.m_celsius) : "-") << " C";
     else if constexpr (std::is_same_v<T, UserAction>)
       out << DebugPrint(data);
     else if constexpr (std::is_same_v<T, Plan>)

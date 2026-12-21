@@ -266,6 +266,7 @@ class SessionParityTest {
                 "saving_stand",
                 "gps_lost",
                 "walk_rests",
+                "baro_walk",
             )
 
         // wearable::RouteFollower::Notice, in its order.
