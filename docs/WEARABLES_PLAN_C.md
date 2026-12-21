@@ -141,6 +141,9 @@ by name. What the run finds goes back to a coder in the lane it belongs to, and 
 
 - Two workout kinds only: a walk and a ride. No hike as a kind (its menu entry, preset, Health kind and the
   auto-pause exception go); following a hiking trail or a track on foot is a walk. Hiking trails as map content stay.
+  A walk and a hike are the same: the walk keeps the hike's fields (climb, height, descent, time to sunset) beside
+  its own, from one definition in the core.
+- Planned for later, not in C: a carried load (a backpack's weight) for walks, changing the energy spent.
 
 ## To settle with the owner, not blocking wave 1
 
