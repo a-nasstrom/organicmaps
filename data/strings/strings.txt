@@ -15204,7 +15204,7 @@ zh-Hans = 导航只能从您目前的位置开始。
 zh-Hant = 導航只能從您目前的位置開始。
 
 [p2p_reroute_from_current]
-tags = android-app,apple-maps,apple-watch
+tags = android-app,apple-maps
 en = Do you want to plan a route from your current location?
 af = Wil u ’n roete vanaf u huidige ligging beplan?
 ar = هل ترغب في أن نرسم مسار لك من موقعك الحالي؟
@@ -33912,7 +33912,7 @@ zh-Hans = 搜索结果
 zh-Hant = 搜尋結果
 
 [then_turn]
-tags = apple-maps,apple-watch
+tags = apple-maps
 en = Then
 af = Dan
 ar = ثم
@@ -44508,7 +44508,7 @@ en = Looking for position…
 
 [public_transport]
 comment = Public transport routing profile, including subway and trains.
-tags = apple-watch,qt
+tags = qt
 en = Public transport
 af = Openbare vervoer
 ar = النقل العام
@@ -48754,8 +48754,8 @@ zh-Hans = 手表会察觉你在休息，并暂停精确 GPS 以节省电量。�
 zh-Hant = 手錶會察覺你在休息，並暫停精確 GPS 以節省電量。接下來手錶會詢問。
 
 [watch_workout_walk]
-comment = Apple Watch app: a kind of workout the Action button of Apple Watch Ultra can start: a recording on foot.
-tags = apple-watch
+comment = Watch apps: a kind of workout a recording is started as (the recording menu, the Action button of Apple Watch Ultra): on foot.
+tags = android-wear,apple-watch
 en = Walking
 af = Stap
 ar = المشي
