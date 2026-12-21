@@ -544,6 +544,8 @@ typedef NS_ENUM(NSInteger, MWMWatchWorkoutEventType) {
   MWMWatchWorkoutEventTypeResumed,
   MWMWatchWorkoutEventTypeLap,
   MWMWatchWorkoutEventTypeBackAtStart,
+  /// A pause the GPS's silence began, taken back: no stop after all; going on with no tap.
+  MWMWatchWorkoutEventTypeWithdrawn,
 } NS_SWIFT_NAME(WatchWorkoutEventType);
 
 NS_SWIFT_NAME(WatchWorkoutEvent)

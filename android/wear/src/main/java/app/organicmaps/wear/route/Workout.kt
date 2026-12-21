@@ -473,8 +473,11 @@ internal class Workout(
         val handle = session
         if (handle == 0L) return
         val events = SessionNative.nativeTakeEvents(handle)
+        var isWithdrawn = false
         for (i in events.indices step SessionNative.EVENT_SIZE) {
             when (events[i].toInt()) {
+                SessionNative.EVENT_WITHDRAWN -> isWithdrawn = true
+
                 SessionNative.EVENT_LAP ->
                     this.events.tell(
                         events[i + EVENT_LAP_NUMBER].toInt(),
@@ -490,7 +493,8 @@ internal class Workout(
         }
         val snapshot = SessionNative.nativeSnapshot(handle, now())
         val state = snapshot[SessionNative.Snapshot.STATE].toInt()
-        if (state != SessionNative.ENDED) changePaused(state != SessionNative.RUNNING)
+        // A withdrawn pause: the exercise goes on, with no tap (no stop after all).
+        if (state != SessionNative.ENDED) changePaused(state != SessionNative.RUNNING, taps = !isWithdrawn)
         pause = WorkoutPause.of(state, SessionNative.nativeIsPausedByUser(handle))
         isPositionLost = snapshot[SessionNative.Snapshot.POSITION_LOST] != 0.0
         setMark(
@@ -539,12 +543,12 @@ internal class Workout(
         main.postDelayed(tick, (SessionNative.nativeTickDelay(handle, now()) * MS_PER_S).toLong())
     }
 
-    private fun changePaused(paused: Boolean) {
+    private fun changePaused(paused: Boolean, taps: Boolean = true) {
         if (paused == isPaused) return
         isPaused = paused
         Log.i(TAG, if (paused) "Paused" else "Resumed")
         sensors.setPaused(paused)
-        taps.paused(paused)
+        if (taps) this.taps.paused(paused)
     }
 
     /** Why a workout stands ([pause]). */

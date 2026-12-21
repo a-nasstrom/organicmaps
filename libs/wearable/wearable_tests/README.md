@@ -43,8 +43,8 @@ Tests of the right behaviour that fail today run with `WEARABLE_FINDINGS=1`; wit
 - R-1 (`Finding_ShownTimeOfAReplay`): the moving time shown live is latched each second, a replay's (a recovery's) only
   at the records; after a stop told late, a recovery shows up to kAliveSeconds less than was shown.
 - R-2 (`Finding_RelaunchPauseIsTold`): the pause of a relaunch is told by a replay but never to the app.
-- R-3 (`Finding_WithdrawnPauseIsTold`): a pause the silence began and returning positions withdrew was told to the app
-  (Paused) and is never resumed or withdrawn by an event; it is not journaled, so a replay does not list it.
+- R-3, fixed (`Parity_WithdrawnPauseIsTold`): a pause the silence began and returning positions withdrew is told as
+  Paused, then Withdrawn; the replay derives both from the same records, so it lists them as the live run did.
 
 ## Fixtures
 

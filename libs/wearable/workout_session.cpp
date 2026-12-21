@@ -518,14 +518,10 @@ bool WorkoutSession::SettleSilencePause(double seconds, m2::PointD const & point
   }
   else if (pause.m_isMovingThroughout)
   {
-    // The motion said moving all through the silence: the GPS was lost, the user went on. No stop: its Paused goes
-    // (when not taken yet), and the moving time and the way take the gap in.
-    double const start = *m_pauseStart;
+    // The motion said moving all through the silence: the GPS was lost, the user went on. No stop: withdrawn, told so
+    // after its Paused (live and in a replay alike), and the moving time and the way take the gap in.
+    m_events.push_back({Event::Type::Withdrawn, *m_pauseStart, false, {}});
     m_pauseStart.reset();
-    auto const paused = std::find_if(m_events.begin(), m_events.end(), [start](Event const & e)
-    { return e.m_type == Event::Type::Paused && !e.m_byUser && e.m_seconds == start; });
-    if (paused != m_events.end())
-      m_events.erase(paused);
     away = straight;
     m_heartRateSum += pause.m_heartRateSum;
     m_heartRateCount += pause.m_heartRateCount;
@@ -717,6 +713,7 @@ std::string DebugPrint(WorkoutSession::Event::Type type)
   case WorkoutSession::Event::Type::Resumed: return "Resumed";
   case WorkoutSession::Event::Type::Lap: return "Lap";
   case WorkoutSession::Event::Type::BackAtStart: return "BackAtStart";
+  case WorkoutSession::Event::Type::Withdrawn: return "Withdrawn";
   }
   UNREACHABLE();
 }
@@ -731,6 +728,7 @@ std::string DebugPrint(WorkoutSession::Event const & event)
   case WorkoutSession::Event::Type::Resumed: out << "Resumed"; break;
   case WorkoutSession::Event::Type::Lap: out << "Lap " << event.m_lap.m_number; break;
   case WorkoutSession::Event::Type::BackAtStart: out << "BackAtStart"; break;
+  case WorkoutSession::Event::Type::Withdrawn: out << "Withdrawn"; break;
   }
   out << " at " << event.m_seconds << (event.m_byUser ? " by user" : "") << ")";
   return out.str();

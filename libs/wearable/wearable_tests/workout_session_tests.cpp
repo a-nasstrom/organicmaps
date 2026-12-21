@@ -651,8 +651,12 @@ UNIT_TEST(WorkoutSession_TunnelWalk)
   TEST_ALMOST_EQUAL_ABS(out.m_movingSeconds, 240.0, 1.0, ());
   TEST_ALMOST_EQUAL_ABS(out.m_meters, 1.4 * 240, 10.0, ());
   TEST(session.GetSummary().m_pauses.empty(), ());
-  for (auto const & event : session.TakeEvents())
-    TEST(event.m_type != WorkoutSession::Event::Type::Paused, ());
+  // Told: the pause, then its withdrawal (finding R-3).
+  auto const events = session.TakeEvents();
+  TEST_EQUAL(events.size(), 2, ());
+  TEST_EQUAL(events[0].m_type, WorkoutSession::Event::Type::Paused, ());
+  TEST_EQUAL(events[1].m_type, WorkoutSession::Event::Type::Withdrawn, ());
+  TEST_EQUAL(events[0].m_seconds, events[1].m_seconds, ());
 }
 
 // A bus taken during a walk: 3 km in 5 min with the GPS silent and the motion saying moving. Faster than a walk goes:

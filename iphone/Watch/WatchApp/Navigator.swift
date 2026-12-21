@@ -755,8 +755,11 @@ final class Navigator: ObservableObject {
   /// The core's events and live values after an input or a tick.
   private func refreshWorkout() {
     guard let core else { return }
+    var isWithdrawn = false
     for event in core.takeEvents() {
       switch event.type {
+      case .withdrawn:
+        isWithdrawn = true
       case .lap:
         if let lap = event.lap {
           tell(lap)
@@ -773,7 +776,8 @@ final class Navigator: ObservableObject {
     }
     let snapshot = core.snapshot(at: .now)
     if snapshot.state != .ended {
-      changePaused(snapshot.state != .running)
+      // A withdrawn pause: Health's session goes on, with no tap (no stop after all).
+      changePaused(snapshot.state != .running, taps: !isWithdrawn)
     }
     let pause: WorkoutPause? = snapshot.state == .running || snapshot.state == .ended
       ? nil : core.pausedByUser ? .byUser : .byItself
@@ -813,15 +817,16 @@ final class Navigator: ObservableObject {
     refreshWorkout()
   }
 
-  private func changePaused(_ paused: Bool) {
+  private func changePaused(_ paused: Bool, taps: Bool = true) {
     guard paused != isPaused else { return }
     isPaused = paused
     if paused {
       workout.pause()
-      WKInterfaceDevice.current().play(.stop)
     } else {
       workout.resume()
-      WKInterfaceDevice.current().play(.start)
+    }
+    if taps {
+      WKInterfaceDevice.current().play(paused ? .stop : .start)
     }
   }
 

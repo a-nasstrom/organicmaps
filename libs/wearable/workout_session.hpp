@@ -76,6 +76,9 @@ public:
       Resumed,
       Lap,
       BackAtStart,
+      // A pause the GPS's silence began, taken back when positions came back far enough away while the motion said
+      // moving: no stop after all (its Paused told before). The watches go on, the Health session too, with no tap.
+      Withdrawn,
     };
 
     Type m_type = Type::Paused;

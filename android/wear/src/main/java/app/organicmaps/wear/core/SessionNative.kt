@@ -19,6 +19,9 @@ internal object SessionNative {
     const val EVENT_LAP = 2
     const val EVENT_BACK_AT_START = 3
 
+    /** A pause the GPS's silence began, taken back: no stop after all; going on with no tap. */
+    const val EVENT_WITHDRAWN = 4
+
     /** The layout of [nativeSnapshot]. */
     object Snapshot {
         const val STATE = 0

@@ -149,17 +149,7 @@ UNIT_TEST(Parity_ReplayIsTheLiveRun)
                         [](auto const & e) { return e.m_type == WorkoutSession::Event::Type::Paused; }) == 0)
         TEST(false, (name, "no pause in the replay of a relaunch"));
     }
-    // A pause the silence began and the positions withdrew is finding R-3's: told live, never journaled.
-    auto liveEvents = Select(expected, "event");
-    auto const pauses = Select(expected, "pause");
-    liveEvents.erase(std::remove_if(liveEvents.begin(), liveEvents.end(),
-                                    [&](Line const & event)
-    {
-      return event.m_values[0] == 0.0 && std::none_of(pauses.begin(), pauses.end(), [&](Line const & pause)
-      { return pause.m_values[0] == event.m_values[1]; });
-    }),
-                     liveEvents.end());
-    TEST_EQUAL(Compare(liveEvents, replayed), "", (name));
+    TEST_EQUAL(Compare(Select(expected, "event"), replayed), "", (name));
     Lines final;
     for (auto const & line : SessionLines(expected))
       if (line.m_key != "kill" && line.m_key != "snapshot" && line.m_key != "event")
@@ -324,26 +314,20 @@ UNIT_TEST(Parity_GpsLostWhileMovingIsNoStop)
   TEST(paused && back, ());
 }
 
-// Finding R-3 (gps_lost): the pause the silence began is withdrawn when positions come back, but the watches were told
-// it (a Paused event at 398.6 s, taken at 413 s) and are told nothing when it goes: no Resumed, no withdrawal. A watch
-// that acts on the events (a Health session paused, a tap) stays paused by them while the snapshot runs. The pause is
-// never journaled either: a replay (a recovery in the gap) lists no such event.
-UNIT_TEST(Finding_WithdrawnPauseIsTold)
+// Fixed finding R-3 (gps_lost): the pause the silence began is withdrawn when positions come back, and the watches are
+// told so by an event of its own (Withdrawn), after the Paused they took: each pause told is resumed or withdrawn. The
+// replay tells the same (Parity_ReplayIsTheLiveRun, with nothing left out).
+UNIT_TEST(Parity_WithdrawnPauseIsTold)
 {
   auto const expected = Expected("gps_lost");
-  size_t paused = 0, resumed = 0;
+  size_t paused = 0, ended = 0, withdrawn = 0;
   for (auto const & event : Select(expected, "event"))
   {
     paused += event.m_values[0] == 0.0 ? 1 : 0;
-    resumed += event.m_values[0] == 1.0 ? 1 : 0;
+    ended += event.m_values[0] == 1.0 || event.m_values[0] == 4.0 ? 1 : 0;
+    withdrawn += event.m_values[0] == 4.0 ? 1 : 0;
   }
-  bool const isRight = paused == resumed;
-  if (!CheckFindings())
-  {
-    if (!isRight)
-      LOG(LWARNING, ("Finding R-3:", paused, "pauses told and", resumed, "resumes, none withdrawn"));
-    return;
-  }
-  TEST(isRight, (ToText(Select(expected, "event"))));
+  TEST_EQUAL(paused, ended, (ToText(Select(expected, "event"))));
+  TEST_EQUAL(withdrawn, 1, (ToText(Select(expected, "event"))));
 }
 }  // namespace parity_tests
