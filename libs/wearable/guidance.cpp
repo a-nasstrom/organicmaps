@@ -66,6 +66,9 @@ Guidance::Guidance(std::shared_ptr<routing::Route> route, routing::VehicleType t
 void Guidance::SetApproach(std::shared_ptr<routing::Route> approach)
 {
   m_nearPositions.clear();
+  // A new approach is told as a new route: the quiet seconds start again at its first position.
+  m_firstTime.reset();
+  m_quietNoticeGiven = false;
   if (approach && approach->IsValid())
     m_approach.emplace(std::move(approach), m_type);
   else
@@ -92,7 +95,7 @@ RouteFollower::State Guidance::Update(location::GpsInfo const & info)
       state.m_notice == RouteFollower::Notice::Approaching || state.m_notice == RouteFollower::Notice::Turn;
   if (isTurnNotice && info.m_timestamp - *m_firstTime < kQuietSeconds)
   {
-    if (m_quietNoticeGiven)
+    if (m_quietNoticeGiven && state.m_notice == RouteFollower::Notice::Approaching)
       state.m_notice = RouteFollower::Notice::None;
     m_quietNoticeGiven = true;
   }

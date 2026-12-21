@@ -31,9 +31,10 @@ public:
   Guidance(std::shared_ptr<routing::Route> route, routing::VehicleType type,
            std::shared_ptr<routing::Route> approach = nullptr);
 
-  // In the first kQuietSeconds of a guidance, a route just built or rebuilt, only one turn notice is given: the way
-  // back to a route often turns several times within a few meters, which made a burst of prompts after a reroute
-  // (wearos-2 N3: four in 6 s). The next turn's notices come as usual after it.
+  // In the first kQuietSeconds of a guidance (from its first position after a route or an approach was built or
+  // rebuilt), after the first turn notice no other turn's first notice ("in 200 m…") is given: the way back to a
+  // route often turns several times within a few meters, which made a burst of prompts after a reroute (wearos-2 N3:
+  // four in 6 s). A notice at a turn is always given (review 5, P2-1).
   static double constexpr kQuietSeconds = 10;
 
   RouteFollower::State Update(location::GpsInfo const & info);

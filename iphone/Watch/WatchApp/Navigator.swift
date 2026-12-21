@@ -1663,7 +1663,9 @@ final class Navigator: ObservableObject {
         self.rebuildPolicy.didBuild(result == .success)
         guard result == .success else { return }
         self.approach = latLons.map { WatchPolyline(coordinates: $0) }
-        self.update(location)
+        // The latest position, not the one from before the build: an old one would begin the quiet seconds after a new
+        // approach in the past (review 5, P2-1).
+        self.update(self.lastLocation ?? location)
       }
     }
   }
@@ -1696,7 +1698,8 @@ final class Navigator: ObservableObject {
         self.findAhead()
         self.elevation = route.elevation
         self.composition = route.composition
-        self.update(location)
+        // The latest position, as after an approach rebuild.
+        self.update(self.lastLocation ?? location)
       }
     }
   }

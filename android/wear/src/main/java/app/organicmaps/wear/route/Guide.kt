@@ -263,7 +263,9 @@ internal class Guide(
             if (route == null) return@run
             navigator.didRebuild(route)
             if (!onlyApproach) findAhead()
-            update(location)
+            // The latest position, not the one from before the build: an old one would begin the quiet seconds after
+            // the new route in the past (review 5, P2-1).
+            update(model.lastLocation ?: location)
         }
     }
 

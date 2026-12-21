@@ -618,27 +618,84 @@ UNIT_TEST(GuidanceSimulation_RecoveredAfterAFarDetour)
   WalkToTheEnd(recovered, {Offset(0, 260), kWalkLine[1], kWalkLine[2], kWalkLine[3]}, 2);
 }
 
-// A route rebuilt from the user that turns four times within its first 60 m: one prompt, not a burst (wearos-2 N3);
-// the turns after the first seconds are told as usual.
-UNIT_TEST(GuidanceSimulation_OnePromptAfterAReroute)
+// The notices told in the first seconds of a guidance (Guidance::kQuietSeconds) and after them.
+struct QuietRun
 {
-  auto const route = MakeTrack(
-      {kWalkStart, Offset(0, 15), Offset(15, 15), Offset(15, 30), Offset(0, 30), Offset(0, 300), Offset(300, 300)});
-  Guidance guidance(route, VehicleType::Pedestrian);
-  GpsSimulation simulation;
-  size_t early = 0, later = 0;
+  size_t m_earlyApproaching = 0;
+  size_t m_earlyTurns = 0;
+  size_t m_laterApproaching = 0;
+  size_t m_laterTurns = 0;
+};
+
+QuietRun RunQuiet(Guidance & guidance, std::vector<location::GpsInfo> const & fixes)
+{
+  QuietRun run;
   double first = -1;
-  for (auto const & fix : Simulate(*route, simulation))
+  for (auto const & fix : fixes)
   {
     auto const state = guidance.Update(fix);
     if (first < 0)
       first = fix.m_timestamp;
-    bool const told =
-        state.m_notice == RouteFollower::Notice::Approaching || state.m_notice == RouteFollower::Notice::Turn;
-    (fix.m_timestamp - first < Guidance::kQuietSeconds ? early : later) += told ? 1 : 0;
+    bool const early = fix.m_timestamp - first < Guidance::kQuietSeconds;
+    if (state.m_notice == RouteFollower::Notice::Approaching)
+      ++(early ? run.m_earlyApproaching : run.m_laterApproaching);
+    else if (state.m_notice == RouteFollower::Notice::Turn)
+      ++(early ? run.m_earlyTurns : run.m_laterTurns);
   }
-  TEST_EQUAL(early, 1, ());
-  TEST_GREATER(later, 0, ());
+  return run;
+}
+
+// A route rebuilt from the user that turns four times within its first 60 m, the second turn some 7 s after the
+// first: each turn is told at it, none is lost (review 5, P2-1); the turn after them is told as usual.
+UNIT_TEST(GuidanceSimulation_EveryTurnToldAfterAReroute)
+{
+  auto const route = MakeTrack(
+      {kWalkStart, Offset(0, 10), Offset(20, 10), Offset(20, 30), Offset(0, 30), Offset(0, 300), Offset(300, 300)});
+  Guidance guidance(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  simulation.m_stepMeters = 1.4;
+  auto const run = RunQuiet(guidance, Simulate(*route, simulation));
+  TEST_EQUAL(run.m_earlyTurns + run.m_laterTurns, 5, ());
+  TEST_GREATER(run.m_earlyTurns, 1, ());
+  TEST_GREATER(run.m_laterApproaching, 0, ());
+}
+
+// A turn 10 m on, told at once, then the next one 200 m after it, whose first notice comes within the first seconds:
+// that one is left out, the burst after a reroute (wearos-2 N3); its notice at the turn comes.
+std::vector<m2::PointD> const kTurnThenFar = {Offset(0, 0), Offset(0, 10), Offset(200, 10), Offset(200, 300)};
+
+UNIT_TEST(GuidanceSimulation_QuietAfterAReroute)
+{
+  auto const route = MakeTrack(kTurnThenFar);
+  Guidance guidance(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  simulation.m_stepMeters = 1.4;
+  auto const run = RunQuiet(guidance, Simulate(*route, simulation));
+  TEST_EQUAL(run.m_earlyTurns, 1, ());
+  TEST_EQUAL(run.m_earlyApproaching, 0, ());
+  TEST_EQUAL(run.m_laterTurns, 1, ());
+}
+
+// The same after an approach rebuilt from the user well after the guidance began: the quiet seconds start again.
+UNIT_TEST(GuidanceSimulation_QuietAfterAnApproachRebuild)
+{
+  auto const route = MakeWalk();
+  auto const approach = MakeTrack({Offset(-300, -400), Offset(-300, 0), kWalkStart});
+  Guidance guidance(route, VehicleType::Pedestrian, approach);
+  GpsSimulation simulation;
+  simulation.m_stepMeters = 1.4;
+  auto fixes = Simulate(std::vector<m2::PointD>{Offset(-300, -400), Offset(-300, -370)}, 1.4, simulation);
+  for (auto const & fix : fixes)
+    guidance.Update(fix);
+  // Strayed to the east: the new approach turns 10 m on, then 200 m after it.
+  std::vector<m2::PointD> const way = {Offset(-200, -400), Offset(-200, -390), Offset(0, -390), Offset(0, -100)};
+  guidance.OnApproachBuilt(RouterResultCode::NoError, MakeTrack({way[0], way[1], way[2], way[3], kWalkStart}));
+  auto later = Simulate(way, 1.4, simulation);
+  for (auto & fix : later)
+    fix.m_timestamp += fixes.back().m_timestamp + 60;
+  auto const run = RunQuiet(guidance, later);
+  TEST_EQUAL(run.m_earlyTurns, 1, ());
+  TEST_EQUAL(run.m_earlyApproaching, 0, ());
 }
 
 UNIT_TEST(GuidanceSimulation_FailedApproachRebuildKeepsTheApproach)
