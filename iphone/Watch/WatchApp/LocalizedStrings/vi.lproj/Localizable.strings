@@ -616,6 +616,12 @@
 /* Apple Watch app: the short note before the system asks for Health access: what the data is for and what comes next. */
 "watch_health_access_text" = "Nhịp tim, bước chân và calo cho bản tóm tắt bài tập. Tiếp theo Sức khỏe sẽ xin quyền: hãy cho phép để xem.";
 
+/* Apple Watch app: the iPhone sends nothing while it navigates the route it sent to the watch: out of reach, or without its position. */
+"watch_iphone_not_connected" = "iPhone chưa được kết nối.";
+
+/* Watch apps: a button when the phone that sent its route is lost: the watch follows the same route by itself, with its own GPS, as a walk or a ride by the route's kind. */
+"watch_go_on_with_watch" = "Tiếp tục bằng đồng hồ";
+
 /* Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. */
 "watch_stop_navigation_question" = "Dừng điều hướng?";
 

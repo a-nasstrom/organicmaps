@@ -616,6 +616,12 @@
 /* Apple Watch app: the short note before the system asks for Health access: what the data is for and what comes next. */
 "watch_health_access_text" = "운동 요약에 심박수, 걸음 수, 칼로리를 사용합니다. 다음에 건강 앱이 접근을 요청합니다: 보려면 허용하세요.";
 
+/* Apple Watch app: the iPhone sends nothing while it navigates the route it sent to the watch: out of reach, or without its position. */
+"watch_iphone_not_connected" = "iPhone가 연결되지 않았습니다.";
+
+/* Watch apps: a button when the phone that sent its route is lost: the watch follows the same route by itself, with its own GPS, as a walk or a ride by the route's kind. */
+"watch_go_on_with_watch" = "워치로 계속";
+
 /* Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. */
 "watch_stop_navigation_question" = "내비게이션을 중지할까요?";
 

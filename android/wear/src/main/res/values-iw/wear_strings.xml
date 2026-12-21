@@ -428,6 +428,8 @@
     <string name="watch_calories">קלוריות</string>
     <!-- Wear OS app: the paired phone cannot be reached, where the user was to allow something. -->
     <string name="watch_phone_not_connected">הטלפון אינו מחובר.</string>
+    <!-- Watch apps: a button when the phone that sent its route is lost: the watch follows the same route by itself, with its own GPS, as a walk or a ride by the route's kind. -->
+    <string name="watch_go_on_with_watch">להמשיך עם השעון</string>
     <!-- Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. -->
     <string name="watch_stop_navigation_question">לעצור את הניווט?</string>
     <!-- Apple Watch app: the title of the summary of a navigation stopped before the destination. -->

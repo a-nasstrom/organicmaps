@@ -616,6 +616,12 @@
 /* Apple Watch app: the short note before the system asks for Health access: what the data is for and what comes next. */
 "watch_health_access_text" = "ワークアウトのまとめに心拍数・歩数・カロリーを使います。次にヘルスケアが許可を求めます。表示するには許可してください。";
 
+/* Apple Watch app: the iPhone sends nothing while it navigates the route it sent to the watch: out of reach, or without its position. */
+"watch_iphone_not_connected" = "iPhoneが接続されていません。";
+
+/* Watch apps: a button when the phone that sent its route is lost: the watch follows the same route by itself, with its own GPS, as a walk or a ride by the route's kind. */
+"watch_go_on_with_watch" = "ウォッチで続ける";
+
 /* Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. */
 "watch_stop_navigation_question" = "ナビゲーションを停止しますか？";
 
