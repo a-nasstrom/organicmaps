@@ -165,4 +165,92 @@ UNIT_TEST(MapsCatalog_Terrain)
   TEST(!catalog.CheckTerrainFile(blocks.front(), path), ());
   base::DeleteFileX(path);
 }
+
+UNIT_TEST(MapsCatalog_NameOfUnknownFile)
+{
+  MapsCatalog const catalog("ru");
+  TEST_EQUAL(catalog.GetName("Belarus_Minsk Region"), "Минская область", ());
+  // A renamed or foreign file is named by its words and is not a map of the catalog.
+  TEST_EQUAL(catalog.GetName("My_Own_Region"), "My Own Region", ());
+  TEST(!catalog.GetMap("My_Own_Region"), ());
+  // A map of an older data version keeps its localized name, though it is no map of the catalog any more.
+  TEST_EQUAL(catalog.GetName("Austria_Styria"), "Штирия", ());
+  TEST(!catalog.GetMap("Austria_Styria"), ());
+}
+
+UNIT_TEST(MapDownload_Space)
+{
+  using namespace map_download;
+  uint64_t constexpr kMB = 1024 * 1024;
+  static_assert(kReserveBytes == 100 * kMB);
+
+  // The field report: 54 MB of Armenia with 46 MB free does not start; what to free covers the reserve too.
+  TEST_EQUAL(GetMissingBytes(54 * kMB, 46 * kMB), 108 * kMB, ());
+  // Exactly the download and the reserve fit; a byte less does not.
+  TEST_EQUAL(GetMissingBytes(54 * kMB, 154 * kMB), 0, ());
+  TEST_EQUAL(GetMissingBytes(54 * kMB, 154 * kMB - 1), 1, ());
+  // Nothing to download still keeps the reserve: a full disk is not filled further.
+  TEST_EQUAL(GetMissingBytes(0, 30 * kMB), 70 * kMB, ());
+  TEST_EQUAL(GetMissingBytes(0, 0), kReserveBytes, ());
+  // Download All and Update All: the sum of the files, the world maps and terrain with them.
+  uint64_t const all = 120 * kMB + 73 * kMB + 40 * kMB;
+  TEST_EQUAL(GetMissingBytes(all, 300 * kMB), all + kReserveBytes - 300 * kMB, ());
+  TEST_EQUAL(GetMissingBytes(all, 10'000 * kMB), 0, ());
+  // Sizes of a big country on a big disk do not overflow.
+  TEST_EQUAL(GetMissingBytes(40'000 * kMB, 64'000 * kMB), 0, ());
+
+  // While a download runs, its rest must fit over half the reserve.
+  TEST(StillFits(10 * kMB, 60 * kMB), ());
+  TEST(!StillFits(10 * kMB, 60 * kMB - 1), ());
+  TEST(!StillFits(0, 0), ("A disk filled by other apps ends the download"));
+}
+
+UNIT_TEST(MapDownload_Failures)
+{
+  using namespace map_download;
+  // What the platform saw on one server.
+  TEST_EQUAL(GetFailure(0, true, false), Failure::NoSpace, ());
+  TEST_EQUAL(GetFailure(200, true, false), Failure::NoSpace, ("A full disk wins over the answer"));
+  TEST_EQUAL(GetFailure(0, false, true), Failure::NoNetwork, ());
+  TEST_EQUAL(GetFailure(0, false, false), Failure::Interrupted, ());
+  TEST_EQUAL(GetFailure(404, false, false), Failure::NotOnServer, ());
+  TEST_EQUAL(GetFailure(403, false, false), Failure::NotOnServer, ());
+  TEST_EQUAL(GetFailure(410, false, false), Failure::NotOnServer, ());
+  TEST_EQUAL(GetFailure(503, false, false), Failure::Interrupted, ());
+  TEST_EQUAL(GetFailure(200, false, false), Failure::Interrupted, ("A whole answer that is not the catalog's file"));
+
+  // The next server for a missing or broken file only.
+  TEST(TriesNextServer(Failure::NotOnServer), ());
+  TEST(TriesNextServer(Failure::Interrupted), ());
+  TEST(!TriesNextServer(Failure::NoSpace), ());
+  TEST(!TriesNextServer(Failure::NoNetwork), ());
+
+  // Over the servers: what all of them said, otherwise an interruption; a full disk stays.
+  auto const combine = [](std::initializer_list<Failure> attempts)
+  {
+    Failure result = Failure::None;
+    for (auto const attempt : attempts)
+      result = Combine(result, attempt);
+    return result;
+  };
+  TEST_EQUAL(combine({Failure::NotOnServer, Failure::NotOnServer, Failure::NotOnServer}), Failure::NotOnServer, ());
+  TEST_EQUAL(combine({Failure::NotOnServer, Failure::Interrupted}), Failure::Interrupted, ());
+  TEST_EQUAL(combine({Failure::Interrupted, Failure::NoNetwork}), Failure::Interrupted, ());
+  TEST_EQUAL(combine({Failure::NotOnServer, Failure::NoSpace}), Failure::NoSpace, ());
+  TEST_EQUAL(combine({Failure::NoNetwork}), Failure::NoNetwork, ());
+  TEST_EQUAL(combine({}), Failure::None, ());
+
+  // Retry where it can help.
+  TEST(!CanRetry(Failure::NotOnServer), ());
+  TEST(!CanRetry(Failure::None), ());
+  for (auto const failure : {Failure::NoSpace, Failure::NoNetwork, Failure::Interrupted})
+    TEST(CanRetry(failure), (failure));
+
+  // One text per cause, a key of strings.txt.
+  TEST_EQUAL(GetFailureKey(Failure::NoSpace), "watch_download_no_space", ());
+  TEST_EQUAL(GetFailureKey(Failure::NoNetwork), "watch_download_no_network", ());
+  TEST_EQUAL(GetFailureKey(Failure::NotOnServer), "watch_download_not_on_server", ());
+  TEST_EQUAL(GetFailureKey(Failure::Interrupted), "watch_download_interrupted", ());
+  TEST(GetFailureKey(Failure::None).empty(), ());
+}
 }  // namespace maps_catalog_tests
