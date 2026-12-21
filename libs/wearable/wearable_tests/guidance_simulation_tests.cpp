@@ -680,19 +680,39 @@ QuietRun RunQuiet(Guidance & guidance, std::vector<location::GpsInfo> const & fi
   return run;
 }
 
-// A route rebuilt from the user that turns four times within its first 60 m, the second turn some 7 s after the
-// first: each turn is told at it, none is lost (review 5, P2-1); the turn after them is told as usual.
-UNIT_TEST(GuidanceSimulation_EveryTurnToldAfterAReroute)
+// A route rebuilt from the user that turns four times within its first 60 m (wearos-2 N3: four prompts in 6 s): the
+// first turn is spoken with its "then", each close turn after it, already shown as the "then" before, comes as a short
+// tap; no turn is silent (review 5 follow-up). The turn after them is told in full as usual.
+UNIT_TEST(GuidanceSimulation_CloseTurnsAfterARerouteAsTaps)
 {
   auto const route = MakeTrack(
       {kWalkStart, Offset(0, 10), Offset(20, 10), Offset(20, 30), Offset(0, 30), Offset(0, 300), Offset(300, 300)});
   Guidance guidance(route, VehicleType::Pedestrian);
   GpsSimulation simulation;
   simulation.m_stepMeters = 1.4;
-  auto const run = RunQuiet(guidance, Simulate(*route, simulation));
-  TEST_EQUAL(run.m_earlyTurns + run.m_laterTurns, 5, ());
-  TEST_GREATER(run.m_earlyTurns, 1, ());
-  TEST_GREATER(run.m_laterApproaching, 0, ());
+  size_t spoken = 0, brief = 0, turns = 0;
+  double first = -1;
+  for (auto const & fix : Simulate(*route, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    if (first < 0)
+      first = fix.m_timestamp;
+    if (state.m_notice != RouteFollower::Notice::Turn)
+    {
+      TEST(!state.m_isBrief, ());
+      continue;
+    }
+    ++turns;
+    if (fix.m_timestamp - first >= Guidance::kQuietSeconds)
+    {
+      TEST(!state.m_isBrief, ());
+      continue;
+    }
+    (state.m_isBrief ? brief : spoken) += 1;
+  }
+  TEST_EQUAL(turns, 5, ());
+  TEST_EQUAL(spoken, 1, ());
+  TEST_GREATER_OR_EQUAL(brief, 1, ());
 }
 
 // A turn 10 m on, told at once, then the next one 200 m after it, whose first notice comes within the first seconds:

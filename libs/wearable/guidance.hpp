@@ -32,9 +32,10 @@ public:
            std::shared_ptr<routing::Route> approach = nullptr);
 
   // In the first kQuietSeconds of a guidance (from its first position after a route or an approach was built or
-  // rebuilt), after the first turn notice no other turn's first notice ("in 200 m…") is given: the way back to a
-  // route often turns several times within a few meters, which made a burst of prompts after a reroute (wearos-2 N3:
-  // four in 6 s). A notice at a turn is always given (review 5, P2-1).
+  // rebuilt), after the first turn notice no other turn's first notice ("in 200 m…") is given, and a notice at a turn
+  // the previous notice already showed as its "then" is brief (State::m_isBrief: a short tap, no voice): the way back
+  // to a route often turns several times within a few meters, which made a burst of prompts after a reroute
+  // (wearos-2 N3: four in 6 s). No turn goes untold (review 5, P2-1).
   static double constexpr kQuietSeconds = 10;
 
   RouteFollower::State Update(location::GpsInfo const & info);
@@ -71,6 +72,8 @@ private:
 
   std::optional<double> m_firstTime;
   bool m_quietNoticeGiven = false;
+  // The "then" turn of the last turn notice, shown with it.
+  std::optional<uint32_t> m_shownThenTurn;
 
   RouteFollower::State Follow(location::GpsInfo const & info);
   // Learns the pace from a position on the route and tells the time to its end at it.

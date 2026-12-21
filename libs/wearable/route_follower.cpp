@@ -330,6 +330,7 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
   state.m_turn = turn.m_turn;
   state.m_pedestrianTurn = turn.m_pedestrianTurn;
   state.m_exitNum = turn.m_exitNum;
+  state.m_turnIndex = turn.m_index;
   // The speed the route plans to the turn, as Valhalla times its notices by the route: the GPS speed is 0
   // at a stop and jumps after it. Without the route's time, the GPS's.
   double const timeToTurn = m_route->GetCurrentTimeToNearestTurnSec();
@@ -340,6 +341,7 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
   {
     state.m_thenTurn = turns[1].m_turnItem.m_turn;
     state.m_thenPedestrianTurn = turns[1].m_turnItem.m_pedestrianTurn;
+    state.m_thenTurnIndex = turns[1].m_turnItem.m_index;
   }
   routing::RouteSegment::RoadNameInfo street;
   m_route->GetNextTurnStreetName(street);

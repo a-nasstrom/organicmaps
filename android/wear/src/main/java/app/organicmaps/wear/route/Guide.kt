@@ -205,7 +205,7 @@ internal class Guide(
         val isFirst = state == null
         state = newState
         model.setRouteSnap(newState.snap)
-        taps.play(newState.notice, newState.turn)
+        taps.play(newState.notice, newState.turn, newState.isBrief)
         voice.say(newState.voiceText)
         // Also the first instruction, right after the start.
         if (isFirst || newState.notice == Notice.APPROACHING) tellTurn()
