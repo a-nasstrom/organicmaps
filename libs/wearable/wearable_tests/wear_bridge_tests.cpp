@@ -252,7 +252,8 @@ Line Raw(std::string const & key, std::vector<double> const & values, std::optio
 
 // What the Wear OS bridge does not tell: the header's way of travel, auto-pause and distance filter, and the pauses'
 // session seconds (it tells their wall times).
-Untold const kUntold = {{}, {{"header", {1, 2, 6}}, {"pause", {0, 1}}}};
+// Nor an estimated energy: the app shows Health Services' own (WorkoutSensors.kt).
+Untold const kUntold = {{"energy"}, {{"header", {1, 2, 6}}, {"pause", {0, 1}}}};
 
 // The session's JNI functions as Workout.kt calls them; what they return read by SessionNative.kt's layout, and kept
 // raw for the Kotlin tests.

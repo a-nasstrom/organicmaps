@@ -340,6 +340,19 @@ UNIT_TEST(ActivityJournal_Header)
   TEST(!Parse({bytes.begin(), bytes.begin() + 20}), ());
   TEST(!Parse({bytes.begin(), bytes.begin() + 30}), ());
 
+  // A journal of the test builds that had a load (a float after the route id, in the header's size) reads as any
+  // longer header does: the float skipped.
+  auto withLoad = bytes;
+  size_t const loadAt = 26 + MakeHeader().m_routeId.size();
+  float const load = 15;
+  withLoad.insert(withLoad.begin() + loadAt, reinterpret_cast<uint8_t const *>(&load),
+                  reinterpret_cast<uint8_t const *>(&load) + sizeof(load));
+  withLoad[5] = static_cast<uint8_t>((bytes[5] | (bytes[6] << 8)) + sizeof(load));
+  auto const loaded = Parse(withLoad);
+  TEST(loaded, ());
+  TEST_EQUAL(loaded->m_header, MakeHeader(), ());
+  TEST_EQUAL(loaded->m_records, written, ());
+
   // A later version's longer header: its fields skipped by the header's size.
   auto longer = bytes;
   size_t const headerSize = bytes[5] | (bytes[6] << 8);

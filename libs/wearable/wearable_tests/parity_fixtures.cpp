@@ -8,6 +8,7 @@
 #include "wearable/route_builder.hpp"
 #include "wearable/route_rebuild.hpp"
 #include "wearable/wearable_framework.hpp"
+#include "wearable/workout_energy.hpp"
 
 #include "routing/routing_helpers.hpp"
 #include "routing/routing_settings.hpp"
@@ -1101,7 +1102,24 @@ Lines FinalLines(WorkoutSession const & session)
         "track", {D(p.m_lat), D(p.m_lon), p.m_altitude, D(static_cast<double>(session.ToWallMs(p.m_seconds)))}));
   }
   lines.push_back(MakeLine("passed", {session.GetPassedMeters()}));
+  // The energy estimated from the samples: it follows the climb, so it shows a difference in the heights too.
+  lines.push_back(MakeLine("energy", {GetEnergy(header.m_kind, session.GetSamples())}));
   return lines;
+}
+
+std::optional<double> GetEnergy(WorkoutKind kind, std::vector<WorkoutPoint> const & samples)
+{
+  // As the watchOS bridge makes the segments of the samples: a height not known climbs nothing.
+  std::vector<WorkoutEnergy::Segment> segments;
+  for (size_t i = 1; i < samples.size(); ++i)
+  {
+    auto const & from = samples[i - 1];
+    auto const & to = samples[i];
+    double const climb = from.m_altitude && to.m_altitude ? *to.m_altitude - *from.m_altitude : 0;
+    segments.push_back({to.m_time - from.m_time, to.m_distance - from.m_distance, climb, to.m_heartRate.value_or(0)});
+  }
+  auto const activity = kind == WorkoutKind::Ride ? WorkoutEnergy::Activity::Cycling : WorkoutEnergy::Activity::OnFoot;
+  return WorkoutEnergy::GetActiveKcal(activity, {kEnergyWeightKg, 0, WorkoutEnergy::Sex::Unknown}, segments);
 }
 
 std::unique_ptr<Target> MakeCoreTarget()

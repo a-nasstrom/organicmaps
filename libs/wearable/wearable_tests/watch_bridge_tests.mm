@@ -320,6 +320,26 @@ public:
              point.verticalAccuracy < 0 ? std::nullopt : std::optional<double>(point.altitude), Ms(point.timestamp)}));
       }
       lines.push_back(MakeLine("passed", {Known(w.passedMeters)}));
+      // The energy as WorkoutSummary.swift estimates it from the samples (estimatedEnergyKcal).
+      NSMutableArray<NSNumber *> *times = [NSMutableArray array], *distances = [NSMutableArray array],
+                                 *altitudes = [NSMutableArray array], *heartRates = [NSMutableArray array];
+      for (MWMWatchWorkoutSample * sample in samples)
+      {
+        [times addObject:@(sample.time)];
+        [distances addObject:@(sample.distance)];
+        [altitudes addObject:sample.altitude ?: @(NAN)];
+        [heartRates addObject:sample.heartRate ?: @0];
+      }
+      NSNumber * energy = [MWMWatchEnergy
+          activeKcalForType:w.kind == MWMWatchWorkoutKindRide ? MWMWatchRouteTypeBicycle : MWMWatchRouteTypePedestrian
+                   weightKg:kEnergyWeightKg
+                   ageYears:0
+                        sex:MWMWatchSexUnknown
+                      times:times
+                  distances:distances
+                  altitudes:altitudes
+                 heartRates:heartRates];
+      lines.push_back(MakeLine("energy", {Known(energy)}));
     }
     return lines;
   }
