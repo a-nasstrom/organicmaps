@@ -24,7 +24,7 @@ std::string WritablePath(std::string const & name, std::string const & extension
 bool IsRegenerating();
 
 // Runs the fixture's outing live through the core into a journal at `path` (the GPS simulator's positions, the
-// heart, the power plan, the motion, the user's pauses and laps, a kill and a recovery).
+// heart, the power plan, the motion, the user's pauses and laps, a kill and a recovery); a field log is copied.
 void Generate(std::string const & name, std::string const & path);
 
 // One line of an expectation: a key and its values, a value "none" for one not known; a text for route_id.

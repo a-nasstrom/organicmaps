@@ -11,6 +11,8 @@ set(SRC
   power_policy_tests.cpp
   personal_pace_tests.cpp
   phone_route_tests.cpp
+  recovery_flow_tests.cpp
+  resume_real_map_tests.cpp
   route_ahead_tests.cpp
   route_builder_tests.cpp
   route_rebuild_tests.cpp
@@ -40,6 +42,18 @@ set(SRC
 omim_add_test(${PROJECT_NAME} ${SRC})
 
 target_link_libraries(${PROJECT_NAME} PRIVATE wearable)
+
+# The watchOS bridge's Objective-C++ built for the Mac (watch_bridge_tests.mm): its parity with the core without a
+# simulator. Foundation and CoreLocation are the same there.
+if (APPLE)
+  target_sources(${PROJECT_NAME} PRIVATE
+    watch_bridge_tests.mm
+    ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchRouter.mm
+  )
+  target_include_directories(${PROJECT_NAME} PRIVATE ${OMIM_ROOT}/iphone/Watch/WatchCoreApi)
+  target_link_libraries(${PROJECT_NAME} PRIVATE
+    "-framework Foundation" "-framework CoreLocation" "-framework CoreGraphics")
+endif()
 
 # The Wear OS bridge's C++ built for the host against the JDK's jni.h (wear_bridge_tests.cpp): the parity of its JNI
 # functions with the core without a device. Without a JDK the test is left out, as the CI's desktop builds may be.

@@ -24,6 +24,7 @@
 #include <fstream>
 #include <functional>
 #include <iterator>
+#include <map>
 #include <sstream>
 
 namespace parity
@@ -524,22 +525,23 @@ bool IsRegenerating()
 
 void Generate(std::string const & name, std::string const & path)
 {
+  using Outing = void (*)(std::string const &);
+  static std::map<std::string, Outing> const kOutings = {
+      {"walk_stops", WalkWithStops},    {"ride", Ride},
+      {"route_walk", GuidedWithDetour}, {"kill_recover", KilledAndRecovered},
+      {"saving_stand", SavingStand},    {"gps_lost", GpsLost}};
   std::filesystem::create_directories(std::filesystem::path(path).parent_path());
+  auto const outing = kOutings.find(name);
+  if (outing == kOutings.end())
+  {
+    // A field log (README.md): the outing is the file as the watch wrote it.
+    auto const log = FixturePath(name, ".journal");
+    if (!std::filesystem::exists(path) || !std::filesystem::equivalent(log, path))
+      std::filesystem::copy_file(log, path, std::filesystem::copy_options::overwrite_existing);
+    return;
+  }
   std::filesystem::remove(path);
-  if (name == "walk_stops")
-    WalkWithStops(path);
-  else if (name == "ride")
-    Ride(path);
-  else if (name == "route_walk")
-    GuidedWithDetour(path);
-  else if (name == "kill_recover")
-    KilledAndRecovered(path);
-  else if (name == "saving_stand")
-    SavingStand(path);
-  else if (name == "gps_lost")
-    GpsLost(path);
-  else
-    CHECK(false, (name));
+  outing->second(path);
 }
 
 std::string ToText(Lines const & lines)

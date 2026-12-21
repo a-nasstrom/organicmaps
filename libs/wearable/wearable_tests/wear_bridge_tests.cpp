@@ -156,11 +156,6 @@ Line Raw(std::string const & key, std::vector<double> const & values)
   return line;
 }
 
-std::optional<double> Known(double value)
-{
-  return std::isnan(value) ? std::nullopt : std::optional<double>(value);
-}
-
 // What the bridge's functions return for the fixture, as the app calls them.
 Lines BridgeValues(FakeJni & jni, std::string const & journal, double endSeconds)
 {

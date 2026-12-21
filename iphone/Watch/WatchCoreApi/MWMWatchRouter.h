@@ -629,6 +629,17 @@ NS_SWIFT_NAME(WatchWorkout)
                   journalPath:(NSString *)journalPath NS_SWIFT_NAME(journalWaiting(kind:type:routeId:journalPath:));
 /// The workout a killed app left, paused since its last record unless it had ended; nil without a usable journal.
 + (nullable instancetype)recoverFromJournal:(NSString *)journalPath NS_SWIFT_NAME(recover(journalPath:));
+#ifdef DEBUG
+/// Debug only, for the parity tests (libs/wearable/wearable_tests/watch_bridge_tests.mm): the journal replayed as a
+/// recovery would, writing nothing, with the events it went through; its times are the journal's seconds. Nil without
+/// a usable journal.
++ (nullable instancetype)replayJournal:(NSString *)journalPath
+                                events:(NSArray<MWMWatchWorkoutEvent *> * _Nullable __autoreleasing * _Nullable)events
+    NS_SWIFT_UNAVAILABLE("Debug only, for the parity tests");
+/// Debug only: the snapshot of a replayed journal at its own seconds.
+- (MWMWatchWorkoutSnapshot *)snapshotAtJournalSeconds:(double)seconds
+    NS_SWIFT_UNAVAILABLE("Debug only, for the parity tests");
+#endif
 
 @property(nonatomic, readonly) NSString * routeId;
 /// As journaled at its start.
