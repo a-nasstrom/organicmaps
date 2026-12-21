@@ -523,6 +523,9 @@
 /* Apple Watch app: the workout field of the time left until the sunset where the user is. */
 "watch_time_to_sunset" = "Napnyugtáig";
 
+/* Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached shortly before the sunset, within the margin of the estimate's error. Followed by the sunset time. */
+"watch_arrival_near_sunset" = "Érkezés napnyugta közelében";
+
 /* Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. */
 "watch_arrival_after_sunset" = "Érkezés napnyugta után";
 
@@ -556,7 +559,7 @@
 /* Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. */
 "watch_delete_interrupted_question" = "Törli? Ez nem vonható vissza.";
 
-/* Apple Watch app: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. */
+/* Watch apps: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. */
 "watch_route_not_restored" = "Az útvonalat nem sikerült visszaállítani; a rögzítés folytatódik.";
 
 /* Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. */
