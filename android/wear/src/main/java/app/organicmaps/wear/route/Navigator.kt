@@ -167,6 +167,16 @@ internal class Navigator(
     var recovered by mutableStateOf<Workout.Recovered?>(null)
         private set
 
+    /**
+     * Continue of a recovered navigation found no route file and went on as a plain recording: told once by the
+     * screens ([takeRecoveredWithoutRoute]), cleared when read or when the workout ends.
+     */
+    var recoveredWithoutRoute by mutableStateOf(false)
+        private set
+
+    /** Whether Continue went on without the route ([recoveredWithoutRoute]); read once, then cleared. */
+    fun takeRecoveredWithoutRoute(): Boolean = recoveredWithoutRoute.also { recoveredWithoutRoute = false }
+
     /** The message of a build that failed, a string resource. */
     var errorMessage by mutableStateOf<Int?>(null)
 
@@ -307,6 +317,7 @@ internal class Navigator(
     }
 
     private fun endWorkout(isReached: Boolean, routeMeters: Double?, routeAscent: Double?) {
+        recoveredWithoutRoute = false
         resumingRoute = null
         failedResume = null
         isRetryingResume = false
@@ -341,11 +352,13 @@ internal class Navigator(
     fun resumeRecovered() {
         // Without the location access the positions would never come: asked first, then going on.
         if (!canLocate(::resumeRecovered)) return
+        val wasNavigation = recovered?.isNavigation == true
         recovered = null
         workout.resume()
         workout.way.last?.let { (lat, lon) -> model.followFrom(lat, lon) }
         updateActive()
         pendingRoute = FollowedRoute.read(followedFile)?.takeIf { it.type.isNavigable }
+        recoveredWithoutRoute = isWithoutRoute(wasNavigation, pendingRoute != null)
         pendingRoute?.let { route -> if (model.myPosition() != null) resumeRoute(route) }
     }
 
@@ -359,6 +372,7 @@ internal class Navigator(
     /** Not kept: nor its journal, its route or its exercise of Health Services. */
     fun deleteRecovered() {
         recovered = null
+        recoveredWithoutRoute = false
         failedResume = null
         workout.sensorsLeftOver()
         workout.end()
@@ -883,3 +897,6 @@ internal class Navigator(
         const val LIGHT_DARK = 2L
     }
 }
+
+/** A recovered navigation whose route file is gone goes on as a plain recording: the screens tell so. */
+internal fun isWithoutRoute(wasNavigation: Boolean, hasRouteFile: Boolean): Boolean = wasNavigation && !hasRouteFile

@@ -187,6 +187,15 @@ public:
   void SetPaused(double mono, bool paused);
   // ManuallyPaused by the user's SetPaused, not by a relaunch's gap (the recovery's question).
   bool IsPausedByUser() const { return m_state == State::ManuallyPaused && m_isPausedByUser; }
+  // AutoPaused by the GPS's silence while the motion says moving, not settled yet: it may be withdrawn when positions
+  // come back (no stop after all). The watches hold Health's pause back meanwhile and apply it, dated at
+  // GetPauseStartSeconds, once settled as a stop.
+  bool IsPauseProvisional() const
+  {
+    return m_state == State::AutoPaused && m_silencePause && m_silencePause->m_isMovingThroughout;
+  }
+  // The session seconds the pause under way began at (dated back as the core dates it); none while going on.
+  std::optional<double> GetPauseStartSeconds() const { return m_pauseStart; }
   workout_events::Lap MarkLap(double mono);
   // Writes End and flushes; the platform deletes the file once the summary is saved.
   void End(double mono, int64_t wallNowMs);
@@ -278,6 +287,10 @@ private:
   workout_events::Laps m_laps;
   std::optional<workout_events::BackAtStart> m_backAtStart;
   std::vector<workout_events::Lap> m_handLaps;
+  // When each lap by hand was taken, session seconds.
+  std::vector<double> m_handLapSeconds;
+  // A gap of the GPS crossed faster than the workout goes: a pause from its last position to the next.
+  void PauseTheGap(double from, double to);
 
   std::optional<double> m_lastFixSeconds;
   m2::PointD m_lastFixPoint;

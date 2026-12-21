@@ -692,6 +692,11 @@ NS_SWIFT_NAME(WatchWorkout)
 - (void)setPaused:(BOOL)paused NS_SWIFT_NAME(setPaused(_:));
 /// Paused by the user's `setPaused`, not by itself (the auto-pause, a relaunch's gap before the recovery's question).
 @property(nonatomic, readonly) BOOL pausedByUser;
+/// Auto-paused by the GPS's silence while the motion says moving, not settled: it may be withdrawn. Health's pause is
+/// held back meanwhile, and applied from `pauseStartDate` once settled.
+@property(nonatomic, readonly) BOOL pauseProvisional;
+/// When the pause under way began, as the core dates it; nil while the workout goes on.
+@property(nonatomic, readonly, nullable) NSDate * pauseStartDate;
 - (MWMWatchLap *)markLap;
 - (void)end;
 /// The GPS silent: a stop is told by the time. Each second with the screen on, or after `tickDelay`.

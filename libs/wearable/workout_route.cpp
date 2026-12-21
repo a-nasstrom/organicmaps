@@ -19,13 +19,8 @@ double constexpr kMaxAccuracyMeters = 30;
 // foot, a descent's 30 m/s by bike).
 double constexpr kMaxSpeedOnFootMps = 12;
 double constexpr kMaxSpeedCyclingMps = 30;
-// A step across a gap of the GPS (this long at least) counts the straight line at most at GetPlausibleSpeed for its
-// time: after the GPS was lost while the user moved on (finding P-1), the gap's way is the straight line from the last
-// position to the next one, but no faster than the workout goes. Shorter steps count whole: a sprint at 7 m/s with a
-// position each second, or each 3 s with the saving GPS, is not cut (review 6).
-double constexpr kGapSeconds = 10;
-double constexpr kPlausibleSpeedOnFootMps = 6;
-double constexpr kPlausibleSpeedCyclingMps = 20;
+double constexpr kGapSpeedOnFootMps = 3;
+double constexpr kGapSpeedCyclingMps = 15;
 // Positions in a row after a jump that agree with each other: the user is there, the earlier ones were off.
 uint32_t constexpr kJumpConfirmations = 3;
 // Positions closer in time count as a second apart, as fixes come once a second at most.
@@ -57,9 +52,9 @@ double GetMaxSpeed(routing::VehicleType type)
 }
 }  // namespace
 
-double GetPlausibleSpeed(routing::VehicleType type)
+double GetGapSpeed(routing::VehicleType type)
 {
-  return type == routing::VehicleType::Bicycle ? kPlausibleSpeedCyclingMps : kPlausibleSpeedOnFootMps;
+  return type == routing::VehicleType::Bicycle ? kGapSpeedCyclingMps : kGapSpeedOnFootMps;
 }
 
 size_t GetResumeIndex(std::vector<ms::LatLon> const & line, double passedMeters, ms::LatLon const & user)
@@ -151,7 +146,7 @@ ResumeCourse GetResumeCourse(std::vector<ms::LatLon> const & line, bool byRoads,
 
 WorkoutRouteFilter::WorkoutRouteFilter(routing::VehicleType type)
   : m_maxSpeedMps(GetMaxSpeed(type))
-  , m_plausibleSpeedMps(GetPlausibleSpeed(type))
+  , m_gapSpeedMps(GetGapSpeed(type))
   , m_stopSpeedMps(workout_events::GetStopSpeed(type == routing::VehicleType::Bicycle))
 {}
 
@@ -217,8 +212,9 @@ bool WorkoutRouteFilter::Add(location::GpsInfo const & info, bool paused, double
     if (meters < std::max(kMinStepMeters, kMinStepAccuracyShare * info.m_horizontalAccuracy) ||
         (!isSurelyMoving && (isStill || IsJitter())))
       return false;
+    // Across a gap of the GPS the straight line, unless faster than the workout goes (a subway, a bus): then none.
     double const seconds = fix.m_time - m_last->m_time;
-    m_lastAddedMeters = seconds >= kGapSeconds ? std::min(meters, m_plausibleSpeedMps * seconds) : meters;
+    m_lastAddedMeters = seconds >= kGapSeconds && meters > m_gapSpeedMps * seconds ? 0 : meters;
     m_distanceMeters += m_lastAddedMeters;
     m_last = fix;
     m_jump.reset();

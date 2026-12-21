@@ -19,9 +19,12 @@ namespace wearable
 // user), the first point within 25 m of the user, else the nearest one, so that a loop or an out-and-back killed near
 // its start or its turn does not snap to the finish or the way back, also when the way back passes a few meters
 // nearer (review 2 R3-10). An index from 0 up to the line's size - 2: a line of one point is none.
-// The fastest a workout of the way of travel plausibly goes: a quick run on foot (6 m/s, 2:47 min/km), a fast descent
-// by bicycle (20 m/s, 72 km/h); faster across a gap of the GPS is a bus, a train or a car, not the workout.
-double GetPlausibleSpeed(routing::VehicleType type);
+// A step this long or longer is a gap of the GPS, not one of its steps.
+double constexpr kGapSeconds = 10;
+// The fastest the workout's way across a gap of the GPS goes on average: a brisk jog on foot (3 m/s, 10.8 km/h), a
+// fast ride by bicycle (15 m/s, 54 km/h). Faster is a subway, a bus, a train or a car, even a city bus at 4-6 m/s: the
+// gap is no part of the workout, neither its way nor its time (review 6 follow-up).
+double GetGapSpeed(routing::VehicleType type);
 
 size_t GetResumeIndex(std::vector<ms::LatLon> const & line, double passedMeters, ms::LatLon const & user);
 // The rest of the line a recovered navigation follows from there (C0-1), with no approach to a start behind: it
@@ -95,8 +98,8 @@ private:
   void ClearRecent();
 
   double m_maxSpeedMps;
-  // A step's way counts the straight line at most at this speed for its time.
-  double m_plausibleSpeedMps;
+  // Across a gap of the GPS, a way faster than this is not counted (GetGapSpeed).
+  double m_gapSpeedMps;
   double const m_stopSpeedMps;
   std::optional<bool> m_isStill;
   std::optional<Fix> m_last;

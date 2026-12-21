@@ -698,6 +698,18 @@ UNIT_TEST(GuidanceSimulation_JumpOffTheRouteStanding)
   TEST(!near.Update(info).m_offRoute, ());
 }
 
+// A short straight route, 250 m end to end: no round however near its ends are, joined from the side past its half
+// (the round rule looked only at the ends, review 6 follow-up). A round of the same ends still refuses its second half
+// (GuidanceSimulation_OutAndBackEndingAwayEnteredOnItsWayBack).
+UNIT_TEST(GuidanceSimulation_ShortStraightRouteJoinedPastItsHalf)
+{
+  auto const route = MakeTrack({kWalkStart, Offset(0, 250)});
+  Guidance guidance(route, VehicleType::Pedestrian, MakeTrack({Offset(-150, 180), Offset(-150, 0), kWalkStart}));
+  auto const entry = Enter(guidance, {Offset(-150, 180), Offset(0, 180), Offset(0, 230)});
+  TEST(entry.m_joined, ());
+  TEST_GREATER(entry.m_completion, 0.6, ());
+}
+
 // A recovered navigation as both watches take it again (Navigator's resume): the rest of its line from the journaled
 // progress (GetResumeLine), from the user, with no approach to the line's first point (C0-1).
 Guidance Recover(std::vector<m2::PointD> const & line, double passedMeters, m2::PointD const & user)

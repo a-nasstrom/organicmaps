@@ -191,6 +191,13 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeIsPausedByUser(session: Long): Boolean
 
+    /**
+     * Auto-paused by the GPS's silence while the motion says moving, not settled: it may be withdrawn. The exercise of
+     * Health Services is not paused meanwhile; Health Connect takes the summary's pauses, as the core dates them.
+     */
+    @JvmStatic
+    external fun nativeIsPauseProvisional(session: Long): Boolean
+
     /** The number, the meters and the moving seconds of the lap. */
     @JvmStatic
     external fun nativeMarkLap(session: Long, mono: Double): DoubleArray

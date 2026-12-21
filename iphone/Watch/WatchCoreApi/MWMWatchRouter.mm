@@ -1523,6 +1523,17 @@ NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
   _session->SetPaused(MonoNow(), paused);
 }
 
+- (BOOL)pauseProvisional
+{
+  return _session->IsPauseProvisional();
+}
+
+- (NSDate *)pauseStartDate
+{
+  auto const start = _session->GetPauseStartSeconds();
+  return start ? ToDate(_session->ToWallMs(*start)) : nil;
+}
+
 - (BOOL)pausedByUser
 {
   return _session->IsPausedByUser();

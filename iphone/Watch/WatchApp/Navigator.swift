@@ -199,6 +199,16 @@ final class Navigator: ObservableObject {
   private var followedLength: Double?
   /// A workout the killed app left, paused until the user continues it, saves it or deletes it.
   @Published private(set) var recovered: RecoveredWorkout?
+  /// Continue of a recovered navigation found no route file and went on as a plain recording: told once by the screens
+  /// (`takeRecoveredWithoutRoute`), cleared when read or when the workout ends.
+  @Published private(set) var recoveredWithoutRoute = false
+
+  /// Whether Continue went on without the route (`recoveredWithoutRoute`); read once, then cleared.
+  func takeRecoveredWithoutRoute() -> Bool {
+    defer { recoveredWithoutRoute = false }
+    return recoveredWithoutRoute
+  }
+
   /// The recovered workout's route, taken again once the user's position is known.
   private var pendingRoute: FollowedRoute?
   /// The recovered route being built again, and one whose build failed: tried again by the rebuilds' pauses
@@ -652,6 +662,9 @@ final class Navigator: ObservableObject {
   /// Laps counted in this workout: the Lap button shows.
   @Published private(set) var countsLaps = false
   @Published private(set) var isPaused = false
+  /// Health's session paused by the app, by the core's settled pauses; the pause under way was held back from it.
+  private var isHealthPaused = false
+  private var isHealthPauseHeld = false
   /// Why the workout stands, for the screens: the user's pause or its own (the auto-pause, a recovered workout before
   /// its question is answered); nil while it goes on.
   @Published private(set) var pause: WorkoutPause?
@@ -707,6 +720,8 @@ final class Navigator: ObservableObject {
     coreTicker?.cancel()
     coreTicker = nil
     core = nil
+    isHealthPaused = false
+    isHealthPauseHeld = false
     isPositionLost = false
     workoutMark = nil
     pause = nil
@@ -776,8 +791,9 @@ final class Navigator: ObservableObject {
     }
     let snapshot = core.snapshot(at: .now)
     if snapshot.state != .ended {
-      // A withdrawn pause: Health's session goes on, with no tap (no stop after all).
+      // A withdrawn pause: no tap (no stop after all).
       changePaused(snapshot.state != .running, taps: !isWithdrawn)
+      syncHealthPause(core, state: snapshot.state)
     }
     let pause: WorkoutPause? = snapshot.state == .running || snapshot.state == .ended
       ? nil : core.pausedByUser ? .byUser : .byItself
@@ -820,13 +836,24 @@ final class Navigator: ObservableObject {
   private func changePaused(_ paused: Bool, taps: Bool = true) {
     guard paused != isPaused else { return }
     isPaused = paused
-    if paused {
-      workout.pause()
-    } else {
-      workout.resume()
-    }
     if taps {
       WKInterfaceDevice.current().play(paused ? .stop : .start)
+    }
+  }
+
+  /// Health's session follows the core's pauses once settled: a pause by the GPS's silence while the motion says moving
+  /// may be withdrawn (no stop after all) and is held back until it is a stop, then dated at its start as the core
+  /// dates it; withdrawn, Health never pauses (review 6 follow-up).
+  private func syncHealthPause(_ core: WatchWorkout, state: WatchWorkoutState) {
+    let isStanding = state != .running && state != .ended
+    isHealthPauseHeld = isStanding && (isHealthPauseHeld || core.pauseProvisional)
+    let paused = isStanding && !core.pauseProvisional
+    guard paused != isHealthPaused else { return }
+    isHealthPaused = paused
+    if paused {
+      workout.pause(since: isHealthPauseHeld ? core.pauseStartDate : nil)
+    } else {
+      workout.resume()
     }
   }
 
@@ -924,6 +951,7 @@ final class Navigator: ObservableObject {
   }
 
   private func endActivity() {
+    recoveredWithoutRoute = false
     resumingRoute = nil
     failedResume = nil
     isRetryingResume = false
@@ -1046,12 +1074,13 @@ final class Navigator: ObservableObject {
   /// The recovered workout goes on, with Health's session it had or a new one, and its route from where the
   /// user is.
   func continueRecovered() {
-    guard recovered != nil, let activity else { return }
+    guard let wasRecovered = recovered, let activity else { return }
     guard let core else {
       // Killed on the approach: led on to the route's start, the workout begins there.
       recovered = nil
       workout.continueRecovered(kind: activity.kind)
       pendingRoute = FollowedRoute.load(from: Self.followedURL).flatMap { $0.type.isNavigable ? $0 : nil }
+      recoveredWithoutRoute = wasRecovered.isNavigation && pendingRoute == nil
       if let pendingRoute, lastLocation != nil {
         resume(route: pendingRoute)
       }
@@ -1067,12 +1096,13 @@ final class Navigator: ObservableObject {
       core.setPaused(false)
     }
     workout.continueRecovered(kind: activity.kind)
-    if wasPausedByUser {
-      workout.pause()
-    }
+    // Health's session as the core's state, from the next refresh: a user's pause stays one.
+    isHealthPaused = false
     startCoreTicker()
     refreshWorkout()
     pendingRoute = FollowedRoute.load(from: Self.followedURL).flatMap { $0.type.isNavigable ? $0 : nil }
+    // A navigation whose route file is gone goes on as a plain recording: the screens tell so.
+    recoveredWithoutRoute = wasRecovered.isNavigation && pendingRoute == nil
     if let pendingRoute, lastLocation != nil {
       resume(route: pendingRoute)
     }
@@ -1109,6 +1139,7 @@ final class Navigator: ObservableObject {
   /// Not kept: nor its journal, its route or Health's session.
   func deleteRecovered() {
     recovered = nil
+    recoveredWithoutRoute = false
     failedResume = nil
     // Not the next free walk's name.
     recoveredName = ""
