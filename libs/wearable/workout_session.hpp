@@ -273,6 +273,23 @@ private:
   std::vector<workout_events::Lap> m_handLaps;
 
   std::optional<double> m_lastFixSeconds;
+  m2::PointD m_lastFixPoint;
+  double m_lastFixAccuracy = -1;
+  // A stop told by the GPS's silence, from its last position: withdrawn by the next position if it was no stop (the
+  // motion said moving all through it and the way across the gap is a real one), ended there if the gap was crossed
+  // faster than the workout goes (a bus, a train).
+  struct SilencePause
+  {
+    m2::PointD m_point;
+    double m_accuracy = -1;
+    bool m_isMovingThroughout = false;
+    // The heart rates measured meanwhile: the average's, if it is withdrawn.
+    double m_heartRateSum = 0;
+    int m_heartRateCount = 0;
+  };
+  std::optional<SilencePause> m_silencePause;
+  // Whether the next position came after a silence pause that is no stop: withdraws it or ends it; true when it did.
+  bool SettleSilencePause(double seconds, m2::PointD const & point, location::GpsInfo const & info, bool & kept);
   std::optional<double> m_altitude;
   std::optional<double> m_heartRate;
   double m_heartRateSum = 0;

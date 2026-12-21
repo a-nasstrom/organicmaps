@@ -55,6 +55,11 @@ double GetMaxSpeed(routing::VehicleType type)
 }
 }  // namespace
 
+double GetPlausibleSpeed(routing::VehicleType type)
+{
+  return type == routing::VehicleType::Bicycle ? kPlausibleSpeedCyclingMps : kPlausibleSpeedOnFootMps;
+}
+
 size_t GetResumeIndex(std::vector<ms::LatLon> const & line, double passedMeters, ms::LatLon const & user)
 {
   // The window's least length (our choice: some 10 min of a walk after the kill).
@@ -144,7 +149,7 @@ ResumeCourse GetResumeCourse(std::vector<ms::LatLon> const & line, bool byRoads,
 
 WorkoutRouteFilter::WorkoutRouteFilter(routing::VehicleType type)
   : m_maxSpeedMps(GetMaxSpeed(type))
-  , m_plausibleSpeedMps(type == routing::VehicleType::Bicycle ? kPlausibleSpeedCyclingMps : kPlausibleSpeedOnFootMps)
+  , m_plausibleSpeedMps(GetPlausibleSpeed(type))
   , m_stopSpeedMps(workout_events::GetStopSpeed(type == routing::VehicleType::Bicycle))
 {}
 

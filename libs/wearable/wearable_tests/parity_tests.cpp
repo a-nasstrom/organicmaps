@@ -118,21 +118,17 @@ bool CheckFindings()
   return std::getenv("WEARABLE_FINDINGS") != nullptr;
 }
 
-// Fixed finding P-1 (gps_lost): the GPS silent for 4 min while the motion says moving (review 2 R3-6) is a lost GPS,
-// not a stop: no auto-pause, the moving time runs through the gap, and the gap's way is the straight line to the next
-// position. It paused 15 s into the silence and stood at 398.6 s for the 4 min before.
+// Fixed finding P-1 (gps_lost): the GPS silent for 4 min while the motion says moving (review 2 R3-6). The silence
+// pauses the workout 15 s in, as any silence (a short stop with the motion lagging is a stop, review 6 P1-1); when
+// positions come back 336 m on, the motion having said moving all through, that pause is withdrawn: none is left, the
+// moving time and the way take the gap in.
 UNIT_TEST(Parity_GpsLostWhileMovingIsNoStop)
 {
-  auto contents = *wearable::activity_journal::Read(FixturePath("gps_lost", ".journal"));
-  auto const all = contents.m_records;
-  contents.m_records.clear();
-  for (auto const & record : all)
-    if (record.m_timeMs <= 500'000)
-      contents.m_records.push_back(record);
-  auto const snapshot = wearable::WorkoutSession::Replay(contents)->GetSnapshot(500);
-  TEST_EQUAL(snapshot.m_state, wearable::WorkoutSession::State::Running, (snapshot));
-  TEST(snapshot.m_positionLost, (snapshot));
-  TEST_GREATER(snapshot.m_movingSeconds, 495.0, (snapshot));
+  auto const contents = *wearable::activity_journal::Read(FixturePath("gps_lost", ".journal"));
+  auto session = wearable::WorkoutSession::Replay(contents);
+  auto const end = session->GetSnapshot(contents.m_records.back().m_timeMs / 1000.0);
+  TEST_ALMOST_EQUAL_ABS(end.m_movingSeconds, end.m_totalSeconds, 1.0, (end));
   TEST_EQUAL(Count(Expected("gps_lost"), "pause"), 0, ());
+  TEST_EQUAL(Count(Expected("gps_lost"), "event 0"), 0, ());
 }
 }  // namespace parity_tests
