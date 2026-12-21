@@ -57,7 +57,8 @@ if (APPLE)
 endif()
 
 # The Wear OS bridge's C++ built for the host against the JDK's jni.h (wear_bridge_tests.cpp): the parity of its JNI
-# functions with the core without a device. Without a JDK the test is left out, as the CI's desktop builds may be.
+# functions with the core without a device. Without a JDK it is left out with a warning, and in CI (the CI variable
+# set) the configuration fails.
 find_package(JNI QUIET)
 if (JAVA_INCLUDE_PATH AND JAVA_INCLUDE_PATH2)
   set(WEAR_CORE ${OMIM_ROOT}/android/wear/src/main/cpp/app/organicmaps/wear/core)
@@ -72,8 +73,10 @@ if (JAVA_INCLUDE_PATH AND JAVA_INCLUDE_PATH2)
   target_include_directories(${PROJECT_NAME} PRIVATE
     ${OMIM_ROOT}/android/wear/src/main/cpp ${JAVA_INCLUDE_PATH} ${JAVA_INCLUDE_PATH2})
   target_link_libraries(${PROJECT_NAME} PRIVATE cpu_render kml ge0)
+elseif (DEFINED ENV{CI})
+  message(FATAL_ERROR "No JDK headers (jni.h): the Wear OS bridge's parity test (wear_bridge_tests.cpp) must run in CI")
 else()
-  message(STATUS "No JDK headers: the Wear OS bridge's parity test (wear_bridge_tests.cpp) is left out")
+  message(WARNING "No JDK headers (jni.h): the Wear OS bridge's parity test (wear_bridge_tests.cpp) is left out")
 endif()
 
 # Positions with the GPS's drift for the watch simulator (simctl location), by the tests' simulation.
