@@ -34,6 +34,9 @@ class WorkoutHistoryTest {
             )
         assertEquals(bare, WorkoutHistory.read(WorkoutHistory.write(bare)))
         assertFalse(bare.track.isShown)
+        // Of no kind: written without a crash on the history's thread, read back neutral.
+        val neutral = workout.copy(type = null)
+        assertEquals(neutral, WorkoutHistory.read(WorkoutHistory.write(neutral)))
     }
 
     /**
