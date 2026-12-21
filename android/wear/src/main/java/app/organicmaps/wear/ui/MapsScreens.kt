@@ -60,7 +60,9 @@ internal fun MapsScreen(state: AppState, onDownload: () -> Unit, onPhone: () -> 
     var refused by remember { mutableStateOf<Long?>(null) }
     val labels = MapsLabels()
     ListScreen(stringResource(R.string.watch_maps)) {
-        if (!maps.updates.isEmpty || maps.isUpdating) updateAll(maps, labels, refused) { refused = it }
+        val offersUpdateAll =
+            CatalogNative.nativeOffersUpdateAll(maps.countryMaps.isNotEmpty(), !maps.updates.isEmpty, maps.isUpdating)
+        if (offersUpdateAll) updateAll(maps, labels, refused) { refused = it }
         // The maps listed below download in their own rows.
         downloading(maps, names, labels.downloading) { id -> maps.countryMaps.none { it.id == id } }
         section(labels.onWatch)
@@ -165,37 +167,49 @@ internal fun ListRows.downloading(
     }
 }
 
-/** What a tap on a map's row does about its download. */
-internal enum class DownloadTap { DOWNLOAD, CANCEL, RETRY, DISMISS }
+/** What a tap on a row does: the codes of wearable::map_download::Tap. DOWNLOAD also retries a failed download. */
+internal enum class RowTap {
+    NONE,
+    DOWNLOAD,
+    CANCEL,
+    DISMISS,
+    ASK_DELETE,
+    ;
 
-internal fun downloadTap(download: MapDownloads.State?, failure: FailedDownload?): DownloadTap = when (download) {
-    null -> DownloadTap.DOWNLOAD
-
-    is MapDownloads.State.Downloading, MapDownloads.State.Checking -> DownloadTap.CANCEL
-
-    // The core offers no retry when the servers have no such file.
-    MapDownloads.State.Failed -> if (failure?.canRetry == false) DownloadTap.DISMISS else DownloadTap.RETRY
+    companion object {
+        fun of(code: Int): RowTap = entries[code]
+    }
 }
 
-/**
- * What a row of a map on the watch shows and offers on a tap: its download first, in the row; a damaged map before an
- * outdated one; a damaged file the catalog does not know only to delete.
- */
-internal enum class LocalMapStatus { STORED, OUTDATED, DAMAGED, DAMAGED_UNKNOWN, DOWNLOADING, FAILED }
+/** What the row of a map on the watch shows: the codes of wearable::map_download::MapRow. */
+internal enum class MapRow {
+    STORED,
+    OUTDATED,
+    DAMAGED,
+    DAMAGED_UNKNOWN,
+    DOWNLOADING,
+    CHECKING,
+    FAILED,
+    ;
 
-internal fun localMapStatus(
-    isDamaged: Boolean,
-    isKnown: Boolean,
-    isOutdated: Boolean,
-    download: MapDownloads.State?,
-): LocalMapStatus = when {
-    download.isActive() -> LocalMapStatus.DOWNLOADING
-    download == MapDownloads.State.Failed -> LocalMapStatus.FAILED
-    isDamaged && !isKnown -> LocalMapStatus.DAMAGED_UNKNOWN
-    isDamaged -> LocalMapStatus.DAMAGED
-    isOutdated -> LocalMapStatus.OUTDATED
-    else -> LocalMapStatus.STORED
+    companion object {
+        fun of(code: Int): MapRow = entries[code]
+    }
 }
+
+/** The code of wearable::map_download::DownloadState. */
+internal fun MapDownloads.State?.code(): Int = when (this) {
+    null -> 0
+    is MapDownloads.State.Downloading -> 1
+    MapDownloads.State.Checking -> 2
+    MapDownloads.State.Failed -> 3
+}
+
+/** The core's tap on a map of the catalog or on a download's own row: download, cancel, retry or drop. */
+internal fun downloadTap(download: MapDownloads.State?, failure: FailedDownload?, isStored: Boolean = false): RowTap =
+    RowTap.of(
+        CatalogNative.nativeDownloadTap(download.code(), failure?.failure?.code ?: DownloadFailure.NONE.code, isStored),
+    )
 
 private fun ListRows.localMap(
     maps: MapsState,
@@ -209,32 +223,37 @@ private fun ListRows.localMap(
         val damaged = stringResource(R.string.watch_map_damaged)
         val download = maps.downloads.states[map.id]
         val failure = maps.downloads.failures[map.id]
-        val status = localMapStatus(maps.isDamaged(map.id), maps.isKnownMap(map.id), maps.isOutdated(map.id), download)
+        // The core's row and tap, as on watchOS.
+        val isDamaged = maps.isDamaged(map.id)
+        val known = maps.known(map.id)
+        val isOutdated = maps.isOutdated(map.id)
+        val failureCode = failure?.failure?.code ?: DownloadFailure.NONE.code
+        val status = MapRow.of(CatalogNative.nativeLocalMapRow(isDamaged, known, isOutdated, download.code()))
+        val tap =
+            RowTap.of(CatalogNative.nativeLocalMapTap(isDamaged, known, isOutdated, download.code(), failureCode))
         val size = Formatter.formatShortFileSize(context, map.sizeBytes)
         val downloadText = download?.let { statusText(context, it, failure) }.orEmpty()
         val secondary =
             when (status) {
-                LocalMapStatus.DAMAGED -> damaged + " • " + stringResource(R.string.watch_download_again)
-                LocalMapStatus.DAMAGED_UNKNOWN -> damaged + " • " + stringResource(R.string.delete)
-                LocalMapStatus.OUTDATED -> "$size • $outdated"
-                LocalMapStatus.STORED -> size
-                LocalMapStatus.DOWNLOADING, LocalMapStatus.FAILED -> downloadText
+                MapRow.DAMAGED ->
+                    if (tap ==
+                        RowTap.DOWNLOAD
+                    ) {
+                        damaged + " • " + stringResource(R.string.watch_download_again)
+                    } else {
+                        damaged
+                    }
+
+                MapRow.DAMAGED_UNKNOWN -> damaged + " • " + stringResource(R.string.delete)
+
+                MapRow.OUTDATED -> "$size • $outdated"
+
+                MapRow.STORED -> size
+
+                MapRow.DOWNLOADING, MapRow.CHECKING, MapRow.FAILED -> downloadText
             }
         FilledTonalButton(
-            onClick = {
-                when (status) {
-                    LocalMapStatus.DAMAGED -> maps.downloadAgain(map.id)
-
-                    LocalMapStatus.OUTDATED -> maps.download(map.id)
-
-                    LocalMapStatus.STORED, LocalMapStatus.DAMAGED_UNKNOWN -> onDelete()
-
-                    LocalMapStatus.DOWNLOADING, LocalMapStatus.FAILED -> maps.tap(
-                        map.id,
-                        downloadTap(download, failure),
-                    )
-                }
-            },
+            onClick = { if (tap == RowTap.ASK_DELETE) onDelete() else maps.tap(map.id, tap) },
             onLongClick = onDelete,
             modifier = modifier,
             transformation = transformation,
@@ -242,19 +261,19 @@ private fun ListRows.localMap(
             secondaryLabel = { Marquee(secondary) },
             icon =
                 when (status) {
-                    LocalMapStatus.DAMAGED, LocalMapStatus.DAMAGED_UNKNOWN -> {
+                    MapRow.DAMAGED, MapRow.DAMAGED_UNKNOWN -> {
                         { Icon(painterResource(R.drawable.ic_error), contentDescription = null, tint = FAILED_COLOR) }
                     }
 
-                    LocalMapStatus.OUTDATED -> {
+                    MapRow.OUTDATED -> {
                         { Icon(painterResource(R.drawable.ic_update), contentDescription = null) }
                     }
 
-                    LocalMapStatus.DOWNLOADING, LocalMapStatus.FAILED -> {
+                    MapRow.DOWNLOADING, MapRow.CHECKING, MapRow.FAILED -> {
                         { StatusIcon(download, isStored = false, failure = failure, cancels = true) }
                     }
 
-                    LocalMapStatus.STORED -> null
+                    MapRow.STORED -> null
                 },
         )
     }
@@ -436,7 +455,9 @@ private fun ListRows.catalogRow(state: AppState, node: CatalogNode, onOpen: (Str
         val isStored = maps.isOnWatch(node.id) && !isOutdated
         val size = Formatter.formatShortFileSize(context, node.sizeBytes)
         FilledTonalButton(
-            onClick = { if (node.isMap) maps.tap(node.id, downloadTap(download, failure)) else onOpen(node.id) },
+            onClick = {
+                if (node.isMap) maps.tap(node.id, downloadTap(download, failure, isStored)) else onOpen(node.id)
+            },
             enabled = !node.isMap || !isStored || download != null,
             modifier = modifier,
             transformation = transformation,
@@ -465,10 +486,8 @@ internal fun StatusIcon(
             if (cancels) CancelMark()
         }
 
-        MapDownloads.State.Checking -> Box(contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(modifier = Modifier.size(ICON))
-            if (cancels) CancelMark()
-        }
+        // Moments from being installed: not cancelled (the core's tap), so without the cross.
+        MapDownloads.State.Checking -> CircularProgressIndicator(modifier = Modifier.size(ICON))
 
         MapDownloads.State.Failed ->
             Icon(

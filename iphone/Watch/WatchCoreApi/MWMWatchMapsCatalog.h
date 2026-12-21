@@ -40,6 +40,38 @@ typedef NS_ENUM(NSInteger, MWMWatchDownloadFailure) {
   MWMWatchDownloadFailureInterrupted = 4,
 } NS_SWIFT_NAME(DownloadFailure);
 
+/// The values of wearable::map_download's DownloadState, Known, MapRow and Tap, as on Wear OS.
+typedef NS_ENUM(NSInteger, MWMWatchDownloadState) {
+  MWMWatchDownloadStateNone = 0,
+  MWMWatchDownloadStateDownloading = 1,
+  MWMWatchDownloadStateChecking = 2,
+  MWMWatchDownloadStateFailed = 3,
+} NS_SWIFT_NAME(DownloadState);
+
+typedef NS_ENUM(NSInteger, MWMWatchKnown) {
+  MWMWatchKnownNotYet = 0,
+  MWMWatchKnownYes = 1,
+  MWMWatchKnownNo = 2,
+} NS_SWIFT_NAME(CatalogKnows);
+
+typedef NS_ENUM(NSInteger, MWMWatchMapRow) {
+  MWMWatchMapRowStored = 0,
+  MWMWatchMapRowOutdated = 1,
+  MWMWatchMapRowDamaged = 2,
+  MWMWatchMapRowDamagedUnknown = 3,
+  MWMWatchMapRowDownloading = 4,
+  MWMWatchMapRowChecking = 5,
+  MWMWatchMapRowFailed = 6,
+} NS_SWIFT_NAME(MapRow);
+
+typedef NS_ENUM(NSInteger, MWMWatchTap) {
+  MWMWatchTapNone = 0,
+  MWMWatchTapDownload = 1,
+  MWMWatchTapCancel = 2,
+  MWMWatchTapDismiss = 3,
+  MWMWatchTapAskDelete = 4,
+} NS_SWIFT_NAME(RowTap);
+
 /// What a download brings (wearable::MapsCatalog::DownloadSet): the files by download id with their sizes, and what is
 /// left to download of them, a kept partial file counted once.
 NS_SWIFT_NAME(WatchDownloadSet)
@@ -90,6 +122,27 @@ NS_SWIFT_SENDABLE
 + (MWMWatchDownloadFailure)combine:(MWMWatchDownloadFailure)previous
                        withAttempt:(MWMWatchDownloadFailure)attempt NS_SWIFT_NAME(combine(_:_:));
 + (BOOL)canRetry:(MWMWatchDownloadFailure)failure NS_SWIFT_NAME(canRetry(_:));
+/// Whether a failed download keeps its partial file to be continued.
++ (BOOL)keepsPartial:(MWMWatchDownloadFailure)failure NS_SWIFT_NAME(keepsPartial(_:));
+/// The row of a map on the watch and what a tap on it does.
++ (MWMWatchMapRow)localMapRowDamaged:(BOOL)isDamaged
+                               known:(MWMWatchKnown)known
+                            outdated:(BOOL)isOutdated
+                            download:(MWMWatchDownloadState)download
+    NS_SWIFT_NAME(localMapRow(damaged:known:outdated:download:));
++ (MWMWatchTap)localMapTapDamaged:(BOOL)isDamaged
+                            known:(MWMWatchKnown)known
+                         outdated:(BOOL)isOutdated
+                         download:(MWMWatchDownloadState)download
+                          failure:(MWMWatchDownloadFailure)failure
+    NS_SWIFT_NAME(localMapTap(damaged:known:outdated:download:failure:));
+/// A tap on a map of the catalog, or on a download's own row.
++ (MWMWatchTap)downloadTap:(MWMWatchDownloadState)download
+                   failure:(MWMWatchDownloadFailure)failure
+                    stored:(BOOL)isStored NS_SWIFT_NAME(downloadTap(_:failure:stored:));
++ (BOOL)offersUpdateAllWithCountryMaps:(BOOL)hasCountryMaps
+                               updates:(BOOL)hasUpdates
+                              updating:(BOOL)isUpdating NS_SWIFT_NAME(offersUpdateAll(countryMaps:updates:updating:));
 /// The string key of the failure's text; the one for no space takes the bytes to free.
 + (NSString *)keyOfFailure:(MWMWatchDownloadFailure)failure NS_SWIFT_NAME(key(of:));
 

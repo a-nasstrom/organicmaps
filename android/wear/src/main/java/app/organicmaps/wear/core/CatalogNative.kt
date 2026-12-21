@@ -112,6 +112,31 @@ internal object CatalogNative {
     @JvmStatic
     external fun nativeCanRetry(failure: Int): Boolean
 
+    /** Whether a failed download keeps its partial file to be continued. */
+    @JvmStatic
+    external fun nativeKeepsPartial(failure: Int): Boolean
+
+    /** The row of a map on the watch, a [app.organicmaps.wear.ui.MapRow] code; `known` and `download` codes too. */
+    @JvmStatic
+    external fun nativeLocalMapRow(isDamaged: Boolean, known: Int, isOutdated: Boolean, download: Int): Int
+
+    /** What a tap on the row of a map on the watch does, a [app.organicmaps.wear.ui.RowTap] code. */
+    @JvmStatic
+    external fun nativeLocalMapTap(
+        isDamaged: Boolean,
+        known: Int,
+        isOutdated: Boolean,
+        download: Int,
+        failure: Int,
+    ): Int
+
+    /** A tap on a map of the catalog or on a download's own row, a [app.organicmaps.wear.ui.RowTap] code. */
+    @JvmStatic
+    external fun nativeDownloadTap(download: Int, failure: Int, isStored: Boolean): Int
+
+    @JvmStatic
+    external fun nativeOffersUpdateAll(hasCountryMaps: Boolean, hasUpdates: Boolean, isUpdating: Boolean): Boolean
+
     /** The string key of the failure's text. */
     @JvmStatic
     external fun nativeFailureKey(failure: Int): String

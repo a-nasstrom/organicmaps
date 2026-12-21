@@ -468,11 +468,12 @@ final class MapDownloader: NSObject, ObservableObject {
       Task { await start(id) }
       return
     }
-    if attempt == .noSpace {
-      // A task made of the resume data and cancelled makes the session delete the partial file.
-      data.map { session.downloadTask(withResumeData: $0).cancel() }
-    } else if let data {
+    // The core's rule, as on Wear OS: kept to continue after a lost network or an interruption only. A task made of
+    // the resume data and cancelled makes the session delete the partial file.
+    if WatchMapsCatalog.keepsPartial(attempt), let data {
       keepResume(id, data)
+    } else {
+      data.map { session.downloadTask(withResumeData: $0).cancel() }
     }
     fail(id, failure, missingBytes: missingBytes)
   }

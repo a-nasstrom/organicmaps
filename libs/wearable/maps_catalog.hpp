@@ -179,9 +179,62 @@ bool TriesNextServer(Failure failure);
 Failure Combine(Failure previous, Failure attempt);
 // Retry is offered unless the servers have no such file.
 bool CanRetry(Failure failure);
+// Whether a failed download keeps its partial file to be continued: after a lost network or an interruption; not after
+// a full disk (the file is removed to give the space back) or a file the servers do not have.
+bool KeepsPartial(Failure failure);
+
+// The state of a download, as the bridges keep it.
+enum class DownloadState : uint8_t
+{
+  None = 0,
+  Downloading = 1,
+  Checking = 2,
+  Failed = 3,
+};
+// Whether the catalog has a map: not known until the catalog has been read.
+enum class Known : uint8_t
+{
+  NotYet = 0,
+  Yes = 1,
+  No = 2,
+};
+// What the row of a map on the watch shows.
+enum class MapRow : uint8_t
+{
+  Stored = 0,
+  Outdated = 1,
+  Damaged = 2,
+  DamagedUnknown = 3,
+  Downloading = 4,
+  Checking = 5,
+  Failed = 6,
+};
+// What a tap on a row does. Download also retries; AskDelete asks before the file goes.
+enum class Tap : uint8_t
+{
+  None = 0,
+  Download = 1,
+  Cancel = 2,
+  Dismiss = 3,
+  AskDelete = 4,
+};
+// The row of a map on the watch: its download first; a damaged map before an outdated one, downloaded again when the
+// catalog has it (its file stays until the new one replaces it), only deleted when the catalog does not, and nothing
+// until that is known; an outdated one updated; a stored one offered to delete. A file being checked is not
+// cancelled: it is moments from being installed.
+MapRow GetLocalMapRow(bool isDamaged, Known known, bool isOutdated, DownloadState download);
+Tap GetLocalMapTap(bool isDamaged, Known known, bool isOutdated, DownloadState download, Failure failure);
+// A tap on a map of the catalog, or on a download's own row: download, cancel, retry or drop; nothing on a stored map.
+Tap GetDownloadTap(DownloadState download, Failure failure, bool isStored);
+// "Update All" is offered with a country map on the watch, while there is something to update or its downloads go on
+// (its row stays, so that the rows under the finger do not move). Without a country map, not even the world maps:
+// they come with the first map.
+bool OffersUpdateAll(bool hasCountryMaps, bool hasUpdates, bool isUpdating);
 // The string key of the failure's text; NoSpace's takes the bytes to free as its argument.
 std::string GetFailureKey(Failure failure);
 std::string DebugPrint(Failure failure);
 std::string DebugPrint(Answer answer);
+std::string DebugPrint(MapRow row);
+std::string DebugPrint(Tap tap);
 }  // namespace map_download
 }  // namespace wearable

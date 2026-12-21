@@ -85,7 +85,7 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
         }
         if (failure == DownloadFailure.NONE.code) failure = DownloadFailure.INTERRUPTED.code
         // A partial file is kept only for a retry that can continue it.
-        if (failure == DownloadFailure.NO_SPACE.code || failure == DownloadFailure.NOT_ON_SERVER.code) temp.delete()
+        if (!CatalogNative.nativeKeepsPartial(failure)) temp.delete()
         Log.w(TAG, "Cannot download $id: ${DownloadFailure.of(failure)}")
         return Result.failure(workDataOf(KEY_ID to id, KEY_FAILURE to failure, KEY_MISSING_BYTES to missingBytes))
     }

@@ -289,6 +289,65 @@ UNIT_TEST(MapsCatalog_DownloadSet)
   TEST_EQUAL(std::count(files.begin(), files.end(), "World"), 1, ());
 }
 
+UNIT_TEST(MapDownload_Rows)
+{
+  using namespace map_download;
+  auto const row = [](bool damaged, Known known, bool outdated, DownloadState download)
+  { return GetLocalMapRow(damaged, known, outdated, download); };
+  auto const tap = [](bool damaged, Known known, bool outdated, DownloadState download, Failure failure = Failure::None)
+  { return GetLocalMapTap(damaged, known, outdated, download, failure); };
+  auto constexpr kNone = DownloadState::None;
+
+  // Fine, outdated: delete after asking, update.
+  TEST_EQUAL(row(false, Known::Yes, false, kNone), MapRow::Stored, ());
+  TEST_EQUAL(tap(false, Known::Yes, false, kNone), Tap::AskDelete, ());
+  TEST_EQUAL(row(false, Known::Yes, true, kNone), MapRow::Outdated, ());
+  TEST_EQUAL(tap(false, Known::Yes, true, kNone), Tap::Download, ());
+  // Not damaged, a file the catalog does not know is a map like the others.
+  TEST_EQUAL(row(false, Known::No, false, kNone), MapRow::Stored, ());
+
+  // Damaged comes before outdated: downloaded again when the catalog has it, only deleted when it does not, nothing
+  // until that is known (not "unknown, Delete only" while the catalog loads).
+  TEST_EQUAL(row(true, Known::Yes, true, kNone), MapRow::Damaged, ());
+  TEST_EQUAL(tap(true, Known::Yes, true, kNone), Tap::Download, ());
+  TEST_EQUAL(row(true, Known::No, false, kNone), MapRow::DamagedUnknown, ());
+  TEST_EQUAL(tap(true, Known::No, false, kNone), Tap::AskDelete, ());
+  TEST_EQUAL(row(true, Known::NotYet, false, kNone), MapRow::Damaged, ());
+  TEST_EQUAL(tap(true, Known::NotYet, false, kNone), Tap::None, ());
+
+  // Its download first, in its row: cancelled while it downloads, not while it is checked, retried or dropped.
+  TEST_EQUAL(row(true, Known::Yes, true, DownloadState::Downloading), MapRow::Downloading, ());
+  TEST_EQUAL(tap(true, Known::Yes, true, DownloadState::Downloading), Tap::Cancel, ());
+  TEST_EQUAL(row(false, Known::Yes, false, DownloadState::Checking), MapRow::Checking, ());
+  TEST_EQUAL(tap(false, Known::Yes, false, DownloadState::Checking), Tap::None, ());
+  TEST_EQUAL(row(true, Known::No, false, DownloadState::Failed), MapRow::Failed, ());
+  TEST_EQUAL(tap(false, Known::Yes, true, DownloadState::Failed, Failure::NoNetwork), Tap::Download, ());
+  TEST_EQUAL(tap(true, Known::Yes, false, DownloadState::Failed, Failure::NotOnServer), Tap::Dismiss, ());
+
+  // A map of the catalog, or a download's own row.
+  TEST_EQUAL(GetDownloadTap(kNone, Failure::None, false), Tap::Download, ());
+  TEST_EQUAL(GetDownloadTap(kNone, Failure::None, true), Tap::None, ("Stored"));
+  TEST_EQUAL(GetDownloadTap(DownloadState::Downloading, Failure::None, false), Tap::Cancel, ());
+  TEST_EQUAL(GetDownloadTap(DownloadState::Checking, Failure::None, false), Tap::None, ());
+  TEST_EQUAL(GetDownloadTap(DownloadState::Failed, Failure::NoSpace, false), Tap::Download, ());
+  TEST_EQUAL(GetDownloadTap(DownloadState::Failed, Failure::Interrupted, false), Tap::Download, ());
+  TEST_EQUAL(GetDownloadTap(DownloadState::Failed, Failure::NotOnServer, false), Tap::Dismiss, ());
+
+  // "Update All" only with a country map; kept while its downloads go on.
+  TEST(!OffersUpdateAll(false, true, false), ("The world maps alone are not offered"));
+  TEST(!OffersUpdateAll(false, true, true), ());
+  TEST(OffersUpdateAll(true, true, false), ());
+  TEST(OffersUpdateAll(true, false, true), ());
+  TEST(!OffersUpdateAll(true, false, false), ());
+
+  // A partial file is kept to continue after a lost network or an interruption only.
+  TEST(KeepsPartial(Failure::NoNetwork), ());
+  TEST(KeepsPartial(Failure::Interrupted), ());
+  TEST(!KeepsPartial(Failure::NoSpace), ());
+  TEST(!KeepsPartial(Failure::NotOnServer), ());
+  TEST(!KeepsPartial(Failure::None), ());
+}
+
 UNIT_TEST(MapDownload_Space)
 {
   using namespace map_download;

@@ -359,6 +359,48 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeCa
   return wearable::map_download::CanRetry(static_cast<wearable::map_download::Failure>(failure));
 }
 
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeKeepsPartial(JNIEnv *, jclass,
+                                                                                           jint failure)
+{
+  return wearable::map_download::KeepsPartial(static_cast<wearable::map_download::Failure>(failure));
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeLocalMapRow(JNIEnv *, jclass,
+                                                                                      jboolean isDamaged, jint known,
+                                                                                      jboolean isOutdated,
+                                                                                      jint download)
+{
+  using namespace wearable::map_download;
+  return static_cast<jint>(
+      GetLocalMapRow(isDamaged, static_cast<Known>(known), isOutdated, static_cast<DownloadState>(download)));
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeLocalMapTap(JNIEnv *, jclass,
+                                                                                      jboolean isDamaged, jint known,
+                                                                                      jboolean isOutdated,
+                                                                                      jint download, jint failure)
+{
+  using namespace wearable::map_download;
+  return static_cast<jint>(GetLocalMapTap(isDamaged, static_cast<Known>(known), isOutdated,
+                                          static_cast<DownloadState>(download), static_cast<Failure>(failure)));
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeDownloadTap(JNIEnv *, jclass, jint download,
+                                                                                      jint failure, jboolean isStored)
+{
+  using namespace wearable::map_download;
+  return static_cast<jint>(
+      GetDownloadTap(static_cast<DownloadState>(download), static_cast<Failure>(failure), isStored));
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeOffersUpdateAll(JNIEnv *, jclass,
+                                                                                              jboolean hasCountryMaps,
+                                                                                              jboolean hasUpdates,
+                                                                                              jboolean isUpdating)
+{
+  return wearable::map_download::OffersUpdateAll(hasCountryMaps, hasUpdates, isUpdating);
+}
+
 JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeFailureKey(JNIEnv * env, jclass,
                                                                                         jint failure)
 {

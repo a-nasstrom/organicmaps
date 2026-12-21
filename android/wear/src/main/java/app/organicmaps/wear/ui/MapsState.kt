@@ -71,7 +71,8 @@ internal class MapsState(
     /** Maps whose files the core could not read. */
     private var broken by mutableStateOf<Set<String>>(emptySet())
 
-    /** Of those, the maps of the catalog: the others cannot be downloaded again. */
+    /** Of those, the ones looked up in the catalog, and the catalog's maps among them: the others cannot be had again. */
+    private var checkedBroken by mutableStateOf<Set<String>>(emptySet())
     private var knownBroken by mutableStateOf<Set<String>>(emptySet())
 
     /** What the last "Update All" started: its row stays while they download, so that the rows below do not move. */
@@ -99,8 +100,12 @@ internal class MapsState(
 
     fun isDamaged(id: String) = id in broken
 
-    /** A damaged map that can be downloaded again: the catalog has it. */
-    fun isKnownMap(id: String) = id in knownBroken
+    /** Whether the catalog has a damaged map, a wearable::map_download::Known code: not yet known until looked up. */
+    fun known(id: String): Int = when (id) {
+        !in checkedBroken -> KNOWN_NOT_YET
+        in knownBroken -> KNOWN_YES
+        else -> KNOWN_NO
+    }
 
     /** Whether the downloads of the last "Update All" go on. */
     val isUpdating: Boolean get() = updating.any { downloads.states[it].isActive() }
@@ -143,22 +148,13 @@ internal class MapsState(
         }
     }
 
-    /**
-     * A damaged map downloaded afresh, with the world maps and terrain it lacks: the new file replaces it once whole, so
-     * a failed download leaves it listed as damaged.
-     */
-    fun downloadAgain(id: String) = download(id)
-
-    /** A failed map or terrain block, again, when it fits now. */
-    fun retry(id: String) = download(id)
-
-    /** What a tap on a row of a map or a terrain block does about its download. */
-    fun tap(id: String, tap: DownloadTap) {
+    /** What a tap on a row of a map or a terrain block does about its download; asking to delete is the row's. */
+    fun tap(id: String, tap: RowTap) {
         when (tap) {
-            DownloadTap.DOWNLOAD -> download(id)
-            DownloadTap.RETRY -> retry(id)
-            DownloadTap.CANCEL -> downloads.cancel(id)
-            DownloadTap.DISMISS -> downloads.dismiss(id)
+            RowTap.DOWNLOAD -> download(id)
+            RowTap.CANCEL -> downloads.cancel(id)
+            RowTap.DISMISS -> downloads.dismiss(id)
+            RowTap.NONE, RowTap.ASK_DELETE -> Unit
         }
     }
 
@@ -225,7 +221,10 @@ internal class MapsState(
         maps = read()
         versions = info.versions
         broken = info.broken
-        withCatalog({ info.broken.filter(CatalogNative::nativeIsMap).toSet() }) { knownBroken = it }
+        withCatalog({ info.broken.filter(CatalogNative::nativeIsMap).toSet() }) {
+            knownBroken = it
+            checkedBroken = info.broken
+        }
         onChanged(info.hasMaps)
         refreshUpdates()
     }
@@ -236,11 +235,7 @@ internal class MapsState(
             maps.map { it.id }.filter {
                 (isOutdated(it) || (it in Catalog.WORLD_MAPS && isDamaged(it))) && downloads.states[it] == null
             }
-        // Without a country map there is nothing to update, the world maps included: they come with the first map.
-        if (countryMaps.isEmpty()) {
-            updates = Updates()
-            return
-        }
+        // Whether "Update All" is offered is the core's (OffersUpdateAll): not without a country map.
         val worldMaps = Catalog.WORLD_MAPS.filter { !isOnWatch(it) && downloads.states[it] == null }
         val ids = maps.map { it.id }
         val downloading = downloads.states.keys
@@ -252,7 +247,7 @@ internal class MapsState(
                 terrain = terrain.map { it.downloadId },
                 sizeBytes = mapIds.sumOf { Catalog.node(it)?.sizeBytes ?: 0 } + terrain.sumOf { it.sizeBytes },
             )
-        }) { updates = if (countryMaps.isEmpty()) Updates() else it }
+        }) { updates = it }
     }
 
     // The download ids of the blocks of the maps that are not on the watch.
@@ -273,6 +268,9 @@ internal class MapsState(
 
     private companion object {
         const val TAG = "MapsState"
+        const val KNOWN_NOT_YET = 0
+        const val KNOWN_YES = 1
+        const val KNOWN_NO = 2
     }
 }
 

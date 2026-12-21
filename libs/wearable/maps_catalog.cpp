@@ -421,6 +421,57 @@ bool CanRetry(Failure failure)
   return failure != Failure::NotOnServer && failure != Failure::None;
 }
 
+bool KeepsPartial(Failure failure)
+{
+  return failure == Failure::NoNetwork || failure == Failure::Interrupted;
+}
+
+MapRow GetLocalMapRow(bool isDamaged, Known known, bool isOutdated, DownloadState download)
+{
+  switch (download)
+  {
+  case DownloadState::Downloading: return MapRow::Downloading;
+  case DownloadState::Checking: return MapRow::Checking;
+  case DownloadState::Failed: return MapRow::Failed;
+  case DownloadState::None: break;
+  }
+  if (isDamaged)
+    return known == Known::No ? MapRow::DamagedUnknown : MapRow::Damaged;
+  return isOutdated ? MapRow::Outdated : MapRow::Stored;
+}
+
+Tap GetLocalMapTap(bool isDamaged, Known known, bool isOutdated, DownloadState download, Failure failure)
+{
+  switch (GetLocalMapRow(isDamaged, known, isOutdated, download))
+  {
+  case MapRow::Stored: return Tap::AskDelete;
+  case MapRow::Outdated: return Tap::Download;
+  case MapRow::Damaged: return known == Known::Yes ? Tap::Download : Tap::None;
+  case MapRow::DamagedUnknown: return Tap::AskDelete;
+  case MapRow::Downloading:
+  case MapRow::Checking:
+  case MapRow::Failed: return GetDownloadTap(download, failure, false);
+  }
+  UNREACHABLE();
+}
+
+Tap GetDownloadTap(DownloadState download, Failure failure, bool isStored)
+{
+  switch (download)
+  {
+  case DownloadState::None: return isStored ? Tap::None : Tap::Download;
+  case DownloadState::Downloading: return Tap::Cancel;
+  case DownloadState::Checking: return Tap::None;
+  case DownloadState::Failed: return CanRetry(failure) ? Tap::Download : Tap::Dismiss;
+  }
+  UNREACHABLE();
+}
+
+bool OffersUpdateAll(bool hasCountryMaps, bool hasUpdates, bool isUpdating)
+{
+  return hasCountryMaps && (hasUpdates || isUpdating);
+}
+
 std::string GetFailureKey(Failure failure)
 {
   switch (failure)
@@ -454,6 +505,33 @@ std::string DebugPrint(Answer answer)
   case Answer::FromStart: return "FromStart";
   case Answer::Continues: return "Continues";
   case Answer::Restart: return "Restart";
+  }
+  UNREACHABLE();
+}
+std::string DebugPrint(MapRow row)
+{
+  switch (row)
+  {
+  case MapRow::Stored: return "Stored";
+  case MapRow::Outdated: return "Outdated";
+  case MapRow::Damaged: return "Damaged";
+  case MapRow::DamagedUnknown: return "DamagedUnknown";
+  case MapRow::Downloading: return "Downloading";
+  case MapRow::Checking: return "Checking";
+  case MapRow::Failed: return "Failed";
+  }
+  UNREACHABLE();
+}
+
+std::string DebugPrint(Tap tap)
+{
+  switch (tap)
+  {
+  case Tap::None: return "None";
+  case Tap::Download: return "Download";
+  case Tap::Cancel: return "Cancel";
+  case Tap::Dismiss: return "Dismiss";
+  case Tap::AskDelete: return "AskDelete";
   }
   UNREACHABLE();
 }

@@ -159,6 +159,46 @@ NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node
   return wearable::map_download::CanRetry(static_cast<wearable::map_download::Failure>(failure));
 }
 
++ (BOOL)keepsPartial:(MWMWatchDownloadFailure)failure
+{
+  return wearable::map_download::KeepsPartial(static_cast<wearable::map_download::Failure>(failure));
+}
+
++ (MWMWatchMapRow)localMapRowDamaged:(BOOL)isDamaged
+                               known:(MWMWatchKnown)known
+                            outdated:(BOOL)isOutdated
+                            download:(MWMWatchDownloadState)download
+{
+  using namespace wearable::map_download;
+  return static_cast<MWMWatchMapRow>(
+      GetLocalMapRow(isDamaged, static_cast<Known>(known), isOutdated, static_cast<DownloadState>(download)));
+}
+
++ (MWMWatchTap)localMapTapDamaged:(BOOL)isDamaged
+                            known:(MWMWatchKnown)known
+                         outdated:(BOOL)isOutdated
+                         download:(MWMWatchDownloadState)download
+                          failure:(MWMWatchDownloadFailure)failure
+{
+  using namespace wearable::map_download;
+  return static_cast<MWMWatchTap>(GetLocalMapTap(isDamaged, static_cast<Known>(known), isOutdated,
+                                                 static_cast<DownloadState>(download), static_cast<Failure>(failure)));
+}
+
++ (MWMWatchTap)downloadTap:(MWMWatchDownloadState)download
+                   failure:(MWMWatchDownloadFailure)failure
+                    stored:(BOOL)isStored
+{
+  using namespace wearable::map_download;
+  return static_cast<MWMWatchTap>(
+      GetDownloadTap(static_cast<DownloadState>(download), static_cast<Failure>(failure), isStored));
+}
+
++ (BOOL)offersUpdateAllWithCountryMaps:(BOOL)hasCountryMaps updates:(BOOL)hasUpdates updating:(BOOL)isUpdating
+{
+  return wearable::map_download::OffersUpdateAll(hasCountryMaps, hasUpdates, isUpdating);
+}
+
 + (NSString *)keyOfFailure:(MWMWatchDownloadFailure)failure
 {
   return @(wearable::map_download::GetFailureKey(static_cast<wearable::map_download::Failure>(failure)).c_str());
