@@ -245,6 +245,12 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeSetPau
   session_jni::Get(handle).SetPaused(mono, paused);
 }
 
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeIsPauseProvisional(JNIEnv *, jclass,
+                                                                                                 jlong handle)
+{
+  return session_jni::Get(handle).IsPauseProvisional();
+}
+
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeIsPausedByUser(JNIEnv *, jclass,
                                                                                              jlong handle)
 {

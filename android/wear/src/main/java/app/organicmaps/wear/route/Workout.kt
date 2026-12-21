@@ -377,7 +377,8 @@ internal class Workout(
         val wasPausedByUser = SessionNative.nativeIsPausedByUser(session)
         if (!wasPausedByUser) SessionNative.nativeSetPaused(session, now(), false)
         sensors.start(type, endsOther = isFree, adopts = true)
-        if (wasPausedByUser) sensors.setPaused(true)
+        areSensorsPaused = false
+        if (wasPausedByUser) setSensorsPaused(true)
         update()
     }
 
@@ -450,6 +451,7 @@ internal class Workout(
     private fun closeSession(keepsJournal: Boolean = false) {
         setMark(null)
         pause = null
+        areSensorsPaused = false
         main.removeCallbacks(tick)
         if (session != 0L) SessionNative.nativeDestroy(session)
         session = 0L
@@ -497,7 +499,12 @@ internal class Workout(
         val snapshot = SessionNative.nativeSnapshot(handle, now())
         val state = snapshot[SessionNative.Snapshot.STATE].toInt()
         // A withdrawn pause: the exercise goes on, with no tap (no stop after all).
-        if (state != SessionNative.ENDED) changePaused(state != SessionNative.RUNNING, taps = !isWithdrawn)
+        if (state != SessionNative.ENDED) {
+            changePaused(state != SessionNative.RUNNING, taps = !isWithdrawn)
+            // The exercise of Health Services by the core's settled pauses: one by the GPS's silence while the motion
+            // says moving may be withdrawn and is held back (Health Connect takes the summary's, dated by the core).
+            setSensorsPaused(state != SessionNative.RUNNING && !SessionNative.nativeIsPauseProvisional(handle))
+        }
         pause = WorkoutPause.of(state, SessionNative.nativeIsPausedByUser(handle))
         isPositionLost = snapshot[SessionNative.Snapshot.POSITION_LOST] != 0.0
         setMark(
@@ -550,8 +557,16 @@ internal class Workout(
         if (paused == isPaused) return
         isPaused = paused
         Log.i(TAG, if (paused) "Paused" else "Resumed")
-        sensors.setPaused(paused)
         if (taps) this.taps.paused(paused)
+    }
+
+    // The exercise of Health Services paused by the app.
+    private var areSensorsPaused = false
+
+    private fun setSensorsPaused(paused: Boolean) {
+        if (paused == areSensorsPaused) return
+        areSensorsPaused = paused
+        sensors.setPaused(paused)
     }
 
     /** Why a workout stands ([pause]). */

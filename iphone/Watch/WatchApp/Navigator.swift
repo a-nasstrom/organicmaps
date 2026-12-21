@@ -652,6 +652,9 @@ final class Navigator: ObservableObject {
   /// Laps counted in this workout: the Lap button shows.
   @Published private(set) var countsLaps = false
   @Published private(set) var isPaused = false
+  /// Health's session paused by the app, by the core's settled pauses; the pause under way was held back from it.
+  private var isHealthPaused = false
+  private var isHealthPauseHeld = false
   /// Why the workout stands, for the screens: the user's pause or its own (the auto-pause, a recovered workout before
   /// its question is answered); nil while it goes on.
   @Published private(set) var pause: WorkoutPause?
@@ -707,6 +710,8 @@ final class Navigator: ObservableObject {
     coreTicker?.cancel()
     coreTicker = nil
     core = nil
+    isHealthPaused = false
+    isHealthPauseHeld = false
     isPositionLost = false
     workoutMark = nil
     pause = nil
@@ -776,8 +781,9 @@ final class Navigator: ObservableObject {
     }
     let snapshot = core.snapshot(at: .now)
     if snapshot.state != .ended {
-      // A withdrawn pause: Health's session goes on, with no tap (no stop after all).
+      // A withdrawn pause: no tap (no stop after all).
       changePaused(snapshot.state != .running, taps: !isWithdrawn)
+      syncHealthPause(core, state: snapshot.state)
     }
     let pause: WorkoutPause? = snapshot.state == .running || snapshot.state == .ended
       ? nil : core.pausedByUser ? .byUser : .byItself
@@ -820,13 +826,24 @@ final class Navigator: ObservableObject {
   private func changePaused(_ paused: Bool, taps: Bool = true) {
     guard paused != isPaused else { return }
     isPaused = paused
-    if paused {
-      workout.pause()
-    } else {
-      workout.resume()
-    }
     if taps {
       WKInterfaceDevice.current().play(paused ? .stop : .start)
+    }
+  }
+
+  /// Health's session follows the core's pauses once settled: a pause by the GPS's silence while the motion says moving
+  /// may be withdrawn (no stop after all) and is held back until it is a stop, then dated at its start as the core
+  /// dates it; withdrawn, Health never pauses (review 6 follow-up).
+  private func syncHealthPause(_ core: WatchWorkout, state: WatchWorkoutState) {
+    let isStanding = state != .running && state != .ended
+    isHealthPauseHeld = isStanding && (isHealthPauseHeld || core.pauseProvisional)
+    let paused = isStanding && !core.pauseProvisional
+    guard paused != isHealthPaused else { return }
+    isHealthPaused = paused
+    if paused {
+      workout.pause(since: isHealthPauseHeld ? core.pauseStartDate : nil)
+    } else {
+      workout.resume()
     }
   }
 
@@ -1067,9 +1084,8 @@ final class Navigator: ObservableObject {
       core.setPaused(false)
     }
     workout.continueRecovered(kind: activity.kind)
-    if wasPausedByUser {
-      workout.pause()
-    }
+    // Health's session as the core's state, from the next refresh: a user's pause stays one.
+    isHealthPaused = false
     startCoreTicker()
     refreshWorkout()
     pendingRoute = FollowedRoute.load(from: Self.followedURL).flatMap { $0.type.isNavigable ? $0 : nil }
