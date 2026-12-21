@@ -102,6 +102,8 @@ public:
   virtual void Recover(std::string const & path, double mono, int64_t wallMs) = 0;
   virtual void Fix(double mono, wearable::activity_journal::Fix const & fix) = 0;
   virtual void HeartRate(double mono, double bpm) = 0;
+  // The barometer's, Pa; no watch gives the air's temperature.
+  virtual void Pressure(double mono, double pascals) = 0;
   virtual void Plan(double mono, wearable::activity_journal::Plan const & plan) = 0;
   virtual void Motion(double mono, std::optional<bool> isStill) = 0;
   virtual void Progress(double mono, double passedMeters) = 0;

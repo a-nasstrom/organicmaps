@@ -23,6 +23,8 @@ namespace activity_journal
 uint8_t constexpr kVersion = 1;
 // Of record time between two writes to the disk: what a dead battery may lose at most.
 uint32_t constexpr kFlushIntervalMs = 30'000;
+// At most one pressure each this often: both watches give at least that, and 8 h of them are 288 KB.
+uint32_t constexpr kPressureIntervalMs = 1000;
 
 struct Header
 {
@@ -70,9 +72,13 @@ struct HeartRate
   bool operator==(HeartRate const &) const = default;
 };
 
+// The barometer's air pressure, and the air's temperature when the watch measures it; at most one each
+// kPressureIntervalMs (WorkoutSession::OnPressure). The temperature follows the pressure only when known: older
+// readers, which read the pressure alone, skip it.
 struct Pressure
 {
   double m_pascals = 0;
+  std::optional<double> m_celsius;
   bool operator==(Pressure const &) const = default;
 };
 

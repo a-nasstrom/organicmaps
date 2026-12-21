@@ -181,6 +181,12 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeHeartR
   session_jni::Get(handle).OnHeartRate(mono, bpm);
 }
 
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativePressure(JNIEnv *, jclass, jlong handle,
+                                                                                   jdouble mono, jdouble pascals)
+{
+  session_jni::Get(handle).OnPressure(mono, pascals);
+}
+
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeProgress(JNIEnv *, jclass, jlong handle,
                                                                                    jdouble mono, jdouble meters)
 {

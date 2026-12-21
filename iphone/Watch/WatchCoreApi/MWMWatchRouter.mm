@@ -1545,6 +1545,11 @@ NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
   _session->OnHeartRate(MonoNow(), bpm);
 }
 
+- (void)addPressure:(double)pascals
+{
+  _session->OnPressure(MonoNow(), pascals);
+}
+
 - (void)setMotionStill:(nullable NSNumber *)isStill
 {
   _session->OnMotion(MonoNow(), isStill ? std::optional<bool>(isStill.boolValue) : std::nullopt);

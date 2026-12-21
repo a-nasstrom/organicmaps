@@ -171,7 +171,9 @@ public:
 
   void OnFix(double mono, activity_journal::Fix const & fix);
   void OnHeartRate(double mono, double bpm);
-  void OnPressure(double mono, double pascals);
+  // The barometer's air pressure, Pa, at the rate the watch gives it, and the air's temperature when the watch
+  // measures one: at most one each activity_journal::kPressureIntervalMs is journaled.
+  void OnPressure(double mono, double pascals, std::optional<double> celsius = {});
   // Only the distance filter and a rest of the GPS (coarse positions) are used and journaled, when they change. Told
   // with each position and whenever the plan changes: on a rest no position comes to tell it.
   void OnPowerPlan(double mono, PowerPlan const & plan);
@@ -317,7 +319,8 @@ private:
   double m_heartRateSum = 0;
   int m_heartRateCount = 0;
   std::optional<double> m_maxHeartRate;
-  std::optional<double> m_pressure;
+  // The last pressure journaled, for the rate.
+  std::optional<uint32_t> m_lastPressureMs;
 
   PositionQuality m_quality;
 

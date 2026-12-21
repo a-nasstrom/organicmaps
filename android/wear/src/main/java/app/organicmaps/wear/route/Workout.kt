@@ -169,6 +169,7 @@ internal class Workout(
 
     init {
         sensors.onHeartRate = { bpm -> if (session != 0L) SessionNative.nativeHeartRate(session, now(), bpm) }
+        sensors.onPressure = { pascals -> if (session != 0L) SessionNative.nativePressure(session, now(), pascals) }
     }
 
     fun begin(type: RouteType, isFree: Boolean, waitsForRoute: Boolean, at: Location?, name: String) {

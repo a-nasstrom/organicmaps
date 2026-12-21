@@ -205,10 +205,14 @@ void WorkoutSession::OnHeartRate(double mono, double bpm)
     Input(ToTimeMs(mono), HeartRate{bpm});
 }
 
-void WorkoutSession::OnPressure(double mono, double pascals)
+void WorkoutSession::OnPressure(double mono, double pascals, std::optional<double> celsius)
 {
-  if (m_state != State::Ended && pascals > 0)
-    Input(ToTimeMs(mono), Pressure{pascals});
+  if (m_state == State::Ended || !(pascals > 0))
+    return;
+  uint32_t const timeMs = ToTimeMs(mono);
+  if (m_lastPressureMs && timeMs < *m_lastPressureMs + kPressureIntervalMs)
+    return;
+  Input(timeMs, Pressure{pascals, celsius});
 }
 
 void WorkoutSession::OnPowerPlan(double mono, PowerPlan const & plan)
@@ -324,7 +328,7 @@ void WorkoutSession::Apply(Record const & record)
     }
     else if constexpr (std::is_same_v<T, Pressure>)
     {
-      m_pressure = data.m_pascals;
+      m_lastPressureMs = record.m_timeMs;
     }
     else if constexpr (std::is_same_v<T, UserAction>)
     {

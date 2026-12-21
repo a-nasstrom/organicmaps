@@ -685,6 +685,8 @@ NS_SWIFT_NAME(WatchWorkout)
 /// The position with the map's height there for a GPS that does not know its own well (NaN when unknown).
 - (void)addLocation:(CLLocation *)location demAltitude:(double)demAltitude NS_SWIFT_NAME(add(_:demAltitude:));
 - (void)addHeartRate:(double)bpm NS_SWIFT_NAME(add(heartRate:));
+/// The barometer's air pressure, Pa, as the altimeter gives it: the height and the climb (wearable::Barometer).
+- (void)addPressure:(double)pascals NS_SWIFT_NAME(add(pressure:));
 /// The motion coprocessor: still, or walking, running, riding or driving (a GPS silent while moving is lost, while
 /// still it is a stop); nil once its updates stop.
 - (void)setMotionStill:(nullable NSNumber *)isStill NS_SWIFT_NAME(setMotion(still:));

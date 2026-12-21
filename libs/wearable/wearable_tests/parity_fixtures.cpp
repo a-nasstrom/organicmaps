@@ -95,6 +95,8 @@ struct Input
   {
     Fix,
     HeartRate,
+    // m_value Pa.
+    Pressure,
     Plan,
     // The plan of a rest: coarse positions, none passed on.
     RestPlan,
@@ -230,6 +232,7 @@ public:
             onFix(input.m_seconds, input.m_fix);
           break;
         case Input::Kind::HeartRate: m_target->HeartRate(mono, input.m_value); break;
+        case Input::Kind::Pressure: m_target->Pressure(mono, input.m_value); break;
         case Input::Kind::Plan:
         case Input::Kind::RestPlan: m_target->Plan(mono, {input.m_value, input.m_kind == Input::Kind::RestPlan}); break;
         case Input::Kind::Motion:
@@ -715,6 +718,7 @@ public:
   }
   void Fix(double mono, activity_journal::Fix const & fix) override { m_session->OnFix(mono, fix); }
   void HeartRate(double mono, double bpm) override { m_session->OnHeartRate(mono, bpm); }
+  void Pressure(double mono, double pascals) override { m_session->OnPressure(mono, pascals); }
   void Plan(double mono, activity_journal::Plan const & plan) override
   {
     PowerPlan power;
@@ -1127,6 +1131,10 @@ Lines Drive(Target & target, activity_journal::Contents const & journal, std::st
         {
           target.HeartRate(mono, data.m_bpm);
         }
+        else if constexpr (std::is_same_v<T, activity_journal::Pressure>)
+        {
+          target.Pressure(mono, data.m_pascals);
+        }
         else if constexpr (std::is_same_v<T, activity_journal::Plan>)
         {
           target.Plan(mono, data);
@@ -1146,7 +1154,7 @@ Lines Drive(Target & target, activity_journal::Contents const & journal, std::st
           else if (data == UserAction::Lap)
             target.Lap(mono);
         }
-        // Anchors are the session's own writing; pressure is in no fixture yet.
+        // Anchors are the session's own writing.
       }, record.m_data);
     }
     if (!alive)

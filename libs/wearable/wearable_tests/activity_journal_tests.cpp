@@ -257,6 +257,30 @@ UNIT_TEST(ActivityJournal_FixReadByOlderReader)
   std::filesystem::remove(path);
 }
 
+// D-C: the temperature follows a pressure only when the watch measures one; without it the record is as before (4
+// bytes), and a reader that knows only the pressure reads it from the longer record.
+UNIT_TEST(ActivityJournal_PressureWithTemperature)
+{
+  auto const path = TempPath("pressure");
+  auto const written = WriteJournal(
+      path, {{1000, Pressure{101'325.04}}, {2000, Pressure{90'000, 12.345}}, {3000, Pressure{90'000, -41}}});
+  auto const bytes = Bytes(path);
+  size_t const record = 26 + MakeHeader().m_routeId.size();
+  TEST_EQUAL(bytes.size(), record + 10 + 12 + 12, ());
+  TEST_EQUAL(bytes[record], 4, ());
+  TEST_EQUAL(bytes[record + 10], 6, ());
+  // The pressure's first four bytes as before: 90'000 Pa in tenths.
+  TEST_EQUAL(bytes[record + 10 + 6] | (bytes[record + 10 + 7] << 8) | (bytes[record + 10 + 8] << 16), 900'000, ());
+
+  TEST_EQUAL(written[0], (Record{1000, Pressure{101'325, std::nullopt}}), ());
+  TEST_ALMOST_EQUAL_ABS(*std::get<Pressure>(written[1].m_data).m_celsius, 12.35, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(*std::get<Pressure>(written[2].m_data).m_celsius, -41.0, 1e-9, ());
+  auto const contents = Read(path);
+  TEST(contents, ());
+  TEST_EQUAL(contents->m_records, written, ());
+  std::filesystem::remove(path);
+}
+
 UNIT_TEST(ActivityJournal_UnknownTypeSkipped)
 {
   auto const path = TempPath("unknown_type");
