@@ -1332,7 +1332,7 @@ final class Navigator: ObservableObject {
   func way(to point: WatchAheadPoint) -> (meters: Double, seconds: Double, ascent: Double)? {
     guard let passed = passedMeters, let router else { return nil }
     let ascent = elevation.map {
-      WatchRouter.ascent(distances: $0.distances, altitudes: $0.altitudes, from: passed, to: point.routeMeters)
+      WatchRouter.ascent(distances: $0.distances, cumAscents: $0.cumAscents, from: passed, to: point.routeMeters)
     } ?? 0
     return (point.routeMeters - passed, router.personalSeconds(from: passed, to: point.routeMeters), ascent)
   }
@@ -1618,26 +1618,12 @@ final class Navigator: ObservableObject {
     couldNotRebuild = rebuildPolicy.couldNotRebuild
   }
 
-  /// The climbing left on the route, by its elevation chart, counted as its total: changes under 5 m are
-  /// noise.
+  /// The climbing left on the route: the core's, as every climb told along it (wearable::GetAscentLeft; D1).
   private func remainingAscent(distanceToEnd: Double) -> Int? {
     guard let elevation, let total = elevation.distances.last?.doubleValue else { return nil }
-    let threshold = 5.0
-    let passed = total - distanceToEnd
-    var ascent = 0.0
-    var reference: Double?
-    for (distance, altitude) in zip(elevation.distances, elevation.altitudes) where distance.doubleValue >= passed {
-      let height = altitude.doubleValue
-      guard let ref = reference else {
-        reference = height
-        continue
-      }
-      if abs(height - ref) > threshold {
-        ascent += max(height - ref, 0)
-        reference = height
-      }
-    }
-    return Int(ascent.rounded())
+    let left = WatchRouter.ascentLeft(distances: elevation.distances, cumAscents: elevation.cumAscents,
+                                      passed: total - distanceToEnd)
+    return Int(left.rounded())
   }
 
   /// The taps before turns, instead of the phone's voice instructions.

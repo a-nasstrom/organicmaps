@@ -79,6 +79,9 @@ NS_SWIFT_SENDABLE
 /// The chart: distances from the start in meters and heights in meters, of the same count.
 @property(nonatomic, readonly) NSArray<NSNumber *> * distances;
 @property(nonatomic, readonly) NSArray<NSNumber *> * altitudes;
+/// The climb from the start to each point, filtered once as `ascent` (its last value): every climb told along the
+/// route is from it (wearable::ElevationProfile::m_cumAscentMeters).
+@property(nonatomic, readonly) NSArray<NSNumber *> * cumAscents;
 @property(nonatomic, readonly) NSInteger ascent;
 @property(nonatomic, readonly) NSInteger descent;
 @property(nonatomic, readonly) NSInteger minAltitude;
@@ -246,9 +249,13 @@ NS_SWIFT_SENDABLE
     NS_SWIFT_NAME(ahead(markLatLons:markNames:stops:));
 /// The climbing between two distances of an elevation profile.
 + (double)ascentWithDistances:(NSArray<NSNumber *> *)distances
-                    altitudes:(NSArray<NSNumber *> *)altitudes
+                   cumAscents:(NSArray<NSNumber *> *)cumAscents
                          from:(double)from
-                           to:(double)to NS_SWIFT_NAME(ascent(distances:altitudes:from:to:));
+                           to:(double)to NS_SWIFT_NAME(ascent(distances:cumAscents:from:to:));
+/// The climb left from a distance along a profile to its end (wearable::GetAscentLeft), as every climb shown.
++ (double)ascentLeftWithDistances:(NSArray<NSNumber *> *)distances
+                       cumAscents:(NSArray<NSNumber *> *)cumAscents
+                           passed:(double)passed NS_SWIFT_NAME(ascentLeft(distances:cumAscents:passed:));
 /// The approach to the kept route's start from the user (over 60 m, by the map for its way of travel): kept for
 /// guidance before the route, after leaving the last one or when starting from a start chosen on the map.
 /// None nearer: the route starts at the user.

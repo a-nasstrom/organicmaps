@@ -64,7 +64,17 @@ class WorkoutTest {
 
     @Test
     fun heightsBetweenThePointsOfTheRoute() {
-        val elevation = Elevation(floatArrayOf(0f, 100f, 300f), floatArrayOf(10f, 30f, 20f), 20.0, 10.0, 10, 30, 1, 1)
+        val elevation = Elevation(
+            floatArrayOf(0f, 100f, 300f),
+            floatArrayOf(10f, 30f, 20f),
+            floatArrayOf(0f, 20f, 20f),
+            20.0,
+            10.0,
+            10,
+            30,
+            1,
+            1,
+        )
         assertEquals(10f, elevation.altitudeAt(0f), 0f)
         assertEquals(20f, elevation.altitudeAt(50f), 0.001f)
         assertEquals(25f, elevation.altitudeAt(200f), 0.001f)

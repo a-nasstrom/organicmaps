@@ -213,7 +213,7 @@ internal object RouterNative {
 
     /** The climbing between two distances of an elevation profile. */
     @JvmStatic
-    external fun nativeAscent(distances: FloatArray, altitudes: FloatArray, from: Double, to: Double): Double
+    external fun nativeAscent(distances: FloatArray, cumAscents: FloatArray, from: Double, to: Double): Double
 
     /** The pace learned (wearable::PersonalPace::ToString). */
     @JvmStatic

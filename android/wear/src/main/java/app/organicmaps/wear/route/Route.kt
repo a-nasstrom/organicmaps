@@ -1,10 +1,9 @@
 package app.organicmaps.wear.route
 
 import app.organicmaps.wear.R
+import app.organicmaps.wear.core.RouterNative
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.abs
-import kotlin.math.max
 
 /**
  * The ways of travel, as the watchOS app's WatchRouteType and in its order. The code crosses to the core
@@ -52,6 +51,8 @@ internal enum class RouteResult(val messageKey: Int?) {
 internal data class Elevation(
     val distances: FloatArray,
     val altitudes: FloatArray,
+    /** The climb from the start to each point, filtered once as [ascent] (its last value): every climb told along it. */
+    val cumAscents: FloatArray,
     val ascent: Double,
     val descent: Double,
     val minAltitude: Int,
@@ -62,20 +63,9 @@ internal data class Elevation(
 ) {
     val length: Float get() = distances.lastOrNull() ?: 0f
 
-    /** The climbing left, counted as the route's total: changes under 5 m are noise (Navigator.remainingAscent). */
-    fun ascentLeft(metersLeft: Double): Double {
-        val passed = length - metersLeft
-        var climbed = 0f
-        var reference: Float? = null
-        for (i in distances.indices.filter { distances[it] >= passed }) {
-            val change = altitudes[i] - (reference ?: altitudes[i].also { reference = it })
-            if (abs(change) > NOISE_METERS) {
-                climbed += max(change, 0f)
-                reference = altitudes[i]
-            }
-        }
-        return climbed.toDouble()
-    }
+    /** The climbing left: the core's, as every climb told along the route (wearable::GetAscentBetween; D1). */
+    fun ascentLeft(metersLeft: Double): Double =
+        RouterNative.nativeAscent(distances, cumAscents, length - metersLeft, length.toDouble())
 
     fun altitudeAt(distance: Float): Float {
         val index = distances.indexOfFirst { it >= distance }
@@ -93,20 +83,21 @@ internal data class Elevation(
     override fun hashCode(): Int = distances.contentHashCode() * 31 + altitudes.contentHashCode()
 
     companion object {
-        private const val NOISE_METERS = 5f
-
         /** The layout of WriteElevation in WearRouter.cpp; null without heights. */
         fun read(buffer: ByteBuffer): Elevation? {
             val count = buffer.int
             val distances = FloatArray(count)
             val altitudes = FloatArray(count)
+            val cumAscents = FloatArray(count)
             for (i in 0 until count) {
                 distances[i] = buffer.float
                 altitudes[i] = buffer.float
+                cumAscents[i] = buffer.float
             }
             return Elevation(
                 distances,
                 altitudes,
+                cumAscents,
                 ascent = buffer.double,
                 descent = buffer.double,
                 minAltitude = buffer.int,

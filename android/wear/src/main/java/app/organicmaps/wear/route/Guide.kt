@@ -70,7 +70,7 @@ internal class Guide(
         val passed = passedMeters ?: return null
         val ascent =
             navigator.route?.elevation?.let {
-                RouterNative.nativeAscent(it.distances, it.altitudes, passed, point.routeMeters)
+                RouterNative.nativeAscent(it.distances, it.cumAscents, passed, point.routeMeters)
             } ?: 0.0
         return Way(max(point.routeMeters - passed, 0.0), router.seconds(passed, point.routeMeters), ascent)
     }

@@ -71,8 +71,5 @@ std::vector<AheadPoint> FindAhead(DataSource & dataSource, std::vector<m2::Point
 // Seconds from the route's start to a distance along it, by the route's own times.
 double GetTimeAt(routing::Route const & route, double routeMeters);
 
-// The climbing between two distances of an elevation profile, its rises summed.
-double GetAscentBetween(std::vector<double> const & distances, std::vector<double> const & altitudes, double from,
-                        double to);
 }  // namespace route_ahead
 }  // namespace wearable

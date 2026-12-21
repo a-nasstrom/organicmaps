@@ -197,6 +197,7 @@ void WriteElevation(RouteWriter & w, wearable::ElevationProfile const & profile)
   {
     w.Raw(static_cast<float>(profile.m_distancesMeters[i]));
     w.Raw(static_cast<float>(profile.m_altitudes[i]));
+    w.Raw(static_cast<float>(profile.m_cumAscentMeters[i]));
   }
   double const length = profile.m_distancesMeters.empty() ? 0 : profile.m_distancesMeters.back();
   w.Raw(static_cast<double>(profile.m_ascentMeters));

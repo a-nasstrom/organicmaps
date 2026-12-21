@@ -260,13 +260,16 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
   {
     NSMutableArray<NSNumber *> * distances = [NSMutableArray arrayWithCapacity:profile.m_distancesMeters.size()];
     NSMutableArray<NSNumber *> * altitudes = [NSMutableArray arrayWithCapacity:profile.m_altitudes.size()];
+    NSMutableArray<NSNumber *> * cumAscents = [NSMutableArray arrayWithCapacity:profile.m_altitudes.size()];
     for (size_t i = 0; i < profile.m_altitudes.size(); ++i)
     {
       [distances addObject:@(profile.m_distancesMeters[i])];
       [altitudes addObject:@(profile.m_altitudes[i])];
+      [cumAscents addObject:@(profile.m_cumAscentMeters[i])];
     }
     _distances = distances;
     _altitudes = altitudes;
+    _cumAscents = cumAscents;
     _ascent = profile.m_ascentMeters;
     _descent = profile.m_descentMeters;
     _minAltitude = profile.m_minAltitude;
@@ -401,6 +404,23 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
 @interface MWMWatchAheadPoint ()
 - (instancetype)initWithPoint:(wearable::AheadPoint const &)point seconds:(double)seconds;
 @end
+
+namespace
+{
+// A profile's distances and climbs, of the same count.
+std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *> * distances,
+                                                              NSArray<NSNumber *> * cumAscents)
+{
+  std::vector<double> d, c;
+  for (NSNumber * value in distances)
+    d.push_back(value.doubleValue);
+  for (NSNumber * value in cumAscents)
+    c.push_back(value.doubleValue);
+  d.resize(std::min(d.size(), c.size()));
+  c.resize(d.size());
+  return {d, c};
+}
+}  // namespace
 
 @implementation MWMWatchRouter
 {
@@ -655,18 +675,20 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
 }
 
 + (double)ascentWithDistances:(NSArray<NSNumber *> *)distances
-                    altitudes:(NSArray<NSNumber *> *)altitudes
+                   cumAscents:(NSArray<NSNumber *> *)cumAscents
                          from:(double)from
                            to:(double)to
 {
-  std::vector<double> d, a;
-  for (NSNumber * value in distances)
-    d.push_back(value.doubleValue);
-  for (NSNumber * value in altitudes)
-    a.push_back(value.doubleValue);
-  d.resize(std::min(d.size(), a.size()));
-  a.resize(d.size());
-  return wearable::route_ahead::GetAscentBetween(d, a, from, to);
+  auto const [d, c] = ToProfile(distances, cumAscents);
+  return wearable::GetAscentBetween(d, c, from, to);
+}
+
++ (double)ascentLeftWithDistances:(NSArray<NSNumber *> *)distances
+                       cumAscents:(NSArray<NSNumber *> *)cumAscents
+                           passed:(double)passed
+{
+  auto const [d, c] = ToProfile(distances, cumAscents);
+  return wearable::GetAscentLeft(d, c, passed);
 }
 
 - (MWMWatchRouteResult)buildApproachFrom:(CLLocationCoordinate2D)user
