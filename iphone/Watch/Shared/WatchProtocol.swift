@@ -40,12 +40,21 @@ enum WatchProtocol {
     /// Phone -> watch user info with `[String]`, map ids whose file transfer failed on the phone's side: the watch
     /// tells the map did not come. Only the sending side learns of a failed transfer.
     case mapTransferFailed = "maps.failed"
+    /// Phone -> watch live message with no payload while the phone navigates what it sent: it is here, also without a
+    /// position, every `aliveInterval`. An older watch ignores it.
+    case alive = "navigation.alive"
   }
 
-  /// While the phone navigates what it sent, its details come this often at least (resent when unchanged).
-  static let detailsHeartbeat: TimeInterval = 2
-  /// With nothing from the phone for this long while it navigates what it sent, the watch counts it as lost and
-  /// offers to go on by itself. As `WearNavigationData.PHONE_LOST_MS` on Wear OS.
+  /// What the phone's side of the link knows, in `WatchRouteState.phoneLink` while it sent something; nil (1) from an
+  /// older iPhone. 2: it sends `alive` every `aliveInterval`, so the watch may judge it by silence. As
+  /// `WearNavigationData.KEY_PHONE_LINK` on Wear OS.
+  static let phoneLinkVersion = 2
+
+  /// While the phone navigates what it sent, its `alive` comes this often.
+  static let aliveInterval: TimeInterval = 2
+  /// With nothing from a phone that sends `alive` for this long while it navigates what it sent, the watch counts it
+  /// as lost and offers to go on by itself; an older iPhone is never judged so. As `WearNavigationData.PHONE_LOST_MS`
+  /// on Wear OS.
   static let phoneLostAfter: TimeInterval = 20
 
   /// A stop that reaches the phone later than `stopAcceptAge` after the watch sent it is dropped; the watch waits
@@ -194,6 +203,8 @@ struct WatchRouteState: Codable, Equatable {
   /// The phone's navigation: its start in milliseconds since 1970, kept through reroutes until the route closes. A
   /// phone that sends it ends the navigation on `stopNavigation`; an older one sends none.
   var navigationId: Int64?
+  /// `WatchProtocol.phoneLinkVersion` from an iPhone that says it is here every 2 s; nil from an older one.
+  var phoneLink: Int?
   var details: WatchNavigationDetails?
 }
 

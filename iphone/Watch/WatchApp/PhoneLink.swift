@@ -37,16 +37,24 @@ final class PhoneLink: NSObject, ObservableObject {
     guard let session else { return }
     session.delegate = self
     session.activate()
-    // Counted from the app coming to the front: behind, nothing comes and the phone is not lost for it.
+    // Counted from the app coming to the front: behind, nothing comes and the phone is not lost for it; the count
+    // stops as the app leaves the front, so none is overdue on waking.
     NotificationCenter.default.addObserver(forName: WKApplication.didBecomeActiveNotification, object: nil,
                                            queue: .main) { [weak self] _ in
       MainActor.assumeIsolated { self?.heard() }
     }
+    NotificationCenter.default.addObserver(forName: WKApplication.willResignActiveNotification, object: nil,
+                                           queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated {
+        self?.lostTimer?.invalidate()
+        self?.isPhoneLost = false
+      }
+    }
   }
 
   /// The phone navigates what it sent, but nothing came from it for `WatchProtocol.phoneLostAfter` since the app came
-  /// to the front: out of reach, or without its position. The watch offers to go on by itself; anything from the
-  /// phone ends it.
+  /// to the front: out of reach. Its `alive` comes every 2 s also without a position; an older iPhone, which sends
+  /// none (no `phoneLink`), is never judged so. The watch offers to go on by itself; anything from the phone ends it.
   @Published private(set) var isPhoneLost = false
   /// The user answered the lost phone's question: not asked again until the phone is back and lost anew.
   @Published private(set) var isLostAnswered = false
@@ -67,7 +75,9 @@ final class PhoneLink: NSObject, ObservableObject {
     lostTimer?.invalidate()
     lostTimer = Timer.scheduledTimer(withTimeInterval: WatchProtocol.phoneLostAfter, repeats: false) { [weak self] _ in
       MainActor.assumeIsolated {
-        guard let self, self.routeState.isNavigating else { return }
+        guard let self, self.routeState.isNavigating,
+              (self.routeState.phoneLink ?? 1) >= WatchProtocol.phoneLinkVersion,
+              WKApplication.shared().applicationState == .active else { return }
         self.isPhoneLost = true
       }
     }
@@ -249,6 +259,12 @@ extension PhoneLink: WCSessionDelegate {
       }
     case .pushBookmarks:
       receiveBookmarks(message)
+    case .alive:
+      Task { @MainActor in
+        if self.routeState.isNavigating {
+          self.heard()
+        }
+      }
     default:
       break
     }

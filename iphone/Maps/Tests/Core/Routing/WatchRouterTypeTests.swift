@@ -49,3 +49,21 @@ final class WatchStopRequestTests: XCTestCase {
     XCTAssertTrue(stop.isInTime(now: sentAt.addingTimeInterval(-3)))
   }
 }
+
+/// The iPhone tells the watch it says "alive" every 2 s; an older iPhone's state has no such word, and the watch
+/// does not judge it by silence.
+final class WatchPhoneLinkTests: XCTestCase {
+  func test_OnlyAnIPhoneThatSaysAliveIsJudgedBySilence() throws {
+    var sent = WatchRouteState()
+    sent.navigationId = 1_734_700_000_000
+    sent.phoneLink = WatchProtocol.phoneLinkVersion
+    let decoded = try WatchProtocol.decode(WatchRouteState.self, from: WatchProtocol.encode(sent))
+    XCTAssertEqual(decoded.phoneLink, 2)
+    // An older iPhone's state: the same keys without phoneLink.
+    var older = sent
+    older.phoneLink = nil
+    let olderDecoded = try WatchProtocol.decode(WatchRouteState.self, from: WatchProtocol.encode(older))
+    XCTAssertNil(olderDecoded.phoneLink)
+    XCTAssertLessThan(WatchProtocol.aliveInterval * 5, WatchProtocol.phoneLostAfter)
+  }
+}

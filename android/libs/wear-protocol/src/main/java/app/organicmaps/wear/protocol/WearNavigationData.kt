@@ -16,9 +16,13 @@ object WearNavigationData {
     // MessageClient path for transient navigation details sent on source updates and resends.
     const val PATH_NAVIGATION_DETAILS = "/organicmaps/navigation/details"
 
-    // While the phone navigates what it sent, its details come every 2 s at least (resent when unchanged); with none
-    // for this long the watch counts the phone as lost and offers to go on by itself. As WatchProtocol.phoneLostAfter
-    // on the Apple Watch.
+    // MessageClient path for the phone's "still here" while it navigates what it sent and has no fresh details to
+    // resend (no position): every 2 s at least the watch hears the details or this, with no payload.
+    const val PATH_NAVIGATION_ALIVE = "/organicmaps/navigation/alive"
+
+    // With nothing from a phone that sends PATH_NAVIGATION_ALIVE (KEY_PHONE_LINK 2) for this long while it navigates
+    // what it sent, the watch counts it as lost and offers to go on by itself; an older phone is never judged so. As
+    // WatchProtocol.phoneLostAfter on the Apple Watch.
     const val PHONE_LOST_MS = 20_000L
 
     // Watch -> phone request: the phone ends its navigation named by stopRequest; an empty answer once it has, also
@@ -33,9 +37,11 @@ object WearNavigationData {
     const val STOP_WAIT_MS = 10_000L
 
     // What the phone's side of the link knows, on its state item while it sent something; absent (1) from an older
-    // phone. 2: it takes a stop with the watch's time of sending it (16 bytes); an older phone reads exactly 8.
+    // phone. 2: it takes a stop with the watch's time of sending it (16 bytes; an older phone reads exactly 8), and it
+    // says it is here every 2 s while it navigates (PATH_NAVIGATION_ALIVE).
     const val KEY_PHONE_LINK = "phone_link"
     const val PHONE_LINK_TIMED_STOP = 2
+    const val PHONE_LINK_ALIVE = 2
 
     // Bump only for incompatible changes. Decoders ignore unknown keys, so additive keys need no bump;
     // a bump makes peers on the previous version treat the payload as unavailable.

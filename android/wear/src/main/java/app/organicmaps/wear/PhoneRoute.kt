@@ -49,7 +49,12 @@ internal class PhoneRoute(context: Context) :
     private val ui = WearNavigationUiState()
     private val main = Handler(Looper.getMainLooper())
     private val expire = Runnable { if (ui.expireDetails()) details = null }
-    private val lose = Runnable { if (ui.resumed && isNavigating) isPhoneLost = true }
+
+    // Only a phone that says it is here every 2 s, also without a position, is judged by silence: an older one is not.
+    private val lose =
+        Runnable {
+            if (ui.resumed && isNavigating && phoneLink >= WearNavigationData.PHONE_LINK_ALIVE) isPhoneLost = true
+        }
     private var refreshes = 0
 
     /** The route the phone plans or follows, as sent; null without one or without the phone. */
@@ -81,7 +86,8 @@ internal class PhoneRoute(context: Context) :
 
     /**
      * The phone navigates what it sent, but nothing came from it for WearNavigationData.PHONE_LOST_MS since the app came
-     * to the front: out of reach, or without its position. The watch offers to go on by itself; anything from the
+     * to the front: out of reach. Its details or its alive packet come every 2 s also without a position; an older
+     * phone, which sends no alive packet, is never judged so. The watch offers to go on by itself; anything from the
      * phone ends it.
      */
     var isPhoneLost by mutableStateOf(false)
@@ -156,6 +162,10 @@ internal class PhoneRoute(context: Context) :
     }
 
     override fun onMessageReceived(event: MessageEvent) {
+        if (event.path == WearNavigationData.PATH_NAVIGATION_ALIVE) {
+            if (ui.resumed && isNavigating) heard()
+            return
+        }
         if (event.path != WearNavigationData.PATH_NAVIGATION_DETAILS) return
         val received =
             try {

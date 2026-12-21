@@ -14,7 +14,8 @@ class WearNavigationDeliveryStateTest {
 
     private var clock = 0L
     private val packets = mutableListOf<Packet>()
-    private val state = WearNavigationDeliveryState({ clock }) { nodes, details ->
+    private val alive = mutableListOf<Long>()
+    private val state = WearNavigationDeliveryState({ clock }, { alive += clock }) { nodes, details ->
         packets += Packet(nodes, details)
     }
 
@@ -34,6 +35,7 @@ class WearNavigationDeliveryStateTest {
         }
         assertFalse(state.shouldHeartbeat)
         assertTrue(packets.isEmpty())
+        assertTrue(alive.isEmpty())
     }
 
     @Test
@@ -68,8 +70,17 @@ class WearNavigationDeliveryStateTest {
         clock = 30_000L
         state.heartbeat()
         assertEquals(4, packets.size)
-        assertFalse(state.shouldHeartbeat)
+        // No instruction goes stale, but the phone still says it is here, every 2 s.
+        assertTrue(state.shouldHeartbeat)
+        assertEquals(listOf(30_000L), alive)
         clock = 31_000L
+        state.heartbeat()
+        assertEquals(listOf(30_000L), alive)
+        clock = 32_000L
+        state.heartbeat()
+        assertEquals(listOf(30_000L, 32_000L), alive)
+        assertEquals(4, packets.size)
+        clock = 33_000L
         state.publishDetails(route("New fix"))
         assertEquals(5, packets.size)
         assertEquals("New fix", packets.last().details.nextStreet)
