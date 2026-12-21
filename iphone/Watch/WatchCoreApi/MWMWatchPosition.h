@@ -88,6 +88,9 @@ NS_SWIFT_NAME(WatchHeading)
 - (void)addCompass:(double)degrees NS_SWIFT_NAME(addCompass(_:));
 /// The compass stopped: its old look goes.
 - (void)stopCompass;
+/// Whether the user moves, by the running workout's session or the map's tracker (its same stop): moving, the course
+/// is trusted from 0.5 m/s; standing, it is held for 8 s, then gone.
+- (void)setMoving:(BOOL)isMoving;
 - (void)addLocation:(CLLocation *)location NS_SWIFT_NAME(add(_:));
 /// Where the watch looks, for the triangle and the needle.
 @property(nonatomic, readonly) double look;

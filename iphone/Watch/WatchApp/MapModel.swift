@@ -345,6 +345,8 @@ final class MapModel: NSObject, ObservableObject {
   /// map.
   private var isMoving = false {
     didSet {
+      // The session's moving decides whether the course is trusted (review 8 P0-1).
+      positionHeading.setMoving(isMoving)
       if isMoving != oldValue {
         updateMapHeading()
       }
@@ -1538,10 +1540,11 @@ final class MapModel: NSObject, ObservableObject {
       }
     }
     let isFirst = myLocation == nil
-    positionHeading.add(location)
     myLocation = location
     positionTracker.add(location)
     updateTracker()
+    // After the moving it is trusted by.
+    positionHeading.add(location)
     updateMapHeading()
     onLocation?(location)
     if appearance == .auto, Date.now.timeIntervalSince(lastAppearanceCheck) > Constants.appearanceCheckInterval {

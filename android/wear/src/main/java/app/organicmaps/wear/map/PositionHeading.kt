@@ -33,6 +33,9 @@ internal class PositionHeading {
 
     fun onCompass(degrees: Double) = WearMapNative.nativeHeadingCompass(heading, degrees, now())
 
+    /** Whether the user moves, by the session or the map's tracker (its same stop). */
+    fun setMoving(isMoving: Boolean) = WearMapNative.nativeHeadingMoving(heading, isMoving, now())
+
     fun stopCompass() {
         WearMapNative.nativeHeadingStopCompass(heading)
         update()

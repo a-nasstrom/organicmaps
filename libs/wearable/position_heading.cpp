@@ -5,7 +5,9 @@
 #include "base/math.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 
 namespace wearable
 {
@@ -22,6 +24,20 @@ double constexpr kMaxAdvanceSeconds = 30;
 // The course of the last positions: beyond their noise (their accuracy, at least ten meters), fresh for 20 s.
 double constexpr kMinDerivedMeters = 10;
 double constexpr kDerivedLifetimeSeconds = 20;
+// Two steps of the last positions the same way within this are a way walked; a jump and its way back are not.
+double constexpr kSameWayDegrees = 45;
+
+// Not NaN nor infinite, told by the bits: -ffast-math lets std::isnan fold to false (review 8).
+bool IsFinite(double value)
+{
+  return ((std::bit_cast<uint64_t>(value) >> 52) & 0x7ff) != 0x7ff;
+}
+
+// A value from a platform, negative (not known) when it is not a number.
+double Known(double value)
+{
+  return IsFinite(value) ? value : -1;
+}
 
 double Degrees(double radians)
 {
@@ -207,6 +223,8 @@ PositionHeading::PositionHeading() : m_look(HeadingMean::Compass()), m_course(He
 
 void PositionHeading::OnCompass(double degrees, double seconds)
 {
+  if (!IsFinite(degrees))
+    return;
   if (m_lastCompass && std::abs(std::remainder(degrees - *m_lastCompass, 360.0)) < m_compassFilterDegrees)
     return;
   m_lastCompass = degrees;
@@ -219,50 +237,99 @@ void PositionHeading::StopCompass()
   m_lastCompass.reset();
 }
 
+void PositionHeading::SetMoving(std::optional<bool> isMoving, double seconds)
+{
+  m_isMoving = isMoving;
+  m_seconds = std::max(m_seconds, seconds);
+  if (isMoving == false && !m_untrustedSince)
+    m_untrustedSince = seconds;
+}
+
 void PositionHeading::OnFix(double lat, double lon, double accuracy, double course, double speed, double seconds)
 {
+  if (!IsFinite(lat) || !IsFinite(lon))
+    return;
+  accuracy = Known(accuracy);
+  course = Known(course);
+  speed = Known(speed);
+  m_seconds = std::max(m_seconds, seconds);
   m_fixSpeed = speed;
   m_fixSeconds = seconds;
+  Anchor const here{lat, lon, seconds, accuracy};
   if (course >= 0 && speed >= 0)
   {
-    m_anchor = Anchor{lat, lon, seconds};
+    m_anchor = here;
+    m_lastStep.reset();
     m_derivedSpeed = -1;
     OnCourse(course, speed, seconds);
     return;
   }
   if (!m_anchor)
   {
-    m_anchor = Anchor{lat, lon, seconds};
+    m_anchor = here;
     return;
   }
   double const meters = ms::DistanceOnEarth(m_anchor->m_lat, m_anchor->m_lon, lat, lon);
   double const elapsed = seconds - m_anchor->m_seconds;
-  if (meters < std::max(kMinDerivedMeters, accuracy) || elapsed <= 0)
+  if (meters < std::max({kMinDerivedMeters, accuracy, m_anchor->m_accuracy}) || elapsed <= 0)
   {
     if (elapsed > kDerivedLifetimeSeconds)
-      m_anchor = Anchor{lat, lon, seconds};
+      m_anchor = here;
     return;
   }
-  // Slow ones too: whether the course is trusted is told by its speed.
   double const derived = Bearing(m_anchor->m_lat, m_anchor->m_lon, lat, lon);
+  bool const isSameWay = m_lastStep && m_lastStep->m_seconds == m_anchor->m_seconds &&
+                         std::abs(std::remainder(derived - m_lastStep->m_course, 360.0)) <= kSameWayDegrees;
+  m_lastStep = Step{derived, seconds};
+  m_anchor = here;
+  if (!isSameWay)
+    return;
+  // Slow ones too: whether the course is trusted is told by its speed, the GPS's own when it has one.
   m_derivedSpeed = meters / elapsed;
   m_derivedSeconds = seconds;
-  m_anchor = Anchor{lat, lon, seconds};
-  OnCourse(derived, m_derivedSpeed, seconds);
+  OnCourse(derived, speed >= 0 ? speed : m_derivedSpeed, seconds);
 }
 
 void PositionHeading::OnCourse(double course, double speed, double seconds)
 {
-  if (speed >= kCourseTrustedSpeed)
+  if (m_isMoving)
+    m_isCourseTrusted = *m_isMoving && speed >= kCourseUntrustedSpeed;
+  else if (speed >= kCourseTrustedSpeed)
     m_isCourseTrusted = true;
   else if (speed >= 0 && speed < kCourseUntrustedSpeed)
     m_isCourseTrusted = false;
-  if (m_isCourseTrusted)
-    m_course.Add(course, seconds);
+
+  if (!m_isCourseTrusted)
+  {
+    if (!m_untrustedSince)
+      m_untrustedSince = seconds;
+    return;
+  }
+  // A course gone is not turned from: the new one is taken as it is.
+  if (IsCourseGone(seconds))
+    m_course.Reset();
+  m_untrustedSince.reset();
+  m_trustedSeconds = seconds;
+  m_course.Add(course, seconds);
+}
+
+bool PositionHeading::IsCourseGone(double seconds) const
+{
+  if (m_untrustedSince && seconds - *m_untrustedSince > kHeldCourseSeconds)
+    return true;
+  return m_course.Get() && seconds - m_trustedSeconds > kCourseLifetimeSeconds;
+}
+
+std::optional<double> PositionHeading::GetCourse() const
+{
+  if (IsCourseGone(m_seconds))
+    return {};
+  return m_course.Get();
 }
 
 void PositionHeading::Advance(double seconds)
 {
+  m_seconds = std::max(m_seconds, seconds);
   m_look.Advance(seconds);
   m_course.Advance(seconds);
 }

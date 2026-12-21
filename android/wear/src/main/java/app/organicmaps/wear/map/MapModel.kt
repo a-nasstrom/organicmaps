@@ -158,7 +158,7 @@ internal class MapModel(
     private val settle = Runnable { publish() }
     private val returnToPosition = Runnable { if (isNavigating && !isFollowing) showMyPosition() }
 
-    private val markTracker = MarkTracker(onMovingChanged = { updateMapHeading() }, onCheck = { moveShown() })
+    private val markTracker = MarkTracker(onMovingChanged = { movingChanged() }, onCheck = { moveShown() })
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
     private data class Returning(val from: MapCamera, val start: Long, val millis: Long)
@@ -689,10 +689,12 @@ internal class MapModel(
         // On a rest the positions only tell when the user leaves: drifting, they would move the guidance off the way.
         if (isResting) return
         val isFirst = myLocation == null
-        positionHeading.onFix(location)
         markTracker.onFix(location)
         myLocation = location
         markTracker.update()
+        // After the moving it is trusted by.
+        positionHeading.setMoving(markTracker.isMoving)
+        positionHeading.onFix(location)
         updateMapHeading()
         onLocation?.invoke(location)
         val now = SystemClock.uptimeMillis()
@@ -712,6 +714,12 @@ internal class MapModel(
 
     // The first position on a fresh install follows, unless an overview waits for its fit (review 7).
     private fun followsFirst(isFirst: Boolean) = isFirst && !hasSavedCenter && !fit.isShowing
+
+    // The session's moving decides whether the course is trusted (review 8 P0-1).
+    private fun movingChanged() {
+        positionHeading.setMoving(markTracker.isMoving)
+        updateMapHeading()
+    }
 
     private fun didUpdateCompass(degrees: Double) {
         positionHeading.onCompass(degrees)
