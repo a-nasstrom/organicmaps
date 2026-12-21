@@ -257,8 +257,10 @@ void WorkoutSession::Tick(double monoNow, int64_t wallNowMs)
   // the quality's own stop without auto-pause (moving and lost, review 2 R3-7).
   if (CheckSilence(timeMs / 1000.0))
     m_floorMs = std::max(m_floorMs, timeMs);
-  // Standing with the GPS silent nothing else writes: the buffered records go to the disk with an anchor.
-  if (m_writer && m_writer->IsIntervalDue(timeMs))
+  // Standing with the GPS silent nothing else writes: the buffered records go to the disk with an anchor. Running, an
+  // anchor each kAliveSeconds, so that a kill loses little of the moving time.
+  bool const isAliveDue = m_state == State::Running && timeMs >= m_lastTimeMs + kAliveSeconds * 1000;
+  if (m_writer && (m_writer->IsIntervalDue(timeMs) || isAliveDue))
     Input(timeMs, Anchor{wallNowMs, false});
 }
 
@@ -518,6 +520,8 @@ WorkoutSession::Snapshot WorkoutSession::GetSnapshot(double monoNow) const
     snapshot.m_positionLost = m_quality.IsLost(seconds);
     snapshot.m_isMoving = m_quality.IsMoving(seconds);
   }
+  m_shownMovingSeconds = std::max(m_shownMovingSeconds, snapshot.m_movingSeconds);
+  snapshot.m_shownMovingSeconds = m_shownMovingSeconds;
   if (snapshot.m_movingSeconds >= kMinAverageSeconds)
     snapshot.m_averageSpeed = snapshot.m_meters / snapshot.m_movingSeconds;
   snapshot.m_altitude = m_altitude;
@@ -540,10 +544,11 @@ double WorkoutSession::GetTickDelay(double monoNow) const
 {
   // Past the deadline, so that the Tick finds it due.
   double constexpr kSlackSeconds = 0.05;
+  double const longest = m_state == State::Running ? kAliveSeconds : kFlushSeconds;
   auto const deadline = GetNextDeadline(monoNow);
   if (!deadline)
-    return kFlushSeconds;
-  return std::min(std::max(*deadline - monoNow, 0.0) + kSlackSeconds, kFlushSeconds);
+    return longest;
+  return std::min(std::max(*deadline - monoNow, 0.0) + kSlackSeconds, longest);
 }
 
 std::optional<double> WorkoutSession::GetNextDeadline(double monoNow) const

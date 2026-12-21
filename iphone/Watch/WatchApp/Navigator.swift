@@ -586,10 +586,10 @@ final class Navigator: ObservableObject {
   /// not take in, its start.
   @Published private(set) var startTime: Date?
 
-  /// The moving time at a moment; it stands still while paused.
+  /// The moving time shown at a moment: it stands still while paused and never runs backwards (the core's).
   func elapsedSeconds(at now: Date) -> Double {
     if let core {
-      return core.snapshot(at: now).movingSeconds
+      return core.snapshot(at: now).shownMovingSeconds
     }
     return activity.map { max(now.timeIntervalSince($0.start), 0) } ?? 0
   }
@@ -732,7 +732,7 @@ final class Navigator: ObservableObject {
     currentAltitude = snapshot.altitude?.doubleValue
     climbs = snapshot.ascent.map { (Int($0.doubleValue.rounded()), Int((snapshot.descent?.doubleValue ?? 0).rounded())) }
     if !isPaused || startTime == nil {
-      startTime = Date.now.addingTimeInterval(-snapshot.movingSeconds)
+      startTime = Date.now.addingTimeInterval(-snapshot.shownMovingSeconds)
     }
     if core.sampleCount != lastSampleCount {
       lastSampleCount = core.sampleCount

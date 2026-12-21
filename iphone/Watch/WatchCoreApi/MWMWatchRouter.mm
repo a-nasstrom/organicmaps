@@ -1240,6 +1240,7 @@ NSDate * ToDate(int64_t wallMs)
   {
     _state = static_cast<MWMWatchWorkoutState>(snapshot.m_state);
     _movingSeconds = snapshot.m_movingSeconds;
+    _shownMovingSeconds = snapshot.m_shownMovingSeconds;
     _totalSeconds = snapshot.m_totalSeconds;
     _meters = snapshot.m_meters;
     _currentSpeed = ToNumber(snapshot.m_currentSpeed);

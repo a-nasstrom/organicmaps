@@ -989,7 +989,11 @@ Rules:
   accuracy, up to 50 m) from where it stopped, so that the drift standing does not resume it. The watch's GPS
   gives no position while standing (a 5 m distance filter, then 20 m): no position for 15 s on foot, 10 s by
   bicycle, is a stop too (checked each 2 s). A walk and a ride follow the setting alike, along a trail or a track
-  too. The Health workout is paused with it.
+  too. The Health workout is paused with it, from the state it is in (watchOS: never resumed while running).
+- The time shown never runs backwards (C0-8): a stop told late is dated back to its start, which takes seconds off
+  the moving time; the shown time holds until the moving time catches up (`Snapshot::m_shownMovingSeconds`). While
+  running, the journal gets an anchor each 5 s, also standing with the GPS silent, so that a kill loses no more than
+  that of the moving time; the ticker of both watches waits at most that long (`WorkoutSession::GetTickDelay`).
 - Laps: of the splits' unit (a kilometer, a mile with imperial units), the next counted from a lap by hand;
   times are moving times; the part beyond the unit goes to the next lap.
 - Short: under 400 m (the plan's "about 400 m", a lap of a track; our choice).

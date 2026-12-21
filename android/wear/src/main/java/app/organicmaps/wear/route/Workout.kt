@@ -128,14 +128,14 @@ internal class Workout(
     var samples by mutableStateOf<List<Sample>>(emptyList())
         private set
 
-    /** The moving time. */
+    /** The moving time shown: it never runs backwards (Snapshot::m_shownMovingSeconds). */
     val seconds: Double
         get() = if (session ==
             0L
         ) {
             0.0
         } else {
-            SessionNative.nativeSnapshot(session, now())[SessionNative.Snapshot.MOVING_SECONDS]
+            SessionNative.nativeSnapshot(session, now())[SessionNative.Snapshot.SHOWN_MOVING_SECONDS]
         }
 
     init {

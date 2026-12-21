@@ -547,6 +547,9 @@ NS_SWIFT_NAME(WatchWorkoutSnapshot)
 @interface MWMWatchWorkoutSnapshot : NSObject
 @property(nonatomic, readonly) MWMWatchWorkoutState state;
 @property(nonatomic, readonly) double movingSeconds;
+/// What the screens show of the moving time: never less than shown before, so that a stop dated back does not make it
+/// run backwards (wearable::WorkoutSession::Snapshot::m_shownMovingSeconds).
+@property(nonatomic, readonly) double shownMovingSeconds;
 @property(nonatomic, readonly) double totalSeconds;
 @property(nonatomic, readonly) double meters;
 /// Meters per second now, smoothed; nil when not known (no recent position).

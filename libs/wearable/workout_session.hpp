@@ -92,6 +92,10 @@ public:
   {
     State m_state = State::Running;
     double m_movingSeconds = 0;
+    // What the screens show of the moving time (C0-8): never less than shown before. A stop told late is dated back
+    // to its start, which takes seconds off the moving time; the shown one holds until the moving time catches up,
+    // rather than running backwards. The moving time itself, for the numbers, is m_movingSeconds.
+    double m_shownMovingSeconds = 0;
     double m_totalSeconds = 0;
     double m_meters = 0;
     // m/s; the pace is 1000 / v on the platform's label, none below workout_metrics::kMinPaceSpeed.
@@ -187,6 +191,9 @@ public:
   // The auto-pause ticker of both watches: seconds until the next Tick, a little after the next deadline, at most
   // kFlushSeconds, so that the journal is on the disk at least that often.
   static double constexpr kFlushSeconds = 30;
+  // While running, an anchor each this often, also with nothing else written (standing, the GPS silent): a kill loses
+  // no more of the moving time than this (watchos-2 N2: 2:28 before the kill, 1:45 after Continue).
+  static double constexpr kAliveSeconds = 5;
   double GetTickDelay(double monoNow) const;
   Summary GetSummary() const;
   // So far, for the live charts and the energy estimate.
@@ -229,6 +236,8 @@ private:
   // Records are not dated before this: the relaunch, or a silent stop told by Tick.
   uint32_t m_floorMs = 0;
   uint32_t m_lastTimeMs = 0;
+  // The moving time shown last (Snapshot::m_shownMovingSeconds).
+  mutable double m_shownMovingSeconds = 0;
   // The wall clock last told, for the periodic anchors.
   double m_wallSeconds = 0;
   int64_t m_wallMs = 0;

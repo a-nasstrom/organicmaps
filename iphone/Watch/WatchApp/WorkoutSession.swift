@@ -115,6 +115,7 @@ final class WorkoutSession: NSObject, ObservableObject {
       let session = try HKWorkoutSession(healthStore: store, configuration: configuration)
       session.delegate = self
       self.session = session
+      wantsPaused = false
       waitsToCollect = !collecting
       canAskHealth = false
       let start = Date()
@@ -215,13 +216,29 @@ final class WorkoutSession: NSObject, ObservableObject {
     }
   }
 
+  /// Whether Health's session should stand: it follows from the state it is in, now or when it changes (a recovered one
+  /// comes back running or paused, a pause asked for is under way), never resumed while running (watchos-2 N2: "Unable
+  /// to perform 'resume' from current state 'Running'"), as Wear OS's exercise.
+  private var wantsPaused = false
+
   /// Auto-pause: the workout's time and Health's stop while the user stands.
   func pause() {
-    session?.pause()
+    wantsPaused = true
+    reconcilePause()
   }
 
   func resume() {
-    session?.resume()
+    wantsPaused = false
+    reconcilePause()
+  }
+
+  private func reconcilePause() {
+    guard let session else { return }
+    if wantsPaused, session.state == .running {
+      session.pause()
+    } else if !wantsPaused, session.state == .paused {
+      session.resume()
+    }
   }
 
   func stop() {
@@ -297,6 +314,7 @@ final class WorkoutSession: NSObject, ObservableObject {
     logger.info("Workout session recovered")
     session.delegate = self
     self.session = session
+    wantsPaused = false
     waitsToCollect = false
     metrics = WorkoutMetrics(start: session.startDate)
     if store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized {
@@ -327,9 +345,7 @@ final class WorkoutSession: NSObject, ObservableObject {
       discard()
     case nil:
       // Until the user answers, as the app's workout.
-      if session.state == .running {
-        session.pause()
-      }
+      pause()
     }
   }
 
@@ -357,8 +373,8 @@ final class WorkoutSession: NSObject, ObservableObject {
 
   /// The recovered workout goes on: Health's session taken back, or a new one after a reboot.
   func continueRecovered(kind: WatchWorkoutKind) {
-    if let session {
-      session.resume()
+    if session != nil {
+      resume()
     } else {
       start(for: kind)
     }
@@ -472,7 +488,14 @@ final class WorkoutSession: NSObject, ObservableObject {
 extension WorkoutSession: HKWorkoutSessionDelegate {
   nonisolated func workoutSession(_ session: HKWorkoutSession, didChangeTo state: HKWorkoutSessionState,
                                   from _: HKWorkoutSessionState, date: Date) {
-    guard state == .stopped || state == .ended else { return }
+    guard state == .stopped || state == .ended else {
+      Task { @MainActor in
+        if session === self.session {
+          self.reconcilePause()
+        }
+      }
+      return
+    }
     Task { @MainActor in self.systemEnded(session, at: date, error: nil) }
   }
 
