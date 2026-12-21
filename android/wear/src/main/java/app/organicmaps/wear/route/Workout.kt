@@ -87,7 +87,10 @@ internal class Workout(
     var type = RouteType.PEDESTRIAN
         private set
 
-    /** Chosen at the start, kept by the journal: its pages, Health kind and auto-pause. */
+    /**
+     * Chosen at the start, kept by the journal: its pages, Health kind and auto-pause. Without a workout a walk, as
+     * on watchOS (`Navigator.workoutKind`).
+     */
     var kind by mutableStateOf(WorkoutKind.WALK)
         private set
 
@@ -168,6 +171,7 @@ internal class Workout(
     /** The workout is over, saved or not: its journal goes, or once the summary is saved when it [keepsJournal]. */
     fun end(keepsJournal: Boolean = false) {
         isRunning = false
+        kind = WorkoutKind.WALK
         waitsForRoute = false
         isPaused = false
         isPositionLost = false

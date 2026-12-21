@@ -1188,7 +1188,7 @@ final class Navigator: ObservableObject {
   private(set) var currentAltitude: Double?
   private(set) var climbs: (ascent: Int, descent: Int)?
 
-  /// The running workout's kind, for its pages.
+  /// The running workout's kind, for its pages; without one a walk, as on Wear OS (`Workout.kind`).
   var workoutKind: WatchWorkoutKind {
     activity?.kind ?? .walk
   }
