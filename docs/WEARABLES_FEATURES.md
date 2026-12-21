@@ -426,14 +426,30 @@ showing where the north is by the watch's compass, whichever way the map is turn
 - Map moved: a tap brings it back to the position.
 - On the position, not navigating: a tap turns the map along the compass around the user (heading up),
   another back north up. Moving the map ends it.
-- Navigating: the map turns by the way (the course, the compass when standing); a tap turns it north up,
-  another back. Each navigation starts turned by the way.
+- Navigating: the map turns by the way (the course; standing, the last course is held, so the wrist's turns do not
+  turn the map; the compass only before the first course); a tap turns it north up, another back. Each navigation
+  starts turned by the way.
 - The Compass setting off: no compass at all (the sensor off), the button is the position's arrow, which
   turns only with the movement.
 
 Rules:
 - The map's heading changes only by 5° or more (fewer frames). A north up map is not turned by the
   compass; the triangle at the position still is.
+- One heading for both watches, smoothed in the core (`wearable::PositionHeading`, D-D, 2026-12-21): the compass's
+  look and the GPS course each by a time-weighted circular mean (a mean of unit vectors, so 359° and 1° give 0°).
+  The compass: a mean of 1.5 s, so that the wrist's swing of ±30° while walking stays within some ±5° and the
+  magnetometer's noise under 1°; a turn goes through when the mean of its last 0.25 s is 30° off or a smaller look is
+  held a second (8° or more), 90 % of a quarter turn in 0.7 s. The course: a mean of 3 s, each course counting a
+  second at most (rare ones, the power saved, as much as frequent ones); a turn when two courses in a row are 30° off,
+  90 % of a quarter turn in 1.7 s, one wild course moving it some 20°. The course is trusted from 1.0 m/s and until
+  below 0.5 m/s; under that the last trusted one is held, never a standing GPS's. Moving or standing for the arrow
+  stays the workout's (`PositionTracker`, the workout's `Snapshot`). Without the GPS's course, the course of the last
+  positions (10 m or their accuracy apart, fresh 20 s), now in the core too. The power plan's heading filter of 5°
+  is applied by the core on both (watchOS's system does it again before).
+- What each compass gives: watchOS's `CLHeading` is fused and tilt-compensated by the system, comes only on changes
+  of the heading filter, with `headingAccuracy` (negative: no valid heading, not passed). Wear OS's rotation vector
+  fuses the magnetometer, gyroscope and accelerometer, some 16 readings a second, with the sensor's accuracy status
+  (unreliable, an uncalibrated magnetometer: not passed). Neither's accuracy weighs the mean yet.
 - Without a compass the needle shows the map's north.
 - Off navigation the position is the blue dot in its white rim: standing, moving, turning, the approach, a route
   planned and not started, a recording without a route, with the compass or without it
@@ -442,10 +458,10 @@ Rules:
   compass heading, the dot alone. No beam, no glow. 6 points wide and 7.5 long (the dot is 12 across), its base
   notched 1.5 points so that its tip reads at any angle; 1.5 points off the 2-point white rim, white on a 1-point
   blue edge of the dot's color: the white reads on the dark map and over the route's line, the edge on the light
-  map. It glides between the compass's steps.
+  map. It follows the core's smoothed look, which glides between the compass's steps.
 - Navigating (started, not only planned) and moving, the phone's arrow where the user goes is in place of the dot
-  and the triangle, with or without the compass: the two modes look apart at a glance. The GPS course, else the
-  course of the last positions (10 m or the accuracy apart, kept 20 s); on the route along it, as
+  and the triangle, with or without the compass: the two modes look apart at a glance. The core's trusted course
+  (the GPS's, else the last positions'); on the route along it, as
   [the position on the route](#position-on-the-route). Moving from 0.7 m/s, stopped below 0.4 m/s, so that it does
   not blink at stops (our choice), or when no position came for as long as the distance filter takes at 0.4 m/s (at
   least 5 s): standing, the GPS gives none. While a workout runs, moving is its `Snapshot`'s. Navigating and
@@ -454,17 +470,21 @@ Rules:
   setting off, the power saved): the user's report.
 
 Core: `position_mark.hpp`: `PositionTracker` (moving and lost), `GetPositionMark` (which mark and its angle),
-`GetWayCourse` (along the route); the heading is passed to the renderer: `MWMWatchMap.setHeading`.
+`GetWayCourse` (along the route); `position_heading.hpp`: `HeadingMean` (one source smoothed), `PositionHeading`
+(the look, the trusted course, the speed), `TurnMap` (where the map turns, by 5°); the heading is passed to the
+renderer: `MWMWatchMap.setHeading`.
 
 watchOS: `MapModel.tapPositionButton`, `isHeadingUp`, `isNorthUpNavigating`, `usesCompass`,
-`northOnScreen`, `updateMapHeading`, `bearing`, `shownLook` (the triangle gliding between the compass's steps of 5°),
+`northOnScreen`, `updateMapHeading`, `bearing`, `shownLook` (the core's look), `positionHeading` (`WatchHeading`),
 `updateLayer`, `isMoving`, `movingCourse`; `MWMWatchPosition`; `MapScreen.locationButton`, `CompassNeedle`,
 `MyPositionMark`, `LookTriangle`, `PositionArrow`;
 `SettingsScreen` ("watch_compass").
 
 Wear OS: done, the same states and rules: `android/wear/.../map/MapModel.kt` (`tapPositionButton`,
-`isHeadingUp`, `updateMapHeading`, `bearing`, `positionMark`, `shownLook`), `Motion.kt` (`isMoving`, the course),
-`WearMapNative.nativeTrackerState`, `nativePositionMark`, `nativeWayCourse`, `PositionButton.kt` (the
+`isHeadingUp`, `updateMapHeading`, `bearing`, `positionMark`, `shownLook`), `PositionHeading.kt` (the core's look,
+course and speed), `MarkTracker.kt` (`isMoving`),
+`WearMapNative.nativeTrackerState`, `nativePositionMark`, `nativeWayCourse`, `nativeHeading*`, `nativeTurnMap`,
+`PositionButton.kt` (the
 needle, the location arrow with the compass off), `PositionPainter.kt` (the dot, the triangle, the arrow of the way).
 The heading from the sensor manager's rotation vector, turned to the true north by `GeomagneticField`. The Compass
 setting comes with the settings screen. Checked on the three emulator sizes with the emulator's magnetic field
@@ -472,7 +492,10 @@ turned (`adb emu sensor set magnetic-field`). The dot with a beam came here firs
 2026-12-16; the triangle replaced the beam on 2026-12-20 (seen on the large emulator). The button is a 32 dp circle in its 48 dp.
 
 Tests: `position_mark_tests.cpp` (`PositionMark_WayArrowOnlyNavigatingAndMoving`, `PositionMark_NoCompass`,
-`PositionMark_Angles`, `PositionMark_WayCourse`, the tracker's moving and lost); regression checks.
+`PositionMark_Angles`, `PositionMark_WayCourse`, the tracker's moving and lost); `position_heading_tests.cpp` (the
+noise's spread, the wrap at north, the wrist's swing, quarter and half turns of the compass and of the course,
+sparse courses, the speed's hysteresis, standing with the wrist turning, no compass, the derived course);
+regression checks.
 
 Regression checks: tap the button off the position, on it, again; walk west (`simctl location start`):
 the map with the way up, the needle's red end to the right; navigating, tap: north up, tap: back. The triangle
@@ -502,7 +525,8 @@ the phone's drape moves its camera over the cached geometry. The position's arro
 layers of their own over it.
 
 Rules:
-- The drawn position, the map's heading and the arrow's bearing go toward the latest ones by
+- The drawn position, the map's heading and the arrow's bearing go toward the latest ones (the directions as the
+  core smoothed them, the triangle as it gives it) by
   1 − e^(−t/τ): τ 0.3 s for the position (there within a second), 0.12 s for the turns (within some 0.4 s);
   done within 0.3 m and 0.5° (our choice).
 - Steps every 1/60 s, only while anything glides; they move the last frame, they do not compose one.

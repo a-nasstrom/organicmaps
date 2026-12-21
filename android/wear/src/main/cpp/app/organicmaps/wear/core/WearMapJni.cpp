@@ -2,6 +2,7 @@
 #include "app/organicmaps/wear/core/WearPlatform.hpp"
 
 #include "wearable/navigation_screen.hpp"
+#include "wearable/position_heading.hpp"
 #include "wearable/position_mark.hpp"
 #include "wearable/power_policy.hpp"
 #include "wearable/wearable_framework.hpp"
@@ -535,6 +536,65 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeWay
                                                                                        jdouble routeCourse)
 {
   return wearable::GetWayCourse(course, routeCourse);
+}
+
+// The watch's look and the user's way, smoothed as on watchOS (wearable::PositionHeading); never freed.
+JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingCreate(JNIEnv *, jclass)
+{
+  return reinterpret_cast<jlong>(new wearable::PositionHeading());
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingCompassFilter(JNIEnv *, jclass,
+                                                                                               jlong heading,
+                                                                                               jdouble degrees)
+{
+  reinterpret_cast<wearable::PositionHeading *>(heading)->SetCompassFilter(degrees);
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingCompass(JNIEnv *, jclass,
+                                                                                         jlong heading, jdouble degrees,
+                                                                                         jdouble seconds)
+{
+  reinterpret_cast<wearable::PositionHeading *>(heading)->OnCompass(degrees, seconds);
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingStopCompass(JNIEnv *, jclass,
+                                                                                             jlong heading)
+{
+  reinterpret_cast<wearable::PositionHeading *>(heading)->StopCompass();
+}
+
+// NaN for an unknown accuracy, course or speed.
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingFix(JNIEnv *, jclass, jlong heading,
+                                                                                     jdouble lat, jdouble lon,
+                                                                                     jdouble accuracy, jdouble course,
+                                                                                     jdouble speed, jdouble seconds)
+{
+  auto const known = [](double value) { return std::isnan(value) ? -1.0 : value; };
+  reinterpret_cast<wearable::PositionHeading *>(heading)->OnFix(lat, lon, known(accuracy), known(course), known(speed),
+                                                                seconds);
+}
+
+// At the time: the look, the trusted course, the speed (each negative when not known), 1 when settled.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingState(JNIEnv * env, jclass,
+                                                                                               jlong heading,
+                                                                                               jdouble seconds)
+{
+  auto & h = *reinterpret_cast<wearable::PositionHeading *>(heading);
+  h.Advance(seconds);
+  double const values[] = {h.GetLook().value_or(-1), h.GetCourse().value_or(-1), h.GetSpeed(),
+                           h.IsSettled() ? 1.0 : 0.0};
+  jdoubleArray array = env->NewDoubleArray(std::size(values));
+  env->SetDoubleArrayRegion(array, 0, std::size(values), values);
+  return array;
+}
+
+// The map's heading after a change (wearable::TurnMap): 0 north up, 1 along the compass, 2 along the way.
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeTurnMap(JNIEnv *, jclass, jint turn,
+                                                                                     jdouble current, jdouble wayCourse,
+                                                                                     jdouble look, jboolean force)
+{
+  return wearable::TurnMap(static_cast<wearable::MapTurn>(turn), current, wayCourse, look, force);
 }
 
 // The next turn in full, not only its sign (wearable::screen::IsTurnPanelDue); secondsSinceTold negative when untold.

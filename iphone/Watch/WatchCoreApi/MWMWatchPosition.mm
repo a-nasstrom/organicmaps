@@ -1,6 +1,7 @@
 #import "MWMWatchPosition.h"
 
 #include "wearable/navigation_screen.hpp"
+#include "wearable/position_heading.hpp"
 #include "wearable/position_mark.hpp"
 
 #include <algorithm>
@@ -11,6 +12,12 @@ namespace
 double Now()
 {
   return NSProcessInfo.processInfo.systemUptime;
+}
+
+// A location's time on the uptime's clock: its age before now, never after the last one.
+double Seconds(CLLocation * location)
+{
+  return Now() - std::max(-location.timestamp.timeIntervalSinceNow, 0.0);
 }
 }  // namespace
 
@@ -44,8 +51,7 @@ double Now()
 
 - (void)addLocation:(CLLocation *)location
 {
-  // Its time on the uptime's clock: the location's age before now, never after the last one.
-  double const seconds = Now() - std::max(-location.timestamp.timeIntervalSinceNow, 0.0);
+  double const seconds = Seconds(location);
   std::optional<double> speed;
   std::optional<double> speedAccuracy;
   if (location.speed >= 0)
@@ -110,6 +116,66 @@ double Now()
 + (BOOL)mayNoticeOverTurn:(double)metersToTurn
 {
   return wearable::screen::MayNoticeOverTurn(metersToTurn);
+}
+
+@end
+
+@implementation MWMWatchHeading
+{
+  wearable::PositionHeading _heading;
+}
+
+- (void)setCompassFilter:(double)degrees
+{
+  _heading.SetCompassFilter(degrees);
+}
+
+- (void)addCompass:(double)degrees
+{
+  _heading.OnCompass(degrees, Now());
+}
+
+- (void)stopCompass
+{
+  _heading.StopCompass();
+}
+
+- (void)addLocation:(CLLocation *)location
+{
+  _heading.OnFix(location.coordinate.latitude, location.coordinate.longitude, location.horizontalAccuracy,
+                 location.course, location.speed, Seconds(location));
+}
+
+- (double)look
+{
+  _heading.Advance(Now());
+  return _heading.GetLook().value_or(-1);
+}
+
+- (double)course
+{
+  _heading.Advance(Now());
+  return _heading.GetCourse().value_or(-1);
+}
+
+- (double)speed
+{
+  return _heading.GetSpeed();
+}
+
+- (BOOL)isSettled
+{
+  _heading.Advance(Now());
+  return _heading.IsSettled();
+}
+
++ (double)turnMap:(MWMWatchMapTurn)turn
+          current:(double)current
+        wayCourse:(double)wayCourse
+             look:(double)look
+            force:(BOOL)force
+{
+  return wearable::TurnMap(static_cast<wearable::MapTurn>(turn), current, wayCourse, look, force);
 }
 
 @end
