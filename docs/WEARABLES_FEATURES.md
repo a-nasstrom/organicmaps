@@ -1335,39 +1335,6 @@ button follows it on the watch. Remove a map on the watch, then Maps > From phon
 
 History: W5.2.
 
-## Backpack and the energy of a walk
-
-What the user sees: a setting "Backpack" after the max heart rate on both watches: Off, then 2.5 kg steps up to 40 kg
-(5 lb up to 90 lb by the user's units). A walk started after it is set counts the load in its estimated energy; a
-change on the way counts from the next walk. A ride ignores it.
-
-Rules:
-- The estimate (`workout_energy.*`): by the heart rate (Keytel 2005) when the age and sex are known and the rate is
-  an effort's, where the load shows in the rate itself; otherwise the ACSM equation by speed and grade for the body
-  plus the load's cost by Pandolf et al. 1977 (its equation with the load less without it; terrain factor 1.0 as the
-  ACSM's treadmill, a descent as level). With no load the estimate is the same to the bit.
-- The load is fixed at the walk's start and journaled in the header, so a recovery and a replay give the same energy;
-  both summaries keep it.
-- The body weight: on watchOS the latest Body Mass in Health (read access asked with the workout's); without it there
-  is no estimate. Wear OS has no body weight: it never estimates.
-- What Health gets: on watchOS Health's own active energy, which its workout builder measures and saves; the estimate
-  (with the load) is shown only when the builder has none, and is not written to Health. On Wear OS Health Services'
-  calories, shown and written to Health Connect; the estimate is not used. So the load changes the energy only in the
-  watchOS fallback (open, for the owner: whether a set load should replace the platforms' own figures).
-
-Core: `WorkoutEnergy::GetLoadKcalPerMinute`, `Profile::m_loadKg`; `WorkoutSession::Config::m_loadKg`,
-`activity_journal::Header::m_loadKg`.
-
-watchOS: `Navigator.loadKey` (UserDefaults `WatchLoadKg`), `loadChoicesKg`, `loadText`; `SettingsScreen`;
-`MWMWatchWorkout` `loadKg:` and `loadKg`; `MWMWatchEnergy.activeKcal(…loadKg:…)`; `WorkoutSummary.loadKg`.
-String `watch_backpack`, `off`.
-
-Wear OS: `MapSettings.loadKg`, `BackpackScreen`; `SessionNative.nativeCreate(…loadKg…)`, `nativeLoadKg`;
-`WorkoutSummary.loadKg` (history JSON `loadKg`).
-
-Tests: `workout_energy_tests.cpp` `WorkoutEnergy_Load`; `activity_journal_tests.cpp` `ActivityJournal_Load`;
-`parity_tests.cpp` `Parity_LoadSurvivesARecovery`; the parity fixture `walk_load` through both bridges.
-
 ## Workout route
 
 What the user sees: every workout (a navigation or a recording) is saved to Health with its way, so

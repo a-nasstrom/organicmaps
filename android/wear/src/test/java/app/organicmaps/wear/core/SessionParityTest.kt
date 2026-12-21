@@ -79,8 +79,6 @@ class SessionParityTest {
             checkSamplesAndWay(name, expected, wear)
             checkPassedAndHeader(name, expected, wear)
             checkOutings(name, expected, wear)
-            // The load journaled at the start (SessionNative.nativeLoadKg).
-            same("$name load", expected.one("load")[0], wear.one("load")[0])
             checkGuidance(name, expected.all("nav"), expected.all("arrival"), wear.all("nav"))
         }
     }
@@ -269,7 +267,6 @@ class SessionParityTest {
                 "gps_lost",
                 "walk_rests",
                 "baro_walk",
-                "walk_load",
             )
 
         // wearable::RouteFollower::Notice, in its order.

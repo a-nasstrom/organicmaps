@@ -48,11 +48,6 @@ internal data class MapSettings(
     /** A workout's time stands while the user does. */
     val autoPause: Boolean = true,
     val laps: Boolean = false,
-    /**
-     * Kilograms carried on a walk (a backpack), 0 for none: the energy of the walks started after it is set
-     * (wearable::WorkoutEnergy). As the watchOS setting.
-     */
-    val loadKg: Double = 0.0,
     /** The workouts are written to the phone's Health Connect. */
     val healthConnect: Boolean = false,
     val namePlacement: NamePlacement = NamePlacement.BOTTOM,
@@ -93,7 +88,6 @@ internal data class MapSettings(
                 maxHeartRate = prefs.getInt(KEY_MAX_HEART_RATE, defaults.maxHeartRate),
                 autoPause = prefs.getBoolean(KEY_AUTO_PAUSE, defaults.autoPause),
                 laps = prefs.getBoolean(KEY_LAPS, defaults.laps),
-                loadKg = prefs.getFloat(KEY_LOAD_KG, defaults.loadKg.toFloat()).toDouble(),
                 healthConnect = prefs.getBoolean(KEY_HEALTH_CONNECT, defaults.healthConnect),
                 namePlacement =
                     NamePlacement.entries.firstOrNull { it.name == prefs.getString(KEY_NAME_PLACEMENT, null) }
@@ -126,7 +120,6 @@ internal data class MapSettings(
                 .putInt(KEY_MAX_HEART_RATE, settings.maxHeartRate)
                 .putBoolean(KEY_AUTO_PAUSE, settings.autoPause)
                 .putBoolean(KEY_LAPS, settings.laps)
-                .putFloat(KEY_LOAD_KG, settings.loadKg.toFloat())
                 .putBoolean(KEY_HEALTH_CONNECT, settings.healthConnect)
                 .putString(KEY_NAME_PLACEMENT, settings.namePlacement.name)
                 .apply()
@@ -157,7 +150,6 @@ internal data class MapSettings(
         private const val KEY_MAX_HEART_RATE = "maxHeartRate"
         private const val KEY_AUTO_PAUSE = "autoPause"
         private const val KEY_LAPS = "laps"
-        private const val KEY_LOAD_KG = "loadKg"
         private const val KEY_HEALTH_CONNECT = "healthConnect"
         private const val KEY_NAME_PLACEMENT = "namePlacement"
         private const val METERS_PER_KM = 1000.0

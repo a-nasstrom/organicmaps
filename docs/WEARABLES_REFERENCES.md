@@ -134,12 +134,6 @@ From the study of the dimmed screens of watch navigation and workout apps (Decem
 - Active energy: Keytel L.R. et al., J Sports Sci 23(3), 2005 (by heart rate); ACSM's Guidelines for
   Exercise Testing and Prescription, 11th ed., 2021 (walking, running); Ainsworth B.E. et al., Compendium
   of Physical Activities, Med Sci Sports Exerc 43(8), 2011 (cycling): `workout_energy.*`.
-- A load carried on foot (the Backpack setting): Pandolf K.B., Givoni B., Goldman R.F., "Predicting energy
-  expenditure with loads while standing or walking very slowly", J Appl Physiol 43(4):577-581, 1977. Its equation with
-  the load less the same without it, 2 (W + L) (L / W)^2 + eta L (1.5 V^2 + 0.35 V G) W, on top of the ACSM's cost of
-  the body; eta = 1.0 (treadmill or paved, as the ACSM's), downhill as level (Pandolf's equation, like the ACSM's, is
-  for the level and uphill; the later downhill correction of Santee et al., USARIEM, 2003, would lower it, not used).
-  `WorkoutEnergy::GetLoadKcalPerMinute`.
 - Maximum heart rate by age: Tanaka H. et al., J Am Coll Cardiol 37(1), 2001 (208 − 0.7 × age): the heart
   rate zones.
 - Hike difficulty: U.S. National Park Service hiking difficulty rating (Shenandoah National Park, length

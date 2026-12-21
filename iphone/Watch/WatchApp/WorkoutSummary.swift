@@ -15,12 +15,11 @@ struct WorkoutSample: Codable {
 }
 
 extension [WorkoutSample] {
-  /// The active energy from published equations by the body, the load carried and the way done, when the watch does
-  /// not measure it; nil without the user's weight.
-  func estimatedEnergyKcal(type: WatchRouteType, profile: BodyProfile, loadKg: Double) -> Double? {
+  /// The active energy from published equations by the body and the way done, when the watch does not
+  /// measure it; nil without the user's weight.
+  func estimatedEnergyKcal(type: WatchRouteType, profile: BodyProfile) -> Double? {
     guard let weight = profile.weightKg, count > 1 else { return nil }
     return WatchEnergy.activeKcal(type: type, weightKg: weight, ageYears: profile.ageYears ?? 0, sex: profile.sex,
-                                  loadKg: loadKg,
                                   times: map { NSNumber(value: $0.time) },
                                   distances: map { NSNumber(value: $0.distance) },
                                   altitudes: map { NSNumber(value: $0.altitude ?? .nan) },
@@ -58,9 +57,6 @@ struct WorkoutSummary: Codable, Identifiable {
   var pausedSeconds: Double?
   /// The laps marked by hand.
   var laps: [WorkoutLap]?
-  /// Kilograms carried on the walk (the Backpack setting at its start, journaled); none without a load or in older
-  /// summaries.
-  var loadKg: Double?
 
   /// The moving time.
   var duration: TimeInterval { max(end.timeIntervalSince(start) - (pausedSeconds ?? 0), 0) }

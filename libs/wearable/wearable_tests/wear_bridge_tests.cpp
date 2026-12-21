@@ -40,8 +40,7 @@ extern "C"
 {
 JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeCreate(JNIEnv *, jclass, jint, jint,
                                                                                   jboolean, jboolean, jdouble, jdouble,
-                                                                                  jstring, jdouble, jstring, jdouble,
-                                                                                  jlong);
+                                                                                  jstring, jstring, jdouble, jlong);
 JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeRecover(JNIEnv *, jclass, jstring, jdouble,
                                                                                    jlong);
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeDestroy(JNIEnv *, jclass, jlong);
@@ -78,7 +77,6 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeKind(J
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeIsFree(JNIEnv *, jclass, jlong);
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeWaitsForRoute(JNIEnv *, jclass, jlong);
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeLapMeters(JNIEnv *, jclass, jlong);
-JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeLoadKg(JNIEnv *, jclass, jlong);
 JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeRouteId(JNIEnv *, jclass, jlong);
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativePassedMeters(JNIEnv *, jclass, jlong);
 JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeResumeCourse(JNIEnv *, jclass,
@@ -254,8 +252,7 @@ Line Raw(std::string const & key, std::vector<double> const & values, std::optio
 
 // What the Wear OS bridge does not tell: the header's way of travel, auto-pause and distance filter, and the pauses'
 // session seconds (it tells their wall times).
-// Nor an estimated energy: the app shows Health Services' own (WorkoutSensors.kt).
-Untold const kUntold = {{"energy"}, {{"header", {1, 2, 6}}, {"pause", {0, 1}}}};
+Untold const kUntold = {{}, {{"header", {1, 2, 6}}, {"pause", {0, 1}}}};
 
 // The session's JNI functions as Workout.kt calls them; what they return read by SessionNative.kt's layout, and kept
 // raw for the Kotlin tests.
@@ -269,8 +266,8 @@ public:
     int const routeType = header.m_vehicle == routing::VehicleType::Bicycle ? 1 : 0;
     m_handle = Java_app_organicmaps_wear_core_SessionNative_nativeCreate(
         Env(), nullptr, static_cast<jint>(header.m_kind), routeType, header.m_autoPause, header.m_isFree,
-        header.m_lapUnitMeters, header.m_distanceFilterMeters, m_jni.String(header.m_routeId), header.m_loadKg,
-        m_jni.String(path), mono, wallMs);
+        header.m_lapUnitMeters, header.m_distanceFilterMeters, m_jni.String(header.m_routeId), m_jni.String(path), mono,
+        wallMs);
     m_plan = {header.m_distanceFilterMeters, false};
   }
   void Kill() override
@@ -416,9 +413,6 @@ public:
     double const passed = Java_app_organicmaps_wear_core_SessionNative_nativePassedMeters(env, nullptr, m_handle);
     m_raw.push_back(Raw("passed", {passed}));
     lines.push_back(Raw("passed", {passed}));
-    double const load = Java_app_organicmaps_wear_core_SessionNative_nativeLoadKg(env, nullptr, m_handle);
-    m_raw.push_back(Raw("load", {load}));
-    lines.push_back(Raw("load", {load}));
     return lines;
   }
 
@@ -777,7 +771,7 @@ UNIT_TEST(WearBridge_RestsAreTheCore)
 
   // The outing of a session, as Workout.kt reads it: an hour's ride, a stop of 10 min.
   auto const session = Java_app_organicmaps_wear_core_SessionNative_nativeCreate(
-      env, nullptr, 2 /* ride */, 1 /* bicycle */, true, false, 0, 5, jni.String(""), 0.0, jni.String(""), 0,
+      env, nullptr, 2 /* ride */, 1 /* bicycle */, true, false, 0, 5, jni.String(""), jni.String(""), 0,
       1'766'000'000'000);
   for (double t = 0; t < 1800; t += 1)
   {
@@ -835,7 +829,7 @@ UNIT_TEST(WearBridge_WantsTerrainIsTheCore)
   FakeJni jni;
   JNIEnv * env = jni.Env();
   auto const session = Java_app_organicmaps_wear_core_SessionNative_nativeCreate(
-      env, nullptr, 0 /* walk */, 0 /* on foot */, true, true, 0, 5, jni.String(""), 0.0, jni.String(""), 0,
+      env, nullptr, 0 /* walk */, 0 /* on foot */, true, true, 0, 5, jni.String(""), jni.String(""), 0,
       1'766'000'000'000);
   TEST(!Java_app_organicmaps_wear_core_SessionNative_nativeWantsTerrain(env, nullptr, session, 0), ());
   Java_app_organicmaps_wear_core_SessionNative_nativePressure(env, nullptr, session, 1, 95'000);

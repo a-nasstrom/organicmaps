@@ -20,12 +20,6 @@ double constexpr kMinRunningMetersPerMinute = 134;
 double constexpr kMaxGrade = 0.4;
 
 double constexpr kMetersPerSecondPerMph = 0.44704;
-
-// Pandolf et al.'s terrain factor eta: 1.0 on a treadmill or a paved road (1.1 a dirt road, 1.2 light brush, up to 2.1
-// in snow). Our choice: 1.0, as the ACSM equations the body's cost comes from are a treadmill's; a trail's factor would
-// raise the whole walk, not the load alone.
-double constexpr kTerrainFactor = 1.0;
-double constexpr kJoulesPerKcal = 4184;
 }  // namespace
 
 double WorkoutEnergy::GetKeytelKcalPerMinute(Profile const & profile, double heartRate)
@@ -48,20 +42,6 @@ double WorkoutEnergy::GetAcsmOnFootKcalPerMinute(double weightKg, double metersP
   double const vo2 =
       speed < kMinRunningMetersPerMinute ? 0.1 * speed + 1.8 * speed * grade : 0.2 * speed + 0.9 * speed * grade;
   return vo2 * weightKg / 1000 * kKcalPerLiterO2;
-}
-
-double WorkoutEnergy::GetLoadKcalPerMinute(double weightKg, double loadKg, double metersPerSecond, double grade)
-{
-  // Counted as the body's is: not standing (below a walk), downhill as level (Pandolf's equation is for the level and
-  // uphill, as the ACSM's), at a run as at the brisk walk it was fitted to.
-  if (loadKg <= 0 || weightKg <= 0 || metersPerSecond * 60 < kMinWalkingMetersPerMinute)
-    return 0;
-  double const v = std::min(metersPerSecond, kMinRunningMetersPerMinute / 60);
-  double const percent = std::clamp(grade, 0.0, kMaxGrade) * 100;
-  double const ratio = loadKg / weightKg;
-  double const watts =
-      2 * (weightKg + loadKg) * ratio * ratio + kTerrainFactor * loadKg * (1.5 * v * v + 0.35 * v * percent);
-  return watts * 60 / kJoulesPerKcal;
 }
 
 double WorkoutEnergy::GetCyclingMet(double metersPerSecond)
@@ -106,11 +86,10 @@ std::optional<double> WorkoutEnergy::GetActiveKcal(Activity activity, Profile co
     }
     if (activity == Activity::OnFoot)
     {
-      // The body's cost and the load's on top of it; with the heart rate above, the load shows in the rate itself.
+      // The mass carried is the body's alone for now; a backpack's weight planned for walks would be one more input
+      // here (and only here), as the walking equations take the load on top of the body.
       double const grade = segment.m_meters > 0 ? segment.m_climbMeters / segment.m_meters : 0;
-      kcal += (GetAcsmOnFootKcalPerMinute(profile.m_weightKg, speed, grade) +
-               GetLoadKcalPerMinute(profile.m_weightKg, profile.m_loadKg, speed, grade)) *
-              minutes;
+      kcal += GetAcsmOnFootKcalPerMinute(profile.m_weightKg, speed, grade) * minutes;
     }
     else
     {

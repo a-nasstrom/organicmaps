@@ -36,8 +36,6 @@ Header ToHeader(WorkoutSession::Config const & config, int64_t wallNowMs)
   header.m_lapUnitMeters = config.m_lapUnitMeters;
   header.m_distanceFilterMeters = config.m_distanceFilterMeters;
   header.m_routeId = config.m_routeId;
-  // As the journal keeps it, so that a replay is the same; a ride carries none (WorkoutEnergy ignores it there).
-  header.m_loadKg = config.m_kind == WorkoutKind::Walk ? static_cast<float>(std::max(config.m_loadKg, 0.0)) : 0;
   return header;
 }
 

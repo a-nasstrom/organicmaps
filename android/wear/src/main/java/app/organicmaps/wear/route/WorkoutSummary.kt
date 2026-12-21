@@ -27,8 +27,6 @@ internal data class WorkoutSummary(
     val track: Track,
     /** Those marked by hand. */
     val laps: List<Lap>,
-    /** Kilograms carried on the walk (the Backpack setting at its start, journaled); 0 for none and in older ones. */
-    val loadKg: Double = 0.0,
 ) {
     val id: Long get() = startMillis
 
