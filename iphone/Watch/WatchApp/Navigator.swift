@@ -673,6 +673,26 @@ final class Navigator: ObservableObject {
   static let autoPauseKey = "WatchAutoPause"
   /// Laps are counted only when asked: a hiking tool, most walks need none.
   static let lapsKey = "WatchLaps"
+  /// Kilograms carried on a walk (a backpack), 0 for none: taken at a workout's start and journaled
+  /// (wearable::WorkoutEnergy).
+  static let loadKey = "WatchLoadKg"
+  private static let kilogramsPerPound = 0.45359237
+
+  /// The Backpack setting's scale, as on Wear OS: each 2.5 kg up to 40 kg, or each 5 lb up to 90 lb.
+  static func loadChoicesKg(imperial: Bool) -> [Double] {
+    imperial ? (1 ... 18).map { Double($0) * 5 * kilogramsPerPound } : (1 ... 16).map { Double($0) * 2.5 }
+  }
+
+  /// In kilograms or pounds, as the user's units.
+  static func loadText(_ kilograms: Double) -> String {
+    let mass = Measurement(value: kilograms, unit: UnitMass.kilograms)
+    return MapModel.isImperial
+      ? mass.converted(to: .pounds).formatted(.measurement(width: .abbreviated, usage: .asProvided,
+                                                           numberFormatStyle: .number.precision(.fractionLength(0))))
+      : mass.formatted(.measurement(width: .abbreviated, usage: .asProvided,
+                                    numberFormatStyle: .number.precision(.fractionLength(0 ... 1))))
+  }
+
   /// Laps counted in this workout: the Lap button shows.
   @Published private(set) var countsLaps = false
   @Published private(set) var isPaused = false

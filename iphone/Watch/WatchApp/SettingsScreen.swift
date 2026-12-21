@@ -14,6 +14,7 @@ struct SettingsScreen: View {
   @AppStorage(Navigator.stopConfirmationKey) private var stopConfirmation = true
   @AppStorage(Navigator.autoPauseKey) private var autoPause = true
   @AppStorage(Navigator.lapsKey) private var laps = false
+  @AppStorage(Navigator.loadKey) private var loadKg = 0.0
   @AppStorage(MapDownloader.allowsCellularKey) private var allowsCellular = true
 
   var body: some View {
@@ -98,6 +99,16 @@ struct SettingsScreen: View {
           }
         } label: {
           MarqueeText(text: L("watch_max_heart_rate"))
+        }
+        // The weight carried on a walk, for its energy, from the next walk on: as on Wear OS, 0 to 40 kg each 2.5 kg,
+        // or 0 to 90 lb each 5 lb.
+        Picker(selection: $loadKg) {
+          Text(L("off")).tag(0.0)
+          ForEach(Navigator.loadChoicesKg(imperial: MapModel.isImperial), id: \.self) { kg in
+            Text(Navigator.loadText(kg)).tag(kg)
+          }
+        } label: {
+          MarqueeText(text: L("watch_backpack"))
         }
       }
       Section(L("prefs_group_network")) {
