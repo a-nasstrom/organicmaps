@@ -259,6 +259,7 @@ final class Navigator: ObservableObject {
 
   func delete(_ summary: WorkoutSummary) {
     summary.delete()
+    workout.delete(summary.id)
     history?.removeAll { $0.id == summary.id }
   }
 
@@ -1382,7 +1383,7 @@ final class Navigator: ObservableObject {
     let ascent = core?.ascent.map { Int($0.doubleValue.rounded()) } ?? elevation.map {
       reached ? $0.ascent : max($0.ascent - (details?.remainingAscent ?? 0), 0)
     }
-    let summary = WorkoutSummary(reached: reached, name: destination?.name ?? recoveredName,
+    let summary = WorkoutSummary(id: workout.workoutId, reached: reached, name: destination?.name ?? recoveredName,
                                  routeType: (activity?.type ?? destination?.type ?? .pedestrian).rawValue,
                                  start: core?.startDate ?? startDate, end: core?.endDate ?? .now,
                                  // Owner's choice 2: the app's own distance, as shown on the way; what was walked, as

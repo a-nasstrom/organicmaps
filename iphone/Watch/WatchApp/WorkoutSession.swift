@@ -85,6 +85,8 @@ final class WorkoutSession: NSObject, ObservableObject {
   ]
 
   var isRunning: Bool { session != nil }
+  /// The workout's id, its summary's and the one it is saved to Health with: it is deleted there by it.
+  private(set) var workoutId = UUID()
   /// Each heart rate measured, beats per minute: the app's workout journals it.
   var onHeartRate: ((Double) -> Void)?
   /// Health's session paused (true) or resumed from outside the app, by the system's controls or Siri: the user's,
@@ -99,7 +101,7 @@ final class WorkoutSession: NSObject, ObservableObject {
   private var isRecovering = false
   /// What the user chose for the recovered workout before Health's session came back: done to it then, saved with
   /// the end the core gave it.
-  private enum RecoveredOutcome { case save(Date), discard }
+  private enum RecoveredOutcome { case save(Date, UUID), discard }
   private var recoveredOutcome: RecoveredOutcome?
   /// The system ended the workout (another app's began, or it failed): what was measured is saved to Health,
   /// the navigation goes on, its metrics along the GPS as without Health.
@@ -316,17 +318,50 @@ final class WorkoutSession: NSObject, ObservableObject {
   /// Ends Health's workout at `end`: the core's end (WatchWorkout.endDate), where a pause began when it was ended
   /// while paused, as the summary shows and Wear saves.
   func stop(at end: Date) {
+    let id = workoutId
+    workoutId = UUID()
     guard let session else {
       // A recovered workout saved before Health's session came back: saved when it comes.
       if isRecovering {
-        recoveredOutcome = .save(end)
+        recoveredOutcome = .save(end, id)
       }
       return
     }
-    finish(session, at: end)
+    finish(session, id: id, at: end)
   }
 
-  private func finish(_ session: HKWorkoutSession, at end: Date) {
+  /// A workout being ended, from the app's stop until it is in Health. It holds the session: the builder's reference to
+  /// it is weak, and a session nobody holds never tells that it has ended (watchos-2 N3).
+  private final class Ending {
+    let id: UUID
+    let session: HKWorkoutSession
+    let builder: HKLiveWorkoutBuilder
+    let routeBuilder: HKWorkoutRouteBuilder?
+    let end: Date
+    var isSaving = false
+    /// Deleted by the user meanwhile.
+    var isDeleted = false
+    /// Signaled when all is done.
+    let done = DispatchSemaphore(value: 0)
+
+    init(id: UUID, session: HKWorkoutSession, builder: HKLiveWorkoutBuilder, routeBuilder: HKWorkoutRouteBuilder?,
+         end: Date) {
+      self.id = id
+      self.session = session
+      self.builder = builder
+      self.routeBuilder = routeBuilder
+      self.end = end
+    }
+  }
+
+  private var endings: [UUID: Ending] = [:]
+  /// The session tells that it has ended in milliseconds; without it the workout is saved after this.
+  private static let endTimeout: TimeInterval = 10
+
+  /// The order: 1. the session is asked to end, the sensors stop; 2. it has ended (`didEnd`); 3. `save`: the builder's
+  /// collection ends at `end`, then the workout and its route are saved, or thrown away when deleted meanwhile. Not
+  /// saved before 2: "Unable to finish a workout that is not currently ended" (run report W5).
+  private func finish(_ session: HKWorkoutSession, id: UUID, at end: Date) {
     if pendingCollection != nil {
       pendingCollection = nil
       isAskingHealth = false
@@ -339,48 +374,126 @@ final class WorkoutSession: NSObject, ObservableObject {
     self.routeBuilder = nil
     isMeasuring = false
     guard let builder else {
+      log(id, "stopped, not measured: nothing to save")
       if session.state != .ended {
         session.end()
       }
       return
     }
-    // A workout is finished only once its session has ended (run report W5: a recovered session was asked to finish
-    // while still ending, "Unable to finish a workout that is not currently ended").
-    let ending = Ending(builder: builder, routeBuilder: routeBuilder, end: end)
+    log(id, "stopped, its end \(end.formatted(date: .omitted, time: .standard))")
+    let ending = Ending(id: id, session: session, builder: builder, routeBuilder: routeBuilder, end: end)
+    endings[id] = ending
+    stayAwake(for: ending)
     if session.state == .ended {
-      save(ending)
-    } else {
-      endings[ObjectIdentifier(session)] = ending
-      session.end()
+      didEnd(ending)
+      return
     }
-  }
-
-  /// What a finished workout saves once its session has ended.
-  private struct Ending {
-    let builder: HKLiveWorkoutBuilder
-    let routeBuilder: HKWorkoutRouteBuilder?
-    let end: Date
-  }
-
-  /// The sessions asked to end, with what is saved when they have.
-  private var endings: [ObjectIdentifier: Ending] = [:]
-
-  private func save(_ ending: Ending) {
-    let builder = ending.builder
-    let routeBuilder = ending.routeBuilder
-    builder.endCollection(withEnd: ending.end) { [logger] _, _ in
-      builder.finishWorkout { workout, error in
-        if let error {
-          logger.warning("Workout not saved: \(error.localizedDescription)")
-        }
-        guard let workout, let routeBuilder else { return }
-        routeBuilder.finishRoute(with: workout, metadata: nil) { _, error in
-          if let error {
-            logger.warning("Workout route not saved: \(error.localizedDescription)")
-          }
-        }
+    session.end()
+    Task {
+      try? await Task.sleep(for: .seconds(Self.endTimeout))
+      if !ending.isSaving {
+        logger.warning("The workout's session did not tell its end")
+        didEnd(ending)
       }
     }
+  }
+
+  /// The session kept the app running with the wrist down; once it has ended, this does until the workout is saved.
+  private func stayAwake(for ending: Ending) {
+    let done = ending.done
+    let timeout = 2 * Self.endTimeout
+    ProcessInfo.processInfo.performExpiringActivity(withReason: "Saving a workout") { isExpired in
+      if isExpired {
+        done.signal()
+      } else {
+        _ = done.wait(timeout: .now() + timeout)
+      }
+    }
+  }
+
+  private func didEnd(_ ending: Ending) {
+    guard !ending.isSaving else { return }
+    ending.isSaving = true
+    log(ending.id, "session ended")
+    Task {
+      await save(ending)
+      endings[ending.id] = nil
+      ending.done.signal()
+    }
+  }
+
+  private func save(_ ending: Ending) async {
+    let id = ending.id
+    let builder = ending.builder
+    let metadata = [HKMetadataKeyExternalUUID: id.uuidString]
+    if !ending.isDeleted {
+      do {
+        try await builder.addMetadata(metadata)
+      } catch {
+        logger.warning("Workout saved without its id, not to be deleted by it: \(error.localizedDescription)")
+      }
+      do {
+        // Not before the collection began: Health may have been allowed late.
+        try await builder.endCollection(at: max(ending.end, builder.startDate ?? ending.end))
+      } catch {
+        // The collection may have ended with the session: finishing tells.
+        logger.warning("Workout collection did not end: \(error.localizedDescription)")
+      }
+    }
+    if ending.isDeleted {
+      builder.discardWorkout()
+      log(id, "deleted before it was saved: discarded")
+      return
+    }
+    do {
+      let workout = try await builder.finishWorkout()
+      if let workout {
+        log(id, "saved to Health, \(workout.startDate.formatted(date: .omitted, time: .standard))–" +
+          workout.endDate.formatted(date: .omitted, time: .standard))
+        try await ending.routeBuilder?.finishRoute(with: workout, metadata: metadata)
+      } else {
+        log(id, "saved to Health, the watch locked")
+      }
+    } catch {
+      logger.error("Workout or its route not saved: \(error.localizedDescription)")
+      // Nothing is collected after the stop, whatever failed.
+      builder.dataSource = nil
+    }
+    if ending.isDeleted {
+      await deleteSaved(id)
+    }
+  }
+
+  /// The user deleted the workout: not saved when it is still ending, else deleted from Health with its route. Those
+  /// saved by an earlier version carry no id and stay.
+  func delete(_ id: UUID) {
+    if let ending = endings[id] {
+      log(id, "deleted while it is saved")
+      ending.isDeleted = true
+    } else if case .save(_, id) = recoveredOutcome {
+      recoveredOutcome = .discard
+    } else {
+      Task { await deleteSaved(id) }
+    }
+  }
+
+  private func deleteSaved(_ id: UUID) async {
+    guard HKHealthStore.isHealthDataAvailable() else { return }
+    let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID,
+                                                allowedValues: [id.uuidString])
+    for type in Self.shareTypes where store.authorizationStatus(for: type) == .sharingAuthorized {
+      do {
+        let count = try await store.deleteObjects(of: type, predicate: predicate)
+        log(id, "deleted from Health: \(count) of \(type.identifier)")
+      } catch {
+        logger.warning("Not deleted from Health: \(error.localizedDescription)")
+      }
+    }
+  }
+
+  /// A step of a workout's end, to follow in the log beside `healthd`'s.
+  private func log(_ id: UUID, _ step: String) {
+    logger.notice("Workout \(id.uuidString.prefix(8), privacy: .public): \(step, privacy: .public)")
   }
 
   // MARK: Recovery after a kill
@@ -441,8 +554,8 @@ final class WorkoutSession: NSObject, ObservableObject {
       }
     }
     switch recoveredOutcome {
-    case .save(let end):
-      finish(session, at: end)
+    case .save(let end, let id):
+      finish(session, id: id, at: end)
     case .discard:
       discard()
     case nil:
@@ -487,9 +600,14 @@ final class WorkoutSession: NSObject, ObservableObject {
     guard let session else {
       if isRecovering {
         recoveredOutcome = .discard
+      } else {
+        // Ended by the system before the answer, and saved then.
+        delete(workoutId)
       }
       return
     }
+    log(workoutId, "discarded")
+    workoutId = UUID()
     let builder = builder
     self.session = nil
     self.builder = nil
@@ -540,9 +658,15 @@ final class WorkoutSession: NSObject, ObservableObject {
     store.execute(vo2Max)
   }
 
-  /// Ended, or failed and ended, without `stop()`: let go of, or `start()` would do nothing until the app starts
-  /// again.
-  private func systemEnded(_ session: HKWorkoutSession, at date: Date, error: Error?) {
+  /// Ended as the app asked: saved now. Ended, or failed and ended, without `stop()`: let go of, or `start()` would do
+  /// nothing until the app starts again.
+  private func sessionEnded(_ session: HKWorkoutSession, at date: Date, error: Error?) {
+    if let ending = endings.values.first(where: { $0.session === session }) {
+      if session.state == .ended {
+        didEnd(ending)
+      }
+      return
+    }
     // Already let go of by `stop()`.
     guard session === self.session else { return }
     if let error {
@@ -552,7 +676,7 @@ final class WorkoutSession: NSObject, ObservableObject {
     } else {
       logger.warning("Workout ended by the system")
     }
-    finish(session, at: date)
+    finish(session, id: workoutId, at: date)
     // No longer measured: the live values fall back to the GPS's for the whole way rather than stand still; the
     // steps and heart rates measured until now stay for the summary.
     metrics.heartRate = nil
@@ -598,18 +722,11 @@ extension WorkoutSession: HKWorkoutSessionDelegate {
       }
       return
     }
-    Task { @MainActor in
-      // Ended as the app asked: what it finished is saved now.
-      if state == .ended, let ending = self.endings.removeValue(forKey: ObjectIdentifier(session)) {
-        self.save(ending)
-        return
-      }
-      self.systemEnded(session, at: date, error: nil)
-    }
+    Task { @MainActor in self.sessionEnded(session, at: date, error: nil) }
   }
 
   nonisolated func workoutSession(_ session: HKWorkoutSession, didFailWithError error: Error) {
-    Task { @MainActor in self.systemEnded(session, at: Date(), error: error) }
+    Task { @MainActor in self.sessionEnded(session, at: Date(), error: error) }
   }
 }
 
