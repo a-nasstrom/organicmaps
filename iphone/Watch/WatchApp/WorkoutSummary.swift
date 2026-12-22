@@ -276,6 +276,9 @@ struct NavigationsScreen: View {
 private struct NavigationRow: View {
   let summary: WorkoutSummary
   @EnvironmentObject private var workout: WorkoutSession
+  @EnvironmentObject private var model: MapModel
+  /// Its name, else the place nearest its start (S12).
+  @State private var name: String?
 
   var body: some View {
     HStack(spacing: 8) {
@@ -284,7 +287,8 @@ private struct NavigationRow: View {
         HStack(spacing: 3) {
           Image(systemName: summary.type.workoutImage)
             .foregroundStyle(summary.type.color)
-          Text(summary.name.isEmpty ? L("watch_workout") : summary.name)
+          let name = name ?? summary.name
+          Text(name.isEmpty ? L("watch_workout") : name)
         }
         .font(.footnote.weight(.semibold))
         // Whole on 40 mm (U7): the year only of a past one, as on Wear OS.
@@ -305,6 +309,9 @@ private struct NavigationRow: View {
       }
       .lineLimit(1)
       .minimumScaleFactor(0.7)
+    }
+    .task(id: summary.id) {
+      name = await model.outingName(summary.name, start: summary.track.latLons.first)
     }
   }
 
@@ -340,10 +347,13 @@ struct WorkoutSummaryScreen: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var library: WatchLibrary
   @EnvironmentObject private var navigator: Navigator
+  @EnvironmentObject private var model: MapModel
   @EnvironmentObject private var workout: WorkoutSession
   /// What the way went along, matched to the roads once the screen opens.
   @State private var composition: WatchRouteComposition?
   @State private var isDeleting = false
+  /// Its name, else the place nearest its start (S12).
+  @State private var name: String?
   /// The short workout's question answered with Keep.
   @State private var isShortKept = false
 
@@ -392,8 +402,8 @@ struct WorkoutSummaryScreen: View {
             .font(.headline)
             .foregroundStyle(summary.reached ? .green : .orange)
             .fixedSize(horizontal: false, vertical: true)
-          if !summary.name.isEmpty {
-            MarqueeText(text: summary.name)
+          if let name = name ?? (summary.name.isEmpty ? nil : summary.name), !name.isEmpty {
+            MarqueeText(text: name)
               .font(.footnote)
           }
           Text("\(summary.start.formatted(date: .abbreviated, time: .shortened))–\(summary.end.formatted(date: .omitted, time: .shortened))")
@@ -524,6 +534,9 @@ struct WorkoutSummaryScreen: View {
       Button(L("delete"), role: .destructive, action: delete)
     }
     .task(id: summary.id) {
+      name = await model.outingName(summary.name, start: summary.track.latLons.first)
+    }
+    .task(id: summary.id) {
       guard summary.track.coordinates.count > 16 else { return }
       composition = await navigator.composition(of: summary.track)
     }
@@ -583,9 +596,11 @@ struct WorkoutSummaryScreen: View {
       if isJustEnded {
         if offersSaving {
           Button {
-            // The phone's name of a recorded track: when it was recorded.
-            let name = summary.start.formatted(date: .long, time: .shortened)
-            library.save(track: summary.track, name: name)
+            // Where it was recorded and when; as the phone's when the place has no name.
+            let place = name ?? ""
+            let trackName = place.isEmpty ? summary.start.formatted(date: .long, time: .shortened)
+              : "\(place) · \(summary.start.formatted(date: .abbreviated, time: .omitted))"
+            library.save(track: summary.track, name: trackName)
             WKInterfaceDevice.current().play(.success)
             navigator.arrival = nil
           } label: {

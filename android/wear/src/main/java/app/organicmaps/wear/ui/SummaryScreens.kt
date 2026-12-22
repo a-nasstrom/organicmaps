@@ -64,6 +64,7 @@ internal fun WorkoutsScreen(state: AppState, onOpen: (WorkoutSummary) -> Unit) {
         }
         items.orEmpty().forEach { summary ->
             row { modifier, transformation ->
+                val name = rememberOutingName(state, summary)
                 FilledTonalButton(
                     onClick = { onOpen(summary) },
                     modifier = modifier,
@@ -75,7 +76,7 @@ internal fun WorkoutsScreen(state: AppState, onOpen: (WorkoutSummary) -> Unit) {
                             Icon(painterResource(summary.type.workoutIcon), contentDescription = null)
                         }
                     },
-                    label = { Marquee(summary.name.ifEmpty { stringResource(R.string.watch_workout) }) },
+                    label = { Marquee(name.ifEmpty { stringResource(R.string.watch_workout) }) },
                     secondaryLabel = { Marquee(facts(context, summary)) },
                 )
             }
@@ -83,10 +84,26 @@ internal fun WorkoutsScreen(state: AppState, onOpen: (WorkoutSummary) -> Unit) {
     }
 }
 
+/** Its own name when it tells something, else the place nearest its start (the core's rule, as on watchOS: S12). */
+@Composable
+private fun rememberOutingName(state: AppState, summary: WorkoutSummary): String {
+    var name by remember(summary.id) { mutableStateOf(summary.name) }
+    LaunchedEffect(summary.id) {
+        val start = summary.track.latLons
+        if (start.size >=
+            2
+        ) {
+            state.renderer.outingName(summary.name, start[0].toDouble(), start[1].toDouble()) { name = it }
+        }
+    }
+    return name
+}
+
+// The date as the second line, under the name, as on watchOS.
 private fun facts(context: Context, summary: WorkoutSummary): String = listOfNotNull(
+    whenStarted(context, summary),
     PlaceTexts.distance(summary.meters),
     PlaceTexts.interval(context, minutes(summary.seconds)),
-    whenStarted(context, summary),
     summary.readings.averageHeartRate?.let { "♥ ${it.roundToInt()}" },
 ).joinToString(SEPARATOR)
 
@@ -114,7 +131,7 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
     val isJustEnded = state.navigator.arrival?.id == summary.id
     val surfaces = WearStrings.localizedType("psurface")
     ListScreen(stringResource(title(summary, isJustEnded))) {
-        plain { Header(summary) }
+        plain { Header(state, summary) }
         // A workout too short to keep, just ended: Keep or Delete side by side, Delete asking once, as on watchOS. Not
         // when the user has just chosen to save it, answering the recovery question.
         val asksAboutShort = isJustEnded && summary.isShort && !state.isRecoverySaved
@@ -175,7 +192,14 @@ private fun DeleteDialog(visible: Boolean, onDismiss: () -> Unit, onDelete: () -
 private fun ListRows.saveRow(state: AppState, summary: WorkoutSummary, onDone: () -> Unit) {
     row { modifier, transformation ->
         val context = LocalContext.current
-        val name = DateUtils.formatDateTime(context, summary.startMillis, TRACK_NAME)
+        // Where it was recorded and when; as the phone's when the place has no name.
+        val place = rememberOutingName(state, summary)
+        val name =
+            if (place.isEmpty()) {
+                DateUtils.formatDateTime(context, summary.startMillis, TRACK_NAME)
+            } else {
+                place + SEPARATOR + DateUtils.formatDateTime(context, summary.startMillis, SHORT_DATE)
+            }
         Button(
             onClick = {
                 state.library.saveTrack(summary.track.latLons, name)
@@ -236,13 +260,14 @@ private fun title(summary: WorkoutSummary, isJustEnded: Boolean) = when {
 private fun WorkoutSummary.offersSaving(isJustEnded: Boolean) = isJustEnded && isFree && track.isShown
 
 @Composable
-private fun Header(summary: WorkoutSummary) {
+private fun Header(state: AppState, summary: WorkoutSummary) {
     val context = LocalContext.current
+    val name = rememberOutingName(state, summary)
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (summary.name.isNotEmpty()) Marquee(summary.name, style = MaterialTheme.typography.labelMedium)
+        if (name.isNotEmpty()) Marquee(name, style = MaterialTheme.typography.labelMedium)
         Marquee(
             whenStarted(context, summary),
             style = MaterialTheme.typography.bodyExtraSmall,
@@ -459,6 +484,9 @@ private const val HINT_WIDTH_SHARE = 0.85f
 // The phone's name of a recorded track: when it was recorded.
 private const val TRACK_NAME =
     DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR
+
+// After the place of a recorded track: the day it was recorded.
+private const val SHORT_DATE = DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH
 private const val MIN_BAR = 0.04f
 private const val WHOLE = 0.999
 private const val SECONDS_PER_HOUR = 3600

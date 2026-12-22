@@ -182,6 +182,10 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeCancelSearch(map: Long)
 
+    /** What an outing of the history is called (wearable::GetOutingName): its name, else the place near its start. */
+    @JvmStatic
+    external fun nativeOutingName(map: Long, name: String, lat: Double, lon: Double): String
+
     /** The found place at the point is picked for nativePickedInfo; false when it is not a map object. */
     @JvmStatic
     external fun nativePickFound(map: Long, lat: Double, lon: Double): Boolean

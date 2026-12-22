@@ -34,8 +34,12 @@ size_t constexpr kSearchThreads = 1;
 
 bool IsTellingName(std::string const & name)
 {
-  return std::any_of(name.begin(), name.end(),
-                     [](char c) { return !std::isdigit(static_cast<unsigned char>(c)) && c != ' '; });
+  // A letter: an ASCII one, or any of another script (its UTF-8 bytes are all above ASCII).
+  return std::any_of(name.begin(), name.end(), [](char c)
+  {
+    auto const byte = static_cast<unsigned char>(c);
+    return byte >= 0x80 || std::isalpha(byte);
+  });
 }
 
 std::string GetNameNear(DataSource & dataSource, m2::PointD const & point)
@@ -61,6 +65,11 @@ std::string GetNameNear(DataSource & dataSource, m2::PointD const & point)
         return place.m_name;
   }
   return {};
+}
+
+std::string GetOutingName(DataSource & dataSource, std::string const & name, m2::PointD const & start)
+{
+  return IsTellingName(name) ? name : GetNameNear(dataSource, start);
 }
 
 PlaceSearch::PlaceSearch(DataSource & dataSource, std::string const & locale)

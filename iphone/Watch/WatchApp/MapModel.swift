@@ -896,6 +896,18 @@ final class MapModel: NSObject, ObservableObject {
 
   /// What the place page tells about the object, nil for a mark of the user.
   /// Meters above the sea there, from the terrain files.
+  /// What an outing of the history is called (the core's rule, as on Wear OS): its own name when it tells something,
+  /// else the place nearest its start; empty where neither.
+  func outingName(_ name: String, start: (Double, Double)?) async -> String {
+    guard let start else { return name }
+    let core = core
+    return await withCheckedContinuation { continuation in
+      queue.async {
+        continuation.resume(returning: core.map?.outingName(name, latitude: start.0, longitude: start.1) ?? name)
+      }
+    }
+  }
+
   func elevation(at coordinate: CLLocationCoordinate2D) async -> Double? {
     let core = core
     return await withCheckedContinuation { continuation in

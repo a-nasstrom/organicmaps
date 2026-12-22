@@ -42,12 +42,16 @@ struct FoundPlace
   bool m_isClosed = false;
 };
 
-// Whether a name tells where a place is: not only a number, as a forest road's.
+// Whether a name tells where a place is: it has a letter, not only a number (a forest road's) or coordinates.
 bool IsTellingName(std::string const & name);
 
 // What a point of the way is called: the nearest street, or the town or its quarter around it, in the
 // language of the app; empty where there is neither.
 std::string GetNameNear(DataSource & dataSource, m2::PointD const & point);
+
+// What an outing of the history is called: its own name when it tells something (a destination), else the place
+// nearest its start (a free recording, an old one named by its coordinates); empty where neither.
+std::string GetOutingName(DataSource & dataSource, std::string const & name, m2::PointD const & start);
 
 // Search over the maps registered in the data source, as the phone's search everywhere: by a name, an
 // address, coordinates or a category. Results come on the search thread.

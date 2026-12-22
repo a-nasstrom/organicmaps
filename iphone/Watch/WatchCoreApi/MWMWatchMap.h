@@ -126,6 +126,11 @@ NS_SWIFT_SENDABLE
 - (NSInteger)registerTerrainInDirectory:(NSString *)directory NS_SWIFT_NAME(registerTerrain(inDirectory:));
 /// Meters above the sea at the point from the terrain files, nil where there are none.
 - (nullable NSNumber *)elevationAt:(CLLocationCoordinate2D)coordinate NS_SWIFT_NAME(elevation(at:));
+/// What an outing of the history is called (wearable::GetOutingName): its own name when it tells something, else the
+/// place nearest its start; empty where neither. On the map's queue.
+- (NSString *)outingName:(NSString *)name
+                latitude:(double)latitude
+               longitude:(double)longitude NS_SWIFT_NAME(outingName(_:latitude:longitude:));
 /// Forgets the blocks so that their files can be deleted.
 - (void)deregisterTerrain:(NSArray<NSString *> *)blockIds NS_SWIFT_NAME(deregisterTerrain(_:));
 /// Contour lines and hill shading from the terrain files, as the phone's terrain layer.

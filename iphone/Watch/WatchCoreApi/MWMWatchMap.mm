@@ -4,6 +4,7 @@
 #import "WatchCanvas.hpp"
 
 #include "wearable/navigation_screen.hpp"
+#include "wearable/place_search.hpp"
 #include "wearable/wearable_framework.hpp"
 
 #include "ge0/url_generator.hpp"
@@ -439,6 +440,13 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   size_t const count = _framework->RegisterTerrain(directory.UTF8String);
   [self clearTileImages];
   return static_cast<NSInteger>(count);
+}
+
+- (NSString *)outingName:(NSString *)name latitude:(double)latitude longitude:(double)longitude
+{
+  return
+      @(wearable::GetOutingName(_framework->GetDataSource(), name.UTF8String, mercator::FromLatLon(latitude, longitude))
+            .c_str());
 }
 
 - (nullable NSNumber *)elevationAt:(CLLocationCoordinate2D)coordinate

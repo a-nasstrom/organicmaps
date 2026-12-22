@@ -405,6 +405,15 @@ internal class MapRenderer(private val density: Float, private val language: Str
         handler.post { if (map != 0L) WearMapNative.nativeCancelSearch(map) }
     }
 
+    /** What an outing of the history is called: its name, else the place nearest its start; told on the main thread. */
+    fun outingName(name: String, lat: Double, lon: Double, onName: (String) -> Unit) {
+        handler.post {
+            if (map == 0L) return@post
+            val result = WearMapNative.nativeOutingName(map, name, lat, lon)
+            main.post { onName(result) }
+        }
+    }
+
     /** A found place's object, for [pickedInfo] after it. */
     fun pickFound(place: FoundPlace) {
         handler.post { if (map != 0L) WearMapNative.nativePickFound(map, place.lat, place.lon) }
