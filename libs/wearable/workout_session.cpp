@@ -451,8 +451,9 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
                        PositionQuality::GetTrustedSpeed(fix.m_speed, fix.m_speedAccuracy).value_or(-1));
   }
   // The stop is told whether the workout pauses by it or not: it also tells whether the user moves.
+  // By the way held aside too: without the GPS's own speed it would be a stop (review 9 P1-C).
   auto const result = m_quality.OnFix(point, seconds, info.m_horizontalAccuracy, fix.m_speed, fix.m_speedAccuracy,
-                                      m_route.GetDistanceMeters());
+                                      m_route.GetDistanceMeters() + m_route.GetHeldMeters());
   if (m_header.m_autoPause && !isSettled)
   {
     if (result.m_event == workout_events::AutoPause::Event::Paused && m_state == State::Running)
@@ -687,6 +688,7 @@ bool WorkoutSession::UpdateVehicle(double seconds, m2::PointD const & point, loc
     m_kindSpeedSince.reset();
     m_route.DropHeld();
     m_route.Restart();
+    m_quality.TakeBackWay(m_route.GetDistanceMeters());
     // This position is the vehicle's too (review 9 P1-B: a line of 600 m to it in the track).
     kept = false;
     double const since = *m_fastSince;
@@ -717,6 +719,8 @@ bool WorkoutSession::UpdateVehicle(double seconds, m2::PointD const & point, loc
     return false;
   m_isInVehicle = false;
   m_fastSince.reset();
+  // The stops told of the vehicle's positions are not the user's.
+  m_quality.Restart(seconds);
   if (m_state == State::AutoPaused)
   {
     // From where the kind's speed came back, a new stretch of the way, with the way since.

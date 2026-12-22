@@ -807,7 +807,9 @@ struct Outing
   std::vector<double> m_shownMeters;
 };
 
-Outing Ride(std::vector<Leg> const & legs, bool isBicycle, bool autoPause = true, bool pressure = false)
+// `sensors` off: the GPS tells no speed and the motion nothing, as the simulators and some fixes of Wear OS.
+Outing Ride(std::vector<Leg> const & legs, bool isBicycle, bool autoPause = true, bool pressure = false,
+            bool sensors = true)
 {
   auto config = WalkConfig();
   config.m_autoPause = autoPause;
@@ -817,7 +819,8 @@ Outing Ride(std::vector<Leg> const & legs, bool isBicycle, bool autoPause = true
     config.m_vehicle = routing::VehicleType::Bicycle;
   }
   WorkoutSession session(config, "", 0, kWallStart);
-  session.OnMotion(0, false);
+  if (sensors)
+    session.OnMotion(0, false);
   Outing outing;
   double t = 0;
   double east = 0;
@@ -830,7 +833,7 @@ Outing Ride(std::vector<Leg> const & legs, bool isBicycle, bool autoPause = true
       height += leg.m_climb;
       if (pressure)
         session.OnPressure(t + 1, 101'325 * std::exp(-height / 8434));
-      session.OnFix(t + 1, At(east, 0, leg.m_speed));
+      session.OnFix(t + 1, At(east, 0, sensors ? std::optional<double>(leg.m_speed) : std::nullopt));
       session.Tick(t + 1, kWallStart + static_cast<int64_t>((t + 1) * 1000));
       outing.m_shownMeters.push_back(session.GetSnapshot(t + 1).m_meters);
       for (auto const & event : session.TakeEvents())
@@ -880,6 +883,27 @@ UNIT_TEST(WorkoutSession_BusWithTheGpsOnIsNotCounted)
   auto const car = vehicle::Ride({{120, 6}, {180, 30}, {120, 6}}, true);
   TEST_ALMOST_EQUAL_ABS(car.m_summary.m_meters, 6.0 * 240, 40.0, ());
   TEST_EQUAL(car.m_summary.m_pauses.size(), 1, ());
+}
+
+// Review 9 P1-C: the stop detector did not see the held way: without the GPS's own speed it told a stop after some 28
+// s, the way was released and counted, and it started over. The same outing without speeds is the same summary.
+UNIT_TEST(WorkoutSession_BusWithoutSpeedFields)
+{
+  std::vector<vehicle::Leg> const legs = {{120, 1.4}, {180, 10}, {120, 1.4}};
+  for (bool const autoPause : {true, false})
+  {
+    auto const with = vehicle::Ride(legs, false, autoPause);
+    auto const without = vehicle::Ride(legs, false, autoPause, false, false /* sensors */);
+    TEST_ALMOST_EQUAL_ABS(without.m_summary.m_meters, with.m_summary.m_meters, 5.0, (autoPause));
+    TEST_ALMOST_EQUAL_ABS(without.m_summary.m_movingSeconds, with.m_summary.m_movingSeconds, 3.0, (autoPause));
+    TEST_EQUAL(without.m_summary.m_pauses.size(), 1, (autoPause));
+    TEST_EQUAL(without.m_events.size(), with.m_events.size(), (autoPause, without.m_events));
+    TEST_EQUAL(vehicle::CountPaused(without), 1, (autoPause, without.m_events));
+  }
+  // What counts still does, with no pause told.
+  auto const reps = vehicle::Ride({{90, 1.5}, {120, 6.7}, {90, 1.5}, {30, 9}, {90, 1.5}}, false, true, false, false);
+  TEST_ALMOST_EQUAL_ABS(reps.m_summary.m_meters, 270 * 1.5 + 120 * 6.7 + 30 * 9, 15.0, ());
+  TEST_EQUAL(vehicle::CountPaused(reps), 0, (reps.m_events));
 }
 
 // What a person of the kind holds counts, without a word: a sprint of 15 s at 9 m/s, 800 m repeats at 6.7 m/s, a road
