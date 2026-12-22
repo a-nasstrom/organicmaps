@@ -116,7 +116,11 @@ internal fun WorkoutBar(state: AppState, onOpen: () -> Unit, modifier: Modifier 
     val heartRate = workout.readings.heartRate?.let { "♥ ${it.roundToInt()}" }
     // A recovered route waits for a position too, though the workout has not lost one (run 2 N5).
     val waitsForGps = workout.isPositionLost || workout.isPauseProvisional || state.navigator.isWaitingToResume
-    BottomLens(onOpen, modifier, below = heartRate, isMain = true) {
+    // Why it stands takes the line whole, the distance under it: together "Auto-pause" was cut on the xl too.
+    val stands = waitsForGps || workout.isPaused
+    val distance = PlaceTexts.distance(workout.values.meters).takeIf { stands }
+    val below = listOfNotNull(distance, heartRate).joinToString("  ").ifEmpty { null }
+    BottomLens(onOpen, modifier, below = below, isMain = true) {
         if (waitsForGps) NoPositionSign() else StopSign(workout)
         Text(
             when {
@@ -128,10 +132,9 @@ internal fun WorkoutBar(state: AppState, onOpen: () -> Unit, modifier: Modifier 
             fontWeight = FontWeight.SemiBold,
             color = if (waitsForGps) NO_POSITION_COLOR else Metric.Tone.TIME.color,
             maxLines = 1,
-            // The wait for the GPS runs along, the distance kept in sight.
             modifier = Modifier.weight(1f, fill = false).marquee(),
         )
-        LensDistance(workout.values.meters, ascent = null, isCurrent = !workout.isPositionLost)
+        if (!stands) LensDistance(workout.values.meters, ascent = null)
     }
 }
 
