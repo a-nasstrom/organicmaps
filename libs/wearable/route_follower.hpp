@@ -142,7 +142,8 @@ private:
   routing::VehicleType m_type;
   double m_matchingThresholdMeters;
   // A loop ends by the straight line to its end only past this far along it: half the way from where it last passed
-  // its start (a figure-8's middle) to its end, not at its start or the crossing.
+  // its start (a figure-8's middle) to its end, not at its start or the crossing. So does a track that passes its end
+  // on its way, wherever the route along it starts.
   std::optional<double> m_loopFinishMeters;
   uint32_t m_offRouteCount = 0;
   State m_last;

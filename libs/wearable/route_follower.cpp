@@ -24,6 +24,10 @@ double constexpr kReachedMeters = 25;
 // Of a route whose start is this near its end, as a loop, the end counts by the straight line only after
 // half the route: not at its start.
 double constexpr kLoopMeters = 2 * kReachedMeters;
+// A track that passes its end earlier than this before it (a loop or an out-and-back followed from the user, with no
+// approach or recovered partway) ends by the straight line only on its last way there, as a loop; nearer (a last
+// switchback) a user stepping across is there. Our choice, as Guidance's round.
+double constexpr kEndPassedMeters = 300;
 // The turn after the next one is told with it when it comes this soon after it, as Valhalla joins two
 // maneuvers (13 s), or within the next one's notice.
 double constexpr kThenTurnSeconds = 13;
@@ -112,6 +116,26 @@ bool IsNoticeable(TurnItem const & turn)
 {
   return !turn.IsTurnNone() && !turn.IsTurnReachedYourDestination();
 }
+
+// Where the route comes within `meters` of the point, meters along it, in order; `isAway`: its beginning is not a pass.
+std::vector<double> GetPasses(routing::Route const & route, m2::PointD const & point, double meters, bool isAway)
+{
+  std::vector<double> passes;
+  auto const & points = route.GetPoly().GetPoints();
+  auto const & ends = route.GetSegDistanceMeters();
+  for (size_t i = 0; i + 1 < points.size(); ++i)
+  {
+    if (isAway)
+    {
+      m2::PointD const closest = m2::ParametrizedSegment<m2::PointD>(points[i], points[i + 1]).ClosestPointTo(point);
+      double const along = (i == 0 ? 0 : ends[i - 1]) + mercator::DistanceOnEarth(points[i], closest);
+      if (mercator::DistanceOnEarth(closest, point) <= meters && (passes.empty() || along - passes.back() > 2 * meters))
+        passes.push_back(along);
+    }
+    isAway = mercator::DistanceOnEarth(points[i + 1], point) > meters;
+  }
+  return passes;
+}
 }  // namespace
 
 RouteFollower::RouteFollower(std::shared_ptr<routing::Route> route, routing::VehicleType type)
@@ -129,6 +153,14 @@ RouteFollower::RouteFollower(std::shared_ptr<routing::Route> route, routing::Veh
       if (back < total - kLoopMeters)
         lastPassed = back;
     m_loopFinishMeters = (lastPassed + total) / 2;
+  }
+  else if (m_route->IsTrack())
+  {
+    // By where the track passes its end, not by where the route built along it starts (review 9 P1-A).
+    double const total = m_route->GetTotalDistanceMeters();
+    for (double const pass : GetPasses(*m_route, points.back(), kReachedMeters, true /* isAway */))
+      if (pass < total - kEndPassedMeters)
+        m_loopFinishMeters = (pass + total) / 2;
   }
 }
 
@@ -453,24 +485,7 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
 
 std::vector<double> GetStartReturns(routing::Route const & route, double meters)
 {
-  std::vector<double> returns;
-  auto const & points = route.GetPoly().GetPoints();
-  auto const & ends = route.GetSegDistanceMeters();
-  bool hasLeft = false;
-  for (size_t i = 0; i + 1 < points.size(); ++i)
-  {
-    if (hasLeft)
-    {
-      m2::PointD const closest =
-          m2::ParametrizedSegment<m2::PointD>(points[i], points[i + 1]).ClosestPointTo(points.front());
-      double const along = (i == 0 ? 0 : ends[i - 1]) + mercator::DistanceOnEarth(points[i], closest);
-      if (mercator::DistanceOnEarth(closest, points.front()) <= meters &&
-          (returns.empty() || along - returns.back() > 2 * meters))
-        returns.push_back(along);
-    }
-    hasLeft = mercator::DistanceOnEarth(points[i + 1], points.front()) > meters;
-  }
-  return returns;
+  return GetPasses(route, route.GetPoly().GetPoints().front(), meters, false /* isAway */);
 }
 
 std::string DebugPrint(RouteFollower::Notice notice)
