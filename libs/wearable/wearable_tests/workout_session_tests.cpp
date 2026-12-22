@@ -666,6 +666,78 @@ UNIT_TEST(WorkoutSession_TunnelWalk)
 }
 
 // A bus taken during a walk: 3 km in 5 min with the GPS silent and the motion saying moving. Faster than a walk goes:
+// Run report W2 (watchOS, D4): a bus at 10 m/s with the GPS on was counted as a walk (a split of 1:33 /km). Faster than
+// the kind goes (6 m/s on foot, 20 m/s by bicycle) for kVehicleSeconds is a vehicle: its way is not counted and it is a
+// pause from its start, ended once the speed is the kind's again for a while. A sprint or a fast descent shorter than
+// that counts, and so does a run (review 7).
+namespace vehicle
+{
+struct Leg
+{
+  double m_seconds;
+  double m_speed;
+};
+
+WorkoutSession::Summary Ride(std::vector<Leg> const & legs, bool isBicycle, bool autoPause = true)
+{
+  auto config = WalkConfig();
+  config.m_autoPause = autoPause;
+  if (isBicycle)
+  {
+    config.m_kind = WorkoutKind::Ride;
+    config.m_vehicle = routing::VehicleType::Bicycle;
+  }
+  WorkoutSession session(config, "", 0, kWallStart);
+  session.OnMotion(0, false);
+  double t = 0;
+  double east = 0;
+  for (auto const & leg : legs)
+  {
+    for (double end = t + leg.m_seconds; t < end; t += 1)
+    {
+      east += leg.m_speed;
+      session.OnFix(t + 1, At(east, 0, leg.m_speed));
+      session.Tick(t + 1, kWallStart + static_cast<int64_t>((t + 1) * 1000));
+    }
+  }
+  session.End(t, kWallStart + static_cast<int64_t>(t * 1000));
+  return session.GetSummary();
+}
+}  // namespace vehicle
+
+UNIT_TEST(WorkoutSession_BusWithTheGpsOnIsNotCounted)
+{
+  for (bool const autoPause : {true, false})
+  {
+    auto const summary = vehicle::Ride({{120, 1.4}, {150, 10}, {120, 1.4}}, false, autoPause);
+    TEST_ALMOST_EQUAL_ABS(summary.m_meters, 1.4 * 240, 15.0, (autoPause));
+    TEST_EQUAL(summary.m_pauses.size(), 1, (autoPause));
+    // The pause from the bus's start to the walk's.
+    TEST_ALMOST_EQUAL_ABS(summary.m_pauses[0].first, 120.0, 12.0, (autoPause));
+    TEST_LESS(summary.m_movingSeconds, 280.0, (autoPause));
+    for (size_t i = 1; i < summary.m_samples.size(); ++i)
+      TEST_LESS_OR_EQUAL(summary.m_samples[i - 1].m_time, summary.m_samples[i].m_time, (i));
+    for (auto const & split : workout_analysis::GetSplits(summary.m_samples, 1000))
+      TEST_LESS(split.m_meters / split.m_seconds, 2.0, ("No split of a bus"));
+  }
+  // A car by bicycle: 25 m/s for 3 min.
+  auto const car = vehicle::Ride({{120, 6}, {180, 25}, {120, 6}}, true);
+  TEST_ALMOST_EQUAL_ABS(car.m_meters, 6.0 * 240, 40.0, ());
+  TEST_EQUAL(car.m_pauses.size(), 1, ());
+}
+
+UNIT_TEST(WorkoutSession_SprintAndDescentCount)
+{
+  // A sprint of 15 s at 9 m/s between runs at 4 m/s (review 7's run).
+  auto const sprint = vehicle::Ride({{120, 4}, {15, 9}, {120, 4}}, false);
+  TEST_ALMOST_EQUAL_ABS(sprint.m_meters, 4.0 * 240 + 9 * 15, 15.0, ());
+  TEST(sprint.m_pauses.empty(), ());
+  // A fast descent by bicycle: 25 m/s for 30 s.
+  auto const descent = vehicle::Ride({{120, 8}, {30, 25}, {120, 8}}, true);
+  TEST_ALMOST_EQUAL_ABS(descent.m_meters, 8.0 * 240 + 25 * 30, 40.0, ());
+  TEST(descent.m_pauses.empty(), ());
+}
+
 // Run report P1-1 (Wear OS, 169 mi in 4 min): positions from two sources in turn, one of them standing still with a
 // speed field, the other far away, the workout auto-paused at the first. Each switch was a resume from the stop with
 // its whole distance counted (the auto-pause's way from the stop has no bound), and positions older than the last one

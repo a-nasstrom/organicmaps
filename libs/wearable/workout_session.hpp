@@ -307,6 +307,28 @@ private:
   std::vector<double> m_handLapSeconds;
   // A gap of the GPS crossed faster than the workout goes: a pause from its last position to the next.
   void PauseTheGap(double from, double to);
+  // A vehicle with the GPS on (run report W2): faster than the kind goes (GetGapSpeedBounds' upper value, 6 m/s on
+  // foot, 20 m/s by bicycle) over kVehicleWindowSeconds, the way is held; for kVehicleSeconds it is a vehicle, its way
+  // dropped and a pause from its start; at the kind's speed (from its stop speed up) for kVehicleEndSeconds it ends
+  // there. A sprint or a descent shorter than kVehicleSeconds counts.
+  static double constexpr kVehicleWindowSeconds = 5;
+  static double constexpr kVehicleSeconds = 60;
+  static double constexpr kVehicleEndSeconds = 20;
+  struct RecentFix
+  {
+    double m_seconds = 0;
+    m2::PointD m_point;
+    double m_meters = 0;
+  };
+  std::deque<RecentFix> m_recentFixes;
+  std::optional<double> m_fastSince;
+  bool m_isInVehicle = false;
+  std::optional<RecentFix> m_kindSpeedSince;
+  // m/s of the positions over kVehicleWindowSeconds; negative over less than half of it.
+  double GetWindowSpeed() const;
+  void BeginFastStretch(double seconds);
+  // True when a vehicle ended at this position.
+  bool UpdateVehicle(double seconds, m2::PointD const & point, location::GpsInfo const & info, bool & kept);
   // The moving seconds and the way at each position while running, over kGapSpeedWindowSeconds and one before.
   std::deque<std::pair<double, double>> m_speedHistory;
   // The fastest way across a gap of the GPS that is the workout's: kGapSpeedShare of the moving speed before it.

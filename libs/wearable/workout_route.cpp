@@ -218,7 +218,7 @@ bool WorkoutRouteFilter::Add(location::GpsInfo const & info, bool paused, double
     // Across a gap of the GPS the straight line, unless faster than the workout goes (a subway, a bus): then none.
     double const seconds = fix.m_time - m_last->m_time;
     m_lastAddedMeters = seconds >= kGapSeconds && meters > m_gapSpeedMps * seconds ? 0 : meters;
-    m_distanceMeters += m_lastAddedMeters;
+    (m_isHolding ? m_heldMeters : m_distanceMeters) += m_lastAddedMeters;
     m_last = fix;
     m_jump.reset();
     m_jumpCount = 0;
@@ -235,6 +235,27 @@ bool WorkoutRouteFilter::Add(location::GpsInfo const & info, bool paused, double
   ClearRecent();
   m_recent.push_back(fix);
   return true;
+}
+
+void WorkoutRouteFilter::Hold(double fromMeters)
+{
+  fromMeters = std::min(fromMeters, m_distanceMeters);
+  m_heldMeters = m_distanceMeters - fromMeters;
+  m_distanceMeters = fromMeters;
+  m_isHolding = true;
+}
+
+void WorkoutRouteFilter::Release()
+{
+  m_distanceMeters += m_heldMeters;
+  m_heldMeters = 0;
+  m_isHolding = false;
+}
+
+void WorkoutRouteFilter::DropHeld()
+{
+  m_heldMeters = 0;
+  m_isHolding = false;
 }
 
 bool WorkoutRouteFilter::Resume(location::GpsInfo const & info, double awayMeters)

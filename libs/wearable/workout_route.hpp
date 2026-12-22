@@ -97,6 +97,13 @@ public:
   bool Resume(location::GpsInfo const & info, double awayMeters);
   // Going on after the user's pause: the next position starts a new stretch, the gap not counted.
   void Restart();
+  // While held, the way is set aside instead of counted: faster than the kind goes, it may be a vehicle's. Released, it
+  // is counted after all (a sprint, a descent); dropped, it never is.
+  // From the way counted at `fromMeters` (the fast stretch began then): that much is set aside too.
+  void Hold(double fromMeters);
+  void Release();
+  void DropHeld();
+  bool IsHolding() const { return m_isHolding; }
   // Along the kept positions.
   double GetDistanceMeters() const { return m_distanceMeters; }
   // By the last position kept, 0 for the first one and after a confirmed jump.
@@ -128,6 +135,8 @@ private:
   std::deque<Fix> m_recent;
   double m_recentPath = 0;
   double m_distanceMeters = 0;
+  bool m_isHolding = false;
+  double m_heldMeters = 0;
   double m_lastAddedMeters = 0;
 };
 }  // namespace wearable
