@@ -344,6 +344,8 @@ struct WorkoutSummaryScreen: View {
   /// What the way went along, matched to the roads once the screen opens.
   @State private var composition: WatchRouteComposition?
   @State private var isDeleting = false
+  /// The short workout's question answered with Keep.
+  @State private var isShortKept = false
 
   /// Just ended, over the map: not a summary opened from the history.
   private var isJustEnded: Bool { onShowMap != nil }
@@ -369,15 +371,19 @@ struct WorkoutSummaryScreen: View {
     let maxHeartRate = workout.maxHeartRate ?? 0
     let analysis = summary.analysis(unitMeters: unitMeters, maxHeartRate: maxHeartRate)
     List {
-      // A workout too short to keep, just ended: offered to be deleted.
-      if onShowMap != nil, asksAboutShort, summary.distanceMeters < WatchMetrics.shortWorkoutMeters {
+      // A workout too short to keep, just ended: Keep or Delete side by side, Delete asking once, as on Wear OS.
+      if isJustEnded, asksAboutShort, !isShortKept, summary.distanceMeters < WatchMetrics.shortWorkoutMeters {
         Section {
           Text(L("watch_short_workout"))
             .font(.footnote)
-          Button(L("delete"), role: .destructive) {
-            navigator.delete(summary)
-            navigator.arrival = nil
+          HStack {
+            Button(L("watch_keep")) { isShortKept = true }
+              .buttonStyle(.bordered)
+            Button(L("delete"), role: .destructive) { isDeleting = true }
+              .buttonStyle(.bordered)
           }
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
         }
       }
       Section {

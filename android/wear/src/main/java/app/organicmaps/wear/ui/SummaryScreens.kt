@@ -108,16 +108,19 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
     val maxHeartRate = settings.maxHeartRate
     val analysis = remember(summary, settings) { summary.analysis(settings.splitMeters, maxHeartRate) }
     var isDeleting by remember { mutableStateOf(false) }
+    var isShortKept by remember { mutableStateOf(false) }
     var composition by remember { mutableStateOf<Composition?>(null) }
     LaunchedEffect(summary.id) { state.navigator.compositionOf(summary) { composition = it } }
     val isJustEnded = state.navigator.arrival?.id == summary.id
     val surfaces = WearStrings.localizedType("psurface")
     ListScreen(stringResource(title(summary, isJustEnded))) {
         plain { Header(summary) }
-        // Not when the user has just chosen to save it, answering the recovery question.
-        if (isJustEnded && summary.isShort && !state.isRecoverySaved) {
+        // A workout too short to keep, just ended: Keep or Delete side by side, Delete asking once, as on watchOS. Not
+        // when the user has just chosen to save it, answering the recovery question.
+        val asksAboutShort = isJustEnded && summary.isShort && !state.isRecoverySaved
+        if (asksAboutShort && !isShortKept) {
             plain { Hint(R.string.watch_short_workout) }
-            deleteRow { actions.onDelete() }
+            plain { KeepOrDelete(onKeep = { isShortKept = true }, onDelete = { isDeleting = true }) }
         }
         plain { Totals(summary, analysis, settings.imperialUnits) }
         charts(summary, analysis, maxHeartRate, settings.imperialUnits)
@@ -145,9 +148,18 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
         }
         deleteRow { isDeleting = true }
     }
+    DeleteDialog(isDeleting, onDismiss = { isDeleting = false }) {
+        isDeleting = false
+        actions.onDelete()
+    }
+}
+
+// Asked once before a workout is deleted, wherever its Delete is.
+@Composable
+private fun DeleteDialog(visible: Boolean, onDismiss: () -> Unit, onDelete: () -> Unit) {
     AlertDialog(
-        visible = isDeleting,
-        onDismissRequest = { isDeleting = false },
+        visible = visible,
+        onDismissRequest = onDismiss,
         title = {
             Text(
                 stringResource(R.string.placepage_delete_track_confirmation_alert_message),
@@ -155,13 +167,8 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
                 textAlign = TextAlign.Center,
             )
         },
-        confirmButton = {
-            AlertDialogDefaults.ConfirmButton(onClick = {
-                isDeleting = false
-                actions.onDelete()
-            })
-        },
-        dismissButton = { AlertDialogDefaults.DismissButton(onClick = { isDeleting = false }) },
+        confirmButton = { AlertDialogDefaults.ConfirmButton(onClick = onDelete) },
+        dismissButton = { AlertDialogDefaults.DismissButton(onClick = onDismiss) },
     )
 }
 
@@ -180,6 +187,26 @@ private fun ListRows.saveRow(state: AppState, summary: WorkoutSummary, onDone: (
             label = { Marquee(stringResource(R.string.save)) },
             secondaryLabel = { Marquee(stringResource(R.string.core_my_places)) },
             colors = ButtonDefaults.buttonColors(containerColor = DONE_GREEN, contentColor = Color.Black),
+        )
+    }
+}
+
+@Composable
+private fun KeepOrDelete(onKeep: () -> Unit, onDelete: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(KEEP_OR_DELETE_WIDTH_SHARE),
+        horizontalArrangement = Arrangement.spacedBy(KEEP_OR_DELETE_GAP),
+    ) {
+        FilledTonalButton(
+            onClick = onKeep,
+            modifier = Modifier.weight(1f),
+            label = { Marquee(stringResource(R.string.watch_keep)) },
+        )
+        FilledTonalButton(
+            onClick = onDelete,
+            modifier = Modifier.weight(1f),
+            label = { Marquee(stringResource(R.string.delete)) },
+            colors = ButtonDefaults.filledTonalButtonColors(contentColor = DELETE_RED),
         )
     }
 }
@@ -442,5 +469,7 @@ private val NUMBER_WIDTH = 34.dp
 private val BAR_HEIGHT = 6.dp
 private val DELETE_RED = Color(0xFFFF453A)
 private val DONE_GREEN = Color(0xFF30D158)
+private val KEEP_OR_DELETE_GAP = 6.dp
+private const val KEEP_OR_DELETE_WIDTH_SHARE = 0.9f
 private val FASTEST = Color(0xFFFF9F0A)
 private val MUTED = Color.White.copy(alpha = 0.7f)
