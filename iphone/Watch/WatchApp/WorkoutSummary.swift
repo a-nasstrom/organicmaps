@@ -72,6 +72,10 @@ struct WorkoutSummary: Codable, Identifiable {
     }
   }
 
+  /// Shorter than the core's bound (wearable::workout_events::kShortWorkoutMeters): offered Keep or Delete at once, as
+  /// Wear OS's WorkoutSummary.isShort (run report W6).
+  var isShort: Bool { distanceMeters < WatchMetrics.shortWorkoutMeters }
+
   /// The moving time.
   var duration: TimeInterval { max(end.timeIntervalSince(start) - (pausedSeconds ?? 0), 0) }
   /// Nil for a drive or a ride on public transport of an older version: a kind gone from the watches, shown neutral, as
@@ -390,7 +394,7 @@ struct WorkoutSummaryScreen: View {
     let analysis = summary.analysis(unitMeters: unitMeters, maxHeartRate: maxHeartRate)
     List {
       // A workout too short to keep, just ended: offered to be deleted.
-      if onShowMap != nil, asksAboutShort, summary.distanceMeters < WatchMetrics.shortWorkoutMeters {
+      if onShowMap != nil, asksAboutShort, summary.isShort {
         Section {
           Text(L("watch_short_workout"))
             .font(.footnote)
