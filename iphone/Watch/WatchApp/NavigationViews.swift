@@ -1416,11 +1416,12 @@ struct NavigationStatsScreen: View {
       return MetricValue(metric.title, "flame.fill", .pink, navigator.energyKcal.map(Measurement.energy) ?? "–")
     case .steps:
       return MetricValue(metric.title, "shoeprints.fill", .orange, metrics.steps.map { $0.formatted() } ?? "–")
+    // On the approach both count the way to the route's start, and say so (G7); the arrival is the whole way's.
     case .remainingDistance:
-      return MetricValue(metric.title, "flag.checkered", .white,
+      return MetricValue(details?.toStart == true ? L("watch_to_start") : metric.title, "flag.checkered", .white,
                          details?.remainingDistance?.formatted ?? "–")
     case .remainingTime:
-      return MetricValue(metric.title, "hourglass", .white,
+      return MetricValue(details?.toStart == true ? L("watch_to_start") : metric.title, "hourglass", .white,
                          details?.remainingTimeSeconds.map { Duration.seconds($0).formattedForRoute } ?? "–")
     case .arrival:
       // The watch's own arrival with the rests, else the phone's while its route is shown; "+1" on the next day.
