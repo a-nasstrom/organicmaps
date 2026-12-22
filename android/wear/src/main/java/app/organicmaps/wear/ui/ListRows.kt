@@ -1,14 +1,17 @@
 package app.organicmaps.wear.ui
 
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -96,14 +99,18 @@ internal fun Marquee(
  */
 @Composable
 internal fun FittingMarquee(text: String, style: TextStyle = LocalTextStyle.current, color: Color = Color.Unspecified) {
-    BoxWithConstraints {
-        val measurer = rememberTextMeasurer()
-        val width = remember(text, style) { measurer.measure(text, style, maxLines = 1).size.width }
-        val available = constraints.maxWidth
-        val scale =
-            if (width > available && available > 0) maxOf(MIN_FIT_SCALE, available.toFloat() / width) else 1f
-        Marquee(text, style = style.copy(fontSize = style.fontSize * scale), color = color)
-    }
+    // The width it is given, read after layout: no SubcomposeLayout (BoxWithConstraints), which a button's label,
+    // measured by its intrinsics, cannot hold.
+    var available by remember { mutableIntStateOf(0) }
+    val measurer = rememberTextMeasurer()
+    val width = remember(text, style) { measurer.measure(text, style, maxLines = 1).size.width }
+    val scale = if (available in 1 until width) maxOf(MIN_FIT_SCALE, available.toFloat() / width) else 1f
+    Marquee(
+        text,
+        modifier = Modifier.fillMaxWidth().onSizeChanged { available = it.width },
+        style = style.copy(fontSize = style.fontSize * scale),
+        color = color,
+    )
 }
 
 private const val MIN_FIT_SCALE = 0.75f
