@@ -1667,10 +1667,10 @@ private struct MetricTiles: View {
 
   private func tile(_ value: MetricValue) -> some View {
     VStack(alignment: .leading, spacing: 2) {
-      // A long title runs in its line, as every label of the app.
+      // A long title first in a smaller size, as on Wear OS, then runs in its line as every label of the app.
       HStack(spacing: 4) {
         Image(systemName: value.image)
-        MarqueeText(text: value.title)
+        MarqueeText(text: value.title, fitScale: 0.75)
       }
       .font(.system(size: isLarge ? 14 : 11, weight: .medium))
       .foregroundStyle(value.color)

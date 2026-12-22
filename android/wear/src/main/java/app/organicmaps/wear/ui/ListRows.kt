@@ -1,15 +1,18 @@
 package app.organicmaps.wear.ui
 
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.material3.LocalTextStyle
@@ -86,6 +89,24 @@ internal fun Marquee(
 ) {
     Text(text, modifier = modifier.marquee(), style = style, color = color, maxLines = 1)
 }
+
+/**
+ * As [Marquee], a line too long first in a smaller size, down to [MIN_FIT_SCALE] of its own, then running: a title of
+ * a tile or a row (S15), as on watchOS.
+ */
+@Composable
+internal fun FittingMarquee(text: String, style: TextStyle = LocalTextStyle.current, color: Color = Color.Unspecified) {
+    BoxWithConstraints {
+        val measurer = rememberTextMeasurer()
+        val width = remember(text, style) { measurer.measure(text, style, maxLines = 1).size.width }
+        val available = constraints.maxWidth
+        val scale =
+            if (width > available && available > 0) maxOf(MIN_FIT_SCALE, available.toFloat() / width) else 1f
+        Marquee(text, style = style.copy(fontSize = style.fontSize * scale), color = color)
+    }
+}
+
+private const val MIN_FIT_SCALE = 0.75f
 
 @Composable
 internal fun Marquee(text: AnnotatedString) {

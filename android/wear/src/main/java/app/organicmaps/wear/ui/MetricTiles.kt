@@ -93,7 +93,8 @@ private fun Tile(value: TitledValue, modifier: Modifier, isLarge: Boolean, onHol
                 .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
         val typography = MaterialTheme.typography
-        Marquee(
+        // A long title first in a smaller size, as on watchOS, then running.
+        FittingMarquee(
             stringResource(value.title),
             style = if (isLarge) typography.bodySmall else typography.bodyExtraSmall,
             color = value.color,

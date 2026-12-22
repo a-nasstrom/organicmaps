@@ -90,7 +90,8 @@ internal fun MenuScreen(items: List<MenuItem>) {
                     modifier = modifier,
                     transformation = transformation,
                     icon = { Icon(painterResource(item.icon), contentDescription = null) },
-                    label = { Marquee(stringResource(item.title)) },
+                    // At a larger text size the long titles first smaller, then running (S15).
+                    label = { FittingMarquee(stringResource(item.title)) },
                     secondaryLabel = item.subtitle?.let { { Marquee(it) } },
                     colors =
                         if (item.isStop) {
