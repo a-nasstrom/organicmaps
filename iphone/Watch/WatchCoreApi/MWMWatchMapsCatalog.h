@@ -107,6 +107,11 @@ NS_SWIFT_SENDABLE
 + (int64_t)missingBytes:(int64_t)bytes freeBytes:(int64_t)freeBytes NS_SWIFT_NAME(missingBytes(_:free:));
 /// At the start of each attempt and once per percent: whether the download's own rest still fits.
 + (BOOL)stillFits:(int64_t)remainingBytes freeBytes:(int64_t)freeBytes NS_SWIFT_NAME(stillFits(_:free:));
+/// The name a file the system finished waits under until it is checked and installed, also across launches
+/// (wearable::map_download::GetFinishedName).
++ (NSString *)finishedNameOf:(NSString *)downloadId NS_SWIFT_NAME(finishedName(of:));
+/// The download id of a finished file's name; nil for another file.
++ (nullable NSString *)downloadIdOfFinished:(NSString *)name NS_SWIFT_NAME(downloadId(ofFinished:));
 /// Whether `written` crossed a percent of `total` since `writtenBefore`.
 + (BOOL)isNewPercent:(int64_t)writtenBefore
              written:(int64_t)written

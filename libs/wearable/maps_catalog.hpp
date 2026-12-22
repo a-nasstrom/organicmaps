@@ -187,6 +187,13 @@ bool CanRetry(Failure failure);
 // a full disk (the file is removed to give the space back) or a file the servers do not have.
 bool KeepsPartial(Failure failure);
 
+// A file the system finished while the app may be gone (watchOS's background session) waits under this name, made of
+// its download id, until it is checked and installed; at a launch such files are adopted: checked against the
+// catalog's hash and installed, as Wear OS continues its partial files (wearos A5).
+std::string GetFinishedName(std::string const & downloadId);
+// The download id of a finished file's name; nothing for another file.
+std::optional<std::string> GetFinishedDownloadId(std::string const & name);
+
 // The state of a download, as the bridges keep it.
 enum class DownloadState : uint8_t
 {

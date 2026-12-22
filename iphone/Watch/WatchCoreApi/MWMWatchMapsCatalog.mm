@@ -125,6 +125,17 @@ NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node
       static_cast<uint64_t>(std::max<int64_t>(0, bytes)), FreeBytes(freeBytes)));
 }
 
++ (NSString *)finishedNameOf:(NSString *)downloadId
+{
+  return @(wearable::map_download::GetFinishedName(downloadId.UTF8String).c_str());
+}
+
++ (NSString *)downloadIdOfFinished:(NSString *)name
+{
+  auto const id = wearable::map_download::GetFinishedDownloadId(name.UTF8String);
+  return id ? @(id->c_str()) : nil;
+}
+
 + (BOOL)stillFits:(int64_t)remainingBytes freeBytes:(int64_t)freeBytes
 {
   return wearable::map_download::StillFits(static_cast<uint64_t>(std::max<int64_t>(0, remainingBytes)),

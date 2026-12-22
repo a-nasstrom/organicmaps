@@ -179,6 +179,21 @@ UNIT_TEST(MapsCatalog_NameOfUnknownFile)
   TEST(!catalog.GetMap("Austria_Styria"), ());
 }
 
+UNIT_TEST(MapDownload_FinishedNames)
+{
+  using namespace wearable::map_download;
+  // A map and a terrain block, its slash kept out of the file name; read back to the same download id.
+  for (std::string const id : {"Austria_Carinthia", "Belarus_Minsk Region", "terrain/N45E012", "World"})
+  {
+    auto const name = GetFinishedName(id);
+    TEST(name.find('/') == std::string::npos, (name));
+    TEST_EQUAL(GetFinishedDownloadId(name), std::optional<std::string>(id), ());
+  }
+  // A partial file, resume data or anything else is not a finished file.
+  for (std::string const name : {"Austria_Carinthia", "Austria_Carinthia.tmp", "World.resume", ".done", ""})
+    TEST(!GetFinishedDownloadId(name), (name));
+}
+
 UNIT_TEST(MapsCatalog_PartialNames)
 {
   MapsCatalog const catalog("en");

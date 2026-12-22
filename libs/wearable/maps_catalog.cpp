@@ -360,6 +360,28 @@ std::string MapsCatalog::GetMetaServerUrl()
 
 namespace map_download
 {
+namespace
+{
+char constexpr kFinishedExtension[] = ".done";
+}  // namespace
+
+std::string GetFinishedName(std::string const & downloadId)
+{
+  std::string name = downloadId;
+  std::replace(name.begin(), name.end(), '/', kSlashInName);
+  return name + kFinishedExtension;
+}
+
+std::optional<std::string> GetFinishedDownloadId(std::string const & name)
+{
+  std::string_view const extension = kFinishedExtension;
+  if (name.size() <= extension.size() || !name.ends_with(extension))
+    return {};
+  std::string id = name.substr(0, name.size() - extension.size());
+  std::replace(id.begin(), id.end(), kSlashInName, '/');
+  return id;
+}
+
 uint64_t GetMissingBytes(uint64_t bytes, uint64_t freeBytes)
 {
   uint64_t const needed = bytes + kReserveBytes;
