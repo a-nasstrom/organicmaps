@@ -118,6 +118,11 @@ std::vector<Page> GetPages(PagesState const & state);
 // in the phone's order.
 std::vector<std::string> GetSearchCategories(std::vector<std::string> const & phoneKeys);
 
+// What tells round trips apart in their list (the full run: two results read alike): the place each goes round, the
+// name of its stop nearest the middle of its way (the names of its stops in their order, empty where none); empty when
+// none has a name.
+std::string GetLoopPlace(std::vector<std::string> const & stopNames);
+
 std::string DebugPrint(MenuEntry entry);
 std::string DebugPrint(SettingsRow row);
 std::string DebugPrint(Control control);

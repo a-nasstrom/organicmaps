@@ -89,6 +89,8 @@ NS_SWIFT_NAME(WatchLists)
                               heartRate:(BOOL)hasHeartRate
                                controls:(BOOL)hasControls
     NS_SWIFT_NAME(pages(hasAhead:hasMoreFields:hasElevation:hasHeartRate:hasControls:));
+/// What tells a round trip apart in its list: the name of its stop nearest the middle of its way; empty for none.
++ (NSString *)loopPlace:(NSArray<NSString *> *)stopNames NS_SWIFT_NAME(loopPlace(_:));
 
 @end
 

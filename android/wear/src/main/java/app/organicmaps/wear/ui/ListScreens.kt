@@ -4,6 +4,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -35,18 +38,28 @@ import app.organicmaps.wear.map.GpsMode
 import app.organicmaps.wear.map.NamePlacement
 import app.organicmaps.wear.maps.TerrainBlock
 
-/** A screen of rows, as the watchOS app's lists: its title first, then the rows, scrolled by the crown too. */
+/**
+ * A screen of rows, as the watchOS app's lists: its title first, then the rows, scrolled by the crown too. When
+ * [scrollKey] changes to a value, the list scrolls to the row marked by ListRows.scrollTarget.
+ */
 @Composable
-internal fun ListScreen(title: String, content: ListRows.() -> Unit) {
+internal fun ListScreen(title: String, scrollKey: Any? = null, content: ListRows.() -> Unit) {
     val listState = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
+    val target = remember { ScrollTarget() }
+    LaunchedEffect(scrollKey) {
+        if (scrollKey == null) return@LaunchedEffect
+        // After the rows of the new value are laid out.
+        withFrameNanos {}
+        target.index?.let { listState.animateScrollToItem(it) }
+    }
     ScreenScaffold(scrollState = listState) { contentPadding ->
         TransformingLazyColumn(
             state = listState,
             contentPadding = contentPadding,
             modifier = Modifier.scrolledByGesture(listState),
         ) {
-            val rows = ListRows(this, spec)
+            val rows = ListRows(this, spec, target)
             rows.row { modifier, transformation ->
                 ListHeader(modifier = modifier, transformation = transformation) { Marquee(title) }
             }

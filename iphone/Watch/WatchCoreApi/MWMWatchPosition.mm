@@ -70,6 +70,14 @@ NSArray<NSNumber *> * Numbers(std::vector<T> const & values)
                                              .m_hasControls = static_cast<bool>(hasControls)}));
 }
 
++ (NSString *)loopPlace:(NSArray<NSString *> *)stopNames
+{
+  std::vector<std::string> names;
+  for (NSString * name in stopNames)
+    names.emplace_back(name.UTF8String);
+  return @(wearable::screen::GetLoopPlace(names).c_str());
+}
+
 @end
 
 @implementation MWMWatchPosition

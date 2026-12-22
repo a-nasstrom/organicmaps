@@ -298,6 +298,10 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeWayCourse(course: Double, routeCourse: Double): Double
 
+    /** What tells a round trip apart in its list: its stop nearest the middle of its way (screen::GetLoopPlace). */
+    @JvmStatic
+    external fun nativeLoopPlace(stopNames: Array<String>): String
+
     /** The main menu's entries in the core's order (wearable::screen::GetMenu), as ScreenLists.MenuEntry. */
     @JvmStatic
     external fun nativeMenu(

@@ -76,4 +76,13 @@ UNIT_TEST(ScreenLists_SearchCategories)
   TEST_EQUAL(GetSearchCategories({"category_post", "category_water"}),
              (std::vector<std::string>{"category_water", "category_post"}), ());
 }
+UNIT_TEST(ScreenLists_LoopPlace)
+{
+  // The stop in the middle of the way, else the named one nearest it.
+  TEST_EQUAL(GetLoopPlace({"Bahnhofstraße", "Kreuzbergl", "Schrottkogel", "Waidmannsdorf"}), "Schrottkogel", ());
+  TEST_EQUAL(GetLoopPlace({"Bahnhofstraße", "", "", "Waidmannsdorf"}), "Waidmannsdorf", ());
+  TEST_EQUAL(GetLoopPlace({"", "Kreuzbergl", ""}), "Kreuzbergl", ());
+  TEST_EQUAL(GetLoopPlace({"", ""}), "", ());
+  TEST_EQUAL(GetLoopPlace({}), "", ());
+}
 }  // namespace screen_lists_tests

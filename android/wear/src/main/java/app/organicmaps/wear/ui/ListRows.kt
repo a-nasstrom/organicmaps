@@ -22,11 +22,26 @@ import androidx.wear.compose.material3.lazy.transformedHeight
  * The rows of a list. Each row shrinks and narrows toward the round screen's top and bottom edges, as the system's
  * lists do (Material 3's surface transformations), so that a small screen shows whole rows rather than cut ones.
  */
-internal class ListRows(private val column: TransformingLazyColumnScope, private val spec: TransformationSpec) {
+internal class ListRows(
+    private val column: TransformingLazyColumnScope,
+    private val spec: TransformationSpec,
+    private val target: ScrollTarget = ScrollTarget(),
+) {
     private var endsPlain = false
+    private var count = 0
+
+    init {
+        target.index = null
+    }
+
+    /** The next row is where the list scrolls when its ListScreen's scroll key changes. */
+    fun scrollTarget() {
+        target.index = count
+    }
 
     fun row(content: @Composable (Modifier, SurfaceTransformation) -> Unit) {
         endsPlain = false
+        count++
         column.item {
             content(Modifier.fillMaxWidth().transformedHeight(this, spec), SurfaceTransformation(spec))
         }
@@ -35,6 +50,7 @@ internal class ListRows(private val column: TransformingLazyColumnScope, private
     /** Text without a surface: it keeps its size, as the watchOS app's list text. */
     fun plain(content: @Composable () -> Unit) {
         endsPlain = true
+        count++
         column.item { content() }
     }
 
@@ -74,4 +90,9 @@ internal fun Marquee(
 @Composable
 internal fun Marquee(text: AnnotatedString) {
     Text(text, maxLines = 1, modifier = Modifier.marquee())
+}
+
+/** Where a list scrolls to, marked while its rows are listed. */
+internal class ScrollTarget {
+    var index: Int? = null
 }

@@ -80,6 +80,19 @@ std::vector<std::string> GetSearchCategories(std::vector<std::string> const & ph
   return keys;
 }
 
+std::string GetLoopPlace(std::vector<std::string> const & stopNames)
+{
+  // From the middle outward, the farther half first at a tie: the way's far side is what it goes round.
+  auto const size = static_cast<int>(stopNames.size());
+  for (int offset = 0; offset <= size / 2; ++offset)
+  {
+    for (int const i : {size / 2 + offset, size / 2 - offset})
+      if (i >= 0 && i < size && !stopNames[i].empty())
+        return stopNames[i];
+  }
+  return {};
+}
+
 std::string DebugPrint(MenuEntry entry)
 {
   switch (entry)

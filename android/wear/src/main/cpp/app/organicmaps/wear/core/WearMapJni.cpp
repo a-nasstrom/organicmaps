@@ -567,6 +567,23 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeP
                                                      .m_hasControls = static_cast<bool>(hasControls)}));
 }
 
+// What tells a round trip apart in its list: the name of its stop nearest the middle of its way; empty for none.
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeLoopPlace(JNIEnv * env, jclass,
+                                                                                       jobjectArray stopNames)
+{
+  std::vector<std::string> names;
+  jsize const count = env->GetArrayLength(stopNames);
+  for (jsize i = 0; i < count; ++i)
+  {
+    auto const name = static_cast<jstring>(env->GetObjectArrayElement(stopNames, i));
+    char const * chars = env->GetStringUTFChars(name, nullptr);
+    names.emplace_back(chars);
+    env->ReleaseStringUTFChars(name, chars);
+    env->DeleteLocalRef(name);
+  }
+  return env->NewStringUTF(wearable::screen::GetLoopPlace(names).c_str());
+}
+
 // The watch's look and the user's way, smoothed as on watchOS (wearable::PositionHeading); never freed.
 JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingCreate(JNIEnv *, jclass)
 {
