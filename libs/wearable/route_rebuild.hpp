@@ -63,6 +63,8 @@ private:
   bool m_isBuilding = false;
   bool m_isTold = false;
   Reason m_reason = Reason::NoRoute;
+  // "No map" was told since the user left the route.
+  bool m_isNoMapTold = false;
   // Off the route outside the maps: on a map again a try starts at once.
   bool m_waitsForMap = false;
   // Asked by the user: the next try is started without a map too.

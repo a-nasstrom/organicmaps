@@ -63,7 +63,7 @@ public:
                                   std::optional<m2::PointD> const & user);
   // Along a trail of the map data (its map's name and the relation's number there), from the tapped entry when given,
   // in its direction or reversed; along a track from its first point. Both with the approach from the user.
-  // Far from its start and much nearer one of its lines (wearable::EnterTrailAtNearest, GetNearestEntry), entered at
+  // Far from its start and much nearer one of its lines (wearable::ChooseTrailEntry, ChooseTrackEntry), entered at
   // the nearest point, unless `fromStart` or an entry is given (EntersAtNearest tells it).
   routing::RouterResultCode FollowTrail(RouteType type, std::string const & map, uint32_t relation,
                                         m2::PointD const & user, std::optional<m2::PointD> const & entry,

@@ -249,7 +249,7 @@ NS_SWIFT_SENDABLE
 /// tap on the trail, kCLLocationCoordinate2DInvalid for none) in the trail's direction or `reverse`;
 /// without an entry, along its longest line from the end nearer to the start.
 /// Without an entry or `fromStart`, a trail or track (with its approach) whose start is much farther than its line is
-/// entered at its nearest point (wearable::EnterTrailAtNearest, GetNearestEntry; run G3): `entersAtNearest` says so.
+/// entered at its nearest point (wearable::ChooseTrailEntry, ChooseTrackEntry; run G3): `entersAtNearest` says so.
 - (MWMWatchRouteResult)followTrail:(MWMWatchTrail *)trail
                               from:(CLLocationCoordinate2D)start
                              entry:(CLLocationCoordinate2D)entry
