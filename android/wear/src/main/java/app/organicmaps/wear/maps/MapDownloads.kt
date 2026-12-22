@@ -1,6 +1,10 @@
 package app.organicmaps.wear.maps
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
@@ -26,8 +30,12 @@ import java.util.concurrent.Executors
  */
 internal class MapDownloads(private val context: Context) {
     sealed interface State {
-        /** `remainingBytes` to download, 0 before the worker tells. */
-        data class Downloading(val progress: Float, val remainingBytes: Long = 0) : State
+        /**
+         * `remainingBytes` to download, 0 before the worker tells. Waiting: going on, but with no network it may use
+         * (the core's state); it continues by itself when there is one again.
+         */
+        data class Downloading(val progress: Float, val remainingBytes: Long = 0, val isWaiting: Boolean = false) :
+            State
 
         data object Checking : State
 
@@ -75,6 +83,64 @@ internal class MapDownloads(private val context: Context) {
     // The last answer of the work manager, to merge refusals into.
     private var infos = emptyList<WorkInfo>()
 
+    // The networks the downloads may use (MapDownloadWorker's): Wi-Fi, and mobile data when it is allowed. Without one
+    // a download going on waits, told so (the full run's A3).
+    private val connectivity = context.getSystemService(ConnectivityManager::class.java)
+    private val networks = HashMap<Network, Boolean>()
+
+    /** The last setting of mobile data the downloads were started with. */
+    var allowsMobileData = true
+        set(value) {
+            field = value
+            updateNetwork()
+        }
+    private var hasNetwork = isUsable(connectivity?.activeNetwork?.let { connectivity.getNetworkCapabilities(it) })
+
+    private val networkCallback =
+        object : ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                val isCellular = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
+                    !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                main.post {
+                    networks[network] = isCellular
+                    updateNetwork()
+                }
+            }
+
+            override fun onLost(network: Network) {
+                main.post {
+                    networks.remove(network)
+                    updateNetwork()
+                }
+            }
+        }
+
+    init {
+        val request =
+            NetworkRequest
+                .Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
+                .build()
+        connectivity?.registerNetworkCallback(request, networkCallback)
+    }
+
+    private fun isUsable(capabilities: NetworkCapabilities?): Boolean = capabilities != null &&
+        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        (
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                (allowsMobileData && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR))
+            )
+
+    private fun updateNetwork() {
+        val usable = networks.values.any { isCellular -> !isCellular || allowsMobileData }
+        if (usable == hasNetwork) return
+        hasNetwork = usable
+        // The rows of the downloads going on follow.
+        if (infos.isNotEmpty()) update(infos)
+    }
+
     /** What the downloads going on have left to download: they need it on the disk too. */
     val remainingBytes: Long get() = states.entries.sumOf { (id, state) ->
         if (state is State.Downloading) state.remainingBytes.takeIf { it > 0 } ?: sizes[id] ?: 0 else 0
@@ -95,6 +161,7 @@ internal class MapDownloads(private val context: Context) {
     fun download(id: String, allowsMobileData: Boolean, sizeBytes: Long) {
         val state = states[id]
         if (state != null && state != State.Failed) return
+        this.allowsMobileData = allowsMobileData
         val request =
             OneTimeWorkRequestBuilder<MapDownloadWorker>()
                 .setInputData(
@@ -209,17 +276,21 @@ internal class MapDownloads(private val context: Context) {
         if (changed) onChanged?.invoke()
     }
 
-    // A download going on: checked, waiting again for its network, or how far.
-    private fun activeState(id: String, info: WorkInfo): State = when {
-        info.progress.getBoolean(MapDownloadWorker.KEY_CHECKING, false) -> State.Checking
-
-        // Waiting again for its network: where it stopped, as it is continued from there.
-        MapDownloadWorker.KEY_PROGRESS !in info.progress.keyValueMap ->
-            states[id] as? State.Downloading ?: State.Downloading(0f, sizes[id] ?: 0)
-
-        else -> State.Downloading(
+    // A download going on: checked, waiting for its network (the core's state), or how far.
+    private fun activeState(id: String, info: WorkInfo): State {
+        val isChecking = info.progress.getBoolean(MapDownloadWorker.KEY_CHECKING, false)
+        val state = CatalogNative.nativeActiveState(isChecking, hasNetwork)
+        if (state == CatalogNative.STATE_CHECKING) return State.Checking
+        val isWaiting = state == CatalogNative.STATE_WAITING
+        // Enqueued again for its network: where it stopped, as it is continued from there.
+        if (MapDownloadWorker.KEY_PROGRESS !in info.progress.keyValueMap) {
+            val shown = states[id] as? State.Downloading ?: State.Downloading(0f, sizes[id] ?: 0)
+            return shown.copy(isWaiting = isWaiting)
+        }
+        return State.Downloading(
             info.progress.getFloat(MapDownloadWorker.KEY_PROGRESS, 0f),
             info.progress.getLong(MapDownloadWorker.KEY_REMAINING_BYTES, 0),
+            isWaiting,
         )
     }
 

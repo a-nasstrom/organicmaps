@@ -448,11 +448,19 @@ bool KeepsPartial(Failure failure)
   return failure == Failure::NoNetwork || failure == Failure::Interrupted;
 }
 
+DownloadState GetActiveState(bool isChecking, bool hasNetwork)
+{
+  if (isChecking)
+    return DownloadState::Checking;
+  return hasNetwork ? DownloadState::Downloading : DownloadState::Waiting;
+}
+
 MapRow GetLocalMapRow(bool isDamaged, Known known, bool isOutdated, DownloadState download)
 {
   switch (download)
   {
   case DownloadState::Downloading: return MapRow::Downloading;
+  case DownloadState::Waiting: return MapRow::Waiting;
   case DownloadState::Checking: return MapRow::Checking;
   case DownloadState::Failed: return MapRow::Failed;
   case DownloadState::None: break;
@@ -471,6 +479,7 @@ Tap GetLocalMapTap(bool isDamaged, Known known, bool isOutdated, DownloadState d
   case MapRow::Damaged: return known == Known::Yes ? Tap::Download : Tap::None;
   case MapRow::DamagedUnknown: return Tap::AskDelete;
   case MapRow::Downloading:
+  case MapRow::Waiting:
   case MapRow::Checking:
   case MapRow::Failed: return GetDownloadTap(download, failure, false);
   }
@@ -482,7 +491,8 @@ Tap GetDownloadTap(DownloadState download, Failure failure, bool isStored)
   switch (download)
   {
   case DownloadState::None: return isStored ? Tap::None : Tap::Download;
-  case DownloadState::Downloading: return Tap::Cancel;
+  case DownloadState::Downloading:
+  case DownloadState::Waiting: return Tap::Cancel;
   case DownloadState::Checking: return Tap::None;
   case DownloadState::Failed: return CanRetry(failure) ? Tap::Download : Tap::Dismiss;
   }
@@ -530,6 +540,19 @@ std::string DebugPrint(Answer answer)
   }
   UNREACHABLE();
 }
+std::string DebugPrint(DownloadState state)
+{
+  switch (state)
+  {
+  case DownloadState::None: return "None";
+  case DownloadState::Downloading: return "Downloading";
+  case DownloadState::Checking: return "Checking";
+  case DownloadState::Failed: return "Failed";
+  case DownloadState::Waiting: return "Waiting";
+  }
+  UNREACHABLE();
+}
+
 std::string DebugPrint(MapRow row)
 {
   switch (row)
@@ -541,6 +564,7 @@ std::string DebugPrint(MapRow row)
   case MapRow::Downloading: return "Downloading";
   case MapRow::Checking: return "Checking";
   case MapRow::Failed: return "Failed";
+  case MapRow::Waiting: return "Waiting";
   }
   UNREACHABLE();
 }

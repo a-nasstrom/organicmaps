@@ -339,6 +339,15 @@ UNIT_TEST(MapDownload_Rows)
   TEST_EQUAL(tap(false, Known::Yes, true, DownloadState::Failed, Failure::NoNetwork), Tap::Download, ());
   TEST_EQUAL(tap(true, Known::Yes, false, DownloadState::Failed, Failure::NotOnServer), Tap::Dismiss, ());
 
+  // Without a network it may use, a download going on waits, told so, and is cancelled as one going on; checking is
+  // checking whatever the network.
+  TEST_EQUAL(GetActiveState(false /* isChecking */, false /* hasNetwork */), DownloadState::Waiting, ());
+  TEST_EQUAL(GetActiveState(false, true), DownloadState::Downloading, ());
+  TEST_EQUAL(GetActiveState(true, false), DownloadState::Checking, ());
+  TEST_EQUAL(row(false, Known::Yes, false, DownloadState::Waiting), MapRow::Waiting, ());
+  TEST_EQUAL(tap(false, Known::Yes, false, DownloadState::Waiting), Tap::Cancel, ());
+  TEST_EQUAL(GetDownloadTap(DownloadState::Waiting, Failure::None, false), Tap::Cancel, ());
+
   // A map of the catalog, or a download's own row.
   TEST_EQUAL(GetDownloadTap(kNone, Failure::None, false), Tap::Download, ());
   TEST_EQUAL(GetDownloadTap(kNone, Failure::None, true), Tap::None, ("Stored"));

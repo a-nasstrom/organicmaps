@@ -46,6 +46,7 @@ typedef NS_ENUM(NSInteger, MWMWatchDownloadState) {
   MWMWatchDownloadStateDownloading = 1,
   MWMWatchDownloadStateChecking = 2,
   MWMWatchDownloadStateFailed = 3,
+  MWMWatchDownloadStateWaiting = 4,
 } NS_SWIFT_NAME(DownloadState);
 
 typedef NS_ENUM(NSInteger, MWMWatchKnown) {
@@ -62,6 +63,7 @@ typedef NS_ENUM(NSInteger, MWMWatchMapRow) {
   MWMWatchMapRowDownloading = 4,
   MWMWatchMapRowChecking = 5,
   MWMWatchMapRowFailed = 6,
+  MWMWatchMapRowWaiting = 7,
 } NS_SWIFT_NAME(MapRow);
 
 typedef NS_ENUM(NSInteger, MWMWatchTap) {
@@ -131,6 +133,11 @@ NS_SWIFT_SENDABLE
 + (BOOL)canRetry:(MWMWatchDownloadFailure)failure NS_SWIFT_NAME(canRetry(_:));
 /// Whether a failed download keeps its partial file to be continued.
 + (BOOL)keepsPartial:(MWMWatchDownloadFailure)failure NS_SWIFT_NAME(keepsPartial(_:));
+/// A download going on: being checked, waiting for a network it may use, or downloading.
++ (MWMWatchDownloadState)activeStateChecking:(BOOL)isChecking
+                                  hasNetwork:(BOOL)hasNetwork NS_SWIFT_NAME(activeState(checking:hasNetwork:));
+/// The string key of a download waiting for its network.
+@property(class, nonatomic, readonly) NSString * waitingForNetworkKey;
 /// The row of a map on the watch and what a tap on it does.
 + (MWMWatchMapRow)localMapRowDamaged:(BOOL)isDamaged
                                known:(MWMWatchKnown)known

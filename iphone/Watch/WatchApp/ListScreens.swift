@@ -264,9 +264,9 @@ private struct LocalMapRow: View {
     let failure = downloader.failures[map.id]?.reason ?? .none
     let isDamaged = app.isDamaged(map.id), isOutdated = app.isOutdated(map.id)
     let status = WatchMapsCatalog.localMapRow(damaged: isDamaged, known: known, outdated: isOutdated,
-                                              download: download.core)
+                                              download: downloader.coreState(of: map.id))
     let tap = WatchMapsCatalog.localMapTap(damaged: isDamaged, known: known, outdated: isOutdated,
-                                           download: download.core, failure: failure)
+                                           download: downloader.coreState(of: map.id), failure: failure)
     Button {
       if tap == .askDelete {
         isDeleting = true
@@ -287,7 +287,7 @@ private struct LocalMapRow: View {
           Image(systemName: "exclamationmark.triangle").foregroundStyle(.red)
         case .outdated:
           Image(systemName: "arrow.triangle.2.circlepath")
-        case .downloading, .checking, .failed:
+        case .downloading, .waiting, .checking, .failed:
           DownloadStatusIcon(download: download, failure: downloader.failures[map.id], isStored: false,
                              isOutdated: false, cancels: true)
         case .stored:
@@ -314,7 +314,7 @@ private struct LocalMapRow: View {
     case .damagedUnknown: return "\(L("watch_map_damaged")) • \(L("delete"))"
     case .outdated: return "\(size) • \(L("downloader_status_outdated"))"
     case .stored: return size
-    case .downloading, .checking, .failed: return downloader.statusText(of: map.id)
+    case .downloading, .waiting, .checking, .failed: return downloader.statusText(of: map.id)
     @unknown default: return size
     }
   }
@@ -330,7 +330,7 @@ private struct DownloadingRow: View {
 
   var body: some View {
     Button {
-      downloader.perform(WatchMapsCatalog.downloadTap(downloader.states[id].core,
+      downloader.perform(WatchMapsCatalog.downloadTap(downloader.coreState(of: id),
                                                       failure: downloader.failures[id]?.reason ?? .none, stored: false),
                          on: id, app: app)
     } label: {
@@ -395,23 +395,23 @@ private struct DownloadStatusIcon: View {
   }
 }
 
-extension MapDownloader.State? {
-  /// The code of wearable::map_download::DownloadState.
-  var core: DownloadState {
-    switch self {
-    case .downloading: .downloading
+extension MapDownloader {
+  /// The download's wearable::map_download::DownloadState: one going on waits without a network it may use.
+  func coreState(of id: String) -> DownloadState {
+    switch states[id] {
+    case .downloading: WatchMapsCatalog.activeState(checking: false, hasNetwork: hasNetwork)
     case .checking: .checking
     case .failed: .failed
     case nil: .none
     }
   }
-}
 
-extension MapDownloader {
-  /// The progress, or why it failed and whether a tap retries.
+  /// The progress, waiting for its network, or why it failed and whether a tap retries.
   func statusText(of id: String) -> String {
     switch states[id] {
-    case .downloading(let progress): return "\(Int(progress * 100)) %"
+    case .downloading(let progress):
+      let percent = "\(Int(progress * 100)) %"
+      return coreState(of: id) == .waiting ? "\(percent) • \(L(WatchMapsCatalog.waitingForNetworkKey))" : percent
     case .checking: return "100 %"
     case .failed:
       guard let failure = failures[id] else { return L("downloader_status_failed") }
@@ -598,7 +598,7 @@ private struct CatalogMapRow: View {
 
   var body: some View {
     let download = downloader.states[node.nodeId]
-    let tap = WatchMapsCatalog.downloadTap(download.core, failure: downloader.failures[node.nodeId]?.reason ?? .none,
+    let tap = WatchMapsCatalog.downloadTap(downloader.coreState(of: node.nodeId), failure: downloader.failures[node.nodeId]?.reason ?? .none,
                                            stored: isStored)
     Button {
       if tap == .download {

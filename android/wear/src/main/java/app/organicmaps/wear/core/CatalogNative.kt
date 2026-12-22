@@ -145,6 +145,18 @@ internal object CatalogNative {
     @JvmStatic
     external fun nativeDownloadTap(download: Int, failure: Int, isStored: Boolean): Int
 
+    /** A download going on (wearable::map_download::GetActiveState): checking, waiting for its network, downloading. */
+    @JvmStatic
+    external fun nativeActiveState(isChecking: Boolean, hasNetwork: Boolean): Int
+
+    /** The string key of a download waiting for its network. */
+    @JvmStatic
+    external fun nativeWaitingForNetworkKey(): String
+
+    /** wearable::map_download::DownloadState's codes. */
+    const val STATE_CHECKING = 2
+    const val STATE_WAITING = 4
+
     @JvmStatic
     external fun nativeOffersUpdateAll(hasCountryMaps: Boolean, hasUpdates: Boolean, isUpdating: Boolean): Boolean
 

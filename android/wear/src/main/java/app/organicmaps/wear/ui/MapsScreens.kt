@@ -193,6 +193,7 @@ internal enum class MapRow {
     DOWNLOADING,
     CHECKING,
     FAILED,
+    WAITING,
     ;
 
     companion object {
@@ -203,7 +204,7 @@ internal enum class MapRow {
 /** The code of wearable::map_download::DownloadState. */
 internal fun MapDownloads.State?.code(): Int = when (this) {
     null -> 0
-    is MapDownloads.State.Downloading -> 1
+    is MapDownloads.State.Downloading -> if (isWaiting) CatalogNative.STATE_WAITING else 1
     MapDownloads.State.Checking -> 2
     MapDownloads.State.Failed -> 3
 }
@@ -262,7 +263,7 @@ private fun localMapText(status: MapRow, tap: RowTap, size: String, outdated: St
 
         MapRow.STORED -> size
 
-        MapRow.DOWNLOADING, MapRow.CHECKING, MapRow.FAILED -> downloadText
+        MapRow.DOWNLOADING, MapRow.WAITING, MapRow.CHECKING, MapRow.FAILED -> downloadText
     }
 }
 
@@ -280,7 +281,7 @@ private fun localMapIcon(
         { Icon(painterResource(R.drawable.ic_update), contentDescription = null) }
     }
 
-    MapRow.DOWNLOADING, MapRow.CHECKING, MapRow.FAILED -> {
+    MapRow.DOWNLOADING, MapRow.WAITING, MapRow.CHECKING, MapRow.FAILED -> {
         { StatusIcon(download, isStored = false, failure = failure, cancels = true) }
     }
 
@@ -528,7 +529,15 @@ private fun CancelMark() {
 /** The progress, or why it failed and whether a tap retries; the core's text for each cause. */
 internal fun statusText(context: Context, download: MapDownloads.State, failure: FailedDownload? = null): String =
     when (download) {
-        is MapDownloads.State.Downloading -> "${(download.progress * PERCENT).toInt()} %"
+        is MapDownloads.State.Downloading -> {
+            val percent = "${(download.progress * PERCENT).toInt()} %"
+            // Going on without a network it may use: told so, as on watchOS.
+            if (download.isWaiting) {
+                percent + " • " + WearStrings.localizedString(CatalogNative.nativeWaitingForNetworkKey())
+            } else {
+                percent
+            }
+        }
 
         MapDownloads.State.Checking -> "100 %"
 

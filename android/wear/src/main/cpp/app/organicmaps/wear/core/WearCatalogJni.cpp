@@ -403,6 +403,19 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeLocalM
                                           static_cast<DownloadState>(download), static_cast<Failure>(failure)));
 }
 
+// A download going on: wearable::map_download::DownloadState's code, waiting without a network it may use.
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeActiveState(JNIEnv *, jclass,
+                                                                                      jboolean isChecking,
+                                                                                      jboolean hasNetwork)
+{
+  return static_cast<jint>(wearable::map_download::GetActiveState(isChecking, hasNetwork));
+}
+
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeWaitingForNetworkKey(JNIEnv * env, jclass)
+{
+  return env->NewStringUTF(wearable::map_download::kWaitingForNetworkKey);
+}
+
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeDownloadTap(JNIEnv *, jclass, jint download,
                                                                                       jint failure, jboolean isStored)
 {

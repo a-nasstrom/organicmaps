@@ -205,6 +205,16 @@ NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node
                                                  static_cast<DownloadState>(download), static_cast<Failure>(failure)));
 }
 
++ (MWMWatchDownloadState)activeStateChecking:(BOOL)isChecking hasNetwork:(BOOL)hasNetwork
+{
+  return static_cast<MWMWatchDownloadState>(wearable::map_download::GetActiveState(isChecking, hasNetwork));
+}
+
++ (NSString *)waitingForNetworkKey
+{
+  return @(wearable::map_download::kWaitingForNetworkKey);
+}
+
 + (MWMWatchTap)downloadTap:(MWMWatchDownloadState)download
                    failure:(MWMWatchDownloadFailure)failure
                     stored:(BOOL)isStored

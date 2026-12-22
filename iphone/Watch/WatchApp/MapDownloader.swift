@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import Network
 import os
 import WatchKit
 
@@ -55,6 +56,10 @@ final class MapDownloader: NSObject, ObservableObject {
   @Published private(set) var states: [String: State] = [:]
   /// Why each failed download failed.
   @Published private(set) var failures: [String: Failure] = [:]
+  /// A network the downloads may use: one at all, and not only mobile data when that is off. Without it a download
+  /// going on waits, told so (the core's state, the full run's A3).
+  @Published private(set) var hasNetwork = true
+  private let pathMonitor = NWPathMonitor()
   /// A downloaded and checked map file, by id, to install.
   var onDownloaded: ((URL, String) -> Void)? {
     didSet { adoptWaiting() }
@@ -108,6 +113,15 @@ final class MapDownloader: NSObject, ObservableObject {
 
   override private init() {
     super.init()
+    pathMonitor.pathUpdateHandler = { path in
+      let isUsable = path.status == .satisfied && (Self.allowsCellular || !path.isExpensive)
+      Task { @MainActor in
+        if self.hasNetwork != isUsable {
+          self.hasNetwork = isUsable
+        }
+      }
+    }
+    pathMonitor.start(queue: DispatchQueue(label: "app.organicmaps.watch.network", qos: .utility))
     // Downloads started before the app was closed go on.
     session.getAllTasks { tasks in
       let running = tasks.compactMap { task in
