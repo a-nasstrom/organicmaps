@@ -136,39 +136,106 @@ private fun NavGraphBuilder.mapScreens(state: AppState, navController: NavHostCo
     composable(Screen.PLACE) {
         state.selection?.let { PlaceScreen(state, it) { navController.popBackStack(Screen.MAP, inclusive = false) } }
     }
-    composable(Screen.MENU) {
-        val myPosition = stringResource(R.string.core_my_position)
-        val iAmHere = stringResource(R.string.share_my_position)
-        val go = { screen: String -> { navController.navigate(screen) } }
-        val toMap: () -> Unit = { navController.popBackStack(Screen.MAP, inclusive = false) }
-        var isAskingStop by remember { mutableStateOf(false) }
-        MenuScreen(
-            listOfNotNull(
-                firstMenuItem(state, toMap) { isAskingStop = true },
-                MenuItem(R.drawable.ic_layers, R.string.layers_title, onClick = go(Screen.LAYERS)),
-                MenuItem(R.drawable.ic_search, R.string.search, onClick = go(Screen.SEARCH)),
-                MenuItem(R.drawable.ic_hiking, R.string.watch_routes, onClick = go(Screen.TRAILS)),
-                MenuItem(R.drawable.ic_bookmarks, R.string.bookmarks_and_tracks, onClick = go(Screen.BOOKMARKS)),
-                // One at a time.
-                MenuItem(R.drawable.ic_record, R.string.start_track_recording, onClick = go(Screen.START_WORKOUT))
-                    .takeUnless { state.navigator.workout.isRunning },
-                MenuItem(R.drawable.ic_history, R.string.watch_workouts, onClick = go(Screen.WORKOUTS)),
-                // As the phone's, through its share sheet.
-                state.model.myPosition()?.let { (lat, lon) ->
-                    MenuItem(R.drawable.ic_share, R.string.share_my_location) {
-                        state.share(lat, lon, myPosition, iAmHere)
-                    }
-                },
-                MenuItem(R.drawable.ic_settings, R.string.settings, onClick = go(Screen.SETTINGS)),
-            ),
-        )
-        StopDialog(isAskingStop, state.navigator.phase == Navigator.Phase.NAVIGATING, { isAskingStop = false }) {
-            isAskingStop = false
-            state.navigator.stop()
-            toMap()
-        }
-    }
+    composable(Screen.MENU) { MainMenu(state, navController) }
     composable(Screen.LAYERS) { LayersScreen(state) { navController.navigate(Screen.MAPS) } }
+}
+
+/** The main menu, as MenuScreen in ListScreens.swift. */
+@Composable
+private fun MainMenu(state: AppState, navController: NavHostController) {
+    val myPosition = stringResource(R.string.core_my_position)
+    val iAmHere = stringResource(R.string.share_my_position)
+    val go = { screen: String -> { navController.navigate(screen) } }
+    val toMap: () -> Unit = { navController.popBackStack(Screen.MAP, inclusive = false) }
+    var isAskingStop by remember { mutableStateOf(false) }
+    val updateMaps = stringResource(R.string.downloader_update_maps).takeUnless { state.maps.updates.isEmpty }
+    val navigator = state.navigator
+    val position = state.model.myPosition()
+    // The core's entries in its order, the same as on watchOS (wearable::screen::GetMenu): the two ways to start an
+    // outing first, what is set up once last.
+    val entries =
+        ScreenLists.menu(
+            isActive = navigator.phase != Navigator.Phase.IDLE || navigator.workout.isRunning,
+            hasPhoneRoute = state.phoneRoute.route != null,
+            isRecording = navigator.workout.isRunning,
+            hasPosition = position != null,
+        )
+    val links = MenuLinks(go, toMap, updateMaps, position) { isAskingStop = true }
+    MenuScreen(entries.mapNotNull { menuItem(it, state, links, myPosition, iAmHere) })
+    StopDialog(isAskingStop, state.navigator.phase == Navigator.Phase.NAVIGATING, { isAskingStop = false }) {
+        isAskingStop = false
+        state.navigator.stop()
+        toMap()
+    }
+}
+
+/** Where the menu's rows lead. */
+private class MenuLinks(
+    val go: (String) -> () -> Unit,
+    val toMap: () -> Unit,
+    val updateMaps: String?,
+    val position: Pair<Double, Double>?,
+    val askStop: () -> Unit,
+)
+
+@Composable
+private fun menuItem(
+    entry: ScreenLists.MenuEntry,
+    state: AppState,
+    links: MenuLinks,
+    myPosition: String,
+    iAmHere: String,
+): MenuItem? {
+    val go = links.go
+    return when (entry) {
+        ScreenLists.MenuEntry.STOP, ScreenLists.MenuEntry.PHONE_ROUTE -> firstMenuItem(
+            state,
+            links.toMap,
+            links.askStop,
+        )
+
+        ScreenLists.MenuEntry.RECORD ->
+            MenuItem(R.drawable.ic_record, R.string.start_track_recording, onClick = go(Screen.START_WORKOUT))
+
+        ScreenLists.MenuEntry.TRAILS -> MenuItem(
+            R.drawable.ic_hiking,
+            R.string.watch_routes,
+            onClick = go(Screen.TRAILS),
+        )
+
+        ScreenLists.MenuEntry.SEARCH -> MenuItem(R.drawable.ic_search, R.string.search, onClick = go(Screen.SEARCH))
+
+        ScreenLists.MenuEntry.BOOKMARKS ->
+            MenuItem(R.drawable.ic_bookmarks, R.string.bookmarks_and_tracks, onClick = go(Screen.BOOKMARKS))
+
+        ScreenLists.MenuEntry.HISTORY -> MenuItem(
+            R.drawable.ic_history,
+            R.string.history,
+            onClick = go(Screen.WORKOUTS),
+        )
+
+        // As the phone's badge of the downloader: maps or terrain to update.
+        ScreenLists.MenuEntry.MAPS ->
+            MenuItem(R.drawable.ic_download, R.string.watch_maps, links.updateMaps, onClick = go(Screen.MAPS))
+
+        ScreenLists.MenuEntry.LAYERS -> MenuItem(
+            R.drawable.ic_layers,
+            R.string.layers_title,
+            onClick = go(Screen.LAYERS),
+        )
+
+        // As the phone's, through its share sheet.
+        ScreenLists.MenuEntry.SHARE_LOCATION ->
+            links.position?.let { (lat, lon) ->
+                MenuItem(R.drawable.ic_share, R.string.share_my_location) { state.share(lat, lon, myPosition, iAmHere) }
+            }
+
+        ScreenLists.MenuEntry.SETTINGS -> MenuItem(
+            R.drawable.ic_settings,
+            R.string.settings,
+            onClick = go(Screen.SETTINGS),
+        )
+    }
 }
 
 /**
@@ -448,7 +515,7 @@ private fun NavGraphBuilder.settingsScreens(state: AppState, navController: NavH
     composable(Screen.SETTINGS) {
         SettingsScreen(
             state,
-            SettingsLinks(maps = { navController.navigate(Screen.MAPS) }) { choice ->
+            SettingsLinks { choice ->
                 navController.navigate(
                     when (choice) {
                         SettingChoice.ROUTE_OPTIONS -> Screen.ROUTE_OPTIONS

@@ -269,7 +269,7 @@ struct NavigationsScreen: View {
           .frame(maxWidth: .infinity)
       }
     }
-    .navigationTitle(L("watch_workouts"))
+    .navigationTitle(L("history"))
   }
 }
 

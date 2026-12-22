@@ -128,29 +128,15 @@ internal fun LayersScreen(state: AppState, onMaps: () -> Unit) {
 internal enum class SettingChoice { ROUTE_OPTIONS, GPS_MODE, MAX_HEART_RATE, NAMES, APPEARANCE, UNITS }
 
 /** Where the settings lead. */
-internal class SettingsLinks(val maps: () -> Unit, private val open: (SettingChoice) -> Unit) {
+internal class SettingsLinks(private val open: (SettingChoice) -> Unit) {
     fun to(choice: SettingChoice): () -> Unit = { open(choice) }
 }
 
 /** The settings that apply to the map and the navigation now, in the core's three groups as on watchOS. */
 @Composable
 internal fun SettingsScreen(state: AppState, links: SettingsLinks) {
-    val mapsTitle = stringResource(R.string.download_maps)
-    // As the phone's badge of the downloader: maps or terrain to update.
-    val updateMaps = stringResource(R.string.downloader_update_maps).takeUnless { state.maps.updates.isEmpty }
     val texts = SettingsTexts.of(state)
     ListScreen(stringResource(R.string.settings)) {
-        // What is set up once, kept out of the menu used on the way.
-        row { modifier, transformation ->
-            FilledTonalButton(
-                onClick = links.maps,
-                modifier = modifier,
-                transformation = transformation,
-                icon = { Icon(painterResource(R.drawable.ic_download), contentDescription = null) },
-                label = { Marquee(mapsTitle) },
-                secondaryLabel = updateMaps?.let { { Marquee(it, color = UPDATE_COLOR) } },
-            )
-        }
         // The same rows in the same order as on watchOS (wearable::screen::GetSettings).
         ScreenLists.settings().forEach { settingsRow(it, state, links, texts) }
     }

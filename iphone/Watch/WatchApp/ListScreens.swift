@@ -5,6 +5,11 @@ struct MenuScreen: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var phone: PhoneLink
   @EnvironmentObject private var navigator: Navigator
+  @EnvironmentObject private var model: MapModel
+  @EnvironmentObject private var library: WatchLibrary
+  @EnvironmentObject private var downloader: MapDownloader
+  /// As the phone's badge of the downloader: maps or terrain to update.
+  @State private var hasUpdates = false
 
   /// Stop what goes on: a recording, a navigation; a route not started yet is only dropped.
   private var stopKey: String {
@@ -14,64 +19,101 @@ struct MenuScreen: View {
     return navigator.activity == nil ? "watch_cancel_route" : "navigation_stop_button"
   }
 
+  /// The core's entries in its order, the same as on Wear OS (wearable::screen::GetMenu): the two ways to start an
+  /// outing first, what is set up once last.
+  private var entries: [WatchMenuEntry] {
+    WatchLists.menu(isActive: navigator.phase != .idle || navigator.activity != nil,
+                    hasPhoneRoute: phone.routeState.polyline != nil,
+                    isRecording: navigator.activity != nil,
+                    hasPosition: app.myLocationShareURL != nil)
+      .compactMap { WatchMenuEntry(rawValue: $0.intValue) }
+  }
+
   var body: some View {
     List {
-      if navigator.phase != .idle || navigator.activity != nil {
-        StopNavigationButton { ask in
-          Button(role: .destructive, action: ask) {
-            VStack(alignment: .leading) {
-              MarqueeLabel(L(stopKey), systemImage: "xmark.circle")
-              if let name = navigator.destination?.name, !name.isEmpty {
-                MarqueeText(text: name)
-                  .font(.footnote)
-                  .foregroundStyle(.secondary)
-              }
-            }
-          }
-        }
-      } else if phone.routeState.polyline != nil {
-        Button(action: app.showPhoneRoute) {
+      ForEach(entries, id: \.self) { entry($0) }
+    }
+    .navigationTitle("Organic Maps")
+    .task(id: [downloader.states.count, library.maps.count, model.terrainChanges]) {
+      hasUpdates = await !app.mapUpdates().isEmpty
+    }
+  }
+
+  @ViewBuilder private func entry(_ entry: WatchMenuEntry) -> some View {
+    switch entry {
+    case .stop:
+      StopNavigationButton { ask in
+        Button(role: .destructive, action: ask) {
           VStack(alignment: .leading) {
-            MarqueeLabel(L("watch_route_from_iphone"), systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-            if let remaining = phone.details?.remainingDistance {
-              Text(remaining.formatted)
+            MarqueeLabel(L(stopKey), systemImage: "xmark.circle")
+            if let name = navigator.destination?.name, !name.isEmpty {
+              MarqueeText(text: name)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             }
           }
         }
       }
-      // The map first, then where to go, then what was done; maps are in the settings.
-      NavigationLink(value: Screen.layers) {
-        MarqueeLabel(L("layers_title"), systemImage: "square.3.layers.3d")
+    case .phoneRoute:
+      Button(action: app.showPhoneRoute) {
+        VStack(alignment: .leading) {
+          MarqueeLabel(L("watch_route_from_iphone"), systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+          if let remaining = phone.details?.remainingDistance {
+            Text(remaining.formatted)
+              .font(.footnote)
+              .foregroundStyle(.secondary)
+          }
+        }
       }
-      NavigationLink(value: Screen.search) {
-        MarqueeLabel(L("search"), systemImage: "magnifyingglass")
+    case .record:
+      NavigationLink(value: Screen.startWorkout) {
+        MarqueeLabel(L("start_track_recording"), systemImage: "record.circle")
       }
+    case .trails:
       NavigationLink(value: Screen.trails) {
         MarqueeLabel(L("watch_routes"), systemImage: "figure.hiking")
       }
+    case .search:
+      NavigationLink(value: Screen.search) {
+        MarqueeLabel(L("search"), systemImage: "magnifyingglass")
+      }
+    case .bookmarks:
       NavigationLink(value: Screen.bookmarks) {
         MarqueeLabel(L("bookmarks_and_tracks"), systemImage: "bookmark")
       }
-      if navigator.activity == nil {
-        NavigationLink(value: Screen.startWorkout) {
-          MarqueeLabel(L("start_track_recording"), systemImage: "record.circle")
+    case .history:
+      NavigationLink(value: Screen.navigations) {
+        MarqueeLabel(L("history"), systemImage: "figure.walk.motion")
+      }
+    case .maps:
+      NavigationLink(value: Screen.maps) {
+        HStack {
+          MarqueeLabel(L("watch_maps"), systemImage: "map")
+          if hasUpdates {
+            Spacer()
+            Circle()
+              .fill(.red)
+              .frame(width: 8, height: 8)
+          }
         }
       }
-      NavigationLink(value: Screen.navigations) {
-        MarqueeLabel(L("watch_workouts"), systemImage: "figure.walk.motion")
+    case .layers:
+      NavigationLink(value: Screen.layers) {
+        MarqueeLabel(L("layers_title"), systemImage: "square.3.layers.3d")
       }
+    case .shareLocation:
       if let url = app.myLocationShareURL {
         ShareLink(item: url, subject: Text(L("share_my_position")), message: Text(L("share_my_position"))) {
           MarqueeLabel(L("share_my_location"), systemImage: "location")
         }
       }
+    case .settings:
       NavigationLink(value: Screen.settings) {
         MarqueeLabel(L("settings"), systemImage: "gearshape")
       }
+    @unknown default:
+      EmptyView()
     }
-    .navigationTitle("Organic Maps")
   }
 }
 

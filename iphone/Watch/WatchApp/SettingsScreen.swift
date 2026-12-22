@@ -2,14 +2,9 @@ import SwiftUI
 
 /// The phone's settings that apply on the watch.
 struct SettingsScreen: View {
-  @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var model: MapModel
-  @EnvironmentObject private var library: WatchLibrary
-  @EnvironmentObject private var downloader: MapDownloader
   @EnvironmentObject private var workout: WorkoutSession
   @EnvironmentObject private var voice: VoiceGuide
-  /// As the phone's badge of the downloader: maps or terrain to update.
-  @State private var hasUpdates = false
   @AppStorage(Navigator.turnHapticsKey) private var turnHaptics = true
   @AppStorage(Navigator.stopConfirmationKey) private var stopConfirmation = true
   @AppStorage(Navigator.autoPauseKey) private var autoPause = true
@@ -18,21 +13,7 @@ struct SettingsScreen: View {
 
   var body: some View {
     List {
-      // What is set up once, kept out of the menu used on the way.
-      Section {
-        NavigationLink(value: Screen.maps) {
-          HStack {
-            MarqueeLabel(L("download_maps"), systemImage: "arrow.down.circle")
-            if hasUpdates {
-              Spacer()
-              Circle()
-                .fill(.red)
-                .frame(width: 8, height: 8)
-            }
-          }
-        }
-      }
-      // The rest in the core's three groups, the same as on Wear OS (wearable::screen::GetSettings).
+      // The core's three groups, the same as on Wear OS (wearable::screen::GetSettings).
       ForEach(Self.groups, id: \.header) { group in
         Section(title(of: group.header)) {
           ForEach(group.rows, id: \.self) { row($0) }
@@ -40,9 +21,6 @@ struct SettingsScreen: View {
       }
     }
     .navigationTitle(L("settings"))
-    .task(id: [downloader.states.count, library.maps.count, model.terrainChanges]) {
-      hasUpdates = await !app.mapUpdates().isEmpty
-    }
   }
 
   private struct Group {

@@ -55,7 +55,7 @@ internal fun WorkoutsScreen(state: AppState, onOpen: (WorkoutSummary) -> Unit) {
     val history = state.navigator.workout.history
     val context = LocalContext.current
     LaunchedEffect(Unit) { history.load() }
-    ListScreen(stringResource(R.string.watch_workouts)) {
+    ListScreen(stringResource(R.string.history)) {
         val items = history.items
         if (items == null) plain { CircularProgressIndicator(modifier = Modifier.size(SPINNER)) }
         if (items?.isEmpty() == true) {
