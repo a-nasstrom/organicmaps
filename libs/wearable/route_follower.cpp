@@ -72,6 +72,10 @@ uint32_t constexpr kBackOnRoutePositions = 1;
 // does not buzz at every step off it.
 double constexpr kOffRouteRepeatSeconds = 60;
 double constexpr kOffRouteRepeatFactor = 2.5;
+// A repeat waits while the user stands (run G8): moved less than this over the last this many seconds (our choice:
+// more than the GPS's jitter at rest, less than a slow walk's 16 m).
+double constexpr kStandingWindowSeconds = 20;
+double constexpr kStandingMeters = 15;
 // The point to rejoin the route is not behind the way done by more than this, as OsmAnd rejoins a track; of
 // the points ahead, the nearest by its distance plus this share of the route it skips (our choice: 10 m more
 // to walk spares 100 m of the route skipped), so that the way back of an out-and-back or a later part of a
@@ -276,11 +280,19 @@ void RouteFollower::UpdateOffRoute(location::GpsInfo const & info, m2::PointD co
   }
   state.m_offRoute = m_offRouteConfirmed;
   if (!m_offRouteConfirmed)
+  {
+    m_recentPositions.clear();
     return;
+  }
+  m_recentPositions.emplace_back(now, position);
+  while (m_recentPositions.size() > 1 && now - m_recentPositions[1].first >= kStandingWindowSeconds)
+    m_recentPositions.pop_front();
   state.m_rejoinPoint = GetRejoinPoint(position, state.m_rejoinRouteMeters);
   state.m_rejoinDistanceMeters = mercator::DistanceOnEarth(position, state.m_rejoinPoint);
   state.m_rejoinBearing = Bearing(position, state.m_rejoinPoint);
-  if (now >= m_nextOffRouteNoticeTime)
+  bool const isStanding = now - m_recentPositions.front().first >= kStandingWindowSeconds &&
+                          mercator::DistanceOnEarth(m_recentPositions.front().second, position) < kStandingMeters;
+  if (now >= m_nextOffRouteNoticeTime && !(m_offRouteNoticeGiven && isStanding))
   {
     state.m_notice = Notice::OffRoute;
     m_offRouteNoticeGiven = true;

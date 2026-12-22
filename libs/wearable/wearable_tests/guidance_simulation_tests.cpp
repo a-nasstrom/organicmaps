@@ -1434,3 +1434,44 @@ UNIT_TEST(GuidanceSimulation_BackOnTheRouteStanding)
   }
 }
 }  // namespace guidance_simulation_tests
+namespace guidance_simulation_tests
+{
+// Run G8: off the route and then standing there for five minutes, a position every 3 s jumping by a few meters: no
+// repeat once standing (the run: one prompt repeated after 60 s standing); walking on, told again by the usual pauses.
+UNIT_TEST(GuidanceSimulation_NoRepeatWhileStanding)
+{
+  auto const route = MakeWalk();
+  RouteFollower follower(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  auto fixes = Simulate(std::vector<m2::PointD>{kWalkStart, Offset(0, 200), Offset(150, 200)}, 1.4, simulation);
+  size_t told = 0;
+  for (auto const & fix : fixes)
+    told += follower.Update(fix).m_notice == RouteFollower::Notice::OffRoute ? 1 : 0;
+  TEST_EQUAL(told, 1, ());
+  double t = fixes.back().m_timestamp;
+  for (int i = 0; i < 100; ++i)
+  {
+    t += 3;
+    location::GpsInfo info = fixes.back();
+    auto const latLon = mercator::ToLatLon(Offset(150 + 4 * std::sin(i), 200 + 4 * std::cos(i * 0.7)));
+    info.m_latitude = latLon.m_lat;
+    info.m_longitude = latLon.m_lon;
+    info.m_timestamp = t;
+    info.m_speed = 0.2;
+    auto const state = follower.Update(info);
+    TEST(state.m_offRoute, (i));
+    // A repeat due just as the walk stops is told; none once the user has stood for 20 s.
+    if (i * 3 >= 21)
+      TEST_NOT_EQUAL(state.m_notice, RouteFollower::Notice::OffRoute, ("not while standing", i));
+  }
+  // On, 300 m farther from the route: told again.
+  auto on = Simulate(std::vector<m2::PointD>{Offset(150, 200), Offset(450, 200)}, 1.4, simulation);
+  size_t again = 0;
+  for (auto & fix : on)
+  {
+    fix.m_timestamp += t + 1;
+    again += follower.Update(fix).m_notice == RouteFollower::Notice::OffRoute ? 1 : 0;
+  }
+  TEST_GREATER_OR_EQUAL(again, 1, ());
+}
+}  // namespace guidance_simulation_tests

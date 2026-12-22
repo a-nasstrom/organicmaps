@@ -7,10 +7,12 @@
 #include "platform/location.hpp"
 
 #include <cstdint>
+#include <deque>
 #include <limits>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace wearable
@@ -160,6 +162,9 @@ private:
   std::optional<double> m_backOnRouteTime;
   double m_nextOffRouteNoticeTime = 0;
   double m_offRouteRepeatSeconds = 0;
+  // Off the route, the positions of the last kStandingWindowSeconds and the one before them: a repeat waits while the
+  // user stands.
+  std::deque<std::pair<double, m2::PointD>> m_recentPositions;
 
   // Positions in a row going against the route, where the first of them was, and the last one a course was
   // taken from.
