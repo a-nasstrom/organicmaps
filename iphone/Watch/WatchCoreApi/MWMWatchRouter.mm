@@ -470,6 +470,11 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   wearable::VoiceNotices _voice;
 }
 
++ (BOOL)isPositionFreshForStart:(NSTimeInterval)age
+{
+  return wearable::Guidance::IsFreshForStart(age);
+}
+
 + (nullable NSNumber *)phoneRouteTypeOfRouter:(NSInteger)router
 {
   auto const vehicle = wearable::phone_route::GetWatchVehicle(static_cast<routing::RouterType>(router));
@@ -615,6 +620,7 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   auto const * rests = [self restsFor:type];
   _guidance->SetRestRatio(rests ? rests->Get() : 0);
   _type = type;
+  _entersAtNearest = NO;
 }
 
 /// The rests of a way of travel: on foot or by bicycle; none for the ruler.
@@ -818,19 +824,29 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
                                      from:(CLLocationCoordinate2D)start
                                      type:(MWMWatchRouteType)type
                                  approach:(BOOL)approach
+                                fromStart:(BOOL)fromStart
 {
   auto const * floats = static_cast<float const *>(latLons.bytes);
   size_t const count = latLons.length / sizeof(float) / 2;
-  kml::TrackGeometry track;
-  track.reserve(count);
+  std::vector<m2::PointD> points;
+  points.reserve(count);
   for (size_t i = 0; i < count; ++i)
-    track.emplace_back(mercator::FromLatLon(floats[2 * i], floats[2 * i + 1]), geometry::kInvalidAltitude);
+    points.push_back(mercator::FromLatLon(floats[2 * i], floats[2 * i + 1]));
+  auto const user = mercator::FromLatLon(start.latitude, start.longitude);
+  // Far from its start, nearer its line: entered there (run G3), not for a recovered line (no approach).
+  auto const nearest = approach && !fromStart ? wearable::GetNearestEntry(points, user) : std::nullopt;
+  if (nearest)
+    points = wearable::GetLineFrom(points, *nearest);
+  kml::TrackGeometry track;
+  track.reserve(points.size());
+  for (auto const & point : points)
+    track.emplace_back(point, geometry::kInvalidAltitude);
   std::shared_ptr<routing::Route> route;
   std::shared_ptr<routing::Route> way;
-  auto const user = mercator::FromLatLon(start.latitude, start.longitude);
   auto const code = approach ? _builder->BuildTrackWithApproach(ToVehicle(type), user, track, route, way)
                              : _builder->BuildTrack(ToVehicle(type), user, track, route);
   [self keepRoute:std::move(route) approach:std::move(way) type:type];
+  _entersAtNearest = nearest && code == routing::RouterResultCode::NoError;
   return ToResult(code);
 }
 
@@ -838,6 +854,7 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
                               from:(CLLocationCoordinate2D)start
                              entry:(CLLocationCoordinate2D)entry
                            reverse:(BOOL)reverse
+                         fromStart:(BOOL)fromStart
                               type:(MWMWatchRouteType)type
 {
   std::optional<m2::PointD> entryPoint;
@@ -845,9 +862,20 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
     entryPoint = mercator::FromLatLon(entry.latitude, entry.longitude);
   std::shared_ptr<routing::Route> route;
   std::shared_ptr<routing::Route> approach;
-  auto const code = _builder->BuildTrailRoute(ToVehicle(type), mercator::FromLatLon(start.latitude, start.longitude),
-                                              trail.relation, entryPoint, reverse, route, &approach);
+  auto const user = mercator::FromLatLon(start.latitude, start.longitude);
+  auto const vehicle = ToVehicle(type);
+  auto const code = _builder->BuildTrailRoute(vehicle, user, trail.relation, entryPoint, reverse, route, &approach);
+  // Far from its start, nearer one of its lines: entered there (run G3), as WearRouter::FollowTrail.
+  auto const lines = [&] { return _builder->BuildTrail(trail.relation); };
+  auto const buildFrom = [&](m2::PointD const & point, bool reversed, auto & near, auto & nearApproach)
+  {
+    return _builder->BuildTrailRoute(vehicle, user, trail.relation, point, reversed, near, &nearApproach) ==
+           routing::RouterResultCode::NoError;
+  };
+  bool const entersAtNearest = code == routing::RouterResultCode::NoError && route && !entryPoint && !fromStart &&
+                               wearable::EnterTrailAtNearest(user, reverse, lines, buildFrom, route, approach);
   [self keepRoute:std::move(route) approach:std::move(approach) type:type];
+  _entersAtNearest = entersAtNearest;
   return ToResult(code);
 }
 
@@ -1378,6 +1406,11 @@ NSDate * ToDate(int64_t wallMs)
 - (BOOL)couldNotRebuild
 {
   return _rebuild.CouldNotRebuild();
+}
+
+- (BOOL)noMap
+{
+  return _rebuild.GetReason() == wearable::RouteRebuild::Reason::NoMap;
 }
 @end
 

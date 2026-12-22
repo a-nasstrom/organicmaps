@@ -197,6 +197,13 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeReb
   return reinterpret_cast<wearable::RouteRebuild *>(handle)->CouldNotRebuild();
 }
 
+// Told because the watch has no map at the position (RouteRebuild::Reason::NoMap).
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildNoMap(JNIEnv *, jclass,
+                                                                                          jlong handle)
+{
+  return reinterpret_cast<wearable::RouteRebuild *>(handle)->GetReason() == wearable::RouteRebuild::Reason::NoMap;
+}
+
 // The phone's route the watch takes over, the rest forward from the user (wearable::phone_route::GetHandOverLine):
 // lat, lon pairs; `metersLeft` negative when not known.
 JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeHandOverLine(
@@ -279,24 +286,32 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeBuildAp
 
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFollowTrail(
     JNIEnv * env, jclass, jlong handle, jint type, jstring map, jint relation, jdouble userLat, jdouble userLon,
-    jboolean hasEntry, jdouble entryLat, jdouble entryLon, jboolean isReversed)
+    jboolean hasEntry, jdouble entryLat, jdouble entryLon, jboolean isReversed, jboolean fromStart)
 {
   std::optional<m2::PointD> entry;
   if (hasEntry)
     entry = mercator::FromLatLon(entryLat, entryLon);
   return static_cast<jint>(router_jni::ToResult(router_jni::Router(handle).FollowTrail(
       router_jni::Type(type), router_jni::ToStdString(env, map), static_cast<uint32_t>(relation),
-      mercator::FromLatLon(userLat, userLon), entry, isReversed)));
+      mercator::FromLatLon(userLat, userLon), entry, isReversed, fromStart)));
 }
 
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFollowTrack(JNIEnv * env, jclass, jlong handle,
                                                                                      jint type, jfloatArray track,
                                                                                      jdouble userLat, jdouble userLon,
-                                                                                     jboolean hasApproach)
+                                                                                     jboolean hasApproach,
+                                                                                     jboolean fromStart)
 {
   return static_cast<jint>(router_jni::ToResult(
       router_jni::Router(handle).FollowTrack(router_jni::Type(type), router_jni::FloatLatLonsToPoints(env, track),
-                                             mercator::FromLatLon(userLat, userLon), hasApproach)));
+                                             mercator::FromLatLon(userLat, userLon), hasApproach, fromStart)));
+}
+
+// The trail or track kept was entered at its nearest point, not its start (run G3).
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeEntersAtNearest(JNIEnv *, jclass,
+                                                                                             jlong handle)
+{
+  return router_jni::Router(handle).EntersAtNearest();
 }
 
 JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeMissingMapsAlong(JNIEnv * env, jclass,
@@ -559,6 +574,13 @@ JNIEXPORT jlongArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeA
   jlongArray array = env->NewLongArray(2);
   env->SetLongArrayRegion(array, 0, 2, values);
   return array;
+}
+
+// Whether a navigation may start from a position this old in seconds (wearable::Guidance::IsFreshForStart).
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeIsPositionFreshForStart(JNIEnv *, jclass,
+                                                                                                     jdouble age)
+{
+  return wearable::Guidance::IsFreshForStart(age);
 }
 
 // The days an arrival is after today in local time, each instant with its offset from UTC in seconds.

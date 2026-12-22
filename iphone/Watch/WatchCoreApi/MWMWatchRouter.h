@@ -160,7 +160,8 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) CLLocationCoordinate2D rejoinCoordinate;
 @property(nonatomic, readonly) double rejoinDistanceMeters;
 @property(nonatomic, readonly) double rejoinCourse;
-/// On the approach to the route's start: the state is the approach's.
+/// On the approach to the route's start: the state is the approach's, `leftMeters` and `leftSeconds` are to the
+/// start and `arrivalSeconds` the whole way; shown "to the start" (run G7).
 @property(nonatomic, readonly) BOOL onApproach;
 /// The approach ended at this position: the route begins, and a workout that waited for it, whatever the notice.
 @property(nonatomic, readonly) BOOL routeStarted;
@@ -241,15 +242,23 @@ NS_SWIFT_SENDABLE
 - (MWMWatchRouteResult)followTrackLatLons:(NSData *)latLons
                                      from:(CLLocationCoordinate2D)start
                                      type:(MWMWatchRouteType)type
-                                 approach:(BOOL)approach NS_SWIFT_NAME(followTrack(latLons:from:type:approach:));
+                                 approach:(BOOL)approach
+                                fromStart:(BOOL)fromStart
+    NS_SWIFT_NAME(followTrack(latLons:from:type:approach:fromStart:));
 /// Keeps a route along the trail with its heights, as the phone follows a selected one: from the entry (a
 /// tap on the trail, kCLLocationCoordinate2DInvalid for none) in the trail's direction or `reverse`;
 /// without an entry, along its longest line from the end nearer to the start.
+/// Without an entry or `fromStart`, a trail or track (with its approach) whose start is much farther than its line is
+/// entered at its nearest point (wearable::EnterTrailAtNearest, GetNearestEntry; run G3): `entersAtNearest` says so.
 - (MWMWatchRouteResult)followTrail:(MWMWatchTrail *)trail
                               from:(CLLocationCoordinate2D)start
                              entry:(CLLocationCoordinate2D)entry
                            reverse:(BOOL)reverse
-                              type:(MWMWatchRouteType)type NS_SWIFT_NAME(follow(trail:from:entry:reverse:type:));
+                         fromStart:(BOOL)fromStart
+                              type:(MWMWatchRouteType)type
+    NS_SWIFT_NAME(follow(trail:from:entry:reverse:fromStart:type:));
+/// The trail or track kept is entered at its nearest point, its start being much farther (run G3).
+@property(nonatomic, readonly) BOOL entersAtNearest;
 /// The maps a route from the start through the stops to the finish needs that are not on the watch, as the
 /// phone's router tells them: map ids, empty when all are there.
 - (NSArray<NSString *> *)missingMapsFrom:(CLLocationCoordinate2D)start
@@ -306,6 +315,10 @@ NS_SWIFT_SENDABLE
                               maxCount:(NSInteger)maxCount
                               progress:(void (^)(double share))progress
     NS_SWIFT_NAME(loops(from:type:lengthMeters:grade:bearing:maxCount:progress:));
+
+/// Whether a navigation may start from a position this old (wearable::Guidance::IsFreshForStart); else it waits for
+/// the next one.
++ (BOOL)isPositionFreshForStart:(NSTimeInterval)age NS_SWIFT_NAME(isPositionFreshForStart(_:));
 
 /// Stops a build running on the router's queue; may be called from any thread.
 - (void)cancel;
@@ -383,7 +396,7 @@ typedef NS_ENUM(NSInteger, MWMWatchRebuildAction) {
 NS_SWIFT_NAME(WatchRouteRebuild)
 @interface MWMWatchRouteRebuild : NSObject
 /// A position while guided; `offRoute`: off the followed route (or the approach) for sure.
-/// `hasMap`: the watch has the map at the position; without it only the first try of a run is built (watchos F14).
+/// `hasMap`: the watch has the map at the position; without it nothing is tried and that is told at once (run G1).
 - (MWMWatchRebuildAction)actionAt:(CLLocationCoordinate2D)position offRoute:(BOOL)offRoute hasMap:(BOOL)hasMap;
 - (void)didBuild:(BOOL)success;
 /// A new route followed.
@@ -392,6 +405,8 @@ NS_SWIFT_NAME(WatchRouteRebuild)
 - (void)retry;
 /// Since the failures were told, until a route is found, the user is back on the route or retries.
 @property(nonatomic, readonly) BOOL couldNotRebuild;
+/// Told because the watch has no map at the position (wearable::RouteRebuild::Reason::NoMap), not for no way found.
+@property(nonatomic, readonly) BOOL noMap;
 @end
 
 /// Active energy of a workout the watch does not measure, from the user's body and the way done, by

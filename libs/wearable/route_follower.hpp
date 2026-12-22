@@ -7,10 +7,12 @@
 #include "platform/location.hpp"
 
 #include <cstdint>
+#include <deque>
 #include <limits>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace wearable
@@ -80,7 +82,8 @@ public:
     bool m_stopReached = false;
     // On the route but going against it.
     bool m_wrongWay = false;
-    // On the approach to the route's start (Guidance): the state is the approach's.
+    // On the approach to the route's start (Guidance): the state is the approach's, m_leftMeters and m_leftSeconds
+    // are to the start, m_arrivalSeconds the whole way; the screens say "to the start" on those two (run G7).
     bool m_onApproach = false;
     // The approach ended at this position, at the route's start or joining it (Guidance): the route begins, and with
     // it a workout that waited for it, whatever the notice (a turn due right there is told rather than the start).
@@ -160,6 +163,9 @@ private:
   std::optional<double> m_backOnRouteTime;
   double m_nextOffRouteNoticeTime = 0;
   double m_offRouteRepeatSeconds = 0;
+  // Off the route, the positions of the last kStandingWindowSeconds and the one before them: a repeat waits while the
+  // user stands.
+  std::deque<std::pair<double, m2::PointD>> m_recentPositions;
 
   // Positions in a row going against the route, where the first of them was, and the last one a course was
   // taken from.

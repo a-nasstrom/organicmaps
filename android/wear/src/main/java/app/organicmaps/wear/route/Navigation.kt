@@ -47,7 +47,10 @@ internal data class NavigationState(
     val isWrongWay: Boolean,
     /** Off the route for sure, not a position or two of drift. */
     val isOffRoute: Boolean,
-    /** On the way to the route's start: what is left is to it. */
+    /**
+     * On the way to the route's start: [metersLeft] and [secondsLeft] are to it, the arrival the whole way; shown "to
+     * the start" (run G7).
+     */
     val isOnApproach: Boolean,
     val notice: Notice,
     val turn: Turn,

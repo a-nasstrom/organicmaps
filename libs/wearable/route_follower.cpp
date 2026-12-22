@@ -62,15 +62,20 @@ double constexpr kFarOffAccuracyFactor = 3;
 // Positions less accurate than this tell nothing about being on the route or off it, as OsmAnd's 50 m for
 // routing and Ferrostar's accuracy limit.
 double constexpr kMaxOffRouteAccuracyMeters = 50;
-// Back on the route within this share of the matching distance, not at its edge, for this many positions in
-// a row: the banner does not flicker there (our choice between OsmAnd's 0.3 of its alert distance and none).
+// Back on the route within this share of the matching distance, not at its edge: the banner does not flicker there
+// (our choice between OsmAnd's 0.3 of its alert distance and none). One such position is enough: a walker standing back
+// on the route gives no second one with a distance filter (run G4: "off the route 0 m" for 25 s).
 double constexpr kBackOnRouteShare = 0.75;
-uint32_t constexpr kBackOnRoutePositions = 2;
+uint32_t constexpr kBackOnRoutePositions = 1;
 // The alert of being off the route again after a minute, then after pauses 2.5 times longer each, as OsmAnd's
 // voice; the pauses start anew only after a minute back on the route, so that a way along the route's edge
 // does not buzz at every step off it.
 double constexpr kOffRouteRepeatSeconds = 60;
 double constexpr kOffRouteRepeatFactor = 2.5;
+// A repeat waits while the user stands (run G8): moved less than this over the last this many seconds (our choice:
+// more than the GPS's jitter at rest, less than a slow walk's 16 m).
+double constexpr kStandingWindowSeconds = 20;
+double constexpr kStandingMeters = 15;
 // The point to rejoin the route is not behind the way done by more than this, as OsmAnd rejoins a track; of
 // the points ahead, the nearest by its distance plus this share of the route it skips (our choice: 10 m more
 // to walk spares 100 m of the route skipped), so that the way back of an out-and-back or a later part of a
@@ -275,11 +280,19 @@ void RouteFollower::UpdateOffRoute(location::GpsInfo const & info, m2::PointD co
   }
   state.m_offRoute = m_offRouteConfirmed;
   if (!m_offRouteConfirmed)
+  {
+    m_recentPositions.clear();
     return;
+  }
+  m_recentPositions.emplace_back(now, position);
+  while (m_recentPositions.size() > 1 && now - m_recentPositions[1].first >= kStandingWindowSeconds)
+    m_recentPositions.pop_front();
   state.m_rejoinPoint = GetRejoinPoint(position, state.m_rejoinRouteMeters);
   state.m_rejoinDistanceMeters = mercator::DistanceOnEarth(position, state.m_rejoinPoint);
   state.m_rejoinBearing = Bearing(position, state.m_rejoinPoint);
-  if (now >= m_nextOffRouteNoticeTime)
+  bool const isStanding = now - m_recentPositions.front().first >= kStandingWindowSeconds &&
+                          mercator::DistanceOnEarth(m_recentPositions.front().second, position) < kStandingMeters;
+  if (now >= m_nextOffRouteNoticeTime && !(m_offRouteNoticeGiven && isStanding))
   {
     state.m_notice = Notice::OffRoute;
     m_offRouteNoticeGiven = true;

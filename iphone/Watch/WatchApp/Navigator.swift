@@ -121,6 +121,8 @@ final class Navigator: ObservableObject {
   /// No way back was found six times in a row (wearable::RouteRebuild): still tried after the longest pause and some
   /// way moved; `retryRebuild` tries at once.
   @Published private(set) var couldNotRebuild = false
+  /// `couldNotRebuild` because the watch has no map here: "No map here: the route cannot be rebuilt" (run G1).
+  @Published private(set) var isNoMapToRebuild = false
   /// Going along the route the wrong way: "turn around" instead of the next turn.
   @Published private(set) var isWrongWay = false
   /// The next turn in full, not only its sign: near it, or a few seconds after it was told (the core's rule, by the
@@ -185,6 +187,8 @@ final class Navigator: ObservableObject {
   /// A position that came while the guidance was busy with the last one: guided by next.
   private var waitingLocation: CLLocation?
   private var lastLocation: CLLocation?
+  /// Go waited for a recent position (run G5): started by the next one.
+  private var startsWhenPositioned = false
   private var startDate = Date()
   /// The workout's state from its journaled inputs (wearable::WorkoutSession): its time, way, laps, samples and
   /// live values; nil without a workout and on the approach it does not take in.
@@ -439,10 +443,11 @@ final class Navigator: ObservableObject {
     guard var destination, destination.type != type, phase == .preview || phase == .building else { return }
     UserDefaults.standard.set(type.rawValue, forKey: Constants.routeTypeKey)
     if let lastTrack {
-      follow(track: lastTrack.parts, name: lastTrack.name, type: type, from: planningStart)
+      follow(track: lastTrack.parts, name: lastTrack.name, type: type, from: planningStart,
+             fromStart: followsFromStart)
     } else if let lastTrail {
       follow(trail: lastTrail.trail, type: type, from: planningStart, entry: lastTrail.entry,
-             reverse: lastTrail.reverse)
+             reverse: lastTrail.reverse, fromStart: followsFromStart)
     } else {
       destination.type = type
       build(to: destination, from: planningStart, stops: stops)
@@ -464,19 +469,24 @@ final class Navigator: ObservableObject {
   /// Guidance along a track as the phone gives it: an approach to its first point, then hints where it bends.
   /// Without `approach`, entered straight from the user at its first point: a recovered navigation's line (C0-1).
   /// `startsAtOnce` starts the navigation once built, with no second tap (the phone's route, wearos F28).
+  /// Without `fromStart`, a track far from the user at its start but near along it is entered at its nearest point
+  /// (wearable::GetNearestEntry, run G3).
   func follow(track parts: [WatchPolyline], name: String, type: WatchRouteType, from location: CLLocation?,
-              approach: Bool = true, startsAtOnce: Bool = false) {
+              approach: Bool = true, startsAtOnce: Bool = false, fromStart: Bool = false) {
     lastTrail = nil
     lastTrack = (parts, name)
+    followsFromStart = fromStart
     let latLons = parts.reduce(into: Data()) { $0.append($1.coordinates) }
     guard let last = parts.last?.latLons.last else { return }
     let destination = Destination(name: name, coordinate: CLLocationCoordinate2D(latitude: last.0, longitude: last.1),
                                   type: type)
-    retryBuild = { [weak self] in self?.follow(track: parts, name: name, type: type, from: location, approach: approach) }
+    retryBuild = { [weak self] in
+      self?.follow(track: parts, name: name, type: type, from: location, approach: approach, fromStart: fromStart)
+    }
     build(destination, isTrack: true, from: location, missing: { router, _ in
       router.missingMaps(alongLatLons: latLons)
     }) { router, start in
-      router.followTrack(latLons: latLons, from: start, type: type, approach: approach)
+      router.followTrack(latLons: latLons, from: start, type: type, approach: approach, fromStart: fromStart)
     }
     if startsAtOnce {
       startsWhenBuilt = phase == .building
@@ -509,19 +519,37 @@ final class Navigator: ObservableObject {
 
   /// Guidance along the trail with its heights, as the phone follows a selected one: from the point the
   /// user tapped on it (`entry`), in its direction or reversed; without an entry, from its end nearer to the
-  /// user.
+  /// user; far from that end but near one of its lines, from the nearest point unless `fromStart` (run G3).
   func follow(trail: WatchTrail, type: WatchRouteType, from location: CLLocation?,
-              entry: CLLocationCoordinate2D? = nil, reverse: Bool = false) {
+              entry: CLLocationCoordinate2D? = nil, reverse: Bool = false, fromStart: Bool = false) {
     // The finish is known once the route is built.
     let destination = Destination(name: trail.name, coordinate: kCLLocationCoordinate2DInvalid, type: type)
     lastTrail = (trail, entry, reverse)
     lastTrack = nil
+    followsFromStart = fromStart
     retryBuild = { [weak self] in
-      self?.follow(trail: trail, type: type, from: location, entry: entry, reverse: reverse)
+      self?.follow(trail: trail, type: type, from: location, entry: entry, reverse: reverse, fromStart: fromStart)
     }
     build(destination, isTrack: true, from: location) { router, start in
       router.follow(trail: trail, from: start, entry: entry ?? kCLLocationCoordinate2DInvalid, reverse: reverse,
-                    type: type)
+                    fromStart: fromStart, type: type)
+    }
+  }
+
+  /// The trail or track is entered at its nearest point, its start being much farther (wearable::GetNearestEntry).
+  @Published private(set) var entersAtNearest = false
+  /// The trail or track was asked from its start: kept for another way of travel or the other way.
+  private var followsFromStart = false
+
+  /// The trail or track entered at its start rather than at its nearest point.
+  func followFromStart() {
+    guard let destination, phase == .preview, entersAtNearest else { return }
+    if let lastTrack {
+      follow(track: lastTrack.parts, name: lastTrack.name, type: destination.type, from: planningStart,
+             fromStart: true)
+    } else if let lastTrail {
+      follow(trail: lastTrail.trail, type: destination.type, from: planningStart, entry: lastTrail.entry,
+             reverse: lastTrail.reverse, fromStart: true)
     }
   }
 
@@ -545,12 +573,12 @@ final class Navigator: ObservableObject {
     }
     if let lastTrack {
       follow(track: lastTrack.parts.reversed().map { WatchPolyline(latLons: $0.latLons.reversed()) },
-             name: lastTrack.name, type: destination.type, from: planningStart)
+             name: lastTrack.name, type: destination.type, from: planningStart, fromStart: followsFromStart)
       return
     }
     guard let lastTrail else { return }
     follow(trail: lastTrail.trail, type: destination.type, from: planningStart, entry: lastTrail.entry,
-           reverse: !lastTrail.reverse)
+           reverse: !lastTrail.reverse, fromStart: followsFromStart)
   }
 
   /// `missing` tells the maps the route needs when it cannot be built without them.
@@ -580,7 +608,7 @@ final class Navigator: ObservableObject {
                         time: router.routeTimeSeconds, elevation: router.routeElevation,
                         composition: router.routeComposition, approachLatLons: router.approachLatLons,
                         approachDistance: router.approachDistanceMeters, approachTime: router.approachTimeSeconds,
-                        arrival: router.plannedArrivalSeconds)
+                        arrival: router.plannedArrivalSeconds, entersAtNearest: router.entersAtNearest)
       DispatchQueue.main.async {
         guard self.destination == destination, self.phase == .building else { return }
         self.didBuild(result, route: route, missing: missingIds)
@@ -953,6 +981,16 @@ final class Navigator: ObservableObject {
 
   func start() {
     guard phase == .preview, let destination, destination.type.isNavigable else { return }
+    // Not without the location access (its note tells how to give it), nor from the last known position of long ago
+    // (the core's bound, run G5): the next position starts it, as on Wear OS.
+    if [.denied, .restricted].contains(CLLocationManager().authorizationStatus) {
+      AppModel.shared.map.tellLocationOffIfDenied()
+      return
+    }
+    startsWhenPositioned = !WatchRouter.isPositionFreshForStart(-(lastLocation?.timestamp.timeIntervalSinceNow ?? 1))
+    if startsWhenPositioned {
+      return
+    }
     // The guidance goes from the user: to a start chosen on the map by the approach.
     startPoint = nil
     phase = .navigating
@@ -1404,6 +1442,19 @@ final class Navigator: ObservableObject {
     daylightWarning = warning
     guard phase == .navigating, let warning, warning.light.rawValue > toldLight.rawValue else { return }
     toldLight = warning.light
+    daylightPending = warning
+    showPendingDaylight()
+  }
+
+  /// A worse light to tell, until it can be seen (run G6): as on Wear OS, its 8 s and its tap begin only when no other
+  /// notice and no close turn hides it.
+  private var daylightPending: DaylightWarning?
+
+  private func showPendingDaylight() {
+    guard let warning = daylightPending, !isRerouting, !isWrongWay, !isRouteStarted, !isStopReached,
+          details?.distanceToRoute == nil,
+          WatchPosition.mayNoticeOverTurn(details?.distanceToTurn?.meters ?? -1) else { return }
+    daylightPending = nil
     if Self.turnHaptics {
       WKInterfaceDevice.current().play(Tap.ahead)
     }
@@ -1535,8 +1586,11 @@ final class Navigator: ObservableObject {
     voice.reset()
     daylightWarning = nil
     daylightNotice = nil
+    daylightPending = nil
+    startsWhenPositioned = false
     toldLight = .day
     arrivalSeconds = 0
+    entersAtNearest = false
     ahead = []
     nearAhead = nil
     startsWhenBuilt = false
@@ -1581,6 +1635,9 @@ final class Navigator: ObservableObject {
     // Not on the approach that the workout does not take in.
     let measures = activity != nil && activity?.waitsForRoute != true
     lastLocation = location
+    if startsWhenPositioned, phase == .preview {
+      start()
+    }
     if let pendingRoute {
       resume(route: pendingRoute)
     } else if let failedResume, activity != nil, phase == .idle, router != nil,
@@ -1642,6 +1699,7 @@ final class Navigator: ObservableObject {
     var approachTime = 0.0
     /// The route's and the approach's time with the user's rests.
     var arrival = 0.0
+    var entersAtNearest = false
   }
 
   private func didBuild(_ result: WatchRouteResult, route: Route, missing: [String]) {
@@ -1683,6 +1741,7 @@ final class Navigator: ObservableObject {
     approachDistanceMeters = route.approachDistance
     approachTimeSeconds = route.approachTime
     arrivalSeconds = route.arrival
+    entersAtNearest = route.entersAtNearest
     phase = .preview
     if startsWhenBuilt {
       startsWhenBuilt = false
@@ -1758,6 +1817,7 @@ final class Navigator: ObservableObject {
       savePace()
       checkDaylight()
     }
+    showPendingDaylight()
     // Off it for sure where the core builds anew (Guidance: off the approach a new approach from here, the route kept,
     // tracks and trails too; off a route by the roads that route anew), as the phone rebuilds, when the core's pauses
     // allow (wearable::RouteRebuild).
@@ -1771,11 +1831,16 @@ final class Navigator: ObservableObject {
         rebuildPolicy.didBuild(false)
       }
     case .couldNotRebuild:
-      logger.info("No route back found six times: still trying after the longest pause and some way moved")
+      if rebuildPolicy.noMap {
+        logger.info("No map here to rebuild the route")
+      } else {
+        logger.info("No route back found six times: still trying after the longest pause and some way moved")
+      }
     default:
       break
     }
     couldNotRebuild = rebuildPolicy.couldNotRebuild
+    isNoMapToRebuild = couldNotRebuild && rebuildPolicy.noMap
   }
 
   /// The climbing left on the route: the core's, as every climb told along it (wearable::GetAscentLeft; D1).
@@ -1870,7 +1935,7 @@ final class Navigator: ObservableObject {
     }
     let user = location.coordinate
     isRerouting = true
-    voice.say(router.recalculatingVoiceText)
+    // Quietly: the route is not entered yet, nothing is said off the approach (run G2), as on Wear OS.
     queue.async {
       let result = router.buildApproach(from: user)
       let latLons = router.approachLatLons

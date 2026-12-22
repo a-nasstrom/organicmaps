@@ -42,6 +42,10 @@ internal class Guide(
      */
     var couldNotRebuild by mutableStateOf(false)
         private set
+
+    /** [couldNotRebuild] because the watch has no map here: "No map here: the route cannot be rebuilt". */
+    var isNoMapToRebuild by mutableStateOf(false)
+        private set
     var passing by mutableStateOf<Passing?>(null)
         private set
 
@@ -174,6 +178,7 @@ internal class Guide(
         if (rebuild != 0L) RouterNative.nativeRebuildReset(rebuild)
         couldNotRebuild = false
         toldLight = Navigator.Light.DAY
+        isDaylightPending = false
         ahead = Ahead()
         nearPoint = null
         voice.reset()
@@ -244,6 +249,7 @@ internal class Guide(
         }
         state = newState
         newState.arrivalSeconds?.let { navigator.arrivalSeconds = it }
+        showPendingDaylight()
         model.setRouteSnap(newState.snap)
         // A brief turn (wearable::Guidance) too: its side's tap, only its voice is left out.
         taps.play(newState.notice, newState.turn)
@@ -269,9 +275,17 @@ internal class Guide(
             RouterNative.REBUILD_BUILD -> rebuild(newState.isOnApproach, location)
 
             RouterNative.REBUILD_COULD_NOT ->
-                Log.i(TAG, "No route back found six times: still trying after the longest pause and some way moved")
+                Log.i(
+                    TAG,
+                    if (RouterNative.nativeRebuildNoMap(rebuild)) {
+                        "No map here to rebuild the route"
+                    } else {
+                        "No route back found six times: still trying after the longest pause and some way moved"
+                    },
+                )
         }
         couldNotRebuild = RouterNative.nativeRebuildCouldNot(rebuild)
+        isNoMapToRebuild = couldNotRebuild && RouterNative.nativeRebuildNoMap(rebuild)
         onProgress?.invoke()
     }
 
@@ -309,7 +323,8 @@ internal class Guide(
                 return
             }
         isRerouting = true
-        voice.say(router.recalculatingText)
+        // A new approach quietly: the route is not entered yet, nothing is said off it (run G2), as on watchOS.
+        if (!onlyApproach) voice.say(router.recalculatingText)
         val number = session
         val start = location.latitude to location.longitude
         val points = listOf(start) + navigator.stops.map { it.lat to it.lon } + (finish.lat to finish.lon)
@@ -375,6 +390,20 @@ internal class Guide(
         val daylight = navigator.daylight ?: return
         if (daylight.light <= toldLight) return
         toldLight = daylight.light
+        isDaylightPending = true
+        showPendingDaylight()
+    }
+
+    // A worse light to tell, until it can be seen (run G6): its 8 s and its tap begin only when there is a state to
+    // show it over and no other notice or close turn hides it, as on watchOS.
+    private var isDaylightPending = false
+
+    private fun showPendingDaylight() {
+        if (!isDaylightPending) return
+        val now = state
+        val mayOverTurn = now != null && WearMapNative.nativeMayNoticeOverTurn(now.metersToTurn)
+        if (!mayTellPassing(now, isRerouting, passing != null, mayOverTurn)) return
+        isDaylightPending = false
         taps.attention()
         show(Passing.DAYLIGHT, DAYLIGHT_MS)
     }
@@ -398,3 +427,15 @@ internal class Guide(
         const val AHEAD_MS = 6000L
     }
 }
+
+/**
+ * Whether a notice waiting to be told (the sunset's) may show now and begin its seconds: over a guidance state, not
+ * while the route is built again, another notice shows, the user goes the wrong way or is off the route, nor over a
+ * close turn ([mayOverTurn], the core's rule). As Navigator.showPendingDaylight on watchOS.
+ */
+internal fun mayTellPassing(
+    now: NavigationState?,
+    isRerouting: Boolean,
+    isPassing: Boolean,
+    mayOverTurn: Boolean,
+): Boolean = now != null && !isRerouting && !isPassing && !now.isWrongWay && !now.isOffRoute && mayOverTurn

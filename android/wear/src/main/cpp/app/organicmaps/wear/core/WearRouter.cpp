@@ -252,28 +252,42 @@ void WearRouter::KeepTrack(std::shared_ptr<routing::Route> route, std::shared_pt
 
 routing::RouterResultCode WearRouter::FollowTrail(RouteType type, std::string const & map, uint32_t relation,
                                                   m2::PointD const & user, std::optional<m2::PointD> const & entry,
-                                                  bool isReversed)
+                                                  bool isReversed, bool fromStart)
 {
   auto const id = GetRelation(map, relation);
   if (!id)
     return routing::RouterResultCode::RouteNotFound;
   std::shared_ptr<routing::Route> route, approach;
   auto const code = m_builder.BuildTrailRoute(ToVehicle(type), user, *id, entry, isReversed, route, &approach);
+  // Far from its start, nearer one of its lines: entered there (run G3), as MWMWatchRouter.followTrail.
+  auto const lines = [&] { return m_builder.BuildTrail(*id); };
+  auto const buildFrom = [&](m2::PointD const & point, bool reversed, auto & near, auto & nearApproach)
+  {
+    return m_builder.BuildTrailRoute(ToVehicle(type), user, *id, point, reversed, near, &nearApproach) ==
+           routing::RouterResultCode::NoError;
+  };
+  bool const entersAtNearest = code == routing::RouterResultCode::NoError && route && !entry && !fromStart &&
+                               wearable::EnterTrailAtNearest(user, isReversed, lines, buildFrom, route, approach);
   KeepTrack(std::move(route), std::move(approach), type);
+  m_entersAtNearest = entersAtNearest;
   return code;
 }
 
 routing::RouterResultCode WearRouter::FollowTrack(RouteType type, std::vector<m2::PointD> const & track,
-                                                  m2::PointD const & user, bool hasApproach)
+                                                  m2::PointD const & user, bool hasApproach, bool fromStart)
 {
+  // Far from its start, nearer its line: entered there (run G3), not for a recovered line (no approach).
+  auto const nearest = hasApproach && !fromStart ? wearable::GetNearestEntry(track, user) : std::nullopt;
+  auto const points = nearest ? wearable::GetLineFrom(track, *nearest) : track;
   kml::TrackGeometry line;
-  line.reserve(track.size());
-  for (auto const & point : track)
+  line.reserve(points.size());
+  for (auto const & point : points)
     line.emplace_back(point, geometry::kInvalidAltitude);
   std::shared_ptr<routing::Route> route, approach;
   auto const code = hasApproach ? m_builder.BuildTrackWithApproach(ToVehicle(type), user, line, route, approach)
                                 : m_builder.BuildTrack(ToVehicle(type), user, line, route);
   KeepTrack(std::move(route), std::move(approach), type);
+  m_entersAtNearest = nearest && code == routing::RouterResultCode::NoError;
   return code;
 }
 
@@ -518,6 +532,7 @@ void WearRouter::KeepRoute(std::shared_ptr<routing::Route> route, RouteType type
   m_guidance->SetRestRatio(rests ? rests->Get() : 0);
   m_type = type;
   m_followsTrack = false;
+  m_entersAtNearest = false;
 }
 
 std::vector<std::string> WearRouter::FindMissingMapsAlongRoute()

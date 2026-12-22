@@ -493,17 +493,18 @@ UNIT_TEST(WatchBridge_RebuildIsTheCore)
   wearable::RouteRebuild core;
   double const north = 20 / 111'320.0;
   int moved = 0;
-  auto const position = [&](double seconds, bool offRoute)
+  auto const position = [&](double seconds, bool offRoute, bool hasMap = true)
   {
     ++moved;
     ms::LatLon const point(46.62 + north * moved, 14.30);
     SetClock(kMonoStart + seconds, 0);
     auto const action = [bridge actionAt:CLLocationCoordinate2DMake(point.m_lat, point.m_lon)
                                 offRoute:offRoute
-                                  hasMap:YES];
-    TEST_EQUAL(static_cast<int>(action), static_cast<int>(core.OnPosition(kMonoStart + seconds, point, offRoute)),
-               (seconds));
+                                  hasMap:hasMap];
+    TEST_EQUAL(static_cast<int>(action),
+               static_cast<int>(core.OnPosition(kMonoStart + seconds, point, offRoute, hasMap)), (seconds));
     TEST_EQUAL(static_cast<bool>(bridge.couldNotRebuild), core.CouldNotRebuild(), (seconds));
+    TEST_EQUAL(static_cast<bool>(bridge.noMap), core.GetReason() == wearable::RouteRebuild::Reason::NoMap, (seconds));
   };
   auto const built = [&](double seconds, bool success)
   {
@@ -528,6 +529,16 @@ UNIT_TEST(WatchBridge_RebuildIsTheCore)
   [bridge reset];
   core.Reset();
   position(1412, true);
+  // Out of the maps (run G1): told at once as no map; on a map again, a build at once.
+  built(1420, false);
+  position(1500, true, false);
+  position(1630, true, false);
+  [bridge retry];
+  core.Retry();
+  position(1632, true, false);
+  built(1633, false);
+  position(1634, true, false);
+  position(1700, true, true);
   ResetClock();
 }
 // Review 7 P2: a pause provisional until a bus ends it is settled at its resume; the bridge tells its dates as the core

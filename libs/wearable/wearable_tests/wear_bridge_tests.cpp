@@ -85,7 +85,8 @@ JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativ
                                                                                               jdouble, jdouble);
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFollowTrack(JNIEnv *, jclass, jlong, jint,
                                                                                      jfloatArray, jdouble, jdouble,
-                                                                                     jboolean);
+                                                                                     jboolean, jboolean);
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeEntersAtNearest(JNIEnv *, jclass, jlong);
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeUpdate(JNIEnv *, jclass, jlong, jdouble,
                                                                                       jdouble, jdouble, jdouble,
                                                                                       jdouble, jdouble);
@@ -101,6 +102,7 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuild
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildReset(JNIEnv *, jclass, jlong);
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildRetry(JNIEnv *, jclass, jlong);
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildCouldNot(JNIEnv *, jclass, jlong);
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildNoMap(JNIEnv *, jclass, jlong);
 JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeHandOverLine(JNIEnv *, jclass,
                                                                                              jfloatArray, jdouble,
                                                                                              jdouble, jdouble);
@@ -500,7 +502,7 @@ public:
         track.insert(track.end(), {static_cast<float>(latLon.m_lat), static_cast<float>(latLon.m_lon)});
       }
       TEST_EQUAL(Java_app_organicmaps_wear_core_RouterNative_nativeFollowTrack(
-                     env, nullptr, m_handle, 0, m_jni.Floats(track), fix.m_lat, fix.m_lon, false),
+                     env, nullptr, m_handle, 0, m_jni.Floats(track), fix.m_lat, fix.m_lon, false, false),
                  0, ());
       m_following = true;
     }
@@ -677,6 +679,7 @@ UNIT_TEST(WearBridge_RebuildIsTheCore)
     Kind m_kind;
     double m_seconds;
     bool m_flag;
+    bool m_hasMap = true;
   };
   // Off the route: a build; failed builds and their pauses; on again; a retry asked; a new route.
   std::vector<Step> steps;
@@ -695,6 +698,15 @@ UNIT_TEST(WearBridge_RebuildIsTheCore)
   steps.push_back({Kind::Built, 1410, true});
   steps.push_back({Kind::Reset, 1411, false});
   steps.push_back({Kind::Position, 1412, true});
+  // Out of the maps (run G1): told at once as no map; on a map again, a build at once.
+  steps.push_back({Kind::Built, 1420, false});
+  steps.push_back({Kind::Position, 1500, true, false});
+  steps.push_back({Kind::Position, 1630, true, false});
+  steps.push_back({Kind::Retry, 1631, false});
+  steps.push_back({Kind::Position, 1632, true, false});
+  steps.push_back({Kind::Built, 1633, false});
+  steps.push_back({Kind::Position, 1634, true, false});
+  steps.push_back({Kind::Position, 1700, true, true});
   size_t moved = 0;
   for (auto const & step : steps)
   {
@@ -705,9 +717,12 @@ UNIT_TEST(WearBridge_RebuildIsTheCore)
       ++moved;
       double const north = lat + stepDegrees * static_cast<double>(moved);
       auto const action = Java_app_organicmaps_wear_core_RouterNative_nativeRebuildOnPosition(
-          env, nullptr, handle, step.m_seconds, north, lon, step.m_flag, true /* hasMap */);
-      TEST_EQUAL(action, static_cast<jint>(core.OnPosition(step.m_seconds, ms::LatLon(north, lon), step.m_flag)),
+          env, nullptr, handle, step.m_seconds, north, lon, step.m_flag, step.m_hasMap);
+      TEST_EQUAL(action,
+                 static_cast<jint>(core.OnPosition(step.m_seconds, ms::LatLon(north, lon), step.m_flag, step.m_hasMap)),
                  (step.m_seconds));
+      TEST_EQUAL(Java_app_organicmaps_wear_core_RouterNative_nativeRebuildNoMap(env, nullptr, handle) != 0,
+                 core.GetReason() == wearable::RouteRebuild::Reason::NoMap, (step.m_seconds));
       break;
     }
     case Kind::Built:
@@ -756,7 +771,7 @@ UNIT_TEST(WearBridge_RestsAreTheCore)
     track.insert(track.end(), {static_cast<float>(latLon.m_lat), static_cast<float>(latLon.m_lon)});
   }
   TEST_EQUAL(Java_app_organicmaps_wear_core_RouterNative_nativeFollowTrack(env, nullptr, handle, 1, jni.Floats(track),
-                                                                           track[0], track[1], false),
+                                                                           track[0], track[1], false, false),
              0, ());
   // The planned arrival, last in the route's data (RouteData.read): the route's time with a first ride's rests.
   auto const planned = [&]

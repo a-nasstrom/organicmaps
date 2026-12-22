@@ -58,11 +58,18 @@ internal object RouterNative {
     @JvmStatic
     external fun nativeRebuildCouldNot(rebuild: Long): Boolean
 
+    /** Told because the watch has no map at the position, not for no way found. */
+    @JvmStatic
+    external fun nativeRebuildNoMap(rebuild: Long): Boolean
+
     // wearable::RouteRebuild::Action, in its order.
     const val REBUILD_NONE = 0
     const val REBUILD_BUILD = 1
 
-    /** Six failures in a row: told once; the tries go on, after the longest pause and some way moved. */
+    /**
+     * Six failures in a row, or no map at the position: told once; the tries go on, after the longest pause and some
+     * way moved, at once on a map again.
+     */
     const val REBUILD_COULD_NOT = 2
 
     /** On the map's data (WearMapNative.nativeCreate's handle). */
@@ -117,6 +124,7 @@ internal object RouterNative {
         entryLat: Double,
         entryLon: Double,
         isReversed: Boolean,
+        fromStart: Boolean,
     ): Int
 
     /**
@@ -132,7 +140,12 @@ internal object RouterNative {
         userLat: Double,
         userLon: Double,
         hasApproach: Boolean,
+        fromStart: Boolean,
     ): Int
+
+    /** The trail or track kept is entered at its nearest point, its start being much farther (run G3). */
+    @JvmStatic
+    external fun nativeEntersAtNearest(router: Long): Boolean
 
     /** The maps under a line that are not on the watch. */
     @JvmStatic
@@ -296,6 +309,10 @@ internal object RouterNative {
      */
     @JvmStatic
     external fun nativeArrivalLight(lat: Double, lon: Double, nowSeconds: Long, arrivalSeconds: Long): LongArray
+
+    /** Whether a navigation may start from a position this old, seconds; else it waits for the next (run G5). */
+    @JvmStatic
+    external fun nativeIsPositionFreshForStart(ageSeconds: Double): Boolean
 
     /** The days an arrival is after today in local time (wearable::daylight::GetDaysAfter): 0 today, 1 tomorrow. */
     @JvmStatic

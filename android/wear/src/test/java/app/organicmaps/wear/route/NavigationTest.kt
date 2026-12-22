@@ -34,6 +34,24 @@ class NavigationTest {
         assertEquals(ARRIVAL, state.arrivalSeconds!!, 0.0)
     }
 
+    /**
+     * Run G6: the sunset's notice waits until it can be seen, then begins its 8 s: not before the first state, not over
+     * the way back or the wrong way, another notice or a close turn.
+     */
+    @Test
+    fun aNoticeWaitsUntilItCanBeSeen() {
+        val onRoute = NavigationState.read(state(flags = ON_ROUTE))!!
+        assertFalse(mayTellPassing(null, isRerouting = false, isPassing = false, mayOverTurn = true))
+        assertTrue(mayTellPassing(onRoute, isRerouting = false, isPassing = false, mayOverTurn = true))
+        assertFalse(mayTellPassing(onRoute, isRerouting = false, isPassing = false, mayOverTurn = false))
+        assertFalse(mayTellPassing(onRoute, isRerouting = true, isPassing = false, mayOverTurn = true))
+        assertFalse(mayTellPassing(onRoute, isRerouting = false, isPassing = true, mayOverTurn = true))
+        val off = NavigationState.read(state(flags = OFF_ROUTE))!!
+        assertFalse(mayTellPassing(off, isRerouting = false, isPassing = false, mayOverTurn = true))
+        val wrongWay = NavigationState.read(state(flags = ON_ROUTE or WRONG_WAY))!!
+        assertFalse(mayTellPassing(wrongWay, isRerouting = false, isPassing = false, mayOverTurn = true))
+    }
+
     /** The arrival shown: the watch's own while it guides, else the phone's time left, else none; as on watchOS. */
     @Test
     fun arrivalShownIsTheWatchsElseThePhones() {

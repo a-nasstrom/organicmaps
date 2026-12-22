@@ -12,6 +12,7 @@
 #include "base/file_name_utils.hpp"
 
 #include "geometry/mercator.hpp"
+#include "geometry/parametrized_segment.hpp"
 
 #include <cmath>
 #include <cstdlib>
@@ -1314,5 +1315,289 @@ UNIT_TEST(GuidanceSimulation_ArrivesStandingOnThePin)
   info.m_horizontalAccuracy = 5;
   info.m_timestamp = last + 20;
   TEST(guidance.Update(info).m_finished, ());
+}
+}  // namespace guidance_simulation_tests
+namespace guidance_simulation_tests
+{
+double DistanceToLine(std::vector<m2::PointD> const & line, m2::PointD const & point)
+{
+  double nearest = std::numeric_limits<double>::max();
+  for (size_t i = 1; i < line.size(); ++i)
+  {
+    m2::ParametrizedSegment<m2::PointD> const segment(line[i - 1], line[i]);
+    nearest = std::min(nearest, mercator::DistanceOnEarth(point, segment.ClosestPointTo(point)));
+  }
+  return nearest;
+}
+
+// A trail north from its start, its approach from far off to the west; the user comes 60 m from the side to the trail
+// 570 m in and walks on along it.
+struct JoinFromThePark
+{
+  std::shared_ptr<Route> m_route;
+  std::vector<location::GpsInfo> m_fixes;
+
+  JoinFromThePark()
+  {
+    std::vector<m2::PointD> trail;
+    for (int i = 0; i <= 50; ++i)
+      trail.push_back(Offset(i % 2 == 0 ? 0 : 15, 100 * i));
+    m_route = MakeTrack(trail);
+    GpsSimulation simulation;
+    simulation.m_noiseMeters = 3;
+    m_fixes = Simulate(std::vector<m2::PointD>{Offset(-60, 570), Offset(4, 570), Offset(4, 800)}, 1.3, simulation);
+  }
+
+  // Where the approach ended (an index into the fixes), the approach rebuilt as both apps do: 3 s after a position off
+  // it, from the user to the start along the way back, or once at `rebuildAt` whatever the state.
+  size_t Join(std::optional<size_t> rebuildAt, size_t & offPrompts, size_t & rebuildsNearTheRoute) const
+  {
+    Guidance guidance(m_route, VehicleType::Pedestrian, MakeTrack({Offset(-2000, 570), Offset(-60, 570), kWalkStart}));
+    std::optional<double> buildAt;
+    offPrompts = 0;
+    rebuildsNearTheRoute = 0;
+    for (size_t i = 0; i < m_fixes.size(); ++i)
+    {
+      auto const & fix = m_fixes[i];
+      m2::PointD const user = mercator::FromLatLon(fix.m_latitude, fix.m_longitude);
+      if ((buildAt && fix.m_timestamp >= *buildAt) || rebuildAt == i)
+      {
+        guidance.OnApproachBuilt(RouterResultCode::NoError, MakeTrack({user, Offset(-60, 570), kWalkStart}));
+        buildAt.reset();
+      }
+      auto const state = guidance.Update(fix);
+      if (!state.m_onApproach)
+        return i;
+      offPrompts += state.m_notice == RouteFollower::Notice::OffRoute ? 1 : 0;
+      bool const nearRoute = DistanceToLine(m_route->GetPoly().GetPoints(), user) < 12;
+      rebuildsNearTheRoute += state.m_rebuilds && nearRoute ? 1 : 0;
+      if (state.m_rebuilds && !buildAt)
+        buildAt = fix.m_timestamp + 3;
+    }
+    return m_fixes.size();
+  }
+};
+
+// Run G2: on the approach the route's corridor is never "off", nothing is told of being off the approach, and the join
+// comes a few meters along the trail, also when a new approach lands meanwhile (it no longer restarts the join).
+UNIT_TEST(GuidanceSimulation_JoinsTheTrailFromAPark)
+{
+  JoinFromThePark const walk;
+  // The first position on the trail.
+  size_t onTrail = 0;
+  while (mercator::DistanceOnEarth(
+             mercator::FromLatLon(walk.m_fixes[onTrail].m_latitude, walk.m_fixes[onTrail].m_longitude),
+             Offset(4, 570)) > 8)
+    ++onTrail;
+  size_t offPrompts = 0, rebuildsNear = 0;
+  size_t const join = walk.Join({}, offPrompts, rebuildsNear);
+  TEST_LESS(join, walk.m_fixes.size(), ("joined"));
+  TEST_EQUAL(offPrompts, 0, ("nothing told on the approach"));
+  TEST_EQUAL(rebuildsNear, 0, ("not off on the route itself"));
+  // Within 20 m along the trail.
+  double const along = mercator::DistanceOnEarth(
+      Offset(4, 570), mercator::FromLatLon(walk.m_fixes[join].m_latitude, walk.m_fixes[join].m_longitude));
+  LOG(LINFO, ("Joined", along, "m along the trail,", join - onTrail, "positions after reaching it"));
+  TEST_LESS(along, 20.0, ());
+  // A new approach landing on the trail does not delay the join.
+  for (size_t at = onTrail; at < join; ++at)
+    TEST_EQUAL(walk.Join(at, offPrompts, rebuildsNear), join, (at));
+}
+}  // namespace guidance_simulation_tests
+namespace guidance_simulation_tests
+{
+// Run G4: after a detour of a kilometer, the position set back onto the route and held there, one position and then
+// none (a standing walker with the 5 m filter): "off the route" ends at that position, not at the next one.
+UNIT_TEST(GuidanceSimulation_BackOnTheRouteStanding)
+{
+  auto const route = MakeWalk();
+  {
+    Guidance guidance(route, VehicleType::Pedestrian);
+    GpsSimulation simulation;
+    simulation.m_noiseMeters = 2;
+    auto fixes = Simulate(std::vector<m2::PointD>{kWalkStart, Offset(0, 300), Offset(1000, 300), Offset(1000, 600)},
+                          1.4, simulation);
+    bool wasOff = false;
+    for (auto const & fix : fixes)
+      wasOff |= guidance.Update(fix).m_offRoute;
+    TEST(wasOff, ());
+    // Set onto the route 600 m along it.
+    location::GpsInfo back = fixes.back();
+    auto const onRoute = mercator::ToLatLon(Offset(0, 600));
+    back.m_latitude = onRoute.m_lat;
+    back.m_longitude = onRoute.m_lon;
+    back.m_timestamp += 5;
+    back.m_speed = 0;
+    auto const state = guidance.Update(back);
+    TEST(!state.m_offRoute, ("at the position that shows it"));
+    TEST_EQUAL(state.m_notice, RouteFollower::Notice::BackOnRoute, ());
+  }
+}
+}  // namespace guidance_simulation_tests
+namespace guidance_simulation_tests
+{
+// Run G8: off the route and then standing there for five minutes, a position every 3 s jumping by a few meters: no
+// repeat once standing (the run: one prompt repeated after 60 s standing); walking on, told again by the usual pauses.
+UNIT_TEST(GuidanceSimulation_NoRepeatWhileStanding)
+{
+  auto const route = MakeWalk();
+  RouteFollower follower(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  auto fixes = Simulate(std::vector<m2::PointD>{kWalkStart, Offset(0, 200), Offset(150, 200)}, 1.4, simulation);
+  size_t told = 0;
+  for (auto const & fix : fixes)
+    told += follower.Update(fix).m_notice == RouteFollower::Notice::OffRoute ? 1 : 0;
+  TEST_EQUAL(told, 1, ());
+  double t = fixes.back().m_timestamp;
+  for (int i = 0; i < 100; ++i)
+  {
+    t += 3;
+    location::GpsInfo info = fixes.back();
+    auto const latLon = mercator::ToLatLon(Offset(150 + 4 * std::sin(i), 200 + 4 * std::cos(i * 0.7)));
+    info.m_latitude = latLon.m_lat;
+    info.m_longitude = latLon.m_lon;
+    info.m_timestamp = t;
+    info.m_speed = 0.2;
+    auto const state = follower.Update(info);
+    TEST(state.m_offRoute, (i));
+    // A repeat due just as the walk stops is told; none once the user has stood for 20 s.
+    if (i * 3 >= 21)
+      TEST_NOT_EQUAL(state.m_notice, RouteFollower::Notice::OffRoute, ("not while standing", i));
+  }
+  // On, 300 m farther from the route: told again.
+  auto on = Simulate(std::vector<m2::PointD>{Offset(150, 200), Offset(450, 200)}, 1.4, simulation);
+  size_t again = 0;
+  for (auto & fix : on)
+  {
+    fix.m_timestamp += t + 1;
+    again += follower.Update(fix).m_notice == RouteFollower::Notice::OffRoute ? 1 : 0;
+  }
+  TEST_GREATER_OR_EQUAL(again, 1, ());
+}
+}  // namespace guidance_simulation_tests
+namespace guidance_simulation_tests
+{
+// Run G5: a navigation starts from a position at most 10 min old (the location turned off: the last known one is not
+// where the user is); a standing walker's last position (no new one with the distance filter) still does.
+UNIT_TEST(GuidanceSimulation_StartNeedsARecentPosition)
+{
+  TEST(Guidance::IsFreshForStart(0), ());
+  TEST(Guidance::IsFreshForStart(5 * 60), ("standing at the trailhead"));
+  TEST(Guidance::IsFreshForStart(Guidance::kMaxStartPositionAgeSeconds), ());
+  TEST(!Guidance::IsFreshForStart(Guidance::kMaxStartPositionAgeSeconds + 1), ());
+  TEST(!Guidance::IsFreshForStart(-1), ("a position from the future (a clock changed)"));
+}
+}  // namespace guidance_simulation_tests
+namespace guidance_simulation_tests
+{
+// Run G3: a trail of 60 km whose start is 70 km behind the user and whose line passes 1 km away is entered at its
+// nearest point and followed on from there; Lendweg's case (its start 650 m off, its line 190 m) keeps its start; a
+// user at the start, or nearer the start than 3 times the line, keeps it too.
+UNIT_TEST(GuidanceSimulation_TrailEnteredAtItsNearestPoint)
+{
+  std::vector<m2::PointD> trail;
+  for (int i = 0; i <= 60; ++i)
+    trail.push_back(Offset(0, 1000.0 * i));
+  auto const entry = GetNearestEntry(trail, Offset(1000, 40'300));
+  TEST(entry, ());
+  TEST_EQUAL(entry->m_segment, 40, ());
+  TEST_LESS(mercator::DistanceOnEarth(entry->m_point, Offset(0, 40'300)), 1.0, ());
+  auto const rest = GetLineFrom(trail, *entry);
+  TEST_EQUAL(rest.size(), 21, ());
+  TEST_EQUAL(rest.front(), entry->m_point, ());
+  TEST_EQUAL(rest.back(), trail.back(), ());
+
+  TEST(!GetNearestEntry(trail, Offset(-300, 0)), ("at the start"));
+  TEST(!GetNearestEntry(trail, Offset(650, 0)), ("as near the start as the line"));
+  // Lendweg from the park: the start 650 m away, the line 190 m: not 2 km to gain.
+  std::vector<m2::PointD> const lendweg = {Offset(0, 0), Offset(0, 1100), Offset(0, 5000)};
+  TEST(!GetNearestEntry(lendweg, Offset(190, 620)), ());
+  // 3 km to the start, 1.2 km to the line: 2.5 times, not 3.
+  TEST(!GetNearestEntry(trail, Offset(1200, 2700)), ());
+
+  // A trail of the map: its line followed from its start, and another line passing near the user.
+  auto const toGeometry = [](std::vector<m2::PointD> const & points)
+  {
+    kml::TrackGeometry line;
+    for (auto const & point : points)
+      line.emplace_back(point, geometry::kDefaultAltitudeMeters);
+    return line;
+  };
+  std::vector<bool> asked;
+  bool isLinesAsked = false;
+  std::vector<m2::PointD> other = {Offset(6000, 60'000), Offset(4000, 40'000), Offset(6000, 20'000)};
+  auto const lines = [&]
+  {
+    isLinesAsked = true;
+    return std::vector<kml::TrackGeometry>{toGeometry(trail), toGeometry(other)};
+  };
+  // The router's direction of a line is its own: here the given way goes back to the followed one's start.
+  auto const build = [&](m2::PointD const & point, bool isReversed, auto & near, auto &)
+  {
+    asked.push_back(isReversed);
+    near = isReversed ? MakeTrack({point, trail.back()}) : MakeTrack({point, trail.front()});
+    return true;
+  };
+  auto route = MakeTrack(trail);
+  std::shared_ptr<Route> approach;
+  TEST(EnterTrailAtNearest(Offset(1000, 40'300), false, lines, build, route, approach), ());
+  TEST_EQUAL(asked, std::vector<bool>({false, true}), ("on the followed line: the way that keeps its end"));
+  TEST_LESS(mercator::DistanceOnEarth(route->GetPoly().GetPoints().front(), Offset(0, 40'300)), 1.0, ());
+  TEST_EQUAL(route->GetPoly().GetPoints().back(), trail.back(), ());
+
+  // Marienpilgerweg's case: the other line nearer than the followed one, entered there the way with more ahead
+  // (here to the followed one's start, 40 km, rather than its end, 20 km).
+  other[1] = Offset(1100, 40'300);
+  asked.clear();
+  route = MakeTrack(trail);
+  TEST(EnterTrailAtNearest(Offset(1000, 40'300), false, lines, build, route, approach), ());
+  TEST_EQUAL(asked, std::vector<bool>({false, true}), ());
+  TEST_LESS(mercator::DistanceOnEarth(route->GetPoly().GetPoints().front(), Offset(1100, 40'300)), 1.0, ());
+  TEST_EQUAL(route->GetPoly().GetPoints().back(), trail.front(), ());
+
+  // Near its start: kept, its lines not even read.
+  asked.clear();
+  isLinesAsked = false;
+  route = MakeTrack(trail);
+  TEST(!EnterTrailAtNearest(Offset(-300, 0), false, lines, build, route, approach), ());
+  TEST(!isLinesAsked && asked.empty(), ());
+  TEST_EQUAL(route->GetPoly().GetPoints().front(), trail.front(), ());
+}
+}  // namespace guidance_simulation_tests
+namespace guidance_simulation_tests
+{
+// Run G7: on the approach "left" and "time left" (m_leftMeters, m_leftSeconds) are the way to the start only, the
+// arrival the whole way; m_onApproach, which both watches publish, says which, so the tiles can say "to the start".
+// On the route all three are the route's.
+UNIT_TEST(GuidanceSimulation_ApproachNumbersAreToTheStart)
+{
+  auto const route = MakeWalk();
+  auto const approach = MakeTrack({Offset(-300, -200), Offset(-300, 0), kWalkStart});
+  double const approachTotal = approach->GetTotalDistanceMeters();
+  double const routeTotal = route->GetTotalDistanceMeters();
+  Guidance guidance(route, VehicleType::Pedestrian, approach);
+  GpsSimulation simulation;
+  auto fixes = Simulate(*approach, simulation);
+  auto const along = Simulate(*route, simulation);
+  fixes.insert(fixes.end(), along.begin(), along.end());
+  bool wasOnApproach = false, wasOnRoute = false;
+  for (auto const & fix : fixes)
+  {
+    auto const state = guidance.Update(fix);
+    if (state.m_finished)
+      break;
+    if (state.m_onApproach)
+    {
+      wasOnApproach = true;
+      TEST_LESS_OR_EQUAL(state.m_leftMeters, approachTotal + 1, ());
+      // The arrival takes in the route after the start, 2.3 km on foot: well over "time left".
+      TEST_GREATER(state.m_arrivalSeconds, state.m_leftSeconds + 1000, ());
+      continue;
+    }
+    wasOnRoute = true;
+    TEST_LESS_OR_EQUAL(state.m_leftMeters, routeTotal + 1, ());
+    TEST_ALMOST_EQUAL_ABS(state.m_arrivalSeconds, state.m_leftSeconds, 1e-6, ("no rests asked"));
+  }
+  TEST(wasOnApproach && wasOnRoute, ());
 }
 }  // namespace guidance_simulation_tests
