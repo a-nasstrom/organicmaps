@@ -70,16 +70,39 @@ is chosen (the round trip's length and the like), on watchOS and on Wear OS if i
 The panel and the pages differ by kind. A ride shows what a bicycle computer shows (speed, average speed, distance,
 climb, time); cadence is not available now and may come later. A walk keeps its own set.
 
-## Open before the plan is written
+## Decided by the owner (2026-12-22)
 
-1. The panel on a round screen against a rectangular one: its width, what it holds on the smallest watch, and what
-   happens to it with the wrist down.
-2. Where progress and the menu go (1).
-3. Which cards the controls hold and in which order, and what "Back to the start" does with and without marks (2).
-4. Whether the renderer can tilt the map, and what it costs in frames and battery (3); what exactly is left on the
-   simplified map.
-5. How the two views map to Light, Dark and the kinds of outing (4).
-6. What of today's screens goes: the turn panel and sign, the bottom bar, the metric pages' order.
+1. **One layout.** The side panel replaces today's look (the turn banner and the bottom bar) everywhere, on both
+   platforms; no setting to choose between the old and the new.
+2. **What the panel holds:** surely the turn with its distance, and the heart rate. For the rest: look at the
+   metrics on the owner's blue and red screenshots, then think which matter most to a hiker and, separately, to a
+   rider. About two or three main metrics plus the turn's indicator and something like the climb. Try several
+   variants and show which reads best; do not ask for a fixed list.
+3. **Progress along the route:** a straight line at the panel's edge, the same on round and rectangular watches.
+4. **The menu:** a tap on the panel opens it; no separate menu button.
+5. **Back to the start:** by default along the walked track, backwards. A setting in the navigation settings:
+   back along the track, by the shortest route, or ask each time. Marks the user drops during the outing (a camp,
+   "I was here") are different from the route's own points: a dropped mark is a small pin where the way changed,
+   and the way back goes by them — "back" can mean back to the last mark (the camp) rather than to the start. Keep
+   it simple to use: one press, then at most one choice.
+6. **The simplified map while guided:** everything a hiker reads stays — the terrain and contour lines when the
+   map has them on, water, shelters and toilets, the paths and their forks, the names of places and peaks, the
+   trails' layers when they are on. What goes: the ordinary names of objects and the names of streets other than
+   the one being followed (perhaps the nearest too; on paths there is usually only the trail's name). Draw what
+   stays as on the screenshots: few things, each clearly.
+7. **Always On / the wrist down:** nothing of this stage. Show only what the system itself provides there; the
+   map is not shown. The Always On and the Smart Stack screens are a later task of their own (step 13).
+8. **The tilt:** research first. The verifier finds out from the renderer's code whether a tilted map is possible
+   and what it costs in frames and battery; the owner decides on the numbers. The closer zoom and the position
+   shifted down are built either way.
+
+## Still open before the plan is written
+
+1. The panel's width on a round screen against a rectangular one, and its content on the smallest watch (from the
+   variants of point 2).
+2. Which cards the controls hold and in which order.
+3. How the two views map to Light, Dark and the kinds of outing, after trying them.
+4. The tilt (point 8).
 
 The rules that hold for it as for everything: the same behaviour on both watches from one description, the
 decisions about what shows in the core, labels that run rather than wrap, and a check on the smallest and the
