@@ -198,6 +198,11 @@ NS_SWIFT_SENDABLE
                                   kept:(NSDictionary<NSString *, NSNumber *> *)kept
                       terrainDirectory:(NSString *)terrainDirectory
     NS_SWIFT_NAME(downloadSet(of:present:kept:terrainDirectory:));
+/// The size the row of a map or a group shows, on a map's card too (wearable::MapsCatalog::GetShownSize): what a
+/// download of its maps not on the watch fetches and stores, the world maps and the terrain with it.
+- (int64_t)shownSizeOf:(NSString *)nodeId
+               present:(NSSet<NSString *> *)present
+      terrainDirectory:(NSString *)terrainDirectory NS_SWIFT_NAME(shownSize(of:present:terrainDirectory:));
 /// The name of a download's partial file (a map id, or "terrain/" and a block id): with the version and the size of the
 /// file it is a part of. Empty for an unknown id.
 - (NSString *)partialNameOf:(NSString *)downloadId NS_SWIFT_NAME(partialName(of:));

@@ -268,6 +268,17 @@ final class MapDownloader: NSObject, ObservableObject {
     return (set, WatchMapsCatalog.missingBytes(set.restBytes + pending, free: Self.freeBytes))
   }
 
+  /// The size each row of the catalog shows, by node id: what a download of it would fetch and store, the world maps
+  /// and the terrain with it (the core's, as the free-space check counts it). `present`: the maps usable on the watch.
+  func shownSizes(of ids: [String], present: Set<String>) async -> [String: Int64] {
+    let busy = present.union(states.keys.filter(isActive))
+    return await withCatalog { catalog in
+      Dictionary(ids.map { ($0, catalog.shownSize(of: $0, present: busy,
+                                                  terrainDirectory: WatchLibrary.terrainDirectory.path)) },
+      uniquingKeysWith: { first, _ in first })
+    }
+  }
+
   /// Starts the files of a download set that are not being downloaded.
   func start(_ set: WatchDownloadSet) {
     for (id, size) in zip(set.downloadIds, set.sizes) where !isActive(id) {

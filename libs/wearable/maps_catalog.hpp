@@ -95,6 +95,8 @@ public:
     std::vector<DownloadFile> m_files;
     // What is left to download of them: a kept partial file is counted once.
     uint64_t m_restBytes = 0;
+    // What they take on the disk once downloaded.
+    uint64_t m_sizeBytes = 0;
   };
   // What a download of `downloadIds` (maps or terrain blocks, none of them being downloaded) brings, as the phone
   // downloads a map: the files asked for, even those on the watch (an update, a damaged map); with a country map, the
@@ -102,6 +104,13 @@ public:
   // download ids that need nothing: usable on the watch, or being downloaded. `kept`: the bytes of kept partial files.
   DownloadSet GetDownloadSet(std::vector<std::string> const & downloadIds, std::set<std::string> const & present,
                              std::map<std::string, uint64_t> const & kept, std::string const & terrainDir) const;
+
+  // The size a row of the catalog shows, a map or a group of maps (on a map's card too): what a download of its maps
+  // not on the watch fetches and stores with what comes with them, the world maps with a first country map and the
+  // terrain blocks not on the disk (the full run's M3); with all its maps on the watch, what they take. `present` and
+  // `terrainDir` as for GetDownloadSet: a refusal for the free space counts the same set.
+  uint64_t GetShownSize(std::string const & nodeId, std::set<std::string> const & present,
+                        std::string const & terrainDir) const;
 
   // The name of a download's partial file, kept between attempts and launches to continue it: the download id (see
   // map_download::kTerrainPrefix) with the version and the size of the file it is a part of, so that a part of

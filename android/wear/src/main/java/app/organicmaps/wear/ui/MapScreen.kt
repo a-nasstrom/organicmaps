@@ -161,13 +161,7 @@ private fun BoxScope.MapCards(state: AppState, maxWidth: Dp, maxHeight: Dp, link
     } else if (state.showsPhoneRouteBar) {
         PhoneRouteBar(state, minOf(maxWidth, maxHeight))
     } else if (missingMap != null) {
-        MissingMapCard(
-            missingMap,
-            download = state.maps.downloads.states[missingMap.id],
-            onDownload = { state.maps.download(missingMap.id) },
-            onClose = state::declineMissingMap,
-            modifier = card,
-        )
+        MissingMapCard(missingMap, state.maps, onClose = state::declineMissingMap, modifier = card)
     }
     // The card offers the map here; without it, where to get maps.
     if (missingMap == null) NoMapsOverlay(state, maxWidth, links.maps)

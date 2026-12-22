@@ -89,6 +89,13 @@ internal object CatalogNative {
     @JvmStatic
     external fun nativeIsNewPercent(writtenBefore: Long, written: Long, total: Long): Boolean
 
+    /**
+     * The size each row of the catalog shows, in the order of [nodeIds] (wearable::MapsCatalog::GetShownSize): what a
+     * download of its maps not on the watch fetches and stores, with the world maps and the terrain.
+     */
+    @JvmStatic
+    external fun nativeShownSizes(nodeIds: Array<String>, present: Array<String>, terrainDir: String): LongArray
+
     /** What a download of maps or terrain blocks brings: the layout of WearCatalogJni.cpp, read by Catalog.kt. */
     @JvmStatic
     external fun nativeDownloadSet(

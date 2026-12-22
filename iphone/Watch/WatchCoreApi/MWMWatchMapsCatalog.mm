@@ -354,6 +354,16 @@ NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node
       initWithSet:_catalog->GetDownloadSet(ids, presentIds, keptBytes, terrainDirectory.UTF8String)];
 }
 
+- (int64_t)shownSizeOf:(NSString *)nodeId
+               present:(NSSet<NSString *> *)present
+      terrainDirectory:(NSString *)terrainDirectory
+{
+  std::set<std::string> ids;
+  for (NSString * id in present)
+    ids.insert(id.UTF8String);
+  return static_cast<int64_t>(_catalog->GetShownSize(nodeId.UTF8String, ids, terrainDirectory.UTF8String));
+}
+
 - (NSString *)partialNameOf:(NSString *)downloadId
 {
   return @(_catalog->GetPartialName(downloadId.UTF8String).c_str());

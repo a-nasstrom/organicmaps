@@ -280,6 +280,7 @@ MapsCatalog::DownloadSet MapsCatalog::GetDownloadSet(std::vector<std::string> co
     uint64_t const keptBytes = it == kept.end() ? 0 : std::min(it->second, file->second);
     set.m_files.push_back({id, file->second, keptBytes});
     set.m_restBytes += file->second - keptBytes;
+    set.m_sizeBytes += file->second;
   };
 
   bool withCountry = false;
@@ -305,6 +306,21 @@ MapsCatalog::DownloadSet MapsCatalog::GetDownloadSet(std::vector<std::string> co
     }
   }
   return set;
+}
+
+uint64_t MapsCatalog::GetShownSize(std::string const & nodeId, std::set<std::string> const & present,
+                                   std::string const & terrainDir) const
+{
+  std::vector<std::string> missing;
+  uint64_t stored = 0;
+  for (auto const & map : GetMaps(nodeId))
+    if (present.contains(map.m_id))
+      stored += map.m_sizeBytes;
+    else
+      missing.push_back(map.m_id);
+  if (missing.empty())
+    return stored;
+  return GetDownloadSet(missing, present, {}, terrainDir).m_sizeBytes;
 }
 
 namespace

@@ -302,26 +302,48 @@ internal fun DownloadScreen(state: AppState, parentId: String?, onOpen: (String)
     val notOnWatch = catalog.groupMaps.filter { !maps.isOnWatch(it.id) }
     val missing = notOnWatch.filter { !maps.downloads.states[it.id].isActive() }
     var refused by remember(parentId) { mutableStateOf<Long?>(null) }
+    val sizes = rememberShownSizes(
+        maps,
+        listOfNotNull(parentId, catalog.nearby?.id) + catalog.children.orEmpty().map { it.id } +
+            search.found.map { it.id },
+    )
     val labels = DownloadLabels()
     ListScreen(catalog.group?.name ?: stringResource(R.string.download)) {
-        if (parentId != null && notOnWatch.size > 1) downloadAll(maps, missing, labels, refused) { refused = it }
+        if (parentId != null && notOnWatch.size > 1) {
+            downloadAll(maps, GroupMissing(missing, sizes[parentId]), labels, refused) { refused = it }
+        }
         if (parentId == null) {
             catalog.nearby?.let { node ->
                 section(labels.near)
-                catalogRow(state, node, onOpen)
+                catalogRow(state, node, sizes[node.id], onOpen)
             }
-            searchRows(state, search, labels, onOpen)
+            searchRows(state, search, labels, sizes, onOpen)
         }
         if (search.query.isEmpty()) {
             val nodes = catalog.children
             if (nodes == null) {
                 plain { CircularProgressIndicator(modifier = Modifier.size(PROGRESS)) }
             } else {
-                nodes.forEach { catalogRow(state, it, onOpen) }
+                nodes.forEach { catalogRow(state, it, sizes[it.id], onOpen) }
             }
         }
     }
 }
+
+// The size each row shows, by node id (the core's: what a download of it fetches and stores), anew as maps come and
+// downloads start: a first country map brings the world maps, which the next ones then do not.
+@Composable
+private fun rememberShownSizes(maps: MapsState, ids: List<String>): Map<String, Long> {
+    var sizes by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    val active = maps.downloads.states.filterValues { it.isActive() }.keys
+    LaunchedEffect(ids, maps.maps, active) { maps.shownSizes(ids) { sizes = it } }
+    return sizes
+}
+
+/** The size one row or card shows for a map or a group (the core's); [fallback] until it is known. */
+@Composable
+internal fun rememberShownSize(maps: MapsState, id: String, fallback: Long): Long =
+    rememberShownSizes(maps, listOf(id))[id] ?: fallback
 
 // What a download screen lists: a group's children, its name and maps; the map here at the root.
 private class CatalogContent {
@@ -401,13 +423,17 @@ private fun DownloadLabels() = DownloadLabels(
 )
 
 // All the group's maps that are not on the watch, if all of them fit; the bytes to free when they do not.
+// A group's maps not on the watch nor coming, and what their download brings (the core's) once it is known.
+private class GroupMissing(val maps: List<CatalogNode>, val shownSize: Long?)
+
 private fun ListRows.downloadAll(
     maps: MapsState,
-    missing: List<CatalogNode>,
+    group: GroupMissing,
     labels: DownloadLabels,
     refused: Long?,
     onRefused: (Long?) -> Unit,
 ) {
+    val missing = group.maps
     row { modifier, transformation ->
         val context = LocalContext.current
         FilledTonalButton(
@@ -424,8 +450,15 @@ private fun ListRows.downloadAll(
                 Marquee(
                     when {
                         refused != null -> noSpaceText(context, refused)
+
                         missing.isEmpty() -> labels.busy
-                        else -> Formatter.formatShortFileSize(context, missing.sumOf { it.sizeBytes })
+
+                        else -> Formatter.formatShortFileSize(
+                            context,
+                            group.shownSize ?: missing.sumOf {
+                                it.sizeBytes
+                            },
+                        )
                     },
                 )
             },
@@ -437,6 +470,7 @@ private fun ListRows.searchRows(
     state: AppState,
     search: CatalogSearch,
     labels: DownloadLabels,
+    sizes: Map<String, Long>,
     onOpen: (String) -> Unit,
 ) {
     row { modifier, transformation ->
@@ -449,12 +483,12 @@ private fun ListRows.searchRows(
         )
     }
     if (search.query.isNotEmpty() && search.found.isEmpty()) plain { PlainText(labels.notFound) }
-    search.found.forEach { catalogRow(state, it, onOpen) }
+    search.found.forEach { catalogRow(state, it, sizes[it.id], onOpen) }
 }
 
 // A group opens its maps; a map shows whether it is on the watch or coming, and a tap downloads it, cancels its
 // download or retries a failed one, where it was started.
-private fun ListRows.catalogRow(state: AppState, node: CatalogNode, onOpen: (String) -> Unit) {
+private fun ListRows.catalogRow(state: AppState, node: CatalogNode, shownSize: Long?, onOpen: (String) -> Unit) {
     row { modifier, transformation ->
         val context = LocalContext.current
         val maps = state.maps
@@ -463,7 +497,8 @@ private fun ListRows.catalogRow(state: AppState, node: CatalogNode, onOpen: (Str
         // An outdated map is offered again, as on watchOS: its update.
         val isOutdated = maps.isOutdated(node.id)
         val isStored = maps.isOnWatch(node.id) && !isOutdated
-        val size = Formatter.formatShortFileSize(context, node.sizeBytes)
+        // What it brings, the world maps and the terrain too (the core's); the catalog's until that is known.
+        val size = Formatter.formatShortFileSize(context, shownSize ?: node.sizeBytes)
         FilledTonalButton(
             onClick = {
                 if (node.isMap) maps.tap(node.id, downloadTap(download, failure, isStored)) else onOpen(node.id)

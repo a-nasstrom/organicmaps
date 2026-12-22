@@ -470,6 +470,12 @@ extension AppModel {
     }
   }
 
+  /// The size each row of the catalog or a map's card shows, by node id: what its download fetches and stores, the
+  /// world maps and the terrain with it (the core's), as on Wear OS.
+  func shownSizes(_ ids: [String]) async -> [String: Int64] {
+    await downloader.shownSizes(of: ids, present: Set(library.maps.map(\.id).filter(hasMap)))
+  }
+
   /// Maps of the catalog, their names kept for the list of maps on the watch.
   func downloadIfFits(_ nodes: [WatchCatalogNode]) async -> Int64? {
     nodes.forEach { library.rememberName($0.name, of: $0.nodeId) }
@@ -492,7 +498,19 @@ struct DownloadScreen: View {
   @State private var notOnWatch: [WatchCatalogNode] = []
   /// The bytes to free when "Download All" did not fit.
   @State private var refused: Int64?
+  /// The size each row shows, by node id: what a download of it brings (the core's).
+  @State private var sizes: [String: Int64] = [:]
   @EnvironmentObject private var library: WatchLibrary
+
+  /// The rows whose sizes are shown, and what changes them: a first country map brings the world maps, which the next
+  /// ones then do not.
+  private var shownIds: [String] {
+    [parentId, nearby?.nodeId].compactMap { $0 } + (children ?? []).map(\.nodeId) + found.map(\.nodeId)
+  }
+
+  private var sizesKey: String {
+    "\(shownIds.joined(separator: ","));\(library.maps.count);\(downloader.states.keys.filter(downloader.isActive).count)"
+  }
 
   var body: some View {
     List {
@@ -523,13 +541,13 @@ struct DownloadScreen: View {
       if parentId == nil {
         if let nearby {
           Section(L("downloader_near_me_subtitle")) {
-            CatalogMapRow(node: nearby)
+            CatalogMapRow(node: nearby, size: sizes[nearby.nodeId])
           }
         }
         Section {
           TextField(L("downloader_search_field_hint"), text: $query)
           ForEach(found, id: \.nodeId) { node in
-            CatalogMapRow(node: node)
+            CatalogMapRow(node: node, size: sizes[node.nodeId])
           }
         }
       }
@@ -538,12 +556,12 @@ struct DownloadScreen: View {
           if let children {
             ForEach(children, id: \.nodeId) { node in
               if node.isMap {
-                CatalogMapRow(node: node)
+                CatalogMapRow(node: node, size: sizes[node.nodeId])
               } else {
                 NavigationLink(value: Screen.download(node.nodeId)) {
                   VStack(alignment: .leading) {
                     MarqueeText(text: node.name)
-                    Text(node.sizeBytes.formatted(.byteCount(style: .file)))
+                    Text((sizes[node.nodeId] ?? node.sizeBytes).formatted(.byteCount(style: .file)))
                       .font(.footnote)
                       .foregroundStyle(.secondary)
                   }
@@ -575,6 +593,9 @@ struct DownloadScreen: View {
         nearby = await downloader.map(at: location.coordinate)
       }
     }
+    .task(id: sizesKey) {
+      sizes = await app.shownSizes(shownIds)
+    }
     .onChange(of: query) { _, query in
       Task { found = query.isEmpty ? [] : await downloader.search(query) }
     }
@@ -585,7 +606,7 @@ struct DownloadScreen: View {
       return MapDownloader.Failure(reason: .noSpace, missingBytes: refused).text
     }
     return missing.isEmpty ? L("downloading")
-      : missing.reduce(0) { $0 + $1.sizeBytes }.formatted(.byteCount(style: .file))
+      : (parentId.flatMap { sizes[$0] } ?? missing.reduce(0) { $0 + $1.sizeBytes }).formatted(.byteCount(style: .file))
   }
 }
 
@@ -593,6 +614,8 @@ struct DownloadScreen: View {
 /// cancels its download or retries a failed one, where it was started.
 private struct CatalogMapRow: View {
   let node: WatchCatalogNode
+  /// What its download brings, the world maps and the terrain too (the core's); the catalog's until it is known.
+  var size: Int64?
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var downloader: MapDownloader
 
@@ -615,7 +638,7 @@ private struct CatalogMapRow: View {
       HStack {
         VStack(alignment: .leading) {
           MarqueeText(text: node.name)
-          MarqueeText(text: download == nil ? node.sizeBytes.formatted(.byteCount(style: .file))
+          MarqueeText(text: download == nil ? (size ?? node.sizeBytes).formatted(.byteCount(style: .file))
             : downloader.statusText(of: node.nodeId))
             .font(.footnote)
             .foregroundStyle(download == .failed ? .red : .secondary)
