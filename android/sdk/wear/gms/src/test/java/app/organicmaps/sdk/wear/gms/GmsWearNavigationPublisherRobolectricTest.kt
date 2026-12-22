@@ -21,6 +21,8 @@ import com.google.android.gms.wearable.Node
 import com.google.android.gms.wearable.PutDataRequest
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -351,6 +353,32 @@ class GmsWearNavigationPublisherRobolectricTest {
         assertEquals(SENT, state.getLong(WearNavigationData.KEY_NAVIGATION_ID))
         assertEquals("NAVIGATION", state.getString(WearNavigationData.KEY_MODE))
         assertEquals(4, state.getFloatArray(WearNavigationData.KEY_ROUTE)?.size)
+    }
+
+    @Test
+    fun aSendIsRenewedUntilItEnds() {
+        val publisher = createPublisher()
+        val route = WearRoute(floatArrayOf(1f, 2f, 3f, 4f), WearRouter.PEDESTRIAN)
+        onMainThread { publisher.publish(WearNavigationMode.NORMAL, route, SENT) }
+        verifyWrites(1)
+        mainLooper.idleFor(WearNavigationData.SEND_RENEW_MS, TimeUnit.MILLISECONDS)
+        verifyWrites(2)
+        val written = ArgumentCaptor.forClass(PutDataRequest::class.java)
+        verify(dataClient, times(2)).putDataItem(written.capture())
+        val state = DataMap.fromByteArray(checkNotNull(written.value.data))
+        assertEquals(SENT, state.getLong(WearNavigationData.KEY_NAVIGATION_ID))
+        assertTrue(state.getLong(WearNavigationData.KEY_SEEN_AT) > 0L)
+        assertFalse(written.value.isUrgent)
+
+        // Closed on the phone: the item is cleared at once, and nothing renews it.
+        onMainThread { publisher.publish(WearNavigationMode.NORMAL, null, 0L) }
+        verifyWrites(3)
+        mainLooper.idleFor(3 * WearNavigationData.SEND_RENEW_MS, TimeUnit.MILLISECONDS)
+        verifyWrites(3)
+    }
+
+    private fun verifyWrites(expected: Int) {
+        verify(dataClient, times(expected)).putDataItem(any(PutDataRequest::class.java))
     }
 
     private fun verifyListenerRegistrationCount(expected: Int) {

@@ -1292,6 +1292,11 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic):
   The watch idle on the map shows it at once. Guiding its own route, recording a workout (also a free one) or with a
   screen over the map, the watch asks with a tap on the wrist: "Route from phone", Accept or Later. Accept ends the
   watch's own as its Stop does (the summary saved and shown), then shows the phone's; Later keeps it in the menu.
+- A sent route is the phone's state only while the phone says so: it writes the time on it with every change and at
+  least every 10 min (`KEY_SEEN_AT`, `seenAt`; the send's own time from an older phone), and its packets count too.
+  Silent for an hour (the app killed or replaced, the phone dead or its app asleep), the route is not shown by
+  itself, only the menu's row; one already on the map stays there. After 12 h it is gone. A phone app that starts
+  again clears what it left at once.
 - The cross: while the phone navigates what it sent, it asks "Hide on watch" or "Stop on phone"; the stop names the
   send, so the phone ends only that navigation, and tells nothing when the phone has ended it already. A route the
   user hid or put off is not shown again by itself until the phone ends it, also after a relaunch of the watch app.

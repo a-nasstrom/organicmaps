@@ -41,7 +41,10 @@ final class PhoneLink: NSObject, ObservableObject {
     // stops as the app leaves the front, so none is overdue on waking.
     NotificationCenter.default.addObserver(forName: WKApplication.didBecomeActiveNotification, object: nil,
                                            queue: .main) { [weak self] _ in
-      MainActor.assumeIsolated { self?.heard() }
+      MainActor.assumeIsolated {
+        self?.dropForgottenRoute()
+        self?.heard()
+      }
     }
     NotificationCenter.default.addObserver(forName: WKApplication.willResignActiveNotification, object: nil,
                                            queue: .main) { [weak self] _ in
@@ -69,6 +72,34 @@ final class PhoneLink: NSObject, ObservableObject {
   /// is free and stays in the menu, never asked about: the newest state wins.
   var asksAboutSend: Bool {
     WatchProtocol.isRecentSend(routeState.navigationId, now: Date())
+  }
+
+  /// The iPhone's last packet of the navigation it sent; its state's own time may be older.
+  private var lastPacket = Date.distantPast
+
+  private func sentRoute(_ state: WatchRouteState) -> WatchProtocol.SentRoute {
+    let packet = state.navigationId == routeState.navigationId ? lastPacket.timeIntervalSince1970 * 1000 : 0
+    return WatchProtocol.sentRoute(seenAt: max(state.seenAt ?? state.navigationId ?? 0, Int64(packet)), now: Date())
+  }
+
+  /// What the iPhone sent is its state now (`WatchProtocol.sentRoute`). After an hour of silence it is not shown by
+  /// itself: it stays in the menu, and on the map if it is there already, as the iPhone may have died on the way.
+  var isSendCurrent: Bool {
+    sentRoute(routeState) == .current
+  }
+
+  /// Kept from an earlier time in front, its iPhone silent since: gone.
+  private func dropForgottenRoute() {
+    if routeState.navigationId != nil, sentRoute(routeState) == .gone {
+      routeState = WatchRouteState()
+      details = nil
+    }
+  }
+
+  /// A packet of its navigation: what it sent is its state now.
+  private func heardNow() {
+    lastPacket = Date()
+    heard()
   }
 
   /// The iPhone could not be reached to stop its navigation: told only while the app is in front and the iPhone still
@@ -229,7 +260,12 @@ final class PhoneLink: NSObject, ObservableObject {
     // Only what the user sent from the iPhone (the owner's decision B3): an older iPhone app, which sends its route
     // without that, counts as nothing, and so does a route by car or public transport it still sends (C10).
     let isOtherKind = received.polyline != nil && received.routeType == nil
-    let state = received.navigationId == nil || isOtherKind ? WatchRouteState() : received
+    // Its iPhone silent for too long: the same.
+    let isGone = sentRoute(received) == .gone
+    let state = received.navigationId == nil || isOtherKind || isGone ? WatchRouteState() : received
+    if state.navigationId != routeState.navigationId {
+      lastPacket = .distantPast
+    }
     routeState = state
     details = state.isNavigating ? state.details : nil
     heard()
@@ -272,7 +308,7 @@ extension PhoneLink: WCSessionDelegate {
       Task { @MainActor in
         if self.routeState.isNavigating {
           self.details = details
-          self.heard()
+          self.heardNow()
         }
       }
     case .pushBookmarks:
@@ -280,7 +316,7 @@ extension PhoneLink: WCSessionDelegate {
     case .alive:
       Task { @MainActor in
         if self.routeState.isNavigating {
-          self.heard()
+          self.heardNow()
         }
       }
     default:

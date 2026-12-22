@@ -412,6 +412,7 @@ final class AppModel: ObservableObject {
       .map(\.navigationKey)
       .dropFirst()
       .removeDuplicates()
+      .receive(on: DispatchQueue.main) // The link's state is the new one only after it is published.
       .sink { [weak self] key in self?.phoneRouteChanged(key) }
       .store(in: &subscriptions)
     phone.$routeState
@@ -519,7 +520,7 @@ final class AppModel: ObservableObject {
   /// route of the watch, no screen or sheet over the map.
   private var isFreeForPhoneRoute: Bool {
     navigator.phase == .idle && navigator.activity == nil && navigator.arrival == nil && path.isEmpty &&
-      placeDetails == nil
+      placeDetails == nil && phone.isSendCurrent
   }
 
   /// Hidden on the watch only: the phone keeps it, and it is not shown again by itself while it lasts.

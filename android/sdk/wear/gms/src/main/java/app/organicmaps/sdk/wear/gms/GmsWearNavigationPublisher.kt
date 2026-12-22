@@ -53,6 +53,11 @@ internal class GmsWearNavigationPublisher(
 
     private var navigationId = 0L
 
+    // The watch takes the send as the phone's state only while this comes (WearNavigationData.KEY_SEEN_AT). The timer
+    // stands still while the phone sleeps: a navigation renews it with its details too.
+    private var writtenAtMs = 0L
+    private val renewRunnable = Runnable { putState(isUrgent = false) }
+
     private val heartbeatRunnable =
         Runnable {
             requireMainThread()
@@ -120,14 +125,24 @@ internal class GmsWearNavigationPublisher(
         this.mode = mode
         this.route = route
         this.navigationId = navigationId
-        putState()
+        putState(isUrgent = true)
     }
 
-    private fun putState() {
+    private fun putState(isUrgent: Boolean) {
+        writtenAtMs = SystemClock.elapsedRealtime()
+        handler.removeCallbacks(renewRunnable)
+        if (navigationId != 0L) handler.postDelayed(renewRunnable, WearNavigationData.SEND_RENEW_MS)
+
         val dataMapRequest = PutDataMapRequest.create(WearNavigationData.PATH_NAVIGATION_STATE)
-        WearNavigationDataMapCodec.encode(dataMapRequest.dataMap, mode, route, navigationId)
+        WearNavigationDataMapCodec.encode(
+            dataMapRequest.dataMap,
+            mode,
+            route,
+            navigationId,
+            System.currentTimeMillis(),
+        )
         val request = dataMapRequest.asPutDataRequest()
-        request.setUrgent()
+        if (isUrgent) request.setUrgent()
         val points = (route?.latLons?.size ?: 0) / 2
         dataClient
             .putDataItem(request)
@@ -139,6 +154,8 @@ internal class GmsWearNavigationPublisher(
         requireMainThread()
         delivery.publishDetails(details)
         scheduleHeartbeat()
+        val isRenewalDue = SystemClock.elapsedRealtime() - writtenAtMs >= WearNavigationData.SEND_RENEW_MS
+        if (navigationId != 0L && isRenewalDue) putState(isUrgent = false)
     }
 
     override fun invalidateDetails() {
