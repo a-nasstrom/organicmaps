@@ -133,6 +133,9 @@ public:
     std::optional<double> m_altitude;
     // Session seconds, moving or not: ToWallMs gives the time of day.
     double m_seconds = 0;
+    // The way from the point before is not counted (a jump, a vehicle, a pause by hand): the track breaks here, and its
+    // length within the stretches is the distance (run report W3).
+    bool m_startsStretch = false;
 
     bool operator==(TrackPoint const &) const = default;
   };

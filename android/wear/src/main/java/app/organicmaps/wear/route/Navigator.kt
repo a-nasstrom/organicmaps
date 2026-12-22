@@ -511,7 +511,7 @@ internal class Navigator(
     fun compositionOf(way: WorkoutSummary, onResult: (Composition?) -> Unit) {
         if (!way.track.isShown) return
         router.run({ handle ->
-            val bytes = RouterNative.nativeTrackComposition(handle, way.track.latLons)
+            val bytes = RouterNative.nativeWayComposition(handle, way.track.latLons, way.track.starts)
             Composition.read(ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN))
         }, onResult)
     }

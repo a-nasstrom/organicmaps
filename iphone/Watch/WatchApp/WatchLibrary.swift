@@ -194,9 +194,10 @@ final class WatchLibrary: ObservableObject {
   }
 
   /// A recorded way, as the phone saves a track recording.
-  func save(track: WatchPolyline, name: String) {
+  /// A recorded way: its stretches, the way not counted between them left out.
+  func save(parts: [WatchPolyline], name: String) {
     var places = myPlaces
-    places.tracks.append(.init(name: name, color: Self.trackColor, parts: [track]))
+    places.tracks.append(.init(name: name, color: Self.trackColor, parts: parts))
     store(places)
   }
 

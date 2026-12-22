@@ -335,7 +335,7 @@ internal class Workout(
                             ?: rates.maxOrNull(),
                 ),
             samples = samples,
-            track = WorkoutSummary.Track(way.latLons()),
+            track = WorkoutSummary.Track(way.latLons(), way.stretchStarts()),
             laps = laps,
         )
     }
@@ -590,10 +590,12 @@ internal class Workout(
                     Sample(raw[at], raw[at + 1], raw[at + 2].known, raw[at + 3].known, raw[at + 4].toLong())
                 }
         }
+        // A vehicle's stretch taken out of the way (run report W2): taken again whole.
+        if (SessionNative.nativeTrackCount(handle) < way.size) way.clear()
         if (SessionNative.nativeTrackCount(handle) > way.size) {
             val track = SessionNative.nativeTrack(handle, way.size)
             for (at in track.indices step SessionNative.TRACK_SIZE) {
-                way.add(track[at], track[at + 1], track[at + 2].known, track[at + 3].toLong())
+                way.add(track[at], track[at + 1], track[at + 2].known, track[at + 3].toLong(), track[at + 4] != 0.0)
             }
         }
     }

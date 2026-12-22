@@ -369,7 +369,7 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nati
   {
     auto const & p = track[i];
     values.insert(values.end(), {p.m_lat, p.m_lon, session_jni::ToJava(p.m_altitude),
-                                 static_cast<double>(session.ToWallMs(p.m_seconds))});
+                                 static_cast<double>(session.ToWallMs(p.m_seconds)), p.m_startsStretch ? 1.0 : 0.0});
   }
   return session_jni::ToJava(env, values);
 }

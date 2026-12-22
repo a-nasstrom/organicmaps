@@ -108,6 +108,9 @@ public:
   double GetDistanceMeters() const { return m_distanceMeters; }
   // By the last position kept, 0 for the first one and after a confirmed jump.
   double GetLastAddedMeters() const { return m_lastAddedMeters; }
+  // The last position kept does not go on from the one before in the way: the first, after a jump, a gap faster than
+  // the workout, a pause by hand or a resume without a way. The track breaks there (run report W3).
+  bool StartsStretch() const { return m_startsStretch; }
 
 private:
   struct Fix
@@ -136,6 +139,7 @@ private:
   double m_recentPath = 0;
   double m_distanceMeters = 0;
   bool m_isHolding = false;
+  bool m_startsStretch = true;
   double m_heldMeters = 0;
   double m_lastAddedMeters = 0;
 };

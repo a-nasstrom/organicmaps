@@ -191,6 +191,7 @@ bool WorkoutRouteFilter::Add(location::GpsInfo const & info, bool paused, double
   if (!m_last)
   {
     m_last = fix;
+    m_startsStretch = true;
     ClearRecent();
     m_recent.push_back(fix);
     return true;
@@ -219,6 +220,7 @@ bool WorkoutRouteFilter::Add(location::GpsInfo const & info, bool paused, double
     double const seconds = fix.m_time - m_last->m_time;
     m_lastAddedMeters = seconds >= kGapSeconds && meters > m_gapSpeedMps * seconds ? 0 : meters;
     (m_isHolding ? m_heldMeters : m_distanceMeters) += m_lastAddedMeters;
+    m_startsStretch = m_lastAddedMeters == 0;
     m_last = fix;
     m_jump.reset();
     m_jumpCount = 0;
@@ -230,6 +232,7 @@ bool WorkoutRouteFilter::Add(location::GpsInfo const & info, bool paused, double
   if (m_jumpCount < kJumpConfirmations)
     return false;
   m_last = fix;
+  m_startsStretch = true;
   m_jump.reset();
   m_jumpCount = 0;
   ClearRecent();
@@ -262,15 +265,20 @@ bool WorkoutRouteFilter::Resume(location::GpsInfo const & info, double awayMeter
 {
   m_jump.reset();
   m_jumpCount = 0;
-  m_lastAddedMeters = awayMeters;
-  m_distanceMeters += awayMeters;
   ClearRecent();
-  if (info.m_horizontalAccuracy < 0 || info.m_horizontalAccuracy > kMaxAccuracyMeters)
+  Fix const fix{mercator::FromLatLon(info.m_latitude, info.m_longitude), info.m_timestamp};
+  bool const isKept = info.m_horizontalAccuracy >= 0 && info.m_horizontalAccuracy <= kMaxAccuracyMeters;
+  // The way from the stop as the kept positions draw it, so that the track's length is the distance (run report W3);
+  // none without a last position or a way, and the track starts a stretch there.
+  m_lastAddedMeters = isKept && m_last && awayMeters > 0 ? mercator::DistanceOnEarth(m_last->m_point, fix.m_point) : 0;
+  m_distanceMeters += m_lastAddedMeters;
+  m_startsStretch = m_lastAddedMeters == 0;
+  if (!isKept)
   {
     m_last.reset();
     return false;
   }
-  m_last = Fix{mercator::FromLatLon(info.m_latitude, info.m_longitude), info.m_timestamp};
+  m_last = fix;
   m_recent.push_back(*m_last);
   return true;
 }

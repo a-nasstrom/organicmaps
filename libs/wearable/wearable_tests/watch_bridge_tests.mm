@@ -312,12 +312,16 @@ public:
       }
       NSArray<CLLocation *> * track = [w trackFrom:0];
       TEST_EQUAL(track.count, static_cast<NSUInteger>(w.trackCount), ());
-      for (CLLocation * point in track)
+      // The first point and those after a way not counted (Navigator's stretches of the summary's track).
+      NSSet<NSNumber *> * starts = [NSSet setWithArray:w.stretchStarts];
+      for (NSUInteger i = 0; i < track.count; ++i)
       {
-        lines.push_back(MakeLine(
-            "track",
-            {point.coordinate.latitude, point.coordinate.longitude,
-             point.verticalAccuracy < 0 ? std::nullopt : std::optional<double>(point.altitude), Ms(point.timestamp)}));
+        CLLocation * point = track[i];
+        lines.push_back(MakeLine("track", {
+          point.coordinate.latitude, point.coordinate.longitude,
+              point.verticalAccuracy < 0 ? std::nullopt : std::optional<double>(point.altitude), Ms(point.timestamp),
+              [starts containsObject:@(i)] ? 1.0 : 0.0
+        }));
       }
       lines.push_back(MakeLine("passed", {Known(w.passedMeters)}));
       // The energy as WorkoutSummary.swift estimates it from the samples (estimatedEnergyKcal).

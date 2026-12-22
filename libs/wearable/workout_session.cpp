@@ -487,7 +487,7 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
   m_altitude = GetShownAltitude(seconds);
   if (kept)
   {
-    m_track.push_back({fix.m_lat, fix.m_lon, m_altitude, seconds});
+    m_track.push_back({fix.m_lat, fix.m_lon, m_altitude, seconds, m_track.empty() || m_route.StartsStretch()});
     if (m_header.m_isFree && !m_backAtStart)
       m_backAtStart.emplace(point);
   }
@@ -667,6 +667,7 @@ bool WorkoutSession::UpdateVehicle(double seconds, m2::PointD const & point, loc
     m_isInVehicle = true;
     m_kindSpeedSince.reset();
     m_route.DropHeld();
+    m_route.Restart();
     double const since = *m_fastSince;
     // Nothing of it in the way, the samples or the track.
     double const movingAtStart = GetMovingSeconds(since);
@@ -697,11 +698,11 @@ bool WorkoutSession::UpdateVehicle(double seconds, m2::PointD const & point, loc
   m_fastSince.reset();
   if (m_state == State::AutoPaused)
   {
-    // From where the user went on at the kind's speed, with the way since.
-    EndPause(m_kindSpeedSince->m_seconds);
+    // From here, a new stretch of the way: the vehicle's end is no way of the user's.
+    EndPause(seconds);
     m_state = State::Running;
-    kept = m_route.Resume(info, mercator::DistanceOnEarth(m_kindSpeedSince->m_point, point));
-    m_events.push_back({Event::Type::Resumed, m_kindSpeedSince->m_seconds, false, {}, {}});
+    kept = m_route.Resume(info, 0);
+    m_events.push_back({Event::Type::Resumed, seconds, false, {}, {}});
   }
   m_kindSpeedSince.reset();
   return true;

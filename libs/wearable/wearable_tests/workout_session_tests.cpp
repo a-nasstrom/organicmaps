@@ -5,6 +5,7 @@
 #include "wearable/workout_analysis.hpp"
 #include "wearable/workout_session.hpp"
 
+#include "indexer/data_source.hpp"
 #include "platform/platform.hpp"
 
 #include "geometry/mercator.hpp"
@@ -666,10 +667,75 @@ UNIT_TEST(WorkoutSession_TunnelWalk)
 }
 
 // A bus taken during a walk: 3 km in 5 min with the GPS silent and the motion saying moving. Faster than a walk goes:
+// Run report W3 (watchOS F7): the road types, the saved track and the distance disagreed (700 m of types for 630 m, a
+// track of 730 m for 340 m): the track drew the jumps, the gaps not counted and the way walked in a pause by hand. One
+// source for all: the distance, the splits, the track within its stretches and the road types (scaled to the way)
+// agree, with an auto-pause, a pause by hand walked on, a bus across a gap of the GPS and a jump inside.
+UNIT_TEST(WorkoutSession_WayAgrees)
+{
+  WorkoutSession session(WalkConfig(), "", 0, kWallStart);
+  session.OnMotion(0, false);
+  double east = 0;
+  int t = 0;
+  auto const walk = [&](int seconds, double speed)
+  {
+    for (int end = t + seconds; t < end; ++t)
+    {
+      east += speed;
+      session.OnFix(t + 1, At(east, 0.3 * std::sin(t * 0.7), speed));
+      session.Tick(t + 1, kWallStart + (t + 1) * 1000);
+    }
+  };
+  walk(120, 1.4);
+  // A stop of a minute: auto-paused, off again.
+  walk(60, 0);
+  walk(120, 1.4);
+  // A pause by hand, walked on 100 m.
+  session.SetPaused(t, true);
+  walk(70, 1.4);
+  session.SetPaused(t, false);
+  walk(120, 1.4);
+  // A bus across a gap of 3 min: 1.8 km.
+  t += 180;
+  east += 1800;
+  walk(120, 1.4);
+  // A jump of 800 m, confirmed by the next positions.
+  east += 800;
+  walk(120, 1.4);
+  session.End(t, kWallStart + t * 1000);
+  auto const summary = session.GetSummary();
+
+  std::vector<std::vector<m2::PointD>> stretches;
+  double trackMeters = 0;
+  for (size_t i = 0; i < summary.m_track.size(); ++i)
+  {
+    auto const & p = summary.m_track[i];
+    if (p.m_startsStretch)
+      stretches.emplace_back();
+    else
+      trackMeters += mercator::DistanceOnEarth(stretches.back().back(), mercator::FromLatLon(p.m_lat, p.m_lon));
+    stretches.back().push_back(mercator::FromLatLon(p.m_lat, p.m_lon));
+  }
+  TEST_GREATER_OR_EQUAL(stretches.size(), 3, ());
+  TEST_ALMOST_EQUAL_ABS(trackMeters, summary.m_meters, 1.0, ());
+  double splits = 0;
+  for (auto const & split : workout_analysis::GetSplits(summary.m_samples, 1000))
+    splits += split.m_meters;
+  TEST_ALMOST_EQUAL_ABS(splits, summary.m_meters, 1.0, ());
+  TEST_ALMOST_EQUAL_ABS(summary.m_samples.back().m_distance, summary.m_meters, 1.0, ());
+  // Neither the bus nor the jump nor the pause by hand: the walking only, some 1.4 m/s for 600 s.
+  TEST_ALMOST_EQUAL_ABS(summary.m_meters, 1.4 * 600, 40.0, ());
+  FrozenDataSource noMaps;
+  auto const composition = GetWayComposition(stretches, noMaps);
+  TEST_ALMOST_EQUAL_ABS(composition.GetTotalMeters(), summary.m_meters, 1.0, ());
+}
+
 // Run report W2 (watchOS, D4): a bus at 10 m/s with the GPS on was counted as a walk (a split of 1:33 /km). Faster than
 // the kind goes (6 m/s on foot, 20 m/s by bicycle) for kVehicleSeconds is a vehicle: its way is not counted and it is a
 // pause from its start, ended once the speed is the kind's again for a while. A sprint or a fast descent shorter than
 // that counts, and so does a run (review 7).
+double constexpr kVehicleEndSecondsForTests = 20;
+
 namespace vehicle
 {
 struct Leg
@@ -710,7 +776,8 @@ UNIT_TEST(WorkoutSession_BusWithTheGpsOnIsNotCounted)
   for (bool const autoPause : {true, false})
   {
     auto const summary = vehicle::Ride({{120, 1.4}, {150, 10}, {120, 1.4}}, false, autoPause);
-    TEST_ALMOST_EQUAL_ABS(summary.m_meters, 1.4 * 240, 15.0, (autoPause));
+    // The walks, but the 20 s at a walk's speed that end the vehicle: a new stretch from there (run report W3).
+    TEST_ALMOST_EQUAL_ABS(summary.m_meters, 1.4 * (240 - kVehicleEndSecondsForTests), 15.0, (autoPause));
     TEST_EQUAL(summary.m_pauses.size(), 1, (autoPause));
     // The pause from the bus's start to the walk's.
     TEST_ALMOST_EQUAL_ABS(summary.m_pauses[0].first, 120.0, 12.0, (autoPause));
@@ -722,7 +789,7 @@ UNIT_TEST(WorkoutSession_BusWithTheGpsOnIsNotCounted)
   }
   // A car by bicycle: 25 m/s for 3 min.
   auto const car = vehicle::Ride({{120, 6}, {180, 25}, {120, 6}}, true);
-  TEST_ALMOST_EQUAL_ABS(car.m_meters, 6.0 * 240, 40.0, ());
+  TEST_ALMOST_EQUAL_ABS(car.m_meters, 6.0 * (240 - kVehicleEndSecondsForTests), 40.0, ());
   TEST_EQUAL(car.m_pauses.size(), 1, ());
 }
 

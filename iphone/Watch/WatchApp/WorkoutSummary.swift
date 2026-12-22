@@ -53,10 +53,24 @@ struct WorkoutSummary: Codable, Identifiable {
   var samples: [WorkoutSample]
   /// The way done, to show on the map.
   var track: WatchPolyline
+  /// The indices of the track's points the way to is not counted (a jump, a vehicle, a pause by hand): the track breaks
+  /// there, and its length within the stretches is the distance (run report W3). Nil in older summaries: one stretch.
+  var stretchStarts: [Int]? = nil
   /// The time stood still, paused (auto-pause); none in older summaries.
   var pausedSeconds: Double?
   /// The laps marked by hand.
   var laps: [WorkoutLap]?
+
+  /// The track's stretches, the way not counted between them left out.
+  var parts: [WatchPolyline] {
+    let latLons = track.latLons
+    let breaks = Set((stretchStarts ?? []).filter { $0 > 0 && $0 < latLons.count }).sorted() + [latLons.count]
+    var from = 0
+    return breaks.map { to in
+      defer { from = to }
+      return WatchPolyline(latLons: Array(latLons[from ..< to]))
+    }
+  }
 
   /// The moving time.
   var duration: TimeInterval { max(end.timeIntervalSince(start) - (pausedSeconds ?? 0), 0) }
@@ -120,7 +134,15 @@ struct WorkoutSummary: Codable, Identifiable {
     guard let directory = Self.directory else { return }
     var kept = self
     kept.samples = Self.thinned(samples, to: Self.maxKeptPoints)
-    kept.track = WatchPolyline(latLons: Self.thinned(track.latLons, to: Self.maxKeptPoints))
+    // The ends of every stretch stay: the track breaks at the same places.
+    let starts = Set(stretchStarts ?? [])
+    let points = Set(Self.thinned(Array(track.latLons.indices), to: Self.maxKeptPoints))
+      .union(starts).union(starts.map { $0 - 1 })
+      .filter { track.latLons.indices.contains($0) }
+      .sorted()
+    let latLons = track.latLons
+    kept.track = WatchPolyline(latLons: points.map { latLons[$0] })
+    kept.stretchStarts = points.indices.filter { starts.contains(points[$0]) }
     do {
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
       try JSONEncoder().encode(kept).write(to: directory.appendingPathComponent(fileName), options: .atomic)
@@ -279,7 +301,7 @@ private struct NavigationRow: View {
 
   var body: some View {
     HStack(spacing: 8) {
-      RouteThumbnail(lines: [summary.track.latLons], color: summary.type.color)
+      RouteThumbnail(lines: summary.parts.map(\.latLons), color: summary.type.color)
       VStack(alignment: .leading, spacing: 1) {
         HStack(spacing: 3) {
           Image(systemName: summary.type.workoutImage)
@@ -525,7 +547,7 @@ struct WorkoutSummaryScreen: View {
     }
     .task(id: summary.id) {
       guard summary.track.coordinates.count > 16 else { return }
-      composition = await navigator.composition(of: summary.track)
+      composition = await navigator.composition(of: summary.track, stretchStarts: summary.stretchStarts ?? [])
     }
   }
 
@@ -583,7 +605,7 @@ struct WorkoutSummaryScreen: View {
         Button {
           // The phone's name of a recorded track: when it was recorded.
           let name = summary.start.formatted(date: .long, time: .shortened)
-          library.save(track: summary.track, name: name)
+          library.save(parts: summary.parts, name: name)
           WKInterfaceDevice.current().play(.success)
           isSaved = true
         } label: {

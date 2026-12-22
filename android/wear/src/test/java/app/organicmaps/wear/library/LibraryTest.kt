@@ -75,7 +75,7 @@ class LibraryTest {
         library.add(hike.copy(name = "A list"))
         library.save("Spring", 1.0, 2.0)
         library.save("Spring again", 1.0, 2.0)
-        library.saveTrack(floatArrayOf(1f, 2f, 1.1f, 2f), "Walk")
+        library.saveTrack(listOf(floatArrayOf(1f, 2f, 1.1f, 2f)), "Walk")
         val places = library.entries.first().collection
         assertEquals(Library.MY_PLACES_ID, places.id)
         assertEquals(listOf("Spring"), places.bookmarks.map { it.name })

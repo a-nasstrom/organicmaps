@@ -65,7 +65,7 @@ internal object SessionNative {
 
     const val EVENT_SIZE = 6
     const val SAMPLE_SIZE = 5
-    const val TRACK_SIZE = 4
+    const val TRACK_SIZE = 5
 
     init {
         System.loadLibrary("organicmaps_wear")
@@ -259,7 +259,10 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeTrackCount(session: Long): Int
 
-    /** From the position `from` on, [TRACK_SIZE] values each: latitude, longitude, height and the wall time. */
+    /**
+     * From the position `from` on, [TRACK_SIZE] values each: latitude, longitude, height, the wall time and 1 where the
+     * way from the point before is not counted (the track breaks there: a jump, a vehicle, a pause by hand).
+     */
     @JvmStatic
     external fun nativeTrack(session: Long, from: Int): DoubleArray
 

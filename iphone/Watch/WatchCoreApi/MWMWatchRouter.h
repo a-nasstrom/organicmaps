@@ -350,6 +350,11 @@ NS_SWIFT_SENDABLE
 /// What a recorded way went along, matched to the roads of the maps on the watch (wearable::GetTrackComposition);
 /// `latLons` as interleaved 32-bit latitudes and longitudes. Nil for a way of no length.
 - (nullable MWMWatchRouteComposition *)compositionOfTrack:(NSData *)latLons NS_SWIFT_NAME(composition(ofTrack:));
+/// What a workout's counted way went along: its track (latitude and longitude floats) broken at `stretchStarts`, each
+/// stretch scaled to its own length, so that the parts add up to the distance (wearable::GetWayComposition).
+- (nullable MWMWatchRouteComposition *)compositionOfWay:(NSData *)latLons
+                                          stretchStarts:(NSArray<NSNumber *> *)stretchStarts
+    NS_SWIFT_NAME(composition(ofWay:stretchStarts:));
 
 /// Moves along the kept route; nil without a route.
 - (nullable MWMWatchNavigationState *)updateWithLocation:(CLLocation *)location;
@@ -760,6 +765,9 @@ NS_SWIFT_NAME(WatchWorkout)
 @property(nonatomic, readonly) NSArray<MWMWatchWorkoutSample *> * samples;
 @property(nonatomic, readonly) NSInteger trackCount;
 /// The positions kept for the way from `index` on, with their heights and times, for Health's route.
+/// The indices of the track's points the way from the point before is not counted to, the first one included: the
+/// track breaks there (a jump, a vehicle, a pause by hand), and its length within the stretches is the distance.
+@property(nonatomic, readonly) NSArray<NSNumber *> * stretchStarts;
 - (NSArray<CLLocation *> *)trackFrom:(NSInteger)index NS_SWIFT_NAME(track(from:));
 
 /// The summary's figures: the start and end, the moving seconds, the meters, the climbs, the heart rate.
