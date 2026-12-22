@@ -216,7 +216,8 @@ final class AppModel: ObservableObject {
 
   private func updateMissingMap() async {
     let countryMapsZoom = 10.0
-    guard map.zoom >= countryMapsZoom, navigator.phase == .idle, navigator.activity == nil,
+    // Not behind the note that asks for the location: where the user is comes after it.
+    guard !map.isAskingLocation, map.zoom >= countryMapsZoom, navigator.phase == .idle, navigator.activity == nil,
           let node = await downloader.map(at: map.center), !declinedMaps.contains(node.nodeId),
           !hasMap(node.nodeId) else {
       missingMap = nil

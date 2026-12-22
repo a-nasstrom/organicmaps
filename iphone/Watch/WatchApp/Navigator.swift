@@ -1027,6 +1027,8 @@ final class Navigator: ObservableObject {
       try? await Task.sleep(for: .seconds(Constants.positionWaitSeconds))
       guard !Task.isCancelled else { return }
       self?.cancelWaitingForPosition()
+      // Told: the plan is just there again otherwise.
+      self?.errorKey = "unknown_current_position"
     }
   }
 

@@ -70,7 +70,8 @@ internal class Navigator(
     // A stop taken out while navigating: the new route is followed at once.
     private var startsWhenBuilt = false
 
-    private val positionWait = PositionWait(model::awaitPosition)
+    private val positionWait =
+        PositionWait(model::awaitPosition) { errorMessage = R.string.unknown_current_position }
 
     /** Go waits for a recent position, told as "Waiting for GPS…" with a cancel ([cancelWaitingForPosition]). */
     val isWaitingForPosition: Boolean get() = positionWait.isWaiting
