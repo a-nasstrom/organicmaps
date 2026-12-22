@@ -78,6 +78,8 @@ internal class AppSession private constructor(private val app: Context, platform
         workout.onMark = model::setWorkoutMark
         navigator =
             Navigator(app, renderer, model, taps, voice, workout)
+        // The setting the waiting rows follow, after a restart too (review 9), until a download starts with its own.
+        downloads.allowsMobileData = settings.mobileData
         val maps =
             MapsState(
                 context = app,
