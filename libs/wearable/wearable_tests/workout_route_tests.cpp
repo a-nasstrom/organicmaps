@@ -81,10 +81,13 @@ UNIT_TEST(WorkoutRoute_ConfirmedJump)
   TEST(!filter.Add(Fix(East(0), 1)), ());
   TEST(!filter.Add(Fix(East(1.4), 2)), ());
   TEST(filter.Add(Fix(East(2.8), 3)), ());
-  // The jump is not counted; the way goes on from there.
-  TEST_EQUAL(filter.GetLastAddedMeters(), 0, ());
+  // The jump is not counted; the way goes on from its first position.
+  TEST_ALMOST_EQUAL_ABS(filter.GetLastAddedMeters(), 2.8, 0.05, ());
+  TEST(filter.GetConfirmedJump() && filter.GetConfirmedJump()->m_time == 1, ());
+  TEST(!filter.StartsStretch(), ());
   TEST(filter.Add(Fix(East(6.0), 5)), ());
-  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 3.2, 0.05, ());
+  TEST(!filter.GetConfirmedJump(), ());
+  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 6.0, 0.05, ());
 }
 
 UNIT_TEST(WorkoutRoute_SpeedByWayOfTravel)

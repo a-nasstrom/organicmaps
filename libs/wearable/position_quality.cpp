@@ -20,6 +20,9 @@ double constexpr kMinStaleSeconds = 3;
 // (0.7 m/s with a wandering error of 1.5 m was never paused in simulations, at 10 s it was), short enough to tell a
 // stop in about 20 s.
 double constexpr kMotionWindowSeconds = 20;
+// Going on after a pause, whose time has no way: the way since, over this at least, tells only that the user moves (a
+// stop was told 10 s after each Continue).
+double constexpr kMinMotionWindowSeconds = 5;
 // The position is lost after this many times the silence of a stop, and not before this.
 double constexpr kLostSilenceFactor = 2;
 double constexpr kMinLostSeconds = 30;
@@ -71,7 +74,7 @@ workout_events::AutoPause::Result PositionQuality::OnFix(m2::PointD const & poin
   if (hasDoppler)
     m_motionSpeed = *speed;
   else
-    m_motionSpeed = GetWaySpeed(seconds, kMotionWindowSeconds, wayMeters).value_or(-1);
+    m_motionSpeed = GetMotionWaySpeed(seconds, wayMeters);
 
   using Event = workout_events::AutoPause::Event;
   auto const result = m_stop.Update(point, seconds, m_motionSpeed, GetTrustedDoppler(), accuracy);
@@ -118,6 +121,7 @@ void PositionQuality::Restart(double seconds)
   m_dopplerSpeed.reset();
   m_lastFixHasDoppler = false;
   m_motionSpeed = -1;
+  m_restartedAt = seconds;
   m_armedAt = std::max(m_armedAt, seconds);
   m_stop = workout_events::AutoPause(m_bicycle, m_distanceFilterMeters);
   m_stop.SetDistanceFilter(m_distanceFilterMeters, seconds);
@@ -125,10 +129,26 @@ void PositionQuality::Restart(double seconds)
   m_isSlowStop = false;
 }
 
+void PositionQuality::RestartFrom(m2::PointD const & point, double accuracy, double seconds)
+{
+  Restart(seconds);
+  m_stop.WaitFrom(point, seconds, accuracy);
+}
+
 void PositionQuality::TakeBackWay(double wayMeters)
 {
   for (auto & [seconds, meters] : m_way)
     meters = std::min(meters, wayMeters);
+}
+
+double PositionQuality::GetMotionWaySpeed(double seconds, double wayMeters) const
+{
+  double const window = std::min(kMotionWindowSeconds, seconds - m_restartedAt);
+  if (window < kMinMotionWindowSeconds)
+    return -1;
+  double const speed = GetWaySpeed(seconds, window, wayMeters).value_or(-1);
+  // Too short a time to tell a stop.
+  return window < kMotionWindowSeconds && speed < workout_events::GetStopSpeed(m_bicycle) ? -1 : speed;
 }
 
 std::optional<double> PositionQuality::GetWaySpeed(double seconds, double windowSeconds, double wayMeters) const

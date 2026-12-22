@@ -104,7 +104,8 @@ public:
     double m_movingSeconds = 0;
     // What the screens show of the moving time (C0-8): never less than shown before. A stop told late is dated back
     // to its start, which takes seconds off the moving time; the shown one holds until the moving time catches up,
-    // rather than running backwards. But for a vehicle: its minute goes back in one step, with its way (review 9 P2).
+    // rather than running backwards. But for a vehicle and a gap of the GPS faster than the workout: their time
+    // goes back in one step (review 9 P2), or it would stand for as long while the way goes on (run report wearos-2).
     // The moving time itself, for the numbers, is m_movingSeconds.
     double m_shownMovingSeconds = 0;
     double m_totalSeconds = 0;
@@ -362,6 +363,8 @@ private:
   };
   std::deque<RecentFix> m_recentFixes;
   std::optional<double> m_fastSince;
+  // The time of the position that ended the last auto-pause; the pause ended earlier.
+  double m_resumedBy = -1;
   ClimbMark m_fastClimb;
   bool m_isInVehicle = false;
   std::optional<RecentFix> m_kindSpeedSince;
@@ -374,6 +377,13 @@ private:
   bool UpdateVehicle(double seconds, m2::PointD const & point, location::GpsInfo const & info, bool & kept);
   // The moving seconds and the way at each position while running, over kGapSpeedWindowSeconds and one before.
   std::deque<std::pair<double, double>> m_speedHistory;
+  // The way and the moving time go together: a way from a stop or across a gap counts with its time, or neither.
+  // When the way to this position from the last one kept, across the auto-pause under way, was gone at the user's
+  // speed: its resume; none when it is no way of the workout's (a jump, another source, a bus).
+  std::optional<double> GetResumeTime(double seconds, m2::PointD const & point,
+                                      workout_events::AutoPause::Result const & result) const;
+  // The user's mean speed over the moving time in m_speedHistory; none with less than kGapSpeedMinHistorySeconds of it.
+  std::optional<double> GetUsualSpeed() const;
   // The fastest way across a gap of the GPS that is the workout's: kGapSpeedShare of the moving speed before it.
   double GetGapSpeed() const;
 

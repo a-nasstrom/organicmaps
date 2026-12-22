@@ -24,6 +24,8 @@ size_t constexpr kMaxSamples = 2000;
 double constexpr kProgressStepMeters = 25;
 // The average speed once the workout moved this long.
 double constexpr kMinAverageSeconds = 1;
+// The last position kept is at most this many times farther than the stop is, or it is not at the stop.
+double constexpr kMaxDetour = 2;
 
 Header ToHeader(WorkoutSession::Config const & config, int64_t wallNowMs)
 {
@@ -426,10 +428,11 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
   info.m_timestamp = seconds;
   info.m_horizontalAccuracy = fix.m_horizontalAccuracy.value_or(-1);
 
-  // Across a gap of the GPS the gap's own rule holds (PauseTheGap, SettleSilencePause).
-  if (!m_recentFixes.empty() && seconds - m_recentFixes.back().m_seconds >= kGapSeconds)
+  // Across a gap of the GPS the gap's own rule holds (PauseTheGap, SettleSilencePause). Not in a vehicle: with a filter
+  // of 20 m a walk's positions come 14 s apart, and it would never go on after the ride.
+  if (!m_isInVehicle && !m_recentFixes.empty() && seconds - m_recentFixes.back().m_seconds >= kGapSeconds)
     m_recentFixes.clear();
-  m_recentFixes.push_back({seconds, point, m_route.GetDistanceMeters(),
+  m_recentFixes.push_back({seconds, point, m_route.GetDistanceMeters() + m_route.GetHeldMeters(),
                            m_barometer.IsLive(seconds) ? m_barometer.GetClimbHeight() : std::nullopt, GetClimbMark()});
   while (m_recentFixes.size() > 2 && m_recentFixes[1].m_seconds <= seconds - kVehicleWindowSeconds)
     m_recentFixes.pop_front();
@@ -453,8 +456,15 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
   }
   if (!isSettled)
   {
+    auto const way = m_route.GetWayFromLast(point);
     kept = m_route.Add(info, m_state != State::Running,
                        PositionQuality::GetTrustedSpeed(fix.m_speed, fix.m_speedAccuracy).value_or(-1));
+    // The same across positions too inaccurate for the way, and across the gap a confirmed jump came after.
+    if (kept && way && m_route.StartsStretch())
+      PauseTheGap(way->m_since, seconds);
+    else if (auto const & jump = m_route.GetConfirmedJump();
+             jump && jump->m_time - m_route.GetSeenBeforeJump() >= kGapSeconds)
+      PauseTheGap(m_route.GetSeenBeforeJump(), jump->m_time);
   }
   // The stop is told whether the workout pauses by it or not: it also tells whether the user moves.
   // By the way held aside too: without the GPS's own speed it would be a stop (review 9 P1-C).
@@ -471,19 +481,21 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
     else if (result.m_event == workout_events::AutoPause::Event::Resumed && m_state == State::AutoPaused &&
              !m_isInVehicle)
     {
-      EndPause(result.m_time);
+      auto const resumeTime = GetResumeTime(seconds, point, result);
+      EndPause(resumeTime.value_or(seconds));
+      m_resumedBy = seconds;
       m_state = State::Running;
-      // The way from the stop, unless it cannot be gone since the last position there (the resume is dated no earlier):
-      // a jump, another source (run report P1-1: two sources in turn added their distance at each switch).
-      bool const isReachable =
-          result.m_awayMeters <= GetPositionSpeed(m_header.m_vehicle) * std::max(seconds - result.m_time, 1.0);
-      kept = m_route.Resume(info, isReachable ? result.m_awayMeters : 0);
+      // Too inaccurate for the way: it goes on from the stop at the next accurate position.
+      if (!resumeTime || WorkoutRouteFilter::IsAccurate(info))
+        kept = m_route.Resume(info, resumeTime ? result.m_awayMeters : 0);
       Event resumed{Event::Type::Resumed, m_pauses.back().second, false, {}, {}};
       if (wasProvisional)
         resumed.m_settledSince = m_pauses.back().first;
       m_events.push_back(resumed);
     }
   }
+  // With the step to it: a vehicle's way from here on is only what comes after (a gap's way before a bus went with it).
+  m_recentFixes.back().m_meters = m_route.GetDistanceMeters() + m_route.GetHeldMeters();
   UpdateVehicle(seconds, point, info, kept);
   m_lastFixSeconds = seconds;
   m_lastFixMs = static_cast<uint32_t>(std::lround(seconds * 1000));
@@ -501,6 +513,11 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
   m_lastFixClimb = GetClimbMark();
   if (kept)
   {
+    if (auto const & jump = m_route.GetConfirmedJump())
+    {
+      auto const latLon = mercator::ToLatLon(jump->m_point);
+      m_track.push_back({latLon.m_lat, latLon.m_lon, m_altitude, jump->m_time, true});
+    }
     m_track.push_back({fix.m_lat, fix.m_lon, m_altitude, seconds, m_track.empty() || m_route.StartsStretch()});
     if (m_header.m_isFree && !m_backAtStart)
       m_backAtStart.emplace(point);
@@ -550,7 +567,11 @@ void WorkoutSession::ApplyUser(double seconds, UserAction action)
     m_isPausedByUser = false;
     // As from a new start: the stop told again, the way going on from the next position, a new speed.
     m_route.Restart();
-    m_quality.Restart(seconds);
+    // Standing on with the GPS silent is a stop here too, not moving time without a way.
+    if (m_lastFixSeconds)
+      m_quality.RestartFrom(m_lastFixPoint, m_lastFixAccuracy, seconds);
+    else
+      m_quality.Restart(seconds);
     m_events.push_back({Event::Type::Resumed, seconds, true, {}, {}});
     return;
   case UserAction::Lap:
@@ -613,6 +634,9 @@ bool WorkoutSession::SettleSilencePause(double seconds, m2::PointD const & point
     m_silencePause.reset();
     return false;
   }
+  // Not a position the way could go on from: the next one tells.
+  if (!WorkoutRouteFilter::IsAccurate(info))
+    return false;
   auto const pause = *m_silencePause;
   m_silencePause.reset();
   double const gap = seconds - *m_pauseStart;
@@ -624,7 +648,9 @@ bool WorkoutSession::SettleSilencePause(double seconds, m2::PointD const & point
   if (!hasMoved)
     return false;
   double away = 0;
-  if (straight > GetGapSpeed() * gap)
+  // After a pause by hand or an unconfirmed jump the way goes on from no position at the stop: it is not counted.
+  auto const way = m_route.GetWayFromLast(point);
+  if (straight > GetGapSpeed() * gap || (pause.m_isMovingThroughout && (!way || way->m_meters > kMaxDetour * straight)))
   {
     // Faster than the workout goes: a bus, a train, a car. The gap stays a pause and its way is not counted; the
     // workout goes on from here. Provisional until now (the motion said moving), it is settled at its resume.
@@ -719,7 +745,8 @@ bool WorkoutSession::UpdateVehicle(double seconds, m2::PointD const & point, loc
     GoBackClimb(m_fastClimb);
     // This position is the vehicle's too (review 9 P1-B: a line of 600 m to it in the track).
     kept = false;
-    double const since = *m_fastSince;
+    // The position that ended the stop before was the vehicle's: the way from the stop goes, and its time.
+    double const since = m_resumedBy > *m_fastSince ? std::min(*m_fastSince, m_pauses.back().second) : *m_fastSince;
     // Nothing of it in the way, the samples or the track.
     double const movingAtStart = GetMovingSeconds(since);
     TakeBackLaps(since, m_route.GetDistanceMeters(), movingAtStart);
@@ -737,6 +764,9 @@ bool WorkoutSession::UpdateVehicle(double seconds, m2::PointD const & point, loc
     return false;
   }
   if (!m_isInVehicle)
+    return false;
+  // The walk goes on from accurate positions only.
+  if (!WorkoutRouteFilter::IsAccurate(info))
     return false;
   double const speed = GetWindowSpeed();
   bool const isBicycle = m_header.m_vehicle == routing::VehicleType::Bicycle;
@@ -773,21 +803,63 @@ bool WorkoutSession::UpdateVehicle(double seconds, m2::PointD const & point, loc
   return true;
 }
 
+std::optional<double> WorkoutSession::GetResumeTime(double seconds, m2::PointD const & point,
+                                                    workout_events::AutoPause::Result const & result) const
+{
+  auto const way = m_route.GetWayFromLast(point);
+  // The last position kept is not at the stop: none after a pause by hand, one before a jump, or before positions too
+  // inaccurate for the way, whose way and time count too.
+  bool const isFromStop = way && way->m_meters <= kMaxDetour * result.m_awayMeters;
+  if (!way || (!isFromStop && m_route.IsJumpPending()))
+    return {};
+  // Not gone since the last position at the stop: a jump, another source (run report P1-1: two sources in turn added
+  // their distance at each switch).
+  if (result.m_awayMeters > GetPositionSpeed(m_header.m_vehicle) * std::max(seconds - result.m_time, 1.0))
+    return {};
+  bool const isBicycle = m_header.m_vehicle == routing::VehicleType::Bicycle;
+  double const stopSpeed = workout_events::GetStopSpeed(isBicycle);
+  double const speed = std::max({GetUsualSpeed().value_or(2 * stopSpeed), m_quality.GetMotionSpeed(), stopSpeed});
+  // Not from when the stop's radius was left (run report wearos-2, P2-2: positions stuck at the stop, then 100 m on,
+  // counted with 10 s).
+  double const pauseStart = *m_pauseStart;
+  double const since = std::max(way->m_since, m_pauses.empty() ? 0 : m_pauses.back().second);
+  double const runBefore = isFromStop ? 0 : std::max(pauseStart - since, 0.0);
+  double const time = std::min(seconds - way->m_meters / speed + runBefore, seconds);
+  if (time >= pauseStart)
+    return time;
+  // More than the pause: faster than usual, up to the workout's.
+  if (way->m_meters > GetGapSpeed() * (seconds - std::min(since, pauseStart)))
+    return {};
+  return pauseStart;
+}
+
 double WorkoutSession::GetGapSpeed() const
 {
   auto const bounds = GetGapSpeedBounds(m_header.m_vehicle);
+  auto const usual = GetUsualSpeed();
+  return usual ? std::clamp(kGapSpeedShare * *usual, bounds.m_min, bounds.m_max) : bounds.m_max;
+}
+
+std::optional<double> WorkoutSession::GetUsualSpeed() const
+{
   if (m_speedHistory.size() < 2)
-    return bounds.m_max;
+    return {};
   auto const & [fromSeconds, fromMeters] = m_speedHistory.front();
   auto const & [toSeconds, toMeters] = m_speedHistory.back();
   double const seconds = toSeconds - fromSeconds;
   if (seconds < kGapSpeedMinHistorySeconds)
-    return bounds.m_max;
-  return std::clamp(kGapSpeedShare * (toMeters - fromMeters) / seconds, bounds.m_min, bounds.m_max);
+    return {};
+  return (toMeters - fromMeters) / seconds;
 }
 
 void WorkoutSession::PauseTheGap(double from, double to)
 {
+  // The last position may have come in a pause by hand: its time is not taken off twice (run report wearos-2, P2-2: the
+  // time stood for 45 s of the walk after it).
+  if (!m_pauses.empty())
+    from = std::max(from, m_pauses.back().second);
+  if (from >= to)
+    return;
   double const movingAtFrom = GetMovingSeconds(from);
   m_pauses.emplace_back(from, to);
   m_pausedSeconds += to - from;
@@ -795,6 +867,11 @@ void WorkoutSession::PauseTheGap(double from, double to)
   m_events.push_back({Event::Type::Resumed, to, false, {}, {}});
   GoBackClimb(m_lastFixClimb);
   TakeBackLaps(from, m_route.GetDistanceMeters(), movingAtFrom);
+  std::erase_if(m_samples, [movingAtFrom](WorkoutPoint const & p) { return p.m_time > movingAtFrom; });
+  std::erase_if(m_speedHistory, [movingAtFrom](auto const & p) { return p.first > movingAtFrom; });
+  double const moving = GetMovingSeconds(std::max(to, m_lastTimeMs / 1000.0));
+  m_shownMovingSeconds = std::min(m_shownMovingSeconds, moving);
+  m_journaledShownSeconds = std::min(m_journaledShownSeconds, moving);
 }
 
 void WorkoutSession::TakeBackLaps(double from, double meters, double moving)

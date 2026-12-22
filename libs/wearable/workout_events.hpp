@@ -60,6 +60,8 @@ public:
                 double accuracyMeters);
   // The time now without a new position: a stop when there has been none for a while.
   Result Tick(double nowSeconds);
+  // Going on from here at the time without a position yet: the wait for one counts from then.
+  void WaitFrom(m2::PointD const & point, double seconds, double accuracyMeters);
   // The power plan changed the GPS's distance filter: the wait for a position starts anew.
   void SetDistanceFilter(double meters, double nowSeconds);
   // When Tick would tell a stop; none while paused or before the first position.
