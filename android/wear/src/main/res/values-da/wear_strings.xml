@@ -95,6 +95,8 @@
     <string name="share_my_location">Del min placering</string>
     <string name="prefs_group_network">Netværk</string>
     <string name="prefs_group_route">Navigation</string>
+    <!-- Setting name which enables or disables zoom buttons on the map screen. -->
+    <string name="pref_zoom_title">Knapperne + og - på kortet</string>
     <!-- Generic «Auto» string -->
     <string name="auto">Auto</string>
     <!-- Settings «Route» category: «Tts enabled» title -->
@@ -234,6 +236,10 @@
     <string name="car_continue_on_the_phone">Fortsæt på telefonen</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">Friluft</string>
+    <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_in">Zoom ind</string>
+    <!-- Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_out">Zoom ud</string>
     <!-- Prompt to start recording a track. -->
     <string name="start_track_recording">Optag spor</string>
     <!-- Prompt for stopping a track recording. -->

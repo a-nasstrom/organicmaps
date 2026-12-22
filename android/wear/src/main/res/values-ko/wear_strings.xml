@@ -95,6 +95,8 @@
     <string name="share_my_location">내 위치 공유</string>
     <string name="prefs_group_network">네트워크</string>
     <string name="prefs_group_route">내비게이션</string>
+    <!-- Setting name which enables or disables zoom buttons on the map screen. -->
+    <string name="pref_zoom_title">지도에서 + 및 - 버튼</string>
     <!-- Generic «Auto» string -->
     <string name="auto">자동</string>
     <!-- Settings «Route» category: «Tts enabled» title -->
@@ -234,6 +236,10 @@
     <string name="car_continue_on_the_phone">전화기에서 계속</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">아웃도어</string>
+    <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_in">확대</string>
+    <!-- Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_out">축소</string>
     <!-- Prompt to start recording a track. -->
     <string name="start_track_recording">트랙 기록</string>
     <!-- Prompt for stopping a track recording. -->

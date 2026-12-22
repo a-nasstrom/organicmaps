@@ -95,6 +95,8 @@
     <string name="share_my_location">Bagikan Lokasi Saya</string>
     <string name="prefs_group_network">Jaringan</string>
     <string name="prefs_group_route">Navigasi</string>
+    <!-- Setting name which enables or disables zoom buttons on the map screen. -->
+    <string name="pref_zoom_title">Tombol + dan - pada peta</string>
     <!-- Generic «Auto» string -->
     <string name="auto">Otomatis</string>
     <!-- Settings «Route» category: «Tts enabled» title -->
@@ -234,6 +236,10 @@
     <string name="car_continue_on_the_phone">Lanjutkan di telepon</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">Pendakian</string>
+    <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_in">Perbesar</string>
+    <!-- Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_out">Perkecil</string>
     <!-- Prompt to start recording a track. -->
     <string name="start_track_recording">Merekam jalur</string>
     <!-- Prompt for stopping a track recording. -->

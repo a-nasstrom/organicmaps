@@ -142,6 +142,9 @@
 "prefs_group_network" = "Мрежа";
 "prefs_group_route" = "Навигация";
 
+/* Setting name which enables or disables zoom buttons on the map screen. */
+"pref_zoom_title" = "Бутони „+“ и „-“ на картата";
+
 /* Generic «Auto» string */
 "auto" = "Автоматично";
 
@@ -313,6 +316,12 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "Активен отдих";
 
+/* Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_in" = "Увеличаване на мащаба";
+
+/* Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_out" = "Намаляване на мащаба";
+
 /* Prompt to start recording a track. */
 "start_track_recording" = "Запис на маршрут";
 
@@ -340,6 +349,18 @@
 
 /* Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! */
 "category_wifi" = "WiFi";
+
+/* abbreviation for meters */
+"m" = "м";
+
+/* abbreviation for kilometers */
+"km" = "км";
+
+/* Short label for miles (length unit, 1 mi = 1609.344 m), placed after a number */
+"mi" = "ми";
+
+/* Short label for feet (1 ft = 0.3048 m), after numbers; local abbreviations and uninflected unit names are allowed */
+"ft" = "фут";
 
 
 /********** Qt UI strings **********/

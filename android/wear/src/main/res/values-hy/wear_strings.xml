@@ -95,6 +95,8 @@
     <string name="share_my_location">Կիսվել իմ տեղադիրքով</string>
     <string name="prefs_group_network">Ցանց</string>
     <string name="prefs_group_route">Նավիգացիա</string>
+    <!-- Setting name which enables or disables zoom buttons on the map screen. -->
+    <string name="pref_zoom_title">«+» և «-» կոճակները քարտեզի վրա</string>
     <!-- Generic «Auto» string -->
     <string name="auto">Ավտոմատ</string>
     <!-- Settings «Route» category: «Tts enabled» title -->
@@ -234,6 +236,10 @@
     <string name="car_continue_on_the_phone">Շարունակել հեռախոսով</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">Ակտիվ հանգիստ</string>
+    <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_in">Մեծացնել</string>
+    <!-- Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_out">Փոքրացնել</string>
     <!-- Prompt to start recording a track. -->
     <string name="start_track_recording">Գրանցել հետագիծը</string>
     <!-- Prompt for stopping a track recording. -->

@@ -142,6 +142,9 @@
 "prefs_group_network" = "ເຄືອຂ່າຍ";
 "prefs_group_route" = "ການນຳທາງ";
 
+/* Setting name which enables or disables zoom buttons on the map screen. */
+"pref_zoom_title" = "ປຸ່ມ “+” ແລະ “-” ໃນແຜນທີ່";
+
 /* Generic «Auto» string */
 "auto" = "ອັດຕະໂນມັດ";
 
@@ -313,6 +316,12 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "ກາງແຈ້ງ";
 
+/* Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_in" = "ຊູມເຂົ້າ";
+
+/* Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_out" = "ຊູມອອກ";
+
 /* Prompt to start recording a track. */
 "start_track_recording" = "ບັນທຶກເສັ້ນທາງ";
 
@@ -340,6 +349,18 @@
 
 /* Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! */
 "category_wifi" = "WiFi";
+
+/* abbreviation for meters */
+"m" = "ມ";
+
+/* abbreviation for kilometers */
+"km" = "ກມ";
+
+/* Short label for miles (length unit, 1 mi = 1609.344 m), placed after a number */
+"mi" = "ໄມລ໌";
+
+/* Short label for feet (1 ft = 0.3048 m), after numbers; local abbreviations and uninflected unit names are allowed */
+"ft" = "ຟຸດ";
 
 
 /********** Qt UI strings **********/

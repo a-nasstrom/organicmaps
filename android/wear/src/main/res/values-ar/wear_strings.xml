@@ -95,6 +95,8 @@
     <string name="share_my_location">مشاركة موقعي</string>
     <string name="prefs_group_network">الشبكة</string>
     <string name="prefs_group_route">الملاحة</string>
+    <!-- Setting name which enables or disables zoom buttons on the map screen. -->
+    <string name="pref_zoom_title">أزرار + و- على الخريطة</string>
     <!-- Generic «Auto» string -->
     <string name="auto">تلقائي</string>
     <!-- Settings «Route» category: «Tts enabled» title -->
@@ -234,6 +236,10 @@
     <string name="car_continue_on_the_phone">تواصل على الهاتف</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">الأنشطة الخارجية</string>
+    <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_in">تكبير</string>
+    <!-- Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_out">تصغير</string>
     <!-- Prompt to start recording a track. -->
     <string name="start_track_recording">تسجيل المسار</string>
     <!-- Prompt for stopping a track recording. -->

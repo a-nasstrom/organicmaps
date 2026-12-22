@@ -142,6 +142,9 @@
 "prefs_group_network" = "网络";
 "prefs_group_route" = "导航";
 
+/* Setting name which enables or disables zoom buttons on the map screen. */
+"pref_zoom_title" = "地图上的“+”和“-”按钮";
+
 /* Generic «Auto» string */
 "auto" = "自动";
 
@@ -313,6 +316,12 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "户外";
 
+/* Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_in" = "放大";
+
+/* Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_out" = "缩小";
+
 /* Prompt to start recording a track. */
 "start_track_recording" = "录制轨迹";
 
@@ -340,6 +349,18 @@
 
 /* Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! */
 "category_wifi" = "无线网络";
+
+/* abbreviation for meters */
+"m" = "米";
+
+/* abbreviation for kilometers */
+"km" = "公里";
+
+/* Short label for miles (length unit, 1 mi = 1609.344 m), placed after a number */
+"mi" = "英里";
+
+/* Short label for feet (1 ft = 0.3048 m), after numbers; local abbreviations and uninflected unit names are allowed */
+"ft" = "英尺";
 
 
 /********** Qt UI strings **********/

@@ -142,6 +142,9 @@
 "prefs_group_network" = "네트워크";
 "prefs_group_route" = "내비게이션";
 
+/* Setting name which enables or disables zoom buttons on the map screen. */
+"pref_zoom_title" = "지도에서 + 및 - 버튼";
+
 /* Generic «Auto» string */
 "auto" = "자동";
 
@@ -313,6 +316,12 @@
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "아웃도어";
 
+/* Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_in" = "확대";
+
+/* Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. */
+"zoom_out" = "축소";
+
 /* Prompt to start recording a track. */
 "start_track_recording" = "트랙 기록";
 
@@ -340,6 +349,18 @@
 
 /* Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! */
 "category_wifi" = "WiFi 인터넷";
+
+/* abbreviation for meters */
+"m" = "m";
+
+/* abbreviation for kilometers */
+"km" = "km";
+
+/* Short label for miles (length unit, 1 mi = 1609.344 m), placed after a number */
+"mi" = "mi";
+
+/* Short label for feet (1 ft = 0.3048 m), after numbers; local abbreviations and uninflected unit names are allowed */
+"ft" = "ft";
 
 
 /********** Qt UI strings **********/

@@ -95,6 +95,8 @@
     <string name="share_my_location">Compartir a miña localización</string>
     <string name="prefs_group_network">Rede</string>
     <string name="prefs_group_route">Navegación</string>
+    <!-- Setting name which enables or disables zoom buttons on the map screen. -->
+    <string name="pref_zoom_title">Botóns «+» e «-» no mapa</string>
     <!-- Generic «Auto» string -->
     <string name="auto">Automático</string>
     <!-- Settings «Route» category: «Tts enabled» title -->
@@ -234,6 +236,10 @@
     <string name="car_continue_on_the_phone">Pasar ao teléfono</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">Ao aire libre</string>
+    <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_in">Achegar</string>
+    <!-- Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_out">Afastar</string>
     <!-- Prompt to start recording a track. -->
     <string name="start_track_recording">Gravar traxecto</string>
     <!-- Prompt for stopping a track recording. -->

@@ -48,6 +48,8 @@
     <!-- Title for tracks category in bookmarks manager -->
     <string name="tracks_title">Trilhas</string>
     <string name="share_my_location">Compartilhar a minha localização</string>
+    <!-- Setting name which enables or disables zoom buttons on the map screen. -->
+    <string name="pref_zoom_title">Botões \"+\" e \"-\" no mapa</string>
     <!-- Generic «Auto» string -->
     <string name="auto">Automotivo</string>
     <!-- Settings «Route» category: «Tts enabled» title -->
@@ -137,6 +139,10 @@
     <string name="car_continue_on_the_phone">Continuar no celular</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">Ar livre</string>
+    <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_in">Aumentar o zoom</string>
+    <!-- Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
+    <string name="zoom_out">Reduzir o zoom</string>
     <!-- Prompt to start recording a track. -->
     <string name="start_track_recording">Gravar trilha</string>
     <!-- Prompt for stopping a track recording. -->
