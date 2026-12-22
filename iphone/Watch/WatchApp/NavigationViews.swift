@@ -1231,12 +1231,20 @@ struct NavigationStatsScreen: View {
     }
   }
 
-  /// A page of fields; each second while the wrist is up, each minute with it down.
+  /// A page of fields; each second while the wrist is up, each minute with it down. Under the first, once, how to
+  /// change them, as on Wear OS.
   private func fieldsPage(_ index: Int) -> some View {
     let page = pages[index]
-    return TimelineView(.periodic(from: navigator.startTime ?? .now, by: isLuminanceReduced ? 60 : 1)) { context in
-      MetricTiles(values: page.map { value(of: $0, now: context.date) }, isLarge: model.largeFont) { field in
-        changing = MetricToChange(metric: page[field])
+    return VStack(spacing: 2) {
+      TimelineView(.periodic(from: navigator.startTime ?? .now, by: isLuminanceReduced ? 60 : 1)) { context in
+        MetricTiles(values: page.map { value(of: $0, now: context.date) }, isLarge: model.largeFont) { field in
+          changing = MetricToChange(metric: page[field])
+        }
+      }
+      if index == 0, !isLuminanceReduced {
+        MarqueeText(text: L("watch_metrics_hint"))
+          .font(.system(size: 11))
+          .foregroundStyle(.secondary)
       }
     }
     .tag(index)
@@ -1297,10 +1305,6 @@ struct NavigationStatsScreen: View {
       VStack(spacing: 8) {
         NavigationControls()
         healthAccess
-        Text(L("watch_metrics_hint"))
-          .font(.footnote)
-          .foregroundStyle(.secondary)
-          .frame(maxWidth: .infinity, alignment: .leading)
       }
     }
     .tag(Self.controlsPage)

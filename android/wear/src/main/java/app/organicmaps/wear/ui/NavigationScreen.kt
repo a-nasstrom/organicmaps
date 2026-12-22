@@ -64,15 +64,6 @@ internal fun NavigationScreen(state: AppState, onAhead: () -> Unit, onField: (Me
         // the first fields, as wanted at a stop.
         pages(state, fields).forEach { pageRows(it, state, fields, links) }
         sensorsRow(state)
-        plain {
-            Text(
-                stringResource(R.string.watch_metrics_hint),
-                modifier = Modifier.fillMaxWidth(HINT_WIDTH_SHARE),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        }
     }
     StopDialog(isAsking, isNavigating, onDismiss = { isAsking = false }) {
         isAsking = false
@@ -112,8 +103,10 @@ private fun hasAltitude(state: AppState) =
 
 private fun ListRows.pageRows(page: ScreenLists.Page, state: AppState, fields: List<Metric>, links: PageLinks) {
     when (page) {
+        // Under the first fields, once, how to change them, as on watchOS.
         ScreenLists.Page.FIELDS -> {
             plain { MetricTiles(state, fields.take(MAIN_FIELDS), links.onField) }
+            plain { MetricsHint() }
             plain { Spacer(Modifier.height(CONTROLS_GAP)) }
         }
 
@@ -127,6 +120,17 @@ private fun ListRows.pageRows(page: ScreenLists.Page, state: AppState, fields: L
 
         ScreenLists.Page.HEART_RATE -> heartRateChart(state)
     }
+}
+
+@Composable
+private fun MetricsHint() {
+    Text(
+        stringResource(R.string.watch_metrics_hint),
+        modifier = Modifier.fillMaxWidth(HINT_WIDTH_SHARE),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+    )
 }
 
 // The route's heights with the position on them, else the heights done.
