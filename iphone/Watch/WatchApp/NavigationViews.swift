@@ -682,7 +682,10 @@ struct RouteOverviewScreen: View {
       }
       // Under the time and the length, as the phone's button under its route planning: named, so it is not
       // taken for a mark, and over none of the list.
-      if navigator.phase == .preview, navigator.destination?.type.isNavigable ?? true {
+      // While the route is built anew (from the trail's start) it stays, not usable: gone, it brought Cancel under
+      // the finger.
+      let isBuilding = navigator.phase == .building
+      if navigator.phase == .preview || isBuilding, navigator.destination?.type.isNavigable ?? true {
         Section {
           if navigator.isWaitingForPosition {
             positionWait
@@ -696,8 +699,9 @@ struct RouteOverviewScreen: View {
                 .frame(maxWidth: .infinity)
             }
             .foregroundStyle(.black)
-            .listRowBackground(Capsule().fill(.green))
-            .mainAction()
+            .listRowBackground(Capsule().fill(.green).opacity(isBuilding ? 0.4 : 1))
+            .disabled(isBuilding)
+            .mainAction(!isBuilding)
           }
         }
       }
