@@ -69,7 +69,7 @@ struct SearchScreen: View {
   }
 }
 
-/// What was found, the nearest to the map's center first as the phone ranks them; a tap shows the place on
+/// What was found, the nearest to the user first (to the map's center without a position); a tap shows the place on
 /// the map with its card.
 struct SearchResultsScreen: View {
   let query: String

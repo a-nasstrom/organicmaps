@@ -13,6 +13,7 @@
 #include "geometry/mercator.hpp"
 
 #include "base/file_name_utils.hpp"
+#include "base/stl_helpers.hpp"
 
 #include <condition_variable>
 #include <mutex>
@@ -48,8 +49,10 @@ UNIT_TEST(PlaceSearch_CategoryKeys)
   WearableFramework framework({});
   auto const & keys = PlaceSearch::GetCategoryKeys();
   TEST(!keys.empty(), ());
-  // The phone's order.
-  TEST_EQUAL(keys.front(), "category_eat", ());
+  // A hiker's and a rider's first (wearable::screen::GetSearchCategories), none of the phone's left out.
+  TEST_EQUAL(keys.front(), "category_water", ());
+  TEST_EQUAL(keys[1], "category_toilet", ());
+  TEST(base::IsExist(keys, std::string("category_fuel")), ());
 }
 
 UNIT_TEST(PlaceSearch_ByNameAndCategory)

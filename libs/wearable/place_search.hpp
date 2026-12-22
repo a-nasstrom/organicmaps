@@ -60,14 +60,15 @@ public:
   PlaceSearch(DataSource & dataSource, std::string const & locale);
   ~PlaceSearch();
 
-  // Keys of the phone's categories, in its order: translated as strings, their names are the queries.
+  // Keys of the phone's categories, a hiker's and a rider's first: translated as strings, their names are the queries.
   static std::vector<std::string> const & GetCategoryKeys();
 
   // Call when maps are registered, as the phone does after loading them.
   void OnMapsChanged();
 
   // Cancels the previous search. A category is searched as the phone does: its translated name followed by
-  // a space, with `isCategory`, for objects of the category only.
+  // a space, with `isCategory`, for objects of the category only. Around the position when it is known, else around
+  // the viewport's center; the viewport's size either way.
   void Search(std::string query, bool isCategory, std::optional<m2::PointD> const & position,
               m2::RectD const & viewport, OnResults onResults);
   void Cancel();

@@ -1,5 +1,7 @@
 #include "wearable/place_search.hpp"
 
+#include "wearable/screen_lists.hpp"
+
 #include "search/displayed_categories.hpp"
 #include "search/engine.hpp"
 #include "search/mwm_context.hpp"
@@ -83,8 +85,10 @@ PlaceSearch::~PlaceSearch()
 
 std::vector<std::string> const & PlaceSearch::GetCategoryKeys()
 {
-  static search::DisplayedCategories const categories(GetDefaultCategories());
-  return categories.GetKeys();
+  // A hiker's and a rider's first, the same on both watches (wearable::screen::GetSearchCategories).
+  static std::vector<std::string> const keys =
+      screen::GetSearchCategories(search::DisplayedCategories(GetDefaultCategories()).GetKeys());
+  return keys;
 }
 
 void PlaceSearch::OnMapsChanged()
@@ -105,7 +109,11 @@ void PlaceSearch::Search(std::string query, bool isCategory, std::optional<m2::P
   params.m_inputLocale = m_locale;
   params.m_mode = search::Mode::Everywhere;
   params.m_position = position;
+  // Around the user when a position is known, not around the map's center the user may have moved far off (the full
+  // run: "Sights" listed Andorra from Klagenfurt); the viewport's size is kept.
   params.m_viewport = viewport;
+  if (position)
+    params.m_viewport.SetCenter(*position);
   params.m_maxNumResults = search::SearchParams::kDefaultNumResultsEverywhere;
   params.m_needAddress = true;
   params.m_categorialRequest = isCategory;
