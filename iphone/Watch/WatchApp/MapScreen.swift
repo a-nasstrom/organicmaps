@@ -257,9 +257,6 @@ struct MapScreen: View {
       }
       .allowsHitTesting(false)
     }
-    .onPreferenceChange(MapControlFrames.self) { frames in
-      model.setControlFrames(isLuminanceReduced ? [] : frames)
-    }
     .onChange(of: navigator.recoveredWithoutRoute, initial: true) { _, isWithout in
       guard isWithout, navigator.takeRecoveredWithoutRoute() else { return }
       isTellingRouteNotRestored = true
@@ -367,6 +364,10 @@ struct MapScreen: View {
       // Apart from the buttons under it.
       .padding(.horizontal, 6)
       .padding(.bottom, 6)
+    }
+    // Outside the overlays: a preference goes up only, and those of the panel and the card come from them.
+    .onPreferenceChange(MapControlFrames.self) { frames in
+      model.setControlFrames(isLuminanceReduced ? [] : frames)
     }
     .overlay {
       if isLuminanceReduced {
