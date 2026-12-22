@@ -206,10 +206,11 @@ internal fun TurnPanel(now: NavigationState, modifier: Modifier) {
 // A spinner without an icon; turned by degrees.
 private class Sign(val icon: Int?, val color: Color = Color.White, val rotation: Float = 0f)
 
-// A state of the navigation instead of the next turn.
+// A state of the navigation instead of the next turn. A tap on it is of the notice, not of the map under it, where it
+// dropped a pin; the turn's sign and panel let the touches through.
 @Composable
 private fun StatusPanel(text: String, sign: Sign, color: Color, modifier: Modifier, value: String? = null) {
-    PanelRow(color, modifier) {
+    PanelRow(color, modifier.keepTouches()) {
         if (sign.icon == null) {
             CircularProgressIndicator(modifier = Modifier.size(STATUS_ICON), strokeWidth = 2.dp)
         } else {

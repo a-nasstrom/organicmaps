@@ -109,7 +109,9 @@ struct StatusPanel: View {
     // As thin as the turn's.
     .frame(height: 28)
     .background(color, in: RoundedRectangle(cornerRadius: 12))
-    .allowsHitTesting(false)
+    // A tap on it is of the notice, not of the map under it, where it dropped a pin; the turn's sign and panel let the
+    // touches through.
+    .onTapGesture {}
     // One element of the text: hidden, the symbol was still read by its own name ("Location North") before it.
     .accessibilityElement(children: .ignore)
     .accessibilityLabel([text, value].compactMap { $0 }.joined(separator: ", "))
