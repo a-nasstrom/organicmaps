@@ -1380,6 +1380,15 @@ struct NavigationStatsScreen: View {
         healthAccess
       }
     }
+    // A lap by hand is taken here, away from the map's banner: told here too, at the top wherever the page is scrolled,
+    // not under the controls out of sight. The buttons under it still take their taps.
+    .overlay(alignment: .top) {
+      if let lap = navigator.lapNotice {
+        LapPanel(lap: lap)
+          .padding(.horizontal, 6)
+          .allowsHitTesting(false)
+      }
+    }
     .tag(Self.controlsPage)
   }
 
@@ -1863,10 +1872,6 @@ struct NavigationControls: View {
             EmptyView()
           }
         }
-      }
-      // A lap by hand is taken here, away from the map's banner: told here too, as on Wear OS.
-      if let lap = navigator.lapNotice {
-        LapPanel(lap: lap)
       }
       // Under the controls, which it would move under the finger when the automatic pause comes.
       if let pause = navigator.pause {
