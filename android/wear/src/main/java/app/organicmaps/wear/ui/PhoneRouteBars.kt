@@ -117,8 +117,8 @@ internal fun PhoneStopDialog(state: AppState) {
 
 /**
  * The route the user sent from the phone, arrived while the watch guides its own, records a workout or shows another
- * screen: accepted, the watch's own ends as by its Stop and the phone's is shown; not now, it stays in the menu. A tap
- * on the wrist tells it.
+ * screen: where it goes and how long it is, then accepted, the watch's own ends as by its Stop and the phone's is
+ * shown; not now, it stays in the menu. A tap on the wrist tells it.
  */
 @Composable
 internal fun PhoneRouteOfferDialog(state: AppState) {
@@ -126,10 +126,14 @@ internal fun PhoneRouteOfferDialog(state: AppState) {
     LaunchedEffect(state.isOfferingPhoneRoute) {
         if (state.isOfferingPhoneRoute) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
     }
+    val route = state.phoneRoute.route
     AlertDialog(
         visible = state.isOfferingPhoneRoute,
         onDismissRequest = state::declinePhoneRoute,
         title = { Text(stringResource(R.string.watch_route_from_phone), textAlign = TextAlign.Center) },
+        text = route?.let {
+            { Text(phoneRouteSummary(it.destination, PlaceTexts.distance(it.meters)), textAlign = TextAlign.Center) }
+        },
         edgeButton = {
             AlertDialogDefaults.EdgeButton(onClick = state::acceptPhoneRoute) {
                 Text(stringResource(R.string.accept))
@@ -145,6 +149,10 @@ internal fun PhoneRouteOfferDialog(state: AppState) {
         }
     }
 }
+
+/** Where the phone's route goes and how long it is; its length alone when the phone names no place (an older phone). */
+internal fun phoneRouteSummary(destination: String?, distance: String): String =
+    if (destination.isNullOrBlank()) distance else "$destination · $distance"
 
 /** The phone's route is shown and the watch has none of its own going. */
 internal val AppState.showsPhoneRouteBar: Boolean

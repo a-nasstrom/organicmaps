@@ -61,6 +61,9 @@ object WearNavigationData {
     const val KEY_ROUTE = "route"
     const val KEY_ROUTER = "router"
 
+    // The name of where the route goes, as the phone shows it; none for a point without one. An older watch ignores it.
+    const val KEY_DESTINATION = "destination"
+
     // The phone's navigation while it navigates: its start time in milliseconds. A phone that sends it handles
     // PATH_STOP_NAVIGATION; an older one does not.
     const val KEY_NAVIGATION_ID = "navigation_id"

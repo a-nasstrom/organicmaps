@@ -163,4 +163,23 @@ class WearNavigationDataMapCodecTest {
         )
         assertNull(WearNavigationDataMapCodec.decodeRoute(dataMap))
     }
+
+    @Test
+    fun theRouteSaysWhereItGoes() {
+        val dataMap = DataMap()
+        val route = WearRoute(floatArrayOf(46.6f, 14.3f, 46.61f, 14.3f), WearRouter.PEDESTRIAN, "Klagenfurter Hütte")
+        WearNavigationDataMapCodec.encode(dataMap, WearNavigationMode.NORMAL, route, 1L)
+        assertEquals("Klagenfurter Hütte", WearNavigationDataMapCodec.decodeRoute(dataMap)?.destination)
+
+        // An older phone names none; a newer watch shows the length alone.
+        dataMap.remove(WearNavigationData.KEY_DESTINATION)
+        assertNull(WearNavigationDataMapCodec.decodeRoute(dataMap)?.destination)
+    }
+
+    @Test
+    fun theRouteKnowsItsLength() {
+        // A hundredth of a degree of latitude, twice: some 2.2 km.
+        val route = WearRoute(floatArrayOf(46.6f, 14.3f, 46.61f, 14.3f, 46.62f, 14.3f), WearRouter.PEDESTRIAN)
+        assertEquals(2_224.0, route.meters, 5.0)
+    }
 }

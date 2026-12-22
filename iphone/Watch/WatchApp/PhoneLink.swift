@@ -64,6 +64,11 @@ final class PhoneLink: NSObject, ObservableObject {
     isPhoneLost && !isLostAnswered
   }
 
+  /// Where the iPhone's route goes and how long it is, for its question.
+  var sentRouteSummary: String {
+    routeState.summary { WatchDistance(value: $0, unit: .meters).formatted } ?? ""
+  }
+
   func answerLostPhone() {
     isLostAnswered = true
   }

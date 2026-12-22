@@ -135,6 +135,8 @@ struct RootScreen: View {
     .alert(L("watch_route_from_iphone"), isPresented: $app.isOfferingPhoneRoute) {
       Button(L("accept"), action: app.acceptPhoneRoute)
       Button(L("later"), role: .cancel, action: app.declinePhoneRoute)
+    } message: {
+      Text(app.phone.sentRouteSummary)
     }
     // The sensors and the frames follow what the user sees.
     .onChange(of: scenePhase, initial: true) {
