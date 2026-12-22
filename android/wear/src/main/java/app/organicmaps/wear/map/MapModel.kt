@@ -110,6 +110,9 @@ internal class MapModel(
     private var isDragging = false
     private var lastZoomChange = 0L
 
+    // A double tap or a +/- button zoomed: the auto zoom waits.
+    private var zoomedAt = 0L
+
     private var myLocation: Location? = null
 
     /** A position or a saved camera placed the map: before, its default spot is not worth keeping (F11). */
@@ -296,9 +299,13 @@ internal class MapModel(
     /** The zoom the map goes to: the animation's end while one runs. */
     val zoomTarget: Double get() = zoomAnimation?.to ?: zoom
 
+    /** An area (a route, a track) is shown whole, the map not moved since. */
+    val isAreaShown: Boolean get() = fit.isShowing
+
     /** Smoothly to the zoom, around the middle; what was shown stays as it is now. */
     fun zoomTo(target: Double) {
         fit.dropAll()
+        zoomedAt = SystemClock.uptimeMillis()
         animateZoom(target)
     }
 
@@ -733,7 +740,8 @@ internal class MapModel(
         if (isFollowing || followsFirst(isFirst)) {
             if (!isFollowing) isFollowing = true
             val speed = positionHeading.speed
-            if (isNavigating && settings.autoZoom && speed >= 0) autoZoom(speed, zoom)?.let { zoom = it }
+            val autoZooms = settings.autoZoom && WearMapNative.nativeMayAutoZoom((now - zoomedAt) / MS_PER_S)
+            if (isNavigating && autoZooms && speed >= 0) autoZoom(speed, zoom)?.let { zoom = it }
         }
         moveShown()
     }

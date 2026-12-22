@@ -449,9 +449,16 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeFollowsControls(sinceFit: Double, sinceShown: Double): Boolean
 
-    /** The zoom a double tap on the map goes to from this one: two zooms (wearable::screen::GetDoubleTapZoom). */
+    /**
+     * The zoom a double tap on the map goes to from this one: two zooms (wearable::screen::GetDoubleTapZoom); in from a
+     * route shown whole.
+     */
     @JvmStatic
-    external fun nativeDoubleTapZoom(zoom: Double): Double
+    external fun nativeDoubleTapZoom(zoom: Double, isRouteWhole: Boolean): Double
+
+    /** The auto zoom may act this long after a double tap or a +/- button (wearable::screen::MayAutoZoom). */
+    @JvmStatic
+    external fun nativeMayAutoZoom(secondsSinceZoom: Double): Boolean
 
     /** The sizes of the core's enums the lists number, for [app.organicmaps.wear.ui.ScreenLists] to check its own. */
     @JvmStatic

@@ -157,8 +157,8 @@ NS_SWIFT_SENDABLE
                         sizePx:(CGSize)sizePx
                     pxPerPoint:(double)pxPerPoint NS_SWIFT_NAME(freeArea(controls:sizePx:pxPerPoint:));
 
-/// The frame of the +/- buttons, `pairSizePx` the two's, among the other controls: in the middle of the free area's
-/// height at the right edge; empty when they do not fit between the others (wearable::screen::GetZoomButtonsFrame).
+/// The frame of the +/- buttons, `pairSizePx` the two's, among the other controls: at the right edge, nearest the middle
+/// of the height; null when there is no place clear of the others (wearable::screen::GetZoomButtonsFrame).
 + (CGRect)zoomButtonsFrameWithControls:(NSArray<NSNumber *> *)controls
                                 sizePx:(CGSize)sizePx
                             pxPerPoint:(double)pxPerPoint
@@ -184,8 +184,12 @@ NS_SWIFT_SENDABLE
     NS_SWIFT_NAME(followsControls(secondsAfterFit:secondsAfterShown:));
 
 /// The zoom a double tap on the map goes to from this one: two zooms, each tap the other one
-/// (wearable::screen::GetDoubleTapZoom).
-+ (double)doubleTapZoomFrom:(double)zoom NS_SWIFT_NAME(doubleTapZoom(from:));
+/// (wearable::screen::GetDoubleTapZoom); in from a route shown whole.
++ (double)doubleTapZoomFrom:(double)zoom routeWhole:(BOOL)isRouteWhole
+    NS_SWIFT_NAME(doubleTapZoom(from:isRouteWhole:));
+
+/// The auto zoom may change the zoom this long after a double tap or a +/- button (wearable::screen::MayAutoZoom).
++ (BOOL)mayAutoZoomSecondsAfterZoom:(double)seconds NS_SWIFT_NAME(mayAutoZoom(secondsAfterZoom:));
 
 /// How far to move the map so that the point comes clear of the controls: zero while it is
 /// (wearable::screen::GetMoveClear).

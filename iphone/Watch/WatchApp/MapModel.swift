@@ -515,23 +515,26 @@ final class MapModel: NSObject, ObservableObject {
 
   /// The + button: one level in, smoothly, as the phone's buttons zoom.
   func zoomIn() {
+    zoomedAt = ProcessInfo.processInfo.systemUptime
     animateZoom(to: min((zoomAnimation == nil ? zoom : zoomTarget).rounded() + 1, MWMWatchMap.maxZoom))
   }
 
   /// The − button: one level out.
   func zoomOut() {
+    zoomedAt = ProcessInfo.processInfo.systemUptime
     animateZoom(to: max((zoomAnimation == nil ? zoom : zoomTarget).rounded() - 1, MWMWatchMap.minZoom))
   }
 
   /// A double tap at a point of the screen, in points, toggles the two zooms (wearable::screen::GetDoubleTapZoom), as
-  /// on Wear OS: in, around the tapped point (around the position while the map follows it); out, around the
-  /// position, or to the overview of a route shown and not followed here.
+  /// on Wear OS: in, the tapped point in the middle, as after a drag (navigating, the map comes back by itself); out,
+  /// around the position, or to the overview of a route shown and not followed here.
   func doubleTap(at point: CGPoint) {
+    zoomedAt = ProcessInfo.processInfo.systemUptime
     let from = zoomAnimation == nil ? zoom : zoomTarget
-    let target = MWMWatchMap.doubleTapZoom(from: from)
+    let target = MWMWatchMap.doubleTapZoom(from: from, isRouteWhole: shownRoute != nil && fitted != nil)
     if target > from {
       fitted = nil
-      if !isFollowing, let map, sizePx.width > 0 {
+      if let map, sizePx.width > 0 {
         let camera = camera
         let coordinate = map.coordinate(atPoint: CGPoint(x: point.x * scale, y: point.y * scale),
                                         center: camera.center, zoom: camera.zoom, heading: camera.heading,
@@ -553,6 +556,9 @@ final class MapModel: NSObject, ObservableObject {
 
   /// The route on the map not followed here (one not started, or the phone's), for the double tap's overview.
   private var shownRoute: [(Double, Double)]?
+
+  /// A double tap or a +/- button zoomed: the auto zoom waits.
+  private var zoomedAt: TimeInterval = -.greatestFiniteMagnitude
 
   private var zoomAnimation: Task<Void, Never>?
   private var zoomTarget = 0.0
@@ -576,7 +582,8 @@ final class MapModel: NSObject, ObservableObject {
         // Ease out, as the system's animations.
         let share = 1 - pow(1 - progress, 3)
         zoom = from + (target - from) * share
-        if let centerTarget {
+        // Unless the finger or the position button took the map meanwhile.
+        if let centerTarget, !isDragging, !isFollowing {
           let latitude = fromCenter.latitude + (centerTarget.latitude - fromCenter.latitude) * share
           let longitude = fromCenter.longitude + (centerTarget.longitude - fromCenter.longitude) * share
           center = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
@@ -1618,7 +1625,8 @@ final class MapModel: NSObject, ObservableObject {
     // The first position on a fresh install follows, unless an overview waits for its fit (review 7).
     if isFollowing || (isFirst && !hasSavedCenter && fitted == nil) {
       isFollowing = true
-      if isNavigating, autoZoom, speed >= 0 {
+      let sinceZoom = ProcessInfo.processInfo.systemUptime - zoomedAt
+      if isNavigating, autoZoom, speed >= 0, MWMWatchMap.mayAutoZoom(secondsAfterZoom: sinceZoom) {
         let target = Constants.autoZoomMax - log2(max(speed, Constants.autoZoomBaseSpeed) /
           Constants.autoZoomBaseSpeed)
         let clamped = min(max(target, Constants.autoZoomMin), Constants.autoZoomMax)

@@ -252,30 +252,50 @@ m2::PointD GetMoveClear(m2::PointD const & point, Screen const & screen, m2::Rec
 
 m2::RectD GetZoomButtonsFrame(Screen const & others, m2::PointD const & sizePx)
 {
-  m2::RectD const free = GetFreeArea(others);
-  if (Area(free) == 0)
-    return {};
-  // The free area keeps a mark's margin from the controls and the screen's edges: the buttons need none.
-  double const margin = Margin(others);
   m2::RectD const & r = others.m_rect;
-  double const top = std::max(free.minY() - margin, r.minY());
-  double const bottom = std::min(free.maxY() + margin, r.maxY());
-  if (bottom - top < sizePx.y)
-    return {};
-  double const y = (free.minY() + free.maxY() - sizePx.y) / 2;
-  double right = r.maxX();
-  if (others.m_isRound)
+  m2::PointD const middle = r.Center();
+  double const radius = std::min(r.SizeX(), r.SizeY()) / 2;
+  double const gap = kZoomButtonsGapPoints * others.m_pxPerPoint;
+
+  auto const isClear = [&](m2::RectD const & frame)
   {
-    double const radius = std::min(r.SizeX(), r.SizeY()) / 2;
-    double const dy = std::max(std::abs(y - r.Center().y), std::abs(y + sizePx.y - r.Center().y));
-    right = r.Center().x + std::sqrt(std::max(radius * radius - dy * dy, 0.0));
+    if (frame.minY() < r.minY() || frame.maxY() > r.maxY())
+      return false;
+    return std::none_of(others.m_controls.begin(), others.m_controls.end(), [&](m2::RectD const & control)
+    { return Area(control) > 0 && Overlaps(m2::Inflate(control, gap, gap), frame); });
+  };
+
+  // From the middle of the height up and down, a pixel at a time.
+  for (double shift = 0; shift <= r.SizeY() / 2; ++shift)
+  {
+    for (double const y : {middle.y - shift, middle.y + shift})
+    {
+      double right = r.maxX();
+      if (others.m_isRound)
+      {
+        double const dy = std::abs(y - middle.y) + sizePx.y / 2;
+        right = middle.x + std::sqrt(std::max(radius * radius - dy * dy, 0.0));
+      }
+      // Near the top and the bottom the circle's edge is over the middle of the map: no place for them.
+      if (right < middle.x + r.SizeX() / 4)
+        continue;
+      right -= gap;
+      m2::RectD const frame(right - sizePx.x, y - sizePx.y / 2, right, y + sizePx.y / 2);
+      if (isClear(frame))
+        return frame;
+    }
   }
-  right -= kZoomButtonsEdgePoints * others.m_pxPerPoint;
-  return {right - sizePx.x, y, right, y + sizePx.y};
+  return {};
 }
 
-double GetDoubleTapZoom(double zoom)
+bool MayAutoZoom(double secondsSinceZoom)
 {
-  return zoom >= (kDoubleTapCloseZoom + kDoubleTapOverviewZoom) / 2 ? kDoubleTapOverviewZoom : kDoubleTapCloseZoom;
+  return secondsSinceZoom >= kAutoZoomWaitSeconds;
+}
+
+double GetDoubleTapZoom(double zoom, bool isRouteWhole)
+{
+  bool const isClose = zoom >= (kDoubleTapCloseZoom + kDoubleTapOverviewZoom) / 2;
+  return isClose && !isRouteWhole ? kDoubleTapOverviewZoom : kDoubleTapCloseZoom;
 }
 }  // namespace wearable::screen

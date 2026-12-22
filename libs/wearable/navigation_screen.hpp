@@ -104,16 +104,23 @@ m2::PointD GetMoveClear(m2::PointD const & point, Screen const & screen, m2::Rec
 double constexpr kDoubleTapCloseZoom = 17;
 double constexpr kDoubleTapOverviewZoom = 13;
 
-// The zoom a double tap goes to from this one (where an animation goes, while one runs).
-double GetDoubleTapZoom(double zoom);
+// The zoom a double tap goes to from this one (where an animation goes, while one runs). A route shown whole is an
+// overview at any zoom: a short one is nearer than the midpoint, and the tap still goes in.
+double GetDoubleTapZoom(double zoom, bool isRouteWhole);
 
-// The +/- buttons (a setting, off by default), one over the other at the right edge (of the circle, on a round screen),
-// this far in.
-double constexpr kZoomButtonsEdgePoints = 4;
+// The auto zoom of the navigation waits this long after a double tap or a +/- button, as the moved map comes back to
+// the position: else the overview asked for goes with the next position.
+double constexpr kAutoZoomWaitSeconds = 10;
 
-// The frame of the +/- buttons, sizePx the pair's, among the other controls (screen's): in the middle of the height
-// of the free area those leave, so that they never cover the turn's panel or sign, a card or its close button; empty
-// when the pair does not fit between them. The platforms add it to the controls then, so that a route's start or a
-// selected place keeps clear of the buttons too.
+bool MayAutoZoom(double secondsSinceZoom);
+
+// The +/- buttons (a setting, off by default), one over the other, keep this far from the right edge (of the circle, on
+// a round screen) and from every other control.
+double constexpr kZoomButtonsGapPoints = 4;
+
+// The frame of the +/- buttons, sizePx the pair's, among the other controls (screen's): at the right edge, as near the
+// middle of the height as is clear of them all (the turn's panel or sign, a card and its close button); empty when
+// there is no such place. The platforms add it to the controls then, so that a route's start or a selected place keeps
+// clear of the buttons too.
 m2::RectD GetZoomButtonsFrame(Screen const & others, m2::PointD const & sizePx);
 }  // namespace wearable::screen

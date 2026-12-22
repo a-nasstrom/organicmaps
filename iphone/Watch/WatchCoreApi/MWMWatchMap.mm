@@ -579,9 +579,14 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return wearable::screen::FollowsControls(sinceFit, sinceShown);
 }
 
-+ (double)doubleTapZoomFrom:(double)zoom
++ (BOOL)mayAutoZoomSecondsAfterZoom:(double)seconds
 {
-  return wearable::screen::GetDoubleTapZoom(zoom);
+  return wearable::screen::MayAutoZoom(seconds);
+}
+
++ (double)doubleTapZoomFrom:(double)zoom routeWhole:(BOOL)isRouteWhole
+{
+  return wearable::screen::GetDoubleTapZoom(zoom, isRouteWhole);
 }
 
 + (CGPoint)moveOfPoint:(CGPoint)point

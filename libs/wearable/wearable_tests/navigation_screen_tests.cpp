@@ -288,61 +288,78 @@ UNIT_TEST(NavigationScreen_FollowsControls)
 
 UNIT_TEST(NavigationScreen_DoubleTapZoom)
 {
+  auto const next = [](double zoom) { return GetDoubleTapZoom(zoom, false /* isRouteWhole */); };
   // Two zooms only: each tap goes to the other one.
-  TEST_EQUAL(GetDoubleTapZoom(kDoubleTapCloseZoom), kDoubleTapOverviewZoom, ());
-  TEST_EQUAL(GetDoubleTapZoom(kDoubleTapOverviewZoom), kDoubleTapCloseZoom, ());
-  TEST_EQUAL(GetDoubleTapZoom(GetDoubleTapZoom(kDoubleTapCloseZoom)), kDoubleTapCloseZoom, ());
+  TEST_EQUAL(next(kDoubleTapCloseZoom), kDoubleTapOverviewZoom, ());
+  TEST_EQUAL(next(kDoubleTapOverviewZoom), kDoubleTapCloseZoom, ());
   // The crown left it elsewhere: the midpoint decides, the same way each time.
-  TEST_EQUAL(GetDoubleTapZoom(15), kDoubleTapOverviewZoom, ());
-  TEST_EQUAL(GetDoubleTapZoom(16.2), kDoubleTapOverviewZoom, ());
-  TEST_EQUAL(GetDoubleTapZoom(14.9), kDoubleTapCloseZoom, ());
-  TEST_EQUAL(GetDoubleTapZoom(19), kDoubleTapOverviewZoom, ());
-  TEST_EQUAL(GetDoubleTapZoom(8), kDoubleTapCloseZoom, ());
-  TEST_LESS(kDoubleTapOverviewZoom, kDoubleTapCloseZoom, ());
+  TEST_EQUAL(next(15), kDoubleTapOverviewZoom, ());
+  TEST_EQUAL(next(16.2), kDoubleTapOverviewZoom, ());
+  TEST_EQUAL(next(14.9), kDoubleTapCloseZoom, ());
+  TEST_EQUAL(next(19), kDoubleTapOverviewZoom, ());
+  TEST_EQUAL(next(8), kDoubleTapCloseZoom, ());
+  // A route shown whole, a short one near and a long one far: in from both.
+  TEST_EQUAL(GetDoubleTapZoom(16.2, true /* isRouteWhole */), kDoubleTapCloseZoom, ());
+  TEST_EQUAL(GetDoubleTapZoom(11, true /* isRouteWhole */), kDoubleTapCloseZoom, ());
+}
+
+UNIT_TEST(NavigationScreen_AutoZoomWaits)
+{
+  TEST(!MayAutoZoom(0), ());
+  TEST(!MayAutoZoom(kAutoZoomWaitSeconds - 0.1), ());
+  TEST(MayAutoZoom(kAutoZoomWaitSeconds), ());
 }
 
 UNIT_TEST(NavigationScreen_ZoomButtonsFrame)
 {
   auto const testClear = [](Screen const & screen, m2::RectD const & frame)
   {
+    TEST(!frame.IsEmptyInterior(), ());
     TEST(screen.m_rect.IsRectInside(frame), (frame));
-    for (auto const & control : screen.m_controls)
-      TEST(!control.IsIntersect(frame) || control.maxY() <= frame.minY() || frame.maxY() <= control.minY() ||
-               control.maxX() <= frame.minX() || frame.maxX() <= control.minX(),
-           (control, frame));
+    for (auto const & c : screen.m_controls)
+    {
+      TEST(c.maxY() <= frame.minY() || frame.maxY() <= c.minY() || c.maxX() <= frame.minX() || frame.maxX() <= c.minX(),
+           (c, frame));
+    }
   };
-  // The map on Wear OS: the menu and the position at the top corners, the two 48 dp buttons on the right edge,
-  // inside the circle, under them.
-  Screen wear = WearPreview();
-  wear.m_controls.resize(2);
-  m2::PointD const wearPair(48, 96);
-  auto const onWear = GetZoomButtonsFrame(wear, wearPair);
-  TEST_EQUAL(onWear.SizeX(), wearPair.x, ());
-  TEST_EQUAL(onWear.SizeY(), wearPair.y, ());
-  testClear(wear, onWear);
-  for (auto const & corner : {onWear.RightTop(), onWear.RightBottom()})
-    TEST_LESS(corner.Length(wear.m_rect.Center()), 96.0, (corner));
-  TEST_GREATER_OR_EQUAL(onWear.minY(), wear.m_controls[1].maxY(), ());
 
-  // The route preview on the 40 mm Apple Watch: between the bars, at the right edge.
-  Screen const watch = WatchPreview();
+  // The map on Wear OS, the menu and the position at the top: in the middle of the right edge, inside the circle.
+  m2::PointD const wearPair(48, 96);
+  Screen wear = WearPreview();
+  wear.m_controls = {m2::RectD(32, 32, 64, 64), m2::RectD(163, 32, 195, 64)};
+  wear.m_rect = m2::RectD(0, 0, 227, 227);
+  auto const onWear = GetZoomButtonsFrame(wear, wearPair);
+  testClear(wear, onWear);
+  TEST_ALMOST_EQUAL_ABS(onWear.SizeX(), wearPair.x, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(onWear.SizeY(), wearPair.y, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(onWear.Center().y, 113.5, 5.0, ());
+  for (auto const & corner : {onWear.RightTop(), onWear.RightBottom()})
+    TEST_LESS(corner.Length(wear.m_rect.Center()), 113.5, (corner));
+
+  // A route's preview there: no room between the position and the start at the right edge, though the middle column
+  // between the buttons is free.
+  TEST(GetZoomButtonsFrame(WearPreview(), wearPair).IsEmptyInterior(), ());
+
+  // The route preview on the 40 mm Apple Watch: between the bars, and its start keeps clear of the buttons.
   m2::PointD const watchPair(32, 70);
+  Screen watch = WatchPreview();
   auto const onWatch = GetZoomButtonsFrame(watch, watchPair);
   testClear(watch, onWatch);
-  TEST_EQUAL(onWatch.maxX(), 162 - kZoomButtonsEdgePoints, ());
-  // The route's start and finish keep clear of them, the free area left beside them.
+  TEST_EQUAL(onWatch.maxX(), 162 - kZoomButtonsGapPoints, ());
   Screen withButtons = watch;
   withButtons.m_controls.push_back(onWatch);
-  TEST_LESS_OR_EQUAL(GetFreeArea(withButtons).maxX(), onWatch.minX(), ());
+  ms::LatLon const west(46.6205, 14.28), east(46.6205, 14.32);
+  TestMarksClear(withButtons, west, east, {west, east}, Fit(west, east, {west, east}, withButtons, kTile, kMinZoom));
 
-  // A turn's panel at the top and a card at the bottom leave no room for them on a round Wear OS screen: none.
-  Screen busy = wear;
-  busy.m_controls = {m2::RectD(0, 0, 192, 70), m2::RectD(0, 120, 192, 192)};
-  TEST(GetZoomButtonsFrame(busy, wearPair).IsEmptyInterior(), ());
-  // The turn's panel alone: they come under it.
-  busy.m_controls.pop_back();
-  auto const underPanel = GetZoomButtonsFrame(busy, wearPair);
-  testClear(busy, underPanel);
-  TEST_GREATER_OR_EQUAL(underPanel.minY(), 70, ());
+  // A turn's sign at the top right: under it.
+  watch.m_controls.push_back(m2::RectD(80, 34, 162, 66));
+  auto const underSign = GetZoomButtonsFrame(watch, watchPair);
+  testClear(watch, underSign);
+  TEST_GREATER_OR_EQUAL(underSign.minY(), 66 + kZoomButtonsGapPoints, ());
+
+  // A place's card, its close button at the right: no room.
+  watch = WatchPreview();
+  watch.m_controls.push_back(m2::RectD(8, 111, 154, 150));
+  TEST(GetZoomButtonsFrame(watch, watchPair).IsEmptyInterior(), ());
 }
 }  // namespace navigation_screen_tests

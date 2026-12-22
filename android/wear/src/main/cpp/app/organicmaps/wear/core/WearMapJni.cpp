@@ -783,10 +783,17 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFo
   return wearable::screen::FollowsControls(sinceFit, sinceShown);
 }
 
-JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDoubleTapZoom(JNIEnv *, jclass,
-                                                                                           jdouble zoom)
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMayAutoZoom(JNIEnv *, jclass,
+                                                                                          jdouble secondsSinceZoom)
 {
-  return wearable::screen::GetDoubleTapZoom(zoom);
+  return wearable::screen::MayAutoZoom(secondsSinceZoom);
+}
+
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDoubleTapZoom(JNIEnv *, jclass,
+                                                                                           jdouble zoom,
+                                                                                           jboolean isRouteWhole)
+{
+  return wearable::screen::GetDoubleTapZoom(zoom, isRouteWhole);
 }
 
 // The enums' sizes, by their last entries: Kotlin's enums follow them by number.
