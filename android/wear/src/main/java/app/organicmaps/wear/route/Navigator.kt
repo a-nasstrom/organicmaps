@@ -70,7 +70,8 @@ internal class Navigator(
     // A stop taken out while navigating: the new route is followed at once.
     private var startsWhenBuilt = false
 
-    private val positionWait = PositionWait(model::awaitPosition)
+    private val positionWait =
+        PositionWait(model::awaitPosition) { errorMessage = R.string.unknown_current_position }
 
     /** Go waits for a recent position, told as "Waiting for GPS…" with a cancel ([cancelWaitingForPosition]). */
     val isWaitingForPosition: Boolean get() = positionWait.isWaiting
@@ -95,6 +96,9 @@ internal class Navigator(
 
     /** Continue waits for the first position to take the recovered route up: "Waiting for GPS…", not a recording. */
     val isWaitingToResume: Boolean get() = pendingRoute != null
+
+    /** No route followed, nor a recovered one to follow once a position comes: what stops is a recording. */
+    val isRecordingOnly: Boolean get() = phase == Phase.IDLE && !isWaitingToResume
 
     // The recovered route being built again, and one whose build failed: tried again by the rebuilds' pauses
     // (wearable::RouteRebuild) while the workout goes on, as a route lost off it (review 5, P2-6).

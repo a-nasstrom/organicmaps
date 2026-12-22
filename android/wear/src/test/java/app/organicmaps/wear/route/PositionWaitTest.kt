@@ -17,7 +17,8 @@ import org.robolectric.shadows.ShadowSystemClock
 @Config(sdk = [35])
 class PositionWaitTest {
     private val asked = mutableListOf<Boolean>()
-    private val wait = PositionWait(asked::add)
+    private var expired = 0
+    private val wait = PositionWait(asked::add) { expired++ }
 
     @Test
     fun asksForAPositionWhileItWaits() {
@@ -31,6 +32,8 @@ class PositionWaitTest {
         wait.end()
         assertFalse(wait.isWaiting)
         assertEquals(listOf(true, false), asked)
+        ShadowLooper.idleMainLooper(PositionWait.WAIT_MS, TimeUnit.MILLISECONDS)
+        assertEquals(0, expired)
     }
 
     @Test
@@ -38,9 +41,12 @@ class PositionWaitTest {
         wait.begin(isAfterGo = true)
         ShadowLooper.idleMainLooper(PositionWait.WAIT_MS - 1, TimeUnit.MILLISECONDS)
         assertTrue(wait.isWaiting)
+        assertEquals(0, expired)
         ShadowLooper.idleMainLooper(1, TimeUnit.MILLISECONDS)
         assertFalse(wait.isWaiting)
         assertEquals(listOf(true, false), asked)
+        // The user is told so.
+        assertEquals(1, expired)
     }
 
     // Cancelled and asked for again, the first wait's end does not cut the second.

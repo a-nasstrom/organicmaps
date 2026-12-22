@@ -65,7 +65,7 @@ internal fun NavigationScreen(state: AppState, onAhead: () -> Unit, onField: (Me
         pages(state, fields).forEach { pageRows(it, state, fields, links) }
         sensorsRow(state)
     }
-    StopDialog(isAsking, isNavigating, onDismiss = { isAsking = false }) {
+    StopDialog(isAsking, navigator.isRecordingOnly, onDismiss = { isAsking = false }) {
         isAsking = false
         navigator.stop()
     }
@@ -148,8 +148,8 @@ private fun ListRows.elevationChart(state: AppState) {
 }
 
 @Composable
-internal fun StopDialog(visible: Boolean, isNavigating: Boolean, onDismiss: () -> Unit, onStop: () -> Unit) {
-    val title = if (isNavigating) R.string.watch_stop_navigation_question else R.string.watch_stop_recording_question
+internal fun StopDialog(visible: Boolean, isRecording: Boolean, onDismiss: () -> Unit, onStop: () -> Unit) {
+    val title = if (isRecording) R.string.watch_stop_recording_question else R.string.watch_stop_navigation_question
     AlertDialog(
         visible = visible,
         onDismissRequest = onDismiss,

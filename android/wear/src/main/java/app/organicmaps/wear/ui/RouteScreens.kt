@@ -78,10 +78,11 @@ internal fun RouteOverviewScreen(state: AppState, onAppend: () -> Unit, onClose:
     ListScreen(navigator.destination?.name ?: stringResource(R.string.p2p_from_here)) {
         plain { TypePicker(navigator) }
         plain { Summary(navigator) }
+        // Right under the time and the length: what may be chosen before it follows, one swipe away.
+        startOrWait(navigator)
         nearestEntry(navigator)
         approach(navigator)
         missingAlong(state, missingTitle)
-        startOrWait(navigator)
         // Along a trail or a track there is nothing to move or remove; the empty finish is chosen on the map.
         points(navigator, onChooseFinish = onClose) { if (!navigator.isFollowingTrack) choosing = it }
         if (navigator.canAppendDestination) appendRow(navigator, onAppend)

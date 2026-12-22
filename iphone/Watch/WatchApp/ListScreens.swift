@@ -13,11 +13,8 @@ struct MenuScreen: View {
 
   /// Stop what goes on: a recording, a navigation; a route not started yet is only dropped.
   private var stopKey: String {
-    // Also a navigation whose route could not be restored: a recording now.
-    if navigator.phase == .idle, navigator.activity != nil {
-      return "stop_track_recording"
-    }
-    return navigator.activity == nil ? "watch_cancel_route" : "navigation_stop_button"
+    // One word for all that runs; the question after it says what stops.
+    navigator.activity == nil ? "watch_cancel_route" : "navigation_stop_button"
   }
 
   /// The core's entries in its order, the same as on Wear OS (wearable::screen::GetMenu): the two ways to start an
@@ -1084,11 +1081,23 @@ extension WatchBookmarks.Track {
     }
   }
 
-  /// To its nearer end, where following it starts.
+  /// To its nearest point, as the trails nearby tell it: a far start is not where it is entered (G3).
   func distance(from location: CLLocation) -> Double? {
-    guard let first = parts.first?.latLons.first, let last = parts.last?.latLons.last else { return nil }
-    return min(location.distance(from: CLLocation(latitude: first.0, longitude: first.1)),
-               location.distance(from: CLLocation(latitude: last.0, longitude: last.1)))
+    let latitude = location.coordinate.latitude, longitude = location.coordinate.longitude
+    // Flat, by the latitude's scale: which point is the nearest; its distance on the earth.
+    let scale = cos(latitude * .pi / 180)
+    var nearest: (Double, Double)?
+    var best = Double.infinity
+    for part in parts {
+      for point in part.latLons {
+        let squared = pow(point.0 - latitude, 2) + pow((point.1 - longitude) * scale, 2)
+        if squared < best {
+          best = squared
+          nearest = point
+        }
+      }
+    }
+    return nearest.map { location.distance(from: CLLocation(latitude: $0.0, longitude: $0.1)) }
   }
 
   /// The other way: the parts and their points in reverse.

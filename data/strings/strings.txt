@@ -5344,7 +5344,7 @@ zh-Hant = 編輯
 
 [unknown_current_position]
 comment = Warning message when doing search around current position
-tags = android-app,apple-maps
+tags = android-app,android-wear,apple-maps,apple-watch
 en = Your location hasn't been determined yet
 af = U ligging is nog nie vasgestel nie
 ar = لم يتم تحديد موقعك بعد
@@ -40233,7 +40233,7 @@ zh-Hant = 錄製軌跡
 
 [stop_track_recording]
 comment = Prompt for stopping a track recording.
-tags = android-app,android-wear,apple-maps,apple-watch
+tags = android-app,apple-maps
 en = Stop Track Recording
 af = Stop roete-opname
 ar = إيقاف تسجيل المسار
