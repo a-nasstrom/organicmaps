@@ -62,12 +62,13 @@ UNIT_TEST(ScreenLists_SearchCategories)
       "category_transport", "category_fuel",      "category_parking",  "category_shopping",  "category_secondhand",
       "category_atm",       "category_nightlife", "category_children", "category_bank",      "category_entertainment",
       "category_water",     "category_hospital",  "category_pharmacy", "category_recycling", "category_rv",
-      "category_police",    "category_toilet",    "category_post"};
+      "category_police",    "category_toilet",    "category_shelter",  "category_bicycle",   "category_post"};
   auto const keys = GetSearchCategories(phone);
   TEST_EQUAL(keys.size(), phone.size(), ("All of the phone's, none twice"));
-  std::vector<std::string> const first = {"category_water",    "category_toilet",  "category_eat",
-                                          "category_food",     "category_tourism", "category_pharmacy",
-                                          "category_hospital", "category_hotel",   "category_transport"};
+  std::vector<std::string> const first = {"category_water",   "category_toilet",   "category_shelter",
+                                          "category_eat",     "category_food",     "category_tourism",
+                                          "category_bicycle", "category_pharmacy", "category_hospital",
+                                          "category_hotel",   "category_transport"};
   TEST_EQUAL(std::vector<std::string>(keys.begin(), keys.begin() + first.size()), first, ());
   // The rest in the phone's order.
   TEST_EQUAL(keys[first.size()], "category_wifi", ());

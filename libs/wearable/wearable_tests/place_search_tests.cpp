@@ -3,12 +3,17 @@
 #include "wearable/place_search.hpp"
 #include "wearable/wearable_framework.hpp"
 
+#include "indexer/categories_holder.hpp"
+#include "indexer/classificator.hpp"
 #include "indexer/data_source.hpp"
 #include "indexer/feature.hpp"
+#include "indexer/feature_data.hpp"
 #include "indexer/ftypes_matcher.hpp"
 #include "indexer/scales.hpp"
 
 #include "platform/platform.hpp"
+
+#include "search/utils.hpp"
 
 #include "geometry/mercator.hpp"
 
@@ -17,6 +22,10 @@
 
 #include <condition_variable>
 #include <mutex>
+#include <optional>
+#include <set>
+#include <string>
+#include <utility>
 
 namespace place_search_tests
 {
@@ -52,7 +61,54 @@ UNIT_TEST(PlaceSearch_CategoryKeys)
   // A hiker's and a rider's first (wearable::screen::GetSearchCategories), none of the phone's left out.
   TEST_EQUAL(keys.front(), "category_water", ());
   TEST_EQUAL(keys[1], "category_toilet", ());
+  TEST_EQUAL(keys[2], "category_shelter", ());
   TEST(base::IsExist(keys, std::string("category_fuel")), ());
+}
+
+UNIT_TEST(PlaceSearch_ShelterAndBicycleTypes)
+{
+  // What the two categories find (data/categories.txt), and nothing else.
+  WearableFramework framework({});
+  auto const types = [](std::string const & name, std::string const & locale)
+  {
+    auto found = search::GetCategoryTypes(name, locale, GetDefaultCategories());
+    base::SortUnique(found);
+    std::set<std::string> names;
+    for (auto const type : found)
+      names.insert(classif().GetReadableObjectName(type));
+    return names;
+  };
+  std::set<std::string> const shelters = {"amenity-shelter", "amenity-shelter-basic_hut", "amenity-shelter-lean_to",
+                                          "tourism-alpine_hut", "tourism-wilderness_hut"};
+  std::set<std::string> const bicycles = {"amenity-bicycle_parking", "amenity-bicycle_rental",
+                                          "amenity-bicycle_repair_station", "shop-bicycle"};
+  for (auto const & [name, locale] : {std::pair{"Shelter", "en"}, {"Укрытие", "ru"}, {"Schutzhütte", "de"}})
+    TEST_EQUAL(types(name, locale), shelters, (name));
+  for (auto const & [name, locale] : {std::pair{"Bicycle", "en"}, {"Велосипед", "ru"}, {"Fahrrad", "de"}})
+    TEST_EQUAL(types(name, locale), bicycles, (name));
+}
+
+UNIT_TEST(PlaceSearch_NoBusShelters)
+{
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm")), ());
+  auto & dataSource = framework.GetDataSource();
+  auto const bus = classif().GetTypeByPath({"amenity", "shelter", "public_transport"});
+  std::optional<m2::PointD> stop;
+  dataSource.ForEachInRect([&](FeatureType & f)
+  {
+    if (!stop && f.GetGeomType() == feature::GeomType::Point && feature::TypesHolder(f).Has(bus))
+      stop = f.GetCenter();
+  }, framework.GetCountryMapsBounds(), scales::GetUpperScale());
+  TEST(stop, ());
+
+  // Right at a bus stop: its shelter is the nearest one, and is not listed.
+  PlaceSearch search(dataSource, "en");
+  search.OnMapsChanged();
+  auto const viewport = mercator::RectByCenterXYAndSizeInMeters(*stop, 1000);
+  for (auto const & place : Find(search, "Shelter ", true /* isCategory */, viewport))
+    dataSource.ReadFeature([&](FeatureType & f) { TEST(!feature::TypesHolder(f).Has(bus), (f.GetID())); },
+                           place.m_featureId);
 }
 
 UNIT_TEST(PlaceSearch_ByNameAndCategory)

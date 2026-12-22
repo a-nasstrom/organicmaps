@@ -65,11 +65,11 @@ std::vector<Page> GetPages(PagesState const & state)
 
 std::vector<std::string> GetSearchCategories(std::vector<std::string> const & phoneKeys)
 {
-  // Lodging holds the huts and the camp sites (data/categories.txt); no category of the phone holds the shelters
-  // or the bicycle shops yet.
-  static char const * const kFirst[] = {"category_water",    "category_toilet",  "category_eat",
-                                        "category_food",     "category_tourism", "category_pharmacy",
-                                        "category_hospital", "category_hotel",   "category_transport"};
+  // The huts are both a shelter and lodging, which holds the camp sites too (data/categories.txt).
+  static char const * const kFirst[] = {"category_water",   "category_toilet",   "category_shelter",
+                                        "category_eat",     "category_food",     "category_tourism",
+                                        "category_bicycle", "category_pharmacy", "category_hospital",
+                                        "category_hotel",   "category_transport"};
   std::vector<std::string> keys;
   for (char const * key : kFirst)
     if (std::find(phoneKeys.begin(), phoneKeys.end(), key) != phoneKeys.end())
