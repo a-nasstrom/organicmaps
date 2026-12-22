@@ -1454,7 +1454,8 @@ final class Navigator: ObservableObject {
                                  samples: samples, track: WatchPolyline(latLons: wayLatLons),
                                  stretchStarts: core?.stretchStarts.map(\.intValue),
                                  pausedSeconds: core?.pausedSeconds,
-                                 laps: handLaps)
+                                 laps: handLaps,
+                                 isRecording: activity?.isRecording)
     summary.save()
     history?.insert(summary, at: 0)
     recording = activity?.isRecording == true && summary.track.latLons.count > 1 ? summary : nil

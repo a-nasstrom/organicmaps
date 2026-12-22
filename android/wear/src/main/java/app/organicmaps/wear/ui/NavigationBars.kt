@@ -293,10 +293,11 @@ internal fun RouteNotRestoredPanel(modifier: Modifier) {
     StatusPanel(stringResource(R.string.watch_route_not_restored), Sign(R.drawable.ic_error), ORANGE, modifier)
 }
 
+/** Dark, not of the laps' yellow: it also lies over the controls, some of them yellow. */
 @Composable
 internal fun LapPanel(number: Int, lap: Lap, modifier: Modifier) {
     val text = stringResource(R.string.watch_lap) + " $number • " + WorkoutTexts.elapsed(lap.seconds)
-    StatusPanel(text, Sign(R.drawable.ic_lap), LAP_COLOR, modifier)
+    StatusPanel(text, Sign(R.drawable.ic_lap, LAP_YELLOW), LAP_SURFACE, modifier)
 }
 
 // The way done along the rim, from the left to the right.
@@ -311,7 +312,8 @@ private fun DrawScope.drawProgress(share: Float) {
 }
 
 private val PANEL_HEIGHT = 32.dp
-private val LAP_COLOR = Color(0xFF8A6D00)
+private val LAP_SURFACE = Color(0xFF202124)
+private val LAP_YELLOW = Color(0xFFFFD60A)
 private val SIGN_HEIGHT = 26.dp
 private val SIGN_ICON = 18.dp
 private val TURN_ICON = 22.dp

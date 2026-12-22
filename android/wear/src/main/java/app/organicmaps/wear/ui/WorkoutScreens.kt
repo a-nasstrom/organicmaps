@@ -121,19 +121,24 @@ internal fun WorkoutBar(state: AppState, onOpen: () -> Unit, modifier: Modifier 
     val distance = PlaceTexts.distance(workout.values.meters).takeIf { stands }
     val below = listOfNotNull(distance, heartRate).joinToString("  ").ifEmpty { null }
     BottomLens(onOpen, modifier, below = below, isMain = true) {
-        if (waitsForGps) NoPositionSign() else StopSign(workout)
-        Text(
-            when {
-                waitsForGps -> stringResource(R.string.watch_waiting_for_gps)
-                workout.isPaused -> stringResource(pauseTitle(workout))
-                else -> WorkoutTexts.elapsed(workout.seconds)
-            },
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = if (waitsForGps) NO_POSITION_COLOR else Metric.Tone.TIME.color,
-            maxLines = 1,
-            modifier = Modifier.weight(1f, fill = false).marquee(),
-        )
+        val style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+        if (waitsForGps) {
+            // The line whole, without its sign and smaller if need be: on the small it ran.
+            FittingMarquee(
+                stringResource(R.string.watch_waiting_for_gps),
+                style.copy(textAlign = TextAlign.Center),
+                NO_POSITION_COLOR,
+            )
+        } else {
+            StopSign(workout)
+            Text(
+                if (workout.isPaused) stringResource(pauseTitle(workout)) else WorkoutTexts.elapsed(workout.seconds),
+                style = style,
+                color = Metric.Tone.TIME.color,
+                maxLines = 1,
+                modifier = Modifier.weight(1f, fill = false).marquee(),
+            )
+        }
         if (!stands) LensDistance(workout.values.meters, ascent = null)
     }
 }
