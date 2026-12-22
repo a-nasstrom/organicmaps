@@ -293,13 +293,13 @@ UNIT_TEST(NavigationScreen_DoubleTapZoom)
   TEST_EQUAL(next(kDoubleTapCloseZoom), kDoubleTapOverviewZoom, ());
   TEST_EQUAL(next(kDoubleTapOverviewZoom), kDoubleTapCloseZoom, ());
   // The crown left it elsewhere: the midpoint decides, the same way each time.
-  TEST_EQUAL(next(15), kDoubleTapOverviewZoom, ());
-  TEST_EQUAL(next(16.2), kDoubleTapOverviewZoom, ());
-  TEST_EQUAL(next(14.9), kDoubleTapCloseZoom, ());
+  TEST_EQUAL(next(14.5), kDoubleTapOverviewZoom, ());
+  TEST_EQUAL(next(17), kDoubleTapOverviewZoom, ("The navigation's zoom"));
+  TEST_EQUAL(next(14.4), kDoubleTapCloseZoom, ());
   TEST_EQUAL(next(19), kDoubleTapOverviewZoom, ());
   TEST_EQUAL(next(8), kDoubleTapCloseZoom, ());
-  // A route shown whole, a short one near and a long one far: in from both.
-  TEST_EQUAL(GetDoubleTapZoom(16.2, true /* isRouteWhole */), kDoubleTapCloseZoom, ());
+  // A route shown whole, a short one near and a long one far: in from both, seen to come nearer.
+  TEST_EQUAL(GetDoubleTapZoom(kFitMaxZoom, true /* isRouteWhole */), kFitMaxZoom + 1, ());
   TEST_EQUAL(GetDoubleTapZoom(11, true /* isRouteWhole */), kDoubleTapCloseZoom, ());
 }
 

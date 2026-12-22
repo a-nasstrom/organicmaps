@@ -455,7 +455,7 @@ screen came first before W5.2.
   `GetPowerPlan` (through JNI): ten meters every 10 m on the map, nothing with the wrist down (Always On through
   `AmbientLifecycleObserver`, which also stops the map, as on watchOS). The app's note comes before the system
   asks for the location, with the watchOS app's strings (tagged `android-wear`).
-- **Input.** Dragging moves the map, a double tap zooms in, the crown or bezel zooms by a quarter level per
+- **Input.** Dragging moves the map, a double tap toggles two zooms (16 and 13), the crown or bezel zooms by a quarter level per
   step with a tick every half level. A tap drops the pin; a long tap shows a green ring filling around the
   finger for a second, then selects (as `LongPress` on watchOS: the platform's 0.4 s long press is off). The map screen has no swipe-to-dismiss, which panning screens may
   leave off (WO-V3); the app is left with the watch's button.

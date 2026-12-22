@@ -295,7 +295,8 @@ bool MayAutoZoom(double secondsSinceZoom)
 
 double GetDoubleTapZoom(double zoom, bool isRouteWhole)
 {
-  bool const isClose = zoom >= (kDoubleTapCloseZoom + kDoubleTapOverviewZoom) / 2;
-  return isClose && !isRouteWhole ? kDoubleTapOverviewZoom : kDoubleTapCloseZoom;
+  if (isRouteWhole)
+    return std::max(kDoubleTapCloseZoom, zoom + 1);
+  return zoom >= (kDoubleTapCloseZoom + kDoubleTapOverviewZoom) / 2 ? kDoubleTapOverviewZoom : kDoubleTapCloseZoom;
 }
 }  // namespace wearable::screen
