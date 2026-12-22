@@ -23,9 +23,21 @@ internal class MapFit(private val host: Host) {
         fun place(lat: Double, lon: Double, zoom: Double)
 
         fun slideTo(lat: Double, lon: Double)
+
+        /** The +/- buttons' frame changed ([zoomButtons]). */
+        fun zoomButtonsMoved()
     }
 
+    // The controls but the +/- buttons, which come among them (wearable::screen::GetZoomButtonsFrame).
     private var controls = FloatArray(0)
+    private var zoomPairPx: Pair<Float, Float>? = null
+
+    /** The +/- buttons' frame: left, top, right, bottom in pixels; all zero while they are off or find no room. */
+    var zoomButtons = FloatArray(FREE_AREA_SIZE)
+        private set
+
+    // The controls with the +/- buttons: what the marks keep clear of.
+    private var allControls = FloatArray(0)
     private var freeArea = FloatArray(FREE_AREA_SIZE)
     private var pxPerDp = 1f
     private var isRoundScreen = true
@@ -101,7 +113,7 @@ internal class MapFit(private val host: Host) {
             fittedAt = SystemClock.uptimeMillis()
             fitShownAt = fittedAt
         }
-        val camera = WearMapNative.nativeFitOnScreen(area, fittedEnds, controls, freeArea, screen(tileSize))
+        val camera = WearMapNative.nativeFitOnScreen(area, fittedEnds, allControls, freeArea, screen(tileSize))
         host.place(camera[0], camera[1], camera[2].coerceIn(MapCamera.MIN_ZOOM, MapCamera.MAX_ZOOM))
     }
 
@@ -118,6 +130,18 @@ internal class MapFit(private val host: Host) {
         this.pxPerDp = pxPerDp
         isRoundScreen = isRound
         updateFreeArea()
+        controlsChanged()
+    }
+
+    /** The +/- buttons on, the pair's width and height in pixels, or off (null). */
+    fun setZoomButtons(pairPx: Pair<Float, Float>?) {
+        if (pairPx == zoomPairPx) return
+        zoomPairPx = pairPx
+        updateFreeArea()
+        if (hasControls) controlsChanged()
+    }
+
+    private fun controlsChanged() {
         // Only right after the view was shown (wearable::screen::FollowsControls): later the map stays where it is. A
         // layout still going on gets its time: the second starts again, up to 3 s after it was shown.
         if (fitted != null && isFitPending) {
@@ -149,7 +173,19 @@ internal class MapFit(private val host: Host) {
 
     // The search of the free area is long: done when the controls or the screen change, not at each fit.
     private fun updateFreeArea() {
-        if (host.widthPx > 0) freeArea = WearMapNative.nativeFreeArea(controls, screen())
+        val pair = zoomPairPx
+        val buttons =
+            if (pair == null || host.widthPx == 0) {
+                FloatArray(FREE_AREA_SIZE)
+            } else {
+                WearMapNative.nativeZoomButtonsFrame(controls, screen(), pair.first, pair.second)
+            }
+        allControls = if (buttons[2] > buttons[0]) controls + buttons else controls
+        if (host.widthPx > 0) freeArea = WearMapNative.nativeFreeArea(allControls, screen())
+        if (!buttons.contentEquals(zoomButtons)) {
+            zoomButtons = buttons
+            host.zoomButtonsMoved()
+        }
     }
 
     private fun followsControls(fitAt: Long, shownAt: Long): Boolean {
@@ -166,7 +202,7 @@ internal class MapFit(private val host: Host) {
         if (tileSize == 0 || width == 0 || host.isMoving) return
         val camera = host.camera()
         val point = camera.toScreen(focusLat, focusLon, width, height, tileSize)
-        val move = WearMapNative.nativeMoveClear(point, controls, freeArea, screen())
+        val move = WearMapNative.nativeMoveClear(point, allControls, freeArea, screen())
         if (move[0] == 0f && move[1] == 0f) return
         val center = camera.fromScreen(width / 2f - move[0], height / 2f - move[1], width, height, tileSize)
         host.slideTo(center[0], center[1])

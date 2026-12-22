@@ -66,6 +66,7 @@ struct SettingsScreen: View {
         }
       }
     case .autoZoom: Toggle(L("pref_map_auto_zoom"), isOn: $model.autoZoom)
+    case .zoomButtons: Toggle(L("pref_zoom_title"), isOn: $model.showsZoomButtons)
     case .largeLabels: Toggle(L("big_font"), isOn: $model.largeFont)
     case .bookmarkNames:
       Picker(marquee: L("bookmarks_text_placement_title"), selection: $model.namePlacement) {

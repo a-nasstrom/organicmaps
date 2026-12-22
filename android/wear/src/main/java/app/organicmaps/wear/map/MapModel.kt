@@ -100,6 +100,10 @@ internal class MapModel(
                 }
 
                 override fun slideTo(lat: Double, lon: Double) = this@MapModel.slideTo(lat, lon)
+
+                override fun zoomButtonsMoved() {
+                    onButtonChanged?.invoke()
+                }
             },
         )
     private var hasSavedCenter = false
@@ -263,8 +267,8 @@ internal class MapModel(
         returnLater()
     }
 
-    // While navigating the map comes back, as the phone's after 20 s; sooner on a watch, glanced at.
-    private fun returnLater() {
+    /** While navigating the map comes back, as the phone's after 20 s; sooner on a watch, glanced at. */
+    fun returnLater() {
         handler.removeCallbacks(returnToPosition)
         if (isNavigating) handler.postDelayed(returnToPosition, RETURN_DELAY_MS)
     }
@@ -281,11 +285,21 @@ internal class MapModel(
         handler.postDelayed(settle, ZOOM_SETTLE_MS)
     }
 
-    /** A double tap: one level in, smoothly, as the phone's buttons zoom. */
-    fun zoomIn() {
+    /** The +/- buttons: one level in or out, smoothly, as the phone's buttons zoom. */
+    fun zoomIn() = zoomStep(1.0)
+
+    fun zoomOut() = zoomStep(-1.0)
+
+    private fun zoomStep(step: Double) =
+        zoomTo((zoomTarget.roundToInt() + step).coerceIn(MapCamera.MIN_ZOOM, MapCamera.MAX_ZOOM))
+
+    /** The zoom the map goes to: the animation's end while one runs. */
+    val zoomTarget: Double get() = zoomAnimation?.to ?: zoom
+
+    /** Smoothly to the zoom, around the middle; what was shown stays as it is now. */
+    fun zoomTo(target: Double) {
         fit.dropAll()
-        val from = zoomAnimation?.to ?: zoom
-        animateZoom(min(from.roundToInt() + 1.0, MapCamera.MAX_ZOOM))
+        animateZoom(target)
     }
 
     /** The position button: back to the position, then the map along the compass and back north up. */
@@ -441,6 +455,12 @@ internal class MapModel(
      * must stay seen keeps clear of them (MapFit).
      */
     fun setControls(frames: FloatArray, pxPerDp: Float, isRound: Boolean) = fit.setControls(frames, pxPerDp, isRound)
+
+    /** The +/- buttons on, the pair's width and height in pixels, or off (null): placed among the controls. */
+    fun setZoomButtons(pairPx: Pair<Float, Float>?) = fit.setZoomButtons(pairPx)
+
+    /** Where the +/- buttons go: left, top, right, bottom in pixels; all zero while off or with no room for them. */
+    val zoomButtons: FloatArray get() = fit.zoomButtons
 
     /** The selected place or the pin, until the user moves the map: clear of the controls that come with it. */
     fun setFocus(point: Pair<Double, Double>?) = fit.setFocus(point)

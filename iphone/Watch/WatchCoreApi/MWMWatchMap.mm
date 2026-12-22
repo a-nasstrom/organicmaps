@@ -544,6 +544,18 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return CGRectMake(free.minX(), free.minY(), free.SizeX(), free.SizeY());
 }
 
++ (CGRect)zoomButtonsFrameWithControls:(NSArray<NSNumber *> *)controls
+                                sizePx:(CGSize)sizePx
+                            pxPerPoint:(double)pxPerPoint
+                            pairSizePx:(CGSize)pairSizePx
+{
+  auto const frame = wearable::screen::GetZoomButtonsFrame(MakeScreen(controls, sizePx, pxPerPoint),
+                                                           {pairSizePx.width, pairSizePx.height});
+  if (frame.IsEmptyInterior())
+    return CGRectNull;
+  return CGRectMake(frame.minX(), frame.minY(), frame.SizeX(), frame.SizeY());
+}
+
 - (MWMWatchCamera)fitSouthWest:(CLLocationCoordinate2D)southWest
                      northEast:(CLLocationCoordinate2D)northEast
                          marks:(NSArray<NSNumber *> *)marks
@@ -565,6 +577,11 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 + (BOOL)followsControlsSecondsAfterFit:(double)sinceFit shown:(double)sinceShown
 {
   return wearable::screen::FollowsControls(sinceFit, sinceShown);
+}
+
++ (double)doubleTapZoomFrom:(double)zoom
+{
+  return wearable::screen::GetDoubleTapZoom(zoom);
 }
 
 + (CGPoint)moveOfPoint:(CGPoint)point

@@ -26,6 +26,7 @@ internal object ScreenLists {
         APPEARANCE,
         COMPASS,
         AUTO_ZOOM,
+        ZOOM_BUTTONS,
         LARGE_LABELS,
         BOOKMARK_NAMES,
         OUTING_GROUP,

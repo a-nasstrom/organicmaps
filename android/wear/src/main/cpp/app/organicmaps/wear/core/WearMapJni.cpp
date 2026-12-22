@@ -719,6 +719,21 @@ JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativ
   return array;
 }
 
+// The frame of the +/- buttons among the other controls (wearable::screen::GetZoomButtonsFrame): left, top, right,
+// bottom in pixels; all zero when they do not fit.
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeZoomButtonsFrame(
+    JNIEnv * env, jclass, jfloatArray controls, jfloatArray screen, jfloat pairWidth, jfloat pairHeight)
+{
+  auto frame = wearable::screen::GetZoomButtonsFrame(MakeScreen(env, controls, screen), {pairWidth, pairHeight});
+  if (frame.IsEmptyInterior())
+    frame = m2::RectD(0, 0, 0, 0);
+  float const result[] = {static_cast<float>(frame.minX()), static_cast<float>(frame.minY()),
+                          static_cast<float>(frame.maxX()), static_cast<float>(frame.maxY())};
+  jfloatArray array = env->NewFloatArray(4);
+  env->SetFloatArrayRegion(array, 0, 4, result);
+  return array;
+}
+
 // The camera that shows the area (south, west, north, east) whole, the marks (latitude and longitude pairs) clear of
 // the controls (wearable::screen::FitOnScreen): latitude, longitude, zoom. The screen's fifth number is the tiles'
 // size.
@@ -766,5 +781,11 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFo
                                                                                               jdouble sinceShown)
 {
   return wearable::screen::FollowsControls(sinceFit, sinceShown);
+}
+
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDoubleTapZoom(JNIEnv *, jclass,
+                                                                                           jdouble zoom)
+{
+  return wearable::screen::GetDoubleTapZoom(zoom);
 }
 }  // extern "C"

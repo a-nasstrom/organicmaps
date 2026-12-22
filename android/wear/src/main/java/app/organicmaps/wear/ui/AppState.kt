@@ -97,6 +97,10 @@ internal class AppState(
     var isDarkMap by mutableStateOf(false)
         private set
 
+    /** Where the +/- buttons go, in pixels (left, top, right, bottom); all zero while off or with no room for them. */
+    var zoomButtons by mutableStateOf(FloatArray(4))
+        private set
+
     /** The recovery question was answered with Save: the summary after it does not ask about a short workout again. */
     var isRecoverySaved = false
 
@@ -199,6 +203,7 @@ internal class AppState(
         isFollowing = model.isFollowing
         isMapTurned = model.isMapTurned
         isDarkMap = model.isDarkMap
+        zoomButtons = model.zoomButtons
     }
 
     /**
@@ -280,6 +285,12 @@ internal class AppState(
         drawPhoneRoute()
         model.showAll(route.latLons)
     }
+
+    /** A route shown, not followed here (a planned one, the phone's): its line, as when it was shown. */
+    val shownRouteLine: FloatArray?
+        get() = navigator.route?.takeIf { navigator.phase == Navigator.Phase.PREVIEW }?.let {
+            it.approach.line + it.line
+        } ?: drawnPhoneRoute
 
     /** Hidden on the watch only: the phone keeps it, and it is not shown again by itself while it lasts. */
     fun hidePhoneRoute() {

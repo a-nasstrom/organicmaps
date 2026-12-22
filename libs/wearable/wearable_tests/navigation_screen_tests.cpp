@@ -285,4 +285,64 @@ UNIT_TEST(NavigationScreen_FollowsControls)
   TEST_EQUAL(fits, 5, ());
   TEST_LESS(fitAt, kControlsMaxSeconds, ());
 }
+
+UNIT_TEST(NavigationScreen_DoubleTapZoom)
+{
+  // Two zooms only: each tap goes to the other one.
+  TEST_EQUAL(GetDoubleTapZoom(kDoubleTapCloseZoom), kDoubleTapOverviewZoom, ());
+  TEST_EQUAL(GetDoubleTapZoom(kDoubleTapOverviewZoom), kDoubleTapCloseZoom, ());
+  TEST_EQUAL(GetDoubleTapZoom(GetDoubleTapZoom(kDoubleTapCloseZoom)), kDoubleTapCloseZoom, ());
+  // The crown left it elsewhere: the midpoint decides, the same way each time.
+  TEST_EQUAL(GetDoubleTapZoom(15), kDoubleTapOverviewZoom, ());
+  TEST_EQUAL(GetDoubleTapZoom(16.2), kDoubleTapOverviewZoom, ());
+  TEST_EQUAL(GetDoubleTapZoom(14.9), kDoubleTapCloseZoom, ());
+  TEST_EQUAL(GetDoubleTapZoom(19), kDoubleTapOverviewZoom, ());
+  TEST_EQUAL(GetDoubleTapZoom(8), kDoubleTapCloseZoom, ());
+  TEST_LESS(kDoubleTapOverviewZoom, kDoubleTapCloseZoom, ());
+}
+
+UNIT_TEST(NavigationScreen_ZoomButtonsFrame)
+{
+  auto const testClear = [](Screen const & screen, m2::RectD const & frame)
+  {
+    TEST(screen.m_rect.IsRectInside(frame), (frame));
+    for (auto const & control : screen.m_controls)
+      TEST(!control.IsIntersect(frame) || control.maxY() <= frame.minY() || frame.maxY() <= control.minY() ||
+               control.maxX() <= frame.minX() || frame.maxX() <= control.minX(),
+           (control, frame));
+  };
+  // The map on Wear OS: the menu and the position at the top corners, the two 48 dp buttons on the right edge,
+  // inside the circle, under them.
+  Screen wear = WearPreview();
+  wear.m_controls.resize(2);
+  m2::PointD const wearPair(48, 96);
+  auto const onWear = GetZoomButtonsFrame(wear, wearPair);
+  TEST_EQUAL(onWear.SizeX(), wearPair.x, ());
+  TEST_EQUAL(onWear.SizeY(), wearPair.y, ());
+  testClear(wear, onWear);
+  for (auto const & corner : {onWear.RightTop(), onWear.RightBottom()})
+    TEST_LESS(corner.Length(wear.m_rect.Center()), 96.0, (corner));
+  TEST_GREATER_OR_EQUAL(onWear.minY(), wear.m_controls[1].maxY(), ());
+
+  // The route preview on the 40 mm Apple Watch: between the bars, at the right edge.
+  Screen const watch = WatchPreview();
+  m2::PointD const watchPair(32, 70);
+  auto const onWatch = GetZoomButtonsFrame(watch, watchPair);
+  testClear(watch, onWatch);
+  TEST_EQUAL(onWatch.maxX(), 162 - kZoomButtonsEdgePoints, ());
+  // The route's start and finish keep clear of them, the free area left beside them.
+  Screen withButtons = watch;
+  withButtons.m_controls.push_back(onWatch);
+  TEST_LESS_OR_EQUAL(GetFreeArea(withButtons).maxX(), onWatch.minX(), ());
+
+  // A turn's panel at the top and a card at the bottom leave no room for them on a round Wear OS screen: none.
+  Screen busy = wear;
+  busy.m_controls = {m2::RectD(0, 0, 192, 70), m2::RectD(0, 120, 192, 192)};
+  TEST(GetZoomButtonsFrame(busy, wearPair).IsEmptyInterior(), ());
+  // The turn's panel alone: they come under it.
+  busy.m_controls.pop_back();
+  auto const underPanel = GetZoomButtonsFrame(busy, wearPair);
+  testClear(busy, underPanel);
+  TEST_GREATER_OR_EQUAL(underPanel.minY(), 70, ());
+}
 }  // namespace navigation_screen_tests

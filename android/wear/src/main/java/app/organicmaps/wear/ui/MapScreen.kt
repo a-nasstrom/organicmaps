@@ -67,8 +67,8 @@ import kotlinx.coroutines.delay
 
 /**
  * The map with its buttons, as the watchOS app's MapScreen: the menu at the top left, the position at the top right,
- * the zoom buttons on the right when the setting asks for them, a shade under the clock. The crown or the bezel zooms
- * with a tick at every half level.
+ * the +/- buttons on the right when the setting asks for them (placed among the other controls), a shade under the
+ * clock. The crown or the bezel zooms with a tick at every half level; a double tap toggles two zooms.
  */
 @Composable
 internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
@@ -274,6 +274,8 @@ private class MapTouchHandler(private val state: AppState) : MapTouches {
     }
 
     override fun onLongPress(x: Float, y: Float) = state.selectNearest(x, y)
+
+    override fun onDoubleTap(x: Float, y: Float) = state.doubleTap(x, y)
 }
 
 // The long tap's progress around the finger, in green, as LongPressRing in MapScreen.swift.
@@ -354,6 +356,43 @@ private fun BoxScope.MapButtons(state: AppState, width: Dp, height: Dp, onMenu: 
         val face =
             @Composable { PositionButtonFace(state.north, state.isFollowing && state.isMapTurned, state.isFollowing) }
         if (main == null) face() else main.Hint(face)
+    }
+    ZoomButtons(state)
+}
+
+// The +/- buttons, a setting: their 48 dp targets one under the other, placed by the core among the other controls
+// (wearable::screen::GetZoomButtonsFrame); none while off or with no room between the others.
+@Composable
+private fun ZoomButtons(state: AppState) {
+    val isOn = state.settings.zoomButtons
+    val density = LocalDensity.current
+    DisposableEffect(isOn, density) {
+        state.model.setZoomButtons(with(density) { if (isOn) TARGET.toPx() to (TARGET * 2).toPx() else null })
+        onDispose { state.model.setZoomButtons(null) }
+    }
+    val frame = state.zoomButtons
+    if (!isOn || frame[2] <= frame[0]) return
+    // Not among the controls by their own frames: their place is one (MapFit).
+    CompositionLocalProvider(LocalMapControls provides null) {
+        ZoomButtonPair(state, IntOffset(frame[0].roundToInt(), frame[1].roundToInt()))
+    }
+}
+
+@Composable
+private fun ZoomButtonPair(state: AppState, at: IntOffset) {
+    Column(Modifier.offset { at }) {
+        MapIconButton(
+            painterResource(R.drawable.ic_plus),
+            stringResource(R.string.zoom_in),
+            state.isDarkMap,
+            onClick = state.model::zoomIn,
+        )
+        MapIconButton(
+            painterResource(R.drawable.ic_minus),
+            stringResource(R.string.zoom_out),
+            state.isDarkMap,
+            onClick = state.model::zoomOut,
+        )
     }
 }
 

@@ -95,4 +95,25 @@ Camera FitOnScreen(ms::LatLon const & southWest, ms::LatLon const & northEast, s
 // How far to move the map, in pixels, so that the point on the screen comes clear of the controls: nothing while it
 // is, else into the free area's middle.
 m2::PointD GetMoveClear(m2::PointD const & point, Screen const & screen, m2::RectD const & freeArea);
+
+// A double tap on the map toggles between two zooms, both watches alike (the owner's choice, run fixes P1-6): a watch
+// without a crown or a bezel zooms both ways by it. Close: the paths, their names and the houses read, as the
+// navigation's zoom. Overview: a few kilometers around, an hour's walk or a quarter of an hour's ride, the trails
+// still drawn. Elsewhere the midpoint between them decides, so that a tap does the same at the same zoom: from the
+// midpoint in, out to the overview; from farther out, in to the close zoom (at or past either zoom, the other one).
+double constexpr kDoubleTapCloseZoom = 17;
+double constexpr kDoubleTapOverviewZoom = 13;
+
+// The zoom a double tap goes to from this one (where an animation goes, while one runs).
+double GetDoubleTapZoom(double zoom);
+
+// The +/- buttons (a setting, off by default), one over the other at the right edge (of the circle, on a round screen),
+// this far in.
+double constexpr kZoomButtonsEdgePoints = 4;
+
+// The frame of the +/- buttons, sizePx the pair's, among the other controls (screen's): in the middle of the height
+// of the free area those leave, so that they never cover the turn's panel or sign, a card or its close button; empty
+// when the pair does not fit between them. The platforms add it to the controls then, so that a route's start or a
+// selected place keeps clear of the buttons too.
+m2::RectD GetZoomButtonsFrame(Screen const & others, m2::PointD const & sizePx);
 }  // namespace wearable::screen

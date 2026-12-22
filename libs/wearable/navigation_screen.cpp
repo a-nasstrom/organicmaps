@@ -249,4 +249,33 @@ m2::PointD GetMoveClear(m2::PointD const & point, Screen const & screen, m2::Rec
     return m2::PointD::Zero();
   return (Area(freeArea) > 0 ? freeArea.Center() : allowed.Center()) - point;
 }
+
+m2::RectD GetZoomButtonsFrame(Screen const & others, m2::PointD const & sizePx)
+{
+  m2::RectD const free = GetFreeArea(others);
+  if (Area(free) == 0)
+    return {};
+  // The free area keeps a mark's margin from the controls and the screen's edges: the buttons need none.
+  double const margin = Margin(others);
+  m2::RectD const & r = others.m_rect;
+  double const top = std::max(free.minY() - margin, r.minY());
+  double const bottom = std::min(free.maxY() + margin, r.maxY());
+  if (bottom - top < sizePx.y)
+    return {};
+  double const y = (free.minY() + free.maxY() - sizePx.y) / 2;
+  double right = r.maxX();
+  if (others.m_isRound)
+  {
+    double const radius = std::min(r.SizeX(), r.SizeY()) / 2;
+    double const dy = std::max(std::abs(y - r.Center().y), std::abs(y + sizePx.y - r.Center().y));
+    right = r.Center().x + std::sqrt(std::max(radius * radius - dy * dy, 0.0));
+  }
+  right -= kZoomButtonsEdgePoints * others.m_pxPerPoint;
+  return {right - sizePx.x, y, right, y + sizePx.y};
+}
+
+double GetDoubleTapZoom(double zoom)
+{
+  return zoom >= (kDoubleTapCloseZoom + kDoubleTapOverviewZoom) / 2 ? kDoubleTapOverviewZoom : kDoubleTapCloseZoom;
+}
 }  // namespace wearable::screen
