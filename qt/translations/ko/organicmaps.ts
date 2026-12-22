@@ -168,6 +168,16 @@
 <source>Toilet</source>
 <translation>화장실</translation>
 </message>
+<message id="category_shelter">
+<extracomment>Search category for shelters and huts on the way (mountain and wilderness huts, bivouacs, lean-tos); any changes should be duplicated in categories.txt @category_shelter!</extracomment>
+<source>Shelter</source>
+<translation>대피소</translation>
+</message>
+<message id="category_bicycle">
+<extracomment>Search category for all a cyclist needs: bicycle shops, repair stations, rental and parking; any changes should be duplicated in categories.txt @category_bicycle!</extracomment>
+<source>Bicycle</source>
+<translation>자전거</translation>
+</message>
 <message id="category_post">
 <extracomment>Search category for post offices; any changes should be duplicated in categories.txt @category_post!</extracomment>
 <source>Post</source>
