@@ -94,8 +94,8 @@ internal fun Marquee(
 }
 
 /**
- * As [Marquee], a line too long first in a smaller size, down to [MIN_FIT_SCALE] of its own, then running: a title of
- * a tile or a row (S15), as on watchOS.
+ * As [Marquee], a line too long first in a smaller size, down to the last of [FIT_SCALES], then running: a title of a
+ * tile or a row (S15), as on watchOS.
  */
 @Composable
 internal fun FittingMarquee(text: String, style: TextStyle = LocalTextStyle.current, color: Color = Color.Unspecified) {
@@ -103,17 +103,21 @@ internal fun FittingMarquee(text: String, style: TextStyle = LocalTextStyle.curr
     // measured by its intrinsics, cannot hold.
     var available by remember { mutableIntStateOf(0) }
     val measurer = rememberTextMeasurer()
-    val width = remember(text, style) { measurer.measure(text, style, maxLines = 1).size.width }
-    val scale = if (available in 1 until width) maxOf(MIN_FIT_SCALE, available.toFloat() / width) else 1f
+    // Measured in every size tried: neither the letter spacing nor the rounding scales, and a pixel over would run.
+    val fitted = remember(text, style, available) {
+        val sizes = FIT_SCALES.map { style.copy(fontSize = style.fontSize * it) }
+        if (available == 0) return@remember style
+        sizes.firstOrNull { measurer.measure(text, it, maxLines = 1).size.width <= available } ?: sizes.last()
+    }
     Marquee(
         text,
         modifier = Modifier.fillMaxWidth().onSizeChanged { available = it.width },
-        style = style.copy(fontSize = style.fontSize * scale),
+        style = fitted,
         color = color,
     )
 }
 
-private const val MIN_FIT_SCALE = 0.75f
+private val FIT_SCALES = listOf(1f, 0.95f, 0.9f, 0.85f, 0.8f, 0.75f)
 
 @Composable
 internal fun Marquee(text: AnnotatedString) {
