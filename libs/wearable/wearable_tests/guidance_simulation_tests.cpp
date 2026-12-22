@@ -12,6 +12,7 @@
 #include "base/file_name_utils.hpp"
 
 #include "geometry/mercator.hpp"
+#include "geometry/parametrized_segment.hpp"
 
 #include <cmath>
 #include <cstdlib>
@@ -1314,5 +1315,92 @@ UNIT_TEST(GuidanceSimulation_ArrivesStandingOnThePin)
   info.m_horizontalAccuracy = 5;
   info.m_timestamp = last + 20;
   TEST(guidance.Update(info).m_finished, ());
+}
+}  // namespace guidance_simulation_tests
+namespace guidance_simulation_tests
+{
+double DistanceToLine(std::vector<m2::PointD> const & line, m2::PointD const & point)
+{
+  double nearest = std::numeric_limits<double>::max();
+  for (size_t i = 1; i < line.size(); ++i)
+  {
+    m2::ParametrizedSegment<m2::PointD> const segment(line[i - 1], line[i]);
+    nearest = std::min(nearest, mercator::DistanceOnEarth(point, segment.ClosestPointTo(point)));
+  }
+  return nearest;
+}
+
+// A trail north from its start, its approach from far off to the west; the user comes 60 m from the side to the trail
+// 570 m in and walks on along it.
+struct JoinFromThePark
+{
+  std::shared_ptr<Route> m_route;
+  std::vector<location::GpsInfo> m_fixes;
+
+  JoinFromThePark()
+  {
+    std::vector<m2::PointD> trail;
+    for (int i = 0; i <= 50; ++i)
+      trail.push_back(Offset(i % 2 == 0 ? 0 : 15, 100 * i));
+    m_route = MakeTrack(trail);
+    GpsSimulation simulation;
+    simulation.m_noiseMeters = 3;
+    m_fixes = Simulate(std::vector<m2::PointD>{Offset(-60, 570), Offset(4, 570), Offset(4, 800)}, 1.3, simulation);
+  }
+
+  // Where the approach ended (an index into the fixes), the approach rebuilt as both apps do: 3 s after a position off
+  // it, from the user to the start along the way back, or once at `rebuildAt` whatever the state.
+  size_t Join(std::optional<size_t> rebuildAt, size_t & offPrompts, size_t & rebuildsNearTheRoute) const
+  {
+    Guidance guidance(m_route, VehicleType::Pedestrian, MakeTrack({Offset(-2000, 570), Offset(-60, 570), kWalkStart}));
+    std::optional<double> buildAt;
+    offPrompts = 0;
+    rebuildsNearTheRoute = 0;
+    for (size_t i = 0; i < m_fixes.size(); ++i)
+    {
+      auto const & fix = m_fixes[i];
+      m2::PointD const user = mercator::FromLatLon(fix.m_latitude, fix.m_longitude);
+      if ((buildAt && fix.m_timestamp >= *buildAt) || rebuildAt == i)
+      {
+        guidance.OnApproachBuilt(RouterResultCode::NoError, MakeTrack({user, Offset(-60, 570), kWalkStart}));
+        buildAt.reset();
+      }
+      auto const state = guidance.Update(fix);
+      if (!state.m_onApproach)
+        return i;
+      offPrompts += state.m_notice == RouteFollower::Notice::OffRoute ? 1 : 0;
+      bool const nearRoute = DistanceToLine(m_route->GetPoly().GetPoints(), user) < 12;
+      rebuildsNearTheRoute += state.m_rebuilds && nearRoute ? 1 : 0;
+      if (state.m_rebuilds && !buildAt)
+        buildAt = fix.m_timestamp + 3;
+    }
+    return m_fixes.size();
+  }
+};
+
+// Run G2: on the approach the route's corridor is never "off", nothing is told of being off the approach, and the join
+// comes a few meters along the trail, also when a new approach lands meanwhile (it no longer restarts the join).
+UNIT_TEST(GuidanceSimulation_JoinsTheTrailFromAPark)
+{
+  JoinFromThePark const walk;
+  // The first position on the trail.
+  size_t onTrail = 0;
+  while (mercator::DistanceOnEarth(
+             mercator::FromLatLon(walk.m_fixes[onTrail].m_latitude, walk.m_fixes[onTrail].m_longitude),
+             Offset(4, 570)) > 8)
+    ++onTrail;
+  size_t offPrompts = 0, rebuildsNear = 0;
+  size_t const join = walk.Join({}, offPrompts, rebuildsNear);
+  TEST_LESS(join, walk.m_fixes.size(), ("joined"));
+  TEST_EQUAL(offPrompts, 0, ("nothing told on the approach"));
+  TEST_EQUAL(rebuildsNear, 0, ("not off on the route itself"));
+  // Within 20 m along the trail.
+  double const along = mercator::DistanceOnEarth(
+      Offset(4, 570), mercator::FromLatLon(walk.m_fixes[join].m_latitude, walk.m_fixes[join].m_longitude));
+  LOG(LINFO, ("Joined", along, "m along the trail,", join - onTrail, "positions after reaching it"));
+  TEST_LESS(along, 20.0, ());
+  // A new approach landing on the trail does not delay the join.
+  for (size_t at = onTrail; at < join; ++at)
+    TEST_EQUAL(walk.Join(at, offPrompts, rebuildsNear), join, (at));
 }
 }  // namespace guidance_simulation_tests

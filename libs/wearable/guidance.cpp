@@ -74,7 +74,6 @@ Guidance::Guidance(std::shared_ptr<routing::Route> route, routing::VehicleType t
 
 void Guidance::SetApproach(std::shared_ptr<routing::Route> approach)
 {
-  m_nearPositions.clear();
   // A new approach is told as a new route: the quiet seconds start again at its first position.
   m_firstTime.reset();
   m_quietNoticeGiven = false;
@@ -140,13 +139,20 @@ RouteFollower::State Guidance::Follow(location::GpsInfo const & info)
     auto state = m_approach->Update(info);
     m2::PointD const position = mercator::FromLatLon(info.m_latitude, info.m_longitude);
     auto const & start = GetRoute().GetPoly().GetPoints().front();
-    auto const join = JoinsRoute(info, position);
+    bool isNearRoute = false;
+    auto const join = JoinsRoute(info, position, isNearRoute);
     if (!state.m_finished && !join && mercator::DistanceOnEarth(position, start) > kStartReachedMeters)
     {
       // The approach is not the route's way: not learned from.
       if (m_pace)
         m_pace->Interrupt();
       state.m_onApproach = true;
+      // On the route itself the user is about to join it, not off the way (run G2).
+      if (isNearRoute)
+        state.m_offRoute = false;
+      // Off the approach or back on it is not told: it is rebuilt quietly, the route not entered yet.
+      if (state.m_notice == RouteFollower::Notice::OffRoute || state.m_notice == RouteFollower::Notice::BackOnRoute)
+        state.m_notice = RouteFollower::Notice::None;
       auto const & approach = m_approach->GetRoute();
       SetLeft(approach, [&approach](double meters)
       {
@@ -180,8 +186,9 @@ RouteFollower::State Guidance::Follow(location::GpsInfo const & info)
 }
 
 std::optional<routing::FollowedPolyline::Iter> Guidance::JoinsRoute(location::GpsInfo const & info,
-                                                                    m2::PointD const & position)
+                                                                    m2::PointD const & position, bool & isNearRoute)
 {
+  isNearRoute = false;
   double const threshold = routing::GetRoutingSettings(m_type).m_matchingThresholdM;
   // A fix too uncertain to tell the route from the way beside it says nothing, and keeps the last.
   if (info.m_horizontalAccuracy < 0 || info.m_horizontalAccuracy > threshold)
@@ -225,6 +232,7 @@ std::optional<routing::FollowedPolyline::Iter> Guidance::JoinsRoute(location::Gp
     if (along >= std::max(kJoinAlongMeters, info.m_horizontalAccuracy) && along >= kJoinAlongShare * moved)
       return here.m_iter;
   }
+  isNearRoute = nearRoute;
   if (!nearRoute)
   {
     m_nearPositions.clear();

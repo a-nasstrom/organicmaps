@@ -17,10 +17,12 @@ namespace wearable
 // length, time, heights and progress are its own. It ends at the route's start (within 25 m of it), with
 // Notice::RouteStart; a user who reaches the start another way ends it as well, and so does one who joins the
 // route along it (two positions in a row within its matching corridor, going along it): the route then goes on
-// from there (C0-1). Joined only where the route first passes the user going that way, searching forward from its
-// progress, and never on a way back to its start (the second half of a part of the route that ends there, as a loop's
-// return, or of a route that ends within 300 m of it and is 4 times longer than that): a loop, a figure-8 or an
-// out-and-back entered along its way back still leads to its start.
+// from there (C0-1). On the approach a position within the route's corridor is never off the way (run G2), and
+// nothing is told of being off the approach or back on it: the approach is rebuilt quietly. Joined only where the route
+// first passes the user going that way, searching forward from its progress, and never on a way back to its start (the
+// second half of a part of the route that ends there, as a loop's return, or of a route that ends within 300 m of it
+// and is 4 times longer than that): a loop, a figure-8 or an out-and-back entered along its way back still leads to its
+// start.
 //
 // What is left (State::m_leftMeters, m_leftSeconds), shown with the arrival, counts the way the user has to go:
 // off the route (or the approach) for sure, the way back to the point to rejoin it in a straight line, at the
@@ -42,7 +44,8 @@ public:
 
   RouteFollower::State Update(location::GpsInfo const & info);
 
-  // A new approach from where the user is, after leaving the last one; null: the route starts here.
+  // A new approach from where the user is, after leaving the last one; null: the route starts here. The positions
+  // gathered to join the route stay (run G2: a rebuild while the user walked onto the route restarted the join).
   void SetApproach(std::shared_ptr<routing::Route> approach);
   // The result of RouteBuilder::BuildApproach from where the user is: a failed build keeps the last approach,
   // still the way to the start, rather than taking the user straight to the finish.
@@ -90,9 +93,10 @@ private:
   // The route ends within kRoundMeters of its start and is kRoundLengthFactor times longer than that.
   bool m_isRound = false;
 
-  // Where this position, with the last one, joins the route itself while on the approach.
-  std::optional<routing::FollowedPolyline::Iter> JoinsRoute(location::GpsInfo const & info,
-                                                            m2::PointD const & position);
+  // Where this position, with the last one, joins the route itself while on the approach; `isNear`: the position is
+  // within the route's corridor.
+  std::optional<routing::FollowedPolyline::Iter> JoinsRoute(location::GpsInfo const & info, m2::PointD const & position,
+                                                            bool & isNearRoute);
   // Whether a point this far along the route is on a way back to its start: the second half of a part that ends back
   // there, or of a route that ends within kRoundMeters of it.
   bool IsWayBackToStart(double alongMeters) const;

@@ -1850,7 +1850,7 @@ final class Navigator: ObservableObject {
     }
     let user = location.coordinate
     isRerouting = true
-    voice.say(router.recalculatingVoiceText)
+    // Quietly: the route is not entered yet, nothing is said off the approach (run G2), as on Wear OS.
     queue.async {
       let result = router.buildApproach(from: user)
       let latLons = router.approachLatLons

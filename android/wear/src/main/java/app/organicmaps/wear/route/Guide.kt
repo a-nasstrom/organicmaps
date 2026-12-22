@@ -321,7 +321,8 @@ internal class Guide(
                 return
             }
         isRerouting = true
-        voice.say(router.recalculatingText)
+        // A new approach quietly: the route is not entered yet, nothing is said off it (run G2), as on watchOS.
+        if (!onlyApproach) voice.say(router.recalculatingText)
         val number = session
         val start = location.latitude to location.longitude
         val points = listOf(start) + navigator.stops.map { it.lat to it.lon } + (finish.lat to finish.lon)
