@@ -666,6 +666,61 @@ UNIT_TEST(WorkoutSession_TunnelWalk)
 }
 
 // A bus taken during a walk: 3 km in 5 min with the GPS silent and the motion saying moving. Faster than a walk goes:
+// Run report P1-1 (Wear OS, 169 mi in 4 min): positions from two sources in turn, one of them standing still with a
+// speed field, the other far away, the workout auto-paused at the first. Each switch was a resume from the stop with
+// its whole distance counted (the auto-pause's way from the stop has no bound), and positions older than the last one
+// were dated anew after a stop told by the silence and taken. A resume farther than the way of travel goes in the time
+// is a jump, not distance; an older position is dropped.
+UNIT_TEST(WorkoutSession_TwoSourcesInTurn)
+{
+  for (double const away : {3'000.0, 60'000.0})
+  {
+    WorkoutSession session(WalkConfig(), "", 0, kWallStart);
+    for (int t = 0; t <= 60; ++t)
+      session.OnFix(t, At(1.4 * t, 0, 1.4));
+    // Standing at 84 m: auto-paused.
+    for (int t = 61; t <= 100; t += 2)
+      session.OnFix(t, At(84, 0, 0.0));
+    TEST_EQUAL(session.GetState(), State::AutoPaused, ());
+    double const before = session.GetSnapshot(100).m_meters;
+    for (int t = 101; t <= 340; ++t)
+    {
+      if (t % 2 == 0)
+      {
+        // The emulator's GPS: still, with a speed field.
+        session.OnFix(t, At(84 + away, 0, 1.4));
+      }
+      else
+      {
+        // The test provider: at the stop, its times 30 s behind.
+        session.OnFix(t - 30, At(84, 0, 0.0));
+      }
+      session.Tick(t, kWallStart + t * 1000);
+    }
+    auto const out = session.GetSnapshot(340);
+    TEST_LESS(out.m_meters - before, 100.0, (away, out.m_meters));
+    for (auto const & sample : session.GetSummary().m_samples)
+      TEST_LESS(sample.m_distance, before + 100, (away));
+  }
+}
+
+// Times going back: a position older than the last one taken is dropped, also after a stop told by the GPS's silence
+// set the records' floor past it.
+UNIT_TEST(WorkoutSession_OlderPositionIsDropped)
+{
+  WorkoutSession session(WalkConfig(), "", 0, kWallStart);
+  session.OnMotion(0, true);
+  for (int t = 0; t <= 60; ++t)
+    session.OnFix(t, At(1.4 * t, 0, 1.4));
+  for (int t = 61; t <= 120; ++t)
+    session.Tick(t, kWallStart + t * 1000);
+  auto const track = session.GetTrack().size();
+  // From another source, 50 s old and 500 m away.
+  session.OnFix(10, At(1.4 * 60 + 500, 0, 1.4));
+  TEST_EQUAL(session.GetTrack().size(), track, ());
+  TEST_ALMOST_EQUAL_ABS(session.GetSnapshot(120).m_meters, 84.0, 5.0, ());
+}
+
 // the gap stays a pause and its way is not counted; the walk goes on from where the bus left the user.
 UNIT_TEST(WorkoutSession_BusLegIsNotCounted)
 {

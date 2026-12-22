@@ -35,7 +35,7 @@ size_t constexpr kZigzagPositions = 4;
 size_t constexpr kZigzagTail = 3;
 double constexpr kMinStraightness = 0.4;
 
-double GetMaxSpeed(routing::VehicleType type)
+double GetMaxSpeedOf(routing::VehicleType type)
 {
   switch (type)
   {
@@ -49,6 +49,11 @@ double GetMaxSpeed(routing::VehicleType type)
   return kMaxSpeedOnFootMps;
 }
 }  // namespace
+
+double GetPositionSpeed(routing::VehicleType type)
+{
+  return GetMaxSpeedOf(type);
+}
 
 GapSpeedBounds GetGapSpeedBounds(routing::VehicleType type)
 {
@@ -143,7 +148,7 @@ ResumeCourse GetResumeCourse(std::vector<ms::LatLon> const & line, bool byRoads,
 }
 
 WorkoutRouteFilter::WorkoutRouteFilter(routing::VehicleType type)
-  : m_maxSpeedMps(GetMaxSpeed(type))
+  : m_maxSpeedMps(GetMaxSpeedOf(type))
   , m_gapSpeedMps(GetGapSpeedBounds(type).m_max)
   , m_stopSpeedMps(workout_events::GetStopSpeed(type == routing::VehicleType::Bicycle))
 {}

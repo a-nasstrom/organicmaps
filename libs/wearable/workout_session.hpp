@@ -313,6 +313,8 @@ private:
   double GetGapSpeed() const;
 
   std::optional<double> m_lastFixSeconds;
+  // The record time of the last position taken: an older one is dropped.
+  std::optional<uint32_t> m_lastFixMs;
   m2::PointD m_lastFixPoint;
   double m_lastFixAccuracy = -1;
   // A stop told by the GPS's silence, from its last position: withdrawn by the next position if it was no stop (the

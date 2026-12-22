@@ -37,6 +37,9 @@ struct GapSpeedBounds
   double m_max = 0;
 };
 GapSpeedBounds GetGapSpeedBounds(routing::VehicleType type);
+// Faster than this from the last position is a position fixed anew (a jump, another source), not a way done: 12 m/s on
+// foot, 30 m/s by bicycle.
+double GetPositionSpeed(routing::VehicleType type);
 
 size_t GetResumeIndex(std::vector<ms::LatLon> const & line, double passedMeters, ms::LatLon const & user);
 // The rest of the line a recovered navigation follows from there (C0-1), with no approach to a start behind: it

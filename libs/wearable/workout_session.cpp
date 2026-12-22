@@ -195,8 +195,13 @@ void WorkoutSession::Input(uint32_t timeMs, Record::Data const & data)
 
 void WorkoutSession::OnFix(double mono, Fix const & fix)
 {
-  if (m_state != State::Ended)
-    Input(ToTimeMs(mono), fix);
+  if (m_state == State::Ended)
+    return;
+  // Older than the last position taken (another source, times going back): dropped before the records' floor would
+  // date it anew (run report P1-1).
+  if (m_lastFixMs && ClampToTimeMs(std::round((mono - m_monoOffset) * 1000)) < *m_lastFixMs)
+    return;
+  Input(ToTimeMs(mono), fix);
 }
 
 void WorkoutSession::OnHeartRate(double mono, double bpm)
@@ -451,7 +456,11 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
     {
       EndPause(result.m_time);
       m_state = State::Running;
-      kept = m_route.Resume(info, result.m_awayMeters);
+      // The way from the stop, unless it cannot be gone since the last position there (the resume is dated no earlier):
+      // a jump, another source (run report P1-1: two sources in turn added their distance at each switch).
+      bool const isReachable =
+          result.m_awayMeters <= GetPositionSpeed(m_header.m_vehicle) * std::max(seconds - result.m_time, 1.0);
+      kept = m_route.Resume(info, isReachable ? result.m_awayMeters : 0);
       Event resumed{Event::Type::Resumed, m_pauses.back().second, false, {}, {}};
       if (wasProvisional)
         resumed.m_settledSince = m_pauses.back().first;
@@ -459,6 +468,7 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
     }
   }
   m_lastFixSeconds = seconds;
+  m_lastFixMs = static_cast<uint32_t>(std::lround(seconds * 1000));
   m_lastFixPoint = point;
   m_lastFixAccuracy = info.m_horizontalAccuracy;
   m_fixAltitude = GetAltitude(fix);
