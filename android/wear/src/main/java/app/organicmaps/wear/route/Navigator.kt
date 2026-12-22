@@ -53,27 +53,6 @@ internal class Navigator(
 
     enum class PointKind { START, STOP, FINISH }
 
-    /** What a route goes by: the roads between its points, a trail of the map data, or a track. */
-    sealed interface Course {
-        data object Roads : Course
-
-        data class OfTrail(
-            val trail: Trail,
-            /** The tapped point of it, latitude and longitude. */
-            val entry: Pair<Double, Double>?,
-            val isReversed: Boolean = false,
-            /** From its start, even when its nearest point is much closer (run G3). */
-            val fromStart: Boolean = false,
-        ) : Course
-
-        /**
-         * Latitude and longitude pairs in the direction to go; without an approach, entered straight from the user at
-         * its first point (a recovered navigation's line, C0-1); [fromStart]: from its first point, even when its
-         * nearest point is much closer (run G3).
-         */
-        class OfTrack(val latLons: FloatArray, val hasApproach: Boolean = true, val fromStart: Boolean = false) : Course
-    }
-
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val app = context.applicationContext
     val router = RouterThread(context.applicationContext, renderer, prefs)
@@ -176,7 +155,7 @@ internal class Navigator(
     var daylight by mutableStateOf<Daylight?>(null)
         private set
 
-    /** The trail or track is entered at its nearest point, its start being much farther (wearable::ChooseTrailEntry). */
+    /** The trail or track is entered at its nearest point, its start much farther (wearable::ChooseTrailEntry). */
     var entersAtNearest by mutableStateOf(false)
         private set
 
@@ -445,7 +424,7 @@ internal class Navigator(
             course.start?.let { (lat, lon) -> startPoint = Point("", lat, lon) }
             build(finish, route.stops)
         } else {
-            build(finish, route.stops, Course.OfTrack(course.line, course.hasApproach))
+            build(finish, route.stops, course.course)
         }
         startsWhenBuilt = phase == Phase.BUILDING
     }
@@ -453,8 +432,13 @@ internal class Navigator(
     // The line followed now and its stops left, for a recovered navigation; its progress starts anew with it.
     private fun keepFollowed(data: RouteData) {
         if (phase != Phase.NAVIGATING) return
-        FollowedRoute(type, destination?.name.orEmpty(), data.line, stops, course == Course.Roads).write(followedFile)
+        writeFollowed(data)
         workout.progress(0.0)
+    }
+
+    private fun writeFollowed(data: RouteData) {
+        val name = destination?.name.orEmpty()
+        FollowedRoute(type, name, data.line, stops, course == Course.Roads, entersAtNearest).write(followedFile)
     }
 
     // Without the user's positions neither guidance nor a workout's way can go on, and without the location access
@@ -475,9 +459,7 @@ internal class Navigator(
         stops = stops.drop(1)
         onPointsChanged?.invoke()
         // Not told again after a recovery; the progress along the line stays.
-        route?.let {
-            FollowedRoute(type, destination?.name.orEmpty(), it.line, stops, course == Course.Roads).write(followedFile)
-        }
+        route?.let(::writeFollowed)
         return true
     }
 
@@ -624,9 +606,6 @@ internal class Navigator(
             Course.Roads -> Unit
         }
     }
-
-    private fun reversed(latLons: FloatArray) =
-        FloatArray(latLons.size) { i -> latLons[latLons.size - 2 - i / 2 * 2 + i % 2] }
 
     private fun keepType(newType: RouteType) {
         type = newType
@@ -820,7 +799,7 @@ internal class Navigator(
         route = data
         // Its route drawn instead from here.
         recoveredLine = null
-        entersAtNearest = result.entersAtNearest
+        entersAtNearest = result.entersAtNearest || resumed?.entersAtNearest == true
         missingMaps = if (result.missing.isEmpty()) null else MissingMaps(result.missing, blocksRoute = false)
         phase = Phase.PREVIEW
         renderer.setRoute(data.line, data.approach.line)

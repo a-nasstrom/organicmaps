@@ -22,6 +22,8 @@ internal class FollowedRoute(
      * a trail, a track or a file of an older version goes on along its line.
      */
     val isRoads: Boolean = false,
+    /** Entered at its nearest point, the first of its line, rather than at the start of the trail or track. */
+    val entersAtNearest: Boolean = false,
 ) {
     /** How a recovered navigation goes on (wearable::ResumeCourse): by the roads, through [start] first, or [line]. */
     class ResumeCourse(
@@ -29,7 +31,11 @@ internal class FollowedRoute(
         val start: Pair<Double, Double>?,
         val line: FloatArray,
         val hasApproach: Boolean,
-    )
+    ) {
+        /** Its line begins where it was entered: never chosen anew by the nearest point (review 9 P1-4). */
+        val course: Course
+            get() = if (byRoads) Course.Roads else Course.OfTrack(line, hasApproach, fromStart = true)
+    }
 
     /**
      * The core's one decision for both watches (wearable::GetResumeCourse): by the roads built again from the user, as
@@ -63,6 +69,7 @@ internal class FollowedRoute(
                     out.writeDouble(stop.lon)
                 }
                 out.writeBoolean(isRoads)
+                out.writeBoolean(entersAtNearest)
             }
         } catch (ignored: IOException) {
             // The workout is recovered without its route.
@@ -71,7 +78,7 @@ internal class FollowedRoute(
     }
 
     companion object {
-        private const val VERSION = 3
+        private const val VERSION = 4
 
         // SessionNative.nativeResumeCourse's layout.
         private const val BY_ROADS = 0
@@ -102,7 +109,8 @@ internal class FollowedRoute(
                         }
                     // Versions before 3 went on along the line.
                     val isRoads = version >= 3 && input.readBoolean()
-                    FollowedRoute(type, name, latLons, stops, isRoads).takeIf { latLons.size >= 4 }
+                    val entersAtNearest = version >= 4 && input.readBoolean()
+                    FollowedRoute(type, name, latLons, stops, isRoads, entersAtNearest).takeIf { latLons.size >= 4 }
                 }
             } catch (ignored: IOException) {
                 // Not readable: the workout goes on without its route.

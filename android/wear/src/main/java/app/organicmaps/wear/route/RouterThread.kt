@@ -8,7 +8,6 @@ import android.os.PowerManager
 import app.organicmaps.wear.core.RouterNative
 import app.organicmaps.wear.core.SessionNative
 import app.organicmaps.wear.map.MapRenderer
-import app.organicmaps.wear.route.Navigator.Course
 import java.util.concurrent.Executors
 
 /** The native router on its own thread, one work at a time; made with the first one, on the map's data. */

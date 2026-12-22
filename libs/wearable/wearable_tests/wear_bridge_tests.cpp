@@ -859,7 +859,6 @@ UNIT_TEST(WearBridge_WantsTerrainIsTheCore)
        ("The barometer stopped"));
   Java_app_organicmaps_wear_core_SessionNative_nativeDestroy(env, nullptr, session);
 }
-}  // namespace wear_bridge_tests
 
 // Review 9 P1-3: where a far trail is entered is chosen before any approach is built. Marienpilgerweg from a park
 // in Klagenfurt (its longest line, 63.6 km, starts 70 km away; another of its lines passes 190 m off), on a router
@@ -896,3 +895,40 @@ UNIT_TEST(WearBridge_FarTrailEnteredWhenItsApproachFails)
   // The line passing the park the way with more of it ahead, 21.4 km on the map of 2025, not the 63.6 km line.
   TEST_LESS(nearestSeconds, router.GetSeconds(0, 1e9) / 2, ());
 }
+
+// Review 9 P1-4: killed 500 m into the approach to a trailhead 6 km away, the user passing 1 km from the trail. Its
+// kept line taken up from its first point goes there, as before the kill; chosen anew it would be entered elsewhere.
+UNIT_TEST(WearBridge_KilledOnTheApproachKeepsTheStart)
+{
+  FakeJni jni;
+  JNIEnv * env = jni.Env();
+  wearable::WearableFramework framework({});
+  wear::WearRouter router(framework.GetDataSource());
+  auto const handle = reinterpret_cast<jlong>(&router);
+
+  ms::LatLon const start(46.62, 14.30);
+  auto const at = [&](double north, double east)
+  { return ms::LatLon(start.m_lat + north / 111'200, start.m_lon + east / 76'400); };
+  std::vector<float> line;
+  for (int i = 0; i <= 20; ++i)
+    for (auto const point = at(1000.0 * i, 0); double const value : {point.m_lat, point.m_lon})
+      line.push_back(static_cast<float>(value));
+  auto const user = at(5500, 1000);
+
+  auto const course = FakeJni::Floats(Java_app_organicmaps_wear_core_SessionNative_nativeResumeCourse(
+      env, nullptr, jni.Floats(line), false, true /* waitsForRoute */, 0, user.m_lat, user.m_lon));
+  TEST_EQUAL(course[4], 1, ("with the approach"));
+  std::vector<float> const kept(course.begin() + 5, course.end());
+  TEST_EQUAL(kept, line, ());
+
+  auto const follow = [&](bool fromStart)
+  {
+    TEST_EQUAL(Java_app_organicmaps_wear_core_RouterNative_nativeFollowTrack(env, nullptr, handle, 0, jni.Floats(kept),
+                                                                             user.m_lat, user.m_lon, true, fromStart),
+               0, ());
+    return Java_app_organicmaps_wear_core_RouterNative_nativeEntersAtNearest(env, nullptr, handle);
+  };
+  TEST(!follow(true), ("as both watches take a recovered line up"));
+  TEST(follow(false), ("chosen anew"));
+}
+}  // namespace wear_bridge_tests

@@ -1287,7 +1287,9 @@ final class Navigator: ObservableObject {
       let line = WatchPolyline(latLons: stride(from: 0, to: course.line.count - 1, by: 2).map {
         (course.line[$0].doubleValue, course.line[$0 + 1].doubleValue)
       })
-      follow(track: [line], name: route.name, type: route.type, from: lastLocation, approach: course.hasApproach)
+      // Its line begins where the user chose to enter it: never entered anew at its nearest point (review 9 P1-4).
+      follow(track: [line], name: route.name, type: route.type, from: lastLocation, approach: course.hasApproach,
+             fromStart: true)
       if phase == .building {
         stops = stopsLeft
       }
@@ -1302,7 +1304,8 @@ final class Navigator: ObservableObject {
     let stops = stops.map {
       FollowedRoute.Stop(name: $0.name, latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude)
     }
-    FollowedRoute(type: destination.type, name: destination.name, line: route, stops: stops, isRoads: !isFollowingTrack)
+    FollowedRoute(type: destination.type, name: destination.name, line: route, stops: stops,
+                  isRoads: !isFollowingTrack, entersAtNearest: entersAtNearest)
       .save(to: Self.followedURL)
     guard resetsProgress else { return }
     followedLength = zip(route.latLons, route.latLons.dropFirst()).reduce(0) {
@@ -1741,7 +1744,7 @@ final class Navigator: ObservableObject {
     approachDistanceMeters = route.approachDistance
     approachTimeSeconds = route.approachTime
     arrivalSeconds = route.arrival
-    entersAtNearest = route.entersAtNearest
+    entersAtNearest = route.entersAtNearest || resumed?.entersAtNearest == true
     phase = .preview
     if startsWhenBuilt {
       startsWhenBuilt = false
@@ -2040,13 +2043,17 @@ struct FollowedRoute: Codable {
   /// By the roads to its stops and finish: recovered, built anew from the user by the roads, as before the kill (C1);
   /// a trail, a track or a file from before it was kept (nil) goes on along its line.
   var roads: Bool?
+  /// Entered at its nearest point, the first of its line, rather than at the start of the trail or track; nil in files
+  /// from before it was kept.
+  var entersAtNearest: Bool?
 
-  init(type: WatchRouteType, name: String, line: WatchPolyline, stops: [Stop], isRoads: Bool) {
+  init(type: WatchRouteType, name: String, line: WatchPolyline, stops: [Stop], isRoads: Bool, entersAtNearest: Bool) {
     routeType = type.rawValue
     self.name = name
     self.line = line
     self.stops = stops
     roads = isRoads
+    self.entersAtNearest = entersAtNearest
   }
 
   var isRoads: Bool { roads ?? false }
