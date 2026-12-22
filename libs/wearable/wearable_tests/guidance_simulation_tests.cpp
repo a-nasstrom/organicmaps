@@ -1595,3 +1595,62 @@ UNIT_TEST(GuidanceSimulation_ApproachNumbersAreToTheStart)
   TEST(wasOnApproach && wasOnRoute, ());
 }
 }  // namespace guidance_simulation_tests
+namespace guidance_simulation_tests
+{
+// Review 9 P0-1: a line that ends at its start is never cut to its rest. A 30 km loop whose start is 7 km away (the
+// review's 10 km can't be: its point at 90 % is at most 3 km from the start), passing 1 km from the user at 70 % of
+// its length: before, a 9 km route; now the whole loop from there, in its own direction, back to the entry. Its
+// length is the route's, told in the overview with "From the nearest point".
+UNIT_TEST(GuidanceSimulation_RoundLinesGoTheWholeWayRound)
+{
+  std::vector<m2::PointD> const corners = {Offset(0, 0), Offset(0, 14'000), Offset(1000, 14'000), Offset(1000, 0),
+                                           Offset(0, 0)};
+  auto const loop = ToLine(corners);
+  auto const user = Offset(2000, 7000);
+  auto const entry = Offset(1000, 7000);
+  for (auto const & entered : {ChooseTrailEntry({loop}, user, false), ChooseTrackEntry(loop, user, false)})
+  {
+    TEST(entered.m_entersAtNearest, ());
+    TEST_LESS(mercator::DistanceOnEarth(entered.m_track.front().GetPoint(), entry), 1.0, ());
+    TEST_LESS(mercator::DistanceOnEarth(entered.m_track.back().GetPoint(), entry), 1.0, ("back where it was entered"));
+    TEST_EQUAL(entered.m_track[1].GetPoint(), corners[3], ("its own direction"));
+    TEST_ALMOST_EQUAL_ABS(LengthOf(entered.m_track), LengthOf(loop), 1.0, ("the whole loop"));
+    TEST_EQUAL(entered.m_track.size(), 6, ());
+  }
+  // The same loop the other way in the data: the other way round.
+  std::vector<m2::PointD> const backwards(corners.rbegin(), corners.rend());
+  auto const other = ChooseTrailEntry({ToLine(backwards)}, user, false);
+  TEST_EQUAL(other.m_track[1].GetPoint(), corners[2], ());
+  TEST_ALMOST_EQUAL_ABS(LengthOf(other.m_track), LengthOf(loop), 1.0, ());
+  // From the start: the loop as it is.
+  TEST_EQUAL(ChooseTrailEntry({loop}, user, true).m_track, loop, ());
+
+  // A 20 km out-and-back track: 10 km north, back 10 m east of the way out. The user, 1 km east of its 5th km, is
+  // 10 m nearer the way back: before, entered there with 5 km left; now on the way out, the whole way round.
+  std::vector<m2::PointD> const outAndBack = {Offset(0, 0), Offset(0, 10'000), Offset(10, 10'000), Offset(10, 0)};
+  auto const track = ToLine(outAndBack);
+  auto const entered = ChooseTrackEntry(track, Offset(1000, 5000), false);
+  TEST(entered.m_entersAtNearest, ());
+  TEST_LESS(mercator::DistanceOnEarth(entered.m_track.front().GetPoint(), Offset(0, 5000)), 1.0, ("on the way out"));
+  TEST_EQUAL(entered.m_track[1].GetPoint(), outAndBack[1], ());
+  TEST_ALMOST_EQUAL_ABS(LengthOf(entered.m_track),
+                        LengthOf(track) + mercator::DistanceOnEarth(outAndBack[3], outAndBack[0]), 1.0,
+                        ("the whole way and the 10 m between its ends"));
+  TEST_LESS(mercator::DistanceOnEarth(entered.m_track.back().GetPoint(), Offset(0, 5000)), 1.0, ());
+  // A route built along it is that long.
+  auto const route = MakeTrack([&]
+  {
+    std::vector<m2::PointD> points;
+    for (auto const & point : entered.m_track)
+      points.push_back(point.GetPoint());
+    return points;
+  }());
+  TEST_ALMOST_EQUAL_ABS(route->GetTotalDistanceMeters(), LengthOf(entered.m_track), 1.0, ());
+
+  // An open line coming back near its start but short of a round (its ends 2 km apart): cut as an open line.
+  auto const hook = ToLine({Offset(0, 0), Offset(0, 10'000), Offset(2000, 10'000), Offset(2000, 2000)});
+  auto const hooked = ChooseTrackEntry(hook, Offset(1000, 6000), false);
+  TEST(hooked.m_entersAtNearest, ());
+  TEST_EQUAL(hooked.m_track.back().GetPoint(), Offset(2000, 2000), ());
+}
+}  // namespace guidance_simulation_tests

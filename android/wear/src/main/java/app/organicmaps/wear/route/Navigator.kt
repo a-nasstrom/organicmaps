@@ -176,7 +176,7 @@ internal class Navigator(
     var daylight by mutableStateOf<Daylight?>(null)
         private set
 
-    /** The trail or track is entered at its nearest point, its start being much farther (wearable::GetNearestEntry). */
+    /** The trail or track is entered at its nearest point, its start being much farther (wearable::ChooseTrailEntry). */
     var entersAtNearest by mutableStateOf(false)
         private set
 

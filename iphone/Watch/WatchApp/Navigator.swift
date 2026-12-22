@@ -470,7 +470,7 @@ final class Navigator: ObservableObject {
   /// Without `approach`, entered straight from the user at its first point: a recovered navigation's line (C0-1).
   /// `startsAtOnce` starts the navigation once built, with no second tap (the phone's route, wearos F28).
   /// Without `fromStart`, a track far from the user at its start but near along it is entered at its nearest point
-  /// (wearable::GetNearestEntry, run G3).
+  /// (wearable::ChooseTrailEntry, run G3).
   func follow(track parts: [WatchPolyline], name: String, type: WatchRouteType, from location: CLLocation?,
               approach: Bool = true, startsAtOnce: Bool = false, fromStart: Bool = false) {
     lastTrail = nil
@@ -536,7 +536,7 @@ final class Navigator: ObservableObject {
     }
   }
 
-  /// The trail or track is entered at its nearest point, its start being much farther (wearable::GetNearestEntry).
+  /// The trail or track is entered at its nearest point, its start being much farther (wearable::ChooseTrailEntry).
   @Published private(set) var entersAtNearest = false
   /// The trail or track was asked from its start: kept for another way of travel or the other way.
   private var followsFromStart = false

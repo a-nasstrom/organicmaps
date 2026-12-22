@@ -37,12 +37,16 @@ namespace wearable
 // start, as before. Chosen from the lines before anything is built, so a far approach that fails or times out does not
 // decide it (review 9 P1-3). Not for a route the user built from A to B, a tapped point of a trail or a recovered line.
 // Our choices: 3 times and 2 km (some 25 min more on foot to reach the start), so that a short trail whose start is a
-// few hundred meters off is still walked whole. From the entry, the line followed goes on to its end; another line of
-// the trail (a trail of the map is often many lines: Marienpilgerweg 15, its longest 70 km from a park its other line
-// passes at 190 m) the way with more of it ahead (21.4 km rather than 2.3 km; a line's own direction says little,
-// Wörthersee Radweg's would leave 0.5 km).
+// few hundred meters off is still walked whole. From the entry, a line that ends near its start (a loop, an
+// out-and-back: Guidance's round) goes the whole way round in its own direction, back to the entry, entered on its way
+// out where it passes as near (within kSameLegMeters) on its way back: never a loop cut to its rest (review 9 P0-1).
+// Else the line followed goes on to its end, and another line of the trail (a trail of the map is often many lines:
+// Marienpilgerweg 15, its longest 70 km from a park its other line passes at 190 m) the way with more of it ahead
+// (21.4 km rather than 2.3 km; a line's own direction says little, Wörthersee Radweg's would leave 0.5 km).
 double constexpr kEnterNearestRatio = 3;
 double constexpr kEnterNearestMinGainMeters = 2000;
+// The two ways of an out-and-back: one path, its two sides or a path beside it (our choice).
+double constexpr kSameLegMeters = 50;
 
 bool IsNearestEntryWorth(double startMeters, double nearestMeters);
 
