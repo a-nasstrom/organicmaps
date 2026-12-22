@@ -103,3 +103,30 @@ final class WatchSendAskedTests: XCTestCase {
     XCTAssertFalse(WatchProtocol.isRecentSend(nil, now: at(0)))
   }
 }
+
+/// A sent route is the iPhone's state only while the iPhone says so, as on Wear OS (Wear OS run 2, P2-6).
+final class WatchSentRouteAgeTests: XCTestCase {
+  func test_ASentRouteIsTheIPhonesStateOnlyWhileTheIPhoneSaysSo() {
+    let seen: Int64 = 1_766_400_000_000
+    let after = { (seconds: TimeInterval) in
+      WatchProtocol.sentRoute(seenAt: seen, now: Date(timeIntervalSince1970: Double(seen) / 1000 + seconds))
+    }
+    XCTAssertEqual(after(0), .current)
+    XCTAssertEqual(after(WatchProtocol.sendCurrentAge - 1), .current)
+    // Silent for more than an hour: not shown by itself, still in the menu.
+    XCTAssertEqual(after(WatchProtocol.sendCurrentAge + 1), .menuOnly)
+    XCTAssertEqual(after(WatchProtocol.sendKeptAge + 1), .gone)
+    // A watch clock behind the iPhone's.
+    XCTAssertEqual(after(-30), .current)
+  }
+
+  func test_TheIPhoneSaysWhenItsSendLasted() throws {
+    var sent = WatchRouteState()
+    sent.navigationId = 7
+    sent.seenAt = 9000
+    XCTAssertEqual(try WatchProtocol.decode(WatchRouteState.self, from: WatchProtocol.encode(sent)).seenAt, 9000)
+    // An older iPhone writes no time.
+    sent.seenAt = nil
+    XCTAssertNil(try WatchProtocol.decode(WatchRouteState.self, from: WatchProtocol.encode(sent)).seenAt)
+  }
+}

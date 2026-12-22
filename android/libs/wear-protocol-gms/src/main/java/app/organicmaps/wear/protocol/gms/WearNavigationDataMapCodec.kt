@@ -8,12 +8,20 @@ import com.google.android.gms.wearable.DataMap
 
 /** Encodes and decodes the persistent Wear navigation mode using the DataMap format. */
 object WearNavigationDataMapCodec {
-    fun encode(dataMap: DataMap, mode: WearNavigationMode, route: WearRoute? = null, navigationId: Long = 0L) {
+    /** `seenAtMillis` is the phone's time now, written only with a send (WearNavigationData.KEY_SEEN_AT). */
+    fun encode(
+        dataMap: DataMap,
+        mode: WearNavigationMode,
+        route: WearRoute? = null,
+        navigationId: Long = 0L,
+        seenAtMillis: Long = navigationId,
+    ) {
         dataMap.putInt(WearNavigationData.KEY_VERSION, WearNavigationData.VERSION)
         dataMap.putString(WearNavigationData.KEY_MODE, mode.name)
         if (navigationId != 0L) {
             dataMap.putLong(WearNavigationData.KEY_NAVIGATION_ID, navigationId)
             dataMap.putInt(WearNavigationData.KEY_PHONE_LINK, WearNavigationData.PHONE_LINK_TIMED_STOP)
+            dataMap.putLong(WearNavigationData.KEY_SEEN_AT, seenAtMillis)
         }
         if (route != null) {
             dataMap.putFloatArray(WearNavigationData.KEY_ROUTE, route.latLons)
@@ -27,6 +35,10 @@ object WearNavigationDataMapCodec {
         if (dataMap.getInt(WearNavigationData.KEY_VERSION, -1) != WearNavigationData.VERSION) return 0L
         return dataMap.getLong(WearNavigationData.KEY_NAVIGATION_ID, 0L)
     }
+
+    /** When the phone last said its send lasts (WearNavigationData.KEY_SEEN_AT); an older phone: the send's time. */
+    fun decodeSeenAt(dataMap: DataMap): Long =
+        dataMap.getLong(WearNavigationData.KEY_SEEN_AT, decodeNavigationId(dataMap))
 
     /** What the phone's side of the link knows (WearNavigationData.KEY_PHONE_LINK); 1 from an older phone. */
     fun decodePhoneLink(dataMap: DataMap): Int = dataMap.getInt(WearNavigationData.KEY_PHONE_LINK, 1)

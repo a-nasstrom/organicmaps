@@ -75,6 +75,30 @@ enum WatchProtocol {
     return now.timeIntervalSince1970 * 1000 - Double(navigationId) <= sendAskedAge * 1000
   }
 
+  /// The application context outlives the iPhone's app: killed or replaced, it clears nothing until it starts again. So
+  /// while what the user sent lasts, the iPhone writes the time in its state (`WatchRouteState.seenAt`) with every
+  /// change and at least every `sendRenewInterval`, and the watch takes a route by how long its iPhone has been silent
+  /// (`sentRoute`): the iPhone's state now up to `sendCurrentAge`, then the menu's row only (the iPhone may have died
+  /// on the way), nothing after `sendKeptAge`. An older iPhone writes no time: the send's own counts. As
+  /// `WearNavigationData.SEND_RENEW_MS`, `SEND_CURRENT_MS` and `SEND_KEPT_MS` on Wear OS.
+  static let sendRenewInterval: TimeInterval = 10 * 60
+  static let sendCurrentAge: TimeInterval = 60 * 60
+  static let sendKeptAge: TimeInterval = 12 * 60 * 60
+
+  /// What a sent route is to the watch.
+  enum SentRoute {
+    case current, menuOnly, gone
+  }
+
+  /// By the iPhone's last word in milliseconds; a watch clock behind the iPhone's counts as current.
+  static func sentRoute(seenAt: Int64, now: Date) -> SentRoute {
+    let silence = now.timeIntervalSince1970 - Double(seenAt) / 1000
+    if silence <= sendCurrentAge {
+      return .current
+    }
+    return silence <= sendKeptAge ? .menuOnly : .gone
+  }
+
   /// A stop of the navigation the watch names, with the watch's time of sending it. The payload is `[id, time]`: an
   /// older iPhone reads only its first number, and an older watch sends `[id]`, which is taken as in time.
   struct StopRequest: Equatable {
@@ -235,6 +259,8 @@ struct WatchRouteState: Codable, Equatable {
   var navigationId: Int64?
   /// `WatchProtocol.phoneLinkVersion` from an iPhone that says it is here every 2 s; nil from an older one.
   var phoneLink: Int?
+  /// When the iPhone last said that what it sent lasts, in milliseconds since 1970; nil from an older one.
+  var seenAt: Int64?
   var details: WatchNavigationDetails?
 }
 

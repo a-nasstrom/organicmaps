@@ -20,6 +20,9 @@ final class WatchService: NSObject {
   /// Says the iPhone is here while a sent navigation runs, whatever its position does: the watch counts the iPhone as
   /// lost when nothing comes (`WatchProtocol.phoneLostAfter`).
   private var heartbeat: Timer?
+  /// Says that what the user sent lasts (`WatchRouteState.seenAt`). It stands still while the app is suspended: a
+  /// navigation renews it with its positions too.
+  private var renewal: Timer?
 
   @objc func start() {
     guard session == nil, WCSession.isSupported() else { return }
@@ -132,6 +135,7 @@ final class WatchService: NSObject {
       state.navigationId != routeState.navigationId || state.destination != routeState.destination
     // The context keeps the last details for a watch that opens the app later, but not every second.
     routeChanged = routeChanged || (state.details == nil) != (routeState.details == nil)
+    routeChanged = routeChanged || isRenewalDue
     routeState = state
     if routeChanged || force {
       sendRouteState()
@@ -142,7 +146,21 @@ final class WatchService: NSObject {
     }
   }
 
+  private var isRenewalDue: Bool {
+    guard sentId != nil, let seenAt = routeState.seenAt else { return false }
+    return Date().timeIntervalSince1970 - Double(seenAt) / 1000 >= WatchProtocol.sendRenewInterval
+  }
+
   private func sendRouteState() {
+    renewal?.invalidate()
+    renewal = nil
+    if sentId != nil {
+      routeState.seenAt = Int64(Date().timeIntervalSince1970 * 1000)
+      let interval = WatchProtocol.sendRenewInterval
+      renewal = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { [weak self] _ in
+        self?.sendRouteState()
+      }
+    }
     guard canSend, let session else { return }
     do {
       try session.updateApplicationContext(WatchProtocol.message(.routeState, routeState))

@@ -46,6 +46,33 @@ object WearNavigationData {
     fun isRecentSend(navigationId: Long, nowMillis: Long): Boolean =
         navigationId != 0L && nowMillis - navigationId <= SEND_ASKED_MS
 
+    // The state item outlives the phone's app: killed or replaced, it clears nothing until it starts again (wearos run
+    // 2, P2-6). So while what the user sent lasts, the phone writes the time on the item (KEY_SEEN_AT) with every
+    // change and at least every SEND_RENEW_MS, and the watch takes a route by how long its phone has been silent
+    // (sentRoute). An older phone writes no time: the send's own counts. As WatchProtocol.sendRenewInterval,
+    // .sendCurrentAge and .sendKeptAge on the Apple Watch.
+    const val KEY_SEEN_AT = "seen_at"
+    const val SEND_RENEW_MS = 10 * 60_000L
+
+    // Several renewals and the half an hour the system may hold one back.
+    const val SEND_CURRENT_MS = 60 * 60_000L
+
+    // A day's outing whose phone died on the way: its route can still be taken from the menu.
+    const val SEND_KEPT_MS = 12 * 60 * 60_000L
+
+    /** What a sent route is to the watch: the phone's state now, only the menu's row, or nothing. */
+    enum class SentRoute { CURRENT, MENU_ONLY, GONE }
+
+    /** By the phone's last word (KEY_SEEN_AT, its packets); a watch clock behind the phone's counts as current. */
+    fun sentRoute(seenAtMillis: Long, nowMillis: Long): SentRoute {
+        val silence = nowMillis - seenAtMillis
+        return when {
+            silence <= SEND_CURRENT_MS -> SentRoute.CURRENT
+            silence <= SEND_KEPT_MS -> SentRoute.MENU_ONLY
+            else -> SentRoute.GONE
+        }
+    }
+
     // What the phone's side of the link knows, on its state item while it sent something; absent (1) from an older
     // phone. 2: it takes a stop with the watch's time of sending it (16 bytes; an older phone reads exactly 8), and it
     // says it is here every 2 s while it navigates (PATH_NAVIGATION_ALIVE).

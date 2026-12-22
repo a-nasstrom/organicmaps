@@ -79,6 +79,10 @@ internal class PhoneRoute(context: Context) :
     /** What the phone's side of the link knows (WearNavigationData.KEY_PHONE_LINK); 1 from an older phone. */
     private var phoneLink = 1
 
+    // The phone's last word on what it sent: the item's time, or its packets since (WearNavigationData.sentRoute).
+    private var seenAt = 0L
+    private val sentRoute get() = WearNavigationData.sentRoute(seenAt, System.currentTimeMillis())
+
     /** The phone navigates what it sent, and ends it on the watch's word. */
     val canStopOnPhone: Boolean get() = isNavigating && navigationId != 0L
 
@@ -140,6 +144,10 @@ internal class PhoneRoute(context: Context) :
     fun resume() {
         val generation = ui.resume()
         asksAboutSend = WearNavigationData.isRecentSend(navigationId, System.currentTimeMillis())
+        // Kept from an earlier time in front, its phone silent since: gone, also when the phone cannot be read now.
+        if (navigationId != 0L && sentRoute == WearNavigationData.SentRoute.GONE) {
+            apply(WearNavigationMode.NORMAL, null, 0L)
+        }
         heard()
         messageClient.addListener(this).addOnSuccessListener {
             if (ui.isCurrent(generation)) {
@@ -193,7 +201,7 @@ internal class PhoneRoute(context: Context) :
 
     override fun onMessageReceived(event: MessageEvent) {
         if (event.path == WearNavigationData.PATH_NAVIGATION_ALIVE) {
-            if (ui.resumed && isNavigating) heard()
+            if (ui.resumed && isNavigating) heardNow()
             return
         }
         if (event.path != WearNavigationData.PATH_NAVIGATION_DETAILS) return
@@ -208,7 +216,7 @@ internal class PhoneRoute(context: Context) :
             details = received
             main.removeCallbacks(expire)
             main.postDelayed(expire, DETAILS_STALE_MS)
-            heard()
+            heardNow()
         }
     }
 
@@ -242,17 +250,25 @@ internal class PhoneRoute(context: Context) :
                     map?.let(WearNavigationDataMapCodec::decodeRoute),
                     map?.let(WearNavigationDataMapCodec::decodeNavigationId) ?: 0L,
                     map?.let(WearNavigationDataMapCodec::decodePhoneLink) ?: 1,
+                    map?.let(WearNavigationDataMapCodec::decodeSeenAt) ?: 0L,
                 )
             }
         }
     }
 
-    private fun apply(state: WearNavigationMode?, stateRoute: WearRoute?, sentId: Long, link: Int = 1) {
+    private fun apply(
+        state: WearNavigationMode?,
+        stateRoute: WearRoute?,
+        sentId: Long,
+        link: Int = 1,
+        itemSeenAt: Long = 0L,
+    ) {
         // The phone out of reach for a while, its state unreadable: what it sent stays until it says otherwise.
         if (state == null && navigationId != 0L) return
         phoneLink = link
-        // Of a kind the watches do not have: as if nothing were sent.
-        val newId = if (stateRoute == null || type(stateRoute.router) != null) sentId else 0L
+        // The packets of the same send may be newer than its item.
+        seenAt = if (sentId == navigationId) maxOf(seenAt, itemSeenAt) else itemSeenAt
+        val newId = if (isTaken(stateRoute)) sentId else 0L
         navigationKey = phoneRouteKey(state, newId)
         // Unsent, there is nothing.
         val isSent = newId != 0L
@@ -276,6 +292,16 @@ internal class PhoneRoute(context: Context) :
         }
     }
 
+    // Of a kind the watches do not have, or its phone silent for too long: as if nothing were sent.
+    private fun isTaken(sent: WearRoute?): Boolean =
+        sentRoute != WearNavigationData.SentRoute.GONE && (sent == null || type(sent.router) != null)
+
+    // A packet of its navigation: what it sent is its state now.
+    private fun heardNow() {
+        seenAt = System.currentTimeMillis()
+        heard()
+    }
+
     // Anything from the phone: it is back, and the time to count it lost starts again.
     private fun heard() {
         isPhoneLost = false
@@ -287,7 +313,12 @@ internal class PhoneRoute(context: Context) :
     /** The user hid what the phone sent on the watch: not shown again by itself until the phone ends it. */
     fun hide() = memory.hide(navigationKey)
 
-    val isHidden: Boolean get() = memory.isHidden(navigationKey)
+    /**
+     * Not shown by itself: the user hid it, or its phone has been silent for an hour and it may be no one's route any
+     * more. It stays in the menu, and on the map if it is there already: the phone may have died on the way.
+     */
+    val isHidden: Boolean
+        get() = memory.isHidden(navigationKey) || sentRoute != WearNavigationData.SentRoute.CURRENT
 
     companion object {
         /**
