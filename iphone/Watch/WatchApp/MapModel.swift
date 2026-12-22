@@ -81,6 +81,7 @@ final class MapModel: NSObject, ObservableObject {
     static let largeFontKey = "WatchLargeFont"
     static let namePlacementKey = "WatchNamePlacement"
     static let autoZoomKey = "WatchAutoZoom"
+    static let zoomButtonsKey = "WatchZoomButtons"
     static let compassKey = "WatchCompass"
     static let gpsModeKey = "WatchGpsMode"
     /// Auto zoom: the zoom at walking pace and below, one less per doubling of the speed.
@@ -230,6 +231,21 @@ final class MapModel: NSObject, ObservableObject {
   @Published var autoZoom: Bool {
     didSet { UserDefaults.standard.set(autoZoom, forKey: Constants.autoZoomKey) }
   }
+
+  /// The +/- buttons over the map: off, the double tap and the crown zoom.
+  @Published var showsZoomButtons: Bool {
+    didSet {
+      UserDefaults.standard.set(showsZoomButtons, forKey: Constants.zoomButtonsKey)
+      updateFreeArea()
+    }
+  }
+
+  /// The +/- buttons' size together, one over the other, in points.
+  static let zoomButtonsSize = CGSize(width: 32, height: 70)
+
+  /// Where the +/- buttons go, in points: among the other controls (wearable::screen::GetZoomButtonsFrame); nil
+  /// while off or with no room between the others.
+  @Published private(set) var zoomButtonsFrame: CGRect?
 
   /// The positions' accuracy for navigation and recording.
   @Published var gpsMode: WatchGpsMode {
@@ -404,6 +420,7 @@ final class MapModel: NSObject, ObservableObject {
     namePlacement = WatchNamePlacement(rawValue: defaults.integer(forKey: Constants.namePlacementKey)) ?? .bottom
     imperialUnits = Self.isImperial
     autoZoom = defaults.object(forKey: Constants.autoZoomKey) as? Bool ?? true
+    showsZoomButtons = defaults.bool(forKey: Constants.zoomButtonsKey)
     usesCompass = defaults.object(forKey: Constants.compassKey) as? Bool ?? true
     gpsMode = WatchGpsMode(rawValue: defaults.integer(forKey: Constants.gpsModeKey)) ?? .auto
     super.init()
@@ -507,26 +524,81 @@ final class MapModel: NSObject, ObservableObject {
     }
   }
 
+  /// The + button: one level in, smoothly, as the phone's buttons zoom.
   func zoomIn() {
+    zoomedAt = ProcessInfo.processInfo.systemUptime
     animateZoom(to: min((zoomAnimation == nil ? zoom : zoomTarget).rounded() + 1, MWMWatchMap.maxZoom))
   }
+
+  /// The − button: one level out.
+  func zoomOut() {
+    zoomedAt = ProcessInfo.processInfo.systemUptime
+    animateZoom(to: max((zoomAnimation == nil ? zoom : zoomTarget).rounded() - 1, MWMWatchMap.minZoom))
+  }
+
+  /// A double tap at a point of the screen, in points, toggles the two zooms (wearable::screen::GetDoubleTapZoom), as
+  /// on Wear OS: in, the tapped point in the middle, as after a drag (navigating, the map comes back by itself); out,
+  /// around the position, or to the overview of a route shown and not followed here.
+  func doubleTap(at point: CGPoint) {
+    zoomedAt = ProcessInfo.processInfo.systemUptime
+    let from = zoomAnimation == nil ? zoom : zoomTarget
+    let target = MWMWatchMap.doubleTapZoom(from: from, isRouteWhole: shownRoute != nil && fitted != nil)
+    if target > from {
+      fitted = nil
+      if let map, sizePx.width > 0 {
+        let camera = camera
+        let coordinate = map.coordinate(atPoint: CGPoint(x: point.x * scale, y: point.y * scale),
+                                        center: camera.center, zoom: camera.zoom, heading: camera.heading,
+                                        centerOffsetPx: camera.centerOffsetPx, sizePx: sizePx)
+        animateZoom(to: target, center: coordinate)
+        returnToPositionLater()
+        return
+      }
+    } else if let shownRoute {
+      showRoute(shownRoute)
+      return
+    } else if myLocation != nil {
+      showMyPosition()
+    } else {
+      fitted = nil
+    }
+    animateZoom(to: target)
+  }
+
+  /// The route on the map not followed here (one not started, or the phone's), for the double tap's overview.
+  private var shownRoute: [(Double, Double)]?
+
+  /// A double tap or a +/- button zoomed: the auto zoom waits.
+  private var zoomedAt: TimeInterval = -.greatestFiniteMagnitude
 
   private var zoomAnimation: Task<Void, Never>?
   private var zoomTarget = 0.0
 
   /// Smoothly, as the phone's buttons zoom: frames come as fast as they are drawn, with the tiles of the
   /// zooms around until the new ones are ready.
-  private func animateZoom(to target: Double) {
+  /// With `center`, the map moves there meanwhile.
+  private func animateZoom(to target: Double, center centerTarget: CLLocationCoordinate2D? = nil) {
     zoomAnimation?.cancel()
     zoomTarget = target
     let from = zoom
+    let fromCenter = center
+    if centerTarget != nil {
+      isFollowing = false
+    }
     let duration = 0.3
     let start = Date.now
     zoomAnimation = Task { @MainActor [weak self] in
       while let self, !Task.isCancelled {
         let progress = min(Date.now.timeIntervalSince(start) / duration, 1)
         // Ease out, as the system's animations.
-        zoom = from + (target - from) * (1 - pow(1 - progress, 3))
+        let share = 1 - pow(1 - progress, 3)
+        zoom = from + (target - from) * share
+        // Unless the finger or the position button took the map meanwhile.
+        if let centerTarget, !isDragging, !isFollowing {
+          let latitude = fromCenter.latitude + (centerTarget.latitude - fromCenter.latitude) * share
+          let longitude = fromCenter.longitude + (centerTarget.longitude - fromCenter.longitude) * share
+          center = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+        }
         if progress >= 1 {
           zoomAnimation = nil
           break
@@ -753,12 +825,27 @@ final class MapModel: NSObject, ObservableObject {
 
   private func updateFreeArea() {
     guard sizePx.width > 0 else { return }
+    var buttons: CGRect?
+    if showsZoomButtons {
+      let size = Self.zoomButtonsSize
+      let px = MWMWatchMap.zoomButtonsFrame(controls: pixels(of: controlFrames), sizePx: sizePx, pxPerPoint: scale,
+                                            pairSizePx: CGSize(width: size.width * scale, height: size.height * scale))
+      buttons = px.isNull ? nil : CGRect(x: px.minX / scale, y: px.minY / scale, width: size.width,
+                                         height: size.height)
+    }
+    if buttons != zoomButtonsFrame {
+      zoomButtonsFrame = buttons
+    }
     freeAreaPx = MWMWatchMap.freeArea(controls: controlsPx, sizePx: sizePx, pxPerPoint: scale)
   }
 
-  /// The controls' frames in pixels, four numbers each: left, top, right, bottom.
+  /// The controls' frames in pixels, four numbers each: left, top, right, bottom; the +/- buttons among them.
   private var controlsPx: [NSNumber] {
-    controlFrames.flatMap { [$0.minX, $0.minY, $0.maxX, $0.maxY] }.map { NSNumber(value: $0 * scale) }
+    pixels(of: controlFrames + (zoomButtonsFrame.map { [$0] } ?? []))
+  }
+
+  private func pixels(of frames: [CGRect]) -> [NSNumber] {
+    frames.flatMap { [$0.minX, $0.minY, $0.maxX, $0.maxY] }.map { NSNumber(value: $0 * scale) }
   }
 
   /// The focus comes clear of the controls when it is not, the map sliding as a drag would.
@@ -802,6 +889,7 @@ final class MapModel: NSObject, ObservableObject {
     let core = core
     queue.async { core.map?.setRouteLatLons(latLons) }
     let startsNavigation = state.isNavigating && !isNavigating
+    shownRoute = state.isNavigating ? nil : state.polyline?.latLons
     isNavigating = state.isNavigating
     updateMapHeading(force: true)
     moveShown()
@@ -1550,7 +1638,8 @@ final class MapModel: NSObject, ObservableObject {
     // The first position on a fresh install follows, unless an overview waits for its fit (review 7).
     if isFollowing || (isFirst && !hasSavedCenter && fitted == nil) {
       isFollowing = true
-      if isNavigating, autoZoom, speed >= 0 {
+      let sinceZoom = ProcessInfo.processInfo.systemUptime - zoomedAt
+      if isNavigating, autoZoom, speed >= 0, MWMWatchMap.mayAutoZoom(secondsAfterZoom: sinceZoom) {
         let target = Constants.autoZoomMax - log2(max(speed, Constants.autoZoomBaseSpeed) /
           Constants.autoZoomBaseSpeed)
         let clamped = min(max(target, Constants.autoZoomMin), Constants.autoZoomMax)

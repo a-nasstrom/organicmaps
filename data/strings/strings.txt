@@ -6622,7 +6622,7 @@ zh-Hant = 導航
 
 [pref_zoom_title]
 comment = Setting name which enables or disables zoom buttons on the map screen.
-tags = android-app,apple-maps
+tags = android-app,android-wear,apple-maps,apple-watch
 en = “+” and “-” buttons on the map
 af = Knoppies + en - op die kaart
 ar = أزرار + و- على الخريطة
@@ -39469,7 +39469,7 @@ zh-Hant = 清除搜尋
 
 [zoom_in]
 comment = Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short.
-tags = android-app,apple-maps,qt
+tags = android-app,android-wear,apple-maps,apple-watch,qt
 en = Zoom in
 af = Zoem in
 ar = تكبير
@@ -39527,7 +39527,7 @@ zh-Hant = 放大
 
 [zoom_out]
 comment = Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short.
-tags = android-app,apple-maps,qt
+tags = android-app,android-wear,apple-maps,apple-watch,qt
 en = Zoom out
 af = Zoem uit
 ar = تصغير
@@ -43860,7 +43860,7 @@ zh-Hant = 地圖點
 
 [m]
 comment = abbreviation for meters
-tags = android-sdk,android-wear,apple-maps,qt
+tags = android-sdk,android-wear,apple-maps,qt,apple-watch
 en = m
 af = m
 ar = متر
@@ -43917,7 +43917,7 @@ zh-Hant = 公尺
 
 [km]
 comment = abbreviation for kilometers
-tags = android-sdk,android-wear,apple-maps,qt
+tags = android-sdk,android-wear,apple-maps,qt,apple-watch
 en = km
 af = km
 ar = كم
@@ -43975,7 +43975,7 @@ zh-Hant = 公里
 
 [mi]
 comment = Short label for miles (length unit, 1 mi = 1609.344 m), placed after a number
-tags = android-sdk,android-wear,apple-maps,qt
+tags = android-sdk,android-wear,apple-maps,qt,apple-watch
 en = mi
 af = myl
 ar = ميل
@@ -44031,7 +44031,7 @@ zh-Hant = 英哩
 
 [ft]
 comment = Short label for feet (1 ft = 0.3048 m), after numbers; local abbreviations and uninflected unit names are allowed
-tags = android-sdk,android-wear,apple-maps,qt
+tags = android-sdk,android-wear,apple-maps,qt,apple-watch
 en = ft
 af = vt.
 ar = قدم

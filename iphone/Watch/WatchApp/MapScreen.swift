@@ -150,6 +150,12 @@ struct RootScreen: View {
     .onChange(of: app.path.isEmpty && app.placeDetails == nil, initial: true) { _, isShown in
       app.map.setMapShown(isShown)
     }
+    // The planned route's map and overview left for another screen: its Go does not start behind it.
+    .onChange(of: [nil, .routeOverview].contains(app.path.last) && app.placeDetails == nil) { _, isOnPlan in
+      if !isOnPlan {
+        navigator.cancelWaitingForPosition()
+      }
+    }
   }
 
   private func updateScreen() {
@@ -205,11 +211,11 @@ struct MapScreen: View {
             model.endDrag()
           }
       )
-      // A double tap zooms in. A tap drops a pin on the point, the object only when right on it: any point
+      // A double tap toggles a close and an overview zoom (the crown zooms freely). A tap drops a pin on the point, the object only when right on it: any point
       // can be chosen. A long tap selects the nearest object or trail, as the phone's tap.
       .gesture(
         SpatialTapGesture(count: 2)
-          .onEnded { _ in model.zoomIn() }
+          .onEnded { value in model.doubleTap(at: value.location) }
           .exclusively(before: SpatialTapGesture().onEnded { value in
             // The release after a long tap is not a tap.
             guard !press.hasFired else { return }
@@ -257,9 +263,6 @@ struct MapScreen: View {
       }
       .allowsHitTesting(false)
     }
-    .onPreferenceChange(MapControlFrames.self) { frames in
-      model.setControlFrames(isLuminanceReduced ? [] : frames)
-    }
     .onChange(of: navigator.recoveredWithoutRoute, initial: true) { _, isWithout in
       guard isWithout, navigator.takeRecoveredWithoutRoute() else { return }
       isTellingRouteNotRestored = true
@@ -278,6 +281,19 @@ struct MapScreen: View {
       // The card offers the map here; without it, where to get maps.
       if !model.hasMaps, app.missingMap == nil {
         NoMapsHint()
+      }
+    }
+    .overlay {
+      // The +/- buttons, a setting: placed by the core among the other controls (their frames are the screen's).
+      if let frame = model.zoomButtonsFrame, !isLuminanceReduced {
+        GeometryReader { geometry in
+          let origin = geometry.frame(in: .global).origin
+          VStack(spacing: 6) {
+            zoomButton("plus", label: L("zoom_in"), action: model.zoomIn)
+            zoomButton("minus", label: L("zoom_out"), action: model.zoomOut)
+          }
+          .position(x: frame.midX - origin.x, y: frame.midY - origin.y)
+        }
       }
     }
     .overlay(alignment: .top) {
@@ -336,6 +352,8 @@ struct MapScreen: View {
     .overlay {
       if navigator.phase == .building {
         PlanningPanel()
+      } else if navigator.phase == .preview, navigator.isWaitingForPosition, !isLuminanceReduced {
+        PositionWaitPanel()
       }
     }
     .overlay(alignment: .bottom) {
@@ -354,6 +372,10 @@ struct MapScreen: View {
       // Apart from the buttons under it.
       .padding(.horizontal, 6)
       .padding(.bottom, 6)
+    }
+    // Outside the overlays: a preference goes up only, and those of the panel and the card come from them.
+    .onPreferenceChange(MapControlFrames.self) { frames in
+      model.setControlFrames(isLuminanceReduced ? [] : frames)
     }
     .overlay {
       if isLuminanceReduced {
@@ -477,6 +499,21 @@ struct MapScreen: View {
     case .phoneRoute:
       PhoneRouteButtons()
     }
+  }
+
+  private func zoomButton(_ image: String, label: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Image(systemName: image)
+        .font(.system(size: 17, weight: .semibold))
+        .foregroundStyle(.white)
+        .frame(width: 32, height: 32)
+        // Darker on the light map, outlined brighter on the dark one.
+        .background(.black.opacity(model.isDarkMap ? 0.5 : 0.65), in: Circle())
+        .overlay(Circle().stroke(.white.opacity(model.isDarkMap ? 0.35 : 0.2), lineWidth: 1))
+    }
+    .buttonStyle(.plain)
+    // Not the symbol's name, which VoiceOver reads as "Add".
+    .accessibilityLabel(label)
   }
 
   /// "My position": back to the position, then a tap turns the map along the compass (along the way while

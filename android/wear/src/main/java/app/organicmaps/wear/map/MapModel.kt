@@ -100,11 +100,18 @@ internal class MapModel(
                 }
 
                 override fun slideTo(lat: Double, lon: Double) = this@MapModel.slideTo(lat, lon)
+
+                override fun zoomButtonsMoved() {
+                    onButtonChanged?.invoke()
+                }
             },
         )
     private var hasSavedCenter = false
     private var isDragging = false
     private var lastZoomChange = 0L
+
+    // A double tap or a +/- button zoomed: the auto zoom waits.
+    private var zoomedAt = 0L
 
     private var myLocation: Location? = null
 
@@ -263,8 +270,8 @@ internal class MapModel(
         returnLater()
     }
 
-    // While navigating the map comes back, as the phone's after 20 s; sooner on a watch, glanced at.
-    private fun returnLater() {
+    /** While navigating the map comes back, as the phone's after 20 s; sooner on a watch, glanced at. */
+    fun returnLater() {
         handler.removeCallbacks(returnToPosition)
         if (isNavigating) handler.postDelayed(returnToPosition, RETURN_DELAY_MS)
     }
@@ -281,11 +288,17 @@ internal class MapModel(
         handler.postDelayed(settle, ZOOM_SETTLE_MS)
     }
 
-    /** A double tap: one level in, smoothly, as the phone's buttons zoom. */
-    fun zoomIn() {
+    /** The zoom the map goes to: the animation's end while one runs. */
+    val zoomTarget: Double get() = zoomAnimation?.to ?: zoom
+
+    /** An area (a route, a track) is shown whole, the map not moved since. */
+    val isAreaShown: Boolean get() = fit.isShowing
+
+    /** Smoothly to the zoom, around the middle; what was shown stays as it is now. */
+    fun zoomTo(target: Double) {
         fit.dropAll()
-        val from = zoomAnimation?.to ?: zoom
-        animateZoom(min(from.roundToInt() + 1.0, MapCamera.MAX_ZOOM))
+        zoomedAt = SystemClock.uptimeMillis()
+        animateZoom(target)
     }
 
     /** The position button: back to the position, then the map along the compass and back north up. */
@@ -441,6 +454,12 @@ internal class MapModel(
      * must stay seen keeps clear of them (MapFit).
      */
     fun setControls(frames: FloatArray, pxPerDp: Float, isRound: Boolean) = fit.setControls(frames, pxPerDp, isRound)
+
+    /** The +/- buttons on, the pair's width and height in pixels, or off (null): placed among the controls. */
+    fun setZoomButtons(pairPx: Pair<Float, Float>?) = fit.setZoomButtons(pairPx)
+
+    /** Where the +/- buttons go: left, top, right, bottom in pixels; all zero while off or with no room for them. */
+    val zoomButtons: FloatArray get() = fit.zoomButtons
 
     /** The selected place or the pin, until the user moves the map: clear of the controls that come with it. */
     fun setFocus(point: Pair<Double, Double>?) = fit.setFocus(point)
@@ -713,7 +732,7 @@ internal class MapModel(
         if (isFollowing || followsFirst(isFirst)) {
             if (!isFollowing) isFollowing = true
             val speed = positionHeading.speed
-            if (isNavigating && settings.autoZoom && speed >= 0) autoZoom(speed, zoom)?.let { zoom = it }
+            if (isNavigating && settings.autoZoom) autoZoom(speed, zoom, now - zoomedAt)?.let { zoom = it }
         }
         moveShown()
     }
@@ -919,7 +938,8 @@ private fun MapSettings.look(isDark: Boolean) = MapRenderer.Look(
 
 // Navigating, the zoom by the speed: null while the current one is within a step of it, as the tiles are not redrawn
 // at every speed change.
-private fun autoZoom(speed: Double, zoom: Double): Double? {
+private fun autoZoom(speed: Double, zoom: Double, sinceZoomMs: Long): Double? {
+    if (speed < 0 || !WearMapNative.nativeMayAutoZoom(sinceZoomMs / MS_PER_S)) return null
     val target = AUTO_ZOOM_MAX - log2(max(speed, AUTO_ZOOM_BASE_SPEED) / AUTO_ZOOM_BASE_SPEED)
     val clamped = target.coerceIn(AUTO_ZOOM_MIN, AUTO_ZOOM_MAX)
     return if (abs(clamped - zoom) >= AUTO_ZOOM_STEP) (clamped / AUTO_ZOOM_STEP).roundToInt() * AUTO_ZOOM_STEP else null

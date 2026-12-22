@@ -26,10 +26,10 @@ std::vector<MenuEntry> GetMenu(MenuState const & state)
 std::vector<SettingsRow> GetSettings(bool hasHealthConnect)
 {
   using enum SettingsRow;
-  std::vector<SettingsRow> rows = {MapGroup,      Appearance,  Compass,     AutoZoom,     LargeLabels,
-                                   BookmarkNames, OutingGroup, AutoPause,   Laps,         StopConfirmation,
-                                   TurnTaps,      Voice,       GpsAccuracy, MaxHeartRate, RoutingOptions,
-                                   SystemGroup,   Units,       MobileData};
+  std::vector<SettingsRow> rows = {MapGroup,         Appearance,    Compass,     AutoZoom,    ZoomButtons,
+                                   LargeLabels,      BookmarkNames, OutingGroup, AutoPause,   Laps,
+                                   StopConfirmation, TurnTaps,      Voice,       GpsAccuracy, MaxHeartRate,
+                                   RoutingOptions,   SystemGroup,   Units,       MobileData};
   if (hasHealthConnect)
     rows.push_back(HealthConnect);
   rows.push_back(Version);
@@ -120,6 +120,7 @@ std::string DebugPrint(SettingsRow row)
   case SettingsRow::Appearance: return "Appearance";
   case SettingsRow::Compass: return "Compass";
   case SettingsRow::AutoZoom: return "AutoZoom";
+  case SettingsRow::ZoomButtons: return "ZoomButtons";
   case SettingsRow::LargeLabels: return "LargeLabels";
   case SettingsRow::BookmarkNames: return "BookmarkNames";
   case SettingsRow::OutingGroup: return "OutingGroup";

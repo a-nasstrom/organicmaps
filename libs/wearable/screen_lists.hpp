@@ -52,6 +52,8 @@ enum class SettingsRow : uint8_t
   Appearance,
   Compass,
   AutoZoom,
+  // The +/- buttons, off by default: the double tap and the crown or the bezel zoom.
+  ZoomButtons,
   LargeLabels,
   BookmarkNames,
   OutingGroup,

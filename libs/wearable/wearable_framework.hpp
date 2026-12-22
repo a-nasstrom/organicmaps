@@ -142,8 +142,6 @@ public:
   // Map labels and bookmark names 1.6 times larger.
   void SetLargeFont(bool large);
   void Set3dBuildings(bool enabled);
-  // Names in other scripts in Latin letters.
-  static void SetTransliteration(bool enabled);
   // Contour lines in feet and their heights; also what measurement_utils gives the app.
   static void SetImperialUnits(bool imperial);
 

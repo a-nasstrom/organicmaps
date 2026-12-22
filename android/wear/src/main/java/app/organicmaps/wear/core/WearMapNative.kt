@@ -406,6 +406,18 @@ internal object WearMapNative {
     external fun nativeFreeArea(controls: FloatArray, screen: FloatArray): FloatArray
 
     /**
+     * The frame of the +/- buttons, the pair [pairWidth] by [pairHeight] pixels, among the other [controls]
+     * (wearable::screen::GetZoomButtonsFrame): left, top, right, bottom; all zero when they do not fit.
+     */
+    @JvmStatic
+    external fun nativeZoomButtonsFrame(
+        controls: FloatArray,
+        screen: FloatArray,
+        pairWidth: Float,
+        pairHeight: Float,
+    ): FloatArray
+
+    /**
      * The camera that shows the area ([bounds]: south, west, north, east) whole, the [marks] (latitude and longitude
      * pairs) clear of the [controls] (wearable::screen::FitOnScreen): lat, lon, zoom. [screen] as for [nativeFreeArea],
      * then the tiles' size.
@@ -436,4 +448,19 @@ internal object WearMapNative {
      */
     @JvmStatic
     external fun nativeFollowsControls(sinceFit: Double, sinceShown: Double): Boolean
+
+    /**
+     * The zoom a double tap on the map goes to from this one: two zooms (wearable::screen::GetDoubleTapZoom); in from a
+     * route shown whole.
+     */
+    @JvmStatic
+    external fun nativeDoubleTapZoom(zoom: Double, isRouteWhole: Boolean): Double
+
+    /** The auto zoom may act this long after a double tap or a +/- button (wearable::screen::MayAutoZoom). */
+    @JvmStatic
+    external fun nativeMayAutoZoom(secondsSinceZoom: Double): Boolean
+
+    /** The sizes of the core's enums the lists number, for [app.organicmaps.wear.ui.ScreenLists] to check its own. */
+    @JvmStatic
+    external fun nativeListSizes(): IntArray
 }

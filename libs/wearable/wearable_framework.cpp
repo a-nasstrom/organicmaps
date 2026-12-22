@@ -123,8 +123,8 @@ WearableFramework::WearableFramework(Params const & params)
   , m_terrain(std::make_unique<terrain::TerrainProvider>())
 {
   Transliteration::Instance().Init(GetPlatform().ResourcesDir());
-  // As the phone: names in other scripts stay as they are until the user asks for Latin letters.
-  SetTransliteration(false);
+  // Names in other scripts stay as they are: the watches have no Latin letters setting (run fixes S4).
+  Transliteration::Instance().SetMode(Transliteration::Mode::Disabled);
   // Loads the current style family and the outdoors one, which hiking and cycling routes use.
   GetStyleReader().SetCurrentStyle(params.m_style);
   classificator::Load();
@@ -355,11 +355,6 @@ void WearableFramework::Set3dBuildings(bool enabled)
 {
   m_renderer->Set3dBuildings(enabled);
   ClearOverlays();
-}
-
-void WearableFramework::SetTransliteration(bool enabled)
-{
-  Transliteration::Instance().SetMode(enabled ? Transliteration::Mode::Enabled : Transliteration::Mode::Disabled);
 }
 
 void WearableFramework::SetImperialUnits(bool imperial)

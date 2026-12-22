@@ -24,6 +24,8 @@ internal data class MapSettings(
     val terrain: Boolean = false,
     val hikingTrails: Boolean = false,
     val cyclingTrails: Boolean = false,
+    /** The +/- buttons over the map: off, the double tap and the crown or the bezel zoom. */
+    val zoomButtons: Boolean = false,
     val largeFont: Boolean = false,
     val imperialUnits: Boolean = false,
     val compass: Boolean = true,
@@ -67,6 +69,7 @@ internal data class MapSettings(
                 terrain = prefs.getBoolean(KEY_TERRAIN, defaults.terrain),
                 hikingTrails = prefs.getBoolean(KEY_HIKING, defaults.hikingTrails),
                 cyclingTrails = prefs.getBoolean(KEY_CYCLING, defaults.cyclingTrails),
+                zoomButtons = prefs.getBoolean(KEY_ZOOM_BUTTONS, defaults.zoomButtons),
                 largeFont = prefs.getBoolean(KEY_LARGE_FONT, defaults.largeFont),
                 imperialUnits = prefs.getBoolean(KEY_IMPERIAL, isImperialRegion()),
                 compass = prefs.getBoolean(KEY_COMPASS, defaults.compass),
@@ -96,6 +99,7 @@ internal data class MapSettings(
                 .putBoolean(KEY_TERRAIN, settings.terrain)
                 .putBoolean(KEY_HIKING, settings.hikingTrails)
                 .putBoolean(KEY_CYCLING, settings.cyclingTrails)
+                .putBoolean(KEY_ZOOM_BUTTONS, settings.zoomButtons)
                 .putBoolean(KEY_LARGE_FONT, settings.largeFont)
                 .putBoolean(KEY_IMPERIAL, settings.imperialUnits)
                 .putBoolean(KEY_COMPASS, settings.compass)
@@ -122,6 +126,7 @@ internal data class MapSettings(
         private const val KEY_TERRAIN = "terrain"
         private const val KEY_HIKING = "hikingTrails"
         private const val KEY_CYCLING = "cyclingTrails"
+        private const val KEY_ZOOM_BUTTONS = "zoomButtons"
         private const val KEY_LARGE_FONT = "largeFont"
         private const val KEY_IMPERIAL = "imperialUnits"
         private const val KEY_COMPASS = "compass"

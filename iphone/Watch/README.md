@@ -32,8 +32,8 @@ It runs without the phone once maps are on the watch. Where the work stands and 
     are marked so. A tap on the card opens the place: whether it is open now, "Details" with the week of its hours, its phone to call,
     cuisine, wheelchair, Wi-Fi, ATM, level, operator, its OpenStreetMap and Wikipedia descriptions,
     its coordinates (a tap changes their format) and sharing it (`PlaceScreen.swift`).
-  - Menu: map styles and layers, the phone's five (the outdoors style, the terrain, the hiking and
-    cycling routes, the subway; the terrain: contour lines and hill shading, its files downloaded with
+  - Menu: map styles and layers, four of the phone's (the outdoors style, the terrain, the hiking and
+    cycling routes; the terrain: contour lines and hill shading, its files downloaded with
     the maps); search over the maps on the
     watch, as the phone's: a query typed or dictated, the last ones, and the phone's categories; a found
     place opens its card on the map, to plan the route from or to it (`SearchScreen.swift`); bookmarks
@@ -48,11 +48,12 @@ It runs without the phone once maps are on the watch. Where the work stands and 
     them whenever they are missing, and the list leaves them out; and "Update All" with its size for the outdated maps and the missing
     or older terrain, marked by a dot in the settings) and import of bookmarks and tracks (the lists of the iPhone, where GPX and KML
     files are opened).
-  - Settings, those of the phone that apply on the watch: appearance (light, dark, automatic by the
-    sun), units, zoom buttons, 3D buildings, where bookmark names go, a large font, transliteration,
-    auto zoom, taps before turns, voice instructions, confirming a stop, the roads to avoid per type of
-    route, the GPS accuracy of navigation and recording (automatic, maximum, battery saving; the
-    watch's own, see docs/WEARABLES.md), mobile data.
+  - Settings in the core's three groups (`wearable/screen_lists.hpp`), as on Wear OS: Map (appearance:
+    light, dark, automatic by the sun; the compass; auto zoom; the +/- buttons, off by default, as a
+    double tap toggles a close and an overview zoom; larger labels; where bookmark names go), Outing
+    (auto-pause, laps, confirming a stop, taps before turns, voice instructions, the GPS accuracy of
+    navigation and recording: automatic, maximum, battery saving, see docs/WEARABLES.md; the maximum
+    heart rate; the roads to avoid per type of route), System (units, mobile data, the version).
   - Navigation, as on the phone: "Route to" and "Route from" plan the route on the map, under the
     card of its length and Start; with only one end chosen the map asks for the other ("From" or
     "To"); the card of the route opens its overview, with the way

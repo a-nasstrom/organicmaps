@@ -71,7 +71,8 @@ internal fun MetricTiles(state: AppState, fields: List<Metric>, onHold: (Metric)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 row.forEach { metric ->
                     val value = metricValue(context, state, metric, now)
-                    Tile(TitledValue(metric.title, metric.tone.color, value), Modifier.weight(1f), columns == 1) {
+                    val title = tileTitle(state, metric)
+                    Tile(TitledValue(title, metric.tone.color, value), Modifier.weight(1f), columns == 1) {
                         onHold(metric)
                     }
                 }
@@ -239,6 +240,14 @@ internal val Metric.Tone.color: Color
             Metric.Tone.HEIGHT -> Color(0xFFFF9F0A)
             Metric.Tone.ENERGY -> Color(0xFFFF6482)
         }
+
+// On the approach both "left" count the way to the route's start, and say so (G7), as on watchOS; the arrival is the
+// whole way's.
+private fun tileTitle(state: AppState, metric: Metric): Int {
+    val isToStart = state.navigator.guide.state?.isOnApproach == true
+    val isLeft = metric == Metric.REMAINING_DISTANCE || metric == Metric.REMAINING_TIME
+    return if (isToStart && isLeft) R.string.watch_to_start else metric.title
+}
 
 private val MEASURED = setOf(Metric.HEART_RATE, Metric.HEART_RATE_ZONE, Metric.ENERGY, Metric.STEPS)
 private val REMAINING = setOf(Metric.REMAINING_DISTANCE, Metric.REMAINING_TIME, Metric.ARRIVAL)

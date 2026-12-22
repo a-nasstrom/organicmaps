@@ -20,11 +20,14 @@ internal interface MapTouches {
 
     /** The long tap's ring is full: it selects the nearest object. */
     fun onLongPress(x: Float, y: Float)
+
+    /** A double tap toggles two zooms. */
+    fun onDoubleTap(x: Float, y: Float)
 }
 
 /**
- * The map's own surface layer, drawn by [MapRenderer] from its thread. A finger drags the map, a double tap zooms
- * in, a tap and a long tap select as on watchOS (MapScreen.swift, LongPress): the long tap shows a ring filling
+ * The map's own surface layer, drawn by [MapRenderer] from its thread. A finger drags the map, a double tap toggles
+ * two zooms, a tap and a long tap select as on watchOS (MapScreen.swift, LongPress): the long tap shows a ring filling
  * around the finger and runs once it is full; moving the finger makes it a drag. The crown is the map screen's
  * (MapScreen.kt).
  */
@@ -71,7 +74,7 @@ internal class MapSurfaceView(
                 }
 
                 override fun onDoubleTap(e: MotionEvent): Boolean {
-                    model.zoomIn()
+                    touches.onDoubleTap(e.x, e.y)
                     return true
                 }
             },

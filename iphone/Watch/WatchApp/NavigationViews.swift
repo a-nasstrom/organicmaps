@@ -120,19 +120,38 @@ struct PlanningPanel: View {
   @EnvironmentObject private var navigator: Navigator
 
   var body: some View {
+    WaitPanel(text: L("watch_route_calculating"), name: navigator.destination?.name, onCancel: navigator.cancel)
+  }
+}
+
+/// Go waits for a recent position (review 9 P1-5): said over the planned route's map, with Cancel, as on Wear OS.
+struct PositionWaitPanel: View {
+  @EnvironmentObject private var navigator: Navigator
+
+  var body: some View {
+    WaitPanel(text: L("watch_waiting_for_gps"), name: nil, onCancel: navigator.cancelWaitingForPosition)
+      .overMap()
+  }
+}
+
+private struct WaitPanel: View {
+  let text: String
+  let name: String?
+  let onCancel: () -> Void
+
+  var body: some View {
     VStack(spacing: 8) {
       ProgressView()
-      Text(L("watch_route_calculating"))
+      MarqueeText(text: text)
         .font(.headline)
-        .multilineTextAlignment(.center)
-      if let name = navigator.destination?.name, !name.isEmpty {
+      if let name, !name.isEmpty {
         Text(name)
           .font(.footnote)
           .foregroundStyle(.secondary)
           .lineLimit(2)
           .multilineTextAlignment(.center)
       }
-      Button(L("cancel"), role: .cancel, action: navigator.cancel)
+      Button(L("cancel"), role: .cancel, action: onCancel)
     }
     .padding(12)
     .background(.black.opacity(0.85), in: RoundedRectangle(cornerRadius: 16))
@@ -596,6 +615,22 @@ struct RouteOverviewScreen: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
 
+  /// Go pressed without a recent position: the wait in Go's place, a tap cancels it.
+  private var positionWait: some View {
+    Button(action: navigator.cancelWaitingForPosition) {
+      HStack(spacing: 8) {
+        ProgressView()
+          .frame(width: 20, height: 20)
+        VStack(alignment: .leading, spacing: 1) {
+          MarqueeText(text: L("watch_waiting_for_gps"))
+          Text(L("cancel"))
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        }
+      }
+    }
+  }
+
   var body: some View {
     List {
       Section {
@@ -604,6 +639,18 @@ struct RouteOverviewScreen: View {
       .listRowBackground(Color.clear)
       Section {
         summary
+      }
+      // A trail or a track entered at its nearest point, its start far: said, with the start offered instead (G3).
+      if navigator.phase == .preview, navigator.entersAtNearest {
+        Section {
+          Label {
+            MarqueeText(text: L("watch_from_nearest_point"))
+          } icon: {
+            Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
+              .foregroundStyle(.green)
+          }
+          Button(marquee: L("watch_from_start")) { navigator.followFromStart() }
+        }
       }
       // The way to a far start, before the route and not counted in it: in sight before the start, with the
       // choice whether the workout takes it in.
@@ -636,16 +683,21 @@ struct RouteOverviewScreen: View {
       // taken for a mark, and over none of the list.
       if navigator.phase == .preview, navigator.destination?.type.isNavigable ?? true {
         Section {
-          Button {
-            app.path.removeAll()
-            navigator.start()
-          } label: {
-            MarqueeLabel(L("p2p_start"), systemImage: (navigator.destination?.type ?? navigator.preferredType).systemImage)
-              .frame(maxWidth: .infinity)
+          if navigator.isWaitingForPosition {
+            positionWait
+          } else {
+            Button {
+              app.path.removeAll()
+              navigator.start()
+            } label: {
+              MarqueeLabel(L("p2p_start"),
+                           systemImage: (navigator.destination?.type ?? navigator.preferredType).systemImage)
+                .frame(maxWidth: .infinity)
+            }
+            .foregroundStyle(.black)
+            .listRowBackground(Capsule().fill(.green))
+            .mainAction()
           }
-          .foregroundStyle(.black)
-          .listRowBackground(Capsule().fill(.green))
-          .mainAction()
         }
       }
       Section {
@@ -1404,11 +1456,12 @@ struct NavigationStatsScreen: View {
       return MetricValue(metric.title, "flame.fill", .pink, navigator.energyKcal.map(Measurement.energy) ?? "–")
     case .steps:
       return MetricValue(metric.title, "shoeprints.fill", .orange, metrics.steps.map { $0.formatted() } ?? "–")
+    // On the approach both count the way to the route's start, and say so (G7); the arrival is the whole way's.
     case .remainingDistance:
-      return MetricValue(metric.title, "flag.checkered", .white,
+      return MetricValue(details?.toStart == true ? L("watch_to_start") : metric.title, "flag.checkered", .white,
                          details?.remainingDistance?.formatted ?? "–")
     case .remainingTime:
-      return MetricValue(metric.title, "hourglass", .white,
+      return MetricValue(details?.toStart == true ? L("watch_to_start") : metric.title, "hourglass", .white,
                          details?.remainingTimeSeconds.map { Duration.seconds($0).formattedForRoute } ?? "–")
     case .arrival:
       // The watch's own arrival with the rests, else the phone's while its route is shown; "+1" on the next day.
@@ -1810,7 +1863,10 @@ struct NavigationControls: View {
       }
       // Under the controls, which it would move under the finger when the automatic pause comes.
       if let pause = navigator.pause {
-        Label(L(pause == .byUser ? "watch_paused" : "watch_auto_pause"), systemImage: "pause.fill")
+        // The first seconds of a lost signal read as on the bars, not as a pause (S7, review 9).
+        let title = navigator.isPauseProvisional ? "watch_waiting_for_gps"
+          : pause == .byUser ? "watch_paused" : "watch_auto_pause"
+        Label(L(title), systemImage: "pause.fill")
           .font(.footnote.weight(.semibold))
           .foregroundStyle(.yellow)
           .lineLimit(1)

@@ -80,6 +80,7 @@ internal fun PositionButtonFace(north: Float, showsCompass: Boolean, isFollowing
             val w = size.width / 2
             val h = size.height / 2
             val c = Offset(w, h)
+
             fun facet(tip: Float, side: Float, color: Color) {
                 val path =
                     Path().apply {

@@ -160,12 +160,17 @@ internal fun StopDialog(visible: Boolean, isNavigating: Boolean, onDismiss: () -
 }
 
 @Composable
-private fun PauseStatus(pause: Workout.WorkoutPause) {
+private fun PauseStatus(pause: Workout.WorkoutPause, isProvisional: Boolean) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(R.drawable.ic_pause), contentDescription = null, tint = PAUSE_YELLOW)
+        // The first seconds of a lost signal read as on the bars, not as a pause (S7, review 9).
         Marquee(
             stringResource(
-                if (pause == Workout.WorkoutPause.BY_USER) R.string.watch_paused else R.string.watch_auto_pause,
+                when {
+                    isProvisional -> R.string.watch_waiting_for_gps
+                    pause == Workout.WorkoutPause.BY_USER -> R.string.watch_paused
+                    else -> R.string.watch_auto_pause
+                },
             ),
             style = MaterialTheme.typography.labelMedium,
             color = PAUSE_YELLOW,
@@ -249,7 +254,7 @@ private fun ListRows.controlRows(navigator: Navigator, onStop: () -> Unit, onBac
     }
     // A lap by hand is taken here, away from the map's banner: told here too, as on watchOS.
     navigator.workout.events.lapNotice?.let { (number, lap) -> plain { LapPanel(number, lap, Modifier) } }
-    navigator.workout.pause?.let { pause -> plain { PauseStatus(pause) } }
+    navigator.workout.pause?.let { pause -> plain { PauseStatus(pause, navigator.workout.isPauseProvisional) } }
 }
 
 // Not measured for want of access: asked for again.

@@ -105,7 +105,7 @@ internal fun MenuScreen(items: List<MenuItem>) {
     }
 }
 
-/** The phone's five layers, in its order, as LayersScreen in ListScreens.swift. */
+/** Four of the phone's layers, in its order, as LayersScreen in ListScreens.swift. */
 @Composable
 internal fun LayersScreen(state: AppState, onMaps: () -> Unit) {
     val settings = state.settings
@@ -216,6 +216,9 @@ private fun ListRows.settingsRow(
 
         ScreenLists.SettingsRow.AUTO_ZOOM ->
             toggle(R.string.pref_map_auto_zoom, settings.autoZoom) { state.change(settings.copy(autoZoom = it)) }
+
+        ScreenLists.SettingsRow.ZOOM_BUTTONS ->
+            toggle(R.string.pref_zoom_title, settings.zoomButtons) { state.change(settings.copy(zoomButtons = it)) }
 
         ScreenLists.SettingsRow.LARGE_LABELS ->
             toggle(R.string.big_font, settings.largeFont) { state.change(settings.copy(largeFont = it)) }
