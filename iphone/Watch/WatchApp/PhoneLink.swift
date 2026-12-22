@@ -64,6 +64,19 @@ final class PhoneLink: NSObject, ObservableObject {
     isPhoneLost && !isLostAnswered
   }
 
+  /// What the iPhone sent is asked about (full run P2): only a send within `WatchProtocol.sendAskedAge`, judged as it
+  /// comes and again as the app comes to the front. An older one, read as the app opens late, is shown when the watch
+  /// is free and stays in the menu, never asked about: the newest state wins.
+  var asksAboutSend: Bool {
+    WatchProtocol.isRecentSend(routeState.navigationId, now: Date())
+  }
+
+  /// The iPhone could not be reached to stop its navigation: told only while the app is in front and the iPhone still
+  /// navigates what the watch asked to stop; an answer that comes while the app is away is not told.
+  func tellsStopUnreachable(_ id: Int64) -> Bool {
+    WKApplication.shared().applicationState == .active && routeState.navigationId == id
+  }
+
   /// Where the iPhone's route goes and how long it is, for its question.
   var sentRouteSummary: String {
     routeState.summary { WatchDistance(value: $0, unit: .meters).formatted } ?? ""

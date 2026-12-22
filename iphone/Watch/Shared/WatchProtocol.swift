@@ -64,6 +64,17 @@ enum WatchProtocol {
   static let stopAcceptAge: TimeInterval = 8
   static let stopWait: TimeInterval = 10
 
+  /// A route the user sent (`navigationId`, the time of the send) is asked about only within this time of the send as
+  /// the watch reads it: later, a question would come out of context, and the route stays in the menu, shown on the
+  /// map when the watch is free. As `WearNavigationData.SEND_ASKED_MS` on Wear OS.
+  static let sendAskedAge: TimeInterval = 120
+
+  /// Whether the user's send is recent enough to ask about; a watch clock behind the iPhone's counts as recent.
+  static func isRecentSend(_ navigationId: Int64?, now: Date) -> Bool {
+    guard let navigationId, navigationId != 0 else { return false }
+    return now.timeIntervalSince1970 * 1000 - Double(navigationId) <= sendAskedAge * 1000
+  }
+
   /// A stop of the navigation the watch names, with the watch's time of sending it. The payload is `[id, time]`: an
   /// older iPhone reads only its first number, and an older watch sends `[id]`, which is taken as in time.
   struct StopRequest: Equatable {

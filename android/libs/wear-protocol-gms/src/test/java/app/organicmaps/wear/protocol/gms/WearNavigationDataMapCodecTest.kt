@@ -7,6 +7,7 @@ import app.organicmaps.wear.protocol.WearRouter
 import com.google.android.gms.wearable.DataMap
 import java.nio.ByteBuffer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -181,5 +182,18 @@ class WearNavigationDataMapCodecTest {
         // A hundredth of a degree of latitude, twice: some 2.2 km.
         val route = WearRoute(floatArrayOf(46.6f, 14.3f, 46.61f, 14.3f, 46.62f, 14.3f), WearRouter.PEDESTRIAN)
         assertEquals(2_224.0, route.meters, 5.0)
+    }
+
+    @Test
+    fun aSendIsAskedAboutOnlyWhileItIsRecent() {
+        val sent = 1_766_400_000_000L
+        assertTrue(WearNavigationData.isRecentSend(sent, sent + 5_000))
+        assertTrue(WearNavigationData.isRecentSend(sent, sent + WearNavigationData.SEND_ASKED_MS))
+        // Read as the app opens minutes later, or by a second watch the item reached late: no question.
+        assertFalse(WearNavigationData.isRecentSend(sent, sent + WearNavigationData.SEND_ASKED_MS + 1))
+        // A watch clock behind the phone's.
+        assertTrue(WearNavigationData.isRecentSend(sent, sent - 30_000))
+        // Nothing sent, or an older phone that sends without the user's word.
+        assertFalse(WearNavigationData.isRecentSend(0L, sent))
     }
 }

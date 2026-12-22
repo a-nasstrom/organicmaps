@@ -87,3 +87,19 @@ final class WatchRouteSummaryTests: XCTestCase {
     XCTAssertNil(WatchRouteState().summary { _ in "0 m" })
   }
 }
+
+/// A route the user sent is asked about only while the send is recent, as on Wear OS (full run P2).
+final class WatchSendAskedTests: XCTestCase {
+  func test_ASendIsAskedAboutOnlyWhileItIsRecent() {
+    let sent: Int64 = 1_766_400_000_000
+    let at = { (milliseconds: Int64) in Date(timeIntervalSince1970: Double(sent + milliseconds) / 1000) }
+    XCTAssertTrue(WatchProtocol.isRecentSend(sent, now: at(5000)))
+    XCTAssertTrue(WatchProtocol.isRecentSend(sent, now: at(Int64(WatchProtocol.sendAskedAge * 1000))))
+    // Read as the app opens minutes later: no question.
+    XCTAssertFalse(WatchProtocol.isRecentSend(sent, now: at(Int64(WatchProtocol.sendAskedAge * 1000) + 1)))
+    // A watch clock behind the iPhone's.
+    XCTAssertTrue(WatchProtocol.isRecentSend(sent, now: at(-30000)))
+    // Nothing sent, or an older iPhone.
+    XCTAssertFalse(WatchProtocol.isRecentSend(nil, now: at(0)))
+  }
+}

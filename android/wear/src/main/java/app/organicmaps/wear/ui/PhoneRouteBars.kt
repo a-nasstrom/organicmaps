@@ -4,6 +4,10 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -52,6 +56,20 @@ internal fun BoxScope.PhoneRouteBar(state: AppState, screen: Dp) {
         onStart = { state.followPhoneRoute(name) },
     )
     PhoneLostDialog(state, name)
+    ArrivalTap(state.phoneRoute.arrivals)
+}
+
+// A send that came while the route is shown, the same route sent again too: a tap, as nothing on the map may move.
+@Composable
+private fun ArrivalTap(arrivals: Int) {
+    val haptics = LocalHapticFeedback.current
+    var told by remember { mutableIntStateOf(arrivals) }
+    LaunchedEffect(arrivals) {
+        if (arrivals != told) {
+            told = arrivals
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
 }
 
 /**
@@ -123,12 +141,14 @@ internal fun PhoneStopDialog(state: AppState) {
 @Composable
 internal fun PhoneRouteOfferDialog(state: AppState) {
     val haptics = LocalHapticFeedback.current
-    LaunchedEffect(state.isOfferingPhoneRoute) {
-        if (state.isOfferingPhoneRoute) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+    // An older send is not asked about (PhoneRoute.asksAboutSend).
+    val isAsking = state.isOfferingPhoneRoute && state.phoneRoute.asksAboutSend
+    LaunchedEffect(isAsking) {
+        if (isAsking) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
     }
     val route = state.phoneRoute.route
     AlertDialog(
-        visible = state.isOfferingPhoneRoute,
+        visible = isAsking,
         onDismissRequest = state::declinePhoneRoute,
         title = { Text(stringResource(R.string.watch_route_from_phone), textAlign = TextAlign.Center) },
         text = route?.let {

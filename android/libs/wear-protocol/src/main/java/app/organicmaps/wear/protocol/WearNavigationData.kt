@@ -36,6 +36,16 @@ object WearNavigationData {
     const val STOP_ACCEPT_MS = 8_000L
     const val STOP_WAIT_MS = 10_000L
 
+    // A route the user sent (KEY_NAVIGATION_ID, the time of the send) is asked about only within this time of the send
+    // as the watch reads it: later, a question would come out of context (wearos P2-6), and the route stays in the
+    // menu, shown on the map when the watch is free. Some seconds reach a watch in reach; a minute covers raising the
+    // wrist after the send. As WatchProtocol.sendAskedAge on the Apple Watch.
+    const val SEND_ASKED_MS = 120_000L
+
+    /** Whether the user's send is recent enough to ask about; a watch clock behind the phone's counts as recent. */
+    fun isRecentSend(navigationId: Long, nowMillis: Long): Boolean =
+        navigationId != 0L && nowMillis - navigationId <= SEND_ASKED_MS
+
     // What the phone's side of the link knows, on its state item while it sent something; absent (1) from an older
     // phone. 2: it takes a stop with the watch's time of sending it (16 bytes; an older phone reads exactly 8), and it
     // says it is here every 2 s while it navigates (PATH_NAVIGATION_ALIVE).
