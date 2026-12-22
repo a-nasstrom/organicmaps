@@ -993,6 +993,8 @@ final class MapModel: NSObject, ObservableObject {
     let destination = WatchLibrary.mapURL(id: id)
     let core = core, logger = logger
     queue.async { [weak self] in
+      // Installed already (a second event for one file): the map stays (review 9).
+      guard FileManager.default.fileExists(atPath: url.path) else { return }
       let map = core.map
       map?.deregisterMap(atPath: destination.path)
       do {
