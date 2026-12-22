@@ -390,6 +390,8 @@ final class MapModel: NSObject, ObservableObject {
   @Published fileprivate(set) var isAskingLocation = false
   /// Location access refused or restricted: a navigation or a recording is told why it shows no position.
   @Published fileprivate(set) var isLocationDenied = false
+  /// What waits for the location access (`canLocate`).
+  fileprivate var afterLocation: (() -> Void)?
   @Published var isTellingLocationOff = false
   @Published fileprivate(set) var isAskingMotion = false
   fileprivate var hasAnsweredMotion = false
@@ -1810,8 +1812,31 @@ extension MapModel {
     status == .denied || status == .restricted
   }
 
+  /// Whether the positions may come. Without the access the note tells why and asks for it, `retry` running once it is
+  /// given, as on Wear OS; refused before, the note names the settings: watchOS lets no app open them, so what was
+  /// asked for is the user's to do again.
+  func canLocate(retry: @escaping () -> Void) -> Bool {
+    let status = locationManager.authorizationStatus
+    if status == .notDetermined {
+      afterLocation = retry
+      isAskingLocation = true
+      return false
+    }
+    if Self.isDenied(status) {
+      isTellingLocationOff = true
+      return false
+    }
+    return true
+  }
+
   private func didChangeAuthorization(_ status: CLAuthorizationStatus) {
     isLocationDenied = Self.isDenied(status)
+    // Told also at the launch, before any answer.
+    if status == .notDetermined {
+      return
+    }
+    let action = afterLocation
+    afterLocation = nil
     if isLocationDenied {
       return
     }
@@ -1820,9 +1845,10 @@ extension MapModel {
     if isLocationRunning {
       locationManager.startUpdatingLocation()
     }
+    action?()
   }
 
-  /// A navigation or a recording starts: without location access it would show nothing, the note tells why.
+  /// A navigation starts: without location access it would show nothing, the note tells why.
   func tellLocationOffIfDenied() {
     if isLocationDenied {
       isTellingLocationOff = true
@@ -1831,9 +1857,13 @@ extension MapModel {
 
   /// The note was read: the system asks for the position when allowed, else the map goes on without it.
   func answerLocation(allow: Bool) {
+    // The sheet's own dismissal, after its answer.
+    guard isAskingLocation else { return }
     isAskingLocation = false
     if allow {
       locationManager.requestWhenInUseAuthorization()
+    } else {
+      afterLocation = nil
     }
   }
 
