@@ -1823,7 +1823,10 @@ struct NavigationControls: View {
       }
       // Under the controls, which it would move under the finger when the automatic pause comes.
       if let pause = navigator.pause {
-        Label(L(pause == .byUser ? "watch_paused" : "watch_auto_pause"), systemImage: "pause.fill")
+        // The first seconds of a lost signal read as on the bars, not as a pause (S7, review 9).
+        let title = navigator.isPauseProvisional ? "watch_waiting_for_gps"
+          : pause == .byUser ? "watch_paused" : "watch_auto_pause"
+        Label(L(title), systemImage: "pause.fill")
           .font(.footnote.weight(.semibold))
           .foregroundStyle(.yellow)
           .lineLimit(1)
