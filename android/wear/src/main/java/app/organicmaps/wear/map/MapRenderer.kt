@@ -72,7 +72,6 @@ internal class MapRenderer(private val density: Float, private val language: Str
         val dark: Boolean = false,
         val hikingTrails: Boolean = false,
         val cyclingTrails: Boolean = false,
-        val subway: Boolean = false,
         val terrain: Boolean = false,
         val largeFont: Boolean = false,
         val buildings3d: Boolean = false,
@@ -478,7 +477,6 @@ internal class MapRenderer(private val density: Float, private val language: Str
                 (old.hikingTrails != new.hikingTrails || old.cyclingTrails != new.cyclingTrails) to {
                     WearMapNative.nativeSetTrails(map, new.hikingTrails, new.cyclingTrails)
                 },
-                (old.subway != new.subway) to { WearMapNative.nativeSetSubway(map, new.subway) },
                 (old.terrain != new.terrain) to { WearMapNative.nativeSetTerrain(map, new.terrain) },
                 (old.largeFont != new.largeFont) to { WearMapNative.nativeSetLargeFont(map, new.largeFont) },
                 (old.buildings3d != new.buildings3d) to { WearMapNative.nativeSet3dBuildings(map, new.buildings3d) },

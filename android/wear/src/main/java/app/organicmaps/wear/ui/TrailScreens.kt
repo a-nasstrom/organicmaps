@@ -40,8 +40,8 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Where to go, as TrailsScreen in the watchOS app: the layers of the hiking and cycling routes, a round trip, and the
- * trails around, each with its shape, its length with how hard it is, and how far it is.
+ * Where to go, as TrailsScreen in the watchOS app: a round trip, and the trails around, each with its shape, its
+ * length with how hard it is, and how far it is.
  */
 @Composable
 internal fun TrailsScreen(state: AppState, onLoop: () -> Unit, onTrail: (Trail) -> Unit) {
@@ -50,11 +50,7 @@ internal fun TrailsScreen(state: AppState, onLoop: () -> Unit, onTrail: (Trail) 
     val nearbyTitle = stringResource(R.string.watch_trails_nearby)
     LaunchedEffect(Unit) { trails.find() }
     ListScreen(stringResource(R.string.watch_routes)) {
-        toggle(R.string.button_layer_hiking, settings.hikingTrails) { state.change(settings.copy(hikingTrails = it)) }
-        toggle(R.string.button_layer_cycling, settings.cyclingTrails) {
-            state.change(settings.copy(cyclingTrails = it))
-        }
-        // Where no trail fits: one of the length and difficulty asked.
+        // The trails' layers are in Layers only (S3). Where no trail fits: one of the length and difficulty asked.
         row { modifier, transformation ->
             FilledTonalButton(
                 onClick = onLoop,

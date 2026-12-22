@@ -457,13 +457,6 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   [self clearTileImages];
 }
 
-- (void)setSubwayVisible:(BOOL)visible
-{
-  [self setNeedsPlacement];
-  _framework->SetSubwayVisible(visible);
-  [self clearTileImages];
-}
-
 - (void)setTerrainVisible:(BOOL)visible
 {
   [self setNeedsPlacement];

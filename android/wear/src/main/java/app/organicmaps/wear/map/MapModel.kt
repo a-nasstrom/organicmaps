@@ -890,7 +890,6 @@ private fun MapSettings.look(isDark: Boolean) = MapRenderer.Look(
     dark = isDark,
     hikingTrails = hikingTrails,
     cyclingTrails = cyclingTrails,
-    subway = subway,
     terrain = terrain,
     largeFont = largeFont,
     buildings3d = buildings3d,

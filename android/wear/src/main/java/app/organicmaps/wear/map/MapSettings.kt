@@ -24,7 +24,6 @@ internal data class MapSettings(
     val terrain: Boolean = false,
     val hikingTrails: Boolean = false,
     val cyclingTrails: Boolean = false,
-    val subway: Boolean = false,
     val zoomButtons: Boolean = false,
     val buildings3d: Boolean = false,
     val largeFont: Boolean = false,
@@ -71,7 +70,6 @@ internal data class MapSettings(
                 terrain = prefs.getBoolean(KEY_TERRAIN, defaults.terrain),
                 hikingTrails = prefs.getBoolean(KEY_HIKING, defaults.hikingTrails),
                 cyclingTrails = prefs.getBoolean(KEY_CYCLING, defaults.cyclingTrails),
-                subway = prefs.getBoolean(KEY_SUBWAY, defaults.subway),
                 zoomButtons = prefs.getBoolean(KEY_ZOOM_BUTTONS, defaults.zoomButtons),
                 buildings3d = prefs.getBoolean(KEY_BUILDINGS_3D, defaults.buildings3d),
                 largeFont = prefs.getBoolean(KEY_LARGE_FONT, defaults.largeFont),
@@ -104,7 +102,6 @@ internal data class MapSettings(
                 .putBoolean(KEY_TERRAIN, settings.terrain)
                 .putBoolean(KEY_HIKING, settings.hikingTrails)
                 .putBoolean(KEY_CYCLING, settings.cyclingTrails)
-                .putBoolean(KEY_SUBWAY, settings.subway)
                 .putBoolean(KEY_ZOOM_BUTTONS, settings.zoomButtons)
                 .putBoolean(KEY_BUILDINGS_3D, settings.buildings3d)
                 .putBoolean(KEY_LARGE_FONT, settings.largeFont)
@@ -134,7 +131,6 @@ internal data class MapSettings(
         private const val KEY_TERRAIN = "terrain"
         private const val KEY_HIKING = "hikingTrails"
         private const val KEY_CYCLING = "cyclingTrails"
-        private const val KEY_SUBWAY = "subway"
         private const val KEY_ZOOM_BUTTONS = "zoomButtons"
         private const val KEY_BUILDINGS_3D = "buildings3d"
         private const val KEY_LARGE_FONT = "largeFont"

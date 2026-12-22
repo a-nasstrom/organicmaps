@@ -61,7 +61,6 @@ public:
   // style changed: its symbols then differ too (the light and the dark ones).
   bool SetStyle(bool outdoors, bool dark);
   void SetTrails(bool hiking, bool cycling);
-  void SetSubwayVisible(bool visible);
   void SetTerrainVisible(bool visible);
   size_t RegisterTerrain(std::string const & dir);
   // Terrain blocks to delete, by id like "N45E012": forgotten first, so that their files can go.

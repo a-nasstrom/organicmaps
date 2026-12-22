@@ -87,7 +87,7 @@ struct LayersScreen: View {
   var body: some View {
     List {
       Section {
-        // The phone's five, in its order.
+        // The phone's, in its order, without the subway: of no use on a hike or a ride.
         Toggle(L("button_layer_outdoor"), isOn: $model.isOutdoors)
         Toggle(L("watch_terrain"), isOn: $model.showsTerrain)
         if model.showsTerrain {
@@ -95,7 +95,6 @@ struct LayersScreen: View {
         }
         Toggle(L("button_layer_hiking"), isOn: $model.showsHikingTrails)
         Toggle(L("button_layer_cycling"), isOn: $model.showsCyclingTrails)
-        Toggle(L("button_layer_subway"), isOn: $model.showsSubway)
       }
     }
     .navigationTitle(L("layers_title"))
@@ -1098,11 +1097,7 @@ struct TrailsScreen: View {
 
   var body: some View {
     List {
-      Section {
-        Toggle(L("button_layer_hiking"), isOn: $model.showsHikingTrails)
-        Toggle(L("button_layer_cycling"), isOn: $model.showsCyclingTrails)
-      }
-      // Where no trail fits: one of the length and difficulty asked.
+      // The trails' layers are in Layers only (S3). Where no trail fits: one of the length and difficulty asked.
       NavigationLink(value: Screen.loop) {
         MarqueeLabel(L("watch_loop_title"), systemImage: "arrow.triangle.capsulepath")
       }

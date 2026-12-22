@@ -258,12 +258,6 @@ void WearMap::SetTrails(bool hiking, bool cycling)
   m_needsPlacement = true;
 }
 
-void WearMap::SetSubwayVisible(bool visible)
-{
-  m_framework.SetSubwayVisible(visible);
-  m_needsPlacement = true;
-}
-
 void WearMap::SetTerrainVisible(bool visible)
 {
   m_framework.SetTerrainVisible(visible);

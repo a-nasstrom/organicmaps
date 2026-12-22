@@ -59,9 +59,6 @@ internal object WearMapNative {
     external fun nativeSetTrails(map: Long, hiking: Boolean, cycling: Boolean)
 
     @JvmStatic
-    external fun nativeSetSubway(map: Long, visible: Boolean)
-
-    @JvmStatic
     external fun nativeSetTerrain(map: Long, visible: Boolean)
 
     @JvmStatic

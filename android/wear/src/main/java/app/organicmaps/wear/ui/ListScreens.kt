@@ -121,7 +121,6 @@ internal fun LayersScreen(state: AppState, onMaps: () -> Unit) {
         toggle(R.string.button_layer_cycling, settings.cyclingTrails) {
             state.change(settings.copy(cyclingTrails = it))
         }
-        toggle(R.string.button_layer_subway, settings.subway) { state.change(settings.copy(subway = it)) }
     }
 }
 

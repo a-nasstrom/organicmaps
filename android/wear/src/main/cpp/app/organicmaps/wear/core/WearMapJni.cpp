@@ -197,12 +197,6 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetTra
   Map(handle).SetTrails(hiking, cycling);
 }
 
-JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetSubway(JNIEnv *, jclass, jlong handle,
-                                                                                    jboolean visible)
-{
-  Map(handle).SetSubwayVisible(visible);
-}
-
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetTerrain(JNIEnv *, jclass, jlong handle,
                                                                                      jboolean visible)
 {
