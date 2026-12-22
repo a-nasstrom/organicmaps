@@ -88,6 +88,13 @@ double constexpr kRejoinLookBackMeters = 300;
 double constexpr kRejoinSkipWeight = 0.1;
 // Off the route but this near it, its nearest segment tells the way.
 double constexpr kWrongWayNearMeters = 50;
+// A track that turns back on itself (an out-and-back's far end) is followed on its way back once this many positions go
+// against its way out, when the user went on to within this of the turn: seldom does a position fall just at it, and
+// the matching takes the way back for a walk back (watchos run 2, N1). The way back is under the user, as near as the
+// way out within this: a hairpin's other leg beside the path is not (our choices).
+uint32_t constexpr kTurnedBackPositions = 2;
+double constexpr kTurnMissedMeters = 50;
+double constexpr kSameWayMeters = 10;
 // A course is taken from the GPS from this speed, from the positions after this way.
 double constexpr kMinCourseSpeedMps = 0.7;
 double constexpr kCourseStepMeters = 10;
@@ -231,6 +238,34 @@ double RouteFollower::GetDistanceToRoute(m2::PointD const & point, size_t * segm
     }
   }
   return nearest;
+}
+
+std::optional<routing::FollowedPolyline::Iter> RouteFollower::GetWayBack(m2::PointD const & position, double course,
+                                                                         double accuracyMeters) const
+{
+  auto const here = m_route->GetCurrentIter();
+  if (!m_route->IsTrack() || !here.IsValid())
+    return {};
+  auto const & points = m_route->GetPoly().GetPoints();
+  auto const & ends = m_route->GetSegDistanceMeters();
+  double const hereMeters = m_route->GetCurrentDistanceFromBeginMeters();
+  // As far past the turn as the user is now before it, the turn within reach of the last position going on.
+  double const turnMeters = m_forwardMeters + std::max(kTurnMissedMeters, m_forwardStepMeters);
+  double const lastMeters = 2 * turnMeters - hereMeters;
+  double nearest = mercator::DistanceOnEarth(position, here.m_pt) + std::max(kSameWayMeters, accuracyMeters);
+  std::optional<routing::FollowedPolyline::Iter> best;
+  for (size_t i = here.m_ind + 1; i + 1 < points.size() && ends[i - 1] <= lastMeters; ++i)
+  {
+    m2::PointD const closest = m2::ParametrizedSegment<m2::PointD>(points[i], points[i + 1]).ClosestPointTo(position);
+    double const distance = mercator::DistanceOnEarth(position, closest);
+    if (distance < nearest && ends[i - 1] + mercator::DistanceOnEarth(points[i], closest) <= lastMeters &&
+        AngleBetween(course, Bearing(points[i], points[i + 1])) < 180 - kWrongWayDegrees)
+    {
+      nearest = distance;
+      best = {closest, i};
+    }
+  }
+  return best;
 }
 
 m2::PointD RouteFollower::GetRejoinPoint(m2::PointD const & point, double & routeMeters) const
@@ -443,6 +478,16 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
     {
       bool const against = AngleBetween(course, Bearing(points[*segment], points[*segment + 1])) > kWrongWayDegrees;
       m_wrongWayCount = against ? m_wrongWayCount + 1 : 0;
+      if (m_wrongWayCount >= kTurnedBackPositions && state.m_onRoute)
+      {
+        if (auto const wayBack = GetWayBack(position, course, info.m_horizontalAccuracy))
+        {
+          m_wrongWayCount = 0;
+          m_wrongWayStart.reset();
+          m_route->EnterAt(*wayBack, info);
+          return Update(info);
+        }
+      }
       if (!against)
       {
         m_turnAroundGiven = false;
@@ -459,6 +504,12 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
     m_wrongWayCount = 0;
     m_turnAroundGiven = false;
     m_wrongWayStart.reset();
+  }
+  if (m_wrongWayCount == 0)
+  {
+    double const along = m_route->GetCurrentDistanceFromBeginMeters();
+    m_forwardStepMeters = std::max(along - m_forwardMeters, 0.0);
+    m_forwardMeters = along;
   }
   state.m_wrongWay = m_wrongWayCount >= kWrongWayPositions && m_wrongWayStart &&
                      mercator::DistanceOnEarth(*m_wrongWayStart, position) >= kWrongWayMeters;
