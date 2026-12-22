@@ -295,13 +295,16 @@ struct NavigationsScreen: View {
           .frame(maxWidth: .infinity)
       }
     }
-    .navigationTitle(L("watch_workouts"))
+    .navigationTitle(L("history"))
   }
 }
 
 private struct NavigationRow: View {
   let summary: WorkoutSummary
   @EnvironmentObject private var workout: WorkoutSession
+  @EnvironmentObject private var model: MapModel
+  /// Its name, else the place nearest its start (S12).
+  @State private var name: String?
 
   var body: some View {
     HStack(spacing: 8) {
@@ -310,7 +313,8 @@ private struct NavigationRow: View {
         HStack(spacing: 3) {
           Image(systemName: summary.type.workoutImage)
             .foregroundStyle(summary.type.color)
-          Text(summary.name.isEmpty ? L("watch_workout") : summary.name)
+          let name = name ?? summary.name
+          Text(name.isEmpty ? L("watch_workout") : name)
         }
         .font(.footnote.weight(.semibold))
         // Whole on 40 mm (U7): the year only of a past one, as on Wear OS.
@@ -331,6 +335,9 @@ private struct NavigationRow: View {
       }
       .lineLimit(1)
       .minimumScaleFactor(0.7)
+    }
+    .task(id: summary.id) {
+      name = await model.outingName(summary.name, start: summary.track.latLons.first)
     }
   }
 
@@ -366,11 +373,18 @@ struct WorkoutSummaryScreen: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var library: WatchLibrary
   @EnvironmentObject private var navigator: Navigator
+  @EnvironmentObject private var model: MapModel
   @EnvironmentObject private var workout: WorkoutSession
-  @State private var isSaved = false
   /// What the way went along, matched to the roads once the screen opens.
   @State private var composition: WatchRouteComposition?
   @State private var isDeleting = false
+  /// Its name, else the place nearest its start (S12).
+  @State private var name: String?
+  /// The short workout's question answered with Keep.
+  @State private var isShortKept = false
+
+  /// Just ended, over the map: not a summary opened from the history.
+  private var isJustEnded: Bool { onShowMap != nil }
 
   /// An old workout of a kind gone from the watches is a workout, as on Wear OS.
   private var title: (key: String, image: String) {
@@ -393,15 +407,19 @@ struct WorkoutSummaryScreen: View {
     let maxHeartRate = workout.maxHeartRate ?? 0
     let analysis = summary.analysis(unitMeters: unitMeters, maxHeartRate: maxHeartRate)
     List {
-      // A workout too short to keep, just ended: offered to be deleted.
-      if onShowMap != nil, asksAboutShort, summary.isShort {
+      // A workout too short to keep, just ended: Keep or Delete side by side, Delete asking once, as on Wear OS.
+      if isJustEnded, asksAboutShort, !isShortKept, summary.isShort {
         Section {
           Text(L("watch_short_workout"))
             .font(.footnote)
-          Button(L("delete"), role: .destructive) {
-            navigator.delete(summary)
-            navigator.arrival = nil
+          HStack {
+            Button(L("watch_keep")) { isShortKept = true }
+              .buttonStyle(.bordered)
+            Button(L("delete"), role: .destructive) { isDeleting = true }
+              .buttonStyle(.bordered)
           }
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
         }
       }
       Section {
@@ -410,8 +428,8 @@ struct WorkoutSummaryScreen: View {
             .font(.headline)
             .foregroundStyle(summary.reached ? .green : .orange)
             .fixedSize(horizontal: false, vertical: true)
-          if !summary.name.isEmpty {
-            MarqueeText(text: summary.name)
+          if let name = name ?? (summary.name.isEmpty ? nil : summary.name), !name.isEmpty {
+            MarqueeText(text: name)
               .font(.footnote)
           }
           Text("\(summary.start.formatted(date: .abbreviated, time: .shortened))–\(summary.end.formatted(date: .omitted, time: .shortened))")
@@ -536,18 +554,13 @@ struct WorkoutSummaryScreen: View {
                       maxHeartRate: maxHeartRate)
         }
       }
-      if summary.track.latLons.count > 1 {
-        Section {
-          Button(L("search_show_on_map")) {
-            onShowMap?()
-            app.show(summary)
-          }
-        }
-      }
-      // After the summary, as the phone asks when its recording stops.
-      if offersSaving, !isSaved {
-        saving
-      }
+      ending
+    }
+    .confirmationDialog(L("placepage_delete_track_confirmation_alert_message"), isPresented: $isDeleting) {
+      Button(L("delete"), role: .destructive, action: delete)
+    }
+    .task(id: summary.id) {
+      name = await model.outingName(summary.name, start: summary.track.latLons.first)
     }
     .task(id: summary.id) {
       guard summary.track.coordinates.count > 16 else { return }
@@ -602,32 +615,55 @@ struct WorkoutSummaryScreen: View {
     .padding(.top, WorkoutCharts.topPadding)
   }
 
-  /// Save or delete the recorded way, as the phone does when its track recording stops.
-  private var saving: some View {
+  /// The same end as on Wear OS: just ended, Done first and prominent (Save, as the phone asks when its track
+  /// recording stops, saves the way and is done); the way on the map; Delete, which asks once.
+  private var ending: some View {
     Section {
-      Group {
-        Button {
-          // The phone's name of a recorded track: when it was recorded.
-          let name = summary.start.formatted(date: .long, time: .shortened)
-          library.save(parts: summary.parts, name: name)
-          WKInterfaceDevice.current().play(.success)
-          isSaved = true
-        } label: {
-          MarqueeLabel(L("save"), systemImage: "square.and.arrow.down")
-        }
-        .tint(.green)
-        Button(role: .destructive) {
-          isDeleting = true
-        } label: {
-          Label(L("delete"), systemImage: "trash")
-        }
-        .confirmationDialog(L("placepage_delete_track_confirmation_alert_message"), isPresented: $isDeleting) {
-          Button(L("delete"), role: .destructive) {
-            navigator.delete(summary)
+      if isJustEnded {
+        if offersSaving {
+          Button {
+            // Where it was recorded and when; as the phone's when the place has no name.
+            let place = name ?? ""
+            let trackName = place.isEmpty ? summary.start.formatted(date: .long, time: .shortened)
+              : "\(place) · \(summary.start.formatted(date: .abbreviated, time: .omitted))"
+            library.save(parts: summary.parts, name: trackName)
+            WKInterfaceDevice.current().play(.success)
             navigator.arrival = nil
+          } label: {
+            MarqueeLabel(L("save"), systemImage: "square.and.arrow.down")
           }
+          .buttonStyle(.borderedProminent)
+          .tint(.green)
+        } else {
+          Button {
+            navigator.arrival = nil
+          } label: {
+            MarqueeLabel(L("done"), systemImage: "checkmark")
+          }
+          .buttonStyle(.borderedProminent)
+          .tint(.green)
         }
       }
+      if summary.track.latLons.count > 1 {
+        Button(L("search_show_on_map")) {
+          onShowMap?()
+          app.show(summary)
+        }
+      }
+      Button(role: .destructive) {
+        isDeleting = true
+      } label: {
+        Label(L("delete"), systemImage: "trash")
+      }
+    }
+  }
+
+  private func delete() {
+    navigator.delete(summary)
+    navigator.arrival = nil
+    // From the history: back to its list.
+    if !isJustEnded, !app.path.isEmpty {
+      app.path.removeLast()
     }
   }
 

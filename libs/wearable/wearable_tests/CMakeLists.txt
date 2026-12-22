@@ -20,6 +20,7 @@ set(SRC
   route_ahead_tests.cpp
   route_builder_tests.cpp
   route_rebuild_tests.cpp
+  screen_lists_tests.cpp
   gps_simulator.cpp
   gps_simulator.hpp
   guidance_simulation_tests.cpp
@@ -30,7 +31,6 @@ set(SRC
   route_composition_tests.cpp
   route_follower_tests.cpp
   route_generator_tests.cpp
-  subway_layer_tests.cpp
   trails_tests.cpp
   user_layer_tests.cpp
   voice_notices_tests.cpp

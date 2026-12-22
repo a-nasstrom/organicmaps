@@ -13,6 +13,7 @@
 #include "geometry/mercator.hpp"
 
 #include "base/file_name_utils.hpp"
+#include "base/stl_helpers.hpp"
 
 #include <condition_variable>
 #include <mutex>
@@ -48,8 +49,10 @@ UNIT_TEST(PlaceSearch_CategoryKeys)
   WearableFramework framework({});
   auto const & keys = PlaceSearch::GetCategoryKeys();
   TEST(!keys.empty(), ());
-  // The phone's order.
-  TEST_EQUAL(keys.front(), "category_eat", ());
+  // A hiker's and a rider's first (wearable::screen::GetSearchCategories), none of the phone's left out.
+  TEST_EQUAL(keys.front(), "category_water", ());
+  TEST_EQUAL(keys[1], "category_toilet", ());
+  TEST(base::IsExist(keys, std::string("category_fuel")), ());
 }
 
 UNIT_TEST(PlaceSearch_ByNameAndCategory)
@@ -107,6 +110,11 @@ UNIT_TEST(PlaceSearch_TellingName)
   TEST(!IsTellingName(""), ());
   TEST(!IsTellingName("8"), ());
   TEST(!IsTellingName("12 3"), ());
+  // Coordinates are no name (the full run: old outings named "(46.618133 14.316736)").
+  TEST(!IsTellingName("(46.618133 14.316736)"), ());
+  TEST(!IsTellingName("-45.5, 120.25"), ());
+  TEST(IsTellingName("Wörthersee"), ());
+  TEST(IsTellingName("Клагенфурт"), ());
 }
 
 UNIT_TEST(PlaceSearch_NameNear)
@@ -136,5 +144,12 @@ UNIT_TEST(PlaceSearch_NameNear)
 
   // Far out of the maps there is nothing.
   TEST(GetNameNear(dataSource, mercator::FromLatLon(-45, -120)).empty(), ());
+
+  // An outing is called by its name when it tells something, else by the place nearest its start (the full run's
+  // screen audit, S12), else not at all.
+  TEST_EQUAL(GetOutingName(dataSource, "Wörthersee", point), "Wörthersee", ());
+  TEST_EQUAL(GetOutingName(dataSource, "(53.9 27.5)", point), GetNameNear(dataSource, point), ());
+  TEST_EQUAL(GetOutingName(dataSource, "", point), GetNameNear(dataSource, point), ());
+  TEST_EQUAL(GetOutingName(dataSource, "", mercator::FromLatLon(-45, -120)), "", ());
 }
 }  // namespace place_search_tests

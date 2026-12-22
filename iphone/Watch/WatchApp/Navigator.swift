@@ -686,6 +686,9 @@ final class Navigator: ObservableObject {
   /// Why the workout stands, for the screens: the user's pause or its own (the auto-pause, a recovered workout before
   /// its question is answered); nil while it goes on.
   @Published private(set) var pause: WorkoutPause?
+  /// Auto-paused by the GPS's silence while the motion says moving, not settled (wearable::WorkoutSession::
+  /// IsPauseProvisional): the first seconds of a lost signal, told as such, not as a pause (S7).
+  @Published private(set) var isPauseProvisional = false
   /// No position for a while (wearable::PositionQuality): the distances are the last ones known, and a stop may be
   /// the GPS's, not the user's (V-17).
   @Published private(set) var isPositionLost = false
@@ -909,6 +912,10 @@ final class Navigator: ObservableObject {
   /// dates it; withdrawn, Health never pauses (review 6 follow-up).
   private func syncHealthPause(_ core: WatchWorkout, state: WatchWorkoutState) {
     let isStanding = state != .running && state != .ended
+    let isProvisional = isStanding && core.pauseProvisional
+    if isProvisional != isPauseProvisional {
+      isPauseProvisional = isProvisional
+    }
     isHealthPauseHeld = isStanding && (isHealthPauseHeld || core.pauseProvisional)
     let paused = isStanding && !core.pauseProvisional
     guard paused != isHealthPaused else { return }

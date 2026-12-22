@@ -61,7 +61,6 @@ public:
   // style changed: its symbols then differ too (the light and the dark ones).
   bool SetStyle(bool outdoors, bool dark);
   void SetTrails(bool hiking, bool cycling);
-  void SetSubwayVisible(bool visible);
   void SetTerrainVisible(bool visible);
   size_t RegisterTerrain(std::string const & dir);
   // Terrain blocks to delete, by id like "N45E012": forgotten first, so that their files can go.
@@ -71,7 +70,6 @@ public:
   // Maps whose files could not be read, by id: the list offers to download them again.
   std::vector<std::string> GetBrokenMaps() const { return m_framework.GetBrokenMaps(); }
   void SetLargeFont(bool large);
-  void Set3dBuildings(bool enabled);
   // Tiles drawn again for a change outside the map, as other units of the contour lines.
   void InvalidateTiles();
 

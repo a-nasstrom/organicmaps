@@ -579,16 +579,6 @@ final class AppModel: ObservableObject {
     missingWorldMaps.forEach { downloader.download($0) }
   }
 
-  func download(_ node: WatchCatalogNode) {
-    library.rememberName(node.name, of: node.nodeId)
-    if !Self.worldMaps.contains(node.nodeId) {
-      downloadWorldMapsIfMissing()
-    }
-    downloader.download(node.nodeId)
-    // As the phone, the terrain comes with the map.
-    Task { await downloader.download(terrain: missingTerrain(of: [node.nodeId])) }
-  }
-
   /// What the phone's "Update All" downloads: the maps older than the downloadable ones and the terrain of
   /// the maps that is missing or older, not being downloaded already.
   struct MapUpdates {

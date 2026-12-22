@@ -3,6 +3,7 @@
 #include "wearable/navigation_screen.hpp"
 #include "wearable/position_heading.hpp"
 #include "wearable/position_mark.hpp"
+#include "wearable/screen_lists.hpp"
 
 #include <algorithm>
 #include <optional>
@@ -20,6 +21,64 @@ double Seconds(CLLocation * location)
   return Now() - std::max(-location.timestamp.timeIntervalSinceNow, 0.0);
 }
 }  // namespace
+
+namespace
+{
+template <typename T>
+NSArray<NSNumber *> * Numbers(std::vector<T> const & values)
+{
+  NSMutableArray<NSNumber *> * numbers = [NSMutableArray arrayWithCapacity:values.size()];
+  for (auto const value : values)
+    [numbers addObject:@(static_cast<NSInteger>(value))];
+  return numbers;
+}
+}  // namespace
+
+@implementation MWMWatchLists
+
++ (NSArray<NSNumber *> *)menuWhenActive:(BOOL)isActive
+                          hasPhoneRoute:(BOOL)hasPhoneRoute
+                            isRecording:(BOOL)isRecording
+                            hasPosition:(BOOL)hasPosition
+{
+  return Numbers(wearable::screen::GetMenu({.m_isActive = static_cast<bool>(isActive),
+                                            .m_hasPhoneRoute = static_cast<bool>(hasPhoneRoute),
+                                            .m_isRecording = static_cast<bool>(isRecording),
+                                            .m_hasPosition = static_cast<bool>(hasPosition)}));
+}
+
++ (NSArray<NSNumber *> *)settings
+{
+  return Numbers(wearable::screen::GetSettings(false /* hasHealthConnect */));
+}
+
++ (NSArray<NSNumber *> *)controlsCountingLaps:(BOOL)countsLaps canGoBackToStart:(BOOL)canGoBackToStart
+{
+  return Numbers(wearable::screen::GetControls(countsLaps, canGoBackToStart));
+}
+
++ (NSArray<NSNumber *> *)pagesWithAhead:(BOOL)hasAhead
+                             moreFields:(BOOL)hasMoreFields
+                              elevation:(BOOL)hasElevation
+                              heartRate:(BOOL)hasHeartRate
+                               controls:(BOOL)hasControls
+{
+  return Numbers(wearable::screen::GetPages({.m_hasAhead = static_cast<bool>(hasAhead),
+                                             .m_hasMoreFields = static_cast<bool>(hasMoreFields),
+                                             .m_hasElevation = static_cast<bool>(hasElevation),
+                                             .m_hasHeartRate = static_cast<bool>(hasHeartRate),
+                                             .m_hasControls = static_cast<bool>(hasControls)}));
+}
+
++ (NSString *)loopPlace:(NSArray<NSString *> *)stopNames
+{
+  std::vector<std::string> names;
+  for (NSString * name in stopNames)
+    names.emplace_back(name.UTF8String);
+  return @(wearable::screen::GetLoopPlace(names).c_str());
+}
+
+@end
 
 @implementation MWMWatchPosition
 {

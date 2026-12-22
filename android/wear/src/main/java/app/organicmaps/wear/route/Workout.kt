@@ -25,7 +25,7 @@ import kotlin.math.roundToInt
  */
 internal enum class WorkoutKind(val code: Int, val icon: Int, val title: Int) {
     WALK(0, R.drawable.ic_route_pedestrian, R.string.watch_workout_walk),
-    RIDE(2, R.drawable.ic_route_bicycle, R.string.button_layer_cycling),
+    RIDE(2, R.drawable.ic_route_bicycle, R.string.routing_options_cycling),
     ;
 
     /** Its way of travel. */
@@ -132,6 +132,13 @@ internal class Workout(
      * its question is answered); null while it goes on.
      */
     var pause by mutableStateOf<WorkoutPause?>(null)
+        private set
+
+    /**
+     * Auto-paused by the GPS's silence while the motion says moving, not settled (wearable::WorkoutSession::
+     * IsPauseProvisional): the first seconds of a lost signal, told as such, not as a pause (S7).
+     */
+    var isPauseProvisional by mutableStateOf(false)
         private set
 
     /** No position came for a while: the distances are not current, a stop may be the GPS's (V-17). */
@@ -503,6 +510,7 @@ internal class Workout(
     private fun closeSession(keepsJournal: Boolean = false) {
         setMark(null)
         pause = null
+        isPauseProvisional = false
         areSensorsPaused = false
         main.removeCallbacks(tick)
         if (session != 0L) SessionNative.nativeDestroy(session)
@@ -540,6 +548,7 @@ internal class Workout(
             setSensorsPaused(state != SessionNative.RUNNING && !SessionNative.nativeIsPauseProvisional(handle))
         }
         pause = WorkoutPause.of(state, SessionNative.nativeIsPausedByUser(handle))
+        isPauseProvisional = pause != null && SessionNative.nativeIsPauseProvisional(handle)
         isPositionLost = snapshot[SessionNative.Snapshot.POSITION_LOST] != 0.0
         setMark(
             if (state == SessionNative.ENDED) {

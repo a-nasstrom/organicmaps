@@ -4,6 +4,8 @@ import SwiftUI
 /// a moment, then round to the start again. Long names and labels in any language stay one line rather
 /// than wrapping into several. Still in Always-On; with Reduce Motion it wraps instead.
 struct Marquee<Content: View>: View {
+  /// A line too long first shrinks down to this share of its size, then runs: a title of a tile (S15).
+  var fitScale: CGFloat = 1
   @ViewBuilder let content: Content
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -17,7 +19,8 @@ struct Marquee<Content: View>: View {
   private static var fade: CGFloat { 8 }
 
   var body: some View {
-    let overflows = contentWidth > boxWidth + 0.5
+    let scale = contentWidth > boxWidth + 0.5 && contentWidth > 0 ? max(fitScale, boxWidth / contentWidth) : 1
+    let overflows = contentWidth * scale > boxWidth + 0.5
     let runs = overflows && !isLuminanceReduced && !reduceMotion
     Group {
       if reduceMotion {
@@ -36,6 +39,7 @@ struct Marquee<Content: View>: View {
         }
         .lineLimit(1)
         .fixedSize()
+        .scaleEffect(scale, anchor: .leading)
         .offset(x: offset)
         // Takes what the row leaves, however long the line.
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
@@ -56,7 +60,7 @@ struct Marquee<Content: View>: View {
     .task(id: runs ? contentWidth : -1) {
       offset = 0
       guard runs else { return }
-      let distance = contentWidth + Self.gap
+      let distance = (contentWidth + Self.gap) * scale
       let seconds = distance / Self.pointsPerSecond
       while !Task.isCancelled {
         try? await Task.sleep(for: Self.pause)
@@ -72,9 +76,10 @@ struct Marquee<Content: View>: View {
 /// A text in one running line (Marquee).
 struct MarqueeText: View {
   let text: String
+  var fitScale: CGFloat = 1
 
   var body: some View {
-    Marquee { Text(text) }
+    Marquee(fitScale: fitScale) { Text(text) }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(text)
   }

@@ -258,12 +258,6 @@ void WearMap::SetTrails(bool hiking, bool cycling)
   m_needsPlacement = true;
 }
 
-void WearMap::SetSubwayVisible(bool visible)
-{
-  m_framework.SetSubwayVisible(visible);
-  m_needsPlacement = true;
-}
-
 void WearMap::SetTerrainVisible(bool visible)
 {
   m_framework.SetTerrainVisible(visible);
@@ -298,12 +292,6 @@ std::vector<uint8_t> WearMap::GetMapVersions() const
 void WearMap::SetLargeFont(bool large)
 {
   m_framework.SetLargeFont(large);
-  m_needsPlacement = true;
-}
-
-void WearMap::Set3dBuildings(bool enabled)
-{
-  m_framework.Set3dBuildings(enabled);
   m_needsPlacement = true;
 }
 
