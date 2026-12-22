@@ -78,6 +78,7 @@ internal fun RouteOverviewScreen(state: AppState, onAppend: () -> Unit, onClose:
     ListScreen(navigator.destination?.name ?: stringResource(R.string.p2p_from_here)) {
         plain { TypePicker(navigator) }
         plain { Summary(navigator) }
+        nearestEntry(navigator)
         approach(navigator)
         missingAlong(state, missingTitle)
         if (navigator.canStart) startButton(navigator)
@@ -144,6 +145,27 @@ private fun ListRows.startButton(navigator: Navigator) {
                     contentColor = Color.White,
                     iconColor = Color.White,
                 ),
+        )
+    }
+}
+
+// A trail or a track entered at its nearest point, its start far: said, with the start offered instead (G3), as on
+// watchOS.
+private fun ListRows.nearestEntry(navigator: Navigator) {
+    if (navigator.phase != Navigator.Phase.PREVIEW || !navigator.entersAtNearest) return
+    plain {
+        Marquee(
+            stringResource(R.string.watch_from_nearest_point),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    row { modifier, transformation ->
+        FilledTonalButton(
+            onClick = navigator::followFromStart,
+            modifier = modifier,
+            transformation = transformation,
+            label = { Marquee(stringResource(R.string.watch_from_start)) },
         )
     }
 }

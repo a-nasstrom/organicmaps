@@ -605,6 +605,18 @@ struct RouteOverviewScreen: View {
       Section {
         summary
       }
+      // A trail or a track entered at its nearest point, its start far: said, with the start offered instead (G3).
+      if navigator.phase == .preview, navigator.entersAtNearest {
+        Section {
+          Label {
+            MarqueeText(text: L("watch_from_nearest_point"))
+          } icon: {
+            Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
+              .foregroundStyle(.green)
+          }
+          Button(marquee: L("watch_from_start")) { navigator.followFromStart() }
+        }
+      }
       // The way to a far start, before the route and not counted in it: in sight before the start, with the
       // choice whether the workout takes it in.
       if navigator.phase == .preview, navigator.approach != nil {
