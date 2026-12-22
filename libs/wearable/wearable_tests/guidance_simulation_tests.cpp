@@ -1928,3 +1928,81 @@ UNIT_TEST(GuidanceSimulation_WayToAPlaceAhead)
   TEST_EQUAL(guidance.GetWayTo(100).m_seconds, 0, ("passed"));
 }
 }  // namespace guidance_simulation_tests
+namespace guidance_simulation_tests
+{
+// Wear OS run 3, note A: the recorded 3 km there and back. At its far end the sign is the U-turn, on foot as by
+// bicycle, not "right"; 5 s after it is passed the next one is shown, the finish. A position a second, no speed told.
+UNIT_TEST(GuidanceSimulation_UTurnAtTheFarEnd)
+{
+  std::vector<m2::PointD> line;
+  for (int north = 0; north <= 3000; north += 25)
+    line.push_back(Offset(0, north));
+  for (int north = 2975; north >= 0; north -= 25)
+    line.push_back(Offset(0, north));
+  size_t const farIndex = 3000 / 25 + 1;  // after the route's first point, the user's
+  for (auto const type : {VehicleType::Pedestrian, VehicleType::Bicycle})
+    for (double const speed : {1.5, 5.0})
+      for (double const noise : {0.0, 3.0})
+      {
+        Guidance guidance(MakeTrack(line), type);
+        auto const & points = guidance.GetRoute().GetPoly().GetPoints();
+        TEST_LESS(mercator::DistanceOnEarth(points[farIndex], Offset(0, 3000)), 1.0, ());
+        double const far = guidance.GetRoute().GetTotalDistanceMeters() / 2;
+        GpsSimulation simulation;
+        simulation.m_stepMeters = speed;
+        simulation.m_noiseMeters = noise;
+        auto const fixes = Simulate(line, speed, simulation);
+        size_t turnNotices = 0;
+        for (size_t i = 0; i < fixes.size(); ++i)
+        {
+          auto fix = fixes[i];
+          fix.m_speed = fix.m_bearing = -1;
+          double const past = i * speed - far;
+          auto const state = guidance.Update(fix);
+          auto const where = std::vector<double>{speed, noise, past, type == VehicleType::Bicycle ? 1.0 : 0.0};
+          turnNotices += state.m_notice == RouteFollower::Notice::Turn && past < 100;
+          TEST_NOT_EQUAL(state.m_notice, RouteFollower::Notice::TurnAround, (where));
+          bool const isUTurn =
+              state.m_turn == turns::CarDirection::UTurnLeft || state.m_turn == turns::CarDirection::UTurnRight;
+          if (past < -1)
+          {
+            TEST(isUTurn && state.m_pedestrianTurn == turns::PedestrianDirection::None, (where));
+            TEST_EQUAL(state.m_turnIndex, farIndex, (where));
+          }
+          else if (past >= 5 * speed)
+          {
+            TEST(!isUTurn, (where));
+            TEST_GREATER(state.m_turnIndex, farIndex, (where));
+          }
+        }
+        TEST_EQUAL(turnNotices, 1, ("told once", speed, noise));
+      }
+
+  // Ordinary turns stay a walker's right and left; a sharp one of 135 degrees too.
+  for (auto const & next : {Offset(300, 500), Offset(300, 200)})
+  {
+    Guidance guidance(MakeTrack({Offset(0, 0), Offset(0, 500), next}), VehicleType::Pedestrian);
+    auto const state = guidance.Update(FixAt(Offset(0, 300), 0));
+    TEST_EQUAL(state.m_pedestrianTurn, turns::PedestrianDirection::TurnRight, ());
+    TEST_EQUAL(state.m_turn, turns::CarDirection::None, ());
+  }
+}
+
+// A walker who stops short of the far end, goes back a few steps and on to it is not taken for one on the way back.
+UNIT_TEST(GuidanceSimulation_StepsBackBeforeTheFarEnd)
+{
+  Guidance guidance(MakeTrack({Offset(0, 0), Offset(0, 500), Offset(0, 0)}), VehicleType::Pedestrian);
+  double const total = guidance.GetRoute().GetTotalDistanceMeters();
+  auto const way =
+      std::vector<m2::PointD>{Offset(0, 0), Offset(0, 470), Offset(0, 460), Offset(0, 500), Offset(0, 300)};
+  GpsSimulation simulation;
+  simulation.m_stepMeters = 1.5;
+  RouteFollower::State state;
+  for (auto const & fix : Simulate(way, 1.5, simulation))
+  {
+    state = guidance.Update(fix);
+    TEST_NOT_EQUAL(state.m_notice, RouteFollower::Notice::TurnAround, ());
+  }
+  TEST_LESS(std::abs(total - state.m_leftMeters - total * 0.7), 10, ());
+}
+}  // namespace guidance_simulation_tests

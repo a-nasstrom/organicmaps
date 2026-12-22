@@ -44,6 +44,7 @@ public:
     // The position matches the route; when it does not for a while, the route should be rebuilt.
     bool m_onRoute = false;
     bool m_finished = false;
+    // The next turn: one of the two, a walker's in m_pedestrianTurn but where the line doubles back (a U-turn).
     routing::turns::CarDirection m_turn = routing::turns::CarDirection::None;
     routing::turns::PedestrianDirection m_pedestrianTurn = routing::turns::PedestrianDirection::None;
     uint32_t m_exitNum = 0;
@@ -135,6 +136,8 @@ private:
   // The point to rejoin the route: on it, ahead of the way done (a little behind allowed), the nearest one
   // counting the route it would skip, not the way back of a loop.
   m2::PointD GetRejoinPoint(m2::PointD const & point, double & routeMeters) const;
+  // Whether the user has reached the turn, where a track doubles back, and moved away from it.
+  bool PassedTurnBack(m2::PointD const & position, uint32_t turnIndex, double accuracyMeters);
   // Going against a track by this course where it turned back on itself just ahead: the point of its way back here.
   std::optional<routing::FollowedPolyline::Iter> GetWayBack(m2::PointD const & position, double course,
                                                             double accuracyMeters) const;
@@ -177,6 +180,8 @@ private:
   std::optional<m2::PointD> m_wrongWayStart;
   bool m_turnAroundGiven = false;
   std::optional<m2::PointD> m_courseAnchor;
+  // The next turn when the line doubles back there, and how near it the user has come.
+  std::optional<std::pair<uint32_t, double>> m_turnBack;
   // Meters along the route of the last position not going against it, and from the one before to it.
   double m_forwardMeters = 0;
   double m_forwardStepMeters = 0;

@@ -116,6 +116,12 @@ NSInteger ToWatchTurn(PedestrianDirection turn)
   return None;
 }
 
+// The one of the two that is set (RouteFollower::State).
+NSInteger ToWatchTurn(CarDirection turn, PedestrianDirection pedestrianTurn)
+{
+  return turn == CarDirection::None ? ToWatchTurn(pedestrianTurn) : ToWatchTurn(turn);
+}
+
 MWMWatchRouteResult ToResult(RouterResultCode code)
 {
   switch (code)
@@ -305,9 +311,7 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
 
 @implementation MWMWatchNavigationState
 
-- (instancetype)initWithState:(wearable::RouteFollower::State const &)state
-                offRouteCount:(NSInteger)offRouteCount
-                   pedestrian:(BOOL)pedestrian
+- (instancetype)initWithState:(wearable::RouteFollower::State const &)state offRouteCount:(NSInteger)offRouteCount
 {
   self = [super init];
   if (self)
@@ -316,11 +320,11 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
     _offRouteCount = offRouteCount;
     _voiceText = @"";
     _finished = state.m_finished;
-    _turn = pedestrian ? ToWatchTurn(state.m_pedestrianTurn) : ToWatchTurn(state.m_turn);
+    _turn = ToWatchTurn(state.m_turn, state.m_pedestrianTurn);
     _roundaboutExit = state.m_exitNum;
     _distanceToTurnMeters = state.m_distanceToTurnMeters;
     _nextStreet = @(state.m_nextStreet.c_str());
-    _thenTurn = pedestrian ? ToWatchTurn(state.m_thenPedestrianTurn) : ToWatchTurn(state.m_thenTurn);
+    _thenTurn = ToWatchTurn(state.m_thenTurn, state.m_thenPedestrianTurn);
     _completion = state.m_completion;
     _stopReached = state.m_stopReached;
     _distanceToRouteMeters = state.m_distanceToRouteMeters;
@@ -1050,9 +1054,7 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   if (auto const * pace = _guidance->GetPace(); pace)
     if (auto * bands = [self paceBandsFor:_type])
       *bands = pace->GetBands();
-  auto * result = [[MWMWatchNavigationState alloc] initWithState:state
-                                                   offRouteCount:_guidance->GetOffRouteCount()
-                                                      pedestrian:_type != MWMWatchRouteTypeBicycle];
+  auto * result = [[MWMWatchNavigationState alloc] initWithState:state offRouteCount:_guidance->GetOffRouteCount()];
   _voice.SetUnits(measurement_utils::GetMeasurementUnits());
   result.voiceText = @(_voice.GetText(state, _followsTrack).c_str());
   return result;
