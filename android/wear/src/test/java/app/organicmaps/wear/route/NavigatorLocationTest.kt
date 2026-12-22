@@ -9,7 +9,9 @@ import app.organicmaps.wear.map.MapRenderer
 import java.io.File
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.mock
@@ -91,10 +93,13 @@ class NavigatorLocationTest {
         FollowedRoute(RouteType.PEDESTRIAN, "Lendweg", line).write(File(context.filesDir, "workout.route"))
         navigator.resumeRecovered()
         assertArrayEquals(line, navigator.recoveredLine, 0f)
+        assertTrue(navigator.isWaitingToResume)
         verify(renderer).setRoute(line, FloatArray(0))
 
         navigator.deleteRecovered()
         assertNull(navigator.recoveredLine)
+        // Nor does the first position, come after it, start its navigation.
+        assertFalse(navigator.isWaitingToResume)
         verify(renderer).setRoute(FloatArray(0), FloatArray(0))
     }
 }

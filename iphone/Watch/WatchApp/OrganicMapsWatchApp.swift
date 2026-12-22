@@ -412,19 +412,24 @@ final class AppModel: ObservableObject {
       .sink { [weak self] key in self?.phoneRouteChanged(key) }
       .store(in: &subscriptions)
     phone.$routeState
-      .combineLatest(navigator.$route, navigator.$phase, $isShowingPhoneRoute)
-      .map { phoneState, route, phase, isShowingPhoneRoute in
-        (route.map { WatchRouteState(polyline: $0, isNavigating: phase == .navigating) }
-          ?? (isShowingPhoneRoute ? phoneState : WatchRouteState()), route == nil)
+      .combineLatest(navigator.$route.combineLatest(navigator.$recoveredLine), navigator.$phase, $isShowingPhoneRoute)
+      .map { phoneState, routes, phase, isShowingPhoneRoute in
+        let (route, recoveredLine) = routes
+        // A recovered route's line until it is built again: the map stays at the last position (run 2 N5).
+        if route == nil, let recoveredLine {
+          return (WatchRouteState(polyline: recoveredLine), false, true)
+        }
+        return (route.map { WatchRouteState(polyline: $0, isNavigating: phase == .navigating) }
+          ?? (isShowingPhoneRoute ? phoneState : WatchRouteState()), route == nil, false)
       }
-      .removeDuplicates { $0.0 == $1.0 }
-      .sink { [weak self] state, isPhone in
+      .removeDuplicates { (old: (WatchRouteState, Bool, Bool), new: (WatchRouteState, Bool, Bool)) in old.0 == new.0 }
+      .sink { [weak self] state, isPhone, isRecovered in
         let isNew = isPhone ? state.polyline != lastPhonePolyline : state.polyline != lastPolyline
         if isPhone {
           lastPhonePolyline = state.polyline
         }
         lastPolyline = state.polyline
-        self?.map.setRoute(state, isNew: isNew)
+        self?.map.setRoute(state, isNew: isNew && !isRecovered)
       }
       .store(in: &subscriptions)
     phone.start()

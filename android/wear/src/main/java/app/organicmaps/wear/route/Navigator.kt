@@ -91,7 +91,10 @@ internal class Navigator(
     private val followedFile = File(app.filesDir, FOLLOWED_FILE)
 
     // The route of a recovered workout, taken again once the user's position is known.
-    private var pendingRoute: FollowedRoute? = null
+    private var pendingRoute by mutableStateOf<FollowedRoute?>(null)
+
+    /** Continue waits for the first position to take the recovered route up: "Waiting for GPS…", not a recording. */
+    val isWaitingToResume: Boolean get() = pendingRoute != null
 
     // The recovered route being built again, and one whose build failed: tried again by the rebuilds' pauses
     // (wearable::RouteRebuild) while the workout goes on, as a route lost off it (review 5, P2-6).
@@ -351,7 +354,7 @@ internal class Navigator(
 
     private fun endWorkout(isReached: Boolean, routeMeters: Double?, routeAscent: Double?) {
         recoveredWithoutRoute = false
-        dropRecoveredLine()
+        dropRecoveredRoute()
         resumingRoute = null
         failedResume = null
         isRetryingResume = false
@@ -397,7 +400,9 @@ internal class Navigator(
         pendingRoute?.let { route -> if (model.myPosition() != null) resumeRoute(route) }
     }
 
-    private fun dropRecoveredLine() {
+    // The workout is over: the next position does not take its route up again.
+    private fun dropRecoveredRoute() {
+        pendingRoute = null
         if (recoveredLine == null) return
         recoveredLine = null
         if (route == null) renderer.setRoute(FloatArray(0), FloatArray(0))
@@ -414,7 +419,7 @@ internal class Navigator(
     fun deleteRecovered() {
         recovered = null
         recoveredWithoutRoute = false
-        dropRecoveredLine()
+        dropRecoveredRoute()
         failedResume = null
         workout.sensorsLeftOver()
         workout.end()

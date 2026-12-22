@@ -233,7 +233,13 @@ final class Navigator: ObservableObject {
   }
 
   /// The recovered workout's route, taken again once the user's position is known.
-  private var pendingRoute: FollowedRoute?
+  @Published private var pendingRoute: FollowedRoute?
+  /// Continue waits for the first position to take the recovered route up again: "Waiting for GPS…", not a plain
+  /// recording (run 2 N5).
+  var isWaitingToResume: Bool { pendingRoute != nil }
+  /// The recovered navigation's line as it was kept, drawn from Continue until its route is built again at the first
+  /// position, or the workout ends (as Wear's Navigator.recoveredLine).
+  @Published private(set) var recoveredLine: WatchPolyline?
   /// The recovered route being built again, and one whose build failed: tried again by the rebuilds' pauses
   /// (wearable::RouteRebuild) while the workout goes on, as a route lost off it (review 5, P2-6).
   private var resumingRoute: FollowedRoute?
@@ -1169,7 +1175,14 @@ final class Navigator: ObservableObject {
       arrival = summary(reached: false)
       endActivity()
     }
+    dropRecoveredRoute()
     cancel()
+  }
+
+  /// The workout is over: the next position does not take its route up again.
+  private func dropRecoveredRoute() {
+    pendingRoute = nil
+    recoveredLine = nil
   }
 
   // MARK: Recovery after a kill
@@ -1245,6 +1258,7 @@ final class Navigator: ObservableObject {
       workout.continueRecovered(kind: activity.kind)
       pendingRoute = FollowedRoute.load(from: Self.followedURL).flatMap { $0.type.isNavigable ? $0 : nil }
       recoveredWithoutRoute = wasRecovered.isNavigation && pendingRoute == nil
+      recoveredLine = pendingRoute?.line
       if let pendingRoute, lastLocation != nil {
         resume(route: pendingRoute)
       }
@@ -1267,6 +1281,7 @@ final class Navigator: ObservableObject {
     pendingRoute = FollowedRoute.load(from: Self.followedURL).flatMap { $0.type.isNavigable ? $0 : nil }
     // A navigation whose route file is gone goes on as a plain recording: the screens tell so.
     recoveredWithoutRoute = wasRecovered.isNavigation && pendingRoute == nil
+    recoveredLine = pendingRoute?.line
     if let pendingRoute, lastLocation != nil {
       resume(route: pendingRoute)
     }
@@ -1305,6 +1320,7 @@ final class Navigator: ObservableObject {
     recovered = nil
     recoveredWithoutRoute = false
     failedResume = nil
+    dropRecoveredRoute()
     // Not the next free walk's name.
     recoveredName = ""
     workout.discard()
@@ -1797,6 +1813,8 @@ final class Navigator: ObservableObject {
       destination?.coordinate = CLLocationCoordinate2D(latitude: last.0, longitude: last.1)
     }
     self.route = polyline
+    // Its route drawn instead from here.
+    recoveredLine = nil
     findAhead()
     defer { checkDaylight(force: true) }
     distanceMeters = route.distance
