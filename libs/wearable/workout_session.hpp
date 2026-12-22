@@ -246,6 +246,10 @@ public:
   // The session seconds when the moving time reached this, as the samples are dated: for Health's times of them.
   double GetSessionSecondsAtMoving(double movingSeconds) const;
 
+  // Some way counted: a workout without one may begin anew (run report W7: not while the start's access questions are
+  // up).
+  bool HasCountedWay() const { return m_route.GetDistanceMeters() > 0; }
+
   State GetState() const { return m_state; }
   activity_journal::Header const & GetHeader() const { return m_header; }
 

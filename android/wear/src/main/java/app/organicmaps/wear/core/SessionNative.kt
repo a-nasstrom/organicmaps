@@ -130,6 +130,10 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeIsFree(session: Long): Boolean
 
+    /** Some way counted: a workout without one begins anew once the start's access questions are answered. */
+    @JvmStatic
+    external fun nativeHasCountedWay(session: Long): Boolean
+
     /** The laps' length journaled at the start, 0 for no laps. */
     @JvmStatic
     external fun nativeLapMeters(session: Long): Double

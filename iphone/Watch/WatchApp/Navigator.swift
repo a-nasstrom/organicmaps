@@ -233,6 +233,8 @@ final class Navigator: ObservableObject {
 
   init() {
     workout.onHeartRate = { [weak self] bpm in self?.core?.add(heartRate: bpm) }
+    workout.onAccessAnswered = { [weak self] in self?.restartCoreIfUnmoved() }
+    workout.workoutStart = { [weak self] in self?.core?.startDate }
     // Paused or resumed from outside the app: the user's, as a pause by hand (the core's), not undone.
     workout.onPausedOutside = { [weak self] paused in
       guard let self, let core else { return }
@@ -729,6 +731,15 @@ final class Navigator: ObservableObject {
     }
     startCoreTicker()
     refreshWorkout()
+  }
+
+  /// The start's access question answered (run report W7): a workout that counted no way yet begins now, not while the
+  /// question was up, as on Wear OS.
+  private func restartCoreIfUnmoved() {
+    guard let core, !core.hasCountedWay, !core.waitsForRoute else { return }
+    let id = WorkoutRouteId(text: core.routeId)
+    startCore(type: coreType, kind: core.kind, isFree: core.isFree, name: id.name)
+    startDate = self.core?.startDate ?? .now
   }
 
   /// The workout is over, saved or not: its journal goes (owner's choice 4: journals are not kept).

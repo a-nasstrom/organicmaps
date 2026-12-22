@@ -152,18 +152,28 @@ final class WorkoutSession: NSObject, ObservableObject {
     }
   }
 
+  /// The start's access question is answered, the system's too (run report W7): the app's workout begins anew if it
+  /// went nowhere yet.
+  var onAccessAnswered: (() -> Void)?
+  /// When the app's workout began, for Health's collection to begin with it.
+  var workoutStart: (() -> Date?)?
+
   /// The user read the note: the system asks for Health access, then the workout is measured if allowed.
   func answerHealth(allow: Bool) {
     isAskingHealth = false
     hasAskedHealth = true
     guard let pending = pendingCollection else { return }
     pendingCollection = nil
-    guard allow else { return }
+    guard allow else {
+      onAccessAnswered?()
+      return
+    }
     store.requestAuthorization(toShare: Self.shareTypes, read: Self.readTypes) { _, _ in
       Task { @MainActor in
         self.canAskHealth = false
+        self.onAccessAnswered?()
         if !self.waitsToCollect {
-          self.beginCollection(session: pending.session, start: pending.start)
+          self.beginCollection(session: pending.session, start: self.workoutStart?() ?? pending.start)
         }
         self.loadProfile()
       }

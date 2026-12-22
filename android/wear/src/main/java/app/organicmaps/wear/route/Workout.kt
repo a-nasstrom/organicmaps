@@ -184,6 +184,15 @@ internal class Workout(
         restart(at)
     }
 
+    /**
+     * The start's last access question is answered (run report W7): a workout that counted no way yet begins now, not
+     * while the questions were up.
+     */
+    fun accessAnswered() {
+        val handle = session.takeIf { isRunning && !waitsForRoute } ?: 0L
+        if (handle != 0L && !SessionNative.nativeHasCountedWay(handle)) restart(null)
+    }
+
     /** The approach is done: what was before the route's start does not count. */
     fun didReachRouteStart(at: Location?) {
         if (!waitsForRoute) return

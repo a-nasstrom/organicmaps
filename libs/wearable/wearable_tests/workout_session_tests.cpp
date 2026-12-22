@@ -667,6 +667,20 @@ UNIT_TEST(WorkoutSession_TunnelWalk)
 }
 
 // A bus taken during a walk: 3 km in 5 min with the GPS silent and the motion saying moving. Faster than a walk goes:
+// Run report W7 (Wear OS): the workout's time counted while the first start's access questions were up. The watches
+// begin a workout anew when the last question is answered unless it counted a way already (HasCountedWay).
+UNIT_TEST(WorkoutSession_HasCountedWay)
+{
+  WorkoutSession session(WalkConfig(), "", 0, kWallStart);
+  TEST(!session.HasCountedWay(), ());
+  session.OnFix(1, At(0, 0, 0.0));
+  session.OnFix(5, At(1, 0, 0.0));
+  TEST(!session.HasCountedWay(), ("Standing: no way"));
+  for (int t = 6; t < 30; ++t)
+    session.OnFix(t, At(1.4 * (t - 5), 0, 1.4));
+  TEST(session.HasCountedWay(), ());
+}
+
 // Run report W4 (Wear OS P2-8): after a kill and Continue the best pace was slower than the average. The best pace (the
 // fastest half minute) and the average come from the same counted way and moving time, across a recovery too.
 UNIT_TEST(WorkoutSession_BestPaceAcrossARecovery)

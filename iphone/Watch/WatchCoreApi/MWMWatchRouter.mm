@@ -1610,6 +1610,11 @@ NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
   _session->OnPressure(MonoNow(), pascals);
 }
 
+- (BOOL)hasCountedWay
+{
+  return _session->HasCountedWay();
+}
+
 - (BOOL)wantsTerrain
 {
   return _session->WantsTerrain(MonoNow());
