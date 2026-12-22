@@ -389,8 +389,9 @@ private struct DownloadStatusIcon: View {
   }
 
   private var cancelMark: some View {
+    // As large as the ring around it lets it be: the target is the whole row, which a tap cancels.
     Image(systemName: "xmark")
-      .font(.system(size: 9, weight: .bold))
+      .font(.system(size: 12, weight: .bold))
       .accessibilityLabel(L("cancel"))
   }
 }
@@ -491,6 +492,8 @@ struct DownloadScreen: View {
   @EnvironmentObject private var downloader: MapDownloader
   @State private var children: [WatchCatalogNode]?
   @State private var nearby: WatchCatalogNode?
+  /// Whether the map first is the position's, or the place shown on the map's when the position is not known.
+  @State private var isNearMe = true
   @State private var query = ""
   @State private var found: [WatchCatalogNode] = []
   /// Of a group: its name, and its maps not on the watch.
@@ -540,7 +543,7 @@ struct DownloadScreen: View {
       }
       if parentId == nil {
         if let nearby {
-          Section(L("downloader_near_me_subtitle")) {
+          Section(L(isNearMe ? "downloader_near_me_subtitle" : "watch_download_on_map")) {
             CatalogMapRow(node: nearby, size: sizes[nearby.nodeId])
           }
         }
@@ -589,8 +592,10 @@ struct DownloadScreen: View {
         children = await downloader.maps(in: parentId)
       }
       self.children = children
-      if parentId == nil, let location = model.myLocation {
-        nearby = await downloader.map(at: location.coordinate)
+      // First the map here, as on Wear OS: the position's, else the place shown on the map's.
+      if parentId == nil {
+        isNearMe = model.myLocation != nil
+        nearby = await downloader.map(at: model.myLocation?.coordinate ?? model.center)
       }
     }
     .task(id: sizesKey) {

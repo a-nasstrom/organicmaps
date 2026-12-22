@@ -314,7 +314,7 @@ internal fun DownloadScreen(state: AppState, parentId: String?, onOpen: (String)
         }
         if (parentId == null) {
             catalog.nearby?.let { node ->
-                section(labels.near)
+                section(if (catalog.isNearMe) labels.near else labels.onMap)
                 catalogRow(state, node, sizes[node.id], onOpen)
             }
             searchRows(state, search, labels, sizes, onOpen)
@@ -351,6 +351,9 @@ private class CatalogContent {
     var group by mutableStateOf<CatalogNode?>(null)
     var groupMaps by mutableStateOf<List<CatalogNode>>(emptyList())
     var nearby by mutableStateOf<CatalogNode?>(null)
+
+    // Whether the map first is the position's, or the place shown on the map's when the position is not known.
+    var isNearMe by mutableStateOf(true)
 }
 
 @Composable
@@ -368,9 +371,11 @@ private fun rememberCatalog(state: AppState, parentId: String?): CatalogContent 
                 content.groupMaps = nodeMaps
             }
         } else {
-            state.model.myPosition()?.let { (lat, lon) ->
-                maps.withCatalog({ Catalog.mapAt(lat, lon) }) { content.nearby = it }
-            }
+            // First the map here, as on watchOS: the position's, else the place shown on the map's.
+            val position = state.model.myPosition()
+            content.isNearMe = position != null
+            val (lat, lon) = position ?: (state.model.lat to state.model.lon)
+            maps.withCatalog({ Catalog.mapAt(lat, lon) }) { content.nearby = it }
         }
     }
     return content
@@ -409,6 +414,7 @@ private class DownloadLabels(
     // While its downloads go on: "Downloading…".
     val busy: String,
     val near: String,
+    val onMap: String,
     val searchHint: String,
     val notFound: String,
 )
@@ -418,6 +424,7 @@ private fun DownloadLabels() = DownloadLabels(
     downloadAll = stringResource(R.string.downloader_download_all_button),
     busy = stringResource(R.string.downloading),
     near = stringResource(R.string.downloader_near_me_subtitle),
+    onMap = stringResource(R.string.watch_download_on_map),
     searchHint = stringResource(R.string.downloader_search_field_hint),
     notFound = stringResource(R.string.search_not_found),
 )
@@ -670,7 +677,9 @@ private fun searchIntent(hint: String) = RemoteInputIntentHelper.createActionRem
 private const val QUERY_KEY = "query"
 private const val PERCENT = 100
 private val ICON = 24.dp
-private val CANCEL_MARK = 12.dp
+
+// As large as the ring around it lets it be: the target is the whole row (at least 48 dp), which a tap cancels.
+private val CANCEL_MARK = 16.dp
 private val PROGRESS = 32.dp
 private val STORED_COLOR = Color(0xFF30D158)
 private val FAILED_COLOR = Color(0xFFFF453A)
