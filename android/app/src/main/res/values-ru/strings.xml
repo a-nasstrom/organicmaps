@@ -317,7 +317,7 @@
     <!-- Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_light">Светлое</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
-    <string name="pref_appearance_dark">Темное</string>
+    <string name="pref_appearance_dark">Тёмное</string>
     <!-- Settings "Appearance" category: "Scheduled" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_scheduled">Светлая с рассвета до заката</string>
     <!-- Tex label above the Donate button -->
@@ -667,7 +667,7 @@
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_unpaved">Избегать грунтовые дороги</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
-    <string name="avoid_ferry">Избегать паромы</string>
+    <string name="avoid_ferry">Избегать паромов</string>
     <!-- Walking routing option to avoid paths mapped as difficult, expert, or hard to see. -->
     <string name="avoid_difficult_trails">Избегать сложных троп</string>
     <!-- Routing option to avoid stairs on walking and cycling routes -->
