@@ -28,6 +28,7 @@ import app.organicmaps.wear.route.AheadPoint
 import app.organicmaps.wear.route.MetricPages
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.Trail
+import app.organicmaps.wear.route.routePoint
 import app.organicmaps.wear.showsPhoneRouteAtOnce
 import java.util.Locale
 

@@ -351,12 +351,18 @@ final class AppModel: ObservableObject {
       navigator.powerPlanChanged(distanceFilter: map.distanceFilterMeters, resting: map.isGpsResting)
     }
     navigator.$approach
+      .combineLatest(navigator.$recoveredApproach) { $0 ?? $1 }
       .removeDuplicates()
       .sink { [weak self] approach in self?.map.setApproach(approach) }
       .store(in: &subscriptions)
     navigator.$resumedAt
-      .compactMap { $0 }
-      .sink { [weak self] coordinate in self?.map.follow(from: coordinate) }
+      .sink { [weak self] coordinate in
+        if let coordinate {
+          self?.map.follow(from: coordinate)
+        } else {
+          self?.map.forgetResumed()
+        }
+      }
       .store(in: &subscriptions)
     navigator.$workoutMark
       .removeDuplicates()

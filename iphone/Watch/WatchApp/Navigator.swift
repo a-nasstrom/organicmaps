@@ -53,6 +53,7 @@ final class Navigator: ObservableObject {
     /// "Stop reached" and "Route start" stay over the next turn this long.
     static let stopReachedSeconds = 4.0
     static let positionWaitSeconds = 120.0
+    static let approachPositionKey = "WatchApproachPosition"
     static let approachInWorkoutKey = "WatchApproachInWorkout"
     /// Trails nearby are searched this far.
     static let trailsRadius = 5000.0
@@ -240,6 +241,8 @@ final class Navigator: ObservableObject {
   /// The recovered navigation's line as it was kept, drawn from Continue until its route is built again at the first
   /// position, or the workout ends (as Wear's Navigator.recoveredLine).
   @Published private(set) var recoveredLine: WatchPolyline?
+  /// With it, the way to the route's start of a navigation killed on it.
+  @Published private(set) var recoveredApproach: WatchPolyline?
   /// The recovered route being built again, and one whose build failed: tried again by the rebuilds' pauses
   /// (wearable::RouteRebuild) while the workout goes on, as a route lost off it (review 5, P2-6).
   private var resumingRoute: FollowedRoute?
@@ -1075,6 +1078,7 @@ final class Navigator: ObservableObject {
                     waitsForRoute: approach != nil && !includesApproachInWorkout)
     }
     keepFollowed()
+    clearApproachPosition()
     // The first instruction right away, not at the next position.
     if let lastLocation {
       update(lastLocation)
@@ -1186,6 +1190,32 @@ final class Navigator: ObservableObject {
   private func dropRecoveredRoute() {
     pendingRoute = nil
     recoveredLine = nil
+    recoveredApproach = nil
+    resumedAt = nil
+    clearApproachPosition()
+  }
+
+  /// The last position on the approach the workout does not take in: its journal keeps none there, and a navigation
+  /// killed on it is shown from here until the first fix (Wear OS run 2, P2-1). Each 10 s at most: some 15 m of a
+  /// walk. As Wear's ApproachPosition.
+  private func keepApproachPosition(_ location: CLLocation) {
+    guard Date().timeIntervalSince(lastApproachPosition) >= 10 else { return }
+    lastApproachPosition = Date()
+    UserDefaults.standard.set([location.coordinate.latitude, location.coordinate.longitude],
+                              forKey: Constants.approachPositionKey)
+  }
+
+  private var lastApproachPosition = Date.distantPast
+
+  private var keptApproachPosition: CLLocationCoordinate2D? {
+    guard let kept = UserDefaults.standard.array(forKey: Constants.approachPositionKey) as? [Double],
+          kept.count == 2 else { return nil }
+    return CLLocationCoordinate2D(latitude: kept[0], longitude: kept[1])
+  }
+
+  private func clearApproachPosition() {
+    lastApproachPosition = .distantPast
+    UserDefaults.standard.removeObject(forKey: Constants.approachPositionKey)
   }
 
   // MARK: Recovery after a kill
@@ -1262,6 +1292,9 @@ final class Navigator: ObservableObject {
       pendingRoute = FollowedRoute.load(from: Self.followedURL).flatMap { $0.type.isNavigable ? $0 : nil }
       recoveredWithoutRoute = wasRecovered.isNavigation && pendingRoute == nil
       recoveredLine = pendingRoute?.line
+      recoveredApproach = pendingRoute?.approach
+      // Its journal has no position: the last one kept on the approach.
+      resumedAt = keptApproachPosition
       if let pendingRoute, lastLocation != nil {
         resume(route: pendingRoute)
       }
@@ -1380,7 +1413,7 @@ final class Navigator: ObservableObject {
       FollowedRoute.Stop(name: $0.name, latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude)
     }
     FollowedRoute(type: destination.type, name: destination.name, line: route, stops: stops,
-                  isRoads: !isFollowingTrack, entersAtNearest: entersAtNearest)
+                  isRoads: !isFollowingTrack, entersAtNearest: entersAtNearest, approach: approach)
       .save(to: Self.followedURL)
     guard resetsProgress else { return }
     followedLength = zip(route.latLons, route.latLons.dropFirst()).reduce(0) {
@@ -1724,6 +1757,9 @@ final class Navigator: ObservableObject {
     if isStillWaitingForPosition {
       start(byUser: false)
     }
+    if phase == .navigating, activity?.waitsForRoute == true {
+      keepApproachPosition(location)
+    }
     if let pendingRoute {
       resume(route: pendingRoute)
     } else if let failedResume, activity != nil, phase == .idle, router != nil,
@@ -1818,6 +1854,7 @@ final class Navigator: ObservableObject {
     self.route = polyline
     // Its route drawn instead from here.
     recoveredLine = nil
+    recoveredApproach = nil
     findAhead()
     defer { checkDaylight(force: true) }
     distanceMeters = route.distance
@@ -2034,6 +2071,7 @@ final class Navigator: ObservableObject {
         self.rebuildPolicy.didBuild(result == .success)
         guard result == .success else { return }
         self.approach = latLons.map { WatchPolyline(coordinates: $0) }
+        self.keepFollowed(resetsProgress: false)
         // The latest position, not the one from before the build: an old one would begin the quiet seconds after a new
         // approach in the past (review 5, P2-1).
         self.update(self.lastLocation ?? location)
@@ -2134,14 +2172,18 @@ struct FollowedRoute: Codable {
   /// Entered at its nearest point, the first of its line, rather than at the start of the trail or track; nil in files
   /// from before it was kept.
   var entersAtNearest: Bool?
+  /// The way to its start while it is not reached, shown after a kill on it until the first fix; nil without one.
+  var approach: WatchPolyline?
 
-  init(type: WatchRouteType, name: String, line: WatchPolyline, stops: [Stop], isRoads: Bool, entersAtNearest: Bool) {
+  init(type: WatchRouteType, name: String, line: WatchPolyline, stops: [Stop], isRoads: Bool, entersAtNearest: Bool,
+       approach: WatchPolyline?) {
     routeType = type.rawValue
     self.name = name
     self.line = line
     self.stops = stops
     roads = isRoads
     self.entersAtNearest = entersAtNearest
+    self.approach = approach
   }
 
   var isRoads: Bool { roads ?? false }

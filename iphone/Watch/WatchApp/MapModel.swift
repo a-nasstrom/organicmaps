@@ -1385,6 +1385,13 @@ final class MapModel: NSObject, ObservableObject {
     return WatchPosition.wayCourse(course, routeCourse: routeSnap?.course ?? -1)
   }
 
+  /// The recovered workout ended before a fix: its last position is no longer the user's.
+  func forgetResumed() {
+    guard resumedAt != nil else { return }
+    resumedAt = nil
+    moveShown()
+  }
+
   /// The running workout's moving and lost, nil once it ends; its way of travel for the tracker too.
   func setWorkoutMark(_ mark: WorkoutMark?) {
     workoutMark = mark
