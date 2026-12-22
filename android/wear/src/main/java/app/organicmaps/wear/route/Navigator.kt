@@ -75,6 +75,9 @@ internal class Navigator(
     /** Go waits for a recent position, told as "Waiting for GPS…" with a cancel ([cancelWaitingForPosition]). */
     val isWaitingForPosition: Boolean get() = positionWait.isWaiting
 
+    /** The wait is of a pressed Go: leaving the planned route cancels it, not a recovered or handed over route's. */
+    val isWaitingAfterGo: Boolean get() = positionWait.isAfterGo
+
     // The route's length at the start, rebuilt or not.
     private var startMeters = 0.0
 
@@ -98,7 +101,7 @@ internal class Navigator(
 
     init {
         model.onLocation = { location ->
-            if (isWaitingForPosition) start(isByUser = false)
+            if (positionWait.isStillWaiting()) start(isByUser = false)
             pendingRoute?.let { resumeRoute(it) }
             failedResume?.let {
                 if (workout.isRunning && phase == Phase.IDLE && guide.retriesResume(location)) {
@@ -276,7 +279,7 @@ internal class Navigator(
         val position = model.lastLocation
         val age = position?.let { (SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos) / NANOS_PER_S } ?: -1.0
         if (!RouterNative.nativeIsPositionFreshForStart(age)) {
-            positionWait.begin(expires = isByUser)
+            positionWait.begin(isAfterGo = isByUser)
             return
         }
         positionWait.end()

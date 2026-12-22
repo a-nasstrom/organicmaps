@@ -191,6 +191,9 @@ final class Navigator: ObservableObject {
   /// Go waits for a recent position (run G5), told as "Waiting for GPS…" with a cancel (`cancelWaitingForPosition`):
   /// a fresh one is asked for and starts it.
   @Published private(set) var isWaitingForPosition = false
+  /// The wait is of a pressed Go: leaving the planned route cancels it, not a recovered or handed over route's.
+  @Published private(set) var isWaitingAfterGo = false
+  private var positionWaitStart: ContinuousClock.Instant?
   private var positionWaitTask: Task<Void, Never>?
   private var startDate = Date()
   /// The workout's state from its journaled inputs (wearable::WorkoutSession): its time, way, laps, samples and
@@ -997,22 +1000,35 @@ final class Navigator: ObservableObject {
   func cancelWaitingForPosition() {
     guard isWaitingForPosition else { return }
     isWaitingForPosition = false
+    isWaitingAfterGo = false
     positionWaitTask?.cancel()
     AppModel.shared.map.isPositionAwaited = false
   }
 
   /// One the user asked for ends unstarted after a while, not to begin by itself long after; a route gone on with (a
   /// recovery, the phone's) waits on. As Wear's PositionWait (review 9 P1-5).
-  private func waitForPosition(expires: Bool) {
+  private func waitForPosition(afterGo: Bool) {
     guard !isWaitingForPosition else { return }
     isWaitingForPosition = true
+    isWaitingAfterGo = afterGo
+    positionWaitStart = .now
     AppModel.shared.map.isPositionAwaited = true
-    guard expires else { return }
+    guard afterGo else { return }
     positionWaitTask = Task { [weak self] in
       try? await Task.sleep(for: .seconds(Constants.positionWaitSeconds))
       guard !Task.isCancelled else { return }
       self?.cancelWaitingForPosition()
     }
+  }
+
+  /// A position came: whether the navigation still waits for it. The limit counts through the app's suspension and the
+  /// watch's sleep, after which the position may come before the wait's task ends it.
+  private var isStillWaitingForPosition: Bool {
+    if isWaitingAfterGo, let positionWaitStart,
+       positionWaitStart.duration(to: .now) >= .seconds(Constants.positionWaitSeconds) {
+      cancelWaitingForPosition()
+    }
+    return isWaitingForPosition
   }
 
   /// `byUser`: Go; else a route that starts once built, or the position waited for.
@@ -1025,7 +1041,7 @@ final class Navigator: ObservableObject {
       return
     }
     guard WatchRouter.isPositionFreshForStart(-(lastLocation?.timestamp.timeIntervalSinceNow ?? 1)) else {
-      waitForPosition(expires: byUser)
+      waitForPosition(afterGo: byUser)
       return
     }
     cancelWaitingForPosition()
@@ -1683,7 +1699,7 @@ final class Navigator: ObservableObject {
     // Not on the approach that the workout does not take in.
     let measures = activity != nil && activity?.waitsForRoute != true
     lastLocation = location
-    if isWaitingForPosition {
+    if isStillWaitingForPosition {
       start(byUser: false)
     }
     if let pendingRoute {
