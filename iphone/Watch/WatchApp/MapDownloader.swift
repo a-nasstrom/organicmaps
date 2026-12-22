@@ -60,19 +60,13 @@ final class MapDownloader: NSObject, ObservableObject {
   /// going on waits, told so (the core's state, the full run's A3).
   @Published private(set) var hasNetwork = true
   private let pathMonitor = NWPathMonitor()
-  /// A downloaded and checked map file, by id, to install.
-  var onDownloaded: ((URL, String) -> Void)? {
-    didSet { adoptWaiting() }
-  }
+  /// A downloaded and checked map file, by id, to install. Not set in a background relaunch, which makes only the
+  /// downloader: the file is then put in place without the map (putInPlace).
+  var onDownloaded: ((URL, String) -> Void)?
 
-  /// A downloaded and checked terrain file, to install.
-  var onTerrainDownloaded: ((URL, WatchTerrainBlock) -> Void)? {
-    didSet { adoptWaiting() }
-  }
+  /// A downloaded and checked terrain file, to install; as onDownloaded.
+  var onTerrainDownloaded: ((URL, WatchTerrainBlock) -> Void)?
 
-  /// Files the system finished while the app was not running, found at the launch: adopted once the app can install
-  /// them (review 4 P2-9, the full run's F6).
-  private var finishedAtLaunch: [(id: String, file: URL)] = []
   /// Downloads the user cancelled in this run: a file that still comes for one is dropped, not adopted.
   private var cancelled: Set<String> = []
 
@@ -386,19 +380,28 @@ final class MapDownloader: NSObject, ObservableObject {
       // Already taken by this run, from the session's own event.
       guard states[id] == nil else { continue }
       logger.info("Adopting \(id), finished while the app was not running")
-      states[id] = .checking
-      finishedAtLaunch.append((id, file))
+      check(id, file: file, isAdopted: true)
     }
-    adoptWaiting()
   }
 
-  /// The finished files found at the launch, once the app has said where to install them.
-  private func adoptWaiting() {
-    guard onDownloaded != nil, onTerrainDownloaded != nil, !finishedAtLaunch.isEmpty else { return }
-    let found = finishedAtLaunch
-    finishedAtLaunch.removeAll()
-    for (id, file) in found {
-      check(id, file: file, isAdopted: true)
+  /// A checked file without the app's installer (review 9 P1-7: a background relaunch makes only the downloader): put
+  /// where the installer puts it. Nothing reads the maps meanwhile; the map registers them as it is made, and the list
+  /// of maps reads them, so the map is on the watch at once when the app opens.
+  private func putInPlace(_ file: URL, id: String, block: WatchTerrainBlock?) {
+    let destination = block.map { WatchLibrary.terrainDirectory.appendingPathComponent($0.localPath) }
+      ?? WatchLibrary.mapURL(id: id)
+    do {
+      try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(),
+                                              withIntermediateDirectories: true)
+      // An older file stays until the new one replaces it.
+      if FileManager.default.fileExists(atPath: destination.path) {
+        _ = try FileManager.default.replaceItemAt(destination, withItemAt: file)
+      } else {
+        try FileManager.default.moveItem(at: file, to: destination)
+      }
+      logger.info("Installed \(id) without the app")
+    } catch {
+      logger.error("Cannot install \(id): \(error.localizedDescription)")
     }
   }
 
@@ -521,11 +524,12 @@ final class MapDownloader: NSObject, ObservableObject {
       guard states[id] == .checking else { return }
       if isValid {
         states[id] = nil
-        // Without the app's installer (a background relaunch before it is made) the file waits for the next launch.
-        if let block {
-          onTerrainDownloaded?(file, block)
+        if let block, let onTerrainDownloaded {
+          onTerrainDownloaded(file, block)
+        } else if block == nil, let onDownloaded {
+          onDownloaded(file, id)
         } else {
-          onDownloaded?(file, id)
+          putInPlace(file, id: id, block: block)
         }
       } else if isAdopted {
         try? FileManager.default.removeItem(at: file)
