@@ -460,11 +460,14 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
     kept = m_route.Add(info, m_state != State::Running,
                        PositionQuality::GetTrustedSpeed(fix.m_speed, fix.m_speedAccuracy).value_or(-1));
     // The same across positions too inaccurate for the way, and across the gap a confirmed jump came after.
+    auto const & jump = m_route.GetConfirmedJump();
     if (kept && way && m_route.StartsStretch())
       PauseTheGap(way->m_since, seconds);
-    else if (auto const & jump = m_route.GetConfirmedJump();
-             jump && jump->m_time - m_route.GetSeenBeforeJump() >= kGapSeconds)
+    else if (jump && jump->m_time - m_route.GetSeenBeforeJump() >= kGapSeconds)
       PauseTheGap(m_route.GetSeenBeforeJump(), jump->m_time);
+    // The way of a while catches up with this position alone: of positions too inaccurate for it, or a jump's.
+    else if (jump || (kept && way && *m_lastFixSeconds - way->m_since >= kGapSeconds))
+      m_quality.RestartSpeed();
   }
   // The stop is told whether the workout pauses by it or not: it also tells whether the user moves.
   // By the way held aside too: without the GPS's own speed it would be a stop (review 9 P1-C).
@@ -863,6 +866,7 @@ void WorkoutSession::PauseTheGap(double from, double to)
   double const movingAtFrom = GetMovingSeconds(from);
   m_pauses.emplace_back(from, to);
   m_pausedSeconds += to - from;
+  m_quality.RestartSpeed();
   m_events.push_back({Event::Type::Paused, from, false, {}, {}});
   m_events.push_back({Event::Type::Resumed, to, false, {}, {}});
   GoBackClimb(m_lastFixClimb);
