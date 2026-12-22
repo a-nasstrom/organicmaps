@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+
+#include <unistd.h>
 #include <functional>
 #include <optional>
 #include <random>
@@ -492,7 +494,9 @@ UNIT_TEST(Barometer_SessionWithoutSensor)
 // A kill in the middle: the journal's replay shows what the live session showed, the barometer's state included.
 UNIT_TEST(Barometer_SessionReplayEqualsLive)
 {
-  auto const path = (std::filesystem::temp_directory_path() / "wearable_barometer_replay.journal").string();
+  auto const path =
+      (std::filesystem::temp_directory_path() / ("wearable_barometer_replay_" + std::to_string(getpid()) + ".journal"))
+          .string();
   session::Walk walk;
   walk.m_height = session::Up;
   for (double const stop : {20.0, 700.0, 1500.0})

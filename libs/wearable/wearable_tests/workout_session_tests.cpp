@@ -13,6 +13,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
+
+#include <unistd.h>
 #include <fstream>
 #include <iterator>
 #include <random>
@@ -31,7 +33,8 @@ int64_t constexpr kWallStart = 1'766'000'000'000;
 
 std::string TempPath(std::string const & name)
 {
-  auto const path = std::filesystem::temp_directory_path() / ("wearable_session_" + name + ".journal");
+  auto const path = std::filesystem::temp_directory_path() /
+                    ("wearable_session_" + std::to_string(getpid()) + "_" + name + ".journal");
   std::filesystem::remove(path);
   return path.string();
 }
