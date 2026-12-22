@@ -14,19 +14,22 @@ RouteRebuild::Action RouteRebuild::OnPosition(double monoNow, ms::LatLon const &
     // Back on the route: the next time off it starts with the short pause again.
     m_failures = 0;
     m_isTold = false;
+    m_isNoMapTold = false;
     m_waitsForMap = false;
+    m_isRetryAsked = false;
     return Action::None;
   }
   if (m_isBuilding)
     return Action::None;
   if (!hasMap && !m_isRetryAsked)
   {
-    // Nothing to build from here: told at once, once; tried again on a map.
+    // Nothing to build from here: told at once, once, not at each crossing of the maps' border; tried again on a map.
     m_waitsForMap = true;
-    if (m_isTold)
+    m_reason = Reason::NoMap;
+    if (m_isTold || m_isNoMapTold)
       return Action::None;
     m_isTold = true;
-    m_reason = Reason::NoMap;
+    m_isNoMapTold = true;
     return Action::CouldNotRebuild;
   }
   if (m_waitsForMap && hasMap)
@@ -67,7 +70,10 @@ void RouteRebuild::OnBuilt(double monoNow, bool success)
   m_lastPosition = m_buildPosition;
   m_failures = success ? 0 : m_failures + 1;
   if (success)
+  {
     m_isTold = false;
+    m_isNoMapTold = false;
+  }
 }
 
 void RouteRebuild::Reset()
@@ -79,6 +85,7 @@ void RouteRebuild::Retry()
 {
   m_failures = 0;
   m_isTold = false;
+  m_isNoMapTold = false;
   m_waitsForMap = false;
   m_isRetryAsked = true;
   m_lastEnd.reset();
