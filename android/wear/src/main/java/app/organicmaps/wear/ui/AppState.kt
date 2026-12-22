@@ -391,7 +391,8 @@ internal class AppState(
 
     // The watch's own route is drawn instead, by the navigator; back to the phone's when it ends.
     private fun drawPhoneRoute() {
-        if (navigator.route != null) {
+        // The watch's own route, or a recovered navigation's line until its route is rebuilt (S11), stays drawn.
+        if (navigator.route != null || navigator.recoveredLine != null) {
             drawnPhoneRoute = null
             return
         }
