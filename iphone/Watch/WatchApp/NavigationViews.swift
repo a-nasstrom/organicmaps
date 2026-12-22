@@ -1795,6 +1795,10 @@ struct NavigationControls: View {
           }
         }
       }
+      // A lap by hand is taken here, away from the map's banner: told here too, as on Wear OS.
+      if let lap = navigator.lapNotice {
+        LapPanel(lap: lap)
+      }
       // Under the controls, which it would move under the finger when the automatic pause comes.
       if let pause = navigator.pause {
         Label(L(pause == .byUser ? "watch_paused" : "watch_auto_pause"), systemImage: "pause.fill")
@@ -1857,6 +1861,18 @@ struct NavigationControls: View {
         .minimumScaleFactor(0.7)
         .accessibilityHidden(true)
     }
+  }
+}
+
+/// A lap ended: its number and moving time, for a few seconds.
+struct LapPanel: View {
+  let lap: WatchLap
+
+  var body: some View {
+    let time = Duration.seconds(lap.seconds)
+      .formatted(.time(pattern: lap.seconds >= 3600 ? .hourMinuteSecond : .minuteSecond))
+    StatusPanel(text: "\(L("watch_lap")) \(lap.number) · \(time)", systemImage: "flag.2.crossed.fill",
+                color: .yellow.opacity(0.9))
   }
 }
 

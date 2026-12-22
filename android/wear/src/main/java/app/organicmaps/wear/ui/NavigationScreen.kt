@@ -247,6 +247,8 @@ private fun ListRows.controlRows(navigator: Navigator, onStop: () -> Unit, onBac
             ScreenLists.Control.BACK_TO_START -> backToStartRow(onBack)
         }
     }
+    // A lap by hand is taken here, away from the map's banner: told here too, as on watchOS.
+    navigator.workout.events.lapNotice?.let { (number, lap) -> plain { LapPanel(number, lap, Modifier) } }
     navigator.workout.pause?.let { pause -> plain { PauseStatus(pause) } }
 }
 

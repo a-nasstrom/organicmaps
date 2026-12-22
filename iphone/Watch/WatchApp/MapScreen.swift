@@ -306,8 +306,7 @@ struct MapScreen: View {
           }
         } else if let lap = navigator.lapNotice {
           // A lap ended: its number and moving time, a few seconds.
-          StatusPanel(text: "\(L("watch_lap")) \(lap.number) · \(Duration.seconds(lap.seconds).formatted(.time(pattern: lap.seconds >= 3600 ? .hourMinuteSecond : .minuteSecond)))",
-                      systemImage: "flag.2.crossed.fill", color: .yellow.opacity(0.9))
+          LapPanel(lap: lap)
         } else if let warning = navigator.daylightNotice, mayNoticeOverTurn {
           // The finish after the sunset, newly: a few seconds, never over a turn that is close.
           StatusPanel(text: warning.text, systemImage: "sun.horizon.fill", color: warning.color)
