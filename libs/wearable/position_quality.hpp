@@ -49,6 +49,8 @@ public:
   workout_events::AutoPause::Result Tick(double seconds);
   // Going on after the user's pause: a new speed and stop, the wait for a position counted from here.
   void Restart(double seconds);
+  // The way so far was partly a vehicle's and is counted up to here only: the way speed goes on from it.
+  void TakeBackWay(double wayMeters);
 
   // When Tick tells a stop by the silence; none when stopped or before the first position.
   std::optional<double> GetSilentDeadline() const { return m_stop.GetSilentDeadline(); }

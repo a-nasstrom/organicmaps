@@ -20,7 +20,7 @@ double Median(std::vector<double> values)
 }
 }  // namespace
 
-void Barometer::AddPressure(double seconds, double pascals, std::optional<double> celsius, bool counts)
+void Barometer::AddPressure(double seconds, double pascals, std::optional<double> celsius, Moves moves)
 {
   // After a gap the samples before it are another place's: the change across it is taken whole, but not climbed: the
   // GPS's and the map's heights counted meanwhile (WorkoutSession).
@@ -45,8 +45,14 @@ void Barometer::AddPressure(double seconds, double pascals, std::optional<double
   if (isGap)
   {
     m_climbs.Rebase(height);
-    m_holdSince.reset();
-    m_held.clear();
+    EndHold();
+  }
+  else if (moves == Moves::Carried)
+  {
+    // The reference goes along: a climb begun before is kept, a stop's drift until here is the weather's.
+    double const from = m_holdSince ? m_holdHeight : m_lastClimbHeight;
+    m_climbs.Rebase(m_climbs.GetReference().value_or(from) + height - from);
+    EndHold();
   }
   else if (IsTooFast())
   {
@@ -55,7 +61,7 @@ void Barometer::AddPressure(double seconds, double pascals, std::optional<double
     if (m_holdSince)
       BeginHold(seconds, height);
   }
-  else if (counts && !m_holdSince)
+  else if (moves == Moves::ByUser && !m_holdSince)
   {
     m_climbs.Add(height);
   }
@@ -84,16 +90,13 @@ void Barometer::AddPressure(double seconds, double pascals, std::optional<double
       if (m_climbs.GetReference() != reference)
         BeginHold(seconds, height);
     }
-    else if (counts)
+    else if (moves == Moves::ByUser)
     {
       // Moving again: the weather's change while standing is no climb, the change before it still counts.
       m_climbs.Rebase(m_climbs.GetReference().value_or(height) + change);
     }
-    if (counts)
-    {
-      m_holdSince.reset();
-      m_held.clear();
-    }
+    if (moves == Moves::ByUser)
+      EndHold();
   }
   if (!m_holdSince)
   {
@@ -161,6 +164,20 @@ void Barometer::BeginHold(double seconds, double height)
   m_holdSince = seconds;
   m_holdHeight = height;
   m_held.assign(1, {seconds, height});
+}
+
+void Barometer::EndHold()
+{
+  m_holdSince.reset();
+  m_held.clear();
+}
+
+void Barometer::GoBackClimb(workout_metrics::ClimbCounter::Mark const & mark)
+{
+  m_climbs.GoBack(mark, GetClimbHeight());
+  EndHold();
+  m_lastClimbSeconds = m_lastPressureSeconds.value_or(0);
+  m_lastClimbHeight = m_relative;
 }
 
 bool Barometer::IsTooFast() const

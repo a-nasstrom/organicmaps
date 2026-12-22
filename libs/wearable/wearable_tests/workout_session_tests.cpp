@@ -724,7 +724,8 @@ UNIT_TEST(WorkoutSession_BestPaceAcrossARecovery)
 // Run report W3 (watchOS F7): the road types, the saved track and the distance disagreed (700 m of types for 630 m, a
 // track of 730 m for 340 m): the track drew the jumps, the gaps not counted and the way walked in a pause by hand. One
 // source for all: the distance, the splits, the track within its stretches and the road types (scaled to the way)
-// agree, with an auto-pause, a pause by hand walked on, a bus across a gap of the GPS and a jump inside.
+// agree, with an auto-pause, a pause by hand walked on, a bus across a gap of the GPS, a jump and a bus with the GPS on
+// inside.
 UNIT_TEST(WorkoutSession_WayAgrees)
 {
   WorkoutSession session(WalkConfig(), "", 0, kWallStart);
@@ -756,6 +757,9 @@ UNIT_TEST(WorkoutSession_WayAgrees)
   // A jump of 800 m, confirmed by the next positions.
   east += 800;
   walk(120, 1.4);
+  // A bus of 3 min with the GPS on (review 9 P1-B: the position that declared it stayed in the track, a line of 600 m).
+  walk(180, 10);
+  walk(120, 1.4);
   session.End(t, kWallStart + t * 1000);
   auto const summary = session.GetSummary();
 
@@ -777,8 +781,8 @@ UNIT_TEST(WorkoutSession_WayAgrees)
     splits += split.m_meters;
   TEST_ALMOST_EQUAL_ABS(splits, summary.m_meters, 1.0, ());
   TEST_ALMOST_EQUAL_ABS(summary.m_samples.back().m_distance, summary.m_meters, 1.0, ());
-  // Neither the bus nor the jump nor the pause by hand: the walking only, some 1.4 m/s for 600 s.
-  TEST_ALMOST_EQUAL_ABS(summary.m_meters, 1.4 * 600, 40.0, ());
+  // Neither the buses nor the jump nor the pause by hand: the walking only, some 1.4 m/s for 720 s.
+  TEST_ALMOST_EQUAL_ABS(summary.m_meters, 1.4 * 720, 40.0, ());
   FrozenDataSource noMaps;
   auto const composition = GetWayComposition(stretches, noMaps);
   TEST_ALMOST_EQUAL_ABS(composition.GetTotalMeters(), summary.m_meters, 1.0, ());
@@ -803,7 +807,9 @@ struct Outing
   std::vector<double> m_shownMeters;
 };
 
-Outing Ride(std::vector<Leg> const & legs, bool isBicycle, bool autoPause = true, bool pressure = false)
+// `sensors` off: the GPS tells no speed and the motion nothing, as the simulators and some fixes of Wear OS.
+Outing Ride(std::vector<Leg> const & legs, bool isBicycle, bool autoPause = true, bool pressure = false,
+            bool sensors = true)
 {
   auto config = WalkConfig();
   config.m_autoPause = autoPause;
@@ -813,7 +819,8 @@ Outing Ride(std::vector<Leg> const & legs, bool isBicycle, bool autoPause = true
     config.m_vehicle = routing::VehicleType::Bicycle;
   }
   WorkoutSession session(config, "", 0, kWallStart);
-  session.OnMotion(0, false);
+  if (sensors)
+    session.OnMotion(0, false);
   Outing outing;
   double t = 0;
   double east = 0;
@@ -826,7 +833,7 @@ Outing Ride(std::vector<Leg> const & legs, bool isBicycle, bool autoPause = true
       height += leg.m_climb;
       if (pressure)
         session.OnPressure(t + 1, 101'325 * std::exp(-height / 8434));
-      session.OnFix(t + 1, At(east, 0, leg.m_speed));
+      session.OnFix(t + 1, At(east, 0, sensors ? std::optional<double>(leg.m_speed) : std::nullopt));
       session.Tick(t + 1, kWallStart + static_cast<int64_t>((t + 1) * 1000));
       outing.m_shownMeters.push_back(session.GetSnapshot(t + 1).m_meters);
       for (auto const & event : session.TakeEvents())
@@ -876,6 +883,87 @@ UNIT_TEST(WorkoutSession_BusWithTheGpsOnIsNotCounted)
   auto const car = vehicle::Ride({{120, 6}, {180, 30}, {120, 6}}, true);
   TEST_ALMOST_EQUAL_ABS(car.m_summary.m_meters, 6.0 * 240, 40.0, ());
   TEST_EQUAL(car.m_summary.m_pauses.size(), 1, ());
+}
+
+// Review 9 P1-C: the stop detector did not see the held way: without the GPS's own speed it told a stop after some 28
+// s, the way was released and counted, and it started over. The same outing without speeds is the same summary.
+UNIT_TEST(WorkoutSession_BusWithoutSpeedFields)
+{
+  std::vector<vehicle::Leg> const legs = {{120, 1.4}, {180, 10}, {120, 1.4}};
+  for (bool const autoPause : {true, false})
+  {
+    auto const with = vehicle::Ride(legs, false, autoPause);
+    auto const without = vehicle::Ride(legs, false, autoPause, false, false /* sensors */);
+    TEST_ALMOST_EQUAL_ABS(without.m_summary.m_meters, with.m_summary.m_meters, 5.0, (autoPause));
+    TEST_ALMOST_EQUAL_ABS(without.m_summary.m_movingSeconds, with.m_summary.m_movingSeconds, 3.0, (autoPause));
+    TEST_EQUAL(without.m_summary.m_pauses.size(), 1, (autoPause));
+    TEST_EQUAL(without.m_events.size(), with.m_events.size(), (autoPause, without.m_events));
+    TEST_EQUAL(vehicle::CountPaused(without), 1, (autoPause, without.m_events));
+  }
+  // What counts still does, with no pause told.
+  auto const reps = vehicle::Ride({{90, 1.5}, {120, 6.7}, {90, 1.5}, {30, 9}, {90, 1.5}}, false, true, false, false);
+  TEST_ALMOST_EQUAL_ABS(reps.m_summary.m_meters, 270 * 1.5 + 120 * 6.7 + 30 * 9, 15.0, ());
+  TEST_EQUAL(vehicle::CountPaused(reps), 0, (reps.m_events));
+}
+
+// Review 9 P2: a lap by hand inside a stretch held aside is what the screen shows then. A vehicle told after it takes
+// its part out of the summary's laps and the next one begins where the vehicle did: the laps add up to the way and the
+// moving time, as they do after a sprint. The moving time shown goes back in the same step as the distance (the one
+// time it does: it would stand still for a minute after the bus), live and in a replay alike.
+UNIT_TEST(WorkoutSession_LapAndTimeAroundAHeldStretch)
+{
+  for (bool const isBus : {true, false})
+  {
+    auto const path = TempPath("held_lap");
+    WorkoutSession session(WalkConfig(), path, 0, kWallStart);
+    double east = 0;
+    int t = 0;
+    double shownBefore = 0;
+    auto const go = [&](int seconds, double speed)
+    {
+      for (int const end = t + seconds; t < end;)
+      {
+        ++t;
+        east += speed;
+        session.OnFix(t, At(east, 0, speed));
+        session.Tick(t, kWallStart + t * 1000);
+        auto const snapshot = session.GetSnapshot(t);
+        if (snapshot.m_state == State::Running)
+          shownBefore = snapshot.m_shownMovingSeconds;
+        else
+          TEST_ALMOST_EQUAL_ABS(snapshot.m_shownMovingSeconds, snapshot.m_movingSeconds, 1e-6, (t));
+      }
+    };
+    go(120, 1.4);
+    go(20, 10);
+    auto const lap = session.MarkLap(t);
+    // The way shown at the lap, the held part in it.
+    TEST_ALMOST_EQUAL_ABS(lap.m_meters, 1.4 * 120 + 200, 5.0, ());
+    TEST_ALMOST_EQUAL_ABS(lap.m_seconds, 140.0, 0.1, ());
+    if (isBus)
+    {
+      go(120, 10);
+      TEST_GREATER(shownBefore, 170, ());
+      TEST_ALMOST_EQUAL_ABS(session.GetSnapshot(t).m_shownMovingSeconds, 120.0, 5.0, ());
+    }
+    go(120, 1.4);
+    session.MarkLap(t);
+    session.End(t, kWallStart + t * 1000);
+    auto const summary = session.GetSummary();
+    TEST_EQUAL(summary.m_handLaps.size(), 2, ());
+    double meters = 0, seconds = 0;
+    for (auto const & l : summary.m_handLaps)
+    {
+      meters += l.m_meters;
+      seconds += l.m_seconds;
+    }
+    TEST_ALMOST_EQUAL_ABS(meters, summary.m_meters, 0.5, (isBus));
+    TEST_ALMOST_EQUAL_ABS(seconds, summary.m_movingSeconds, 0.5, (isBus));
+    TEST_ALMOST_EQUAL_ABS(summary.m_handLaps[0].m_meters, 1.4 * 120 + (isBus ? 0 : 200), 10.0, (isBus));
+    TEST_ALMOST_EQUAL_ABS(summary.m_handLaps[1].m_seconds, 120.0, 5.0, (isBus));
+    TEST_EQUAL(WorkoutSession::Replay(*Read(path))->GetSummary(), summary, (isBus));
+    std::filesystem::remove(path);
+  }
 }
 
 // What a person of the kind holds counts, without a word: a sprint of 15 s at 9 m/s, 800 m repeats at 6.7 m/s, a road

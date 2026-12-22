@@ -693,7 +693,7 @@ final class Navigator: ObservableObject {
   /// not take in, its start.
   @Published private(set) var startTime: Date?
 
-  /// The moving time shown at a moment: it stands still while paused and never runs backwards (the core's).
+  /// The moving time shown at a moment: it stands still while paused and goes back only for a vehicle (the core's).
   func elapsedSeconds(at now: Date) -> Double {
     if let core {
       return core.snapshot(at: now).shownMovingSeconds

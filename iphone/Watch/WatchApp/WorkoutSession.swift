@@ -235,6 +235,8 @@ final class WorkoutSession: NSObject, ObservableObject {
   /// comes back running or paused, a pause asked for is under way), never resumed while running (watchos-2 N2: "Unable
   /// to perform 'resume' from current state 'Running'"), as Wear OS's exercise.
   private var wantsPaused = false
+  /// When Health's session was last asked to pause.
+  private var pausedAt: Date?
   /// The state the app last asked Health's session for: a change to another is not the app's.
   private var requestedState: HKWorkoutSessionState?
 
@@ -246,6 +248,7 @@ final class WorkoutSession: NSObject, ObservableObject {
     if let start {
       addPause(from: start, to: Date())
     }
+    pausedAt = Date()
     wantsPaused = true
     reconcilePause()
   }
@@ -273,7 +276,9 @@ final class WorkoutSession: NSObject, ObservableObject {
   /// until now is told to Health's builder as a resume and a pause, before the session's own resume from now.
   func resume(since start: Date? = nil) {
     if let start {
-      addEvents([(.resume, start), (.pause, Date())])
+      // Not before the session's own pause: a stop told late may be left before it was told, and Health wants its events
+      // in turn (review 9 P2).
+      addEvents([(.resume, max(start, pausedAt?.addingTimeInterval(1) ?? start)), (.pause, Date())])
     }
     wantsPaused = false
     reconcilePause()

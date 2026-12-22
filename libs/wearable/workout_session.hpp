@@ -104,7 +104,8 @@ public:
     double m_movingSeconds = 0;
     // What the screens show of the moving time (C0-8): never less than shown before. A stop told late is dated back
     // to its start, which takes seconds off the moving time; the shown one holds until the moving time catches up,
-    // rather than running backwards. The moving time itself, for the numbers, is m_movingSeconds.
+    // rather than running backwards. But for a vehicle: its minute goes back in one step, with its way (review 9 P2).
+    // The moving time itself, for the numbers, is m_movingSeconds.
     double m_shownMovingSeconds = 0;
     double m_totalSeconds = 0;
     double m_meters = 0;
@@ -316,8 +317,26 @@ private:
   std::vector<workout_events::Lap> m_handLaps;
   // When each lap by hand was taken, session seconds.
   std::vector<double> m_handLapSeconds;
+  // The way shown then, a held part in it.
+  std::vector<double> m_handLapMeters;
+  // From `from` it was a pause after all, the way and the moving time as given there: laps by hand taken since lose
+  // their part of it, and the next lap begins there.
+  void TakeBackLaps(double from, double meters, double moving);
   // A gap of the GPS crossed faster than the workout goes: a pause from its last position to the next.
   void PauseTheGap(double from, double to);
+  // Where the climbs of both sources stand (review 9 P1-D: what carries the user is not climbed).
+  struct ClimbMark
+  {
+    workout_metrics::ClimbCounter::Mark m_byFixes;
+    workout_metrics::ClimbCounter::Mark m_byPressure;
+  };
+  ClimbMark GetClimbMark() const { return {m_climbs.GetMark(m_fixAltitude), m_barometer.GetClimbMark()}; }
+  // A vehicle told after the fact: the climb as at its start.
+  void GoBackClimb(ClimbMark const & mark);
+  // A pause by hand or a vehicle under way: the climb by the positions goes on from this at the next one after it.
+  std::optional<workout_metrics::ClimbCounter::Mark> m_carriedFrom;
+  // At the last position: a gap of the GPS after it may be a vehicle's.
+  ClimbMark m_lastFixClimb;
   // A vehicle with the GPS on (run report W2, review 9 P1-1): a speed the kind cannot hold, over kVehicleWindowSeconds
   // of positions, for kVehicleSeconds: on foot above 8 m/s (a sprint at that speed ends within 30-40 s, a bus leg lasts
   // minutes), by bicycle above 28 m/s (100 km/h). Below these never a vehicle by speed. By bicycle a fast stretch whose
@@ -339,9 +358,11 @@ private:
     double m_meters = 0;
     // The barometer's height, while it measures.
     std::optional<double> m_height;
+    ClimbMark m_climb;
   };
   std::deque<RecentFix> m_recentFixes;
   std::optional<double> m_fastSince;
+  ClimbMark m_fastClimb;
   bool m_isInVehicle = false;
   std::optional<RecentFix> m_kindSpeedSince;
   // m/s of the positions over kVehicleWindowSeconds; negative over less than half of it.

@@ -210,6 +210,17 @@ void ClimbCounter::Rebase(double altitude)
   m_reference = altitude;
 }
 
+ClimbCounter::Mark ClimbCounter::GetMark(std::optional<double> altitude) const
+{
+  return {m_climbs, altitude && m_reference ? *altitude - *m_reference : 0};
+}
+
+void ClimbCounter::GoBack(Mark const & mark, std::optional<double> altitude)
+{
+  m_climbs = mark.m_climbs;
+  m_reference = altitude ? std::optional<double>(*altitude - mark.m_above) : std::nullopt;
+}
+
 std::optional<Climbs> ClimbCounter::Get() const
 {
   if (m_count < 2)

@@ -1052,8 +1052,8 @@ Rules:
   bicycle, is a stop too (checked each 2 s). A walk and a ride follow the setting alike, along a trail or a track
   too. The Health workout is paused with it, from the state it is in (watchOS: never resumed while running).
 - The time shown never runs backwards (C0-8): a stop told late is dated back to its start, which takes seconds off
-  the moving time; the shown time holds until the moving time catches up (`Snapshot::m_shownMovingSeconds`). While
-  running, the journal gets an anchor each 5 s, also standing with the GPS silent, so that a kill loses no more than
+  the moving time; the shown time holds until the moving time catches up (`Snapshot::m_shownMovingSeconds`). The one
+  exception: when a vehicle is told, the time goes back in one step with the distance. While running, the journal gets an anchor each 5 s, also standing with the GPS silent, so that a kill loses no more than
   that of the moving time; the ticker of both watches waits at most that long (`WorkoutSession::GetTickDelay`).
 - Laps: of the splits' unit (a kilometer, a mile with imperial units), the next counted from a lap by hand;
   times are moving times; the part beyond the unit goes to the next lap.

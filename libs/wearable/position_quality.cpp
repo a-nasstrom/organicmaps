@@ -125,6 +125,12 @@ void PositionQuality::Restart(double seconds)
   m_isSlowStop = false;
 }
 
+void PositionQuality::TakeBackWay(double wayMeters)
+{
+  for (auto & [seconds, meters] : m_way)
+    meters = std::min(meters, wayMeters);
+}
+
 std::optional<double> PositionQuality::GetWaySpeed(double seconds, double windowSeconds, double wayMeters) const
 {
   double const from = seconds - windowSeconds;
