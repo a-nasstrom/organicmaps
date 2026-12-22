@@ -476,12 +476,14 @@ final class AppModel: ObservableObject {
       return
     }
     guard WKApplication.shared().applicationState != .background, phone.routeState.polyline != nil else { return }
+    isOfferingPhoneRoute = isOfferingPhoneRoute && phone.asksAboutSend
     let isHidden = defaults.object(forKey: Self.hiddenRouteKey) as? Int64 == key
     if defaults.object(forKey: Self.seenRouteKey) as? Int64 != key {
       defaults.set(key, forKey: Self.seenRouteKey)
       if isFreeForPhoneRoute {
         showPhoneRoute()
-      } else {
+        WKInterfaceDevice.current().play(.notification)
+      } else if phone.asksAboutSend {
         isOfferingPhoneRoute = true
         WKInterfaceDevice.current().play(.notification)
       }
@@ -533,7 +535,7 @@ final class AppModel: ObservableObject {
         try await phone.stopNavigation(id)
       } catch {
         // A slow answer from an iPhone that did stop: nothing to tell.
-        isPhoneStopUnreachable = phone.routeState.navigationId == id
+        isPhoneStopUnreachable = phone.tellsStopUnreachable(id)
       }
     }
   }

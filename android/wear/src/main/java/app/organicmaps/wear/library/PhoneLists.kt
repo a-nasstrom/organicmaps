@@ -3,6 +3,7 @@ package app.organicmaps.wear.library
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import androidx.compose.runtime.mutableStateListOf
 import app.organicmaps.wear.PhoneLink
 import app.organicmaps.wear.core.LibraryNative
 import app.organicmaps.wear.protocol.WearBookmarkList
@@ -31,6 +32,12 @@ internal class PhoneLists(private val context: Context, private val library: Lib
             events.filter { it.type == DataEvent.TYPE_CHANGED }.forEach { import(it.dataItem.freeze()) }
         }
 
+    /**
+     * The phone's lists, by their id there, that came while the app runs: the import screen marks them as on the watch
+     * whatever name their file gives them. Asked again, one is on its way until it comes again.
+     */
+    val arrived = mutableStateListOf<Long>()
+
     fun start() {
         client.addListener(listener, ITEMS, DataClient.FILTER_PREFIX)
         client.getDataItems(ITEMS, DataClient.FILTER_PREFIX).addOnSuccessListener { items ->
@@ -50,10 +57,12 @@ internal class PhoneLists(private val context: Context, private val library: Lib
         }
 
     /** Asks for a list; told whether the phone sends it. It comes as an item. */
-    fun ask(id: Long, onSent: (Boolean) -> Unit) =
+    fun ask(id: Long, onSent: (Boolean) -> Unit) {
+        arrived.remove(id)
         phone.request(WearBookmarks.PATH_SEND, WearBookmarksCodec.encodeSend(id)) { answer ->
             onSent(answer != null && WearBookmarksCodec.decodeSent(answer))
         }
+    }
 
     /** The phone's share sheet with the text; told whether the phone could be reached. */
     fun share(text: String, onShared: (Boolean) -> Unit) {
@@ -86,6 +95,9 @@ internal class PhoneLists(private val context: Context, private val library: Lib
             context.mainExecutor.execute {
                 // The file's name is the list's on the phone; the KML may have none.
                 list?.let { library.add(it.copy(name = it.name.ifEmpty { name })) }
+                // The item is named by the list's id on the phone (WearBookmarks.PATH_ITEMS).
+                val id = item.uri.lastPathSegment?.toLongOrNull()
+                if (list != null && id != null && id !in arrived) arrived.add(id)
                 client.deleteDataItems(item.uri)
             }
         }

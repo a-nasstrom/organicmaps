@@ -179,7 +179,7 @@ internal class AppState(
     }
 
     /** Told after the user turned Health Connect on: to go on on the phone, or that it is away; a string resource. */
-    var phoneMessage by mutableStateOf<Int?>(null)
+    var phoneMessage: Int? by phoneRoute::message
 
     /** Asks on the phone, or forgets what waits there. */
     var onHealthConnect: ((Boolean) -> Unit)? = null

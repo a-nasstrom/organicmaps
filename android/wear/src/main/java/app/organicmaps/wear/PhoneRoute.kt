@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.organicmaps.wear.core.RouterNative
@@ -81,8 +82,34 @@ internal class PhoneRoute(context: Context) :
     /** The phone navigates what it sent, and ends it on the watch's word. */
     val canStopOnPhone: Boolean get() = isNavigating && navigationId != 0L
 
-    /** A route the user sent from the phone came, not taken in by the watch before (PhoneRouteMemory.arrived). */
+    /**
+     * A route the user sent from the phone came, not taken in by the watch before (PhoneRouteMemory.arrived): each send
+     * is one, the same route sent again too.
+     */
     var onArrived: (() -> Unit)? = null
+
+    /** Counts the sends that came: each gives a tap on the wrist, the same route sent again too. */
+    var arrivals by mutableIntStateOf(0)
+        private set
+
+    /**
+     * What the phone sent is asked about (wearos P2-6): only a send within WearNavigationData.SEND_ASKED_MS, judged as
+     * it comes and again as the app comes to the front. An older one, read as the app opens late or reaching a second
+     * watch late, is shown when the watch is free and stays in the menu, never asked about: the newest state wins.
+     */
+    var asksAboutSend by mutableStateOf(false)
+        private set
+
+    /**
+     * What the phone answered to the user, a string resource (AppState.phoneMessage): told only while the app is in
+     * front, and gone as it leaves; opened again, the app shows the phone as it is now, not a queue of old answers.
+     */
+    var message: Int?
+        get() = shownMessage
+        set(value) {
+            if (value == null || ui.resumed) shownMessage = value
+        }
+    private var shownMessage by mutableStateOf<Int?>(null)
 
     /**
      * The phone navigates what it sent, but nothing came from it for WearNavigationData.PHONE_LOST_MS since the app
@@ -112,6 +139,7 @@ internal class PhoneRoute(context: Context) :
 
     fun resume() {
         val generation = ui.resume()
+        asksAboutSend = WearNavigationData.isRecentSend(navigationId, System.currentTimeMillis())
         heard()
         messageClient.addListener(this).addOnSuccessListener {
             if (ui.isCurrent(generation)) {
@@ -134,6 +162,7 @@ internal class PhoneRoute(context: Context) :
         main.removeCallbacks(expire)
         main.removeCallbacks(lose)
         isPhoneLost = false
+        shownMessage = null
         details = null
         dataClient.removeListener(this)
         messageClient.removeListener(this)
@@ -143,7 +172,8 @@ internal class PhoneRoute(context: Context) :
 
     /**
      * The phone ends this navigation, as by its own Stop; told whether the phone could be reached within
-     * WearNavigationData.STOP_WAIT_MS; the phone drops a stop older than the shorter STOP_ACCEPT_MS.
+     * WearNavigationData.STOP_WAIT_MS; the phone drops a stop older than the shorter STOP_ACCEPT_MS. An answer that
+     * comes while the app is away is not told (message).
      */
     fun stopOnPhone(onDone: (Boolean) -> Unit) {
         // Timed only for a phone that reads it: an older one takes exactly 8 bytes.
@@ -239,7 +269,11 @@ internal class PhoneRoute(context: Context) :
         }
         // The phone's state read: it is there.
         if (state != null) heard()
-        if (memory.arrived(navigationKey, newRoute != null)) onArrived?.invoke()
+        if (memory.arrived(navigationKey, newRoute != null)) {
+            asksAboutSend = WearNavigationData.isRecentSend(newId, System.currentTimeMillis())
+            ++arrivals
+            onArrived?.invoke()
+        }
     }
 
     // Anything from the phone: it is back, and the time to count it lost starts again.
