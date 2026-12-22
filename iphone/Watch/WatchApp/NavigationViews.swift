@@ -90,8 +90,6 @@ struct StatusPanel: View {
       if let systemImage {
         Image(systemName: systemImage)
           .rotationEffect(.degrees(imageRotation))
-          // The text says it; the symbol's own name ("Location North") would be read before it.
-          .accessibilityHidden(true)
       } else {
         ProgressView()
           .frame(width: 16, height: 16)
@@ -112,6 +110,9 @@ struct StatusPanel: View {
     .frame(height: 28)
     .background(color, in: RoundedRectangle(cornerRadius: 12))
     .allowsHitTesting(false)
+    // One element of the text: hidden, the symbol was still read by its own name ("Location North") before it.
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel([text, value].compactMap { $0 }.joined(separator: ", "))
   }
 }
 

@@ -852,7 +852,8 @@ private struct DroppedPin: View {
   private static let height: CGFloat = 28
 
   var body: some View {
-    Image("ic_dropped_pin")
+    // The place card under it tells the point. Without a name at all: hidden, the image was still read by its file's.
+    Image(decorative: "ic_dropped_pin")
       .resizable()
       .scaledToFit()
       .frame(height: Self.height)
@@ -860,8 +861,6 @@ private struct DroppedPin: View {
       // The foot on the center.
       .offset(y: Self.height * (0.5 - Self.footShare))
       .allowsHitTesting(false)
-      // The place card under it tells the point; the image's file name is no label.
-      .accessibilityHidden(true)
       .accessibilityHidden(true)
   }
 }
