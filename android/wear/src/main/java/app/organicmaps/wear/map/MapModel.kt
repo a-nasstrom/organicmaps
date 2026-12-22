@@ -781,6 +781,15 @@ internal class MapModel(
     // Not with the map looked at: raising the wrist after a rest, the user wants to see the first steps.
     private val isResting: Boolean get() = rest.isResting && !power.isVisible
 
+    // A navigation waits for a recent position to start (review 9 P1-5).
+    private var isPositionAwaited = false
+
+    /** The next position at once, standing too: without the filter of a map looked at, while [isAwaited]. */
+    fun awaitPosition(isAwaited: Boolean) {
+        isPositionAwaited = isAwaited
+        updateLocation()
+    }
+
     private fun updateLocation() {
         if (plan.location == LocationAccuracy.OFF || !hasLocationAccess) {
             locationSource.stop()
@@ -791,7 +800,7 @@ internal class MapModel(
         locationSource.start(
             LocationSource.Request(
                 isFine = isResting || plan.location != LocationAccuracy.COARSE,
-                distanceMeters = plan.distanceFilterMeters.toFloat(),
+                distanceMeters = if (isPositionAwaited) 0f else plan.distanceFilterMeters.toFloat(),
                 intervalMs = if (isResting) REST_INTERVAL_MS else INTERVAL_MS,
             ),
             ::didUpdate,

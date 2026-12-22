@@ -53,6 +53,11 @@ internal class MapsState(
     private val catalog = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
+    init {
+        // The setting the waiting rows follow, after a restart too (review 9), until a download starts with its own.
+        downloads.allowsMobileData = allowsMobileData()
+    }
+
     /** All maps on the watch, the world maps included. */
     var maps by mutableStateOf(read())
         private set

@@ -1474,6 +1474,38 @@ UNIT_TEST(GuidanceSimulation_NoRepeatWhileStanding)
   }
   TEST_GREATER_OR_EQUAL(again, 1, ());
 }
+
+// Review 9: standing off a route by roads (a track takes no such fix), a position of 80 m thrown 60 m away now and
+// then says nothing of a move: no repeat still.
+UNIT_TEST(GuidanceSimulation_NoRepeatOverAnInaccurateFix)
+{
+  WearableFramework framework({});
+  RouteBuilder builder(framework.GetDataSource());
+  std::shared_ptr<Route> route;
+  TEST_EQUAL(builder.BuildRuler({kWalkStart, Offset(0, 1000)}, route), RouterResultCode::NoError, ());
+  TEST(!route->IsTrack(), ());
+  RouteFollower follower(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  size_t told = 0;
+  double t = 0;
+  for (auto const & fix :
+       Simulate(std::vector<m2::PointD>{kWalkStart, Offset(0, 200), Offset(150, 200)}, 1.4, simulation))
+  {
+    told += follower.Update(fix).m_notice == RouteFollower::Notice::OffRoute ? 1 : 0;
+    t = fix.m_timestamp;
+  }
+  TEST_EQUAL(told, 1, ());
+  for (int i = 0; i < 100; ++i)
+  {
+    bool const isThrown = i % 5 == 4;
+    location::GpsInfo info = FixAt(isThrown ? Offset(210, 200) : Offset(150 + 4 * std::sin(i), 200), t + 3 * (i + 1));
+    info.m_horizontalAccuracy = isThrown ? 80 : 5;
+    auto const state = follower.Update(info);
+    TEST(state.m_offRoute, (i));
+    if (i * 3 >= 21)
+      TEST_NOT_EQUAL(state.m_notice, RouteFollower::Notice::OffRoute, ("not while standing", i));
+  }
+}
 }  // namespace guidance_simulation_tests
 namespace guidance_simulation_tests
 {
@@ -1490,78 +1522,72 @@ UNIT_TEST(GuidanceSimulation_StartNeedsARecentPosition)
 }  // namespace guidance_simulation_tests
 namespace guidance_simulation_tests
 {
-// Run G3: a trail of 60 km whose start is 70 km behind the user and whose line passes 1 km away is entered at its
+// Run G3: a trail of 60 km whose start is 40 km behind the user and whose line passes 1 km away is entered at its
 // nearest point and followed on from there; Lendweg's case (its start 650 m off, its line 190 m) keeps its start; a
-// user at the start, or nearer the start than 3 times the line, keeps it too.
+// user at the start, or nearer the start than 3 times the line, keeps it too. Chosen from the lines alone, before any
+// route or approach is built (review 9 P1-3).
+kml::TrackGeometry ToLine(std::vector<m2::PointD> const & points)
+{
+  kml::TrackGeometry line;
+  for (auto const & point : points)
+    line.emplace_back(point, geometry::kDefaultAltitudeMeters);
+  return line;
+}
+
+double LengthOf(kml::TrackGeometry const & line)
+{
+  double length = 0;
+  for (size_t i = 1; i < line.size(); ++i)
+    length += mercator::DistanceOnEarth(line[i - 1].GetPoint(), line[i].GetPoint());
+  return length;
+}
+
 UNIT_TEST(GuidanceSimulation_TrailEnteredAtItsNearestPoint)
 {
-  std::vector<m2::PointD> trail;
+  std::vector<m2::PointD> points;
   for (int i = 0; i <= 60; ++i)
-    trail.push_back(Offset(0, 1000.0 * i));
-  auto const entry = GetNearestEntry(trail, Offset(1000, 40'300));
-  TEST(entry, ());
-  TEST_EQUAL(entry->m_segment, 40, ());
-  TEST_LESS(mercator::DistanceOnEarth(entry->m_point, Offset(0, 40'300)), 1.0, ());
-  auto const rest = GetLineFrom(trail, *entry);
-  TEST_EQUAL(rest.size(), 21, ());
-  TEST_EQUAL(rest.front(), entry->m_point, ());
-  TEST_EQUAL(rest.back(), trail.back(), ());
+    points.push_back(Offset(0, 1000.0 * i));
+  auto const trail = ToLine(points);
+  auto const entered = ChooseTrackEntry(trail, Offset(1000, 40'300), false);
+  TEST(entered.m_entersAtNearest, ());
+  TEST_LESS(mercator::DistanceOnEarth(entered.m_track.front().GetPoint(), Offset(0, 40'300)), 1.0, ());
+  TEST_EQUAL(entered.m_track.size(), 21, ());
+  TEST_EQUAL(entered.m_track.back().GetPoint(), points.back(), ());
+  TEST_ALMOST_EQUAL_ABS(LengthOf(entered.m_track),
+                        mercator::DistanceOnEarth(entered.m_track.front().GetPoint(), points.back()), 1.0, ());
 
-  TEST(!GetNearestEntry(trail, Offset(-300, 0)), ("at the start"));
-  TEST(!GetNearestEntry(trail, Offset(650, 0)), ("as near the start as the line"));
+  auto const fromStart = ChooseTrackEntry(trail, Offset(1000, 40'300), true);
+  TEST(!fromStart.m_entersAtNearest, ("From the start"));
+  TEST_EQUAL(fromStart.m_track, trail, ());
+  TEST(!ChooseTrackEntry(trail, Offset(-300, 0), false).m_entersAtNearest, ("at the start"));
+  TEST(!ChooseTrackEntry(trail, Offset(650, 0), false).m_entersAtNearest, ("as near the start as the line"));
   // Lendweg from the park: the start 650 m away, the line 190 m: not 2 km to gain.
-  std::vector<m2::PointD> const lendweg = {Offset(0, 0), Offset(0, 1100), Offset(0, 5000)};
-  TEST(!GetNearestEntry(lendweg, Offset(190, 620)), ());
+  auto const lendweg = ToLine({Offset(0, 0), Offset(0, 1100), Offset(0, 5000)});
+  TEST(!ChooseTrackEntry(lendweg, Offset(190, 620), false).m_entersAtNearest, ());
   // 3 km to the start, 1.2 km to the line: 2.5 times, not 3.
-  TEST(!GetNearestEntry(trail, Offset(1200, 2700)), ());
+  TEST(!ChooseTrackEntry(trail, Offset(1200, 2700), false).m_entersAtNearest, ());
 
-  // A trail of the map: its line followed from its start, and another line passing near the user.
-  auto const toGeometry = [](std::vector<m2::PointD> const & points)
-  {
-    kml::TrackGeometry line;
-    for (auto const & point : points)
-      line.emplace_back(point, geometry::kDefaultAltitudeMeters);
-    return line;
-  };
-  std::vector<bool> asked;
-  bool isLinesAsked = false;
+  // A trail of the map: its longest line followed from its end nearer to the user, and a shorter one.
   std::vector<m2::PointD> other = {Offset(6000, 60'000), Offset(4000, 40'000), Offset(6000, 20'000)};
-  auto const lines = [&]
-  {
-    isLinesAsked = true;
-    return std::vector<kml::TrackGeometry>{toGeometry(trail), toGeometry(other)};
-  };
-  // The router's direction of a line is its own: here the given way goes back to the followed one's start.
-  auto const build = [&](m2::PointD const & point, bool isReversed, auto & near, auto &)
-  {
-    asked.push_back(isReversed);
-    near = isReversed ? MakeTrack({point, trail.back()}) : MakeTrack({point, trail.front()});
-    return true;
-  };
-  auto route = MakeTrack(trail);
-  std::shared_ptr<Route> approach;
-  TEST(EnterTrailAtNearest(Offset(1000, 40'300), false, lines, build, route, approach), ());
-  TEST_EQUAL(asked, std::vector<bool>({false, true}), ("on the followed line: the way that keeps its end"));
-  TEST_LESS(mercator::DistanceOnEarth(route->GetPoly().GetPoints().front(), Offset(0, 40'300)), 1.0, ());
-  TEST_EQUAL(route->GetPoly().GetPoints().back(), trail.back(), ());
+  auto const user = Offset(1000, 40'300);
+  // Nearer the followed line: on along it to its end, the start being its end nearer to the user (20 km off).
+  auto onFollowed = ChooseTrailEntry({ToLine(other), trail}, Offset(1000, 20'300), false);
+  TEST(onFollowed.m_entersAtNearest, ());
+  TEST_EQUAL(onFollowed.m_track.back().GetPoint(), points.back(), ());
+  // The same with the line the other way in the data.
+  std::vector<m2::PointD> reversed(points.rbegin(), points.rend());
+  onFollowed = ChooseTrailEntry({ToLine(reversed), ToLine(other)}, Offset(1000, 20'300), false);
+  TEST(onFollowed.m_entersAtNearest, ());
+  TEST_EQUAL(onFollowed.m_track.back().GetPoint(), points.back(), ());
 
-  // Marienpilgerweg's case: the other line nearer than the followed one, entered there the way with more ahead
-  // (here to the followed one's start, 40 km, rather than its end, 20 km).
-  other[1] = Offset(1100, 40'300);
-  asked.clear();
-  route = MakeTrack(trail);
-  TEST(EnterTrailAtNearest(Offset(1000, 40'300), false, lines, build, route, approach), ());
-  TEST_EQUAL(asked, std::vector<bool>({false, true}), ());
-  TEST_LESS(mercator::DistanceOnEarth(route->GetPoly().GetPoints().front(), Offset(1100, 40'300)), 1.0, ());
-  TEST_EQUAL(route->GetPoly().GetPoints().back(), trail.front(), ());
-
-  // Near its start: kept, its lines not even read.
-  asked.clear();
-  isLinesAsked = false;
-  route = MakeTrack(trail);
-  TEST(!EnterTrailAtNearest(Offset(-300, 0), false, lines, build, route, approach), ());
-  TEST(!isLinesAsked && asked.empty(), ());
-  TEST_EQUAL(route->GetPoly().GetPoints().front(), trail.front(), ());
+  // Marienpilgerweg's case: the other line nearer than the followed one, entered there the way with more ahead (back
+  // to its first point, 40 km, rather than 11 km on).
+  other = {Offset(6000, 80'000), Offset(1100, 40'300), Offset(6000, 30'000)};
+  auto const onOther = ChooseTrailEntry({trail, ToLine(other)}, user, false);
+  TEST(onOther.m_entersAtNearest, ());
+  TEST_LESS(mercator::DistanceOnEarth(onOther.m_track.front().GetPoint(), other[1]), 1.0, ());
+  TEST_EQUAL(onOther.m_track.back().GetPoint(), other.front(), ());
+  TEST(!ChooseTrailEntry({trail, ToLine(other)}, user, true).m_entersAtNearest, ("From the start"));
 }
 }  // namespace guidance_simulation_tests
 namespace guidance_simulation_tests
@@ -1599,5 +1625,88 @@ UNIT_TEST(GuidanceSimulation_ApproachNumbersAreToTheStart)
     TEST_ALMOST_EQUAL_ABS(state.m_arrivalSeconds, state.m_leftSeconds, 1e-6, ("no rests asked"));
   }
   TEST(wasOnApproach && wasOnRoute, ());
+}
+}  // namespace guidance_simulation_tests
+namespace guidance_simulation_tests
+{
+// Review 9 P0-1: a line that ends at its start is never cut to its rest. A 30 km loop whose start is 7 km away (the
+// review's 10 km can't be: its point at 90 % is at most 3 km from the start), passing 1 km from the user at 70 % of
+// its length: before, a 9 km route; now the whole loop from there, in its own direction, back to the entry. Its
+// length is the route's, told in the overview with "From the nearest point".
+UNIT_TEST(GuidanceSimulation_RoundLinesGoTheWholeWayRound)
+{
+  std::vector<m2::PointD> const corners = {Offset(0, 0), Offset(0, 14'000), Offset(1000, 14'000), Offset(1000, 0),
+                                           Offset(0, 0)};
+  auto const loop = ToLine(corners);
+  auto const user = Offset(2000, 7000);
+  auto const entry = Offset(1000, 7000);
+  for (auto const & entered : {ChooseTrailEntry({loop}, user, false), ChooseTrackEntry(loop, user, false)})
+  {
+    TEST(entered.m_entersAtNearest, ());
+    TEST_LESS(mercator::DistanceOnEarth(entered.m_track.front().GetPoint(), entry), 1.0, ());
+    TEST_LESS(mercator::DistanceOnEarth(entered.m_track.back().GetPoint(), entry), 1.0, ("back where it was entered"));
+    TEST_EQUAL(entered.m_track[1].GetPoint(), corners[3], ("its own direction"));
+    TEST_ALMOST_EQUAL_ABS(LengthOf(entered.m_track), LengthOf(loop), 1.0, ("the whole loop"));
+    TEST_EQUAL(entered.m_track.size(), 6, ());
+  }
+  // The same loop the other way in the data: the other way round.
+  std::vector<m2::PointD> const backwards(corners.rbegin(), corners.rend());
+  auto const other = ChooseTrailEntry({ToLine(backwards)}, user, false);
+  TEST_EQUAL(other.m_track[1].GetPoint(), corners[2], ());
+  TEST_ALMOST_EQUAL_ABS(LengthOf(other.m_track), LengthOf(loop), 1.0, ());
+  // From the start: the loop as it is.
+  TEST_EQUAL(ChooseTrailEntry({loop}, user, true).m_track, loop, ());
+
+  // A 20 km out-and-back track: 10 km north, back 10 m east of the way out. The user, 1 km east of its 5th km, is
+  // 10 m nearer the way back: before, entered there with 5 km left; now on the way out, the whole way round.
+  std::vector<m2::PointD> const outAndBack = {Offset(0, 0), Offset(0, 10'000), Offset(10, 10'000), Offset(10, 0)};
+  auto const track = ToLine(outAndBack);
+  auto const entered = ChooseTrackEntry(track, Offset(1000, 5000), false);
+  TEST(entered.m_entersAtNearest, ());
+  TEST_LESS(mercator::DistanceOnEarth(entered.m_track.front().GetPoint(), Offset(0, 5000)), 1.0, ("on the way out"));
+  TEST_EQUAL(entered.m_track[1].GetPoint(), outAndBack[1], ());
+  TEST_ALMOST_EQUAL_ABS(LengthOf(entered.m_track),
+                        LengthOf(track) + mercator::DistanceOnEarth(outAndBack[3], outAndBack[0]), 1.0,
+                        ("the whole way and the 10 m between its ends"));
+  TEST_LESS(mercator::DistanceOnEarth(entered.m_track.back().GetPoint(), Offset(0, 5000)), 1.0, ());
+  // A route built along it is that long.
+  auto const route = MakeTrack([&]
+  {
+    std::vector<m2::PointD> points;
+    for (auto const & point : entered.m_track)
+      points.push_back(point.GetPoint());
+    return points;
+  }());
+  TEST_ALMOST_EQUAL_ABS(route->GetTotalDistanceMeters(), LengthOf(entered.m_track), 1.0, ());
+
+  // An open line coming back near its start but short of a round (its ends 2 km apart): cut as an open line.
+  auto const hook = ToLine({Offset(0, 0), Offset(0, 10'000), Offset(2000, 10'000), Offset(2000, 2000)});
+  auto const hooked = ChooseTrackEntry(hook, Offset(1000, 6000), false);
+  TEST(hooked.m_entersAtNearest, ());
+  TEST_EQUAL(hooked.m_track.back().GetPoint(), Offset(2000, 2000), ());
+}
+
+// Review 9: Reverse of a trail followed with no tapped point went the same way again. Now the other way: from its
+// other end when it is near enough, a round the other way round, back along the line from its nearest point.
+UNIT_TEST(GuidanceSimulation_TrailReversed)
+{
+  std::vector<m2::PointD> const points = {Offset(0, 0), Offset(0, 1500), Offset(0, 3000)};
+  auto const user = Offset(100, 0);
+  TEST_EQUAL(ChooseTrailEntry({ToLine(points)}, user, false).m_track.front().GetPoint(), points.front(), ());
+  auto const reversed = ChooseTrailEntry({ToLine(points)}, user, true, true /* isReversed */);
+  TEST_EQUAL(reversed.m_track.front().GetPoint(), points.back(), ());
+  TEST_EQUAL(reversed.m_track.back().GetPoint(), points.front(), ());
+
+  auto const far = ToLine({Offset(0, 0), Offset(0, 60'000)});
+  auto const there = ChooseTrailEntry({far}, Offset(1000, 20'000), false);
+  auto const back = ChooseTrailEntry({far}, Offset(1000, 20'000), false, true /* isReversed */);
+  TEST(there.m_entersAtNearest && back.m_entersAtNearest, ());
+  TEST_EQUAL(there.m_track.back().GetPoint(), Offset(0, 60'000), ());
+  TEST_EQUAL(back.m_track.back().GetPoint(), Offset(0, 0), ());
+
+  auto const loop = ToLine({Offset(0, 0), Offset(0, 14'000), Offset(1000, 14'000), Offset(1000, 0), Offset(0, 0)});
+  auto const round = ChooseTrailEntry({loop}, Offset(2000, 7000), false, true /* isReversed */);
+  TEST_EQUAL(round.m_track[1].GetPoint(), Offset(1000, 14'000), ());
+  TEST_ALMOST_EQUAL_ABS(LengthOf(round.m_track), LengthOf(loop), 1.0, ());
 }
 }  // namespace guidance_simulation_tests

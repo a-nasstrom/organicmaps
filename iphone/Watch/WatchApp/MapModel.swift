@@ -366,6 +366,17 @@ final class MapModel: NSObject, ObservableObject {
   fileprivate var powerPlan = WatchPowerPlan()
   /// The GPS's distance filter of the power plan now, 0 for none.
   var distanceFilterMeters: Double { powerPlan.distanceFilterMeters }
+
+  /// A navigation waits for a recent position to start (review 9 P1-5): the next one at once, standing too, without
+  /// the filter of a map looked at.
+  var isPositionAwaited = false {
+    didSet {
+      if isPositionAwaited != oldValue {
+        updatePower()
+      }
+    }
+  }
+
   /// On a rest only coarse positions are asked for, and none is passed on: no position is no lost GPS.
   var isGpsResting: Bool { powerPlan.location == .coarse }
   /// The power plan changed.
@@ -1081,6 +1092,8 @@ final class MapModel: NSObject, ObservableObject {
     let destination = WatchLibrary.mapURL(id: id)
     let core = core, logger = logger
     queue.async { [weak self] in
+      // Installed already (a second event for one file): the map stays (review 9).
+      guard FileManager.default.fileExists(atPath: url.path) else { return }
       let map = core.map
       map?.deregisterMap(atPath: destination.path)
       do {
@@ -1702,7 +1715,8 @@ extension MapModel {
       case .browse: kCLLocationAccuracyNearestTenMeters
       default: kCLLocationAccuracyBest
       }
-      locationManager.distanceFilter = plan.distanceFilterMeters > 0 ? plan.distanceFilterMeters : kCLDistanceFilterNone
+      locationManager.distanceFilter = plan.distanceFilterMeters > 0 && !isPositionAwaited
+        ? plan.distanceFilterMeters : kCLDistanceFilterNone
       if !isLocationRunning {
         locationManager.startUpdatingLocation()
         isLocationRunning = true

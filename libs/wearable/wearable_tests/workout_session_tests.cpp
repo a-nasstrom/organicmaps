@@ -784,21 +784,26 @@ UNIT_TEST(WorkoutSession_WayAgrees)
   TEST_ALMOST_EQUAL_ABS(composition.GetTotalMeters(), summary.m_meters, 1.0, ());
 }
 
-// Run report W2 (watchOS, D4): a bus at 10 m/s with the GPS on was counted as a walk (a split of 1:33 /km). Faster than
-// the kind goes (6 m/s on foot, 20 m/s by bicycle) for kVehicleSeconds is a vehicle: its way is not counted and it is a
-// pause from its start, ended once the speed is the kind's again for a while. A sprint or a fast descent shorter than
-// that counts, and so does a run (review 7).
-double constexpr kVehicleEndSecondsForTests = 20;
-
+// Run report W2 (watchOS, D4) and review 9 P1-1: a vehicle with the GPS on is a pause, a person's speed never.
 namespace vehicle
 {
 struct Leg
 {
   double m_seconds;
   double m_speed;
+  // m/s up; the pressure each second follows it when `pressure` is on.
+  double m_climb = 0;
 };
 
-WorkoutSession::Summary Ride(std::vector<Leg> const & legs, bool isBicycle, bool autoPause = true)
+struct Outing
+{
+  WorkoutSession::Summary m_summary;
+  std::vector<WorkoutSession::Event> m_events;
+  // The snapshot's meters each second: what the screen shows.
+  std::vector<double> m_shownMeters;
+};
+
+Outing Ride(std::vector<Leg> const & legs, bool isBicycle, bool autoPause = true, bool pressure = false)
 {
   auto config = WalkConfig();
   config.m_autoPause = autoPause;
@@ -809,54 +814,92 @@ WorkoutSession::Summary Ride(std::vector<Leg> const & legs, bool isBicycle, bool
   }
   WorkoutSession session(config, "", 0, kWallStart);
   session.OnMotion(0, false);
+  Outing outing;
   double t = 0;
   double east = 0;
+  double height = 800;
   for (auto const & leg : legs)
   {
     for (double end = t + leg.m_seconds; t < end; t += 1)
     {
       east += leg.m_speed;
+      height += leg.m_climb;
+      if (pressure)
+        session.OnPressure(t + 1, 101'325 * std::exp(-height / 8434));
       session.OnFix(t + 1, At(east, 0, leg.m_speed));
       session.Tick(t + 1, kWallStart + static_cast<int64_t>((t + 1) * 1000));
+      outing.m_shownMeters.push_back(session.GetSnapshot(t + 1).m_meters);
+      for (auto const & event : session.TakeEvents())
+        outing.m_events.push_back(event);
     }
   }
   session.End(t, kWallStart + static_cast<int64_t>(t * 1000));
-  return session.GetSummary();
+  for (auto const & event : session.TakeEvents())
+    outing.m_events.push_back(event);
+  outing.m_summary = session.GetSummary();
+  return outing;
+}
+
+size_t CountPaused(Outing const & outing)
+{
+  return std::count_if(outing.m_events.begin(), outing.m_events.end(),
+                       [](WorkoutSession::Event const & e) { return e.m_type == EventType::Paused; });
 }
 }  // namespace vehicle
 
+// Review 9 P1-1: a vehicle is a speed the kind cannot hold, 8 m/s on foot and 28 m/s by bicycle, for 60 s. A bus at
+// 10 m/s for 3 min recorded as a walk is not counted: one pause from its start (Health dates its pause there too), the
+// way since the walk went on counted again. A car at 30 m/s recorded as a ride neither.
 UNIT_TEST(WorkoutSession_BusWithTheGpsOnIsNotCounted)
 {
   for (bool const autoPause : {true, false})
   {
-    auto const summary = vehicle::Ride({{120, 1.4}, {150, 10}, {120, 1.4}}, false, autoPause);
-    // The walks, but the 20 s at a walk's speed that end the vehicle: a new stretch from there (run report W3).
-    TEST_ALMOST_EQUAL_ABS(summary.m_meters, 1.4 * (240 - kVehicleEndSecondsForTests), 15.0, (autoPause));
+    auto const bus = vehicle::Ride({{120, 1.4}, {180, 10}, {120, 1.4}}, false, autoPause);
+    auto const & summary = bus.m_summary;
+    TEST_ALMOST_EQUAL_ABS(summary.m_meters, 1.4 * 240, 15.0, (autoPause));
     TEST_EQUAL(summary.m_pauses.size(), 1, (autoPause));
-    // The pause from the bus's start to the walk's.
-    TEST_ALMOST_EQUAL_ABS(summary.m_pauses[0].first, 120.0, 12.0, (autoPause));
-    TEST_LESS(summary.m_movingSeconds, 280.0, (autoPause));
+    TEST_ALMOST_EQUAL_ABS(summary.m_pauses[0].first, 120.0, 6.0, (autoPause));
+    TEST_EQUAL(vehicle::CountPaused(bus), 1, (autoPause));
+    // Told once, dated at the stretch's start, as Health is paused from there.
+    for (auto const & event : bus.m_events)
+      if (event.m_type == EventType::Paused)
+        TEST_EQUAL(event.m_seconds, summary.m_pauses[0].first, ());
+    TEST_ALMOST_EQUAL_ABS(summary.m_movingSeconds, 240.0, 10.0, (autoPause));
     for (size_t i = 1; i < summary.m_samples.size(); ++i)
       TEST_LESS_OR_EQUAL(summary.m_samples[i - 1].m_time, summary.m_samples[i].m_time, (i));
     for (auto const & split : workout_analysis::GetSplits(summary.m_samples, 1000))
       TEST_LESS(split.m_meters / split.m_seconds, 2.0, ("No split of a bus"));
+    // While held, the screen's distance runs on; taken back in one step when it is a vehicle.
+    TEST_GREATER(bus.m_shownMeters[150], bus.m_shownMeters[120] + 250, ());
+    TEST_LESS(bus.m_shownMeters[200], 1.4 * 130, ());
   }
-  // A car by bicycle: 25 m/s for 3 min.
-  auto const car = vehicle::Ride({{120, 6}, {180, 25}, {120, 6}}, true);
-  TEST_ALMOST_EQUAL_ABS(car.m_meters, 6.0 * (240 - kVehicleEndSecondsForTests), 40.0, ());
-  TEST_EQUAL(car.m_pauses.size(), 1, ());
+  auto const car = vehicle::Ride({{120, 6}, {180, 30}, {120, 6}}, true);
+  TEST_ALMOST_EQUAL_ABS(car.m_summary.m_meters, 6.0 * 240, 40.0, ());
+  TEST_EQUAL(car.m_summary.m_pauses.size(), 1, ());
 }
 
-UNIT_TEST(WorkoutSession_SprintAndDescentCount)
+// What a person of the kind holds counts, without a word: a sprint of 15 s at 9 m/s, 800 m repeats at 6.7 m/s, a road
+// descent by bicycle at 22 m/s for 2 min; above 28 m/s, a descent the barometer tells (the height falling faster than
+// 5% of the speed). A train recorded as a ride at 25 m/s on the flat counts too: below what tells a vehicle by speed.
+UNIT_TEST(WorkoutSession_SprintsRepeatsAndDescentsCount)
 {
-  // A sprint of 15 s at 9 m/s between runs at 4 m/s (review 7's run).
   auto const sprint = vehicle::Ride({{120, 4}, {15, 9}, {120, 4}}, false);
-  TEST_ALMOST_EQUAL_ABS(sprint.m_meters, 4.0 * 240 + 9 * 15, 15.0, ());
-  TEST(sprint.m_pauses.empty(), ());
-  // A fast descent by bicycle: 25 m/s for 30 s.
-  auto const descent = vehicle::Ride({{120, 8}, {30, 25}, {120, 8}}, true);
-  TEST_ALMOST_EQUAL_ABS(descent.m_meters, 8.0 * 240 + 25 * 30, 40.0, ());
-  TEST(descent.m_pauses.empty(), ());
+  TEST_ALMOST_EQUAL_ABS(sprint.m_summary.m_meters, 4.0 * 240 + 9 * 15, 15.0, ());
+  TEST(sprint.m_summary.m_pauses.empty(), ());
+  std::vector<vehicle::Leg> repeats;
+  for (int i = 0; i < 4; ++i)
+    repeats.insert(repeats.end(), {{90, 1.5}, {120, 6.7}});
+  auto const reps = vehicle::Ride(repeats, false);
+  TEST_ALMOST_EQUAL_ABS(reps.m_summary.m_meters, 4 * (90 * 1.5 + 120 * 6.7), 30.0, ());
+  TEST_EQUAL(vehicle::CountPaused(reps), 0, ());
+  auto const descent = vehicle::Ride({{120, 8}, {120, 22}, {120, 8}}, true);
+  TEST_ALMOST_EQUAL_ABS(descent.m_summary.m_meters, 8.0 * 240 + 22 * 120, 40.0, ());
+  TEST_EQUAL(vehicle::CountPaused(descent), 0, ());
+  auto const steep = vehicle::Ride({{120, 8}, {120, 30, -3}, {120, 8}}, true, true, true /* pressure */);
+  TEST_ALMOST_EQUAL_ABS(steep.m_summary.m_meters, 8.0 * 240 + 30 * 120, 40.0, ());
+  TEST_EQUAL(vehicle::CountPaused(steep), 0, ());
+  auto const train = vehicle::Ride({{120, 8}, {300, 25}, {120, 8}}, true, true, true /* pressure */);
+  TEST_ALMOST_EQUAL_ABS(train.m_summary.m_meters, 8.0 * 240 + 25 * 300, 60.0, ());
 }
 
 // Run report P1-1 (Wear OS, 169 mi in 4 min): positions from two sources in turn, one of them standing still with a

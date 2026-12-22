@@ -96,8 +96,8 @@ UNIT_TEST(RouteRebuild_OutOfTheMapsToldAtOnce)
   TEST_EQUAL(rebuild.OnPosition(now + 40, At(1100), true, true), Action::Build, ());
   rebuild.OnBuilt(now + 41, false);
 
-  // Out of the maps again: told again, as a new run.
-  TEST_EQUAL(rebuild.OnPosition(now + 50, At(1200), true, false), Action::CouldNotRebuild, ());
+  // Out of the maps again: told already.
+  TEST_EQUAL(rebuild.OnPosition(now + 50, At(1200), true, false), Action::None, ());
   // Try Again: a build at the next position although there is no map, failing, told again.
   rebuild.Retry();
   TEST(!rebuild.CouldNotRebuild(), ());
@@ -109,6 +109,47 @@ UNIT_TEST(RouteRebuild_OutOfTheMapsToldAtOnce)
   // Back on the route: all cleared.
   TEST_EQUAL(rebuild.OnPosition(now + 60, At(1200), false, false), Action::None, ());
   TEST(!rebuild.CouldNotRebuild(), ());
+}
+
+// Review 9: "No map here" once per time off the route, not at each crossing of the maps' border; a user who was told
+// of no route found and walks off the maps sees the reason there is now.
+UNIT_TEST(RouteRebuild_NoMapToldOnceOffTheRoute)
+{
+  RouteRebuild rebuild;
+  TEST_EQUAL(rebuild.OnPosition(0, At(0), true, false /* hasMap */), Action::CouldNotRebuild, ());
+  double now = 0;
+  for (int i = 1; i <= 3; ++i)
+  {
+    now += 200;
+    TEST_EQUAL(rebuild.OnPosition(now, At(200.0 * i), true, true), Action::Build, (i));
+    rebuild.OnBuilt(now + 1, false);
+    TEST_EQUAL(rebuild.OnPosition(now + 20, At(200.0 * i + 100), true, false), Action::None, (i));
+    TEST(!rebuild.CouldNotRebuild(), (i));
+  }
+  // Back on the route and off it again: told anew.
+  TEST_EQUAL(rebuild.OnPosition(now + 30, At(800), false, false), Action::None, ());
+  TEST_EQUAL(rebuild.OnPosition(now + 40, At(900), true, false), Action::CouldNotRebuild, ());
+
+  rebuild.Reset();
+  for (size_t i = 0; i < RouteRebuild::kMaxFailures; ++i)
+  {
+    now += 200;
+    TEST_EQUAL(rebuild.OnPosition(now, At(100.0 * (i + 1)), true), Action::Build, (i));
+    rebuild.OnBuilt(now + 1, false);
+  }
+  TEST_EQUAL(rebuild.OnPosition(now + 200, At(1000), true), Action::CouldNotRebuild, ());
+  TEST_EQUAL(rebuild.OnPosition(now + 210, At(1100), true, false), Action::None, ());
+  TEST_EQUAL(rebuild.GetReason(), RouteRebuild::Reason::NoMap, ());
+}
+
+// Try Again, then back on the route before a build: the next time off it outside the maps is told, not tried.
+UNIT_TEST(RouteRebuild_RetryEndsBackOnTheRoute)
+{
+  RouteRebuild rebuild;
+  TEST_EQUAL(rebuild.OnPosition(0, At(0), true, false), Action::CouldNotRebuild, ());
+  rebuild.Retry();
+  TEST_EQUAL(rebuild.OnPosition(1, At(0), false, false), Action::None, ());
+  TEST_EQUAL(rebuild.OnPosition(60, At(100), true, false), Action::CouldNotRebuild, ());
 }
 
 // Failures with a map told as no route found, not "no map".

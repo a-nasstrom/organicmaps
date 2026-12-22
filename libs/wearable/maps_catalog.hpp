@@ -203,6 +203,20 @@ std::string GetFinishedName(std::string const & downloadId);
 // The download id of a finished file's name; nothing for another file.
 std::optional<std::string> GetFinishedDownloadId(std::string const & name);
 
+// What a launch does with a file in the downloads folder (not resume data), once the session has reported its tasks.
+enum class LaunchFile : uint8_t
+{
+  // A finished file without a task: checked and installed.
+  Adopt,
+  // One whose download the session still knows, running or just completed, or one this run took already: the
+  // session's own event or that check delivers it. Deleting it would fetch the file again (review 9 P1-8).
+  Leave,
+  // Not a finished file: of an older scheme.
+  Delete,
+};
+LaunchFile GetLaunchFile(std::string const & name, std::set<std::string> const & taskIds,
+                         std::set<std::string> const & takenIds);
+
 // The state of a download, as the bridges keep it.
 enum class DownloadState : uint8_t
 {
@@ -265,5 +279,6 @@ std::string DebugPrint(Answer answer);
 std::string DebugPrint(MapRow row);
 std::string DebugPrint(DownloadState state);
 std::string DebugPrint(Tap tap);
+std::string DebugPrint(LaunchFile file);
 }  // namespace map_download
 }  // namespace wearable

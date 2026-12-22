@@ -83,8 +83,9 @@ internal class MapDownloads(private val context: Context) {
     // The last answer of the work manager, to merge refusals into.
     private var infos = emptyList<WorkInfo>()
 
-    // The networks the downloads may use (MapDownloadWorker's): Wi-Fi, and mobile data when it is allowed. Without one
-    // a download going on waits, told so (the full run's A3).
+    // The networks with internet and whether each is metered, as the work's constraint sees them (CONNECTED, or
+    // UNMETERED without mobile data): the phone's Bluetooth link too, which the worker falls back to without a fast
+    // network. Without one the work waits, and its row says so (the full run's A3; review 9: not over Bluetooth).
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     private val networks = HashMap<Network, Boolean>()
 
@@ -99,10 +100,9 @@ internal class MapDownloads(private val context: Context) {
     private val networkCallback =
         object : ConnectivityManager.NetworkCallback() {
             override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-                val isCellular = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
-                    !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                val isMetered = !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
                 main.post {
-                    networks[network] = isCellular
+                    networks[network] = isMetered
                     updateNetwork()
                 }
             }
@@ -120,21 +120,16 @@ internal class MapDownloads(private val context: Context) {
             NetworkRequest
                 .Builder()
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-                .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
                 .build()
         connectivity?.registerNetworkCallback(request, networkCallback)
     }
 
     private fun isUsable(capabilities: NetworkCapabilities?): Boolean = capabilities != null &&
         capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-        (
-            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
-                (allowsMobileData && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR))
-            )
+        (allowsMobileData || capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
 
     private fun updateNetwork() {
-        val usable = networks.values.any { isCellular -> !isCellular || allowsMobileData }
+        val usable = networks.values.any { isMetered -> !isMetered || allowsMobileData }
         if (usable == hasNetwork) return
         hasNetwork = usable
         // The rows of the downloads going on follow.

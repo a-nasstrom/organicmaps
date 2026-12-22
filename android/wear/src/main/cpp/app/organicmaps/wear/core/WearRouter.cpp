@@ -258,36 +258,45 @@ routing::RouterResultCode WearRouter::FollowTrail(RouteType type, std::string co
   if (!id)
     return routing::RouterResultCode::RouteNotFound;
   std::shared_ptr<routing::Route> route, approach;
-  auto const code = m_builder.BuildTrailRoute(ToVehicle(type), user, *id, entry, isReversed, route, &approach);
-  // Far from its start, nearer one of its lines: entered there (run G3), as MWMWatchRouter.followTrail.
-  auto const lines = [&] { return m_builder.BuildTrail(*id); };
-  auto const buildFrom = [&](m2::PointD const & point, bool reversed, auto & near, auto & nearApproach)
+  if (entry)
   {
-    return m_builder.BuildTrailRoute(ToVehicle(type), user, *id, point, reversed, near, &nearApproach) ==
-           routing::RouterResultCode::NoError;
-  };
-  bool const entersAtNearest = code == routing::RouterResultCode::NoError && route && !entry && !fromStart &&
-                               wearable::EnterTrailAtNearest(user, isReversed, lines, buildFrom, route, approach);
+    auto const code = m_builder.BuildTrailRoute(ToVehicle(type), user, *id, entry, isReversed, route, &approach);
+    KeepTrack(std::move(route), std::move(approach), type);
+    return code;
+  }
+  // Where it is entered, chosen before any approach is built (wearable::ChooseTrailEntry), as
+  // MWMWatchRouter.followTrail.
+  auto lines = m_builder.BuildTrail(*id);
+  std::erase_if(lines, [](auto const & line) { return line.size() < 2; });
+  if (lines.empty())
+    return routing::RouterResultCode::RouteNotFound;
+  auto const line = wearable::ChooseTrailEntry(std::move(lines), user, fromStart, isReversed);
+  auto const code = m_builder.BuildTrackWithApproach(ToVehicle(type), user, line.m_track, route, approach);
   KeepTrack(std::move(route), std::move(approach), type);
-  m_entersAtNearest = entersAtNearest;
+  m_entersAtNearest = line.m_entersAtNearest && code == routing::RouterResultCode::NoError;
   return code;
 }
 
 routing::RouterResultCode WearRouter::FollowTrack(RouteType type, std::vector<m2::PointD> const & track,
                                                   m2::PointD const & user, bool hasApproach, bool fromStart)
 {
-  // Far from its start, nearer its line: entered there (run G3), not for a recovered line (no approach).
-  auto const nearest = hasApproach && !fromStart ? wearable::GetNearestEntry(track, user) : std::nullopt;
-  auto const points = nearest ? wearable::GetLineFrom(track, *nearest) : track;
   kml::TrackGeometry line;
-  line.reserve(points.size());
-  for (auto const & point : points)
+  line.reserve(track.size());
+  for (auto const & point : track)
     line.emplace_back(point, geometry::kInvalidAltitude);
   std::shared_ptr<routing::Route> route, approach;
-  auto const code = hasApproach ? m_builder.BuildTrackWithApproach(ToVehicle(type), user, line, route, approach)
-                                : m_builder.BuildTrack(ToVehicle(type), user, line, route);
+  if (!hasApproach)
+  {
+    auto const code = m_builder.BuildTrack(ToVehicle(type), user, line, route);
+    KeepTrack(std::move(route), std::move(approach), type);
+    return code;
+  }
+  // Where it is entered, chosen before the approach is built (wearable::ChooseTrackEntry); not for a recovered line
+  // (no approach).
+  auto const chosen = wearable::ChooseTrackEntry(line, user, fromStart);
+  auto const code = m_builder.BuildTrackWithApproach(ToVehicle(type), user, chosen.m_track, route, approach);
   KeepTrack(std::move(route), std::move(approach), type);
-  m_entersAtNearest = nearest && code == routing::RouterResultCode::NoError;
+  m_entersAtNearest = chosen.m_entersAtNearest && code == routing::RouterResultCode::NoError;
   return code;
 }
 
