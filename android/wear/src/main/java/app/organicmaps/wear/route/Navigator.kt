@@ -91,6 +91,11 @@ internal class Navigator(
     // The route followed, for a workout recovered after a kill (FollowedRoute).
     private val followedFile = File(app.filesDir, FOLLOWED_FILE)
 
+    private val approachPosition = ApproachPosition(prefs)
+
+    // On the way to the route's start with the workout waiting for it.
+    private val isOnApproachOnly: Boolean get() = phase == Phase.NAVIGATING && workout.waitsForRoute
+
     // The route of a recovered workout, taken again once the user's position is known.
     private var pendingRoute by mutableStateOf<FollowedRoute?>(null)
 
@@ -122,6 +127,7 @@ internal class Navigator(
                 val elevation = route?.elevation
                 if (passed == null || elevation == null) null else elevation.altitudeAt(passed.toFloat()).toDouble()
             }
+            if (isOnApproachOnly) approachPosition.keep(location.latitude, location.longitude)
             guide.update(location)
             if (phase == Phase.NAVIGATING) guide.passedMeters?.let(workout::progress)
             if (workout.isRunning && phase != Phase.NAVIGATING) guide.onProgress?.invoke()
@@ -311,6 +317,8 @@ internal class Navigator(
         onNextStart?.invoke()
         onNextStart = null
         keepFollowed(data)
+        approachPosition.clear()
+        if (isOnApproachOnly) model.lastLocation?.let { approachPosition.keep(it.latitude, it.longitude) }
         onPointsChanged?.invoke()
         model.setNavigating(true, isBicycle = type == RouteType.BICYCLE)
         updateActive()
@@ -396,18 +404,26 @@ internal class Navigator(
         val wasNavigation = recovered?.isNavigation == true
         recovered = null
         workout.resume()
-        workout.way.last?.let { (lat, lon) -> model.followFrom(lat, lon) }
+        // Killed on the approach the journal has no position: the last one kept there, with the way to the route.
+        val last = if (workout.waitsForRoute) approachPosition.last else workout.way.last
+        last?.let { (lat, lon) -> model.followFrom(lat, lon) }
         updateActive()
         pendingRoute = FollowedRoute.read(followedFile)?.takeIf { it.type.isNavigable }
         recoveredWithoutRoute = isWithoutRoute(wasNavigation, pendingRoute != null)
-        recoveredLine = pendingRoute?.latLons?.also { renderer.setRoute(it, FloatArray(0)) }
+        recoveredLine = pendingRoute?.latLons
+        pendingRoute?.let {
+            renderer.setRoute(it.latLons, if (workout.waitsForRoute) it.entry.approach else FloatArray(0))
+        }
         pendingRoute?.let { route -> if (model.myPosition() != null) resumeRoute(route) }
     }
 
     // The workout is over: the next position does not take its route up again.
     private fun dropRecoveredRoute() {
         pendingRoute = null
+        approachPosition.clear()
         if (recoveredLine == null) return
+        // The kept position is no longer the user's.
+        model.setWorkoutMark(null)
         recoveredLine = null
         if (route == null) renderer.setRoute(FloatArray(0), FloatArray(0))
     }
@@ -461,7 +477,8 @@ internal class Navigator(
 
     private fun writeFollowed(data: RouteData) {
         val name = destination?.name.orEmpty()
-        FollowedRoute(type, name, data.line, stops, course == Course.Roads, entersAtNearest).write(followedFile)
+        val entry = FollowedRoute.Entry(entersAtNearest, data.approach.line)
+        FollowedRoute(type, name, data.line, stops, course == Course.Roads, entry).write(followedFile)
     }
 
     // Without the user's positions neither guidance nor a workout's way can go on, and without the location access
@@ -736,22 +753,6 @@ internal class Navigator(
         missingMaps = null
     }
 
-    /** The route's point nearest to a point of the map within the radius: to remove it, as the phone's marks. */
-    fun routePoint(lat: Double, lon: Double, radiusMeters: Double): Pair<Point, PointKind>? {
-        if (isFollowingTrack) return null
-        val candidates =
-            buildList {
-                stops.forEach { add(it to PointKind.STOP) }
-                startPoint?.let { add(it to PointKind.START) }
-                if (phase == Phase.PREVIEW) destination?.let { add(it to PointKind.FINISH) }
-            }
-        return candidates
-            .map { it to metersBetween(lat, lon, it.first.lat, it.first.lon) }
-            .filter { it.second <= radiusMeters }
-            .minByOrNull { it.second }
-            ?.first
-    }
-
     /** A stop's letter as the phone's route marks: B, C… after the start's A, then numbers. */
     fun letter(stopIndex: Int): String = STOP_LETTERS.getOrNull(stopIndex)?.toString() ?: (stopIndex + 2).toString()
 
@@ -822,7 +823,7 @@ internal class Navigator(
         route = data
         // Its route drawn instead from here.
         recoveredLine = null
-        entersAtNearest = result.entersAtNearest || resumed?.entersAtNearest == true
+        entersAtNearest = result.entersAtNearest || resumed?.entry?.isNearest == true
         missingMaps = if (result.missing.isEmpty()) null else MissingMaps(result.missing, blocksRoute = false)
         phase = Phase.PREVIEW
         renderer.setRoute(data.line, data.approach.line)
@@ -867,6 +868,26 @@ internal class Navigator(
         course = Course.Roads
         phase = Phase.IDLE
     }
+}
+
+/** The route's point nearest to a point of the map within the radius: to remove it, as the phone's marks. */
+internal fun Navigator.routePoint(
+    lat: Double,
+    lon: Double,
+    radiusMeters: Double,
+): Pair<Navigator.Point, Navigator.PointKind>? {
+    if (isFollowingTrack) return null
+    val candidates =
+        buildList {
+            stops.forEach { add(it to Navigator.PointKind.STOP) }
+            startPoint?.let { add(it to Navigator.PointKind.START) }
+            if (phase == Navigator.Phase.PREVIEW) destination?.let { add(it to Navigator.PointKind.FINISH) }
+        }
+    return candidates
+        .map { it to metersBetween(lat, lon, it.first.lat, it.first.lon) }
+        .filter { it.second <= radiusMeters }
+        .minByOrNull { it.second }
+        ?.first
 }
 
 // The light at the finish, reached this long from now; null by day.

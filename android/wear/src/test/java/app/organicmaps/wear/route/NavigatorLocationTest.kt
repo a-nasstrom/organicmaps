@@ -27,13 +27,14 @@ import org.robolectric.annotation.Config
 class NavigatorLocationTest {
     private val workout = mock(Workout::class.java).also { `when`(it.way).thenReturn(WayDone()) }
     private val renderer = mock(MapRenderer::class.java)
+    private val model = mock(MapModel::class.java)
     private var asked = 0
     private var retry: (() -> Unit)? = null
     private val navigator =
         Navigator(
             ApplicationProvider.getApplicationContext<Context>(),
             renderer,
-            mock(MapModel::class.java),
+            model,
             mock(TurnTaps::class.java),
             mock(VoiceGuide::class.java),
             workout,
@@ -101,5 +102,40 @@ class NavigatorLocationTest {
         // Nor does the first position, come after it, start its navigation.
         assertFalse(navigator.isWaitingToResume)
         verify(renderer).setRoute(FloatArray(0), FloatArray(0))
+    }
+
+    // Wear OS run 2, P2-1: killed on the approach, the way to the route's start, the route and the last position are
+    // shown before the first fix; ended there, all of it goes.
+    @Test
+    fun killedOnTheApproachItsWayIsShown() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = context.getSharedPreferences("route", Context.MODE_PRIVATE)
+        ApproachPosition(prefs).keep(46.61, 14.30)
+        `when`(workout.waitsForRoute).thenReturn(true)
+        val (line, approach) = recoverWithAnApproach(context)
+        verify(renderer).setRoute(line, approach)
+        verify(model).followFrom(46.61, 14.30)
+
+        navigator.deleteRecovered()
+        verify(renderer).setRoute(FloatArray(0), FloatArray(0))
+        verify(model).setWorkoutMark(null)
+        assertNull(ApproachPosition(prefs).last)
+    }
+
+    // On the route the approach is behind: only the route's line.
+    @Test
+    fun killedOnTheRouteItsApproachIsNotShown() {
+        val (line, _) = recoverWithAnApproach(ApplicationProvider.getApplicationContext())
+        verify(renderer).setRoute(line, FloatArray(0))
+    }
+
+    private fun recoverWithAnApproach(context: Application): Pair<FloatArray, FloatArray> {
+        shadowOf(context).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        val line = floatArrayOf(46.62f, 14.30f, 46.63f, 14.31f)
+        val approach = floatArrayOf(46.60f, 14.30f, 46.62f, 14.30f)
+        FollowedRoute(RouteType.PEDESTRIAN, "Trail", line, entry = FollowedRoute.Entry(approach = approach))
+            .write(File(context.filesDir, "workout.route"))
+        navigator.resumeRecovered()
+        return line to approach
     }
 }
