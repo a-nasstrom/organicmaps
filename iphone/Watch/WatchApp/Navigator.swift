@@ -1379,6 +1379,19 @@ final class Navigator: ObservableObject {
     daylightWarning = warning
     guard phase == .navigating, let warning, warning.light.rawValue > toldLight.rawValue else { return }
     toldLight = warning.light
+    daylightPending = warning
+    showPendingDaylight()
+  }
+
+  /// A worse light to tell, until it can be seen (run G6): as on Wear OS, its 8 s and its tap begin only when no other
+  /// notice and no close turn hides it.
+  private var daylightPending: DaylightWarning?
+
+  private func showPendingDaylight() {
+    guard let warning = daylightPending, !isRerouting, !isWrongWay, !isRouteStarted, !isStopReached,
+          details?.distanceToRoute == nil,
+          WatchPosition.mayNoticeOverTurn(details?.distanceToTurn?.meters ?? -1) else { return }
+    daylightPending = nil
     if Self.turnHaptics {
       WKInterfaceDevice.current().play(Tap.ahead)
     }
@@ -1510,6 +1523,7 @@ final class Navigator: ObservableObject {
     voice.reset()
     daylightWarning = nil
     daylightNotice = nil
+    daylightPending = nil
     toldLight = .day
     arrivalSeconds = 0
     ahead = []
@@ -1733,6 +1747,7 @@ final class Navigator: ObservableObject {
       savePace()
       checkDaylight()
     }
+    showPendingDaylight()
     // Off it for sure where the core builds anew (Guidance: off the approach a new approach from here, the route kept,
     // tracks and trails too; off a route by the roads that route anew), as the phone rebuilds, when the core's pauses
     // allow (wearable::RouteRebuild).
