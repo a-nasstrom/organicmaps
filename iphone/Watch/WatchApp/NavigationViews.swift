@@ -1189,76 +1189,31 @@ struct NavigationStatsScreen: View {
       .map { $0.compactMap { WatchMetric(rawValue: $0.intValue) } }
   }
 
+  /// The pages in the core's order, the same as on Wear OS (wearable::screen::GetPages): what lies ahead right after
+  /// the first fields, as wanted at a stop; the controls next.
+  private var pageOrder: [WatchPage] {
+    WatchLists.pages(hasAhead: isNavigating && !navigator.upcomingAhead.isEmpty,
+                     hasMoreFields: pages.count > 1,
+                     hasElevation: (isNavigating && navigator.elevation != nil)
+                       || navigator.samples.filter { $0.altitude != nil }.count > 1,
+                     hasHeartRate: navigator.samples.contains { $0.heartRate != nil },
+                     hasControls: !isLuminanceReduced)
+      .compactMap { WatchPage(rawValue: $0.intValue) }
+  }
+
   var body: some View {
     TabView(selection: $page) {
-      ForEach(Array(pages.enumerated()), id: \.offset) { index, page in
-        // Each second while the wrist is up, each minute with it down.
-        TimelineView(.periodic(from: navigator.startTime ?? .now, by: isLuminanceReduced ? 60 : 1)) { context in
-          MetricTiles(values: page.map { value(of: $0, now: context.date) }, isLarge: model.largeFont) { field in
-            changing = MetricToChange(metric: page[field])
-          }
+      ForEach(pageOrder, id: \.self) { page in
+        switch page {
+        case .fields: fieldsPage(0)
+        case .ahead: aheadPage
+        case .controls: controlsPage
+        case .moreFields:
+          ForEach(1 ..< pages.count, id: \.self) { fieldsPage($0) }
+        case .elevation: elevationPage
+        case .heartRate: heartRatePage
+        @unknown default: EmptyView()
         }
-        .tag(index)
-      }
-      // What lies ahead, after the numbers: the places, the stops and the finish with the way to each.
-      // One screen without scrolling on any watch: as many of the next water, toilets and two sights as fit, the
-      // title opening them all.
-      if isNavigating, !navigator.upcomingAhead.isEmpty {
-        GeometryReader { geometry in
-          VStack(alignment: .leading, spacing: AheadRow.spacing) {
-            Button { app.path.append(.ahead) } label: {
-              HStack(spacing: 4) {
-                Text(L("watch_ahead"))
-                Image(systemName: "chevron.forward")
-              }
-              .font(.system(size: 14, weight: .semibold))
-              .foregroundStyle(.green)
-              .frame(maxWidth: .infinity, minHeight: AheadRow.titleHeight, alignment: .leading)
-              .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            let fitting = Int((geometry.size.height - AheadRow.titleHeight) / (AheadRow.height + AheadRow.spacing))
-            ForEach(navigator.aheadHighlights(count: max(fitting, 1)), id: \.routeMeters) { point in
-              AheadRow(point: point, way: navigator.way(to: point), stopName: navigator.stopName(of: point))
-            }
-          }
-        }
-        .tag(Self.aheadPage)
-      }
-      if isNavigating, let elevation = navigator.elevation {
-        ChartCard(title: L("watch_elevation"), image: "mountain.2.fill", color: .orange) {
-          ElevationView(elevation: elevation, mark: navigator.passedMeters,
-                        type: navigator.destination?.type ?? .pedestrian, showsTotals: false)
-        }
-        .tag(Self.elevationPage)
-      } else if navigator.samples.filter({ $0.altitude != nil }).count > 1 {
-        ChartCard(title: L("watch_elevation"), image: "mountain.2.fill", color: .green) {
-          WorkoutAltitudeChart(samples: navigator.samples)
-            .equatable()
-        }
-        .tag(Self.elevationPage)
-      }
-      if navigator.samples.contains(where: { $0.heartRate != nil }) {
-        ChartCard(title: L("watch_heart_rate"), image: "heart.fill", color: .red) {
-          WorkoutHeartRateChart(samples: navigator.samples, average: workout.metrics.averageHeartRate,
-                                maximum: workout.metrics.maxHeartRate, maxHeartRate: workout.maxHeartRate ?? 0)
-            .equatable()
-        }
-        .tag(Self.heartRatePage)
-      }
-      // Last, as the Workout app keeps its controls off the metrics.
-      if !isLuminanceReduced {
-        ScrollView {
-          VStack(spacing: 8) {
-            NavigationControls()
-            healthAccess
-            Text(L("watch_metrics_hint"))
-              .font(.footnote)
-              .foregroundStyle(.secondary)
-              .frame(maxWidth: .infinity, alignment: .leading)
-          }
-        }
-        .tag(Self.controlsPage)
       }
     }
     .tabViewStyle(.verticalPage)
@@ -1274,6 +1229,81 @@ struct NavigationStatsScreen: View {
         app.path.removeAll { $0 == .navigationStats }
       }
     }
+  }
+
+  /// A page of fields; each second while the wrist is up, each minute with it down.
+  private func fieldsPage(_ index: Int) -> some View {
+    let page = pages[index]
+    return TimelineView(.periodic(from: navigator.startTime ?? .now, by: isLuminanceReduced ? 60 : 1)) { context in
+      MetricTiles(values: page.map { value(of: $0, now: context.date) }, isLarge: model.largeFont) { field in
+        changing = MetricToChange(metric: page[field])
+      }
+    }
+    .tag(index)
+  }
+
+  /// What lies ahead: the places, the stops and the finish with the way to each. One screen without scrolling on any
+  /// watch: as many of the next water, toilets and two sights as fit, the title opening them all.
+  private var aheadPage: some View {
+    GeometryReader { geometry in
+      VStack(alignment: .leading, spacing: AheadRow.spacing) {
+        Button { app.path.append(.ahead) } label: {
+          HStack(spacing: 4) {
+            Text(L("watch_ahead"))
+            Image(systemName: "chevron.forward")
+          }
+          .font(.system(size: 14, weight: .semibold))
+          .foregroundStyle(.green)
+          .frame(maxWidth: .infinity, minHeight: AheadRow.titleHeight, alignment: .leading)
+          .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        let fitting = Int((geometry.size.height - AheadRow.titleHeight) / (AheadRow.height + AheadRow.spacing))
+        ForEach(navigator.aheadHighlights(count: max(fitting, 1)), id: \.routeMeters) { point in
+          AheadRow(point: point, way: navigator.way(to: point), stopName: navigator.stopName(of: point))
+        }
+      }
+    }
+    .tag(Self.aheadPage)
+  }
+
+  @ViewBuilder private var elevationPage: some View {
+    if isNavigating, let elevation = navigator.elevation {
+      ChartCard(title: L("watch_elevation"), image: "mountain.2.fill", color: .orange) {
+        ElevationView(elevation: elevation, mark: navigator.passedMeters,
+                      type: navigator.destination?.type ?? .pedestrian, showsTotals: false)
+      }
+      .tag(Self.elevationPage)
+    } else {
+      ChartCard(title: L("watch_elevation"), image: "mountain.2.fill", color: .green) {
+        WorkoutAltitudeChart(samples: navigator.samples)
+          .equatable()
+      }
+      .tag(Self.elevationPage)
+    }
+  }
+
+  private var heartRatePage: some View {
+    ChartCard(title: L("watch_heart_rate"), image: "heart.fill", color: .red) {
+      WorkoutHeartRateChart(samples: navigator.samples, average: workout.metrics.averageHeartRate,
+                            maximum: workout.metrics.maxHeartRate, maxHeartRate: workout.maxHeartRate ?? 0)
+        .equatable()
+    }
+    .tag(Self.heartRatePage)
+  }
+
+  private var controlsPage: some View {
+    ScrollView {
+      VStack(spacing: 8) {
+        NavigationControls()
+        healthAccess
+        Text(L("watch_metrics_hint"))
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }
+    }
+    .tag(Self.controlsPage)
   }
 
   /// Not measured: asked again while the system can ask, else where the access is changed.

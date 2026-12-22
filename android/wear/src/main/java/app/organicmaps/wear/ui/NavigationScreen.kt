@@ -49,36 +49,20 @@ internal fun NavigationScreen(state: AppState, onAhead: () -> Unit, onField: (Me
     LaunchedEffect(isRunning) { if (!isRunning) onMap() }
     val fields = state.pages.fields(state.workoutKind, isNavigating)
     ListScreen(navigator.destination?.name?.ifEmpty { null } ?: stringResource(R.string.watch_workout)) {
-        // The controls in the core's order, as on watchOS (wearable::screen::GetControls): Pause first and largest,
-        // used at every stop, on the first screen of the smallest watch; above the fields, so that a press on a field
-        // never lands on it, nor on Stop, which comes after the fields and a gap.
-        val controls = ScreenLists.controls(navigator.workout.events.countsLaps, navigator.canGoBackToStart)
+        // Pause first and largest, on the first screen of the smallest watch (wearable::screen::GetControls); above
+        // the fields, so that a press on a field never lands on it, nor on Stop, after the fields and a gap.
         if (isRunning) pauseRow(navigator)
-        plain { MetricTiles(state, fields.take(MAIN_FIELDS), onField) }
-        plain { Spacer(Modifier.height(CONTROLS_GAP)) }
-        controls.forEach { control ->
-            when (control) {
-                ScreenLists.Control.PAUSE -> Unit
-
-                ScreenLists.Control.LAP -> lapRow(navigator)
-
-                ScreenLists.Control.STOP ->
-                    stopRow { if (state.settings.stopConfirmation) isAsking = true else navigator.stop() }
-
-                ScreenLists.Control.BACK_TO_START -> backToStartRow { isAskingBack = true }
-            }
-        }
-        // Why the workout stands, under its controls as on watchOS: above them it would move them under the finger.
-        navigator.workout.pause?.let { pause -> plain { PauseStatus(pause) } }
-        aheadPart(state, onAhead, onMap)
-        if (fields.size > MAIN_FIELDS) plain { MetricTiles(state, fields.drop(MAIN_FIELDS), onField) }
-        navigator.route?.elevation?.let { elevation ->
-            plain {
-                val left = navigator.guide.state?.takeIf { !it.isOnApproach }?.routeMetersLeft
-                ElevationChart(elevation, navigator.type, passedMeters = left?.let { elevation.length - it })
-            }
-        }
-        liveCharts(state)
+        val links =
+            PageLinks(
+                onField,
+                onAhead,
+                onMap,
+                onStop = { if (state.settings.stopConfirmation) isAsking = true else navigator.stop() },
+                onBack = { isAskingBack = true },
+            )
+        // The rest in the core's order, as watchOS's pages (wearable::screen::GetPages): what lies ahead right after
+        // the first fields, as wanted at a stop.
+        pages(state, fields).forEach { pageRows(it, state, fields, links) }
         sensorsRow(state)
         plain {
             Text(
@@ -99,6 +83,63 @@ internal fun NavigationScreen(state: AppState, onAhead: () -> Unit, onField: (Me
         isAskingBack = false
         onMap()
         navigator.backToStart(isSameWay, startName)
+    }
+}
+
+/** Where the rows of the pages lead. */
+private class PageLinks(
+    val onField: (Metric) -> Unit,
+    val onAhead: () -> Unit,
+    val onMap: () -> Unit,
+    val onStop: () -> Unit,
+    val onBack: () -> Unit,
+)
+
+private fun pages(state: AppState, fields: List<Metric>): List<ScreenLists.Page> {
+    val navigator = state.navigator
+    val samples = navigator.workout.samples
+    return ScreenLists.pages(
+        hasAhead = hasAhead(state),
+        hasMoreFields = fields.size > MAIN_FIELDS,
+        hasElevation = navigator.route?.elevation != null || hasAltitude(state),
+        hasHeartRate = samples.count { it.heartRate != null } > 1,
+    )
+}
+
+// The heights done, without a route's.
+private fun hasAltitude(state: AppState) =
+    state.navigator.route == null && state.navigator.workout.samples.count { it.altitude != null } > 1
+
+private fun ListRows.pageRows(page: ScreenLists.Page, state: AppState, fields: List<Metric>, links: PageLinks) {
+    when (page) {
+        ScreenLists.Page.FIELDS -> {
+            plain { MetricTiles(state, fields.take(MAIN_FIELDS), links.onField) }
+            plain { Spacer(Modifier.height(CONTROLS_GAP)) }
+        }
+
+        ScreenLists.Page.AHEAD -> aheadPart(state, links.onAhead, links.onMap)
+
+        ScreenLists.Page.CONTROLS -> controlRows(state.navigator, links.onStop, links.onBack)
+
+        ScreenLists.Page.MORE_FIELDS -> plain { MetricTiles(state, fields.drop(MAIN_FIELDS), links.onField) }
+
+        ScreenLists.Page.ELEVATION -> elevationChart(state)
+
+        ScreenLists.Page.HEART_RATE -> heartRateChart(state)
+    }
+}
+
+// The route's heights with the position on them, else the heights done.
+private fun ListRows.elevationChart(state: AppState) {
+    val navigator = state.navigator
+    val elevation = navigator.route?.elevation
+    plain {
+        if (elevation != null) {
+            val left = navigator.guide.state?.takeIf { !it.isOnApproach }?.routeMetersLeft
+            ElevationChart(elevation, navigator.type, passedMeters = left?.let { elevation.length - it })
+        } else {
+            AltitudeChart(navigator.workout.samples)
+        }
     }
 }
 
@@ -182,17 +223,27 @@ private fun ListRows.lapRow(navigator: Navigator) {
     }
 }
 
-// The heights done without a route's, and the heart rate so far; drawn anew when a sample comes.
-private fun ListRows.liveCharts(state: AppState) {
+// The heart rate so far; drawn anew when a sample comes.
+private fun ListRows.heartRateChart(state: AppState) {
     val workout = state.navigator.workout
-    val samples = workout.samples
-    if (state.navigator.route == null && samples.count { it.altitude != null } > 1) plain { AltitudeChart(samples) }
-    if (samples.count { it.heartRate != null } > 1) {
-        plain {
-            val readings = workout.readings
-            HeartRateChart(samples, readings.averageHeartRate, readings.maxHeartRate, state.settings.maxHeartRate)
+    plain {
+        val readings = workout.readings
+        HeartRateChart(workout.samples, readings.averageHeartRate, readings.maxHeartRate, state.settings.maxHeartRate)
+    }
+}
+
+// The controls after Pause in the core's order (wearable::screen::GetControls), and why the workout stands under them,
+// as on watchOS: above them it would move them under the finger.
+private fun ListRows.controlRows(navigator: Navigator, onStop: () -> Unit, onBack: () -> Unit) {
+    ScreenLists.controls(navigator.workout.events.countsLaps, navigator.canGoBackToStart).forEach { control ->
+        when (control) {
+            ScreenLists.Control.PAUSE -> Unit
+            ScreenLists.Control.LAP -> lapRow(navigator)
+            ScreenLists.Control.STOP -> stopRow(onStop)
+            ScreenLists.Control.BACK_TO_START -> backToStartRow(onBack)
         }
     }
+    navigator.workout.pause?.let { pause -> plain { PauseStatus(pause) } }
 }
 
 // Not measured for want of access: asked for again.
@@ -244,6 +295,11 @@ private fun BackDialog(visible: Boolean, onDismiss: () -> Unit, onBack: (isSameW
             }
         }
     }
+}
+
+private fun hasAhead(state: AppState): Boolean {
+    val guide = state.navigator.guide
+    return guide.ahead.highlights(guide.passedMeters ?: 0.0).isNotEmpty()
 }
 
 // What matters most on the way; the title opens it all.
