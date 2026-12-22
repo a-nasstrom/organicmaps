@@ -90,6 +90,10 @@ internal class AppState(
         private set
     var isFollowing by mutableStateOf(false)
         private set
+
+    /** The map turns with the compass or the way: the position button shows the north. */
+    var isMapTurned by mutableStateOf(false)
+        private set
     var isDarkMap by mutableStateOf(false)
         private set
 
@@ -193,6 +197,7 @@ internal class AppState(
     fun refresh() {
         north = model.northOnScreen.toFloat()
         isFollowing = model.isFollowing
+        isMapTurned = model.isMapTurned
         isDarkMap = model.isDarkMap
     }
 

@@ -477,19 +477,19 @@ struct MapScreen: View {
     }
   }
 
-  /// A compass whose needle shows the north: back to the position, then a tap turns the map along the compass
-  /// and back north up. Without the compass, the position's arrow.
+  /// "My position": back to the position, then a tap turns the map along the compass (along the way while
+  /// navigating) and back north up. Its own sign, the position's arrow; while the map turns, a compass needle showing
+  /// the north, as on Wear OS.
   private var locationButton: some View {
     Button(action: model.tapPositionButton) {
-      // The compass stays when the map is moved: a tap brings the map back to the position.
-      if model.usesCompass {
+      if model.isFollowing, model.isMapTurned {
         CompassNeedle()
           .rotationEffect(.degrees(model.northOnScreen))
       } else {
         Image(systemName: model.isFollowing ? "location.fill" : "location")
       }
     }
-    .accessibilityLabel(L(model.usesCompass ? "watch_compass" : "p2p_your_location"))
+    .accessibilityLabel(L("core_my_position"))
     // Double Tap: back to the position when the bottom bar has no action of its own.
     .mainAction(app.path.isEmpty && !hasBottomAction)
   }

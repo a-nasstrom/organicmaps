@@ -173,6 +173,8 @@ final class MapModel: NSObject, ObservableObject {
 
   /// Navigating with the map north up, as asked by the compass; until the next navigation.
   @Published private(set) var isNorthUpNavigating = false
+  /// The map turns along the compass or the way while it follows the position: the position button shows the north.
+  @Published private(set) var isMapTurned = false
 
   /// Where the north is from the watch, degrees clockwise, for the needle of the position button: by the compass,
   /// as a compass shows it, whichever way the map is turned; without one, the map's north.
@@ -1248,6 +1250,10 @@ final class MapModel: NSObject, ObservableObject {
     // Set once: each set would redraw the views watching it.
     if target != mapHeading {
       mapHeading = target
+    }
+    let isTurned = turn != .northUp
+    if isTurned != isMapTurned {
+      isMapTurned = isTurned
     }
   }
 

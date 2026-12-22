@@ -58,6 +58,10 @@ internal class MapModel(
     var isHeadingUp = false
         private set
 
+    /** The map turns along the compass or the way while following the position: the position button shows north. */
+    var isMapTurned = false
+        private set
+
     /** The compass turns the triangle at the position and, when asked, the map (the Compass setting). */
     var usesCompass = true
         private set
@@ -668,6 +672,11 @@ internal class MapModel(
                 else -> TURN_NORTH_UP
             }
         mapHeading = WearMapNative.nativeTurnMap(turn, mapHeading, bearing(), heading ?: -1.0, force)
+        val isTurned = turn != TURN_NORTH_UP
+        if (isTurned != isMapTurned) {
+            isMapTurned = isTurned
+            onButtonChanged?.invoke()
+        }
     }
 
     // Where the user goes: the last trusted course, held while standing; on the route, along it, as the phone's arrow.

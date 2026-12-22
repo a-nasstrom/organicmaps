@@ -48122,7 +48122,7 @@ zh-Hans = 已到达途经点
 zh-Hant = 已抵達途經點
 
 [watch_compass]
-comment = Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle.
+comment = Watch apps settings: the compass, which turns the small triangle at the position where the watch looks and, when asked, the map. The position button is "My Position" (core_my_position).
 tags = android-wear,apple-watch
 en = Compass
 af = Kompas

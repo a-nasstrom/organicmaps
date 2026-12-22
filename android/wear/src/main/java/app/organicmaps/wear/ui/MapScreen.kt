@@ -346,7 +346,8 @@ private fun BoxScope.MapButtons(state: AppState, width: Dp, height: Dp, onMenu: 
         modifier = Modifier.centeredAt(width / 2 - diagonal, height / 2 - diagonal),
         onClick = onMenu,
     )
-    val positionLabel = if (state.settings.compass) R.string.watch_compass else R.string.p2p_your_location
+    // "My position", its own sign: the position's arrow, the north only while the map turns, as on watchOS.
+    val positionLabel = R.string.core_my_position
     val main =
         if (state.hasBottomAction) null else rememberMainAction(positionLabel, state::tapPosition)
     MapButton(
@@ -356,7 +357,8 @@ private fun BoxScope.MapButtons(state: AppState, width: Dp, height: Dp, onMenu: 
             Modifier.centeredAt(width / 2 + diagonal, height / 2 - diagonal).then(main?.modifier ?: Modifier),
         onClick = state::tapPosition,
     ) {
-        val face = @Composable { PositionButtonFace(state.north, state.settings.compass, state.isFollowing) }
+        val face =
+            @Composable { PositionButtonFace(state.north, state.isFollowing && state.isMapTurned, state.isFollowing) }
         if (main == null) face() else main.Hint(face)
     }
 }
