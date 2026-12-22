@@ -16,7 +16,7 @@ std::optional<routing::VehicleType> GetWatchVehicle(routing::RouterType router)
   {
   case routing::RouterType::Pedestrian: return routing::VehicleType::Pedestrian;
   case routing::RouterType::Bicycle: return routing::VehicleType::Bicycle;
-  // The ruler is left out until the owner decides whether the phone's ruler may be sent to a watch.
+  // The ruler is a measuring tool of the phone, not a route to follow: not sent (the owner's decision).
   case routing::RouterType::Ruler:
   case routing::RouterType::Vehicle:
   case routing::RouterType::Transit:

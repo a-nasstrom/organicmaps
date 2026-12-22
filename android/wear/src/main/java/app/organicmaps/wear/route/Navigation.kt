@@ -47,7 +47,10 @@ internal data class NavigationState(
     val isWrongWay: Boolean,
     /** Off the route for sure, not a position or two of drift. */
     val isOffRoute: Boolean,
-    /** On the way to the route's start: what is left is to it. */
+    /**
+     * On the way to the route's start: [metersLeft] and [secondsLeft] are to it, the arrival the whole way; shown "to
+     * the start" (run G7).
+     */
     val isOnApproach: Boolean,
     val notice: Notice,
     val turn: Turn,
@@ -57,6 +60,7 @@ internal data class NavigationState(
     val metersToTurn: Double,
     /** What is shown as left: to the route's end, on the approach to its start; off them with the way back. */
     val metersLeft: Double,
+    /** Moving time, at the user's pace. */
     val secondsLeft: Double,
     /** Of the route itself from the user's point on it, without the way back: for the way done along it. */
     val routeMetersLeft: Double,
@@ -80,6 +84,11 @@ internal data class NavigationState(
     val isTurnPanelDue: Boolean = false,
     /** Where it rebuilds: the watch has the map there to build from (no later try is started without it). */
     val hasMapHere: Boolean = true,
+    /**
+     * To the finish with the user's rests (wearable::RestRatio): [secondsLeft], on the approach with the route's time
+     * after it, with the rests; the arrival is now + this. The phone's turn: its own time left, none when it sent none.
+     */
+    val arrivalSeconds: Double? = null,
 ) {
     data class Snap(val lat: Double, val lon: Double, val course: Double)
 
@@ -121,6 +130,7 @@ internal data class NavigationState(
                 isBrief = flag(BRIEF),
                 isTurnPanelDue = flag(TURN_PANEL_DUE),
                 hasMapHere = flag(HAS_MAP_HERE),
+                arrivalSeconds = buffer.double,
             )
         }
 
@@ -138,3 +148,11 @@ internal data class NavigationState(
         private const val HAS_MAP_HERE = 11
     }
 }
+
+/**
+ * The arrival shown, in seconds from now: the watch's own while it guides ([own] its state, [ownArrival] the arrival
+ * with the rests), else the phone's while its route is shown ([phoneArrival]: the time left it sent), else none. As
+ * Navigator.shownArrivalSeconds on watchOS.
+ */
+internal fun shownArrivalSeconds(own: NavigationState?, ownArrival: Double, phoneArrival: Double?): Double? =
+    if (own != null) ownArrival else phoneArrival

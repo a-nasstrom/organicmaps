@@ -4,6 +4,8 @@
 
 #include <cmath>
 #include <filesystem>
+
+#include <unistd.h>
 #include <fstream>
 #include <iterator>
 #include <limits>
@@ -15,7 +17,8 @@ using namespace wearable::activity_journal;
 
 std::string TempPath(std::string const & name)
 {
-  auto const path = std::filesystem::temp_directory_path() / ("wearable_" + name + ".journal");
+  auto const path =
+      std::filesystem::temp_directory_path() / ("wearable_" + std::to_string(getpid()) + "_" + name + ".journal");
   std::filesystem::remove(path);
   return path.string();
 }
@@ -257,6 +260,44 @@ UNIT_TEST(ActivityJournal_FixReadByOlderReader)
   std::filesystem::remove(path);
 }
 
+// D-C: the temperature follows a pressure only when the watch measures one; without it the record is as before (4
+// bytes), and a reader that knows only the pressure reads it from the longer record.
+UNIT_TEST(ActivityJournal_PressureWithTemperature)
+{
+  auto const path = TempPath("pressure");
+  auto const written = WriteJournal(
+      path, {{1000, Pressure{101'325.04}}, {2000, Pressure{90'000, 12.345}}, {3000, Pressure{90'000, -41}}});
+  auto const bytes = Bytes(path);
+  size_t const record = 26 + MakeHeader().m_routeId.size();
+  TEST_EQUAL(bytes.size(), record + 10 + 12 + 12, ());
+  TEST_EQUAL(bytes[record], 4, ());
+  TEST_EQUAL(bytes[record + 10], 6, ());
+  // The pressure's first four bytes as before: 90'000 Pa in tenths.
+  TEST_EQUAL(bytes[record + 10 + 6] | (bytes[record + 10 + 7] << 8) | (bytes[record + 10 + 8] << 16), 900'000, ());
+
+  TEST_EQUAL(written[0], (Record{1000, Pressure{101'325, std::nullopt}}), ());
+  TEST_ALMOST_EQUAL_ABS(*std::get<Pressure>(written[1].m_data).m_celsius, 12.35, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(*std::get<Pressure>(written[2].m_data).m_celsius, -41.0, 1e-9, ());
+  auto const contents = Read(path);
+  TEST(contents, ());
+  TEST_EQUAL(contents->m_records, written, ());
+  std::filesystem::remove(path);
+}
+
+// Review 8 P1-2: the terrain read for a position, named by its coordinates as a position's are kept.
+UNIT_TEST(ActivityJournal_Terrain)
+{
+  auto const path = TempPath("terrain");
+  auto const written = WriteJournal(path, {{1000, Terrain{46.6212345678, 14.3012345678, 1523.6}}});
+  TEST_EQUAL(Bytes(path).size(), 26 + MakeHeader().m_routeId.size() + 6 + 10, ());
+  auto const & terrain = std::get<Terrain>(written[0].m_data);
+  TEST_EQUAL(terrain.m_lat, 46.6212346, ());
+  TEST_EQUAL(terrain.m_lon, 14.3012346, ());
+  TEST_EQUAL(terrain.m_meters, 1524, ());
+  TEST_EQUAL(Read(path)->m_records, written, ());
+  std::filesystem::remove(path);
+}
+
 UNIT_TEST(ActivityJournal_UnknownTypeSkipped)
 {
   auto const path = TempPath("unknown_type");
@@ -301,6 +342,19 @@ UNIT_TEST(ActivityJournal_Header)
   // Cut inside the header: made as the app was killed.
   TEST(!Parse({bytes.begin(), bytes.begin() + 20}), ());
   TEST(!Parse({bytes.begin(), bytes.begin() + 30}), ());
+
+  // A journal of the test builds that had a load (a float after the route id, in the header's size) reads as any
+  // longer header does: the float skipped.
+  auto withLoad = bytes;
+  size_t const loadAt = 26 + MakeHeader().m_routeId.size();
+  float const load = 15;
+  withLoad.insert(withLoad.begin() + loadAt, reinterpret_cast<uint8_t const *>(&load),
+                  reinterpret_cast<uint8_t const *>(&load) + sizeof(load));
+  withLoad[5] = static_cast<uint8_t>((bytes[5] | (bytes[6] << 8)) + sizeof(load));
+  auto const loaded = Parse(withLoad);
+  TEST(loaded, ());
+  TEST_EQUAL(loaded->m_header, MakeHeader(), ());
+  TEST_EQUAL(loaded->m_records, written, ());
 
   // A later version's longer header: its fields skipped by the header's size.
   auto longer = bytes;

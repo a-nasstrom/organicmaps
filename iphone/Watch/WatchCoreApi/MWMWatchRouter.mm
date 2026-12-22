@@ -38,6 +38,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 
 #include <time.h>
 #include <vector>
@@ -113,6 +114,12 @@ NSInteger ToWatchTurn(PedestrianDirection turn)
   case PedestrianDirection::ReachedYourDestination: return Destination;
   }
   return None;
+}
+
+// The one of the two that is set (RouteFollower::State).
+NSInteger ToWatchTurn(CarDirection turn, PedestrianDirection pedestrianTurn)
+{
+  return turn == CarDirection::None ? ToWatchTurn(pedestrianTurn) : ToWatchTurn(turn);
 }
 
 MWMWatchRouteResult ToResult(RouterResultCode code)
@@ -304,9 +311,7 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
 
 @implementation MWMWatchNavigationState
 
-- (instancetype)initWithState:(wearable::RouteFollower::State const &)state
-                offRouteCount:(NSInteger)offRouteCount
-                   pedestrian:(BOOL)pedestrian
+- (instancetype)initWithState:(wearable::RouteFollower::State const &)state offRouteCount:(NSInteger)offRouteCount
 {
   self = [super init];
   if (self)
@@ -315,11 +320,11 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
     _offRouteCount = offRouteCount;
     _voiceText = @"";
     _finished = state.m_finished;
-    _turn = pedestrian ? ToWatchTurn(state.m_pedestrianTurn) : ToWatchTurn(state.m_turn);
+    _turn = ToWatchTurn(state.m_turn, state.m_pedestrianTurn);
     _roundaboutExit = state.m_exitNum;
     _distanceToTurnMeters = state.m_distanceToTurnMeters;
     _nextStreet = @(state.m_nextStreet.c_str());
-    _thenTurn = pedestrian ? ToWatchTurn(state.m_thenPedestrianTurn) : ToWatchTurn(state.m_thenTurn);
+    _thenTurn = ToWatchTurn(state.m_thenTurn, state.m_thenPedestrianTurn);
     _completion = state.m_completion;
     _stopReached = state.m_stopReached;
     _distanceToRouteMeters = state.m_distanceToRouteMeters;
@@ -342,6 +347,7 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
     _turnPanelDue = state.m_isTurnPanelDue;
     _leftMeters = state.m_leftMeters;
     _leftSeconds = state.m_leftSeconds;
+    _arrivalSeconds = state.m_arrivalSeconds;
     ms::LatLon const rejoin = mercator::ToLatLon(state.m_rejoinPoint);
     _rejoinCoordinate = CLLocationCoordinate2DMake(rejoin.m_lat, rejoin.m_lon);
     _rejoinDistanceMeters = state.m_rejoinDistanceMeters;
@@ -423,18 +429,54 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
 }
 }  // namespace
 
+@interface MWMWatchOuting ()
+- (instancetype)initWithOuting:(wearable::RestRatio::Outing const &)outing;
+@property(nonatomic, readonly) wearable::RestRatio::Outing coreOuting;
+@end
+
+@implementation MWMWatchOuting
+
+- (instancetype)initWithOuting:(wearable::RestRatio::Outing const &)outing
+{
+  self = [super init];
+  if (self)
+  {
+    _outingId = outing.m_id;
+    _movingSeconds = outing.m_movingSeconds;
+    _restSeconds = outing.m_restSeconds;
+  }
+  return self;
+}
+
+- (wearable::RestRatio::Outing)coreOuting
+{
+  return {_outingId, _movingSeconds, _restSeconds};
+}
+
+@end
+
 @implementation MWMWatchRouter
 {
   std::unique_ptr<wearable::RouteBuilder> _builder;
   /// The maps' data, read on the router's queue too.
   DataSource * _dataSource;
+  /// The terrain files of the maps, read on the router's queue as the maps' data.
+  wearable::WearableFramework const * _framework;
   std::optional<wearable::Guidance> _guidance;
   MWMWatchRouteType _type;
   // The guidance's pace is read from the main thread while the router's queue learns it.
   std::mutex _paceMutex;
   wearable::PersonalPace::Bands _footPace;
   wearable::PersonalPace::Bands _bicyclePace;
+  // The rests on foot and by bicycle, under the same lock.
+  wearable::RestRatio _footRests;
+  wearable::RestRatio _bicycleRests;
   wearable::VoiceNotices _voice;
+}
+
++ (BOOL)isPositionFreshForStart:(NSTimeInterval)age
+{
+  return wearable::Guidance::IsFreshForStart(age);
 }
 
 + (nullable NSNumber *)phoneRouteTypeOfRouter:(NSInteger)router
@@ -492,9 +534,18 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
 {
   self = [super init];
   if (self)
+  {
     _dataSource = &map.framework.GetDataSource();
+    _framework = &map.framework;
+  }
   _builder = std::make_unique<wearable::RouteBuilder>(*_dataSource);
   return self;
+}
+
+- (nullable NSNumber *)elevationAt:(CLLocationCoordinate2D)coordinate
+{
+  auto const elevation = _framework->GetElevation(mercator::FromLatLon(coordinate.latitude, coordinate.longitude));
+  return elevation ? @(*elevation) : nil;
 }
 
 - (void)setCountries:(NSArray<NSString *> *)countries
@@ -570,7 +621,52 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   _guidance.emplace(std::move(route), ToVehicle(type), std::move(approach));
   if (pace)
     _guidance->SetPace(std::move(*pace));
+  auto const * rests = [self restsFor:type];
+  _guidance->SetRestRatio(rests ? rests->Get() : 0);
   _type = type;
+  _entersAtNearest = NO;
+}
+
+/// The rests of a way of travel: on foot or by bicycle; none for the ruler.
+- (wearable::RestRatio *)restsFor:(MWMWatchRouteType)type
+{
+  switch (type)
+  {
+  case MWMWatchRouteTypePedestrian: return &_footRests;
+  case MWMWatchRouteTypeBicycle: return &_bicycleRests;
+  default: return nullptr;
+  }
+}
+
+- (void)setOuting:(MWMWatchOuting *)outing
+{
+  std::lock_guard lock(_paceMutex);
+  [self applyOuting:outing];
+}
+
+- (double)arrivalSecondsWithOuting:(MWMWatchOuting *)outing
+{
+  std::lock_guard lock(_paceMutex);
+  [self applyOuting:outing];
+  return _guidance ? _guidance->GetArrivalSeconds() : 0;
+}
+
+/// Under the lock.
+- (void)applyOuting:(MWMWatchOuting *)outing
+{
+  auto * rests = [self restsFor:_type];
+  if (!rests)
+    return;
+  if (outing)
+    rests->SetOuting(outing.coreOuting);
+  if (_guidance)
+    _guidance->SetRestRatio(rests->Get());
+}
+
+- (double)plannedArrivalSeconds
+{
+  std::lock_guard lock(_paceMutex);
+  return _guidance ? _guidance->GetPlannedArrivalSeconds() : 0;
 }
 
 /// The kept pace of a way of travel: on foot or by bicycle; none for the ruler.
@@ -601,23 +697,33 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
 
 - (void)setPace:(NSString *)pace bicycle:(BOOL)bicycle
 {
-  if (auto const bands = wearable::PersonalPace::FromString(pace.UTF8String))
+  if (auto const kept = wearable::FromKeptText(pace.UTF8String))
   {
     std::lock_guard lock(_paceMutex);
-    (bicycle ? _bicyclePace : _footPace) = *bands;
+    (bicycle ? _bicyclePace : _footPace) = kept->first;
+    (bicycle ? _bicycleRests : _footRests) = kept->second;
   }
 }
 
 - (NSString *)paceByBicycle:(BOOL)bicycle
 {
   std::lock_guard lock(_paceMutex);
-  return @(wearable::PersonalPace::ToString(bicycle ? _bicyclePace : _footPace).c_str());
+  return @(wearable::ToKeptText(bicycle ? _bicyclePace : _footPace, bicycle ? _bicycleRests : _footRests).c_str());
 }
 
 - (double)personalSecondsFrom:(double)fromMeters to:(double)toMeters
 {
   std::lock_guard lock(_paceMutex);
   return _guidance ? _guidance->GetSeconds(fromMeters, toMeters) : 0;
+}
+
+- (MWMWatchWay)wayTo:(double)routeMeters
+{
+  std::lock_guard lock(_paceMutex);
+  if (!_guidance)
+    return {};
+  auto const way = _guidance->GetWayTo(routeMeters);
+  return {.meters = way.m_meters, .seconds = way.m_seconds};
 }
 
 - (NSArray<NSString *> *)missingMapsFrom:(CLLocationCoordinate2D)start
@@ -725,6 +831,7 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
                                      from:(CLLocationCoordinate2D)start
                                      type:(MWMWatchRouteType)type
                                  approach:(BOOL)approach
+                                fromStart:(BOOL)fromStart
 {
   auto const * floats = static_cast<float const *>(latLons.bytes);
   size_t const count = latLons.length / sizeof(float) / 2;
@@ -732,12 +839,21 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   track.reserve(count);
   for (size_t i = 0; i < count; ++i)
     track.emplace_back(mercator::FromLatLon(floats[2 * i], floats[2 * i + 1]), geometry::kInvalidAltitude);
+  auto const user = mercator::FromLatLon(start.latitude, start.longitude);
   std::shared_ptr<routing::Route> route;
   std::shared_ptr<routing::Route> way;
-  auto const user = mercator::FromLatLon(start.latitude, start.longitude);
-  auto const code = approach ? _builder->BuildTrackWithApproach(ToVehicle(type), user, track, route, way)
-                             : _builder->BuildTrack(ToVehicle(type), user, track, route);
+  if (!approach)
+  {
+    auto const code = _builder->BuildTrack(ToVehicle(type), user, track, route);
+    [self keepRoute:std::move(route) approach:nullptr type:type];
+    return ToResult(code);
+  }
+  // Where it is entered, chosen before the approach is built (wearable::ChooseTrackEntry); not for a recovered line
+  // (no approach).
+  auto const chosen = wearable::ChooseTrackEntry(track, user, fromStart);
+  auto const code = _builder->BuildTrackWithApproach(ToVehicle(type), user, chosen.m_track, route, way);
   [self keepRoute:std::move(route) approach:std::move(way) type:type];
+  _entersAtNearest = chosen.m_entersAtNearest && code == routing::RouterResultCode::NoError;
   return ToResult(code);
 }
 
@@ -745,6 +861,7 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
                               from:(CLLocationCoordinate2D)start
                              entry:(CLLocationCoordinate2D)entry
                            reverse:(BOOL)reverse
+                         fromStart:(BOOL)fromStart
                               type:(MWMWatchRouteType)type
 {
   std::optional<m2::PointD> entryPoint;
@@ -752,9 +869,23 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
     entryPoint = mercator::FromLatLon(entry.latitude, entry.longitude);
   std::shared_ptr<routing::Route> route;
   std::shared_ptr<routing::Route> approach;
-  auto const code = _builder->BuildTrailRoute(ToVehicle(type), mercator::FromLatLon(start.latitude, start.longitude),
-                                              trail.relation, entryPoint, reverse, route, &approach);
+  auto const user = mercator::FromLatLon(start.latitude, start.longitude);
+  auto const vehicle = ToVehicle(type);
+  if (entryPoint)
+  {
+    auto const code = _builder->BuildTrailRoute(vehicle, user, trail.relation, entryPoint, reverse, route, &approach);
+    [self keepRoute:std::move(route) approach:std::move(approach) type:type];
+    return ToResult(code);
+  }
+  // Where it is entered, chosen before any approach is built (wearable::ChooseTrailEntry), as WearRouter::FollowTrail.
+  auto lines = _builder->BuildTrail(trail.relation);
+  std::erase_if(lines, [](auto const & line) { return line.size() < 2; });
+  if (lines.empty())
+    return ToResult(routing::RouterResultCode::RouteNotFound);
+  auto const line = wearable::ChooseTrailEntry(std::move(lines), user, fromStart, reverse);
+  auto const code = _builder->BuildTrackWithApproach(vehicle, user, line.m_track, route, approach);
   [self keepRoute:std::move(route) approach:std::move(approach) type:type];
+  _entersAtNearest = line.m_entersAtNearest && code == routing::RouterResultCode::NoError;
   return ToResult(code);
 }
 
@@ -857,6 +988,26 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   return [[MWMWatchRouteComposition alloc] initWithComposition:composition];
 }
 
+- (MWMWatchRouteComposition *)compositionOfWay:(NSData *)latLons stretchStarts:(NSArray<NSNumber *> *)stretchStarts
+{
+  auto const * floats = static_cast<float const *>(latLons.bytes);
+  size_t const count = latLons.length / sizeof(float) / 2;
+  std::set<size_t> starts;
+  for (NSNumber * start in stretchStarts)
+    starts.insert(start.unsignedIntegerValue);
+  std::vector<std::vector<m2::PointD>> stretches;
+  for (size_t i = 0; i < count; ++i)
+  {
+    if (stretches.empty() || starts.count(i))
+      stretches.emplace_back();
+    stretches.back().push_back(mercator::FromLatLon(floats[2 * i], floats[2 * i + 1]));
+  }
+  auto const composition = wearable::GetWayComposition(stretches, *_dataSource);
+  if (composition.GetTotalMeters() <= 0)
+    return nil;
+  return [[MWMWatchRouteComposition alloc] initWithComposition:composition];
+}
+
 - (MWMWatchRouteComposition *)routeComposition
 {
   if (!_guidance)
@@ -903,9 +1054,7 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   if (auto const * pace = _guidance->GetPace(); pace)
     if (auto * bands = [self paceBandsFor:_type])
       *bands = pace->GetBands();
-  auto * result = [[MWMWatchNavigationState alloc] initWithState:state
-                                                   offRouteCount:_guidance->GetOffRouteCount()
-                                                      pedestrian:_type != MWMWatchRouteTypeBicycle];
+  auto * result = [[MWMWatchNavigationState alloc] initWithState:state offRouteCount:_guidance->GetOffRouteCount()];
   _voice.SetUnits(measurement_utils::GetMeasurementUnits());
   result.voiceText = @(_voice.GetText(state, _followsTrack).c_str());
   return result;
@@ -1123,6 +1272,10 @@ wearable::WorkoutKind ToKind(MWMWatchWorkoutKind kind)
 
 @end
 
+// The light is passed by its number: the same order as the core's.
+static_assert(static_cast<NSInteger>(wearable::daylight::Light::NearSunset) == MWMWatchArrivalLightNearSunset);
+static_assert(static_cast<NSInteger>(wearable::daylight::Light::AfterDark) == MWMWatchArrivalLightAfterDark);
+
 @implementation MWMWatchDaylight
 
 + (NSNumber *)secondsToSunsetAt:(CLLocationCoordinate2D)coordinate now:(NSDate *)now
@@ -1144,6 +1297,14 @@ wearable::WorkoutKind ToKind(MWMWatchWorkoutKind kind)
   return static_cast<MWMWatchArrivalLight>(wearable::daylight::GetArrivalLight(
       static_cast<time_t>(now.timeIntervalSince1970), static_cast<time_t>(arrival.timeIntervalSince1970),
       finish.latitude, finish.longitude));
+}
+
++ (NSInteger)daysAfterTodayOfArrival:(NSDate *)arrival now:(NSDate *)now
+{
+  NSTimeZone * zone = NSTimeZone.localTimeZone;
+  return wearable::daylight::GetDaysAfter(
+      static_cast<time_t>(now.timeIntervalSince1970), static_cast<int32_t>([zone secondsFromGMTForDate:now]),
+      static_cast<time_t>(arrival.timeIntervalSince1970), static_cast<int32_t>([zone secondsFromGMTForDate:arrival]));
 }
 
 @end
@@ -1254,11 +1415,17 @@ NSDate * ToDate(int64_t wallMs)
 {
   return _rebuild.CouldNotRebuild();
 }
+
+- (BOOL)noMap
+{
+  return _rebuild.GetReason() == wearable::RouteRebuild::Reason::NoMap;
+}
 @end
 
 @implementation MWMWatchWorkoutEvent
 
 - (instancetype)initWithEvent:(wearable::WorkoutSession::Event const &)event
+                      session:(wearable::WorkoutSession const &)session
 {
   self = [super init];
   if (self)
@@ -1267,6 +1434,9 @@ NSDate * ToDate(int64_t wallMs)
     _byUser = event.m_byUser;
     if (event.m_type == wearable::WorkoutSession::Event::Type::Lap)
       _lap = [[MWMWatchLap alloc] initWithLap:event.m_lap];
+    _date = ToDate(session.ToWallMs(event.m_seconds));
+    if (event.m_settledSince)
+      _settledSince = ToDate(session.ToWallMs(*event.m_settledSince));
   }
   return self;
 }
@@ -1476,6 +1646,31 @@ NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
   _session->OnHeartRate(MonoNow(), bpm);
 }
 
+- (void)addPressure:(double)pascals
+{
+  _session->OnPressure(MonoNow(), pascals);
+}
+
+- (BOOL)holdsWay
+{
+  return _session->IsHoldingWay();
+}
+
+- (BOOL)hasCountedWay
+{
+  return _session->HasCountedWay();
+}
+
+- (BOOL)wantsTerrain
+{
+  return _session->WantsTerrain(MonoNow());
+}
+
+- (void)addTerrain:(double)meters latitude:(double)latitude longitude:(double)longitude
+{
+  _session->OnTerrain(MonoNow(), latitude, longitude, meters);
+}
+
 - (void)setMotionStill:(nullable NSNumber *)isStill
 {
   _session->OnMotion(MonoNow(), isStill ? std::optional<bool>(isStill.boolValue) : std::nullopt);
@@ -1567,11 +1762,16 @@ NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
   return [[MWMWatchWorkoutSnapshot alloc] initWithSnapshot:_session->GetSnapshot(MonoNow() + ahead, ahead <= 1)];
 }
 
+- (MWMWatchOuting *)outing
+{
+  return [[MWMWatchOuting alloc] initWithOuting:wearable::RestRatio::GetOuting(*_session, MonoNow())];
+}
+
 - (NSArray<MWMWatchWorkoutEvent *> *)takeEvents
 {
   NSMutableArray<MWMWatchWorkoutEvent *> * events = [NSMutableArray array];
   for (auto const & event : _session->TakeEvents())
-    [events addObject:[[MWMWatchWorkoutEvent alloc] initWithEvent:event]];
+    [events addObject:[[MWMWatchWorkoutEvent alloc] initWithEvent:event session:*_session]];
   return events;
 }
 
@@ -1591,6 +1791,16 @@ NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
 - (NSInteger)trackCount
 {
   return static_cast<NSInteger>(_session->GetTrack().size());
+}
+
+- (NSArray<NSNumber *> *)stretchStarts
+{
+  NSMutableArray<NSNumber *> * starts = [NSMutableArray array];
+  auto const & track = _session->GetTrack();
+  for (size_t i = 0; i < track.size(); ++i)
+    if (track[i].m_startsStretch)
+      [starts addObject:@(i)];
+  return starts;
 }
 
 - (NSArray<CLLocation *> *)trackFrom:(NSInteger)index

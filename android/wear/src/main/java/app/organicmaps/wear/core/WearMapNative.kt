@@ -59,9 +59,6 @@ internal object WearMapNative {
     external fun nativeSetTrails(map: Long, hiking: Boolean, cycling: Boolean)
 
     @JvmStatic
-    external fun nativeSetSubway(map: Long, visible: Boolean)
-
-    @JvmStatic
     external fun nativeSetTerrain(map: Long, visible: Boolean)
 
     @JvmStatic
@@ -71,13 +68,7 @@ internal object WearMapNative {
     external fun nativeSetLargeFont(map: Long, large: Boolean)
 
     @JvmStatic
-    external fun nativeSet3dBuildings(map: Long, enabled: Boolean)
-
-    @JvmStatic
     external fun nativeInvalidateTiles(map: Long)
-
-    @JvmStatic
-    external fun nativeSetTransliteration(enabled: Boolean)
 
     @JvmStatic
     external fun nativeSetImperialUnits(imperial: Boolean)
@@ -190,6 +181,10 @@ internal object WearMapNative {
 
     @JvmStatic
     external fun nativeCancelSearch(map: Long)
+
+    /** What an outing of the history is called (wearable::GetOutingName): its name, else the place near its start. */
+    @JvmStatic
+    external fun nativeOutingName(map: Long, name: String, lat: Double, lon: Double): String
 
     /** The found place at the point is picked for nativePickedInfo; false when it is not a map object. */
     @JvmStatic
@@ -307,6 +302,82 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeWayCourse(course: Double, routeCourse: Double): Double
 
+    /** What tells a round trip apart in its list: its stop nearest the middle of its way (screen::GetLoopPlace). */
+    @JvmStatic
+    external fun nativeLoopPlace(stopNames: Array<String>): String
+
+    /** The main menu's entries in the core's order (wearable::screen::GetMenu), as ScreenLists.MenuEntry. */
+    @JvmStatic
+    external fun nativeMenu(
+        isActive: Boolean,
+        hasPhoneRoute: Boolean,
+        isRecording: Boolean,
+        hasPosition: Boolean,
+    ): IntArray
+
+    /** The settings' rows with their groups' headers (wearable::screen::GetSettings), as ScreenLists.SettingsRow. */
+    @JvmStatic
+    external fun nativeSettings(): IntArray
+
+    /** The workout's controls in their order (wearable::screen::GetControls), as ScreenLists.Control. */
+    @JvmStatic
+    external fun nativeControls(countsLaps: Boolean, canGoBackToStart: Boolean): IntArray
+
+    /** The pages behind the map in their order (wearable::screen::GetPages), as ScreenLists.Page. */
+    @JvmStatic
+    external fun nativePages(
+        hasAhead: Boolean,
+        hasMoreFields: Boolean,
+        hasElevation: Boolean,
+        hasHeartRate: Boolean,
+        hasControls: Boolean,
+    ): IntArray
+
+    /**
+     * The watch's look and the user's way, smoothed by the core as on watchOS (wearable::PositionHeading): a
+     * time-weighted circular mean of the compass and of the GPS course, the course trusted from 1.0 m/s until below
+     * 0.5 m/s and held under that, the course of the last positions when the GPS gives none; never freed.
+     */
+    @JvmStatic
+    external fun nativeHeadingCreate(): Long
+
+    /** The power plan's heading filter: smaller changes of the compass are not taken. */
+    @JvmStatic
+    external fun nativeHeadingCompassFilter(heading: Long, degrees: Double)
+
+    /** A reliable reading of the compass, degrees from the true north. */
+    @JvmStatic
+    external fun nativeHeadingCompass(heading: Long, degrees: Double, seconds: Double)
+
+    /** The compass stopped: its old look goes. */
+    @JvmStatic
+    external fun nativeHeadingStopCompass(heading: Long)
+
+    /** Whether the user moves: moving, the course is trusted from 0.5 m/s; standing, held 8 s, then gone. */
+    @JvmStatic
+    external fun nativeHeadingMoving(heading: Long, isMoving: Boolean, seconds: Double)
+
+    /** NaN for an unknown accuracy, course or speed. */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeHeadingFix(
+        heading: Long,
+        lat: Double,
+        lon: Double,
+        accuracy: Double,
+        course: Double,
+        speed: Double,
+        seconds: Double,
+    )
+
+    /** At the time: the look, the trusted course, the speed (each negative when not known), 1 when settled. */
+    @JvmStatic
+    external fun nativeHeadingState(heading: Long, seconds: Double): DoubleArray
+
+    /** The map's heading after a change (wearable::TurnMap): turned only by 5° or more unless forced. */
+    @JvmStatic
+    external fun nativeTurnMap(turn: Int, current: Double, wayCourse: Double, look: Double, force: Boolean): Double
+
     /**
      * The next turn in full, not only its sign (wearable::screen::IsTurnPanelDue): shortly before it, or a few seconds
      * after the voice told it; [secondsSinceTold] negative when it was not told.
@@ -335,6 +406,18 @@ internal object WearMapNative {
     external fun nativeFreeArea(controls: FloatArray, screen: FloatArray): FloatArray
 
     /**
+     * The frame of the +/- buttons, the pair [pairWidth] by [pairHeight] pixels, among the other [controls]
+     * (wearable::screen::GetZoomButtonsFrame): left, top, right, bottom; all zero when they do not fit.
+     */
+    @JvmStatic
+    external fun nativeZoomButtonsFrame(
+        controls: FloatArray,
+        screen: FloatArray,
+        pairWidth: Float,
+        pairHeight: Float,
+    ): FloatArray
+
+    /**
      * The camera that shows the area ([bounds]: south, west, north, east) whole, the [marks] (latitude and longitude
      * pairs) clear of the [controls] (wearable::screen::FitOnScreen): lat, lon, zoom. [screen] as for [nativeFreeArea],
      * then the tiles' size.
@@ -359,7 +442,25 @@ internal object WearMapNative {
         screen: FloatArray,
     ): FloatArray
 
-    /** A change of the controls this long after a view was shown fits it again (wearable::screen::FollowsControls). */
+    /**
+     * A change of the controls this long after the last fit, and after a view was shown, fits it again
+     * (wearable::screen::FollowsControls).
+     */
     @JvmStatic
-    external fun nativeFollowsControls(seconds: Double): Boolean
+    external fun nativeFollowsControls(sinceFit: Double, sinceShown: Double): Boolean
+
+    /**
+     * The zoom a double tap on the map goes to from this one: two zooms (wearable::screen::GetDoubleTapZoom); in from a
+     * route shown whole.
+     */
+    @JvmStatic
+    external fun nativeDoubleTapZoom(zoom: Double, isRouteWhole: Boolean): Double
+
+    /** The auto zoom may act this long after a double tap or a +/- button (wearable::screen::MayAutoZoom). */
+    @JvmStatic
+    external fun nativeMayAutoZoom(secondsSinceZoom: Double): Boolean
+
+    /** The sizes of the core's enums the lists number, for [app.organicmaps.wear.ui.ScreenLists] to check its own. */
+    @JvmStatic
+    external fun nativeListSizes(): IntArray
 }

@@ -13,6 +13,7 @@ class ShareActivity : Activity() {
         if (savedInstanceState == null && !text.isNullOrEmpty()) {
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
             startActivity(Intent.createChooser(send, null))
+            OpenedPage.tell(this, intent.data)
         }
         finish()
     }

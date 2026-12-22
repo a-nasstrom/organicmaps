@@ -12,6 +12,7 @@
 #include "geometry/mercator.hpp"
 
 #include <jni.h>
+#include <algorithm>
 
 #include <cstdint>
 #include <ctime>
@@ -196,6 +197,13 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeReb
   return reinterpret_cast<wearable::RouteRebuild *>(handle)->CouldNotRebuild();
 }
 
+// Told because the watch has no map at the position (RouteRebuild::Reason::NoMap).
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildNoMap(JNIEnv *, jclass,
+                                                                                          jlong handle)
+{
+  return reinterpret_cast<wearable::RouteRebuild *>(handle)->GetReason() == wearable::RouteRebuild::Reason::NoMap;
+}
+
 // The phone's route the watch takes over, the rest forward from the user (wearable::phone_route::GetHandOverLine):
 // lat, lon pairs; `metersLeft` negative when not known.
 JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeHandOverLine(
@@ -278,24 +286,32 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeBuildAp
 
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFollowTrail(
     JNIEnv * env, jclass, jlong handle, jint type, jstring map, jint relation, jdouble userLat, jdouble userLon,
-    jboolean hasEntry, jdouble entryLat, jdouble entryLon, jboolean isReversed)
+    jboolean hasEntry, jdouble entryLat, jdouble entryLon, jboolean isReversed, jboolean fromStart)
 {
   std::optional<m2::PointD> entry;
   if (hasEntry)
     entry = mercator::FromLatLon(entryLat, entryLon);
   return static_cast<jint>(router_jni::ToResult(router_jni::Router(handle).FollowTrail(
       router_jni::Type(type), router_jni::ToStdString(env, map), static_cast<uint32_t>(relation),
-      mercator::FromLatLon(userLat, userLon), entry, isReversed)));
+      mercator::FromLatLon(userLat, userLon), entry, isReversed, fromStart)));
 }
 
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFollowTrack(JNIEnv * env, jclass, jlong handle,
                                                                                      jint type, jfloatArray track,
                                                                                      jdouble userLat, jdouble userLon,
-                                                                                     jboolean hasApproach)
+                                                                                     jboolean hasApproach,
+                                                                                     jboolean fromStart)
 {
   return static_cast<jint>(router_jni::ToResult(
       router_jni::Router(handle).FollowTrack(router_jni::Type(type), router_jni::FloatLatLonsToPoints(env, track),
-                                             mercator::FromLatLon(userLat, userLon), hasApproach)));
+                                             mercator::FromLatLon(userLat, userLon), hasApproach, fromStart)));
+}
+
+// The trail or track kept was entered at its nearest point, not its start (run G3).
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeEntersAtNearest(JNIEnv *, jclass,
+                                                                                             jlong handle)
+{
+  return router_jni::Router(handle).EntersAtNearest();
 }
 
 JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeMissingMapsAlong(JNIEnv * env, jclass,
@@ -312,6 +328,24 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeT
 {
   return router_jni::ToJavaBytes(
       env, router_jni::Router(handle).GetTrackComposition(router_jni::FloatLatLonsToPoints(env, track)));
+}
+
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeWayComposition(JNIEnv * env, jclass,
+                                                                                              jlong handle,
+                                                                                              jfloatArray track,
+                                                                                              jintArray starts)
+{
+  auto const points = router_jni::FloatLatLonsToPoints(env, track);
+  std::vector<jint> breaks(env->GetArrayLength(starts));
+  env->GetIntArrayRegion(starts, 0, static_cast<jsize>(breaks.size()), breaks.data());
+  std::vector<std::vector<m2::PointD>> stretches;
+  for (size_t i = 0; i < points.size(); ++i)
+  {
+    if (stretches.empty() || std::find(breaks.begin(), breaks.end(), static_cast<jint>(i)) != breaks.end())
+      stretches.emplace_back();
+    stretches.back().push_back(points[i]);
+  }
+  return router_jni::ToJavaBytes(env, router_jni::Router(handle).GetWayComposition(stretches));
 }
 
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFindTrails(JNIEnv * env, jclass,
@@ -421,6 +455,39 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeAsce
   return wearable::GetAscentBetween({d.begin(), d.end()}, {c.begin(), c.end()}, from, to);
 }
 
+// The workout's outing so far (SessionNative.nativeOuting), before each position: the rests the arrival counts.
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetOuting(JNIEnv *, jclass, jlong handle,
+                                                                                   jlong outingId,
+                                                                                   jdouble movingSeconds,
+                                                                                   jdouble restSeconds)
+{
+  router_jni::Router(handle).SetOuting({outingId, movingSeconds, restSeconds});
+}
+
+// The arrival with the rests now, the outing set first; each second while the workout is paused, from any thread.
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeArrivalSeconds(JNIEnv *, jclass,
+                                                                                           jlong handle, jlong outingId,
+                                                                                           jdouble movingSeconds,
+                                                                                           jdouble restSeconds)
+{
+  return router_jni::Router(handle).GetArrivalSeconds({outingId, movingSeconds, restSeconds});
+}
+
+// From the user to a place this far along the route: meters, then seconds at the user's pace with the rests; empty
+// without a route. From any thread.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeWayTo(JNIEnv * env, jclass,
+                                                                                       jlong handle,
+                                                                                       jdouble routeMeters)
+{
+  auto const way = router_jni::Router(handle).GetWayTo(routeMeters);
+  if (!way)
+    return env->NewDoubleArray(0);
+  jdouble const values[] = {way->m_meters, way->m_seconds};
+  jdoubleArray const result = env->NewDoubleArray(2);
+  env->SetDoubleArrayRegion(result, 0, 2, values);
+  return result;
+}
+
 // The pace learned on foot or by bicycle, to keep for the next start of the app.
 JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_RouterNative_nativePace(JNIEnv * env, jclass, jlong handle,
                                                                                  jboolean bicycle)
@@ -500,8 +567,8 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetPref
   routing::RoutePreferences::SaveToSettings(vehicle, saved);
 }
 
-// The light at the arrival (wearable::daylight::Light: 0 day, 1 after the sunset, 2 dark) and the sunset there in
-// seconds since 1970, 0 when the sun does not set.
+// The light at the arrival (wearable::daylight::Light: 0 day, 1 close to the sunset, 2 after it, 3 dark) and the sunset
+// there in seconds since 1970, 0 when the sun does not set.
 JNIEXPORT jlongArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeArrivalLight(JNIEnv * env, jclass,
                                                                                             jdouble lat, jdouble lon,
                                                                                             jlong now, jlong arrival)
@@ -513,6 +580,22 @@ JNIEXPORT jlongArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeA
   jlongArray array = env->NewLongArray(2);
   env->SetLongArrayRegion(array, 0, 2, values);
   return array;
+}
+
+// Whether a navigation may start from a position this old in seconds (wearable::Guidance::IsFreshForStart).
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeIsPositionFreshForStart(JNIEnv *, jclass,
+                                                                                                     jdouble age)
+{
+  return wearable::Guidance::IsFreshForStart(age);
+}
+
+// The days an arrival is after today in local time, each instant with its offset from UTC in seconds.
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeDaysAfter(JNIEnv *, jclass, jlong now,
+                                                                                   jint nowUtcOffset, jlong arrival,
+                                                                                   jint arrivalUtcOffset)
+{
+  return wearable::daylight::GetDaysAfter(static_cast<time_t>(now), nowUtcOffset, static_cast<time_t>(arrival),
+                                          arrivalUtcOffset);
 }
 
 // How steep a grade is for the way of travel, 1 flat to 5 steep (wearable::GetHikingSlopeGrade, GetCyclingSlopeGrade).

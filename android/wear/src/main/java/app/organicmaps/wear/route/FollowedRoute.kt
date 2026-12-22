@@ -22,14 +22,25 @@ internal class FollowedRoute(
      * a trail, a track or a file of an older version goes on along its line.
      */
     val isRoads: Boolean = false,
+    val entry: Entry = Entry(),
 ) {
+    /**
+     * How its line is entered: [isNearest], at its nearest point, the first of the line, rather than at the start of
+     * the trail or track; [approach], the way to it, shown after a kill on it until the first fix, empty without one.
+     */
+    class Entry(val isNearest: Boolean = false, val approach: FloatArray = FloatArray(0))
+
     /** How a recovered navigation goes on (wearable::ResumeCourse): by the roads, through [start] first, or [line]. */
     class ResumeCourse(
         val byRoads: Boolean,
         val start: Pair<Double, Double>?,
         val line: FloatArray,
         val hasApproach: Boolean,
-    )
+    ) {
+        /** Its line begins where it was entered: never chosen anew by the nearest point (review 9 P1-4). */
+        val course: Course
+            get() = if (byRoads) Course.Roads else Course.OfTrack(line, hasApproach, fromStart = true)
+    }
 
     /**
      * The core's one decision for both watches (wearable::GetResumeCourse): by the roads built again from the user, as
@@ -63,6 +74,9 @@ internal class FollowedRoute(
                     out.writeDouble(stop.lon)
                 }
                 out.writeBoolean(isRoads)
+                out.writeBoolean(entry.isNearest)
+                out.writeInt(entry.approach.size)
+                entry.approach.forEach(out::writeFloat)
             }
         } catch (ignored: IOException) {
             // The workout is recovered without its route.
@@ -71,7 +85,7 @@ internal class FollowedRoute(
     }
 
     companion object {
-        private const val VERSION = 3
+        private const val VERSION = 5
 
         // SessionNative.nativeResumeCourse's layout.
         private const val BY_ROADS = 0
@@ -102,7 +116,10 @@ internal class FollowedRoute(
                         }
                     // Versions before 3 went on along the line.
                     val isRoads = version >= 3 && input.readBoolean()
-                    FollowedRoute(type, name, latLons, stops, isRoads).takeIf { latLons.size >= 4 }
+                    val isNearest = version >= 4 && input.readBoolean()
+                    val approach = FloatArray(if (version >= 5) input.readInt() else 0) { input.readFloat() }
+                    FollowedRoute(type, name, latLons, stops, isRoads, Entry(isNearest, approach))
+                        .takeIf { latLons.size >= 4 }
                 }
             } catch (ignored: IOException) {
                 // Not readable: the workout goes on without its route.

@@ -62,6 +62,12 @@ internal object Catalog {
         return List(buffer.int) { TerrainBlock(buffer.string(), buffer.double.toLong()) }
     }
 
+    /** The size each row of the catalog shows, by node id: what a download of it fetches and stores. */
+    fun shownSizes(ids: List<String>, present: Set<String>, terrainDir: String): Map<String, Long> {
+        val sizes = CatalogNative.nativeShownSizes(ids.toTypedArray(), present.toTypedArray(), terrainDir)
+        return ids.zip(sizes.toList()).toMap()
+    }
+
     /**
      * What a download of maps or terrain blocks (none being downloaded) brings: those, the world maps with a country
      * map, the terrain of the maps not in `terrainDir`. `present`: download ids usable on the watch or being

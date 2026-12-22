@@ -126,23 +126,25 @@ NS_SWIFT_SENDABLE
 - (NSInteger)registerTerrainInDirectory:(NSString *)directory NS_SWIFT_NAME(registerTerrain(inDirectory:));
 /// Meters above the sea at the point from the terrain files, nil where there are none.
 - (nullable NSNumber *)elevationAt:(CLLocationCoordinate2D)coordinate NS_SWIFT_NAME(elevation(at:));
+/// What an outing of the history is called (wearable::GetOutingName): its own name when it tells something, else the
+/// place nearest its start; empty where neither. On the map's queue.
+- (NSString *)outingName:(NSString *)name
+                latitude:(double)latitude
+               longitude:(double)longitude NS_SWIFT_NAME(outingName(_:latitude:longitude:));
 /// Forgets the blocks so that their files can be deleted.
 - (void)deregisterTerrain:(NSArray<NSString *> *)blockIds NS_SWIFT_NAME(deregisterTerrain(_:));
 /// Contour lines and hill shading from the terrain files, as the phone's terrain layer.
 - (void)setTerrainVisible:(BOOL)visible NS_SWIFT_NAME(setTerrain(visible:));
-/// The rail lines of the maps' transit data and their stations, as the phone's subway layer.
-- (void)setSubwayVisible:(BOOL)visible NS_SWIFT_NAME(setSubway(visible:));
 /// The default or the outdoors style, light or dark, as the phone's map styles.
 /// Draws the tiles again, e.g. for other units of the contour lines.
 - (void)invalidateTiles;
 /// As the phone's map settings.
 - (void)setLargeFont:(BOOL)large;
-- (void)setBuildings3d:(BOOL)enabled NS_SWIFT_NAME(setBuildings3d(_:));
 - (void)setNamePlacement:(MWMWatchNamePlacement)placement;
-/// Names in other scripts in Latin letters.
-+ (void)setTransliteration:(BOOL)enabled;
 /// Feet and miles for the contour lines and what the core formats.
 + (void)setImperialUnits:(BOOL)imperial;
+/// A distance in the units set, as the core writes it (platform::Distance), the same as on Wear OS: 990 m, 1 km.
++ (NSString *)formattedDistance:(double)meters NS_SWIFT_NAME(formattedDistance(_:));
 
 - (void)setStyleOutdoors:(BOOL)outdoors dark:(BOOL)dark NS_SWIFT_NAME(setStyle(outdoors:dark:));
 /// Whether the sun is down there now, for the automatic dark style.
@@ -154,6 +156,14 @@ NS_SWIFT_SENDABLE
 + (CGRect)freeAreaWithControls:(NSArray<NSNumber *> *)controls
                         sizePx:(CGSize)sizePx
                     pxPerPoint:(double)pxPerPoint NS_SWIFT_NAME(freeArea(controls:sizePx:pxPerPoint:));
+
+/// The frame of the +/- buttons, `pairSizePx` the two's, among the other controls: at the right edge, nearest the middle
+/// of the height; null when there is no place clear of the others (wearable::screen::GetZoomButtonsFrame).
++ (CGRect)zoomButtonsFrameWithControls:(NSArray<NSNumber *> *)controls
+                                sizePx:(CGSize)sizePx
+                            pxPerPoint:(double)pxPerPoint
+                            pairSizePx:(CGSize)pairSizePx
+    NS_SWIFT_NAME(zoomButtonsFrame(controls:sizePx:pxPerPoint:pairSizePx:));
 
 /// The camera, north up, that shows the area between the corners whole on a screen of `sizePx`: the marks (a route's
 /// start and finish, interleaved latitudes and longitudes) clear of the controls, or without marks the whole area
@@ -167,9 +177,19 @@ NS_SWIFT_SENDABLE
                     pxPerPoint:(double)pxPerPoint
     NS_SWIFT_NAME(fit(southWest:northEast:marks:controls:freeAreaPx:sizePx:pxPerPoint:));
 
-/// A change of the controls this long after a view was shown for the user moves the map to fit it again
-/// (wearable::screen::FollowsControls); later it never does.
-+ (BOOL)followsControlsSecondsAfter:(double)seconds NS_SWIFT_NAME(followsControls(secondsAfter:));
+/// A change of the controls this long after the last fit, and after a view was shown for the user, moves the map to fit
+/// it again (wearable::screen::FollowsControls); later it never does.
++ (BOOL)followsControlsSecondsAfterFit:(double)sinceFit
+                                 shown:(double)sinceShown
+    NS_SWIFT_NAME(followsControls(secondsAfterFit:secondsAfterShown:));
+
+/// The zoom a double tap on the map goes to from this one: two zooms, each tap the other one
+/// (wearable::screen::GetDoubleTapZoom); in from a route shown whole.
++ (double)doubleTapZoomFrom:(double)zoom routeWhole:(BOOL)isRouteWhole
+    NS_SWIFT_NAME(doubleTapZoom(from:isRouteWhole:));
+
+/// The auto zoom may change the zoom this long after a double tap or a +/- button (wearable::screen::MayAutoZoom).
++ (BOOL)mayAutoZoomSecondsAfterZoom:(double)seconds NS_SWIFT_NAME(mayAutoZoom(secondsAfterZoom:));
 
 /// How far to move the map so that the point comes clear of the controls: zero while it is
 /// (wearable::screen::GetMoveClear).

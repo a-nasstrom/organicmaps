@@ -1,7 +1,9 @@
 #import "MWMWatchPosition.h"
 
 #include "wearable/navigation_screen.hpp"
+#include "wearable/position_heading.hpp"
 #include "wearable/position_mark.hpp"
+#include "wearable/screen_lists.hpp"
 
 #include <algorithm>
 #include <optional>
@@ -12,7 +14,78 @@ double Now()
 {
   return NSProcessInfo.processInfo.systemUptime;
 }
+
+// A location's time on the uptime's clock: its age before now, never after the last one.
+double Seconds(CLLocation * location)
+{
+  return Now() - std::max(-location.timestamp.timeIntervalSinceNow, 0.0);
+}
 }  // namespace
+
+namespace
+{
+template <typename T>
+NSArray<NSNumber *> * Numbers(std::vector<T> const & values)
+{
+  NSMutableArray<NSNumber *> * numbers = [NSMutableArray arrayWithCapacity:values.size()];
+  for (auto const value : values)
+    [numbers addObject:@(static_cast<NSInteger>(value))];
+  return numbers;
+}
+}  // namespace
+
+// The Swift enums follow the core's by number.
+static_assert(MWMWatchMenuEntrySettings == static_cast<NSInteger>(wearable::screen::MenuEntry::Settings));
+static_assert(MWMWatchSettingsRowVersion == static_cast<NSInteger>(wearable::screen::SettingsRow::Version));
+static_assert(MWMWatchSettingsRowZoomButtons == static_cast<NSInteger>(wearable::screen::SettingsRow::ZoomButtons));
+static_assert(MWMWatchControlBackToStart == static_cast<NSInteger>(wearable::screen::Control::BackToStart));
+static_assert(MWMWatchPageHeartRate == static_cast<NSInteger>(wearable::screen::Page::HeartRate));
+
+@implementation MWMWatchLists
+
++ (NSArray<NSNumber *> *)menuWhenActive:(BOOL)isActive
+                          hasPhoneRoute:(BOOL)hasPhoneRoute
+                            isRecording:(BOOL)isRecording
+                            hasPosition:(BOOL)hasPosition
+{
+  return Numbers(wearable::screen::GetMenu({.m_isActive = static_cast<bool>(isActive),
+                                            .m_hasPhoneRoute = static_cast<bool>(hasPhoneRoute),
+                                            .m_isRecording = static_cast<bool>(isRecording),
+                                            .m_hasPosition = static_cast<bool>(hasPosition)}));
+}
+
++ (NSArray<NSNumber *> *)settings
+{
+  return Numbers(wearable::screen::GetSettings(false /* hasHealthConnect */));
+}
+
++ (NSArray<NSNumber *> *)controlsCountingLaps:(BOOL)countsLaps canGoBackToStart:(BOOL)canGoBackToStart
+{
+  return Numbers(wearable::screen::GetControls(countsLaps, canGoBackToStart));
+}
+
++ (NSArray<NSNumber *> *)pagesWithAhead:(BOOL)hasAhead
+                             moreFields:(BOOL)hasMoreFields
+                              elevation:(BOOL)hasElevation
+                              heartRate:(BOOL)hasHeartRate
+                               controls:(BOOL)hasControls
+{
+  return Numbers(wearable::screen::GetPages({.m_hasAhead = static_cast<bool>(hasAhead),
+                                             .m_hasMoreFields = static_cast<bool>(hasMoreFields),
+                                             .m_hasElevation = static_cast<bool>(hasElevation),
+                                             .m_hasHeartRate = static_cast<bool>(hasHeartRate),
+                                             .m_hasControls = static_cast<bool>(hasControls)}));
+}
+
++ (NSString *)loopPlace:(NSArray<NSString *> *)stopNames
+{
+  std::vector<std::string> names;
+  for (NSString * name in stopNames)
+    names.emplace_back(name.UTF8String);
+  return @(wearable::screen::GetLoopPlace(names).c_str());
+}
+
+@end
 
 @implementation MWMWatchPosition
 {
@@ -44,8 +117,7 @@ double Now()
 
 - (void)addLocation:(CLLocation *)location
 {
-  // Its time on the uptime's clock: the location's age before now, never after the last one.
-  double const seconds = Now() - std::max(-location.timestamp.timeIntervalSinceNow, 0.0);
+  double const seconds = Seconds(location);
   std::optional<double> speed;
   std::optional<double> speedAccuracy;
   if (location.speed >= 0)
@@ -110,6 +182,71 @@ double Now()
 + (BOOL)mayNoticeOverTurn:(double)metersToTurn
 {
   return wearable::screen::MayNoticeOverTurn(metersToTurn);
+}
+
+@end
+
+@implementation MWMWatchHeading
+{
+  wearable::PositionHeading _heading;
+}
+
+- (void)setCompassFilter:(double)degrees
+{
+  _heading.SetCompassFilter(degrees);
+}
+
+- (void)addCompass:(double)degrees
+{
+  _heading.OnCompass(degrees, Now());
+}
+
+- (void)stopCompass
+{
+  _heading.StopCompass();
+}
+
+- (void)setMoving:(BOOL)isMoving
+{
+  _heading.SetMoving(static_cast<bool>(isMoving), Now());
+}
+
+- (void)addLocation:(CLLocation *)location
+{
+  _heading.OnFix(location.coordinate.latitude, location.coordinate.longitude, location.horizontalAccuracy,
+                 location.course, location.speed, Seconds(location));
+}
+
+- (double)look
+{
+  _heading.Advance(Now());
+  return _heading.GetLook().value_or(-1);
+}
+
+- (double)course
+{
+  _heading.Advance(Now());
+  return _heading.GetCourse().value_or(-1);
+}
+
+- (double)speed
+{
+  return _heading.GetSpeed();
+}
+
+- (BOOL)isSettled
+{
+  _heading.Advance(Now());
+  return _heading.IsSettled();
+}
+
++ (double)turnMap:(MWMWatchMapTurn)turn
+          current:(double)current
+        wayCourse:(double)wayCourse
+             look:(double)look
+            force:(BOOL)force
+{
+  return wearable::TurnMap(static_cast<wearable::MapTurn>(turn), current, wayCourse, look, force);
 }
 
 @end

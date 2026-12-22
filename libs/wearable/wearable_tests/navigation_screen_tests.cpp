@@ -263,10 +263,103 @@ UNIT_TEST(NavigationScreen_MoveClear)
 UNIT_TEST(NavigationScreen_FollowsControls)
 {
   // The route's buttons coming with its overview fit it again; the turn sign's width changing later never moves it.
-  TEST(FollowsControls(0), ());
-  TEST(FollowsControls(kControlsSettleSeconds - 0.01), ());
-  TEST(!FollowsControls(kControlsSettleSeconds), ());
-  TEST(!FollowsControls(60), ());
-  TEST(!FollowsControls(-1), ());
+  TEST(FollowsControls(0, 0), ());
+  TEST(FollowsControls(kControlsSettleSeconds - 0.01, kControlsSettleSeconds - 0.01), ());
+  TEST(!FollowsControls(kControlsSettleSeconds, kControlsSettleSeconds), ());
+  TEST(!FollowsControls(60, 60), ());
+  TEST(!FollowsControls(-1, -1), ());
+
+  // Each fit again starts the second anew while a layout goes on, but the updates of the phone's turn sign, its width
+  // changing each second, stop moving the map 3 s after it was shown (review 7).
+  double shownAt = 0;
+  double fitAt = shownAt;
+  int fits = 0;
+  for (double t = 0.5; t < 60; t += 0.5)
+  {
+    if (FollowsControls(t - fitAt, t - shownAt))
+    {
+      fitAt = t;
+      ++fits;
+    }
+  }
+  TEST_EQUAL(fits, 5, ());
+  TEST_LESS(fitAt, kControlsMaxSeconds, ());
+}
+
+UNIT_TEST(NavigationScreen_DoubleTapZoom)
+{
+  auto const next = [](double zoom) { return GetDoubleTapZoom(zoom, false /* isRouteWhole */); };
+  // Two zooms only: each tap goes to the other one.
+  TEST_EQUAL(next(kDoubleTapCloseZoom), kDoubleTapOverviewZoom, ());
+  TEST_EQUAL(next(kDoubleTapOverviewZoom), kDoubleTapCloseZoom, ());
+  // The crown left it elsewhere: the midpoint decides, the same way each time.
+  TEST_EQUAL(next(14.5), kDoubleTapOverviewZoom, ());
+  TEST_EQUAL(next(17), kDoubleTapOverviewZoom, ("The navigation's zoom"));
+  TEST_EQUAL(next(14.4), kDoubleTapCloseZoom, ());
+  TEST_EQUAL(next(19), kDoubleTapOverviewZoom, ());
+  TEST_EQUAL(next(8), kDoubleTapCloseZoom, ());
+  // A route shown whole, a short one near and a long one far: in from both, seen to come nearer.
+  TEST_EQUAL(GetDoubleTapZoom(kFitMaxZoom, true /* isRouteWhole */), kFitMaxZoom + 1, ());
+  TEST_EQUAL(GetDoubleTapZoom(11, true /* isRouteWhole */), kDoubleTapCloseZoom, ());
+}
+
+UNIT_TEST(NavigationScreen_AutoZoomWaits)
+{
+  TEST(!MayAutoZoom(0), ());
+  TEST(!MayAutoZoom(kAutoZoomWaitSeconds - 0.1), ());
+  TEST(MayAutoZoom(kAutoZoomWaitSeconds), ());
+}
+
+UNIT_TEST(NavigationScreen_ZoomButtonsFrame)
+{
+  auto const testClear = [](Screen const & screen, m2::RectD const & frame)
+  {
+    TEST(!frame.IsEmptyInterior(), ());
+    TEST(screen.m_rect.IsRectInside(frame), (frame));
+    for (auto const & c : screen.m_controls)
+    {
+      TEST(c.maxY() <= frame.minY() || frame.maxY() <= c.minY() || c.maxX() <= frame.minX() || frame.maxX() <= c.minX(),
+           (c, frame));
+    }
+  };
+
+  // The map on Wear OS, the menu and the position at the top: in the middle of the right edge, inside the circle.
+  m2::PointD const wearPair(48, 96);
+  Screen wear = WearPreview();
+  wear.m_controls = {m2::RectD(32, 32, 64, 64), m2::RectD(163, 32, 195, 64)};
+  wear.m_rect = m2::RectD(0, 0, 227, 227);
+  auto const onWear = GetZoomButtonsFrame(wear, wearPair);
+  testClear(wear, onWear);
+  TEST_ALMOST_EQUAL_ABS(onWear.SizeX(), wearPair.x, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(onWear.SizeY(), wearPair.y, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(onWear.Center().y, 113.5, 5.0, ());
+  for (auto const & corner : {onWear.RightTop(), onWear.RightBottom()})
+    TEST_LESS(corner.Length(wear.m_rect.Center()), 113.5, (corner));
+
+  // A route's preview there: no room between the position and the start at the right edge, though the middle column
+  // between the buttons is free.
+  TEST(GetZoomButtonsFrame(WearPreview(), wearPair).IsEmptyInterior(), ());
+
+  // The route preview on the 40 mm Apple Watch: between the bars, and its start keeps clear of the buttons.
+  m2::PointD const watchPair(32, 70);
+  Screen watch = WatchPreview();
+  auto const onWatch = GetZoomButtonsFrame(watch, watchPair);
+  testClear(watch, onWatch);
+  TEST_EQUAL(onWatch.maxX(), 162 - kZoomButtonsGapPoints, ());
+  Screen withButtons = watch;
+  withButtons.m_controls.push_back(onWatch);
+  ms::LatLon const west(46.6205, 14.28), east(46.6205, 14.32);
+  TestMarksClear(withButtons, west, east, {west, east}, Fit(west, east, {west, east}, withButtons, kTile, kMinZoom));
+
+  // A turn's sign at the top right: under it.
+  watch.m_controls.push_back(m2::RectD(80, 34, 162, 66));
+  auto const underSign = GetZoomButtonsFrame(watch, watchPair);
+  testClear(watch, underSign);
+  TEST_GREATER_OR_EQUAL(underSign.minY(), 66 + kZoomButtonsGapPoints, ());
+
+  // A place's card, its close button at the right: no room.
+  watch = WatchPreview();
+  watch.m_controls.push_back(m2::RectD(8, 111, 154, 150));
+  TEST(GetZoomButtonsFrame(watch, watchPair).IsEmptyInterior(), ());
 }
 }  // namespace navigation_screen_tests

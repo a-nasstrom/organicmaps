@@ -79,4 +79,30 @@ class FollowedRouteTest {
         FollowedRoute(RouteType.PEDESTRIAN, "Track", floatArrayOf(1f, 2f, 3f, 4f)).write(file)
         assertFalse(FollowedRoute.read(file)!!.isRoads)
     }
+
+    /** Where a far trail was entered is kept: at its nearest point or at its start (review 9 P1-4). */
+    @Test
+    fun keepsWhereItWasEntered() {
+        val file = folder.newFile("nearest.route")
+        val line = floatArrayOf(1f, 2f, 3f, 4f)
+        FollowedRoute(RouteType.PEDESTRIAN, "Trail", line, entry = FollowedRoute.Entry(isNearest = true)).write(file)
+        assertTrue(FollowedRoute.read(file)!!.entry.isNearest)
+        assertEquals(0, FollowedRoute.read(file)!!.entry.approach.size)
+        val approach = floatArrayOf(5f, 6f, 1f, 2f)
+        FollowedRoute(RouteType.PEDESTRIAN, "Trail", line, entry = FollowedRoute.Entry(approach = approach)).write(file)
+        assertArrayEquals(approach, FollowedRoute.read(file)!!.entry.approach, 0f)
+        FollowedRoute(RouteType.PEDESTRIAN, "Trail", line).write(file)
+        assertFalse(FollowedRoute.read(file)!!.entry.isNearest)
+    }
+
+    /** Killed on the approach, the kept line is gone to from its first point, never entered anew (review 9 P1-4). */
+    @Test
+    fun recoveredLineIsNotEnteredAnew() {
+        val line = floatArrayOf(1f, 2f, 3f, 4f)
+        val course = FollowedRoute.ResumeCourse(false, null, line, hasApproach = true).course as Course.OfTrack
+        assertTrue(course.fromStart)
+        assertTrue(course.hasApproach)
+        assertArrayEquals(line, course.latLons, 0f)
+        assertEquals(Course.Roads, FollowedRoute.ResumeCourse(true, null, line, false).course)
+    }
 }

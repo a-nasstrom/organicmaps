@@ -1,0 +1,76 @@
+package app.organicmaps.wear.ui
+
+import app.organicmaps.wear.core.WearMapNative
+
+/**
+ * What both watch apps list and in which order, from the core once (wearable/screen_lists.hpp), as MWMWatchLists on
+ * watchOS: the menu, the settings, the workout's controls and its pages. The enums follow the core's order.
+ */
+internal object ScreenLists {
+    enum class MenuEntry {
+        STOP,
+        PHONE_ROUTE,
+        RECORD,
+        TRAILS,
+        SEARCH,
+        BOOKMARKS,
+        HISTORY,
+        MAPS,
+        LAYERS,
+        SHARE_LOCATION,
+        SETTINGS,
+    }
+
+    enum class SettingsRow {
+        MAP_GROUP,
+        APPEARANCE,
+        COMPASS,
+        AUTO_ZOOM,
+        ZOOM_BUTTONS,
+        LARGE_LABELS,
+        BOOKMARK_NAMES,
+        OUTING_GROUP,
+        AUTO_PAUSE,
+        LAPS,
+        STOP_CONFIRMATION,
+        TURN_TAPS,
+        VOICE,
+        GPS_ACCURACY,
+        MAX_HEART_RATE,
+        ROUTING_OPTIONS,
+        SYSTEM_GROUP,
+        UNITS,
+        MOBILE_DATA,
+        HEALTH_CONNECT,
+        VERSION,
+    }
+
+    enum class Control { PAUSE, LAP, STOP, BACK_TO_START }
+
+    enum class Page { FIELDS, AHEAD, CONTROLS, MORE_FIELDS, ELEVATION, HEART_RATE }
+
+    // The enums follow the core's by number: an entry added on one side only fails here, at once (review 9).
+    init {
+        val sizes = WearMapNative.nativeListSizes().toList()
+        val own = listOf(MenuEntry.entries.size, SettingsRow.entries.size, Control.entries.size, Page.entries.size)
+        check(sizes == own) { "The lists' enums differ from the core's: $own, not $sizes" }
+    }
+
+    fun menu(isActive: Boolean, hasPhoneRoute: Boolean, isRecording: Boolean, hasPosition: Boolean): List<MenuEntry> =
+        WearMapNative.nativeMenu(isActive, hasPhoneRoute, isRecording, hasPosition).map { MenuEntry.entries[it] }
+
+    fun settings(): List<SettingsRow> = WearMapNative.nativeSettings().map { SettingsRow.entries[it] }
+
+    fun controls(countsLaps: Boolean, canGoBackToStart: Boolean): List<Control> =
+        WearMapNative.nativeControls(countsLaps, canGoBackToStart).map { Control.entries[it] }
+
+    fun pages(
+        hasAhead: Boolean,
+        hasMoreFields: Boolean,
+        hasElevation: Boolean,
+        hasHeartRate: Boolean,
+        hasControls: Boolean = true,
+    ): List<Page> = WearMapNative.nativePages(hasAhead, hasMoreFields, hasElevation, hasHeartRate, hasControls).map {
+        Page.entries[it]
+    }
+}

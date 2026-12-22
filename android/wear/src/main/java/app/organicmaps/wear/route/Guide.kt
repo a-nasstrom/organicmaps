@@ -9,10 +9,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.organicmaps.wear.core.RouterNative
+import app.organicmaps.wear.core.SessionNative
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.MapModel
 import java.util.Locale
-import kotlin.math.max
 
 /**
  * Follows the route of the [Navigator], as Navigator.swift does after the start: each position goes to the core's
@@ -41,6 +41,10 @@ internal class Guide(
      */
     var couldNotRebuild by mutableStateOf(false)
         private set
+
+    /** [couldNotRebuild] because the watch has no map here: "No map here: the route cannot be rebuilt". */
+    var isNoMapToRebuild by mutableStateOf(false)
+        private set
     var passing by mutableStateOf<Passing?>(null)
         private set
 
@@ -63,16 +67,20 @@ internal class Guide(
             return navigator.route?.let { it.distanceMeters - now.routeMetersLeft }
         }
 
-    /** The way from the user to a place ahead: at the user's pace, with its climbing. */
+    /**
+     * The way from the user to a place ahead, with the approach while on it: at the user's pace with the rests, and the
+     * route's climbing.
+     */
     data class Way(val meters: Double, val seconds: Double, val ascent: Double)
 
     fun wayTo(point: AheadPoint): Way? {
-        val passed = passedMeters ?: return null
+        val (meters, seconds) = router.wayTo(point.routeMeters) ?: return null
+        val passed = passedMeters ?: 0.0
         val ascent =
             navigator.route?.elevation?.let {
                 RouterNative.nativeAscent(it.distances, it.cumAscents, passed, point.routeMeters)
             } ?: 0.0
-        return Way(max(point.routeMeters - passed, 0.0), router.seconds(passed, point.routeMeters), ascent)
+        return Way(meters, seconds, ascent)
     }
 
     /** The state, the next turn or the way changed: for what shows the navigation outside the app. */
@@ -133,11 +141,25 @@ internal class Guide(
     private var lastMinute = 0L
 
     // The worst light told on this way: at its start, then only a worse one.
-    private var toldDark = false
-    private var toldSunset = false
+    private var toldLight = Navigator.Light.DAY
+
+    // While the workout is paused no position comes: the arrival counts the pause as it grows, each second.
+    private val restTick =
+        object : Runnable {
+            override fun run() {
+                if (navigator.phase != Navigator.Phase.NAVIGATING) return
+                if (navigator.workout.isPaused) {
+                    navigator.workout.outing()?.let(router::arrivalSeconds)?.let { navigator.arrivalSeconds = it }
+                    // The sunset against the arrival that grows with the pause, each minute as on the way.
+                    checkEachMinute()
+                }
+                main.postDelayed(this, REST_TICK_MS)
+            }
+        }
 
     fun start() {
         reset()
+        main.postDelayed(restTick, REST_TICK_MS)
         lastMinute = SystemClock.elapsedRealtime()
         voice.warmUp()
         findAhead()
@@ -155,10 +177,11 @@ internal class Guide(
         isRerouting = false
         passing = null
         main.removeCallbacks(endPassing)
+        main.removeCallbacks(restTick)
         if (rebuild != 0L) RouterNative.nativeRebuildReset(rebuild)
         couldNotRebuild = false
-        toldDark = false
-        toldSunset = false
+        toldLight = Navigator.Light.DAY
+        isDaylightPending = false
         ahead = Ahead()
         nearPoint = null
         voice.reset()
@@ -178,7 +201,17 @@ internal class Guide(
         }
         isUpdating = true
         val number = session
+        // The rests so far, as the workout's journal has them, for the arrival.
+        val outing = navigator.workout.outing()
         router.run({ handle ->
+            if (outing != null) {
+                RouterNative.nativeSetOuting(
+                    handle,
+                    outing[SessionNative.Outing.ID].toLong(),
+                    outing[SessionNative.Outing.MOVING_SECONDS],
+                    outing[SessionNative.Outing.REST_SECONDS],
+                )
+            }
             NavigationState.read(
                 RouterNative.nativeUpdate(
                     handle,
@@ -218,12 +251,14 @@ internal class Guide(
             show(Passing.ROUTE_START, PASSING_MS)
         }
         state = newState
+        newState.arrivalSeconds?.let { navigator.arrivalSeconds = it }
+        showPendingDaylight()
         model.setRouteSnap(newState.snap)
         // A brief turn (wearable::Guidance) too: its side's tap, only its voice is left out.
         taps.play(newState.notice, newState.turn)
         voice.say(newState.voiceText)
         if (!newState.isOnApproach) {
-            checkEachMinute(newState)
+            checkEachMinute()
             tellNearAhead()
         }
         // Off it for sure where the core builds anew (Guidance: the approach, a route by the roads; a trail or a track
@@ -243,9 +278,17 @@ internal class Guide(
             RouterNative.REBUILD_BUILD -> rebuild(newState.isOnApproach, location)
 
             RouterNative.REBUILD_COULD_NOT ->
-                Log.i(TAG, "No route back found six times: still trying after the longest pause and some way moved")
+                Log.i(
+                    TAG,
+                    if (RouterNative.nativeRebuildNoMap(rebuild)) {
+                        "No map here to rebuild the route"
+                    } else {
+                        "No route back found six times: still trying after the longest pause and some way moved"
+                    },
+                )
         }
         couldNotRebuild = RouterNative.nativeRebuildCouldNot(rebuild)
+        isNoMapToRebuild = couldNotRebuild && RouterNative.nativeRebuildNoMap(rebuild)
         onProgress?.invoke()
     }
 
@@ -283,7 +326,8 @@ internal class Guide(
                 return
             }
         isRerouting = true
-        voice.say(router.recalculatingText)
+        // A new approach quietly: the route is not entered yet, nothing is said off it (run G2), as on watchOS.
+        if (!onlyApproach) voice.say(router.recalculatingText)
         val number = session
         val start = location.latitude to location.longitude
         val points = listOf(start) + navigator.stops.map { it.lat to it.lon } + (finish.lat to finish.lon)
@@ -310,12 +354,12 @@ internal class Guide(
     }
 
     // The finish against the sunset, at the user's pace.
-    private fun checkEachMinute(newState: NavigationState) {
+    private fun checkEachMinute() {
         val now = SystemClock.elapsedRealtime()
         if (now - lastMinute < MINUTE_MS) return
         lastMinute = now
         router.savePaces()
-        navigator.checkDaylight(newState.secondsLeft)
+        navigator.checkDaylight()
         tellDaylight()
     }
 
@@ -347,9 +391,22 @@ internal class Guide(
 
     private fun tellDaylight() {
         val daylight = navigator.daylight ?: return
-        if (if (daylight.isDark) toldDark else toldSunset || toldDark) return
-        toldSunset = true
-        toldDark = daylight.isDark
+        if (daylight.light <= toldLight) return
+        toldLight = daylight.light
+        isDaylightPending = true
+        showPendingDaylight()
+    }
+
+    // A worse light to tell, until it can be seen (run G6): its 8 s and its tap begin only when there is a state to
+    // show it over and no other notice or close turn hides it, as on watchOS.
+    private var isDaylightPending = false
+
+    private fun showPendingDaylight() {
+        if (!isDaylightPending) return
+        val now = state
+        val mayOverTurn = now != null && WearMapNative.nativeMayNoticeOverTurn(now.metersToTurn)
+        if (!mayTellPassing(now, isRerouting, passing != null, mayOverTurn)) return
+        isDaylightPending = false
         taps.attention()
         show(Passing.DAYLIGHT, DAYLIGHT_MS)
     }
@@ -365,6 +422,7 @@ internal class Guide(
         const val UNKNOWN = -1.0
         const val MS_PER_S = 1000.0
         const val MINUTE_MS = 60_000L
+        const val REST_TICK_MS = 1000L
 
         // "Stop reached" and "Route start" stay over the next turn this long, the daylight longer.
         const val PASSING_MS = 4000L
@@ -372,3 +430,15 @@ internal class Guide(
         const val AHEAD_MS = 6000L
     }
 }
+
+/**
+ * Whether a notice waiting to be told (the sunset's) may show now and begin its seconds: over a guidance state, not
+ * while the route is built again, another notice shows, the user goes the wrong way or is off the route, nor over a
+ * close turn ([mayOverTurn], the core's rule). As Navigator.showPendingDaylight on watchOS.
+ */
+internal fun mayTellPassing(
+    now: NavigationState?,
+    isRerouting: Boolean,
+    isPassing: Boolean,
+    mayOverTurn: Boolean,
+): Boolean = now != null && !isRerouting && !isPassing && !now.isWrongWay && !now.isOffRoute && mayOverTurn

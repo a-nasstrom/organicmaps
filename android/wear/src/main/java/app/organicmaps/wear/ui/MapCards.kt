@@ -87,14 +87,10 @@ private fun PointMark(kind: Navigator.PointKind, letter: String) {
  * cross closes it, and the map stays usable around it.
  */
 @Composable
-internal fun MissingMapCard(
-    map: MissingMap,
-    download: MapDownloads.State?,
-    onDownload: () -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val size = Formatter.formatShortFileSize(LocalContext.current, map.sizeBytes)
+internal fun MissingMapCard(map: MissingMap, maps: MapsState, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    val download = maps.downloads.states[map.id]
+    // What the download brings: the world maps and the terrain with the first map too (the core's).
+    val size = Formatter.formatShortFileSize(LocalContext.current, rememberShownSize(maps, map.id, map.sizeBytes))
     val offered = download == null || download == MapDownloads.State.Failed
     BottomCard(CardTitle(map.name), onClose = onClose, modifier = modifier) {
         Box(Modifier.weight(1f)) {
@@ -109,8 +105,7 @@ internal fun MissingMapCard(
                 R.drawable.ic_download,
                 stringResource(R.string.downloader_download_map),
                 DOWNLOAD_COLOR,
-                onDownload,
-            )
+            ) { maps.download(map.id) }
         }
     }
 }

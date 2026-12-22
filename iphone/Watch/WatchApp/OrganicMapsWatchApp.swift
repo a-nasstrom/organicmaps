@@ -216,7 +216,8 @@ final class AppModel: ObservableObject {
 
   private func updateMissingMap() async {
     let countryMapsZoom = 10.0
-    guard map.zoom >= countryMapsZoom, navigator.phase == .idle, navigator.activity == nil,
+    // Not behind the note that asks for the location: where the user is comes after it.
+    guard !map.isAskingLocation, map.zoom >= countryMapsZoom, navigator.phase == .idle, navigator.activity == nil,
           let node = await downloader.map(at: map.center), !declinedMaps.contains(node.nodeId),
           !hasMap(node.nodeId) else {
       missingMap = nil
@@ -251,8 +252,10 @@ final class AppModel: ObservableObject {
 
   private var subscriptions = Set<AnyCancellable>()
 
-  /// A recording, as the menu's "Record Track": the map at the position.
+  /// A recording, as the menu's "Record Track": the map at the position. Not without the location access: it would
+  /// stand at 0 m (watchos-2 N2).
   func startRecording(kind: WatchWorkoutKind) {
+    guard map.canLocate(retry: { [weak self] in self?.startRecording(kind: kind) }) else { return }
     path.removeAll()
     navigator.startWorkout(kind: kind)
     map.showMyPosition()
@@ -348,12 +351,18 @@ final class AppModel: ObservableObject {
       navigator.powerPlanChanged(distanceFilter: map.distanceFilterMeters, resting: map.isGpsResting)
     }
     navigator.$approach
+      .combineLatest(navigator.$recoveredApproach) { $0 ?? $1 }
       .removeDuplicates()
       .sink { [weak self] approach in self?.map.setApproach(approach) }
       .store(in: &subscriptions)
     navigator.$resumedAt
-      .compactMap { $0 }
-      .sink { [weak self] coordinate in self?.map.follow(from: coordinate) }
+      .sink { [weak self] coordinate in
+        if let coordinate {
+          self?.map.follow(from: coordinate)
+        } else {
+          self?.map.forgetResumed()
+        }
+      }
       .store(in: &subscriptions)
     navigator.$workoutMark
       .removeDuplicates()
@@ -409,22 +418,28 @@ final class AppModel: ObservableObject {
       .map(\.navigationKey)
       .dropFirst()
       .removeDuplicates()
+      .receive(on: DispatchQueue.main) // The link's state is the new one only after it is published.
       .sink { [weak self] key in self?.phoneRouteChanged(key) }
       .store(in: &subscriptions)
     phone.$routeState
-      .combineLatest(navigator.$route, navigator.$phase, $isShowingPhoneRoute)
-      .map { phoneState, route, phase, isShowingPhoneRoute in
-        (route.map { WatchRouteState(polyline: $0, isNavigating: phase == .navigating) }
-          ?? (isShowingPhoneRoute ? phoneState : WatchRouteState()), route == nil)
+      .combineLatest(navigator.$route.combineLatest(navigator.$recoveredLine), navigator.$phase, $isShowingPhoneRoute)
+      .map { phoneState, routes, phase, isShowingPhoneRoute in
+        let (route, recoveredLine) = routes
+        // A recovered route's line until it is built again: the map stays at the last position (run 2 N5).
+        if route == nil, let recoveredLine {
+          return (WatchRouteState(polyline: recoveredLine), false, true)
+        }
+        return (route.map { WatchRouteState(polyline: $0, isNavigating: phase == .navigating) }
+          ?? (isShowingPhoneRoute ? phoneState : WatchRouteState()), route == nil, false)
       }
-      .removeDuplicates { $0.0 == $1.0 }
-      .sink { [weak self] state, isPhone in
+      .removeDuplicates { (old: (WatchRouteState, Bool, Bool), new: (WatchRouteState, Bool, Bool)) in old.0 == new.0 }
+      .sink { [weak self] state, isPhone, isRecovered in
         let isNew = isPhone ? state.polyline != lastPhonePolyline : state.polyline != lastPolyline
         if isPhone {
           lastPhonePolyline = state.polyline
         }
         lastPolyline = state.polyline
-        self?.map.setRoute(state, isNew: isNew)
+        self?.map.setRoute(state, isNew: isNew && !isRecovered)
       }
       .store(in: &subscriptions)
     phone.start()
@@ -476,12 +491,14 @@ final class AppModel: ObservableObject {
       return
     }
     guard WKApplication.shared().applicationState != .background, phone.routeState.polyline != nil else { return }
+    isOfferingPhoneRoute = isOfferingPhoneRoute && phone.asksAboutSend
     let isHidden = defaults.object(forKey: Self.hiddenRouteKey) as? Int64 == key
     if defaults.object(forKey: Self.seenRouteKey) as? Int64 != key {
       defaults.set(key, forKey: Self.seenRouteKey)
       if isFreeForPhoneRoute {
         showPhoneRoute()
-      } else {
+        WKInterfaceDevice.current().play(.notification)
+      } else if phone.asksAboutSend {
         isOfferingPhoneRoute = true
         WKInterfaceDevice.current().play(.notification)
       }
@@ -509,7 +526,7 @@ final class AppModel: ObservableObject {
   /// route of the watch, no screen or sheet over the map.
   private var isFreeForPhoneRoute: Bool {
     navigator.phase == .idle && navigator.activity == nil && navigator.arrival == nil && path.isEmpty &&
-      placeDetails == nil
+      placeDetails == nil && phone.isSendCurrent
   }
 
   /// Hidden on the watch only: the phone keeps it, and it is not shown again by itself while it lasts.
@@ -533,7 +550,7 @@ final class AppModel: ObservableObject {
         try await phone.stopNavigation(id)
       } catch {
         // A slow answer from an iPhone that did stop: nothing to tell.
-        isPhoneStopUnreachable = phone.routeState.navigationId == id
+        isPhoneStopUnreachable = phone.tellsStopUnreachable(id)
       }
     }
   }
@@ -575,16 +592,6 @@ final class AppModel: ObservableObject {
 
   private func downloadWorldMapsIfMissing() {
     missingWorldMaps.forEach { downloader.download($0) }
-  }
-
-  func download(_ node: WatchCatalogNode) {
-    library.rememberName(node.name, of: node.nodeId)
-    if !Self.worldMaps.contains(node.nodeId) {
-      downloadWorldMapsIfMissing()
-    }
-    downloader.download(node.nodeId)
-    // As the phone, the terrain comes with the map.
-    Task { await downloader.download(terrain: missingTerrain(of: [node.nodeId])) }
   }
 
   /// What the phone's "Update All" downloads: the maps older than the downloadable ones and the terrain of

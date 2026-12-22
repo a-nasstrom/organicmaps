@@ -87,21 +87,19 @@ UNIT_TEST(Parity_JournalDrivenThroughTheCoreIsTheLiveRun)
     TEST(contents, (name));
     auto const path = TempPath(name + ".journal");
     auto const target = MakeCoreTarget();
-    TEST_EQUAL(Compare(SessionLines(expected), Drive(*target, *contents, path, KillSeconds(expected))), "", (name));
-    std::filesystem::remove(path);
-
-    // The guidance fed the journal's positions as the watches feed theirs.
-    if (auto walk = GuidedWalk::Make(name))
+    // The guidance fed the journal's positions as the watches feed theirs, with the outing of the driven workout.
+    auto walk = GuidedWalk::Make(name);
+    auto const onFix = [&](double seconds, wearable::activity_journal::Fix const & fix)
     {
-      for (auto const & record : contents->m_records)
-        if (auto const * fix = std::get_if<wearable::activity_journal::Fix>(&record.m_data))
-          walk->OnFix(record.m_timeMs / 1000.0, *fix);
-      Lines guidance = Select(expected, "nav");
-      auto const rebuilds = Select(expected, "guidance");
-      Lines actual = Select(walk->GetLines(), "nav");
-      TEST_EQUAL(Compare(guidance, actual), "", (name));
-      TEST_EQUAL(Compare(rebuilds, Select(walk->GetLines(), "guidance")), "", (name));
-    }
+      if (walk)
+        walk->OnFix(seconds, fix, target->Outing(kMonoStart + seconds));
+    };
+    TEST_EQUAL(Compare(SessionLines(expected), Drive(*target, *contents, path, KillSeconds(expected), onFix)), "",
+               (name));
+    std::filesystem::remove(path);
+    if (walk)
+      for (auto const * key : {"nav", "guidance", "arrival"})
+        TEST_EQUAL(Compare(Select(expected, key), Select(walk->GetLines(), key)), "", (name, key));
   }
 }
 
@@ -126,6 +124,12 @@ UNIT_TEST(Parity_ReplayIsTheLiveRun)
           truncated.m_records.push_back(record);
       auto const replay = WorkoutSession::Replay(truncated);
       TEST_EQUAL(Compare({probe}, {SnapshotLine(seconds, replay->GetSnapshot(seconds))}), "", (name, seconds));
+      // The outing a recovery there gives the arrival.
+      auto const outing = std::find_if(expected.begin(), expected.end(), [&](Line const & line)
+      { return line.m_key == "outing" && line.m_values[0] == seconds; });
+      TEST(outing != expected.end(), (name, seconds));
+      TEST_EQUAL(Compare({*outing}, {OutingLine(seconds, wearable::RestRatio::GetOuting(*replay, seconds))}), "",
+                 (name, seconds));
     }
     std::vector<WorkoutSession::Event> events;
     auto const replay = WorkoutSession::Replay(*contents, &events);
@@ -135,7 +139,7 @@ UNIT_TEST(Parity_ReplayIsTheLiveRun)
     TEST_EQUAL(Compare(Select(expected, "event"), replayed), "", (name));
     Lines final;
     for (auto const & line : SessionLines(expected))
-      if (line.m_key != "kill" && line.m_key != "snapshot" && line.m_key != "event")
+      if (line.m_key != "kill" && line.m_key != "snapshot" && line.m_key != "outing" && line.m_key != "event")
         final.push_back(line);
     TEST_EQUAL(Compare(final, FinalLines(*replay)), "", (name));
   }
@@ -214,6 +218,46 @@ UNIT_TEST(Parity_FixturesShowWhatTheyAreFor)
 
   TEST(KillSeconds(Expected("torn_tail")), ());
   TEST_GREATER_OR_EQUAL(Count(Expected("saving_stand"), "pause"), 1, ("the stand"));
+
+  // Each fixture's energy is that of its own samples: an expectation merged from two branches (new samples, an energy
+  // recorded on older ones) is caught here, not only by the live run.
+  for (auto const & name : FixtureNames())
+  {
+    auto const expected = Expected(name);
+    std::vector<wearable::WorkoutPoint> points;
+    for (auto const & line : Select(expected, "sample"))
+      points.push_back({*line.m_values[0], *line.m_values[1], line.m_values[2], line.m_values[3]});
+    auto const kind = static_cast<wearable::WorkoutKind>(*Select(expected, "header").front().m_values[0]);
+    TEST_EQUAL(Compare(Select(expected, "energy"), {Line{"energy", {GetEnergy(kind, points)}, {}}}), "", (name));
+  }
+  // The rests: two pauses by hand (5 min, a lunch of 20 counted 15) and a stop at a corner; the arrival counts them,
+  // more of them as the walk goes on; the GPS lost while moving is no rest.
+  auto const rests = Expected("walk_rests");
+  TEST_EQUAL(events(rests, 0, true), 2, ("the user's pauses"));
+  TEST_GREATER_OR_EQUAL(events(rests, 0, false), 1, ("the stop"));
+  auto const outings = Select(rests, "outing");
+  double const restSeconds = *outings.back().m_values[2];
+  TEST_GREATER(restSeconds, 300 + wearable::RestRatio::kMaxRestSeconds, ());
+  TEST_LESS(restSeconds, 300 + wearable::RestRatio::kMaxRestSeconds + 300, ("the lunch counted 15 min"));
+  auto const nav = Select(rests, "nav");
+  auto const arrivals = Select(rests, "arrival");
+  TEST_EQUAL(nav.size(), arrivals.size(), ());
+  double first = 0, last = 0;
+  for (size_t i = 0; i < nav.size(); ++i)
+  {
+    // The moving time left: after the time, the notice, 11 flags, the meters to the turn and left.
+    double const left = *nav[i].m_values[15];
+    if (left <= 60)
+      continue;
+    double const share = *arrivals[i].m_values[1] / left - 1;
+    if (first == 0)
+      first = share;
+    last = share;
+  }
+  TEST_ALMOST_EQUAL_ABS(first, wearable::RestRatio::kPrior, 1e-3, ("a first walk"));
+  TEST_GREATER(last, 0.3, ());
+  for (auto const & outing : Select(Expected("gps_lost"), "outing"))
+    TEST_EQUAL(outing.m_values[2], 0.0, ("withdrawn: no rest"));
 }
 
 // Findings: tests of the right behaviour that fail today, run with WEARABLE_FINDINGS set; without it they only log.

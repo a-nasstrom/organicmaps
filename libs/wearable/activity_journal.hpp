@@ -23,6 +23,8 @@ namespace activity_journal
 uint8_t constexpr kVersion = 1;
 // Of record time between two writes to the disk: what a dead battery may lose at most.
 uint32_t constexpr kFlushIntervalMs = 30'000;
+// At most one pressure each this often: both watches give at least that, and 8 h of them are 288 KB.
+uint32_t constexpr kPressureIntervalMs = 1000;
 
 struct Header
 {
@@ -70,9 +72,13 @@ struct HeartRate
   bool operator==(HeartRate const &) const = default;
 };
 
+// The barometer's air pressure, and the air's temperature when the watch measures it; at most one each
+// kPressureIntervalMs (WorkoutSession::OnPressure). The temperature follows the pressure only when known: older
+// readers, which read the pressure alone, skip it.
 struct Pressure
 {
   double m_pascals = 0;
+  std::optional<double> m_celsius;
   bool operator==(Pressure const &) const = default;
 };
 
@@ -119,6 +125,17 @@ struct Shown
   bool operator==(Shown const &) const = default;
 };
 
+// The terrain's height under a position (the maps' DEM), read for it by the watch a moment after the position came:
+// the barometer's offset (review 8 P1-2). Taken only for the last position, which the coordinates name. Older readers
+// skip this record type.
+struct Terrain
+{
+  double m_lat = 0;
+  double m_lon = 0;
+  double m_meters = 0;
+  bool operator==(Terrain const &) const = default;
+};
+
 // The wall time at a record time: written with each periodic flush and at a relaunch.
 struct Anchor
 {
@@ -129,7 +146,7 @@ struct Anchor
 
 struct Record
 {
-  using Data = std::variant<Fix, HeartRate, Pressure, UserAction, Plan, Anchor, Motion, Progress, Shown>;
+  using Data = std::variant<Fix, HeartRate, Pressure, UserAction, Plan, Anchor, Motion, Progress, Shown, Terrain>;
 
   // Milliseconds since the workout's start on the monotonic clock.
   uint32_t m_timeMs = 0;

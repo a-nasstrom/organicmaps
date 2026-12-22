@@ -4,6 +4,10 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Build
 import android.util.Log
 import androidx.compose.runtime.getValue
@@ -27,9 +31,9 @@ import java.util.concurrent.ExecutionException
 
 /**
  * What the watch's sensors measure during a workout, by an exercise of Health Services: the heart rate, the steps and
- * the calories, each only with its access. The way is the app's own positions, so that it is the same with no access
- * at all. The watch runs one exercise at a time: a navigation does not end another app's, a workout started by the
- * user does. Main thread.
+ * the calories, each only with its access; and the air pressure of the barometer, which needs none. The way is the
+ * app's own positions, so that it is the same with no access at all. The watch runs one exercise at a time: a
+ * navigation does not end another app's, a workout started by the user does. Main thread.
  */
 internal class WorkoutSensors(private val context: Context) {
     data class Readings(
@@ -47,6 +51,20 @@ internal class WorkoutSensors(private val context: Context) {
 
     /** Each heart rate measured, beats per minute: the workout journals it. */
     var onHeartRate: ((Double) -> Unit)? = null
+
+    /** Each air pressure the barometer gives, Pa, for the height and the climb (wearable::Barometer). */
+    var onPressure: ((Double) -> Unit)? = null
+
+    private val sensorManager: SensorManager? by lazy { context.getSystemService(SensorManager::class.java) }
+    private val pressureListener =
+        object : SensorEventListener {
+            // hPa.
+            override fun onSensorChanged(event: SensorEvent) {
+                onPressure?.invoke(event.values[0] * PASCALS_PER_HECTOPASCAL)
+            }
+
+            override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
+        }
 
     private val client: ExerciseClient by lazy { HealthServices.getClient(context).exerciseClient }
     private val executor = context.mainExecutor
@@ -99,6 +117,10 @@ internal class WorkoutSensors(private val context: Context) {
         isPausedWanted = false
         isPauseMissed = false
         readings = Readings()
+        // Without the sensor (some watches, the emulators) the heights are the GPS's and the map's, as before.
+        sensorManager?.getDefaultSensor(Sensor.TYPE_PRESSURE)?.let {
+            sensorManager?.registerListener(pressureListener, it, PRESSURE_PERIOD_US)
+        }
         val exercise = type.exercise ?: return
         if (!hasAccess) return
         val number = ++session
@@ -133,6 +155,7 @@ internal class WorkoutSensors(private val context: Context) {
 
     fun stop() {
         ++session
+        sensorManager?.unregisterListener(pressureListener)
         if (!isRunning) return
         isRunning = false
         client.endExerciseAsync().whenDone()
@@ -244,6 +267,10 @@ internal class WorkoutSensors(private val context: Context) {
 
     companion object {
         private const val TAG = "WorkoutSensors"
+
+        // The core journals one a second (activity_journal::kPressureIntervalMs).
+        private const val PRESSURE_PERIOD_US = 1_000_000
+        private const val PASCALS_PER_HECTOPASCAL = 100.0
 
         // Wear OS 6 has an access of its own for the heart rate.
         private val HEART_RATE =

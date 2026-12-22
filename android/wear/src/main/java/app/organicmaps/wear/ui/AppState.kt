@@ -28,6 +28,7 @@ import app.organicmaps.wear.route.AheadPoint
 import app.organicmaps.wear.route.MetricPages
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.Trail
+import app.organicmaps.wear.route.routePoint
 import app.organicmaps.wear.showsPhoneRouteAtOnce
 import java.util.Locale
 
@@ -90,7 +91,15 @@ internal class AppState(
         private set
     var isFollowing by mutableStateOf(false)
         private set
+
+    /** The map turns with the compass or the way: the position button shows the north. */
+    var isMapTurned by mutableStateOf(false)
+        private set
     var isDarkMap by mutableStateOf(false)
+        private set
+
+    /** Where the +/- buttons go, in pixels (left, top, right, bottom); all zero while off or with no room for them. */
+    var zoomButtons by mutableStateOf(FloatArray(4))
         private set
 
     /** The recovery question was answered with Save: the summary after it does not ask about a short workout again. */
@@ -179,7 +188,7 @@ internal class AppState(
     }
 
     /** Told after the user turned Health Connect on: to go on on the phone, or that it is away; a string resource. */
-    var phoneMessage by mutableStateOf<Int?>(null)
+    var phoneMessage: Int? by phoneRoute::message
 
     /** Asks on the phone, or forgets what waits there. */
     var onHealthConnect: ((Boolean) -> Unit)? = null
@@ -193,7 +202,9 @@ internal class AppState(
     fun refresh() {
         north = model.northOnScreen.toFloat()
         isFollowing = model.isFollowing
+        isMapTurned = model.isMapTurned
         isDarkMap = model.isDarkMap
+        zoomButtons = model.zoomButtons
     }
 
     /**
@@ -275,6 +286,12 @@ internal class AppState(
         drawPhoneRoute()
         model.showAll(route.latLons)
     }
+
+    /** A route shown, not followed here (a planned one, the phone's): its line, as when it was shown. */
+    val shownRouteLine: FloatArray?
+        get() = navigator.route?.takeIf { navigator.phase == Navigator.Phase.PREVIEW }?.let {
+            it.approach.line + it.line
+        } ?: drawnPhoneRoute
 
     /** Hidden on the watch only: the phone keeps it, and it is not shown again by itself while it lasts. */
     fun hidePhoneRoute() {
@@ -386,7 +403,8 @@ internal class AppState(
 
     // The watch's own route is drawn instead, by the navigator; back to the phone's when it ends.
     private fun drawPhoneRoute() {
-        if (navigator.route != null) {
+        // The watch's own route, or a recovered navigation's line until its route is rebuilt (S11), stays drawn.
+        if (navigator.route != null || navigator.recoveredLine != null) {
             drawnPhoneRoute = null
             return
         }

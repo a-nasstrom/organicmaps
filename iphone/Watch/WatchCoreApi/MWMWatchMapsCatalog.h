@@ -41,11 +41,19 @@ typedef NS_ENUM(NSInteger, MWMWatchDownloadFailure) {
 } NS_SWIFT_NAME(DownloadFailure);
 
 /// The values of wearable::map_download's DownloadState, Known, MapRow and Tap, as on Wear OS.
+/// The values of wearable::map_download::LaunchFile.
+typedef NS_ENUM(NSInteger, MWMWatchLaunchFile) {
+  MWMWatchLaunchFileAdopt = 0,
+  MWMWatchLaunchFileLeave = 1,
+  MWMWatchLaunchFileDelete = 2,
+} NS_SWIFT_NAME(LaunchFile);
+
 typedef NS_ENUM(NSInteger, MWMWatchDownloadState) {
   MWMWatchDownloadStateNone = 0,
   MWMWatchDownloadStateDownloading = 1,
   MWMWatchDownloadStateChecking = 2,
   MWMWatchDownloadStateFailed = 3,
+  MWMWatchDownloadStateWaiting = 4,
 } NS_SWIFT_NAME(DownloadState);
 
 typedef NS_ENUM(NSInteger, MWMWatchKnown) {
@@ -62,6 +70,7 @@ typedef NS_ENUM(NSInteger, MWMWatchMapRow) {
   MWMWatchMapRowDownloading = 4,
   MWMWatchMapRowChecking = 5,
   MWMWatchMapRowFailed = 6,
+  MWMWatchMapRowWaiting = 7,
 } NS_SWIFT_NAME(MapRow);
 
 typedef NS_ENUM(NSInteger, MWMWatchTap) {
@@ -107,6 +116,16 @@ NS_SWIFT_SENDABLE
 + (int64_t)missingBytes:(int64_t)bytes freeBytes:(int64_t)freeBytes NS_SWIFT_NAME(missingBytes(_:free:));
 /// At the start of each attempt and once per percent: whether the download's own rest still fits.
 + (BOOL)stillFits:(int64_t)remainingBytes freeBytes:(int64_t)freeBytes NS_SWIFT_NAME(stillFits(_:free:));
+/// The name a file the system finished waits under until it is checked and installed, also across launches
+/// (wearable::map_download::GetFinishedName).
++ (NSString *)finishedNameOf:(NSString *)downloadId NS_SWIFT_NAME(finishedName(of:));
+/// The download id of a finished file's name; nil for another file.
++ (nullable NSString *)downloadIdOfFinished:(NSString *)name NS_SWIFT_NAME(downloadId(ofFinished:));
+/// What a launch does with a file of the downloads folder, once the session reported its tasks: their download ids,
+/// and those this run took already.
++ (MWMWatchLaunchFile)launchFileNamed:(NSString *)name
+                                tasks:(NSSet<NSString *> *)taskIds
+                                taken:(NSSet<NSString *> *)takenIds NS_SWIFT_NAME(launchFile(named:tasks:taken:));
 /// Whether `written` crossed a percent of `total` since `writtenBefore`.
 + (BOOL)isNewPercent:(int64_t)writtenBefore
              written:(int64_t)written
@@ -126,6 +145,11 @@ NS_SWIFT_SENDABLE
 + (BOOL)canRetry:(MWMWatchDownloadFailure)failure NS_SWIFT_NAME(canRetry(_:));
 /// Whether a failed download keeps its partial file to be continued.
 + (BOOL)keepsPartial:(MWMWatchDownloadFailure)failure NS_SWIFT_NAME(keepsPartial(_:));
+/// A download going on: being checked, waiting for a network it may use, or downloading.
++ (MWMWatchDownloadState)activeStateChecking:(BOOL)isChecking
+                                  hasNetwork:(BOOL)hasNetwork NS_SWIFT_NAME(activeState(checking:hasNetwork:));
+/// The string key of a download waiting for its network.
+@property(class, nonatomic, readonly) NSString * waitingForNetworkKey;
 /// The row of a map on the watch and what a tap on it does.
 + (MWMWatchMapRow)localMapRowDamaged:(BOOL)isDamaged
                                known:(MWMWatchKnown)known
@@ -186,6 +210,11 @@ NS_SWIFT_SENDABLE
                                   kept:(NSDictionary<NSString *, NSNumber *> *)kept
                       terrainDirectory:(NSString *)terrainDirectory
     NS_SWIFT_NAME(downloadSet(of:present:kept:terrainDirectory:));
+/// The size the row of a map or a group shows, on a map's card too (wearable::MapsCatalog::GetShownSize): what a
+/// download of its maps not on the watch fetches and stores, the world maps and the terrain with it.
+- (int64_t)shownSizeOf:(NSString *)nodeId
+               present:(NSSet<NSString *> *)present
+      terrainDirectory:(NSString *)terrainDirectory NS_SWIFT_NAME(shownSize(of:present:terrainDirectory:));
 /// The name of a download's partial file (a map id, or "terrain/" and a block id): with the version and the size of the
 /// file it is a part of. Empty for an unknown id.
 - (NSString *)partialNameOf:(NSString *)downloadId NS_SWIFT_NAME(partialName(of:));

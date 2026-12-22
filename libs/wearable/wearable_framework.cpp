@@ -121,11 +121,10 @@ WearableFramework::WearableFramework(Params const & params)
   , m_dataSource(std::make_unique<FrozenDataSource>())
   , m_userLayer(params.m_visualScale)
   , m_terrain(std::make_unique<terrain::TerrainProvider>())
-  , m_subway(std::make_unique<SubwayLayer>(*m_dataSource, params.m_lang))
 {
   Transliteration::Instance().Init(GetPlatform().ResourcesDir());
-  // As the phone: names in other scripts stay as they are until the user asks for Latin letters.
-  SetTransliteration(false);
+  // Names in other scripts stay as they are: the watches have no Latin letters setting (run fixes S4).
+  Transliteration::Instance().SetMode(Transliteration::Mode::Disabled);
   // Loads the current style family and the outdoors one, which hiking and cycling routes use.
   GetStyleReader().SetCurrentStyle(params.m_style);
   classificator::Load();
@@ -200,7 +199,6 @@ bool WearableFramework::RegisterMap(std::string const & path)
     m_countryBounds.Add(bounds);
   }
   // Tiles rendered before may lack this map.
-  m_subway->Clear();
   ClearOverlays();
   return true;
 }
@@ -212,7 +210,6 @@ bool WearableFramework::DeregisterMap(std::string const & path)
   base::GetNameWithoutExt(name);
   // A broken file is forgotten as well: it is deleted or replaced next.
   m_brokenMaps.erase(name);
-  m_subway->Clear();
   if (!m_dataSource->DeregisterMap(platform::CountryFile(name)))
     return false;
   if (m_countries.erase(name))
@@ -270,12 +267,6 @@ void WearableFramework::UpdateRelations()
   relations.cycling = m_cyclingTrails;
   relations.dark = MapStyleIsDark(m_params.m_style);
   m_renderer->SetRelations(relations);
-}
-
-void WearableFramework::SetSubwayVisible(bool visible)
-{
-  m_subwayVisible = visible;
-  ClearOverlays();
 }
 
 void WearableFramework::SetTrailsVisible(bool hiking, bool cycling)
@@ -364,11 +355,6 @@ void WearableFramework::Set3dBuildings(bool enabled)
 {
   m_renderer->Set3dBuildings(enabled);
   ClearOverlays();
-}
-
-void WearableFramework::SetTransliteration(bool enabled)
-{
-  Transliteration::Instance().SetMode(enabled ? Transliteration::Mode::Enabled : Transliteration::Mode::Disabled);
 }
 
 void WearableFramework::SetImperialUnits(bool imperial)
@@ -495,8 +481,6 @@ std::vector<VisibleTile> WearableFramework::GetVisibleTiles(Viewport const & scr
 cpu_render::DisplayList WearableFramework::RenderTile(cpu_render::TileKey const & key)
 {
   cpu_render::DisplayList list = m_renderer->Render(key);
-  if (m_subwayVisible)
-    m_subway->AddTo(key, static_cast<float>(m_params.m_visualScale), MapStyleIsDark(GetStyle()), list);
   CacheOverlays(key, std::move(list.m_overlays));
   list.m_overlays.clear();
   return list;

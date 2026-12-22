@@ -4,9 +4,12 @@
 #import "WatchCanvas.hpp"
 
 #include "wearable/navigation_screen.hpp"
+#include "wearable/place_search.hpp"
 #include "wearable/wearable_framework.hpp"
 
 #include "ge0/url_generator.hpp"
+
+#include "platform/distance.hpp"
 
 #include "indexer/map_style_reader.hpp"
 
@@ -441,6 +444,13 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return static_cast<NSInteger>(count);
 }
 
+- (NSString *)outingName:(NSString *)name latitude:(double)latitude longitude:(double)longitude
+{
+  return
+      @(wearable::GetOutingName(_framework->GetDataSource(), name.UTF8String, mercator::FromLatLon(latitude, longitude))
+            .c_str());
+}
+
 - (nullable NSNumber *)elevationAt:(CLLocationCoordinate2D)coordinate
 {
   auto const elevation = _framework->GetElevation(mercator::FromLatLon(coordinate.latitude, coordinate.longitude));
@@ -454,13 +464,6 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   for (NSString * blockId in blockIds)
     ids.emplace_back(blockId.UTF8String);
   _framework->DeregisterTerrain(ids);
-  [self clearTileImages];
-}
-
-- (void)setSubwayVisible:(BOOL)visible
-{
-  [self setNeedsPlacement];
-  _framework->SetSubwayVisible(visible);
   [self clearTileImages];
 }
 
@@ -486,13 +489,6 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   [self clearTileImages];
 }
 
-- (void)setBuildings3d:(BOOL)enabled
-{
-  [self setNeedsPlacement];
-  _framework->Set3dBuildings(enabled);
-  [self clearTileImages];
-}
-
 - (void)setNamePlacement:(MWMWatchNamePlacement)placement
 {
   [self setNeedsPlacement];
@@ -505,14 +501,14 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   }
 }
 
-+ (void)setTransliteration:(BOOL)enabled
-{
-  wearable::WearableFramework::SetTransliteration(enabled);
-}
-
 + (void)setImperialUnits:(BOOL)imperial
 {
   wearable::WearableFramework::SetImperialUnits(imperial);
+}
+
++ (NSString *)formattedDistance:(double)meters
+{
+  return @(platform::Distance::CreateFormatted(meters).ToString().c_str());
 }
 
 - (void)setStyleOutdoors:(BOOL)outdoors dark:(BOOL)dark
@@ -548,6 +544,18 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return CGRectMake(free.minX(), free.minY(), free.SizeX(), free.SizeY());
 }
 
++ (CGRect)zoomButtonsFrameWithControls:(NSArray<NSNumber *> *)controls
+                                sizePx:(CGSize)sizePx
+                            pxPerPoint:(double)pxPerPoint
+                            pairSizePx:(CGSize)pairSizePx
+{
+  auto const frame = wearable::screen::GetZoomButtonsFrame(MakeScreen(controls, sizePx, pxPerPoint),
+                                                           {pairSizePx.width, pairSizePx.height});
+  if (frame.IsEmptyInterior())
+    return CGRectNull;
+  return CGRectMake(frame.minX(), frame.minY(), frame.SizeX(), frame.SizeY());
+}
+
 - (MWMWatchCamera)fitSouthWest:(CLLocationCoordinate2D)southWest
                      northEast:(CLLocationCoordinate2D)northEast
                          marks:(NSArray<NSNumber *> *)marks
@@ -566,9 +574,19 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return {CLLocationCoordinate2DMake(camera.m_center.m_lat, camera.m_center.m_lon), camera.m_zoom};
 }
 
-+ (BOOL)followsControlsSecondsAfter:(double)seconds
++ (BOOL)followsControlsSecondsAfterFit:(double)sinceFit shown:(double)sinceShown
 {
-  return wearable::screen::FollowsControls(seconds);
+  return wearable::screen::FollowsControls(sinceFit, sinceShown);
+}
+
++ (BOOL)mayAutoZoomSecondsAfterZoom:(double)seconds
+{
+  return wearable::screen::MayAutoZoom(seconds);
+}
+
++ (double)doubleTapZoomFrom:(double)zoom routeWhole:(BOOL)isRouteWhole
+{
+  return wearable::screen::GetDoubleTapZoom(zoom, isRouteWhole);
 }
 
 + (CGPoint)moveOfPoint:(CGPoint)point

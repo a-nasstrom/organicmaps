@@ -1,5 +1,9 @@
 #include "wearable/workout_analysis.hpp"
 
+#include "wearable/map_matching.hpp"
+
+#include "geometry/mercator.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -178,3 +182,29 @@ double GetMaxSpeed(std::vector<WorkoutPoint> const & points, double windowSecond
   return maxSpeed;
 }
 }  // namespace wearable::workout_analysis
+
+namespace wearable
+{
+RouteComposition GetWayComposition(std::vector<std::vector<m2::PointD>> const & stretches,
+                                   DataSource const & dataSource)
+{
+  RouteComposition composition;
+  for (auto const & stretch : stretches)
+  {
+    double length = 0;
+    for (size_t i = 1; i < stretch.size(); ++i)
+      length += mercator::DistanceOnEarth(stretch[i - 1], stretch[i]);
+    auto const part = GetTrackComposition(stretch, dataSource);
+    double const total = part.GetTotalMeters();
+    if (total <= 0)
+      continue;
+    // The roads' own lengths between the positions' places differ from the way between them: the way counts.
+    double const scale = length / total;
+    for (size_t i = 0; i < part.m_surfaceMeters.size(); ++i)
+      composition.m_surfaceMeters[i] += part.m_surfaceMeters[i] * scale;
+    for (size_t i = 0; i < part.m_wayMeters.size(); ++i)
+      composition.m_wayMeters[i] += part.m_wayMeters[i] * scale;
+  }
+  return composition;
+}
+}  // namespace wearable

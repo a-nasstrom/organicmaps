@@ -66,6 +66,7 @@ internal class HealthLink(private val context: Context, private val onRefused: (
         request.dataMap.putLong(WearHealthData.KEY_START, startMillis)
         client
             .putDataItem(request.asPutDataRequest().setUrgent())
+            .addOnSuccessListener { Log.i(TAG, "The deletion is sent") }
             .addOnFailureListener { Log.w(TAG, "The deletion is not sent", it) }
     }
 

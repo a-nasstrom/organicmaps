@@ -15,6 +15,11 @@
 
 class DataSource;
 
+namespace feature
+{
+class TypesHolder;
+}  // namespace feature
+
 namespace search
 {
 class Engine;
@@ -42,12 +47,21 @@ struct FoundPlace
   bool m_isClosed = false;
 };
 
-// Whether a name tells where a place is: not only a number, as a forest road's.
+// Whether a name tells where a place is: it has a letter, not only a number (a forest road's) or coordinates.
 bool IsTellingName(std::string const & name);
 
 // What a point of the way is called: the nearest street, or the town or its quarter around it, in the
 // language of the app; empty where there is neither.
 std::string GetNameNear(DataSource & dataSource, m2::PointD const & point);
+
+// What an outing of the history is called: its own name when it tells something (a destination), else the place
+// nearest its start (a free recording, an old one named by its coordinates); empty where neither.
+std::string GetOutingName(DataSource & dataSource, std::string const & name, m2::PointD const & start);
+
+// Whether a place is what a hiker or a rider means by a category (its key, "category_water"), not only of a type the
+// phone's search finds by it: for water a place to fill a bottle, not a camp site that has it; for a shelter no bus
+// stop's one. The categories without a rule of their own mean all that the search finds.
+bool IsMeantByCategory(std::string const & key, feature::TypesHolder const & types);
 
 // Search over the maps registered in the data source, as the phone's search everywhere: by a name, an
 // address, coordinates or a category. Results come on the search thread.
@@ -60,19 +74,22 @@ public:
   PlaceSearch(DataSource & dataSource, std::string const & locale);
   ~PlaceSearch();
 
-  // Keys of the phone's categories, in its order: translated as strings, their names are the queries.
+  // Keys of the phone's categories, a hiker's and a rider's first: translated as strings, their names are the queries.
   static std::vector<std::string> const & GetCategoryKeys();
 
   // Call when maps are registered, as the phone does after loading them.
   void OnMapsChanged();
 
   // Cancels the previous search. A category is searched as the phone does: its translated name followed by
-  // a space, with `isCategory`, for objects of the category only.
+  // a space, with `isCategory`, for objects of the category only. Around the position when it is known, else around
+  // the viewport's center; the viewport's size either way. What a category means on a watch only (IsMeantByCategory),
+  // the nearest first and all at once: the phone's ranking puts the important before the near.
   void Search(std::string query, bool isCategory, std::optional<m2::PointD> const & position,
               m2::RectD const & viewport, OnResults onResults);
   void Cancel();
 
 private:
+  DataSource & m_dataSource;
   // The regions each map belongs to (countries.json), for queries with a region's name, as Storage gives them.
   storage::Affiliations m_affiliations;
   std::unique_ptr<storage::CountryInfoGetter> m_countryInfo;

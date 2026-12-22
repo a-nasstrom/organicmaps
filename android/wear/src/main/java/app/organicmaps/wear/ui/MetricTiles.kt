@@ -29,6 +29,8 @@ import app.organicmaps.wear.core.MetricsNative
 import app.organicmaps.wear.core.RouterNative
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.WorkoutKind
+import app.organicmaps.wear.route.arrivalDayMark
+import app.organicmaps.wear.route.shownArrivalSeconds
 import java.text.NumberFormat
 import java.util.Date
 import java.util.Locale
@@ -69,7 +71,8 @@ internal fun MetricTiles(state: AppState, fields: List<Metric>, onHold: (Metric)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 row.forEach { metric ->
                     val value = metricValue(context, state, metric, now)
-                    Tile(TitledValue(metric.title, metric.tone.color, value), Modifier.weight(1f), columns == 1) {
+                    val title = tileTitle(state, metric)
+                    Tile(TitledValue(title, metric.tone.color, value), Modifier.weight(1f), columns == 1) {
                         onHold(metric)
                     }
                 }
@@ -91,7 +94,8 @@ private fun Tile(value: TitledValue, modifier: Modifier, isLarge: Boolean, onHol
                 .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
         val typography = MaterialTheme.typography
-        Marquee(
+        // A long title first in a smaller size, as on watchOS, then running.
+        FittingMarquee(
             stringResource(value.title),
             style = if (isLarge) typography.bodySmall else typography.bodyExtraSmall,
             color = value.color,
@@ -157,6 +161,14 @@ private fun measured(state: AppState, metric: Metric): String? {
 }
 
 private fun remaining(context: Context, state: AppState, metric: Metric, now: Long): String? {
+    if (metric == Metric.ARRIVAL) {
+        // The watch's own arrival with the rests, else the phone's while its route is shown; "+1" on the next day.
+        val navigator = state.navigator
+        val own = navigator.guide.state
+        val seconds = shownArrivalSeconds(own, navigator.arrivalSeconds, state.phoneArrivalSeconds) ?: return null
+        val arrival = now + (seconds * MS_PER_S).toLong()
+        return DateFormat.getTimeFormat(context).format(Date(arrival)) + arrivalDayMark(now, arrival)
+    }
     val left = state.navigator.guide.state ?: return null
     return when (metric) {
         Metric.REMAINING_DISTANCE -> PlaceTexts.distance(left.metersLeft)
@@ -164,7 +176,7 @@ private fun remaining(context: Context, state: AppState, metric: Metric, now: Lo
         Metric.REMAINING_TIME ->
             PlaceTexts.interval(context, (left.secondsLeft / WorkoutTexts.SECONDS_PER_MINUTE).roundToInt())
 
-        else -> DateFormat.getTimeFormat(context).format(Date(now + (left.secondsLeft * MS_PER_S).toLong()))
+        else -> null
     }
 }
 
@@ -228,6 +240,14 @@ internal val Metric.Tone.color: Color
             Metric.Tone.HEIGHT -> Color(0xFFFF9F0A)
             Metric.Tone.ENERGY -> Color(0xFFFF6482)
         }
+
+// On the approach both "left" count the way to the route's start, and say so (G7), as on watchOS; the arrival is the
+// whole way's.
+private fun tileTitle(state: AppState, metric: Metric): Int {
+    val isToStart = state.navigator.guide.state?.isOnApproach == true
+    val isLeft = metric == Metric.REMAINING_DISTANCE || metric == Metric.REMAINING_TIME
+    return if (isToStart && isLeft) R.string.watch_to_start else metric.title
+}
 
 private val MEASURED = setOf(Metric.HEART_RATE, Metric.HEART_RATE_ZONE, Metric.ENERGY, Metric.STEPS)
 private val REMAINING = setOf(Metric.REMAINING_DISTANCE, Metric.REMAINING_TIME, Metric.ARRIVAL)

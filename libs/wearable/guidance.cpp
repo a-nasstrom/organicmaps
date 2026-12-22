@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <utility>
 
 namespace wearable
 {
@@ -60,6 +61,151 @@ Projection Project(routing::Route const & route, m2::PointD const & point, size_
 }
 }  // namespace
 
+namespace
+{
+// The point of a line nearest to the user: the segment it is on (the line goes on from its end), how far it is from
+// the user and along the line.
+struct LinePoint
+{
+  size_t m_segment = 0;
+  m2::PointD m_point;
+  double m_meters = std::numeric_limits<double>::max();
+  double m_alongMeters = 0;
+};
+
+// Among the segments beginning before `maxAlongMeters`.
+LinePoint FindNearest(kml::TrackGeometry const & line, m2::PointD const & user,
+                      double maxAlongMeters = std::numeric_limits<double>::max())
+{
+  LinePoint nearest;
+  double along = 0;
+  for (size_t i = 0; i + 1 < line.size() && along < maxAlongMeters; ++i)
+  {
+    m2::PointD const & begin = line[i].GetPoint();
+    m2::PointD const point = m2::ParametrizedSegment<m2::PointD>(begin, line[i + 1].GetPoint()).ClosestPointTo(user);
+    double const meters = mercator::DistanceOnEarth(user, point);
+    if (meters < nearest.m_meters)
+      nearest = {i, point, meters, along + mercator::DistanceOnEarth(begin, point)};
+    along += mercator::DistanceOnEarth(begin, line[i + 1].GetPoint());
+  }
+  return nearest;
+}
+
+double GetLength(kml::TrackGeometry const & line)
+{
+  double length = 0;
+  for (size_t i = 1; i < line.size(); ++i)
+    length += mercator::DistanceOnEarth(line[i - 1].GetPoint(), line[i].GetPoint());
+  return length;
+}
+
+// The line from the point on: the point, with the height of its segment's beginning, then the rest.
+kml::TrackGeometry GetLineFrom(kml::TrackGeometry const & line, LinePoint const & entry)
+{
+  kml::TrackGeometry rest = {{entry.m_point, line[entry.m_segment].GetAltitude()}};
+  for (size_t i = entry.m_segment + 1; i < line.size(); ++i)
+    if (line[i].GetPoint() != rest.back().GetPoint())
+      rest.push_back(line[i]);
+  return rest;
+}
+
+// A round line from the point the whole way round, back to the point: to its end, from its start (the start itself when
+// the ends are apart) to the point.
+kml::TrackGeometry GetRoundFrom(kml::TrackGeometry const & line, LinePoint const & entry)
+{
+  auto round = GetLineFrom(line, entry);
+  for (size_t i = 0; i <= entry.m_segment; ++i)
+    if (line[i].GetPoint() != round.back().GetPoint())
+      round.push_back(line[i]);
+  if (entry.m_point != round.back().GetPoint())
+    round.emplace_back(entry.m_point, line[entry.m_segment].GetAltitude());
+  return round;
+}
+
+// `lines[followed]` (the other way when `isFollowedReversed`) from its start, unless entered at the point of all the
+// lines nearest to the user; `isReversed`: another line, or a round, the other way too.
+LineToFollow ChooseEntry(std::vector<kml::TrackGeometry> lines, size_t followed, bool isFollowedReversed,
+                         m2::PointD const & user, bool fromStart, bool isReversed)
+{
+  ASSERT_LESS(followed, lines.size(), ());
+  LineToFollow none{lines[followed], false};
+  if (isFollowedReversed)
+    std::reverse(none.m_track.begin(), none.m_track.end());
+  double const startMeters = mercator::DistanceOnEarth(user, none.m_track.front().GetPoint());
+  if (fromStart || startMeters < kEnterNearestMinGainMeters)
+    return none;
+  size_t best = 0;
+  LinePoint entry;
+  for (size_t i = 0; i < lines.size(); ++i)
+  {
+    auto const nearest = FindNearest(lines[i], user);
+    if (nearest.m_meters < entry.m_meters)
+    {
+      best = i;
+      entry = nearest;
+    }
+  }
+  if (!IsNearestEntryWorth(startMeters, entry.m_meters))
+    return none;
+  auto & line = lines[best];
+  auto const reverse = [&]
+  {
+    std::reverse(line.begin(), line.end());
+    entry = FindNearest(line, entry.m_point);
+  };
+  double const length = GetLength(line);
+  double const endsMeters = mercator::DistanceOnEarth(line.front().GetPoint(), line.back().GetPoint());
+  kml::TrackGeometry track;
+  if (endsMeters <= kRoundMeters && length >= kRoundLengthFactor * endsMeters)
+  {
+    if (isReversed)
+      reverse();
+    // Where the line also passes on its way out, not on its way back (an out-and-back, a lollipop's stick), as near
+    // within the two ways' spacing.
+    if (2 * entry.m_alongMeters > length)
+    {
+      auto const out = FindNearest(line, user, length / 2);
+      if (out.m_meters <= entry.m_meters + kSameLegMeters)
+        entry = out;
+    }
+    track = GetRoundFrom(line, entry);
+  }
+  else
+  {
+    if (best == followed ? isFollowedReversed : (2 * entry.m_alongMeters > length) != isReversed)
+      reverse();
+    track = GetLineFrom(line, entry);
+  }
+  if (track.size() < 2)
+    return none;
+  return {std::move(track), true};
+}
+}  // namespace
+
+bool IsNearestEntryWorth(double startMeters, double nearestMeters)
+{
+  return startMeters > kEnterNearestRatio * nearestMeters && startMeters - nearestMeters >= kEnterNearestMinGainMeters;
+}
+
+LineToFollow ChooseTrackEntry(kml::TrackGeometry const & track, m2::PointD const & user, bool fromStart)
+{
+  if (track.size() < 2)
+    return {track, false};
+  return ChooseEntry({track}, 0, false /* isFollowedReversed */, user, fromStart, false /* isReversed */);
+}
+
+LineToFollow ChooseTrailEntry(std::vector<kml::TrackGeometry> lines, m2::PointD const & user, bool fromStart,
+                              bool isReversed)
+{
+  ASSERT(!lines.empty(), ());
+  auto const longest =
+      std::max_element(lines.begin(), lines.end(), [](auto const & l, auto const & r) { return l.size() < r.size(); });
+  bool const isEndNearer = mercator::DistanceOnEarth(user, longest->back().GetPoint()) <
+                           mercator::DistanceOnEarth(user, longest->front().GetPoint());
+  auto const followed = static_cast<size_t>(std::distance(lines.begin(), longest));
+  return ChooseEntry(std::move(lines), followed, isEndNearer != isReversed, user, fromStart, isReversed);
+}
+
 Guidance::Guidance(std::shared_ptr<routing::Route> route, routing::VehicleType type,
                    std::shared_ptr<routing::Route> approach)
   : m_type(type)
@@ -74,7 +220,6 @@ Guidance::Guidance(std::shared_ptr<routing::Route> route, routing::VehicleType t
 
 void Guidance::SetApproach(std::shared_ptr<routing::Route> approach)
 {
-  m_nearPositions.clear();
   // A new approach is told as a new route: the quiet seconds start again at its first position.
   m_firstTime.reset();
   m_quietNoticeGiven = false;
@@ -92,6 +237,28 @@ void Guidance::OnApproachBuilt(routing::RouterResultCode code, std::shared_ptr<r
     SetApproach(std::move(approach));
 }
 
+Guidance::Way Guidance::GetWayTo(double routeMeters) const
+{
+  Way way;
+  if (m_approach || !m_left)
+  {
+    if (m_left)
+      way = *m_left;
+    else if (m_approach)
+      way = {m_approach->GetRoute().GetTotalDistanceMeters(), m_approach->GetRoute().GetTotalTimeSec()};
+    way.m_meters += routeMeters;
+    way.m_seconds += GetSeconds(0, routeMeters);
+  }
+  else
+  {
+    double const total = GetRoute().GetTotalDistanceMeters();
+    way = {std::max(m_left->m_meters - (total - routeMeters), 0.0),
+           std::max(m_left->m_seconds - GetSeconds(routeMeters, total), 0.0)};
+  }
+  way.m_seconds *= 1 + m_restRatio;
+  return way;
+}
+
 uint32_t Guidance::GetOffRouteCount() const
 {
   return m_approach ? m_approach->GetOffRouteCount() : m_route.GetOffRouteCount();
@@ -101,6 +268,14 @@ RouteFollower::State Guidance::Update(location::GpsInfo const & info)
 {
   auto state = Follow(info);
   state.m_rebuilds = state.m_offRoute && (state.m_onApproach || !GetRoute().IsTrack());
+  m_toFinishSeconds = 0.0;
+  if (!state.m_finished)
+  {
+    m_toFinishSeconds =
+        state.m_leftSeconds + (state.m_onApproach ? GetSeconds(0, GetRoute().GetTotalDistanceMeters()) : 0);
+  }
+  state.m_arrivalSeconds = GetArrivalSeconds();
+  m_left = Way{state.m_leftMeters, state.m_leftSeconds};
   if (!m_firstTime)
     m_firstTime = info.m_timestamp;
   bool const isTurnNotice =
@@ -133,13 +308,20 @@ RouteFollower::State Guidance::Follow(location::GpsInfo const & info)
     auto state = m_approach->Update(info);
     m2::PointD const position = mercator::FromLatLon(info.m_latitude, info.m_longitude);
     auto const & start = GetRoute().GetPoly().GetPoints().front();
-    auto const join = JoinsRoute(info, position);
+    bool isNearRoute = false;
+    auto const join = JoinsRoute(info, position, isNearRoute);
     if (!state.m_finished && !join && mercator::DistanceOnEarth(position, start) > kStartReachedMeters)
     {
       // The approach is not the route's way: not learned from.
       if (m_pace)
         m_pace->Interrupt();
       state.m_onApproach = true;
+      // On the route itself the user is about to join it, not off the way (run G2).
+      if (isNearRoute)
+        state.m_offRoute = false;
+      // Off the approach or back on it is not told: it is rebuilt quietly, the route not entered yet.
+      if (state.m_notice == RouteFollower::Notice::OffRoute || state.m_notice == RouteFollower::Notice::BackOnRoute)
+        state.m_notice = RouteFollower::Notice::None;
       auto const & approach = m_approach->GetRoute();
       SetLeft(approach, [&approach](double meters)
       {
@@ -173,8 +355,9 @@ RouteFollower::State Guidance::Follow(location::GpsInfo const & info)
 }
 
 std::optional<routing::FollowedPolyline::Iter> Guidance::JoinsRoute(location::GpsInfo const & info,
-                                                                    m2::PointD const & position)
+                                                                    m2::PointD const & position, bool & isNearRoute)
 {
+  isNearRoute = false;
   double const threshold = routing::GetRoutingSettings(m_type).m_matchingThresholdM;
   // A fix too uncertain to tell the route from the way beside it says nothing, and keeps the last.
   if (info.m_horizontalAccuracy < 0 || info.m_horizontalAccuracy > threshold)
@@ -218,6 +401,7 @@ std::optional<routing::FollowedPolyline::Iter> Guidance::JoinsRoute(location::Gp
     if (along >= std::max(kJoinAlongMeters, info.m_horizontalAccuracy) && along >= kJoinAlongShare * moved)
       return here.m_iter;
   }
+  isNearRoute = nearRoute;
   if (!nearRoute)
   {
     m_nearPositions.clear();
@@ -278,6 +462,12 @@ void Guidance::ApplyPace(location::GpsInfo const & info, RouteFollower::State & 
     m_pace->Interrupt();
   }
   state.m_timeToEndSeconds = m_pace->GetSeconds(passed, total);
+}
+
+double Guidance::GetPlannedArrivalSeconds() const
+{
+  double const approach = m_approach ? m_approach->GetRoute().GetTotalTimeSec() : 0;
+  return (GetSeconds(0, GetRoute().GetTotalDistanceMeters()) + approach) * (1 + m_restRatio);
 }
 
 double Guidance::GetSeconds(double fromMeters, double toMeters) const

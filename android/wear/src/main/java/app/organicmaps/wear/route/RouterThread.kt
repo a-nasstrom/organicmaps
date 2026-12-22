@@ -6,8 +6,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import app.organicmaps.wear.core.RouterNative
+import app.organicmaps.wear.core.SessionNative
 import app.organicmaps.wear.map.MapRenderer
-import app.organicmaps.wear.route.Navigator.Course
 import java.util.concurrent.Executors
 
 /** The native router on its own thread, one work at a time; made with the first one, on the map's data. */
@@ -77,10 +77,24 @@ internal class RouterThread(
     val arrivedText: String
         get() = liveRouter.takeIf { it != 0L }?.let(RouterNative::nativeArrivedText).orEmpty()
 
-    /** At the user's pace between two distances of the kept route. */
-    fun seconds(fromMeters: Double, toMeters: Double): Double {
+    /** The arrival with the rests now, the outing ([SessionNative.Outing]) set first; null without a router. */
+    fun arrivalSeconds(outing: DoubleArray): Double? {
         val router = liveRouter
-        return if (router == 0L) 0.0 else RouterNative.nativeSeconds(router, fromMeters, toMeters)
+        if (router == 0L) return null
+        return RouterNative.nativeArrivalSeconds(
+            router,
+            outing[SessionNative.Outing.ID].toLong(),
+            outing[SessionNative.Outing.MOVING_SECONDS],
+            outing[SessionNative.Outing.REST_SECONDS],
+        )
+    }
+
+    /** From the user to a place this far along the kept route: meters and seconds; null without a route. */
+    fun wayTo(routeMeters: Double): Pair<Double, Double>? {
+        val router = liveRouter
+        if (router == 0L) return null
+        val way = RouterNative.nativeWayTo(router, routeMeters)
+        return if (way.isEmpty()) null else way[0] to way[1]
     }
 
     /** The paces learned on foot and by bicycle are kept for the next start of the app. */
@@ -156,8 +170,16 @@ internal fun buildRoute(
     ),
 ]
 
-/** What a build of a route gave: its result, the route and the maps it lacks. */
-internal class BuildResult(val code: RouteResult, val route: RouteData?, val missing: List<String>)
+/**
+ * What a build of a route gave: its result, the route and the maps it lacks; whether the trail or track is entered at
+ * its nearest point, its start being much farther (run G3).
+ */
+internal class BuildResult(
+    val code: RouteResult,
+    val route: RouteData?,
+    val missing: List<String>,
+    val entersAtNearest: Boolean = false,
+)
 
 /** A route by the roads through the points, on the router's thread. */
 internal fun buildOnThread(
@@ -207,6 +229,7 @@ internal fun followOnThread(router: Long, type: RouteType, by: Course, user: Pai
                     by.entry?.first ?: 0.0,
                     by.entry?.second ?: 0.0,
                     by.isReversed,
+                    by.fromStart,
                 )
 
             is Course.OfTrack ->
@@ -217,6 +240,7 @@ internal fun followOnThread(router: Long, type: RouteType, by: Course, user: Pai
                     user.first,
                     user.second,
                     by.hasApproach,
+                    by.fromStart,
                 )
 
             Course.Roads -> RouteResult.ERROR.ordinal
@@ -227,6 +251,7 @@ internal fun followOnThread(router: Long, type: RouteType, by: Course, user: Pai
                 result,
                 RouteData.read(RouterNative.nativeRouteData(router)),
                 RouterNative.nativeMissingMapsAlongRoute(router).toList(),
+                RouterNative.nativeEntersAtNearest(router),
             )
 
         else -> BuildResult(result, null, emptyList())

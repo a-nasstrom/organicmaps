@@ -53,6 +53,7 @@ import app.organicmaps.wear.route.Elevation
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.RouteData
 import app.organicmaps.wear.route.RouteType
+import app.organicmaps.wear.route.arrivalDayMark
 import java.util.Date
 import kotlin.math.max
 import kotlin.math.min
@@ -77,9 +78,11 @@ internal fun RouteOverviewScreen(state: AppState, onAppend: () -> Unit, onClose:
     ListScreen(navigator.destination?.name ?: stringResource(R.string.p2p_from_here)) {
         plain { TypePicker(navigator) }
         plain { Summary(navigator) }
+        // Right under the time and the length: what may be chosen before it follows, one swipe away.
+        startOrWait(navigator)
+        nearestEntry(navigator)
         approach(navigator)
         missingAlong(state, missingTitle)
-        if (navigator.canStart) startButton(navigator)
         // Along a trail or a track there is nothing to move or remove; the empty finish is chosen on the map.
         points(navigator, onChooseFinish = onClose) { if (!navigator.isFollowingTrack) choosing = it }
         if (navigator.canAppendDestination) appendRow(navigator, onAppend)
@@ -127,12 +130,24 @@ private fun ListRows.appendRow(navigator: Navigator, onAppend: () -> Unit) {
     }
 }
 
+// While the route is built anew (from the trail's start) the button stays, not usable: gone, it brought Cancel under
+// the finger.
+private fun ListRows.startOrWait(navigator: Navigator) {
+    val isBuilding = navigator.phase == Navigator.Phase.BUILDING && navigator.type.isNavigable
+    if (navigator.canStart && navigator.isWaitingForPosition) {
+        positionWait(navigator)
+    } else if (navigator.canStart || isBuilding) {
+        startButton(navigator)
+    }
+}
+
 // The main action, green as on the phone.
 private fun ListRows.startButton(navigator: Navigator) {
     row { modifier, transformation ->
         val main = rememberMainAction(R.string.p2p_start, navigator::start)
         FilledTonalButton(
             onClick = navigator::start,
+            enabled = navigator.canStart,
             modifier = modifier.then(main.modifier),
             transformation = transformation,
             icon = { main.Hint { Icon(painterResource(navigator.type.icon), contentDescription = null) } },
@@ -143,6 +158,41 @@ private fun ListRows.startButton(navigator: Navigator) {
                     contentColor = Color.White,
                     iconColor = Color.White,
                 ),
+        )
+    }
+}
+
+// Go pressed without a recent position: the wait in Go's place, a tap cancels it.
+private fun ListRows.positionWait(navigator: Navigator) {
+    row { modifier, transformation ->
+        FilledTonalButton(
+            onClick = navigator::cancelWaitingForPosition,
+            modifier = modifier,
+            transformation = transformation,
+            icon = { CircularProgressIndicator(modifier = Modifier.size(SPINNER)) },
+            label = { Marquee(stringResource(R.string.watch_waiting_for_gps)) },
+            secondaryLabel = { Marquee(stringResource(R.string.cancel)) },
+        )
+    }
+}
+
+// A trail or a track entered at its nearest point, its start far: said, with the start offered instead (G3), as on
+// watchOS.
+private fun ListRows.nearestEntry(navigator: Navigator) {
+    if (navigator.phase != Navigator.Phase.PREVIEW || !navigator.entersAtNearest) return
+    plain {
+        Marquee(
+            stringResource(R.string.watch_from_nearest_point),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    row { modifier, transformation ->
+        FilledTonalButton(
+            onClick = navigator::followFromStart,
+            modifier = modifier,
+            transformation = transformation,
+            label = { Marquee(stringResource(R.string.watch_from_start)) },
         )
     }
 }
@@ -173,9 +223,10 @@ private fun TypePicker(navigator: Navigator) {
                         .clickable(role = Role.Button) { navigator.changeType(type) },
                 contentAlignment = Alignment.Center,
             ) {
+                // Its name read aloud, as on watchOS: the icons had none.
                 Icon(
                     painterResource(type.icon),
-                    contentDescription = null,
+                    contentDescription = stringResource(type.title),
                     tint = if (selected) ROUTE_BLUE else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(TYPE_ICON),
                 )
@@ -216,10 +267,11 @@ private fun Summary(navigator: Navigator) {
                     modifier = Modifier.marquee(),
                     maxLines = 1,
                 )
-                val arrival =
-                    System.currentTimeMillis() + ((route.timeSeconds + route.approach.timeSeconds) * MS_PER_S).toLong()
+                // After the approach too, with the user's rests; "+1" on the next day.
+                val now = System.currentTimeMillis()
+                val arrival = now + (navigator.arrivalSeconds * MS_PER_S).toLong()
                 Text(
-                    DateFormat.getTimeFormat(context).format(Date(arrival)),
+                    DateFormat.getTimeFormat(context).format(Date(arrival)) + arrivalDayMark(now, arrival),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -240,7 +292,11 @@ private fun Summary(navigator: Navigator) {
 
 internal fun daylightText(context: Context, daylight: Navigator.Daylight): String {
     val warning = context.getString(
-        if (daylight.isDark) R.string.watch_arrival_after_dark else R.string.watch_arrival_after_sunset,
+        when (daylight.light) {
+            Navigator.Light.AFTER_DARK -> R.string.watch_arrival_after_dark
+            Navigator.Light.NEAR_SUNSET -> R.string.watch_arrival_near_sunset
+            else -> R.string.watch_arrival_after_sunset
+        },
     )
     if (daylight.sunsetMillis <= 0) return warning
     return warning + SEPARATOR + context.getString(R.string.watch_sunset) + " " +
@@ -446,6 +502,7 @@ internal fun ElevationChart(elevation: Elevation, type: RouteType, passedMeters:
             val length = elevation.length
             val low = elevation.altitudes.min()
             val span = max(elevation.altitudes.max() - low, MIN_SPAN)
+
             fun point(i: Int) = Offset(
                 size.width * elevation.distances[i] / length,
                 size.height * (1 - (elevation.altitudes[i] - low) / span),
@@ -633,3 +690,12 @@ private val CLOSED_RED = Color(0xFFFF453A)
 // ElevationView.slopeColors: green to red.
 private val SLOPE_COLORS =
     listOf(Color(0xFF30D158), Color(0xFF99D933), Color(0xFFFFD60A), Color(0xFFFF9F0A), Color(0xFFFF453A))
+
+// The way of travel's name, as watchOS's WatchRouteType.title.
+private val RouteType.title: Int
+    get() =
+        when (this) {
+            RouteType.PEDESTRIAN -> R.string.routing_options_walking
+            RouteType.BICYCLE -> R.string.routing_options_cycling
+            RouteType.RULER -> R.string.ruler
+        }

@@ -81,10 +81,13 @@ UNIT_TEST(WorkoutRoute_ConfirmedJump)
   TEST(!filter.Add(Fix(East(0), 1)), ());
   TEST(!filter.Add(Fix(East(1.4), 2)), ());
   TEST(filter.Add(Fix(East(2.8), 3)), ());
-  // The jump is not counted; the way goes on from there.
-  TEST_EQUAL(filter.GetLastAddedMeters(), 0, ());
+  // The jump is not counted; the way goes on from its first position.
+  TEST_ALMOST_EQUAL_ABS(filter.GetLastAddedMeters(), 2.8, 0.05, ());
+  TEST(filter.GetConfirmedJump() && filter.GetConfirmedJump()->m_time == 1, ());
+  TEST(!filter.StartsStretch(), ());
   TEST(filter.Add(Fix(East(6.0), 5)), ());
-  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 3.2, 0.05, ());
+  TEST(!filter.GetConfirmedJump(), ());
+  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 6.0, 0.05, ());
 }
 
 UNIT_TEST(WorkoutRoute_SpeedByWayOfTravel)
@@ -107,11 +110,14 @@ UNIT_TEST(WorkoutRoute_Dropout)
   TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 300.0, 0.5, ());
 }
 
-// Across a gap of the GPS (10 s or more) the straight line is the way, unless faster than the workout goes on average
-// (3 m/s on foot, 15 m/s by bicycle): a subway, a bus, a train, whose way is no part of it (review 6 follow-up).
+// Across a gap of the GPS (10 s or more) the straight line is the way, unless faster than the workout goes: a subway, a
+// bus, a train, whose way is no part of it (review 6 follow-up). The bound is the session's (kGapSpeedShare of the
+// user's speed before the gap, review 7 P1-1); without one, the way of travel's upper bound.
 UNIT_TEST(WorkoutRoute_GapFasterThanTheWorkoutIsNotCounted)
 {
   WorkoutRouteFilter walk(VehicleType::Pedestrian);
+  // A walker's: 1.5 x 1.4 m/s, kept at the lower bound.
+  walk.SetGapSpeed(GetGapSpeedBounds(VehicleType::Pedestrian).m_min);
   TEST(walk.Add(Fix(East(0), 0)), ());
   // 300 m in 2 min through a tunnel: counted.
   TEST(walk.Add(Fix(East(300), 120)), ());
@@ -119,7 +125,13 @@ UNIT_TEST(WorkoutRoute_GapFasterThanTheWorkoutIsNotCounted)
   // A city bus, 600 m in 2 min (5 m/s): not counted, the way goes on from there.
   TEST(walk.Add(Fix(East(900), 240)), ());
   TEST_ALMOST_EQUAL_ABS(walk.GetDistanceMeters(), 300.0, 0.5, ());
+  // Without the session's bound, 6 m/s on foot: a run of 5 m/s across the gap is counted.
+  WorkoutRouteFilter run(VehicleType::Pedestrian);
+  TEST(run.Add(Fix(East(0), 0)), ());
+  TEST(run.Add(Fix(East(600), 120)), ());
+  TEST_ALMOST_EQUAL_ABS(run.GetDistanceMeters(), 600.0, 2.0, ());
   WorkoutRouteFilter ride(VehicleType::Bicycle);
+  ride.SetGapSpeed(GetGapSpeedBounds(VehicleType::Bicycle).m_min);
   TEST(ride.Add(Fix(East(0), 0)), ());
   TEST(ride.Add(Fix(East(1500), 120)), ());
   TEST_ALMOST_EQUAL_ABS(ride.GetDistanceMeters(), 1500.0, 5.0, ());
@@ -172,21 +184,24 @@ UNIT_TEST(WorkoutRoute_PausedResumeRestart)
   // Paused: nothing kept, nothing added.
   TEST(!filter.Add(Fix(East(30), 20), true /* paused */), ());
   TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 10.0, 0.05, ());
-  // An auto-resume 25 m from the stop: the way from it added, the next step from the resume.
+  // An auto-resume 25 m from the stop: the way from the last kept position added (as the track draws it, run report
+  // W3), the next step from the resume.
   TEST(filter.Resume(Fix(East(35), 30), 25), ());
-  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 35.0, 0.05, ());
+  TEST(!filter.StartsStretch(), ());
+  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 35.0, 0.1, ());
   TEST(filter.Add(Fix(East(40), 34)), ());
-  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 40.0, 0.05, ());
+  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 40.0, 0.1, ());
   // After the user's pause, 200 m on: a gap in the way, no meters.
   filter.Restart();
   TEST(filter.Add(Fix(East(240), 300)), ());
   TEST(filter.Add(Fix(East(245), 304)), ());
-  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 45.0, 0.05, ());
-  // Resumed at a coarse position: its way counted, the position not kept, the next starts anew.
+  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 45.0, 0.1, ());
+  // Resumed at a coarse position: not kept, so not drawn and not counted (run report W3), the next starts anew.
   TEST(!filter.Resume(Fix(East(300), 400, 80), 50), ());
-  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 95.0, 0.05, ());
+  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 45.0, 0.1, ());
   TEST(filter.Add(Fix(East(310), 404)), ());
-  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 95.0, 0.05, ());
+  TEST(filter.StartsStretch(), ());
+  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 45.0, 0.1, ());
 }
 // Review 2 P1-6: a recovered navigation goes on forward from the journal's progress, never at a loop's finish near its
 // start nor on an out-and-back's way back.

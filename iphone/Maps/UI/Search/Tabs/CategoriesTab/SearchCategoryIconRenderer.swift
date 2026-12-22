@@ -42,6 +42,7 @@ enum SearchCategoryIconRenderer {
   private static let styles: [String: IconStyle] = [
     "atm": IconStyle(iconName: "ic_bm_atm", background: .neutral),
     "bank": IconStyle(iconName: "ic_bm_bank", background: .neutral),
+    "bicycle": IconStyle(iconName: "ic_bm_bicycle", background: .transport),
     "children": IconStyle(iconName: "ic_bm_family", background: .tourism),
     "eat": IconStyle(iconName: "ic_bm_food", background: .food),
     "entertainment": IconStyle(iconName: "ic_bm_entertainment", background: .tourism),
@@ -57,6 +58,7 @@ enum SearchCategoryIconRenderer {
     "recycling": IconStyle(iconName: "ic_bm_recycling", background: .neutral),
     "rv": IconStyle(iconName: "ic_bm_caravan_site", background: .accommodation),
     "secondhand": IconStyle(iconName: "ic_bm_shop_secondhand", background: .shopping),
+    "shelter": IconStyle(iconName: "ic_bm_shelter", background: .accommodation),
     "shopping": IconStyle(iconName: "ic_bm_shop", background: .shopping),
     "toilet": IconStyle(iconName: "ic_bm_toilets", background: .tourism),
     "tourism": IconStyle(iconName: "ic_bm_sights", background: .tourism),

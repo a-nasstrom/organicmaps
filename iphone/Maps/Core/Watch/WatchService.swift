@@ -20,6 +20,9 @@ final class WatchService: NSObject {
   /// Says the iPhone is here while a sent navigation runs, whatever its position does: the watch counts the iPhone as
   /// lost when nothing comes (`WatchProtocol.phoneLostAfter`).
   private var heartbeat: Timer?
+  /// Says that what the user sent lasts (`WatchRouteState.seenAt`). It stands still while the app is suspended: a
+  /// navigation renews it with its positions too.
+  private var renewal: Timer?
 
   @objc func start() {
     guard session == nil, WCSession.isSupported() else { return }
@@ -88,6 +91,12 @@ final class WatchService: NSObject {
     WatchRouterType(rawValue: Int(type.rawValue))?.isForWatch == true
   }
 
+  /// Where the route goes, as its panel names it; none for a point without a name, nor for the user's own position.
+  private static func destination() -> String? {
+    guard let finish = MWMRouter.finishPoint(), !finish.isMyPosition, !finish.title.isEmpty else { return nil }
+    return finish.title
+  }
+
   /// "Send to Apple Watch" in the route preview; false without a built route on foot or by bicycle or a watch with the
   /// app.
   @objc func sendRoute() -> Bool {
@@ -114,6 +123,7 @@ final class WatchService: NSObject {
     } else if polylineChanged {
       state.polyline = WatchDataSource.routePolyline().map { WatchPolyline(coordinates: $0) }
       state.routerType = WatchRouterType(rawValue: Int(routing.type.rawValue))
+      state.destination = Self.destination()
     }
     state.navigationId = sentId
     state.phoneLink = sentId == nil ? nil : WatchProtocol.phoneLinkVersion
@@ -122,9 +132,10 @@ final class WatchService: NSObject {
     state.details = details
 
     var routeChanged = state.polyline != routeState.polyline || state.isNavigating != routeState.isNavigating ||
-      state.navigationId != routeState.navigationId
+      state.navigationId != routeState.navigationId || state.destination != routeState.destination
     // The context keeps the last details for a watch that opens the app later, but not every second.
     routeChanged = routeChanged || (state.details == nil) != (routeState.details == nil)
+    routeChanged = routeChanged || isRenewalDue
     routeState = state
     if routeChanged || force {
       sendRouteState()
@@ -135,7 +146,21 @@ final class WatchService: NSObject {
     }
   }
 
+  private var isRenewalDue: Bool {
+    guard sentId != nil, let seenAt = routeState.seenAt else { return false }
+    return Date().timeIntervalSince1970 - Double(seenAt) / 1000 >= WatchProtocol.sendRenewInterval
+  }
+
   private func sendRouteState() {
+    renewal?.invalidate()
+    renewal = nil
+    if sentId != nil {
+      routeState.seenAt = Int64(Date().timeIntervalSince1970 * 1000)
+      let interval = WatchProtocol.sendRenewInterval
+      renewal = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { [weak self] _ in
+        self?.sendRouteState()
+      }
+    }
     guard canSend, let session else { return }
     do {
       try session.updateApplicationContext(WatchProtocol.message(.routeState, routeState))

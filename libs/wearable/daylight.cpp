@@ -3,6 +3,8 @@
 #include "base/assert.hpp"
 #include "base/sunrise_sunset.hpp"
 
+#include <algorithm>
+
 namespace wearable
 {
 namespace daylight
@@ -17,6 +19,7 @@ std::string DebugPrint(Light light)
   switch (light)
   {
   case Light::Day: return "Day";
+  case Light::NearSunset: return "NearSunset";
   case Light::AfterSunset: return "AfterSunset";
   case Light::AfterDark: return "AfterDark";
   }
@@ -51,9 +54,26 @@ std::optional<double> GetSecondsToSunset(time_t now, double latitude, double lon
 Light GetArrivalLight(time_t now, time_t arrival, double latitude, double longitude)
 {
   auto const evening = GetEvening(now, latitude, longitude);
-  if (!evening || arrival <= evening->m_sunset)
+  if (!evening || static_cast<double>(arrival) <= evening->m_sunset - GetMargin(now, arrival))
     return Light::Day;
+  if (arrival <= evening->m_sunset)
+    return Light::NearSunset;
   return arrival <= evening->m_dark ? Light::AfterSunset : Light::AfterDark;
+}
+
+int GetDaysAfter(time_t now, int32_t nowUtcOffsetSeconds, time_t arrival, int32_t arrivalUtcOffsetSeconds)
+{
+  auto const day = [](time_t t, int32_t offset)
+  {
+    int64_t const local = static_cast<int64_t>(t) + offset;
+    return local >= 0 ? local / kDaySeconds : (local - kDaySeconds + 1) / kDaySeconds;
+  };
+  return static_cast<int>(std::max<int64_t>(day(arrival, arrivalUtcOffsetSeconds) - day(now, nowUtcOffsetSeconds), 0));
+}
+
+double GetMargin(time_t now, time_t arrival)
+{
+  return std::max(kMinMarginSeconds, kMarginShare * std::max(static_cast<double>(arrival - now), 0.0));
 }
 }  // namespace daylight
 }  // namespace wearable

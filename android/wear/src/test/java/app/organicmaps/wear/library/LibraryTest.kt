@@ -75,7 +75,7 @@ class LibraryTest {
         library.add(hike.copy(name = "A list"))
         library.save("Spring", 1.0, 2.0)
         library.save("Spring again", 1.0, 2.0)
-        library.saveTrack(floatArrayOf(1f, 2f, 1.1f, 2f), "Walk")
+        library.saveTrack(listOf(floatArrayOf(1f, 2f, 1.1f, 2f)), "Walk")
         val places = library.entries.first().collection
         assertEquals(Library.MY_PLACES_ID, places.id)
         assertEquals(listOf("Spring"), places.bookmarks.map { it.name })
@@ -98,5 +98,14 @@ class LibraryTest {
         assertTrue(library.isSaved(42.6, 1.6))
         assertFalse(File(folder.root, "my_places.json").exists())
         assertEquals(1, library().myPlaces.bookmarks.size)
+    }
+
+    // Beside its middle, far from both ends: the track is near.
+    @Test
+    fun aTrackIsAsFarAsItsNearestPoint() {
+        val track = Track("Way", 0, listOf(floatArrayOf(43f, 1f, 43.1f, 1f), floatArrayOf(43.1f, 1.2f, 43f, 1.2f)))
+        assertEquals(1112.0, track.metersFrom(43.11, 1.0)!!, 15.0)
+        assertEquals(811.0, track.metersFrom(43.1, 1.21)!!, 15.0)
+        assertEquals(null, Track("Empty", 0, emptyList()).metersFrom(43.0, 1.0))
     }
 }

@@ -52,6 +52,51 @@ entry whenever an idea comes from outside; keep the link to the exact file or pa
 - Kalman filters (Mad Location Manager, KalmanLocationManager): not used, Core Location already filters; only
   the course could be smoothed.
 
+## Walking between GPS fixes
+
+Candidates for [stage I](WEARABLES_PLAN.md#i-walking-between-gps-fixes), reviewed on 2026-12-21.
+The [source review](wearables_research/gps_between_fixes.md) covers the watch platforms and limitations.
+
+- PopkaStudio, [live projection](https://github.com/PopaSpinka/PopkaStudio/blob/3d0287b63732cba303c274d78e7a96fcc01fa013/firmware/PopkaWatch/gpsmap.h#L548-L569) and [two-second prediction](https://github.com/PopaSpinka/PopkaStudio/blob/3d0287b63732cba303c274d78e7a96fcc01fa013/firmware/PopkaWatch/gpsmap.h#L611-L624).
+  [Route position and tangent](https://github.com/PopaSpinka/PopkaStudio/blob/3d0287b63732cba303c274d78e7a96fcc01fa013/firmware/PopkaWatch/gpsmap.h#L172-L189), [camera rotation](https://github.com/PopaSpinka/PopkaStudio/blob/3d0287b63732cba303c274d78e7a96fcc01fa013/firmware/PopkaWatch/gpsmap.h#L2379-L2398)
+  and [preparing the next map image](https://github.com/PopaSpinka/PopkaStudio/blob/3d0287b63732cba303c274d78e7a96fcc01fa013/firmware/PopkaWatch/gpsmap.h#L2542-L2552) are separate from the
+  [simulated drive](https://github.com/PopaSpinka/PopkaStudio/blob/3d0287b63732cba303c274d78e7a96fcc01fa013/firmware/PopkaWatch/gpsmap.h#L367-L430). See the [stage H study](wearables_research/neon_side.md) for layouts.
+- Organic Maps [Extrapolator](../libs/map/extrapolation/extrapolator.hpp) and
+  [RoutingManager](../libs/map/routing_manager.cpp) for a speed-only comparison on short gaps.
+- OsmAnd [predictLocations](https://github.com/osmandapp/OsmAnd/blob/42957d0994d0003cd4f9a4ddb6d3615aeb87e6e9/OsmAnd/src/net/osmand/plus/routing/RoutingHelperUtils.java#L309-L350) projects travel along the route.
+  MapLibre Native [LocationAnimatorCoordinator](https://github.com/maplibre/maplibre-native/blob/3541dcac6e031d277d4e0deda83be46946873d4c/platform/android/MapLibreAndroid/src/main/java/org/maplibre/android/location/LocationAnimatorCoordinator.java#L108-L166)
+  animates through intermediate positions toward a timed target.
+- SmartNavi schedules GPS corrections by step count in [Core.java](https://github.com/Phantast/smartnavi/blob/582f57b00357137c8b1a4d243424b9e2dc594f93/smartnaviapp/src/main/java/com/ilm/sandwich/sensors/Core.java#L473-L493).
+- Tracelet estimates steps, displacement and uncertainty during GPS gaps in
+  [Swift](https://github.com/Ikolvi/Tracelet/blob/0f39237096d7528a09a75f20a54e1983d6dd8a07/sdk/ios/Sources/TraceletSDK/location/DeadReckoningEngine.swift) and [Kotlin](https://github.com/Ikolvi/Tracelet/blob/0f39237096d7528a09a75f20a54e1983d6dd8a07/sdk/android/tracelet-sdk/src/main/kotlin/com/ikolvi/tracelet/sdk/location/DeadReckoningEngine.kt).
+- Dead Reckoning Pro estimates scale and heading bias in [GPSCalibrator.java](https://github.com/SaturnXIII/Dead-Reckoning-Pro/blob/906bdd64c4790cdd26fcb1c62ef6c06a359cdea7/app/src/main/java/nisargpatel/deadreckoning/sensor/GPSCalibrator.java).
+- PositionMe predicts on steps and checks GNSS fixes in [FusionManager.java](https://github.com/jagsnapuri/positionme-indoor-positioning/blob/main/app/src/main/java/com/openpositioning/PositionMe/positioning/FusionManager.java).
+
+- Peilung reads live and past distance with [CMPedometer](https://github.com/excelano/peilung/blob/6538e38c0982587fd7e8cc6c9a027641f1d6c83c/Shared/Odometer/Pedometer.swift).
+- MultiGait estimates step length from wrist acceleration using [Weinberg](https://github.com/DMegaritis/multigait/blob/f448ff241d11b2d360c61fc74019ad24a06dc9a3/src/multigait/SL/SL1.py),
+  [Kim](https://github.com/DMegaritis/multigait/blob/f448ff241d11b2d360c61fc74019ad24a06dc9a3/src/multigait/SL/SL2.py) and [Bylemans](https://github.com/DMegaritis/multigait/blob/f448ff241d11b2d360c61fc74019ad24a06dc9a3/src/multigait/SL/SL3.py).
+- Breadcrumb Trek separates device heading from travel direction in [ConstrainedCourseObserver.hpp](https://github.com/Rish2103/breadcrumb-trek/blob/656e4da6134502cf386d66eb0e37dd6410937b18/native/pdr/ConstrainedCourseObserver.hpp).
+  [Step updates](https://github.com/Rish2103/breadcrumb-trek/blob/656e4da6134502cf386d66eb0e37dd6410937b18/native/pdr/PdrEngine.hpp#L123-L165), [A/B replay](https://github.com/Rish2103/breadcrumb-trek/blob/656e4da6134502cf386d66eb0e37dd6410937b18/native-tests/tests/M38ProductionPdrReplay.cpp),
+  [scenario generator](https://github.com/Rish2103/breadcrumb-trek/blob/656e4da6134502cf386d66eb0e37dd6410937b18/tools/analysis/generate_m37_scenarios.py) and
+  [POCO recording](https://github.com/Rish2103/breadcrumb-trek/blob/656e4da6134502cf386d66eb0e37dd6410937b18/data/poco_walk_recording_latest.csv).
+- Wayfinder checks the compass against the gyroscope and magnetic field in [HeadingFusion.swift](https://github.com/dougmurray/wayfinder/blob/0c5a88499aff75631f93dfa7c604defb726a00b1/Wayfinder/Core/HeadingFusion.swift).
+- Trackcycle stops and restarts location requests on changes of bearing in [DataCollectionFragment.kt](https://github.com/Elsklivet/Trackcycle/blob/b4d183bc39ba77307b8d13fe94b77498317bb2cb/app/src/main/java/com/elsklivet/trackcycle/DataCollectionFragment.kt#L674-L711).
+- Bangle.js 2 limits the time spent looking for fixes in [gpssetup.js](https://github.com/espruino/BangleApps/blob/8938acebeb4a0be42bddb19f78c6bf7358678ab1/apps/gpssetup/gpssetup.js#L164-L205).
+
+Research behind the [navigation experiments](wearables_research/gps_between_fixes.md#алгоритм-навигации-для-trilvo)
+
+- [Lin et al., 2023](https://doi.org/10.5194/isprs-archives-XLVIII-1-W1-2023-235-2023), Table 1,
+  reports whole-walk errors for Apple Watch inertial measurements combined with GNSS on two outdoor walks.
+- [Lee et al., 2025](https://www.ion.org/publications/abstract.cfm?articleID=20186) separate wrist
+  motion from walking direction. [Lee and Park, 2026](https://doi.org/10.33012/2026.20563) test an
+  adaptive MC-EKF against a conventional extended Kalman filter on smartwatch PDR and GNSS.
+- [Kwon and Cho, 2026](https://doi.org/10.1109/ICAIIC68212.2026.11454351) use walking detection,
+  steps and turns to match wrist data to an urban pedestrian graph.
+- [Multi-hypothesis particle filtering for PDR, 2016](https://doi.org/10.1109/IPIN.2016.7743614)
+  tests graph constraints and calibration with handheld sensors.
+- [Kjærgaard et al., 2011](https://doi.org/10.1145/1999995.2000025) use heading changes and estimated
+  trajectory error to schedule GPS on phones. Measure energy separately on watches.
+
 ## Map engines on small devices
 
 From the comparison of watch map engines (December 2026), for rendering, caching and labels:

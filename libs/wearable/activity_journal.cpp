@@ -39,6 +39,7 @@ enum class Type : uint8_t
   Motion,
   Progress,
   Shown,
+  Terrain,
 };
 
 // Read up to here. A 25th byte follows, the map's slope that nothing fills nor reads any more: written unknown (0xFF)
@@ -46,12 +47,15 @@ enum class Type : uint8_t
 size_t constexpr kFixSize = 24;
 size_t constexpr kHeartRateSize = 2;
 size_t constexpr kPressureSize = 4;
+// With the temperature: 0.01 °C.
+size_t constexpr kPressureWithTemperatureSize = 6;
 size_t constexpr kUserSize = 1;
 size_t constexpr kPlanSize = 2;
 size_t constexpr kAnchorSize = 9;
 size_t constexpr kMotionSize = 1;
 size_t constexpr kProgressSize = 4;
 size_t constexpr kShownSize = 8;
+size_t constexpr kTerrainSize = 10;
 
 uint8_t constexpr kUnknownU8 = 0xFF;
 uint16_t constexpr kUnknownU16 = 0xFFFF;
@@ -182,6 +186,8 @@ Type GetType(Record const & record)
       return Type::Progress;
     else if constexpr (std::is_same_v<T, Shown>)
       return Type::Shown;
+    else if constexpr (std::is_same_v<T, Terrain>)
+      return Type::Terrain;
     else
       return Type::Anchor;
   }, record.m_data);
@@ -220,6 +226,8 @@ void EncodeRecord(Record const & record, std::vector<uint8_t> & bytes)
     else if constexpr (std::is_same_v<T, Pressure>)
     {
       e.Put(ToUnsigned<uint32_t>(data.m_pascals, 10, kUnknownU32));
+      if (data.m_celsius && !std::isnan(*data.m_celsius))
+        e.Put(static_cast<int16_t>(std::clamp(std::round(*data.m_celsius * 100), -32767.0, 32767.0)));
     }
     else if constexpr (std::is_same_v<T, UserAction>)
     {
@@ -242,6 +250,12 @@ void EncodeRecord(Record const & record, std::vector<uint8_t> & bytes)
     else if constexpr (std::is_same_v<T, Shown>)
     {
       e.Put(data.m_movingSeconds);
+    }
+    else if constexpr (std::is_same_v<T, Terrain>)
+    {
+      e.Put(ToDegrees(data.m_lat));
+      e.Put(ToDegrees(data.m_lon));
+      e.Put(ToI16(data.m_meters));
     }
     else
     {
@@ -304,7 +318,10 @@ std::optional<Record> DecodeRecord(Type type, uint32_t timeMs, uint8_t const * p
     auto const pascals = FromUnsigned(d.Get<uint32_t>(), 10, kUnknownU32);
     if (!pascals)
       return {};
-    record.m_data = Pressure{*pascals};
+    Pressure pressure{*pascals, {}};
+    if (size >= kPressureWithTemperatureSize)
+      pressure.m_celsius = d.Get<int16_t>() / 100.0;
+    record.m_data = pressure;
     return record;
   }
   case Type::User:
@@ -357,6 +374,17 @@ std::optional<Record> DecodeRecord(Type type, uint32_t timeMs, uint8_t const * p
     if (!fits(kShownSize))
       return {};
     record.m_data = Shown{d.Get<double>()};
+    return record;
+  }
+  case Type::Terrain:
+  {
+    if (!fits(kTerrainSize))
+      return {};
+    Terrain terrain;
+    terrain.m_lat = d.Get<int32_t>() / 1e7;
+    terrain.m_lon = d.Get<int32_t>() / 1e7;
+    terrain.m_meters = d.Get<int16_t>();
+    record.m_data = terrain;
     return record;
   }
   case Type::Invalid: break;
@@ -605,7 +633,7 @@ std::string DebugPrint(Record const & record)
     else if constexpr (std::is_same_v<T, HeartRate>)
       out << "HeartRate " << data.m_bpm;
     else if constexpr (std::is_same_v<T, Pressure>)
-      out << "Pressure " << data.m_pascals;
+      out << "Pressure " << data.m_pascals << " " << (data.m_celsius ? std::to_string(*data.m_celsius) : "-") << " C";
     else if constexpr (std::is_same_v<T, UserAction>)
       out << DebugPrint(data);
     else if constexpr (std::is_same_v<T, Plan>)
@@ -616,6 +644,8 @@ std::string DebugPrint(Record const & record)
       out << "Progress " << data.m_passedMeters;
     else if constexpr (std::is_same_v<T, Shown>)
       out << "Shown " << data.m_movingSeconds;
+    else if constexpr (std::is_same_v<T, Terrain>)
+      out << "Terrain " << data.m_lat << " " << data.m_lon << " " << data.m_meters;
     else
       out << "Anchor " << data.m_wallMs << (data.m_isRelaunch ? " relaunch" : "");
   }, record.m_data);

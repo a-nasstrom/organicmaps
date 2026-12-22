@@ -122,7 +122,8 @@ struct RootScreen: View {
     }
     // The rebuilds gave up for now (wearable::RouteRebuild): told once over whatever screen is open, as on Wear OS;
     // the watch still tries as the user moves on.
-    .alert(L("watch_could_not_rebuild"), isPresented: isTellingRebuildFailure) {
+    .alert(L(navigator.isNoMapToRebuild ? "watch_no_map_to_rebuild" : "watch_could_not_rebuild"),
+           isPresented: isTellingRebuildFailure) {
       Button(L("try_again")) { navigator.retryRebuild() }
       Button(L("ok"), role: .cancel) {}
     }
@@ -135,6 +136,8 @@ struct RootScreen: View {
     .alert(L("watch_route_from_iphone"), isPresented: $app.isOfferingPhoneRoute) {
       Button(L("accept"), action: app.acceptPhoneRoute)
       Button(L("later"), role: .cancel, action: app.declinePhoneRoute)
+    } message: {
+      Text(app.phone.sentRouteSummary)
     }
     // The sensors and the frames follow what the user sees.
     .onChange(of: scenePhase, initial: true) {
@@ -146,6 +149,13 @@ struct RootScreen: View {
     .onChange(of: isLuminanceReduced) { updateScreen() }
     .onChange(of: app.path.isEmpty && app.placeDetails == nil, initial: true) { _, isShown in
       app.map.setMapShown(isShown)
+    }
+    // The planned route's map and overview left for another screen: its Go does not start behind it. A recovered or
+    // handed over route waits on.
+    .onChange(of: [nil, .routeOverview].contains(app.path.last) && app.placeDetails == nil) { _, isOnPlan in
+      if !isOnPlan, navigator.isWaitingAfterGo {
+        navigator.cancelWaitingForPosition()
+      }
     }
   }
 
@@ -202,11 +212,11 @@ struct MapScreen: View {
             model.endDrag()
           }
       )
-      // A double tap zooms in. A tap drops a pin on the point, the object only when right on it: any point
+      // A double tap toggles a close and an overview zoom (the crown zooms freely). A tap drops a pin on the point, the object only when right on it: any point
       // can be chosen. A long tap selects the nearest object or trail, as the phone's tap.
       .gesture(
         SpatialTapGesture(count: 2)
-          .onEnded { _ in model.zoomIn() }
+          .onEnded { value in model.doubleTap(at: value.location) }
           .exclusively(before: SpatialTapGesture().onEnded { value in
             // The release after a long tap is not a tap.
             guard !press.hasFired else { return }
@@ -254,9 +264,6 @@ struct MapScreen: View {
       }
       .allowsHitTesting(false)
     }
-    .onPreferenceChange(MapControlFrames.self) { frames in
-      model.setControlFrames(isLuminanceReduced ? [] : frames)
-    }
     .onChange(of: navigator.recoveredWithoutRoute, initial: true) { _, isWithout in
       guard isWithout, navigator.takeRecoveredWithoutRoute() else { return }
       isTellingRouteNotRestored = true
@@ -277,19 +284,17 @@ struct MapScreen: View {
         NoMapsHint()
       }
     }
-    .overlay(alignment: .trailing) {
-      if model.showsZoomButtons, !isLuminanceReduced {
-        // Dark circles, seen on the light map as on the dark one.
-        VStack(spacing: 6) {
-          zoomButton("plus", label: L("zoom_in"), action: model.zoomIn)
-          zoomButton("minus", label: L("zoom_out"), action: model.zoomOut)
+    .overlay {
+      // The +/- buttons, a setting: placed by the core among the other controls (their frames are the screen's).
+      if let frame = model.zoomButtonsFrame, !isLuminanceReduced {
+        GeometryReader { geometry in
+          let origin = geometry.frame(in: .global).origin
+          VStack(spacing: 6) {
+            zoomButton("plus", label: L("zoom_in"), action: model.zoomIn)
+            zoomButton("minus", label: L("zoom_out"), action: model.zoomOut)
+          }
+          .position(x: frame.midX - origin.x, y: frame.midY - origin.y)
         }
-        .overMap()
-        .padding(.trailing, 4)
-        // Between the panel of the next turn and what is left at the bottom; above a card, not under it.
-        .padding(.top, navigationDetails?.distanceToTurn != nil || navigator.isRerouting ? 46 : 0)
-        .padding(.bottom, showsBottomCard ? 56 : 0)
-        .animation(.easeOut(duration: 0.2), value: showsBottomCard)
       }
     }
     .overlay(alignment: .top) {
@@ -321,8 +326,7 @@ struct MapScreen: View {
           }
         } else if let lap = navigator.lapNotice {
           // A lap ended: its number and moving time, a few seconds.
-          StatusPanel(text: "\(L("watch_lap")) \(lap.number) · \(Duration.seconds(lap.seconds).formatted(.time(pattern: lap.seconds >= 3600 ? .hourMinuteSecond : .minuteSecond)))",
-                      systemImage: "flag.2.crossed.fill", color: .yellow.opacity(0.9))
+          LapPanel(lap: lap)
         } else if let warning = navigator.daylightNotice, mayNoticeOverTurn {
           // The finish after the sunset, newly: a few seconds, never over a turn that is close.
           StatusPanel(text: warning.text, systemImage: "sun.horizon.fill", color: warning.color)
@@ -349,6 +353,8 @@ struct MapScreen: View {
     .overlay {
       if navigator.phase == .building {
         PlanningPanel()
+      } else if navigator.phase == .preview, navigator.isWaitingForPosition, !isLuminanceReduced {
+        PositionWaitPanel()
       }
     }
     .overlay(alignment: .bottom) {
@@ -367,6 +373,10 @@ struct MapScreen: View {
       // Apart from the buttons under it.
       .padding(.horizontal, 6)
       .padding(.bottom, 6)
+    }
+    // Outside the overlays: a preference goes up only, and those of the panel and the card come from them.
+    .onPreferenceChange(MapControlFrames.self) { frames in
+      model.setControlFrames(isLuminanceReduced ? [] : frames)
     }
     .overlay {
       if isLuminanceReduced {
@@ -474,7 +484,8 @@ struct MapScreen: View {
       } label: {
         RemainingView(details: details, heartRate: workout.metrics.heartRate,
                       heartColor: workout.metrics.heartRate.map(workout.color(ofHeartRate:)) ?? .red,
-                      isPaused: navigator.isPaused, isPositionLost: navigator.isPositionLost)
+                      isPaused: navigator.isPaused, isAutoPause: navigator.pause == .byItself,
+                      isPositionLost: navigator.isPositionLost || navigator.isPauseProvisional)
       }
       .buttonStyle(.plain)
       .mainAction(app.path.isEmpty)
@@ -506,19 +517,19 @@ struct MapScreen: View {
     .accessibilityLabel(label)
   }
 
-  /// A compass whose needle shows the north: back to the position, then a tap turns the map along the compass
-  /// and back north up. Without the compass, the position's arrow.
+  /// "My position": back to the position, then a tap turns the map along the compass (along the way while
+  /// navigating) and back north up. Its own sign, the position's arrow; while the map turns, a compass needle showing
+  /// the north, as on Wear OS.
   private var locationButton: some View {
     Button(action: model.tapPositionButton) {
-      // The compass stays when the map is moved: a tap brings the map back to the position.
-      if model.usesCompass {
+      if model.isFollowing, model.isMapTurned {
         CompassNeedle()
           .rotationEffect(.degrees(model.northOnScreen))
       } else {
         Image(systemName: model.isFollowing ? "location.fill" : "location")
       }
     }
-    .accessibilityLabel(L(model.usesCompass ? "watch_compass" : "p2p_your_location"))
+    .accessibilityLabel(L("core_my_position"))
     // Double Tap: back to the position when the bottom bar has no action of its own.
     .mainAction(app.path.isEmpty && !hasBottomAction)
   }
@@ -580,6 +591,8 @@ private struct MissingMapCard: View {
   let node: WatchCatalogNode
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var downloader: MapDownloader
+  /// What the download brings: the world maps and the terrain with the first map too (the core's, as on Wear OS).
+  @State private var size: Int64?
 
   var body: some View {
     HStack(spacing: 6) {
@@ -594,15 +607,21 @@ private struct MissingMapCard: View {
           ProgressView(value: 1)
             .tint(.green)
         default:
-          Text(node.sizeBytes.formatted(.byteCount(style: .file)))
+          Text((size ?? node.sizeBytes).formatted(.byteCount(style: .file)))
             .font(.caption2)
             .foregroundStyle(.secondary)
         }
       }
+      .task(id: node.nodeId) { size = await app.shownSizes([node.nodeId])[node.nodeId] }
       Spacer(minLength: 0)
       if downloader.states[node.nodeId] == nil || downloader.states[node.nodeId] == .failed {
         Button {
-          app.download(node)
+          // The same download set as its size, and the same free-space check, as the catalog's rows.
+          Task {
+            if let missing = await app.downloadIfFits([node]) {
+              downloader.refuse([node.nodeId], missingBytes: missing)
+            }
+          }
         } label: {
           Image(systemName: "arrow.down.circle.fill")
             .font(.title2)
@@ -673,14 +692,8 @@ extension WatchDistance {
         .formatted(.measurement(width: .abbreviated, usage: .asProvided,
                                 numberFormatStyle: .number.precision(.fractionLength(0 ... 1))))
     }
-    let metric = !MapModel.isImperial
-    let measurement = Measurement(value: value, unit: UnitLength.meters)
-      .converted(to: metric ? (value < 1000 ? .meters : .kilometers) : (value < 1609 ? .feet : .miles))
-    let isSmall = measurement.unit == .meters || measurement.unit == .feet
-    let rounded = isSmall ? (measurement.value / 10).rounded() * 10 : (measurement.value * 10).rounded() / 10
-    return Measurement(value: rounded, unit: measurement.unit)
-      .formatted(.measurement(width: .abbreviated, usage: .asProvided,
-                              numberFormatStyle: .number.precision(.fractionLength(isSmall ? 0 ... 0 : 0 ... 1))))
+    // The core's, the same as on Wear OS: a rounding of its own wrote 995 m "1 000 m" beside "1 km" in one list.
+    return MWMWatchMap.formattedDistance(value)
   }
 }
 
@@ -839,7 +852,8 @@ private struct DroppedPin: View {
   private static let height: CGFloat = 28
 
   var body: some View {
-    Image("ic_dropped_pin")
+    // The place card under it tells the point. Without a name at all: hidden, the image was still read by its file's.
+    Image(decorative: "ic_dropped_pin")
       .resizable()
       .scaledToFit()
       .frame(height: Self.height)
@@ -847,8 +861,6 @@ private struct DroppedPin: View {
       // The foot on the center.
       .offset(y: Self.height * (0.5 - Self.footShare))
       .allowsHitTesting(false)
-      // The place card under it tells the point; the image's file name is no label.
-      .accessibilityHidden(true)
       .accessibilityHidden(true)
   }
 }

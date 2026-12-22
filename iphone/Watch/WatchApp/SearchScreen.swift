@@ -63,13 +63,15 @@ struct SearchScreen: View {
     case "category_rv": "car.side"
     case "category_police": "shield"
     case "category_toilet": "toilet"
+    case "category_shelter": "house.lodge"
+    case "category_bicycle": "bicycle"
     case "category_post": "envelope"
     default: "magnifyingglass"
     }
   }
 }
 
-/// What was found, the nearest to the map's center first as the phone ranks them; a tap shows the place on
+/// What was found, the nearest to the user first (to the map's center without a position); a tap shows the place on
 /// the map with its card.
 struct SearchResultsScreen: View {
   let query: String

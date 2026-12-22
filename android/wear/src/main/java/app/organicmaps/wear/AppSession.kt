@@ -78,6 +78,8 @@ internal class AppSession private constructor(private val app: Context, platform
         workout.onMark = model::setWorkoutMark
         navigator =
             Navigator(app, renderer, model, taps, voice, workout)
+        // The setting the waiting rows follow, after a restart too (review 9), until a download starts with its own.
+        downloads.allowsMobileData = settings.mobileData
         val maps =
             MapsState(
                 context = app,
@@ -120,14 +122,7 @@ internal class AppSession private constructor(private val app: Context, platform
         // To the phone's health data only once the user kept it, deleted there when deleted here (review 2 P1-9).
         val healthHold = HealthHold(File(app.filesDir, HEALTH_HOLD_DIR))
         navigator.onWorkoutDone = { if (state.settings.healthConnect) healthHold.hold(it) }
-        navigator.onSummaryLeft = { id, isDeleted ->
-            val held = healthHold.take(id)
-            if (!isDeleted && held != null) {
-                health.send(held)
-            } else if (isDeleted && held == null && state.settings.healthConnect) {
-                health.delete(id)
-            }
-        }
+        navigator.onSummaryLeft = { id, isDeleted -> healthHold.left(id, isDeleted, health::send, health::delete) }
         // Left by a process killed with the summary open: kept unless deleted.
         healthHold.takeAll().forEach { if (history.contains(it.startMillis)) health.send(it) }
         health.start()
@@ -187,6 +182,9 @@ internal class AppSession private constructor(private val app: Context, platform
         task.start()
         navigator.workout.startSensors()
     }
+
+    /** The last of the start's access questions is answered: the workout begins now if it went nowhere yet. */
+    fun accessAnswered() = navigator.workout.accessAnswered()
 
     /** A recording of the kind last chosen in the menu; during any workout the place is marked, named by its time. */
     fun recordOrMark() {

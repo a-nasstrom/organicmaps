@@ -16,6 +16,7 @@ import kotlin.concurrent.thread
 class HealthAccessActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) OpenedPage.tell(this, intent.data)
         if (intent.action == Intent.ACTION_VIEW_PERMISSION_USAGE) {
             showPrivacyPolicy()
             finish()

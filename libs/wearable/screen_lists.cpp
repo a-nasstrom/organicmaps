@@ -1,0 +1,169 @@
+#include "wearable/screen_lists.hpp"
+
+#include "base/assert.hpp"
+
+#include <algorithm>
+
+namespace wearable::screen
+{
+std::vector<MenuEntry> GetMenu(MenuState const & state)
+{
+  std::vector<MenuEntry> entries;
+  if (state.m_isActive)
+    entries.push_back(MenuEntry::Stop);
+  else if (state.m_hasPhoneRoute)
+    entries.push_back(MenuEntry::PhoneRoute);
+  if (!state.m_isRecording)
+    entries.push_back(MenuEntry::Record);
+  entries.insert(entries.end(), {MenuEntry::Trails, MenuEntry::Search, MenuEntry::Bookmarks, MenuEntry::History,
+                                 MenuEntry::Maps, MenuEntry::Layers});
+  if (state.m_hasPosition)
+    entries.push_back(MenuEntry::ShareLocation);
+  entries.push_back(MenuEntry::Settings);
+  return entries;
+}
+
+std::vector<SettingsRow> GetSettings(bool hasHealthConnect)
+{
+  using enum SettingsRow;
+  std::vector<SettingsRow> rows = {MapGroup,         Appearance,    Compass,     AutoZoom,    ZoomButtons,
+                                   LargeLabels,      BookmarkNames, OutingGroup, AutoPause,   Laps,
+                                   StopConfirmation, TurnTaps,      Voice,       GpsAccuracy, MaxHeartRate,
+                                   RoutingOptions,   SystemGroup,   Units,       MobileData};
+  if (hasHealthConnect)
+    rows.push_back(HealthConnect);
+  rows.push_back(Version);
+  return rows;
+}
+
+std::vector<Control> GetControls(bool countsLaps, bool canGoBackToStart)
+{
+  std::vector<Control> controls = {Control::Pause};
+  if (countsLaps)
+    controls.push_back(Control::Lap);
+  controls.push_back(Control::Stop);
+  if (canGoBackToStart)
+    controls.push_back(Control::BackToStart);
+  return controls;
+}
+
+std::vector<Page> GetPages(PagesState const & state)
+{
+  std::vector<Page> pages = {Page::Fields};
+  if (state.m_hasAhead)
+    pages.push_back(Page::Ahead);
+  if (state.m_hasControls)
+    pages.push_back(Page::Controls);
+  if (state.m_hasMoreFields)
+    pages.push_back(Page::MoreFields);
+  if (state.m_hasElevation)
+    pages.push_back(Page::Elevation);
+  if (state.m_hasHeartRate)
+    pages.push_back(Page::HeartRate);
+  return pages;
+}
+
+std::vector<std::string> GetSearchCategories(std::vector<std::string> const & phoneKeys)
+{
+  // The huts are both a shelter and lodging, which holds the camp sites too (data/categories.txt).
+  static char const * const kFirst[] = {"category_water",   "category_toilet",   "category_shelter",
+                                        "category_eat",     "category_food",     "category_tourism",
+                                        "category_bicycle", "category_pharmacy", "category_hospital",
+                                        "category_hotel",   "category_transport"};
+  std::vector<std::string> keys;
+  for (char const * key : kFirst)
+    if (std::find(phoneKeys.begin(), phoneKeys.end(), key) != phoneKeys.end())
+      keys.emplace_back(key);
+  for (auto const & key : phoneKeys)
+    if (std::find(keys.begin(), keys.end(), key) == keys.end())
+      keys.push_back(key);
+  return keys;
+}
+
+std::string GetLoopPlace(std::vector<std::string> const & stopNames)
+{
+  // From the middle outward, the farther half first at a tie: the way's far side is what it goes round.
+  auto const size = static_cast<int>(stopNames.size());
+  for (int offset = 0; offset <= size / 2; ++offset)
+  {
+    for (int const i : {size / 2 + offset, size / 2 - offset})
+      if (i >= 0 && i < size && !stopNames[i].empty())
+        return stopNames[i];
+  }
+  return {};
+}
+
+std::string DebugPrint(MenuEntry entry)
+{
+  switch (entry)
+  {
+  case MenuEntry::Stop: return "Stop";
+  case MenuEntry::PhoneRoute: return "PhoneRoute";
+  case MenuEntry::Record: return "Record";
+  case MenuEntry::Trails: return "Trails";
+  case MenuEntry::Search: return "Search";
+  case MenuEntry::Bookmarks: return "Bookmarks";
+  case MenuEntry::History: return "History";
+  case MenuEntry::Maps: return "Maps";
+  case MenuEntry::Layers: return "Layers";
+  case MenuEntry::ShareLocation: return "ShareLocation";
+  case MenuEntry::Settings: return "Settings";
+  }
+  UNREACHABLE();
+}
+
+std::string DebugPrint(SettingsRow row)
+{
+  switch (row)
+  {
+  case SettingsRow::MapGroup: return "MapGroup";
+  case SettingsRow::Appearance: return "Appearance";
+  case SettingsRow::Compass: return "Compass";
+  case SettingsRow::AutoZoom: return "AutoZoom";
+  case SettingsRow::ZoomButtons: return "ZoomButtons";
+  case SettingsRow::LargeLabels: return "LargeLabels";
+  case SettingsRow::BookmarkNames: return "BookmarkNames";
+  case SettingsRow::OutingGroup: return "OutingGroup";
+  case SettingsRow::AutoPause: return "AutoPause";
+  case SettingsRow::Laps: return "Laps";
+  case SettingsRow::StopConfirmation: return "StopConfirmation";
+  case SettingsRow::TurnTaps: return "TurnTaps";
+  case SettingsRow::Voice: return "Voice";
+  case SettingsRow::GpsAccuracy: return "GpsAccuracy";
+  case SettingsRow::MaxHeartRate: return "MaxHeartRate";
+  case SettingsRow::RoutingOptions: return "RoutingOptions";
+  case SettingsRow::SystemGroup: return "SystemGroup";
+  case SettingsRow::Units: return "Units";
+  case SettingsRow::MobileData: return "MobileData";
+  case SettingsRow::HealthConnect: return "HealthConnect";
+  case SettingsRow::Version: return "Version";
+  }
+  UNREACHABLE();
+}
+
+std::string DebugPrint(Control control)
+{
+  switch (control)
+  {
+  case Control::Pause: return "Pause";
+  case Control::Lap: return "Lap";
+  case Control::Stop: return "Stop";
+  case Control::BackToStart: return "BackToStart";
+  }
+  UNREACHABLE();
+}
+
+std::string DebugPrint(Page page)
+{
+  switch (page)
+  {
+  case Page::Fields: return "Fields";
+  case Page::Ahead: return "Ahead";
+  case Page::Controls: return "Controls";
+  case Page::MoreFields: return "MoreFields";
+  case Page::Elevation: return "Elevation";
+  case Page::HeartRate: return "HeartRate";
+  }
+  UNREACHABLE();
+}
+}  // namespace wearable::screen

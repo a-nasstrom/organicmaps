@@ -5,6 +5,7 @@
 #include "wearable/place_search.hpp"
 #include "wearable/route_composition.hpp"
 #include "wearable/route_generator.hpp"
+#include "wearable/workout_analysis.hpp"
 
 #include "routing/route.hpp"
 
@@ -21,6 +22,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 namespace wear
 {
@@ -128,6 +130,12 @@ WatchTurn ToWatchTurn(routing::turns::PedestrianDirection turn)
   }
   return WatchTurn::None;
 }
+
+// The one of the two that is set (RouteFollower::State).
+WatchTurn ToWatchTurn(routing::turns::CarDirection turn, routing::turns::PedestrianDirection pedestrianTurn)
+{
+  return turn == routing::turns::CarDirection::None ? ToWatchTurn(pedestrianTurn) : ToWatchTurn(turn);
+}
 }  // namespace
 
 routing::VehicleType ToVehicle(RouteType type)
@@ -152,8 +160,15 @@ void WearRouter::Clear()
 
 void WearRouter::SetPaces(std::string const & foot, std::string const & bicycle)
 {
-  m_footPace = wearable::PersonalPace::FromString(foot).value_or(wearable::PersonalPace::Bands());
-  m_bicyclePace = wearable::PersonalPace::FromString(bicycle).value_or(wearable::PersonalPace::Bands());
+  std::lock_guard lock(m_guidanceMutex);
+  auto const read = [](std::string const & text, wearable::PersonalPace::Bands & bands, wearable::RestRatio & rests)
+  {
+    auto kept = wearable::FromKeptText(text);
+    bands = kept ? kept->first : wearable::PersonalPace::Bands();
+    rests = kept ? kept->second : wearable::RestRatio();
+  };
+  read(foot, m_footPace, m_footRests);
+  read(bicycle, m_bicyclePace, m_bicycleRests);
 }
 
 routing::RouterResultCode WearRouter::Build(RouteType type, std::vector<m2::PointD> checkpoints,
@@ -243,28 +258,51 @@ void WearRouter::KeepTrack(std::shared_ptr<routing::Route> route, std::shared_pt
 
 routing::RouterResultCode WearRouter::FollowTrail(RouteType type, std::string const & map, uint32_t relation,
                                                   m2::PointD const & user, std::optional<m2::PointD> const & entry,
-                                                  bool isReversed)
+                                                  bool isReversed, bool fromStart)
 {
   auto const id = GetRelation(map, relation);
   if (!id)
     return routing::RouterResultCode::RouteNotFound;
   std::shared_ptr<routing::Route> route, approach;
-  auto const code = m_builder.BuildTrailRoute(ToVehicle(type), user, *id, entry, isReversed, route, &approach);
+  if (entry)
+  {
+    auto const code = m_builder.BuildTrailRoute(ToVehicle(type), user, *id, entry, isReversed, route, &approach);
+    KeepTrack(std::move(route), std::move(approach), type);
+    return code;
+  }
+  // Where it is entered, chosen before any approach is built (wearable::ChooseTrailEntry), as
+  // MWMWatchRouter.followTrail.
+  auto lines = m_builder.BuildTrail(*id);
+  std::erase_if(lines, [](auto const & line) { return line.size() < 2; });
+  if (lines.empty())
+    return routing::RouterResultCode::RouteNotFound;
+  auto const line = wearable::ChooseTrailEntry(std::move(lines), user, fromStart, isReversed);
+  auto const code = m_builder.BuildTrackWithApproach(ToVehicle(type), user, line.m_track, route, approach);
   KeepTrack(std::move(route), std::move(approach), type);
+  m_entersAtNearest = line.m_entersAtNearest && code == routing::RouterResultCode::NoError;
   return code;
 }
 
 routing::RouterResultCode WearRouter::FollowTrack(RouteType type, std::vector<m2::PointD> const & track,
-                                                  m2::PointD const & user, bool hasApproach)
+                                                  m2::PointD const & user, bool hasApproach, bool fromStart)
 {
   kml::TrackGeometry line;
   line.reserve(track.size());
   for (auto const & point : track)
     line.emplace_back(point, geometry::kInvalidAltitude);
   std::shared_ptr<routing::Route> route, approach;
-  auto const code = hasApproach ? m_builder.BuildTrackWithApproach(ToVehicle(type), user, line, route, approach)
-                                : m_builder.BuildTrack(ToVehicle(type), user, line, route);
+  if (!hasApproach)
+  {
+    auto const code = m_builder.BuildTrack(ToVehicle(type), user, line, route);
+    KeepTrack(std::move(route), std::move(approach), type);
+    return code;
+  }
+  // Where it is entered, chosen before the approach is built (wearable::ChooseTrackEntry); not for a recovered line
+  // (no approach).
+  auto const chosen = wearable::ChooseTrackEntry(line, user, fromStart);
+  auto const code = m_builder.BuildTrackWithApproach(ToVehicle(type), user, chosen.m_track, route, approach);
   KeepTrack(std::move(route), std::move(approach), type);
+  m_entersAtNearest = chosen.m_entersAtNearest && code == routing::RouterResultCode::NoError;
   return code;
 }
 
@@ -371,7 +409,6 @@ std::vector<uint8_t> WearRouter::Update(location::GpsInfo const & info)
   if (state.m_rebuilds)
     state.m_hasMapHere = m_builder.HasMapAt(mercator::FromLatLon(info.m_latitude, info.m_longitude));
 
-  bool const onFoot = m_type != RouteType::Bicycle;
   bool const flags[] = {state.m_onRoute,  state.m_finished, state.m_stopReached,    state.m_wrongWay,
                         state.m_snapped,  state.m_offRoute, state.m_onApproach,     state.m_routeStarted,
                         state.m_rebuilds, state.m_isBrief,  state.m_isTurnPanelDue, state.m_hasMapHere};
@@ -380,8 +417,8 @@ std::vector<uint8_t> WearRouter::Update(location::GpsInfo const & info)
     mask |= flags[i] ? 1 << i : 0;
   w.Raw(mask);
   w.Raw(static_cast<int32_t>(state.m_notice));
-  w.Raw(onFoot ? ToWatchTurn(state.m_pedestrianTurn) : ToWatchTurn(state.m_turn));
-  w.Raw(onFoot ? ToWatchTurn(state.m_thenPedestrianTurn) : ToWatchTurn(state.m_thenTurn));
+  w.Raw(ToWatchTurn(state.m_turn, state.m_pedestrianTurn));
+  w.Raw(ToWatchTurn(state.m_thenTurn, state.m_thenPedestrianTurn));
   w.Raw(static_cast<int32_t>(state.m_exitNum));
   w.Raw(state.m_distanceToTurnMeters);
   w.Raw(state.m_leftMeters);
@@ -397,6 +434,7 @@ std::vector<uint8_t> WearRouter::Update(location::GpsInfo const & info)
   w.String(state.m_nextStreet);
   m_voice.SetUnits(measurement_utils::GetMeasurementUnits());
   w.String(m_voice.GetText(state, m_followsTrack));
+  w.Raw(state.m_arrivalSeconds);
   return w.Take();
 }
 
@@ -428,6 +466,47 @@ double WearRouter::GetSeconds(double fromMeters, double toMeters) const
 {
   std::lock_guard lock(m_guidanceMutex);
   return m_guidance ? m_guidance->GetSeconds(fromMeters, toMeters) : 0;
+}
+
+std::optional<wearable::Guidance::Way> WearRouter::GetWayTo(double routeMeters) const
+{
+  std::lock_guard lock(m_guidanceMutex);
+  if (!m_guidance)
+    return {};
+  return m_guidance->GetWayTo(routeMeters);
+}
+
+void WearRouter::SetOuting(wearable::RestRatio::Outing const & outing)
+{
+  std::lock_guard lock(m_guidanceMutex);
+  auto * rests = GetRests(m_type);
+  if (!rests)
+    return;
+  rests->SetOuting(outing);
+  if (m_guidance)
+    m_guidance->SetRestRatio(rests->Get());
+}
+
+double WearRouter::GetArrivalSeconds(wearable::RestRatio::Outing const & outing)
+{
+  SetOuting(outing);
+  std::lock_guard lock(m_guidanceMutex);
+  return m_guidance ? m_guidance->GetArrivalSeconds() : 0;
+}
+
+wearable::RestRatio * WearRouter::GetRests(RouteType type)
+{
+  return const_cast<wearable::RestRatio *>(std::as_const(*this).GetRests(type));
+}
+
+wearable::RestRatio const * WearRouter::GetRests(RouteType type) const
+{
+  switch (type)
+  {
+  case RouteType::Pedestrian: return &m_footRests;
+  case RouteType::Bicycle: return &m_bicycleRests;
+  default: return nullptr;
+  }
 }
 
 wearable::PersonalPace::Bands * WearRouter::GetPaceBands(RouteType type)
@@ -465,8 +544,11 @@ void WearRouter::KeepRoute(std::shared_ptr<routing::Route> route, RouteType type
   m_guidance.emplace(std::move(route), ToVehicle(type));
   if (pace)
     m_guidance->SetPace(std::move(*pace));
+  auto const * rests = GetRests(type);
+  m_guidance->SetRestRatio(rests ? rests->Get() : 0);
   m_type = type;
   m_followsTrack = false;
+  m_entersAtNearest = false;
 }
 
 std::vector<std::string> WearRouter::FindMissingMapsAlongRoute()
@@ -483,7 +565,7 @@ std::vector<std::string> WearRouter::FindMissingMapsAlongRoute()
 
 // The route's line, its distance and time at the user's pace; the approach's line, distance and time; the
 // elevation (points, ascent, descent, lowest and highest, hiking and cycling grades); the surfaces and ways in
-// meters, none for lines along no roads the maps know.
+// meters, none for lines along no roads the maps know; the route's and the approach's time with the user's rests.
 std::vector<uint8_t> WearRouter::GetRouteData() const
 {
   RouteWriter w;
@@ -506,6 +588,7 @@ std::vector<uint8_t> WearRouter::GetRouteData() const
 
   auto const composition = m_builder.GetComposition(route);
   WriteComposition(w, composition);
+  w.Raw(m_guidance->GetPlannedArrivalSeconds());
   return w.Take();
 }
 
@@ -513,6 +596,13 @@ std::vector<uint8_t> WearRouter::GetTrackComposition(std::vector<m2::PointD> con
 {
   RouteWriter w;
   WriteComposition(w, wearable::GetTrackComposition(track, m_dataSource));
+  return w.Take();
+}
+
+std::vector<uint8_t> WearRouter::GetWayComposition(std::vector<std::vector<m2::PointD>> const & stretches) const
+{
+  RouteWriter w;
+  WriteComposition(w, wearable::GetWayComposition(stretches, m_dataSource));
   return w.Take();
 }
 }  // namespace wear

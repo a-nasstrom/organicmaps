@@ -63,9 +63,12 @@ double constexpr kFitZoomStep = 0.1;
 // card with its pin) come within this: until then a change of the controls fits the view again; later the map is
 // never moved by them, nor once the user moved it.
 double constexpr kControlsSettleSeconds = 1;
+// Each fit again starts that second anew (a layout still going on), but never past this after the view was shown: the
+// phone's turn sign changes its width with each distance and would keep it going for good (review 7).
+double constexpr kControlsMaxSeconds = 3;
 
-// A change of the controls this long after the view was shown fits it again.
-bool FollowsControls(double secondsSinceShown);
+// A change of the controls this long after the last fit, and after the view was first shown, fits it again.
+bool FollowsControls(double secondsSinceFit, double secondsSinceShown);
 
 // The largest rectangle where a mark is seen whole and clear of every control. Its search tries every rectangle on the
 // controls' edges: a platform finds it once the controls are laid out and keeps it until they change.
@@ -92,4 +95,34 @@ Camera FitOnScreen(ms::LatLon const & southWest, ms::LatLon const & northEast, s
 // How far to move the map, in pixels, so that the point on the screen comes clear of the controls: nothing while it
 // is, else into the free area's middle.
 m2::PointD GetMoveClear(m2::PointD const & point, Screen const & screen, m2::RectD const & freeArea);
+
+// A double tap on the map toggles between two zooms, both watches alike (the owner's choice, run fixes P1-6): a watch
+// without a crown or a bezel zooms both ways by it. Close: the path with its bends and the contour lines around it, a
+// town's streets with their names; at 46.6 degrees north some 315 m across the 192 dp Wear OS screen, 265 m across
+// the 40 mm Apple Watch (the navigation's 17 shows half of it, houses rather than the way). Overview: 2.5 and 2.1 km
+// across, half an hour's walk, the trails still drawn. Elsewhere the midpoint between them decides, so that a tap does
+// the same at the same zoom: from the midpoint in, out to the overview; from farther out, in to the close zoom (at or
+// past either zoom, the other one).
+double constexpr kDoubleTapCloseZoom = 16;
+double constexpr kDoubleTapOverviewZoom = 13;
+
+// The zoom a double tap goes to from this one (where an animation goes, while one runs). A route shown whole is an
+// overview at any zoom: the tap goes in from it, a level nearer at least (a short one is shown at the close zoom).
+double GetDoubleTapZoom(double zoom, bool isRouteWhole);
+
+// The auto zoom of the navigation waits this long after a double tap or a +/- button, as the moved map comes back to
+// the position: else the overview asked for goes with the next position.
+double constexpr kAutoZoomWaitSeconds = 10;
+
+bool MayAutoZoom(double secondsSinceZoom);
+
+// The +/- buttons (a setting, off by default), one over the other, keep this far from the right edge (of the circle, on
+// a round screen) and from every other control.
+double constexpr kZoomButtonsGapPoints = 4;
+
+// The frame of the +/- buttons, sizePx the pair's, among the other controls (screen's): at the right edge, as near the
+// middle of the height as is clear of them all (the turn's panel or sign, a card and its close button); empty when
+// there is no such place. The platforms add it to the controls then, so that a route's start or a selected place keeps
+// clear of the buttons too.
+m2::RectD GetZoomButtonsFrame(Screen const & others, m2::PointD const & sizePx);
 }  // namespace wearable::screen

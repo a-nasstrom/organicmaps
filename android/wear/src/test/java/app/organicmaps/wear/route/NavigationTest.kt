@@ -30,6 +30,35 @@ class NavigationTest {
         assertEquals(NavigationState.Snap(42.5, 1.5, 90.0), state.snap)
         assertEquals("Carrer de la Cúria", state.nextStreet)
         assertEquals("Turn left.", state.voiceText)
+        // To the finish with the rests, last.
+        assertEquals(ARRIVAL, state.arrivalSeconds!!, 0.0)
+    }
+
+    /**
+     * Run G6: the sunset's notice waits until it can be seen, then begins its 8 s: not before the first state, not over
+     * the way back or the wrong way, another notice or a close turn.
+     */
+    @Test
+    fun aNoticeWaitsUntilItCanBeSeen() {
+        val onRoute = NavigationState.read(state(flags = ON_ROUTE))!!
+        assertFalse(mayTellPassing(null, isRerouting = false, isPassing = false, mayOverTurn = true))
+        assertTrue(mayTellPassing(onRoute, isRerouting = false, isPassing = false, mayOverTurn = true))
+        assertFalse(mayTellPassing(onRoute, isRerouting = false, isPassing = false, mayOverTurn = false))
+        assertFalse(mayTellPassing(onRoute, isRerouting = true, isPassing = false, mayOverTurn = true))
+        assertFalse(mayTellPassing(onRoute, isRerouting = false, isPassing = true, mayOverTurn = true))
+        val off = NavigationState.read(state(flags = OFF_ROUTE))!!
+        assertFalse(mayTellPassing(off, isRerouting = false, isPassing = false, mayOverTurn = true))
+        val wrongWay = NavigationState.read(state(flags = ON_ROUTE or WRONG_WAY))!!
+        assertFalse(mayTellPassing(wrongWay, isRerouting = false, isPassing = false, mayOverTurn = true))
+    }
+
+    /** The arrival shown: the watch's own while it guides, else the phone's time left, else none; as on watchOS. */
+    @Test
+    fun arrivalShownIsTheWatchsElseThePhones() {
+        val own = NavigationState.read(state(flags = ON_ROUTE))!!
+        assertEquals(1200.0, shownArrivalSeconds(own, 1200.0, 600.0)!!, 0.0)
+        assertEquals(600.0, shownArrivalSeconds(null, 0.0, 600.0)!!, 0.0)
+        assertNull(shownArrivalSeconds(null, 0.0, null))
     }
 
     @Test
@@ -104,12 +133,14 @@ class NavigationTest {
                 put(text)
                 putInt(VOICE.size)
                 put(VOICE)
+                putDouble(ARRIVAL)
             }.array()
     }
 
     private companion object {
         const val INTS = 7
-        const val DOUBLES = 10
+        const val DOUBLES = 11
+        const val ARRIVAL = 840.0
         val VOICE = "Turn left.".toByteArray()
         const val ON_ROUTE = 1
         const val WRONG_WAY = 1 shl 3

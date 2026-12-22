@@ -7,10 +7,12 @@
 #include "platform/location.hpp"
 
 #include <cstdint>
+#include <deque>
 #include <limits>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace wearable
@@ -42,6 +44,7 @@ public:
     // The position matches the route; when it does not for a while, the route should be rebuilt.
     bool m_onRoute = false;
     bool m_finished = false;
+    // The next turn: one of the two, a walker's in m_pedestrianTurn but where the line doubles back (a U-turn).
     routing::turns::CarDirection m_turn = routing::turns::CarDirection::None;
     routing::turns::PedestrianDirection m_pedestrianTurn = routing::turns::PedestrianDirection::None;
     uint32_t m_exitNum = 0;
@@ -80,7 +83,8 @@ public:
     bool m_stopReached = false;
     // On the route but going against it.
     bool m_wrongWay = false;
-    // On the approach to the route's start (Guidance): the state is the approach's.
+    // On the approach to the route's start (Guidance): the state is the approach's, m_leftMeters and m_leftSeconds
+    // are to the start, m_arrivalSeconds the whole way; the screens say "to the start" on those two (run G7).
     bool m_onApproach = false;
     // The approach ended at this position, at the route's start or joining it (Guidance): the route begins, and with
     // it a workout that waited for it, whatever the notice (a turn due right there is told rather than the start).
@@ -95,7 +99,11 @@ public:
     // What is left to show (Guidance): on the approach to the route's start, on the route to its end; off them,
     // with the way back. The distances above stay those of the route itself, for the way done along it.
     double m_leftMeters = 0;
+    // Moving time, at the user's pace.
     double m_leftSeconds = 0;
+    // To the finish with the user's rests (RestRatio): m_leftSeconds, on the approach with the route's time after it,
+    // times 1 + rho; the arrival is now + this.
+    double m_arrivalSeconds = 0;
     // Where to show the user (mercator): on the route's line when the position is near enough that the GPS's
     // error explains the difference, the position itself otherwise.
     m2::PointD m_shownPoint;
@@ -128,6 +136,11 @@ private:
   // The point to rejoin the route: on it, ahead of the way done (a little behind allowed), the nearest one
   // counting the route it would skip, not the way back of a loop.
   m2::PointD GetRejoinPoint(m2::PointD const & point, double & routeMeters) const;
+  // Whether the user has reached the turn, where a track doubles back, and moved away from it.
+  bool PassedTurnBack(m2::PointD const & position, uint32_t turnIndex, double accuracyMeters);
+  // Going against a track by this course where it turned back on itself just ahead: the point of its way back here.
+  std::optional<routing::FollowedPolyline::Iter> GetWayBack(m2::PointD const & position, double course,
+                                                            double accuracyMeters) const;
   // Whether the user is off the route for sure, by the positions not matched so far; the notices of it.
   void UpdateOffRoute(location::GpsInfo const & info, m2::PointD const & position, State & state);
 
@@ -135,7 +148,8 @@ private:
   routing::VehicleType m_type;
   double m_matchingThresholdMeters;
   // A loop ends by the straight line to its end only past this far along it: half the way from where it last passed
-  // its start (a figure-8's middle) to its end, not at its start or the crossing.
+  // its start (a figure-8's middle) to its end, not at its start or the crossing. So does a track that passes its end
+  // on its way, wherever the route along it starts.
   std::optional<double> m_loopFinishMeters;
   uint32_t m_offRouteCount = 0;
   State m_last;
@@ -156,6 +170,9 @@ private:
   std::optional<double> m_backOnRouteTime;
   double m_nextOffRouteNoticeTime = 0;
   double m_offRouteRepeatSeconds = 0;
+  // Off the route, the positions of the last kStandingWindowSeconds and the one before them: a repeat waits while the
+  // user stands.
+  std::deque<std::pair<double, m2::PointD>> m_recentPositions;
 
   // Positions in a row going against the route, where the first of them was, and the last one a course was
   // taken from.
@@ -163,6 +180,11 @@ private:
   std::optional<m2::PointD> m_wrongWayStart;
   bool m_turnAroundGiven = false;
   std::optional<m2::PointD> m_courseAnchor;
+  // The next turn when the line doubles back there, and how near it the user has come.
+  std::optional<std::pair<uint32_t, double>> m_turnBack;
+  // Meters along the route of the last position not going against it, and from the one before to it.
+  double m_forwardMeters = 0;
+  double m_forwardStepMeters = 0;
 
   // The turn notices were given for.
   uint32_t m_noticeTurn = std::numeric_limits<uint32_t>::max();

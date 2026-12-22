@@ -125,6 +125,32 @@ NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node
       static_cast<uint64_t>(std::max<int64_t>(0, bytes)), FreeBytes(freeBytes)));
 }
 
++ (NSString *)finishedNameOf:(NSString *)downloadId
+{
+  return @(wearable::map_download::GetFinishedName(downloadId.UTF8String).c_str());
+}
+
++ (NSString *)downloadIdOfFinished:(NSString *)name
+{
+  auto const id = wearable::map_download::GetFinishedDownloadId(name.UTF8String);
+  return id ? @(id->c_str()) : nil;
+}
+
++ (MWMWatchLaunchFile)launchFileNamed:(NSString *)name
+                                tasks:(NSSet<NSString *> *)taskIds
+                                taken:(NSSet<NSString *> *)takenIds
+{
+  auto const toSet = [](NSSet<NSString *> * ids)
+  {
+    std::set<std::string> result;
+    for (NSString * id in ids)
+      result.insert(id.UTF8String);
+    return result;
+  };
+  return static_cast<MWMWatchLaunchFile>(
+      wearable::map_download::GetLaunchFile(name.UTF8String, toSet(taskIds), toSet(takenIds)));
+}
+
 + (BOOL)stillFits:(int64_t)remainingBytes freeBytes:(int64_t)freeBytes
 {
   return wearable::map_download::StillFits(static_cast<uint64_t>(std::max<int64_t>(0, remainingBytes)),
@@ -192,6 +218,16 @@ NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node
   using namespace wearable::map_download;
   return static_cast<MWMWatchTap>(GetLocalMapTap(isDamaged, static_cast<Known>(known), isOutdated,
                                                  static_cast<DownloadState>(download), static_cast<Failure>(failure)));
+}
+
++ (MWMWatchDownloadState)activeStateChecking:(BOOL)isChecking hasNetwork:(BOOL)hasNetwork
+{
+  return static_cast<MWMWatchDownloadState>(wearable::map_download::GetActiveState(isChecking, hasNetwork));
+}
+
++ (NSString *)waitingForNetworkKey
+{
+  return @(wearable::map_download::kWaitingForNetworkKey);
 }
 
 + (MWMWatchTap)downloadTap:(MWMWatchDownloadState)download
@@ -331,6 +367,16 @@ NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node
     keptBytes[id.UTF8String] = static_cast<uint64_t>(std::max<int64_t>(0, kept[id].longLongValue));
   return [[MWMWatchDownloadSet alloc]
       initWithSet:_catalog->GetDownloadSet(ids, presentIds, keptBytes, terrainDirectory.UTF8String)];
+}
+
+- (int64_t)shownSizeOf:(NSString *)nodeId
+               present:(NSSet<NSString *> *)present
+      terrainDirectory:(NSString *)terrainDirectory
+{
+  std::set<std::string> ids;
+  for (NSString * id in present)
+    ids.insert(id.UTF8String);
+  return static_cast<int64_t>(_catalog->GetShownSize(nodeId.UTF8String, ids, terrainDirectory.UTF8String));
 }
 
 - (NSString *)partialNameOf:(NSString *)downloadId

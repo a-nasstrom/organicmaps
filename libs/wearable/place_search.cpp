@@ -1,5 +1,7 @@
 #include "wearable/place_search.hpp"
 
+#include "wearable/screen_lists.hpp"
+
 #include "search/displayed_categories.hpp"
 #include "search/engine.hpp"
 #include "search/mwm_context.hpp"
@@ -11,16 +13,26 @@
 #include "storage/country_tree.hpp"
 
 #include "indexer/categories_holder.hpp"
+#include "indexer/classificator.hpp"
 #include "indexer/data_source.hpp"
+#include "indexer/feature.hpp"
+#include "indexer/feature_data.hpp"
 
 #include "platform/platform.hpp"
 
+#include "geometry/mercator.hpp"
+
 #include "base/assert.hpp"
+#include "base/stl_helpers.hpp"
+#include "base/string_utils.hpp"
 
 #include "defines.hpp"
 
 #include <algorithm>
 #include <cctype>
+#include <initializer_list>
+#include <map>
+#include <utility>
 
 namespace wearable
 {
@@ -28,12 +40,176 @@ namespace
 {
 // The watch searches one query at a time.
 size_t constexpr kSearchThreads = 1;
+// Found by a category before the watch chooses: as many as the search keeps of the nearest ones
+// (search::PreRanker::Params::m_everywhereBatchSize).
+size_t constexpr kCategoryCandidates = 1000;
+// Racks stand everywhere in a town: they do not crowd the shops and the repair stations out.
+size_t constexpr kMaxBicycleParkings = 10;
+
+using Types = std::vector<uint32_t>;
+
+Types GetTypes(std::initializer_list<base::StringIL> const & paths)
+{
+  Types types;
+  types.reserve(paths.size());
+  for (auto const & path : paths)
+    types.push_back(classif().GetTypeByPath(path));
+  return types;
+}
+
+struct CategoryRule
+{
+  // One of these, with its subtypes, makes the place.
+  Types m_meant;
+  // These only with the drinking water told.
+  Types m_meantIfDrinkable;
+  // None of these: the place is something else.
+  Types m_excluded;
+};
+
+CategoryRule const * GetRule(std::string const & key)
+{
+  // The classificator is loaded by the framework, before any search.
+  static std::map<std::string, CategoryRule> const rules = {
+      // A spring drinks unless it is told not to; a tap, a well or a fountain when told so.
+      {"category_water",
+       {.m_meant = GetTypes({{"amenity", "drinking_water"}, {"amenity", "water_point"}, {"natural", "spring"}}),
+        .m_meantIfDrinkable =
+            GetTypes({{"amenity", "fountain"}, {"man_made", "water_tap"}, {"man_made", "water_well"}}),
+        .m_excluded = GetTypes({{"drinking_water", "no"}, {"tourism", "camp_site"}, {"tourism", "caravan_site"}})}},
+      // Not the toilets of a restaurant or a shop, for its guests (toilets-yes).
+      {"category_toilet", {.m_meant = GetTypes({{"amenity", "toilets"}}), .m_meantIfDrinkable = {}, .m_excluded = {}}},
+      // A stop, a platform, a hunting stand or a bicycle parking with a roof (shelter=yes) is typed as a shelter too.
+      {"category_shelter",
+       {.m_meant = GetTypes({{"amenity", "shelter"}, {"tourism", "alpine_hut"}, {"tourism", "wilderness_hut"}}),
+        .m_meantIfDrinkable = {},
+        .m_excluded = GetTypes({{"amenity", "shelter", "public_transport"},
+                                {"highway"},
+                                {"public_transport"},
+                                {"railway"},
+                                {"amenity", "hunting_stand"},
+                                {"amenity", "bicycle_parking"}})}},
+      // Provisions, not a wine or a sweet shop.
+      {"category_food",
+       {.m_meant = GetTypes({{"shop", "supermarket"},
+                             {"shop", "convenience"},
+                             {"shop", "grocery"},
+                             {"shop", "greengrocer"},
+                             {"shop", "bakery"},
+                             {"shop", "pastry"},
+                             {"shop", "butcher"},
+                             {"shop", "deli"},
+                             {"shop", "farm"},
+                             {"shop", "dairy"},
+                             {"shop", "cheese"},
+                             {"shop", "seafood"},
+                             {"shop", "health_food"},
+                             {"shop", "beverages"},
+                             {"amenity", "marketplace"},
+                             {"amenity", "vending_machine", "food"}}),
+        .m_meantIfDrinkable = {},
+        .m_excluded = {}}},
+  };
+  auto const it = rules.find(key);
+  return it == rules.end() ? nullptr : &it->second;
+}
+
+bool HasAny(feature::TypesHolder const & types, Types const & wanted)
+{
+  return std::any_of(wanted.begin(), wanted.end(), [&](uint32_t type) { return types.HasWithSubclass(type); });
+}
+
+// The key of the category whose name in the language is the query, as the watches' screens search it; in English where
+// the categories have no such language, as the search itself does.
+std::string GetCategoryKey(std::string query, std::string const & locale)
+{
+  strings::Trim(query);
+  search::DisplayedCategories const categories(GetDefaultCategories());
+  for (auto const language : {CategoriesHolder::MapLocaleToInteger(locale), CategoriesHolder::MapLocaleToInteger("en")})
+  {
+    for (auto const & key : categories.GetKeys())
+    {
+      bool isIt = false;
+      categories.ForEachSynonym(key, [&](std::string const & name, std::string const & nameLocale)
+      { isIt |= name == query && CategoriesHolder::MapLocaleToInteger(nameLocale) == language; });
+      if (isIt)
+        return key;
+    }
+  }
+  return {};
+}
+
+FoundPlace MakePlace(search::Result const & result)
+{
+  FoundPlace place;
+  place.m_name = result.GetString();
+  place.m_type = result.GetLocalizedFeatureType();
+  place.m_address = result.GetAddress();
+  place.m_point = result.GetFeatureCenter();
+  place.m_isClosed = result.IsOpenNow() == osm::No;
+  if (result.GetResultType() == search::Result::Type::Feature)
+    place.m_featureId = result.GetFeatureID();
+  return place;
+}
+
+// The nearest places of those found by a category that are what it means.
+std::vector<FoundPlace> GetNearest(search::Results const & results, DataSource & dataSource, std::string const & key,
+                                   m2::PointD const & from)
+{
+  std::vector<std::pair<double, search::Result const *>> found;
+  found.reserve(results.GetCount());
+  for (auto const & result : results)
+    if (result.GetResultType() == search::Result::Type::Feature)
+      found.emplace_back(mercator::DistanceOnEarth(from, result.GetFeatureCenter()), &result);
+  std::stable_sort(found.begin(), found.end(), base::LessBy(&std::pair<double, search::Result const *>::first));
+
+  auto const parking = classif().GetTypeByPath({"amenity", "bicycle_parking"});
+  bool const isBicycle = key == "category_bicycle";
+  search::ReverseGeocoder const geocoder(dataSource);
+  size_t parkings = 0;
+  std::vector<FoundPlace> places;
+  for (auto const & [_, result] : found)
+  {
+    bool isMeant = false;
+    dataSource.ReadFeature([&](FeatureType & f)
+    {
+      feature::TypesHolder const types(f);
+      isMeant = IsMeantByCategory(key, types);
+      if (isMeant && isBicycle && types.HasWithSubclass(parking))
+        isMeant = ++parkings <= kMaxBicycleParkings;
+    }, result->GetFeatureID());
+    if (!isMeant)
+      continue;
+    places.push_back(MakePlace(*result));
+    search::ReverseGeocoder::Address address;
+    if (geocoder.GetExactAddress(result->GetFeatureID(), address))
+      places.back().m_address = address.FormatAddress();
+    if (places.size() == search::SearchParams::kDefaultNumResultsEverywhere)
+      break;
+  }
+  return places;
+}
 }  // namespace
+
+bool IsMeantByCategory(std::string const & key, feature::TypesHolder const & types)
+{
+  auto const * rule = GetRule(key);
+  if (!rule)
+    return true;
+  if (HasAny(types, rule->m_excluded))
+    return false;
+  return HasAny(types, rule->m_meant) ||
+         (HasAny(types, rule->m_meantIfDrinkable) && types.Has(classif().GetTypeByPath({"drinking_water", "yes"})));
+}
 
 bool IsTellingName(std::string const & name)
 {
-  return std::any_of(name.begin(), name.end(),
-                     [](char c) { return !std::isdigit(static_cast<unsigned char>(c)) && c != ' '; });
+  // A letter: an ASCII one, or any of another script (its UTF-8 bytes are all above ASCII).
+  return std::any_of(name.begin(), name.end(), [](char c)
+  {
+    auto const byte = static_cast<unsigned char>(c);
+    return byte >= 0x80 || std::isalpha(byte);
+  });
 }
 
 std::string GetNameNear(DataSource & dataSource, m2::PointD const & point)
@@ -61,8 +237,14 @@ std::string GetNameNear(DataSource & dataSource, m2::PointD const & point)
   return {};
 }
 
+std::string GetOutingName(DataSource & dataSource, std::string const & name, m2::PointD const & start)
+{
+  return IsTellingName(name) ? name : GetNameNear(dataSource, start);
+}
+
 PlaceSearch::PlaceSearch(DataSource & dataSource, std::string const & locale)
-  : m_countryInfo(storage::CountryInfoReader::CreateCountryInfoGetter(GetPlatform()))
+  : m_dataSource(dataSource)
+  , m_countryInfo(storage::CountryInfoReader::CreateCountryInfoGetter(GetPlatform()))
   , m_locale(locale)
 {
   storage::CountryTree countries;
@@ -83,8 +265,10 @@ PlaceSearch::~PlaceSearch()
 
 std::vector<std::string> const & PlaceSearch::GetCategoryKeys()
 {
-  static search::DisplayedCategories const categories(GetDefaultCategories());
-  return categories.GetKeys();
+  // A hiker's and a rider's first, the same on both watches (wearable::screen::GetSearchCategories).
+  static std::vector<std::string> const keys =
+      screen::GetSearchCategories(search::DisplayedCategories(GetDefaultCategories()).GetKeys());
+  return keys;
 }
 
 void PlaceSearch::OnMapsChanged()
@@ -105,30 +289,41 @@ void PlaceSearch::Search(std::string query, bool isCategory, std::optional<m2::P
   params.m_inputLocale = m_locale;
   params.m_mode = search::Mode::Everywhere;
   params.m_position = position;
+  // Around the user when a position is known, not around the map's center the user may have moved far off (the full
+  // run: "Sights" listed Andorra from Klagenfurt); the viewport's size is kept.
   params.m_viewport = viewport;
+  if (position)
+    params.m_viewport.SetCenter(*position);
   params.m_maxNumResults = search::SearchParams::kDefaultNumResultsEverywhere;
   params.m_needAddress = true;
   params.m_categorialRequest = isCategory;
-  params.m_onResults = [onResults = std::move(onResults)](search::Results const & results)
+  if (isCategory)
   {
-    std::vector<FoundPlace> places;
-    places.reserve(results.GetCount());
-    for (auto const & result : results)
+    params.m_maxNumResults = kCategoryCandidates;
+    params.m_batchSize = kCategoryCandidates;
+    // Long to find for so many: only the ones shown get theirs.
+    params.m_needAddress = false;
+    auto const from = params.m_viewport.Center();
+    params.m_onResults = [&dataSource = m_dataSource, key = GetCategoryKey(params.m_query, m_locale), from,
+                          onResults = std::move(onResults)](search::Results const & results)
     {
-      if (!result.HasPoint() || result.IsSuggest())
-        continue;
-      FoundPlace place;
-      place.m_name = result.GetString();
-      place.m_type = result.GetLocalizedFeatureType();
-      place.m_address = result.GetAddress();
-      place.m_point = result.GetFeatureCenter();
-      place.m_isClosed = result.IsOpenNow() == osm::No;
-      if (result.GetResultType() == search::Result::Type::Feature)
-        place.m_featureId = result.GetFeatureID();
-      places.push_back(std::move(place));
-    }
-    onResults(std::move(places), results.IsEndMarker());
-  };
+      if (!results.IsEndMarker())
+        return;
+      onResults(GetNearest(results, dataSource, key, from), true /* finished */);
+    };
+  }
+  else
+  {
+    params.m_onResults = [onResults = std::move(onResults)](search::Results const & results)
+    {
+      std::vector<FoundPlace> places;
+      places.reserve(results.GetCount());
+      for (auto const & result : results)
+        if (result.HasPoint() && !result.IsSuggest())
+          places.push_back(MakePlace(result));
+      onResults(std::move(places), results.IsEndMarker());
+    };
+  }
   m_handle = m_engine->Search(std::move(params));
 }
 

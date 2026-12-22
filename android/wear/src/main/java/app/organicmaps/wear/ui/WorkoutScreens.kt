@@ -114,34 +114,49 @@ internal fun WorkoutBar(state: AppState, onOpen: () -> Unit, modifier: Modifier 
     // Read for the seconds to pass.
     rememberSecond()
     val heartRate = workout.readings.heartRate?.let { "♥ ${it.roundToInt()}" }
-    BottomLens(onOpen, modifier, below = heartRate, isMain = true) {
-        StopSign(workout)
-        Text(
-            when {
-                workout.isPositionLost -> stringResource(R.string.watch_waiting_for_gps)
-                workout.isPaused -> stringResource(R.string.watch_paused)
-                else -> WorkoutTexts.elapsed(workout.seconds)
-            },
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = if (workout.isPositionLost) NO_POSITION_COLOR else Metric.Tone.TIME.color,
-            maxLines = 1,
-            // The wait for the GPS runs along, the distance kept in sight.
-            modifier = Modifier.weight(1f, fill = false).marquee(),
-        )
-        LensDistance(workout.values.meters, ascent = null, isCurrent = !workout.isPositionLost)
+    // A recovered route waits for a position too, though the workout has not lost one (run 2 N5).
+    val waitsForGps = workout.isPositionLost || workout.isPauseProvisional || state.navigator.isWaitingToResume
+    // Why it stands takes the line whole, the distance under it: together "Auto-pause" was cut on the xl too.
+    val stands = waitsForGps || workout.isPaused
+    val distance = PlaceTexts.distance(workout.values.meters).takeIf { stands }
+    val below = listOfNotNull(distance, heartRate).joinToString("  ").ifEmpty { null }
+    BottomLens(onOpen, modifier, below = below, isMain = true) {
+        val style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+        if (waitsForGps) {
+            // The line whole, without its sign and smaller if need be: on the small it ran.
+            FittingMarquee(
+                stringResource(R.string.watch_waiting_for_gps),
+                style.copy(textAlign = TextAlign.Center),
+                NO_POSITION_COLOR,
+            )
+        } else {
+            StopSign(workout)
+            Text(
+                if (workout.isPaused) stringResource(pauseTitle(workout)) else WorkoutTexts.elapsed(workout.seconds),
+                style = style,
+                color = Metric.Tone.TIME.color,
+                maxLines = 1,
+                modifier = Modifier.weight(1f, fill = false).marquee(),
+            )
+        }
+        if (!stands) LensDistance(workout.values.meters, ascent = null)
     }
 }
 
 /** Why the workout stands: no position for a while, told apart from the user's stop; or a stop. */
 @Composable
 internal fun StopSign(workout: Workout) {
-    if (workout.isPositionLost) {
+    // No position for a while, or its first seconds (a pause not settled): not the user's stop (S7).
+    if (workout.isPositionLost || workout.isPauseProvisional) {
         NoPositionSign()
     } else if (workout.isPaused) {
-        PausedSign()
+        PausedSign(isAuto = workout.pause != Workout.WorkoutPause.BY_USER)
     }
 }
+
+/** The user's pause told apart from the automatic one, as on watchOS. */
+internal fun pauseTitle(workout: Workout): Int =
+    if (workout.pause == Workout.WorkoutPause.BY_USER) R.string.watch_paused else R.string.watch_auto_pause
 
 @Composable
 internal fun NoPositionSign() {
@@ -154,10 +169,10 @@ internal fun NoPositionSign() {
 }
 
 @Composable
-internal fun PausedSign() {
+internal fun PausedSign(isAuto: Boolean = false) {
     Icon(
-        painterResource(R.drawable.ic_pause),
-        contentDescription = stringResource(R.string.watch_paused),
+        painterResource(if (isAuto) R.drawable.ic_pause_auto else R.drawable.ic_pause),
+        contentDescription = stringResource(if (isAuto) R.string.watch_auto_pause else R.string.watch_paused),
         tint = Metric.Tone.TIME.color,
         modifier = Modifier.size(PAUSE_ICON),
     )

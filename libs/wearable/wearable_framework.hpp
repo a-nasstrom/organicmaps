@@ -4,7 +4,6 @@
 #include "cpu_render/overlay_placer.hpp"
 #include "cpu_render/tile_renderer.hpp"
 
-#include "wearable/subway_layer.hpp"
 #include "wearable/user_layer.hpp"
 
 #include "indexer/map_style.hpp"
@@ -137,18 +136,12 @@ public:
   // Contour lines and hill shading from the registered terrain, as the phone's terrain layer. Tiles must
   // be rendered again.
   void SetTerrainVisible(bool visible);
-  // The phone's subway layer: the rail lines of the maps' transit data over the map. Tiles must be rendered
-  // again.
-  void SetSubwayVisible(bool visible);
-  bool IsSubwayVisible() const { return m_subwayVisible; }
   bool IsTerrainVisible() const { return m_terrainVisible; }
 
   // As the phone's map settings. Tiles must be rendered again.
   // Map labels and bookmark names 1.6 times larger.
   void SetLargeFont(bool large);
   void Set3dBuildings(bool enabled);
-  // Names in other scripts in Latin letters.
-  static void SetTransliteration(bool enabled);
   // Contour lines in feet and their heights; also what measurement_utils gives the app.
   static void SetImperialUnits(bool imperial);
 
@@ -179,8 +172,6 @@ private:
   bool m_terrainVisible = false;
   bool m_hikingTrails = false;
   bool m_cyclingTrails = false;
-  std::unique_ptr<SubwayLayer> m_subway;
-  bool m_subwayVisible = false;
 
   // LRU: the most recently rendered tile goes to the front.
   std::list<cpu_render::TileKey> m_overlayOrder;

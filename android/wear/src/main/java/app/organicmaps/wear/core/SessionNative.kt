@@ -42,7 +42,7 @@ internal object SessionNative {
         /** 1 when the user moves by the workout's own stop (wearable::PositionQuality::IsMoving), 0 otherwise. */
         const val IS_MOVING = 12
 
-        /** What the screens show of the moving time: never less than shown before (Snapshot::m_shownMovingSeconds). */
+        /** What the screens show of the moving time: back only for a vehicle (Snapshot::m_shownMovingSeconds). */
         const val SHOWN_MOVING_SECONDS = 13
     }
 
@@ -65,7 +65,7 @@ internal object SessionNative {
 
     const val EVENT_SIZE = 6
     const val SAMPLE_SIZE = 5
-    const val TRACK_SIZE = 4
+    const val TRACK_SIZE = 5
 
     init {
         System.loadLibrary("organicmaps_wear")
@@ -130,6 +130,10 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeIsFree(session: Long): Boolean
 
+    /** Some way counted: a workout without one begins anew once the start's access questions are answered. */
+    @JvmStatic
+    external fun nativeHasCountedWay(session: Long): Boolean
+
     /** The laps' length journaled at the start, 0 for no laps. */
     @JvmStatic
     external fun nativeLapMeters(session: Long): Double
@@ -152,6 +156,21 @@ internal object SessionNative {
 
     @JvmStatic
     external fun nativeHeartRate(session: Long, mono: Double, bpm: Double)
+
+    /** The barometer's air pressure, Pa: the height and the climb (wearable::Barometer). */
+    @JvmStatic
+    external fun nativePressure(session: Long, mono: Double, pascals: Double)
+
+    /**
+     * The barometer measures: the terrain's height under each position is read for it and told by [nativeTerrain] (the
+     * offset of the barometer's height; wearable::WorkoutSession::WantsTerrain).
+     */
+    @JvmStatic
+    external fun nativeWantsTerrain(session: Long, mono: Double): Boolean
+
+    /** The terrain's height under the position at these coordinates, read for it: taken for the last position. */
+    @JvmStatic
+    external fun nativeTerrain(session: Long, mono: Double, lat: Double, lon: Double, meters: Double)
 
     /** Meters along the followed route's line, 0 for a new line: a recovered navigation goes on from there. */
     @JvmStatic
@@ -216,6 +235,20 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeSnapshot(session: Long, mono: Double): DoubleArray
 
+    /** The layout of [nativeOuting] (wearable::RestRatio::Outing). */
+    object Outing {
+        /** The outing's start, wall milliseconds: the same outing after a recovery. */
+        const val ID = 0
+        const val MOVING_SECONDS = 1
+
+        /** Its pauses, each up to a cap; a provisional one not yet. */
+        const val REST_SECONDS = 2
+    }
+
+    /** The outing so far for the arrival's rests (wearable::RestRatio::GetOuting); see [Outing]. */
+    @JvmStatic
+    external fun nativeOuting(session: Long, mono: Double): DoubleArray
+
     /** [EVENT_SIZE] values each: the type, the seconds, 1 by the user, the lap's number, meters and seconds. */
     @JvmStatic
     external fun nativeTakeEvents(session: Long): DoubleArray
@@ -230,7 +263,10 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeTrackCount(session: Long): Int
 
-    /** From the position `from` on, [TRACK_SIZE] values each: latitude, longitude, height and the wall time. */
+    /**
+     * From the position `from` on, [TRACK_SIZE] values each: latitude, longitude, height, the wall time and 1 where the
+     * way from the point before is not counted (the track breaks there: a jump, a vehicle, a pause by hand).
+     */
     @JvmStatic
     external fun nativeTrack(session: Long, from: Int): DoubleArray
 

@@ -60,6 +60,8 @@ public:
                 double accuracyMeters);
   // The time now without a new position: a stop when there has been none for a while.
   Result Tick(double nowSeconds);
+  // Going on from here at the time without a position yet: the wait for one counts from then.
+  void WaitFrom(m2::PointD const & point, double seconds, double accuracyMeters);
   // The power plan changed the GPS's distance filter: the wait for a position starts anew.
   void SetDistanceFilter(double meters, double nowSeconds);
   // When Tick would tell a stop; none while paused or before the first position.
@@ -119,9 +121,13 @@ public:
   // A lap by hand, ending here; the next unit counts from it.
   Lap Mark(double meters, double seconds);
   int GetCount() const { return m_count; }
-  // The moving time went back to this (a gap became a pause after a lap was taken in it): the next lap counts from
-  // here, not later.
-  void Rewind(double seconds) { m_startSeconds = std::min(m_startSeconds, seconds); }
+  // The way and the moving time went back to these (a gap or a held stretch became a pause after a lap was taken in
+  // it): the next lap counts from here, not later.
+  void Rewind(double meters, double seconds)
+  {
+    m_startMeters = std::min(m_startMeters, meters);
+    m_startSeconds = std::min(m_startSeconds, seconds);
+  }
 
 private:
   Lap Close(double meters, double seconds);

@@ -1,3 +1,4 @@
+#include "wearable/personal_pace.hpp"
 #include "wearable/workout_route.hpp"
 #include "wearable/workout_session.hpp"
 
@@ -138,6 +139,12 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeIs
   return session_jni::Get(handle).GetHeader().m_isFree;
 }
 
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeHasCountedWay(JNIEnv *, jclass,
+                                                                                            jlong handle)
+{
+  return session_jni::Get(handle).HasCountedWay();
+}
+
 // The laps' length journaled at the start, 0 for no laps.
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeLapMeters(JNIEnv *, jclass, jlong handle)
 {
@@ -178,6 +185,25 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeHeartR
                                                                                     jdouble mono, jdouble bpm)
 {
   session_jni::Get(handle).OnHeartRate(mono, bpm);
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativePressure(JNIEnv *, jclass, jlong handle,
+                                                                                   jdouble mono, jdouble pascals)
+{
+  session_jni::Get(handle).OnPressure(mono, pascals);
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeWantsTerrain(JNIEnv *, jclass,
+                                                                                           jlong handle, jdouble mono)
+{
+  return session_jni::Get(handle).WantsTerrain(mono);
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeTerrain(JNIEnv *, jclass, jlong handle,
+                                                                                  jdouble mono, jdouble lat,
+                                                                                  jdouble lon, jdouble meters)
+{
+  session_jni::Get(handle).OnTerrain(mono, lat, lon, meters);
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeProgress(JNIEnv *, jclass, jlong handle,
@@ -297,6 +323,15 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nati
                       s.m_positionLost ? 1.0 : 0.0, s.m_isMoving ? 1.0 : 0.0, s.m_shownMovingSeconds});
 }
 
+// The outing so far for the arrival's rests (wearable::RestRatio::GetOuting): its start (wall ms), its moving seconds
+// and its rests' seconds.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeOuting(JNIEnv * env, jclass,
+                                                                                         jlong handle, jdouble mono)
+{
+  auto const outing = wearable::RestRatio::GetOuting(session_jni::Get(handle), mono);
+  return session_jni::ToJava(env, {static_cast<double>(outing.m_id), outing.m_movingSeconds, outing.m_restSeconds});
+}
+
 // Six values each: the type, the effective session seconds, 1 by the user, the lap's number, meters and seconds.
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeTakeEvents(JNIEnv * env, jclass,
                                                                                              jlong handle)
@@ -340,7 +375,7 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nati
   {
     auto const & p = track[i];
     values.insert(values.end(), {p.m_lat, p.m_lon, session_jni::ToJava(p.m_altitude),
-                                 static_cast<double>(session.ToWallMs(p.m_seconds))});
+                                 static_cast<double>(session.ToWallMs(p.m_seconds)), p.m_startsStretch ? 1.0 : 0.0});
   }
   return session_jni::ToJava(env, values);
 }

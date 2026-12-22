@@ -111,7 +111,9 @@ internal fun RebuildFailureDialog(navigator: Navigator) {
         onDismissRequest = { isTold = true },
         title = {
             Text(
-                stringResource(R.string.watch_could_not_rebuild),
+                stringResource(
+                    if (guide.isNoMapToRebuild) R.string.watch_no_map_to_rebuild else R.string.watch_could_not_rebuild,
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
                 maxLines = Int.MAX_VALUE,
@@ -204,10 +206,11 @@ internal fun TurnPanel(now: NavigationState, modifier: Modifier) {
 // A spinner without an icon; turned by degrees.
 private class Sign(val icon: Int?, val color: Color = Color.White, val rotation: Float = 0f)
 
-// A state of the navigation instead of the next turn.
+// A state of the navigation instead of the next turn. A tap on it is of the notice, not of the map under it, where it
+// dropped a pin; the turn's sign and panel let the touches through.
 @Composable
 private fun StatusPanel(text: String, sign: Sign, color: Color, modifier: Modifier, value: String? = null) {
-    PanelRow(color, modifier) {
+    PanelRow(color, modifier.keepTouches()) {
         if (sign.icon == null) {
             CircularProgressIndicator(modifier = Modifier.size(STATUS_ICON), strokeWidth = 2.dp)
         } else {
@@ -290,10 +293,11 @@ internal fun RouteNotRestoredPanel(modifier: Modifier) {
     StatusPanel(stringResource(R.string.watch_route_not_restored), Sign(R.drawable.ic_error), ORANGE, modifier)
 }
 
+/** Dark, not of the laps' yellow: it also lies over the controls, some of them yellow. */
 @Composable
 internal fun LapPanel(number: Int, lap: Lap, modifier: Modifier) {
     val text = stringResource(R.string.watch_lap) + " $number • " + WorkoutTexts.elapsed(lap.seconds)
-    StatusPanel(text, Sign(R.drawable.ic_lap), LAP_COLOR, modifier)
+    StatusPanel(text, Sign(R.drawable.ic_lap, LAP_YELLOW), LAP_SURFACE, modifier)
 }
 
 // The way done along the rim, from the left to the right.
@@ -308,7 +312,8 @@ private fun DrawScope.drawProgress(share: Float) {
 }
 
 private val PANEL_HEIGHT = 32.dp
-private val LAP_COLOR = Color(0xFF8A6D00)
+private val LAP_SURFACE = Color(0xFF202124)
+private val LAP_YELLOW = Color(0xFFFFD60A)
 private val SIGN_HEIGHT = 26.dp
 private val SIGN_ICON = 18.dp
 private val TURN_ICON = 22.dp

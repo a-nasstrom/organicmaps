@@ -5,11 +5,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.material3.LocalTextStyle
@@ -22,11 +28,26 @@ import androidx.wear.compose.material3.lazy.transformedHeight
  * The rows of a list. Each row shrinks and narrows toward the round screen's top and bottom edges, as the system's
  * lists do (Material 3's surface transformations), so that a small screen shows whole rows rather than cut ones.
  */
-internal class ListRows(private val column: TransformingLazyColumnScope, private val spec: TransformationSpec) {
+internal class ListRows(
+    private val column: TransformingLazyColumnScope,
+    private val spec: TransformationSpec,
+    private val target: ScrollTarget = ScrollTarget(),
+) {
     private var endsPlain = false
+    private var count = 0
+
+    init {
+        target.index = null
+    }
+
+    /** The next row is where the list scrolls when its ListScreen's scroll key changes. */
+    fun scrollTarget() {
+        target.index = count
+    }
 
     fun row(content: @Composable (Modifier, SurfaceTransformation) -> Unit) {
         endsPlain = false
+        count++
         column.item {
             content(Modifier.fillMaxWidth().transformedHeight(this, spec), SurfaceTransformation(spec))
         }
@@ -35,6 +56,7 @@ internal class ListRows(private val column: TransformingLazyColumnScope, private
     /** Text without a surface: it keeps its size, as the watchOS app's list text. */
     fun plain(content: @Composable () -> Unit) {
         endsPlain = true
+        count++
         column.item { content() }
     }
 
@@ -71,7 +93,38 @@ internal fun Marquee(
     Text(text, modifier = modifier.marquee(), style = style, color = color, maxLines = 1)
 }
 
+/**
+ * As [Marquee], a line too long first in a smaller size, down to the last of [FIT_SCALES], then running: a title of a
+ * tile or a row (S15), as on watchOS.
+ */
+@Composable
+internal fun FittingMarquee(text: String, style: TextStyle = LocalTextStyle.current, color: Color = Color.Unspecified) {
+    // The width it is given, read after layout: no SubcomposeLayout (BoxWithConstraints), which a button's label,
+    // measured by its intrinsics, cannot hold.
+    var available by remember { mutableIntStateOf(0) }
+    val measurer = rememberTextMeasurer()
+    // Measured in every size tried: neither the letter spacing nor the rounding scales, and a pixel over would run.
+    val fitted = remember(text, style, available) {
+        val sizes = FIT_SCALES.map { style.copy(fontSize = style.fontSize * it) }
+        if (available == 0) return@remember style
+        sizes.firstOrNull { measurer.measure(text, it, maxLines = 1).size.width <= available } ?: sizes.last()
+    }
+    Marquee(
+        text,
+        modifier = Modifier.fillMaxWidth().onSizeChanged { available = it.width },
+        style = fitted,
+        color = color,
+    )
+}
+
+private val FIT_SCALES = listOf(1f, 0.95f, 0.9f, 0.85f, 0.8f, 0.75f)
+
 @Composable
 internal fun Marquee(text: AnnotatedString) {
     Text(text, maxLines = 1, modifier = Modifier.marquee())
+}
+
+/** Where a list scrolls to, marked while its rows are listed. */
+internal class ScrollTarget {
+    var index: Int? = null
 }

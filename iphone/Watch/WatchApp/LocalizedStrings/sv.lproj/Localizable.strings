@@ -8,7 +8,6 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Ta bort";
-"download_maps" = "Ladda ner kartor";
 
 /* Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on */
 "downloading" = "Laddar ner…";
@@ -100,6 +99,12 @@
 /* Search category for toilets; any changes should be duplicated in categories.txt @category_toilet! */
 "category_toilet" = "Toalett";
 
+/* Search category for shelters and huts on the way (mountain and wilderness huts, bivouacs, lean-tos); any changes should be duplicated in categories.txt @category_shelter! */
+"category_shelter" = "Vindskydd";
+
+/* Search category for all a cyclist needs: bicycle shops, repair stations, rental and parking; any changes should be duplicated in categories.txt @category_bicycle! */
+"category_bicycle" = "Cykel";
+
 /* Search category for post offices; any changes should be duplicated in categories.txt @category_post! */
 "category_post" = "Post";
 
@@ -119,6 +124,9 @@
 /********** Other translations **********/
 
 
+/* Warning message when doing search around current position */
+"unknown_current_position" = "Din position har inte fastslagits ännu";
+
 /* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
 "share" = "Dela";
 
@@ -130,6 +138,9 @@
 
 /* Email subject when sharing a place that has no name or address. */
 "share_place_subject_default" = "En plats på Organic Maps";
+
+/* Used for bookmark editing */
+"done" = "Klar";
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "Spår";
@@ -145,9 +156,6 @@
 
 /* Generic «Auto» string */
 "auto" = "Auto";
-
-/* Settings «Map» category: «3D buildings» title */
-"pref_map_3d_buildings_title" = "3D-byggnader";
 
 /* Settings «Route» category: «Tts enabled» title */
 "pref_tts_enable_title" = "Röstinstruktioner";
@@ -241,7 +249,6 @@
 "accept" = "Acceptera";
 "mobile_data" = "Mobilt internet";
 "big_font" = "Öka teckenstorlek på kartan";
-"transliteration_title" = "Translitterera till latinska alfabetet";
 "placepage_remove_stop" = "Ta bort stoppet";
 
 /* Keep it short: route planner button below the destination, PlacePage button, search field hint and full-screen map point picker title shown while choosing another destination. The picked place becomes the new destination, the previous one becomes a stop. */
@@ -263,9 +270,6 @@
 
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "Cykling";
-
-/* Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. */
-"button_layer_subway" = "Tunnelbana";
 "layers_title" = "Kartstilar och lager";
 "delete_list" = "Radera listan";
 
@@ -330,9 +334,6 @@
 /* Prompt to start recording a track. */
 "start_track_recording" = "Spela in spår";
 
-/* Prompt for stopping a track recording. */
-"stop_track_recording" = "Stoppa inspelning av spår";
-
 /* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
 "track_recording_title" = "Spårinspelning";
 
@@ -354,6 +355,18 @@
 
 /* Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! */
 "category_wifi" = "WiFi";
+
+/* abbreviation for meters */
+"m" = "m";
+
+/* abbreviation for kilometers */
+"km" = "km";
+
+/* Short label for miles (length unit, 1 mi = 1609.344 m), placed after a number */
+"mi" = "mi";
+
+/* Short label for feet (1 ft = 0.3048 m), after numbers; local abbreviations and uninflected unit names are allowed */
+"ft" = "fot";
 
 
 /********** Qt UI strings **********/
@@ -439,13 +452,16 @@
 /* Apple Watch app: asked once while navigating when no way back to the route was found six times in a row, over the Try Again button (which tries at once) and OK. The watch keeps trying on its own as the user moves on. */
 "watch_could_not_rebuild" = "Ingen väg tillbaka till rutten hittades. Försöker fortfarande medan du rör dig.";
 
+/* Apple Watch app: told once at once while navigating off the route where the watch has no map, over the Try Again button and OK: no way back can be built there; the watch tries again by itself on a map again. */
+"watch_no_map_to_rebuild" = "Ingen karta här: rutten kan inte beräknas om.";
+
 /* Apple Watch app: shown while navigating instead of the next turn when the user goes along the route the wrong way. */
 "watch_turn_around" = "Vänd om";
 
 /* Apple Watch app: shown for a few seconds while navigating, instead of the next turn, when the user reaches a stop of the route; the guidance goes on to the next point. */
 "watch_stop_reached" = "Stopp nått";
 
-/* Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. */
+/* Watch apps settings: the compass, which turns the small triangle at the position where the watch looks and, when asked, the map. The position button is "My Position" (core_my_position). */
 "watch_compass" = "Kompass";
 
 /* Apple Watch app: a short hint under the Compass setting: what turning it off does. */
@@ -453,6 +469,12 @@
 
 /* Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. */
 "watch_to_start" = "Till start";
+
+/* Apple Watch app: in a trail's or track's overview, said when its start is far and its line passes much nearer: the route enters it at the point nearest to the user and goes on from there. */
+"watch_from_nearest_point" = "Från närmaste punkt";
+
+/* Apple Watch app: a button in a trail's or track's overview entered at its nearest point: the route goes from the trail's start instead, with the longer way to it. */
+"watch_from_start" = "Från start";
 
 /* Apple Watch app: shown for a few seconds while navigating when the user reaches the route's start after the approach to it. */
 "watch_route_start" = "Ruttens start";
@@ -523,6 +545,9 @@
 /* Apple Watch app: the workout field of the time left until the sunset where the user is. */
 "watch_time_to_sunset" = "Till solnedgång";
 
+/* Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached shortly before the sunset, within the margin of the estimate's error. Followed by the sunset time. */
+"watch_arrival_near_sunset" = "Framme strax före solnedgång";
+
 /* Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. */
 "watch_arrival_after_sunset" = "Framme efter solnedgång";
 
@@ -534,6 +559,12 @@
 
 /* Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail). */
 "watch_auto_pause" = "Autopaus";
+
+/* Watch apps settings: the header of the group of settings used on a walk or a ride (auto-pause, laps, taps before turns, voice, GPS accuracy, heart rate, routing options). Short. */
+"watch_outing" = "Tur";
+
+/* Watch apps settings: the header of the group of the watch's own settings (units, mobile internet, Health Connect, the version). Short. */
+"watch_system" = "System";
 
 /* Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. */
 "watch_paused" = "Pausad";
@@ -556,11 +587,14 @@
 /* Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. */
 "watch_delete_interrupted_question" = "Radera? Det går inte att ångra.";
 
-/* Apple Watch app: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. */
+/* Watch apps: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. */
 "watch_route_not_restored" = "Rutten kunde inte återställas; inspelningen fortsätter.";
 
 /* Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. */
 "watch_short_workout" = "Ett kort träningspass: behåll eller radera det.";
+
+/* Watch apps: a button beside Delete on the summary of a workout just ended that was shorter than 400 m: keep it in the history. */
+"watch_keep" = "Behåll";
 
 /* Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. */
 "watch_back_at_start" = "Tillbaka vid start. Avsluta träningen?";
@@ -648,9 +682,6 @@
 
 /* Apple Watch app settings: ask before a navigation stops, as the Workout app's End Workout Confirmation. */
 "watch_stop_confirmation" = "Bekräfta stopp";
-
-/* Apple Watch app menu: the navigations done on the watch, each with its summary and charts, as the Fitness app lists workouts. */
-"watch_workouts" = "Träningspass";
 
 /* Apple Watch app: the name of a navigation without a destination name in the list of workouts. */
 "watch_workout" = "Träningspass";
@@ -766,8 +797,8 @@
 /* Apple Watch app: the hardest of five difficulty grades of a route. */
 "watch_loop_grade_5" = "Mycket svår";
 
-/* Apple Watch app: a main menu item that opens the hiking, walking and cycling routes of the map nearby and the round trip finder. */
-"watch_routes" = "Rutter";
+/* Watch apps: a main menu item and a screen title: the hiking, walking and cycling trails of the map nearby and the round trip finder. Says what is behind it: trails, not a route to a place. */
+"watch_routes" = "Leder och rundturer";
 
 /* Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. */
 "watch_stop_earlier" = "Tidigare";
@@ -792,6 +823,12 @@
 
 /* Watch apps: why a map download failed: the connection broke off or the file came incomplete. A retry continues it. */
 "watch_download_interrupted" = "Hämtningen avbröts";
+
+/* Apple Watch app: after the progress of a map download that goes on but has no network it may use (none at all, or only mobile data when that is off); it continues by itself when there is one again. */
+"watch_download_waiting_network" = "Väntar på nätverket…";
+
+/* Watch: title of the catalog's section with the map of the place shown on the map, when the position is not known */
+"watch_download_on_map" = "På kartan";
 
 /* Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. */
 "watch_hide_on_watch" = "Dölj på klockan";

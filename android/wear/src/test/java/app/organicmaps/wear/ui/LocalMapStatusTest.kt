@@ -16,7 +16,7 @@ class LocalMapStatusTest {
     @Test
     fun theRowsCodesAreTheCoresValues() {
         assertEquals(
-            listOf("STORED", "OUTDATED", "DAMAGED", "DAMAGED_UNKNOWN", "DOWNLOADING", "CHECKING", "FAILED"),
+            listOf("STORED", "OUTDATED", "DAMAGED", "DAMAGED_UNKNOWN", "DOWNLOADING", "CHECKING", "FAILED", "WAITING"),
             MapRow.entries.map { it.name },
         )
         assertEquals(listOf("NONE", "DOWNLOAD", "CANCEL", "DISMISS", "ASK_DELETE"), RowTap.entries.map { it.name })
@@ -30,11 +30,14 @@ class LocalMapStatusTest {
         assertEquals(1, MapDownloads.State.Downloading(0.4f, 1000).code())
         assertEquals(2, MapDownloads.State.Checking.code())
         assertEquals(3, MapDownloads.State.Failed.code())
+        // Going on without a network it may use: wearable::map_download::DownloadState::Waiting.
+        assertEquals(4, MapDownloads.State.Downloading(0.4f, 1000, isWaiting = true).code())
     }
 
     @Test
     fun onlyRunningDownloadsAreActive() {
         assertTrue(MapDownloads.State.Downloading(0.4f, 1000).isActive())
+        assertTrue(MapDownloads.State.Downloading(0.4f, 1000, isWaiting = true).isActive())
         assertTrue(MapDownloads.State.Checking.isActive())
         assertFalse(MapDownloads.State.Failed.isActive())
         assertFalse((null as MapDownloads.State?).isActive())

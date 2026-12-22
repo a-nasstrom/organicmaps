@@ -24,6 +24,21 @@ struct LoopScreen: View {
   private var lengthRange: ClosedRange<Int> { type == .bicycle ? 5 ... 200 : 1 ... 60 }
 
   var body: some View {
+    ScrollViewReader { proxy in
+      list
+        // The results come below the button: shown, not left out of sight (the full run: it looked as if the button
+        // did nothing).
+        .onChange(of: loops?.count) { _, count in
+          if count != nil {
+            withAnimation { proxy.scrollTo(Self.resultsID, anchor: .top) }
+          }
+        }
+    }
+  }
+
+  private static let resultsID = "results"
+
+  private var list: some View {
     List {
       Section {
         HStack {
@@ -90,7 +105,13 @@ struct LoopScreen: View {
               row(loop)
             }
           }
+        } header: {
+          // How many were found.
+          Text("\(L("watch_loop_title")) · \(loops.count)")
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
         }
+        .id(Self.resultsID)
       }
     }
     .navigationTitle(L("watch_loop_title"))
@@ -141,16 +162,28 @@ struct LoopScreen: View {
     }
   }
 
+  /// Its shape, length and climb; under them the place it goes round, which tells it apart from the others (the
+  /// core's rule, the same as on Wear OS).
   private func row(_ loop: WatchLoop) -> some View {
     HStack(spacing: 6) {
       LoopOutline(loop: loop, color: ElevationView.slopeColors[min(max(loop.grade, 1), 5) - 1])
         .frame(width: 30, height: 30)
-      Text(WatchDistance(value: loop.lengthMeters, unit: .meters).formatted)
-      Text("↗ \(Measurement.altitude(loop.ascentMeters))")
-        .foregroundStyle(.secondary)
+      VStack(alignment: .leading, spacing: 0) {
+        HStack(spacing: 6) {
+          Text(WatchDistance(value: loop.lengthMeters, unit: .meters).formatted)
+          Text("↗ \(Measurement.altitude(loop.ascentMeters))")
+            .foregroundStyle(.secondary)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        let place = WatchLists.loopPlace(loop.waypointNames)
+        if !place.isEmpty {
+          MarqueeText(text: place)
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+        }
+      }
     }
-    .lineLimit(1)
-    .minimumScaleFactor(0.7)
   }
 
   private func find() {

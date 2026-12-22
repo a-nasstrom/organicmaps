@@ -19,10 +19,10 @@ double constexpr kMaxAccuracyMeters = 30;
 // foot, a descent's 30 m/s by bike).
 double constexpr kMaxSpeedOnFootMps = 12;
 double constexpr kMaxSpeedCyclingMps = 30;
-double constexpr kGapSpeedOnFootMps = 3;
-double constexpr kGapSpeedCyclingMps = 15;
 // Positions in a row after a jump that agree with each other: the user is there, the earlier ones were off.
 uint32_t constexpr kJumpConfirmations = 3;
+// A jump this much faster than the way of travel is no descent at its edge (our choice).
+double constexpr kFarJumpFactor = 1.5;
 // Positions closer in time count as a second apart, as fixes come once a second at most.
 double constexpr kMinIntervalSeconds = 1;
 // A step shorter than this, or than half the accuracy, may be the GPS's jitter standing (V-10).
@@ -37,7 +37,7 @@ size_t constexpr kZigzagPositions = 4;
 size_t constexpr kZigzagTail = 3;
 double constexpr kMinStraightness = 0.4;
 
-double GetMaxSpeed(routing::VehicleType type)
+double GetMaxSpeedOf(routing::VehicleType type)
 {
   switch (type)
   {
@@ -52,9 +52,14 @@ double GetMaxSpeed(routing::VehicleType type)
 }
 }  // namespace
 
-double GetGapSpeed(routing::VehicleType type)
+double GetPositionSpeed(routing::VehicleType type)
 {
-  return type == routing::VehicleType::Bicycle ? kGapSpeedCyclingMps : kGapSpeedOnFootMps;
+  return GetMaxSpeedOf(type);
+}
+
+GapSpeedBounds GetGapSpeedBounds(routing::VehicleType type)
+{
+  return type == routing::VehicleType::Bicycle ? GapSpeedBounds{15, 20} : GapSpeedBounds{3, 6};
 }
 
 size_t GetResumeIndex(std::vector<ms::LatLon> const & line, double passedMeters, ms::LatLon const & user)
@@ -145,15 +150,16 @@ ResumeCourse GetResumeCourse(std::vector<ms::LatLon> const & line, bool byRoads,
 }
 
 WorkoutRouteFilter::WorkoutRouteFilter(routing::VehicleType type)
-  : m_maxSpeedMps(GetMaxSpeed(type))
-  , m_gapSpeedMps(GetGapSpeed(type))
+  : m_maxSpeedMps(GetMaxSpeedOf(type))
+  , m_gapSpeedMps(GetGapSpeedBounds(type).m_max)
   , m_stopSpeedMps(workout_events::GetStopSpeed(type == routing::VehicleType::Bicycle))
 {}
 
-bool WorkoutRouteFilter::IsReachable(Fix const & from, Fix const & to) const
+// static
+bool WorkoutRouteFilter::IsReachable(Fix const & from, Fix const & to, double maxSpeedMps)
 {
   double const seconds = std::max(to.m_time - from.m_time, kMinIntervalSeconds);
-  return mercator::DistanceOnEarth(from.m_point, to.m_point) <= m_maxSpeedMps * seconds;
+  return mercator::DistanceOnEarth(from.m_point, to.m_point) <= maxSpeedMps * seconds;
 }
 
 void WorkoutRouteFilter::ClearRecent()
@@ -179,15 +185,23 @@ bool WorkoutRouteFilter::IsJitter() const
   return mercator::DistanceOnEarth(m_recent[first].m_point, m_recent.back().m_point) < kMinStraightness * path;
 }
 
+// static
+bool WorkoutRouteFilter::IsAccurate(location::GpsInfo const & info)
+{
+  return info.m_horizontalAccuracy >= 0 && info.m_horizontalAccuracy <= kMaxAccuracyMeters;
+}
+
 bool WorkoutRouteFilter::Add(location::GpsInfo const & info, bool paused, double trustedSpeed)
 {
   m_lastAddedMeters = 0;
-  if (paused || info.m_horizontalAccuracy < 0 || info.m_horizontalAccuracy > kMaxAccuracyMeters)
+  m_confirmedJump.reset();
+  if (paused || !IsAccurate(info))
     return false;
   Fix const fix{mercator::FromLatLon(info.m_latitude, info.m_longitude), info.m_timestamp};
   if (!m_last)
   {
     m_last = fix;
+    m_startsStretch = true;
     ClearRecent();
     m_recent.push_back(fix);
     return true;
@@ -195,7 +209,12 @@ bool WorkoutRouteFilter::Add(location::GpsInfo const & info, bool paused, double
   // A repeated or late position.
   if (fix.m_time <= m_last->m_time || (!m_recent.empty() && fix.m_time <= m_recent.back().m_time))
     return false;
-  if (IsReachable(*m_last, fix))
+  // After a jump the time alone does not make its positions reachable: 80 m are within 12 m/s 7 s later, before
+  // enough positions 5 m apart have confirmed them (run report wearos-2, P2-2). Nor does the time stood, no position
+  // kept, make a jump from there.
+  bool const isReachable = IsReachable(*m_last, fix, m_jump && m_isFarJump ? m_gapSpeedMps : m_maxSpeedMps) &&
+                           (m_jump || m_recent.empty() || IsReachable(m_recent.back(), fix, m_maxSpeedMps));
+  if (isReachable)
   {
     if (!m_recent.empty())
       m_recentPath += mercator::DistanceOnEarth(m_recent.back().m_point, fix.m_point);
@@ -214,19 +233,36 @@ bool WorkoutRouteFilter::Add(location::GpsInfo const & info, bool paused, double
       return false;
     // Across a gap of the GPS the straight line, unless faster than the workout goes (a subway, a bus): then none.
     double const seconds = fix.m_time - m_last->m_time;
-    m_lastAddedMeters = seconds >= kGapSeconds && meters > m_gapSpeedMps * seconds ? 0 : meters;
-    m_distanceMeters += m_lastAddedMeters;
+    // A held way is judged whole, as a vehicle or not.
+    m_lastAddedMeters = !m_isHolding && seconds >= kGapSeconds && meters > m_gapSpeedMps * seconds ? 0 : meters;
+    (m_isHolding ? m_heldMeters : m_distanceMeters) += m_lastAddedMeters;
+    m_startsStretch = m_lastAddedMeters == 0;
     m_last = fix;
     m_jump.reset();
     m_jumpCount = 0;
     return true;
   }
   // A jump: kept only once the next positions agree with it.
-  m_jumpCount = m_jump && IsReachable(*m_jump, fix) ? m_jumpCount + 1 : 1;
+  if (m_jump && IsReachable(*m_jump, fix, m_maxSpeedMps))
+  {
+    ++m_jumpCount;
+  }
+  else
+  {
+    m_jumpCount = 1;
+    m_jumpStart = fix;
+    m_seenBeforeJump = m_recent.empty() ? m_last->m_time : m_recent.back().m_time;
+    m_isFarJump = !IsReachable(m_recent.empty() ? *m_last : m_recent.back(), fix, kFarJumpFactor * m_maxSpeedMps);
+  }
   m_jump = fix;
   if (m_jumpCount < kJumpConfirmations)
     return false;
+  // The way since the jump was done, and its time counted: only the jump is not.
+  m_confirmedJump = m_jumpStart;
+  m_lastAddedMeters = mercator::DistanceOnEarth(m_jumpStart->m_point, fix.m_point);
+  (m_isHolding ? m_heldMeters : m_distanceMeters) += m_lastAddedMeters;
   m_last = fix;
+  m_startsStretch = false;
   m_jump.reset();
   m_jumpCount = 0;
   ClearRecent();
@@ -234,19 +270,53 @@ bool WorkoutRouteFilter::Add(location::GpsInfo const & info, bool paused, double
   return true;
 }
 
+void WorkoutRouteFilter::Hold(double fromMeters)
+{
+  fromMeters = std::min(fromMeters, m_distanceMeters);
+  m_heldMeters = m_distanceMeters - fromMeters;
+  m_distanceMeters = fromMeters;
+  m_isHolding = true;
+}
+
+void WorkoutRouteFilter::Release()
+{
+  m_distanceMeters += m_heldMeters;
+  m_heldMeters = 0;
+  m_isHolding = false;
+}
+
+void WorkoutRouteFilter::DropHeld()
+{
+  m_heldMeters = 0;
+  m_isHolding = false;
+}
+
+std::optional<WorkoutRouteFilter::WayFromLast> WorkoutRouteFilter::GetWayFromLast(m2::PointD const & point) const
+{
+  if (!m_last)
+    return {};
+  return WayFromLast{mercator::DistanceOnEarth(m_last->m_point, point), m_last->m_time};
+}
+
 bool WorkoutRouteFilter::Resume(location::GpsInfo const & info, double awayMeters)
 {
   m_jump.reset();
   m_jumpCount = 0;
-  m_lastAddedMeters = awayMeters;
-  m_distanceMeters += awayMeters;
+  m_confirmedJump.reset();
   ClearRecent();
-  if (info.m_horizontalAccuracy < 0 || info.m_horizontalAccuracy > kMaxAccuracyMeters)
+  Fix const fix{mercator::FromLatLon(info.m_latitude, info.m_longitude), info.m_timestamp};
+  bool const isKept = IsAccurate(info);
+  // The way from the stop as the kept positions draw it, so that the track's length is the distance (run report W3);
+  // none without a last position or a way, and the track starts a stretch there.
+  m_lastAddedMeters = isKept && m_last && awayMeters > 0 ? mercator::DistanceOnEarth(m_last->m_point, fix.m_point) : 0;
+  m_distanceMeters += m_lastAddedMeters;
+  m_startsStretch = m_lastAddedMeters == 0;
+  if (!isKept)
   {
     m_last.reset();
     return false;
   }
-  m_last = Fix{mercator::FromLatLon(info.m_latitude, info.m_longitude), info.m_timestamp};
+  m_last = fix;
   m_recent.push_back(*m_last);
   return true;
 }
@@ -254,6 +324,7 @@ bool WorkoutRouteFilter::Resume(location::GpsInfo const & info, double awayMeter
 void WorkoutRouteFilter::Restart()
 {
   m_last.reset();
+  m_confirmedJump.reset();
   ClearRecent();
   m_jump.reset();
   m_jumpCount = 0;

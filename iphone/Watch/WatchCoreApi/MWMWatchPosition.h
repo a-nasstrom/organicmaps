@@ -12,6 +12,89 @@ typedef struct NS_SWIFT_NAME(WatchPositionMark)
   double angle;
 } MWMWatchPositionMark;
 
+/// The main menu's entries (wearable::screen::MenuEntry), in the core's order.
+typedef NS_ENUM(NSInteger, MWMWatchMenuEntry) {
+  MWMWatchMenuEntryStop,
+  MWMWatchMenuEntryPhoneRoute,
+  MWMWatchMenuEntryRecord,
+  MWMWatchMenuEntryTrails,
+  MWMWatchMenuEntrySearch,
+  MWMWatchMenuEntryBookmarks,
+  MWMWatchMenuEntryHistory,
+  MWMWatchMenuEntryMaps,
+  MWMWatchMenuEntryLayers,
+  MWMWatchMenuEntryShareLocation,
+  MWMWatchMenuEntrySettings,
+} NS_SWIFT_NAME(WatchMenuEntry);
+
+/// The settings' rows with their groups' headers (wearable::screen::SettingsRow).
+typedef NS_ENUM(NSInteger, MWMWatchSettingsRow) {
+  MWMWatchSettingsRowMapGroup,
+  MWMWatchSettingsRowAppearance,
+  MWMWatchSettingsRowCompass,
+  MWMWatchSettingsRowAutoZoom,
+  MWMWatchSettingsRowZoomButtons,
+  MWMWatchSettingsRowLargeLabels,
+  MWMWatchSettingsRowBookmarkNames,
+  MWMWatchSettingsRowOutingGroup,
+  MWMWatchSettingsRowAutoPause,
+  MWMWatchSettingsRowLaps,
+  MWMWatchSettingsRowStopConfirmation,
+  MWMWatchSettingsRowTurnTaps,
+  MWMWatchSettingsRowVoice,
+  MWMWatchSettingsRowGpsAccuracy,
+  MWMWatchSettingsRowMaxHeartRate,
+  MWMWatchSettingsRowRoutingOptions,
+  MWMWatchSettingsRowSystemGroup,
+  MWMWatchSettingsRowUnits,
+  MWMWatchSettingsRowMobileData,
+  MWMWatchSettingsRowHealthConnect,
+  MWMWatchSettingsRowVersion,
+} NS_SWIFT_NAME(WatchSettingsRow);
+
+/// The workout's controls (wearable::screen::Control).
+typedef NS_ENUM(NSInteger, MWMWatchControl) {
+  MWMWatchControlPause,
+  MWMWatchControlLap,
+  MWMWatchControlStop,
+  MWMWatchControlBackToStart,
+} NS_SWIFT_NAME(WatchControl);
+
+/// The pages behind the map while a workout runs (wearable::screen::Page).
+typedef NS_ENUM(NSInteger, MWMWatchPage) {
+  MWMWatchPageFields,
+  MWMWatchPageAhead,
+  MWMWatchPageControls,
+  MWMWatchPageMoreFields,
+  MWMWatchPageElevation,
+  MWMWatchPageHeartRate,
+} NS_SWIFT_NAME(WatchPage);
+
+/// What both watch apps list and in which order, from the core once (wearable/screen_lists.hpp): numbers of the enums
+/// above.
+NS_SWIFT_NAME(WatchLists)
+@interface MWMWatchLists : NSObject
+
++ (NSArray<NSNumber *> *)menuWhenActive:(BOOL)isActive
+                          hasPhoneRoute:(BOOL)hasPhoneRoute
+                            isRecording:(BOOL)isRecording
+                            hasPosition:(BOOL)hasPosition
+    NS_SWIFT_NAME(menu(isActive:hasPhoneRoute:isRecording:hasPosition:));
++ (NSArray<NSNumber *> *)settings;
++ (NSArray<NSNumber *> *)controlsCountingLaps:(BOOL)countsLaps
+                             canGoBackToStart:(BOOL)canGoBackToStart
+    NS_SWIFT_NAME(controls(countsLaps:canGoBackToStart:));
++ (NSArray<NSNumber *> *)pagesWithAhead:(BOOL)hasAhead
+                             moreFields:(BOOL)hasMoreFields
+                              elevation:(BOOL)hasElevation
+                              heartRate:(BOOL)hasHeartRate
+                               controls:(BOOL)hasControls
+    NS_SWIFT_NAME(pages(hasAhead:hasMoreFields:hasElevation:hasHeartRate:hasControls:));
+/// What tells a round trip apart in its list: the name of its stop nearest the middle of its way; empty for none.
++ (NSString *)loopPlace:(NSArray<NSString *> *)stopNames NS_SWIFT_NAME(loopPlace(_:));
+
+@end
+
 /// The user's position on the watch map, as in libs/wearable/position_mark.hpp: off navigation the dot and the small
 /// triangle at its rim where the watch looks, navigating while moving the arrow where the user goes in place of the
 /// dot, the mark dimmed when the position is lost. Moving and lost by the same stop and lost GPS as a workout's
@@ -62,6 +145,51 @@ NS_SWIFT_NAME(WatchPosition)
 
 /// A notice of passing may take the panel's place: the next turn is far, or none (a negative distance).
 + (BOOL)mayNoticeOverTurn:(double)metersToTurn NS_SWIFT_NAME(mayNoticeOverTurn(_:));
+
+@end
+
+/// Where the map turns to (wearable::MapTurn).
+typedef NS_ENUM(NSInteger, MWMWatchMapTurn) {
+  /// North up: as asked, and off navigation unless asked otherwise.
+  MWMWatchMapTurnNorthUp,
+  /// Along the compass around the user, by the position button off navigation.
+  MWMWatchMapTurnAlongCompass,
+  /// Along the way while navigating.
+  MWMWatchMapTurnAlongWay,
+} NS_SWIFT_NAME(WatchMapTurn);
+
+/// The watch's look and the user's way, smoothed by the core as on Wear OS (wearable::PositionHeading): a
+/// time-weighted circular mean of the compass and of the GPS course, the course trusted from 1.0 m/s until below
+/// 0.5 m/s and held under that, the course of the last positions when the GPS gives none. Each read is of the means at
+/// the time now. Angles in degrees clockwise from the true north, negative when not known. Main thread.
+NS_SWIFT_NAME(WatchHeading)
+@interface MWMWatchHeading : NSObject
+
+/// The power plan's heading filter: smaller changes of the compass are not taken.
+- (void)setCompassFilter:(double)degrees;
+/// A valid reading of the compass, now.
+- (void)addCompass:(double)degrees NS_SWIFT_NAME(addCompass(_:));
+/// The compass stopped: its old look goes.
+- (void)stopCompass;
+/// Whether the user moves, by the running workout's session or the map's tracker (its same stop): moving, the course
+/// is trusted from 0.5 m/s; standing, it is held for 8 s, then gone.
+- (void)setMoving:(BOOL)isMoving;
+- (void)addLocation:(CLLocation *)location NS_SWIFT_NAME(add(_:));
+/// Where the watch looks, for the triangle and the needle.
+@property(nonatomic, readonly) double look;
+/// The last trusted course, held while slower.
+@property(nonatomic, readonly) double course;
+/// The GPS's speed, else the speed of the last positions while fresh; negative when not known.
+@property(nonatomic, readonly) double speed;
+/// Nothing glides until the next reading: no more steps are worth drawing.
+@property(nonatomic, readonly) BOOL isSettled;
+
+/// The map's heading after a change: turned only by 5° or more unless forced (wearable::TurnMap).
++ (double)turnMap:(MWMWatchMapTurn)turn
+          current:(double)current
+        wayCourse:(double)wayCourse
+             look:(double)look
+            force:(BOOL)force NS_SWIFT_NAME(turnMap(_:current:wayCourse:look:force:));
 
 @end
 

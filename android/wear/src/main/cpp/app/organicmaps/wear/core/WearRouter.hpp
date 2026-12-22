@@ -48,12 +48,13 @@ public:
   explicit WearRouter(DataSource & dataSource);
 
   void SetCountries(std::vector<std::string> countries) { m_builder.SetCountries(std::move(countries)); }
-  // The kept paces (PersonalPace::ToString) on foot and by bicycle; empty for none yet.
+  // The kept paces and rests (wearable::ToKeptText) on foot and by bicycle; empty for none yet.
   void SetPaces(std::string const & foot, std::string const & bicycle);
 
   std::string GetPace(bool bicycle) const
   {
-    return wearable::PersonalPace::ToString(bicycle ? m_bicyclePace : m_footPace);
+    std::lock_guard lock(m_guidanceMutex);
+    return wearable::ToKeptText(bicycle ? m_bicyclePace : m_footPace, bicycle ? m_bicycleRests : m_footRests);
   }
 
   // Through the checkpoints: the start, the stops, the finish. With a user position, the approach from it. The
@@ -62,13 +63,17 @@ public:
                                   std::optional<m2::PointD> const & user);
   // Along a trail of the map data (its map's name and the relation's number there), from the tapped entry when given,
   // in its direction or reversed; along a track from its first point. Both with the approach from the user.
+  // Far from its start and much nearer one of its lines (wearable::ChooseTrailEntry, ChooseTrackEntry), entered at
+  // the nearest point, unless `fromStart` or an entry is given (EntersAtNearest tells it).
   routing::RouterResultCode FollowTrail(RouteType type, std::string const & map, uint32_t relation,
                                         m2::PointD const & user, std::optional<m2::PointD> const & entry,
-                                        bool isReversed);
+                                        bool isReversed, bool fromStart = false);
   // Without an approach, the track is entered from the user straight at its first point: a recovered navigation's
   // line from where it goes on (wearable::GetResumeLine), with no way back to a start behind (C0-1).
   routing::RouterResultCode FollowTrack(RouteType type, std::vector<m2::PointD> const & track, m2::PointD const & user,
-                                        bool hasApproach);
+                                        bool hasApproach, bool fromStart = false);
+  // The trail or track kept was entered at its nearest point, not its start.
+  bool EntersAtNearest() const { return m_entersAtNearest; }
   void Cancel() { m_builder.Cancel(); }
   // A new approach from where the user is, the route kept.
   routing::RouterResultCode BuildApproach(m2::PointD const & user);
@@ -87,6 +92,14 @@ public:
                                  std::string const & language);
   // At the user's pace between two distances of the route.
   double GetSeconds(double fromMeters, double toMeters) const;
+  // From the user to a place this far along the route (wearable::Guidance::GetWayTo); none without a route.
+  std::optional<wearable::Guidance::Way> GetWayTo(double routeMeters) const;
+  // The workout's outing so far, before each position (wearable::RestRatio::GetOuting): the rests the arrival counts,
+  // learned for the way of travel.
+  void SetOuting(wearable::RestRatio::Outing const & outing);
+  // The arrival with the rests now, the outing set first (wearable::Guidance::GetArrivalSeconds): each second while the
+  // workout is paused, as no position comes then; 0 without a route. From any thread.
+  double GetArrivalSeconds(wearable::RestRatio::Outing const & outing);
 
   // The route kept by the last build, see WriteRoute in WearRouterJni.cpp; empty without one.
   std::vector<uint8_t> GetRouteData() const;
@@ -101,6 +114,8 @@ public:
 
   // The surfaces and the ways a recorded track went along, see Composition.read in Kotlin.
   std::vector<uint8_t> GetTrackComposition(std::vector<m2::PointD> const & track) const;
+  // A workout's counted way: its stretches each scaled to its length (wearable::GetWayComposition).
+  std::vector<uint8_t> GetWayComposition(std::vector<std::vector<m2::PointD>> const & stretches) const;
 
   // See Trail.readAll and TrailShape.read in Kotlin for the layouts.
   std::vector<uint8_t> FindTrails(m2::PointD const & center, double radiusMeters);
@@ -118,6 +133,8 @@ private:
   void KeepTrack(std::shared_ptr<routing::Route> route, std::shared_ptr<routing::Route> approach, RouteType type);
   std::optional<FeatureID> GetRelation(std::string const & map, uint32_t relation) const;
   wearable::PersonalPace::Bands * GetPaceBands(RouteType type);
+  wearable::RestRatio * GetRests(RouteType type);
+  wearable::RestRatio const * GetRests(RouteType type) const;
 
   DataSource & m_dataSource;
   wearable::RouteBuilder m_builder;
@@ -127,7 +144,11 @@ private:
   wearable::VoiceNotices m_voice;
   RouteType m_type = RouteType::Pedestrian;
   bool m_followsTrack = false;
+  bool m_entersAtNearest = false;
   wearable::PersonalPace::Bands m_footPace;
   wearable::PersonalPace::Bands m_bicyclePace;
+  // The rests on foot and by bicycle, under the guidance's lock.
+  wearable::RestRatio m_footRests;
+  wearable::RestRatio m_bicycleRests;
 };
 }  // namespace wear

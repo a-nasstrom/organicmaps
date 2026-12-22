@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,8 +67,8 @@ import kotlinx.coroutines.delay
 
 /**
  * The map with its buttons, as the watchOS app's MapScreen: the menu at the top left, the position at the top right,
- * the zoom buttons on the right when the setting asks for them, a shade under the clock. The crown or the bezel zooms
- * with a tick at every half level.
+ * the +/- buttons on the right when the setting asks for them (placed among the other controls), a shade under the
+ * clock. The crown or the bezel zooms with a tick at every half level; a double tap toggles two zooms.
  */
 @Composable
 internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
@@ -160,13 +161,7 @@ private fun BoxScope.MapCards(state: AppState, maxWidth: Dp, maxHeight: Dp, link
     } else if (state.showsPhoneRouteBar) {
         PhoneRouteBar(state, minOf(maxWidth, maxHeight))
     } else if (missingMap != null) {
-        MissingMapCard(
-            missingMap,
-            download = state.maps.downloads.states[missingMap.id],
-            onDownload = { state.maps.download(missingMap.id) },
-            onClose = state::declineMissingMap,
-            modifier = card,
-        )
+        MissingMapCard(missingMap, state.maps, onClose = state::declineMissingMap, modifier = card)
     }
     // The card offers the map here; without it, where to get maps.
     if (missingMap == null) NoMapsOverlay(state, maxWidth, links.maps)
@@ -210,21 +205,38 @@ private fun BoxScope.TopPanels(state: AppState, maxWidth: Dp, maxHeight: Dp) {
     }
     if (state.navigator.phase == Navigator.Phase.BUILDING) {
         PlanningPanel(state.navigator, Modifier.align(Alignment.Center))
+    } else if (state.navigator.phase == Navigator.Phase.PREVIEW && state.navigator.isWaitingForPosition) {
+        PositionWaitPanel(state.navigator, Modifier.align(Alignment.Center))
     }
 }
 
-// Continue of a navigation whose route could not be read back: a recording now, told once for a while.
+// Continue of a navigation whose route could not be read back: a recording now, told once for a while (review 7
+// P1-2: an effect keyed on the flag it clears was cancelled within its delay, and the notice stayed for good).
 @Composable
 private fun rememberRouteNotRestored(navigator: Navigator): Boolean {
     var isTelling by remember { mutableStateOf(false) }
-    LaunchedEffect(navigator.recoveredWithoutRoute) {
-        if (navigator.recoveredWithoutRoute && navigator.takeRecoveredWithoutRoute()) {
-            isTelling = true
-            delay((WearMapNative.nativeOnceNoticeSeconds() * MS_PER_S).toLong())
-            isTelling = false
-        }
+    LaunchedEffect(navigator) {
+        tellOnce(
+            isSet = { navigator.recoveredWithoutRoute },
+            take = navigator::takeRecoveredWithoutRoute,
+            millis = (WearMapNative.nativeOnceNoticeSeconds() * MS_PER_S).toLong(),
+        ) { isTelling = it }
     }
     return isTelling
+}
+
+/**
+ * Each time [isSet] turns true and [take] takes it, [show] true for [millis], then false. Clearing the flag does not
+ * cut the time short: the flag is watched as a flow, not as the key of the effect.
+ */
+internal suspend fun tellOnce(isSet: () -> Boolean, take: () -> Boolean, millis: Long, show: (Boolean) -> Unit) {
+    snapshotFlow(isSet).collect { set ->
+        if (set && take()) {
+            show(true)
+            delay(millis)
+            show(false)
+        }
+    }
 }
 
 /**
@@ -264,6 +276,8 @@ private class MapTouchHandler(private val state: AppState) : MapTouches {
     }
 
     override fun onLongPress(x: Float, y: Float) = state.selectNearest(x, y)
+
+    override fun onDoubleTap(x: Float, y: Float) = state.doubleTap(x, y)
 }
 
 // The long tap's progress around the finger, in green, as LongPressRing in MapScreen.swift.
@@ -330,7 +344,8 @@ private fun BoxScope.MapButtons(state: AppState, width: Dp, height: Dp, onMenu: 
         modifier = Modifier.centeredAt(width / 2 - diagonal, height / 2 - diagonal),
         onClick = onMenu,
     )
-    val positionLabel = if (state.settings.compass) R.string.watch_compass else R.string.p2p_your_location
+    // "My position", its own sign: the position's arrow, the north only while the map turns, as on watchOS.
+    val positionLabel = R.string.core_my_position
     val main =
         if (state.hasBottomAction) null else rememberMainAction(positionLabel, state::tapPosition)
     MapButton(
@@ -340,25 +355,46 @@ private fun BoxScope.MapButtons(state: AppState, width: Dp, height: Dp, onMenu: 
             Modifier.centeredAt(width / 2 + diagonal, height / 2 - diagonal).then(main?.modifier ?: Modifier),
         onClick = state::tapPosition,
     ) {
-        val face = @Composable { PositionButtonFace(state.north, state.settings.compass, state.isFollowing) }
+        val face =
+            @Composable { PositionButtonFace(state.north, state.isFollowing && state.isMapTurned, state.isFollowing) }
         if (main == null) face() else main.Hint(face)
     }
-    if (state.settings.zoomButtons) {
-        // Their 48 dp targets one under the other, on the right edge.
-        Column(modifier = Modifier.align(Alignment.CenterEnd)) {
-            MapIconButton(
-                painterResource(R.drawable.ic_plus),
-                stringResource(R.string.zoom_in),
-                state.isDarkMap,
-                onClick = state.model::zoomIn,
-            )
-            MapIconButton(
-                painterResource(R.drawable.ic_minus),
-                stringResource(R.string.zoom_out),
-                state.isDarkMap,
-                onClick = state.model::zoomOut,
-            )
-        }
+    ZoomButtons(state)
+}
+
+// The +/- buttons, a setting: their 48 dp targets one under the other, placed by the core among the other controls
+// (wearable::screen::GetZoomButtonsFrame); none while off or with no room between the others.
+@Composable
+private fun ZoomButtons(state: AppState) {
+    val isOn = state.settings.zoomButtons
+    val density = LocalDensity.current
+    DisposableEffect(isOn, density) {
+        state.model.setZoomButtons(with(density) { if (isOn) TARGET.toPx() to (TARGET * 2).toPx() else null })
+        onDispose { state.model.setZoomButtons(null) }
+    }
+    val frame = state.zoomButtons
+    if (!isOn || frame[2] <= frame[0]) return
+    // Not among the controls by their own frames: their place is one (MapFit).
+    CompositionLocalProvider(LocalMapControls provides null) {
+        ZoomButtonPair(state, IntOffset(frame[0].roundToInt(), frame[1].roundToInt()))
+    }
+}
+
+@Composable
+private fun ZoomButtonPair(state: AppState, at: IntOffset) {
+    Column(Modifier.offset { at }) {
+        MapIconButton(
+            painterResource(R.drawable.ic_plus),
+            stringResource(R.string.zoom_in),
+            state.isDarkMap,
+            onClick = state.model::zoomIn,
+        )
+        MapIconButton(
+            painterResource(R.drawable.ic_minus),
+            stringResource(R.string.zoom_out),
+            state.isDarkMap,
+            onClick = state.model::zoomOut,
+        )
     }
 }
 

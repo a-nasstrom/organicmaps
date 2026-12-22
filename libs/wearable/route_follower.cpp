@@ -24,6 +24,10 @@ double constexpr kReachedMeters = 25;
 // Of a route whose start is this near its end, as a loop, the end counts by the straight line only after
 // half the route: not at its start.
 double constexpr kLoopMeters = 2 * kReachedMeters;
+// A track that passes its end earlier than this before it (a loop or an out-and-back followed from the user, with no
+// approach or recovered partway) ends by the straight line only on its last way there, as a loop; nearer (a last
+// switchback) a user stepping across is there. Our choice, as Guidance's round.
+double constexpr kEndPassedMeters = 300;
 // The turn after the next one is told with it when it comes this soon after it, as Valhalla joins two
 // maneuvers (13 s), or within the next one's notice.
 double constexpr kThenTurnSeconds = 13;
@@ -62,15 +66,20 @@ double constexpr kFarOffAccuracyFactor = 3;
 // Positions less accurate than this tell nothing about being on the route or off it, as OsmAnd's 50 m for
 // routing and Ferrostar's accuracy limit.
 double constexpr kMaxOffRouteAccuracyMeters = 50;
-// Back on the route within this share of the matching distance, not at its edge, for this many positions in
-// a row: the banner does not flicker there (our choice between OsmAnd's 0.3 of its alert distance and none).
+// Back on the route within this share of the matching distance, not at its edge: the banner does not flicker there
+// (our choice between OsmAnd's 0.3 of its alert distance and none). One such position is enough: a walker standing back
+// on the route gives no second one with a distance filter (run G4: "off the route 0 m" for 25 s).
 double constexpr kBackOnRouteShare = 0.75;
-uint32_t constexpr kBackOnRoutePositions = 2;
+uint32_t constexpr kBackOnRoutePositions = 1;
 // The alert of being off the route again after a minute, then after pauses 2.5 times longer each, as OsmAnd's
 // voice; the pauses start anew only after a minute back on the route, so that a way along the route's edge
 // does not buzz at every step off it.
 double constexpr kOffRouteRepeatSeconds = 60;
 double constexpr kOffRouteRepeatFactor = 2.5;
+// A repeat waits while the user stands (run G8): moved less than this over the last this many seconds (our choice:
+// more than the GPS's jitter at rest, less than a slow walk's 16 m).
+double constexpr kStandingWindowSeconds = 20;
+double constexpr kStandingMeters = 15;
 // The point to rejoin the route is not behind the way done by more than this, as OsmAnd rejoins a track; of
 // the points ahead, the nearest by its distance plus this share of the route it skips (our choice: 10 m more
 // to walk spares 100 m of the route skipped), so that the way back of an out-and-back or a later part of a
@@ -79,6 +88,21 @@ double constexpr kRejoinLookBackMeters = 300;
 double constexpr kRejoinSkipWeight = 0.1;
 // Off the route but this near it, its nearest segment tells the way.
 double constexpr kWrongWayNearMeters = 50;
+// A track that turns back on itself (an out-and-back's far end) is followed on its way back once this many positions go
+// against its way out, when the user went on to within this of the turn: seldom does a position fall just at it, and
+// the matching takes the way back for a walk back (watchos run 2, N1). The way back is under the user, as near as the
+// way out within this: a hairpin's other leg beside the path is not (our choices).
+uint32_t constexpr kTurnedBackPositions = 2;
+double constexpr kTurnMissedMeters = 50;
+double constexpr kSameWayMeters = 10;
+// A turn where the line doubles back, as the track router's U-turn: by the ways this far before and after it.
+double constexpr kTurnBackDegrees = 150;
+double constexpr kTurnBackWindowMeters = 20;
+double constexpr kMinTurnBackWindowMeters = 5;
+// Come this near it the user has reached such a turn, and passed it once this much farther from it again (or the GPS's
+// error when larger): the way there and the way back are one line, the matching sees no turn (our choices).
+double constexpr kTurnBackReachedMeters = 10;
+double constexpr kTurnBackPassedMeters = 5;
 // A course is taken from the GPS from this speed, from the positions after this way.
 double constexpr kMinCourseSpeedMps = 0.7;
 double constexpr kCourseStepMeters = 10;
@@ -107,6 +131,66 @@ bool IsNoticeable(TurnItem const & turn)
 {
   return !turn.IsTurnNone() && !turn.IsTurnReachedYourDestination();
 }
+
+// The point of the route this far along it past the vertex, or before it when negative; the route's end when farther.
+routing::FollowedPolyline::Iter GetPointFrom(std::vector<m2::PointD> const & points, size_t vertex, double meters)
+{
+  bool const forward = meters >= 0;
+  double left = std::abs(meters);
+  size_t i = vertex;
+  while (forward ? i + 1 < points.size() : i > 0)
+  {
+    size_t const next = forward ? i + 1 : i - 1;
+    double const length = mercator::DistanceOnEarth(points[i], points[next]);
+    if (length >= left && length > 0)
+      return {points[i] + (points[next] - points[i]) * (left / length), std::min(i, next)};
+    left -= length;
+    i = next;
+  }
+  return {points[i], std::min(i, points.size() - 2)};
+}
+
+bool IsTurnBack(std::vector<m2::PointD> const & points, size_t vertex)
+{
+  if (vertex == 0 || vertex + 1 >= points.size())
+    return false;
+  auto const & turn = points[vertex];
+  auto const before = GetPointFrom(points, vertex, -kTurnBackWindowMeters).m_pt;
+  auto const after = GetPointFrom(points, vertex, kTurnBackWindowMeters).m_pt;
+  return mercator::DistanceOnEarth(before, turn) >= kMinTurnBackWindowMeters &&
+         mercator::DistanceOnEarth(turn, after) >= kMinTurnBackWindowMeters &&
+         AngleBetween(Bearing(before, turn), Bearing(turn, after)) >= kTurnBackDegrees;
+}
+
+// A walker's turns are only right and left: where the line doubles back, the U-turn of that side.
+void SetTurnBack(routing::turns::CarDirection & turn, routing::turns::PedestrianDirection & pedestrianTurn)
+{
+  using routing::turns::CarDirection, routing::turns::PedestrianDirection;
+  if (pedestrianTurn != PedestrianDirection::TurnRight && pedestrianTurn != PedestrianDirection::TurnLeft)
+    return;
+  turn = pedestrianTurn == PedestrianDirection::TurnRight ? CarDirection::UTurnRight : CarDirection::UTurnLeft;
+  pedestrianTurn = PedestrianDirection::None;
+}
+
+// Where the route comes within `meters` of the point, meters along it, in order; `isAway`: its beginning is not a pass.
+std::vector<double> GetPasses(routing::Route const & route, m2::PointD const & point, double meters, bool isAway)
+{
+  std::vector<double> passes;
+  auto const & points = route.GetPoly().GetPoints();
+  auto const & ends = route.GetSegDistanceMeters();
+  for (size_t i = 0; i + 1 < points.size(); ++i)
+  {
+    if (isAway)
+    {
+      m2::PointD const closest = m2::ParametrizedSegment<m2::PointD>(points[i], points[i + 1]).ClosestPointTo(point);
+      double const along = (i == 0 ? 0 : ends[i - 1]) + mercator::DistanceOnEarth(points[i], closest);
+      if (mercator::DistanceOnEarth(closest, point) <= meters && (passes.empty() || along - passes.back() > 2 * meters))
+        passes.push_back(along);
+    }
+    isAway = mercator::DistanceOnEarth(points[i + 1], point) > meters;
+  }
+  return passes;
+}
 }  // namespace
 
 RouteFollower::RouteFollower(std::shared_ptr<routing::Route> route, routing::VehicleType type)
@@ -124,6 +208,14 @@ RouteFollower::RouteFollower(std::shared_ptr<routing::Route> route, routing::Veh
       if (back < total - kLoopMeters)
         lastPassed = back;
     m_loopFinishMeters = (lastPassed + total) / 2;
+  }
+  else if (m_route->IsTrack())
+  {
+    // By where the track passes its end, not by where the route built along it starts (review 9 P1-A).
+    double const total = m_route->GetTotalDistanceMeters();
+    for (double const pass : GetPasses(*m_route, points.back(), kReachedMeters, true /* isAway */))
+      if (pass < total - kEndPassedMeters)
+        m_loopFinishMeters = (pass + total) / 2;
   }
 }
 
@@ -194,6 +286,44 @@ double RouteFollower::GetDistanceToRoute(m2::PointD const & point, size_t * segm
     }
   }
   return nearest;
+}
+
+bool RouteFollower::PassedTurnBack(m2::PointD const & position, uint32_t turnIndex, double accuracyMeters)
+{
+  double const distance = mercator::DistanceOnEarth(position, m_route->GetPoly().GetPoints()[turnIndex]);
+  if (!m_turnBack || m_turnBack->first != turnIndex)
+    m_turnBack = {turnIndex, distance};
+  m_turnBack->second = std::min(m_turnBack->second, distance);
+  return m_route->IsTrack() && m_turnBack->second <= kTurnBackReachedMeters &&
+         distance >= m_turnBack->second + std::max(kTurnBackPassedMeters, accuracyMeters);
+}
+
+std::optional<routing::FollowedPolyline::Iter> RouteFollower::GetWayBack(m2::PointD const & position, double course,
+                                                                         double accuracyMeters) const
+{
+  auto const here = m_route->GetCurrentIter();
+  if (!m_route->IsTrack() || !here.IsValid())
+    return {};
+  auto const & points = m_route->GetPoly().GetPoints();
+  auto const & ends = m_route->GetSegDistanceMeters();
+  double const hereMeters = m_route->GetCurrentDistanceFromBeginMeters();
+  // As far past the turn as the user is now before it, the turn within reach of the last position going on.
+  double const turnMeters = m_forwardMeters + std::max(kTurnMissedMeters, m_forwardStepMeters);
+  double const lastMeters = 2 * turnMeters - hereMeters;
+  double nearest = mercator::DistanceOnEarth(position, here.m_pt) + std::max(kSameWayMeters, accuracyMeters);
+  std::optional<routing::FollowedPolyline::Iter> best;
+  for (size_t i = here.m_ind + 1; i + 1 < points.size() && ends[i - 1] <= lastMeters; ++i)
+  {
+    m2::PointD const closest = m2::ParametrizedSegment<m2::PointD>(points[i], points[i + 1]).ClosestPointTo(position);
+    double const distance = mercator::DistanceOnEarth(position, closest);
+    if (distance < nearest && ends[i - 1] + mercator::DistanceOnEarth(points[i], closest) <= lastMeters &&
+        AngleBetween(course, Bearing(points[i], points[i + 1])) < 180 - kWrongWayDegrees)
+    {
+      nearest = distance;
+      best = {closest, i};
+    }
+  }
+  return best;
 }
 
 m2::PointD RouteFollower::GetRejoinPoint(m2::PointD const & point, double & routeMeters) const
@@ -275,11 +405,22 @@ void RouteFollower::UpdateOffRoute(location::GpsInfo const & info, m2::PointD co
   }
   state.m_offRoute = m_offRouteConfirmed;
   if (!m_offRouteConfirmed)
+  {
+    m_recentPositions.clear();
     return;
+  }
+  // A fix too inaccurate to tell being off the route tells no move either.
+  if (info.m_horizontalAccuracy >= 0 && info.m_horizontalAccuracy <= kMaxOffRouteAccuracyMeters)
+    m_recentPositions.emplace_back(now, position);
+  while (m_recentPositions.size() > 1 && now - m_recentPositions[1].first >= kStandingWindowSeconds)
+    m_recentPositions.pop_front();
   state.m_rejoinPoint = GetRejoinPoint(position, state.m_rejoinRouteMeters);
   state.m_rejoinDistanceMeters = mercator::DistanceOnEarth(position, state.m_rejoinPoint);
   state.m_rejoinBearing = Bearing(position, state.m_rejoinPoint);
-  if (now >= m_nextOffRouteNoticeTime)
+  bool const isStanding =
+      !m_recentPositions.empty() && now - m_recentPositions.front().first >= kStandingWindowSeconds &&
+      mercator::DistanceOnEarth(m_recentPositions.front().second, m_recentPositions.back().second) < kStandingMeters;
+  if (now >= m_nextOffRouteNoticeTime && !(m_offRouteNoticeGiven && isStanding))
   {
     state.m_notice = Notice::OffRoute;
     m_offRouteNoticeGiven = true;
@@ -338,6 +479,20 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
   state.m_pedestrianTurn = turn.m_pedestrianTurn;
   state.m_exitNum = turn.m_exitNum;
   state.m_turnIndex = turn.m_index;
+  auto const & points = m_route->GetPoly().GetPoints();
+  if (IsNoticeable(turn) && IsTurnBack(points, turn.m_index))
+  {
+    if (PassedTurnBack(position, turn.m_index, info.m_horizontalAccuracy) && state.m_onRoute)
+    {
+      m_wrongWayCount = 0;
+      m_wrongWayStart.reset();
+      // As far past the turn as the user is from it.
+      m_route->EnterAt(GetPointFrom(points, turn.m_index, mercator::DistanceOnEarth(position, points[turn.m_index])),
+                       info);
+      return Update(info);
+    }
+    SetTurnBack(state.m_turn, state.m_pedestrianTurn);
+  }
   // The speed the route plans to the turn, as Valhalla times its notices by the route: the GPS speed is 0
   // at a stop and jumps after it. Without the route's time, the GPS's.
   double const timeToTurn = m_route->GetCurrentTimeToNearestTurnSec();
@@ -349,6 +504,8 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
     state.m_thenTurn = turns[1].m_turnItem.m_turn;
     state.m_thenPedestrianTurn = turns[1].m_turnItem.m_pedestrianTurn;
     state.m_thenTurnIndex = turns[1].m_turnItem.m_index;
+    if (IsTurnBack(points, turns[1].m_turnItem.m_index))
+      SetTurnBack(state.m_thenTurn, state.m_thenPedestrianTurn);
   }
   routing::RouteSegment::RoadNameInfo street;
   m_route->GetNextTurnStreetName(street);
@@ -373,7 +530,6 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
   if (state.m_onRoute)
   {
     auto const iter = m_route->GetCurrentIter();
-    auto const & points = m_route->GetPoly().GetPoints();
     bool const onFoot = m_type == routing::VehicleType::Pedestrian;
     double const snapMeters =
         onFoot ? std::min(kWalkSnapMeters, std::max(info.m_horizontalAccuracy, 5.0)) : m_matchingThresholdMeters;
@@ -388,13 +544,24 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
   // Going against the route, as on a way back taken by mistake: on it or still near it, as the matching
   // follows the route forward only and soon loses a user going back.
   double const course = GetCourse(info, position);
-  auto const & points = m_route->GetPoly().GetPoints();
   if (segment && *segment + 1 < points.size())
   {
     if (course >= 0)
     {
       bool const against = AngleBetween(course, Bearing(points[*segment], points[*segment + 1])) > kWrongWayDegrees;
       m_wrongWayCount = against ? m_wrongWayCount + 1 : 0;
+      // Gone back as far as "turn around" takes: a few steps back before the turn are not its passing.
+      if (m_wrongWayCount >= kTurnedBackPositions && state.m_onRoute && m_wrongWayStart &&
+          mercator::DistanceOnEarth(*m_wrongWayStart, position) >= kWrongWayMeters)
+      {
+        if (auto const wayBack = GetWayBack(position, course, info.m_horizontalAccuracy))
+        {
+          m_wrongWayCount = 0;
+          m_wrongWayStart.reset();
+          m_route->EnterAt(*wayBack, info);
+          return Update(info);
+        }
+      }
       if (!against)
       {
         m_turnAroundGiven = false;
@@ -411,6 +578,12 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
     m_wrongWayCount = 0;
     m_turnAroundGiven = false;
     m_wrongWayStart.reset();
+  }
+  if (m_wrongWayCount == 0)
+  {
+    double const along = m_route->GetCurrentDistanceFromBeginMeters();
+    m_forwardStepMeters = std::max(along - m_forwardMeters, 0.0);
+    m_forwardMeters = along;
   }
   state.m_wrongWay = m_wrongWayCount >= kWrongWayPositions && m_wrongWayStart &&
                      mercator::DistanceOnEarth(*m_wrongWayStart, position) >= kWrongWayMeters;
@@ -437,24 +610,7 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
 
 std::vector<double> GetStartReturns(routing::Route const & route, double meters)
 {
-  std::vector<double> returns;
-  auto const & points = route.GetPoly().GetPoints();
-  auto const & ends = route.GetSegDistanceMeters();
-  bool hasLeft = false;
-  for (size_t i = 0; i + 1 < points.size(); ++i)
-  {
-    if (hasLeft)
-    {
-      m2::PointD const closest =
-          m2::ParametrizedSegment<m2::PointD>(points[i], points[i + 1]).ClosestPointTo(points.front());
-      double const along = (i == 0 ? 0 : ends[i - 1]) + mercator::DistanceOnEarth(points[i], closest);
-      if (mercator::DistanceOnEarth(closest, points.front()) <= meters &&
-          (returns.empty() || along - returns.back() > 2 * meters))
-        returns.push_back(along);
-    }
-    hasLeft = mercator::DistanceOnEarth(points[i + 1], points.front()) > meters;
-  }
-  return returns;
+  return GetPasses(route, route.GetPoly().GetPoints().front(), meters, false /* isAway */);
 }
 
 std::string DebugPrint(RouteFollower::Notice notice)

@@ -4,6 +4,8 @@ import android.location.Location
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.cos
+import kotlin.math.pow
 
 /** A bookmark of a list, its color ARGB. */
 internal data class Bookmark(val name: String, val lat: Double, val lon: Double, val color: Int) {
@@ -26,15 +28,25 @@ internal class Track(val name: String, val color: Int, val parts: List<FloatArra
     /** All of it as one line, to follow. */
     fun latLons(): FloatArray = parts.fold(FloatArray(0)) { all, part -> all + part }
 
-    /** To its nearer end, where following it starts. */
+    /** To its nearest point, as the trails nearby tell it: a far start is not where it is entered (G3). */
     fun metersFrom(lat: Double, lon: Double): Double? {
-        val first = parts.firstOrNull() ?: return null
-        val last = parts.last()
+        // Flat, by the latitude's scale: which point is the nearest; its distance on the earth.
+        val scale = cos(Math.toRadians(lat))
+        var nearest: Pair<Float, Float>? = null
+        var best = Double.MAX_VALUE
+        for (part in parts) {
+            for (i in 0 until part.size - 1 step 2) {
+                val squared = (part[i] - lat).pow(2) + ((part[i + 1] - lon) * scale).pow(2)
+                if (squared < best) {
+                    best = squared
+                    nearest = part[i] to part[i + 1]
+                }
+            }
+        }
+        val (toLat, toLon) = nearest ?: return null
         val result = FloatArray(1)
-        Location.distanceBetween(lat, lon, first[0].toDouble(), first[1].toDouble(), result)
-        val toFirst = result[0]
-        Location.distanceBetween(lat, lon, last[last.size - 2].toDouble(), last[last.size - 1].toDouble(), result)
-        return minOf(toFirst, result[0]).toDouble()
+        Location.distanceBetween(lat, lon, toLat.toDouble(), toLon.toDouble(), result)
+        return result[0].toDouble()
     }
 
     override fun equals(other: Any?) = other is Track && name == other.name && color == other.color &&

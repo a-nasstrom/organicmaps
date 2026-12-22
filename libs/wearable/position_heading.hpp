@@ -1,0 +1,181 @@
+#pragma once
+
+#include <optional>
+
+namespace wearable
+{
+// The directions that turn things on the watch maps (docs/WEARABLES_FEATURES.md, "Compass button and map
+// orientation"): the small triangle where the watch looks, the arrow of the way and the map's own turn. One core for
+// both watches, so that the compass's noise, the wrist's swing and the GPS course's noise are treated alike.
+//
+// Angles are in degrees clockwise from the north; times in seconds of one monotonic clock.
+
+// One source of directions, smoothed: a time-weighted circular mean, atan2(sum(w * sin), sum(w * cos)), with the
+// weight of a direction falling as e^(-age / slow), so that 359 and 1 give 0 and a wild sample only shortens the mean
+// instead of pulling it. Between samples the last one holds (a compass that tells only its changes), for at most
+// m_maxSampleSeconds (a GPS course is a moment's).
+//
+// A clear turn goes through faster than noise: when the recent mean (m_recentSeconds) lies m_recentTurnDegrees or more
+// off the mean, or two samples in a row m_sampleTurnDegrees or more on the same side, or the recent mean stays
+// m_heldDegrees off it on one side for m_heldSeconds, the mean turns toward the recent one with m_turnSeconds instead,
+// as an angle (so a half turn glides one way, it does not collapse through nothing), until they are within
+// kTurnEndDegrees. 360 for a rule not used.
+class HeadingMean
+{
+public:
+  struct Params
+  {
+    double m_slowSeconds = 0;
+    double m_recentSeconds = 0;
+    double m_turnSeconds = 0;
+    double m_recentTurnDegrees = 360;
+    double m_sampleTurnDegrees = 360;
+    double m_heldDegrees = 0;
+    double m_heldSeconds = 0;
+    double m_maxSampleSeconds = 0;
+  };
+
+  // The watch's compass: 16 readings a second on Wear OS, the system's steps of the heading filter on watchOS.
+  static Params Compass();
+  // The GPS course, about one a second, or one per distance filter when the power is saved.
+  static Params Course();
+
+  explicit HeadingMean(Params const & params);
+
+  void Add(double degrees, double seconds);
+  // The mean at the time; earlier times are ignored.
+  void Advance(double seconds);
+  void Reset();
+
+  // In [0, 360); none before the first sample.
+  std::optional<double> Get() const;
+  // Nothing moves until the next sample: the drawing needs no more steps.
+  bool IsSettled() const;
+  bool IsTurning() const { return m_turning; }
+
+private:
+  struct Vector
+  {
+    double m_east = 0;
+    double m_north = 0;
+  };
+
+  void Step(double seconds);
+
+  Params m_params;
+  bool m_hasValue = false;
+  double m_seconds = 0;
+  double m_sampleSeconds = 0;
+  Vector m_sample;
+  Vector m_mean;
+  Vector m_recent;
+  bool m_turning = false;
+  // Samples in a row off the mean by the turn's angle, and on which side.
+  int m_offSamples = 0;
+  int m_offSide = 0;
+  // How long the recent mean is held off the mean on one side.
+  double m_heldSeconds = 0;
+  int m_heldSide = 0;
+};
+
+// Where the map turns to (docs/WEARABLES_FEATURES.md, "Compass button and map orientation").
+enum class MapTurn
+{
+  // North up: as asked, and off navigation unless asked otherwise.
+  NorthUp,
+  // Along the compass around the user, by the position button off navigation.
+  AlongCompass,
+  // Along the way while navigating.
+  AlongWay,
+};
+
+// The watch's look (the compass) and the user's way (the GPS course, or the course of the last positions when the GPS
+// gives none), each smoothed by its HeadingMean. Moving or standing itself is the workout's (WorkoutSession, else the
+// map's PositionTracker with the same stop), told by SetMoving: while it says moving, the course is trusted from
+// kCourseUntrustedSpeed, so that a slow climb's switchbacks are followed (review 8 P0-1); not moving, never. Where
+// nothing says, from kCourseTrustedSpeed until below kCourseUntrustedSpeed. Untrusted, the last course is held for
+// kHeldCourseSeconds, then it is gone (no direction for the arrow; the map turns as before a course); without any
+// position, for kCourseLifetimeSeconds (review 8 P1-3).
+class PositionHeading
+{
+public:
+  PositionHeading();
+
+  // The power plan's heading filter (PowerPlan::m_headingFilterDegrees): smaller changes of the compass are not taken,
+  // as watchOS's own headingFilter does before they come.
+  void SetCompassFilter(double degrees) { m_compassFilterDegrees = degrees; }
+  // A reading from the true north; one the system calls invalid or unreliable is not passed.
+  void OnCompass(double degrees, double seconds);
+  // The compass stopped: an old look would point wrong.
+  void StopCompass();
+  // Whether the user moves, by the session; none where nothing says.
+  void SetMoving(std::optional<bool> isMoving, double seconds);
+  // A position, with the GPS's course and speed when it has them (negative when not).
+  void OnFix(double lat, double lon, double accuracy, double course, double speed, double seconds);
+  // The time goes on: the means glide toward their last samples.
+  void Advance(double seconds);
+
+  // Where the watch looks, for the triangle and the needle.
+  std::optional<double> GetLook() const { return m_look.Get(); }
+  // The last trusted course, held for a while when slower; none before the first and once it is too old.
+  std::optional<double> GetCourse() const;
+  bool IsCourseTrusted() const { return m_isCourseTrusted; }
+  // The GPS's speed, else the speed of the last positions while their course is fresh; negative when not known.
+  double GetSpeed() const;
+  bool IsSettled() const { return m_look.IsSettled() && m_course.IsSettled(); }
+
+private:
+  void OnCourse(double course, double speed, double seconds);
+  bool IsCourseGone(double seconds) const;
+
+  HeadingMean m_look;
+  HeadingMean m_course;
+  double m_compassFilterDegrees = 0;
+  std::optional<double> m_lastCompass;
+  bool m_isCourseTrusted = false;
+  std::optional<bool> m_isMoving;
+  // Since when no trusted course came while slower or standing.
+  std::optional<double> m_untrustedSince;
+  double m_trustedSeconds = 0;
+  double m_seconds = 0;
+
+  // The course of the last positions when the GPS gives none (positions from the phone, or ten meters apart): from two
+  // steps in a row the same way, each beyond the fixes' accuracies, never from one jump (review 8 P1-4); trusted by
+  // the GPS's speed when it has one.
+  struct Anchor
+  {
+    double m_lat = 0;
+    double m_lon = 0;
+    double m_seconds = 0;
+    double m_accuracy = -1;
+  };
+  struct Step
+  {
+    double m_course = 0;
+    double m_seconds = 0;
+  };
+  std::optional<Anchor> m_anchor;
+  std::optional<Step> m_lastStep;
+  double m_fixSpeed = -1;
+  double m_fixSeconds = 0;
+  double m_derivedSpeed = -1;
+  double m_derivedSeconds = 0;
+};
+
+// The map's heading after a change: 0 north up; along the compass, else the way; along the way, else the compass (the
+// course is held a while when standing, so the wrist's turns do not turn the map at each stop; the compass before the
+// first course and once it is gone).
+// `wayCourse` and `look` negative when not known; the map is kept as it is when neither is. It turns only by
+// kMapTurnDegrees or more (fewer frames), unless forced.
+double TurnMap(MapTurn turn, double current, double wayCourse, double look, bool force);
+
+// The map turns only by this much or more: its frame is composed again at rest when turned.
+double constexpr kMapTurnDegrees = 5;
+double constexpr kCourseTrustedSpeed = 1.0;
+double constexpr kCourseUntrustedSpeed = 0.5;
+// Slower or standing, the last course is held this long: a hairpin's slowest steps, not a stop (review 8).
+double constexpr kHeldCourseSeconds = 8;
+// Without any position, longer than the rarest ones take (the power saved: 20 m at 0.5 m/s, 40 s).
+double constexpr kCourseLifetimeSeconds = 60;
+double constexpr kTurnEndDegrees = 2;
+}  // namespace wearable

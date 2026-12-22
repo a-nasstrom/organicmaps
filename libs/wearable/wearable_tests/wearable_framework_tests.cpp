@@ -361,14 +361,10 @@ UNIT_TEST(WearableFramework_MapSettings)
   TEST_ALMOST_EQUAL_ABS(maxFont(large), maxFont(flat) * 1.6f, 0.01f, ());
   framework.SetLargeFont(false);
 
-  // As the phone: names in other scripts as they are until the user asks for Latin letters.
+  // Names in other scripts as they are: no Latin letters on the watches.
   int8_t const ru = StringUtf8Multilang::GetLangIndex("ru");
   std::string latin;
   TEST(!Transliteration::Instance().Transliterate("Минск", ru, latin), ());
-  WearableFramework::SetTransliteration(true);
-  TEST(Transliteration::Instance().Transliterate("Минск", ru, latin), ());
-  TEST_EQUAL(latin, "Minsk", ());
-  WearableFramework::SetTransliteration(false);
 }
 
 UNIT_TEST(WearableFramework_Units)

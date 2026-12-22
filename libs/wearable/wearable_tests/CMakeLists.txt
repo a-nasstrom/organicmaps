@@ -2,21 +2,25 @@ project(wearable_tests)
 
 set(SRC
   activity_journal_tests.cpp
+  barometer_tests.cpp
   daylight_tests.cpp
   elevation_profile_tests.cpp
   maps_catalog_tests.cpp
   navigation_screen_tests.cpp
   place_info_tests.cpp
   place_search_tests.cpp
+  position_heading_tests.cpp
   position_mark_tests.cpp
   power_policy_tests.cpp
   personal_pace_tests.cpp
   phone_route_tests.cpp
   recovery_flow_tests.cpp
+  rest_ratio_tests.cpp
   resume_real_map_tests.cpp
   route_ahead_tests.cpp
   route_builder_tests.cpp
   route_rebuild_tests.cpp
+  screen_lists_tests.cpp
   gps_simulator.cpp
   gps_simulator.hpp
   guidance_simulation_tests.cpp
@@ -27,13 +31,13 @@ set(SRC
   route_composition_tests.cpp
   route_follower_tests.cpp
   route_generator_tests.cpp
-  subway_layer_tests.cpp
   trails_tests.cpp
   user_layer_tests.cpp
   voice_notices_tests.cpp
   wearable_framework_tests.cpp
   workout_analysis_tests.cpp
   workout_metrics_tests.cpp
+  workout_pace_tests.cpp
   workout_energy_tests.cpp
   workout_events_tests.cpp
   workout_route_tests.cpp

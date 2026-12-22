@@ -71,45 +71,99 @@ UNIT_TEST(RouteRebuild_BacksOffAndTellsOnce)
   TEST_EQUAL(rebuild.OnPosition(now + 703, At(north), true), Action::Build, ());
 }
 
-// The user asks to try again after the failures were told: at once, from where the user stands, and from the first
-// pause again.
-UNIT_TEST(RouteRebuild_RetryByTheUser)
+// Off the route where the watch has no map (run G1: a failed StartPointNotFound, never retried, nothing told): no build
+// is tried there, it is told at once and once (NoMap) for "No map here" with Try Again; on a map again a build starts
+// at once, its failures counted anew; Try Again builds at the next position, map or not.
+UNIT_TEST(RouteRebuild_OutOfTheMapsToldAtOnce)
+{
+  RouteRebuild rebuild;
+  TEST_EQUAL(rebuild.OnPosition(0, At(0), true, false /* hasMap */), Action::CouldNotRebuild, ());
+  TEST(rebuild.CouldNotRebuild(), ());
+  TEST_EQUAL(rebuild.GetReason(), RouteRebuild::Reason::NoMap, ());
+  double now = 0;
+  for (int i = 0; i < 10; ++i)
+  {
+    now += 130;
+    TEST_EQUAL(rebuild.OnPosition(now, At(100.0 * (i + 1)), true, false), Action::None, ("nothing tried, told once"));
+  }
+  TEST(rebuild.CouldNotRebuild(), ());
+  // On a map again, at once: no pause, no way to move first.
+  TEST_EQUAL(rebuild.OnPosition(now + 1, At(1000), true, true), Action::Build, ());
+  TEST(!rebuild.CouldNotRebuild(), ());
+  rebuild.OnBuilt(now + 2, false);
+  // Then the usual pauses and way moved.
+  TEST_EQUAL(rebuild.OnPosition(now + 5, At(1000), true, true), Action::None, ());
+  TEST_EQUAL(rebuild.OnPosition(now + 40, At(1100), true, true), Action::Build, ());
+  rebuild.OnBuilt(now + 41, false);
+
+  // Out of the maps again: told already.
+  TEST_EQUAL(rebuild.OnPosition(now + 50, At(1200), true, false), Action::None, ());
+  // Try Again: a build at the next position although there is no map, failing, told again.
+  rebuild.Retry();
+  TEST(!rebuild.CouldNotRebuild(), ());
+  TEST_EQUAL(rebuild.OnPosition(now + 51, At(1200), true, false), Action::Build, ());
+  rebuild.OnBuilt(now + 52, false);
+  TEST_EQUAL(rebuild.OnPosition(now + 53, At(1200), true, false), Action::CouldNotRebuild, ());
+  TEST_EQUAL(rebuild.GetReason(), RouteRebuild::Reason::NoMap, ());
+
+  // Back on the route: all cleared.
+  TEST_EQUAL(rebuild.OnPosition(now + 60, At(1200), false, false), Action::None, ());
+  TEST(!rebuild.CouldNotRebuild(), ());
+}
+
+// Review 9: "No map here" once per time off the route, not at each crossing of the maps' border; a user who was told
+// of no route found and walks off the maps sees the reason there is now.
+UNIT_TEST(RouteRebuild_NoMapToldOnceOffTheRoute)
+{
+  RouteRebuild rebuild;
+  TEST_EQUAL(rebuild.OnPosition(0, At(0), true, false /* hasMap */), Action::CouldNotRebuild, ());
+  double now = 0;
+  for (int i = 1; i <= 3; ++i)
+  {
+    now += 200;
+    TEST_EQUAL(rebuild.OnPosition(now, At(200.0 * i), true, true), Action::Build, (i));
+    rebuild.OnBuilt(now + 1, false);
+    TEST_EQUAL(rebuild.OnPosition(now + 20, At(200.0 * i + 100), true, false), Action::None, (i));
+    TEST(!rebuild.CouldNotRebuild(), (i));
+  }
+  // Back on the route and off it again: told anew.
+  TEST_EQUAL(rebuild.OnPosition(now + 30, At(800), false, false), Action::None, ());
+  TEST_EQUAL(rebuild.OnPosition(now + 40, At(900), true, false), Action::CouldNotRebuild, ());
+
+  rebuild.Reset();
+  for (size_t i = 0; i < RouteRebuild::kMaxFailures; ++i)
+  {
+    now += 200;
+    TEST_EQUAL(rebuild.OnPosition(now, At(100.0 * (i + 1)), true), Action::Build, (i));
+    rebuild.OnBuilt(now + 1, false);
+  }
+  TEST_EQUAL(rebuild.OnPosition(now + 200, At(1000), true), Action::CouldNotRebuild, ());
+  TEST_EQUAL(rebuild.OnPosition(now + 210, At(1100), true, false), Action::None, ());
+  TEST_EQUAL(rebuild.GetReason(), RouteRebuild::Reason::NoMap, ());
+}
+
+// Try Again, then back on the route before a build: the next time off it outside the maps is told, not tried.
+UNIT_TEST(RouteRebuild_RetryEndsBackOnTheRoute)
+{
+  RouteRebuild rebuild;
+  TEST_EQUAL(rebuild.OnPosition(0, At(0), true, false), Action::CouldNotRebuild, ());
+  rebuild.Retry();
+  TEST_EQUAL(rebuild.OnPosition(1, At(0), false, false), Action::None, ());
+  TEST_EQUAL(rebuild.OnPosition(60, At(100), true, false), Action::CouldNotRebuild, ());
+}
+
+// Failures with a map told as no route found, not "no map".
+UNIT_TEST(RouteRebuild_ReasonOfTheFailures)
 {
   RouteRebuild rebuild;
   double now = 0;
   for (size_t i = 0; i < RouteRebuild::kMaxFailures; ++i)
   {
-    TEST_EQUAL(rebuild.OnPosition(now, At(i * 60.0), true), Action::Build, (i));
-    rebuild.OnBuilt(now, false);
     now += 200;
+    TEST_EQUAL(rebuild.OnPosition(now, At(100.0 * (i + 1)), true), Action::Build, (i));
+    rebuild.OnBuilt(now + 1, false);
   }
-  TEST_EQUAL(rebuild.OnPosition(now, At(400), true), Action::CouldNotRebuild, ());
-  rebuild.Retry();
-  TEST(!rebuild.CouldNotRebuild(), ());
-  TEST_EQUAL(rebuild.OnPosition(now + 1, At(400), true), Action::Build, ());
-  rebuild.OnBuilt(now + 2, false);
-  // One failure since the retry: the 30 s pause.
-  TEST_EQUAL(rebuild.OnPosition(now + 33, At(460), true), Action::Build, ());
-}
-// Out of the maps (watchos F14): the first try of a run off the route is built (and "Recalculating" said, as with any
-// build); later ones where the position has no map are not started, so nothing is said, each a failure for the
-// pauses; once back in the maps a try starts again.
-UNIT_TEST(RouteRebuild_OutOfTheMapsToldOnce)
-{
-  RouteRebuild rebuild;
-  TEST_EQUAL(rebuild.OnPosition(0, At(0), true, false /* hasMap */), Action::Build, ());
-  rebuild.OnBuilt(1, false);
-  size_t builds = 0;
-  double now = 1;
-  for (int i = 0; i < 10; ++i)
-  {
-    now += 130;
-    builds += rebuild.OnPosition(now, At(100.0 * (i + 1)), true, false) == Action::Build ? 1 : 0;
-  }
-  TEST_EQUAL(builds, 0, ());
-  // Back in the maps, moved on, after the longest pause: built.
-  TEST_EQUAL(rebuild.OnPosition(now + 130, At(2000), true, true), Action::Build, ());
-  rebuild.OnBuilt(now + 131, false);
-  TEST_EQUAL(rebuild.OnPosition(now + 300, At(2200), true, true), Action::Build, ());
+  TEST_EQUAL(rebuild.OnPosition(now + 200, At(1000), true), Action::CouldNotRebuild, ());
+  TEST_EQUAL(rebuild.GetReason(), RouteRebuild::Reason::NoRoute, ());
 }
 }  // namespace route_rebuild_tests

@@ -27,7 +27,8 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Always On](#always-on), [Ready to go](#ready-to-go), [Hands-free shortcuts](#hands-free-shortcuts), [Metric pages](#metric-pages),
 [Ahead](#ahead), [Personal time on the route](#personal-time-on-the-route), [Voice instructions](#voice-instructions),
 [Finish after sunset](#finish-after-sunset), [Route chevrons](#route-chevrons),
-[Auto-pause, laps, short workouts](#auto-pause-laps-short-workouts), [Round trip variants](#round-trip-variants),
+[Auto-pause, laps, short workouts](#auto-pause-laps-short-workouts), [Height and climb](#height-and-climb),
+[Round trip variants](#round-trip-variants),
 [Map marks](#map-marks), [Bookmark lists](#bookmark-lists), [The phone's route](#the-phones-route),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
@@ -426,14 +427,33 @@ showing where the north is by the watch's compass, whichever way the map is turn
 - Map moved: a tap brings it back to the position.
 - On the position, not navigating: a tap turns the map along the compass around the user (heading up),
   another back north up. Moving the map ends it.
-- Navigating: the map turns by the way (the course, the compass when standing); a tap turns it north up,
-  another back. Each navigation starts turned by the way.
+- Navigating: the map turns by the way (the course; standing, the last course is held 8 s, so the wrist's turns do
+  not turn the map at each stop; then, and before the first course, the compass); a tap turns it north up, another
+  back. Each navigation starts turned by the way.
 - The Compass setting off: no compass at all (the sensor off), the button is the position's arrow, which
   turns only with the movement.
 
 Rules:
 - The map's heading changes only by 5° or more (fewer frames). A north up map is not turned by the
   compass; the triangle at the position still is.
+- One heading for both watches, smoothed in the core (`wearable::PositionHeading`, D-D, 2026-12-21): the compass's
+  look and the GPS course each by a time-weighted circular mean (a mean of unit vectors, so 359° and 1° give 0°).
+  The compass: a mean of 1.5 s, so that the wrist's swing of ±30° while walking stays within some ±5° and the
+  magnetometer's noise under 1°; a turn goes through when the mean of its last 0.25 s is 30° off or a smaller look is
+  held a second (8° or more), 90 % of a quarter turn in 0.7 s. The course: a mean of 3 s, each course counting a
+  second at most (rare ones, the power saved, as much as frequent ones); a turn when two courses in a row are 30° off,
+  90 % of a quarter turn in 1.7 s, one wild course moving it some 20°. While the workout's session (else the map's
+  `PositionTracker`, the same stop) says moving, the course is trusted from 0.5 m/s: a climb's switchbacks at
+  0.7 m/s are followed within 1.9 s of each hairpin (review 8 P0-1); where nothing tells the moving, from 1.0 m/s
+  until below 0.5 m/s. Slower or standing, the last trusted course is held 8 s, never a standing GPS's, then it is
+  gone; without any position, after 60 s (review 8 P1-3). Without the GPS's course, the course of the last positions:
+  two steps in a row the same way (within 45°), each beyond 10 m and both fixes' accuracies, trusted by the GPS's
+  speed when it gives one, never a single jump (review 8 P1-4). NaN in a reading or a fix is ignored. The power plan's heading filter of 5°
+  is applied by the core on both (watchOS's system does it again before).
+- What each compass gives: watchOS's `CLHeading` is fused and tilt-compensated by the system, comes only on changes
+  of the heading filter, with `headingAccuracy` (negative: no valid heading, not passed). Wear OS's rotation vector
+  fuses the magnetometer, gyroscope and accelerometer, some 16 readings a second, with the sensor's accuracy status
+  (unreliable, an uncalibrated magnetometer: not passed). Neither's accuracy weighs the mean yet.
 - Without a compass the needle shows the map's north.
 - Off navigation the position is the blue dot in its white rim: standing, moving, turning, the approach, a route
   planned and not started, a recording without a route, with the compass or without it
@@ -442,10 +462,10 @@ Rules:
   compass heading, the dot alone. No beam, no glow. 6 points wide and 7.5 long (the dot is 12 across), its base
   notched 1.5 points so that its tip reads at any angle; 1.5 points off the 2-point white rim, white on a 1-point
   blue edge of the dot's color: the white reads on the dark map and over the route's line, the edge on the light
-  map. It glides between the compass's steps.
+  map. It follows the core's smoothed look, which glides between the compass's steps.
 - Navigating (started, not only planned) and moving, the phone's arrow where the user goes is in place of the dot
-  and the triangle, with or without the compass: the two modes look apart at a glance. The GPS course, else the
-  course of the last positions (10 m or the accuracy apart, kept 20 s); on the route along it, as
+  and the triangle, with or without the compass: the two modes look apart at a glance. The core's trusted course
+  (the GPS's, else the last positions'); on the route along it, as
   [the position on the route](#position-on-the-route). Moving from 0.7 m/s, stopped below 0.4 m/s, so that it does
   not blink at stops (our choice), or when no position came for as long as the distance filter takes at 0.4 m/s (at
   least 5 s): standing, the GPS gives none. While a workout runs, moving is its `Snapshot`'s. Navigating and
@@ -454,17 +474,21 @@ Rules:
   setting off, the power saved): the user's report.
 
 Core: `position_mark.hpp`: `PositionTracker` (moving and lost), `GetPositionMark` (which mark and its angle),
-`GetWayCourse` (along the route); the heading is passed to the renderer: `MWMWatchMap.setHeading`.
+`GetWayCourse` (along the route); `position_heading.hpp`: `HeadingMean` (one source smoothed), `PositionHeading`
+(the look, the trusted course, the speed), `TurnMap` (where the map turns, by 5°); the heading is passed to the
+renderer: `MWMWatchMap.setHeading`.
 
 watchOS: `MapModel.tapPositionButton`, `isHeadingUp`, `isNorthUpNavigating`, `usesCompass`,
-`northOnScreen`, `updateMapHeading`, `bearing`, `shownLook` (the triangle gliding between the compass's steps of 5°),
+`northOnScreen`, `updateMapHeading`, `bearing`, `shownLook` (the core's look), `positionHeading` (`WatchHeading`),
 `updateLayer`, `isMoving`, `movingCourse`; `MWMWatchPosition`; `MapScreen.locationButton`, `CompassNeedle`,
 `MyPositionMark`, `LookTriangle`, `PositionArrow`;
 `SettingsScreen` ("watch_compass").
 
 Wear OS: done, the same states and rules: `android/wear/.../map/MapModel.kt` (`tapPositionButton`,
-`isHeadingUp`, `updateMapHeading`, `bearing`, `positionMark`, `shownLook`), `Motion.kt` (`isMoving`, the course),
-`WearMapNative.nativeTrackerState`, `nativePositionMark`, `nativeWayCourse`, `PositionButton.kt` (the
+`isHeadingUp`, `updateMapHeading`, `bearing`, `positionMark`, `shownLook`), `PositionHeading.kt` (the core's look,
+course and speed), `MarkTracker.kt` (`isMoving`),
+`WearMapNative.nativeTrackerState`, `nativePositionMark`, `nativeWayCourse`, `nativeHeading*`, `nativeTurnMap`,
+`PositionButton.kt` (the
 needle, the location arrow with the compass off), `PositionPainter.kt` (the dot, the triangle, the arrow of the way).
 The heading from the sensor manager's rotation vector, turned to the true north by `GeomagneticField`. The Compass
 setting comes with the settings screen. Checked on the three emulator sizes with the emulator's magnetic field
@@ -472,7 +496,10 @@ turned (`adb emu sensor set magnetic-field`). The dot with a beam came here firs
 2026-12-16; the triangle replaced the beam on 2026-12-20 (seen on the large emulator). The button is a 32 dp circle in its 48 dp.
 
 Tests: `position_mark_tests.cpp` (`PositionMark_WayArrowOnlyNavigatingAndMoving`, `PositionMark_NoCompass`,
-`PositionMark_Angles`, `PositionMark_WayCourse`, the tracker's moving and lost); regression checks.
+`PositionMark_Angles`, `PositionMark_WayCourse`, the tracker's moving and lost); `position_heading_tests.cpp` (the
+noise's spread, the wrap at north, the wrist's swing, quarter and half turns of the compass and of the course,
+sparse courses, the speed's hysteresis, standing with the wrist turning, no compass, the derived course);
+regression checks.
 
 Regression checks: tap the button off the position, on it, again; walk west (`simctl location start`):
 the map with the way up, the needle's red end to the right; navigating, tap: north up, tap: back. The triangle
@@ -502,7 +529,8 @@ the phone's drape moves its camera over the cached geometry. The position's arro
 layers of their own over it.
 
 Rules:
-- The drawn position, the map's heading and the arrow's bearing go toward the latest ones by
+- The drawn position, the map's heading and the arrow's bearing go toward the latest ones (the directions as the
+  core smoothed them, the triangle as it gives it) by
   1 − e^(−t/τ): τ 0.3 s for the position (there within a second), 0.12 s for the turns (within some 0.4 s);
   done within 0.3 m and 0.5° (our choice).
 - Steps every 1/60 s, only while anything glides; they move the last frame, they do not compose one.
@@ -840,19 +868,48 @@ Rules:
 - Our choices: the factor is drawn to 1 until 10 min of the router's time are walked or ridden, a band's to the
   whole factor until 5 min; at most 4 h are kept, scaled down so that the recent way counts as much; factors
   stay within 0.4 to 3. Kept apart on foot and by bicycle.
+- The rests: the time left stays moving time; the arrival is now + the time left * (1 + rho), with the approach
+  while on it (`Navigator.arrivalSeconds` on both watches: the route overview's arrival, the Arrival field, Ahead's
+  times and the sunset check; the time left and Always On's minutes stay moving time). rho = (rho0 * T0 + rests) / (T0 +
+  moving) of the outing so far, rho0 = 0.10 and T0 = 1 h (the V-31 spec, `wearables_review/11_opus_specs.md`; an
+  estimate of ours, not a measurement): a steady walker goes from 0.10 to 0.05 after an hour, a walker resting
+  10 min an hour comes to 0.2. The rests are the workout's pauses, auto and by hand, each counted up to 15 min (our
+  choice: a lunch is a one-off; whole, an hour's lunch after an hour's walk would add half of the way left); a pause
+  the GPS's silence began while the motion says moving counts only once settled, and not if withdrawn. They come from
+  the workout's journaled state, so a recovery gives the same arrival.
+- rho is at most 1 (our choice: resting as long as moving; a third of the time, 0.5, is a real slow hike, more is a
+  recording left on). While the workout is paused both watches refresh the arrival each second with the pause as it
+  grows (1 + L / (T0 + T_moving) s a second for the first 15 min of a pause), so it goes on with no jump when the user
+  moves off. An arrival on a later day shows "+1" after its time; on the phone's route the Arrival field shows the
+  phone's own (now + its time left), else nothing.
+- rho0 is drawn to the outings before, kept on foot and by bicycle beside the pace (our choices: an outing under
+  30 min moving, or resting longer than it moved, teaches nothing; at most 10 h kept, scaled down; a kept text no
+  outings give reads as a first outing). The last outing is kept by its start: saved each
+  minute or recovered, it never counts twice. Only outings that follow a route teach, as the pace.
 
 Core: `personal_pace.*` (`PersonalPace`: `SetRoute`, `Update`, `GetSeconds`, `GetFactor`, `ToString`,
-`FromString`); `Guidance::SetPace`, `GetSeconds`, the time to the end at the user's pace in its state.
+`FromString`; `RestRatio`: `GetOuting`, `GetRestSeconds`, `SetOuting`, `GetPrior`, `Get`, `WithRests`, `ToString`,
+`FromString`; `ToKeptText`, `FromKeptText`: the pace's text, then "|" and the rests'); `Guidance::SetPace`,
+`GetSeconds`, `SetRestRatio`, `GetSecondsWithRests`, the time to the end at the user's pace in its state and
+`m_arrivalSeconds` with the rests; `WorkoutSession::GetPauses`.
 
 watchOS: `MWMWatchRouter.setPace(_:bicycle:)`, `pace(bicycle:)`, `personalSeconds(from:to:)`, `routeTimeSeconds`
 at the user's pace, the pace made with each kept route under a lock (read from the main thread);
 `Navigator.savePace` (each minute and at the end, UserDefaults `WatchPace.foot`, `WatchPace.bicycle`), `way(to:)`.
+The rests: `MWMWatchWorkout.outing` (`MWMWatchOuting`), `MWMWatchRouter.setOuting(_:)` before each position,
+`secondsWithRests(_:)`, `personalSecondsWithRests(from:to:)`, `MWMWatchNavigationState.arrivalSeconds`;
+`Navigator.arrivalSeconds` (the screens' arrival).
 
-Wear OS: the same core through JNI; the pace kept in the app's preferences.
+Wear OS: the same core through JNI; the pace kept in the app's preferences. The rests: `SessionNative.nativeOuting`,
+`RouterNative.nativeSetOuting` (in `Guide.update`), `nativeWithRests`, `nativeSecondsWithRests`,
+`NavigationState.arrivalSeconds`, `RouteData.arrivalSeconds`, `Navigator.arrivalSeconds`.
 
 Tests: `personal_pace_tests.cpp` (the bands, the router's time without a history, a slower walker, slower only
 uphill, stops, gaps and jumps not counted, kept and faded, and on the real map the router's time along the
-route and through `Guidance`).
+route and through `Guidance`); `rest_ratio_tests.cpp` (a steady walker, regular rests converging: the arrival's error
+-26, -2.4 and +2.8 min after 30, 60 and 120 min against -40, -30 and -20 by the moving time alone; a long lunch, the
+GPS lost, a recovery, kept between outings and across a relaunch, a ride, the kept text, the guidance's arrival);
+`WearBridge_RestsAreTheCore`; the parity fixture `walk_rests`.
 
 Regression checks: a route of 770 m in Klagenfurt (10 min by the router); walked at 0.7 m/s
 (`simctl location start --speed=0.7`) the time left grows past the router's after some minutes; a new route
@@ -906,16 +963,19 @@ History: step 8 of the plan.
 
 ## Finish after sunset
 
-What the user sees: on the route overview, under the arrival, "Arrival after sunset · sunset 16:17" in orange
-or "Arrival after dark · sunset 16:17" in red when the finish at the user's pace comes after the sunset or after
-dusk; navigating, the same over the map for 8 s with a tap at the start, and again only when it gets worse
+What the user sees: on the route overview, under the arrival, "Arrival close to sunset · sunset 16:17" or
+"Arrival after sunset · sunset 16:17" in orange, or "Arrival after dark · sunset 16:17" in red when the finish at the
+user's pace comes within the margin before the sunset, after it or after dusk; navigating, the same over the map for 8 s with a tap at the start, and again only when it gets worse
 (after the sunset, then in the dark), never over a turn closer than 150 m. A metric field "Until sunset" (by
 default on the walk's and ride's third page while navigating, and a choice of every kind).
 
 Rules:
-- The arrival is the route's time left at the user's own pace (see Personal time on the route), with the
-  approach while planning; the evening is the finish's: the next sunset after now and the end of civil dusk
+- The arrival is the route's time left at the user's own pace with the rests (see Personal time on the route), with
+  the approach, also while on it; the evening is the finish's: the next sunset after now and the end of civil dusk
   (the sun 6 degrees below the horizon, `base/sunrise_sunset` `GetCivilDuskTime`).
+- Close to the sunset when the arrival is later than the sunset less max(20 min, 0.1 * the time left) (the V-31
+  spec: the estimate's error grows with the way left), after the sunset when the arrival itself is, after dark when
+  it is after the dusk (our choice: a long way's margin would call an arrival before the sunset dark).
 - No warning when the way begins at night (the user knows it is dark), in the polar day (no sunset) or the polar
   night; an arrival on the next day is after dark.
 - The sunsets are of UTC days: the next one after now is taken from yesterday's, today's and tomorrow's, so that
@@ -923,18 +983,19 @@ Rules:
 - Checked when a route is kept and each minute on the way. Garmin's "Til Sunset" warns at a set time before the
   sunset whatever is left of the way; this one weighs the way left (our choice).
 
-Core: `daylight.*` (`daylight::GetEvening`, `GetSecondsToSunset`, `GetArrivalLight`); `base/sunrise_sunset`
+Core: `daylight.*` (`daylight::GetEvening`, `GetSecondsToSunset`, `GetArrivalLight`, `GetMargin`); `base/sunrise_sunset`
 `GetCivilDuskTime`; `workout_metrics` `Metric::TimeToSunset`.
 
 watchOS: `MWMWatchDaylight` (`secondsToSunset(at:now:)`, `sunset(at:now:)`, `arrivalLight(at:arrival:now:)`),
 `WatchMetric.timeToSunset`; `Navigator.checkDaylight`, `daylightWarning`, `daylightNotice`, `Navigator.now`;
 `DaylightWarning`; the overview's row, the banner in `MapScreen`; strings `watch_time_to_sunset`,
-`watch_arrival_after_sunset`, `watch_arrival_after_dark`, `watch_sunset`.
+`watch_arrival_near_sunset`, `watch_arrival_after_sunset`, `watch_arrival_after_dark`, `watch_sunset`.
 
 Wear OS: the same core through JNI.
 
 Tests: `daylight_tests.cpp` (a December evening in Klagenfurt, arrivals before the sunset, in the dusk, after
-dark and on the next day, a start at night, the polar day and night, a Tokyo morning of the day before in UTC);
+dark and on the next day, a start at night, the polar day and night, a Tokyo morning of the day before in UTC; the
+margin for a short and a long way, in Cape Town, Tromsø in August and Tokyo);
 `base_tests` `SunriseSunsetAlgorithm_CivilDusk` (Moscow, Tromsø's polar night and white night, Longyearbyen);
 `workout_metrics_tests` (the field on the walk's and ride's pages).
 
@@ -991,8 +1052,8 @@ Rules:
   bicycle, is a stop too (checked each 2 s). A walk and a ride follow the setting alike, along a trail or a track
   too. The Health workout is paused with it, from the state it is in (watchOS: never resumed while running).
 - The time shown never runs backwards (C0-8): a stop told late is dated back to its start, which takes seconds off
-  the moving time; the shown time holds until the moving time catches up (`Snapshot::m_shownMovingSeconds`). While
-  running, the journal gets an anchor each 5 s, also standing with the GPS silent, so that a kill loses no more than
+  the moving time; the shown time holds until the moving time catches up (`Snapshot::m_shownMovingSeconds`). The one
+  exception: when a vehicle is told, the time goes back in one step with the distance. While running, the journal gets an anchor each 5 s, also standing with the GPS silent, so that a kill loses no more than
   that of the moving time; the ticker of both watches waits at most that long (`WorkoutSession::GetTickDelay`).
 - Laps: of the splits' unit (a kilometer, a mile with imperial units), the next counted from a lap by hand;
   times are moving times; the part beyond the unit goes to the next lap.
@@ -1024,6 +1085,50 @@ map (with Laps on); stop under 400 m: the summary offers to delete it and lists 
 recording walked 350 m east and back at 2 m/s (some 6 min) asks to end there.
 
 History: step 11 of the plan.
+
+## Height and climb
+
+What the user sees: the Height, Ascent and descent fields of a walk or a ride, a recording without a route and a
+navigation alike, and the summary's climb. With a barometer the height is right within a few meters and holds
+through the weather, the climb is counted to the meter and standing adds none; without one (some watches, the
+simulators and emulators) the heights are the GPS's, else the route's chart, as before. The climb left on a route
+is always the route's profile ([Metric pages](#metric-pages), D1).
+
+Rules (`wearable::Barometer`; docs/wearables_review/11_opus_specs.md, "Altitude and ascent"):
+- The change of the height: 29.27 · T · ln(p1 / p2) step by step (the hypsometric equation, R_d / g0) over a median
+  of 5 pressures, at most one a second (both watches give that). T is the measured air's when a watch gives one,
+  none does today; else the ICAO standard atmosphere's at the height (15 °C at the sea, 6.5 K/km less): 0.35% of
+  every change per kelvin the air differs (a summer day 15 K warmer reads a 1000 m climb as 950 m).
+- The climb and the descent: a 2 m dead band, counted only while the user moves (running and not stopped, the stop
+  as auto-pause's); standing or paused the change is no climb, so a front does not climb a user who waits.
+- The offset to the height above the sea: the median of the first 30 s of references, then a correction with a time
+  constant of 30 min (the long end of the spec's 20-30): the terrain's error, on every walk, averages over 2.5 km
+  and adds no climb on the flat; a usual day's weather (3 m/h) is followed within 1.5 m, a front's 2 hPa an hour
+  within 8.5 m. The references: the terrain under the user (the maps' DEM, σ 5 m with 1/4 of the position's
+  horizontal accuracy, none beyond 30 m), else the GPS's height (vertical accuracy within 20 m, none for 2 min after
+  a terrain's), each weighted by 25 / σ²; without either the height is unknown, the climb still right.
+- The sensor stops (no pressure for 60 s): the GPS's or the map's heights count with their 5 m dead band from the
+  last pressure, the barometer's again when it is back, never both over the same stretch.
+
+Core: `barometer.*` (`Barometer`); `WorkoutSession::OnPressure`, `WantsTerrain`; the journal's `Pressure` record
+(4 bytes, 2 more for a temperature, which older readers skip).
+
+watchOS: `CMAltimeter` relative altitude updates in `Navigator.updateAltimeter` while the core records, with the
+motion access the app already asks for (`NSMotionUsageDescription`); `MWMWatchWorkout addPressure:`, `wantsTerrain`;
+the terrain under the last position read on the router's queue (`MWMWatchRouter elevationAt:`), passed with the next.
+
+Wear OS: `Sensor.TYPE_PRESSURE` at 1 s in `WorkoutSensors` (no permission); `SessionNative.nativePressure`,
+`nativeWantsTerrain`; the terrain by `MapRenderer.elevation` (`Workout.readTerrain`).
+
+Tests: `barometer_tests.cpp` (a flat walk with noise, a climb and descent of 600 m, a front standing and walking, a
+cable car, the temperature, relative only, the GPS's heights, the sensor stopping, a recording and a navigation
+alike, a replay and a recovery in the middle); `activity_journal_tests.cpp` (`PressureWithTemperature`); the
+parity fixture `baro_walk` through both bridges; `*Bridge_WantsTerrainIsTheCore`.
+
+Regression checks: only a real watch has the sensor. Record a walk up and down a hill: the height against a
+summit's marked height, the climb against the route's profile; stand 10 min: no climb.
+
+History: D-C (2026-12-21).
 
 ## Recovery after a kill
 
@@ -1187,6 +1292,11 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic):
   The watch idle on the map shows it at once. Guiding its own route, recording a workout (also a free one) or with a
   screen over the map, the watch asks with a tap on the wrist: "Route from phone", Accept or Later. Accept ends the
   watch's own as its Stop does (the summary saved and shown), then shows the phone's; Later keeps it in the menu.
+- A sent route is the phone's state only while the phone says so: it writes the time on it with every change and at
+  least every 10 min (`KEY_SEEN_AT`, `seenAt`; the send's own time from an older phone), and its packets count too.
+  Silent for an hour (the app killed or replaced, the phone dead or its app asleep), the route is not shown by
+  itself, only the menu's row; one already on the map stays there. After 12 h it is gone. A phone app that starts
+  again clears what it left at once.
 - The cross: while the phone navigates what it sent, it asks "Hide on watch" or "Stop on phone"; the stop names the
   send, so the phone ends only that navigation, and tells nothing when the phone has ended it already. A route the
   user hid or put off is not shown again by itself until the phone ends it, also after a relaunch of the watch app.
@@ -1200,7 +1310,7 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic):
   transport or the ruler that an older phone app still sends counts as nothing sent on the watch (`PhoneRoute.type`,
   `PhoneLink.apply`). The rule is the core's, for both watches (`wearable::phone_route::GetWatchVehicle`); the phones,
   which do not link the core, keep a one-line mirror pinned by a test to the same numbers (`WearRouter.isForWatch`,
-  `WatchRouterType.isForWatch`). Whether the phone's ruler may be sent awaits the owner: left out until then. A map from the phone replaces the watch's; its world maps and terrain come from the servers.
+  `WatchRouterType.isForWatch`). The phone's ruler is not sent, by the owner's decision. A map from the phone replaces the watch's; its world maps and terrain come from the servers.
 
 Core: none of its own: the phone's routing (`RoutingManager`), the watch's `wearable::UserLayer` route line.
 

@@ -136,6 +136,10 @@
     <string name="category_hospital">Больница</string>
     <!-- Search category for toilets; any changes should be duplicated in categories.txt @category_toilet! -->
     <string name="category_toilet">Туалет</string>
+    <!-- Search category for shelters and huts on the way (mountain and wilderness huts, bivouacs, lean-tos); any changes should be duplicated in categories.txt @category_shelter! -->
+    <string name="category_shelter">Укрытие</string>
+    <!-- Search category for all a cyclist needs: bicycle shops, repair stations, rental and parking; any changes should be duplicated in categories.txt @category_bicycle! -->
+    <string name="category_bicycle">Велосипед</string>
     <!-- Search category for post offices; any changes should be duplicated in categories.txt @category_post! -->
     <string name="category_post">Почта</string>
     <!-- Search category for police; any changes should be duplicated in categories.txt @category_police! -->
@@ -317,7 +321,7 @@
     <!-- Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_light">Светлое</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
-    <string name="pref_appearance_dark">Темное</string>
+    <string name="pref_appearance_dark">Тёмное</string>
     <!-- Settings "Appearance" category: "Scheduled" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_scheduled">Светлая с рассвета до заката</string>
     <!-- Tex label above the Donate button -->
@@ -667,7 +671,7 @@
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_unpaved">Избегать грунтовые дороги</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
-    <string name="avoid_ferry">Избегать паромы</string>
+    <string name="avoid_ferry">Избегать паромов</string>
     <!-- Walking routing option to avoid paths mapped as difficult, expert, or hard to see. -->
     <string name="avoid_difficult_trails">Избегать сложных троп</string>
     <!-- Routing option to avoid stairs on walking and cycling routes -->

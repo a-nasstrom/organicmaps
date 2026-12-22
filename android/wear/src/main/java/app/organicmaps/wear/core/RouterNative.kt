@@ -58,11 +58,18 @@ internal object RouterNative {
     @JvmStatic
     external fun nativeRebuildCouldNot(rebuild: Long): Boolean
 
+    /** Told because the watch has no map at the position, not for no way found. */
+    @JvmStatic
+    external fun nativeRebuildNoMap(rebuild: Long): Boolean
+
     // wearable::RouteRebuild::Action, in its order.
     const val REBUILD_NONE = 0
     const val REBUILD_BUILD = 1
 
-    /** Six failures in a row: told once; the tries go on, after the longest pause and some way moved. */
+    /**
+     * Six failures in a row, or no map at the position: told once; the tries go on, after the longest pause and some
+     * way moved, at once on a map again.
+     */
     const val REBUILD_COULD_NOT = 2
 
     /** On the map's data (WearMapNative.nativeCreate's handle). */
@@ -117,6 +124,7 @@ internal object RouterNative {
         entryLat: Double,
         entryLon: Double,
         isReversed: Boolean,
+        fromStart: Boolean,
     ): Int
 
     /**
@@ -132,7 +140,12 @@ internal object RouterNative {
         userLat: Double,
         userLon: Double,
         hasApproach: Boolean,
+        fromStart: Boolean,
     ): Int
+
+    /** The trail or track kept is entered at its nearest point, its start being much farther (run G3). */
+    @JvmStatic
+    external fun nativeEntersAtNearest(router: Long): Boolean
 
     /** The maps under a line that are not on the watch. */
     @JvmStatic
@@ -141,6 +154,10 @@ internal object RouterNative {
     /** The surfaces and the ways under a recorded track, see WearRouter::GetTrackComposition. */
     @JvmStatic
     external fun nativeTrackComposition(router: Long, track: FloatArray): ByteArray
+
+    /** A workout's counted way, its track broken at `starts`: see wearable::GetWayComposition. */
+    @JvmStatic
+    external fun nativeWayComposition(router: Long, track: FloatArray, starts: IntArray): ByteArray
 
     /** The trails near a point, the nearest first, see WearRouter::FindTrails. */
     @JvmStatic
@@ -221,6 +238,27 @@ internal object RouterNative {
     @JvmStatic
     external fun nativeSeconds(router: Long, fromMeters: Double, toMeters: Double): Double
 
+    /**
+     * From the user to a place this far along the route (wearable::Guidance::GetWayTo): meters, then seconds at the
+     * user's pace with the rests, the approach included while on it; empty without a route. From any thread.
+     */
+    @JvmStatic
+    external fun nativeWayTo(router: Long, routeMeters: Double): DoubleArray
+
+    /**
+     * The workout's outing so far ([SessionNative.nativeOuting]), before each position on the router's thread: the
+     * rests the arrival counts, learned for the way of travel.
+     */
+    @JvmStatic
+    external fun nativeSetOuting(router: Long, outingId: Long, movingSeconds: Double, restSeconds: Double)
+
+    /**
+     * The arrival with the rests now, the outing ([SessionNative.nativeOuting]) set first: each second while the
+     * workout is paused, as no position comes then; 0 without a route. From any thread.
+     */
+    @JvmStatic
+    external fun nativeArrivalSeconds(router: Long, outingId: Long, movingSeconds: Double, restSeconds: Double): Double
+
     /** The climbing between two distances of an elevation profile. */
     @JvmStatic
     external fun nativeAscent(distances: FloatArray, cumAscents: FloatArray, from: Double, to: Double): Double
@@ -268,7 +306,18 @@ internal object RouterNative {
     @JvmStatic
     external fun nativeSlopeGrade(cycling: Boolean, grade: Double): Int
 
-    /** The light at the arrival (0 day, 1 after the sunset, 2 dark) and the sunset there, seconds since 1970. */
+    /**
+     * The light at the arrival (Navigator.Light's number: 0 day, 1 close to the sunset, 2 after it, 3 dark) and the
+     * sunset there, seconds since 1970.
+     */
     @JvmStatic
     external fun nativeArrivalLight(lat: Double, lon: Double, nowSeconds: Long, arrivalSeconds: Long): LongArray
+
+    /** Whether a navigation may start from a position this old, seconds; else it waits for the next (run G5). */
+    @JvmStatic
+    external fun nativeIsPositionFreshForStart(ageSeconds: Double): Boolean
+
+    /** The days an arrival is after today in local time (wearable::daylight::GetDaysAfter): 0 today, 1 tomorrow. */
+    @JvmStatic
+    external fun nativeDaysAfter(nowSeconds: Long, nowUtcOffset: Int, arrivalSeconds: Long, arrivalUtcOffset: Int): Int
 }

@@ -3,6 +3,8 @@ project(wearable)
 set(SRC
   activity_journal.cpp
   activity_journal.hpp
+  barometer.cpp
+  barometer.hpp
   daylight.cpp
   daylight.hpp
   elevation_profile.cpp
@@ -15,6 +17,8 @@ set(SRC
   place_info.hpp
   place_search.cpp
   place_search.hpp
+  position_heading.cpp
+  position_heading.hpp
   position_mark.cpp
   position_mark.hpp
   personal_pace.cpp
@@ -37,12 +41,12 @@ set(SRC
   route_builder.hpp
   route_rebuild.cpp
   route_rebuild.hpp
+  screen_lists.cpp
+  screen_lists.hpp
   route_follower.cpp
   route_follower.hpp
   route_generator.cpp
   route_generator.hpp
-  subway_layer.cpp
-  subway_layer.hpp
   user_layer.cpp
   user_layer.hpp
   voice_notices.cpp

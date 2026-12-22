@@ -78,23 +78,19 @@ final class MapModel: NSObject, ObservableObject {
     static let cyclingTrailsKey = "WatchTrailsCycling"
     static let outdoorsKey = "WatchMapOutdoors"
     static let terrainKey = "WatchMapTerrain"
-    static let subwayKey = "WatchMapSubway"
-    static let zoomButtonsKey = "WatchZoomButtons"
-    static let buildings3dKey = "WatchBuildings3d"
     static let largeFontKey = "WatchLargeFont"
     static let namePlacementKey = "WatchNamePlacement"
-    static let transliterationKey = "WatchTransliteration"
     static let autoZoomKey = "WatchAutoZoom"
+    static let zoomButtonsKey = "WatchZoomButtons"
     static let compassKey = "WatchCompass"
     static let gpsModeKey = "WatchGpsMode"
     /// Auto zoom: the zoom at walking pace and below, one less per doubling of the speed.
     static let autoZoomMax = 17.0
     static let autoZoomMin = 14.0
     static let autoZoomBaseSpeed = 2.5
-    /// A course from the positions tells nothing after this long without a new one.
-    static let derivedMotionLifetime: TimeInterval = 20
     /// On a bright screen the position, the map's turn and the arrow glide to their new values rather than jump:
-    /// the share left falls as e^(-t/τ) (our choice: the position within a second, a turn within some 0.4 s).
+    /// the share left falls as e^(-t/τ) (our choice: the position within a second, a turn within some 0.4 s). The
+    /// directions themselves are smoothed by the core (WatchHeading); this only animates between its values.
     /// Farther jumps than this are a position fixed anew.
     static let positionSmoothingSeconds = 0.3
     static let turnSmoothingSeconds = 0.12
@@ -178,6 +174,8 @@ final class MapModel: NSObject, ObservableObject {
 
   /// Navigating with the map north up, as asked by the compass; until the next navigation.
   @Published private(set) var isNorthUpNavigating = false
+  /// The map turns along the compass or the way while it follows the position: the position button shows the north.
+  @Published private(set) var isMapTurned = false
 
   /// Where the north is from the watch, degrees clockwise, for the needle of the position button: by the compass,
   /// as a compass shows it, whichever way the map is turned; without one, the map's north.
@@ -203,20 +201,6 @@ final class MapModel: NSObject, ObservableObject {
 
   // MARK: - Settings, as on the phone
 
-  /// The "+" and "-" buttons on the map.
-  @Published var showsZoomButtons: Bool {
-    didSet { UserDefaults.standard.set(showsZoomButtons, forKey: Constants.zoomButtonsKey) }
-  }
-
-  @Published var buildings3d: Bool {
-    didSet {
-      UserDefaults.standard.set(buildings3d, forKey: Constants.buildings3dKey)
-      let enabled = buildings3d, core = core
-      queue.async { core.map?.setBuildings3d(enabled) }
-      requestRender()
-    }
-  }
-
   @Published var largeFont: Bool {
     didSet {
       UserDefaults.standard.set(largeFont, forKey: Constants.largeFontKey)
@@ -235,14 +219,6 @@ final class MapModel: NSObject, ObservableObject {
     }
   }
 
-  @Published var transliteration: Bool {
-    didSet {
-      UserDefaults.standard.set(transliteration, forKey: Constants.transliterationKey)
-      MWMWatchMap.setTransliteration(transliteration)
-      invalidateTiles()
-    }
-  }
-
   @Published var imperialUnits: Bool {
     didSet {
       UserDefaults.standard.set(imperialUnits, forKey: Self.imperialUnitsKey)
@@ -255,6 +231,21 @@ final class MapModel: NSObject, ObservableObject {
   @Published var autoZoom: Bool {
     didSet { UserDefaults.standard.set(autoZoom, forKey: Constants.autoZoomKey) }
   }
+
+  /// The +/- buttons over the map: off, the double tap and the crown zoom.
+  @Published var showsZoomButtons: Bool {
+    didSet {
+      UserDefaults.standard.set(showsZoomButtons, forKey: Constants.zoomButtonsKey)
+      updateFreeArea()
+    }
+  }
+
+  /// The +/- buttons' size together, one over the other, in points.
+  static let zoomButtonsSize = CGSize(width: 32, height: 70)
+
+  /// Where the +/- buttons go, in points: among the other controls (wearable::screen::GetZoomButtonsFrame); nil
+  /// while off or with no room between the others.
+  @Published private(set) var zoomButtonsFrame: CGRect?
 
   /// The positions' accuracy for navigation and recording.
   @Published var gpsMode: WatchGpsMode {
@@ -275,16 +266,6 @@ final class MapModel: NSObject, ObservableObject {
     let core = core
     queue.async { core.map?.invalidateTiles() }
     requestRender()
-  }
-
-  /// The phone's subway layer: rail lines and their stations.
-  @Published var showsSubway: Bool {
-    didSet {
-      UserDefaults.standard.set(showsSubway, forKey: Constants.subwayKey)
-      let visible = showsSubway, core = core
-      queue.async { core.map?.setSubway(visible: visible) }
-      requestRender()
-    }
   }
 
   /// Grows when terrain files are installed or deleted.
@@ -334,14 +315,22 @@ final class MapModel: NSObject, ObservableObject {
   var onLocation: ((CLLocation) -> Void)?
   var onMapsChanged: ((WatchMapCore) -> Void)?
   private var isNavigating = false
-  /// The compass direction in degrees clockwise from the north, when the watch has a compass.
-  private var heading: CLLocationDirection?
-  private var derivedMotion: (course: Double, speed: Double, time: Date)?
-  private var motionAnchor: CLLocation?
+  /// A recovered workout's last journaled position, shown until the first fix.
+  private var resumedAt: CLLocationCoordinate2D?
+  /// The compass's look and the course of the way, smoothed by the core as on Wear OS.
+  private let positionHeading = WatchHeading()
+  /// Where the watch looks in degrees clockwise from the north, when the watch has a compass.
+  private var heading: CLLocationDirection? {
+    let look = positionHeading.look
+    return look >= 0 ? look : nil
+  }
+
   /// Moving by the workout's own stop (wearable::PositionTracker): the course is used for the arrow of the way and the
   /// map.
   private var isMoving = false {
     didSet {
+      // The session's moving decides whether the course is trusted (review 8 P0-1).
+      positionHeading.setMoving(isMoving)
       if isMoving != oldValue {
         updateMapHeading()
       }
@@ -377,6 +366,17 @@ final class MapModel: NSObject, ObservableObject {
   fileprivate var powerPlan = WatchPowerPlan()
   /// The GPS's distance filter of the power plan now, 0 for none.
   var distanceFilterMeters: Double { powerPlan.distanceFilterMeters }
+
+  /// A navigation waits for a recent position to start (review 9 P1-5): the next one at once, standing too, without
+  /// the filter of a map looked at.
+  var isPositionAwaited = false {
+    didSet {
+      if isPositionAwaited != oldValue {
+        updatePower()
+      }
+    }
+  }
+
   /// On a rest only coarse positions are asked for, and none is passed on: no position is no lost GPS.
   var isGpsResting: Bool { powerPlan.location == .coarse }
   /// The power plan changed.
@@ -390,6 +390,8 @@ final class MapModel: NSObject, ObservableObject {
   @Published fileprivate(set) var isAskingLocation = false
   /// Location access refused or restricted: a navigation or a recording is told why it shows no position.
   @Published fileprivate(set) var isLocationDenied = false
+  /// What waits for the location access (`canLocate`).
+  fileprivate var afterLocation: (() -> Void)?
   @Published var isTellingLocationOff = false
   @Published fileprivate(set) var isAskingMotion = false
   fileprivate var hasAnsweredMotion = false
@@ -416,19 +418,15 @@ final class MapModel: NSObject, ObservableObject {
     isOutdoors = defaults.bool(forKey: Constants.outdoorsKey)
     appearance = defaults.string(forKey: Constants.appearanceKey).flatMap(Appearance.init) ?? .auto
     showsTerrain = defaults.bool(forKey: Constants.terrainKey)
-    showsSubway = defaults.bool(forKey: Constants.subwayKey)
-    showsZoomButtons = defaults.bool(forKey: Constants.zoomButtonsKey)
-    buildings3d = defaults.bool(forKey: Constants.buildings3dKey)
     largeFont = defaults.bool(forKey: Constants.largeFontKey)
     namePlacement = WatchNamePlacement(rawValue: defaults.integer(forKey: Constants.namePlacementKey)) ?? .bottom
-    transliteration = defaults.bool(forKey: Constants.transliterationKey)
     imperialUnits = Self.isImperial
     autoZoom = defaults.object(forKey: Constants.autoZoomKey) as? Bool ?? true
+    showsZoomButtons = defaults.bool(forKey: Constants.zoomButtonsKey)
     usesCompass = defaults.object(forKey: Constants.compassKey) as? Bool ?? true
     gpsMode = WatchGpsMode(rawValue: defaults.integer(forKey: Constants.gpsModeKey)) ?? .auto
     super.init()
     powerState.gpsMode = gpsMode
-    MWMWatchMap.setTransliteration(transliteration)
     MWMWatchMap.setImperialUnits(imperialUnits)
 
     locationManager.delegate = self
@@ -454,8 +452,8 @@ final class MapModel: NSObject, ObservableObject {
     let language = Locale.current.language.languageCode?.identifier ?? "en"
     let core = core
     let directory = WatchLibrary.mapsDirectory.path
-    let hiking = showsHikingTrails, cycling = showsCyclingTrails, terrain = showsTerrain, subway = showsSubway
-    let buildings3d = buildings3d, largeFont = largeFont, namePlacement = namePlacement
+    let hiking = showsHikingTrails, cycling = showsCyclingTrails, terrain = showsTerrain
+    let largeFont = largeFont, namePlacement = namePlacement
     let terrainDirectory = WatchLibrary.terrainDirectory.path
     queue.async { [weak self] in
       let map = MWMWatchMap(scale: scale, language: language)
@@ -463,8 +461,6 @@ final class MapModel: NSObject, ObservableObject {
       map.registerTerrain(inDirectory: terrainDirectory)
       map.setTrails(hiking: hiking, cycling: cycling)
       map.setTerrain(visible: terrain)
-      map.setSubway(visible: subway)
-      map.setBuildings3d(buildings3d)
       map.setLargeFont(largeFont)
       map.setNamePlacement(namePlacement)
       core.map = map
@@ -530,30 +526,81 @@ final class MapModel: NSObject, ObservableObject {
     }
   }
 
+  /// The + button: one level in, smoothly, as the phone's buttons zoom.
   func zoomIn() {
+    zoomedAt = ProcessInfo.processInfo.systemUptime
     animateZoom(to: min((zoomAnimation == nil ? zoom : zoomTarget).rounded() + 1, MWMWatchMap.maxZoom))
   }
 
+  /// The − button: one level out.
   func zoomOut() {
+    zoomedAt = ProcessInfo.processInfo.systemUptime
     animateZoom(to: max((zoomAnimation == nil ? zoom : zoomTarget).rounded() - 1, MWMWatchMap.minZoom))
   }
+
+  /// A double tap at a point of the screen, in points, toggles the two zooms (wearable::screen::GetDoubleTapZoom), as
+  /// on Wear OS: in, the tapped point in the middle, as after a drag (navigating, the map comes back by itself); out,
+  /// around the position, or to the overview of a route shown and not followed here.
+  func doubleTap(at point: CGPoint) {
+    zoomedAt = ProcessInfo.processInfo.systemUptime
+    let from = zoomAnimation == nil ? zoom : zoomTarget
+    let target = MWMWatchMap.doubleTapZoom(from: from, isRouteWhole: shownRoute != nil && fitted != nil)
+    if target > from {
+      fitted = nil
+      if let map, sizePx.width > 0 {
+        let camera = camera
+        let coordinate = map.coordinate(atPoint: CGPoint(x: point.x * scale, y: point.y * scale),
+                                        center: camera.center, zoom: camera.zoom, heading: camera.heading,
+                                        centerOffsetPx: camera.centerOffsetPx, sizePx: sizePx)
+        animateZoom(to: target, center: coordinate)
+        returnToPositionLater()
+        return
+      }
+    } else if let shownRoute {
+      showRoute(shownRoute)
+      return
+    } else if myLocation != nil {
+      showMyPosition()
+    } else {
+      fitted = nil
+    }
+    animateZoom(to: target)
+  }
+
+  /// The route on the map not followed here (one not started, or the phone's), for the double tap's overview.
+  private var shownRoute: [(Double, Double)]?
+
+  /// A double tap or a +/- button zoomed: the auto zoom waits.
+  private var zoomedAt: TimeInterval = -.greatestFiniteMagnitude
 
   private var zoomAnimation: Task<Void, Never>?
   private var zoomTarget = 0.0
 
   /// Smoothly, as the phone's buttons zoom: frames come as fast as they are drawn, with the tiles of the
   /// zooms around until the new ones are ready.
-  private func animateZoom(to target: Double) {
+  /// With `center`, the map moves there meanwhile.
+  private func animateZoom(to target: Double, center centerTarget: CLLocationCoordinate2D? = nil) {
     zoomAnimation?.cancel()
     zoomTarget = target
     let from = zoom
+    let fromCenter = center
+    if centerTarget != nil {
+      isFollowing = false
+    }
     let duration = 0.3
     let start = Date.now
     zoomAnimation = Task { @MainActor [weak self] in
       while let self, !Task.isCancelled {
         let progress = min(Date.now.timeIntervalSince(start) / duration, 1)
         // Ease out, as the system's animations.
-        zoom = from + (target - from) * (1 - pow(1 - progress, 3))
+        let share = 1 - pow(1 - progress, 3)
+        zoom = from + (target - from) * share
+        // Unless the finger or the position button took the map meanwhile.
+        if let centerTarget, !isDragging, !isFollowing {
+          let latitude = fromCenter.latitude + (centerTarget.latitude - fromCenter.latitude) * share
+          let longitude = fromCenter.longitude + (centerTarget.longitude - fromCenter.longitude) * share
+          center = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+        }
         if progress >= 1 {
           zoomAnimation = nil
           break
@@ -598,6 +645,7 @@ final class MapModel: NSObject, ObservableObject {
       showMyPosition()
       return
     }
+    resumedAt = coordinate
     returning = nil
     center = coordinate
     zoom = max(zoom, Constants.myPositionZoom)
@@ -659,7 +707,8 @@ final class MapModel: NSObject, ObservableObject {
     let center = screenCenter
     await animatePan(by: CGSize(width: center.x - point.x, height: center.y - point.y)) { _ in }
     // The card that came meanwhile may cover the middle: only right after the selection.
-    if let focus, MWMWatchMap.followsControls(secondsAfter: ProcessInfo.processInfo.systemUptime - focus.setAt) {
+    let now = ProcessInfo.processInfo.systemUptime
+    if let focus, MWMWatchMap.followsControls(secondsAfterFit: now - focus.setAt, secondsAfterShown: now - focus.setAt) {
       keepFocusClear()
     }
   }
@@ -686,7 +735,8 @@ final class MapModel: NSObject, ObservableObject {
     let lats = latLons.map(\.0), lons = latLons.map(\.1)
     fitted = Fitted(southWest: CLLocationCoordinate2D(latitude: lats.min()!, longitude: lons.min()!),
                     northEast: CLLocationCoordinate2D(latitude: lats.max()!, longitude: lons.max()!),
-                    ends: ends, shownAt: ProcessInfo.processInfo.systemUptime)
+                    ends: ends, shownAt: ProcessInfo.processInfo.systemUptime,
+                    fitAt: ProcessInfo.processInfo.systemUptime)
     focus = nil
     isFollowing = false
     fit()
@@ -699,6 +749,7 @@ final class MapModel: NSObject, ObservableObject {
     if fitted.isPending {
       fitted.isPending = false
       fitted.shownAt = ProcessInfo.processInfo.systemUptime
+      fitted.fitAt = fitted.shownAt
       self.fitted = fitted
     }
     let camera = map.fit(southWest: fitted.southWest, northEast: fitted.northEast,
@@ -726,6 +777,8 @@ final class MapModel: NSObject, ObservableObject {
     /// The first and the last point, latitudes and longitudes: kept clear of the controls.
     var ends: [Double]
     var shownAt: TimeInterval
+    /// Fitted last: a layout still going on fits it again within a second, up to 3 s after it was shown.
+    var fitAt: TimeInterval
     /// Not made yet: the map has no size or the controls are not laid out.
     var isPending = true
   }
@@ -748,12 +801,14 @@ final class MapModel: NSObject, ObservableObject {
     let now = ProcessInfo.processInfo.systemUptime
     if let fitted, fitted.isPending {
       fit()
-    } else if var fitted, MWMWatchMap.followsControls(secondsAfter: now - fitted.shownAt) {
-      // A layout still going on gets its time: the window starts again.
-      fitted.shownAt = now
+    } else if var fitted,
+              MWMWatchMap.followsControls(secondsAfterFit: now - fitted.fitAt, secondsAfterShown: now - fitted.shownAt) {
+      // A layout still going on gets its time: the window starts again, within the cap.
+      fitted.fitAt = now
       self.fitted = fitted
       fit()
-    } else if let focus, MWMWatchMap.followsControls(secondsAfter: now - focus.setAt) {
+    } else if let focus,
+              MWMWatchMap.followsControls(secondsAfterFit: now - focus.setAt, secondsAfterShown: now - focus.setAt) {
       keepFocusClear()
     }
   }
@@ -772,12 +827,27 @@ final class MapModel: NSObject, ObservableObject {
 
   private func updateFreeArea() {
     guard sizePx.width > 0 else { return }
+    var buttons: CGRect?
+    if showsZoomButtons {
+      let size = Self.zoomButtonsSize
+      let px = MWMWatchMap.zoomButtonsFrame(controls: pixels(of: controlFrames), sizePx: sizePx, pxPerPoint: scale,
+                                            pairSizePx: CGSize(width: size.width * scale, height: size.height * scale))
+      buttons = px.isNull ? nil : CGRect(x: px.minX / scale, y: px.minY / scale, width: size.width,
+                                         height: size.height)
+    }
+    if buttons != zoomButtonsFrame {
+      zoomButtonsFrame = buttons
+    }
     freeAreaPx = MWMWatchMap.freeArea(controls: controlsPx, sizePx: sizePx, pxPerPoint: scale)
   }
 
-  /// The controls' frames in pixels, four numbers each: left, top, right, bottom.
+  /// The controls' frames in pixels, four numbers each: left, top, right, bottom; the +/- buttons among them.
   private var controlsPx: [NSNumber] {
-    controlFrames.flatMap { [$0.minX, $0.minY, $0.maxX, $0.maxY] }.map { NSNumber(value: $0 * scale) }
+    pixels(of: controlFrames + (zoomButtonsFrame.map { [$0] } ?? []))
+  }
+
+  private func pixels(of frames: [CGRect]) -> [NSNumber] {
+    frames.flatMap { [$0.minX, $0.minY, $0.maxX, $0.maxY] }.map { NSNumber(value: $0 * scale) }
   }
 
   /// The focus comes clear of the controls when it is not, the map sliding as a drag would.
@@ -821,6 +891,7 @@ final class MapModel: NSObject, ObservableObject {
     let core = core
     queue.async { core.map?.setRouteLatLons(latLons) }
     let startsNavigation = state.isNavigating && !isNavigating
+    shownRoute = state.isNavigating ? nil : state.polyline?.latLons
     isNavigating = state.isNavigating
     updateMapHeading(force: true)
     moveShown()
@@ -929,6 +1000,18 @@ final class MapModel: NSObject, ObservableObject {
 
   /// What the place page tells about the object, nil for a mark of the user.
   /// Meters above the sea there, from the terrain files.
+  /// What an outing of the history is called (the core's rule, as on Wear OS): its own name when it tells something,
+  /// else the place nearest its start; empty where neither.
+  func outingName(_ name: String, start: (Double, Double)?) async -> String {
+    guard let start else { return name }
+    let core = core
+    return await withCheckedContinuation { continuation in
+      queue.async {
+        continuation.resume(returning: core.map?.outingName(name, latitude: start.0, longitude: start.1) ?? name)
+      }
+    }
+  }
+
   func elevation(at coordinate: CLLocationCoordinate2D) async -> Double? {
     let core = core
     return await withCheckedContinuation { continuation in
@@ -990,10 +1073,12 @@ final class MapModel: NSObject, ObservableObject {
 
   private func applyStyle() {
     guard map != nil else { return }
+    // Before the first position, by the sun over the map's last place: no light map in the night until it comes.
+    let place = myLocation?.coordinate ?? (hasSavedCenter ? center : nil)
     let dark = switch appearance {
     case .light: false
     case .dark: true
-    case .auto: myLocation.map { MWMWatchMap.isNight(at: $0.coordinate) } ?? false
+    case .auto: place.map { MWMWatchMap.isNight(at: $0) } ?? false
     }
     let outdoors = isOutdoors
     guard appliedStyle?.outdoors != outdoors || appliedStyle?.dark != dark else { return }
@@ -1011,6 +1096,8 @@ final class MapModel: NSObject, ObservableObject {
     let destination = WatchLibrary.mapURL(id: id)
     let core = core, logger = logger
     queue.async { [weak self] in
+      // Installed already (a second event for one file): the map stays (review 9).
+      guard FileManager.default.fileExists(atPath: url.path) else { return }
       let map = core.map
       map?.deregisterMap(atPath: destination.path)
       do {
@@ -1250,8 +1337,12 @@ final class MapModel: NSObject, ObservableObject {
     } else {
       shownPosition = shownCoordinate
     }
+    // The core's look and course glide between the compass's and the GPS's steps themselves: the map's turn follows
+    // them by its steps of 5°, the triangle as they are.
+    updateMapHeading()
     let (heading, headingDone) = Self.turn(shownMapHeading, toward: mapHeading, share: turn)
     shownMapHeading = heading
+    let bearing = bearing
     if bearing < 0 || shownBearing < 0 {
       shownBearing = bearing
     } else {
@@ -1259,15 +1350,8 @@ final class MapModel: NSObject, ObservableObject {
       shownBearing = arrow
       done = done && arrowDone
     }
-    // The compass tells turns of a few degrees: the triangle glides between them, following the wrist.
-    if let target = self.heading, let current = shownLook {
-      let (look, lookDone) = Self.turn(current, toward: target, share: turn)
-      shownLook = look
-      done = done && lookDone
-    } else {
-      shownLook = self.heading
-    }
-    return done && headingDone
+    shownLook = self.heading
+    return done && headingDone && positionHeading.isSettled
   }
 
   /// An angle turned by a share of the shortest way toward another; whether it is there.
@@ -1278,34 +1362,43 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   private func updateMapHeading(force: Bool = false) {
-    // North up, as asked or outside navigation: the map turns there and is not redrawn by the wrist's turns.
-    if isNavigating ? isNorthUpNavigating : !isHeadingUp {
-      // Set once: each set would redraw the views watching it.
-      if mapHeading != 0 {
-        mapHeading = 0
-      }
-      return
-    }
-    let minChange = 5.0
-    // Along the compass, as asked; navigating, the way the user goes.
-    let target = isHeadingUp && !isNavigating ? (heading ?? bearing) : bearing
-    guard target >= 0 else { return }
-    let diff = abs((target - mapHeading + 540).truncatingRemainder(dividingBy: 360) - 180)
-    if force || diff >= minChange {
+    // North up, as asked or outside navigation; along the compass, as asked; navigating, the way the user goes, held
+    // while standing (wearable::TurnMap).
+    let turn: WatchMapTurn = isNavigating ? (isNorthUpNavigating ? .northUp : .alongWay)
+      : (isHeadingUp ? .alongCompass : .northUp)
+    let target = WatchHeading.turnMap(turn, current: mapHeading, wayCourse: bearing, look: heading ?? -1, force: force)
+    // Set once: each set would redraw the views watching it.
+    if target != mapHeading {
       mapHeading = target
+    }
+    let isTurned = turn != .northUp
+    if isTurned != isMapTurned {
+      isMapTurned = isTurned
     }
   }
 
-  /// Where the map turns along the way: the way while moving, the compass otherwise; negative when neither is known.
+  /// Where the user goes: the last trusted course, held while standing; on the route, along it, as the phone's arrow.
+  /// Negative before the first course.
   private var bearing: Double {
-    guard let moving = movingCourse else { return heading ?? -1 }
-    // On the route, along it, as the phone's arrow.
-    return WatchPosition.wayCourse(moving, routeCourse: routeSnap?.course ?? -1)
+    let course = positionHeading.course
+    guard course >= 0 else { return -1 }
+    return WatchPosition.wayCourse(course, routeCourse: routeSnap?.course ?? -1)
+  }
+
+  /// The recovered workout ended before a fix: its last position is no longer the user's.
+  func forgetResumed() {
+    guard resumedAt != nil else { return }
+    resumedAt = nil
+    moveShown()
   }
 
   /// The running workout's moving and lost, nil once it ends; its way of travel for the tracker too.
   func setWorkoutMark(_ mark: WorkoutMark?) {
     workoutMark = mark
+    // The workout ended before a fix: its last journaled position is no longer the user's.
+    if mark == nil {
+      resumedAt = nil
+    }
     if let mark {
       positionTracker.setBicycle(mark.isBicycle)
     }
@@ -1339,64 +1432,16 @@ final class MapModel: NSObject, ObservableObject {
     }
   }
 
-  /// The course while moving: the watch's, or from the last positions.
+  /// The course while moving, smoothed by the core; none while standing.
   private var movingCourse: Double? {
-    guard isMoving, let location = myLocation else { return nil }
-    if location.course >= 0, location.speed >= 0 {
-      return location.course
-    }
-    if let derived = derivedMotion, location.timestamp.timeIntervalSince(derived.time) < Constants.derivedMotionLifetime {
-      return derived.course
-    }
-    return nil
+    guard isMoving else { return nil }
+    let course = positionHeading.course
+    return course >= 0 ? course : nil
   }
 
   /// The speed for the auto zoom: the watch's, or from the last positions when it gives none.
   private var speed: Double {
-    if let location = myLocation, location.speed >= 0 {
-      return location.speed
-    }
-    if let derived = derivedMotion, let location = myLocation,
-       location.timestamp.timeIntervalSince(derived.time) < Constants.derivedMotionLifetime {
-      return derived.speed
-    }
-    return -1
-  }
-
-  /// The course and speed from the last positions when the watch gives none, as positions from the phone
-  /// or of ten meters often come: the arrow of the way points the way walked.
-  private func updateDerivedMotion(_ location: CLLocation) {
-    guard location.course < 0 || location.speed < 0 else {
-      derivedMotion = nil
-      motionAnchor = location
-      return
-    }
-    guard let anchor = motionAnchor else {
-      motionAnchor = location
-      return
-    }
-    let meters = location.distance(from: anchor)
-    let seconds = location.timestamp.timeIntervalSince(anchor.timestamp)
-    // Beyond the positions' noise (our choice: their accuracy, at least ten meters).
-    guard meters >= max(10, location.horizontalAccuracy), seconds > 0 else {
-      if seconds > Constants.derivedMotionLifetime {
-        motionAnchor = location
-      }
-      return
-    }
-    // Slow ones too: whether the user moves is told by the core's hysteresis.
-    derivedMotion = (course: Self.course(from: anchor.coordinate, to: location.coordinate),
-                     speed: meters / seconds, time: location.timestamp)
-    motionAnchor = location
-  }
-
-  /// The initial great-circle bearing in degrees clockwise from the north.
-  private static func course(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D) -> Double {
-    let lat1 = from.latitude * .pi / 180, lat2 = to.latitude * .pi / 180
-    let dLon = (to.longitude - from.longitude) * .pi / 180
-    let y = sin(dLon) * cos(lat2)
-    let x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dLon)
-    return (atan2(y, x) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360)
+    positionHeading.speed
   }
 
   // MARK: Frames
@@ -1483,6 +1528,11 @@ final class MapModel: NSObject, ObservableObject {
                                    angle: mark.angle >= 0 ? mark.angle - camera.heading : nil,
                                    accuracyRadius: hypot(edge.x - point.x, edge.y - point.y) / scale,
                                    isDimmed: isPositionLost)
+    } else if myLocation == nil, let resumedAt {
+      // Before the first fix of a recovered workout, its last journaled position, dimmed, as on Wear OS (S11).
+      let point = screenPointPx(of: resumedAt, map: map, camera: camera)
+      position = MapLayer.Position(point: CGPoint(x: point.x / scale, y: point.y / scale), accuracyRadius: 0,
+                                   isDimmed: true)
     }
     if position != layer.position {
       layer.position = position
@@ -1585,19 +1635,22 @@ final class MapModel: NSObject, ObservableObject {
       }
     }
     let isFirst = myLocation == nil
-    updateDerivedMotion(location)
     myLocation = location
     positionTracker.add(location)
     updateTracker()
+    // After the moving it is trusted by.
+    positionHeading.add(location)
     updateMapHeading()
     onLocation?(location)
     if appearance == .auto, Date.now.timeIntervalSince(lastAppearanceCheck) > Constants.appearanceCheckInterval {
       lastAppearanceCheck = .now
       applyStyle()
     }
-    if isFollowing || (isFirst && !hasSavedCenter) {
+    // The first position on a fresh install follows, unless an overview waits for its fit (review 7).
+    if isFollowing || (isFirst && !hasSavedCenter && fitted == nil) {
       isFollowing = true
-      if isNavigating, autoZoom, speed >= 0 {
+      let sinceZoom = ProcessInfo.processInfo.systemUptime - zoomedAt
+      if isNavigating, autoZoom, speed >= 0, MWMWatchMap.mayAutoZoom(secondsAfterZoom: sinceZoom) {
         let target = Constants.autoZoomMax - log2(max(speed, Constants.autoZoomBaseSpeed) /
           Constants.autoZoomBaseSpeed)
         let clamped = min(max(target, Constants.autoZoomMin), Constants.autoZoomMax)
@@ -1673,13 +1726,15 @@ extension MapModel {
       case .browse: kCLLocationAccuracyNearestTenMeters
       default: kCLLocationAccuracyBest
       }
-      locationManager.distanceFilter = plan.distanceFilterMeters > 0 ? plan.distanceFilterMeters : kCLDistanceFilterNone
+      locationManager.distanceFilter = plan.distanceFilterMeters > 0 && !isPositionAwaited
+        ? plan.distanceFilterMeters : kCLDistanceFilterNone
       if !isLocationRunning {
         locationManager.startUpdatingLocation()
         isLocationRunning = true
       }
     }
 
+    positionHeading.setCompassFilter(plan.headingFilterDegrees)
     if plan.compass, usesCompass, CLLocationManager.headingAvailable() {
       locationManager.headingFilter = plan.headingFilterDegrees
       if !isHeadingRunning {
@@ -1690,7 +1745,7 @@ extension MapModel {
       locationManager.stopUpdatingHeading()
       isHeadingRunning = false
       // An old direction would point wrong: the triangle goes, the dot stays.
-      heading = nil
+      positionHeading.stopCompass()
       shownLook = nil
     }
 
@@ -1766,8 +1821,31 @@ extension MapModel {
     status == .denied || status == .restricted
   }
 
+  /// Whether the positions may come. Without the access the note tells why and asks for it, `retry` running once it is
+  /// given, as on Wear OS; refused before, the note names the settings: watchOS lets no app open them, so what was
+  /// asked for is the user's to do again.
+  func canLocate(retry: @escaping () -> Void) -> Bool {
+    let status = locationManager.authorizationStatus
+    if status == .notDetermined {
+      afterLocation = retry
+      isAskingLocation = true
+      return false
+    }
+    if Self.isDenied(status) {
+      isTellingLocationOff = true
+      return false
+    }
+    return true
+  }
+
   private func didChangeAuthorization(_ status: CLAuthorizationStatus) {
     isLocationDenied = Self.isDenied(status)
+    // Told also at the launch, before any answer.
+    if status == .notDetermined {
+      return
+    }
+    let action = afterLocation
+    afterLocation = nil
     if isLocationDenied {
       return
     }
@@ -1776,9 +1854,10 @@ extension MapModel {
     if isLocationRunning {
       locationManager.startUpdatingLocation()
     }
+    action?()
   }
 
-  /// A navigation or a recording starts: without location access it would show nothing, the note tells why.
+  /// A navigation starts: without location access it would show nothing, the note tells why.
   func tellLocationOffIfDenied() {
     if isLocationDenied {
       isTellingLocationOff = true
@@ -1787,9 +1866,13 @@ extension MapModel {
 
   /// The note was read: the system asks for the position when allowed, else the map goes on without it.
   func answerLocation(allow: Bool) {
+    // The sheet's own dismissal, after its answer.
+    guard isAskingLocation else { return }
     isAskingLocation = false
     if allow {
       locationManager.requestWhenInUseAuthorization()
+    } else {
+      afterLocation = nil
     }
   }
 
@@ -1820,7 +1903,7 @@ extension MapModel: CLLocationManagerDelegate {
     let heading = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
     Task { @MainActor in
       guard self.isHeadingRunning else { return }
-      self.heading = heading
+      self.positionHeading.addCompass(heading)
       self.updateMapHeading()
       self.moveShown()
     }

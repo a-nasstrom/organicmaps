@@ -2,6 +2,7 @@ package app.organicmaps.wear.route
 
 import android.content.Context
 import android.location.Location
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,6 +16,7 @@ import app.organicmaps.wear.protocol.WearWorkout
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.TimeZone
 import java.util.UUID
 
 /**
@@ -41,28 +43,15 @@ internal class Navigator(
     /** The maps a route needs that are not on the watch: blocking it, or only along a route built without them. */
     data class MissingMaps(val ids: List<String>, val blocksRoute: Boolean)
 
-    /** Arriving after the sunset or in the dark, and when the sun sets there. */
-    data class Daylight(val isDark: Boolean, val sunsetMillis: Long)
+    /** The light at the arrival, wearable::daylight::Light in its order: each later one is worse. */
+    enum class Light { DAY, NEAR_SUNSET, AFTER_SUNSET, AFTER_DARK }
+
+    /** The finish close to the sunset (within the estimate's margin), after it or in the dark; the sunset's time. */
+    data class Daylight(val light: Light, val sunsetMillis: Long) {
+        val isDark: Boolean get() = light == Light.AFTER_DARK
+    }
 
     enum class PointKind { START, STOP, FINISH }
-
-    /** What a route goes by: the roads between its points, a trail of the map data, or a track. */
-    sealed interface Course {
-        data object Roads : Course
-
-        data class OfTrail(
-            val trail: Trail,
-            /** The tapped point of it, latitude and longitude. */
-            val entry: Pair<Double, Double>?,
-            val isReversed: Boolean = false,
-        ) : Course
-
-        /**
-         * Latitude and longitude pairs in the direction to go; without an approach, entered straight from the user at
-         * its first point (a recovered navigation's line, C0-1).
-         */
-        class OfTrack(val latLons: FloatArray, val hasApproach: Boolean = true) : Course
-    }
 
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val app = context.applicationContext
@@ -81,6 +70,15 @@ internal class Navigator(
     // A stop taken out while navigating: the new route is followed at once.
     private var startsWhenBuilt = false
 
+    private val positionWait =
+        PositionWait(model::awaitPosition) { errorMessage = R.string.unknown_current_position }
+
+    /** Go waits for a recent position, told as "Waiting for GPS…" with a cancel ([cancelWaitingForPosition]). */
+    val isWaitingForPosition: Boolean get() = positionWait.isWaiting
+
+    /** The wait is of a pressed Go: leaving the planned route cancels it, not a recovered or handed over route's. */
+    val isWaitingAfterGo: Boolean get() = positionWait.isAfterGo
+
     // The route's length at the start, rebuilt or not.
     private var startMeters = 0.0
 
@@ -93,8 +91,19 @@ internal class Navigator(
     // The route followed, for a workout recovered after a kill (FollowedRoute).
     private val followedFile = File(app.filesDir, FOLLOWED_FILE)
 
+    private val approachPosition = ApproachPosition(prefs)
+
+    // On the way to the route's start with the workout waiting for it.
+    private val isOnApproachOnly: Boolean get() = phase == Phase.NAVIGATING && workout.waitsForRoute
+
     // The route of a recovered workout, taken again once the user's position is known.
-    private var pendingRoute: FollowedRoute? = null
+    private var pendingRoute by mutableStateOf<FollowedRoute?>(null)
+
+    /** Continue waits for the first position to take the recovered route up: "Waiting for GPS…", not a recording. */
+    val isWaitingToResume: Boolean get() = pendingRoute != null
+
+    /** No route followed, nor a recovered one to follow once a position comes: what stops is a recording. */
+    val isRecordingOnly: Boolean get() = phase == Phase.IDLE && !isWaitingToResume
 
     // The recovered route being built again, and one whose build failed: tried again by the rebuilds' pauses
     // (wearable::RouteRebuild) while the workout goes on, as a route lost off it (review 5, P2-6).
@@ -104,6 +113,7 @@ internal class Navigator(
 
     init {
         model.onLocation = { location ->
+            if (positionWait.isStillWaiting()) start(isByUser = false)
             pendingRoute?.let { resumeRoute(it) }
             failedResume?.let {
                 if (workout.isRunning && phase == Phase.IDLE && guide.retriesResume(location)) {
@@ -117,11 +127,14 @@ internal class Navigator(
                 val elevation = route?.elevation
                 if (passed == null || elevation == null) null else elevation.altitudeAt(passed.toFloat()).toDouble()
             }
+            if (isOnApproachOnly) approachPosition.keep(location.latitude, location.longitude)
             guide.update(location)
             if (phase == Phase.NAVIGATING) guide.passedMeters?.let(workout::progress)
             if (workout.isRunning && phase != Phase.NAVIGATING) guide.onProgress?.invoke()
         }
         voice.onLocale = router::setVoiceLocale
+        workout.readTerrain = renderer::elevation
+        workout.seaLevel = SeaLevel.of(context)
     }
 
     var phase by mutableStateOf(Phase.IDLE)
@@ -160,6 +173,17 @@ internal class Navigator(
     var daylight by mutableStateOf<Daylight?>(null)
         private set
 
+    /** The trail or track is entered at its nearest point, its start much farther (wearable::ChooseTrailEntry). */
+    var entersAtNearest by mutableStateOf(false)
+        private set
+
+    /**
+     * To the finish with the user's rests, the approach included (wearable::Guidance's arrival; before the start the
+     * route's and the approach's time with them): the arrival is now + this.
+     */
+    var arrivalSeconds by mutableStateOf(0.0)
+        internal set
+
     /** The workout that just ended, until its summary is seen. */
     var arrival by mutableStateOf<WorkoutSummary?>(null)
 
@@ -172,6 +196,14 @@ internal class Navigator(
      * screens ([takeRecoveredWithoutRoute]), cleared when read or when the workout ends.
      */
     var recoveredWithoutRoute by mutableStateOf(false)
+        private set
+
+    /**
+     * The recovered navigation's line as it was kept (latitude and longitude pairs), drawn from Continue until its
+     * route is built again at the first position; null otherwise (S11: watchOS builds it at once from the last known
+     * position).
+     */
+    var recoveredLine by mutableStateOf<FloatArray?>(null)
         private set
 
     /** Whether Continue went on without the route ([recoveredWithoutRoute]); read once, then cleared. */
@@ -247,9 +279,23 @@ internal class Navigator(
         get() = startPoint?.let { it.lat to it.lon } ?: model.myPosition()
 
     /** The guidance begins, from the user: to a start chosen on the map by the approach. */
-    fun start() {
+    fun start() = start(isByUser = true)
+
+    /** The user cancelled the wait of Go, or left the planned route's screen: the next position does not start it. */
+    fun cancelWaitingForPosition() = positionWait.end()
+
+    // [isByUser]: Go; else a route that starts once built, or the position waited for.
+    private fun start(isByUser: Boolean) {
         val data = route
-        if (!canStart || data == null || !canLocate(::start)) return
+        if (!canStart || data == null || !canLocate { start(isByUser) }) return
+        // Not from the last known position of long ago (the core's bound): the next position starts it, as on watchOS.
+        val position = model.lastLocation
+        val age = position?.let { (SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos) / NANOS_PER_S } ?: -1.0
+        if (!RouterNative.nativeIsPositionFreshForStart(age)) {
+            positionWait.begin(isAfterGo = isByUser)
+            return
+        }
+        positionWait.end()
         startPoint = null
         failedResume = null
         isAppending = false
@@ -271,6 +317,8 @@ internal class Navigator(
         onNextStart?.invoke()
         onNextStart = null
         keepFollowed(data)
+        approachPosition.clear()
+        if (isOnApproachOnly) model.lastLocation?.let { approachPosition.keep(it.latitude, it.longitude) }
         onPointsChanged?.invoke()
         model.setNavigating(true, isBicycle = type == RouteType.BICYCLE)
         updateActive()
@@ -318,6 +366,7 @@ internal class Navigator(
 
     private fun endWorkout(isReached: Boolean, routeMeters: Double?, routeAscent: Double?) {
         recoveredWithoutRoute = false
+        dropRecoveredRoute()
         resumingRoute = null
         failedResume = null
         isRetryingResume = false
@@ -355,11 +404,28 @@ internal class Navigator(
         val wasNavigation = recovered?.isNavigation == true
         recovered = null
         workout.resume()
-        workout.way.last?.let { (lat, lon) -> model.followFrom(lat, lon) }
+        // Killed on the approach the journal has no position: the last one kept there, with the way to the route.
+        val last = if (workout.waitsForRoute) approachPosition.last else workout.way.last
+        last?.let { (lat, lon) -> model.followFrom(lat, lon) }
         updateActive()
         pendingRoute = FollowedRoute.read(followedFile)?.takeIf { it.type.isNavigable }
         recoveredWithoutRoute = isWithoutRoute(wasNavigation, pendingRoute != null)
+        recoveredLine = pendingRoute?.latLons
+        pendingRoute?.let {
+            renderer.setRoute(it.latLons, if (workout.waitsForRoute) it.entry.approach else FloatArray(0))
+        }
         pendingRoute?.let { route -> if (model.myPosition() != null) resumeRoute(route) }
+    }
+
+    // The workout is over: the next position does not take its route up again.
+    private fun dropRecoveredRoute() {
+        pendingRoute = null
+        approachPosition.clear()
+        if (recoveredLine == null) return
+        // The kept position is no longer the user's.
+        model.setWorkoutMark(null)
+        recoveredLine = null
+        if (route == null) renderer.setRoute(FloatArray(0), FloatArray(0))
     }
 
     /** Saved as it was at the kill, sent to the phone's Health Connect as any workout is. */
@@ -373,6 +439,7 @@ internal class Navigator(
     fun deleteRecovered() {
         recovered = null
         recoveredWithoutRoute = false
+        dropRecoveredRoute()
         failedResume = null
         workout.sensorsLeftOver()
         workout.end()
@@ -396,7 +463,7 @@ internal class Navigator(
             course.start?.let { (lat, lon) -> startPoint = Point("", lat, lon) }
             build(finish, route.stops)
         } else {
-            build(finish, route.stops, Course.OfTrack(course.line, course.hasApproach))
+            build(finish, route.stops, course.course)
         }
         startsWhenBuilt = phase == Phase.BUILDING
     }
@@ -404,8 +471,14 @@ internal class Navigator(
     // The line followed now and its stops left, for a recovered navigation; its progress starts anew with it.
     private fun keepFollowed(data: RouteData) {
         if (phase != Phase.NAVIGATING) return
-        FollowedRoute(type, destination?.name.orEmpty(), data.line, stops, course == Course.Roads).write(followedFile)
+        writeFollowed(data)
         workout.progress(0.0)
+    }
+
+    private fun writeFollowed(data: RouteData) {
+        val name = destination?.name.orEmpty()
+        val entry = FollowedRoute.Entry(entersAtNearest, data.approach.line)
+        FollowedRoute(type, name, data.line, stops, course == Course.Roads, entry).write(followedFile)
     }
 
     // Without the user's positions neither guidance nor a workout's way can go on, and without the location access
@@ -426,9 +499,7 @@ internal class Navigator(
         stops = stops.drop(1)
         onPointsChanged?.invoke()
         // Not told again after a recovery; the progress along the line stays.
-        route?.let {
-            FollowedRoute(type, destination?.name.orEmpty(), it.line, stops, course == Course.Roads).write(followedFile)
-        }
+        route?.let(::writeFollowed)
         return true
     }
 
@@ -496,7 +567,7 @@ internal class Navigator(
     fun compositionOf(way: WorkoutSummary, onResult: (Composition?) -> Unit) {
         if (!way.track.isShown) return
         router.run({ handle ->
-            val bytes = RouterNative.nativeTrackComposition(handle, way.track.latLons)
+            val bytes = RouterNative.nativeWayComposition(handle, way.track.latLons, way.track.starts)
             Composition.read(ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN))
         }, onResult)
     }
@@ -557,13 +628,24 @@ internal class Navigator(
         if (!canReverse) return
         when (val current = course) {
             is Course.OfTrail -> build(finish, emptyList(), current.copy(isReversed = !current.isReversed))
-            is Course.OfTrack -> build(finish, emptyList(), Course.OfTrack(reversed(current.latLons)))
+
+            is Course.OfTrack ->
+                build(finish, emptyList(), Course.OfTrack(reversed(current.latLons), fromStart = current.fromStart))
+
             Course.Roads -> build(finish, stops.reversed())
         }
     }
 
-    private fun reversed(latLons: FloatArray) =
-        FloatArray(latLons.size) { i -> latLons[latLons.size - 2 - i / 2 * 2 + i % 2] }
+    /** The trail or track entered at its start rather than at its nearest point. */
+    fun followFromStart() {
+        val finish = destination ?: return
+        if (phase != Phase.PREVIEW || !entersAtNearest) return
+        when (val current = course) {
+            is Course.OfTrail -> build(finish, emptyList(), current.copy(fromStart = true))
+            is Course.OfTrack -> build(finish, emptyList(), Course.OfTrack(current.latLons, current.hasApproach, true))
+            Course.Roads -> Unit
+        }
+    }
 
     private fun keepType(newType: RouteType) {
         type = newType
@@ -671,22 +753,6 @@ internal class Navigator(
         missingMaps = null
     }
 
-    /** The route's point nearest to a point of the map within the radius: to remove it, as the phone's marks. */
-    fun routePoint(lat: Double, lon: Double, radiusMeters: Double): Pair<Point, PointKind>? {
-        if (isFollowingTrack) return null
-        val candidates =
-            buildList {
-                stops.forEach { add(it to PointKind.STOP) }
-                startPoint?.let { add(it to PointKind.START) }
-                if (phase == Phase.PREVIEW) destination?.let { add(it to PointKind.FINISH) }
-            }
-        return candidates
-            .map { it to metersBetween(lat, lon, it.first.lat, it.first.lon) }
-            .filter { it.second <= radiusMeters }
-            .minByOrNull { it.second }
-            ?.first
-    }
-
     /** A stop's letter as the phone's route marks: B, C… after the start's A, then numbers. */
     fun letter(stopIndex: Int): String = STOP_LETTERS.getOrNull(stopIndex)?.toString() ?: (stopIndex + 2).toString()
 
@@ -694,6 +760,7 @@ internal class Navigator(
     fun release(onRouterGone: () -> Unit) {
         // Released only without a workout running, or with one recovered and not answered for yet.
         workout.release()
+        workout.seaLevel?.close()
         dropRoute()
         router.release(onRouterGone)
     }
@@ -754,34 +821,33 @@ internal class Navigator(
         val line = data.line
         destination = destination?.copy(lat = line[line.size - 2].toDouble(), lon = line[line.size - 1].toDouble())
         route = data
+        // Its route drawn instead from here.
+        recoveredLine = null
+        entersAtNearest = result.entersAtNearest || resumed?.entry?.isNearest == true
         missingMaps = if (result.missing.isEmpty()) null else MissingMaps(result.missing, blocksRoute = false)
         phase = Phase.PREVIEW
         renderer.setRoute(data.line, data.approach.line)
-        checkDaylight(data.timeSeconds + data.approach.timeSeconds)
+        arrivalSeconds = data.arrivalSeconds
+        checkDaylight()
         if (startsWhenBuilt) {
-            start()
+            start(isByUser = false)
             return
         }
         model.showAll(data.approach.line + data.line)
         onPointsChanged?.invoke()
     }
 
-    /** As Navigator.checkDaylight: an arrival after the sunset or in the dark, the way left at the user's pace. */
-    fun checkDaylight(secondsLeft: Double) {
+    /**
+     * As Navigator.checkDaylight: an arrival after the sunset or in the dark, by [arrivalSeconds] (the way left at the
+     * user's pace with the rests, the approach included).
+     */
+    fun checkDaylight() {
         val finish = destination
         if (type == RouteType.RULER || finish == null) {
             daylight = null
             return
         }
-        val now = System.currentTimeMillis()
-        val arrival = now + (secondsLeft * MS_PER_S).toLong()
-        val values = RouterNative.nativeArrivalLight(
-            finish.lat,
-            finish.lon,
-            now / MS_PER_S_LONG,
-            arrival / MS_PER_S_LONG,
-        )
-        daylight = if (values[0] == LIGHT_DAY) null else Daylight(values[0] == LIGHT_DARK, values[1] * MS_PER_S_LONG)
+        daylight = daylightAt(finish, arrivalSeconds)
     }
 
     private fun dropRoute() {
@@ -793,12 +859,45 @@ internal class Navigator(
         router.clear()
         if (route != null) renderer.setRoute(FloatArray(0), FloatArray(0))
         route = null
+        entersAtNearest = false
         daylight = null
+        arrivalSeconds = 0.0
+        positionWait.end()
         destination = null
         stops = emptyList()
         course = Course.Roads
         phase = Phase.IDLE
     }
+}
+
+/** The route's point nearest to a point of the map within the radius: to remove it, as the phone's marks. */
+internal fun Navigator.routePoint(
+    lat: Double,
+    lon: Double,
+    radiusMeters: Double,
+): Pair<Navigator.Point, Navigator.PointKind>? {
+    if (isFollowingTrack) return null
+    val candidates =
+        buildList {
+            stops.forEach { add(it to Navigator.PointKind.STOP) }
+            startPoint?.let { add(it to Navigator.PointKind.START) }
+            if (phase == Navigator.Phase.PREVIEW) destination?.let { add(it to Navigator.PointKind.FINISH) }
+        }
+    return candidates
+        .map { it to metersBetween(lat, lon, it.first.lat, it.first.lon) }
+        .filter { it.second <= radiusMeters }
+        .minByOrNull { it.second }
+        ?.first
+}
+
+// The light at the finish, reached this long from now; null by day.
+private fun daylightAt(finish: Navigator.Point, arrivalSeconds: Double): Navigator.Daylight? {
+    val now = System.currentTimeMillis()
+    val arrival = now + (arrivalSeconds * MS_PER_S).toLong()
+    val values =
+        RouterNative.nativeArrivalLight(finish.lat, finish.lon, now / MS_PER_S_LONG, arrival / MS_PER_S_LONG)
+    val light = Navigator.Light.entries[values[0].toInt()]
+    return if (light == Navigator.Light.DAY) null else Navigator.Daylight(light, values[1] * MS_PER_S_LONG)
 }
 
 private const val PREFS = "route"
@@ -811,10 +910,9 @@ private const val BACK_FROM_M = 50.0
 private const val STOP_LETTERS = "BCDEFGHIJKLMNOPQRSTUVWXYZ"
 private const val MS_PER_S = 1000.0
 private const val MS_PER_S_LONG = 1000L
+private const val NANOS_PER_S = 1e9
 
 // wearable::daylight::Light.
-private const val LIGHT_DAY = 0L
-private const val LIGHT_DARK = 2L
 
 private fun metersBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
     val result = FloatArray(1)
@@ -824,3 +922,19 @@ private fun metersBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double
 
 /** A recovered navigation whose route file is gone goes on as a plain recording: the screens tell so. */
 internal fun isWithoutRoute(wasNavigation: Boolean, hasRouteFile: Boolean): Boolean = wasNavigation && !hasRouteFile
+
+/**
+ * " +1" after an arrival's time when it is after today on the watch's clock (wearable::daylight::GetDaysAfter), as
+ * Navigator.arrivalDayMark on watchOS; empty today.
+ */
+internal fun arrivalDayMark(nowMillis: Long, arrivalMillis: Long): String {
+    val zone = TimeZone.getDefault()
+    val days =
+        RouterNative.nativeDaysAfter(
+            nowMillis / MS_PER_S_LONG,
+            (zone.getOffset(nowMillis) / MS_PER_S_LONG).toInt(),
+            arrivalMillis / MS_PER_S_LONG,
+            (zone.getOffset(arrivalMillis) / MS_PER_S_LONG).toInt(),
+        )
+    return if (days > 0) " +$days" else ""
+}

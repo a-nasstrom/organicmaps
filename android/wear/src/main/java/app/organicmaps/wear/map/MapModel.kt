@@ -58,6 +58,10 @@ internal class MapModel(
     var isHeadingUp = false
         private set
 
+    /** The map turns along the compass or the way while following the position: the position button shows north. */
+    var isMapTurned = false
+        private set
+
     /** The compass turns the triangle at the position and, when asked, the map (the Compass setting). */
     var usesCompass = true
         private set
@@ -96,11 +100,18 @@ internal class MapModel(
                 }
 
                 override fun slideTo(lat: Double, lon: Double) = this@MapModel.slideTo(lat, lon)
+
+                override fun zoomButtonsMoved() {
+                    onButtonChanged?.invoke()
+                }
             },
         )
     private var hasSavedCenter = false
     private var isDragging = false
     private var lastZoomChange = 0L
+
+    // A double tap or a +/- button zoomed: the auto zoom waits.
+    private var zoomedAt = 0L
 
     private var myLocation: Location? = null
 
@@ -109,8 +120,15 @@ internal class MapModel(
 
     /** The user's last position. */
     val lastLocation: Location? get() = myLocation
-    private var heading: Double? = null
-    private val motion = Motion()
+
+    // A recovered workout's last journaled position, shown until the first fix.
+    private var resumedAt: Pair<Double, Double>? = null
+
+    // The compass's look and the course of the way, smoothed by the core as on watchOS.
+    private val positionHeading = PositionHeading()
+
+    // Where the watch looks, degrees clockwise from the north; null without a compass.
+    private val heading: Double? get() = positionHeading.look
 
     private var mapHeading = 0.0
     private var shownLat: Double? = null
@@ -154,7 +172,7 @@ internal class MapModel(
     private val settle = Runnable { publish() }
     private val returnToPosition = Runnable { if (isNavigating && !isFollowing) showMyPosition() }
 
-    private val markTracker = MarkTracker(motion, onMovingChanged = { updateMapHeading() }, onCheck = { moveShown() })
+    private val markTracker = MarkTracker(onMovingChanged = { movingChanged() }, onCheck = { moveShown() })
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
     private data class Returning(val from: MapCamera, val start: Long, val millis: Long)
@@ -191,6 +209,7 @@ internal class MapModel(
         this.lon = lon
         this.zoom = zoom
         hasSavedCenter = true
+        applyStyle()
         publish()
     }
 
@@ -211,9 +230,10 @@ internal class MapModel(
         onButtonChanged?.invoke()
     }
 
-    // The light or dark style by the setting; automatic, dark while the sun is down at the user's place.
+    // The light or dark style by the setting; automatic, dark while the sun is down at the user's place, before the
+    // first position over the map's last one: no light map in the night until it comes.
     private fun applyStyle() {
-        isDarkMap = settings.isDark(myLocation)
+        isDarkMap = settings.isDark(myPosition() ?: (lat to lon).takeIf { hasSavedCenter })
         renderer.setLook(settings.look(isDarkMap))
     }
 
@@ -252,8 +272,8 @@ internal class MapModel(
         returnLater()
     }
 
-    // While navigating the map comes back, as the phone's after 20 s; sooner on a watch, glanced at.
-    private fun returnLater() {
+    /** While navigating the map comes back, as the phone's after 20 s; sooner on a watch, glanced at. */
+    fun returnLater() {
         handler.removeCallbacks(returnToPosition)
         if (isNavigating) handler.postDelayed(returnToPosition, RETURN_DELAY_MS)
     }
@@ -270,18 +290,17 @@ internal class MapModel(
         handler.postDelayed(settle, ZOOM_SETTLE_MS)
     }
 
-    /** A double tap or the plus button: one level in, smoothly, as the phone's buttons zoom. */
-    fun zoomIn() {
-        fit.dropAll()
-        val from = zoomAnimation?.to ?: zoom
-        animateZoom(min(from.roundToInt() + 1.0, MapCamera.MAX_ZOOM))
-    }
+    /** The zoom the map goes to: the animation's end while one runs. */
+    val zoomTarget: Double get() = zoomAnimation?.to ?: zoom
 
-    /** The minus button: one level out, smoothly. */
-    fun zoomOut() {
+    /** An area (a route, a track) is shown whole, the map not moved since. */
+    val isAreaShown: Boolean get() = fit.isShowing
+
+    /** Smoothly to the zoom, around the middle; what was shown stays as it is now. */
+    fun zoomTo(target: Double) {
         fit.dropAll()
-        val from = zoomAnimation?.to ?: zoom
-        animateZoom(max(from.roundToInt() - 1.0, MapCamera.MIN_ZOOM))
+        zoomedAt = SystemClock.uptimeMillis()
+        animateZoom(target)
     }
 
     /** The position button: back to the position, then the map along the compass and back north up. */
@@ -379,6 +398,7 @@ internal class MapModel(
             showMyPosition()
             return
         }
+        resumedAt = lat to lon
         returning = null
         slide = null
         this.lat = lat
@@ -436,6 +456,12 @@ internal class MapModel(
      * must stay seen keeps clear of them (MapFit).
      */
     fun setControls(frames: FloatArray, pxPerDp: Float, isRound: Boolean) = fit.setControls(frames, pxPerDp, isRound)
+
+    /** The +/- buttons on, the pair's width and height in pixels, or off (null): placed among the controls. */
+    fun setZoomButtons(pairPx: Pair<Float, Float>?) = fit.setZoomButtons(pairPx)
+
+    /** Where the +/- buttons go: left, top, right, bottom in pixels; all zero while off or with no room for them. */
+    val zoomButtons: FloatArray get() = fit.zoomButtons
 
     /** The selected place or the pin, until the user moves the map: clear of the controls that come with it. */
     fun setFocus(point: Pair<Double, Double>?) = fit.setFocus(point)
@@ -521,6 +547,7 @@ internal class MapModel(
 
     // The drawn position, heading and arrow go to the latest ones: at once, or gliding on a bright screen.
     private fun moveShown() {
+        positionHeading.update()
         val target = shownCoordinate()
         val current = shownLat
         val jumps =
@@ -592,6 +619,9 @@ internal class MapModel(
 
     // One step of the glide; true once the drawn values are at the latest ones.
     private fun stepShown(seconds: Double): Boolean {
+        // The core's look and course glide between the compass's and the GPS's steps themselves: the map's turn follows
+        // them by its steps of 5°, the triangle as they are.
+        updateMapHeading()
         val position = 1 - exp(-seconds / POSITION_SMOOTHING_S)
         val turnShare = 1 - exp(-seconds / TURN_SMOOTHING_S)
         var done = true
@@ -623,17 +653,8 @@ internal class MapModel(
             shownBearing = arrow
             done = done && arrowDone
         }
-        // The compass tells turns of a few degrees: the triangle glides between them, following the wrist.
-        val look = heading
-        val currentLook = shownLook
-        if (look != null && currentLook != null) {
-            val (lookNow, lookDone) = turn(currentLook, look, turnShare)
-            shownLook = lookNow
-            done = done && lookDone
-        } else {
-            shownLook = look
-        }
-        return done && headingDone
+        shownLook = heading
+        return done && headingDone && positionHeading.isSettled
     }
 
     // Ease out over the pan's time; true once the map is there.
@@ -666,22 +687,28 @@ internal class MapModel(
     }
 
     private fun updateMapHeading(force: Boolean = false) {
-        // North up, as asked or outside navigation: the map turns there and is not redrawn by the wrist's turns.
-        if (if (isNavigating) isNorthUpNavigating else !isHeadingUp) {
-            mapHeading = 0.0
-            return
+        positionHeading.update()
+        // North up, as asked or outside navigation; along the compass, as asked; navigating, the way the user goes,
+        // held while standing (wearable::TurnMap).
+        val turn =
+            when {
+                isNavigating -> if (isNorthUpNavigating) TURN_NORTH_UP else TURN_ALONG_WAY
+                isHeadingUp -> TURN_ALONG_COMPASS
+                else -> TURN_NORTH_UP
+            }
+        mapHeading = WearMapNative.nativeTurnMap(turn, mapHeading, bearing(), heading ?: -1.0, force)
+        val isTurned = turn != TURN_NORTH_UP
+        if (isTurned != isMapTurned) {
+            isMapTurned = isTurned
+            onButtonChanged?.invoke()
         }
-        // Along the compass, as asked; navigating, the way the user goes.
-        val target = if (isHeadingUp && !isNavigating) heading ?: bearing() else bearing()
-        if (target < 0) return
-        if (force || abs(MapCamera.angleDifference(mapHeading, target)) >= MIN_HEADING_CHANGE) mapHeading = target
     }
 
-    // Where the map turns along the way: the way while moving, the compass otherwise; negative if neither. On the
-    // route, along it, as the phone's arrow.
+    // Where the user goes: the last trusted course, held while standing; on the route, along it, as the phone's arrow.
+    // Negative before the first course.
     private fun bearing(): Double {
-        val moving = motion.course(myLocation) ?: return heading ?: -1.0
-        return WearMapNative.nativeWayCourse(moving, routeSnap?.course ?: -1.0)
+        val course = positionHeading.course ?: return -1.0
+        return WearMapNative.nativeWayCourse(course, routeSnap?.course ?: -1.0)
     }
 
     private fun didUpdate(location: Location) {
@@ -689,10 +716,12 @@ internal class MapModel(
         // On a rest the positions only tell when the user leaves: drifting, they would move the guidance off the way.
         if (isResting) return
         val isFirst = myLocation == null
-        motion.update(location)
         markTracker.onFix(location)
         myLocation = location
         markTracker.update()
+        // After the moving it is trusted by.
+        positionHeading.setMoving(markTracker.isMoving)
+        positionHeading.onFix(location)
         updateMapHeading()
         onLocation?.invoke(location)
         val now = SystemClock.uptimeMillis()
@@ -702,18 +731,25 @@ internal class MapModel(
             applyStyle()
             if (wasDark != isDarkMap) onButtonChanged?.invoke()
         }
-        if (isFollowing || (isFirst && !hasSavedCenter)) {
+        if (isFollowing || followsFirst(isFirst)) {
             if (!isFollowing) isFollowing = true
-            val speed = motion.speed(location)
-            if (isNavigating && settings.autoZoom && speed >= 0) autoZoom(speed, zoom)?.let { zoom = it }
+            val speed = positionHeading.speed
+            if (isNavigating && settings.autoZoom) autoZoom(speed, zoom, now - zoomedAt)?.let { zoom = it }
         }
         moveShown()
     }
 
+    // The first position on a fresh install follows, unless an overview waits for its fit (review 7).
+    private fun followsFirst(isFirst: Boolean) = isFirst && !hasSavedCenter && !fit.isShowing
+
+    // The session's moving decides whether the course is trusted (review 8 P0-1).
+    private fun movingChanged() {
+        positionHeading.setMoving(markTracker.isMoving)
+        updateMapHeading()
+    }
+
     private fun didUpdateCompass(degrees: Double) {
-        val previous = heading
-        if (previous != null && abs(MapCamera.angleDifference(previous, degrees)) < plan.headingFilterDegrees) return
-        heading = degrees
+        positionHeading.onCompass(degrees)
         updateMapHeading()
         moveShown()
     }
@@ -725,6 +761,7 @@ internal class MapModel(
         power = power.copy(isStationary = isResting)
         val old = plan
         plan = PowerPlan.of(power, context.getSystemService(PowerManager::class.java))
+        positionHeading.setCompassFilter(plan.headingFilterDegrees)
         updateLocation()
         updateCompass()
         publish()
@@ -737,6 +774,15 @@ internal class MapModel(
     // Not with the map looked at: raising the wrist after a rest, the user wants to see the first steps.
     private val isResting: Boolean get() = rest.isResting && !power.isVisible
 
+    // A navigation waits for a recent position to start (review 9 P1-5).
+    private var isPositionAwaited = false
+
+    /** The next position at once, standing too: without the filter of a map looked at, while [isAwaited]. */
+    fun awaitPosition(isAwaited: Boolean) {
+        isPositionAwaited = isAwaited
+        updateLocation()
+    }
+
     private fun updateLocation() {
         if (plan.location == LocationAccuracy.OFF || !hasLocationAccess) {
             locationSource.stop()
@@ -747,7 +793,7 @@ internal class MapModel(
         locationSource.start(
             LocationSource.Request(
                 isFine = isResting || plan.location != LocationAccuracy.COARSE,
-                distanceMeters = plan.distanceFilterMeters.toFloat(),
+                distanceMeters = if (isPositionAwaited) 0f else plan.distanceFilterMeters.toFloat(),
                 intervalMs = if (isResting) REST_INTERVAL_MS else INTERVAL_MS,
             ),
             ::didUpdate,
@@ -756,7 +802,7 @@ internal class MapModel(
 
     private fun updateCompass() {
         // Stopped, an old direction would point wrong: the triangle goes, the dot stays.
-        if (compass.run(plan.compass && usesCompass && compass.isAvailable)) heading = null
+        if (compass.run(plan.compass && usesCompass && compass.isAvailable)) positionHeading.stopCompass()
     }
 
     // The scene of the camera now: the position over the map and the needle's north, as updateLayer.
@@ -781,11 +827,20 @@ internal class MapModel(
     // looks by the compass; navigating while moving the arrow where the user goes, in place of the dot, without the
     // compass too (wearable::GetPositionMark, plan step 19).
     private fun positionMark(camera: MapCamera): PositionMark? {
-        val location = myLocation ?: return null
+        // Before the first fix of a recovered workout, its last journaled position, dimmed, as on watchOS (S11).
+        val location =
+            myLocation ?: return resumedAt?.let { (lat, lon) ->
+                PositionMark(lat, lon, accuracyMeters = 0.0, isWayArrow = false, angle = null, isDimmed = true)
+            }
         val shown = shownLat?.let { it to shownLon } ?: shownCoordinate() ?: return null
         val look = shownLook.takeIf { compass.isRunning } ?: -1.0
         val mark =
-            WearMapNative.nativePositionMark(motion.course(location) != null, isNavigating, shownBearing, look)
+            WearMapNative.nativePositionMark(
+                markTracker.isMoving && positionHeading.course != null,
+                isNavigating,
+                shownBearing,
+                look,
+            )
         val angle = mark[1]
         return PositionMark(
             lat = shown.first,
@@ -799,6 +854,8 @@ internal class MapModel(
 
     /** The running workout's moving and lost, null once it ends; its way of travel for the tracker too. */
     fun setWorkoutMark(mark: WorkoutMark?) {
+        // The workout ended before a fix: its last journaled position is no longer the user's.
+        if (mark == null) resumedAt = null
         markTracker.setWorkoutMark(mark)
         moveShown()
     }
@@ -821,7 +878,6 @@ private const val GLIDE_DONE_DEGREES = 0.5
 private const val RETURN_SCREENS_PER_S = 7.0
 private const val RETURN_MIN_S = 0.35
 private const val RETURN_MAX_S = 1.5
-private const val MIN_HEADING_CHANGE = 5.0
 private const val RETURN_DELAY_MS = 10_000L
 private const val ZOOM_ANIMATION_MS = 300.0
 private const val SLIDE_MS = 350.0
@@ -839,6 +895,11 @@ private const val APPEARANCE_CHECK_MS = 60_000L
 private const val INTERVAL_MS = 1000L
 private const val REST_INTERVAL_MS = 15_000L
 
+// wearable::MapTurn.
+private const val TURN_NORTH_UP = 0
+private const val TURN_ALONG_COMPASS = 1
+private const val TURN_ALONG_WAY = 2
+
 /** An angle turned by a share of the shortest way toward another; whether it is there. */
 private fun turn(angle: Double, target: Double, share: Double): Pair<Double, Boolean> {
     val difference = MapCamera.angleDifference(angle, target)
@@ -855,15 +916,10 @@ private fun metersBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double
 /** Moving and lost by a running workout's session (wearable::WorkoutSession::Snapshot), and its way of travel. */
 internal data class WorkoutMark(val isMoving: Boolean, val isLost: Boolean, val isBicycle: Boolean)
 
-// The light or dark style by the setting; automatic, dark while the sun is down at the user's place.
-private fun MapSettings.isDark(location: Location?): Boolean = when (appearance) {
+private fun MapSettings.isDark(place: Pair<Double, Double>?): Boolean = when (appearance) {
     Appearance.LIGHT -> false
-
     Appearance.DARK -> true
-
-    Appearance.AUTO ->
-        location != null &&
-            WearMapNative.nativeIsNight(location.latitude, location.longitude)
+    Appearance.AUTO -> place != null && WearMapNative.nativeIsNight(place.first, place.second)
 }
 
 private fun MapSettings.look(isDark: Boolean) = MapRenderer.Look(
@@ -871,18 +927,16 @@ private fun MapSettings.look(isDark: Boolean) = MapRenderer.Look(
     dark = isDark,
     hikingTrails = hikingTrails,
     cyclingTrails = cyclingTrails,
-    subway = subway,
     terrain = terrain,
     largeFont = largeFont,
-    buildings3d = buildings3d,
-    transliteration = transliteration,
     imperialUnits = imperialUnits,
     namePlacement = namePlacement.ordinal,
 )
 
 // Navigating, the zoom by the speed: null while the current one is within a step of it, as the tiles are not redrawn
 // at every speed change.
-private fun autoZoom(speed: Double, zoom: Double): Double? {
+private fun autoZoom(speed: Double, zoom: Double, sinceZoomMs: Long): Double? {
+    if (speed < 0 || !WearMapNative.nativeMayAutoZoom(sinceZoomMs / MS_PER_S)) return null
     val target = AUTO_ZOOM_MAX - log2(max(speed, AUTO_ZOOM_BASE_SPEED) / AUTO_ZOOM_BASE_SPEED)
     val clamped = target.coerceIn(AUTO_ZOOM_MIN, AUTO_ZOOM_MAX)
     return if (abs(clamped - zoom) >= AUTO_ZOOM_STEP) (clamped / AUTO_ZOOM_STEP).roundToInt() * AUTO_ZOOM_STEP else null

@@ -6,7 +6,6 @@
     <string name="cancel">Annuleer</string>
     <!-- Button which deletes downloaded country -->
     <string name="delete">Verwijder</string>
-    <string name="download_maps">Download kaarten</string>
     <!-- Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on -->
     <string name="downloading">Downloaden…</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
@@ -67,6 +66,10 @@
     <string name="category_hospital">Ziekenhuis</string>
     <!-- Search category for toilets; any changes should be duplicated in categories.txt @category_toilet! -->
     <string name="category_toilet">Toilet</string>
+    <!-- Search category for shelters and huts on the way (mountain and wilderness huts, bivouacs, lean-tos); any changes should be duplicated in categories.txt @category_shelter! -->
+    <string name="category_shelter">Schuilhut</string>
+    <!-- Search category for all a cyclist needs: bicycle shops, repair stations, rental and parking; any changes should be duplicated in categories.txt @category_bicycle! -->
+    <string name="category_bicycle">Fiets</string>
     <!-- Search category for post offices; any changes should be duplicated in categories.txt @category_post! -->
     <string name="category_post">Post</string>
     <!-- Search category for police; any changes should be duplicated in categories.txt @category_police! -->
@@ -79,6 +82,8 @@
     <string name="category_rv">Caravan Faciliteiten</string>
 
     <!-- SECTION: Other translations -->
+    <!-- Warning message when doing search around current position -->
+    <string name="unknown_current_position">Je locatie is nog niet vastgesteld</string>
     <!-- Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. -->
     <string name="share">Deel</string>
     <!-- Text shown before a shared "my position" link, and the email subject when sharing the current location. -->
@@ -87,6 +92,8 @@
     <string name="share_place_subject">%1$s op Organic Maps</string>
     <!-- Email subject when sharing a place that has no name or address. -->
     <string name="share_place_subject_default">Een plaats op Organic Maps</string>
+    <!-- Used for bookmark editing -->
+    <string name="done">Klaar</string>
     <!-- Title for tracks category in bookmarks manager -->
     <string name="tracks_title">Tracks</string>
     <!-- Length of track in cell that describes route -->
@@ -98,8 +105,6 @@
     <string name="pref_zoom_title">Zoomknoppen op de kaart</string>
     <!-- Generic «Auto» string -->
     <string name="auto">Automatisch</string>
-    <!-- Settings «Map» category: «3D buildings» title -->
-    <string name="pref_map_3d_buildings_title">3D-gebouwen</string>
     <!-- Settings «Route» category: «Tts enabled» title -->
     <string name="pref_tts_enable_title">Gesproken instructies</string>
     <string name="pref_map_auto_zoom">Automatisch zoomen</string>
@@ -179,7 +184,6 @@
     <string name="accept">Accepteer</string>
     <string name="mobile_data">Mobiel internet</string>
     <string name="big_font">Vergroot lettergrootte op de kaart</string>
-    <string name="transliteration_title">Transliteratie in het Latijnse alfabet</string>
     <string name="placepage_remove_stop">Verwijder tussenstop</string>
     <!-- Keep it short: route planner button below the destination, PlacePage button, search field hint and full-screen map point picker title shown while choosing another destination. The picked place becomes the new destination, the previous one becomes a stop. -->
     <string name="route_add_destination">Bestemming toevoegen</string>
@@ -195,14 +199,16 @@
     <string name="button_layer_hiking">Wandel</string>
     <!-- Cycling routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_cycling">Fiets</string>
-    <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
-    <string name="button_layer_subway">Metro</string>
     <string name="layers_title">Kaartstijlen en -lagen</string>
     <string name="delete_list">Verwijder lijst</string>
     <!-- Settings/Bookmark Text Placement -->
     <string name="bookmarks_text_placement_title">Markeer namen op de map</string>
     <string name="show_to_the_right">Rechts weergeven</string>
     <string name="show_at_the_bottom">Onderaan weergeven</string>
+    <!-- Cycling profile in routing options settings. -->
+    <string name="routing_options_cycling">Fiets</string>
+    <!-- Walking profile in routing options settings; also the label of a walking leg in transit route details. -->
+    <string name="routing_options_walking">Lopen</string>
     <string name="driving_options_title">Route instellingen</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_unpaved">Vermijd onverharde wegen</string>
@@ -242,8 +248,6 @@
     <string name="zoom_out">Uitzoomen</string>
     <!-- Prompt to start recording a track. -->
     <string name="start_track_recording">Route opnemen</string>
-    <!-- Prompt for stopping a track recording. -->
-    <string name="stop_track_recording">Stop opname van route</string>
     <!-- Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. -->
     <string name="track_recording_title">Track-opname</string>
     <!-- The track deletion confirmaion alert message. -->
@@ -266,6 +270,9 @@
     <string name="mi">mijl</string>
     <!-- Short label for feet (1 ft = 0.3048 m), after numbers; local abbreviations and uninflected unit names are allowed -->
     <string name="ft">voet</string>
+
+    <!-- SECTION: Qt UI strings -->
+    <string name="ruler">Liniaal</string>
 
     <!-- SECTION: gps strings -->
     <!-- Apple Watch app: a menu item and a screen title for the maps stored on the watch. -->
@@ -320,16 +327,22 @@
     <string name="watch_off_route">Van de route af</string>
     <!-- Apple Watch app: asked once while navigating when no way back to the route was found six times in a row, over the Try Again button (which tries at once) and OK. The watch keeps trying on its own as the user moves on. -->
     <string name="watch_could_not_rebuild">Geen weg terug naar de route gevonden. Er wordt verder gezocht terwijl je beweegt.</string>
+    <!-- Apple Watch app: told once at once while navigating off the route where the watch has no map, over the Try Again button and OK: no way back can be built there; the watch tries again by itself on a map again. -->
+    <string name="watch_no_map_to_rebuild">Hier is geen kaart: de route kan niet opnieuw worden berekend.</string>
     <!-- Apple Watch app: shown while navigating instead of the next turn when the user goes along the route the wrong way. -->
     <string name="watch_turn_around">Keer om</string>
     <!-- Apple Watch app: shown for a few seconds while navigating, instead of the next turn, when the user reaches a stop of the route; the guidance goes on to the next point. -->
     <string name="watch_stop_reached">Tussenstop bereikt</string>
-    <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
+    <!-- Watch apps settings: the compass, which turns the small triangle at the position where the watch looks and, when asked, the map. The position button is "My Position" (core_my_position). -->
     <string name="watch_compass">Kompas</string>
     <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
     <string name="watch_compass_hint">Uit: de pijl draait alleen tijdens beweging, spaart batterij</string>
     <!-- Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. -->
     <string name="watch_to_start">Naar de start</string>
+    <!-- Apple Watch app: in a trail's or track's overview, said when its start is far and its line passes much nearer: the route enters it at the point nearest to the user and goes on from there. -->
+    <string name="watch_from_nearest_point">Vanaf het dichtstbijzijnde punt</string>
+    <!-- Apple Watch app: a button in a trail's or track's overview entered at its nearest point: the route goes from the trail's start instead, with the longer way to it. -->
+    <string name="watch_from_start">Vanaf de start</string>
     <!-- Apple Watch app: shown for a few seconds while navigating when the user reaches the route's start after the approach to it. -->
     <string name="watch_route_start">Begin van de route</string>
     <!-- Apple Watch app: the title of the screen listing the maps a route needs that are not on the watch. -->
@@ -370,6 +383,8 @@
     <string name="watch_cancel_route">Route annuleren</string>
     <!-- Apple Watch app: the workout field of the time left until the sunset where the user is. -->
     <string name="watch_time_to_sunset">Tot zonsondergang</string>
+    <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached shortly before the sunset, within the margin of the estimate's error. Followed by the sunset time. -->
+    <string name="watch_arrival_near_sunset">Aankomst vlak voor zonsondergang</string>
     <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. -->
     <string name="watch_arrival_after_sunset">Aankomst na zonsondergang</string>
     <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after dark, after the end of civil dusk. Followed by the sunset time. -->
@@ -378,6 +393,10 @@
     <string name="watch_sunset">zonsondergang</string>
     <!-- Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail). -->
     <string name="watch_auto_pause">Automatisch pauzeren</string>
+    <!-- Watch apps settings: the header of the group of settings used on a walk or a ride (auto-pause, laps, taps before turns, voice, GPS accuracy, heart rate, routing options). Short. -->
+    <string name="watch_outing">Onderweg</string>
+    <!-- Watch apps settings: the header of the group of the watch's own settings (units, mobile internet, Health Connect, the version). Short. -->
+    <string name="watch_system">Systeem</string>
     <!-- Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. -->
     <string name="watch_paused">Gepauzeerd</string>
     <!-- Apple Watch app: the button among the workout's controls that pauses its time and distance by hand until the user resumes it (Continue). -->
@@ -392,10 +411,12 @@
     <string name="watch_navigation_interrupted">De navigatie is gestopt toen de app werd gesloten. Doorgaan, opslaan zoals ze was of verwijderen?</string>
     <!-- Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. -->
     <string name="watch_delete_interrupted_question">Verwijderen? Dit kan niet ongedaan worden gemaakt.</string>
-    <!-- Apple Watch app: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. -->
+    <!-- Watch apps: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. -->
     <string name="watch_route_not_restored">De route kon niet worden hersteld; de opname gaat door.</string>
     <!-- Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. -->
     <string name="watch_short_workout">Een korte training: houd hem of verwijder hem.</string>
+    <!-- Watch apps: a button beside Delete on the summary of a workout just ended that was shorter than 400 m: keep it in the history. -->
+    <string name="watch_keep">Behouden</string>
     <!-- Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. -->
     <string name="watch_back_at_start">Terug bij de start. Training beëindigen?</string>
     <!-- Apple Watch app: a round trip finder's setting: where the round trip should lie from the start. -->
@@ -448,8 +469,6 @@
     <string name="watch_navigation_stopped">Navigatie gestopt</string>
     <!-- Apple Watch app settings: ask before a navigation stops, as the Workout app's End Workout Confirmation. -->
     <string name="watch_stop_confirmation">Stoppen bevestigen</string>
-    <!-- Apple Watch app menu: the navigations done on the watch, each with its summary and charts, as the Fitness app lists workouts. -->
-    <string name="watch_workouts">Workouts</string>
     <!-- Apple Watch app: the name of a navigation without a destination name in the list of workouts. -->
     <string name="watch_workout">Workout</string>
     <!-- Apple Watch app: the average time per kilometer or mile of a walk, in a navigation's summary. -->
@@ -518,8 +537,8 @@
     <string name="watch_loop_grade_4">Moeilijk</string>
     <!-- Apple Watch app: the hardest of five difficulty grades of a route. -->
     <string name="watch_loop_grade_5">Zeer moeilijk</string>
-    <!-- Apple Watch app: a main menu item that opens the hiking, walking and cycling routes of the map nearby and the round trip finder. -->
-    <string name="watch_routes">Routes</string>
+    <!-- Watch apps: a main menu item and a screen title: the hiking, walking and cycling trails of the map nearby and the round trip finder. Says what is behind it: trails, not a route to a place. -->
+    <string name="watch_routes">Routes en rondjes</string>
     <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. -->
     <string name="watch_stop_earlier">Eerder</string>
     <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place later in the order of the points. -->
@@ -536,6 +555,10 @@
     <string name="watch_download_not_on_server">Niet op de server</string>
     <!-- Watch apps: why a map download failed: the connection broke off or the file came incomplete. A retry continues it. -->
     <string name="watch_download_interrupted">Download onderbroken</string>
+    <!-- Apple Watch app: after the progress of a map download that goes on but has no network it may use (none at all, or only mobile data when that is off); it continues by itself when there is one again. -->
+    <string name="watch_download_waiting_network">Wachten op het netwerk…</string>
+    <!-- Watch: title of the catalog's section with the map of the place shown on the map, when the position is not known -->
+    <string name="watch_download_on_map">Op de kaart</string>
     <!-- Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. -->
     <string name="watch_hide_on_watch">Verbergen op het horloge</string>
     <!-- Wear OS app: a choice when the cross is tapped while the phone navigates: the phone stops navigating. -->

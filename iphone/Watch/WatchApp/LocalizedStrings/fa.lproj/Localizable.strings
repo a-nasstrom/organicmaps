@@ -8,7 +8,6 @@
 
 /* Button which deletes downloaded country */
 "delete" = "حذف";
-"download_maps" = "دانلود نقشه‌ها";
 
 /* Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on */
 "downloading" = "در حال دانلود…";
@@ -100,6 +99,12 @@
 /* Search category for toilets; any changes should be duplicated in categories.txt @category_toilet! */
 "category_toilet" = "توالت";
 
+/* Search category for shelters and huts on the way (mountain and wilderness huts, bivouacs, lean-tos); any changes should be duplicated in categories.txt @category_shelter! */
+"category_shelter" = "پناهگاه";
+
+/* Search category for all a cyclist needs: bicycle shops, repair stations, rental and parking; any changes should be duplicated in categories.txt @category_bicycle! */
+"category_bicycle" = "دوچرخه";
+
 /* Search category for post offices; any changes should be duplicated in categories.txt @category_post! */
 "category_post" = "پست";
 
@@ -119,6 +124,9 @@
 /********** Other translations **********/
 
 
+/* Warning message when doing search around current position */
+"unknown_current_position" = "مکان شما هنوز مشخص نشده است";
+
 /* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
 "share" = "هم‌رسانی";
 
@@ -130,6 +138,9 @@
 
 /* Email subject when sharing a place that has no name or address. */
 "share_place_subject_default" = "مکانی در Organic Maps";
+
+/* Used for bookmark editing */
+"done" = "انجام شد";
 
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "مسیرها";
@@ -145,9 +156,6 @@
 
 /* Generic «Auto» string */
 "auto" = "خودکار";
-
-/* Settings «Map» category: «3D buildings» title */
-"pref_map_3d_buildings_title" = "ساختمان‌های سه بعدی";
 
 /* Settings «Route» category: «Tts enabled» title */
 "pref_tts_enable_title" = "دستور العمل صوتی";
@@ -241,7 +249,6 @@
 "accept" = "موافقم";
 "mobile_data" = "دیتای موبایل";
 "big_font" = "افزایش اندازه متن بر روی نقشه";
-"transliteration_title" = "ترجمه به الفبای لاتین";
 "placepage_remove_stop" = "توقف را حذف کنید";
 
 /* Keep it short: route planner button below the destination, PlacePage button, search field hint and full-screen map point picker title shown while choosing another destination. The picked place becomes the new destination, the previous one becomes a stop. */
@@ -263,9 +270,6 @@
 
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "دوچرخه‌سواری";
-
-/* Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. */
-"button_layer_subway" = "مترو";
 "layers_title" = "سبک ها و لایه های نقشه";
 "delete_list" = "حذف فهرست";
 
@@ -330,9 +334,6 @@
 /* Prompt to start recording a track. */
 "start_track_recording" = "ضبط مسیر";
 
-/* Prompt for stopping a track recording. */
-"stop_track_recording" = "توقف ضبط مسیر";
-
 /* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
 "track_recording_title" = "ضبط مسیر";
 
@@ -354,6 +355,18 @@
 
 /* Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! */
 "category_wifi" = "وای فای";
+
+/* abbreviation for meters */
+"m" = "متر";
+
+/* abbreviation for kilometers */
+"km" = "کیلومتر";
+
+/* Short label for miles (length unit, 1 mi = 1609.344 m), placed after a number */
+"mi" = "مایل";
+
+/* Short label for feet (1 ft = 0.3048 m), after numbers; local abbreviations and uninflected unit names are allowed */
+"ft" = "فوت";
 
 
 /********** Qt UI strings **********/
@@ -439,13 +452,16 @@
 /* Apple Watch app: asked once while navigating when no way back to the route was found six times in a row, over the Try Again button (which tries at once) and OK. The watch keeps trying on its own as the user moves on. */
 "watch_could_not_rebuild" = "راه بازگشت به مسیر پیدا نشد. هنگام حرکت شما تلاش ادامه دارد.";
 
+/* Apple Watch app: told once at once while navigating off the route where the watch has no map, over the Try Again button and OK: no way back can be built there; the watch tries again by itself on a map again. */
+"watch_no_map_to_rebuild" = "اینجا نقشه‌ای نیست: مسیر را نمی‌توان دوباره ساخت.";
+
 /* Apple Watch app: shown while navigating instead of the next turn when the user goes along the route the wrong way. */
 "watch_turn_around" = "برگردید";
 
 /* Apple Watch app: shown for a few seconds while navigating, instead of the next turn, when the user reaches a stop of the route; the guidance goes on to the next point. */
 "watch_stop_reached" = "به توقف رسیدید";
 
-/* Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. */
+/* Watch apps settings: the compass, which turns the small triangle at the position where the watch looks and, when asked, the map. The position button is "My Position" (core_my_position). */
 "watch_compass" = "قطب‌نما";
 
 /* Apple Watch app: a short hint under the Compass setting: what turning it off does. */
@@ -453,6 +469,12 @@
 
 /* Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. */
 "watch_to_start" = "تا شروع";
+
+/* Apple Watch app: in a trail's or track's overview, said when its start is far and its line passes much nearer: the route enters it at the point nearest to the user and goes on from there. */
+"watch_from_nearest_point" = "از نزدیک‌ترین نقطه";
+
+/* Apple Watch app: a button in a trail's or track's overview entered at its nearest point: the route goes from the trail's start instead, with the longer way to it. */
+"watch_from_start" = "از شروع";
 
 /* Apple Watch app: shown for a few seconds while navigating when the user reaches the route's start after the approach to it. */
 "watch_route_start" = "شروع مسیر";
@@ -523,6 +545,9 @@
 /* Apple Watch app: the workout field of the time left until the sunset where the user is. */
 "watch_time_to_sunset" = "تا غروب";
 
+/* Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached shortly before the sunset, within the margin of the estimate's error. Followed by the sunset time. */
+"watch_arrival_near_sunset" = "رسیدن نزدیک غروب";
+
 /* Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. */
 "watch_arrival_after_sunset" = "رسیدن پس از غروب";
 
@@ -534,6 +559,12 @@
 
 /* Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail). */
 "watch_auto_pause" = "توقف خودکار";
+
+/* Watch apps settings: the header of the group of settings used on a walk or a ride (auto-pause, laps, taps before turns, voice, GPS accuracy, heart rate, routing options). Short. */
+"watch_outing" = "در مسیر";
+
+/* Watch apps settings: the header of the group of the watch's own settings (units, mobile internet, Health Connect, the version). Short. */
+"watch_system" = "سیستم";
 
 /* Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. */
 "watch_paused" = "متوقف";
@@ -556,11 +587,14 @@
 /* Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. */
 "watch_delete_interrupted_question" = "حذف شود؟ این کار برگشت‌پذیر نیست.";
 
-/* Apple Watch app: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. */
+/* Watch apps: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. */
 "watch_route_not_restored" = "بازیابی مسیر ممکن نشد؛ ضبط ادامه دارد.";
 
 /* Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. */
 "watch_short_workout" = "تمرین کوتاه: نگه دارید یا حذف کنید.";
+
+/* Watch apps: a button beside Delete on the summary of a workout just ended that was shorter than 400 m: keep it in the history. */
+"watch_keep" = "نگه‌داشتن";
 
 /* Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. */
 "watch_back_at_start" = "به شروع برگشتید. تمرین تمام شود؟";
@@ -648,9 +682,6 @@
 
 /* Apple Watch app settings: ask before a navigation stops, as the Workout app's End Workout Confirmation. */
 "watch_stop_confirmation" = "تأیید توقف";
-
-/* Apple Watch app menu: the navigations done on the watch, each with its summary and charts, as the Fitness app lists workouts. */
-"watch_workouts" = "تمرین‌ها";
 
 /* Apple Watch app: the name of a navigation without a destination name in the list of workouts. */
 "watch_workout" = "تمرین";
@@ -766,8 +797,8 @@
 /* Apple Watch app: the hardest of five difficulty grades of a route. */
 "watch_loop_grade_5" = "بسیار دشوار";
 
-/* Apple Watch app: a main menu item that opens the hiking, walking and cycling routes of the map nearby and the round trip finder. */
-"watch_routes" = "مسیرها";
+/* Watch apps: a main menu item and a screen title: the hiking, walking and cycling trails of the map nearby and the round trip finder. Says what is behind it: trails, not a route to a place. */
+"watch_routes" = "مسیرها و مسیرهای حلقوی";
 
 /* Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. */
 "watch_stop_earlier" = "زودتر";
@@ -792,6 +823,12 @@
 
 /* Watch apps: why a map download failed: the connection broke off or the file came incomplete. A retry continues it. */
 "watch_download_interrupted" = "دانلود قطع شد";
+
+/* Apple Watch app: after the progress of a map download that goes on but has no network it may use (none at all, or only mobile data when that is off); it continues by itself when there is one again. */
+"watch_download_waiting_network" = "در انتظار شبکه…";
+
+/* Watch: title of the catalog's section with the map of the place shown on the map, when the position is not known */
+"watch_download_on_map" = "روی نقشه";
 
 /* Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. */
 "watch_hide_on_watch" = "پنهان کردن روی ساعت";
