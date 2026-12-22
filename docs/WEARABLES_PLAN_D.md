@@ -37,15 +37,14 @@ of it was built.
    pack), not as calories.
 2. **Fixes and discomforts of the screens**, whatever is found while using the apps: collected as a list first, then
    built by lane as in section C.
-3. **The full run and fixing.** Every scenario on the smallest and the largest watch of each platform, the parity
-   table, each owed row of C0 and C9 and of [WEARABLES_PLAN_C.md](WEARABLES_PLAN_C.md) closed or carried over by
-   name; what it finds is fixed and only those paths are rerun.
-4. **Saving the battery: the way between GPS fixes by the sensors.** The GPS asked less often, the position and the
-   track between its fixes from the steps, the heading and the motion, each fix a correction. The study exists:
-   [wearables_research/gps_between_fixes.md](wearables_research/gps_between_fixes.md), stage I of
-   [WEARABLES_PLAN.md](WEARABLES_PLAN.md) and its references. A plan by waves and lanes is written before any coder
-   starts; much of it only a real watch can settle.
-5. **The rest, stage H first (the owner, 2026-12-22):** stage H (the Neon Blue and Roadster views,
-   [wearables_research/neon_side.md](wearables_research/neon_side.md)), then steps 13 and W6 (the watch face, tiles),
-   17 (safety without a server), the upstream merge, step 18, W7. Steps 15, 16 and the phones' part of 19 are to be
-   confirmed or dropped by the owner; step 14 is dropped with the battery forecast.
+3. **The full run and fixing.** Done on 2026-12-22 and after: see [WEARABLES_RUN_FIXES.md](WEARABLES_RUN_FIXES.md).
+4. **Stage H, a new look for the outing** (the owner, 2026-12-22: before the GPS and battery stage): the side
+   panel, the controls as cards, the guided map view, the Neon Blue and Roadster views, a wheel for numbers,
+   different looks for a walk and a ride. The brief is [WEARABLES_PLAN_H.md](WEARABLES_PLAN_H.md).
+5. **Saving the battery: the way between GPS fixes by the sensors** (stage I). The study exists:
+   [wearables_research/gps_between_fixes.md](wearables_research/gps_between_fixes.md) and stage I of
+   [WEARABLES_PLAN.md](WEARABLES_PLAN.md). A plan by waves and lanes is written before any coder starts; much of
+   it only a real watch can settle.
+6. **The rest in the plan's order:** steps 13 and W6 (the watch face, tiles), 17 (safety without a server), the
+   upstream merge, step 18, W7. Steps 15, 16 and the phones' part of 19 are to be confirmed or dropped by the
+   owner; step 14 is dropped with the battery forecast.
