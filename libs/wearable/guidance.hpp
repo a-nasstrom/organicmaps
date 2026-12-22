@@ -61,8 +61,10 @@ struct LineToFollow
 // A track in the direction to go, from its first point unless entered at its nearest point.
 LineToFollow ChooseTrackEntry(kml::TrackGeometry const & track, m2::PointD const & user, bool fromStart);
 // A trail of these lines (none shorter than 2 points), with no tapped point: its longest line from its end nearer to
-// the user (as RouteBuilder::BuildTrailRoute without an entry) unless entered at its nearest point.
-LineToFollow ChooseTrailEntry(std::vector<kml::TrackGeometry> lines, m2::PointD const & user, bool fromStart);
+// the user (as RouteBuilder::BuildTrailRoute without an entry) unless entered at its nearest point; `isReversed`: the
+// other way, asked by the user.
+LineToFollow ChooseTrailEntry(std::vector<kml::TrackGeometry> lines, m2::PointD const & user, bool fromStart,
+                              bool isReversed = false);
 
 class Guidance
 {

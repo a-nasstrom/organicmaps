@@ -123,9 +123,9 @@ kml::TrackGeometry GetRoundFrom(kml::TrackGeometry const & line, LinePoint const
 }
 
 // `lines[followed]` (the other way when `isFollowedReversed`) from its start, unless entered at the point of all the
-// lines nearest to the user.
+// lines nearest to the user; `isReversed`: another line, or a round, the other way too.
 LineToFollow ChooseEntry(std::vector<kml::TrackGeometry> lines, size_t followed, bool isFollowedReversed,
-                         m2::PointD const & user, bool fromStart)
+                         m2::PointD const & user, bool fromStart, bool isReversed)
 {
   ASSERT_LESS(followed, lines.size(), ());
   LineToFollow none{lines[followed], false};
@@ -148,11 +148,18 @@ LineToFollow ChooseEntry(std::vector<kml::TrackGeometry> lines, size_t followed,
   if (!IsNearestEntryWorth(startMeters, entry.m_meters))
     return none;
   auto & line = lines[best];
+  auto const reverse = [&]
+  {
+    std::reverse(line.begin(), line.end());
+    entry = FindNearest(line, entry.m_point);
+  };
   double const length = GetLength(line);
   double const endsMeters = mercator::DistanceOnEarth(line.front().GetPoint(), line.back().GetPoint());
   kml::TrackGeometry track;
   if (endsMeters <= kRoundMeters && length >= kRoundLengthFactor * endsMeters)
   {
+    if (isReversed)
+      reverse();
     // Where the line also passes on its way out, not on its way back (an out-and-back, a lollipop's stick), as near
     // within the two ways' spacing.
     if (2 * entry.m_alongMeters > length)
@@ -165,11 +172,8 @@ LineToFollow ChooseEntry(std::vector<kml::TrackGeometry> lines, size_t followed,
   }
   else
   {
-    if (best == followed ? isFollowedReversed : 2 * entry.m_alongMeters > length)
-    {
-      std::reverse(line.begin(), line.end());
-      entry = FindNearest(line, entry.m_point);
-    }
+    if (best == followed ? isFollowedReversed : (2 * entry.m_alongMeters > length) != isReversed)
+      reverse();
     track = GetLineFrom(line, entry);
   }
   if (track.size() < 2)
@@ -187,18 +191,19 @@ LineToFollow ChooseTrackEntry(kml::TrackGeometry const & track, m2::PointD const
 {
   if (track.size() < 2)
     return {track, false};
-  return ChooseEntry({track}, 0, false /* isFollowedReversed */, user, fromStart);
+  return ChooseEntry({track}, 0, false /* isFollowedReversed */, user, fromStart, false /* isReversed */);
 }
 
-LineToFollow ChooseTrailEntry(std::vector<kml::TrackGeometry> lines, m2::PointD const & user, bool fromStart)
+LineToFollow ChooseTrailEntry(std::vector<kml::TrackGeometry> lines, m2::PointD const & user, bool fromStart,
+                              bool isReversed)
 {
   ASSERT(!lines.empty(), ());
   auto const longest =
       std::max_element(lines.begin(), lines.end(), [](auto const & l, auto const & r) { return l.size() < r.size(); });
-  bool const isReversed = mercator::DistanceOnEarth(user, longest->back().GetPoint()) <
-                          mercator::DistanceOnEarth(user, longest->front().GetPoint());
+  bool const isEndNearer = mercator::DistanceOnEarth(user, longest->back().GetPoint()) <
+                           mercator::DistanceOnEarth(user, longest->front().GetPoint());
   auto const followed = static_cast<size_t>(std::distance(lines.begin(), longest));
-  return ChooseEntry(std::move(lines), followed, isReversed, user, fromStart);
+  return ChooseEntry(std::move(lines), followed, isEndNearer != isReversed, user, fromStart, isReversed);
 }
 
 Guidance::Guidance(std::shared_ptr<routing::Route> route, routing::VehicleType type,

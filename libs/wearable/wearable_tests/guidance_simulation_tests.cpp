@@ -1685,4 +1685,28 @@ UNIT_TEST(GuidanceSimulation_RoundLinesGoTheWholeWayRound)
   TEST(hooked.m_entersAtNearest, ());
   TEST_EQUAL(hooked.m_track.back().GetPoint(), Offset(2000, 2000), ());
 }
+
+// Review 9: Reverse of a trail followed with no tapped point went the same way again. Now the other way: from its
+// other end when it is near enough, a round the other way round, back along the line from its nearest point.
+UNIT_TEST(GuidanceSimulation_TrailReversed)
+{
+  std::vector<m2::PointD> const points = {Offset(0, 0), Offset(0, 1500), Offset(0, 3000)};
+  auto const user = Offset(100, 0);
+  TEST_EQUAL(ChooseTrailEntry({ToLine(points)}, user, false).m_track.front().GetPoint(), points.front(), ());
+  auto const reversed = ChooseTrailEntry({ToLine(points)}, user, true, true /* isReversed */);
+  TEST_EQUAL(reversed.m_track.front().GetPoint(), points.back(), ());
+  TEST_EQUAL(reversed.m_track.back().GetPoint(), points.front(), ());
+
+  auto const far = ToLine({Offset(0, 0), Offset(0, 60'000)});
+  auto const there = ChooseTrailEntry({far}, Offset(1000, 20'000), false);
+  auto const back = ChooseTrailEntry({far}, Offset(1000, 20'000), false, true /* isReversed */);
+  TEST(there.m_entersAtNearest && back.m_entersAtNearest, ());
+  TEST_EQUAL(there.m_track.back().GetPoint(), Offset(0, 60'000), ());
+  TEST_EQUAL(back.m_track.back().GetPoint(), Offset(0, 0), ());
+
+  auto const loop = ToLine({Offset(0, 0), Offset(0, 14'000), Offset(1000, 14'000), Offset(1000, 0), Offset(0, 0)});
+  auto const round = ChooseTrailEntry({loop}, Offset(2000, 7000), false, true /* isReversed */);
+  TEST_EQUAL(round.m_track[1].GetPoint(), Offset(1000, 14'000), ());
+  TEST_ALMOST_EQUAL_ABS(LengthOf(round.m_track), LengthOf(loop), 1.0, ());
+}
 }  // namespace guidance_simulation_tests

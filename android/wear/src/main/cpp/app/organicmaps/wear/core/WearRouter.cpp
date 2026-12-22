@@ -270,7 +270,7 @@ routing::RouterResultCode WearRouter::FollowTrail(RouteType type, std::string co
   std::erase_if(lines, [](auto const & line) { return line.size() < 2; });
   if (lines.empty())
     return routing::RouterResultCode::RouteNotFound;
-  auto const line = wearable::ChooseTrailEntry(std::move(lines), user, fromStart);
+  auto const line = wearable::ChooseTrailEntry(std::move(lines), user, fromStart, isReversed);
   auto const code = m_builder.BuildTrackWithApproach(ToVehicle(type), user, line.m_track, route, approach);
   KeepTrack(std::move(route), std::move(approach), type);
   m_entersAtNearest = line.m_entersAtNearest && code == routing::RouterResultCode::NoError;

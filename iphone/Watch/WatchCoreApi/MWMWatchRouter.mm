@@ -875,7 +875,7 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   std::erase_if(lines, [](auto const & line) { return line.size() < 2; });
   if (lines.empty())
     return ToResult(routing::RouterResultCode::RouteNotFound);
-  auto const line = wearable::ChooseTrailEntry(std::move(lines), user, fromStart);
+  auto const line = wearable::ChooseTrailEntry(std::move(lines), user, fromStart, reverse);
   auto const code = _builder->BuildTrackWithApproach(vehicle, user, line.m_track, route, approach);
   [self keepRoute:std::move(route) approach:std::move(approach) type:type];
   _entersAtNearest = line.m_entersAtNearest && code == routing::RouterResultCode::NoError;
