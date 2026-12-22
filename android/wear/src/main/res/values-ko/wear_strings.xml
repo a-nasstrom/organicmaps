@@ -317,6 +317,8 @@
     <string name="watch_off_route">경로 이탈</string>
     <!-- Apple Watch app: asked once while navigating when no way back to the route was found six times in a row, over the Try Again button (which tries at once) and OK. The watch keeps trying on its own as the user moves on. -->
     <string name="watch_could_not_rebuild">경로로 돌아가는 길을 찾지 못했습니다. 이동하는 동안 계속 시도합니다.</string>
+    <!-- Apple Watch app: told once at once while navigating off the route where the watch has no map, over the Try Again button and OK: no way back can be built there; the watch tries again by itself on a map again. -->
+    <string name="watch_no_map_to_rebuild">여기에는 지도가 없습니다: 경로를 다시 만들 수 없습니다.</string>
     <!-- Apple Watch app: shown while navigating instead of the next turn when the user goes along the route the wrong way. -->
     <string name="watch_turn_around">돌아가세요</string>
     <!-- Apple Watch app: shown for a few seconds while navigating, instead of the next turn, when the user reaches a stop of the route; the guidance goes on to the next point. -->
@@ -327,6 +329,10 @@
     <string name="watch_compass_hint">끔: 이동 중에만 화살표가 회전, 배터리 절약</string>
     <!-- Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. -->
     <string name="watch_to_start">출발점까지</string>
+    <!-- Apple Watch app: in a trail's or track's overview, said when its start is far and its line passes much nearer: the route enters it at the point nearest to the user and goes on from there. -->
+    <string name="watch_from_nearest_point">가장 가까운 지점부터</string>
+    <!-- Apple Watch app: a button in a trail's or track's overview entered at its nearest point: the route goes from the trail's start instead, with the longer way to it. -->
+    <string name="watch_from_start">출발점부터</string>
     <!-- Apple Watch app: shown for a few seconds while navigating when the user reaches the route's start after the approach to it. -->
     <string name="watch_route_start">경로 시작</string>
     <!-- Apple Watch app: the title of the screen listing the maps a route needs that are not on the watch. -->

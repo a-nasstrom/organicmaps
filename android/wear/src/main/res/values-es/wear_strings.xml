@@ -317,6 +317,8 @@
     <string name="watch_off_route">Fuera de la ruta</string>
     <!-- Apple Watch app: asked once while navigating when no way back to the route was found six times in a row, over the Try Again button (which tries at once) and OK. The watch keeps trying on its own as the user moves on. -->
     <string name="watch_could_not_rebuild">No se encontró un camino de vuelta a la ruta. Se sigue intentando mientras avanzas.</string>
+    <!-- Apple Watch app: told once at once while navigating off the route where the watch has no map, over the Try Again button and OK: no way back can be built there; the watch tries again by itself on a map again. -->
+    <string name="watch_no_map_to_rebuild">Aquí no hay mapa: no se puede recalcular la ruta.</string>
     <!-- Apple Watch app: shown while navigating instead of the next turn when the user goes along the route the wrong way. -->
     <string name="watch_turn_around">Da la vuelta</string>
     <!-- Apple Watch app: shown for a few seconds while navigating, instead of the next turn, when the user reaches a stop of the route; the guidance goes on to the next point. -->
@@ -327,6 +329,10 @@
     <string name="watch_compass_hint">Desactivada: la flecha solo gira en movimiento, ahorra batería</string>
     <!-- Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. -->
     <string name="watch_to_start">Hasta el inicio</string>
+    <!-- Apple Watch app: in a trail's or track's overview, said when its start is far and its line passes much nearer: the route enters it at the point nearest to the user and goes on from there. -->
+    <string name="watch_from_nearest_point">Desde el punto más cercano</string>
+    <!-- Apple Watch app: a button in a trail's or track's overview entered at its nearest point: the route goes from the trail's start instead, with the longer way to it. -->
+    <string name="watch_from_start">Desde el inicio</string>
     <!-- Apple Watch app: shown for a few seconds while navigating when the user reaches the route's start after the approach to it. -->
     <string name="watch_route_start">Inicio de la ruta</string>
     <!-- Apple Watch app: the title of the screen listing the maps a route needs that are not on the watch. -->

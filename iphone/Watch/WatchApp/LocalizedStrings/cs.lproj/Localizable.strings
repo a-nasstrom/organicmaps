@@ -425,6 +425,9 @@
 /* Apple Watch app: asked once while navigating when no way back to the route was found six times in a row, over the Try Again button (which tries at once) and OK. The watch keeps trying on its own as the user moves on. */
 "watch_could_not_rebuild" = "Cesta zpět na trasu nenalezena. Hledání pokračuje, zatímco se pohybujete.";
 
+/* Apple Watch app: told once at once while navigating off the route where the watch has no map, over the Try Again button and OK: no way back can be built there; the watch tries again by itself on a map again. */
+"watch_no_map_to_rebuild" = "Tady není mapa: trasu nelze znovu vytvořit.";
+
 /* Apple Watch app: shown while navigating instead of the next turn when the user goes along the route the wrong way. */
 "watch_turn_around" = "Otočte se";
 
@@ -439,6 +442,12 @@
 
 /* Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. */
 "watch_to_start" = "Na start";
+
+/* Apple Watch app: in a trail's or track's overview, said when its start is far and its line passes much nearer: the route enters it at the point nearest to the user and goes on from there. */
+"watch_from_nearest_point" = "Od nejbližšího bodu";
+
+/* Apple Watch app: a button in a trail's or track's overview entered at its nearest point: the route goes from the trail's start instead, with the longer way to it. */
+"watch_from_start" = "Od startu";
 
 /* Apple Watch app: shown for a few seconds while navigating when the user reaches the route's start after the approach to it. */
 "watch_route_start" = "Start trasy";
