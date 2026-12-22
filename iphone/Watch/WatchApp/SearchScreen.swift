@@ -63,6 +63,8 @@ struct SearchScreen: View {
     case "category_rv": "car.side"
     case "category_police": "shield"
     case "category_toilet": "toilet"
+    case "category_shelter": "house.lodge"
+    case "category_bicycle": "bicycle"
     case "category_post": "envelope"
     default: "magnifyingglass"
     }
