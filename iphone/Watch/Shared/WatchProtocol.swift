@@ -64,6 +64,17 @@ enum WatchProtocol {
   static let stopAcceptAge: TimeInterval = 8
   static let stopWait: TimeInterval = 10
 
+  /// A route the user sent (`navigationId`, the time of the send) is asked about only within this time of the send as
+  /// the watch reads it: later, a question would come out of context, and the route stays in the menu, shown on the
+  /// map when the watch is free. As `WearNavigationData.SEND_ASKED_MS` on Wear OS.
+  static let sendAskedAge: TimeInterval = 120
+
+  /// Whether the user's send is recent enough to ask about; a watch clock behind the iPhone's counts as recent.
+  static func isRecentSend(_ navigationId: Int64?, now: Date) -> Bool {
+    guard let navigationId, navigationId != 0 else { return false }
+    return now.timeIntervalSince1970 * 1000 - Double(navigationId) <= sendAskedAge * 1000
+  }
+
   /// A stop of the navigation the watch names, with the watch's time of sending it. The payload is `[id, time]`: an
   /// older iPhone reads only its first number, and an older watch sends `[id]`, which is taken as in time.
   struct StopRequest: Equatable {
@@ -151,6 +162,23 @@ struct WatchPolyline: Codable, Equatable {
       return stride(from: 0, to: floats.count - 1, by: 2).map { (Double(floats[$0]), Double(floats[$0 + 1])) }
     }
   }
+
+  /// The line's length on the ground, as WearRoute.meters on Wear OS.
+  var meters: Double {
+    let points = latLons
+    guard points.count > 1 else { return 0 }
+    return zip(points, points.dropFirst()).reduce(0) { $0 + Self.greatCircleMeters($1.0, $1.1) }
+  }
+
+  private static func greatCircleMeters(_ from: (Double, Double), _ to: (Double, Double)) -> Double {
+    let radians = Double.pi / 180
+    let phi1 = from.0 * radians
+    let phi2 = to.0 * radians
+    let dPhi = phi2 - phi1
+    let dLambda = (to.1 - from.1) * radians
+    let h = sin(dPhi / 2) * sin(dPhi / 2) + cos(phi1) * cos(phi2) * sin(dLambda / 2) * sin(dLambda / 2)
+    return 2 * 6_371_008.8 * asin(min(1, h.squareRoot()))
+  }
 }
 
 /// A distance with its unit, as the phone shows it.
@@ -198,6 +226,8 @@ struct WatchRouteState: Codable, Equatable {
   /// nil when there is no route.
   var polyline: WatchPolyline?
   var routerType: WatchRouterType?
+  /// The name of where the route goes, as the iPhone shows it; nil for a point without one or from an older iPhone.
+  var destination: String?
   /// The phone follows the route (navigation is started).
   var isNavigating = false
   /// The phone's navigation: its start in milliseconds since 1970, kept through reroutes until the route closes. A
@@ -206,6 +236,17 @@ struct WatchRouteState: Codable, Equatable {
   /// `WatchProtocol.phoneLinkVersion` from an iPhone that says it is here every 2 s; nil from an older one.
   var phoneLink: Int?
   var details: WatchNavigationDetails?
+}
+
+extension WatchRouteState {
+  /// Where the route goes and how long it is, for the question as it comes (full run P3): its length alone when the
+  /// iPhone names no place (an older iPhone); nil without a route. As phoneRouteSummary on Wear OS.
+  func summary(distance: (Double) -> String) -> String? {
+    guard let polyline else { return nil }
+    let length = distance(polyline.meters)
+    guard let destination, !destination.isEmpty else { return length }
+    return "\(destination) · \(length)"
+  }
 }
 
 /// Ephemeral navigation details sent while navigating.

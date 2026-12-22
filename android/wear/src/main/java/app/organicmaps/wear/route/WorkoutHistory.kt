@@ -89,10 +89,20 @@ internal class WorkoutHistory(private val dir: File) {
 
         fun thinned(summary: WorkoutSummary): WorkoutSummary {
             val latLons = summary.track.latLons
-            val points = thinned((0 until latLons.size / 2).toList(), MAX_POINTS)
+            val starts = summary.track.starts.toSet()
+            // The ends of every stretch stay: the track breaks at the same places.
+            val points =
+                (thinned((0 until latLons.size / 2).toList(), MAX_POINTS) + starts + starts.map { it - 1 })
+                    .filter { it >= 0 && it < latLons.size / 2 }
+                    .distinct()
+                    .sorted()
             return summary.copy(
                 samples = thinned(summary.samples, MAX_POINTS),
-                track = WorkoutSummary.Track(FloatArray(points.size * 2) { latLons[points[it / 2] * 2 + it % 2] }),
+                track =
+                    WorkoutSummary.Track(
+                        FloatArray(points.size * 2) { latLons[points[it / 2] * 2 + it % 2] },
+                        points.indices.filter { points[it] in starts }.toIntArray(),
+                    ),
             )
         }
 
@@ -127,6 +137,7 @@ internal class WorkoutHistory(private val dir: File) {
                 .put("altitudes", JSONArray(samples.map { it.altitude ?: JSONObject.NULL }))
                 .put("heartRates", JSONArray(samples.map { it.heartRate ?: JSONObject.NULL }))
                 .put("track", JSONArray(summary.track.latLons.map { it.toDouble() }))
+                .put("trackStarts", JSONArray(summary.track.starts.toList()))
                 .put("laps", JSONArray(summary.laps.flatMap { listOf(it.meters, it.seconds) }))
                 .toString()
         }
@@ -138,6 +149,8 @@ internal class WorkoutHistory(private val dir: File) {
             val altitudes = json.getJSONArray("altitudes")
             val heartRates = json.getJSONArray("heartRates")
             val track = json.getJSONArray("track")
+            // Older summaries: one stretch.
+            val starts = json.optJSONArray("trackStarts")
             val laps = json.getJSONArray("laps")
             return WorkoutSummary(
                 isReached = json.getBoolean("reached"),
@@ -166,7 +179,11 @@ internal class WorkoutHistory(private val dir: File) {
                             heartRates.number(it),
                         )
                     },
-                track = WorkoutSummary.Track(FloatArray(track.length()) { track.getDouble(it).toFloat() }),
+                track =
+                    WorkoutSummary.Track(
+                        FloatArray(track.length()) { track.getDouble(it).toFloat() },
+                        IntArray(starts?.length() ?: 0) { starts!!.getInt(it) },
+                    ),
                 laps = List(laps.length() / 2) { Lap(laps.getDouble(it * 2), laps.getDouble(it * 2 + 1)) },
             )
         }

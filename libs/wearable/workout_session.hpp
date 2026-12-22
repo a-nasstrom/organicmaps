@@ -133,6 +133,9 @@ public:
     std::optional<double> m_altitude;
     // Session seconds, moving or not: ToWallMs gives the time of day.
     double m_seconds = 0;
+    // The way from the point before is not counted (a jump, a vehicle, a pause by hand): the track breaks here, and its
+    // length within the stretches is the distance (run report W3).
+    bool m_startsStretch = false;
 
     bool operator==(TrackPoint const &) const = default;
   };
@@ -243,6 +246,10 @@ public:
   // The session seconds when the moving time reached this, as the samples are dated: for Health's times of them.
   double GetSessionSecondsAtMoving(double movingSeconds) const;
 
+  // Some way counted: a workout without one may begin anew (run report W7: not while the start's access questions are
+  // up).
+  bool HasCountedWay() const { return m_route.GetDistanceMeters() > 0; }
+
   State GetState() const { return m_state; }
   activity_journal::Header const & GetHeader() const { return m_header; }
 
@@ -307,12 +314,36 @@ private:
   std::vector<double> m_handLapSeconds;
   // A gap of the GPS crossed faster than the workout goes: a pause from its last position to the next.
   void PauseTheGap(double from, double to);
+  // A vehicle with the GPS on (run report W2): faster than the kind goes (GetGapSpeedBounds' upper value, 6 m/s on
+  // foot, 20 m/s by bicycle) over kVehicleWindowSeconds, the way is held; for kVehicleSeconds it is a vehicle, its way
+  // dropped and a pause from its start; at the kind's speed (from its stop speed up) for kVehicleEndSeconds it ends
+  // there. A sprint or a descent shorter than kVehicleSeconds counts.
+  static double constexpr kVehicleWindowSeconds = 5;
+  static double constexpr kVehicleSeconds = 60;
+  static double constexpr kVehicleEndSeconds = 20;
+  struct RecentFix
+  {
+    double m_seconds = 0;
+    m2::PointD m_point;
+    double m_meters = 0;
+  };
+  std::deque<RecentFix> m_recentFixes;
+  std::optional<double> m_fastSince;
+  bool m_isInVehicle = false;
+  std::optional<RecentFix> m_kindSpeedSince;
+  // m/s of the positions over kVehicleWindowSeconds; negative over less than half of it.
+  double GetWindowSpeed() const;
+  void BeginFastStretch(double seconds);
+  // True when a vehicle ended at this position.
+  bool UpdateVehicle(double seconds, m2::PointD const & point, location::GpsInfo const & info, bool & kept);
   // The moving seconds and the way at each position while running, over kGapSpeedWindowSeconds and one before.
   std::deque<std::pair<double, double>> m_speedHistory;
   // The fastest way across a gap of the GPS that is the workout's: kGapSpeedShare of the moving speed before it.
   double GetGapSpeed() const;
 
   std::optional<double> m_lastFixSeconds;
+  // The record time of the last position taken: an older one is dropped.
+  std::optional<uint32_t> m_lastFixMs;
   m2::PointD m_lastFixPoint;
   double m_lastFixAccuracy = -1;
   // A stop told by the GPS's silence, from its last position: withdrawn by the next position if it was no stop (the

@@ -4,6 +4,8 @@
 
 #include <cmath>
 #include <filesystem>
+
+#include <unistd.h>
 #include <fstream>
 #include <iterator>
 #include <limits>
@@ -15,7 +17,8 @@ using namespace wearable::activity_journal;
 
 std::string TempPath(std::string const & name)
 {
-  auto const path = std::filesystem::temp_directory_path() / ("wearable_" + name + ".journal");
+  auto const path =
+      std::filesystem::temp_directory_path() / ("wearable_" + std::to_string(getpid()) + "_" + name + ".journal");
   std::filesystem::remove(path);
   return path.string();
 }

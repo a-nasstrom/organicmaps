@@ -13,6 +13,9 @@ internal class WayDone {
     private val times = ArrayList<Long>()
     private val altitudes = ArrayList<Double?>()
 
+    // The indices of the points the way to is not counted (the core's TrackPoint::m_startsStretch).
+    private val starts = ArrayList<Int>()
+
     val size: Int get() = lats.size
 
     /** Null before the first good position. */
@@ -23,9 +26,11 @@ internal class WayDone {
         lons.clear()
         times.clear()
         altitudes.clear()
+        starts.clear()
     }
 
-    fun add(lat: Double, lon: Double, altitude: Double?, millis: Long) {
+    fun add(lat: Double, lon: Double, altitude: Double?, millis: Long, startsStretch: Boolean = false) {
+        if (startsStretch) starts.add(lats.size)
         lats.add(lat)
         lons.add(lon)
         altitudes.add(altitude)
@@ -37,6 +42,9 @@ internal class WayDone {
 
     /** Latitude and longitude pairs from the start. */
     fun latLons() = FloatArray(lats.size * 2) { (if (it % 2 == 0) lats[it / 2] else lons[it / 2]).toFloat() }
+
+    /** The indices of the points the way to is not counted: the track breaks there. */
+    fun stretchStarts() = starts.toIntArray()
 
     fun positions() = lats.indices.map { WearWorkout.Position(times[it], lats[it], lons[it], altitudes[it]) }
 

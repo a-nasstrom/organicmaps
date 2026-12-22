@@ -43,13 +43,25 @@ internal data class WorkoutSummary(
                 SECONDS_PER_MINUTE
         }
 
-    /** Latitude and longitude pairs. */
-    class Track(val latLons: FloatArray) {
+    /**
+     * Latitude and longitude pairs, broken into stretches at [starts] (the indices of the points the way to is not
+     * counted: a jump, a vehicle, a pause by hand), so that its length within them is the distance (run report W3).
+     */
+    class Track(val latLons: FloatArray, val starts: IntArray = IntArray(0)) {
         val isShown: Boolean get() = latLons.size > 2
 
-        override fun equals(other: Any?) = other is Track && latLons.contentEquals(other.latLons)
+        /** Each stretch's latitude and longitude pairs. */
+        val parts: List<FloatArray>
+            get() {
+                val breaks = (starts.filter { it > 0 && it < latLons.size / 2 } + latLons.size / 2).distinct().sorted()
+                var from = 0
+                return breaks.map { to -> latLons.copyOfRange(from * 2, to * 2).also { from = to } }
+            }
 
-        override fun hashCode() = latLons.contentHashCode()
+        override fun equals(other: Any?) =
+            other is Track && latLons.contentEquals(other.latLons) && starts.contentEquals(other.starts)
+
+        override fun hashCode() = latLons.contentHashCode() * 31 + starts.contentHashCode()
     }
 
     fun analysis(unitMeters: Double, maxHeartRate: Int): WorkoutAnalysis = WorkoutAnalysis.read(

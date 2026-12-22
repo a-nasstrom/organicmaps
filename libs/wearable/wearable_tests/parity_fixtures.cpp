@@ -1098,8 +1098,9 @@ Lines FinalLines(WorkoutSession const & session)
   }
   for (auto const & p : session.GetTrack())
   {
-    lines.push_back(MakeLine(
-        "track", {D(p.m_lat), D(p.m_lon), p.m_altitude, D(static_cast<double>(session.ToWallMs(p.m_seconds)))}));
+    lines.push_back(
+        MakeLine("track", {D(p.m_lat), D(p.m_lon), p.m_altitude, D(static_cast<double>(session.ToWallMs(p.m_seconds))),
+                           D(p.m_startsStretch ? 1 : 0)}));
   }
   lines.push_back(MakeLine("passed", {session.GetPassedMeters()}));
   // The energy estimated from the samples: it follows the climb, so it shows a difference in the heights too.

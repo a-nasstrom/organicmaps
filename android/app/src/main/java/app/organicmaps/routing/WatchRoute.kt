@@ -43,8 +43,12 @@ internal object WatchRoute {
             latLons[i * 2] = lats[index].toFloat()
             latLons[i * 2 + 1] = lons[index].toFloat()
         }
-        return WearRoute(latLons, router(routing))
+        return WearRoute(latLons, router(routing), destination(routing))
     }
+
+    // Its name as the route's panel shows it; none for a point that has none, nor for the user's own position.
+    private fun destination(routing: RoutingController): String? =
+        routing.endPoint?.takeUnless { it.isMyPosition }?.title?.takeIf { it.isNotBlank() }
 
     private fun router(routing: RoutingController) = WearRouter.entries[routing.lastRouterType.ordinal]
 

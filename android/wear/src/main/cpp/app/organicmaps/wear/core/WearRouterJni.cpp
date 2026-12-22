@@ -12,6 +12,7 @@
 #include "geometry/mercator.hpp"
 
 #include <jni.h>
+#include <algorithm>
 
 #include <cstdint>
 #include <ctime>
@@ -312,6 +313,24 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeT
 {
   return router_jni::ToJavaBytes(
       env, router_jni::Router(handle).GetTrackComposition(router_jni::FloatLatLonsToPoints(env, track)));
+}
+
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeWayComposition(JNIEnv * env, jclass,
+                                                                                              jlong handle,
+                                                                                              jfloatArray track,
+                                                                                              jintArray starts)
+{
+  auto const points = router_jni::FloatLatLonsToPoints(env, track);
+  std::vector<jint> breaks(env->GetArrayLength(starts));
+  env->GetIntArrayRegion(starts, 0, static_cast<jsize>(breaks.size()), breaks.data());
+  std::vector<std::vector<m2::PointD>> stretches;
+  for (size_t i = 0; i < points.size(); ++i)
+  {
+    if (stretches.empty() || std::find(breaks.begin(), breaks.end(), static_cast<jint>(i)) != breaks.end())
+      stretches.emplace_back();
+    stretches.back().push_back(points[i]);
+  }
+  return router_jni::ToJavaBytes(env, router_jni::Router(handle).GetWayComposition(stretches));
 }
 
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFindTrails(JNIEnv * env, jclass,

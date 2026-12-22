@@ -95,6 +95,8 @@ public:
     std::vector<DownloadFile> m_files;
     // What is left to download of them: a kept partial file is counted once.
     uint64_t m_restBytes = 0;
+    // What they take on the disk once downloaded.
+    uint64_t m_sizeBytes = 0;
   };
   // What a download of `downloadIds` (maps or terrain blocks, none of them being downloaded) brings, as the phone
   // downloads a map: the files asked for, even those on the watch (an update, a damaged map); with a country map, the
@@ -102,6 +104,13 @@ public:
   // download ids that need nothing: usable on the watch, or being downloaded. `kept`: the bytes of kept partial files.
   DownloadSet GetDownloadSet(std::vector<std::string> const & downloadIds, std::set<std::string> const & present,
                              std::map<std::string, uint64_t> const & kept, std::string const & terrainDir) const;
+
+  // The size a row of the catalog shows, a map or a group of maps (on a map's card too): what a download of its maps
+  // not on the watch fetches and stores with what comes with them, the world maps with a first country map and the
+  // terrain blocks not on the disk (the full run's M3); with all its maps on the watch, what they take. `present` and
+  // `terrainDir` as for GetDownloadSet: a refusal for the free space counts the same set.
+  uint64_t GetShownSize(std::string const & nodeId, std::set<std::string> const & present,
+                        std::string const & terrainDir) const;
 
   // The name of a download's partial file, kept between attempts and launches to continue it: the download id (see
   // map_download::kTerrainPrefix) with the version and the size of the file it is a part of, so that a part of
@@ -187,6 +196,13 @@ bool CanRetry(Failure failure);
 // a full disk (the file is removed to give the space back) or a file the servers do not have.
 bool KeepsPartial(Failure failure);
 
+// A file the system finished while the app may be gone (watchOS's background session) waits under this name, made of
+// its download id, until it is checked and installed; at a launch such files are adopted: checked against the
+// catalog's hash and installed, as Wear OS continues its partial files (wearos A5).
+std::string GetFinishedName(std::string const & downloadId);
+// The download id of a finished file's name; nothing for another file.
+std::optional<std::string> GetFinishedDownloadId(std::string const & name);
+
 // The state of a download, as the bridges keep it.
 enum class DownloadState : uint8_t
 {
@@ -194,7 +210,14 @@ enum class DownloadState : uint8_t
   Downloading = 1,
   Checking = 2,
   Failed = 3,
+  // Going on, but with no network it may use: it continues by itself when there is one again (the full run's A3).
+  Waiting = 4,
 };
+// A download going on: being checked, waiting for a network it may use (one at all, or one without mobile data when
+// that is off), or downloading.
+DownloadState GetActiveState(bool isChecking, bool hasNetwork);
+// The text of a download waiting for its network.
+char constexpr kWaitingForNetworkKey[] = "watch_download_waiting_network";
 // Whether the catalog has a map: not known until the catalog has been read.
 enum class Known : uint8_t
 {
@@ -212,6 +235,7 @@ enum class MapRow : uint8_t
   Downloading = 4,
   Checking = 5,
   Failed = 6,
+  Waiting = 7,
 };
 // What a tap on a row does. Download also retries; AskDelete asks before the file goes.
 enum class Tap : uint8_t
@@ -222,10 +246,10 @@ enum class Tap : uint8_t
   Dismiss = 3,
   AskDelete = 4,
 };
-// The row of a map on the watch: its download first; a damaged map before an outdated one, downloaded again when the
-// catalog has it (its file stays until the new one replaces it), only deleted when the catalog does not, and nothing
-// until that is known; an outdated one updated; a stored one offered to delete. A file being checked is not
-// cancelled: it is moments from being installed.
+// The row of a map on the watch: its download first (waiting for its network, cancelled as one going on); a damaged map
+// before an outdated one, downloaded again when the catalog has it (its file stays until the new one replaces it), only
+// deleted when the catalog does not, and nothing until that is known; an outdated one updated; a stored one offered to
+// delete. A file being checked is not cancelled: it is moments from being installed.
 MapRow GetLocalMapRow(bool isDamaged, Known known, bool isOutdated, DownloadState download);
 Tap GetLocalMapTap(bool isDamaged, Known known, bool isOutdated, DownloadState download, Failure failure);
 // A tap on a map of the catalog, or on a download's own row: download, cancel, retry or drop; nothing on a stored map.
@@ -239,6 +263,7 @@ std::string GetFailureKey(Failure failure);
 std::string DebugPrint(Failure failure);
 std::string DebugPrint(Answer answer);
 std::string DebugPrint(MapRow row);
+std::string DebugPrint(DownloadState state);
 std::string DebugPrint(Tap tap);
 }  // namespace map_download
 }  // namespace wearable

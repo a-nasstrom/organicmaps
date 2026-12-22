@@ -148,8 +148,9 @@ struct WorkoutPanel: View {
   /// One line, as thin as the navigation's.
   var body: some View {
     HStack(spacing: 6) {
-      if navigator.isPositionLost {
-        // No position for a while: not the user's stop. Whole on 40 mm, before the distance.
+      // No position for a while, or its first seconds (a pause not settled): not the user's stop. Whole on 40 mm,
+      // before the distance.
+      if navigator.isPositionLost || navigator.isPauseProvisional {
         Label(L("watch_waiting_for_gps"), systemImage: "location.slash.fill")
           .font(.system(size: 13, weight: .semibold))
           .foregroundStyle(.orange)
@@ -537,7 +538,12 @@ struct MissingMapsSection: View {
         }
         if shown.contains(where: { downloader.states[$0.nodeId] == nil || downloader.states[$0.nodeId] == .failed }) {
           Button {
-            shown.forEach(app.download)
+            // The same download set and free-space check as the catalog's and the first map's card.
+            Task {
+              if let missing = await app.downloadIfFits(shown) {
+                downloader.refuse(shown.map(\.nodeId), missingBytes: missing)
+              }
+            }
           } label: {
             MarqueeLabel(L("downloader_download_all_button"), systemImage: "arrow.down.circle.fill")
           }

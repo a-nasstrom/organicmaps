@@ -202,7 +202,7 @@ private fun ListRows.saveRow(state: AppState, summary: WorkoutSummary, onDone: (
             }
         Button(
             onClick = {
-                state.library.saveTrack(summary.track.latLons, name)
+                state.library.saveTrack(summary.track.parts, name)
                 onDone()
             },
             modifier = modifier,

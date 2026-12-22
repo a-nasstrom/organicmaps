@@ -67,3 +67,39 @@ final class WatchPhoneLinkTests: XCTestCase {
     XCTAssertLessThan(WatchProtocol.aliveInterval * 5, WatchProtocol.phoneLostAfter)
   }
 }
+
+/// The route's question on the watch names where it goes and how long it is (full run P3).
+final class WatchRouteSummaryTests: XCTestCase {
+  func test_TheRouteSaysWhereItGoes() throws {
+    var sent = WatchRouteState()
+    sent.polyline = WatchPolyline(latLons: [(46.6, 14.3), (46.61, 14.3), (46.62, 14.3)])
+    sent.destination = "Klagenfurter Hütte"
+    let decoded = try WatchProtocol.decode(WatchRouteState.self, from: WatchProtocol.encode(sent))
+    XCTAssertEqual(decoded.destination, "Klagenfurter Hütte")
+    // A hundredth of a degree of latitude, twice: some 2.2 km, as WearRoute.meters.
+    XCTAssertEqual(try XCTUnwrap(decoded.polyline).meters, 2224, accuracy: 5)
+    XCTAssertEqual(decoded.summary { _ in "2.2 km" }, "Klagenfurter Hütte · 2.2 km")
+    // An older iPhone names none: the length alone.
+    sent.destination = nil
+    let older = try WatchProtocol.decode(WatchRouteState.self, from: WatchProtocol.encode(sent))
+    XCTAssertNil(older.destination)
+    XCTAssertEqual(older.summary { _ in "2.2 km" }, "2.2 km")
+    XCTAssertNil(WatchRouteState().summary { _ in "0 m" })
+  }
+}
+
+/// A route the user sent is asked about only while the send is recent, as on Wear OS (full run P2).
+final class WatchSendAskedTests: XCTestCase {
+  func test_ASendIsAskedAboutOnlyWhileItIsRecent() {
+    let sent: Int64 = 1_766_400_000_000
+    let at = { (milliseconds: Int64) in Date(timeIntervalSince1970: Double(sent + milliseconds) / 1000) }
+    XCTAssertTrue(WatchProtocol.isRecentSend(sent, now: at(5000)))
+    XCTAssertTrue(WatchProtocol.isRecentSend(sent, now: at(Int64(WatchProtocol.sendAskedAge * 1000))))
+    // Read as the app opens minutes later: no question.
+    XCTAssertFalse(WatchProtocol.isRecentSend(sent, now: at(Int64(WatchProtocol.sendAskedAge * 1000) + 1)))
+    // A watch clock behind the iPhone's.
+    XCTAssertTrue(WatchProtocol.isRecentSend(sent, now: at(-30000)))
+    // Nothing sent, or an older iPhone.
+    XCTAssertFalse(WatchProtocol.isRecentSend(nil, now: at(0)))
+  }
+}

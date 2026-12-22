@@ -139,6 +139,12 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeIs
   return session_jni::Get(handle).GetHeader().m_isFree;
 }
 
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeHasCountedWay(JNIEnv *, jclass,
+                                                                                            jlong handle)
+{
+  return session_jni::Get(handle).HasCountedWay();
+}
+
 // The laps' length journaled at the start, 0 for no laps.
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeLapMeters(JNIEnv *, jclass, jlong handle)
 {
@@ -369,7 +375,7 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nati
   {
     auto const & p = track[i];
     values.insert(values.end(), {p.m_lat, p.m_lon, session_jni::ToJava(p.m_altitude),
-                                 static_cast<double>(session.ToWallMs(p.m_seconds))});
+                                 static_cast<double>(session.ToWallMs(p.m_seconds)), p.m_startsStretch ? 1.0 : 0.0});
   }
   return session_jni::ToJava(env, values);
 }

@@ -35,7 +35,7 @@ size_t constexpr kZigzagPositions = 4;
 size_t constexpr kZigzagTail = 3;
 double constexpr kMinStraightness = 0.4;
 
-double GetMaxSpeed(routing::VehicleType type)
+double GetMaxSpeedOf(routing::VehicleType type)
 {
   switch (type)
   {
@@ -49,6 +49,11 @@ double GetMaxSpeed(routing::VehicleType type)
   return kMaxSpeedOnFootMps;
 }
 }  // namespace
+
+double GetPositionSpeed(routing::VehicleType type)
+{
+  return GetMaxSpeedOf(type);
+}
 
 GapSpeedBounds GetGapSpeedBounds(routing::VehicleType type)
 {
@@ -143,7 +148,7 @@ ResumeCourse GetResumeCourse(std::vector<ms::LatLon> const & line, bool byRoads,
 }
 
 WorkoutRouteFilter::WorkoutRouteFilter(routing::VehicleType type)
-  : m_maxSpeedMps(GetMaxSpeed(type))
+  : m_maxSpeedMps(GetMaxSpeedOf(type))
   , m_gapSpeedMps(GetGapSpeedBounds(type).m_max)
   , m_stopSpeedMps(workout_events::GetStopSpeed(type == routing::VehicleType::Bicycle))
 {}
@@ -186,6 +191,7 @@ bool WorkoutRouteFilter::Add(location::GpsInfo const & info, bool paused, double
   if (!m_last)
   {
     m_last = fix;
+    m_startsStretch = true;
     ClearRecent();
     m_recent.push_back(fix);
     return true;
@@ -213,7 +219,8 @@ bool WorkoutRouteFilter::Add(location::GpsInfo const & info, bool paused, double
     // Across a gap of the GPS the straight line, unless faster than the workout goes (a subway, a bus): then none.
     double const seconds = fix.m_time - m_last->m_time;
     m_lastAddedMeters = seconds >= kGapSeconds && meters > m_gapSpeedMps * seconds ? 0 : meters;
-    m_distanceMeters += m_lastAddedMeters;
+    (m_isHolding ? m_heldMeters : m_distanceMeters) += m_lastAddedMeters;
+    m_startsStretch = m_lastAddedMeters == 0;
     m_last = fix;
     m_jump.reset();
     m_jumpCount = 0;
@@ -225,6 +232,7 @@ bool WorkoutRouteFilter::Add(location::GpsInfo const & info, bool paused, double
   if (m_jumpCount < kJumpConfirmations)
     return false;
   m_last = fix;
+  m_startsStretch = true;
   m_jump.reset();
   m_jumpCount = 0;
   ClearRecent();
@@ -232,19 +240,45 @@ bool WorkoutRouteFilter::Add(location::GpsInfo const & info, bool paused, double
   return true;
 }
 
+void WorkoutRouteFilter::Hold(double fromMeters)
+{
+  fromMeters = std::min(fromMeters, m_distanceMeters);
+  m_heldMeters = m_distanceMeters - fromMeters;
+  m_distanceMeters = fromMeters;
+  m_isHolding = true;
+}
+
+void WorkoutRouteFilter::Release()
+{
+  m_distanceMeters += m_heldMeters;
+  m_heldMeters = 0;
+  m_isHolding = false;
+}
+
+void WorkoutRouteFilter::DropHeld()
+{
+  m_heldMeters = 0;
+  m_isHolding = false;
+}
+
 bool WorkoutRouteFilter::Resume(location::GpsInfo const & info, double awayMeters)
 {
   m_jump.reset();
   m_jumpCount = 0;
-  m_lastAddedMeters = awayMeters;
-  m_distanceMeters += awayMeters;
   ClearRecent();
-  if (info.m_horizontalAccuracy < 0 || info.m_horizontalAccuracy > kMaxAccuracyMeters)
+  Fix const fix{mercator::FromLatLon(info.m_latitude, info.m_longitude), info.m_timestamp};
+  bool const isKept = info.m_horizontalAccuracy >= 0 && info.m_horizontalAccuracy <= kMaxAccuracyMeters;
+  // The way from the stop as the kept positions draw it, so that the track's length is the distance (run report W3);
+  // none without a last position or a way, and the track starts a stretch there.
+  m_lastAddedMeters = isKept && m_last && awayMeters > 0 ? mercator::DistanceOnEarth(m_last->m_point, fix.m_point) : 0;
+  m_distanceMeters += m_lastAddedMeters;
+  m_startsStretch = m_lastAddedMeters == 0;
+  if (!isKept)
   {
     m_last.reset();
     return false;
   }
-  m_last = Fix{mercator::FromLatLon(info.m_latitude, info.m_longitude), info.m_timestamp};
+  m_last = fix;
   m_recent.push_back(*m_last);
   return true;
 }

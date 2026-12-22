@@ -7,6 +7,7 @@ import android.location.altitude.AltitudeConverter
 import android.os.Build
 import android.util.Log
 import java.util.concurrent.Executor
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
@@ -30,11 +31,18 @@ internal class SeaLevel(
         // A copy: the app reads its own position on the main thread meanwhile.
         val copy = Location(location)
         background.execute {
-            if (!copy.hasMslAltitude()) {
-                runCatching { convert(copy) }.onFailure { Log.w(TAG, "No height above the sea", it) }
+            // Without a height above the ellipsoid there is nothing to convert (run report W8: a trace for each such
+            // position, from the test provider or a network fix).
+            if (copy.hasAltitude() && !copy.hasMslAltitude()) {
+                runCatching { convert(copy) }.onFailure { Log.w(TAG, "No height above the sea: ${it.message}") }
             }
             main.execute { then(copy) }
         }
+    }
+
+    /** Its thread ends with its navigator (review 8, follow-up 2). */
+    fun close() {
+        (background as? ExecutorService)?.shutdown()
     }
 
     companion object {

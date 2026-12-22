@@ -306,9 +306,9 @@ private struct LocalMapRow: View {
     let failure = downloader.failures[map.id]?.reason ?? .none
     let isDamaged = app.isDamaged(map.id), isOutdated = app.isOutdated(map.id)
     let status = WatchMapsCatalog.localMapRow(damaged: isDamaged, known: known, outdated: isOutdated,
-                                              download: download.core)
+                                              download: downloader.coreState(of: map.id))
     let tap = WatchMapsCatalog.localMapTap(damaged: isDamaged, known: known, outdated: isOutdated,
-                                           download: download.core, failure: failure)
+                                           download: downloader.coreState(of: map.id), failure: failure)
     Button {
       if tap == .askDelete {
         isDeleting = true
@@ -329,7 +329,7 @@ private struct LocalMapRow: View {
           Image(systemName: "exclamationmark.triangle").foregroundStyle(.red)
         case .outdated:
           Image(systemName: "arrow.triangle.2.circlepath")
-        case .downloading, .checking, .failed:
+        case .downloading, .waiting, .checking, .failed:
           DownloadStatusIcon(download: download, failure: downloader.failures[map.id], isStored: false,
                              isOutdated: false, cancels: true)
         case .stored:
@@ -356,7 +356,7 @@ private struct LocalMapRow: View {
     case .damagedUnknown: return "\(L("watch_map_damaged")) • \(L("delete"))"
     case .outdated: return "\(size) • \(L("downloader_status_outdated"))"
     case .stored: return size
-    case .downloading, .checking, .failed: return downloader.statusText(of: map.id)
+    case .downloading, .waiting, .checking, .failed: return downloader.statusText(of: map.id)
     @unknown default: return size
     }
   }
@@ -372,7 +372,7 @@ private struct DownloadingRow: View {
 
   var body: some View {
     Button {
-      downloader.perform(WatchMapsCatalog.downloadTap(downloader.states[id].core,
+      downloader.perform(WatchMapsCatalog.downloadTap(downloader.coreState(of: id),
                                                       failure: downloader.failures[id]?.reason ?? .none, stored: false),
                          on: id, app: app)
     } label: {
@@ -431,29 +431,30 @@ private struct DownloadStatusIcon: View {
   }
 
   private var cancelMark: some View {
+    // As large as the ring around it lets it be: the target is the whole row, which a tap cancels.
     Image(systemName: "xmark")
-      .font(.system(size: 9, weight: .bold))
+      .font(.system(size: 12, weight: .bold))
       .accessibilityLabel(L("cancel"))
   }
 }
 
-extension MapDownloader.State? {
-  /// The code of wearable::map_download::DownloadState.
-  var core: DownloadState {
-    switch self {
-    case .downloading: .downloading
+extension MapDownloader {
+  /// The download's wearable::map_download::DownloadState: one going on waits without a network it may use.
+  func coreState(of id: String) -> DownloadState {
+    switch states[id] {
+    case .downloading: WatchMapsCatalog.activeState(checking: false, hasNetwork: hasNetwork)
     case .checking: .checking
     case .failed: .failed
     case nil: .none
     }
   }
-}
 
-extension MapDownloader {
-  /// The progress, or why it failed and whether a tap retries.
+  /// The progress, waiting for its network, or why it failed and whether a tap retries.
   func statusText(of id: String) -> String {
     switch states[id] {
-    case .downloading(let progress): return "\(Int(progress * 100)) %"
+    case .downloading(let progress):
+      let percent = "\(Int(progress * 100)) %"
+      return coreState(of: id) == .waiting ? "\(percent) • \(L(WatchMapsCatalog.waitingForNetworkKey))" : percent
     case .checking: return "100 %"
     case .failed:
       guard let failure = failures[id] else { return L("downloader_status_failed") }
@@ -512,6 +513,12 @@ extension AppModel {
     }
   }
 
+  /// The size each row of the catalog or a map's card shows, by node id: what its download fetches and stores, the
+  /// world maps and the terrain with it (the core's), as on Wear OS.
+  func shownSizes(_ ids: [String]) async -> [String: Int64] {
+    await downloader.shownSizes(of: ids, present: Set(library.maps.map(\.id).filter(hasMap)))
+  }
+
   /// Maps of the catalog, their names kept for the list of maps on the watch.
   func downloadIfFits(_ nodes: [WatchCatalogNode]) async -> Int64? {
     nodes.forEach { library.rememberName($0.name, of: $0.nodeId) }
@@ -527,6 +534,8 @@ struct DownloadScreen: View {
   @EnvironmentObject private var downloader: MapDownloader
   @State private var children: [WatchCatalogNode]?
   @State private var nearby: WatchCatalogNode?
+  /// Whether the map first is the position's, or the place shown on the map's when the position is not known.
+  @State private var isNearMe = true
   @State private var query = ""
   @State private var found: [WatchCatalogNode] = []
   /// Of a group: its name, and its maps not on the watch.
@@ -534,7 +543,19 @@ struct DownloadScreen: View {
   @State private var notOnWatch: [WatchCatalogNode] = []
   /// The bytes to free when "Download All" did not fit.
   @State private var refused: Int64?
+  /// The size each row shows, by node id: what a download of it brings (the core's).
+  @State private var sizes: [String: Int64] = [:]
   @EnvironmentObject private var library: WatchLibrary
+
+  /// The rows whose sizes are shown, and what changes them: a first country map brings the world maps, which the next
+  /// ones then do not.
+  private var shownIds: [String] {
+    [parentId, nearby?.nodeId].compactMap { $0 } + (children ?? []).map(\.nodeId) + found.map(\.nodeId)
+  }
+
+  private var sizesKey: String {
+    "\(shownIds.joined(separator: ","));\(library.maps.count);\(downloader.states.keys.filter(downloader.isActive).count)"
+  }
 
   var body: some View {
     List {
@@ -564,14 +585,14 @@ struct DownloadScreen: View {
       }
       if parentId == nil {
         if let nearby {
-          Section(L("downloader_near_me_subtitle")) {
-            CatalogMapRow(node: nearby)
+          Section(L(isNearMe ? "downloader_near_me_subtitle" : "watch_download_on_map")) {
+            CatalogMapRow(node: nearby, size: sizes[nearby.nodeId])
           }
         }
         Section {
           TextField(L("downloader_search_field_hint"), text: $query)
           ForEach(found, id: \.nodeId) { node in
-            CatalogMapRow(node: node)
+            CatalogMapRow(node: node, size: sizes[node.nodeId])
           }
         }
       }
@@ -580,12 +601,12 @@ struct DownloadScreen: View {
           if let children {
             ForEach(children, id: \.nodeId) { node in
               if node.isMap {
-                CatalogMapRow(node: node)
+                CatalogMapRow(node: node, size: sizes[node.nodeId])
               } else {
                 NavigationLink(value: Screen.download(node.nodeId)) {
                   VStack(alignment: .leading) {
                     MarqueeText(text: node.name)
-                    Text(node.sizeBytes.formatted(.byteCount(style: .file)))
+                    Text((sizes[node.nodeId] ?? node.sizeBytes).formatted(.byteCount(style: .file)))
                       .font(.footnote)
                       .foregroundStyle(.secondary)
                   }
@@ -613,9 +634,14 @@ struct DownloadScreen: View {
         children = await downloader.maps(in: parentId)
       }
       self.children = children
-      if parentId == nil, let location = model.myLocation {
-        nearby = await downloader.map(at: location.coordinate)
+      // First the map here, as on Wear OS: the position's, else the place shown on the map's.
+      if parentId == nil {
+        isNearMe = model.myLocation != nil
+        nearby = await downloader.map(at: model.myLocation?.coordinate ?? model.center)
       }
+    }
+    .task(id: sizesKey) {
+      sizes = await app.shownSizes(shownIds)
     }
     .onChange(of: query) { _, query in
       Task { found = query.isEmpty ? [] : await downloader.search(query) }
@@ -627,7 +653,7 @@ struct DownloadScreen: View {
       return MapDownloader.Failure(reason: .noSpace, missingBytes: refused).text
     }
     return missing.isEmpty ? L("downloading")
-      : missing.reduce(0) { $0 + $1.sizeBytes }.formatted(.byteCount(style: .file))
+      : (parentId.flatMap { sizes[$0] } ?? missing.reduce(0) { $0 + $1.sizeBytes }).formatted(.byteCount(style: .file))
   }
 }
 
@@ -635,12 +661,14 @@ struct DownloadScreen: View {
 /// cancels its download or retries a failed one, where it was started.
 private struct CatalogMapRow: View {
   let node: WatchCatalogNode
+  /// What its download brings, the world maps and the terrain too (the core's); the catalog's until it is known.
+  var size: Int64?
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var downloader: MapDownloader
 
   var body: some View {
     let download = downloader.states[node.nodeId]
-    let tap = WatchMapsCatalog.downloadTap(download.core, failure: downloader.failures[node.nodeId]?.reason ?? .none,
+    let tap = WatchMapsCatalog.downloadTap(downloader.coreState(of: node.nodeId), failure: downloader.failures[node.nodeId]?.reason ?? .none,
                                            stored: isStored)
     Button {
       if tap == .download {
@@ -657,7 +685,7 @@ private struct CatalogMapRow: View {
       HStack {
         VStack(alignment: .leading) {
           MarqueeText(text: node.name)
-          MarqueeText(text: download == nil ? node.sizeBytes.formatted(.byteCount(style: .file))
+          MarqueeText(text: download == nil ? (size ?? node.sizeBytes).formatted(.byteCount(style: .file))
             : downloader.statusText(of: node.nodeId))
             .font(.footnote)
             .foregroundStyle(download == .failed ? .red : .secondary)

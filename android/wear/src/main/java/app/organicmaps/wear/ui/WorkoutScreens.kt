@@ -118,13 +118,19 @@ internal fun WorkoutBar(state: AppState, onOpen: () -> Unit, modifier: Modifier 
         StopSign(workout)
         Text(
             when {
-                workout.isPositionLost -> stringResource(R.string.watch_waiting_for_gps)
+                workout.isPositionLost || workout.isPauseProvisional -> stringResource(R.string.watch_waiting_for_gps)
                 workout.isPaused -> stringResource(pauseTitle(workout))
                 else -> WorkoutTexts.elapsed(workout.seconds)
             },
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
-            color = if (workout.isPositionLost) NO_POSITION_COLOR else Metric.Tone.TIME.color,
+            color = if (workout.isPositionLost ||
+                workout.isPauseProvisional
+            ) {
+                NO_POSITION_COLOR
+            } else {
+                Metric.Tone.TIME.color
+            },
             maxLines = 1,
             // The wait for the GPS runs along, the distance kept in sight.
             modifier = Modifier.weight(1f, fill = false).marquee(),
@@ -136,7 +142,8 @@ internal fun WorkoutBar(state: AppState, onOpen: () -> Unit, modifier: Modifier 
 /** Why the workout stands: no position for a while, told apart from the user's stop; or a stop. */
 @Composable
 internal fun StopSign(workout: Workout) {
-    if (workout.isPositionLost) {
+    // No position for a while, or its first seconds (a pause not settled): not the user's stop (S7).
+    if (workout.isPositionLost || workout.isPauseProvisional) {
         NoPositionSign()
     } else if (workout.isPaused) {
         PausedSign(isAuto = workout.pause != Workout.WorkoutPause.BY_USER)

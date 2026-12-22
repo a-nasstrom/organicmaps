@@ -135,6 +135,8 @@ struct RootScreen: View {
     .alert(L("watch_route_from_iphone"), isPresented: $app.isOfferingPhoneRoute) {
       Button(L("accept"), action: app.acceptPhoneRoute)
       Button(L("later"), role: .cancel, action: app.declinePhoneRoute)
+    } message: {
+      Text(app.phone.sentRouteSummary)
     }
     // The sensors and the frames follow what the user sees.
     .onChange(of: scenePhase, initial: true) {
@@ -459,7 +461,7 @@ struct MapScreen: View {
         RemainingView(details: details, heartRate: workout.metrics.heartRate,
                       heartColor: workout.metrics.heartRate.map(workout.color(ofHeartRate:)) ?? .red,
                       isPaused: navigator.isPaused, isAutoPause: navigator.pause == .byItself,
-                      isPositionLost: navigator.isPositionLost)
+                      isPositionLost: navigator.isPositionLost || navigator.isPauseProvisional)
       }
       .buttonStyle(.plain)
       .mainAction(app.path.isEmpty)
@@ -550,6 +552,8 @@ private struct MissingMapCard: View {
   let node: WatchCatalogNode
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var downloader: MapDownloader
+  /// What the download brings: the world maps and the terrain with the first map too (the core's, as on Wear OS).
+  @State private var size: Int64?
 
   var body: some View {
     HStack(spacing: 6) {
@@ -564,15 +568,21 @@ private struct MissingMapCard: View {
           ProgressView(value: 1)
             .tint(.green)
         default:
-          Text(node.sizeBytes.formatted(.byteCount(style: .file)))
+          Text((size ?? node.sizeBytes).formatted(.byteCount(style: .file)))
             .font(.caption2)
             .foregroundStyle(.secondary)
         }
       }
+      .task(id: node.nodeId) { size = await app.shownSizes([node.nodeId])[node.nodeId] }
       Spacer(minLength: 0)
       if downloader.states[node.nodeId] == nil || downloader.states[node.nodeId] == .failed {
         Button {
-          app.download(node)
+          // The same download set as its size, and the same free-space check, as the catalog's rows.
+          Task {
+            if let missing = await app.downloadIfFits([node]) {
+              downloader.refuse([node.nodeId], missingBytes: missing)
+            }
+          }
         } label: {
           Image(systemName: "arrow.down.circle.fill")
             .font(.title2)

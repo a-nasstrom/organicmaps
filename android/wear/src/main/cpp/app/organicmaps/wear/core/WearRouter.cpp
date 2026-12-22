@@ -5,6 +5,7 @@
 #include "wearable/place_search.hpp"
 #include "wearable/route_composition.hpp"
 #include "wearable/route_generator.hpp"
+#include "wearable/workout_analysis.hpp"
 
 #include "routing/route.hpp"
 
@@ -564,6 +565,13 @@ std::vector<uint8_t> WearRouter::GetTrackComposition(std::vector<m2::PointD> con
 {
   RouteWriter w;
   WriteComposition(w, wearable::GetTrackComposition(track, m_dataSource));
+  return w.Take();
+}
+
+std::vector<uint8_t> WearRouter::GetWayComposition(std::vector<std::vector<m2::PointD>> const & stretches) const
+{
+  RouteWriter w;
+  WriteComposition(w, wearable::GetWayComposition(stretches, m_dataSource));
   return w.Take();
 }
 }  // namespace wear
