@@ -6,6 +6,7 @@
 
 #include "geometry/point2d.hpp"
 
+#include <limits>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -49,6 +50,8 @@ public:
   workout_events::AutoPause::Result Tick(double seconds);
   // Going on after the user's pause: a new speed and stop, the wait for a position counted from here.
   void Restart(double seconds);
+  // As Restart, the user last seen at the point: no position from there is a stop too.
+  void RestartFrom(m2::PointD const & point, double accuracy, double seconds);
   // The way so far was partly a vehicle's and is counted up to here only: the way speed goes on from it.
   void TakeBackWay(double wayMeters);
 
@@ -72,6 +75,8 @@ public:
 private:
   // m/s along the way over the window up to the time, from the way at its start, interpolated.
   std::optional<double> GetWaySpeed(double seconds, double windowSeconds, double wayMeters) const;
+  // The way's speed for the stop; -1 for not known.
+  double GetMotionWaySpeed(double seconds, double wayMeters) const;
   std::optional<double> GetStaleAt() const;
 
   bool const m_bicycle;
@@ -87,6 +92,8 @@ private:
   // The last position, or the start, the user's resume or the end of a rest when later.
   std::optional<double> m_lastFixSeconds;
   double m_armedAt = 0;
+  // The way before is no part of the speed that tells a stop.
+  double m_restartedAt = std::numeric_limits<double>::lowest();
   std::optional<double> m_dopplerSpeed;
   double m_dopplerSeconds = 0;
   bool m_lastFixHasDoppler = false;

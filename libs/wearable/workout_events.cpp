@@ -48,6 +48,13 @@ void AutoPause::SetDistanceFilter(double meters, double nowSeconds)
   m_armedAt = std::max(m_armedAt, nowSeconds);
 }
 
+void AutoPause::WaitFrom(m2::PointD const & point, double seconds, double accuracyMeters)
+{
+  m_lastPoint = point;
+  m_lastAccuracy = accuracyMeters;
+  m_lastTime = seconds;
+}
+
 std::optional<double> AutoPause::GetSilentDeadline() const
 {
   if (m_paused || !m_lastTime)
