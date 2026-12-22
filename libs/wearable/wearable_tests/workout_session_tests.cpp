@@ -667,6 +667,43 @@ UNIT_TEST(WorkoutSession_TunnelWalk)
 }
 
 // A bus taken during a walk: 3 km in 5 min with the GPS silent and the motion saying moving. Faster than a walk goes:
+// Run report W4 (Wear OS P2-8): after a kill and Continue the best pace was slower than the average. The best pace (the
+// fastest half minute) and the average come from the same counted way and moving time, across a recovery too.
+UNIT_TEST(WorkoutSession_BestPaceAcrossARecovery)
+{
+  for (double const killAt : {30.0, 200.0, 401.0})
+    for (bool const walksOn : {false, true})
+    {
+      auto const path = TempPath("best_pace");
+      double constexpr kSpeed = 2.6;
+      auto session = std::make_unique<WorkoutSession>(WalkConfig(), path, kMonoStart, kWallStart);
+      session->OnMotion(kMonoStart, false);
+      for (double t = 1; t <= killAt; t += 1)
+      {
+        session->OnFix(kMonoStart + t, At(kSpeed * t, 0, kSpeed));
+        session->Tick(kMonoStart + t, kWallStart + static_cast<int64_t>(t * 1000));
+      }
+      session.reset();
+      double const back = killAt + 90;
+      session = WorkoutSession::Recover(path, kMonoStart + back, kWallStart + static_cast<int64_t>(back * 1000));
+      TEST(session, ());
+      session->SetPaused(kMonoStart + back, false);
+      for (double t = back + 1; t <= back + 400; t += 1)
+      {
+        // Standing while the app was away, or walking on: its way is a pause's, not counted.
+        session->OnFix(kMonoStart + t, At(kSpeed * (walksOn ? t : t - 90), 0, kSpeed));
+        session->Tick(kMonoStart + t, kWallStart + static_cast<int64_t>(t * 1000));
+      }
+      session->End(kMonoStart + back + 400, kWallStart + static_cast<int64_t>((back + 400) * 1000));
+      auto const summary = session->GetSummary();
+      double const average = summary.m_meters / summary.m_movingSeconds;
+      double const best = workout_analysis::GetMaxSpeed(summary.m_samples);
+      TEST_GREATER_OR_EQUAL(best, average, (killAt, walksOn, best, average));
+      TEST_ALMOST_EQUAL_ABS(average, kSpeed, 0.15, (killAt, walksOn));
+      std::filesystem::remove(path);
+    }
+}
+
 // Run report W3 (watchOS F7): the road types, the saved track and the distance disagreed (700 m of types for 630 m, a
 // track of 730 m for 340 m): the track drew the jumps, the gaps not counted and the way walked in a pause by hand. One
 // source for all: the distance, the splits, the track within its stretches and the road types (scaled to the way)
