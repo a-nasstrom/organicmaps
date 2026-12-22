@@ -58,6 +58,10 @@ internal class MapModel(
     var isHeadingUp = false
         private set
 
+    /** The map turns along the compass or the way while following the position: the position button shows north. */
+    var isMapTurned = false
+        private set
+
     /** The compass turns the triangle at the position and, when asked, the map (the Compass setting). */
     var usesCompass = true
         private set
@@ -109,6 +113,9 @@ internal class MapModel(
 
     /** The user's last position. */
     val lastLocation: Location? get() = myLocation
+
+    // A recovered workout's last journaled position, shown until the first fix.
+    private var resumedAt: Pair<Double, Double>? = null
 
     // The compass's look and the course of the way, smoothed by the core as on watchOS.
     private val positionHeading = PositionHeading()
@@ -274,18 +281,11 @@ internal class MapModel(
         handler.postDelayed(settle, ZOOM_SETTLE_MS)
     }
 
-    /** A double tap or the plus button: one level in, smoothly, as the phone's buttons zoom. */
+    /** A double tap: one level in, smoothly, as the phone's buttons zoom. */
     fun zoomIn() {
         fit.dropAll()
         val from = zoomAnimation?.to ?: zoom
         animateZoom(min(from.roundToInt() + 1.0, MapCamera.MAX_ZOOM))
-    }
-
-    /** The minus button: one level out, smoothly. */
-    fun zoomOut() {
-        fit.dropAll()
-        val from = zoomAnimation?.to ?: zoom
-        animateZoom(max(from.roundToInt() - 1.0, MapCamera.MIN_ZOOM))
     }
 
     /** The position button: back to the position, then the map along the compass and back north up. */
@@ -383,6 +383,7 @@ internal class MapModel(
             showMyPosition()
             return
         }
+        resumedAt = lat to lon
         returning = null
         slide = null
         this.lat = lat
@@ -675,6 +676,11 @@ internal class MapModel(
                 else -> TURN_NORTH_UP
             }
         mapHeading = WearMapNative.nativeTurnMap(turn, mapHeading, bearing(), heading ?: -1.0, force)
+        val isTurned = turn != TURN_NORTH_UP
+        if (isTurned != isMapTurned) {
+            isMapTurned = isTurned
+            onButtonChanged?.invoke()
+        }
     }
 
     // Where the user goes: the last trusted course, held while standing; on the route, along it, as the phone's arrow.
@@ -791,7 +797,11 @@ internal class MapModel(
     // looks by the compass; navigating while moving the arrow where the user goes, in place of the dot, without the
     // compass too (wearable::GetPositionMark, plan step 19).
     private fun positionMark(camera: MapCamera): PositionMark? {
-        val location = myLocation ?: return null
+        // Before the first fix of a recovered workout, its last journaled position, dimmed, as on watchOS (S11).
+        val location =
+            myLocation ?: return resumedAt?.let { (lat, lon) ->
+                PositionMark(lat, lon, accuracyMeters = 0.0, isWayArrow = false, angle = null, isDimmed = true)
+            }
         val shown = shownLat?.let { it to shownLon } ?: shownCoordinate() ?: return null
         val look = shownLook.takeIf { compass.isRunning } ?: -1.0
         val mark =
@@ -814,6 +824,8 @@ internal class MapModel(
 
     /** The running workout's moving and lost, null once it ends; its way of travel for the tracker too. */
     fun setWorkoutMark(mark: WorkoutMark?) {
+        // The workout ended before a fix: its last journaled position is no longer the user's.
+        if (mark == null) resumedAt = null
         markTracker.setWorkoutMark(mark)
         moveShown()
     }
@@ -890,11 +902,8 @@ private fun MapSettings.look(isDark: Boolean) = MapRenderer.Look(
     dark = isDark,
     hikingTrails = hikingTrails,
     cyclingTrails = cyclingTrails,
-    subway = subway,
     terrain = terrain,
     largeFont = largeFont,
-    buildings3d = buildings3d,
-    transliteration = transliteration,
     imperialUnits = imperialUnits,
     namePlacement = namePlacement.ordinal,
 )

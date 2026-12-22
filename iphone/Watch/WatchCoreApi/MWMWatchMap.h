@@ -126,23 +126,25 @@ NS_SWIFT_SENDABLE
 - (NSInteger)registerTerrainInDirectory:(NSString *)directory NS_SWIFT_NAME(registerTerrain(inDirectory:));
 /// Meters above the sea at the point from the terrain files, nil where there are none.
 - (nullable NSNumber *)elevationAt:(CLLocationCoordinate2D)coordinate NS_SWIFT_NAME(elevation(at:));
+/// What an outing of the history is called (wearable::GetOutingName): its own name when it tells something, else the
+/// place nearest its start; empty where neither. On the map's queue.
+- (NSString *)outingName:(NSString *)name
+                latitude:(double)latitude
+               longitude:(double)longitude NS_SWIFT_NAME(outingName(_:latitude:longitude:));
 /// Forgets the blocks so that their files can be deleted.
 - (void)deregisterTerrain:(NSArray<NSString *> *)blockIds NS_SWIFT_NAME(deregisterTerrain(_:));
 /// Contour lines and hill shading from the terrain files, as the phone's terrain layer.
 - (void)setTerrainVisible:(BOOL)visible NS_SWIFT_NAME(setTerrain(visible:));
-/// The rail lines of the maps' transit data and their stations, as the phone's subway layer.
-- (void)setSubwayVisible:(BOOL)visible NS_SWIFT_NAME(setSubway(visible:));
 /// The default or the outdoors style, light or dark, as the phone's map styles.
 /// Draws the tiles again, e.g. for other units of the contour lines.
 - (void)invalidateTiles;
 /// As the phone's map settings.
 - (void)setLargeFont:(BOOL)large;
-- (void)setBuildings3d:(BOOL)enabled NS_SWIFT_NAME(setBuildings3d(_:));
 - (void)setNamePlacement:(MWMWatchNamePlacement)placement;
-/// Names in other scripts in Latin letters.
-+ (void)setTransliteration:(BOOL)enabled;
 /// Feet and miles for the contour lines and what the core formats.
 + (void)setImperialUnits:(BOOL)imperial;
+/// A distance in the units set, as the core writes it (platform::Distance), the same as on Wear OS: 990 m, 1 km.
++ (NSString *)formattedDistance:(double)meters NS_SWIFT_NAME(formattedDistance(_:));
 
 - (void)setStyleOutdoors:(BOOL)outdoors dark:(BOOL)dark NS_SWIFT_NAME(setStyle(outdoors:dark:));
 /// Whether the sun is down there now, for the automatic dark style.

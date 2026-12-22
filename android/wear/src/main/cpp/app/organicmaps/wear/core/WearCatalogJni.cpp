@@ -302,6 +302,40 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeIs
 
 // What a download brings (wearable::MapsCatalog::DownloadSet), for Kotlin's DownloadSet: the count of files, each its
 // download id, its size and its kept bytes as doubles, then the rest to download as a double.
+// The size each row of the catalog shows (wearable::MapsCatalog::GetShownSize), in the order of the ids.
+JNIEXPORT jlongArray JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeShownSizes(JNIEnv * env, jclass,
+                                                                                           jobjectArray nodeIds,
+                                                                                           jobjectArray present,
+                                                                                           jstring terrainDir)
+{
+  auto const strings = [env](jobjectArray array)
+  {
+    std::vector<std::string> result;
+    jsize const count = env->GetArrayLength(array);
+    for (jsize i = 0; i < count; ++i)
+    {
+      auto const s = static_cast<jstring>(env->GetObjectArrayElement(array, i));
+      result.push_back(CatalogString(env, s));
+      env->DeleteLocalRef(s);
+    }
+    return result;
+  };
+  auto const ids = strings(nodeIds);
+  auto const presentList = strings(present);
+  std::set<std::string> const presentIds(presentList.begin(), presentList.end());
+  auto const dir = CatalogString(env, terrainDir);
+  auto const sizes = With([&](wearable::MapsCatalog & catalog)
+  {
+    std::vector<jlong> result;
+    for (auto const & id : ids)
+      result.push_back(static_cast<jlong>(catalog.GetShownSize(id, presentIds, dir)));
+    return result;
+  });
+  jlongArray array = env->NewLongArray(static_cast<jsize>(sizes.size()));
+  env->SetLongArrayRegion(array, 0, static_cast<jsize>(sizes.size()), sizes.data());
+  return array;
+}
+
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeDownloadSet(
     JNIEnv * env, jclass, jobjectArray downloadIds, jobjectArray present, jobjectArray keptIds, jlongArray keptBytes,
     jstring terrainDir)
@@ -401,6 +435,19 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeLocalM
   using namespace wearable::map_download;
   return static_cast<jint>(GetLocalMapTap(isDamaged, static_cast<Known>(known), isOutdated,
                                           static_cast<DownloadState>(download), static_cast<Failure>(failure)));
+}
+
+// A download going on: wearable::map_download::DownloadState's code, waiting without a network it may use.
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeActiveState(JNIEnv *, jclass,
+                                                                                      jboolean isChecking,
+                                                                                      jboolean hasNetwork)
+{
+  return static_cast<jint>(wearable::map_download::GetActiveState(isChecking, hasNetwork));
+}
+
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeWaitingForNetworkKey(JNIEnv * env, jclass)
+{
+  return env->NewStringUTF(wearable::map_download::kWaitingForNetworkKey);
 }
 
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeDownloadTap(JNIEnv *, jclass, jint download,

@@ -90,6 +90,8 @@ struct StatusPanel: View {
       if let systemImage {
         Image(systemName: systemImage)
           .rotationEffect(.degrees(imageRotation))
+          // The text says it; the symbol's own name ("Location North") would be read before it.
+          .accessibilityHidden(true)
       } else {
         ProgressView()
           .frame(width: 16, height: 16)
@@ -146,8 +148,9 @@ struct WorkoutPanel: View {
   /// One line, as thin as the navigation's.
   var body: some View {
     HStack(spacing: 6) {
-      if navigator.isPositionLost {
-        // No position for a while: not the user's stop. Whole on 40 mm, before the distance.
+      // No position for a while, or its first seconds (a pause not settled): not the user's stop. Whole on 40 mm,
+      // before the distance.
+      if navigator.isPositionLost || navigator.isPauseProvisional {
         Label(L("watch_waiting_for_gps"), systemImage: "location.slash.fill")
           .font(.system(size: 13, weight: .semibold))
           .foregroundStyle(.orange)
@@ -155,10 +158,13 @@ struct WorkoutPanel: View {
           .minimumScaleFactor(0.7)
           .layoutPriority(1)
       } else if navigator.isPaused {
-        // Auto-paused: the time stands.
-        Label(L("watch_paused"), systemImage: "pause.fill")
+        // The time stands: the user's pause told apart from the automatic one, as on Wear OS.
+        let isAuto = navigator.pause == .byItself
+        Label(L(isAuto ? "watch_auto_pause" : "watch_paused"), systemImage: isAuto ? "pause.circle" : "pause.fill")
           .font(.system(size: 13, weight: .semibold))
           .foregroundStyle(.yellow)
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
       } else if let start = navigator.startTime {
         Text(timerInterval: start ... .distantFuture, countsDown: false)
           .font(.system(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
@@ -359,7 +365,8 @@ extension WatchWorkoutKind {
 
   var title: String {
     switch self {
-    case .ride: L("button_layer_cycling")
+    // The way of travel, not the trails' layer ("Cycling routes").
+    case .ride: L("routing_options_cycling")
     default: L("watch_workout_walk")
     }
   }
@@ -372,8 +379,9 @@ struct RemainingView: View {
   var heartRate: Double?
   /// The heart's in its zone's color.
   var heartColor = Color.red
-  /// Auto-paused: told at the line's start.
+  /// Paused: told at the line's start, the automatic pause by its own sign.
   var isPaused = false
+  var isAutoPause = false
   /// No position for a while: told instead of a stop, the distance dimmed as the last one known.
   var isPositionLost = false
 
@@ -412,8 +420,9 @@ struct RemainingView: View {
         Image(systemName: "location.slash.fill")
           .foregroundStyle(.orange)
       } else if isPaused {
-        Image(systemName: "pause.fill")
+        Image(systemName: isAutoPause ? "pause.circle" : "pause.fill")
           .foregroundStyle(.yellow)
+          .accessibilityLabel(L(isAutoPause ? "watch_auto_pause" : "watch_paused"))
       }
       // On the approach: what is left to the route's start, in the approach's green.
       if details.toStart == true {
@@ -529,7 +538,12 @@ struct MissingMapsSection: View {
         }
         if shown.contains(where: { downloader.states[$0.nodeId] == nil || downloader.states[$0.nodeId] == .failed }) {
           Button {
-            shown.forEach(app.download)
+            // The same download set and free-space check as the catalog's and the first map's card.
+            Task {
+              if let missing = await app.downloadIfFits(shown) {
+                downloader.refuse(shown.map(\.nodeId), missingBytes: missing)
+              }
+            }
           } label: {
             MarqueeLabel(L("downloader_download_all_button"), systemImage: "arrow.down.circle.fill")
           }
@@ -1189,76 +1203,31 @@ struct NavigationStatsScreen: View {
       .map { $0.compactMap { WatchMetric(rawValue: $0.intValue) } }
   }
 
+  /// The pages in the core's order, the same as on Wear OS (wearable::screen::GetPages): what lies ahead right after
+  /// the first fields, as wanted at a stop; the controls next.
+  private var pageOrder: [WatchPage] {
+    WatchLists.pages(hasAhead: isNavigating && !navigator.upcomingAhead.isEmpty,
+                     hasMoreFields: pages.count > 1,
+                     hasElevation: (isNavigating && navigator.elevation != nil)
+                       || navigator.samples.filter { $0.altitude != nil }.count > 1,
+                     hasHeartRate: navigator.samples.contains { $0.heartRate != nil },
+                     hasControls: !isLuminanceReduced)
+      .compactMap { WatchPage(rawValue: $0.intValue) }
+  }
+
   var body: some View {
     TabView(selection: $page) {
-      ForEach(Array(pages.enumerated()), id: \.offset) { index, page in
-        // Each second while the wrist is up, each minute with it down.
-        TimelineView(.periodic(from: navigator.startTime ?? .now, by: isLuminanceReduced ? 60 : 1)) { context in
-          MetricTiles(values: page.map { value(of: $0, now: context.date) }, isLarge: model.largeFont) { field in
-            changing = MetricToChange(metric: page[field])
-          }
+      ForEach(pageOrder, id: \.self) { page in
+        switch page {
+        case .fields: fieldsPage(0)
+        case .ahead: aheadPage
+        case .controls: controlsPage
+        case .moreFields:
+          ForEach(1 ..< pages.count, id: \.self) { fieldsPage($0) }
+        case .elevation: elevationPage
+        case .heartRate: heartRatePage
+        @unknown default: EmptyView()
         }
-        .tag(index)
-      }
-      // What lies ahead, after the numbers: the places, the stops and the finish with the way to each.
-      // One screen without scrolling on any watch: as many of the next water, toilets and two sights as fit, the
-      // title opening them all.
-      if isNavigating, !navigator.upcomingAhead.isEmpty {
-        GeometryReader { geometry in
-          VStack(alignment: .leading, spacing: AheadRow.spacing) {
-            Button { app.path.append(.ahead) } label: {
-              HStack(spacing: 4) {
-                Text(L("watch_ahead"))
-                Image(systemName: "chevron.forward")
-              }
-              .font(.system(size: 14, weight: .semibold))
-              .foregroundStyle(.green)
-              .frame(maxWidth: .infinity, minHeight: AheadRow.titleHeight, alignment: .leading)
-              .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            let fitting = Int((geometry.size.height - AheadRow.titleHeight) / (AheadRow.height + AheadRow.spacing))
-            ForEach(navigator.aheadHighlights(count: max(fitting, 1)), id: \.routeMeters) { point in
-              AheadRow(point: point, way: navigator.way(to: point), stopName: navigator.stopName(of: point))
-            }
-          }
-        }
-        .tag(Self.aheadPage)
-      }
-      if isNavigating, let elevation = navigator.elevation {
-        ChartCard(title: L("watch_elevation"), image: "mountain.2.fill", color: .orange) {
-          ElevationView(elevation: elevation, mark: navigator.passedMeters,
-                        type: navigator.destination?.type ?? .pedestrian, showsTotals: false)
-        }
-        .tag(Self.elevationPage)
-      } else if navigator.samples.filter({ $0.altitude != nil }).count > 1 {
-        ChartCard(title: L("watch_elevation"), image: "mountain.2.fill", color: .green) {
-          WorkoutAltitudeChart(samples: navigator.samples)
-            .equatable()
-        }
-        .tag(Self.elevationPage)
-      }
-      if navigator.samples.contains(where: { $0.heartRate != nil }) {
-        ChartCard(title: L("watch_heart_rate"), image: "heart.fill", color: .red) {
-          WorkoutHeartRateChart(samples: navigator.samples, average: workout.metrics.averageHeartRate,
-                                maximum: workout.metrics.maxHeartRate, maxHeartRate: workout.maxHeartRate ?? 0)
-            .equatable()
-        }
-        .tag(Self.heartRatePage)
-      }
-      // Last, as the Workout app keeps its controls off the metrics.
-      if !isLuminanceReduced {
-        ScrollView {
-          VStack(spacing: 8) {
-            NavigationControls()
-            healthAccess
-            Text(L("watch_metrics_hint"))
-              .font(.footnote)
-              .foregroundStyle(.secondary)
-              .frame(maxWidth: .infinity, alignment: .leading)
-          }
-        }
-        .tag(Self.controlsPage)
       }
     }
     .tabViewStyle(.verticalPage)
@@ -1274,6 +1243,85 @@ struct NavigationStatsScreen: View {
         app.path.removeAll { $0 == .navigationStats }
       }
     }
+  }
+
+  /// A page of fields; each second while the wrist is up, each minute with it down. Under the first, once, how to
+  /// change them, as on Wear OS.
+  private func fieldsPage(_ index: Int) -> some View {
+    let page = pages[index]
+    return VStack(spacing: 2) {
+      TimelineView(.periodic(from: navigator.startTime ?? .now, by: isLuminanceReduced ? 60 : 1)) { context in
+        MetricTiles(values: page.map { value(of: $0, now: context.date) }, isLarge: model.largeFont) { field in
+          changing = MetricToChange(metric: page[field])
+        }
+      }
+      if index == 0, !isLuminanceReduced {
+        MarqueeText(text: L("watch_metrics_hint"))
+          .font(.system(size: 11))
+          .foregroundStyle(.secondary)
+      }
+    }
+    .tag(index)
+  }
+
+  /// What lies ahead: the places, the stops and the finish with the way to each. One screen without scrolling on any
+  /// watch: as many of the next water, toilets and two sights as fit, the title opening them all.
+  private var aheadPage: some View {
+    GeometryReader { geometry in
+      VStack(alignment: .leading, spacing: AheadRow.spacing) {
+        Button { app.path.append(.ahead) } label: {
+          HStack(spacing: 4) {
+            Text(L("watch_ahead"))
+            Image(systemName: "chevron.forward")
+          }
+          .font(.system(size: 14, weight: .semibold))
+          .foregroundStyle(.green)
+          .frame(maxWidth: .infinity, minHeight: AheadRow.titleHeight, alignment: .leading)
+          .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        let fitting = Int((geometry.size.height - AheadRow.titleHeight) / (AheadRow.height + AheadRow.spacing))
+        ForEach(navigator.aheadHighlights(count: max(fitting, 1)), id: \.routeMeters) { point in
+          AheadRow(point: point, way: navigator.way(to: point), stopName: navigator.stopName(of: point))
+        }
+      }
+    }
+    .tag(Self.aheadPage)
+  }
+
+  @ViewBuilder private var elevationPage: some View {
+    if isNavigating, let elevation = navigator.elevation {
+      ChartCard(title: L("watch_elevation"), image: "mountain.2.fill", color: .orange) {
+        ElevationView(elevation: elevation, mark: navigator.passedMeters,
+                      type: navigator.destination?.type ?? .pedestrian, showsTotals: false)
+      }
+      .tag(Self.elevationPage)
+    } else {
+      ChartCard(title: L("watch_elevation"), image: "mountain.2.fill", color: .green) {
+        WorkoutAltitudeChart(samples: navigator.samples)
+          .equatable()
+      }
+      .tag(Self.elevationPage)
+    }
+  }
+
+  private var heartRatePage: some View {
+    ChartCard(title: L("watch_heart_rate"), image: "heart.fill", color: .red) {
+      WorkoutHeartRateChart(samples: navigator.samples, average: workout.metrics.averageHeartRate,
+                            maximum: workout.metrics.maxHeartRate, maxHeartRate: workout.maxHeartRate ?? 0)
+        .equatable()
+    }
+    .tag(Self.heartRatePage)
+  }
+
+  private var controlsPage: some View {
+    ScrollView {
+      VStack(spacing: 8) {
+        NavigationControls()
+        healthAccess
+      }
+    }
+    .tag(Self.controlsPage)
   }
 
   /// Not measured: asked again while the system can ask, else where the access is changed.
@@ -1625,10 +1673,10 @@ private struct MetricTiles: View {
 
   private func tile(_ value: MetricValue) -> some View {
     VStack(alignment: .leading, spacing: 2) {
-      // A long title runs in its line, as every label of the app.
+      // A long title first in a smaller size, as on Wear OS, then runs in its line as every label of the app.
       HStack(spacing: 4) {
         Image(systemName: value.image)
-        MarqueeText(text: value.title)
+        MarqueeText(text: value.title, fitScale: 0.75)
       }
       .font(.system(size: isLarge ? 14 : 11, weight: .medium))
       .foregroundStyle(value.color)
@@ -1712,41 +1760,53 @@ extension WatchMetric {
   }
 }
 
-/// The controls of the navigation, as the Workout app's, in the order of Wear OS's: Stop, the pause by hand or the
-/// way on from it, a lap by hand, the way back to the start. Each in its own place of a grid: the way back, which
-/// comes later, is last, so that nothing moves under the finger when it comes (U5). Under them, why the workout stands:
-/// the user's pause or the automatic one. The voice is in the settings only, as on Wear OS (the user's choice).
+/// The controls of the navigation, as the Workout app's, in the core's order, the same as on Wear OS
+/// (wearable::screen::GetControls): Pause or Continue first and largest, used at every stop; then a lap by hand, Stop,
+/// the way back to the start. Pause is there from the start, waiting on the approach to a route's start (no workout
+/// counts yet), and the way back, which comes later, is last: nothing moves under the finger when they come (U5).
+/// Under them, why the workout stands: the user's pause or the automatic one. The voice is in the settings only, as on
+/// Wear OS (the user's choice).
 struct NavigationControls: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
   @State private var isAskingWayBack = false
 
+  private var controls: [WatchControl] {
+    WatchLists.controls(countsLaps: navigator.startTime != nil && navigator.countsLaps,
+                        canGoBackToStart: navigator.canGoBackToStart)
+      .compactMap { WatchControl(rawValue: $0.intValue) }
+  }
+
   var body: some View {
     VStack(spacing: 8) {
+      if let activity = navigator.activity, controls.first == .pause {
+        pauseButton(isWaiting: activity.waitsForRoute)
+      }
       LazyVGrid(columns: [GridItem(.flexible(), alignment: .top), GridItem(.flexible(), alignment: .top)],
                 spacing: 10) {
-        StopNavigationButton { ask in
-          control(L("navigation_stop_button"), "xmark", .red, action: ask)
-        }
-        // Once the workout counts: on the approach to the route's start there is none to pause yet, as on Wear OS.
-        if let activity = navigator.activity, !activity.waitsForRoute {
-          if navigator.pause == .byUser {
-            control(L("continue_button"), "play.fill", .green) { navigator.setPausedByUser(false) }
-          } else {
-            control(L("watch_pause"), "pause.fill", .yellow) { navigator.setPausedByUser(true) }
+        ForEach(controls.filter { $0 != .pause }, id: \.self) { control in
+          switch control {
+          case .lap:
+            self.control(L("watch_lap"), "flag.2.crossed.fill", .yellow) {
+              navigator.markLap()
+            }
+          case .stop:
+            StopNavigationButton { ask in
+              self.control(L("navigation_stop_button"), "xmark", .red, action: ask)
+            }
+          // As the Compass app's Backtrack.
+          case .backToStart:
+            self.control(L("watch_back_to_start"), "arrow.uturn.backward", .green) {
+              isAskingWayBack = true
+            }
+          default:
+            EmptyView()
           }
         }
-        if navigator.startTime != nil, navigator.countsLaps {
-          control(L("watch_lap"), "flag.2.crossed.fill", .yellow) {
-            navigator.markLap()
-          }
-        }
-        // As the Compass app's Backtrack.
-        if navigator.canGoBackToStart {
-          control(L("watch_back_to_start"), "arrow.uturn.backward", .green) {
-            isAskingWayBack = true
-          }
-        }
+      }
+      // A lap by hand is taken here, away from the map's banner: told here too, as on Wear OS.
+      if let lap = navigator.lapNotice {
+        LapPanel(lap: lap)
       }
       // Under the controls, which it would move under the finger when the automatic pause comes.
       if let pause = navigator.pause {
@@ -1762,6 +1822,28 @@ struct NavigationControls: View {
       Button(L("watch_back_by_route")) { goBack(sameWay: false) }
       Button(L("cancel"), role: .cancel) {}
     }
+  }
+
+  /// The pause by hand, or the way on from it; the full width, as large as a gloved finger wants it.
+  private func pauseButton(isWaiting: Bool) -> some View {
+    let isPaused = navigator.pause == .byUser
+    let color: Color = isPaused ? .green : .yellow
+    let title = L(isPaused ? "continue_button" : "watch_pause")
+    return Button {
+      navigator.setPausedByUser(!isPaused)
+    } label: {
+      Label(title, systemImage: isPaused ? "play.fill" : "pause.fill")
+        .font(.headline)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .foregroundStyle(.black)
+        .frame(maxWidth: .infinity, minHeight: 52)
+        .background(color, in: Capsule())
+    }
+    .buttonStyle(.plain)
+    .disabled(isWaiting)
+    .opacity(isWaiting ? 0.4 : 1)
+    .accessibilityLabel(title)
   }
 
   private func goBack(sameWay: Bool) {
@@ -1791,6 +1873,18 @@ struct NavigationControls: View {
   }
 }
 
+/// A lap ended: its number and moving time, for a few seconds.
+struct LapPanel: View {
+  let lap: WatchLap
+
+  var body: some View {
+    let time = Duration.seconds(lap.seconds)
+      .formatted(.time(pattern: lap.seconds >= 3600 ? .hourMinuteSecond : .minuteSecond))
+    StatusPanel(text: "\(L("watch_lap")) \(lap.number) · \(time)", systemImage: "flag.2.crossed.fill",
+                color: .yellow.opacity(0.9))
+  }
+}
+
 /// Stops the navigation after "Stop navigation?", unless that is turned off in the settings, as the Workout
 /// app ends a workout; then its summary is shown on the map.
 struct StopNavigationButton<Label: View>: View {
@@ -1815,9 +1909,9 @@ struct StopNavigationButton<Label: View>: View {
     }
   }
 
-  /// A track recording without a route to follow.
+  /// A recording: no route followed, also a navigation whose route could not be restored, as on Wear OS.
   private var isRecording: Bool {
-    navigator.phase == .idle && navigator.activity?.isRecording == true
+    navigator.phase == .idle && navigator.activity != nil
   }
 
   private func stop() {

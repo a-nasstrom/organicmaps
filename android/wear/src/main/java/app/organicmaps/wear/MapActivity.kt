@@ -44,11 +44,12 @@ class MapActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             prefs().edit().putBoolean(KEY_SENSORS_ANSWERED, true).apply()
             session.didAllowSensors()
-            askNotifications()
+            if (!askNotifications()) session.accessAnswered()
         }
 
     // Granted or not, the navigation goes on; without it the watch face does not lead back to it.
-    private val notificationAccess = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private val notificationAccess =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { session.accessAnswered() }
 
     private val ambient =
         object : AmbientLifecycleObserver.AmbientLifecycleCallback {
@@ -76,7 +77,11 @@ class MapActivity : ComponentActivity() {
         session.state.askSensors = ::askSensors
         session.state.onSensorsAnswer = { allow ->
             hasAnsweredSensors = true
-            if (allow) sensorsAccess.launch(session.sensors.missingAccess.toTypedArray()) else askNotifications()
+            if (allow) {
+                sensorsAccess.launch(session.sensors.missingAccess.toTypedArray())
+            } else if (!askNotifications()) {
+                session.accessAnswered()
+            }
         }
         session.downloads.observe(this)
         lifecycle.addObserver(AmbientLifecycleObserver(this, ambient))
@@ -207,13 +212,15 @@ class MapActivity : ComponentActivity() {
     }
 
     // Once, as the first navigation starts: then it is seen what for.
-    private fun askNotifications() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    // True when asked: its answer ends the start's questions (run report W7).
+    private fun askNotifications(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
         val access = Manifest.permission.POST_NOTIFICATIONS
-        if (checkSelfPermission(access) == PackageManager.PERMISSION_GRANTED) return
-        if (prefs().getBoolean(KEY_NOTIFICATIONS_ANSWERED, false)) return
+        if (checkSelfPermission(access) == PackageManager.PERMISSION_GRANTED) return false
+        if (prefs().getBoolean(KEY_NOTIFICATIONS_ANSWERED, false)) return false
         prefs().edit().putBoolean(KEY_NOTIFICATIONS_ANSWERED, true).apply()
         notificationAccess.launch(access)
+        return true
     }
 
     private fun hasLocationAccess() = NavigationService.hasLocationAccess(this)

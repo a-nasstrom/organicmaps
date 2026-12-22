@@ -1,5 +1,7 @@
 #include "wearable/place_search.hpp"
 
+#include "wearable/screen_lists.hpp"
+
 #include "search/displayed_categories.hpp"
 #include "search/engine.hpp"
 #include "search/mwm_context.hpp"
@@ -32,8 +34,12 @@ size_t constexpr kSearchThreads = 1;
 
 bool IsTellingName(std::string const & name)
 {
-  return std::any_of(name.begin(), name.end(),
-                     [](char c) { return !std::isdigit(static_cast<unsigned char>(c)) && c != ' '; });
+  // A letter: an ASCII one, or any of another script (its UTF-8 bytes are all above ASCII).
+  return std::any_of(name.begin(), name.end(), [](char c)
+  {
+    auto const byte = static_cast<unsigned char>(c);
+    return byte >= 0x80 || std::isalpha(byte);
+  });
 }
 
 std::string GetNameNear(DataSource & dataSource, m2::PointD const & point)
@@ -61,6 +67,11 @@ std::string GetNameNear(DataSource & dataSource, m2::PointD const & point)
   return {};
 }
 
+std::string GetOutingName(DataSource & dataSource, std::string const & name, m2::PointD const & start)
+{
+  return IsTellingName(name) ? name : GetNameNear(dataSource, start);
+}
+
 PlaceSearch::PlaceSearch(DataSource & dataSource, std::string const & locale)
   : m_countryInfo(storage::CountryInfoReader::CreateCountryInfoGetter(GetPlatform()))
   , m_locale(locale)
@@ -83,8 +94,10 @@ PlaceSearch::~PlaceSearch()
 
 std::vector<std::string> const & PlaceSearch::GetCategoryKeys()
 {
-  static search::DisplayedCategories const categories(GetDefaultCategories());
-  return categories.GetKeys();
+  // A hiker's and a rider's first, the same on both watches (wearable::screen::GetSearchCategories).
+  static std::vector<std::string> const keys =
+      screen::GetSearchCategories(search::DisplayedCategories(GetDefaultCategories()).GetKeys());
+  return keys;
 }
 
 void PlaceSearch::OnMapsChanged()
@@ -105,7 +118,11 @@ void PlaceSearch::Search(std::string query, bool isCategory, std::optional<m2::P
   params.m_inputLocale = m_locale;
   params.m_mode = search::Mode::Everywhere;
   params.m_position = position;
+  // Around the user when a position is known, not around the map's center the user may have moved far off (the full
+  // run: "Sights" listed Andorra from Klagenfurt); the viewport's size is kept.
   params.m_viewport = viewport;
+  if (position)
+    params.m_viewport.SetCenter(*position);
   params.m_maxNumResults = search::SearchParams::kDefaultNumResultsEverywhere;
   params.m_needAddress = true;
   params.m_categorialRequest = isCategory;

@@ -138,6 +138,18 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeCancel
 }
 
 // The found place at the point is picked for its page; false when it is not a map object.
+// What an outing of the history is called (wearable::GetOutingName): its own name when it tells something, else the
+// place nearest its start; empty where neither. On the map's thread.
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeOutingName(JNIEnv * env, jclass,
+                                                                                        jlong handle, jstring name,
+                                                                                        jdouble lat, jdouble lon)
+{
+  auto & map = *reinterpret_cast<wear::WearMap *>(handle);
+  auto const result =
+      wearable::GetOutingName(map.GetDataSource(), search_jni::ToStdString(env, name), mercator::FromLatLon(lat, lon));
+  return env->NewStringUTF(result.c_str());
+}
+
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePickFound(JNIEnv *, jclass, jlong handle,
                                                                                         jdouble lat, jdouble lon)
 {

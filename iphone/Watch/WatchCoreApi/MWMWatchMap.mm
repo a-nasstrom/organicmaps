@@ -4,9 +4,12 @@
 #import "WatchCanvas.hpp"
 
 #include "wearable/navigation_screen.hpp"
+#include "wearable/place_search.hpp"
 #include "wearable/wearable_framework.hpp"
 
 #include "ge0/url_generator.hpp"
+
+#include "platform/distance.hpp"
 
 #include "indexer/map_style_reader.hpp"
 
@@ -441,6 +444,13 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return static_cast<NSInteger>(count);
 }
 
+- (NSString *)outingName:(NSString *)name latitude:(double)latitude longitude:(double)longitude
+{
+  return
+      @(wearable::GetOutingName(_framework->GetDataSource(), name.UTF8String, mercator::FromLatLon(latitude, longitude))
+            .c_str());
+}
+
 - (nullable NSNumber *)elevationAt:(CLLocationCoordinate2D)coordinate
 {
   auto const elevation = _framework->GetElevation(mercator::FromLatLon(coordinate.latitude, coordinate.longitude));
@@ -454,13 +464,6 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   for (NSString * blockId in blockIds)
     ids.emplace_back(blockId.UTF8String);
   _framework->DeregisterTerrain(ids);
-  [self clearTileImages];
-}
-
-- (void)setSubwayVisible:(BOOL)visible
-{
-  [self setNeedsPlacement];
-  _framework->SetSubwayVisible(visible);
   [self clearTileImages];
 }
 
@@ -486,13 +489,6 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   [self clearTileImages];
 }
 
-- (void)setBuildings3d:(BOOL)enabled
-{
-  [self setNeedsPlacement];
-  _framework->Set3dBuildings(enabled);
-  [self clearTileImages];
-}
-
 - (void)setNamePlacement:(MWMWatchNamePlacement)placement
 {
   [self setNeedsPlacement];
@@ -505,14 +501,14 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   }
 }
 
-+ (void)setTransliteration:(BOOL)enabled
-{
-  wearable::WearableFramework::SetTransliteration(enabled);
-}
-
 + (void)setImperialUnits:(BOOL)imperial
 {
   wearable::WearableFramework::SetImperialUnits(imperial);
+}
+
++ (NSString *)formattedDistance:(double)meters
+{
+  return @(platform::Distance::CreateFormatted(meters).ToString().c_str());
 }
 
 - (void)setStyleOutdoors:(BOOL)outdoors dark:(BOOL)dark

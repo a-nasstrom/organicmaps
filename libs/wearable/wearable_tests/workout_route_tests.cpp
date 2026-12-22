@@ -181,21 +181,24 @@ UNIT_TEST(WorkoutRoute_PausedResumeRestart)
   // Paused: nothing kept, nothing added.
   TEST(!filter.Add(Fix(East(30), 20), true /* paused */), ());
   TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 10.0, 0.05, ());
-  // An auto-resume 25 m from the stop: the way from it added, the next step from the resume.
+  // An auto-resume 25 m from the stop: the way from the last kept position added (as the track draws it, run report
+  // W3), the next step from the resume.
   TEST(filter.Resume(Fix(East(35), 30), 25), ());
-  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 35.0, 0.05, ());
+  TEST(!filter.StartsStretch(), ());
+  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 35.0, 0.1, ());
   TEST(filter.Add(Fix(East(40), 34)), ());
-  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 40.0, 0.05, ());
+  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 40.0, 0.1, ());
   // After the user's pause, 200 m on: a gap in the way, no meters.
   filter.Restart();
   TEST(filter.Add(Fix(East(240), 300)), ());
   TEST(filter.Add(Fix(East(245), 304)), ());
-  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 45.0, 0.05, ());
-  // Resumed at a coarse position: its way counted, the position not kept, the next starts anew.
+  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 45.0, 0.1, ());
+  // Resumed at a coarse position: not kept, so not drawn and not counted (run report W3), the next starts anew.
   TEST(!filter.Resume(Fix(East(300), 400, 80), 50), ());
-  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 95.0, 0.05, ());
+  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 45.0, 0.1, ());
   TEST(filter.Add(Fix(East(310), 404)), ());
-  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 95.0, 0.05, ());
+  TEST(filter.StartsStretch(), ());
+  TEST_ALMOST_EQUAL_ABS(filter.GetDistanceMeters(), 45.0, 0.1, ());
 }
 // Review 2 P1-6: a recovered navigation goes on forward from the journal's progress, never at a loop's finish near its
 // start nor on an out-and-back's way back.

@@ -179,6 +179,60 @@ UNIT_TEST(MapsCatalog_NameOfUnknownFile)
   TEST(!catalog.GetMap("Austria_Styria"), ());
 }
 
+UNIT_TEST(MapsCatalog_ShownSize)
+{
+  MapsCatalog const catalog("en");
+  std::string const terrainPrefix = map_download::kTerrainPrefix;
+  auto const emptyDir = base::JoinPath(GetPlatform().WritableDir(), "no-terrain-here");
+  auto const size = [&](std::string const & id) { return catalog.GetMap(id)->m_sizeBytes; };
+  auto const blocks = catalog.GetTerrainBlocks("Austria_Carinthia");
+  uint64_t terrain = 0;
+  for (auto const & block : blocks)
+    terrain += block.m_sizeBytes;
+  TEST_GREATER(terrain, 0, ());
+
+  // The first map: with the world maps and its terrain (the 57.6 MB of the run's card were only the map's).
+  auto const first = catalog.GetShownSize("Austria_Carinthia", {}, emptyDir);
+  TEST_EQUAL(first, size("Austria_Carinthia") + size("World") + size("WorldCoasts") + terrain, ());
+  // The same set the free-space check counts.
+  TEST_EQUAL(first, catalog.GetDownloadSet({"Austria_Carinthia"}, {}, {}, emptyDir).m_sizeBytes, ());
+
+  // With the world maps on the watch: the map and its terrain.
+  std::set<std::string> const world = {"World", "WorldCoasts"};
+  TEST_EQUAL(catalog.GetShownSize("Austria_Carinthia", world, emptyDir), size("Austria_Carinthia") + terrain, ());
+
+  // On the watch: what it takes.
+  std::set<std::string> present = world;
+  present.insert("Austria_Carinthia");
+  TEST_EQUAL(catalog.GetShownSize("Austria_Carinthia", present, emptyDir), size("Austria_Carinthia"), ());
+
+  // A group: the maps not on the watch with their terrain, each block once; a map of it on the watch is not counted.
+  auto const austria = catalog.GetMaps("Austria");
+  TEST_GREATER(austria.size(), 1, ());
+  std::vector<std::string> rest;
+  for (auto const & map : austria)
+    if (map.m_id != "Austria_Carinthia")
+      rest.push_back(map.m_id);
+  auto const group = catalog.GetShownSize("Austria", present, emptyDir);
+  TEST_EQUAL(group, catalog.GetDownloadSet(rest, present, {}, emptyDir).m_sizeBytes, ());
+  TEST_GREATER(group, catalog.GetNode("Austria")->m_sizeBytes - size("Austria_Carinthia"), ("With its terrain"));
+}
+
+UNIT_TEST(MapDownload_FinishedNames)
+{
+  using namespace wearable::map_download;
+  // A map and a terrain block, its slash kept out of the file name; read back to the same download id.
+  for (std::string const id : {"Austria_Carinthia", "Belarus_Minsk Region", "terrain/N45E012", "World"})
+  {
+    auto const name = GetFinishedName(id);
+    TEST(name.find('/') == std::string::npos, (name));
+    TEST_EQUAL(GetFinishedDownloadId(name), std::optional<std::string>(id), ());
+  }
+  // A partial file, resume data or anything else is not a finished file.
+  for (std::string const name : {"Austria_Carinthia", "Austria_Carinthia.tmp", "World.resume", ".done", ""})
+    TEST(!GetFinishedDownloadId(name), (name));
+}
+
 UNIT_TEST(MapsCatalog_PartialNames)
 {
   MapsCatalog const catalog("en");
@@ -323,6 +377,15 @@ UNIT_TEST(MapDownload_Rows)
   TEST_EQUAL(row(true, Known::No, false, DownloadState::Failed), MapRow::Failed, ());
   TEST_EQUAL(tap(false, Known::Yes, true, DownloadState::Failed, Failure::NoNetwork), Tap::Download, ());
   TEST_EQUAL(tap(true, Known::Yes, false, DownloadState::Failed, Failure::NotOnServer), Tap::Dismiss, ());
+
+  // Without a network it may use, a download going on waits, told so, and is cancelled as one going on; checking is
+  // checking whatever the network.
+  TEST_EQUAL(GetActiveState(false /* isChecking */, false /* hasNetwork */), DownloadState::Waiting, ());
+  TEST_EQUAL(GetActiveState(false, true), DownloadState::Downloading, ());
+  TEST_EQUAL(GetActiveState(true, false), DownloadState::Checking, ());
+  TEST_EQUAL(row(false, Known::Yes, false, DownloadState::Waiting), MapRow::Waiting, ());
+  TEST_EQUAL(tap(false, Known::Yes, false, DownloadState::Waiting), Tap::Cancel, ());
+  TEST_EQUAL(GetDownloadTap(DownloadState::Waiting, Failure::None, false), Tap::Cancel, ());
 
   // A map of the catalog, or a download's own row.
   TEST_EQUAL(GetDownloadTap(kNone, Failure::None, false), Tap::Download, ());

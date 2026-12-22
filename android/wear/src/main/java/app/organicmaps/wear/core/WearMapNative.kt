@@ -59,9 +59,6 @@ internal object WearMapNative {
     external fun nativeSetTrails(map: Long, hiking: Boolean, cycling: Boolean)
 
     @JvmStatic
-    external fun nativeSetSubway(map: Long, visible: Boolean)
-
-    @JvmStatic
     external fun nativeSetTerrain(map: Long, visible: Boolean)
 
     @JvmStatic
@@ -71,13 +68,7 @@ internal object WearMapNative {
     external fun nativeSetLargeFont(map: Long, large: Boolean)
 
     @JvmStatic
-    external fun nativeSet3dBuildings(map: Long, enabled: Boolean)
-
-    @JvmStatic
     external fun nativeInvalidateTiles(map: Long)
-
-    @JvmStatic
-    external fun nativeSetTransliteration(enabled: Boolean)
 
     @JvmStatic
     external fun nativeSetImperialUnits(imperial: Boolean)
@@ -190,6 +181,10 @@ internal object WearMapNative {
 
     @JvmStatic
     external fun nativeCancelSearch(map: Long)
+
+    /** What an outing of the history is called (wearable::GetOutingName): its name, else the place near its start. */
+    @JvmStatic
+    external fun nativeOutingName(map: Long, name: String, lat: Double, lon: Double): String
 
     /** The found place at the point is picked for nativePickedInfo; false when it is not a map object. */
     @JvmStatic
@@ -306,6 +301,37 @@ internal object WearMapNative {
     /** Where the user goes: along the route while on it, else the course (wearable::GetWayCourse). */
     @JvmStatic
     external fun nativeWayCourse(course: Double, routeCourse: Double): Double
+
+    /** What tells a round trip apart in its list: its stop nearest the middle of its way (screen::GetLoopPlace). */
+    @JvmStatic
+    external fun nativeLoopPlace(stopNames: Array<String>): String
+
+    /** The main menu's entries in the core's order (wearable::screen::GetMenu), as ScreenLists.MenuEntry. */
+    @JvmStatic
+    external fun nativeMenu(
+        isActive: Boolean,
+        hasPhoneRoute: Boolean,
+        isRecording: Boolean,
+        hasPosition: Boolean,
+    ): IntArray
+
+    /** The settings' rows with their groups' headers (wearable::screen::GetSettings), as ScreenLists.SettingsRow. */
+    @JvmStatic
+    external fun nativeSettings(): IntArray
+
+    /** The workout's controls in their order (wearable::screen::GetControls), as ScreenLists.Control. */
+    @JvmStatic
+    external fun nativeControls(countsLaps: Boolean, canGoBackToStart: Boolean): IntArray
+
+    /** The pages behind the map in their order (wearable::screen::GetPages), as ScreenLists.Page. */
+    @JvmStatic
+    external fun nativePages(
+        hasAhead: Boolean,
+        hasMoreFields: Boolean,
+        hasElevation: Boolean,
+        hasHeartRate: Boolean,
+        hasControls: Boolean,
+    ): IntArray
 
     /**
      * The watch's look and the user's way, smoothed by the core as on watchOS (wearable::PositionHeading): a

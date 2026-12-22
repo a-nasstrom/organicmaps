@@ -118,13 +118,19 @@ internal fun WorkoutBar(state: AppState, onOpen: () -> Unit, modifier: Modifier 
         StopSign(workout)
         Text(
             when {
-                workout.isPositionLost -> stringResource(R.string.watch_waiting_for_gps)
-                workout.isPaused -> stringResource(R.string.watch_paused)
+                workout.isPositionLost || workout.isPauseProvisional -> stringResource(R.string.watch_waiting_for_gps)
+                workout.isPaused -> stringResource(pauseTitle(workout))
                 else -> WorkoutTexts.elapsed(workout.seconds)
             },
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
-            color = if (workout.isPositionLost) NO_POSITION_COLOR else Metric.Tone.TIME.color,
+            color = if (workout.isPositionLost ||
+                workout.isPauseProvisional
+            ) {
+                NO_POSITION_COLOR
+            } else {
+                Metric.Tone.TIME.color
+            },
             maxLines = 1,
             // The wait for the GPS runs along, the distance kept in sight.
             modifier = Modifier.weight(1f, fill = false).marquee(),
@@ -136,12 +142,17 @@ internal fun WorkoutBar(state: AppState, onOpen: () -> Unit, modifier: Modifier 
 /** Why the workout stands: no position for a while, told apart from the user's stop; or a stop. */
 @Composable
 internal fun StopSign(workout: Workout) {
-    if (workout.isPositionLost) {
+    // No position for a while, or its first seconds (a pause not settled): not the user's stop (S7).
+    if (workout.isPositionLost || workout.isPauseProvisional) {
         NoPositionSign()
     } else if (workout.isPaused) {
-        PausedSign()
+        PausedSign(isAuto = workout.pause != Workout.WorkoutPause.BY_USER)
     }
 }
+
+/** The user's pause told apart from the automatic one, as on watchOS. */
+internal fun pauseTitle(workout: Workout): Int =
+    if (workout.pause == Workout.WorkoutPause.BY_USER) R.string.watch_paused else R.string.watch_auto_pause
 
 @Composable
 internal fun NoPositionSign() {
@@ -154,10 +165,10 @@ internal fun NoPositionSign() {
 }
 
 @Composable
-internal fun PausedSign() {
+internal fun PausedSign(isAuto: Boolean = false) {
     Icon(
-        painterResource(R.drawable.ic_pause),
-        contentDescription = stringResource(R.string.watch_paused),
+        painterResource(if (isAuto) R.drawable.ic_pause_auto else R.drawable.ic_pause),
+        contentDescription = stringResource(if (isAuto) R.string.watch_auto_pause else R.string.watch_paused),
         tint = Metric.Tone.TIME.color,
         modifier = Modifier.size(PAUSE_ICON),
     )

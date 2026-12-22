@@ -367,8 +367,10 @@ internal fun PhoneBookmarksScreen(state: AppState) {
         val found = lists
         when {
             found != null -> found.forEach { list ->
-                val isStored = library.named(list.name) != null
-                phoneRow(list, isStored = isStored, isAsked = list.id in asked && !isStored) {
+                // Came while the screen is open, or there from before by its name.
+                val isArrived = list.id in state.phone.arrived
+                val isStored = isArrived || library.named(list.name) != null
+                phoneRow(list, isStored = isStored, isAsked = list.id in asked && !isArrived) {
                     asked.add(list.id)
                     state.phone.ask(list.id) { isSent -> if (!isSent) asked.remove(list.id) }
                 }

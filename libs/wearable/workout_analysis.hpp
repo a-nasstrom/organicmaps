@@ -1,10 +1,16 @@
 #pragma once
 
+#include "wearable/route_composition.hpp"
+
+#include "geometry/point2d.hpp"
+
 #include <array>
 #include <cstddef>
 #include <optional>
 #include <string>
 #include <vector>
+
+class DataSource;
 
 namespace wearable
 {
@@ -70,4 +76,9 @@ std::optional<size_t> GetFastestSplit(std::vector<Split> const & splits, double 
 // The fastest speed over any half minute, meters per second: single GPS steps are noisy.
 double GetMaxSpeed(std::vector<WorkoutPoint> const & points, double windowSeconds = 30);
 }  // namespace workout_analysis
+// The surfaces and kinds of ways of a workout's counted way, from its track broken into stretches where the way was not
+// counted (TrackPoint::m_startsStretch): each stretch matched to the roads and scaled to its own length, so that they
+// add up to the distance (run report W3). Mercator points.
+RouteComposition GetWayComposition(std::vector<std::vector<m2::PointD>> const & stretches,
+                                   DataSource const & dataSource);
 }  // namespace wearable

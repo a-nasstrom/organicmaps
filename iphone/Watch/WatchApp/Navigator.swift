@@ -237,6 +237,8 @@ final class Navigator: ObservableObject {
 
   init() {
     workout.onHeartRate = { [weak self] bpm in self?.core?.add(heartRate: bpm) }
+    workout.onAccessAnswered = { [weak self] in self?.restartCoreIfUnmoved() }
+    workout.workoutStart = { [weak self] in self?.core?.startDate }
     // Paused or resumed from outside the app: the user's, as a pause by hand (the core's), not undone.
     workout.onPausedOutside = { [weak self] paused in
       guard let self, let core else { return }
@@ -656,11 +658,15 @@ final class Navigator: ObservableObject {
     }
   }
 
-  /// What a recorded way went along: its surfaces and kinds of ways, matched to the roads.
-  func composition(of track: WatchPolyline) async -> WatchRouteComposition? {
+  /// What a recorded way went along: its surfaces and kinds of ways, matched to the roads by its stretches and scaled
+  /// to the distance (run report W3).
+  func composition(of track: WatchPolyline, stretchStarts: [Int]) async -> WatchRouteComposition? {
     guard let router else { return nil }
+    let starts = stretchStarts.map { NSNumber(value: $0) }
     return await withCheckedContinuation { continuation in
-      queue.async { continuation.resume(returning: router.composition(ofTrack: track.coordinates)) }
+      queue.async {
+        continuation.resume(returning: router.composition(ofWay: track.coordinates, stretchStarts: starts))
+      }
     }
   }
 
@@ -708,6 +714,9 @@ final class Navigator: ObservableObject {
   /// Why the workout stands, for the screens: the user's pause or its own (the auto-pause, a recovered workout before
   /// its question is answered); nil while it goes on.
   @Published private(set) var pause: WorkoutPause?
+  /// Auto-paused by the GPS's silence while the motion says moving, not settled (wearable::WorkoutSession::
+  /// IsPauseProvisional): the first seconds of a lost signal, told as such, not as a pause (S7).
+  @Published private(set) var isPauseProvisional = false
   /// No position for a while (wearable::PositionQuality): the distances are the last ones known, and a stop may be
   /// the GPS's, not the user's (V-17).
   @Published private(set) var isPositionLost = false
@@ -753,6 +762,15 @@ final class Navigator: ObservableObject {
     }
     startCoreTicker()
     refreshWorkout()
+  }
+
+  /// The start's access question answered (run report W7): a workout that counted no way yet begins now, not while the
+  /// question was up, as on Wear OS.
+  private func restartCoreIfUnmoved() {
+    guard let core, !core.hasCountedWay, !core.waitsForRoute else { return }
+    let id = WorkoutRouteId(text: core.routeId)
+    startCore(type: coreType, kind: core.kind, isFree: core.isFree, name: id.name)
+    startDate = self.core?.startDate ?? .now
   }
 
   /// The workout is over, saved or not: its journal goes (owner's choice 4: journals are not kept).
@@ -892,6 +910,10 @@ final class Navigator: ObservableObject {
                       heartRate: $0.heartRate?.doubleValue)
       }
     }
+    // A vehicle's stretch taken out of the way (run report W2): taken again whole.
+    if core.trackCount < wayLatLons.count {
+      wayLatLons = []
+    }
     if core.trackCount > wayLatLons.count {
       wayLatLons += core.track(from: wayLatLons.count).map { ($0.coordinate.latitude, $0.coordinate.longitude) }
     }
@@ -918,6 +940,10 @@ final class Navigator: ObservableObject {
   /// dates it; withdrawn, Health never pauses (review 6 follow-up).
   private func syncHealthPause(_ core: WatchWorkout, state: WatchWorkoutState) {
     let isStanding = state != .running && state != .ended
+    let isProvisional = isStanding && core.pauseProvisional
+    if isProvisional != isPauseProvisional {
+      isPauseProvisional = isProvisional
+    }
     isHealthPauseHeld = isStanding && (isHealthPauseHeld || core.pauseProvisional)
     let paused = isStanding && !core.pauseProvisional
     guard paused != isHealthPaused else { return }
@@ -1315,6 +1341,7 @@ final class Navigator: ObservableObject {
                                    ?? (heartRates.isEmpty ? nil : heartRates.reduce(0, +) / Double(heartRates.count)),
                                  maxHeartRate: metrics.maxHeartRate ?? core?.maxHeartRate?.doubleValue ?? heartRates.max(),
                                  samples: samples, track: WatchPolyline(latLons: wayLatLons),
+                                 stretchStarts: core?.stretchStarts.map(\.intValue),
                                  pausedSeconds: core?.pausedSeconds,
                                  laps: handLaps)
     summary.save()

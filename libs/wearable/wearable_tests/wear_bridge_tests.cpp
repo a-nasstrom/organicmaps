@@ -407,9 +407,10 @@ public:
     }
     auto const & track =
         FakeJni::Doubles(Java_app_organicmaps_wear_core_SessionNative_nativeTrack(env, nullptr, m_handle, 0));
-    for (size_t i = 0; i + 4 <= track.size(); i += 4)
+    // SessionNative.TRACK_SIZE.
+    for (size_t i = 0; i + 5 <= track.size(); i += 5)
     {
-      std::vector<double> const point(track.begin() + i, track.begin() + i + 4);
+      std::vector<double> const point(track.begin() + i, track.begin() + i + 5);
       m_raw.push_back(Raw("track", point));
       lines.push_back(Raw("track", point));
     }

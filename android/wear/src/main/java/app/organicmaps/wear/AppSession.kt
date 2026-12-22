@@ -188,6 +188,9 @@ internal class AppSession private constructor(private val app: Context, platform
         navigator.workout.startSensors()
     }
 
+    /** The last of the start's access questions is answered: the workout begins now if it went nowhere yet. */
+    fun accessAnswered() = navigator.workout.accessAnswered()
+
     /** A recording of the kind last chosen in the menu; during any workout the place is marked, named by its time. */
     fun recordOrMark() {
         if (navigator.workout.isRunning) {

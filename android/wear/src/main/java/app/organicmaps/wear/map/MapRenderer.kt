@@ -72,11 +72,8 @@ internal class MapRenderer(private val density: Float, private val language: Str
         val dark: Boolean = false,
         val hikingTrails: Boolean = false,
         val cyclingTrails: Boolean = false,
-        val subway: Boolean = false,
         val terrain: Boolean = false,
         val largeFont: Boolean = false,
-        val buildings3d: Boolean = false,
-        val transliteration: Boolean = false,
         val imperialUnits: Boolean = false,
         /** wearable::UserLayer::NamePlacement. */
         val namePlacement: Int = 0,
@@ -408,6 +405,15 @@ internal class MapRenderer(private val density: Float, private val language: Str
         handler.post { if (map != 0L) WearMapNative.nativeCancelSearch(map) }
     }
 
+    /** What an outing of the history is called: its name, else the place nearest its start; told on the main thread. */
+    fun outingName(name: String, lat: Double, lon: Double, onName: (String) -> Unit) {
+        handler.post {
+            if (map == 0L) return@post
+            val result = WearMapNative.nativeOutingName(map, name, lat, lon)
+            main.post { onName(result) }
+        }
+    }
+
     /** A found place's object, for [pickedInfo] after it. */
     fun pickFound(place: FoundPlace) {
         handler.post { if (map != 0L) WearMapNative.nativePickFound(map, place.lat, place.lon) }
@@ -478,15 +484,12 @@ internal class MapRenderer(private val density: Float, private val language: Str
                 (old.hikingTrails != new.hikingTrails || old.cyclingTrails != new.cyclingTrails) to {
                     WearMapNative.nativeSetTrails(map, new.hikingTrails, new.cyclingTrails)
                 },
-                (old.subway != new.subway) to { WearMapNative.nativeSetSubway(map, new.subway) },
                 (old.terrain != new.terrain) to { WearMapNative.nativeSetTerrain(map, new.terrain) },
                 (old.largeFont != new.largeFont) to { WearMapNative.nativeSetLargeFont(map, new.largeFont) },
-                (old.buildings3d != new.buildings3d) to { WearMapNative.nativeSet3dBuildings(map, new.buildings3d) },
                 (old.namePlacement != new.namePlacement) to {
                     WearMapNative.nativeSetNamePlacement(map, new.namePlacement)
                 },
-                (old.transliteration != new.transliteration || old.imperialUnits != new.imperialUnits) to {
-                    WearMapNative.nativeSetTransliteration(new.transliteration)
+                (old.imperialUnits != new.imperialUnits) to {
                     // The contour lines' heights and what the core formats.
                     WearMapNative.nativeSetImperialUnits(new.imperialUnits)
                     WearMapNative.nativeInvalidateTiles(map)

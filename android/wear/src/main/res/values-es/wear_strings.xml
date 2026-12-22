@@ -6,7 +6,6 @@
     <string name="cancel">Cancelar</string>
     <!-- Button which deletes downloaded country -->
     <string name="delete">Eliminar</string>
-    <string name="download_maps">Descargar mapas</string>
     <!-- Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on -->
     <string name="downloading">Descargando…</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
@@ -87,6 +86,8 @@
     <string name="share_place_subject">%1$s en Organic Maps</string>
     <!-- Email subject when sharing a place that has no name or address. -->
     <string name="share_place_subject_default">Un lugar en Organic Maps</string>
+    <!-- Used for bookmark editing -->
+    <string name="done">Hecho</string>
     <!-- Title for tracks category in bookmarks manager -->
     <string name="tracks_title">Trayectos</string>
     <!-- Length of track in cell that describes route -->
@@ -94,12 +95,8 @@
     <string name="share_my_location">Compartir mi ubicación</string>
     <string name="prefs_group_network">Red</string>
     <string name="prefs_group_route">Navegación</string>
-    <!-- Setting name which enables or disables zoom buttons on the map screen. -->
-    <string name="pref_zoom_title">Botones «+» y «-» en el mapa</string>
     <!-- Generic «Auto» string -->
     <string name="auto">Automático</string>
-    <!-- Settings «Map» category: «3D buildings» title -->
-    <string name="pref_map_3d_buildings_title">Edificios en 3D</string>
     <!-- Settings «Route» category: «Tts enabled» title -->
     <string name="pref_tts_enable_title">Instrucciones de voz</string>
     <string name="pref_map_auto_zoom">Zoom automático</string>
@@ -179,7 +176,6 @@
     <string name="accept">Aceptar</string>
     <string name="mobile_data">Internet móvil</string>
     <string name="big_font">Aumentar tamaño del texto en el mapa</string>
-    <string name="transliteration_title">Transliteración al alfabeto latino</string>
     <string name="placepage_remove_stop">Eliminar parada</string>
     <!-- Keep it short: route planner button below the destination, PlacePage button, search field hint and full-screen map point picker title shown while choosing another destination. The picked place becomes the new destination, the previous one becomes a stop. -->
     <string name="route_add_destination">Añadir destino</string>
@@ -195,14 +191,16 @@
     <string name="button_layer_hiking">Senderismo</string>
     <!-- Cycling routes layer name in the Styles and Layers dialog -->
     <string name="button_layer_cycling">Ciclismo</string>
-    <!-- Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. -->
-    <string name="button_layer_subway">Metro</string>
     <string name="layers_title">Estilos y capas del mapa</string>
     <string name="delete_list">Eliminar lista</string>
     <!-- Settings/Bookmark Text Placement -->
     <string name="bookmarks_text_placement_title">Nombres de marcadores en el mapa</string>
     <string name="show_to_the_right">Mostrar a la derecha</string>
     <string name="show_at_the_bottom">Mostrar abajo</string>
+    <!-- Cycling profile in routing options settings. -->
+    <string name="routing_options_cycling">En bicicleta</string>
+    <!-- Walking profile in routing options settings; also the label of a walking leg in transit route details. -->
+    <string name="routing_options_walking">A pie</string>
     <string name="driving_options_title">Opciones de enrutamiento</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
     <string name="avoid_unpaved">Evitar caminos sin pavimentar</string>
@@ -236,10 +234,6 @@
     <string name="car_continue_on_the_phone">Pasar al teléfono</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
     <string name="button_layer_outdoor">Al aire libre</string>
-    <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
-    <string name="zoom_in">Acercar</string>
-    <!-- Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
-    <string name="zoom_out">Alejar</string>
     <!-- Prompt to start recording a track. -->
     <string name="start_track_recording">Grabar trayecto</string>
     <!-- Prompt for stopping a track recording. -->
@@ -266,6 +260,9 @@
     <string name="mi">mi</string>
     <!-- Short label for feet (1 ft = 0.3048 m), after numbers; local abbreviations and uninflected unit names are allowed -->
     <string name="ft">ft</string>
+
+    <!-- SECTION: Qt UI strings -->
+    <string name="ruler">Regla</string>
 
     <!-- SECTION: gps strings -->
     <!-- Apple Watch app: a menu item and a screen title for the maps stored on the watch. -->
@@ -324,7 +321,7 @@
     <string name="watch_turn_around">Da la vuelta</string>
     <!-- Apple Watch app: shown for a few seconds while navigating, instead of the next turn, when the user reaches a stop of the route; the guidance goes on to the next point. -->
     <string name="watch_stop_reached">Parada alcanzada</string>
-    <!-- Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. -->
+    <!-- Watch apps settings: the compass, which turns the small triangle at the position where the watch looks and, when asked, the map. The position button is "My Position" (core_my_position). -->
     <string name="watch_compass">Brújula</string>
     <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
     <string name="watch_compass_hint">Desactivada: la flecha solo gira en movimiento, ahorra batería</string>
@@ -380,6 +377,10 @@
     <string name="watch_sunset">atardecer</string>
     <!-- Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail). -->
     <string name="watch_auto_pause">Pausa automática</string>
+    <!-- Watch apps settings: the header of the group of settings used on a walk or a ride (auto-pause, laps, taps before turns, voice, GPS accuracy, heart rate, routing options). Short. -->
+    <string name="watch_outing">Salida</string>
+    <!-- Watch apps settings: the header of the group of the watch's own settings (units, mobile internet, Health Connect, the version). Short. -->
+    <string name="watch_system">Sistema</string>
     <!-- Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. -->
     <string name="watch_paused">En pausa</string>
     <!-- Apple Watch app: the button among the workout's controls that pauses its time and distance by hand until the user resumes it (Continue). -->
@@ -398,6 +399,8 @@
     <string name="watch_route_not_restored">No se pudo restaurar la ruta; la grabación continúa.</string>
     <!-- Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. -->
     <string name="watch_short_workout">Un entrenamiento corto: consérvalo o elimínalo.</string>
+    <!-- Watch apps: a button beside Delete on the summary of a workout just ended that was shorter than 400 m: keep it in the history. -->
+    <string name="watch_keep">Conservar</string>
     <!-- Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. -->
     <string name="watch_back_at_start">De vuelta al inicio. ¿Terminar el entrenamiento?</string>
     <!-- Apple Watch app: a round trip finder's setting: where the round trip should lie from the start. -->
@@ -450,8 +453,6 @@
     <string name="watch_navigation_stopped">Navegación detenida</string>
     <!-- Apple Watch app settings: ask before a navigation stops, as the Workout app's End Workout Confirmation. -->
     <string name="watch_stop_confirmation">Confirmar detención</string>
-    <!-- Apple Watch app menu: the navigations done on the watch, each with its summary and charts, as the Fitness app lists workouts. -->
-    <string name="watch_workouts">Entrenamientos</string>
     <!-- Apple Watch app: the name of a navigation without a destination name in the list of workouts. -->
     <string name="watch_workout">Entrenamiento</string>
     <!-- Apple Watch app: the average time per kilometer or mile of a walk, in a navigation's summary. -->
@@ -520,8 +521,8 @@
     <string name="watch_loop_grade_4">Difícil</string>
     <!-- Apple Watch app: the hardest of five difficulty grades of a route. -->
     <string name="watch_loop_grade_5">Muy difícil</string>
-    <!-- Apple Watch app: a main menu item that opens the hiking, walking and cycling routes of the map nearby and the round trip finder. -->
-    <string name="watch_routes">Rutas</string>
+    <!-- Watch apps: a main menu item and a screen title: the hiking, walking and cycling trails of the map nearby and the round trip finder. Says what is behind it: trails, not a route to a place. -->
+    <string name="watch_routes">Senderos y rutas circulares</string>
     <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. -->
     <string name="watch_stop_earlier">Antes</string>
     <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place later in the order of the points. -->
@@ -538,6 +539,10 @@
     <string name="watch_download_not_on_server">No está en el servidor</string>
     <!-- Watch apps: why a map download failed: the connection broke off or the file came incomplete. A retry continues it. -->
     <string name="watch_download_interrupted">Descarga interrumpida</string>
+    <!-- Apple Watch app: after the progress of a map download that goes on but has no network it may use (none at all, or only mobile data when that is off); it continues by itself when there is one again. -->
+    <string name="watch_download_waiting_network">Esperando la red…</string>
+    <!-- Watch: title of the catalog's section with the map of the place shown on the map, when the position is not known -->
+    <string name="watch_download_on_map">En el mapa</string>
     <!-- Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. -->
     <string name="watch_hide_on_watch">Ocultar en el reloj</string>
     <!-- Wear OS app: a choice when the cross is tapped while the phone navigates: the phone stops navigating. -->

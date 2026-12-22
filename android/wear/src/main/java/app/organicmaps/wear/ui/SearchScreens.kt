@@ -93,8 +93,9 @@ internal fun SearchScreen(state: AppState, history: SearchHistory, onSearch: (St
 }
 
 /**
- * What was found, the nearest to the map's center first as the phone ranks them (SearchResultsScreen in the watchOS
- * app): the name, the kind and the address, how far, closed now in red; a tap shows the place on the map with its card.
+ * What was found, the nearest to the user first (to the map's center without a position) (SearchResultsScreen in the
+ * watchOS app): the name, the kind and the address, how far, closed now in red; a tap shows the place on the map with
+ * its card.
  */
 @Composable
 internal fun SearchResultsScreen(state: AppState, query: String, isCategory: Boolean, onShow: (FoundPlace) -> Unit) {

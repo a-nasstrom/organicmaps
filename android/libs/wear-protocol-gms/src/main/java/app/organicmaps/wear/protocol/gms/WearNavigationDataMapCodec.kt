@@ -18,6 +18,7 @@ object WearNavigationDataMapCodec {
         if (route != null) {
             dataMap.putFloatArray(WearNavigationData.KEY_ROUTE, route.latLons)
             dataMap.putString(WearNavigationData.KEY_ROUTER, route.router.name)
+            route.destination?.let { dataMap.putString(WearNavigationData.KEY_DESTINATION, it) }
         }
     }
 
@@ -37,7 +38,7 @@ object WearNavigationDataMapCodec {
         val router =
             WearRouter.entries.find { it.name == dataMap.getString(WearNavigationData.KEY_ROUTER) }
                 ?: WearRouter.VEHICLE
-        return WearRoute(latLons, router)
+        return WearRoute(latLons, router, dataMap.getString(WearNavigationData.KEY_DESTINATION))
     }
 
     /**

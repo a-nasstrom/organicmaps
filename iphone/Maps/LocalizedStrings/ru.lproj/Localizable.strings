@@ -411,7 +411,7 @@
 "pref_appearance_light" = "Светлое";
 
 /* Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. */
-"pref_appearance_dark" = "Темное";
+"pref_appearance_dark" = "Тёмное";
 
 /* Tex label above the Donate button */
 "donate_description" = "Подарите миллионам пользователей бесплатные карты без рекламы!";
@@ -774,7 +774,7 @@
 "avoid_unpaved" = "Избегать грунтовые дороги";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
-"avoid_ferry" = "Избегать паромы";
+"avoid_ferry" = "Избегать паромов";
 
 /* Walking routing option to avoid paths mapped as difficult, expert, or hard to see. */
 "avoid_difficult_trails" = "Избегать сложных троп";

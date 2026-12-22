@@ -13,7 +13,7 @@ enum WatchWorkoutStyle: String, AppEnum {
   static let caseDisplayRepresentations: [WatchWorkoutStyle: DisplayRepresentation] = [
     .chosen: DisplayRepresentation(title: "start_track_recording", image: .init(systemName: "record.circle")),
     .walk: DisplayRepresentation(title: "watch_workout_walk", image: .init(systemName: "figure.walk")),
-    .bike: DisplayRepresentation(title: "button_layer_cycling", image: .init(systemName: "bicycle")),
+    .bike: DisplayRepresentation(title: "routing_options_cycling", image: .init(systemName: "bicycle")),
   ]
 
   var kind: WatchWorkoutKind {

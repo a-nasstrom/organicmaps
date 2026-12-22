@@ -155,6 +155,10 @@ internal object RouterNative {
     @JvmStatic
     external fun nativeTrackComposition(router: Long, track: FloatArray): ByteArray
 
+    /** A workout's counted way, its track broken at `starts`: see wearable::GetWayComposition. */
+    @JvmStatic
+    external fun nativeWayComposition(router: Long, track: FloatArray, starts: IntArray): ByteArray
+
     /** The trails near a point, the nearest first, see WearRouter::FindTrails. */
     @JvmStatic
     external fun nativeFindTrails(router: Long, lat: Double, lon: Double, radiusMeters: Double): ByteArray

@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.AlertDialog
 import androidx.wear.compose.material3.AlertDialogDefaults
+import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.FilledTonalButton
@@ -55,7 +56,7 @@ internal fun WorkoutsScreen(state: AppState, onOpen: (WorkoutSummary) -> Unit) {
     val history = state.navigator.workout.history
     val context = LocalContext.current
     LaunchedEffect(Unit) { history.load() }
-    ListScreen(stringResource(R.string.watch_workouts)) {
+    ListScreen(stringResource(R.string.history)) {
         val items = history.items
         if (items == null) plain { CircularProgressIndicator(modifier = Modifier.size(SPINNER)) }
         if (items?.isEmpty() == true) {
@@ -63,6 +64,7 @@ internal fun WorkoutsScreen(state: AppState, onOpen: (WorkoutSummary) -> Unit) {
         }
         items.orEmpty().forEach { summary ->
             row { modifier, transformation ->
+                val name = rememberOutingName(state, summary)
                 FilledTonalButton(
                     onClick = { onOpen(summary) },
                     modifier = modifier,
@@ -74,7 +76,7 @@ internal fun WorkoutsScreen(state: AppState, onOpen: (WorkoutSummary) -> Unit) {
                             Icon(painterResource(summary.type.workoutIcon), contentDescription = null)
                         }
                     },
-                    label = { Marquee(summary.name.ifEmpty { stringResource(R.string.watch_workout) }) },
+                    label = { Marquee(name.ifEmpty { stringResource(R.string.watch_workout) }) },
                     secondaryLabel = { Marquee(facts(context, summary)) },
                 )
             }
@@ -82,10 +84,26 @@ internal fun WorkoutsScreen(state: AppState, onOpen: (WorkoutSummary) -> Unit) {
     }
 }
 
+/** Its own name when it tells something, else the place nearest its start (the core's rule, as on watchOS: S12). */
+@Composable
+private fun rememberOutingName(state: AppState, summary: WorkoutSummary): String {
+    var name by remember(summary.id) { mutableStateOf(summary.name) }
+    LaunchedEffect(summary.id) {
+        val start = summary.track.latLons
+        if (start.size >=
+            2
+        ) {
+            state.renderer.outingName(summary.name, start[0].toDouble(), start[1].toDouble()) { name = it }
+        }
+    }
+    return name
+}
+
+// The date as the second line, under the name, as on watchOS.
 private fun facts(context: Context, summary: WorkoutSummary): String = listOfNotNull(
+    whenStarted(context, summary),
     PlaceTexts.distance(summary.meters),
     PlaceTexts.interval(context, minutes(summary.seconds)),
-    whenStarted(context, summary),
     summary.readings.averageHeartRate?.let { "♥ ${it.roundToInt()}" },
 ).joinToString(SEPARATOR)
 
@@ -95,7 +113,7 @@ private fun whenStarted(context: Context, summary: WorkoutSummary): String =
 private fun minutes(seconds: Double) = (seconds / WorkoutTexts.SECONDS_PER_MINUTE).roundToInt()
 
 /** What the summary of a workout does besides telling it. */
-internal class SummaryActions(val onMap: () -> Unit, val onDelete: () -> Unit)
+internal class SummaryActions(val onMap: () -> Unit, val onDelete: () -> Unit, val onDone: () -> Unit)
 
 /**
  * What a workout did, as WorkoutSummaryScreen in the watchOS app: its totals, the charts, the zones, the surfaces, the
@@ -107,16 +125,19 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
     val maxHeartRate = settings.maxHeartRate
     val analysis = remember(summary, settings) { summary.analysis(settings.splitMeters, maxHeartRate) }
     var isDeleting by remember { mutableStateOf(false) }
+    var isShortKept by remember { mutableStateOf(false) }
     var composition by remember { mutableStateOf<Composition?>(null) }
     LaunchedEffect(summary.id) { state.navigator.compositionOf(summary) { composition = it } }
     val isJustEnded = state.navigator.arrival?.id == summary.id
     val surfaces = WearStrings.localizedType("psurface")
     ListScreen(stringResource(title(summary, isJustEnded))) {
-        plain { Header(summary) }
-        // Not when the user has just chosen to save it, answering the recovery question.
-        if (isJustEnded && summary.isShort && !state.isRecoverySaved) {
+        plain { Header(state, summary) }
+        // A workout too short to keep, just ended: Keep or Delete side by side, Delete asking once, as on watchOS. Not
+        // when the user has just chosen to save it, answering the recovery question.
+        val asksAboutShort = isJustEnded && summary.isShort && !state.isRecoverySaved
+        if (asksAboutShort && !isShortKept) {
             plain { Hint(R.string.watch_short_workout) }
-            deleteRow { actions.onDelete() }
+            plain { KeepOrDelete(onKeep = { isShortKept = true }, onDelete = { isDeleting = true }) }
         }
         plain { Totals(summary, analysis, settings.imperialUnits) }
         charts(summary, analysis, maxHeartRate, settings.imperialUnits)
@@ -124,6 +145,13 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
         if (summary.laps.isNotEmpty()) plain { LapsTable(summary.laps) }
         if (analysis.splits.isNotEmpty()) {
             plain { SplitsTable(analysis.splits, summary.type, settings.splitMeters, maxHeartRate) }
+        }
+        // The same end as on watchOS: just ended, Done first and prominent (Save, as the phone asks when its track
+        // recording stops, saves the way and is done); the way on the map; Delete, which asks once.
+        if (summary.offersSaving(isJustEnded)) {
+            saveRow(state, summary, actions.onDone)
+        } else if (isJustEnded) {
+            doneRow(actions.onDone)
         }
         if (summary.track.isShown) {
             row { modifier, transformation ->
@@ -135,13 +163,20 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
                 )
             }
         }
-        // As the phone asks when its recording stops; after the map, as on watchOS.
-        if (summary.offersSaving(isJustEnded)) saveRow(state, summary)
-        if (!isJustEnded || !summary.isShort) deleteRow { isDeleting = true }
+        deleteRow { isDeleting = true }
     }
+    DeleteDialog(isDeleting, onDismiss = { isDeleting = false }) {
+        isDeleting = false
+        actions.onDelete()
+    }
+}
+
+// Asked once before a workout is deleted, wherever its Delete is.
+@Composable
+private fun DeleteDialog(visible: Boolean, onDismiss: () -> Unit, onDelete: () -> Unit) {
     AlertDialog(
-        visible = isDeleting,
-        onDismissRequest = { isDeleting = false },
+        visible = visible,
+        onDismissRequest = onDismiss,
         title = {
             Text(
                 stringResource(R.string.placepage_delete_track_confirmation_alert_message),
@@ -149,35 +184,66 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
                 textAlign = TextAlign.Center,
             )
         },
-        confirmButton = {
-            AlertDialogDefaults.ConfirmButton(onClick = {
-                isDeleting = false
-                actions.onDelete()
-            })
-        },
-        dismissButton = { AlertDialogDefaults.DismissButton(onClick = { isDeleting = false }) },
+        confirmButton = { AlertDialogDefaults.ConfirmButton(onClick = onDelete) },
+        dismissButton = { AlertDialogDefaults.DismissButton(onClick = onDismiss) },
     )
 }
 
-private fun ListRows.saveRow(state: AppState, summary: WorkoutSummary) {
+private fun ListRows.saveRow(state: AppState, summary: WorkoutSummary, onDone: () -> Unit) {
     row { modifier, transformation ->
         val context = LocalContext.current
-        val name = DateUtils.formatDateTime(context, summary.startMillis, TRACK_NAME)
-        val isSaved = state.library.myPlaces.tracks.any { it.name == name }
-        FilledTonalButton(
-            onClick = { state.library.saveTrack(summary.track.latLons, name) },
-            enabled = !isSaved,
+        // Where it was recorded and when; as the phone's when the place has no name.
+        val place = rememberOutingName(state, summary)
+        val name =
+            if (place.isEmpty()) {
+                DateUtils.formatDateTime(context, summary.startMillis, TRACK_NAME)
+            } else {
+                place + SEPARATOR + DateUtils.formatDateTime(context, summary.startMillis, SHORT_DATE)
+            }
+        Button(
+            onClick = {
+                state.library.saveTrack(summary.track.parts, name)
+                onDone()
+            },
             modifier = modifier,
             transformation = transformation,
-            icon = {
-                Icon(
-                    painterResource(if (isSaved) R.drawable.ic_check else R.drawable.ic_bookmarks),
-                    contentDescription = null,
-                )
-            },
+            icon = { Icon(painterResource(R.drawable.ic_bookmarks), contentDescription = null) },
             label = { Marquee(stringResource(R.string.save)) },
             secondaryLabel = { Marquee(stringResource(R.string.core_my_places)) },
-            colors = ButtonDefaults.filledTonalButtonColors(iconColor = Metric.Tone.DISTANCE.color),
+            colors = ButtonDefaults.buttonColors(containerColor = DONE_GREEN, contentColor = Color.Black),
+        )
+    }
+}
+
+@Composable
+private fun KeepOrDelete(onKeep: () -> Unit, onDelete: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(KEEP_OR_DELETE_WIDTH_SHARE),
+        horizontalArrangement = Arrangement.spacedBy(KEEP_OR_DELETE_GAP),
+    ) {
+        FilledTonalButton(
+            onClick = onKeep,
+            modifier = Modifier.weight(1f),
+            label = { Marquee(stringResource(R.string.watch_keep)) },
+        )
+        FilledTonalButton(
+            onClick = onDelete,
+            modifier = Modifier.weight(1f),
+            label = { Marquee(stringResource(R.string.delete)) },
+            colors = ButtonDefaults.filledTonalButtonColors(contentColor = DELETE_RED),
+        )
+    }
+}
+
+private fun ListRows.doneRow(onDone: () -> Unit) {
+    row { modifier, transformation ->
+        Button(
+            onClick = onDone,
+            modifier = modifier,
+            transformation = transformation,
+            icon = { Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+            label = { Marquee(stringResource(R.string.done)) },
+            colors = ButtonDefaults.buttonColors(containerColor = DONE_GREEN, contentColor = Color.Black),
         )
     }
 }
@@ -194,13 +260,14 @@ private fun title(summary: WorkoutSummary, isJustEnded: Boolean) = when {
 private fun WorkoutSummary.offersSaving(isJustEnded: Boolean) = isJustEnded && isFree && track.isShown
 
 @Composable
-private fun Header(summary: WorkoutSummary) {
+private fun Header(state: AppState, summary: WorkoutSummary) {
     val context = LocalContext.current
+    val name = rememberOutingName(state, summary)
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (summary.name.isNotEmpty()) Marquee(summary.name, style = MaterialTheme.typography.labelMedium)
+        if (name.isNotEmpty()) Marquee(name, style = MaterialTheme.typography.labelMedium)
         Marquee(
             whenStarted(context, summary),
             style = MaterialTheme.typography.bodyExtraSmall,
@@ -417,6 +484,9 @@ private const val HINT_WIDTH_SHARE = 0.85f
 // The phone's name of a recorded track: when it was recorded.
 private const val TRACK_NAME =
     DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR
+
+// After the place of a recorded track: the day it was recorded.
+private const val SHORT_DATE = DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH
 private const val MIN_BAR = 0.04f
 private const val WHOLE = 0.999
 private const val SECONDS_PER_HOUR = 3600
@@ -426,5 +496,8 @@ private val ZONE_WIDTH = 52.dp
 private val NUMBER_WIDTH = 34.dp
 private val BAR_HEIGHT = 6.dp
 private val DELETE_RED = Color(0xFFFF453A)
+private val DONE_GREEN = Color(0xFF30D158)
+private val KEEP_OR_DELETE_GAP = 6.dp
+private const val KEEP_OR_DELETE_WIDTH_SHARE = 0.9f
 private val FASTEST = Color(0xFFFF9F0A)
 private val MUTED = Color.White.copy(alpha = 0.7f)

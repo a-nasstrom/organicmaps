@@ -90,6 +90,10 @@ internal class AppState(
         private set
     var isFollowing by mutableStateOf(false)
         private set
+
+    /** The map turns with the compass or the way: the position button shows the north. */
+    var isMapTurned by mutableStateOf(false)
+        private set
     var isDarkMap by mutableStateOf(false)
         private set
 
@@ -179,7 +183,7 @@ internal class AppState(
     }
 
     /** Told after the user turned Health Connect on: to go on on the phone, or that it is away; a string resource. */
-    var phoneMessage by mutableStateOf<Int?>(null)
+    var phoneMessage: Int? by phoneRoute::message
 
     /** Asks on the phone, or forgets what waits there. */
     var onHealthConnect: ((Boolean) -> Unit)? = null
@@ -193,6 +197,7 @@ internal class AppState(
     fun refresh() {
         north = model.northOnScreen.toFloat()
         isFollowing = model.isFollowing
+        isMapTurned = model.isMapTurned
         isDarkMap = model.isDarkMap
     }
 

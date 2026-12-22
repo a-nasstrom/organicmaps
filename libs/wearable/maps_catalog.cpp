@@ -280,6 +280,7 @@ MapsCatalog::DownloadSet MapsCatalog::GetDownloadSet(std::vector<std::string> co
     uint64_t const keptBytes = it == kept.end() ? 0 : std::min(it->second, file->second);
     set.m_files.push_back({id, file->second, keptBytes});
     set.m_restBytes += file->second - keptBytes;
+    set.m_sizeBytes += file->second;
   };
 
   bool withCountry = false;
@@ -305,6 +306,21 @@ MapsCatalog::DownloadSet MapsCatalog::GetDownloadSet(std::vector<std::string> co
     }
   }
   return set;
+}
+
+uint64_t MapsCatalog::GetShownSize(std::string const & nodeId, std::set<std::string> const & present,
+                                   std::string const & terrainDir) const
+{
+  std::vector<std::string> missing;
+  uint64_t stored = 0;
+  for (auto const & map : GetMaps(nodeId))
+    if (present.contains(map.m_id))
+      stored += map.m_sizeBytes;
+    else
+      missing.push_back(map.m_id);
+  if (missing.empty())
+    return stored;
+  return GetDownloadSet(missing, present, {}, terrainDir).m_sizeBytes;
 }
 
 namespace
@@ -360,6 +376,28 @@ std::string MapsCatalog::GetMetaServerUrl()
 
 namespace map_download
 {
+namespace
+{
+char constexpr kFinishedExtension[] = ".done";
+}  // namespace
+
+std::string GetFinishedName(std::string const & downloadId)
+{
+  std::string name = downloadId;
+  std::replace(name.begin(), name.end(), '/', kSlashInName);
+  return name + kFinishedExtension;
+}
+
+std::optional<std::string> GetFinishedDownloadId(std::string const & name)
+{
+  std::string_view const extension = kFinishedExtension;
+  if (name.size() <= extension.size() || !name.ends_with(extension))
+    return {};
+  std::string id = name.substr(0, name.size() - extension.size());
+  std::replace(id.begin(), id.end(), kSlashInName, '/');
+  return id;
+}
+
 uint64_t GetMissingBytes(uint64_t bytes, uint64_t freeBytes)
 {
   uint64_t const needed = bytes + kReserveBytes;
@@ -426,11 +464,19 @@ bool KeepsPartial(Failure failure)
   return failure == Failure::NoNetwork || failure == Failure::Interrupted;
 }
 
+DownloadState GetActiveState(bool isChecking, bool hasNetwork)
+{
+  if (isChecking)
+    return DownloadState::Checking;
+  return hasNetwork ? DownloadState::Downloading : DownloadState::Waiting;
+}
+
 MapRow GetLocalMapRow(bool isDamaged, Known known, bool isOutdated, DownloadState download)
 {
   switch (download)
   {
   case DownloadState::Downloading: return MapRow::Downloading;
+  case DownloadState::Waiting: return MapRow::Waiting;
   case DownloadState::Checking: return MapRow::Checking;
   case DownloadState::Failed: return MapRow::Failed;
   case DownloadState::None: break;
@@ -449,6 +495,7 @@ Tap GetLocalMapTap(bool isDamaged, Known known, bool isOutdated, DownloadState d
   case MapRow::Damaged: return known == Known::Yes ? Tap::Download : Tap::None;
   case MapRow::DamagedUnknown: return Tap::AskDelete;
   case MapRow::Downloading:
+  case MapRow::Waiting:
   case MapRow::Checking:
   case MapRow::Failed: return GetDownloadTap(download, failure, false);
   }
@@ -460,7 +507,8 @@ Tap GetDownloadTap(DownloadState download, Failure failure, bool isStored)
   switch (download)
   {
   case DownloadState::None: return isStored ? Tap::None : Tap::Download;
-  case DownloadState::Downloading: return Tap::Cancel;
+  case DownloadState::Downloading:
+  case DownloadState::Waiting: return Tap::Cancel;
   case DownloadState::Checking: return Tap::None;
   case DownloadState::Failed: return CanRetry(failure) ? Tap::Download : Tap::Dismiss;
   }
@@ -508,6 +556,19 @@ std::string DebugPrint(Answer answer)
   }
   UNREACHABLE();
 }
+std::string DebugPrint(DownloadState state)
+{
+  switch (state)
+  {
+  case DownloadState::None: return "None";
+  case DownloadState::Downloading: return "Downloading";
+  case DownloadState::Checking: return "Checking";
+  case DownloadState::Failed: return "Failed";
+  case DownloadState::Waiting: return "Waiting";
+  }
+  UNREACHABLE();
+}
+
 std::string DebugPrint(MapRow row)
 {
   switch (row)
@@ -519,6 +580,7 @@ std::string DebugPrint(MapRow row)
   case MapRow::Downloading: return "Downloading";
   case MapRow::Checking: return "Checking";
   case MapRow::Failed: return "Failed";
+  case MapRow::Waiting: return "Waiting";
   }
   UNREACHABLE();
 }

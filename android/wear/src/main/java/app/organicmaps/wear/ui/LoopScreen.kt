@@ -35,6 +35,7 @@ import androidx.wear.compose.material3.LinearProgressIndicator
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
+import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.route.Loop
 import app.organicmaps.wear.route.LoopRequest
 import app.organicmaps.wear.route.LoopSettings
@@ -56,7 +57,9 @@ internal fun LoopScreen(state: AppState, onPlanned: () -> Unit) {
     DisposableEffect(Unit) { onDispose { trails.cancelLoops() } }
     val unit = if (state.settings.imperialUnits) MILE_M else KILOMETER_M
     val title = stringResource(R.string.watch_loop_title)
-    ListScreen(title) {
+    // The results come below the button: shown, not left out of sight (the full run: it looked as if the button did
+    // nothing).
+    ListScreen(title, scrollKey = trails.loops?.size) {
         plain {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TypeButton(RouteType.PEDESTRIAN, asked, Modifier.weight(1f)) {
@@ -84,6 +87,9 @@ internal fun LoopScreen(state: AppState, onPlanned: () -> Unit) {
         }
         search(state, asked, unit)
         trails.loops?.let { loops ->
+            scrollTarget()
+            // How many were found.
+            section("$title · ${loops.size}")
             if (loops.isEmpty()) plain { NotFound() }
             loops.forEach { loop ->
                 loopRow(loop) {
@@ -141,8 +147,12 @@ private fun ListRows.loopRow(loop: Loop, onClick: () -> Unit) {
                 // Where it goes from the start, the white dot.
                 Outline(listOf(loop.outline), gradeColor(loop.grade), Modifier.size(SHAPE), hasStart = true)
             },
-            label = { Marquee(PlaceTexts.distance(loop.meters)) },
-            secondaryLabel = { Marquee("↗ " + PlaceTexts.altitudeValue(loop.ascent)) },
+            label = { Marquee(PlaceTexts.distance(loop.meters) + "  ↗ " + PlaceTexts.altitudeValue(loop.ascent)) },
+            // The place it goes round tells it apart from the others (the core's rule, the same as on watchOS).
+            secondaryLabel =
+                WearMapNative.nativeLoopPlace(loop.names.toTypedArray()).takeIf { it.isNotEmpty() }?.let {
+                    { Marquee(it) }
+                },
         )
     }
 }

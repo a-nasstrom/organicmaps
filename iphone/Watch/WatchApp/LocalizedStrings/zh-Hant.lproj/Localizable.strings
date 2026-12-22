@@ -8,7 +8,6 @@
 
 /* Button which deletes downloaded country */
 "delete" = "刪除";
-"download_maps" = "下載地圖";
 
 /* Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on */
 "downloading" = "下載中…";
@@ -131,6 +130,9 @@
 /* Email subject when sharing a place that has no name or address. */
 "share_place_subject_default" = "Organic Maps 上的地點";
 
+/* Used for bookmark editing */
+"done" = "完成";
+
 /* Title for tracks category in bookmarks manager */
 "tracks_title" = "軌跡";
 
@@ -140,14 +142,8 @@
 "prefs_group_network" = "網路";
 "prefs_group_route" = "導航";
 
-/* Setting name which enables or disables zoom buttons on the map screen. */
-"pref_zoom_title" = "地圖上的「+」和「-」按鈕";
-
 /* Generic «Auto» string */
 "auto" = "自動";
-
-/* Settings «Map» category: «3D buildings» title */
-"pref_map_3d_buildings_title" = "3D 建築";
 
 /* Settings «Route» category: «Tts enabled» title */
 "pref_tts_enable_title" = "語音提示";
@@ -241,7 +237,6 @@
 "accept" = "接受";
 "mobile_data" = "手機網路";
 "big_font" = "增加地圖上的字體大小";
-"transliteration_title" = "拉丁字母音譯";
 "placepage_remove_stop" = "刪除停止";
 
 /* Keep it short: route planner button below the destination, PlacePage button, search field hint and full-screen map point picker title shown while choosing another destination. The picked place becomes the new destination, the previous one becomes a stop. */
@@ -263,9 +258,6 @@
 
 /* Cycling routes layer name in the Styles and Layers dialog */
 "button_layer_cycling" = "單車";
-
-/* Subway map layer button; also the spoken name of the subway (metro, underground) transport type, read by screen readers before a line number on transit line badges. */
-"button_layer_subway" = "捷運";
 "layers_title" = "地圖樣式和圖層";
 "delete_list" = "刪除列表";
 
@@ -320,12 +312,6 @@
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
 "button_layer_outdoor" = "徒步旅行";
-
-/* Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. */
-"zoom_in" = "放大";
-
-/* Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. */
-"zoom_out" = "縮小";
 
 /* Prompt to start recording a track. */
 "start_track_recording" = "錄製軌跡";
@@ -445,7 +431,7 @@
 /* Apple Watch app: shown for a few seconds while navigating, instead of the next turn, when the user reaches a stop of the route; the guidance goes on to the next point. */
 "watch_stop_reached" = "已抵達途經點";
 
-/* Apple Watch app: the setting of the compass, which turns the position arrow and the map; also the position button showing a compass needle. */
+/* Watch apps settings: the compass, which turns the small triangle at the position where the watch looks and, when asked, the map. The position button is "My Position" (core_my_position). */
 "watch_compass" = "指南針";
 
 /* Apple Watch app: a short hint under the Compass setting: what turning it off does. */
@@ -538,6 +524,12 @@
 /* Apple Watch app: the setting that pauses a walk or ride while the user stands still (not hikes along a trail). */
 "watch_auto_pause" = "自動暫停";
 
+/* Watch apps settings: the header of the group of settings used on a walk or a ride (auto-pause, laps, taps before turns, voice, GPS accuracy, heart rate, routing options). Short. */
+"watch_outing" = "外出";
+
+/* Watch apps settings: the header of the group of the watch's own settings (units, mobile internet, Health Connect, the version). Short. */
+"watch_system" = "系統";
+
 /* Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. */
 "watch_paused" = "已暫停";
 
@@ -564,6 +556,9 @@
 
 /* Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. */
 "watch_short_workout" = "短時訓練：保留或刪除。";
+
+/* Watch apps: a button beside Delete on the summary of a workout just ended that was shorter than 400 m: keep it in the history. */
+"watch_keep" = "保留";
 
 /* Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. */
 "watch_back_at_start" = "已回到起點。結束訓練嗎？";
@@ -651,9 +646,6 @@
 
 /* Apple Watch app settings: ask before a navigation stops, as the Workout app's End Workout Confirmation. */
 "watch_stop_confirmation" = "確認停止";
-
-/* Apple Watch app menu: the navigations done on the watch, each with its summary and charts, as the Fitness app lists workouts. */
-"watch_workouts" = "體能訓練";
 
 /* Apple Watch app: the name of a navigation without a destination name in the list of workouts. */
 "watch_workout" = "體能訓練";
@@ -769,8 +761,8 @@
 /* Apple Watch app: the hardest of five difficulty grades of a route. */
 "watch_loop_grade_5" = "非常困難";
 
-/* Apple Watch app: a main menu item that opens the hiking, walking and cycling routes of the map nearby and the round trip finder. */
-"watch_routes" = "路線";
+/* Watch apps: a main menu item and a screen title: the hiking, walking and cycling trails of the map nearby and the round trip finder. Says what is behind it: trails, not a route to a place. */
+"watch_routes" = "步道與環線";
 
 /* Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. */
 "watch_stop_earlier" = "前移";
@@ -795,6 +787,12 @@
 
 /* Watch apps: why a map download failed: the connection broke off or the file came incomplete. A retry continues it. */
 "watch_download_interrupted" = "下載中斷";
+
+/* Apple Watch app: after the progress of a map download that goes on but has no network it may use (none at all, or only mobile data when that is off); it continues by itself when there is one again. */
+"watch_download_waiting_network" = "正在等待網路…";
+
+/* Watch: title of the catalog's section with the map of the place shown on the map, when the position is not known */
+"watch_download_on_map" = "地圖上";
 
 /* Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. */
 "watch_hide_on_watch" = "在手錶上隱藏";

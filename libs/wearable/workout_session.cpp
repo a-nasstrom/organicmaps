@@ -195,8 +195,13 @@ void WorkoutSession::Input(uint32_t timeMs, Record::Data const & data)
 
 void WorkoutSession::OnFix(double mono, Fix const & fix)
 {
-  if (m_state != State::Ended)
-    Input(ToTimeMs(mono), fix);
+  if (m_state == State::Ended)
+    return;
+  // Older than the last position taken (another source, times going back): dropped before the records' floor would
+  // date it anew (run report P1-1).
+  if (m_lastFixMs && ClampToTimeMs(std::round((mono - m_monoOffset) * 1000)) < *m_lastFixMs)
+    return;
+  Input(ToTimeMs(mono), fix);
 }
 
 void WorkoutSession::OnHeartRate(double mono, double bpm)
@@ -415,6 +420,14 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
   info.m_timestamp = seconds;
   info.m_horizontalAccuracy = fix.m_horizontalAccuracy.value_or(-1);
 
+  // Across a gap of the GPS the gap's own rule holds (PauseTheGap, SettleSilencePause).
+  if (!m_recentFixes.empty() && seconds - m_recentFixes.back().m_seconds >= kGapSeconds)
+    m_recentFixes.clear();
+  m_recentFixes.push_back({seconds, point, m_route.GetDistanceMeters()});
+  while (m_recentFixes.size() > 2 && m_recentFixes[1].m_seconds <= seconds - kVehicleWindowSeconds)
+    m_recentFixes.pop_front();
+  BeginFastStretch(seconds);
+
   // The way first: a stop is told by the speed along it, which the GPS's jitter standing does not make.
   double const gapSpeed = GetGapSpeed();
   m_route.SetGapSpeed(gapSpeed);
@@ -447,18 +460,25 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
       m_state = State::AutoPaused;
       m_events.push_back({Event::Type::Paused, *m_pauseStart, false, {}, {}});
     }
-    else if (result.m_event == workout_events::AutoPause::Event::Resumed && m_state == State::AutoPaused)
+    else if (result.m_event == workout_events::AutoPause::Event::Resumed && m_state == State::AutoPaused &&
+             !m_isInVehicle)
     {
       EndPause(result.m_time);
       m_state = State::Running;
-      kept = m_route.Resume(info, result.m_awayMeters);
+      // The way from the stop, unless it cannot be gone since the last position there (the resume is dated no earlier):
+      // a jump, another source (run report P1-1: two sources in turn added their distance at each switch).
+      bool const isReachable =
+          result.m_awayMeters <= GetPositionSpeed(m_header.m_vehicle) * std::max(seconds - result.m_time, 1.0);
+      kept = m_route.Resume(info, isReachable ? result.m_awayMeters : 0);
       Event resumed{Event::Type::Resumed, m_pauses.back().second, false, {}, {}};
       if (wasProvisional)
         resumed.m_settledSince = m_pauses.back().first;
       m_events.push_back(resumed);
     }
   }
+  UpdateVehicle(seconds, point, info, kept);
   m_lastFixSeconds = seconds;
+  m_lastFixMs = static_cast<uint32_t>(std::lround(seconds * 1000));
   m_lastFixPoint = point;
   m_lastFixAccuracy = info.m_horizontalAccuracy;
   m_fixAltitude = GetAltitude(fix);
@@ -467,7 +487,7 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
   m_altitude = GetShownAltitude(seconds);
   if (kept)
   {
-    m_track.push_back({fix.m_lat, fix.m_lon, m_altitude, seconds});
+    m_track.push_back({fix.m_lat, fix.m_lon, m_altitude, seconds, m_track.empty() || m_route.StartsStretch()});
     if (m_header.m_isFree && !m_backAtStart)
       m_backAtStart.emplace(point);
   }
@@ -491,6 +511,9 @@ void WorkoutSession::ApplyUser(double seconds, UserAction action)
 {
   if (m_state == State::Ended)
     return;
+  // The positions of a pause by hand are no part of the user's speed.
+  if (action == UserAction::ManualPause || action == UserAction::ManualResume)
+    m_recentFixes.clear();
   switch (action)
   {
   case UserAction::ManualPause:
@@ -606,6 +629,82 @@ bool WorkoutSession::SettleSilencePause(double seconds, m2::PointD const & point
   m_state = State::Running;
   m_quality.Restart(seconds);
   kept = m_route.Resume(info, away);
+  return true;
+}
+
+double WorkoutSession::GetWindowSpeed() const
+{
+  double const span = m_recentFixes.back().m_seconds - m_recentFixes.front().m_seconds;
+  if (span < kVehicleWindowSeconds / 2)
+    return -1;
+  return mercator::DistanceOnEarth(m_recentFixes.front().m_point, m_recentFixes.back().m_point) / span;
+}
+
+void WorkoutSession::BeginFastStretch(double seconds)
+{
+  if (m_isInVehicle)
+    return;
+  bool const isFast = m_state == State::Running && GetWindowSpeed() > GetGapSpeedBounds(m_header.m_vehicle).m_max;
+  if (isFast && !m_fastSince)
+  {
+    // From the window's start: its way goes aside too.
+    m_fastSince = m_recentFixes.front().m_seconds;
+    m_route.Hold(m_recentFixes.front().m_meters);
+  }
+  else if (!isFast && m_fastSince)
+  {
+    // A sprint, a descent: counted after all.
+    m_fastSince.reset();
+    m_route.Release();
+  }
+}
+
+bool WorkoutSession::UpdateVehicle(double seconds, m2::PointD const & point, location::GpsInfo const & info,
+                                   bool & kept)
+{
+  if (m_fastSince && !m_isInVehicle && seconds - *m_fastSince >= kVehicleSeconds)
+  {
+    m_isInVehicle = true;
+    m_kindSpeedSince.reset();
+    m_route.DropHeld();
+    m_route.Restart();
+    double const since = *m_fastSince;
+    // Nothing of it in the way, the samples or the track.
+    double const movingAtStart = GetMovingSeconds(since);
+    std::erase_if(m_track, [since](TrackPoint const & p) { return p.m_seconds > since; });
+    std::erase_if(m_samples, [movingAtStart](WorkoutPoint const & p) { return p.m_time > movingAtStart; });
+    if (m_state == State::Running)
+    {
+      BeginPause(since);
+      m_state = State::AutoPaused;
+      m_events.push_back({Event::Type::Paused, since, false, {}, {}});
+    }
+    return false;
+  }
+  if (!m_isInVehicle)
+    return false;
+  double const speed = GetWindowSpeed();
+  bool const isBicycle = m_header.m_vehicle == routing::VehicleType::Bicycle;
+  if (speed < workout_events::GetStopSpeed(isBicycle) || speed > GetGapSpeedBounds(m_header.m_vehicle).m_max)
+  {
+    m_kindSpeedSince.reset();
+    return false;
+  }
+  if (!m_kindSpeedSince)
+    m_kindSpeedSince = RecentFix{seconds, point, 0};
+  if (seconds - m_kindSpeedSince->m_seconds < kVehicleEndSeconds)
+    return false;
+  m_isInVehicle = false;
+  m_fastSince.reset();
+  if (m_state == State::AutoPaused)
+  {
+    // From here, a new stretch of the way: the vehicle's end is no way of the user's.
+    EndPause(seconds);
+    m_state = State::Running;
+    kept = m_route.Resume(info, 0);
+    m_events.push_back({Event::Type::Resumed, seconds, false, {}, {}});
+  }
+  m_kindSpeedSince.reset();
   return true;
 }
 

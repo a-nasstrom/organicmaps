@@ -16,8 +16,6 @@ the Wikipedia texts of `descriptions`. Never on `map` or `drape`.
   haptics.
 - `route_generator.*`: round trips of a length, a difficulty and a general direction from a start, where no
   trail fits; distinct variants, each with its direction and shape.
-- `subway_layer.*`: the phone's subway layer: rail lines of the maps' transit sections in their colors,
-  their stations and names, drawn over the tiles.
 - `power_policy.*`: what the GPS, the compass and the frames may cost for what the user does (the map
   looked at, the wrist down, navigation, a rest, Low Power Mode, heat), and the rest detector.
 - `place_search.*`: the phone's search everywhere over the maps on the watch, by a name, an address,

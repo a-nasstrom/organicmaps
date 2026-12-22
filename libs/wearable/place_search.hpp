@@ -42,12 +42,16 @@ struct FoundPlace
   bool m_isClosed = false;
 };
 
-// Whether a name tells where a place is: not only a number, as a forest road's.
+// Whether a name tells where a place is: it has a letter, not only a number (a forest road's) or coordinates.
 bool IsTellingName(std::string const & name);
 
 // What a point of the way is called: the nearest street, or the town or its quarter around it, in the
 // language of the app; empty where there is neither.
 std::string GetNameNear(DataSource & dataSource, m2::PointD const & point);
+
+// What an outing of the history is called: its own name when it tells something (a destination), else the place
+// nearest its start (a free recording, an old one named by its coordinates); empty where neither.
+std::string GetOutingName(DataSource & dataSource, std::string const & name, m2::PointD const & start);
 
 // Search over the maps registered in the data source, as the phone's search everywhere: by a name, an
 // address, coordinates or a category. Results come on the search thread.
@@ -60,14 +64,15 @@ public:
   PlaceSearch(DataSource & dataSource, std::string const & locale);
   ~PlaceSearch();
 
-  // Keys of the phone's categories, in its order: translated as strings, their names are the queries.
+  // Keys of the phone's categories, a hiker's and a rider's first: translated as strings, their names are the queries.
   static std::vector<std::string> const & GetCategoryKeys();
 
   // Call when maps are registered, as the phone does after loading them.
   void OnMapsChanged();
 
   // Cancels the previous search. A category is searched as the phone does: its translated name followed by
-  // a space, with `isCategory`, for objects of the category only.
+  // a space, with `isCategory`, for objects of the category only. Around the position when it is known, else around
+  // the viewport's center; the viewport's size either way.
   void Search(std::string query, bool isCategory, std::optional<m2::PointD> const & position,
               m2::RectD const & viewport, OnResults onResults);
   void Cancel();

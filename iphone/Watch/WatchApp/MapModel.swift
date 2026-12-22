@@ -78,12 +78,8 @@ final class MapModel: NSObject, ObservableObject {
     static let cyclingTrailsKey = "WatchTrailsCycling"
     static let outdoorsKey = "WatchMapOutdoors"
     static let terrainKey = "WatchMapTerrain"
-    static let subwayKey = "WatchMapSubway"
-    static let zoomButtonsKey = "WatchZoomButtons"
-    static let buildings3dKey = "WatchBuildings3d"
     static let largeFontKey = "WatchLargeFont"
     static let namePlacementKey = "WatchNamePlacement"
-    static let transliterationKey = "WatchTransliteration"
     static let autoZoomKey = "WatchAutoZoom"
     static let compassKey = "WatchCompass"
     static let gpsModeKey = "WatchGpsMode"
@@ -177,6 +173,8 @@ final class MapModel: NSObject, ObservableObject {
 
   /// Navigating with the map north up, as asked by the compass; until the next navigation.
   @Published private(set) var isNorthUpNavigating = false
+  /// The map turns along the compass or the way while it follows the position: the position button shows the north.
+  @Published private(set) var isMapTurned = false
 
   /// Where the north is from the watch, degrees clockwise, for the needle of the position button: by the compass,
   /// as a compass shows it, whichever way the map is turned; without one, the map's north.
@@ -202,20 +200,6 @@ final class MapModel: NSObject, ObservableObject {
 
   // MARK: - Settings, as on the phone
 
-  /// The "+" and "-" buttons on the map.
-  @Published var showsZoomButtons: Bool {
-    didSet { UserDefaults.standard.set(showsZoomButtons, forKey: Constants.zoomButtonsKey) }
-  }
-
-  @Published var buildings3d: Bool {
-    didSet {
-      UserDefaults.standard.set(buildings3d, forKey: Constants.buildings3dKey)
-      let enabled = buildings3d, core = core
-      queue.async { core.map?.setBuildings3d(enabled) }
-      requestRender()
-    }
-  }
-
   @Published var largeFont: Bool {
     didSet {
       UserDefaults.standard.set(largeFont, forKey: Constants.largeFontKey)
@@ -231,14 +215,6 @@ final class MapModel: NSObject, ObservableObject {
       let placement = namePlacement, core = core
       queue.async { core.map?.setNamePlacement(placement) }
       requestRender()
-    }
-  }
-
-  @Published var transliteration: Bool {
-    didSet {
-      UserDefaults.standard.set(transliteration, forKey: Constants.transliterationKey)
-      MWMWatchMap.setTransliteration(transliteration)
-      invalidateTiles()
     }
   }
 
@@ -274,16 +250,6 @@ final class MapModel: NSObject, ObservableObject {
     let core = core
     queue.async { core.map?.invalidateTiles() }
     requestRender()
-  }
-
-  /// The phone's subway layer: rail lines and their stations.
-  @Published var showsSubway: Bool {
-    didSet {
-      UserDefaults.standard.set(showsSubway, forKey: Constants.subwayKey)
-      let visible = showsSubway, core = core
-      queue.async { core.map?.setSubway(visible: visible) }
-      requestRender()
-    }
   }
 
   /// Grows when terrain files are installed or deleted.
@@ -333,6 +299,8 @@ final class MapModel: NSObject, ObservableObject {
   var onLocation: ((CLLocation) -> Void)?
   var onMapsChanged: ((WatchMapCore) -> Void)?
   private var isNavigating = false
+  /// A recovered workout's last journaled position, shown until the first fix.
+  private var resumedAt: CLLocationCoordinate2D?
   /// The compass's look and the course of the way, smoothed by the core as on Wear OS.
   private let positionHeading = WatchHeading()
   /// Where the watch looks in degrees clockwise from the north, when the watch has a compass.
@@ -421,19 +389,14 @@ final class MapModel: NSObject, ObservableObject {
     isOutdoors = defaults.bool(forKey: Constants.outdoorsKey)
     appearance = defaults.string(forKey: Constants.appearanceKey).flatMap(Appearance.init) ?? .auto
     showsTerrain = defaults.bool(forKey: Constants.terrainKey)
-    showsSubway = defaults.bool(forKey: Constants.subwayKey)
-    showsZoomButtons = defaults.bool(forKey: Constants.zoomButtonsKey)
-    buildings3d = defaults.bool(forKey: Constants.buildings3dKey)
     largeFont = defaults.bool(forKey: Constants.largeFontKey)
     namePlacement = WatchNamePlacement(rawValue: defaults.integer(forKey: Constants.namePlacementKey)) ?? .bottom
-    transliteration = defaults.bool(forKey: Constants.transliterationKey)
     imperialUnits = Self.isImperial
     autoZoom = defaults.object(forKey: Constants.autoZoomKey) as? Bool ?? true
     usesCompass = defaults.object(forKey: Constants.compassKey) as? Bool ?? true
     gpsMode = WatchGpsMode(rawValue: defaults.integer(forKey: Constants.gpsModeKey)) ?? .auto
     super.init()
     powerState.gpsMode = gpsMode
-    MWMWatchMap.setTransliteration(transliteration)
     MWMWatchMap.setImperialUnits(imperialUnits)
 
     locationManager.delegate = self
@@ -459,8 +422,8 @@ final class MapModel: NSObject, ObservableObject {
     let language = Locale.current.language.languageCode?.identifier ?? "en"
     let core = core
     let directory = WatchLibrary.mapsDirectory.path
-    let hiking = showsHikingTrails, cycling = showsCyclingTrails, terrain = showsTerrain, subway = showsSubway
-    let buildings3d = buildings3d, largeFont = largeFont, namePlacement = namePlacement
+    let hiking = showsHikingTrails, cycling = showsCyclingTrails, terrain = showsTerrain
+    let largeFont = largeFont, namePlacement = namePlacement
     let terrainDirectory = WatchLibrary.terrainDirectory.path
     queue.async { [weak self] in
       let map = MWMWatchMap(scale: scale, language: language)
@@ -468,8 +431,6 @@ final class MapModel: NSObject, ObservableObject {
       map.registerTerrain(inDirectory: terrainDirectory)
       map.setTrails(hiking: hiking, cycling: cycling)
       map.setTerrain(visible: terrain)
-      map.setSubway(visible: subway)
-      map.setBuildings3d(buildings3d)
       map.setLargeFont(largeFont)
       map.setNamePlacement(namePlacement)
       core.map = map
@@ -539,10 +500,6 @@ final class MapModel: NSObject, ObservableObject {
     animateZoom(to: min((zoomAnimation == nil ? zoom : zoomTarget).rounded() + 1, MWMWatchMap.maxZoom))
   }
 
-  func zoomOut() {
-    animateZoom(to: max((zoomAnimation == nil ? zoom : zoomTarget).rounded() - 1, MWMWatchMap.minZoom))
-  }
-
   private var zoomAnimation: Task<Void, Never>?
   private var zoomTarget = 0.0
 
@@ -603,6 +560,7 @@ final class MapModel: NSObject, ObservableObject {
       showMyPosition()
       return
     }
+    resumedAt = coordinate
     returning = nil
     center = coordinate
     zoom = max(zoom, Constants.myPositionZoom)
@@ -941,6 +899,18 @@ final class MapModel: NSObject, ObservableObject {
 
   /// What the place page tells about the object, nil for a mark of the user.
   /// Meters above the sea there, from the terrain files.
+  /// What an outing of the history is called (the core's rule, as on Wear OS): its own name when it tells something,
+  /// else the place nearest its start; empty where neither.
+  func outingName(_ name: String, start: (Double, Double)?) async -> String {
+    guard let start else { return name }
+    let core = core
+    return await withCheckedContinuation { continuation in
+      queue.async {
+        continuation.resume(returning: core.map?.outingName(name, latitude: start.0, longitude: start.1) ?? name)
+      }
+    }
+  }
+
   func elevation(at coordinate: CLLocationCoordinate2D) async -> Double? {
     let core = core
     return await withCheckedContinuation { continuation in
@@ -1296,6 +1266,10 @@ final class MapModel: NSObject, ObservableObject {
     if target != mapHeading {
       mapHeading = target
     }
+    let isTurned = turn != .northUp
+    if isTurned != isMapTurned {
+      isMapTurned = isTurned
+    }
   }
 
   /// Where the user goes: the last trusted course, held while standing; on the route, along it, as the phone's arrow.
@@ -1309,6 +1283,10 @@ final class MapModel: NSObject, ObservableObject {
   /// The running workout's moving and lost, nil once it ends; its way of travel for the tracker too.
   func setWorkoutMark(_ mark: WorkoutMark?) {
     workoutMark = mark
+    // The workout ended before a fix: its last journaled position is no longer the user's.
+    if mark == nil {
+      resumedAt = nil
+    }
     if let mark {
       positionTracker.setBicycle(mark.isBicycle)
     }
@@ -1438,6 +1416,11 @@ final class MapModel: NSObject, ObservableObject {
                                    angle: mark.angle >= 0 ? mark.angle - camera.heading : nil,
                                    accuracyRadius: hypot(edge.x - point.x, edge.y - point.y) / scale,
                                    isDimmed: isPositionLost)
+    } else if myLocation == nil, let resumedAt {
+      // Before the first fix of a recovered workout, its last journaled position, dimmed, as on Wear OS (S11).
+      let point = screenPointPx(of: resumedAt, map: map, camera: camera)
+      position = MapLayer.Position(point: CGPoint(x: point.x / scale, y: point.y / scale), accuracyRadius: 0,
+                                   isDimmed: true)
     }
     if position != layer.position {
       layer.position = position

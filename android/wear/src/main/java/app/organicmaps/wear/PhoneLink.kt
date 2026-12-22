@@ -8,8 +8,11 @@ import android.os.Looper
 import android.util.Log
 import androidx.wear.remote.interactions.RemoteActivityHelper
 import app.organicmaps.wear.protocol.WearNavigationData
+import app.organicmaps.wear.protocol.WearPages
 import com.google.android.gms.wearable.CapabilityClient
+import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.Wearable
+import java.util.UUID
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ExecutionException
 
@@ -17,10 +20,29 @@ import java.util.concurrent.ExecutionException
 internal class PhoneLink(private val context: Context) {
     private val main = Handler(Looper.getMainLooper())
 
-    /** Opens the page on the phone; told whether it could. */
+    /**
+     * Opens the page on the phone; told whether it opened. The page says so itself (WearPages), as the system's answer
+     * may be a failure while it did open (wearos P2-5); an older phone that says nothing is judged by the system's.
+     */
     fun open(uri: Uri, onOpen: (Boolean) -> Unit) {
-        val done = inTime(onOpen, false)
-        withPhone(done) { phone -> start(uri, phone, done) }
+        val token = UUID.randomUUID().toString()
+        val messages = Wearable.getMessageClient(context)
+        var listener: MessageClient.OnMessageReceivedListener? = null
+        val done = inTime({ isOpen: Boolean ->
+            listener?.let(messages::removeListener)
+            onOpen(isOpen)
+        }, false)
+        listener =
+            MessageClient.OnMessageReceivedListener { event ->
+                if (event.path == WearPages.PATH_OPENED && WearPages.isOpened(event.data, token)) done(true)
+            }.also(messages::addListener)
+        val asked = uri.buildUpon().appendQueryParameter(WearPages.KEY_OPENED, token).build()
+        withPhone(done) { phone ->
+            start(asked, phone) { isOpen ->
+                // The page's own word may still come.
+                if (isOpen) done(true) else main.postDelayed({ done(false) }, OPENED_MILLIS)
+            }
+        }
     }
 
     /** The phone's answer, null when it is away or cannot answer within `timeoutMillis`. */
@@ -86,5 +108,8 @@ internal class PhoneLink(private val context: Context) {
 
         // A phone the watch wakes starts the app's core first: some seconds.
         const val ANSWER_MILLIS = 15_000L
+
+        // The page's own word after the system said it failed: a message, a second or two.
+        const val OPENED_MILLIS = 5_000L
     }
 }
