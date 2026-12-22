@@ -251,8 +251,10 @@ final class AppModel: ObservableObject {
 
   private var subscriptions = Set<AnyCancellable>()
 
-  /// A recording, as the menu's "Record Track": the map at the position.
+  /// A recording, as the menu's "Record Track": the map at the position. Not without the location access: it would
+  /// stand at 0 m (watchos-2 N2).
   func startRecording(kind: WatchWorkoutKind) {
+    guard map.canLocate(retry: { [weak self] in self?.startRecording(kind: kind) }) else { return }
     path.removeAll()
     navigator.startWorkout(kind: kind)
     map.showMyPosition()
