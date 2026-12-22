@@ -687,6 +687,8 @@ bool WorkoutSession::UpdateVehicle(double seconds, m2::PointD const & point, loc
     m_kindSpeedSince.reset();
     m_route.DropHeld();
     m_route.Restart();
+    // This position is the vehicle's too (review 9 P1-B: a line of 600 m to it in the track).
+    kept = false;
     double const since = *m_fastSince;
     // Nothing of it in the way, the samples or the track.
     double const movingAtStart = GetMovingSeconds(since);

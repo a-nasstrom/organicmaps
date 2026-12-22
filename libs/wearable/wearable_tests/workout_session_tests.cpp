@@ -724,7 +724,8 @@ UNIT_TEST(WorkoutSession_BestPaceAcrossARecovery)
 // Run report W3 (watchOS F7): the road types, the saved track and the distance disagreed (700 m of types for 630 m, a
 // track of 730 m for 340 m): the track drew the jumps, the gaps not counted and the way walked in a pause by hand. One
 // source for all: the distance, the splits, the track within its stretches and the road types (scaled to the way)
-// agree, with an auto-pause, a pause by hand walked on, a bus across a gap of the GPS and a jump inside.
+// agree, with an auto-pause, a pause by hand walked on, a bus across a gap of the GPS, a jump and a bus with the GPS on
+// inside.
 UNIT_TEST(WorkoutSession_WayAgrees)
 {
   WorkoutSession session(WalkConfig(), "", 0, kWallStart);
@@ -756,6 +757,9 @@ UNIT_TEST(WorkoutSession_WayAgrees)
   // A jump of 800 m, confirmed by the next positions.
   east += 800;
   walk(120, 1.4);
+  // A bus of 3 min with the GPS on (review 9 P1-B: the position that declared it stayed in the track, a line of 600 m).
+  walk(180, 10);
+  walk(120, 1.4);
   session.End(t, kWallStart + t * 1000);
   auto const summary = session.GetSummary();
 
@@ -777,8 +781,8 @@ UNIT_TEST(WorkoutSession_WayAgrees)
     splits += split.m_meters;
   TEST_ALMOST_EQUAL_ABS(splits, summary.m_meters, 1.0, ());
   TEST_ALMOST_EQUAL_ABS(summary.m_samples.back().m_distance, summary.m_meters, 1.0, ());
-  // Neither the bus nor the jump nor the pause by hand: the walking only, some 1.4 m/s for 600 s.
-  TEST_ALMOST_EQUAL_ABS(summary.m_meters, 1.4 * 600, 40.0, ());
+  // Neither the buses nor the jump nor the pause by hand: the walking only, some 1.4 m/s for 720 s.
+  TEST_ALMOST_EQUAL_ABS(summary.m_meters, 1.4 * 720, 40.0, ());
   FrozenDataSource noMaps;
   auto const composition = GetWayComposition(stretches, noMaps);
   TEST_ALMOST_EQUAL_ABS(composition.GetTotalMeters(), summary.m_meters, 1.0, ());
