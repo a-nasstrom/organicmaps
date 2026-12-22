@@ -935,4 +935,32 @@ UNIT_TEST(WearBridge_KilledOnTheApproachKeepsTheStart)
   TEST(!follow(true), ("as both watches take a recovered line up"));
   TEST(follow(false), ("chosen anew"));
 }
+
+// Wear OS run 3, note A: a walker's turn where the track doubles back reaches the watch as the U-turn, its text too.
+UNIT_TEST(WearBridge_WalkersUTurn)
+{
+  wearable::WearableFramework framework({});
+  wear::WearRouter router(framework.GetDataSource());
+  router.SetVoiceLocale("en");
+  auto const at = [](double north) { return mercator::FromLatLon(46.62 + north / 111'200, 14.30); };
+  TEST_EQUAL(router.FollowTrack(wear::RouteType::Pedestrian, {at(0), at(500), at(0)}, at(0), false),
+             routing::RouterResultCode::NoError, ());
+  location::GpsInfo info;
+  info.m_horizontalAccuracy = 5;
+  auto const update = [&](double north, double time)
+  {
+    auto const latLon = mercator::ToLatLon(at(north));
+    info.m_latitude = latLon.m_lat;
+    info.m_longitude = latLon.m_lon;
+    info.m_timestamp = time;
+    return router.Update(info);
+  };
+  update(480, 0);
+  auto const bytes = update(490, 7);
+  // The flags, the notice, the turn (NavigationState.read): Turn.U_TURN_LEFT or U_TURN_RIGHT.
+  int32_t values[3];
+  TEST_GREATER(bytes.size(), sizeof(values), ());
+  std::memcpy(values, bytes.data(), sizeof(values));
+  TEST(values[2] == 8 || values[2] == 9, (values[2]));
+}
 }  // namespace wear_bridge_tests

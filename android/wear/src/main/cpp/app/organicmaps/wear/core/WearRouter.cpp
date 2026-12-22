@@ -130,6 +130,12 @@ WatchTurn ToWatchTurn(routing::turns::PedestrianDirection turn)
   }
   return WatchTurn::None;
 }
+
+// The one of the two that is set (RouteFollower::State).
+WatchTurn ToWatchTurn(routing::turns::CarDirection turn, routing::turns::PedestrianDirection pedestrianTurn)
+{
+  return turn == routing::turns::CarDirection::None ? ToWatchTurn(pedestrianTurn) : ToWatchTurn(turn);
+}
 }  // namespace
 
 routing::VehicleType ToVehicle(RouteType type)
@@ -403,7 +409,6 @@ std::vector<uint8_t> WearRouter::Update(location::GpsInfo const & info)
   if (state.m_rebuilds)
     state.m_hasMapHere = m_builder.HasMapAt(mercator::FromLatLon(info.m_latitude, info.m_longitude));
 
-  bool const onFoot = m_type != RouteType::Bicycle;
   bool const flags[] = {state.m_onRoute,  state.m_finished, state.m_stopReached,    state.m_wrongWay,
                         state.m_snapped,  state.m_offRoute, state.m_onApproach,     state.m_routeStarted,
                         state.m_rebuilds, state.m_isBrief,  state.m_isTurnPanelDue, state.m_hasMapHere};
@@ -412,8 +417,8 @@ std::vector<uint8_t> WearRouter::Update(location::GpsInfo const & info)
     mask |= flags[i] ? 1 << i : 0;
   w.Raw(mask);
   w.Raw(static_cast<int32_t>(state.m_notice));
-  w.Raw(onFoot ? ToWatchTurn(state.m_pedestrianTurn) : ToWatchTurn(state.m_turn));
-  w.Raw(onFoot ? ToWatchTurn(state.m_thenPedestrianTurn) : ToWatchTurn(state.m_thenTurn));
+  w.Raw(ToWatchTurn(state.m_turn, state.m_pedestrianTurn));
+  w.Raw(ToWatchTurn(state.m_thenTurn, state.m_thenPedestrianTurn));
   w.Raw(static_cast<int32_t>(state.m_exitNum));
   w.Raw(state.m_distanceToTurnMeters);
   w.Raw(state.m_leftMeters);

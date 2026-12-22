@@ -33,9 +33,7 @@
 // OffRoute notice mapped to BackOnRoute in MWMWatchNavigationState.
 
 @interface MWMWatchNavigationState (Parity)
-- (instancetype)initWithState:(wearable::RouteFollower::State const &)state
-                offRouteCount:(NSInteger)offRouteCount
-                   pedestrian:(BOOL)pedestrian;
+- (instancetype)initWithState:(wearable::RouteFollower::State const &)state offRouteCount:(NSInteger)offRouteCount;
 @end
 
 namespace watch_bridge_tests
@@ -376,9 +374,7 @@ UNIT_TEST(WatchBridge_FixturesDrivenAsTheCore)
     {
       @autoreleasepool
       {
-        MWMWatchNavigationState * s = [[MWMWatchNavigationState alloc] initWithState:state
-                                                                       offRouteCount:0
-                                                                          pedestrian:YES];
+        MWMWatchNavigationState * s = [[MWMWatchNavigationState alloc] initWithState:state offRouteCount:0];
         auto const b = [](BOOL value) { return std::optional<double>(value ? 1.0 : 0.0); };
         nav.push_back(MakeLine("nav", {seconds,
                                        static_cast<double>(s.notice),
