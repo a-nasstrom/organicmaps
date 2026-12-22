@@ -238,9 +238,12 @@ internal object RouterNative {
     @JvmStatic
     external fun nativeSeconds(router: Long, fromMeters: Double, toMeters: Double): Double
 
-    /** The same with the user's rests (wearable::RestRatio): the time to get there; from any thread. */
+    /**
+     * From the user to a place this far along the route (wearable::Guidance::GetWayTo): meters, then seconds at the
+     * user's pace with the rests, the approach included while on it; empty without a route. From any thread.
+     */
     @JvmStatic
-    external fun nativeSecondsWithRests(router: Long, fromMeters: Double, toMeters: Double): Double
+    external fun nativeWayTo(router: Long, routeMeters: Double): DoubleArray
 
     /**
      * The workout's outing so far ([SessionNative.nativeOuting]), before each position on the router's thread: the

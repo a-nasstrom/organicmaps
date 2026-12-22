@@ -112,6 +112,8 @@ final class Navigator: ObservableObject {
   @Published private(set) var arrivalSeconds = 0.0
   /// Of the route itself from the user's point on it: the way done along it.
   private var routeLeftMeters = 0.0
+  /// The route's whole length, as built: a track has no heights to take it from.
+  private var routeMeters = 0.0
   /// Heights along the route, when the maps have them.
   @Published private(set) var elevation: WatchElevation?
   /// The surfaces and kinds of ways of the route, as route planners show them before the start.
@@ -676,10 +678,10 @@ final class Navigator: ObservableObject {
     }
   }
 
-  /// The way done on the route's elevation chart, to mark the position on it.
+  /// The way done along the route, 0 on the approach: for its elevation chart and what lies ahead.
   var passedMeters: Double? {
-    guard phase == .navigating, let total = elevation?.distances.last?.doubleValue else { return nil }
-    return min(max(total - routeLeftMeters, 0), total)
+    guard phase == .navigating, routeMeters > 0 else { return nil }
+    return min(max(routeMeters - routeLeftMeters, 0), routeMeters)
   }
 
   /// The active energy so far: measured by the watch, otherwise estimated from the way done.
@@ -1552,14 +1554,15 @@ final class Navigator: ObservableObject {
     }
   }
 
-  /// The way to a place ahead from the position: meters, seconds at the user's pace on the way's grades with the
-  /// rests, and the climbing.
+  /// The way to a place ahead from the position, with the approach while on it: meters, seconds at the user's pace on
+  /// the way's grades with the rests, and the route's climbing.
   func way(to point: WatchAheadPoint) -> (meters: Double, seconds: Double, ascent: Double)? {
     guard let passed = passedMeters, let router else { return nil }
     let ascent = elevation.map {
       WatchRouter.ascent(distances: $0.distances, cumAscents: $0.cumAscents, from: passed, to: point.routeMeters)
     } ?? 0
-    return (point.routeMeters - passed, router.personalSecondsWithRests(from: passed, to: point.routeMeters), ascent)
+    let way = router.way(to: point.routeMeters)
+    return (way.meters, way.seconds, ascent)
   }
 
   /// The workout's samples so far, for its live charts.
@@ -1799,6 +1802,7 @@ final class Navigator: ObservableObject {
     distanceMeters = route.distance
     timeSeconds = route.time
     routeLeftMeters = route.distance
+    routeMeters = route.distance
     elevation = route.elevation
     composition = route.composition
     approach = route.approachLatLons.map { WatchPolyline(coordinates: $0) }
@@ -2040,6 +2044,8 @@ final class Navigator: ObservableObject {
         }
         self.rebuildPolicy.didBuild(true)
         self.route = WatchPolyline(coordinates: latLons)
+        self.routeMeters = route.distance
+        self.routeLeftMeters = route.distance
         self.keepFollowed()
         self.findAhead()
         self.elevation = route.elevation

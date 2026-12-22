@@ -13,7 +13,6 @@ import app.organicmaps.wear.core.SessionNative
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.MapModel
 import java.util.Locale
-import kotlin.math.max
 
 /**
  * Follows the route of the [Navigator], as Navigator.swift does after the start: each position goes to the core's
@@ -68,16 +67,20 @@ internal class Guide(
             return navigator.route?.let { it.distanceMeters - now.routeMetersLeft }
         }
 
-    /** The way from the user to a place ahead: at the user's pace with the rests, and its climbing. */
+    /**
+     * The way from the user to a place ahead, with the approach while on it: at the user's pace with the rests, and the
+     * route's climbing.
+     */
     data class Way(val meters: Double, val seconds: Double, val ascent: Double)
 
     fun wayTo(point: AheadPoint): Way? {
-        val passed = passedMeters ?: return null
+        val (meters, seconds) = router.wayTo(point.routeMeters) ?: return null
+        val passed = passedMeters ?: 0.0
         val ascent =
             navigator.route?.elevation?.let {
                 RouterNative.nativeAscent(it.distances, it.cumAscents, passed, point.routeMeters)
             } ?: 0.0
-        return Way(max(point.routeMeters - passed, 0.0), router.secondsWithRests(passed, point.routeMeters), ascent)
+        return Way(meters, seconds, ascent)
     }
 
     /** The state, the next turn or the way changed: for what shows the navigation outside the app. */

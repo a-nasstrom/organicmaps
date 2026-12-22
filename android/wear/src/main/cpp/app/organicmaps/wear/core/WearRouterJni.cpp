@@ -473,13 +473,19 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeArri
   return router_jni::Router(handle).GetArrivalSeconds({outingId, movingSeconds, restSeconds});
 }
 
-// At the user's pace with the rests between two distances of the route, as to a place ahead; from any thread.
-JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSecondsWithRests(JNIEnv *, jclass,
-                                                                                             jlong handle,
-                                                                                             jdouble fromMeters,
-                                                                                             jdouble toMeters)
+// From the user to a place this far along the route: meters, then seconds at the user's pace with the rests; empty
+// without a route. From any thread.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeWayTo(JNIEnv * env, jclass,
+                                                                                       jlong handle,
+                                                                                       jdouble routeMeters)
 {
-  return router_jni::Router(handle).GetSecondsWithRests(fromMeters, toMeters);
+  auto const way = router_jni::Router(handle).GetWayTo(routeMeters);
+  if (!way)
+    return env->NewDoubleArray(0);
+  jdouble const values[] = {way->m_meters, way->m_seconds};
+  jdoubleArray const result = env->NewDoubleArray(2);
+  env->SetDoubleArrayRegion(result, 0, 2, values);
+  return result;
 }
 
 // The pace learned on foot or by bicycle, to keep for the next start of the app.

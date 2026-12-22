@@ -1848,3 +1848,37 @@ UNIT_TEST(GuidanceSimulation_BackBeforeAHairpinIsWrongWay)
   TEST(state.m_wrongWay, ());
 }
 }  // namespace guidance_simulation_tests
+namespace guidance_simulation_tests
+{
+// Watchos run 2, N6: the way to a place ahead on a track (no heights here), the approach included while on it, as the
+// "left" and the arrival beside it.
+UNIT_TEST(GuidanceSimulation_WayToAPlaceAhead)
+{
+  auto const route = MakeTrack({Offset(0, 0), Offset(0, 1000)});
+  auto const approach = MakeTrack({Offset(-300, 0), Offset(0, 0)});
+  double const total = route->GetTotalDistanceMeters(), before = approach->GetTotalDistanceMeters();
+  Guidance guidance(route, VehicleType::Pedestrian, approach);
+  guidance.SetRestRatio(0.2);
+  double const place = 600;
+  // Not moved yet: the whole approach and the route to it.
+  TEST_ALMOST_EQUAL_ABS(guidance.GetWayTo(place).m_meters, before + place, 1e-6, ());
+  TEST_ALMOST_EQUAL_ABS(guidance.GetWayTo(total).m_seconds, guidance.GetPlannedArrivalSeconds(), 1e-6, ());
+
+  auto state = guidance.Update(FixAt(Offset(-200, 0), 60));
+  TEST(state.m_onApproach, ());
+  TEST_ALMOST_EQUAL_ABS(guidance.GetWayTo(place).m_meters, state.m_leftMeters + place, 1e-6, ());
+  // The finish is where the arrival tells.
+  TEST_ALMOST_EQUAL_ABS(guidance.GetWayTo(total).m_seconds, state.m_arrivalSeconds, 1e-6, ());
+
+  double t = 200;
+  for (double north = 0; north <= 400; north += 10, t += 7)
+    state = guidance.Update(FixAt(Offset(0, north), t));
+  TEST(!state.m_onApproach, ());
+  TEST_ALMOST_EQUAL_ABS(guidance.GetWayTo(place).m_meters, place - (total - state.m_leftMeters), 1e-6, ());
+  TEST_ALMOST_EQUAL_ABS(guidance.GetWayTo(place).m_meters, 200.0, 10.0, ());
+  TEST_ALMOST_EQUAL_ABS(guidance.GetWayTo(total).m_meters, state.m_leftMeters, 1e-6, ());
+  TEST_ALMOST_EQUAL_ABS(guidance.GetWayTo(total).m_seconds, state.m_arrivalSeconds, 1e-6, ());
+  TEST_EQUAL(guidance.GetWayTo(100).m_meters, 0, ("passed"));
+  TEST_EQUAL(guidance.GetWayTo(100).m_seconds, 0, ("passed"));
+}
+}  // namespace guidance_simulation_tests

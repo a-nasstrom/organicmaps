@@ -468,7 +468,8 @@ UNIT_TEST(RestRatio_GuidanceArrival)
   TEST(!state.m_onApproach, ());
   TEST_GREATER(state.m_leftSeconds, 0, ());
   TEST_ALMOST_EQUAL_ABS(state.m_arrivalSeconds, state.m_leftSeconds * 1.2, 1e-6, ());
-  TEST_ALMOST_EQUAL_ABS(guidance.GetSecondsWithRests(500, 800), guidance.GetSeconds(500, 800) * 1.2, 1e-9, ());
+  // 500 m along: a place 300 m on, with the rests.
+  TEST_ALMOST_EQUAL_ABS(guidance.GetWayTo(800).m_seconds, guidance.GetSeconds(500, 800) * 1.2, 1.0, ());
 }
 // The arrival shown through a rest of 10 min, second by second, after an hour's walk along a long route, as both
 // watches refresh it each second while paused (the outing to the router, Guidance::GetArrivalSeconds) and at each

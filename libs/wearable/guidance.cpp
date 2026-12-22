@@ -237,6 +237,28 @@ void Guidance::OnApproachBuilt(routing::RouterResultCode code, std::shared_ptr<r
     SetApproach(std::move(approach));
 }
 
+Guidance::Way Guidance::GetWayTo(double routeMeters) const
+{
+  Way way;
+  if (m_approach || !m_left)
+  {
+    if (m_left)
+      way = *m_left;
+    else if (m_approach)
+      way = {m_approach->GetRoute().GetTotalDistanceMeters(), m_approach->GetRoute().GetTotalTimeSec()};
+    way.m_meters += routeMeters;
+    way.m_seconds += GetSeconds(0, routeMeters);
+  }
+  else
+  {
+    double const total = GetRoute().GetTotalDistanceMeters();
+    way = {std::max(m_left->m_meters - (total - routeMeters), 0.0),
+           std::max(m_left->m_seconds - GetSeconds(routeMeters, total), 0.0)};
+  }
+  way.m_seconds *= 1 + m_restRatio;
+  return way;
+}
+
 uint32_t Guidance::GetOffRouteCount() const
 {
   return m_approach ? m_approach->GetOffRouteCount() : m_route.GetOffRouteCount();
@@ -253,6 +275,7 @@ RouteFollower::State Guidance::Update(location::GpsInfo const & info)
         state.m_leftSeconds + (state.m_onApproach ? GetSeconds(0, GetRoute().GetTotalDistanceMeters()) : 0);
   }
   state.m_arrivalSeconds = GetArrivalSeconds();
+  m_left = Way{state.m_leftMeters, state.m_leftSeconds};
   if (!m_firstTime)
     m_firstTime = info.m_timestamp;
   bool const isTurnNotice =

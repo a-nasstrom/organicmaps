@@ -463,10 +463,12 @@ double WearRouter::GetSeconds(double fromMeters, double toMeters) const
   return m_guidance ? m_guidance->GetSeconds(fromMeters, toMeters) : 0;
 }
 
-double WearRouter::GetSecondsWithRests(double fromMeters, double toMeters) const
+std::optional<wearable::Guidance::Way> WearRouter::GetWayTo(double routeMeters) const
 {
   std::lock_guard lock(m_guidanceMutex);
-  return m_guidance ? m_guidance->GetSecondsWithRests(fromMeters, toMeters) : 0;
+  if (!m_guidance)
+    return {};
+  return m_guidance->GetWayTo(routeMeters);
 }
 
 void WearRouter::SetOuting(wearable::RestRatio::Outing const & outing)

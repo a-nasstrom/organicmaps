@@ -89,10 +89,12 @@ internal class RouterThread(
         )
     }
 
-    /** At the user's pace with the rests between two distances of the kept route: the time to get there. */
-    fun secondsWithRests(fromMeters: Double, toMeters: Double): Double {
+    /** From the user to a place this far along the kept route: meters and seconds; null without a route. */
+    fun wayTo(routeMeters: Double): Pair<Double, Double>? {
         val router = liveRouter
-        return if (router == 0L) 0.0 else RouterNative.nativeSecondsWithRests(router, fromMeters, toMeters)
+        if (router == 0L) return null
+        val way = RouterNative.nativeWayTo(router, routeMeters)
+        return if (way.isEmpty()) null else way[0] to way[1]
     }
 
     /** The paces learned on foot and by bicycle are kept for the next start of the app. */
