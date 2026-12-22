@@ -165,7 +165,7 @@ private fun ListRows.saveRow(state: AppState, summary: WorkoutSummary) {
         val name = DateUtils.formatDateTime(context, summary.startMillis, TRACK_NAME)
         val isSaved = state.library.myPlaces.tracks.any { it.name == name }
         FilledTonalButton(
-            onClick = { state.library.saveTrack(summary.track.latLons, name) },
+            onClick = { state.library.saveTrack(summary.track.parts, name) },
             enabled = !isSaved,
             modifier = modifier,
             transformation = transformation,

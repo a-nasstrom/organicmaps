@@ -110,6 +110,8 @@ public:
 
   // The surfaces and the ways a recorded track went along, see Composition.read in Kotlin.
   std::vector<uint8_t> GetTrackComposition(std::vector<m2::PointD> const & track) const;
+  // A workout's counted way: its stretches each scaled to its length (wearable::GetWayComposition).
+  std::vector<uint8_t> GetWayComposition(std::vector<std::vector<m2::PointD>> const & stretches) const;
 
   // See Trail.readAll and TrailShape.read in Kotlin for the layouts.
   std::vector<uint8_t> FindTrails(m2::PointD const & center, double radiusMeters);

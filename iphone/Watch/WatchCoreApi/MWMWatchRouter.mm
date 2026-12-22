@@ -38,6 +38,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 
 #include <time.h>
 #include <vector>
@@ -949,6 +950,26 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   return [[MWMWatchRouteComposition alloc] initWithComposition:composition];
 }
 
+- (MWMWatchRouteComposition *)compositionOfWay:(NSData *)latLons stretchStarts:(NSArray<NSNumber *> *)stretchStarts
+{
+  auto const * floats = static_cast<float const *>(latLons.bytes);
+  size_t const count = latLons.length / sizeof(float) / 2;
+  std::set<size_t> starts;
+  for (NSNumber * start in stretchStarts)
+    starts.insert(start.unsignedIntegerValue);
+  std::vector<std::vector<m2::PointD>> stretches;
+  for (size_t i = 0; i < count; ++i)
+  {
+    if (stretches.empty() || starts.count(i))
+      stretches.emplace_back();
+    stretches.back().push_back(mercator::FromLatLon(floats[2 * i], floats[2 * i + 1]));
+  }
+  auto const composition = wearable::GetWayComposition(stretches, *_dataSource);
+  if (composition.GetTotalMeters() <= 0)
+    return nil;
+  return [[MWMWatchRouteComposition alloc] initWithComposition:composition];
+}
+
 - (MWMWatchRouteComposition *)routeComposition
 {
   if (!_guidance)
@@ -1589,6 +1610,11 @@ NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
   _session->OnPressure(MonoNow(), pascals);
 }
 
+- (BOOL)hasCountedWay
+{
+  return _session->HasCountedWay();
+}
+
 - (BOOL)wantsTerrain
 {
   return _session->WantsTerrain(MonoNow());
@@ -1719,6 +1745,16 @@ NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
 - (NSInteger)trackCount
 {
   return static_cast<NSInteger>(_session->GetTrack().size());
+}
+
+- (NSArray<NSNumber *> *)stretchStarts
+{
+  NSMutableArray<NSNumber *> * starts = [NSMutableArray array];
+  auto const & track = _session->GetTrack();
+  for (size_t i = 0; i < track.size(); ++i)
+    if (track[i].m_startsStretch)
+      [starts addObject:@(i)];
+  return starts;
 }
 
 - (NSArray<CLLocation *> *)trackFrom:(NSInteger)index

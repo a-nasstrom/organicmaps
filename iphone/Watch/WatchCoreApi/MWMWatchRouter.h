@@ -350,6 +350,11 @@ NS_SWIFT_SENDABLE
 /// What a recorded way went along, matched to the roads of the maps on the watch (wearable::GetTrackComposition);
 /// `latLons` as interleaved 32-bit latitudes and longitudes. Nil for a way of no length.
 - (nullable MWMWatchRouteComposition *)compositionOfTrack:(NSData *)latLons NS_SWIFT_NAME(composition(ofTrack:));
+/// What a workout's counted way went along: its track (latitude and longitude floats) broken at `stretchStarts`, each
+/// stretch scaled to its own length, so that the parts add up to the distance (wearable::GetWayComposition).
+- (nullable MWMWatchRouteComposition *)compositionOfWay:(NSData *)latLons
+                                          stretchStarts:(NSArray<NSNumber *> *)stretchStarts
+    NS_SWIFT_NAME(composition(ofWay:stretchStarts:));
 
 /// Moves along the kept route; nil without a route.
 - (nullable MWMWatchNavigationState *)updateWithLocation:(CLLocation *)location;
@@ -693,6 +698,9 @@ NS_SWIFT_NAME(WatchWorkout)
 /// Started without a route, as journaled at its start: a recovered one was a free recording, not a navigation (C0-3:
 /// the recovery question's wording).
 @property(nonatomic, readonly) BOOL isFree;
+/// Some way counted: a workout without one begins anew once the start's access questions are answered
+/// (wearable::WorkoutSession::HasCountedWay).
+@property(nonatomic, readonly) BOOL hasCountedWay;
 /// The laps' length as journaled at its start, 0 for no laps: a recovered workout counts them as it began.
 @property(nonatomic, readonly) double lapMeters;
 @property(nonatomic, readonly) MWMWatchWorkoutState state;
@@ -760,6 +768,9 @@ NS_SWIFT_NAME(WatchWorkout)
 @property(nonatomic, readonly) NSArray<MWMWatchWorkoutSample *> * samples;
 @property(nonatomic, readonly) NSInteger trackCount;
 /// The positions kept for the way from `index` on, with their heights and times, for Health's route.
+/// The indices of the track's points the way from the point before is not counted to, the first one included: the
+/// track breaks there (a jump, a vehicle, a pause by hand), and its length within the stretches is the distance.
+@property(nonatomic, readonly) NSArray<NSNumber *> * stretchStarts;
 - (NSArray<CLLocation *> *)trackFrom:(NSInteger)index NS_SWIFT_NAME(track(from:));
 
 /// The summary's figures: the start and end, the moving seconds, the meters, the climbs, the heart rate.

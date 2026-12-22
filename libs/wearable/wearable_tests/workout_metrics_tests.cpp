@@ -121,4 +121,23 @@ UNIT_TEST(WorkoutMetrics_Climbs)
   TEST_ALMOST_EQUAL_ABS(climbs->m_ascent, 40.0, 1e-9, ());
   TEST_ALMOST_EQUAL_ABS(climbs->m_descent, 10.0, 1e-9, ());
 }
+// Run report W9 (watchOS F12): a trail's "↘ 0 m" and a summary's climb and descent 0 under a chart that falls 6 m are
+// the 5 m dead band at work, kept on purpose (the phone's ElevationInfo counts so too): drops of 4 and 5 m, and a fall
+// of 6 m from a high point that is 2 m above the reference, are noise.
+UNIT_TEST(WorkoutMetrics_DeadBandKeepsSmallDrops)
+{
+  ClimbCounter lendweg;
+  for (double const height : {450.0, 446.0, 452.0, 447.0})
+    lendweg.Add(height);
+  TEST_EQUAL(lendweg.Get()->m_ascent, 0, ());
+  TEST_EQUAL(lendweg.Get()->m_descent, 0, ());
+  ClimbCounter summary;
+  for (double const height : {450.0, 452.0, 446.0})
+    summary.Add(height);
+  TEST_EQUAL(summary.Get()->m_descent, 0, ());
+  // Beyond the band from the reference it counts, all of it.
+  summary.Add(444);
+  TEST_EQUAL(summary.Get()->m_descent, 6, ());
+}
+
 }  // namespace workout_metrics_tests

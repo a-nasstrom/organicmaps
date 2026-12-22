@@ -94,9 +94,9 @@ internal class Library(private val dir: File, private val prefs: SharedPreferenc
         },
     )
 
-    /** A recorded way, as the phone saves a track recording. */
-    fun saveTrack(latLons: FloatArray, name: String) =
-        store(myPlaces.let { it.copy(tracks = it.tracks + Track(name, TRACK_COLOR, listOf(latLons))) })
+    /** A recorded way, as the phone saves a track recording: its stretches, the way not counted left out. */
+    fun saveTrack(parts: List<FloatArray>, name: String) =
+        store(myPlaces.let { it.copy(tracks = it.tracks + Track(name, TRACK_COLOR, parts)) })
 
     fun removeBookmark(id: Long, index: Int) {
         val collection = find(id)?.collection ?: return

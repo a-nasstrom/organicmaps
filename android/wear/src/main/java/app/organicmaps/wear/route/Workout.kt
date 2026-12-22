@@ -184,6 +184,15 @@ internal class Workout(
         restart(at)
     }
 
+    /**
+     * The start's last access question is answered (run report W7): a workout that counted no way yet begins now, not
+     * while the questions were up.
+     */
+    fun accessAnswered() {
+        val handle = session.takeIf { isRunning && !waitsForRoute } ?: 0L
+        if (handle != 0L && !SessionNative.nativeHasCountedWay(handle)) restart(null)
+    }
+
     /** The approach is done: what was before the route's start does not count. */
     fun didReachRouteStart(at: Location?) {
         if (!waitsForRoute) return
@@ -222,7 +231,9 @@ internal class Workout(
         if (level == null) {
             addNow(location, isGuided, routeAltitude)
         } else {
-            level.fill(location) { addNow(it, isGuided, routeAltitude) }
+            // A position still queued when its workout ends does not reach the next one (review 8, follow-up 2).
+            val handle = session
+            level.fill(location) { if (session == handle) addNow(it, isGuided, routeAltitude) }
         }
     }
 
@@ -335,7 +346,7 @@ internal class Workout(
                             ?: rates.maxOrNull(),
                 ),
             samples = samples,
-            track = WorkoutSummary.Track(way.latLons()),
+            track = WorkoutSummary.Track(way.latLons(), way.stretchStarts()),
             laps = laps,
         )
     }
@@ -590,10 +601,12 @@ internal class Workout(
                     Sample(raw[at], raw[at + 1], raw[at + 2].known, raw[at + 3].known, raw[at + 4].toLong())
                 }
         }
+        // A vehicle's stretch taken out of the way (run report W2): taken again whole.
+        if (SessionNative.nativeTrackCount(handle) < way.size) way.clear()
         if (SessionNative.nativeTrackCount(handle) > way.size) {
             val track = SessionNative.nativeTrack(handle, way.size)
             for (at in track.indices step SessionNative.TRACK_SIZE) {
-                way.add(track[at], track[at + 1], track[at + 2].known, track[at + 3].toLong())
+                way.add(track[at], track[at + 1], track[at + 2].known, track[at + 3].toLong(), track[at + 4] != 0.0)
             }
         }
     }

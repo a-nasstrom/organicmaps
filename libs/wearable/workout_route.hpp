@@ -37,6 +37,9 @@ struct GapSpeedBounds
   double m_max = 0;
 };
 GapSpeedBounds GetGapSpeedBounds(routing::VehicleType type);
+// Faster than this from the last position is a position fixed anew (a jump, another source), not a way done: 12 m/s on
+// foot, 30 m/s by bicycle.
+double GetPositionSpeed(routing::VehicleType type);
 
 size_t GetResumeIndex(std::vector<ms::LatLon> const & line, double passedMeters, ms::LatLon const & user);
 // The rest of the line a recovered navigation follows from there (C0-1), with no approach to a start behind: it
@@ -94,10 +97,20 @@ public:
   bool Resume(location::GpsInfo const & info, double awayMeters);
   // Going on after the user's pause: the next position starts a new stretch, the gap not counted.
   void Restart();
+  // While held, the way is set aside instead of counted: faster than the kind goes, it may be a vehicle's. Released, it
+  // is counted after all (a sprint, a descent); dropped, it never is.
+  // From the way counted at `fromMeters` (the fast stretch began then): that much is set aside too.
+  void Hold(double fromMeters);
+  void Release();
+  void DropHeld();
+  bool IsHolding() const { return m_isHolding; }
   // Along the kept positions.
   double GetDistanceMeters() const { return m_distanceMeters; }
   // By the last position kept, 0 for the first one and after a confirmed jump.
   double GetLastAddedMeters() const { return m_lastAddedMeters; }
+  // The last position kept does not go on from the one before in the way: the first, after a jump, a gap faster than
+  // the workout, a pause by hand or a resume without a way. The track breaks there (run report W3).
+  bool StartsStretch() const { return m_startsStretch; }
 
 private:
   struct Fix
@@ -125,6 +138,9 @@ private:
   std::deque<Fix> m_recent;
   double m_recentPath = 0;
   double m_distanceMeters = 0;
+  bool m_isHolding = false;
+  bool m_startsStretch = true;
+  double m_heldMeters = 0;
   double m_lastAddedMeters = 0;
 };
 }  // namespace wearable

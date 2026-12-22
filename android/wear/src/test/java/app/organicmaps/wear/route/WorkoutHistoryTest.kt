@@ -98,6 +98,29 @@ class WorkoutHistoryTest {
         assertNull(workout(start = 1).copy(seconds = 30.0).cadence)
     }
 
+    /** Run report W3: the track's stretches (the way not counted between them) survive the file and the thinning. */
+    @Test
+    fun stretchesAreKept() {
+        val points = 1_500
+        val summary =
+            workout(start = 1).copy(
+                track =
+                    WorkoutSummary.Track(FloatArray(points * 2) { 42.5f + it / 100_000f }, intArrayOf(0, 400, 1_001)),
+            )
+        assertEquals(listOf(400, 601, 499), summary.track.parts.map { it.size / 2 })
+        val read = WorkoutHistory.read(WorkoutHistory.write(summary))
+        assertEquals(summary.track, read.track)
+        val thinned = WorkoutHistory.thinned(summary).track
+        assertEquals(3, thinned.parts.size)
+        // The ends of each stretch kept.
+        val ends = thinned.parts.map { it[0] to it[it.size - 2] }
+        val wanted = summary.track.parts.map { it[0] to it[it.size - 2] }
+        assertEquals(wanted, ends)
+        // An older file without the stretches: one.
+        val old = WorkoutHistory.read(WorkoutHistory.write(summary).replace("\"trackStarts\":[0,400,1001],", ""))
+        assertEquals(1, old.track.parts.size)
+    }
+
     private fun waitForFiles(count: Int) = waitFor { folder.root.list()?.size == count }
 
     private fun waitFor(condition: () -> Boolean) {
