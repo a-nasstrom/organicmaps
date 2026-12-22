@@ -70,8 +70,10 @@ internal class Navigator(
     // A stop taken out while navigating: the new route is followed at once.
     private var startsWhenBuilt = false
 
-    // Go waited for a recent position (run G5): started by the next one.
-    private var startsWhenPositioned = false
+    private val positionWait = PositionWait(model::awaitPosition)
+
+    /** Go waits for a recent position, told as "Waiting for GPS…" with a cancel ([cancelWaitingForPosition]). */
+    val isWaitingForPosition: Boolean get() = positionWait.isWaiting
 
     // The route's length at the start, rebuilt or not.
     private var startMeters = 0.0
@@ -96,7 +98,7 @@ internal class Navigator(
 
     init {
         model.onLocation = { location ->
-            if (startsWhenPositioned && phase == Phase.PREVIEW) start()
+            if (isWaitingForPosition) start(isByUser = false)
             pendingRoute?.let { resumeRoute(it) }
             failedResume?.let {
                 if (workout.isRunning && phase == Phase.IDLE && guide.retriesResume(location)) {
@@ -261,14 +263,23 @@ internal class Navigator(
         get() = startPoint?.let { it.lat to it.lon } ?: model.myPosition()
 
     /** The guidance begins, from the user: to a start chosen on the map by the approach. */
-    fun start() {
+    fun start() = start(isByUser = true)
+
+    /** The user cancelled the wait of Go, or left the planned route's screen: the next position does not start it. */
+    fun cancelWaitingForPosition() = positionWait.end()
+
+    // [isByUser]: Go; else a route that starts once built, or the position waited for.
+    private fun start(isByUser: Boolean) {
         val data = route
-        if (!canStart || data == null || !canLocate(::start)) return
+        if (!canStart || data == null || !canLocate { start(isByUser) }) return
         // Not from the last known position of long ago (the core's bound): the next position starts it, as on watchOS.
         val position = model.lastLocation
         val age = position?.let { (SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos) / NANOS_PER_S } ?: -1.0
-        startsWhenPositioned = !RouterNative.nativeIsPositionFreshForStart(age)
-        if (startsWhenPositioned) return
+        if (!RouterNative.nativeIsPositionFreshForStart(age)) {
+            positionWait.begin(expires = isByUser)
+            return
+        }
+        positionWait.end()
         startPoint = null
         failedResume = null
         isAppending = false
@@ -806,7 +817,7 @@ internal class Navigator(
         arrivalSeconds = data.arrivalSeconds
         checkDaylight()
         if (startsWhenBuilt) {
-            start()
+            start(isByUser = false)
             return
         }
         model.showAll(data.approach.line + data.line)
@@ -823,16 +834,7 @@ internal class Navigator(
             daylight = null
             return
         }
-        val now = System.currentTimeMillis()
-        val arrival = now + (arrivalSeconds * MS_PER_S).toLong()
-        val values = RouterNative.nativeArrivalLight(
-            finish.lat,
-            finish.lon,
-            now / MS_PER_S_LONG,
-            arrival / MS_PER_S_LONG,
-        )
-        val light = Light.entries[values[0].toInt()]
-        daylight = if (light == Light.DAY) null else Daylight(light, values[1] * MS_PER_S_LONG)
+        daylight = daylightAt(finish, arrivalSeconds)
     }
 
     private fun dropRoute() {
@@ -847,12 +849,22 @@ internal class Navigator(
         entersAtNearest = false
         daylight = null
         arrivalSeconds = 0.0
-        startsWhenPositioned = false
+        positionWait.end()
         destination = null
         stops = emptyList()
         course = Course.Roads
         phase = Phase.IDLE
     }
+}
+
+// The light at the finish, reached this long from now; null by day.
+private fun daylightAt(finish: Navigator.Point, arrivalSeconds: Double): Navigator.Daylight? {
+    val now = System.currentTimeMillis()
+    val arrival = now + (arrivalSeconds * MS_PER_S).toLong()
+    val values =
+        RouterNative.nativeArrivalLight(finish.lat, finish.lon, now / MS_PER_S_LONG, arrival / MS_PER_S_LONG)
+    val light = Navigator.Light.entries[values[0].toInt()]
+    return if (light == Navigator.Light.DAY) null else Navigator.Daylight(light, values[1] * MS_PER_S_LONG)
 }
 
 private const val PREFS = "route"
