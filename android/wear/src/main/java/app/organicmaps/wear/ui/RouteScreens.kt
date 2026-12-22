@@ -81,7 +81,7 @@ internal fun RouteOverviewScreen(state: AppState, onAppend: () -> Unit, onClose:
         nearestEntry(navigator)
         approach(navigator)
         missingAlong(state, missingTitle)
-        if (navigator.canStart) startButton(navigator)
+        if (navigator.canStart) startOrWait(navigator)
         // Along a trail or a track there is nothing to move or remove; the empty finish is chosen on the map.
         points(navigator, onChooseFinish = onClose) { if (!navigator.isFollowingTrack) choosing = it }
         if (navigator.canAppendDestination) appendRow(navigator, onAppend)
@@ -129,6 +129,9 @@ private fun ListRows.appendRow(navigator: Navigator, onAppend: () -> Unit) {
     }
 }
 
+private fun ListRows.startOrWait(navigator: Navigator) =
+    if (navigator.isWaitingForPosition) positionWait(navigator) else startButton(navigator)
+
 // The main action, green as on the phone.
 private fun ListRows.startButton(navigator: Navigator) {
     row { modifier, transformation ->
@@ -145,6 +148,20 @@ private fun ListRows.startButton(navigator: Navigator) {
                     contentColor = Color.White,
                     iconColor = Color.White,
                 ),
+        )
+    }
+}
+
+// Go pressed without a recent position: the wait in Go's place, a tap cancels it.
+private fun ListRows.positionWait(navigator: Navigator) {
+    row { modifier, transformation ->
+        FilledTonalButton(
+            onClick = navigator::cancelWaitingForPosition,
+            modifier = modifier,
+            transformation = transformation,
+            icon = { CircularProgressIndicator(modifier = Modifier.size(SPINNER)) },
+            label = { Marquee(stringResource(R.string.watch_waiting_for_gps)) },
+            secondaryLabel = { Marquee(stringResource(R.string.cancel)) },
         )
     }
 }

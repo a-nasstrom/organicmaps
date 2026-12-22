@@ -36,7 +36,16 @@ import kotlin.math.roundToInt
  * stays seen around it.
  */
 @Composable
-internal fun PlanningPanel(navigator: Navigator, modifier: Modifier = Modifier) {
+internal fun PlanningPanel(navigator: Navigator, modifier: Modifier = Modifier) =
+    WaitPanel(R.string.watch_route_calculating, navigator.destination?.name, navigator::cancel, modifier)
+
+/** Go waits for a recent position (review 9 P1-5): said over the planned route's map, with Cancel, as on watchOS. */
+@Composable
+internal fun PositionWaitPanel(navigator: Navigator, modifier: Modifier = Modifier) =
+    WaitPanel(R.string.watch_waiting_for_gps, name = null, navigator::cancelWaitingForPosition, modifier.overMap())
+
+@Composable
+private fun WaitPanel(text: Int, name: String?, onCancel: () -> Unit, modifier: Modifier) {
     Column(
         modifier =
             modifier
@@ -47,8 +56,8 @@ internal fun PlanningPanel(navigator: Navigator, modifier: Modifier = Modifier) 
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         CircularProgressIndicator(modifier = Modifier.size(PROGRESS))
-        Marquee(stringResource(R.string.watch_route_calculating), style = MaterialTheme.typography.labelSmall)
-        navigator.destination?.name?.takeIf { it.isNotEmpty() }?.let {
+        Marquee(stringResource(text), style = MaterialTheme.typography.labelSmall)
+        name?.takeIf { it.isNotEmpty() }?.let {
             Text(
                 it,
                 style = MaterialTheme.typography.bodyExtraSmall,
@@ -62,7 +71,7 @@ internal fun PlanningPanel(navigator: Navigator, modifier: Modifier = Modifier) 
             style = MaterialTheme.typography.labelSmall,
             color = CANCEL_COLOR,
             textAlign = TextAlign.Center,
-            modifier = Modifier.clickable(role = Role.Button, onClick = navigator::cancel).padding(6.dp),
+            modifier = Modifier.clickable(role = Role.Button, onClick = onCancel).padding(6.dp),
         )
     }
 }

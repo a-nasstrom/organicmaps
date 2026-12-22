@@ -205,6 +205,8 @@ private fun BoxScope.TopPanels(state: AppState, maxWidth: Dp, maxHeight: Dp) {
     }
     if (state.navigator.phase == Navigator.Phase.BUILDING) {
         PlanningPanel(state.navigator, Modifier.align(Alignment.Center))
+    } else if (state.navigator.phase == Navigator.Phase.PREVIEW && state.navigator.isWaitingForPosition) {
+        PositionWaitPanel(state.navigator, Modifier.align(Alignment.Center))
     }
 }
 

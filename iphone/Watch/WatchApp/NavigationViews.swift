@@ -120,19 +120,38 @@ struct PlanningPanel: View {
   @EnvironmentObject private var navigator: Navigator
 
   var body: some View {
+    WaitPanel(text: L("watch_route_calculating"), name: navigator.destination?.name, onCancel: navigator.cancel)
+  }
+}
+
+/// Go waits for a recent position (review 9 P1-5): said over the planned route's map, with Cancel, as on Wear OS.
+struct PositionWaitPanel: View {
+  @EnvironmentObject private var navigator: Navigator
+
+  var body: some View {
+    WaitPanel(text: L("watch_waiting_for_gps"), name: nil, onCancel: navigator.cancelWaitingForPosition)
+      .overMap()
+  }
+}
+
+private struct WaitPanel: View {
+  let text: String
+  let name: String?
+  let onCancel: () -> Void
+
+  var body: some View {
     VStack(spacing: 8) {
       ProgressView()
-      Text(L("watch_route_calculating"))
+      MarqueeText(text: text)
         .font(.headline)
-        .multilineTextAlignment(.center)
-      if let name = navigator.destination?.name, !name.isEmpty {
+      if let name, !name.isEmpty {
         Text(name)
           .font(.footnote)
           .foregroundStyle(.secondary)
           .lineLimit(2)
           .multilineTextAlignment(.center)
       }
-      Button(L("cancel"), role: .cancel, action: navigator.cancel)
+      Button(L("cancel"), role: .cancel, action: onCancel)
     }
     .padding(12)
     .background(.black.opacity(0.85), in: RoundedRectangle(cornerRadius: 16))
@@ -596,6 +615,22 @@ struct RouteOverviewScreen: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
 
+  /// Go pressed without a recent position: the wait in Go's place, a tap cancels it.
+  private var positionWait: some View {
+    Button(action: navigator.cancelWaitingForPosition) {
+      HStack(spacing: 8) {
+        ProgressView()
+          .frame(width: 20, height: 20)
+        VStack(alignment: .leading, spacing: 1) {
+          MarqueeText(text: L("watch_waiting_for_gps"))
+          Text(L("cancel"))
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        }
+      }
+    }
+  }
+
   var body: some View {
     List {
       Section {
@@ -648,16 +683,21 @@ struct RouteOverviewScreen: View {
       // taken for a mark, and over none of the list.
       if navigator.phase == .preview, navigator.destination?.type.isNavigable ?? true {
         Section {
-          Button {
-            app.path.removeAll()
-            navigator.start()
-          } label: {
-            MarqueeLabel(L("p2p_start"), systemImage: (navigator.destination?.type ?? navigator.preferredType).systemImage)
-              .frame(maxWidth: .infinity)
+          if navigator.isWaitingForPosition {
+            positionWait
+          } else {
+            Button {
+              app.path.removeAll()
+              navigator.start()
+            } label: {
+              MarqueeLabel(L("p2p_start"),
+                           systemImage: (navigator.destination?.type ?? navigator.preferredType).systemImage)
+                .frame(maxWidth: .infinity)
+            }
+            .foregroundStyle(.black)
+            .listRowBackground(Capsule().fill(.green))
+            .mainAction()
           }
-          .foregroundStyle(.black)
-          .listRowBackground(Capsule().fill(.green))
-          .mainAction()
         }
       }
       Section {

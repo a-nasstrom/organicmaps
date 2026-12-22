@@ -150,6 +150,12 @@ struct RootScreen: View {
     .onChange(of: app.path.isEmpty && app.placeDetails == nil, initial: true) { _, isShown in
       app.map.setMapShown(isShown)
     }
+    // The planned route's map and overview left for another screen: its Go does not start behind it.
+    .onChange(of: [nil, .routeOverview].contains(app.path.last) && app.placeDetails == nil) { _, isOnPlan in
+      if !isOnPlan {
+        navigator.cancelWaitingForPosition()
+      }
+    }
   }
 
   private func updateScreen() {
@@ -346,6 +352,8 @@ struct MapScreen: View {
     .overlay {
       if navigator.phase == .building {
         PlanningPanel()
+      } else if navigator.phase == .preview, navigator.isWaitingForPosition, !isLuminanceReduced {
+        PositionWaitPanel()
       }
     }
     .overlay(alignment: .bottom) {

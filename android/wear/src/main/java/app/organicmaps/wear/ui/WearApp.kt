@@ -65,8 +65,13 @@ private fun Screens(state: AppState) {
         var isMapOnTop by remember { mutableStateOf(true) }
         // The compass and the frames wait while a list is over the map.
         LaunchedEffect(navController) {
+            var wasOnPlan = true
             navController.currentBackStackEntryFlow.collect {
                 isMapOnTop = it.destination.route == Screen.MAP
+                // The planned route's map and overview left for another screen: its Go does not start behind it.
+                val isOnPlan = isMapOnTop || it.destination.route == Screen.ROUTE
+                if (wasOnPlan && !isOnPlan) state.navigator.cancelWaitingForPosition()
+                wasOnPlan = isOnPlan
                 state.model.setMapShown(isMapOnTop)
             }
         }
