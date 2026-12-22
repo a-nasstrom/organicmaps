@@ -63,13 +63,17 @@ public:
                                   std::optional<m2::PointD> const & user);
   // Along a trail of the map data (its map's name and the relation's number there), from the tapped entry when given,
   // in its direction or reversed; along a track from its first point. Both with the approach from the user.
+  // Far from its start and much nearer one of its lines (wearable::EnterTrailAtNearest, GetNearestEntry), entered at
+  // the nearest point, unless `fromStart` or an entry is given (EntersAtNearest tells it).
   routing::RouterResultCode FollowTrail(RouteType type, std::string const & map, uint32_t relation,
                                         m2::PointD const & user, std::optional<m2::PointD> const & entry,
-                                        bool isReversed);
+                                        bool isReversed, bool fromStart = false);
   // Without an approach, the track is entered from the user straight at its first point: a recovered navigation's
   // line from where it goes on (wearable::GetResumeLine), with no way back to a start behind (C0-1).
   routing::RouterResultCode FollowTrack(RouteType type, std::vector<m2::PointD> const & track, m2::PointD const & user,
-                                        bool hasApproach);
+                                        bool hasApproach, bool fromStart = false);
+  // The trail or track kept was entered at its nearest point, not its start.
+  bool EntersAtNearest() const { return m_entersAtNearest; }
   void Cancel() { m_builder.Cancel(); }
   // A new approach from where the user is, the route kept.
   routing::RouterResultCode BuildApproach(m2::PointD const & user);
@@ -138,6 +142,7 @@ private:
   wearable::VoiceNotices m_voice;
   RouteType m_type = RouteType::Pedestrian;
   bool m_followsTrack = false;
+  bool m_entersAtNearest = false;
   wearable::PersonalPace::Bands m_footPace;
   wearable::PersonalPace::Bands m_bicyclePace;
   // The rests on foot and by bicycle, under the guidance's lock.

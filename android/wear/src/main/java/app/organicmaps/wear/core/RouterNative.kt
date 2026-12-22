@@ -124,6 +124,7 @@ internal object RouterNative {
         entryLat: Double,
         entryLon: Double,
         isReversed: Boolean,
+        fromStart: Boolean,
     ): Int
 
     /**
@@ -139,7 +140,12 @@ internal object RouterNative {
         userLat: Double,
         userLon: Double,
         hasApproach: Boolean,
+        fromStart: Boolean,
     ): Int
+
+    /** The trail or track kept is entered at its nearest point, its start being much farther (run G3). */
+    @JvmStatic
+    external fun nativeEntersAtNearest(router: Long): Boolean
 
     /** The maps under a line that are not on the watch. */
     @JvmStatic

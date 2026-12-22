@@ -241,15 +241,23 @@ NS_SWIFT_SENDABLE
 - (MWMWatchRouteResult)followTrackLatLons:(NSData *)latLons
                                      from:(CLLocationCoordinate2D)start
                                      type:(MWMWatchRouteType)type
-                                 approach:(BOOL)approach NS_SWIFT_NAME(followTrack(latLons:from:type:approach:));
+                                 approach:(BOOL)approach
+                                fromStart:(BOOL)fromStart
+    NS_SWIFT_NAME(followTrack(latLons:from:type:approach:fromStart:));
 /// Keeps a route along the trail with its heights, as the phone follows a selected one: from the entry (a
 /// tap on the trail, kCLLocationCoordinate2DInvalid for none) in the trail's direction or `reverse`;
 /// without an entry, along its longest line from the end nearer to the start.
+/// Without an entry or `fromStart`, a trail or track (with its approach) whose start is much farther than its line is
+/// entered at its nearest point (wearable::EnterTrailAtNearest, GetNearestEntry; run G3): `entersAtNearest` says so.
 - (MWMWatchRouteResult)followTrail:(MWMWatchTrail *)trail
                               from:(CLLocationCoordinate2D)start
                              entry:(CLLocationCoordinate2D)entry
                            reverse:(BOOL)reverse
-                              type:(MWMWatchRouteType)type NS_SWIFT_NAME(follow(trail:from:entry:reverse:type:));
+                         fromStart:(BOOL)fromStart
+                              type:(MWMWatchRouteType)type
+    NS_SWIFT_NAME(follow(trail:from:entry:reverse:fromStart:type:));
+/// The trail or track kept is entered at its nearest point, its start being much farther (run G3).
+@property(nonatomic, readonly) BOOL entersAtNearest;
 /// The maps a route from the start through the stops to the finish needs that are not on the watch, as the
 /// phone's router tells them: map ids, empty when all are there.
 - (NSArray<NSString *> *)missingMapsFrom:(CLLocationCoordinate2D)start

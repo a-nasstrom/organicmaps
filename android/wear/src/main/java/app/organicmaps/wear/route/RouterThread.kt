@@ -169,8 +169,16 @@ internal fun buildRoute(
     ),
 ]
 
-/** What a build of a route gave: its result, the route and the maps it lacks. */
-internal class BuildResult(val code: RouteResult, val route: RouteData?, val missing: List<String>)
+/**
+ * What a build of a route gave: its result, the route and the maps it lacks; whether the trail or track is entered at
+ * its nearest point, its start being much farther (run G3).
+ */
+internal class BuildResult(
+    val code: RouteResult,
+    val route: RouteData?,
+    val missing: List<String>,
+    val entersAtNearest: Boolean = false,
+)
 
 /** A route by the roads through the points, on the router's thread. */
 internal fun buildOnThread(
@@ -220,6 +228,7 @@ internal fun followOnThread(router: Long, type: RouteType, by: Course, user: Pai
                     by.entry?.first ?: 0.0,
                     by.entry?.second ?: 0.0,
                     by.isReversed,
+                    by.fromStart,
                 )
 
             is Course.OfTrack ->
@@ -230,6 +239,7 @@ internal fun followOnThread(router: Long, type: RouteType, by: Course, user: Pai
                     user.first,
                     user.second,
                     by.hasApproach,
+                    by.fromStart,
                 )
 
             Course.Roads -> RouteResult.ERROR.ordinal
@@ -240,6 +250,7 @@ internal fun followOnThread(router: Long, type: RouteType, by: Course, user: Pai
                 result,
                 RouteData.read(RouterNative.nativeRouteData(router)),
                 RouterNative.nativeMissingMapsAlongRoute(router).toList(),
+                RouterNative.nativeEntersAtNearest(router),
             )
 
         else -> BuildResult(result, null, emptyList())

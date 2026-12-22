@@ -85,7 +85,8 @@ JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativ
                                                                                               jdouble, jdouble);
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFollowTrack(JNIEnv *, jclass, jlong, jint,
                                                                                      jfloatArray, jdouble, jdouble,
-                                                                                     jboolean);
+                                                                                     jboolean, jboolean);
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeEntersAtNearest(JNIEnv *, jclass, jlong);
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeUpdate(JNIEnv *, jclass, jlong, jdouble,
                                                                                       jdouble, jdouble, jdouble,
                                                                                       jdouble, jdouble);
@@ -500,7 +501,7 @@ public:
         track.insert(track.end(), {static_cast<float>(latLon.m_lat), static_cast<float>(latLon.m_lon)});
       }
       TEST_EQUAL(Java_app_organicmaps_wear_core_RouterNative_nativeFollowTrack(
-                     env, nullptr, m_handle, 0, m_jni.Floats(track), fix.m_lat, fix.m_lon, false),
+                     env, nullptr, m_handle, 0, m_jni.Floats(track), fix.m_lat, fix.m_lon, false, false),
                  0, ());
       m_following = true;
     }
@@ -769,7 +770,7 @@ UNIT_TEST(WearBridge_RestsAreTheCore)
     track.insert(track.end(), {static_cast<float>(latLon.m_lat), static_cast<float>(latLon.m_lon)});
   }
   TEST_EQUAL(Java_app_organicmaps_wear_core_RouterNative_nativeFollowTrack(env, nullptr, handle, 1, jni.Floats(track),
-                                                                           track[0], track[1], false),
+                                                                           track[0], track[1], false, false),
              0, ());
   // The planned arrival, last in the route's data (RouteData.read): the route's time with a first ride's rests.
   auto const planned = [&]

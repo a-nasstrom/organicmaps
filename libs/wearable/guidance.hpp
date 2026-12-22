@@ -5,7 +5,10 @@
 
 #include "routing/routing_callbacks.hpp"
 
+#include "kml/type_utils.hpp"
+
 #include <deque>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -29,6 +32,41 @@ namespace wearable
 // user's pace on flat ground, plus the rest from that point, until a route rebuilt from where the user is
 // replaces it. Before that is sure, a position or two of drift, the user may still be on it: the route's own. The
 // arrival (State::m_arrivalSeconds) adds the user's rests to it, and on the approach the route after it.
+// Where a trail or a track followed from the user is entered (run G3: a 63.6 km trail passing 1 km away was approached
+// by 85 km to its far start): at the point of its line nearest to the user when its start is more than
+// kEnterNearestRatio times as far and at least kEnterNearestMinGainMeters farther, straight; else none, its start. Not
+// for a route the user built from A to B. Our choices: 3 times and 2 km (some 25 min more on foot to reach the start),
+// so that a short trail whose start is a few hundred meters off is still walked whole.
+double constexpr kEnterNearestRatio = 3;
+double constexpr kEnterNearestMinGainMeters = 2000;
+
+struct LineEntry
+{
+  // The segment of the line the point is on: the line goes on from its end.
+  size_t m_segment = 0;
+  m2::PointD m_point;
+};
+
+std::optional<LineEntry> GetNearestEntry(std::vector<m2::PointD> const & line, m2::PointD const & user);
+// The line from the entry on: its point, then the rest.
+std::vector<m2::PointD> GetLineFrom(std::vector<m2::PointD> const & line, LineEntry const & entry);
+bool IsNearestEntryWorth(double startMeters, double nearestMeters);
+// A trail's route from its start (and its approach) replaced by one built from the point of all its lines nearest
+// to the user, when IsNearestEntryWorth: a trail of the map is often many lines (Marienpilgerweg: 15, its longest,
+// followed without an entry, 70 km from a park its other line passes at 190 m). On the line followed, `build` from
+// that point goes the way that keeps its end (within kSameEndMeters), tried the given way then the other; on
+// another line, the way with more of it ahead (Marienpilgerweg: 21.4 km rather than 2.3 km; a line's own direction
+// says little, Wörthersee Radweg's would leave 0.5 km). `lines` is asked only when its start is far enough for a
+// gain. Whether it was replaced.
+double constexpr kSameEndMeters = 100;
+using TrailLines = std::function<std::vector<kml::TrackGeometry>()>;
+using BuildTrailFrom =
+    std::function<bool(m2::PointD const & entry, bool isReversed, std::shared_ptr<routing::Route> & route,
+                       std::shared_ptr<routing::Route> & approach)>;
+bool EnterTrailAtNearest(m2::PointD const & user, bool isReversed, TrailLines const & lines,
+                         BuildTrailFrom const & build, std::shared_ptr<routing::Route> & route,
+                         std::shared_ptr<routing::Route> & approach);
+
 class Guidance
 {
 public:

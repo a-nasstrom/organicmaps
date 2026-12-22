@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <utility>
 
 namespace wearable
 {
@@ -59,6 +60,100 @@ Projection Project(routing::Route const & route, m2::PointD const & point, size_
   return best;
 }
 }  // namespace
+
+namespace
+{
+// The point of the line nearest to the user, and how far it is.
+std::pair<LineEntry, double> FindNearest(std::vector<m2::PointD> const & line, m2::PointD const & user)
+{
+  LineEntry nearest;
+  double nearestMeters = std::numeric_limits<double>::max();
+  for (size_t i = 0; i + 1 < line.size(); ++i)
+  {
+    m2::PointD const point = m2::ParametrizedSegment<m2::PointD>(line[i], line[i + 1]).ClosestPointTo(user);
+    double const meters = mercator::DistanceOnEarth(user, point);
+    if (meters < nearestMeters)
+    {
+      nearestMeters = meters;
+      nearest = {i, point};
+    }
+  }
+  return {nearest, nearestMeters};
+}
+}  // namespace
+
+bool IsNearestEntryWorth(double startMeters, double nearestMeters)
+{
+  return startMeters > kEnterNearestRatio * nearestMeters && startMeters - nearestMeters >= kEnterNearestMinGainMeters;
+}
+
+std::optional<LineEntry> GetNearestEntry(std::vector<m2::PointD> const & line, m2::PointD const & user)
+{
+  if (line.size() < 2)
+    return {};
+  auto const [nearest, nearestMeters] = FindNearest(line, user);
+  if (!IsNearestEntryWorth(mercator::DistanceOnEarth(user, line.front()), nearestMeters))
+    return {};
+  return nearest;
+}
+
+std::vector<m2::PointD> GetLineFrom(std::vector<m2::PointD> const & line, LineEntry const & entry)
+{
+  std::vector<m2::PointD> rest = {entry.m_point};
+  rest.insert(rest.end(), line.begin() + static_cast<std::ptrdiff_t>(entry.m_segment) + 1, line.end());
+  return rest;
+}
+
+bool EnterTrailAtNearest(m2::PointD const & user, bool isReversed, TrailLines const & lines,
+                         BuildTrailFrom const & build, std::shared_ptr<routing::Route> & route,
+                         std::shared_ptr<routing::Route> & approach)
+{
+  auto const & followed = route->GetPoly().GetPoints();
+  double const startMeters = mercator::DistanceOnEarth(user, followed.front());
+  if (startMeters < kEnterNearestMinGainMeters)
+    return false;
+  std::optional<m2::PointD> entry;
+  double entryMeters = std::numeric_limits<double>::max();
+  for (auto const & line : lines())
+  {
+    if (line.size() < 2)
+      continue;
+    std::vector<m2::PointD> points;
+    points.reserve(line.size());
+    for (auto const & point : line)
+      points.push_back(point.GetPoint());
+    auto const [nearest, meters] = FindNearest(points, user);
+    if (meters < entryMeters)
+    {
+      entryMeters = meters;
+      entry = nearest.m_point;
+    }
+  }
+  if (!entry || !IsNearestEntryWorth(startMeters, entryMeters))
+    return false;
+  auto const end = followed.back();
+  bool const isOnFollowed = FindNearest(followed, *entry).second <= kSameEndMeters;
+  std::shared_ptr<routing::Route> best, bestApproach;
+  for (bool const reversed : {isReversed, !isReversed})
+  {
+    std::shared_ptr<routing::Route> near, nearApproach;
+    if (!build(*entry, reversed, near, nearApproach) || !near)
+      continue;
+    if (isOnFollowed ? mercator::DistanceOnEarth(near->GetPoly().GetPoints().back(), end) <= kSameEndMeters
+                     : !best || near->GetTotalDistanceMeters() > best->GetTotalDistanceMeters())
+    {
+      best = std::move(near);
+      bestApproach = std::move(nearApproach);
+      if (isOnFollowed)
+        break;
+    }
+  }
+  if (!best)
+    return false;
+  route = std::move(best);
+  approach = std::move(bestApproach);
+  return true;
+}
 
 Guidance::Guidance(std::shared_ptr<routing::Route> route, routing::VehicleType type,
                    std::shared_ptr<routing::Route> approach)

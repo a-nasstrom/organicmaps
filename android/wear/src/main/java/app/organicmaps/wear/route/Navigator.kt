@@ -62,13 +62,16 @@ internal class Navigator(
             /** The tapped point of it, latitude and longitude. */
             val entry: Pair<Double, Double>?,
             val isReversed: Boolean = false,
+            /** From its start, even when its nearest point is much closer (run G3). */
+            val fromStart: Boolean = false,
         ) : Course
 
         /**
          * Latitude and longitude pairs in the direction to go; without an approach, entered straight from the user at
-         * its first point (a recovered navigation's line, C0-1).
+         * its first point (a recovered navigation's line, C0-1); [fromStart]: from its first point, even when its
+         * nearest point is much closer (run G3).
          */
-        class OfTrack(val latLons: FloatArray, val hasApproach: Boolean = true) : Course
+        class OfTrack(val latLons: FloatArray, val hasApproach: Boolean = true, val fromStart: Boolean = false) : Course
     }
 
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -171,6 +174,10 @@ internal class Navigator(
     var missingMaps by mutableStateOf<MissingMaps?>(null)
         private set
     var daylight by mutableStateOf<Daylight?>(null)
+        private set
+
+    /** The trail or track is entered at its nearest point, its start being much farther (wearable::GetNearestEntry). */
+    var entersAtNearest by mutableStateOf(false)
         private set
 
     /**
@@ -582,8 +589,22 @@ internal class Navigator(
         if (!canReverse) return
         when (val current = course) {
             is Course.OfTrail -> build(finish, emptyList(), current.copy(isReversed = !current.isReversed))
-            is Course.OfTrack -> build(finish, emptyList(), Course.OfTrack(reversed(current.latLons)))
+
+            is Course.OfTrack ->
+                build(finish, emptyList(), Course.OfTrack(reversed(current.latLons), fromStart = current.fromStart))
+
             Course.Roads -> build(finish, stops.reversed())
+        }
+    }
+
+    /** The trail or track entered at its start rather than at its nearest point. */
+    fun followFromStart() {
+        val finish = destination ?: return
+        if (phase != Phase.PREVIEW || !entersAtNearest) return
+        when (val current = course) {
+            is Course.OfTrail -> build(finish, emptyList(), current.copy(fromStart = true))
+            is Course.OfTrack -> build(finish, emptyList(), Course.OfTrack(current.latLons, current.hasApproach, true))
+            Course.Roads -> Unit
         }
     }
 
@@ -779,6 +800,7 @@ internal class Navigator(
         val line = data.line
         destination = destination?.copy(lat = line[line.size - 2].toDouble(), lon = line[line.size - 1].toDouble())
         route = data
+        entersAtNearest = result.entersAtNearest
         missingMaps = if (result.missing.isEmpty()) null else MissingMaps(result.missing, blocksRoute = false)
         phase = Phase.PREVIEW
         renderer.setRoute(data.line, data.approach.line)
@@ -823,6 +845,7 @@ internal class Navigator(
         router.clear()
         if (route != null) renderer.setRoute(FloatArray(0), FloatArray(0))
         route = null
+        entersAtNearest = false
         daylight = null
         arrivalSeconds = 0.0
         startsWhenPositioned = false
