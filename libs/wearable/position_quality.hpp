@@ -17,7 +17,9 @@ namespace wearable
 // workout replayed from its journal tells the same (docs/wearables_review/11_opus_specs.md §2):
 // - the current speed (V-12): the GPS's Doppler speed smoothed by time, v += (1 - exp(-dt / tau)) * (v_fix - v),
 //   tau 5 s on foot and 3 s on wheels, when its accuracy is known and within 1 m/s; otherwise the way of the last
-//   half minute. None once no position came for max(3 s, 2 * filter / v): the next one was due;
+//   half minute, or since the last pause or dropped gap, as its time or its way is no part of the workout: none for the
+//   first 10 s after one, nor while stopped. None once no position came for max(3 s, 2 * filter / v): the next one was
+//   due;
 // - the speed of a stop (V-05, V-10): the Doppler speed, or the way of the last 20 s, never the step between two
 //   positions, which is the GPS's jitter standing;
 // - stopped and moving again (workout_events::AutoPause), whether the workout pauses by it or not;
@@ -52,6 +54,8 @@ public:
   void Restart(double seconds);
   // As Restart, the user last seen at the point: no position from there is a stop too.
   void RestartFrom(m2::PointD const & point, double accuracy, double seconds);
+  // The time or the way before the next position is no part of the current speed: a pause, a gap of the GPS dropped.
+  void RestartSpeed() { m_speedSince.reset(); }
   // The way so far was partly a vehicle's and is counted up to here only: the way speed goes on from it.
   void TakeBackWay(double wayMeters);
 
@@ -94,6 +98,8 @@ private:
   double m_armedAt = 0;
   // The way before is no part of the speed that tells a stop.
   double m_restartedAt = std::numeric_limits<double>::lowest();
+  // The current speed by the way is of the way since this position; none before the next one.
+  std::optional<double> m_speedSince = std::numeric_limits<double>::lowest();
   std::optional<double> m_dopplerSpeed;
   double m_dopplerSeconds = 0;
   bool m_lastFixHasDoppler = false;

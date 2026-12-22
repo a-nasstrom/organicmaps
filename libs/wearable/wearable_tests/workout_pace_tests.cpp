@@ -8,6 +8,7 @@
 #include <cmath>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 // The way and the moving time of a workout go together (run report wearos-2, P2-2: an average of 5:57 a mile for a
@@ -242,6 +243,93 @@ UNIT_TEST(WorkoutPace_StuckAtAStop)
       TEST_ALMOST_EQUAL_ABS(speed, setup.m_speed, 0.15 * setup.m_speed, (kind == Late, setup, outing.m_summary));
       TEST_ALMOST_EQUAL_ABS(outing.m_summary.m_meters, outing.m_meters, 15.0 + filter, (setup, outing.m_summary));
     }
+}
+
+// The current speed after each pause and gap, of positions without the GPS's speed: the way and the time it is of go
+// together too (run reports watchos-3 and wearos-3: 83:20 /km after Continue, 2:02 after a gap, for a real 5:33).
+UNIT_TEST(WorkoutPace_CurrentSpeed)
+{
+  struct Case
+  {
+    std::string m_name;
+    // Seconds walked, stood with a pause by hand, stood, walked with the GPS silent and with it inaccurate, in turn.
+    std::vector<std::pair<char, int>> m_legs;
+  };
+  std::vector<Case> const cases = {
+      {"pause by hand", {{'w', 120}, {'h', 120}, {'w', 60}}},
+      {"gap", {{'w', 120}, {'g', 50}, {'w', 60}}},
+      {"short gap", {{'w', 120}, {'g', 12}, {'w', 60}}},
+      {"pause by hand, gap", {{'w', 120}, {'h', 60}, {'g', 60}, {'w', 60}}},
+      {"pause by hand, walk, gap", {{'w', 120}, {'h', 60}, {'w', 5}, {'g', 60}, {'w', 60}}},
+      {"stop", {{'w', 120}, {'s', 120}, {'w', 60}}},
+      {"stop, gap", {{'w', 120}, {'s', 120}, {'w', 20}, {'g', 50}, {'w', 60}}},
+      {"inaccurate positions", {{'w', 120}, {'i', 40}, {'w', 60}}},
+      {"two pauses by hand", {{'w', 120}, {'h', 30}, {'w', 12}, {'h', 30}, {'w', 60}}},
+      {"soon after the start", {{'w', 8}, {'h', 30}, {'w', 60}}},
+  };
+  for (bool const isBicycle : {false, true})
+  {
+    for (double const filter : {0.0, 5.0, 20.0})
+    {
+      for (bool const autoPause : {true, false})
+      {
+        for (auto const & test : cases)
+        {
+          double const speed = isBicycle ? 6 : 3;
+          WorkoutSession::Config config;
+          if (isBicycle)
+          {
+            config.m_kind = WorkoutKind::Ride;
+            config.m_vehicle = routing::VehicleType::Bicycle;
+          }
+          config.m_autoPause = autoPause;
+          config.m_distanceFilterMeters = filter;
+          WorkoutSession session(config, "", 0, 0);
+
+          int t = 0;
+          double east = 0;
+          std::optional<double> lastEast;
+          for (size_t i = 0; i < test.m_legs.size(); ++i)
+          {
+            auto const [kind, seconds] = test.m_legs[i];
+            if (kind == 'h')
+              session.SetPaused(t, true);
+            bool const isMoving = kind == 'w' || kind == 'g' || kind == 'i';
+            for (int end = t + seconds, start = t; t < end;)
+            {
+              ++t;
+              if (isMoving)
+                east += speed;
+              if (kind != 'g' && (!lastEast || std::abs(east - *lastEast) >= filter))
+              {
+                lastEast = east;
+                activity_journal::Fix fix;
+                fix.m_lat = 46.62;
+                fix.m_lon = 14.3 + east / (111'320.0 * std::cos(46.62 * M_PI / 180));
+                fix.m_horizontalAccuracy = kind == 'i' ? 60 : 5;
+                session.OnFix(t, fix);
+              }
+              session.Tick(t, t * 1000);
+              if (i == 0 || kind != 'w')
+                continue;
+              auto const current = session.GetSnapshot(t).m_currentSpeed;
+              if (current)
+              {
+                // The way stands between two positions 20 m apart, at a steady walk too.
+                TEST_ALMOST_EQUAL_ABS(*current, speed, (filter == 20 && !isBicycle ? 0.23 : 0.15) * speed,
+                                      (test.m_name, isBicycle, filter, autoPause, t - start));
+              }
+              // Not for long.
+              if (t - start >= 30 + 2 * filter / speed)
+                TEST(current, (test.m_name, isBicycle, filter, autoPause, t - start));
+            }
+            if (kind == 'h')
+              session.SetPaused(t, false);
+          }
+        }
+      }
+    }
+  }
 }
 
 // Every kind of pause and gap, and each two of them after one another.

@@ -23,6 +23,8 @@ double constexpr kMotionWindowSeconds = 20;
 // Going on after a pause, whose time has no way: the way since, over this at least, tells only that the user moves (a
 // stop was told 10 s after each Continue).
 double constexpr kMinMotionWindowSeconds = 5;
+// Of the way since a pause or a gap over less than this, a step of 3 m is too much of the current speed (our choice).
+double constexpr kMinCurrentSeconds = 10;
 // The position is lost after this many times the silence of a stop, and not before this.
 double constexpr kLostSilenceFactor = 2;
 double constexpr kMinLostSeconds = 30;
@@ -67,6 +69,8 @@ workout_events::AutoPause::Result PositionQuality::OnFix(m2::PointD const & poin
   m_lastDoppler = hasDoppler ? *speed : -1;
   m_lastFixSeconds = seconds;
 
+  if (!m_speedSince)
+    m_speedSince = seconds;
   m_way.emplace_back(seconds, wayMeters);
   while (m_way.size() > 2 && m_way[1].first <= seconds - workout_metrics::kCurrentWindowSeconds)
     m_way.erase(m_way.begin());
@@ -88,6 +92,9 @@ workout_events::AutoPause::Result PositionQuality::OnFix(m2::PointD const & poin
   {
     m_hasMoved = true;
   }
+  // The way from the stop is counted after this position: from the next one on.
+  if (result.m_event == Event::Resumed)
+    RestartSpeed();
   return result;
 }
 
@@ -118,6 +125,7 @@ void PositionQuality::SetPlan(double distanceFilterMeters, bool isResting, doubl
 
 void PositionQuality::Restart(double seconds)
 {
+  RestartSpeed();
   m_dopplerSpeed.reset();
   m_lastFixHasDoppler = false;
   m_motionSpeed = -1;
@@ -183,6 +191,14 @@ std::optional<double> PositionQuality::GetCurrentSpeed(double seconds, double wa
     return {};
   if (m_lastFixHasDoppler && m_dopplerSpeed)
     return *m_dopplerSpeed;
+  if (!m_speedSince || m_stop.IsPaused())
+    return {};
+  // Between two positions the way stands: over a time this short, up to the last one.
+  if (seconds - *m_speedSince < workout_metrics::kCurrentWindowSeconds)
+  {
+    double const window = *m_lastFixSeconds - *m_speedSince;
+    return window < kMinCurrentSeconds ? std::nullopt : GetWaySpeed(*m_lastFixSeconds, window, wayMeters);
+  }
   // The way over the last half minute at the time now: it decays standing.
   return GetWaySpeed(seconds, workout_metrics::kCurrentWindowSeconds, wayMeters);
 }
