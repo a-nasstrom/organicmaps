@@ -42,6 +42,15 @@ public:
   // (wearos-2 N3: four in 6 s). No turn goes untold (review 5, P2-1).
   static double constexpr kQuietSeconds = 10;
 
+  // A navigation starts only from a position this recent (run G5: with the location turned off it started from the
+  // last known one): an older one may be far from the user, and the start waits for the next. Our choice: 10 min, as a
+  // walker standing at the trailhead gets no new position with the distance filter and must still start.
+  static double constexpr kMaxStartPositionAgeSeconds = 600;
+  static bool IsFreshForStart(double positionAgeSeconds)
+  {
+    return positionAgeSeconds >= 0 && positionAgeSeconds <= kMaxStartPositionAgeSeconds;
+  }
+
   RouteFollower::State Update(location::GpsInfo const & info);
 
   // A new approach from where the user is, after leaving the last one; null: the route starts here. The positions

@@ -300,6 +300,10 @@ internal object RouterNative {
     @JvmStatic
     external fun nativeArrivalLight(lat: Double, lon: Double, nowSeconds: Long, arrivalSeconds: Long): LongArray
 
+    /** Whether a navigation may start from a position this old, seconds; else it waits for the next (run G5). */
+    @JvmStatic
+    external fun nativeIsPositionFreshForStart(ageSeconds: Double): Boolean
+
     /** The days an arrival is after today in local time (wearable::daylight::GetDaysAfter): 0 today, 1 tomorrow. */
     @JvmStatic
     external fun nativeDaysAfter(nowSeconds: Long, nowUtcOffset: Int, arrivalSeconds: Long, arrivalUtcOffset: Int): Int

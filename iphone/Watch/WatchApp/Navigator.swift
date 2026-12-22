@@ -187,6 +187,8 @@ final class Navigator: ObservableObject {
   /// A position that came while the guidance was busy with the last one: guided by next.
   private var waitingLocation: CLLocation?
   private var lastLocation: CLLocation?
+  /// Go waited for a recent position (run G5): started by the next one.
+  private var startsWhenPositioned = false
   private var startDate = Date()
   /// The workout's state from its journaled inputs (wearable::WorkoutSession): its time, way, laps, samples and
   /// live values; nil without a workout and on the approach it does not take in.
@@ -929,6 +931,16 @@ final class Navigator: ObservableObject {
 
   func start() {
     guard phase == .preview, let destination, destination.type.isNavigable else { return }
+    // Not without the location access (its note tells how to give it), nor from the last known position of long ago
+    // (the core's bound, run G5): the next position starts it, as on Wear OS.
+    if [.denied, .restricted].contains(CLLocationManager().authorizationStatus) {
+      AppModel.shared.map.tellLocationOffIfDenied()
+      return
+    }
+    startsWhenPositioned = !WatchRouter.isPositionFreshForStart(-(lastLocation?.timestamp.timeIntervalSinceNow ?? 1))
+    if startsWhenPositioned {
+      return
+    }
     // The guidance goes from the user: to a start chosen on the map by the approach.
     startPoint = nil
     phase = .navigating
@@ -1524,6 +1536,7 @@ final class Navigator: ObservableObject {
     daylightWarning = nil
     daylightNotice = nil
     daylightPending = nil
+    startsWhenPositioned = false
     toldLight = .day
     arrivalSeconds = 0
     ahead = []
@@ -1570,6 +1583,9 @@ final class Navigator: ObservableObject {
     // Not on the approach that the workout does not take in.
     let measures = activity != nil && activity?.waitsForRoute != true
     lastLocation = location
+    if startsWhenPositioned, phase == .preview {
+      start()
+    }
     if let pendingRoute {
       resume(route: pendingRoute)
     } else if let failedResume, activity != nil, phase == .idle, router != nil,

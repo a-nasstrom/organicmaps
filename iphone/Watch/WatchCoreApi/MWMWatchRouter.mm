@@ -469,6 +469,11 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   wearable::VoiceNotices _voice;
 }
 
++ (BOOL)isPositionFreshForStart:(NSTimeInterval)age
+{
+  return wearable::Guidance::IsFreshForStart(age);
+}
+
 + (nullable NSNumber *)phoneRouteTypeOfRouter:(NSInteger)router
 {
   auto const vehicle = wearable::phone_route::GetWatchVehicle(static_cast<routing::RouterType>(router));

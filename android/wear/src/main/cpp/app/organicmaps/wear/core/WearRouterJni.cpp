@@ -549,6 +549,13 @@ JNIEXPORT jlongArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeA
   return array;
 }
 
+// Whether a navigation may start from a position this old in seconds (wearable::Guidance::IsFreshForStart).
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeIsPositionFreshForStart(JNIEnv *, jclass,
+                                                                                                     jdouble age)
+{
+  return wearable::Guidance::IsFreshForStart(age);
+}
+
 // The days an arrival is after today in local time, each instant with its offset from UTC in seconds.
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeDaysAfter(JNIEnv *, jclass, jlong now,
                                                                                    jint nowUtcOffset, jlong arrival,

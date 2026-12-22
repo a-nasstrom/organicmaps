@@ -2,6 +2,7 @@ package app.organicmaps.wear.route
 
 import android.content.Context
 import android.location.Location
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -87,6 +88,9 @@ internal class Navigator(
     // A stop taken out while navigating: the new route is followed at once.
     private var startsWhenBuilt = false
 
+    // Go waited for a recent position (run G5): started by the next one.
+    private var startsWhenPositioned = false
+
     // The route's length at the start, rebuilt or not.
     private var startMeters = 0.0
 
@@ -110,6 +114,7 @@ internal class Navigator(
 
     init {
         model.onLocation = { location ->
+            if (startsWhenPositioned && phase == Phase.PREVIEW) start()
             pendingRoute?.let { resumeRoute(it) }
             failedResume?.let {
                 if (workout.isRunning && phase == Phase.IDLE && guide.retriesResume(location)) {
@@ -265,6 +270,11 @@ internal class Navigator(
     fun start() {
         val data = route
         if (!canStart || data == null || !canLocate(::start)) return
+        // Not from the last known position of long ago (the core's bound): the next position starts it, as on watchOS.
+        val position = model.lastLocation
+        val age = position?.let { (SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos) / NANOS_PER_S } ?: -1.0
+        startsWhenPositioned = !RouterNative.nativeIsPositionFreshForStart(age)
+        if (startsWhenPositioned) return
         startPoint = null
         failedResume = null
         isAppending = false
@@ -815,6 +825,7 @@ internal class Navigator(
         route = null
         daylight = null
         arrivalSeconds = 0.0
+        startsWhenPositioned = false
         destination = null
         stops = emptyList()
         course = Course.Roads
@@ -832,6 +843,7 @@ private const val BACK_FROM_M = 50.0
 private const val STOP_LETTERS = "BCDEFGHIJKLMNOPQRSTUVWXYZ"
 private const val MS_PER_S = 1000.0
 private const val MS_PER_S_LONG = 1000L
+private const val NANOS_PER_S = 1e9
 
 // wearable::daylight::Light.
 

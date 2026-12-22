@@ -1475,3 +1475,16 @@ UNIT_TEST(GuidanceSimulation_NoRepeatWhileStanding)
   TEST_GREATER_OR_EQUAL(again, 1, ());
 }
 }  // namespace guidance_simulation_tests
+namespace guidance_simulation_tests
+{
+// Run G5: a navigation starts from a position at most 10 min old (the location turned off: the last known one is not
+// where the user is); a standing walker's last position (no new one with the distance filter) still does.
+UNIT_TEST(GuidanceSimulation_StartNeedsARecentPosition)
+{
+  TEST(Guidance::IsFreshForStart(0), ());
+  TEST(Guidance::IsFreshForStart(5 * 60), ("standing at the trailhead"));
+  TEST(Guidance::IsFreshForStart(Guidance::kMaxStartPositionAgeSeconds), ());
+  TEST(!Guidance::IsFreshForStart(Guidance::kMaxStartPositionAgeSeconds + 1), ());
+  TEST(!Guidance::IsFreshForStart(-1), ("a position from the future (a clock changed)"));
+}
+}  // namespace guidance_simulation_tests

@@ -307,6 +307,10 @@ NS_SWIFT_SENDABLE
                               progress:(void (^)(double share))progress
     NS_SWIFT_NAME(loops(from:type:lengthMeters:grade:bearing:maxCount:progress:));
 
+/// Whether a navigation may start from a position this old (wearable::Guidance::IsFreshForStart); else it waits for
+/// the next one.
++ (BOOL)isPositionFreshForStart:(NSTimeInterval)age NS_SWIFT_NAME(isPositionFreshForStart(_:));
+
 /// Stops a build running on the router's queue; may be called from any thread.
 - (void)cancel;
 - (void)clearRoute;
