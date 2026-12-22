@@ -116,8 +116,8 @@ struct PagesState
 std::vector<Page> GetPages(PagesState const & state);
 
 // The search's categories, keys of the phone's (search::DisplayedCategories): a hiker's and a rider's first (water,
-// toilets, food, groceries, sights, pharmacy and hospital, lodging with huts and camp sites, transport), then the rest
-// in the phone's order.
+// toilets, shelters with huts, food, groceries, sights, bicycle shops and repair, pharmacy and hospital, lodging with
+// huts and camp sites, transport), then the rest in the phone's order.
 std::vector<std::string> GetSearchCategories(std::vector<std::string> const & phoneKeys);
 
 // What tells round trips apart in their list (the full run: two results read alike): the place each goes round, the

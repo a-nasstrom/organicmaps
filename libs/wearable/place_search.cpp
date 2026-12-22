@@ -13,6 +13,7 @@
 #include "storage/country_tree.hpp"
 
 #include "indexer/categories_holder.hpp"
+#include "indexer/classificator.hpp"
 #include "indexer/data_source.hpp"
 
 #include "platform/platform.hpp"
@@ -126,13 +127,19 @@ void PlaceSearch::Search(std::string query, bool isCategory, std::optional<m2::P
   params.m_maxNumResults = search::SearchParams::kDefaultNumResultsEverywhere;
   params.m_needAddress = true;
   params.m_categorialRequest = isCategory;
-  params.m_onResults = [onResults = std::move(onResults)](search::Results const & results)
+  // A bus stop's shelter is no shelter on a hike. The maps index it as any shelter
+  // (generator/search_index_builder.cpp), so that the category finds it too; only the found place tells.
+  auto const busShelter = isCategory ? classif().GetTypeByPath({"amenity", "shelter", "public_transport"}) : 0;
+  params.m_onResults = [busShelter, onResults = std::move(onResults)](search::Results const & results)
   {
     std::vector<FoundPlace> places;
     places.reserve(results.GetCount());
     for (auto const & result : results)
     {
       if (!result.HasPoint() || result.IsSuggest())
+        continue;
+      if (busShelter != 0 && result.GetResultType() == search::Result::Type::Feature &&
+          result.GetFeatureType() == busShelter)
         continue;
       FoundPlace place;
       place.m_name = result.GetString();

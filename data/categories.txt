@@ -918,6 +918,104 @@ zh-Hans:回收|废物利用|可回收物|垃圾分类收集|垃圾分类|再利�
 zh-Hant:回收|廢物利用|可回收物|垃圾分類收集|垃圾分類|再利用
 
 
+# First keyword should match [category_shelter] definition in strings.txt!
+@category_shelter
+en:4Shelter|shelters|refuge|U+1F6D6
+ar:ملجأ
+be:Прытулак
+bg:Заслон
+ca:Refugi
+cs:Přístřešek|útulna
+cy:Lloches
+da:Shelter
+de:Schutzhütte|Schutzhütten
+el:Καταφύγιο
+es:Refugio
+es-MX:Refugio
+et:Varjualune
+eu:Babeslekua
+fa:پناهگاه
+fi:Katos
+fr:Refuge|abri
+he:מחסה
+hi:आश्रय
+hu:Menedék
+id:Tempat berlindung
+it:Rifugio|riparo
+ja:避難小屋
+ko:대피소
+lt:Prieglobstis
+lv:Patvērums
+mr:निवारा
+nb:Ly
+nl:Schuilhut
+pl:Schronienie|wiata
+pt:Abrigo
+pt-BR:Abrigo
+ro:Refugiu
+ru:Укрытие
+sk:Prístrešok|útulňa
+sl:Zavetišče
+sr:Склониште|Sklonište
+sv:Vindskydd
+sw:Kimbilio
+th:ที่พักพิง
+tr:Barınak
+uk:Притулок|укриття
+vi:Nơi trú ẩn
+zh-Hans:庇护所|避难小屋
+zh-Hant:避難小屋|避難所
+
+
+# First keyword should match [category_bicycle] definition in strings.txt!
+@category_bicycle
+en:4Bicycle|bike|bikes|U+1F6B2
+ar:دراجات هوائية
+be:Ровар|веласіпед
+bg:Велосипед
+ca:Bicicleta|bici
+cs:Jízdní kolo
+cy:Beic
+da:Cykel
+de:Fahrrad|Velo|Rad
+el:Ποδήλατο
+es:Bicicleta|bici
+es-MX:Bicicleta
+et:Jalgratas
+eu:Bizikleta
+fa:دوچرخه
+fi:Polkupyörä
+fr:Vélo|bicyclette
+he:אופניים
+hi:साइकिल
+hu:Kerékpár|bicikli
+id:Sepeda
+it:Bicicletta|bici
+ja:自転車
+ko:자전거
+lt:Dviratis
+lv:Velosipēds
+mr:सायकल
+nb:Sykkel
+nl:Fiets
+pl:Rower
+pt:Bicicleta
+pt-BR:Bicicleta
+ro:Bicicletă
+ru:Велосипед|велик
+sk:Bicykel
+sl:Kolo
+sr:Бицикл|bicikl
+sv:Cykel
+sw:Baiskeli
+th:จักรยาน
+tr:Bisiklet
+uk:Велосипед|ровер
+vi:Dịch vụ xe đạp
+zh-Hans:自行车服务|单车|脚踏车
+zh-Hant:自行車服務|腳踏車|單車
+
+
 amenity-bureau_de_change
 en:3Currency Exchange|3exchange|money|U+1F4B1|U+1F4B2|U+1F4B4|U+1F4B5|U+1F4B6|U+1F4B7
 ar:تحويل عملات|تغيير عملات|الصرف|الأموال|صرف عملات|صرف|صرافة العملات
@@ -3011,7 +3109,7 @@ vi:Cửa hàng xe
 zh-Hans:车店|商店
 zh-Hant:1買車|購車|購物|車店
 
-shop-bicycle|@shop
+shop-bicycle|@shop|@category_bicycle
 en:4Bicycle|bike|cycles|bikes|U+1F6B2|U+1F6B4|U+1F6B5|bicycle shop
 ar:متجر دراجات|متجر
 be:Веламагазін|веласіпеды|крама ровараў
@@ -5589,7 +5687,7 @@ vi:Xe đạp
 zh-Hans:长凳
 zh-Hant:1長板凳|板凳|長椅|長椅子|條凳
 
-amenity-bicycle_rental
+amenity-bicycle_rental|@category_bicycle
 en:4Bicycle Rental|cycle|bike|3rental|bicycle hire|bike rental|U+1F6B2|U+1F6B4|U+1F6B5
 ar:تأجير دراجات
 bg:велосипеди|колелета|под наем
@@ -5632,7 +5730,7 @@ vi:Cho thuê xe đạp
 zh-Hans:1自行车租赁|自行车出租点
 zh-Hant:1自行車出租|腳踏車|單車|租金|租錢
 
-amenity-bicycle_repair_station
+amenity-bicycle_repair_station|@category_bicycle
 en:4Bicycle Repair Station|cycle|bike|4repair of bicycles
 ar:تصليح الدراجات
 cs:Oprava jízdních kol|4jízdní kolo|3kolo|oprava
@@ -8140,7 +8238,7 @@ vi:Trường học
 zh-Hans:2学校
 zh-Hant:1學校
 
-amenity-shelter
+amenity-shelter|@category_shelter
 en:4Shelter|refuge
 ar:ملجأ
 be:4Прытулак|навес
@@ -8185,7 +8283,7 @@ vi:Chổ nương thân
 zh-Hans:2庇护所
 zh-Hant:1隱藏處
 
-amenity-shelter-basic_hut
+amenity-shelter-basic_hut|@category_shelter
 en:3Bivouac Hut|Bivvy|Bothy|Hut
 ar:كوخ إقامة مؤقتة
 be:Хаціна-бівак
@@ -8231,7 +8329,7 @@ vi:Túp lều Bivouac
 zh-Hans:行军床
 zh-Hant:露營小屋
 
-amenity-shelter-lean_to
+amenity-shelter-lean_to|@category_shelter
 en:3Lean-to Shelter|4Shelter|Refuge
 ar:ملجأ
 be:Бівальны навес
@@ -9761,7 +9859,7 @@ vi:Nhà nghỉ
 zh-Hans:1汽车旅馆|旅店
 zh-Hant:1汽車旅館|3motel|飯店|住宿
 
-tourism-alpine_hut|@category_hotel
+tourism-alpine_hut|@category_hotel|@category_shelter
 en:5Mountain Lodge|5backcountry hut|hut|lodge|alpine hut
 ar:مساكن جبلية|فندق|الفندق|لودج الجبل
 be:4Горны прытулак|4турыстычная хатка|турыстычны прытулак|4прытулак
@@ -15371,7 +15469,7 @@ vi:Nhà trẻ|Chăm sóc Trẻ em
 zh-Hans:托儿所|儿童看护
 zh-Hant:保育|幼兒園|兒童看護
 
-amenity-bicycle_parking
+amenity-bicycle_parking|@category_bicycle
 en:4Bicycle Parking|4Bike Parking
 ar:أماكن وقوف للدراجات|موقف دراجات
 be:4Велапаркоўка|веластаянка
@@ -19304,7 +19402,7 @@ vi:Cửa hàng bán trò chơi điện tử
 zh-Hans:电子游戏商城|电子游戏店
 zh-Hant:電子遊戲商城
 
-tourism-wilderness_hut|@category_hotel
+tourism-wilderness_hut|@category_hotel|@category_shelter
 en:4Wilderness Hut|5backcountry hut|hut|mountain hut|bothy|bivvy
 ar:كوخ برية
 be:Турыстычная хатка|турыстычны прытулак|прытулак
