@@ -105,7 +105,7 @@ internal fun MenuScreen(items: List<MenuItem>) {
     }
 }
 
-/** The phone's five layers, in its order, as LayersScreen in ListScreens.swift. */
+/** Four of the phone's layers, in its order, as LayersScreen in ListScreens.swift. */
 @Composable
 internal fun LayersScreen(state: AppState, onMaps: () -> Unit) {
     val settings = state.settings
