@@ -229,22 +229,10 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetLar
   Map(handle).SetLargeFont(large);
 }
 
-JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSet3dBuildings(JNIEnv *, jclass, jlong handle,
-                                                                                         jboolean enabled)
-{
-  Map(handle).Set3dBuildings(enabled);
-}
-
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeInvalidateTiles(JNIEnv *, jclass,
                                                                                           jlong handle)
 {
   Map(handle).InvalidateTiles();
-}
-
-JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetTransliteration(JNIEnv *, jclass,
-                                                                                             jboolean enabled)
-{
-  wearable::WearableFramework::SetTransliteration(enabled);
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetImperialUnits(JNIEnv *, jclass,

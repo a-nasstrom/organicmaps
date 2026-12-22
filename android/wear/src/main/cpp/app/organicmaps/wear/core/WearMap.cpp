@@ -295,12 +295,6 @@ void WearMap::SetLargeFont(bool large)
   m_needsPlacement = true;
 }
 
-void WearMap::Set3dBuildings(bool enabled)
-{
-  m_framework.Set3dBuildings(enabled);
-  m_needsPlacement = true;
-}
-
 void WearMap::InvalidateTiles()
 {
   // The labels of the tiles go with them (MWMWatchMap.invalidateTiles).

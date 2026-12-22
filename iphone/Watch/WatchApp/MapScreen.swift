@@ -277,21 +277,6 @@ struct MapScreen: View {
         NoMapsHint()
       }
     }
-    .overlay(alignment: .trailing) {
-      if model.showsZoomButtons, !isLuminanceReduced {
-        // Dark circles, seen on the light map as on the dark one.
-        VStack(spacing: 6) {
-          zoomButton("plus", label: L("zoom_in"), action: model.zoomIn)
-          zoomButton("minus", label: L("zoom_out"), action: model.zoomOut)
-        }
-        .overMap()
-        .padding(.trailing, 4)
-        // Between the panel of the next turn and what is left at the bottom; above a card, not under it.
-        .padding(.top, navigationDetails?.distanceToTurn != nil || navigator.isRerouting ? 46 : 0)
-        .padding(.bottom, showsBottomCard ? 56 : 0)
-        .animation(.easeOut(duration: 0.2), value: showsBottomCard)
-      }
-    }
     .overlay(alignment: .top) {
       Group {
         if isTellingRouteNotRestored {
@@ -489,21 +474,6 @@ struct MapScreen: View {
     case .phoneRoute:
       PhoneRouteButtons()
     }
-  }
-
-  private func zoomButton(_ image: String, label: String, action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      Image(systemName: image)
-        .font(.system(size: 17, weight: .semibold))
-        .foregroundStyle(.white)
-        .frame(width: 32, height: 32)
-        // Darker on the light map, outlined brighter on the dark one.
-        .background(.black.opacity(model.isDarkMap ? 0.5 : 0.65), in: Circle())
-        .overlay(Circle().stroke(.white.opacity(model.isDarkMap ? 0.35 : 0.2), lineWidth: 1))
-    }
-    .buttonStyle(.plain)
-    // Not the symbol's name, which VoiceOver reads as "Add".
-    .accessibilityLabel(label)
   }
 
   /// A compass whose needle shows the north: back to the position, then a tap turns the map along the compass

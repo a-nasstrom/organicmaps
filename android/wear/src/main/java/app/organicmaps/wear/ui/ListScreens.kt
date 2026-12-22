@@ -132,27 +132,13 @@ internal class SettingsLinks(val maps: () -> Unit, private val open: (SettingCho
     fun to(choice: SettingChoice): () -> Unit = { open(choice) }
 }
 
-/** The settings that apply to the map and the navigation now, as SettingsScreen.swift's sections. */
+/** The settings that apply to the map and the navigation now, in the core's three groups as on watchOS. */
 @Composable
 internal fun SettingsScreen(state: AppState, links: SettingsLinks) {
-    val settings = state.settings
-    val appearance =
-        stringResource(
-            when (settings.appearance) {
-                Appearance.AUTO -> R.string.auto
-                Appearance.LIGHT -> R.string.pref_appearance_light
-                Appearance.DARK -> R.string.pref_appearance_dark
-            },
-        )
-    val units = stringResource(if (settings.imperialUnits) R.string.miles else R.string.kilometres)
-    val generalTitle = stringResource(R.string.general_settings)
-    val mapTitle = stringResource(R.string.map)
-    val version = stringResource(R.string.version, state.version)
     val mapsTitle = stringResource(R.string.download_maps)
     // As the phone's badge of the downloader: maps or terrain to update.
     val updateMaps = stringResource(R.string.downloader_update_maps).takeUnless { state.maps.updates.isEmpty }
-    val networkTitle = stringResource(R.string.prefs_group_network)
-    val routeTitle = stringResource(R.string.prefs_group_route)
+    val texts = SettingsTexts.of(state)
     ListScreen(stringResource(R.string.settings)) {
         // What is set up once, kept out of the menu used on the way.
         row { modifier, transformation ->
@@ -165,47 +151,118 @@ internal fun SettingsScreen(state: AppState, links: SettingsLinks) {
                 secondaryLabel = updateMaps?.let { { Marquee(it, color = UPDATE_COLOR) } },
             )
         }
-        section(generalTitle)
-        choice(R.string.pref_appearance_title, links.to(SettingChoice.APPEARANCE)) { appearance }
-        choice(R.string.measurement_units, links.to(SettingChoice.UNITS)) { units }
-        section(mapTitle)
-        toggle(R.string.pref_zoom_title, settings.zoomButtons) { state.change(settings.copy(zoomButtons = it)) }
-        toggle(R.string.pref_map_3d_buildings_title, settings.buildings3d) {
-            state.change(settings.copy(buildings3d = it))
-        }
-        choice(R.string.bookmarks_text_placement_title, links.to(SettingChoice.NAMES)) {
-            stringResource(settings.namePlacement.title)
-        }
-        toggle(R.string.watch_compass, settings.compass, R.string.watch_compass_hint) {
-            state.change(settings.copy(compass = it))
-        }
-        toggle(R.string.big_font, settings.largeFont) { state.change(settings.copy(largeFont = it)) }
-        toggle(R.string.transliteration_title, settings.transliteration) {
-            state.change(settings.copy(transliteration = it))
-        }
-        section(routeTitle)
-        navigationSettings(state, links)
-        healthConnectRow(state)
-        section(networkTitle)
-        toggle(R.string.mobile_data, settings.mobileData) { state.change(settings.copy(mobileData = it)) }
-        versionRow(version)
+        // The same rows in the same order as on watchOS (wearable::screen::GetSettings).
+        ScreenLists.settings().forEach { settingsRow(it, state, links, texts) }
     }
 }
 
-private fun ListRows.navigationSettings(state: AppState, links: SettingsLinks) {
-    val settings = state.settings
-    toggle(R.string.pref_map_auto_zoom, settings.autoZoom) { state.change(settings.copy(autoZoom = it)) }
-    toggle(R.string.watch_turn_haptics, settings.turnTaps) { state.change(settings.copy(turnTaps = it)) }
-    toggle(R.string.pref_tts_enable_title, settings.voice) { state.change(settings.copy(voice = it)) }
-    toggle(R.string.watch_stop_confirmation, settings.stopConfirmation) {
-        state.change(settings.copy(stopConfirmation = it))
+/** What the settings' rows show, read where strings can be. */
+@Suppress("LongParameterList")
+private class SettingsTexts(
+    val appearance: String,
+    val units: String,
+    val namePlacement: String,
+    val gpsMode: String,
+    val maxHeartRate: String,
+    val mapTitle: String,
+    val outingTitle: String,
+    val systemTitle: String,
+    val version: String,
+) {
+    companion object {
+        @Composable
+        fun of(state: AppState): SettingsTexts {
+            val settings = state.settings
+            return SettingsTexts(
+                appearance =
+                    stringResource(
+                        when (settings.appearance) {
+                            Appearance.AUTO -> R.string.auto
+                            Appearance.LIGHT -> R.string.pref_appearance_light
+                            Appearance.DARK -> R.string.pref_appearance_dark
+                        },
+                    ),
+                units = stringResource(if (settings.imperialUnits) R.string.miles else R.string.kilometres),
+                namePlacement = stringResource(settings.namePlacement.title),
+                gpsMode = stringResource(settings.gpsMode.title),
+                maxHeartRate = heartRateText(settings.maxHeartRate) ?: stringResource(R.string.auto),
+                mapTitle = stringResource(R.string.map),
+                outingTitle = stringResource(R.string.watch_outing),
+                systemTitle = stringResource(R.string.watch_system),
+                version = stringResource(R.string.version, state.version),
+            )
+        }
     }
-    toggle(R.string.watch_auto_pause, settings.autoPause) { state.change(settings.copy(autoPause = it)) }
-    toggle(R.string.watch_laps, settings.laps) { state.change(settings.copy(laps = it)) }
-    choice(R.string.driving_options_title, links.to(SettingChoice.ROUTE_OPTIONS))
-    choice(R.string.watch_gps_accuracy, links.to(SettingChoice.GPS_MODE)) { stringResource(settings.gpsMode.title) }
-    choice(R.string.watch_max_heart_rate, links.to(SettingChoice.MAX_HEART_RATE)) {
-        heartRateText(settings.maxHeartRate) ?: stringResource(R.string.auto)
+}
+
+@Suppress("CyclomaticComplexMethod", "LongMethod")
+private fun ListRows.settingsRow(
+    row: ScreenLists.SettingsRow,
+    state: AppState,
+    links: SettingsLinks,
+    texts: SettingsTexts,
+) {
+    val settings = state.settings
+    when (row) {
+        ScreenLists.SettingsRow.MAP_GROUP -> section(texts.mapTitle)
+
+        ScreenLists.SettingsRow.APPEARANCE ->
+            choice(R.string.pref_appearance_title, links.to(SettingChoice.APPEARANCE)) { texts.appearance }
+
+        ScreenLists.SettingsRow.COMPASS ->
+            toggle(R.string.watch_compass, settings.compass, R.string.watch_compass_hint) {
+                state.change(settings.copy(compass = it))
+            }
+
+        ScreenLists.SettingsRow.AUTO_ZOOM ->
+            toggle(R.string.pref_map_auto_zoom, settings.autoZoom) { state.change(settings.copy(autoZoom = it)) }
+
+        ScreenLists.SettingsRow.LARGE_LABELS ->
+            toggle(R.string.big_font, settings.largeFont) { state.change(settings.copy(largeFont = it)) }
+
+        ScreenLists.SettingsRow.BOOKMARK_NAMES ->
+            choice(R.string.bookmarks_text_placement_title, links.to(SettingChoice.NAMES)) { texts.namePlacement }
+
+        ScreenLists.SettingsRow.OUTING_GROUP -> section(texts.outingTitle)
+
+        ScreenLists.SettingsRow.AUTO_PAUSE ->
+            toggle(R.string.watch_auto_pause, settings.autoPause) { state.change(settings.copy(autoPause = it)) }
+
+        // Each kilometer or mile and by hand; off by default.
+        ScreenLists.SettingsRow.LAPS ->
+            toggle(R.string.watch_laps, settings.laps) { state.change(settings.copy(laps = it)) }
+
+        ScreenLists.SettingsRow.STOP_CONFIRMATION ->
+            toggle(R.string.watch_stop_confirmation, settings.stopConfirmation) {
+                state.change(settings.copy(stopConfirmation = it))
+            }
+
+        ScreenLists.SettingsRow.TURN_TAPS ->
+            toggle(R.string.watch_turn_haptics, settings.turnTaps) { state.change(settings.copy(turnTaps = it)) }
+
+        ScreenLists.SettingsRow.VOICE ->
+            toggle(R.string.pref_tts_enable_title, settings.voice) { state.change(settings.copy(voice = it)) }
+
+        ScreenLists.SettingsRow.GPS_ACCURACY ->
+            choice(R.string.watch_gps_accuracy, links.to(SettingChoice.GPS_MODE)) { texts.gpsMode }
+
+        ScreenLists.SettingsRow.MAX_HEART_RATE ->
+            choice(R.string.watch_max_heart_rate, links.to(SettingChoice.MAX_HEART_RATE)) { texts.maxHeartRate }
+
+        ScreenLists.SettingsRow.ROUTING_OPTIONS ->
+            choice(R.string.driving_options_title, links.to(SettingChoice.ROUTE_OPTIONS))
+
+        ScreenLists.SettingsRow.SYSTEM_GROUP -> section(texts.systemTitle)
+
+        ScreenLists.SettingsRow.UNITS ->
+            choice(R.string.measurement_units, links.to(SettingChoice.UNITS)) { texts.units }
+
+        ScreenLists.SettingsRow.MOBILE_DATA ->
+            toggle(R.string.mobile_data, settings.mobileData) { state.change(settings.copy(mobileData = it)) }
+
+        ScreenLists.SettingsRow.HEALTH_CONNECT -> healthConnectRow(state)
+
+        ScreenLists.SettingsRow.VERSION -> versionRow(texts.version)
     }
 }
 

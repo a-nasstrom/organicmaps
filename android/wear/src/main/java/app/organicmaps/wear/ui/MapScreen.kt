@@ -359,23 +359,6 @@ private fun BoxScope.MapButtons(state: AppState, width: Dp, height: Dp, onMenu: 
         val face = @Composable { PositionButtonFace(state.north, state.settings.compass, state.isFollowing) }
         if (main == null) face() else main.Hint(face)
     }
-    if (state.settings.zoomButtons) {
-        // Their 48 dp targets one under the other, on the right edge.
-        Column(modifier = Modifier.align(Alignment.CenterEnd)) {
-            MapIconButton(
-                painterResource(R.drawable.ic_plus),
-                stringResource(R.string.zoom_in),
-                state.isDarkMap,
-                onClick = state.model::zoomIn,
-            )
-            MapIconButton(
-                painterResource(R.drawable.ic_minus),
-                stringResource(R.string.zoom_out),
-                state.isDarkMap,
-                onClick = state.model::zoomOut,
-            )
-        }
-    }
 }
 
 // A 48 dp target with its center at the point.

@@ -68,13 +68,7 @@ internal object WearMapNative {
     external fun nativeSetLargeFont(map: Long, large: Boolean)
 
     @JvmStatic
-    external fun nativeSet3dBuildings(map: Long, enabled: Boolean)
-
-    @JvmStatic
     external fun nativeInvalidateTiles(map: Long)
-
-    @JvmStatic
-    external fun nativeSetTransliteration(enabled: Boolean)
 
     @JvmStatic
     external fun nativeSetImperialUnits(imperial: Boolean)
@@ -306,7 +300,12 @@ internal object WearMapNative {
 
     /** The main menu's entries in the core's order (wearable::screen::GetMenu), as ScreenLists.MenuEntry. */
     @JvmStatic
-    external fun nativeMenu(isActive: Boolean, hasPhoneRoute: Boolean, isRecording: Boolean, hasPosition: Boolean): IntArray
+    external fun nativeMenu(
+        isActive: Boolean,
+        hasPhoneRoute: Boolean,
+        isRecording: Boolean,
+        hasPosition: Boolean,
+    ): IntArray
 
     /** The settings' rows with their groups' headers (wearable::screen::GetSettings), as ScreenLists.SettingsRow. */
     @JvmStatic

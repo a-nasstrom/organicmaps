@@ -70,7 +70,6 @@ public:
   // Maps whose files could not be read, by id: the list offers to download them again.
   std::vector<std::string> GetBrokenMaps() const { return m_framework.GetBrokenMaps(); }
   void SetLargeFont(bool large);
-  void Set3dBuildings(bool enabled);
   // Tiles drawn again for a change outside the map, as other units of the contour lines.
   void InvalidateTiles();
 

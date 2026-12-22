@@ -274,18 +274,11 @@ internal class MapModel(
         handler.postDelayed(settle, ZOOM_SETTLE_MS)
     }
 
-    /** A double tap or the plus button: one level in, smoothly, as the phone's buttons zoom. */
+    /** A double tap: one level in, smoothly, as the phone's buttons zoom. */
     fun zoomIn() {
         fit.dropAll()
         val from = zoomAnimation?.to ?: zoom
         animateZoom(min(from.roundToInt() + 1.0, MapCamera.MAX_ZOOM))
-    }
-
-    /** The minus button: one level out, smoothly. */
-    fun zoomOut() {
-        fit.dropAll()
-        val from = zoomAnimation?.to ?: zoom
-        animateZoom(max(from.roundToInt() - 1.0, MapCamera.MIN_ZOOM))
     }
 
     /** The position button: back to the position, then the map along the compass and back north up. */
@@ -892,8 +885,6 @@ private fun MapSettings.look(isDark: Boolean) = MapRenderer.Look(
     cyclingTrails = cyclingTrails,
     terrain = terrain,
     largeFont = largeFont,
-    buildings3d = buildings3d,
-    transliteration = transliteration,
     imperialUnits = imperialUnits,
     namePlacement = namePlacement.ordinal,
 )

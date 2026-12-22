@@ -78,11 +78,8 @@ final class MapModel: NSObject, ObservableObject {
     static let cyclingTrailsKey = "WatchTrailsCycling"
     static let outdoorsKey = "WatchMapOutdoors"
     static let terrainKey = "WatchMapTerrain"
-    static let zoomButtonsKey = "WatchZoomButtons"
-    static let buildings3dKey = "WatchBuildings3d"
     static let largeFontKey = "WatchLargeFont"
     static let namePlacementKey = "WatchNamePlacement"
-    static let transliterationKey = "WatchTransliteration"
     static let autoZoomKey = "WatchAutoZoom"
     static let compassKey = "WatchCompass"
     static let gpsModeKey = "WatchGpsMode"
@@ -201,20 +198,6 @@ final class MapModel: NSObject, ObservableObject {
 
   // MARK: - Settings, as on the phone
 
-  /// The "+" and "-" buttons on the map.
-  @Published var showsZoomButtons: Bool {
-    didSet { UserDefaults.standard.set(showsZoomButtons, forKey: Constants.zoomButtonsKey) }
-  }
-
-  @Published var buildings3d: Bool {
-    didSet {
-      UserDefaults.standard.set(buildings3d, forKey: Constants.buildings3dKey)
-      let enabled = buildings3d, core = core
-      queue.async { core.map?.setBuildings3d(enabled) }
-      requestRender()
-    }
-  }
-
   @Published var largeFont: Bool {
     didSet {
       UserDefaults.standard.set(largeFont, forKey: Constants.largeFontKey)
@@ -230,14 +213,6 @@ final class MapModel: NSObject, ObservableObject {
       let placement = namePlacement, core = core
       queue.async { core.map?.setNamePlacement(placement) }
       requestRender()
-    }
-  }
-
-  @Published var transliteration: Bool {
-    didSet {
-      UserDefaults.standard.set(transliteration, forKey: Constants.transliterationKey)
-      MWMWatchMap.setTransliteration(transliteration)
-      invalidateTiles()
     }
   }
 
@@ -410,18 +385,14 @@ final class MapModel: NSObject, ObservableObject {
     isOutdoors = defaults.bool(forKey: Constants.outdoorsKey)
     appearance = defaults.string(forKey: Constants.appearanceKey).flatMap(Appearance.init) ?? .auto
     showsTerrain = defaults.bool(forKey: Constants.terrainKey)
-    showsZoomButtons = defaults.bool(forKey: Constants.zoomButtonsKey)
-    buildings3d = defaults.bool(forKey: Constants.buildings3dKey)
     largeFont = defaults.bool(forKey: Constants.largeFontKey)
     namePlacement = WatchNamePlacement(rawValue: defaults.integer(forKey: Constants.namePlacementKey)) ?? .bottom
-    transliteration = defaults.bool(forKey: Constants.transliterationKey)
     imperialUnits = Self.isImperial
     autoZoom = defaults.object(forKey: Constants.autoZoomKey) as? Bool ?? true
     usesCompass = defaults.object(forKey: Constants.compassKey) as? Bool ?? true
     gpsMode = WatchGpsMode(rawValue: defaults.integer(forKey: Constants.gpsModeKey)) ?? .auto
     super.init()
     powerState.gpsMode = gpsMode
-    MWMWatchMap.setTransliteration(transliteration)
     MWMWatchMap.setImperialUnits(imperialUnits)
 
     locationManager.delegate = self
@@ -448,7 +419,7 @@ final class MapModel: NSObject, ObservableObject {
     let core = core
     let directory = WatchLibrary.mapsDirectory.path
     let hiking = showsHikingTrails, cycling = showsCyclingTrails, terrain = showsTerrain
-    let buildings3d = buildings3d, largeFont = largeFont, namePlacement = namePlacement
+    let largeFont = largeFont, namePlacement = namePlacement
     let terrainDirectory = WatchLibrary.terrainDirectory.path
     queue.async { [weak self] in
       let map = MWMWatchMap(scale: scale, language: language)
@@ -456,7 +427,6 @@ final class MapModel: NSObject, ObservableObject {
       map.registerTerrain(inDirectory: terrainDirectory)
       map.setTrails(hiking: hiking, cycling: cycling)
       map.setTerrain(visible: terrain)
-      map.setBuildings3d(buildings3d)
       map.setLargeFont(largeFont)
       map.setNamePlacement(namePlacement)
       core.map = map
@@ -524,10 +494,6 @@ final class MapModel: NSObject, ObservableObject {
 
   func zoomIn() {
     animateZoom(to: min((zoomAnimation == nil ? zoom : zoomTarget).rounded() + 1, MWMWatchMap.maxZoom))
-  }
-
-  func zoomOut() {
-    animateZoom(to: max((zoomAnimation == nil ? zoom : zoomTarget).rounded() - 1, MWMWatchMap.minZoom))
   }
 
   private var zoomAnimation: Task<Void, Never>?

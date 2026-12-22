@@ -135,10 +135,7 @@ NS_SWIFT_SENDABLE
 - (void)invalidateTiles;
 /// As the phone's map settings.
 - (void)setLargeFont:(BOOL)large;
-- (void)setBuildings3d:(BOOL)enabled NS_SWIFT_NAME(setBuildings3d(_:));
 - (void)setNamePlacement:(MWMWatchNamePlacement)placement;
-/// Names in other scripts in Latin letters.
-+ (void)setTransliteration:(BOOL)enabled;
 /// Feet and miles for the contour lines and what the core formats.
 + (void)setImperialUnits:(BOOL)imperial;
 

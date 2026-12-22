@@ -479,13 +479,6 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   [self clearTileImages];
 }
 
-- (void)setBuildings3d:(BOOL)enabled
-{
-  [self setNeedsPlacement];
-  _framework->Set3dBuildings(enabled);
-  [self clearTileImages];
-}
-
 - (void)setNamePlacement:(MWMWatchNamePlacement)placement
 {
   [self setNeedsPlacement];
@@ -496,11 +489,6 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   case MWMWatchNamePlacementRight: _framework->GetUserLayer().SetNamePlacement(Placement::Right); break;
   case MWMWatchNamePlacementHidden: _framework->GetUserLayer().SetNamePlacement(Placement::Hidden); break;
   }
-}
-
-+ (void)setTransliteration:(BOOL)enabled
-{
-  wearable::WearableFramework::SetTransliteration(enabled);
 }
 
 + (void)setImperialUnits:(BOOL)imperial

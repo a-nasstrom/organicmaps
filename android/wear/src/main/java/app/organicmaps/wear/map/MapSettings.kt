@@ -24,10 +24,7 @@ internal data class MapSettings(
     val terrain: Boolean = false,
     val hikingTrails: Boolean = false,
     val cyclingTrails: Boolean = false,
-    val zoomButtons: Boolean = false,
-    val buildings3d: Boolean = false,
     val largeFont: Boolean = false,
-    val transliteration: Boolean = false,
     val imperialUnits: Boolean = false,
     val compass: Boolean = true,
     /** Downloads over the watch's own mobile data too, not only Wi-Fi, as the phone's setting. */
@@ -70,10 +67,7 @@ internal data class MapSettings(
                 terrain = prefs.getBoolean(KEY_TERRAIN, defaults.terrain),
                 hikingTrails = prefs.getBoolean(KEY_HIKING, defaults.hikingTrails),
                 cyclingTrails = prefs.getBoolean(KEY_CYCLING, defaults.cyclingTrails),
-                zoomButtons = prefs.getBoolean(KEY_ZOOM_BUTTONS, defaults.zoomButtons),
-                buildings3d = prefs.getBoolean(KEY_BUILDINGS_3D, defaults.buildings3d),
                 largeFont = prefs.getBoolean(KEY_LARGE_FONT, defaults.largeFont),
-                transliteration = prefs.getBoolean(KEY_TRANSLITERATION, defaults.transliteration),
                 imperialUnits = prefs.getBoolean(KEY_IMPERIAL, isImperialRegion()),
                 compass = prefs.getBoolean(KEY_COMPASS, defaults.compass),
                 mobileData = prefs.getBoolean(KEY_MOBILE_DATA, defaults.mobileData),
@@ -102,10 +96,7 @@ internal data class MapSettings(
                 .putBoolean(KEY_TERRAIN, settings.terrain)
                 .putBoolean(KEY_HIKING, settings.hikingTrails)
                 .putBoolean(KEY_CYCLING, settings.cyclingTrails)
-                .putBoolean(KEY_ZOOM_BUTTONS, settings.zoomButtons)
-                .putBoolean(KEY_BUILDINGS_3D, settings.buildings3d)
                 .putBoolean(KEY_LARGE_FONT, settings.largeFont)
-                .putBoolean(KEY_TRANSLITERATION, settings.transliteration)
                 .putBoolean(KEY_IMPERIAL, settings.imperialUnits)
                 .putBoolean(KEY_COMPASS, settings.compass)
                 .putBoolean(KEY_MOBILE_DATA, settings.mobileData)
@@ -131,10 +122,7 @@ internal data class MapSettings(
         private const val KEY_TERRAIN = "terrain"
         private const val KEY_HIKING = "hikingTrails"
         private const val KEY_CYCLING = "cyclingTrails"
-        private const val KEY_ZOOM_BUTTONS = "zoomButtons"
-        private const val KEY_BUILDINGS_3D = "buildings3d"
         private const val KEY_LARGE_FONT = "largeFont"
-        private const val KEY_TRANSLITERATION = "transliteration"
         private const val KEY_IMPERIAL = "imperialUnits"
         private const val KEY_COMPASS = "compass"
         private const val KEY_MOBILE_DATA = "mobileData"
