@@ -150,9 +150,10 @@ struct RootScreen: View {
     .onChange(of: app.path.isEmpty && app.placeDetails == nil, initial: true) { _, isShown in
       app.map.setMapShown(isShown)
     }
-    // The planned route's map and overview left for another screen: its Go does not start behind it.
+    // The planned route's map and overview left for another screen: its Go does not start behind it. A recovered or
+    // handed over route waits on.
     .onChange(of: [nil, .routeOverview].contains(app.path.last) && app.placeDetails == nil) { _, isOnPlan in
-      if !isOnPlan {
+      if !isOnPlan, navigator.isWaitingAfterGo {
         navigator.cancelWaitingForPosition()
       }
     }

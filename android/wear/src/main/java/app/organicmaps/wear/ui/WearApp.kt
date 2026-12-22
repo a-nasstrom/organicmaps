@@ -68,9 +68,12 @@ private fun Screens(state: AppState) {
             var wasOnPlan = true
             navController.currentBackStackEntryFlow.collect {
                 isMapOnTop = it.destination.route == Screen.MAP
-                // The planned route's map and overview left for another screen: its Go does not start behind it.
+                // The planned route's map and overview left for another screen: its Go does not start behind it. A
+                // recovered or handed over route waits on.
                 val isOnPlan = isMapOnTop || it.destination.route == Screen.ROUTE
-                if (wasOnPlan && !isOnPlan) state.navigator.cancelWaitingForPosition()
+                if (wasOnPlan && !isOnPlan && state.navigator.isWaitingAfterGo) {
+                    state.navigator.cancelWaitingForPosition()
+                }
                 wasOnPlan = isOnPlan
                 state.model.setMapShown(isMapOnTop)
             }
