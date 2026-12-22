@@ -40233,7 +40233,7 @@ zh-Hant = 錄製軌跡
 
 [stop_track_recording]
 comment = Prompt for stopping a track recording.
-tags = android-app,android-wear,apple-maps,apple-watch
+tags = android-app,apple-maps
 en = Stop Track Recording
 af = Stop roete-opname
 ar = إيقاف تسجيل المسار

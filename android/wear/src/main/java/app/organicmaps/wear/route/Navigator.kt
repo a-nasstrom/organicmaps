@@ -96,6 +96,9 @@ internal class Navigator(
     /** Continue waits for the first position to take the recovered route up: "Waiting for GPS…", not a recording. */
     val isWaitingToResume: Boolean get() = pendingRoute != null
 
+    /** No route followed, nor a recovered one to follow once a position comes: what stops is a recording. */
+    val isRecordingOnly: Boolean get() = phase == Phase.IDLE && !isWaitingToResume
+
     // The recovered route being built again, and one whose build failed: tried again by the rebuilds' pauses
     // (wearable::RouteRebuild) while the workout goes on, as a route lost off it (review 5, P2-6).
     private var resumingRoute: FollowedRoute? = null

@@ -170,7 +170,7 @@ private fun MainMenu(state: AppState, navController: NavHostController) {
         )
     val links = MenuLinks(go, toMap, updateMaps, position) { isAskingStop = true }
     MenuScreen(entries.mapNotNull { menuItem(it, state, links, myPosition, iAmHere) })
-    StopDialog(isAskingStop, state.navigator.phase == Navigator.Phase.NAVIGATING, { isAskingStop = false }) {
+    StopDialog(isAskingStop, state.navigator.isRecordingOnly, { isAskingStop = false }) {
         isAskingStop = false
         state.navigator.stop()
         toMap()
@@ -257,12 +257,8 @@ private fun firstMenuItem(state: AppState, toMap: () -> Unit, askStop: () -> Uni
     val destination = navigator.destination?.name?.ifEmpty { null }
     return when {
         navigator.phase != Navigator.Phase.IDLE || isRunning -> {
-            val title =
-                when {
-                    navigator.phase == Navigator.Phase.IDLE -> R.string.stop_track_recording
-                    !isRunning -> R.string.watch_cancel_route
-                    else -> R.string.navigation_stop_button
-                }
+            // One word for all that runs; the question after it says what stops.
+            val title = if (isRunning) R.string.navigation_stop_button else R.string.watch_cancel_route
             MenuItem(R.drawable.ic_close, title, destination, isStop = true) {
                 when {
                     !isRunning -> {

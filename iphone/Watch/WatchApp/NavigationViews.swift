@@ -1970,9 +1970,10 @@ struct StopNavigationButton<Label: View>: View {
     }
   }
 
-  /// A recording: no route followed, also a navigation whose route could not be restored, as on Wear OS.
+  /// A recording: no route followed, nor a recovered one to follow once a position comes; also a navigation whose
+  /// route could not be restored, as on Wear OS.
   private var isRecording: Bool {
-    navigator.phase == .idle && navigator.activity != nil
+    navigator.phase == .idle && navigator.activity != nil && !navigator.isWaitingToResume
   }
 
   private func stop() {

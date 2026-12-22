@@ -13,11 +13,8 @@ struct MenuScreen: View {
 
   /// Stop what goes on: a recording, a navigation; a route not started yet is only dropped.
   private var stopKey: String {
-    // Also a navigation whose route could not be restored: a recording now.
-    if navigator.phase == .idle, navigator.activity != nil {
-      return "stop_track_recording"
-    }
-    return navigator.activity == nil ? "watch_cancel_route" : "navigation_stop_button"
+    // One word for all that runs; the question after it says what stops.
+    navigator.activity == nil ? "watch_cancel_route" : "navigation_stop_button"
   }
 
   /// The core's entries in its order, the same as on Wear OS (wearable::screen::GetMenu): the two ways to start an
