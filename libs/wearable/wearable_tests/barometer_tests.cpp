@@ -79,7 +79,8 @@ Result Run(Outing const & outing)
       place += 1;
     double const height = outing.m_height(t);
     double const pascals = Pascals(height, outing.m_seaPascals(t), outing.m_warmer) + noise(random);
-    barometer.AddPressure(t, pascals, outing.m_celsius, outing.m_moves(t));
+    barometer.AddPressure(t, pascals, outing.m_celsius,
+                          outing.m_moves(t) ? Barometer::Moves::ByUser : Barometer::Moves::Standing);
     if (static_cast<int>(t) % 4 == 0)
     {
       if (outing.m_terrain)
@@ -177,7 +178,7 @@ UNIT_TEST(Barometer_CableCar)
   for (double t = 0; t <= 1200; t += 1)
   {
     double const height = 1000 + 600 * std::clamp((t - 300) / 300, 0.0, 1.0);
-    barometer.AddPressure(t, Pascals(height), {}, true /* counts */);
+    barometer.AddPressure(t, Pascals(height), {}, Barometer::Moves::ByUser);
     if (static_cast<int>(t) % 4 == 0)
       barometer.AddTerrain(t, std::round(height + TerrainError(t)), 5);
     // 2 m/s up: the median of 5 lags 2 s, 4 m.
@@ -206,7 +207,7 @@ UNIT_TEST(Barometer_ClimbSpeedBounds)
   {
     Barometer barometer(c.m_isBicycle);
     for (double t = 0; t <= 300; t += 1)
-      barometer.AddPressure(t, Pascals(1000 + c.m_metersPerSecond * t), {}, true);
+      barometer.AddPressure(t, Pascals(1000 + c.m_metersPerSecond * t), {}, Barometer::Moves::ByUser);
     auto const climbs = *barometer.GetClimbs();
     double const counted = c.m_metersPerSecond > 0 ? climbs.m_ascent : climbs.m_descent;
     double const expected = c.m_counts ? std::abs(c.m_metersPerSecond) * 300 : 0;
@@ -234,7 +235,7 @@ UNIT_TEST(Barometer_Temperature)
   {
     double const height = outing.m_height(t);
     double const celsius = 15 + 15 - Barometer::kLapseKelvinPerMeter * height;
-    barometer.AddPressure(t, Pascals(height, 101'325, 15), celsius, true /* counts */);
+    barometer.AddPressure(t, Pascals(height, 101'325, 15), celsius, Barometer::Moves::ByUser);
   }
   TEST_LESS(std::abs(barometer.GetClimbs()->m_ascent - 1000), 3, ());
 }
@@ -269,7 +270,7 @@ UNIT_TEST(Barometer_References)
   Barometer barometer;
   barometer.AddTerrain(0, 500, 5);
   TEST(!barometer.GetAltitude(), ("No pressure yet"));
-  barometer.AddPressure(0, Pascals(500), {}, true);
+  barometer.AddPressure(0, Pascals(500), {}, Barometer::Moves::ByUser);
   TEST(!barometer.GetAltitude(), ());
   TEST(barometer.GetClimbHeight(), ());
   // An indoor start: positions of 25 m do not tie the first offset (V-11: 15 m).
@@ -295,24 +296,24 @@ UNIT_TEST(Barometer_ReferenceCapAndOutliers)
   Barometer barometer;
   for (double t = 0; t <= 40; t += 1)
   {
-    barometer.AddPressure(t, Pascals(500), {}, true);
+    barometer.AddPressure(t, Pascals(500), {}, Barometer::Moves::ByUser);
     barometer.AddTerrain(t, 500, 5);
   }
   // 30 min without a reading, then one 10 m off: 10 s of weight, 0.6% of the way.
   for (double t = 41; t <= 1840; t += 1)
-    barometer.AddPressure(t, Pascals(500), {}, true);
+    barometer.AddPressure(t, Pascals(500), {}, Barometer::Moves::ByUser);
   barometer.AddTerrain(1840, 510, 5);
   TEST_LESS(*barometer.GetAltitude() - 500, 0.1, ());
   // 80 m below for 9 min (a gondola): not taken; for 10 min and more: taken, slowly.
   for (double t = 1841; t < 1841 + 540; t += 4)
   {
-    barometer.AddPressure(t, Pascals(500), {}, true);
+    barometer.AddPressure(t, Pascals(500), {}, Barometer::Moves::ByUser);
     barometer.AddTerrain(t, 420, 5);
   }
   TEST_LESS(std::abs(*barometer.GetAltitude() - 500), 0.1, ());
   for (double t = 1841 + 540; t < 1841 + 700; t += 4)
   {
-    barometer.AddPressure(t, Pascals(500), {}, true);
+    barometer.AddPressure(t, Pascals(500), {}, Barometer::Moves::ByUser);
     barometer.AddTerrain(t, 420, 5);
   }
   TEST_LESS(*barometer.GetAltitude(), 499, ());
@@ -323,11 +324,11 @@ UNIT_TEST(Barometer_Gap)
 {
   Barometer barometer;
   for (double t = 0; t <= 10; t += 1)
-    barometer.AddPressure(t, Pascals(100), {}, true);
+    barometer.AddPressure(t, Pascals(100), {}, Barometer::Moves::ByUser);
   TEST(barometer.IsLive(10 + Barometer::kStaleSeconds), ());
   TEST(!barometer.IsLive(11 + Barometer::kStaleSeconds), ());
   for (double t = 200; t <= 210; t += 1)
-    barometer.AddPressure(t, Pascals(160), {}, true);
+    barometer.AddPressure(t, Pascals(160), {}, Barometer::Moves::ByUser);
   TEST_LESS(std::abs(*barometer.GetClimbHeight() - 60), 0.5, ());
   TEST_EQUAL(barometer.GetClimbs()->m_ascent, 0, ());
 }
@@ -653,6 +654,51 @@ UNIT_TEST(Barometer_SessionSlowClimbAfterALongStop)
     TEST_LESS(std::abs(*snapshot.m_ascent - c.m_climbMeters), wearable::Barometer::kDeadBandMeters,
               (c.m_stopSeconds, c.m_climbMeters, c.m_hpaPerHour));
     TEST_LESS(*snapshot.m_descent, 1, (c.m_stopSeconds, c.m_climbMeters, c.m_hpaPerHour));
+  }
+}
+
+// Review 9 P1-D: what rises the user in a pause by hand or in a vehicle is no climb, however slow: a funicular at
+// 0.4 m/s in a pause by hand, a bus at 10 m/s up a pass at 0.5 m/s, told by its positions or across a gap of the GPS.
+// The climb walked before and after stays, the height shown follows; with the barometer and without it alike.
+UNIT_TEST(Barometer_SessionNoClimbInAPauseOrAVehicle)
+{
+  enum class Leg
+  {
+    PausedByHand,
+    Bus,
+    BusWithoutGps,
+  };
+  for (auto const leg : {Leg::PausedByHand, Leg::Bus, Leg::BusWithoutGps})
+  {
+    for (bool const pressure : {true, false})
+    {
+      double const rate = leg == Leg::PausedByHand ? 0.4 : 0.5;
+      session::Walk walk;
+      walk.m_seconds = 1200;
+      walk.m_pressure = [pressure](double) { return pressure; };
+      // 30 m walked up before, the leg from 400 to 700 s, 30 m walked up after.
+      walk.m_speed = [leg](double t) { return t >= 400 && t < 700 ? (leg == Leg::PausedByHand ? 0.5 : 10.0) : 1.2; };
+      walk.m_gps = [leg](double t) { return leg != Leg::BusWithoutGps || t < 400 || t >= 700; };
+      walk.m_height = [rate](double t)
+      {
+        return 800 + 0.1 * std::clamp(t - 50, 0.0, 300.0) + rate * std::clamp(t - 400, 0.0, 300.0) +
+               0.1 * std::clamp(t - 800, 0.0, 300.0);
+      };
+      WorkoutSession session(session::MakeConfig(true), {}, session::kMono, session::kWall);
+      session::Feed(session, walk, 0, 399);
+      if (leg == Leg::PausedByHand)
+        session.SetPaused(session::kMono + 399.5, true);
+      session::Feed(session, walk, 400, 699);
+      if (leg == Leg::PausedByHand)
+        session.SetPaused(session::kMono + 699.5, false);
+      session::Feed(session, walk, 700, walk.m_seconds);
+      auto const snapshot = session.GetSnapshot(session::kMono + walk.m_seconds);
+      double const ascent = snapshot.m_ascent.value_or(0);
+      LOG(LINFO, ("leg", static_cast<int>(leg), "pressure", pressure, "ascent", ascent, "descent", snapshot.m_descent));
+      // Without the barometer the GPS's own error of 5 m in 9 min is in it, and its dead band of 5 m.
+      TEST_LESS(std::abs(ascent - 60), pressure ? 6 : 15, (static_cast<int>(leg), pressure, ascent));
+      TEST_LESS(std::abs(*snapshot.m_altitude - (860 + rate * 300)), 9, (static_cast<int>(leg), pressure));
+    }
   }
 }
 }  // namespace barometer_tests

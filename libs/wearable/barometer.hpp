@@ -86,9 +86,19 @@ public:
 
   explicit Barometer(bool isBicycle = false) : m_isBicycle(isBicycle) {}
 
-  // A pressure, Pa, and the air's temperature when measured. `counts`: the user moves; standing, paused or stopped the
-  // change is held until moving again, then counted only beyond the weather's (kWeatherMetersPerHour).
-  void AddPressure(double seconds, double pascals, std::optional<double> celsius, bool counts);
+  // Whose the changes of the height are.
+  enum class Moves : uint8_t
+  {
+    // The user's.
+    ByUser,
+    // A stop the GPS made by itself: held until moving again, counted only beyond the weather's
+    // (kWeatherMetersPerHour).
+    Standing,
+    // A pause by hand or a vehicle: the user is carried, none of it is climbed (review 9 P1-D).
+    Carried,
+  };
+  // A pressure, Pa, and the air's temperature when measured.
+  void AddPressure(double seconds, double pascals, std::optional<double> celsius, Moves moves);
   // The terrain's height under a position (the map's DEM), read for it, with the position's horizontal accuracy
   // (negative: not known). Before the first pressure and while the barometer is stopped: nothing.
   void AddTerrain(double seconds, double meters, double horizontalAccuracy);
@@ -105,6 +115,9 @@ public:
   std::optional<double> GetClimbHeight() const;
   // Counted with kDeadBandMeters while counting; none before two pressures.
   std::optional<workout_metrics::Climbs> GetClimbs() const { return m_climbs.Get(); }
+  // Where the climb stands, and back to it: what came since carried the user, told after the fact (a vehicle).
+  workout_metrics::ClimbCounter::Mark GetClimbMark() const { return m_climbs.GetMark(GetClimbHeight()); }
+  void GoBackClimb(workout_metrics::ClimbCounter::Mark const & mark);
 
 private:
   double GetKelvin(std::optional<double> celsius) const;
@@ -136,6 +149,7 @@ private:
   // (seconds, height) since m_holdSince while standing, for the window to slide.
   std::deque<std::pair<double, double>> m_held;
   void BeginHold(double seconds, double height);
+  void EndHold();
   double m_lastClimbSeconds = 0;
   double m_lastClimbHeight = 0;
 };

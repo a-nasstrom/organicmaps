@@ -94,6 +94,16 @@ public:
   void Add(double altitude);
   // A height that does not count: the next change is from it (standing, the weather moves the barometer's).
   void Rebase(double altitude);
+  // Where the counting stands at a height: gone back to when what came since carried the user (a lift in a pause, a
+  // vehicle), the climb begun before it kept.
+  struct Mark
+  {
+    Climbs m_climbs;
+    // Of the height over the reference.
+    double m_above = 0;
+  };
+  Mark GetMark(std::optional<double> altitude) const;
+  void GoBack(Mark const & mark, std::optional<double> altitude);
   // The height the next change is counted from; none before the first.
   std::optional<double> GetReference() const { return m_reference; }
   // None without two heights.
