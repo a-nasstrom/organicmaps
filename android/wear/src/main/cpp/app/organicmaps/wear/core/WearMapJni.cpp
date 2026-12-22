@@ -5,6 +5,7 @@
 #include "wearable/position_heading.hpp"
 #include "wearable/position_mark.hpp"
 #include "wearable/power_policy.hpp"
+#include "wearable/screen_lists.hpp"
 #include "wearable/wearable_framework.hpp"
 
 #include "wearable/place_info.hpp"
@@ -28,6 +29,19 @@
 
 namespace
 {
+// The values of a core enum as the numbers of a Kotlin enum in the same order.
+template <typename T>
+jintArray ToIntArray(JNIEnv * env, std::vector<T> const & values)
+{
+  std::vector<jint> numbers;
+  numbers.reserve(values.size());
+  for (auto const value : values)
+    numbers.push_back(static_cast<jint>(value));
+  jintArray array = env->NewIntArray(static_cast<jsize>(numbers.size()));
+  env->SetIntArrayRegion(array, 0, static_cast<jsize>(numbers.size()), numbers.data());
+  return array;
+}
+
 // WearMapNative.TextMeasurer.measure, looked up once.
 jmethodID g_measureMethod = nullptr;
 
@@ -530,6 +544,39 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeWay
                                                                                        jdouble routeCourse)
 {
   return wearable::GetWayCourse(course, routeCourse);
+}
+
+// What both watch apps list and in which order (wearable/screen_lists.hpp): numbers of the core's enums.
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMenu(
+    JNIEnv * env, jclass, jboolean isActive, jboolean hasPhoneRoute, jboolean isRecording, jboolean hasPosition)
+{
+  return ToIntArray(env, wearable::screen::GetMenu({.m_isActive = static_cast<bool>(isActive),
+                                                    .m_hasPhoneRoute = static_cast<bool>(hasPhoneRoute),
+                                                    .m_isRecording = static_cast<bool>(isRecording),
+                                                    .m_hasPosition = static_cast<bool>(hasPosition)}));
+}
+
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSettings(JNIEnv * env, jclass)
+{
+  return ToIntArray(env, wearable::screen::GetSettings(true /* hasHealthConnect */));
+}
+
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeControls(JNIEnv * env, jclass,
+                                                                                        jboolean countsLaps,
+                                                                                        jboolean canGoBackToStart)
+{
+  return ToIntArray(env, wearable::screen::GetControls(countsLaps, canGoBackToStart));
+}
+
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePages(
+    JNIEnv * env, jclass, jboolean hasAhead, jboolean hasMoreFields, jboolean hasElevation, jboolean hasHeartRate,
+    jboolean hasControls)
+{
+  return ToIntArray(env, wearable::screen::GetPages({.m_hasAhead = static_cast<bool>(hasAhead),
+                                                     .m_hasMoreFields = static_cast<bool>(hasMoreFields),
+                                                     .m_hasElevation = static_cast<bool>(hasElevation),
+                                                     .m_hasHeartRate = static_cast<bool>(hasHeartRate),
+                                                     .m_hasControls = static_cast<bool>(hasControls)}));
 }
 
 // The watch's look and the user's way, smoothed as on watchOS (wearable::PositionHeading); never freed.

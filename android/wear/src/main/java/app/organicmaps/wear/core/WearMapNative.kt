@@ -304,6 +304,28 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeWayCourse(course: Double, routeCourse: Double): Double
 
+    /** The main menu's entries in the core's order (wearable::screen::GetMenu), as ScreenLists.MenuEntry. */
+    @JvmStatic
+    external fun nativeMenu(isActive: Boolean, hasPhoneRoute: Boolean, isRecording: Boolean, hasPosition: Boolean): IntArray
+
+    /** The settings' rows with their groups' headers (wearable::screen::GetSettings), as ScreenLists.SettingsRow. */
+    @JvmStatic
+    external fun nativeSettings(): IntArray
+
+    /** The workout's controls in their order (wearable::screen::GetControls), as ScreenLists.Control. */
+    @JvmStatic
+    external fun nativeControls(countsLaps: Boolean, canGoBackToStart: Boolean): IntArray
+
+    /** The pages behind the map in their order (wearable::screen::GetPages), as ScreenLists.Page. */
+    @JvmStatic
+    external fun nativePages(
+        hasAhead: Boolean,
+        hasMoreFields: Boolean,
+        hasElevation: Boolean,
+        hasHeartRate: Boolean,
+        hasControls: Boolean,
+    ): IntArray
+
     /**
      * The watch's look and the user's way, smoothed by the core as on watchOS (wearable::PositionHeading): a
      * time-weighted circular mean of the compass and of the GPS course, the course trusted from 1.0 m/s until below

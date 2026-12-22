@@ -12,6 +12,86 @@ typedef struct NS_SWIFT_NAME(WatchPositionMark)
   double angle;
 } MWMWatchPositionMark;
 
+/// The main menu's entries (wearable::screen::MenuEntry), in the core's order.
+typedef NS_ENUM(NSInteger, MWMWatchMenuEntry) {
+  MWMWatchMenuEntryStop,
+  MWMWatchMenuEntryPhoneRoute,
+  MWMWatchMenuEntryRecord,
+  MWMWatchMenuEntryTrails,
+  MWMWatchMenuEntrySearch,
+  MWMWatchMenuEntryBookmarks,
+  MWMWatchMenuEntryHistory,
+  MWMWatchMenuEntryMaps,
+  MWMWatchMenuEntryLayers,
+  MWMWatchMenuEntryShareLocation,
+  MWMWatchMenuEntrySettings,
+} NS_SWIFT_NAME(WatchMenuEntry);
+
+/// The settings' rows with their groups' headers (wearable::screen::SettingsRow).
+typedef NS_ENUM(NSInteger, MWMWatchSettingsRow) {
+  MWMWatchSettingsRowMapGroup,
+  MWMWatchSettingsRowAppearance,
+  MWMWatchSettingsRowCompass,
+  MWMWatchSettingsRowAutoZoom,
+  MWMWatchSettingsRowLargeLabels,
+  MWMWatchSettingsRowBookmarkNames,
+  MWMWatchSettingsRowOutingGroup,
+  MWMWatchSettingsRowAutoPause,
+  MWMWatchSettingsRowLaps,
+  MWMWatchSettingsRowStopConfirmation,
+  MWMWatchSettingsRowTurnTaps,
+  MWMWatchSettingsRowVoice,
+  MWMWatchSettingsRowGpsAccuracy,
+  MWMWatchSettingsRowMaxHeartRate,
+  MWMWatchSettingsRowRoutingOptions,
+  MWMWatchSettingsRowSystemGroup,
+  MWMWatchSettingsRowUnits,
+  MWMWatchSettingsRowMobileData,
+  MWMWatchSettingsRowHealthConnect,
+  MWMWatchSettingsRowVersion,
+} NS_SWIFT_NAME(WatchSettingsRow);
+
+/// The workout's controls (wearable::screen::Control).
+typedef NS_ENUM(NSInteger, MWMWatchControl) {
+  MWMWatchControlPause,
+  MWMWatchControlLap,
+  MWMWatchControlStop,
+  MWMWatchControlBackToStart,
+} NS_SWIFT_NAME(WatchControl);
+
+/// The pages behind the map while a workout runs (wearable::screen::Page).
+typedef NS_ENUM(NSInteger, MWMWatchPage) {
+  MWMWatchPageFields,
+  MWMWatchPageAhead,
+  MWMWatchPageControls,
+  MWMWatchPageMoreFields,
+  MWMWatchPageElevation,
+  MWMWatchPageHeartRate,
+} NS_SWIFT_NAME(WatchPage);
+
+/// What both watch apps list and in which order, from the core once (wearable/screen_lists.hpp): numbers of the enums
+/// above.
+NS_SWIFT_NAME(WatchLists)
+@interface MWMWatchLists : NSObject
+
++ (NSArray<NSNumber *> *)menuWhenActive:(BOOL)isActive
+                          hasPhoneRoute:(BOOL)hasPhoneRoute
+                            isRecording:(BOOL)isRecording
+                            hasPosition:(BOOL)hasPosition
+    NS_SWIFT_NAME(menu(isActive:hasPhoneRoute:isRecording:hasPosition:));
++ (NSArray<NSNumber *> *)settings;
++ (NSArray<NSNumber *> *)controlsCountingLaps:(BOOL)countsLaps
+                             canGoBackToStart:(BOOL)canGoBackToStart
+    NS_SWIFT_NAME(controls(countsLaps:canGoBackToStart:));
++ (NSArray<NSNumber *> *)pagesWithAhead:(BOOL)hasAhead
+                             moreFields:(BOOL)hasMoreFields
+                              elevation:(BOOL)hasElevation
+                              heartRate:(BOOL)hasHeartRate
+                               controls:(BOOL)hasControls
+    NS_SWIFT_NAME(pages(hasAhead:hasMoreFields:hasElevation:hasHeartRate:hasControls:));
+
+@end
+
 /// The user's position on the watch map, as in libs/wearable/position_mark.hpp: off navigation the dot and the small
 /// triangle at its rim where the watch looks, navigating while moving the arrow where the user goes in place of the
 /// dot, the mark dimmed when the position is lost. Moving and lost by the same stop and lost GPS as a workout's
