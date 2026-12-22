@@ -322,8 +322,19 @@ final class MapDownloader: NSObject, ObservableObject {
     return catalog.map(id: id)?.sizeBytes ?? 0
   }
 
-  private static var downloadsDirectory: URL {
-    FileManager.default.temporaryDirectory.appendingPathComponent(Constants.downloadsDirectory, isDirectory: true)
+  /// Finished files and resume data wait here, out of tmp, which the system may empty while they wait (review 9), and
+  /// out of the backup.
+  private nonisolated static var downloadsDirectory: URL {
+    FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+      .appendingPathComponent(Constants.downloadsDirectory, isDirectory: true)
+  }
+
+  private nonisolated static func makeDownloadsDirectory() throws {
+    var directory = downloadsDirectory
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try? directory.setResourceValues(values)
   }
 
   private static func resumeFile(named name: String) -> URL {
@@ -334,7 +345,7 @@ final class MapDownloader: NSObject, ObservableObject {
     guard let name = partialNames[id], !name.isEmpty,
           let encoded = try? PropertyListEncoder().encode(Resume(data: data, writtenBytes: writtenBytes[id] ?? 0))
     else { return }
-    try? FileManager.default.createDirectory(at: Self.downloadsDirectory, withIntermediateDirectories: true)
+    try? Self.makeDownloadsDirectory()
     try? encoded.write(to: Self.resumeFile(named: name))
   }
 
@@ -644,12 +655,10 @@ extension MapDownloader: URLSessionDownloadDelegate {
     let isRange = resumedTasks.withLock { $0.remove(downloadTask.taskIdentifier) != nil }
     let answer = WatchMapsCatalog.answer(httpStatus: status, range: isRange)
     if answer == .fromStart || answer == .continues {
-      let directory = FileManager.default.temporaryDirectory
-        .appendingPathComponent(Constants.downloadsDirectory, isDirectory: true)
       // Named by the core, so that a launch after the app was gone finds it and installs it.
-      let url = directory.appendingPathComponent(WatchMapsCatalog.finishedName(of: id))
+      let url = Self.downloadsDirectory.appendingPathComponent(WatchMapsCatalog.finishedName(of: id))
       do {
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Self.makeDownloadsDirectory()
         try? FileManager.default.removeItem(at: url)
         try FileManager.default.moveItem(at: location, to: url)
         file = url
