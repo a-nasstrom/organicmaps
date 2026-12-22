@@ -253,8 +253,13 @@ final class WorkoutSession: NSObject, ObservableObject {
   /// A stop Health's session ran through (a pause settled only at its resume): told to its builder as a pause and a
   /// resume at the core's dates.
   func addPause(from start: Date, to end: Date) {
-    guard start < end.addingTimeInterval(-1), let builder else { return }
-    let events = [(HKWorkoutEventType.pause, start), (.resume, end)].map { type, date in
+    addEvents([(.pause, start), (.resume, end)])
+  }
+
+  /// A pair of Health's events, the first more than a second before the second.
+  private func addEvents(_ pair: [(HKWorkoutEventType, Date)]) {
+    guard pair.count == 2, pair[0].1 < pair[1].1.addingTimeInterval(-1), let builder else { return }
+    let events = pair.map { type, date in
       HKWorkoutEvent(type: type, dateInterval: DateInterval(start: date, duration: 0), metadata: nil)
     }
     builder.addWorkoutEvents(events) { [logger] _, error in
@@ -264,7 +269,12 @@ final class WorkoutSession: NSObject, ObservableObject {
     }
   }
 
-  func resume() {
+  /// `since`: the workout went on earlier, as the app's workout dates it (a vehicle's end, review 9 P1-1): its time
+  /// until now is told to Health's builder as a resume and a pause, before the session's own resume from now.
+  func resume(since start: Date? = nil) {
+    if let start {
+      addEvents([(.resume, start), (.pause, Date())])
+    }
     wantsPaused = false
     reconcilePause()
   }

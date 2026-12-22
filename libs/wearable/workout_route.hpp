@@ -104,6 +104,8 @@ public:
   void Release();
   void DropHeld();
   bool IsHolding() const { return m_isHolding; }
+  // The way held aside, shown while it may still count.
+  double GetHeldMeters() const { return m_heldMeters; }
   // Along the kept positions.
   double GetDistanceMeters() const { return m_distanceMeters; }
   // By the last position kept, 0 for the first one and after a confirmed jump.

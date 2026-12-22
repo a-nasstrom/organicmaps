@@ -423,7 +423,8 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
   // Across a gap of the GPS the gap's own rule holds (PauseTheGap, SettleSilencePause).
   if (!m_recentFixes.empty() && seconds - m_recentFixes.back().m_seconds >= kGapSeconds)
     m_recentFixes.clear();
-  m_recentFixes.push_back({seconds, point, m_route.GetDistanceMeters()});
+  m_recentFixes.push_back({seconds, point, m_route.GetDistanceMeters(),
+                           m_barometer.IsLive(seconds) ? m_barometer.GetClimbHeight() : std::nullopt});
   while (m_recentFixes.size() > 2 && m_recentFixes[1].m_seconds <= seconds - kVehicleWindowSeconds)
     m_recentFixes.pop_front();
   BeginFastStretch(seconds);
@@ -632,6 +633,23 @@ bool WorkoutSession::SettleSilencePause(double seconds, m2::PointD const & point
   return true;
 }
 
+double WorkoutSession::GetVehicleSpeed() const
+{
+  return m_header.m_vehicle == routing::VehicleType::Bicycle ? kVehicleSpeedByBicycle : kVehicleSpeedOnFoot;
+}
+
+bool WorkoutSession::IsDescending(double speed) const
+{
+  if (m_header.m_vehicle != routing::VehicleType::Bicycle)
+    return false;
+  auto const & from = m_recentFixes.front();
+  auto const & to = m_recentFixes.back();
+  double const span = to.m_seconds - from.m_seconds;
+  if (!from.m_height || !to.m_height || span <= 0)
+    return false;
+  return (*from.m_height - *to.m_height) / span >= kDescentShare * speed;
+}
+
 double WorkoutSession::GetWindowSpeed() const
 {
   double const span = m_recentFixes.back().m_seconds - m_recentFixes.front().m_seconds;
@@ -644,7 +662,8 @@ void WorkoutSession::BeginFastStretch(double seconds)
 {
   if (m_isInVehicle)
     return;
-  bool const isFast = m_state == State::Running && GetWindowSpeed() > GetGapSpeedBounds(m_header.m_vehicle).m_max;
+  double const speed = GetWindowSpeed();
+  bool const isFast = m_state == State::Running && speed > GetVehicleSpeed() && !IsDescending(speed);
   if (isFast && !m_fastSince)
   {
     // From the window's start: its way goes aside too.
@@ -685,7 +704,7 @@ bool WorkoutSession::UpdateVehicle(double seconds, m2::PointD const & point, loc
     return false;
   double const speed = GetWindowSpeed();
   bool const isBicycle = m_header.m_vehicle == routing::VehicleType::Bicycle;
-  if (speed < workout_events::GetStopSpeed(isBicycle) || speed > GetGapSpeedBounds(m_header.m_vehicle).m_max)
+  if (speed < workout_events::GetStopSpeed(isBicycle) || speed > GetVehicleSpeed())
   {
     m_kindSpeedSince.reset();
     return false;
@@ -698,11 +717,19 @@ bool WorkoutSession::UpdateVehicle(double seconds, m2::PointD const & point, loc
   m_fastSince.reset();
   if (m_state == State::AutoPaused)
   {
-    // From here, a new stretch of the way: the vehicle's end is no way of the user's.
-    EndPause(seconds);
+    // From where the kind's speed came back, a new stretch of the way, with the way since.
+    double const since = m_kindSpeedSince->m_seconds;
+    EndPause(since);
     m_state = State::Running;
-    kept = m_route.Resume(info, 0);
-    m_events.push_back({Event::Type::Resumed, seconds, false, {}, {}});
+    location::GpsInfo from = info;
+    auto const latLon = mercator::ToLatLon(m_kindSpeedSince->m_point);
+    from.m_latitude = latLon.m_lat;
+    from.m_longitude = latLon.m_lon;
+    from.m_timestamp = since;
+    if (m_route.Resume(from, 0))
+      m_track.push_back({latLon.m_lat, latLon.m_lon, m_altitude, since, true});
+    kept = m_route.Add(info, false);
+    m_events.push_back({Event::Type::Resumed, since, false, {}, {}});
   }
   m_kindSpeedSince.reset();
   return true;
@@ -768,7 +795,9 @@ double WorkoutSession::GetMovingSeconds(double seconds) const
 
 void WorkoutSession::Sample(double seconds, bool force)
 {
-  WorkoutPoint const point{GetMovingSeconds(seconds), m_route.GetDistanceMeters(), m_altitude, m_heartRate};
+  // A held way shown too: taken back with the samples if it was a vehicle's.
+  WorkoutPoint const point{GetMovingSeconds(seconds), m_route.GetDistanceMeters() + m_route.GetHeldMeters(), m_altitude,
+                           m_heartRate};
   if (!m_samples.empty())
   {
     auto const & last = m_samples.back();
@@ -812,7 +841,8 @@ WorkoutSession::Snapshot WorkoutSession::GetSnapshotAt(double seconds, bool isNo
     double const pausedAt = m_pauses.empty() ? *m_lastFixSeconds : std::max(*m_lastFixSeconds, m_pauses.back().second);
     snapshot.m_movingSeconds = GetMovingSeconds(pausedAt);
   }
-  snapshot.m_meters = m_route.GetDistanceMeters();
+  // A held way runs on the screen until it is known whether it counts (review 9 P1-1).
+  snapshot.m_meters = m_route.GetDistanceMeters() + m_route.GetHeldMeters();
   if (snapshot.m_state == State::Running || snapshot.m_state == State::AutoPaused)
   {
     snapshot.m_currentSpeed = m_quality.GetCurrentSpeed(seconds, snapshot.m_meters);

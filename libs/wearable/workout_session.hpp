@@ -246,6 +246,10 @@ public:
   // The session seconds when the moving time reached this, as the samples are dated: for Health's times of them.
   double GetSessionSecondsAtMoving(double movingSeconds) const;
 
+  // A fast stretch's way is held aside, shown but not yet counted (a vehicle or not): watchOS keeps its positions out
+  // of Health's route until it is settled.
+  bool IsHoldingWay() const { return m_route.IsHolding(); }
+
   // Some way counted: a workout without one may begin anew (run report W7: not while the start's access questions are
   // up).
   bool HasCountedWay() const { return m_route.GetDistanceMeters() > 0; }
@@ -314,18 +318,27 @@ private:
   std::vector<double> m_handLapSeconds;
   // A gap of the GPS crossed faster than the workout goes: a pause from its last position to the next.
   void PauseTheGap(double from, double to);
-  // A vehicle with the GPS on (run report W2): faster than the kind goes (GetGapSpeedBounds' upper value, 6 m/s on
-  // foot, 20 m/s by bicycle) over kVehicleWindowSeconds, the way is held; for kVehicleSeconds it is a vehicle, its way
-  // dropped and a pause from its start; at the kind's speed (from its stop speed up) for kVehicleEndSeconds it ends
-  // there. A sprint or a descent shorter than kVehicleSeconds counts.
+  // A vehicle with the GPS on (run report W2, review 9 P1-1): a speed the kind cannot hold, over kVehicleWindowSeconds
+  // of positions, for kVehicleSeconds: on foot above 8 m/s (a sprint at that speed ends within 30-40 s, a bus leg lasts
+  // minutes), by bicycle above 28 m/s (100 km/h). Below these never a vehicle by speed. By bicycle a fast stretch whose
+  // barometric height falls faster than kDescentShare of its speed (a 5% grade; 28 m/s needs some 10% on a bicycle) is
+  // a descent and counts at any speed. Meanwhile the way is held aside but shown and nothing is told; a vehicle is told
+  // once, a pause dated at the stretch's start, its way taken back in one step. It ends where the kind's speed (from
+  // its stop speed up) came back for kVehicleEndSeconds, with the way since.
   static double constexpr kVehicleWindowSeconds = 5;
   static double constexpr kVehicleSeconds = 60;
   static double constexpr kVehicleEndSeconds = 20;
+  static double constexpr kVehicleSpeedOnFoot = 8;
+  static double constexpr kVehicleSpeedByBicycle = 28;
+  static double constexpr kDescentShare = 0.05;
+  double GetVehicleSpeed() const;
   struct RecentFix
   {
     double m_seconds = 0;
     m2::PointD m_point;
     double m_meters = 0;
+    // The barometer's height, while it measures.
+    std::optional<double> m_height;
   };
   std::deque<RecentFix> m_recentFixes;
   std::optional<double> m_fastSince;
@@ -333,6 +346,8 @@ private:
   std::optional<RecentFix> m_kindSpeedSince;
   // m/s of the positions over kVehicleWindowSeconds; negative over less than half of it.
   double GetWindowSpeed() const;
+  // By bicycle, the barometer tells a descent at this speed over the window.
+  bool IsDescending(double speed) const;
   void BeginFastStretch(double seconds);
   // True when a vehicle ended at this position.
   bool UpdateVehicle(double seconds, m2::PointD const & point, location::GpsInfo const & info, bool & kept);

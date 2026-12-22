@@ -710,6 +710,8 @@ final class Navigator: ObservableObject {
   @Published private(set) var isPaused = false
   /// Health's session paused by the app, by the core's settled pauses; the pause under way was held back from it.
   private var isHealthPaused = false
+  /// The positions of a held fast stretch, for Health's route once it counts.
+  private var heldRoute: [CLLocation] = []
   private var isHealthPauseHeld = false
   /// Why the workout stands, for the screens: the user's pause or its own (the auto-pause, a recovered workout before
   /// its question is answered); nil while it goes on.
@@ -778,6 +780,7 @@ final class Navigator: ObservableObject {
     coreTicker?.cancel()
     coreTicker = nil
     core = nil
+    heldRoute = []
     isHealthPaused = false
     isHealthPauseHeld = false
     isPositionLost = false
@@ -849,6 +852,7 @@ final class Navigator: ObservableObject {
   private func refreshWorkout() {
     guard let core else { return }
     var isWithdrawn = false
+    var resumedAt: Date?
     for event in core.takeEvents() {
       switch event.type {
       case .withdrawn:
@@ -859,6 +863,8 @@ final class Navigator: ObservableObject {
         if let since = event.settledSince, !isHealthPaused {
           workout.addPause(from: since, to: event.date)
         }
+        // Dated as the core dates it, for Health's resume (a vehicle's end goes back to where the walk went on).
+        resumedAt = event.date
       case .lap:
         if let lap = event.lap {
           tell(lap)
@@ -877,7 +883,7 @@ final class Navigator: ObservableObject {
     if snapshot.state != .ended {
       // A withdrawn pause: no tap (no stop after all).
       changePaused(snapshot.state != .running, taps: !isWithdrawn)
-      syncHealthPause(core, state: snapshot.state)
+      syncHealthPause(core, state: snapshot.state, resumedAt: resumedAt)
     }
     // While paused no position comes: the arrival counts the pause as it grows (each second with the screen on).
     if phase == .navigating, snapshot.state != .running, snapshot.state != .ended, let router {
@@ -938,7 +944,7 @@ final class Navigator: ObservableObject {
   /// Health's session follows the core's pauses once settled: a pause by the GPS's silence while the motion says moving
   /// may be withdrawn (no stop after all) and is held back until it is a stop, then dated at its start as the core
   /// dates it; withdrawn, Health never pauses (review 6 follow-up).
-  private func syncHealthPause(_ core: WatchWorkout, state: WatchWorkoutState) {
+  private func syncHealthPause(_ core: WatchWorkout, state: WatchWorkoutState, resumedAt: Date?) {
     let isStanding = state != .running && state != .ended
     let isProvisional = isStanding && core.pauseProvisional
     if isProvisional != isPauseProvisional {
@@ -948,10 +954,11 @@ final class Navigator: ObservableObject {
     let paused = isStanding && !core.pauseProvisional
     guard paused != isHealthPaused else { return }
     isHealthPaused = paused
+    // Dated as the core dates them, as the summary has them (review 9 P1-1: a vehicle's pause from its start).
     if paused {
-      workout.pause(since: isHealthPauseHeld ? core.pauseStartDate : nil)
+      workout.pause(since: core.pauseStartDate)
     } else {
-      workout.resume()
+      workout.resume(since: resumedAt)
     }
   }
 
@@ -1537,9 +1544,16 @@ final class Navigator: ObservableObject {
     if core.wantsTerrain {
       readTerrain(for: location.coordinate)
     }
-    // A position kept for the way: the route saved with the workout too.
+    // A position kept for the way: the route saved with the workout too, once its stretch is known to count (review 9
+    // P1-1: a vehicle's positions stay out of Health's route).
     if core.trackCount > kept {
-      workout.addRoute(location)
+      heldRoute.append(location)
+    }
+    if core.trackCount < kept {
+      heldRoute.removeAll()
+    } else if !core.holdsWay {
+      heldRoute.forEach(workout.addRoute)
+      heldRoute.removeAll()
     }
     refreshWorkout()
   }

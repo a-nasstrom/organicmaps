@@ -716,6 +716,8 @@ NS_SWIFT_NAME(WatchWorkout)
 /// Some way counted: a workout without one begins anew once the start's access questions are answered
 /// (wearable::WorkoutSession::HasCountedWay).
 @property(nonatomic, readonly) BOOL hasCountedWay;
+/// A fast stretch's way is held aside, shown but not yet counted (wearable::WorkoutSession::IsHoldingWay).
+@property(nonatomic, readonly) BOOL holdsWay;
 /// The laps' length as journaled at its start, 0 for no laps: a recovered workout counts them as it began.
 @property(nonatomic, readonly) double lapMeters;
 @property(nonatomic, readonly) MWMWatchWorkoutState state;
