@@ -78,6 +78,11 @@ it. The look may follow each platform; the set of entries, their order and their
 | S15 | Larger text and long words (German): menu and settings rows cut on Wear; tile titles cut on 40 mm ("Рассто…", "Высо…") | Titles that fit: shorter strings where the language has them, the tile's title in the smaller style before it is cut. The owner's rule stays: a label is one line that runs, never wraps |
 | S16 | The hint "Hold a field to change it" shows only at the end of the page, on watchOS only on the Ultra; the field list offers three choices on Wear | The hint once, under the first page's fields, on both; the same choice of fields on both |
 
+Zoom, as the owner decided (2026-12-22) after the review found that a Wear watch without a crown or a bezel could no
+longer zoom out: a double tap on the map toggles between two positions, a close one and an overview, on both watches;
+the +/− buttons stay as an optional setting (off by default) for the extremes, placed inside the free area so they
+never cover a trail's start, the turn sign or the card's ✕. So S4 removes only 3D buildings and transliteration.
+
 Kept as they are, on purpose: banners that let touches through to the map (the owner's step 10), except that a tap
 on a notice must not drop a pin (G1); labels that run instead of wrapping; "Share my location"; "Mobile internet"
 and "Bookmark names".
